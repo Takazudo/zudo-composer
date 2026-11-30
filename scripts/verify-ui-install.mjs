@@ -29,7 +29,7 @@ const forceExact = process.argv.slice(2).includes('--exact');
 const forceLocal = process.argv.slice(2).includes('--local');
 const isCi = process.env.CI === 'true' || process.env.GITHUB_ACTIONS === 'true';
 const expectedSidecars = 12;
-const expectedMarkdownRuntime = '6.0.1';
+const expectedMarkdownRuntime = '8.1.0';
 
 /** @param {string} message @returns {never} */
 function fail(message) {

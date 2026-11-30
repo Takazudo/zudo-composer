@@ -344,3 +344,32 @@ supersedes the Preact KEEP rows above.
   warning, and each host's own check and build pass on 7.2.0 (Sample waits for
   the UI-pack handoff). The `doc` member stays on ZFB 6.0.1: it is a separate
   graph that does not consume a pack.
+
+## ZFB 8.1 / zudo-doc 15 / zudo-sg 0.13 adoption
+
+The resolver census (Takazudo/codex-settings `5aba078`, `resolve-bumps.mjs`,
+read-only) found 59 manifests: 19 active (18 with `@takazudo/*` rows;
+`packages/component-contract` has none) and 40 immutable historical captures
+under `verification/hosted-content/<id>/`. Only the 46 active rows across 18
+manifests were applied; the 200 historical rows and their lockfiles are
+unchanged. Every row moved on its existing stable channel and operator:
+
+- **UPDATE** `@takazudo/zfb` 7.2.0 -> 8.1.0 for the root peer and matching
+  devDependency, `packages/*`, `fixtures/*` and the four styleguide hosts, and
+  6.0.1 -> 8.1.0 for `doc`. `@takazudo/zfb-runtime` and `@takazudo/zfb-md-wasm`
+  follow to 8.1.0 in `doc`, the styleguide hosts and the UI pack.
+- **UPDATE** `@takazudo/zudo-doc` / history server `^10.0.3` -> `^15.0.1` in
+  `doc` (old endpoint is the locked 10.0.3) and exact 10.0.3 -> 15.0.1 in the
+  styleguide hosts; `@takazudo/zudo-sg` `^0.9.3` -> `^0.13.1`; `@takazudo/zdtp`
+  0.9.5 -> 0.10.1.
+
+The published `@takazudo/zfb/zudo-react` runtime files are byte-identical
+between 7.2.0 and 8.1.0, so runtime-origin checks and the inlined-runtime
+markers are unchanged; ZFB 8 changes the content API (`ctx.content` views
+replace `getCollection`/`getEntry`/snapshots, `getStaticProps` returns
+`{ props }`). md-wasm 8.1.0 changes only its WASM binaries and metadata. All
+five install scopes (root, Sample, Shop, Landing, Blog) resolve one ZFB 8.1.0
+family and report no unmet peers; the styleguide hosts' earlier deliberate
+unmet-peer state is gone. Exact `minimumReleaseAgeExclude` entries list only the
+new releases each scope installs and should be pruned once they age out.
+Composer's own `getEntry`/snapshot persistence APIs are unrelated and unchanged.

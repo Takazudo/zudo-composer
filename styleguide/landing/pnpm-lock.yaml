@@ -9,23 +9,23 @@ importers:
   .:
     dependencies:
       '@takazudo/zdtp':
-        specifier: 0.9.5
-        version: 0.9.5(@takazudo/zfb@7.2.0)
+        specifier: 0.10.1
+        version: 0.10.1(@takazudo/zfb@8.1.0)
       '@takazudo/zfb':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 8.1.0
+        version: 8.1.0
       '@takazudo/zfb-md-wasm':
-        specifier: 6.0.1
-        version: 6.0.1
+        specifier: 8.1.0
+        version: 8.1.0
       '@takazudo/zfb-runtime':
-        specifier: 7.2.0
-        version: 7.2.0(@takazudo/zfb@7.2.0)
+        specifier: 8.1.0
+        version: 8.1.0(@takazudo/zfb@8.1.0)
       '@takazudo/zudo-doc':
-        specifier: 10.0.3
-        version: 10.0.3(@takazudo/zdtp@0.9.5(@takazudo/zfb@7.2.0))(@takazudo/zfb-md-wasm@6.0.1)(@takazudo/zfb-runtime@7.2.0(@takazudo/zfb@7.2.0))(@takazudo/zfb@7.2.0)(@types/node@22.20.4)(diff@8.0.4)(zod@4.6.5)
+        specifier: 15.0.1
+        version: 15.0.1(@takazudo/zdtp@0.10.1(@takazudo/zfb@8.1.0))(@takazudo/zfb-md-wasm@8.1.0)(@takazudo/zfb-runtime@8.1.0(@takazudo/zfb@8.1.0))(@takazudo/zfb@8.1.0)(@types/node@22.20.4)(diff@8.0.4)(zod@4.6.5)
       '@takazudo/zudo-sg':
-        specifier: ^0.9.3
-        version: 0.9.3(@takazudo/zdtp@0.9.5(@takazudo/zfb@7.2.0))(@takazudo/zfb@7.2.0)(@takazudo/zudo-doc@10.0.3(@takazudo/zdtp@0.9.5(@takazudo/zfb@7.2.0))(@takazudo/zfb-md-wasm@6.0.1)(@takazudo/zfb-runtime@7.2.0(@takazudo/zfb@7.2.0))(@takazudo/zfb@7.2.0)(@types/node@22.20.4)(diff@8.0.4)(zod@4.6.5))
+        specifier: ^0.13.1
+        version: 0.13.1(@takazudo/zdtp@0.10.1(@takazudo/zfb@8.1.0))(@takazudo/zfb@8.1.0)(@takazudo/zudo-doc@15.0.1(@takazudo/zdtp@0.10.1(@takazudo/zfb@8.1.0))(@takazudo/zfb-md-wasm@8.1.0)(@takazudo/zfb-runtime@8.1.0(@takazudo/zfb@8.1.0))(@takazudo/zfb@8.1.0)(@types/node@22.20.4)(diff@8.0.4)(zod@4.6.5))
       '@zudo-composer/component-contract':
         specifier: git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0
         version: https://codeload.github.com/Takazudo/zudo-composer/tar.gz/c0b452da075b66757c60bd0d721a47062d4354d0
@@ -66,8 +66,8 @@ packages:
   '@codemirror/autocomplete@6.20.3':
     resolution: {integrity: sha512-tlosUqb+3BbxCxZdu4tKeRghPFC+QM7q4X5YhKV2eCmPG+1r2F3f4AaSz5sCrFqUtX4Jh20VFTKecl16MgiV9g==}
 
-  '@codemirror/commands@6.11.1':
-    resolution: {integrity: sha512-O/4hG3SC1YwcmQ0d2UVNDs+AsaNWd1iHVxbTeEBuqH+6bExAiPK3iS/BvpY6rZGURALv4ZD3sIgcCmRvw3ehBg==}
+  '@codemirror/commands@6.11.2':
+    resolution: {integrity: sha512-NbH6Q9lmcXvf9s5/mMJIwL2Hjl2NEdsN/dDlezGnaFOQgNZ59dT7ndKUf21/PIjJacD/Ti2Ifi4TsBkO6WHvsg==}
 
   '@codemirror/lang-css@6.3.1':
     resolution: {integrity: sha512-kr5fwBGiGtmz6l0LSJIbno9QrifNMUusivHbnA1H6Dmqy4HZFte3UAICix1VuKo0lMPKQr2rqB+0BkKi/S3Ejg==}
@@ -86,9 +86,6 @@ packages:
 
   '@codemirror/streamparser@6.0.0':
     resolution: {integrity: sha512-JTFPF6xrfjt0mnfGPgzcLiMwYmvIyNaoizp8BYzv8FE8KrT6GBGDZ190rtt+O7Wke3gG/MFHyiY9YGNeimof4w==}
-
-  '@codemirror/view@6.43.14':
-    resolution: {integrity: sha512-hC45YnmJNR1rz42OF57BLoQNFMV12/13drnvibDsR2quNDmldcb4WvYVV81hFQg56i9lcqQMEDqilhX2QDcGQQ==}
 
   '@codemirror/view@6.43.15':
     resolution: {integrity: sha512-HHsfpqFeHyXLs983pSRe38Xajs0vFWZQ2BuX0m7Ki8w3jZ5iD8cuR3lBz2/5/X53Dhf32SBHKh6rtSTB6tKeGw==}
@@ -249,21 +246,12 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@inquirer/ansi@2.0.10':
-    resolution: {integrity: sha512-dwrc+1aqVZpHNkNDswXGtn1typ+Pxpo5FHZRyBw1le7onEJUkPUkYOY1FIFC1LvFMYUqqLuWBwElhAmencL7MQ==}
+  '@inquirer/ansi@2.1.1':
+    resolution: {integrity: sha512-WwCc5T9554vU/M3W6mztOJvZK/5RgMwQsGlSZSZpKA/H2IfsTWIPdn1WiS8+HHjhe3H0IsmQCXUlDbvGM6vvuA==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
 
-  '@inquirer/checkbox@5.2.8':
-    resolution: {integrity: sha512-NY/S1EalQhlonqhwwsarrcnkH7s9ByQuvjWYdk1jB2Gb9EPQJjKkhCTWjM3yQ0UpHaLm1XbIL89b+32G8rhO5w==}
-    engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
-    peerDependencies:
-      '@types/node': '>=18'
-    peerDependenciesMeta:
-      '@types/node':
-        optional: true
-
-  '@inquirer/confirm@6.3.5':
-    resolution: {integrity: sha512-BJ59BOyURiZiAxdr9AuRu38/k+rV+DcTIM2fUF/c/BXrab6H8zMZTTOl3LgkSJH96Xob2vOJxDiBkHiz32Xx2w==}
+  '@inquirer/checkbox@5.3.1':
+    resolution: {integrity: sha512-AWb8O1kl/olRQt0fReEIlu8iCn8qaQ0OEIffeFsMrfhIlVSz/ud1EeeBhWnm057xhRqD+kYVD7Fk2X9Bk/oW6w==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
     peerDependencies:
       '@types/node': '>=18'
@@ -271,8 +259,8 @@ packages:
       '@types/node':
         optional: true
 
-  '@inquirer/core@12.0.6':
-    resolution: {integrity: sha512-5yxn2LsJ8Tu4ei2a+yNkmFRhM/cb+JMEsEs/AW6CCOnBnpMy4IjYiPMFyHtYq8weOmlTyqqCx40y0DsD7OsEPw==}
+  '@inquirer/confirm@6.4.1':
+    resolution: {integrity: sha512-ZLvGnS/+OtditM3RxULWDI3FVl3lR8mvh1ljZ8GCK8XKyfjI6Fq+ni6/2gbbH6n3gj6tinfNbE3QPplZ/xNVtQ==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
     peerDependencies:
       '@types/node': '>=18'
@@ -280,8 +268,8 @@ packages:
       '@types/node':
         optional: true
 
-  '@inquirer/editor@5.3.6':
-    resolution: {integrity: sha512-Z5SOeRC5VNkINfKN4rY8BSaYKb3GYi8iSEqZZRqogsE2GhBBToQ0Xw25SbI+4bcatLzU009mZ5d9EuJNiJuUCg==}
+  '@inquirer/core@12.1.1':
+    resolution: {integrity: sha512-JrVSjoB/+B4le+A/0GyZGv/oIK30KgGNUA0eVtEMNQLUmdpizfyXM0zglUZnwTtHLjpKGRlU/q6Iv5z2GYQw9w==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
     peerDependencies:
       '@types/node': '>=18'
@@ -289,8 +277,8 @@ packages:
       '@types/node':
         optional: true
 
-  '@inquirer/expand@5.1.8':
-    resolution: {integrity: sha512-dMEnTkpLqzM/sbILwL7QJgx9iX5hoEM8+bh6shgwd9mYJamdOnth7y2mMaFd08Glj9AXEFKllWcGYyBqnJsHrA==}
+  '@inquirer/editor@5.5.0':
+    resolution: {integrity: sha512-g6wUVWLXDkW7/M+Jm82vMfPHEeZpJB2ltuSTZ/1Ovs/+h5eY65Bey91ZFoaVXaSKD0l+Sf4WCm/8km/e7oe7dg==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
     peerDependencies:
       '@types/node': '>=18'
@@ -298,8 +286,8 @@ packages:
       '@types/node':
         optional: true
 
-  '@inquirer/external-editor@3.0.7':
-    resolution: {integrity: sha512-enNqTJpojgISCG+a5acjnfJ02hcRTFUBVm8uXiCY40PRPZtSzFnNLskOTU+kDUUEODYma90syxuea1rRtUFh0Q==}
+  '@inquirer/expand@5.2.1':
+    resolution: {integrity: sha512-PPHYJokseQ7RQoAZ8fVh3gL7jD+lhQ6O5ikQXNTPtpxwprsoGNocJIPt+GTLJL3reTqhkJEsIsZeTTcvdNDFzg==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
     peerDependencies:
       '@types/node': '>=18'
@@ -307,12 +295,8 @@ packages:
       '@types/node':
         optional: true
 
-  '@inquirer/figures@2.0.10':
-    resolution: {integrity: sha512-51elrUJV3jZpvD0ygz8+U10Kc6+Lzqln+/tYmnbhy6jo5oXpE6hMCcv+OTBC0enwJXsb3JIuT3VtEinRNCSK2A==}
-    engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
-
-  '@inquirer/input@5.1.9':
-    resolution: {integrity: sha512-2Vd5T7lTxfgJMpAd3aOu6bQpbUnCU7tBgvTQIZkP/7juJzmRmTM2t5XfOCuirFduWLTSJI/WZp32Cq1E01TVeg==}
+  '@inquirer/external-editor@3.1.1':
+    resolution: {integrity: sha512-XMDPBC6m7/3ZfeRrzgfz86pkyGcUAxHpsPEk2PumQ7Dfzh8EwV9VywkK1D+bFytxFHzQBTRF6O2HlhdSWwwqmA==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
     peerDependencies:
       '@types/node': '>=18'
@@ -320,8 +304,12 @@ packages:
       '@types/node':
         optional: true
 
-  '@inquirer/number@4.2.6':
-    resolution: {integrity: sha512-22LnGGCDm1M/pKXxxF8n6ppr/1IztdsxqeqeBRUMTTNnJTkjIBiAkewiDM4u/gjtazj/FvZS+nk9AbO/vEcBFQ==}
+  '@inquirer/figures@2.1.1':
+    resolution: {integrity: sha512-63AOoKi9Wlsd1G+X5dKRg15GzN/WIEf0VghxHkcVn9JswideMlwq40qJMAO3II6JyhpDZPmi3CmVKjwOSYBAmA==}
+    engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
+
+  '@inquirer/input@5.2.1':
+    resolution: {integrity: sha512-HvxWvTZ+Yn7Ad0HJ6C4ajlLWL+cEIPMPjwkcqythTxu4nxwvFSNkEpBQJbnhSW3zbEi0JQ84I93CRsCz9P/opw==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
     peerDependencies:
       '@types/node': '>=18'
@@ -329,8 +317,8 @@ packages:
       '@types/node':
         optional: true
 
-  '@inquirer/password@5.2.5':
-    resolution: {integrity: sha512-0v0wLQA4uhWbybmdH6oPl7ooxCiymNylkvi2gCSc+mA5ZQB6QoJLVhoHq12T82lhozpp9fpMJnJkC1nJrU/A+A==}
+  '@inquirer/number@4.3.1':
+    resolution: {integrity: sha512-9ApB+70Yin5Ty0dgR9GIAj4sNAu7IHJ9na6MLXjV0q8w51aaK8oMa2HUwWdNomNOX7c7UgykZkqtcPr8TY8d+Q==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
     peerDependencies:
       '@types/node': '>=18'
@@ -338,8 +326,8 @@ packages:
       '@types/node':
         optional: true
 
-  '@inquirer/prompts@8.7.5':
-    resolution: {integrity: sha512-l/IWwC+QhOyXgxkZloOh+n5quGzc1m5ZawyzBmoizCZaxbJeLRdS3pStoqg/JVInJRXaG5aHMhjK6H6oYiBC9A==}
+  '@inquirer/password@5.3.1':
+    resolution: {integrity: sha512-j9QfwKO4vJ5Y1elu9MwZMxq9zjX5GES+9lSKqa9cy4xXV5qo/eDZUpdIzsPn/rbao78PxxMUPEGkUvSoMPB2ug==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
     peerDependencies:
       '@types/node': '>=18'
@@ -347,8 +335,8 @@ packages:
       '@types/node':
         optional: true
 
-  '@inquirer/rawlist@5.3.8':
-    resolution: {integrity: sha512-h+6Y4pPvYvuRbksn1kIBdD9tCYD+E468W5sIcVfLmoLP5IasnY0r33N+r+46ej/P8b2PCREjyKR+MnnfPGdTzg==}
+  '@inquirer/prompts@8.8.1':
+    resolution: {integrity: sha512-8zlCcD72QWvFAKnrT2TFckcgKOMXjPAaeBjp0IXXMpPLo8v41OZ8hS6MDUI5mw/Ow8NfOnSXguONheAxwdzrNw==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
     peerDependencies:
       '@types/node': '>=18'
@@ -356,8 +344,8 @@ packages:
       '@types/node':
         optional: true
 
-  '@inquirer/search@4.3.6':
-    resolution: {integrity: sha512-JZj9ttkIvuaFQIc2oxsyqC1ad05WL02ku6W/INVKTCzNaVq1KkhP3AfTRC0m7OWlKZyw+EWwPBFZfYiG9jF6Yw==}
+  '@inquirer/rawlist@5.4.1':
+    resolution: {integrity: sha512-hihU5YgysNOU7TxZcLtVijYPFbXKNwBsAGjuD/TSDU5RKtN6ElEAOdO/trfc3r7G//VmIGTFoaR65HdBRYNZBA==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
     peerDependencies:
       '@types/node': '>=18'
@@ -365,8 +353,8 @@ packages:
       '@types/node':
         optional: true
 
-  '@inquirer/select@5.2.8':
-    resolution: {integrity: sha512-BklkkAAOpjdCfuQw5fVGcDuhKxA7T1iBpn6b2JUvDDdkIsO3Ftlg+WnWUCVpkUBFagL2o036OFW+xL4lC9wIPw==}
+  '@inquirer/search@4.4.1':
+    resolution: {integrity: sha512-9YpLazL6mR0TU77ldZ7mm7sCQpYE/aopXB1RLX7Zt5nSU27l40PQc2H317L+OudSe0xyr8N5WJl23bjnzNWuUw==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
     peerDependencies:
       '@types/node': '>=18'
@@ -374,8 +362,17 @@ packages:
       '@types/node':
         optional: true
 
-  '@inquirer/type@4.2.1':
-    resolution: {integrity: sha512-lDkPsnv5M5CcYB2T1qTc3dobNTPkVr4DU3Ic2Q6SW8/qVRHgvzdRdmVZ6YqG9Ag1aJTeMsLU0s0WPRh3CZWDQQ==}
+  '@inquirer/select@5.3.1':
+    resolution: {integrity: sha512-V5LBhmayDvTJwcY0ADCyikptINrzSr+SIsoflkWovVTJ3qETyVhyX96hfFgy80jK8YaUe/wjTb9to3oPaw5VyQ==}
+    engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
+    peerDependencies:
+      '@types/node': '>=18'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
+
+  '@inquirer/type@4.3.1':
+    resolution: {integrity: sha512-WzfM7UPG5F8fhKPey5pTkAZQrGcGjOHbm6YLotuDdiuAkXEHiHSZh59yNeZs4RyrMHcZEZrl+GOcuLzzfLKJqg==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
     peerDependencies:
       '@types/node': '>=18'
@@ -664,71 +661,71 @@ packages:
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
 
-  '@takazudo/zdtp@0.9.5':
-    resolution: {integrity: sha512-cVIoNz5rTqymbptZu30OYRkgA/mSa/RHdUV0A03HdAaozXEt/9dAFbyJXIG8FJy6UREMx60k1ErEUjOn72IWGA==}
-    engines: {node: '>=22.0.0', pnpm: '>=10.0.0'}
+  '@takazudo/zdtp@0.10.1':
+    resolution: {integrity: sha512-EKX28QSjOS9fNWxfuNy45z2JL7YpEzKz8JDOts0FitXeIebWNd/Ym8RC8M2QpchdfbjBsDwQ2WzKgH9IApr3+A==}
+    engines: {node: '>=24.0.0', pnpm: '>=10.0.0'}
     hasBin: true
     peerDependencies:
-      '@takazudo/zfb': ^5.1.2 || ^6.0.0
+      '@takazudo/zfb': ^8.0.0
     peerDependenciesMeta:
       '@takazudo/zfb':
         optional: true
 
-  '@takazudo/zfb-darwin-arm64@7.2.0':
-    resolution: {integrity: sha512-mx8vKUz+W/DZvDqwCT6iKe8lg9ffZVS3x+mYkEIK3eP2nkwVwxf46J9Uk9Qi8btirXpPlMEOySACkNrGvi557A==}
+  '@takazudo/zfb-darwin-arm64@8.1.0':
+    resolution: {integrity: sha512-hy0E5pwmJoeAcRO8eDZm7JQcLEf75Is+9kF8QjSBt/zCPoIvhX3dKT9o1Ky1rD5GAbR84pNd6OFNqowYQB7p7Q==}
     cpu: [arm64]
     os: [darwin]
 
-  '@takazudo/zfb-darwin-x64@7.2.0':
-    resolution: {integrity: sha512-JLlPnDq9qxgn90UJ2tUSmfRUXfm/q6EGKXZqYTeqwUq/XFcvnv6a5HlVgCcHPiXf9s9qRzXa6FF146UeYTw/mA==}
+  '@takazudo/zfb-darwin-x64@8.1.0':
+    resolution: {integrity: sha512-yA5zoV8rYfRQTpLBVSSVYKizMDGPqB4KW78a8n6x9723Yb+wZZzIgtXZRefI+3tRC0lsshtD3mbSUX22f97EgQ==}
     cpu: [x64]
     os: [darwin]
 
-  '@takazudo/zfb-linux-arm64-gnu@7.2.0':
-    resolution: {integrity: sha512-QYYcHpmbn4EnQBVWSeyzsAn6OCPf9Ss13vTe1hfTxmF0a1HIBkhHoKD4uGuLFwQtgH66bsC6aWrZAHPzTnmOZQ==}
+  '@takazudo/zfb-linux-arm64-gnu@8.1.0':
+    resolution: {integrity: sha512-N+njjf8mRjYVF9g8Q2piIxOTkYl/Zy1YmnpLUx48wTm4+RmVvTb26y7ak/n2vZ6jFTLVysSXaMjOOYxhewIMhw==}
     cpu: [arm64]
     os: [linux]
 
-  '@takazudo/zfb-linux-x64-gnu@7.2.0':
-    resolution: {integrity: sha512-dIIq3mfPZErimy4myUXZlbEa8yx3bkpD6szNRsFhqdbqp47m2jamK0QHLCuTKQqx8qFATgPvBa1WbkqFUF7qCw==}
+  '@takazudo/zfb-linux-x64-gnu@8.1.0':
+    resolution: {integrity: sha512-kvKQFtPcec3+6GXPJLgoUz1rZKt6p9jxcvcALSf37c6Kay5l0410Fv2ujzeoMpqEYBgRUcZwPWUAhBhk4ubogA==}
     cpu: [x64]
     os: [linux]
 
-  '@takazudo/zfb-md-wasm@6.0.1':
-    resolution: {integrity: sha512-eH9DZcA1s0t36/elBkSNQQtbygnk+3gS/FCqQtT84mzJTpYZpD/3nidogA0ycAj0W9f8CpPBkYF/eCIMa96M2A==}
+  '@takazudo/zfb-md-wasm@8.1.0':
+    resolution: {integrity: sha512-jTPpFYN66JVFQ/iOKznMUimaE44SOzvpR0h0HC04HRNDbo/FWLAjXf6JE0V99xcNvYg1ck5f46Pzm1EL770/Xw==}
     engines: {node: '>=20.0.0', pnpm: '>=10.0.0'}
 
-  '@takazudo/zfb-runtime@7.2.0':
-    resolution: {integrity: sha512-nf+5rwR6rb6YbS3huvna9TLhELNPhjN1Q4RlR/witYMhZvsWGw8wnO3g3dqrPlCyUxnDCZ/zkP7nP634Lzaaeg==}
+  '@takazudo/zfb-runtime@8.1.0':
+    resolution: {integrity: sha512-QbU4zBWiA1eUoZBhCRBPvY1a0PYQYCbs3LnhiQjaF4UYMXNlvKUT/6KXZX1GRfcZzaU38vm+qspb/nNbGBDY8A==}
     engines: {node: '>=24.0.0', pnpm: '>=10.0.0'}
     peerDependencies:
-      '@takazudo/zfb': 7.2.0
+      '@takazudo/zfb': 8.1.0
 
-  '@takazudo/zfb-slugify@7.2.0':
-    resolution: {integrity: sha512-J6Kzxx1R9iimkR5xpQC7KbbKaQ2mt/S6/DID7XcL/mWacHndpNHZKXhmr0lf+VCUHij7hPpBV0A4uwXxmr6/iQ==}
+  '@takazudo/zfb-slugify@8.1.0':
+    resolution: {integrity: sha512-MhLPVBam8gU1n10PZO0uCwfnlxbe/dzGQB6h8d8cYhSxFVbCXyzJdfTJFbSk2TqUa1EEB6DrOtKUNvTa2yg7pg==}
     engines: {node: '>=24.0.0', pnpm: '>=10.0.0'}
 
-  '@takazudo/zfb-win32-x64-msvc@7.2.0':
-    resolution: {integrity: sha512-6+NsGQOsH65qk1y1waBkcdk66HdyyXSGDWIU2evKejPGs9y/gDAoT+b9dO1/45z4yDUJNiYcKq4lJeujIO6LHA==}
+  '@takazudo/zfb-win32-x64-msvc@8.1.0':
+    resolution: {integrity: sha512-y/x5ryITzzML2tXsmItA3nRscSGWPv7FE0LT71RU/vtd+UCYIyFhg9XgIxIyB/fXpc7YH7Oeq9ECSHBeaxPBxQ==}
     cpu: [x64]
     os: [win32]
 
-  '@takazudo/zfb@7.2.0':
-    resolution: {integrity: sha512-oeWI4plHFKtedGHTX9O9xwWlt7gUke7cYPhKuWyeTiuzv18gzk7gwlz51LAgmzazN5iZ5f2lTDuYlfpewrLLvA==}
+  '@takazudo/zfb@8.1.0':
+    resolution: {integrity: sha512-Dvl47+jlvf9S3bWDs9n3kaKHsm7Bx14tmjAXWnmY0KbOJrpT80XKRMCDLqESV/cxJu+EE7Rqb8CMwPJ7SluAfg==}
     engines: {node: '>=24.0.0', pnpm: '>=10.0.0'}
     hasBin: true
 
-  '@takazudo/zudo-doc@10.0.3':
-    resolution: {integrity: sha512-olYXrDtZYQ6g17RhhIAFw39eFcpLpZJpzdWJArQQFpseUnDaHt4KxC3ZrkNrZcvow1gPwxVbHs+9MzsS5kC3RQ==}
+  '@takazudo/zudo-doc@15.0.1':
+    resolution: {integrity: sha512-wfh5jSyenqUcqUYNRa8m0ci0QnqS/8rqSlhRQpqcLgTiO5/hpXlysqOyWq0qMuClB87Jl6hgwY5umZz580XPng==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
       '@modelcontextprotocol/sdk': 1.32.2
-      '@takazudo/zdtp': ^0.5.2 || ^0.6.0 || ^0.7.0 || ^0.8.0 || ^0.9.0
-      '@takazudo/zfb': ^6.0.1
-      '@takazudo/zfb-md-wasm': ^6.0.1
-      '@takazudo/zfb-runtime': ^6.0.1
-      '@takazudo/zudo-doc-history-server': ^10.0.0
+      '@takazudo/zdtp': ^0.10.0
+      '@takazudo/zfb': ^8.1.0
+      '@takazudo/zfb-md-wasm': ^8.1.0
+      '@takazudo/zfb-runtime': ^8.1.0
+      '@takazudo/zudo-doc-history-server': ^15.0.0
       diff: ^8.0.0 || ^9.0.0
       katex: ^0.18.2 || ^0.19.0
       zod: ^4.3.6
@@ -746,13 +743,14 @@ packages:
       katex:
         optional: true
 
-  '@takazudo/zudo-sg@0.9.3':
-    resolution: {integrity: sha512-LwKjBF4nX0O6Bccq5GvooJb0h/0NOfe16kPdFMco/1YIyz6kwzegXibw8jTAAOps2OFM7Ish4IwZCYQUsZpgeg==}
+  '@takazudo/zudo-sg@0.13.1':
+    resolution: {integrity: sha512-d6ItOF8Jky7v/FAXPbh+H6TXGNbVWBvMNH/lhcZeeAlk34qi7o69KiUnfjROJxZB5WHO1PSRNS3So1G1HSOcqA==}
+    engines: {node: '>=24 <25'}
     hasBin: true
     peerDependencies:
-      '@takazudo/zdtp': ^0.9.4
-      '@takazudo/zfb': ^6.0.1
-      '@takazudo/zudo-doc': ^10.0.3
+      '@takazudo/zdtp': ^0.10.1
+      '@takazudo/zfb': ^8.1.0
+      '@takazudo/zudo-doc': ^15.0.1
 
   '@types/debug@4.1.13':
     resolution: {integrity: sha512-KSVgmQmzMwPlmtljOomayoR89W4FynCAi3E8PPs7vmDVPe84hT+vGPKkJfThkmXs0x0jAaa9U8uW8bbfyS2fWw==}
@@ -1133,8 +1131,8 @@ packages:
     resolution: {integrity: sha512-49cGhUbXj8Qenv0iTMxA1cFBzxXoctpC9Ujd77t1WcbJIr6nF/eI7g/8MgxrYldFRuAXvja7xQRwavoW7kgrxQ==}
     engines: {node: ^10 || ^12 || >=14}
 
-  postcss@8.5.32:
-    resolution: {integrity: sha512-LJlKCCAUFKOuZxipUdYw1NzIITEsPcgyOG9LkvRJvuKj/bRzbuRY0ARXvL0pWGpsZvn8jku+LMep2eU0seHp8g==}
+  postcss@8.5.34:
+    resolution: {integrity: sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==}
     engines: {node: ^10 || ^12 || >=14}
 
   rollup@4.64.5:
@@ -1156,6 +1154,10 @@ packages:
   source-map-js@1.2.2:
     resolution: {integrity: sha512-KGj/8Y43x35aZVDtt+J4mK1hoLGHULMYfSkODJNQjNDC3oW1PqPoxMwo0pLUsWM/UEGzON/NxeHywEfNXNP3Vw==}
     engines: {node: '>=0.10.0'}
+
+  source-map-js@1.2.4:
+    resolution: {integrity: sha512-J7ZjMvHd9O1fcT/5V09QWaaSl2BbWx3F6O08spde82Namf9UB0GxRVIPiNbVsdKkoizHiSpTodo3vp2bAy91MA==}
+    engines: {node: '>=6.0.0'}
 
   stringify-entities@4.0.4:
     resolution: {integrity: sha512-IwfBptatlO+QCJUo19AqvrPNqlVMpW9YEL2LIVY+Rpv2qsjCGxaDLNRgeGsQWJhfItebuJhsGSLjaBbNSQ+ieg==}
@@ -1269,14 +1271,14 @@ snapshots:
     dependencies:
       '@codemirror/language': 6.13.1
       '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.43.14
+      '@codemirror/view': 6.43.15
       '@lezer/common': 1.5.3
 
-  '@codemirror/commands@6.11.1':
+  '@codemirror/commands@6.11.2':
     dependencies:
       '@codemirror/language': 6.13.1
       '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.43.14
+      '@codemirror/view': 6.43.15
       '@lezer/common': 1.5.3
 
   '@codemirror/lang-css@6.3.1':
@@ -1293,7 +1295,7 @@ snapshots:
       '@codemirror/language': 6.13.1
       '@codemirror/lint': 6.9.7
       '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.43.14
+      '@codemirror/view': 6.43.15
       '@lezer/common': 1.5.3
       '@lezer/javascript': 1.5.6
 
@@ -1301,7 +1303,7 @@ snapshots:
     dependencies:
       '@codemirror/state': 6.7.6
       '@codemirror/streamparser': 6.0.0
-      '@codemirror/view': 6.43.14
+      '@codemirror/view': 6.43.15
       '@lezer/common': 1.5.3
       '@lezer/highlight': 1.2.5
       '@lezer/lr': 1.4.11
@@ -1310,7 +1312,7 @@ snapshots:
   '@codemirror/lint@6.9.7':
     dependencies:
       '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.43.14
+      '@codemirror/view': 6.43.15
       crelt: 1.0.7
 
   '@codemirror/state@6.7.6':
@@ -1318,13 +1320,6 @@ snapshots:
       '@marijn/find-cluster-break': 1.0.4
 
   '@codemirror/streamparser@6.0.0': {}
-
-  '@codemirror/view@6.43.14':
-    dependencies:
-      '@codemirror/state': 6.7.6
-      crelt: 1.0.7
-      style-mod: 4.1.4
-      w3c-keyname: 2.2.8
 
   '@codemirror/view@6.43.15':
     dependencies:
@@ -1411,122 +1406,123 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@inquirer/ansi@2.0.10': {}
+  '@inquirer/ansi@2.1.1': {}
 
-  '@inquirer/checkbox@5.2.8(@types/node@22.20.4)':
+  '@inquirer/checkbox@5.3.1(@types/node@22.20.4)':
     dependencies:
-      '@inquirer/ansi': 2.0.10
-      '@inquirer/core': 12.0.6(@types/node@22.20.4)
-      '@inquirer/figures': 2.0.10
-      '@inquirer/type': 4.2.1(@types/node@22.20.4)
+      '@inquirer/ansi': 2.1.1
+      '@inquirer/core': 12.1.1(@types/node@22.20.4)
+      '@inquirer/figures': 2.1.1
+      '@inquirer/type': 4.3.1(@types/node@22.20.4)
     optionalDependencies:
       '@types/node': 22.20.4
 
-  '@inquirer/confirm@6.3.5(@types/node@22.20.4)':
+  '@inquirer/confirm@6.4.1(@types/node@22.20.4)':
     dependencies:
-      '@inquirer/core': 12.0.6(@types/node@22.20.4)
-      '@inquirer/type': 4.2.1(@types/node@22.20.4)
+      '@inquirer/core': 12.1.1(@types/node@22.20.4)
+      '@inquirer/type': 4.3.1(@types/node@22.20.4)
     optionalDependencies:
       '@types/node': 22.20.4
 
-  '@inquirer/core@12.0.6(@types/node@22.20.4)':
+  '@inquirer/core@12.1.1(@types/node@22.20.4)':
     dependencies:
-      '@inquirer/ansi': 2.0.10
-      '@inquirer/figures': 2.0.10
-      '@inquirer/type': 4.2.1(@types/node@22.20.4)
+      '@inquirer/ansi': 2.1.1
+      '@inquirer/figures': 2.1.1
+      '@inquirer/type': 4.3.1(@types/node@22.20.4)
       cli-width: 4.1.0
+      fast-string-width: 3.0.2
       fast-wrap-ansi: 0.2.2
       mute-stream: 3.0.0
       signal-exit: 4.1.0
     optionalDependencies:
       '@types/node': 22.20.4
 
-  '@inquirer/editor@5.3.6(@types/node@22.20.4)':
+  '@inquirer/editor@5.5.0(@types/node@22.20.4)':
     dependencies:
-      '@inquirer/core': 12.0.6(@types/node@22.20.4)
-      '@inquirer/external-editor': 3.0.7(@types/node@22.20.4)
-      '@inquirer/type': 4.2.1(@types/node@22.20.4)
+      '@inquirer/core': 12.1.1(@types/node@22.20.4)
+      '@inquirer/external-editor': 3.1.1(@types/node@22.20.4)
+      '@inquirer/type': 4.3.1(@types/node@22.20.4)
     optionalDependencies:
       '@types/node': 22.20.4
 
-  '@inquirer/expand@5.1.8(@types/node@22.20.4)':
+  '@inquirer/expand@5.2.1(@types/node@22.20.4)':
     dependencies:
-      '@inquirer/core': 12.0.6(@types/node@22.20.4)
-      '@inquirer/type': 4.2.1(@types/node@22.20.4)
+      '@inquirer/core': 12.1.1(@types/node@22.20.4)
+      '@inquirer/type': 4.3.1(@types/node@22.20.4)
     optionalDependencies:
       '@types/node': 22.20.4
 
-  '@inquirer/external-editor@3.0.7(@types/node@22.20.4)':
+  '@inquirer/external-editor@3.1.1(@types/node@22.20.4)':
     dependencies:
       chardet: 2.2.0
       iconv-lite: 0.7.3
     optionalDependencies:
       '@types/node': 22.20.4
 
-  '@inquirer/figures@2.0.10': {}
+  '@inquirer/figures@2.1.1': {}
 
-  '@inquirer/input@5.1.9(@types/node@22.20.4)':
+  '@inquirer/input@5.2.1(@types/node@22.20.4)':
     dependencies:
-      '@inquirer/core': 12.0.6(@types/node@22.20.4)
-      '@inquirer/type': 4.2.1(@types/node@22.20.4)
+      '@inquirer/core': 12.1.1(@types/node@22.20.4)
+      '@inquirer/type': 4.3.1(@types/node@22.20.4)
     optionalDependencies:
       '@types/node': 22.20.4
 
-  '@inquirer/number@4.2.6(@types/node@22.20.4)':
+  '@inquirer/number@4.3.1(@types/node@22.20.4)':
     dependencies:
-      '@inquirer/core': 12.0.6(@types/node@22.20.4)
-      '@inquirer/type': 4.2.1(@types/node@22.20.4)
+      '@inquirer/core': 12.1.1(@types/node@22.20.4)
+      '@inquirer/type': 4.3.1(@types/node@22.20.4)
     optionalDependencies:
       '@types/node': 22.20.4
 
-  '@inquirer/password@5.2.5(@types/node@22.20.4)':
+  '@inquirer/password@5.3.1(@types/node@22.20.4)':
     dependencies:
-      '@inquirer/ansi': 2.0.10
-      '@inquirer/core': 12.0.6(@types/node@22.20.4)
-      '@inquirer/type': 4.2.1(@types/node@22.20.4)
+      '@inquirer/ansi': 2.1.1
+      '@inquirer/core': 12.1.1(@types/node@22.20.4)
+      '@inquirer/type': 4.3.1(@types/node@22.20.4)
     optionalDependencies:
       '@types/node': 22.20.4
 
-  '@inquirer/prompts@8.7.5(@types/node@22.20.4)':
+  '@inquirer/prompts@8.8.1(@types/node@22.20.4)':
     dependencies:
-      '@inquirer/checkbox': 5.2.8(@types/node@22.20.4)
-      '@inquirer/confirm': 6.3.5(@types/node@22.20.4)
-      '@inquirer/editor': 5.3.6(@types/node@22.20.4)
-      '@inquirer/expand': 5.1.8(@types/node@22.20.4)
-      '@inquirer/input': 5.1.9(@types/node@22.20.4)
-      '@inquirer/number': 4.2.6(@types/node@22.20.4)
-      '@inquirer/password': 5.2.5(@types/node@22.20.4)
-      '@inquirer/rawlist': 5.3.8(@types/node@22.20.4)
-      '@inquirer/search': 4.3.6(@types/node@22.20.4)
-      '@inquirer/select': 5.2.8(@types/node@22.20.4)
+      '@inquirer/checkbox': 5.3.1(@types/node@22.20.4)
+      '@inquirer/confirm': 6.4.1(@types/node@22.20.4)
+      '@inquirer/editor': 5.5.0(@types/node@22.20.4)
+      '@inquirer/expand': 5.2.1(@types/node@22.20.4)
+      '@inquirer/input': 5.2.1(@types/node@22.20.4)
+      '@inquirer/number': 4.3.1(@types/node@22.20.4)
+      '@inquirer/password': 5.3.1(@types/node@22.20.4)
+      '@inquirer/rawlist': 5.4.1(@types/node@22.20.4)
+      '@inquirer/search': 4.4.1(@types/node@22.20.4)
+      '@inquirer/select': 5.3.1(@types/node@22.20.4)
     optionalDependencies:
       '@types/node': 22.20.4
 
-  '@inquirer/rawlist@5.3.8(@types/node@22.20.4)':
+  '@inquirer/rawlist@5.4.1(@types/node@22.20.4)':
     dependencies:
-      '@inquirer/core': 12.0.6(@types/node@22.20.4)
-      '@inquirer/type': 4.2.1(@types/node@22.20.4)
+      '@inquirer/core': 12.1.1(@types/node@22.20.4)
+      '@inquirer/type': 4.3.1(@types/node@22.20.4)
     optionalDependencies:
       '@types/node': 22.20.4
 
-  '@inquirer/search@4.3.6(@types/node@22.20.4)':
+  '@inquirer/search@4.4.1(@types/node@22.20.4)':
     dependencies:
-      '@inquirer/core': 12.0.6(@types/node@22.20.4)
-      '@inquirer/figures': 2.0.10
-      '@inquirer/type': 4.2.1(@types/node@22.20.4)
+      '@inquirer/core': 12.1.1(@types/node@22.20.4)
+      '@inquirer/figures': 2.1.1
+      '@inquirer/type': 4.3.1(@types/node@22.20.4)
     optionalDependencies:
       '@types/node': 22.20.4
 
-  '@inquirer/select@5.2.8(@types/node@22.20.4)':
+  '@inquirer/select@5.3.1(@types/node@22.20.4)':
     dependencies:
-      '@inquirer/ansi': 2.0.10
-      '@inquirer/core': 12.0.6(@types/node@22.20.4)
-      '@inquirer/figures': 2.0.10
-      '@inquirer/type': 4.2.1(@types/node@22.20.4)
+      '@inquirer/ansi': 2.1.1
+      '@inquirer/core': 12.1.1(@types/node@22.20.4)
+      '@inquirer/figures': 2.1.1
+      '@inquirer/type': 4.3.1(@types/node@22.20.4)
     optionalDependencies:
       '@types/node': 22.20.4
 
-  '@inquirer/type@4.2.1(@types/node@22.20.4)':
+  '@inquirer/type@4.3.1(@types/node@22.20.4)':
     optionalDependencies:
       '@types/node': 22.20.4
 
@@ -1725,27 +1721,27 @@ snapshots:
       tailwindcss: 4.3.3
       vite: 7.3.7(@types/node@22.20.4)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.15)(yaml@2.9.1)
 
-  '@takazudo/zdtp@0.9.5(@takazudo/zfb@7.2.0)':
+  '@takazudo/zdtp@0.10.1(@takazudo/zfb@8.1.0)':
     dependencies:
       '@tailwindcss/browser': 4.3.2
       culori: 4.0.2
       tailwind-merge: 3.6.0
     optionalDependencies:
-      '@takazudo/zfb': 7.2.0
+      '@takazudo/zfb': 8.1.0
 
-  '@takazudo/zfb-darwin-arm64@7.2.0':
+  '@takazudo/zfb-darwin-arm64@8.1.0':
     optional: true
 
-  '@takazudo/zfb-darwin-x64@7.2.0':
+  '@takazudo/zfb-darwin-x64@8.1.0':
     optional: true
 
-  '@takazudo/zfb-linux-arm64-gnu@7.2.0':
+  '@takazudo/zfb-linux-arm64-gnu@8.1.0':
     optional: true
 
-  '@takazudo/zfb-linux-x64-gnu@7.2.0':
+  '@takazudo/zfb-linux-x64-gnu@8.1.0':
     optional: true
 
-  '@takazudo/zfb-md-wasm@6.0.1':
+  '@takazudo/zfb-md-wasm@8.1.0':
     dependencies:
       '@types/mdast': 4.0.4
       mdast-util-directive: 3.1.0
@@ -1753,31 +1749,31 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@takazudo/zfb-runtime@7.2.0(@takazudo/zfb@7.2.0)':
+  '@takazudo/zfb-runtime@8.1.0(@takazudo/zfb@8.1.0)':
     dependencies:
-      '@takazudo/zfb': 7.2.0
+      '@takazudo/zfb': 8.1.0
       hono: 4.13.8
 
-  '@takazudo/zfb-slugify@7.2.0': {}
+  '@takazudo/zfb-slugify@8.1.0': {}
 
-  '@takazudo/zfb-win32-x64-msvc@7.2.0':
+  '@takazudo/zfb-win32-x64-msvc@8.1.0':
     optional: true
 
-  '@takazudo/zfb@7.2.0':
+  '@takazudo/zfb@8.1.0':
     dependencies:
-      '@takazudo/zfb-slugify': 7.2.0
+      '@takazudo/zfb-slugify': 8.1.0
     optionalDependencies:
-      '@takazudo/zfb-darwin-arm64': 7.2.0
-      '@takazudo/zfb-darwin-x64': 7.2.0
-      '@takazudo/zfb-linux-arm64-gnu': 7.2.0
-      '@takazudo/zfb-linux-x64-gnu': 7.2.0
-      '@takazudo/zfb-win32-x64-msvc': 7.2.0
+      '@takazudo/zfb-darwin-arm64': 8.1.0
+      '@takazudo/zfb-darwin-x64': 8.1.0
+      '@takazudo/zfb-linux-arm64-gnu': 8.1.0
+      '@takazudo/zfb-linux-x64-gnu': 8.1.0
+      '@takazudo/zfb-win32-x64-msvc': 8.1.0
 
-  '@takazudo/zudo-doc@10.0.3(@takazudo/zdtp@0.9.5(@takazudo/zfb@7.2.0))(@takazudo/zfb-md-wasm@6.0.1)(@takazudo/zfb-runtime@7.2.0(@takazudo/zfb@7.2.0))(@takazudo/zfb@7.2.0)(@types/node@22.20.4)(diff@8.0.4)(zod@4.6.5)':
+  '@takazudo/zudo-doc@15.0.1(@takazudo/zdtp@0.10.1(@takazudo/zfb@8.1.0))(@takazudo/zfb-md-wasm@8.1.0)(@takazudo/zfb-runtime@8.1.0(@takazudo/zfb@8.1.0))(@takazudo/zfb@8.1.0)(@types/node@22.20.4)(diff@8.0.4)(zod@4.6.5)':
     dependencies:
-      '@inquirer/prompts': 8.7.5(@types/node@22.20.4)
-      '@takazudo/zfb': 7.2.0
-      '@takazudo/zfb-runtime': 7.2.0(@takazudo/zfb@7.2.0)
+      '@inquirer/prompts': 8.8.1(@types/node@22.20.4)
+      '@takazudo/zfb': 8.1.0
+      '@takazudo/zfb-runtime': 8.1.0(@takazudo/zfb@8.1.0)
       esbuild: 0.28.2
       fs-extra: 11.4.1
       minimist: 1.2.8
@@ -1789,25 +1785,25 @@ snapshots:
       yaml: 2.9.1
       zod: 4.6.5
     optionalDependencies:
-      '@takazudo/zdtp': 0.9.5(@takazudo/zfb@7.2.0)
-      '@takazudo/zfb-md-wasm': 6.0.1
+      '@takazudo/zdtp': 0.10.1(@takazudo/zfb@8.1.0)
+      '@takazudo/zfb-md-wasm': 8.1.0
       diff: 8.0.4
     transitivePeerDependencies:
       - '@types/node'
 
-  '@takazudo/zudo-sg@0.9.3(@takazudo/zdtp@0.9.5(@takazudo/zfb@7.2.0))(@takazudo/zfb@7.2.0)(@takazudo/zudo-doc@10.0.3(@takazudo/zdtp@0.9.5(@takazudo/zfb@7.2.0))(@takazudo/zfb-md-wasm@6.0.1)(@takazudo/zfb-runtime@7.2.0(@takazudo/zfb@7.2.0))(@takazudo/zfb@7.2.0)(@types/node@22.20.4)(diff@8.0.4)(zod@4.6.5))':
+  '@takazudo/zudo-sg@0.13.1(@takazudo/zdtp@0.10.1(@takazudo/zfb@8.1.0))(@takazudo/zfb@8.1.0)(@takazudo/zudo-doc@15.0.1(@takazudo/zdtp@0.10.1(@takazudo/zfb@8.1.0))(@takazudo/zfb-md-wasm@8.1.0)(@takazudo/zfb-runtime@8.1.0(@takazudo/zfb@8.1.0))(@takazudo/zfb@8.1.0)(@types/node@22.20.4)(diff@8.0.4)(zod@4.6.5))':
     dependencies:
-      '@codemirror/commands': 6.11.1
+      '@codemirror/commands': 6.11.2
       '@codemirror/lang-css': 6.3.1
       '@codemirror/lang-javascript': 6.2.5
       '@codemirror/language': 6.13.1
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.43.15
       '@lezer/highlight': 1.2.5
-      '@takazudo/zdtp': 0.9.5(@takazudo/zfb@7.2.0)
-      '@takazudo/zfb': 7.2.0
-      '@takazudo/zudo-doc': 10.0.3(@takazudo/zdtp@0.9.5(@takazudo/zfb@7.2.0))(@takazudo/zfb-md-wasm@6.0.1)(@takazudo/zfb-runtime@7.2.0(@takazudo/zfb@7.2.0))(@takazudo/zfb@7.2.0)(@types/node@22.20.4)(diff@8.0.4)(zod@4.6.5)
-      postcss: 8.5.32
+      '@takazudo/zdtp': 0.10.1(@takazudo/zfb@8.1.0)
+      '@takazudo/zfb': 8.1.0
+      '@takazudo/zudo-doc': 15.0.1(@takazudo/zdtp@0.10.1(@takazudo/zfb@8.1.0))(@takazudo/zfb-md-wasm@8.1.0)(@takazudo/zfb-runtime@8.1.0(@takazudo/zfb@8.1.0))(@takazudo/zfb@8.1.0)(@types/node@22.20.4)(diff@8.0.4)(zod@4.6.5)
+      postcss: 8.5.34
 
   '@types/debug@4.1.13':
     dependencies:
@@ -2295,11 +2291,11 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.2.2
 
-  postcss@8.5.32:
+  postcss@8.5.34:
     dependencies:
       nanoid: 3.3.20
       picocolors: 1.1.1
-      source-map-js: 1.2.2
+      source-map-js: 1.2.4
 
   rollup@4.64.5:
     dependencies:
@@ -2340,6 +2336,8 @@ snapshots:
   smol-toml@1.9.1: {}
 
   source-map-js@1.2.2: {}
+
+  source-map-js@1.2.4: {}
 
   stringify-entities@4.0.4:
     dependencies:

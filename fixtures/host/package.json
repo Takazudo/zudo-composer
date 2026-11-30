@@ -8,7 +8,7 @@
     "dev": "zudo-composer dev"
   },
   "devDependencies": {
-    "@takazudo/zfb": "7.2.0",
+    "@takazudo/zfb": "8.1.0",
     "@zudo-composer/component-contract": "workspace:*",
     "@zudo-composer/ui": "workspace:*",
     "zudo-composer": "workspace:*"

@@ -4,7 +4,7 @@
 // `settings.chromeBindingsModule` points the zudo-doc routes plugin at this
 // module; it re-exports `chromeBindings` into
 // `virtual:zudo-doc-chrome-bindings`, which the injected chrome shim spreads
-// into `createChrome(routeCtx, { ...chromeBindings })`. Every slot we omit
+// into `createChromeLoader(payload, { ...chromeBindings })`. Every slot we omit
 // keeps its package default.
 //
 // We override only BodyEndIslands: the package default excludes the host
@@ -15,9 +15,9 @@
 // package-default BodyEndIslands — i.e. the header trigger's panel would not
 // mount on the pages that need it.
 
-import type { ChromeHostBindings } from "@takazudo/zudo-doc/factory-context";
+import { defineChromeBindings } from "@takazudo/zudo-doc/chrome-bindings";
 import { BodyEndIslands } from "./_body-end-islands";
 
-export const chromeBindings: ChromeHostBindings = {
+export const chromeBindings = defineChromeBindings({
   BodyEndIslands,
-};
+});
