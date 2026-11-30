@@ -194,9 +194,9 @@ describe("the host zudo-react peer", () => {
         symlink(join(APP_ROOT, "node_modules"), join(toolRoot, "node_modules"), "dir"),
         symlink(hostZfb, join(packRoot, "node_modules/@takazudo/zfb"), "dir"),
         symlink(packRoot, join(hostRoot, "node_modules/peer-fixture-pack"), "dir"),
-        writeFile(join(hostRoot, "package.json"), JSON.stringify({ name: "peer-fixture-host", type: "module", dependencies: { "@takazudo/zfb": "7.2.0" } })),
+        writeFile(join(hostRoot, "package.json"), JSON.stringify({ name: "peer-fixture-host", type: "module", dependencies: { "@takazudo/zfb": "8.1.0" } })),
         writeFile(join(toolRoot, "package.json"), JSON.stringify({ name: "peer-fixture-tool", type: "module" })),
-        writeFile(join(packRoot, "package.json"), JSON.stringify({ name: "peer-fixture-pack", type: "module", exports: { "./composer-pack": "./pack.js" }, peerDependencies: { "@takazudo/zfb": "7.2.0" } })),
+        writeFile(join(packRoot, "package.json"), JSON.stringify({ name: "peer-fixture-pack", type: "module", exports: { "./composer-pack": "./pack.js" }, peerDependencies: { "@takazudo/zfb": "8.1.0" } })),
         writeFile(join(hostRoot, "zudo-composer.config.ts"), 'export default { pack: "peer-fixture-pack/composer-pack" };\n'),
         cp(join(APP_ROOT, "fixtures/self-host/components/components.tsx"), join(packRoot, "components.tsx")),
         writeFile(packEntry, `
