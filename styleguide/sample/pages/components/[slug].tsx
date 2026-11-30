@@ -1,4 +1,5 @@
 import { Island } from "@takazudo/zfb";
+import type { PageContext } from "@takazudo/zfb/content";
 import { StyleguideLayout } from "@takazudo/zudo-sg/chrome";
 import { CodePanel } from "@takazudo/zudo-sg/code-panel";
 import SampleWorkbench from "../lib/_sample-workbench";
@@ -11,10 +12,14 @@ export function paths() {
     .getAllSlugs()
     .map((slug) => ({ params: { slug }, props: { slug } }));
 }
-export default function SampleDetail({ slug }: { slug: string }) {
+export default async function SampleDetail(
+  { slug }: { slug: string },
+  { content }: PageContext,
+) {
   const entry = catalog.getStoryBySlug(slug);
   if (!entry) throw Error(`Unknown component: ${slug}`);
   const previewUrl = externalPreview.url;
+  const chromeProps = await sampleChrome(content, entry.title, slug);
   const panel = (
     <aside id="sg-code-panel" class="sg-code-panel" aria-label="Code panel">
       <div
@@ -37,7 +42,7 @@ export default function SampleDetail({ slug }: { slug: string }) {
   );
   return (
     <StyleguideLayout
-      {...sampleChrome(entry.title, slug)}
+      {...chromeProps}
       activeSlug={slug}
       contentWide
       codePanel={panel}

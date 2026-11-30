@@ -1,9 +1,8 @@
+import type { ContentView } from "@takazudo/zfb/content";
 import { routeContext } from "virtual:zudo-doc-route-context";
-import {
-  createRouteContext,
-  type RouteContextPayload,
-} from "@takazudo/zudo-doc/route-context";
-import { createChrome } from "@takazudo/zudo-doc/chrome";
+import type { RouteContextPayload } from "@takazudo/zudo-doc/route-context";
+import { createChromeLoader } from "@takazudo/zudo-doc/chrome";
+import { resolveThemePackSsrSlug } from "@takazudo/zudo-doc/theme";
 import {
   buildNavNodes,
   createCatalog,
@@ -11,35 +10,39 @@ import {
 } from "@takazudo/zudo-sg/registry";
 import { storyDescriptors } from "../../src/styleguide/descriptors";
 import { chromeBindings } from "./_chrome-bindings";
-const context = createRouteContext(
-  routeContext as unknown as RouteContextPayload,
-);
+const payload = routeContext as unknown as RouteContextPayload;
+// Route context and chrome for one content revision of the request's view.
+const loadPage = createChromeLoader(payload, chromeBindings);
 export const catalog = createCatalog(
   catalogEntriesFromDescriptors(storyDescriptors),
   { categoryOrder: ["Chrome", "Layout", "Content", "Articles", "Comments"] },
 );
-const navNodes = buildNavNodes(catalog, { withBase: context.withBase });
-const chrome = createChrome(context, chromeBindings);
-export function blogChrome(title: string, slug: string) {
+export async function blogChrome(content: ContentView, title: string, slug: string) {
+  const { routeCtx, chrome } = await loadPage(content);
+  const navNodes = buildNavNodes(catalog, { withBase: routeCtx.withBase });
   const {
     HeadWithDefaults,
     HeaderWithDefaults,
     FooterWithDefaults,
     BodyEndIslands,
   } = chrome;
-  const lang = context.defaultLocale;
+  const lang = routeCtx.defaultLocale;
   return {
     title: chrome.composeMetaTitle(title),
     lang,
     navNodes,
-    sidebarToggle: Boolean(context.settings.sidebarToggle),
-    enableClientRouter: Boolean(context.settings.dynamicPageTransition),
-    noindex: Boolean(context.settings.noindex),
+    sidebarToggle: Boolean(routeCtx.settings.sidebarToggle),
+    enableClientRouter: Boolean(routeCtx.settings.dynamicPageTransition),
+    noindex: Boolean(routeCtx.settings.noindex),
+    dataThemePack: resolveThemePackSsrSlug(
+      routeCtx.themePackRegistry ?? null,
+      routeCtx.settings,
+    ),
     head: <HeadWithDefaults title={title} />,
     header: (
       <HeaderWithDefaults
         lang={lang}
-        currentPath={context.withBase(`/components/${slug}`)}
+        currentPath={routeCtx.withBase(`/components/${slug}`)}
         sidebarNodes={navNodes}
         currentSlug={slug}
       />
