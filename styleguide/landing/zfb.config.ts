@@ -8,7 +8,7 @@ const preset = zudoDoc({
   base: "/",
   port: 4399,
   mermaid: false,
-  // zudo-doc 10 renders Graphite for an omitted or "default" themePack; keep Classic.
+  // zudo-doc 10+ renders Graphite for an omitted or "default" themePack; keep Classic.
   themePack: "classic",
   strictContentBridge: true,
   // Bundling follows `bundleZdtp ?? designTokenPanel`; this host never

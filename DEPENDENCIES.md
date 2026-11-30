@@ -348,7 +348,8 @@ supersedes the Preact KEEP rows above.
 ## ZFB 8.1 / zudo-doc 15 / zudo-sg 0.13 adoption
 
 The resolver census (Takazudo/codex-settings `5aba078`, `resolve-bumps.mjs`,
-read-only) found 59 manifests: 19 active and 40 immutable historical captures
+read-only) found 59 manifests: 19 active (18 with `@takazudo/*` rows;
+`packages/component-contract` has none) and 40 immutable historical captures
 under `verification/hosted-content/<id>/`. Only the 46 active rows across 18
 manifests were applied; the 200 historical rows and their lockfiles are
 unchanged. Every row moved on its existing stable channel and operator:
