@@ -5,7 +5,7 @@ export default defineConfig(
   zudoDoc({
     themePack: "drift",
     siteName: "zudo-composer",
-    siteDescription: "An installable Preact authoring tool for building content-driven sites.",
+    siteDescription: "An installable zudo-react authoring tool for building content-driven sites.",
     siteUrl: "https://zudo-composer.zudolab.dev",
     base: "/",
     githubUrl: "https://github.com/Takazudo/zudo-composer",

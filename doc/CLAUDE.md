@@ -2,9 +2,9 @@
 
 The `doc/` directory is the English developer documentation site for
 `zudo-composer`, built with [zudo-doc](https://github.com/zudolab/zudo-doc)
-10.0.3 on the aligned zfb 6.0.1 family, using zudo-react and Wind. The Drift theme, layout, chrome, routes, and interactive islands
+15.0.1 on the aligned zfb 8.1.0 family, using zudo-react and Wind. The Drift theme, layout, chrome, routes, and interactive islands
 come from the package; this workspace owns the config and MDX content.
-zudo-doc 10 requires Node 24 or later, so `doc/package.json` declares
+zudo-doc 15 requires Node 24 or later, so `doc/package.json` declares
 `engines.node: ">=24"`; CI builds the site on Node 24.
 
 ## Structure
@@ -43,8 +43,11 @@ host-install proof; those checks must stay behind the no-deploy audit.
 
 The package base tsconfig owns the zudo-react JSX settings. Keep project aliases,
 but do not restore React-to-Preact aliases or override the base declaration files.
-The docs route retains public route-context/chrome factories and binds
-`DocHistoryBoundary` from `@takazudo/zudo-doc/doc-history-area` so the server
+The docs route follows the published ZFB 8 content-view pattern: a module-scope
+`createChromeLoader(payload, bindings)` builds route context and chrome for each
+content revision of the request's `ctx.content`, `paths()` and the page are
+async, and `getStaticProps` delegates to `getDocPageStaticProps`. Its bindings
+bind `DocHistoryBoundary` from `@takazudo/zudo-doc/doc-history-area` so the server
 boundary owns history hydration and keeps fallback markup out of Island props.
 
 `zudoDoc()` registers the public Wind manifest automatically. The CSS entry uses
