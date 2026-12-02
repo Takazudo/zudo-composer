@@ -1,5 +1,6 @@
 import { getScope, signal, type Ref } from "@takazudo/zfb/zudo-react";
 import { read, type MaybeSignal } from "../reactive";
+import { isComposingKey } from "../ui/inline-rename";
 import { cx } from "../ui/class-names";
 
 export interface RecordTitleProps {
@@ -17,8 +18,8 @@ export interface RecordTitleProps {
  * The editor toolbar's inline-editable record name: commit on Enter or blur,
  * cancel on Escape, and a blank entry reverts rather than renaming to nothing.
  *
- * Escape and Enter both blur synchronously; the draft is a signal, so the
- * trailing blur reads the reverted or committed text, never a stale copy.
+ * modelValue copies the live DOM value on blur. Reflect cancellation and
+ * whitespace normalization before triggering that synchronous event.
  * `lastCommitted` makes that trailing blur idempotent, so a parent that renames
  * asynchronously (or rejects the rename outright) is never told twice.
  */
@@ -39,24 +40,32 @@ export function RecordTitle({ value, onCommit, label, placeholder, disabled, cla
     draft.value = external;
   });
 
+  let keyHandled = false;
+  function settleDraft(name: string) {
+    draft.value = name;
+    if (inputRef.current && inputRef.current.value !== name) inputRef.current.value = name;
+  }
+
   function commit() {
     const next = draft.value.trim();
     if (!next) {
-      draft.value = read(value);
+      settleDraft(read(value));
       return;
     }
-    draft.value = next;
+    settleDraft(next);
     if (next === lastCommitted) return;
     lastCommitted = next;
     onCommit(next);
   }
 
   function handleKeyDown(event: KeyboardEvent) {
-    if (event.key === "Enter") commit();
-    else if (event.key === "Escape") draft.value = read(value);
-    else return;
+    if (isComposingKey(event) || (event.key !== "Escape" && event.key !== "Enter")) return;
     event.preventDefault();
+    if (event.key === "Escape") settleDraft(read(value));
+    else commit();
+    keyHandled = true;
     inputRef.current?.blur();
+    keyHandled = false;
   }
 
   return (
@@ -70,7 +79,7 @@ export function RecordTitle({ value, onCommit, label, placeholder, disabled, cla
         placeholder={placeholder}
         disabled={disabled}
         on:keydown={handleKeyDown}
-        on:blur={commit}
+        on:blur={() => { if (!keyHandled) commit(); }}
       />
     </div>
   );
