@@ -58,19 +58,59 @@ describe("RecordTitle", () => {
     expect(onCommit).toHaveBeenCalledOnce();
   });
 
-  it("cancels on Escape, and the blur it causes does not resurrect the edit", async () => {
+  it("restores the focused title on Escape and can commit the next edit", async () => {
     const onCommit = vi.fn();
     render(<RecordTitle value="Product overview" onCommit={onCommit} label="Composition name" />);
 
     const input = field();
+    input.focus();
     await type(input, "Pricing");
     fireEvent.keyDown(input, { key: "Escape" });
     await settle();
-    fireEvent.blur(input);
+
+    expect(input).not.toHaveFocus();
+    expect(input).toHaveValue("Product overview");
+    expect(onCommit).not.toHaveBeenCalled();
+
+    input.focus();
+    await type(input, "New title");
+    input.blur();
+    await settle();
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith("New title");
+  });
+
+  it.each([
+    ["Abandoned rename", "Escape"],
+    ["   ", "Enter"],
+  ])("does not undo a pending rename when discarding %j with %s", async (next, key) => {
+    const onCommit = vi.fn();
+    render(<RecordTitle value="Product overview" onCommit={onCommit} label="Composition name" />);
+    const input = field();
+    input.focus();
+    await type(input, "Pending rename");
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    input.focus();
+    await type(input, next);
+    fireEvent.keyDown(input, { key });
     await settle();
 
+    expect(input).toHaveValue("Product overview");
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith("Pending rename");
+  });
+
+  it.each(["Enter", "Escape"])("lets the IME handle %s during composition", async (key) => {
+    const onCommit = vi.fn();
+    render(<RecordTitle value="Product overview" onCommit={onCommit} label="Composition name" />);
+    const input = field();
+    input.focus();
+    await type(input, "編集中");
+    fireEvent.keyDown(input, { key, isComposing: true });
+    await settle();
+
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue("編集中");
     expect(onCommit).not.toHaveBeenCalled();
-    expect(field()).toHaveValue("Product overview");
   });
 
   it("trims the committed name", async () => {
@@ -78,6 +118,7 @@ describe("RecordTitle", () => {
     render(<RecordTitle value="Product overview" onCommit={onCommit} label="Composition name" />);
 
     const input = field();
+    input.focus();
     await type(input, "  Pricing  ");
     fireEvent.keyDown(input, { key: "Enter" });
     await settle();
@@ -91,6 +132,7 @@ describe("RecordTitle", () => {
     render(<RecordTitle value="Product overview" onCommit={onCommit} label="Composition name" />);
 
     const input = field();
+    input.focus();
     await type(input, "   ");
     fireEvent.keyDown(input, { key: "Enter" });
     await settle();

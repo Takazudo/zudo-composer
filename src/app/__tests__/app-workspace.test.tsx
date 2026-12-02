@@ -229,10 +229,11 @@ describe("application workspace lifetime", () => {
     } finally { reset(); }
   });
   it("keeps opening (no failure screen) while coordination is busy, then opens once it settles", async () => {
-    const integration = workspace();
+    const integration = { ...workspace(), contentCatalog: harness().content };
+    let opened = false;
     const busy = { status: "error", error: Object.assign(new Error("Workspace could not be opened."), { cause: Object.assign(new Error("settling"), { code: "authoring-busy" }) }) };
-    integration.initialization.initialize.mockResolvedValue(busy as never);
-    integration.initialization.retry.mockResolvedValueOnce(busy as never).mockResolvedValue({ status: "ready" } as never);
+    integration.initialization.initialize.mockImplementation(async () => opened ? { status: "ready" } : busy);
+    integration.initialization.retry.mockResolvedValueOnce(busy as never).mockImplementation(async () => { opened = true; return { status: "ready" }; });
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       render(<App integration={integration as unknown as ProductionProviderIntegration} />);
@@ -242,6 +243,8 @@ describe("application workspace lifetime", () => {
       await vi.advanceTimersByTimeAsync(1100); await settle();
       await screen.findByRole("heading", { name: "Workspace one" });
       expect(integration.initialization.retry).toHaveBeenCalledTimes(2);
+      expect(await screen.findByRole("link", { name: "Articles" })).toBeInTheDocument();
+      expect(screen.queryByText(busy.error.message)).toBeNull();
     } finally { vi.useRealTimers(); }
   });
   it("clears the page-loading overlay when a navigation or browser traversal fails", async () => {

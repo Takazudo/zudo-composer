@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "a40cd0d9248977c1bb8a5d4843837c5848d345be",
-  "payloadSha256": "423a73956df0078b446ba6e4fbfdac8f1733eb9577da9b568c9cc21975492901",
-  "rawPackageJsonSha256": "b89fd19564a120ee551cbe7c3348cb5ce091d1e6e884ca1a426ec3bc0aa1438d",
+  "packageOutputSha": "85e6212c72d97d9ed9b8cb1845b37250ff4676e8",
+  "payloadSha256": "af25bc6927d85386ce786a96a89155c1303f1e255a26da19c95504e14ca95918",
+  "rawPackageJsonSha256": "aa2d34594fc4b80a4b612864df49408a09132c23f9d3e357a920348534f1b238",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -1320,9 +1320,9 @@
     },
     {
       "path": "src/App.tsx",
-      "bytes": 29108,
+      "bytes": 29131,
       "mode": 420,
-      "sha256": "c41cc3456442551996b6694da268d5bd601246d3dbc6642160d524831ecd5833"
+      "sha256": "fd007543505a17eca4b4cb3a0be343aba14d44323ddf735ca1b08c3666f88647"
     },
     {
       "path": "src/app/bulk-record-cache.ts",
@@ -1452,9 +1452,9 @@
     },
     {
       "path": "src/app/shell.tsx",
-      "bytes": 15363,
+      "bytes": 15765,
       "mode": 420,
-      "sha256": "2cd306139781bdbc471e28c59f5a219e6ec1d0c527b98cda6a2511b73c48c7b6"
+      "sha256": "148d26e812c23201855455225419a6b7609c7c95cb545c19b59d281bcbd77a2a"
     },
     {
       "path": "src/app/site-project-manifest.ts",
@@ -1746,9 +1746,9 @@
     },
     {
       "path": "src/components/editor-chrome/record-title.tsx",
-      "bytes": 2502,
+      "bytes": 2858,
       "mode": 420,
-      "sha256": "0d582aa32b01dffb13e26ac1818937ba458e0df30d260022a1c9d93e915f1788"
+      "sha256": "80412821a58e568e55966bf3e553b89962116046d9e549d3b0d29a7c35dd9a64"
     },
     {
       "path": "src/components/editor-chrome/resizer-contract.ts",

@@ -120,7 +120,11 @@ test("focused Mapping source and target drift remains visible and can be repaire
     },
     settle: "shell",
   });
-  await expect(page.getByRole("textbox", { name: "Mapping name" })).toHaveValue("Journal entry mapping");
+  const title = page.getByRole("textbox", { name: "Mapping name" });
+  await title.fill("Uncommitted Mapping title");
+  await title.press("Escape");
+  await expect(title).toHaveValue("Journal entry mapping");
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
 
   // A model with none of these fields: every binding breaks, and every binding
   // keeps the source id it was authored with rather than being dropped.
