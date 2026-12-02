@@ -96,7 +96,10 @@ lost response, reload or server restart. Success is displayed only from that
 receipt. **Guarded Undo** uses the existing journal and refuses to overwrite a
 later structural/browser/CLI edit. When the receipt reopens, Undo waits while
 the tab inspects its current page and renders the matching preview. An inspection
-or render error leaves the receipt available for guarded recovery. **Discard** applies only to pending plans;
+or render error leaves the receipt available for guarded recovery. If the preview
+cannot open, choose **Close preview for receipt recovery**, then **Guarded Undo**.
+Closing the read-only preview keeps the journal and leaves the other tabs in
+the normal save and freeze checks. **Discard** applies only to pending plans;
 it never undoes a committed operation.
 
 ## Browser coordination and recovery

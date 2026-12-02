@@ -28,6 +28,7 @@ export function NativePageRoute({ services }: RouteServicesProps) {
   const inspection = signal<NativeInspection | null>(null);
   const inspecting = signal(false);
   const renderPending = signal(false);
+  const receiptOnly = signal(false);
   const plan = signal<NativePlan | null>(null);
   const receipts = signal<NativeReceipts | null>(null);
   const proposed = signal(false);
@@ -75,7 +76,7 @@ export function NativePageRoute({ services }: RouteServicesProps) {
   watch(scope, () => [pageKey.value, storageKey.value] as const, ([selectedKey, key]) => {
     const pending = retained(key);
     save(pending);
-    batch(() => { plan.value = null; receipts.value = null; proposed.value = false; evidence.value = false; invalidated.value = false; });
+    batch(() => { receiptOnly.value = false; plan.value = null; receipts.value = null; proposed.value = false; evidence.value = false; invalidated.value = false; });
     refresh();
     if (!pending.planId) return;
     void Promise.all([nativeEditRequest<NativePlan>("review", { planId: pending.planId }), nativeEditRequest<NativeReceipts>("receipt", { planId: pending.planId })]).then(([value, receipt]) => {
@@ -90,7 +91,7 @@ export function NativePageRoute({ services }: RouteServicesProps) {
   };
   watch(scope, () => [tab.value] as const, ([value]) => { if (value === "edit") editPanel.current?.focus(); });
   const samePage = computed(() => !!plan.value && !!inspection.value && JSON.stringify(plan.value.identity) === JSON.stringify(inspection.value.identity));
-  const undoWaitingForPage = computed(() => inspecting.value || (samePage.value && renderPending.value));
+  const undoWaitingForPage = computed(() => !receiptOnly.value && (inspecting.value || (samePage.value && renderPending.value)));
   const snapshot = computed(() => {
     const current = inspection.value, draft = plan.value;
     if (!current) return null;
@@ -114,7 +115,7 @@ export function NativePageRoute({ services }: RouteServicesProps) {
       <a href={computed(() => inspection.value ? formatIntent({ route: "composer", providerId: inspection.value.identity.providerId, compositionId: inspection.value.identity.recordId }) : "/composer")}>Structure</a>
     </header>
     <div class="cms-native-tabs" role="tablist" aria-label="Page editing view"><button type="button" role="tab" aria-selected={computed(() => tab.value === "page")} on:click={() => { tab.value = "page"; }}>Page</button><button type="button" role="tab" aria-selected={computed(() => tab.value === "edit")} on:click={() => { tab.value = "edit"; editPanel.current?.focus(); }}>Edit</button></div>
-    <section class="cms-native-canvas" aria-label="Rendered page"><Show when={when(() => snapshot.value && inspection.value)} fallback={() => <p role="status">{computed(() => error.value ? "This page cannot be rendered for native editing." : "Opening page…")}</p>}>{() => <NativePageFrame provider={integration.componentProvider} snapshot={snapshot} review={review} selecting={computed(() => selecting.value && !plan.value)} identity={computed(() => inspection.value?.identity ?? null)} draftRevision={computed(() => inspection.value?.revision ?? "")}
+    <section class="cms-native-canvas" aria-label="Rendered page"><Show when={when(() => !receiptOnly.value && snapshot.value && inspection.value)} fallback={() => <p role="status">{computed(() => receiptOnly.value ? "Preview closed for receipt recovery." : error.value ? "This page cannot be rendered for native editing." : "Opening page…")}</p>}>{() => <NativePageFrame provider={integration.componentProvider} snapshot={snapshot} review={review} selecting={computed(() => selecting.value && !plan.value)} identity={computed(() => inspection.value?.identity ?? null)} draftRevision={computed(() => inspection.value?.revision ?? "")}
       onSelect={nodeId => {
         const current = inspection.value;
         if (!current) return;
@@ -161,7 +162,8 @@ export function NativePageRoute({ services }: RouteServicesProps) {
         return <section class="cms-native-review" aria-label="Durable receipt"><h2>{computed(() => receipts.value?.undone ? "Undo committed" : "Applied to draft")}</h2><p role="status">{computed(() => `Durable receipt: ${done.value?.operationId ?? ""}`)}</p><p>{computed(() => done.value?.committedAt ?? "")}</p>
           <Show when={when(() => !receipts.value?.undone && undoWaitingForPage.value)}>{() => <p role="status">Opening the current page before Undo.</p>}</Show>
           <button type="button" disabled={computed(() => busy.value || undoWaitingForPage.value || !!receipts.value?.undone)} on:click={() => void run(async () => { await nativeEditRequest("undo", { planId: current.id, approve: current.digest }, true); receipts.value = await nativeEditRequest<NativeReceipts>("receipt", { planId: current.id }); refresh(); })}>Guarded Undo</button>
-          <button type="button" disabled={busy} on:click={() => { save({ ...empty }); batch(() => { plan.value = null; receipts.value = null; }); refresh(); }}>New insertion</button>
+          <Show when={when(() => !receipts.value?.undone && !receiptOnly.value && (undoWaitingForPage.value || !!error.value))}>{() => <button type="button" disabled={busy} on:click={() => { receiptOnly.value = true; }}>Close preview for receipt recovery</button>}</Show>
+          <button type="button" disabled={busy} on:click={() => { save({ ...empty }); batch(() => { receiptOnly.value = false; plan.value = null; receipts.value = null; }); refresh(); }}>New insertion</button>
         </section>;
       }}</Rebuild>
       <button type="button" disabled={busy} on:click={refresh}>Inspect current page</button>
