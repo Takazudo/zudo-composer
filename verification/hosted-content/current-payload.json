@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "85e6212c72d97d9ed9b8cb1845b37250ff4676e8",
-  "payloadSha256": "af25bc6927d85386ce786a96a89155c1303f1e255a26da19c95504e14ca95918",
-  "rawPackageJsonSha256": "aa2d34594fc4b80a4b612864df49408a09132c23f9d3e357a920348534f1b238",
+  "packageOutputSha": "98035eca643df54ae671751c59c1b1911e231737",
+  "payloadSha256": "5edaf2fa91843e6cd21f48f57575a2341e6f4bb3840e1129de4f2643dd7bea93",
+  "rawPackageJsonSha256": "a4a65b45c836de52ca9ce33f374e4fc15a054c9c05fd89b5ecaf55d86854014d",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -1320,9 +1320,9 @@
     },
     {
       "path": "src/App.tsx",
-      "bytes": 29131,
+      "bytes": 29393,
       "mode": 420,
-      "sha256": "fd007543505a17eca4b4cb3a0be343aba14d44323ddf735ca1b08c3666f88647"
+      "sha256": "3e33e784d535898681e33b99931bf28ac24e44b5380f8427f64eef5100067f37"
     },
     {
       "path": "src/app/bulk-record-cache.ts",
