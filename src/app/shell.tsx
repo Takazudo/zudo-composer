@@ -96,6 +96,8 @@ export interface ShellProps {
    * Omit for a shell without a provider graph (rail links then stay native).
    */
   workspace?: MaybeSignal<WorkspaceServices | null>;
+  /** Start the navigation catalog and counts once the selected workspace has opened. */
+  workspaceReady?: MaybeSignal<boolean>;
   /** The store routes publish breadcrumb and save state into; the Shell renders it. */
   chrome?: ChromeStore;
 }
@@ -109,11 +111,11 @@ export interface ShellProps {
  * document — which is why the rail's Site entry opens its own tab and can never
  * be the current route.
  */
-export function Shell({ children, path, themeController, themeSnapshot, summary, hostedDemo = false, onBeforeNewTab, workspace, chrome }: ShellProps): Child {
+export function Shell({ children, path, themeController, themeSnapshot, summary, hostedDemo = false, onBeforeNewTab, workspace, workspaceReady = true, chrome }: ShellProps): Child {
   const scope = getScope();
   const workspaceValue = toSignal(workspace ?? null);
-  const integration = computed(() => workspaceValue.value?.integration);
-  const summaryValue = toSignal(summary);
+  const integration = computed(() => read(workspaceReady) ? workspaceValue.value?.integration : undefined);
+  const summaryValue = computed(() => read(workspaceReady) ? read(summary) : undefined);
   const store = chrome ?? createChromeStore();
   const railState = signal<RailState>(readRailState());
   const counts = signal<WorkspaceCounts | null>(null);
