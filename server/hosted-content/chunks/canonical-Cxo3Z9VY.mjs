@@ -1,4 +1,4 @@
-//#region src/content/model/types.ts
+// src/content/model/types.ts
 var CONTENT_FIELD_KINDS = [
 	"text",
 	"long-text",
@@ -16,8 +16,7 @@ var CONTENT_FIELD_KINDS = [
 	"list",
 	"asset-use"
 ];
-//#endregion
-//#region src/shared/id-factory.ts
+// src/shared/id-factory.ts
 /** Lower-cases a hint into an id-safe fragment (letters, digits, dashes). */
 function slugHint(hint) {
 	if (!hint) return "node";
@@ -37,8 +36,7 @@ function createUuidIdFactory() {
 		return hint ? `${slugHint(hint)}-${unique}` : unique;
 	};
 }
-//#endregion
-//#region src/content/library/helpers.ts
+// src/content/library/helpers.ts
 var defaultContentIdFactory = createUuidIdFactory();
 function createContentEntryRecord(modelId, values, options) {
 	const id = options.id ?? (options.idFactory ?? defaultContentIdFactory)("content-entry");
@@ -83,8 +81,7 @@ function diagnoseContentEntryCompleteness(model, entry) {
 	for (const field of model.document.fields) visit(field, entry.values[field.id], field, [field.id], field.required);
 	return diagnostics;
 }
-//#endregion
-//#region src/hosted-content/canonical.ts
+// src/hosted-content/canonical.ts
 /** JSON canonicalization used for identities. Rejects values JSON would silently lose. */
 function canonicalSerialize(value) {
 	const ancestors = /* @__PURE__ */ new Set();
@@ -106,5 +103,4 @@ function canonicalSerialize(value) {
 	}
 	return encode(value);
 }
-//#endregion
 export { CONTENT_FIELD_KINDS as i, createContentEntryRecord as n, diagnoseContentEntryCompleteness as r, canonicalSerialize as t };

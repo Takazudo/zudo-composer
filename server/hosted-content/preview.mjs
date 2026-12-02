@@ -1,5 +1,5 @@
-import { a as hostedReadyMessage, d as matchesHostedPreviewBinding, f as readHostedPreviewRequest, l as hostedRenderedMessage, p as readHostedPreviewResponse, s as hostedRenderMessage, t as hostedDocumentErrorMessage } from "./chunks/preview-D3orPTyN.mjs";
-//#region src/hosted-content/preview-browser.ts
+import { a as hostedReadyMessage, d as matchesHostedPreviewBinding, f as readHostedPreviewRequest, l as hostedRenderedMessage, p as readHostedPreviewResponse, s as hostedRenderMessage, t as hostedDocumentErrorMessage } from "./chunks/preview-D84RIKFk.mjs";
+// src/hosted-content/preview-browser.ts
 /** Preview URL is host configuration. Editable content never selects it. */
 function buildHostedPreviewLocation(previewUrl, documentOrigin) {
 	const parent = new URL(documentOrigin);
@@ -329,5 +329,4 @@ function createHostedPreviewFullscreen(options) {
 		}
 	};
 }
-//#endregion
 export { HostedPreviewError, buildHostedPreviewLocation, createHostedPreviewController, createHostedPreviewFullscreen, createHostedPreviewHost };

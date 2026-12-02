@@ -1,10 +1,10 @@
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import { Annotation, Compartment, EditorSelection, EditorState, Transaction } from "@codemirror/state";
 import { insertNewlineContinueMarkup, markdown, markdownKeymap } from "@codemirror/lang-markdown";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { Annotation, Compartment, EditorSelection, EditorState, Transaction } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
-//#region src/features/content/markdown-source.ts
+// src/features/content/markdown-source.ts
 var externalValue = Annotation.define();
 var semanticHighlightStyle = HighlightStyle.define([
 	{
@@ -127,5 +127,4 @@ function createMarkdownEditor(options) {
 		destroy: () => view.destroy()
 	};
 }
-//#endregion
 export { createMarkdownEditor };

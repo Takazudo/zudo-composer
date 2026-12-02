@@ -10,7 +10,7 @@ export const ZUDO_REACT_EXTERNAL_ENTRIES = Object.freeze([
 
 /**
  * Text only the runtime's own scheduler, reactive core and scope modules
- * contain (zfb 8.1.0, byte-identical to 7.2.0, `dist/zudo-react/{scheduler,reactive,scope}.js`). A chunk
+ * contain (zfb 8.1.2, byte-identical to 7.2.0, `dist/zudo-react/{scheduler,reactive,scope}.js`). A chunk
  * holding any of it inlined a private runtime copy, whose signals bind without
  * a diagnostic and never update.
  */

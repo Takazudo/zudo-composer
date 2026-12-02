@@ -8,7 +8,7 @@ import { ContractValidationError, RESERVED_PERSISTED_KEYS, componentPackManifest
 import { AsyncLocalStorage } from "node:async_hooks";
 import { parser } from "@lezer/markdown";
 import { fileURLToPath, pathToFileURL } from "node:url";
-//#region src/assets/library/types.ts
+// src/assets/library/types.ts
 var ASSET_PROVIDERS = { files: {
 	id: "asset-files",
 	label: "Project files"
@@ -36,8 +36,7 @@ var ASSET_VERSIONED_CAPABILITIES = Object.freeze({
 	snapshot: true,
 	permanentDelete: false
 });
-//#endregion
-//#region src/shared/json.ts
+// src/shared/json.ts
 /**
 * Recursively decides whether a value is JSON-safe: only strings, finite
 * numbers, booleans, null, arrays, and plain objects — never functions,
@@ -81,8 +80,7 @@ function cloneJson(value) {
 	if (!isJsonSafe(value)) throw new TypeError("Cannot clone a value that does not round-trip through JSON exactly.");
 	return JSON.parse(JSON.stringify(value));
 }
-//#endregion
-//#region src/shared/id-factory.ts
+// src/shared/id-factory.ts
 /** Lower-cases a hint into an id-safe fragment (letters, digits, dashes). */
 function slugHint(hint) {
 	if (!hint) return "node";
@@ -102,8 +100,7 @@ function createUuidIdFactory() {
 		return hint ? `${slugHint(hint)}-${unique}` : unique;
 	};
 }
-//#endregion
-//#region src/shared/record-identity.ts
+// src/shared/record-identity.ts
 /**
 * Lower-case, case-stable ids safe to embed in owned filenames and URL paths.
 * Dots, separators, percent escapes, whitespace, and leading/trailing
@@ -114,8 +111,7 @@ var RECORD_ID_PATTERN = /^[a-z0-9](?:[a-z0-9_-]{0,126}[a-z0-9])?$/;
 function isSafeRecordId(value) {
 	return typeof value === "string" && RECORD_ID_PATTERN.test(value);
 }
-//#endregion
-//#region src/mapping/model/types.ts
+// src/mapping/model/types.ts
 /** Shared evaluator/grammar contract: record metadata is never a writable Content field. */
 var MAPPING_ENTRY_IDENTITY_CAPABILITY = {
 	source: { kind: "entry-id" },
@@ -147,8 +143,7 @@ var MAPPING_PROVIDERS = { filesystem: {
 	id: "mapping-filesystem",
 	label: "Project files"
 } };
-//#endregion
-//#region src/mapping/model/validate.ts
+// src/mapping/model/validate.ts
 var RECORD_KEYS$2 = [
 	"id",
 	"createdAt",
@@ -288,8 +283,7 @@ function validateMappingRecord(value) {
 		record: value
 	};
 }
-//#endregion
-//#region src/assets/model/asset-kinds.mjs
+// src/assets/model/asset-kinds.mjs
 /** @typedef {"image" | "document" | "archive" | "text"} AssetKindName */
 /** @typedef {{ extension: string, kind: AssetKindName, previewable: boolean, inline: boolean }} AssetKindDescriptor */
 /** @type {Readonly<Record<string, AssetKindDescriptor>>} */
@@ -404,8 +398,7 @@ function hostedAssetHeaders(files) {
 		].join("\n");
 	}).join("\n\n") + "\n";
 }
-//#endregion
-//#region src/assets/model/types.ts
+// src/assets/model/types.ts
 /** The upload ceiling used by the Assets transport and filesystem providers. */
 var ASSET_MAX_BYTE_LENGTH = 26214400;
 /** Lowercase hexadecimal SHA-256 digest. */
@@ -417,8 +410,7 @@ function assetVersionUrl(checksum, mimeType) {
 function assetAuthoringUrl(assetId) {
 	return `/uploaded-assets/asset-${assetId}`;
 }
-//#endregion
-//#region src/assets/model/sniff.ts
+// src/assets/model/sniff.ts
 function startsWith(bytes, signature) {
 	return signature.every((value, index) => bytes[index] === value);
 }
@@ -489,8 +481,7 @@ function sniffAsset(bytes, declaredMimeType) {
 		extension: descriptor.extension
 	};
 }
-//#endregion
-//#region src/assets/model/validate.ts
+// src/assets/model/validate.ts
 var RECORD_KEYS$1 = [
 	"id",
 	"revision",
@@ -684,8 +675,7 @@ function validateAssetSnapshot(value) {
 	}
 	return snapshot.records.every(({ document }) => document.folderId === null || folders.has(document.folderId) && (document.state === "trash" || folders.get(document.folderId).state === "active"));
 }
-//#endregion
-//#region src/assets/model/presentation.ts
+// src/assets/model/presentation.ts
 function assetTypeLabel(mimeType) {
 	const extension = assetKindForMime(mimeType)?.extension;
 	return extension === "jpg" ? "JPEG" : (extension ?? mimeType.slice(mimeType.indexOf("/") + 1)).toUpperCase();
@@ -706,8 +696,7 @@ function assetByteLabel(bytes) {
 	if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0)} KB`;
 	return `${(bytes / 1024 ** 2).toFixed(bytes < 10 * 1024 ** 2 ? 1 : 0)} MB`;
 }
-//#endregion
-//#region src/assets/library/helpers.ts
+// src/assets/library/helpers.ts
 var defaultAssetIdFactory = createUuidIdFactory();
 /** Build a detached canonical metadata record from upload metadata. */
 function createAssetRecord(input, options = {}) {
@@ -770,8 +759,7 @@ function compareAssetSummariesNewestFirst(a, b) {
 	if (a.id === b.id) return 0;
 	return a.id < b.id ? -1 : 1;
 }
-//#endregion
-//#region src/shared/node-fs/safe-root.ts
+// src/shared/node-fs/safe-root.ts
 var MAX_TEMP_ATTEMPTS = 16;
 var NO_FOLLOW$3 = constants.O_NOFOLLOW ?? 0;
 var defaultOperations = {
@@ -970,8 +958,7 @@ var SafeRootFilesystem = class SafeRootFilesystem {
 		}
 	}
 };
-//#endregion
-//#region src/shared/node-fs/streaming-atomic-write.ts
+// src/shared/node-fs/streaming-atomic-write.ts
 var StreamingAtomicWriteCapError = class extends Error {
 	byteCap;
 	byteLength;
@@ -1075,8 +1062,7 @@ async function streamingAtomicReplace(filesystem, operation, finalPath, source, 
 		}
 	});
 }
-//#endregion
-//#region src/shared/node-fs/mutation-lock.ts
+// src/shared/node-fs/mutation-lock.ts
 var NO_FOLLOW$2 = constants.O_NOFOLLOW ?? 0;
 var DIRECTORY = constants.O_DIRECTORY ?? 0;
 /** Cooperating writers across processes agree on this exact filename. */
@@ -1223,8 +1209,7 @@ async function commitDocument(filesystem, operation, path, contents, options = {
 		if (!committed) await filesystem.operations.unlink(temporary.path).catch(() => void 0);
 	}
 }
-//#endregion
-//#region src/shared/node-fs/record-transaction.ts
+// src/shared/node-fs/record-transaction.ts
 var NO_FOLLOW$1 = constants.O_NOFOLLOW ?? 0;
 var POINTER_FILENAME = "current.json";
 var GENERATIONS_DIRECTORY = "generations";
@@ -1506,8 +1491,7 @@ var TransactionalRecordStore = class TransactionalRecordStore {
 function createTransactionalRecordStore(options) {
 	return TransactionalRecordStore.create(options);
 }
-//#endregion
-//#region src/assets/storage/filesystem/store.ts
+// src/assets/storage/filesystem/store.ts
 var NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
 var BYTES_DIRECTORY = "versions";
 var EMPTY_TOKEN = "0".repeat(64);
@@ -2153,8 +2137,7 @@ var FilesystemAssetStore = class FilesystemAssetStore {
 function createFilesystemAssetStore(options) {
 	return FilesystemAssetStore.create(options);
 }
-//#endregion
-//#region src/site-project/model/canonical.ts
+// src/site-project/model/canonical.ts
 /** Locale-independent lexicographic comparison by Unicode code point. */
 function compareUnicodeCodePoints$1(left, right) {
 	const leftPoints = Array.from(left, (character) => character.codePointAt(0));
@@ -2199,8 +2182,7 @@ function canonicalizeSiteProject(project) {
 function serializeSiteProject(project) {
 	return canonicalStringifyJson(canonicalizeSiteProject(project));
 }
-//#endregion
-//#region src/composer/model/types.ts
+// src/composer/model/types.ts
 /**
 * The stable slot id used when an `InsertionTarget` addresses the virtual
 * document root (`document.root`). It is a pseudo-slot id, never a real
@@ -2230,8 +2212,7 @@ function createComponentCatalog(source) {
 		ids: () => [...byId.keys()]
 	};
 }
-//#endregion
-//#region src/composer/model/index-model.ts
+// src/composer/model/index-model.ts
 /**
 * Canonical slot ordering for a node: declared slots first (in manifest
 * declaration order), then any extra slot ids present on the node but not
@@ -2286,8 +2267,7 @@ function indexDocument(document, manifest) {
 function findLocation(document, manifest, nodeId) {
 	return indexDocument(document, manifest).byId.get(nodeId);
 }
-//#endregion
-//#region src/composer/model/node-props.ts
+// src/composer/model/node-props.ts
 var reservedProps = new Set(RESERVED_PERSISTED_KEYS);
 function compareUnicodeCodePoints(left, right) {
 	const leftPoints = [...left].map((point) => point.codePointAt(0));
@@ -2371,8 +2351,7 @@ function validateNodeProps(node, component) {
 		issues
 	};
 }
-//#endregion
-//#region src/composer/model/validate.ts
+// src/composer/model/validate.ts
 var reservedPersistedKeys = new Set(RESERVED_PERSISTED_KEYS);
 function hasOnlyKeys(value, required, optional = []) {
 	const allowed = /* @__PURE__ */ new Set([...required, ...optional]);
@@ -2624,8 +2603,7 @@ var CompositionPersistenceError = class extends Error {
 		this.retryable = retryable;
 	}
 };
-//#endregion
-//#region src/composer/model/codec.ts
+// src/composer/model/codec.ts
 /**
 * Classify one untrusted persisted value without mutating or upgrading it.
 * Only the current schema is accepted; older prototypes are malformed.
@@ -2644,8 +2622,7 @@ function decodeCompositionDocument(value) {
 	};
 	return { status: "malformed" };
 }
-//#endregion
-//#region src/composer/library/validate.ts
+// src/composer/library/validate.ts
 /** Canonical UTC ISO instant emitted by `Date#toISOString`. */
 function isValidCompositionTimestamp(value) {
 	if (typeof value !== "string") return false;
@@ -2711,8 +2688,7 @@ function loadCompositionRecord(value) {
 		raw: value
 	};
 }
-//#endregion
-//#region src/composer/library/helpers.ts
+// src/composer/library/helpers.ts
 function countNodes$1(nodes) {
 	let count = 0;
 	for (const node of nodes) {
@@ -2748,8 +2724,7 @@ function compareCompositionSummariesNewestFirst(a, b) {
 	if (a.id === b.id) return 0;
 	return a.id < b.id ? -1 : 1;
 }
-//#endregion
-//#region src/content/model/types.ts
+// src/content/model/types.ts
 var CONTENT_FIELD_KINDS = [
 	"text",
 	"long-text",
@@ -2767,8 +2742,7 @@ var CONTENT_FIELD_KINDS = [
 	"list",
 	"asset-use"
 ];
-//#endregion
-//#region src/content/model/validate.ts
+// src/content/model/validate.ts
 var MODEL_RECORD_KEYS = [
 	"id",
 	"createdAt",
@@ -3018,8 +2992,7 @@ function validatePresentation(value, fields) {
 		"fieldId"
 	]) && isSafeRecordId(item.id) && typeof item.label === "string" && item.label.trim() && isRef$1(item.source) && isSafeRecordId(item.fieldId)) && new Set(value.inverses.map((item) => item.id)).size === value.inverses.length;
 }
-//#endregion
-//#region src/content/model/codec.ts
+// src/content/model/codec.ts
 function outcome(raw, validation) {
 	if (validation.ok) return {
 		status: "loaded",
@@ -3042,8 +3015,7 @@ function loadContentModelRecord(raw) {
 function loadContentEntryRecord(raw) {
 	return outcome(raw, validateContentEntryRecord(raw));
 }
-//#endregion
-//#region src/content/model/values.ts
+// src/content/model/values.ts
 /** Visits structured containers and every populated nested value, in stored order. */
 function traverseContentValues(model, entry) {
 	const result = [];
@@ -3075,8 +3047,7 @@ function traverseContentSchema(fields) {
 	for (const field of fields) visit(field, field, [field.id]);
 	return result;
 }
-//#endregion
-//#region src/content/library/types.ts
+// src/content/library/types.ts
 var CONTENT_PROVIDERS = { filesystem: {
 	id: "content-filesystem",
 	label: "Project files"
@@ -3143,8 +3114,7 @@ function diagnoseContentEntryCompleteness(model, entry) {
 	for (const field of model.document.fields) visit(field, entry.values[field.id], field, [field.id], field.required);
 	return diagnostics;
 }
-//#endregion
-//#region src/content/library/entries.ts
+// src/content/library/entries.ts
 var CURSOR_PREFIX = "content-entry-v1:";
 function encodeContentEntryCursor(entry) {
 	return `${CURSOR_PREFIX}${encodeURIComponent(entry.createdAt)}:${encodeURIComponent(entry.id)}`;
@@ -3201,8 +3171,7 @@ function assertContentEntryMatchesModel(entry, model, operation) {
 	const issue = contentEntrySemanticIssue(entry, model);
 	if (issue) throw new ContentPersistenceError(operation, "validation", issue, false);
 }
-//#endregion
-//#region src/content/library/graph.ts
+// src/content/library/graph.ts
 var contentRefKey = (ref) => JSON.stringify([ref.providerId, ref.recordId]);
 var contentEntryRefKey = (ref) => JSON.stringify([
 	ref.providerId,
@@ -3361,8 +3330,7 @@ function buildContentGraphIndex(snapshots) {
 		incoming: (ref) => relations.filter((edge) => contentEntryRefKey(edge.target) === contentEntryRefKey(ref))
 	};
 }
-//#endregion
-//#region src/content/library/publication.ts
+// src/content/library/publication.ts
 function canonical(value) {
 	if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
 	if (value !== null && typeof value === "object") return `{${Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`).join(",")}}`;
@@ -3377,8 +3345,7 @@ function contentEntryDigest(entry) {
 		values: entry.values
 	});
 }
-//#endregion
-//#region src/mapping/model/codec.ts
+// src/mapping/model/codec.ts
 function decodeMappingRecord(raw) {
 	const result = validateMappingRecord(raw);
 	if (result.ok) return {
@@ -3396,8 +3363,7 @@ function decodeMappingRecord(raw) {
 		raw
 	};
 }
-//#endregion
-//#region src/mapping/model/helpers.ts
+// src/mapping/model/helpers.ts
 function summarizeMapping(record) {
 	return {
 		id: record.id,
@@ -3407,8 +3373,7 @@ function summarizeMapping(record) {
 		bindingCount: record.document.bindings.length
 	};
 }
-//#endregion
-//#region src/mapping/resolver/targets.ts
+// src/mapping/resolver/targets.ts
 function isStructuredField(field) {
 	return "items" in field.schema || "fields" in field.schema;
 }
@@ -3470,8 +3435,7 @@ function discoverMappingTargets(document, manifest) {
 		diagnostics
 	};
 }
-//#endregion
-//#region src/sitemapper/library/types.ts
+// src/sitemapper/library/types.ts
 /** Operational provider failure. Decode and record validation use outcomes. */
 var SitemapPersistenceError = class extends Error {
 	operation;
@@ -3497,8 +3461,7 @@ var SITEMAP_PROVIDERS = { filesystem: {
 	id: "sitemap-filesystem",
 	label: "Project files"
 } };
-//#endregion
-//#region src/sitemapper/library/helpers.ts
+// src/sitemapper/library/helpers.ts
 function countPages(nodes) {
 	let count = 0;
 	for (const node of nodes) count += 1 + countPages(node.children);
@@ -3536,8 +3499,7 @@ function compareSitemapSummariesNewestFirst(a, b) {
 	if (a.id === b.id) return 0;
 	return a.id < b.id ? -1 : 1;
 }
-//#endregion
-//#region src/sitemapper/model/types.ts
+// src/sitemapper/model/types.ts
 /** Content field kinds that can be presented verbatim as a plain route title. */
 var SITEMAP_DISPLAY_TITLE_FIELD_KINDS = [
 	"text",
@@ -3547,8 +3509,7 @@ var SITEMAP_DISPLAY_TITLE_FIELD_KINDS = [
 function isSitemapDisplayTitleFieldKind(kind) {
 	return SITEMAP_DISPLAY_TITLE_FIELD_KINDS.includes(kind);
 }
-//#endregion
-//#region src/sitemapper/model/validate.ts
+// src/sitemapper/model/validate.ts
 var DOCUMENT_KEYS = [
 	"schemaVersion",
 	"id",
@@ -3682,8 +3643,7 @@ function isStructurallyValidDocument(value) {
 		document: value
 	};
 }
-//#endregion
-//#region src/sitemapper/model/codec.ts
+// src/sitemapper/model/codec.ts
 /** Dispatch an untrusted value by integer schemaVersion only. */
 function decodeSitemapDocument(value) {
 	if (!isPlainObject(value)) return { status: "malformed" };
@@ -3699,8 +3659,7 @@ function decodeSitemapDocument(value) {
 	};
 	return { status: "malformed" };
 }
-//#endregion
-//#region src/sitemapper/library/validate.ts
+// src/sitemapper/library/validate.ts
 var RECORD_KEYS = [
 	"id",
 	"createdAt",
@@ -3763,8 +3722,7 @@ function loadSitemapRecord(value) {
 		raw: value
 	};
 }
-//#endregion
-//#region src/site-project/model/provider-registry.ts
+// src/site-project/model/provider-registry.ts
 /**
 * Stable SiteProject provider ids and their current browser-provider ids.
 *
@@ -3798,8 +3756,7 @@ function isSiteProjectProviderId(domain, value) {
 function browserProviderIdFor(domain, logicalId) {
 	return SITE_PROJECT_PROVIDER_REGISTRY[domain][logicalId].browserProviderId;
 }
-//#endregion
-//#region src/site-project/model/validation.ts
+// src/site-project/model/validation.ts
 var PROJECT_KEYS = [
 	"schemaVersion",
 	"id",
@@ -4205,8 +4162,7 @@ function validateSiteProject(value, context) {
 function compareDiagnostics$1(left, right) {
 	return compareUnicodeCodePoints$1(left.path, right.path) || compareUnicodeCodePoints$1(left.code, right.code) || compareUnicodeCodePoints$1(left.message, right.message);
 }
-//#endregion
-//#region server/edit/authoring-lease.mjs
+// server/edit/authoring-lease.mjs
 var scopeKey = Symbol.for("zudo-composer.authoring-lease-scope.v1");
 var processScopes = globalThis;
 var scopes = processScopes[scopeKey] ??= new AsyncLocalStorage();
@@ -4286,8 +4242,7 @@ async function acquireAuthoringLease(hostRoot, owner) {
 		}
 	};
 }
-//#endregion
-//#region src/site-project/model/memory.ts
+// src/site-project/model/memory.ts
 function deepFreeze(value) {
 	if (value !== null && typeof value === "object" && !Object.isFrozen(value)) {
 		for (const child of Object.values(value)) deepFreeze(child);
@@ -4415,8 +4370,7 @@ function createInMemorySiteProjectAdapters(project) {
 		activeSitemap
 	});
 }
-//#endregion
-//#region src/app/workspace-record.ts
+// src/app/workspace-record.ts
 /** The authored project reduced to provider identities; records live in the providers. */
 function workspaceProjectMetadata(project) {
 	const copy = structuredClone(project);
@@ -4481,8 +4435,7 @@ function validateWorkspaceRecord(value, fail) {
 	if (!value || typeof value !== "object" || value.schemaVersion !== 1 || !Number.isSafeInteger(value.mutationToken) || value.mutationToken < 0 || !["seeding", "ready"].includes(value.status) || !value.metadata || !validateCollectionAttachments(value.metadata.collectionAttachments) || typeof value.baselineRevision !== "string") fail("Workspace metadata is invalid; explicit recovery is required.");
 	return value;
 }
-//#endregion
-//#region src/shared/workspace-scope.ts
+// src/shared/workspace-scope.ts
 /** The one generation of directory scoping this application understands. */
 var WORKSPACE_DIRECTORY_PREFIX = "workspace-v1-";
 /**
@@ -4512,8 +4465,7 @@ function workspaceDomainRoots(roots, id) {
 		sitemaps: workspaceScopedRoot(roots.sitemaps, id)
 	};
 }
-//#endregion
-//#region src/app/workspace-filesystem/types.ts
+// src/app/workspace-filesystem/types.ts
 /** Reserved record ids inside the registry; no workspace id may use them. */
 var WORKSPACE_META_RECORD_ID = "meta";
 var WORKSPACE_SELECTION_RECORD_ID = "selection";
@@ -4541,8 +4493,7 @@ var WorkspaceRegistryError = class extends Error {
 		this.name = "WorkspaceRegistryError";
 	}
 };
-//#endregion
-//#region src/app/workspace-filesystem/registry.ts
+// src/app/workspace-filesystem/registry.ts
 /** The record store reports raw filesystem failures against these phases. */
 var PHASES$3 = {
 	initialize: "initialize",
@@ -4860,8 +4811,7 @@ var FilesystemWorkspaceRegistry = class FilesystemWorkspaceRegistry {
 function createFilesystemWorkspaceRegistry(options) {
 	return FilesystemWorkspaceRegistry.create(options);
 }
-//#endregion
-//#region src/composer/reuse/materialize.ts
+// src/composer/reuse/materialize.ts
 /**
 * Encode arbitrary string identities without relying on URI encoding (which
 * rejects lone surrogate code units). The result is safe to concatenate into a
@@ -5073,8 +5023,7 @@ function materializeGlobalTemplateView(consumer, resolution) {
 		}
 	};
 }
-//#endregion
-//#region src/composer/reuse/resolver.ts
+// src/composer/reuse/resolver.ts
 function base(consumer) {
 	return {
 		binding: consumer.document.binding,
@@ -5204,8 +5153,7 @@ function resolveGlobalTemplateLoad(consumer, source, manifest) {
 		manifest
 	});
 }
-//#endregion
-//#region src/browser/asset-download.mjs
+// src/browser/asset-download.mjs
 /**
 * Self-contained browser handler. JSX export embeds this function's source,
 * so keep every dependency inside the function or on browser globals.
@@ -5275,8 +5223,7 @@ async function downloadAsset(event, maxBytes) {
 		anchor.removeAttribute("aria-busy");
 	}
 }
-//#endregion
-//#region src/assets/integration/download.ts
+// src/assets/integration/download.ts
 var PREFIX = "<!--zudo-asset-download:";
 function assetDownloadMarkdown(use, resolved) {
 	return `${PREFIX}${encodeURIComponent(JSON.stringify({
@@ -5348,8 +5295,7 @@ function assetDownloadLabel(block) {
 		block.resolved && block.use.showSize ? assetByteLabel(block.resolved.byteLength) : ""
 	].filter(Boolean).join(" · ");
 }
-//#endregion
-//#region src/composer/source/generate-jsx.ts
+// src/composer/source/generate-jsx.ts
 var SIMPLE_STRING = /^[^\\"<>{}&\x00-\x1F\x7F]*$/;
 var VALID_JSX_ATTR_NAME = /^[A-Za-z_$][A-Za-z0-9_$]*(-[A-Za-z0-9_$]+)*$/;
 function renderScalarAttr(name, value) {
@@ -5649,8 +5595,7 @@ function generateJsx(document, manifest, options = {}) {
 		emittedNodeOrder
 	};
 }
-//#endregion
-//#region src/composer/source/plan-linked-jsx.ts
+// src/composer/source/plan-linked-jsx.ts
 function sameBinding(a, b) {
 	return a.sourceRecordId === b.sourceRecordId && a.outletId === b.outletId;
 }
@@ -6001,8 +5946,7 @@ var ReviewedEditJournal = class {
 		}
 	}
 };
-//#endregion
-//#region src/composer/storage/filesystem/store.ts
+// src/composer/storage/filesystem/store.ts
 var JSON_SUFFIX = ".composition.json";
 var JSX_SUFFIX = ".tsx";
 var OWNED_JSON_PATTERN = /^composition-([a-z0-9](?:[a-z0-9_-]{0,126}[a-z0-9])?)\.composition\.json$/;
@@ -6653,8 +6597,7 @@ var FilesystemCompositionStore = class FilesystemCompositionStore {
 function createFilesystemCompositionStore(options) {
 	return FilesystemCompositionStore.create(options);
 }
-//#endregion
-//#region src/content/storage/filesystem/types.ts
+// src/content/storage/filesystem/types.ts
 /** `model-<id>.json` and `entry-<id>.json` share one record-id namespace. */
 var CONTENT_MODEL_RECORD_PREFIX = "model-";
 var CONTENT_ENTRY_RECORD_PREFIX = "entry-";
@@ -6684,8 +6627,7 @@ var CONTENT_FILESYSTEM_LAYOUT = Object.freeze({
 	entryRecordSchemaVersion: 1,
 	entryOrder: "modelId-createdAt-id"
 });
-//#endregion
-//#region src/content/validation.ts
+// src/content/validation.ts
 function freeze(value) {
 	if (value && typeof value === "object") {
 		Object.freeze(value);
@@ -6724,8 +6666,7 @@ async function validateContentPolicy(policy, input, checkEpoch = true) {
 	if (checkEpoch) await policy.assertCurrent?.();
 	return issues;
 }
-//#endregion
-//#region src/content/storage/filesystem/transactional-store.ts
+// src/content/storage/filesystem/transactional-store.ts
 var DEFAULT_PAGE_SIZE = 50;
 var MAX_PAGE_SIZE = 200;
 var META_KEYS = [
@@ -7761,8 +7702,7 @@ function recovery$2(failures) {
 		message: future ? "Content storage contains records from a newer schema. The source data was preserved." : "Content storage contains malformed records. The source data was preserved."
 	};
 }
-//#endregion
-//#region src/content/storage/filesystem/store.ts
+// src/content/storage/filesystem/store.ts
 var FilesystemContentStore = class extends TransactionalContentStore {
 	static async create(options) {
 		const records = await createTransactionalRecordStore({
@@ -7783,8 +7723,7 @@ var FilesystemContentStore = class extends TransactionalContentStore {
 function createFilesystemContentStore(options) {
 	return FilesystemContentStore.create(options);
 }
-//#endregion
-//#region src/mapping/storage/filesystem/types.ts
+// src/mapping/storage/filesystem/types.ts
 /** Reserved record id for the domain metadata document; no Mapping id may use it. */
 var MAPPING_META_RECORD_ID = "meta";
 /**
@@ -7800,8 +7739,7 @@ var MAPPING_FILESYSTEM_LAYOUT = Object.freeze({
 	layoutVersion: 1,
 	mappingRecordSchemaVersion: 2
 });
-//#endregion
-//#region src/mapping/storage/filesystem/transactional-store.ts
+// src/mapping/storage/filesystem/transactional-store.ts
 /**
 * The record store reports failures against a fixed phase rather than the
 * caller's operation. Domain failures — every validation and immutability rule
@@ -8153,8 +8091,7 @@ function recovery$1(failures) {
 		message: future ? "Mapping storage contains records from a newer schema. The source data was preserved." : "Mapping storage contains malformed records. The source data was preserved."
 	};
 }
-//#endregion
-//#region src/mapping/storage/filesystem/store.ts
+// src/mapping/storage/filesystem/store.ts
 var FilesystemMappingStore = class extends TransactionalMappingStore {
 	static async create(options) {
 		const records = await createTransactionalRecordStore({
@@ -8175,8 +8112,7 @@ var FilesystemMappingStore = class extends TransactionalMappingStore {
 function createFilesystemMappingStore(options) {
 	return FilesystemMappingStore.create(options);
 }
-//#endregion
-//#region src/sitemapper/storage/filesystem/types.ts
+// src/sitemapper/storage/filesystem/types.ts
 /** Reserved record id for the domain metadata document; no Sitemap id may use it. */
 var SITEMAP_META_RECORD_ID = "meta";
 /**
@@ -8192,8 +8128,7 @@ var SITEMAP_FILESYSTEM_LAYOUT = Object.freeze({
 	layoutVersion: 1,
 	sitemapRecordSchemaVersion: 3
 });
-//#endregion
-//#region src/sitemapper/storage/filesystem/transactional-store.ts
+// src/sitemapper/storage/filesystem/transactional-store.ts
 /**
 * The record store reports failures against a fixed phase rather than the
 * caller's operation. Domain failures carry the exact operation, so only raw
@@ -8536,8 +8471,7 @@ function recovery(failures) {
 		message: future ? "Sitemap storage contains records from a newer schema. The source data was preserved." : "Sitemap storage contains malformed records. The source data was preserved."
 	};
 }
-//#endregion
-//#region src/sitemapper/storage/filesystem/store.ts
+// src/sitemapper/storage/filesystem/store.ts
 var FilesystemSitemapStore = class extends TransactionalSitemapStore {
 	static async create(options) {
 		const records = await createTransactionalRecordStore({
@@ -8558,8 +8492,7 @@ var FilesystemSitemapStore = class extends TransactionalSitemapStore {
 function createFilesystemSitemapStore(options) {
 	return FilesystemSitemapStore.create(options);
 }
-//#endregion
-//#region src/mapping/resolver/collection.ts
+// src/mapping/resolver/collection.ts
 function scalar(value) {
 	return value === null || [
 		"string",
@@ -8733,8 +8666,7 @@ function isScalarQueryField(field) {
 		"reference-list"
 	].includes(field.kind);
 }
-//#endregion
-//#region src/sitemapper/routes/expand.ts
+// src/sitemapper/routes/expand.ts
 function isDotPathAlias(part) {
 	let decoded = part.normalize("NFC");
 	for (let pass = 0; pass < 32; pass += 1) {
@@ -9076,8 +9008,7 @@ async function expandSitemapRoutes({ document, catalog, policy = "release" }) {
 		nodes
 	};
 }
-//#endregion
-//#region server/edit/inspect.ts
+// server/edit/inspect.ts
 async function present(path) {
 	try {
 		await lstat(path);
@@ -9173,8 +9104,7 @@ async function captureHost(options) {
 		assets: assetSnapshot
 	};
 }
-//#endregion
-//#region src/app/workspace-snapshot.ts
+// src/app/workspace-snapshot.ts
 /** Establishes a common read interval by checking persisted before/embedded/after tokens. */
 async function captureWorkspaceSnapshot(workspaceId, sessions, sources, maxAttempts = 3) {
 	let changed = [];
@@ -9237,8 +9167,7 @@ async function checkWorkspaceCapture(capture, workspaceId, sessions, sources) {
 	for (const source of sources) if (await source.token() !== capture.tokens[source.id]) return false;
 	return capture.sessionGeneration === sessions.generation;
 }
-//#endregion
-//#region src/app/workspace-sessions.ts
+// src/app/workspace-sessions.ts
 /** Application lifetime owner. Unmount detaches presentation, never an outstanding save. */
 function createWorkspaceSaveRegistry() {
 	let generation = 0;
@@ -9346,8 +9275,7 @@ function createWorkspaceSaveRegistry() {
 		}
 	};
 }
-//#endregion
-//#region src/assets/references/resolver.ts
+// src/assets/references/resolver.ts
 function pinValue(pin) {
 	return {
 		providerId: pin.providerId,
@@ -9524,8 +9452,7 @@ async function createAssetReferenceLock(store, refs, suppliedSnapshot) {
 		};
 	}
 }
-//#endregion
-//#region src/mapping/resolver/compatibility.ts
+// src/mapping/resolver/compatibility.ts
 function assertNever(value, axis) {
 	throw new TypeError(`Unhandled ${axis} kind: ${String(value)}`);
 }
@@ -9674,8 +9601,7 @@ function applyMappingTransform(value, transform) {
 		}
 	}
 }
-//#endregion
-//#region src/mapping/resolver/projections.ts
+// src/mapping/resolver/projections.ts
 function resolveMappingProjectionDefinition(field, projection) {
 	if (!validateMappingSourceProjection(projection)) return {
 		status: "invalid",
@@ -9833,8 +9759,7 @@ function projectContentValue(options) {
 		message: `Route context is ${resolved.status}.`
 	};
 }
-//#endregion
-//#region src/mapping/resolver/resolver.ts
+// src/mapping/resolver/resolver.ts
 function targetKey(target) {
 	return `${target.nodeId}\u0000${target.prop}`;
 }
@@ -10169,8 +10094,7 @@ function evaluateResolvedMapping(definition, entry, options = {}) {
 		unchangedStaticCount: mapping.document.bindings.length - appliedBindings.length
 	};
 }
-//#endregion
-//#region src/sitemapper/routes/navigation.ts
+// src/sitemapper/routes/navigation.ts
 function indexRoutes(routes) {
 	const byNode = /* @__PURE__ */ new Map(), paths = /* @__PURE__ */ new Map();
 	for (const route of routes) {
@@ -10232,8 +10156,7 @@ function resolveSitemapNavigation(navigation, routes) {
 	}
 	return output;
 }
-//#endregion
-//#region src/site-project/assets/markdown.ts
+// src/site-project/assets/markdown.ts
 var label = (value) => value.replace(/\s+/g, " ").trim().toUpperCase();
 function decodeDestination(value) {
 	return value.replace(/\\([!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~])/g, "$1").replace(/&(?:#(\d+)|#x([a-f\d]+)|(amp|lt|gt|quot|apos|sol|colon|lowbar|period));/gi, (source, decimal, hex, named) => {
@@ -10303,8 +10226,7 @@ function rewriteMarkdownDestinations(source, resolve) {
 	for (const edit of [...edits.values()].sort((a, b) => b.from - a.from)) output = output.slice(0, edit.from) + edit.value + output.slice(edit.to);
 	return output;
 }
-//#endregion
-//#region src/site-project/assets/impact.ts
+// src/site-project/assets/impact.ts
 var URL_PROPERTIES = /* @__PURE__ */ new Set([
 	"src",
 	"href",
@@ -10614,8 +10536,7 @@ function resolveSiteProjectAsset(project, catalog, options = {}) {
 		index: scan.index
 	};
 }
-//#endregion
-//#region src/site-project/compiler/compiler.ts
+// src/site-project/compiler/compiler.ts
 function selector(domain, providerId, collection, recordId) {
 	return `$["providers"][${JSON.stringify(domain)}][?(@.id==${JSON.stringify(providerId)})][${JSON.stringify(collection)}][?(@.id==${JSON.stringify(recordId)})]`;
 }
@@ -11509,8 +11430,7 @@ async function compileSiteProject(project, options) {
 		diagnostics: []
 	};
 }
-//#endregion
-//#region src/site-project/assets/capture.ts
+// src/site-project/assets/capture.ts
 function unassignedPageHasNoMaterialization(project, diagnostic) {
 	if (diagnostic.code !== "unassigned-page" || !diagnostic.nodeId) return false;
 	const sitemap = project.providers.sitemaps.find((provider) => provider.id === project.activeSitemap.providerId)?.records.find((record) => record.id === project.activeSitemap.recordId);
@@ -11626,8 +11546,7 @@ async function captureAssetLock(project, catalog, store, suppliedSnapshot, autho
 		};
 	}
 }
-//#endregion
-//#region server/authoring-workspace/capture.ts
+// server/authoring-workspace/capture.ts
 var hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 var digest = (value) => hash(canonicalStringifyJson(value));
 var manifestIdentity = (options) => ({
@@ -11941,5 +11860,4 @@ async function publicDirectoryManifest(root, directory) {
 	await visit(directory, "");
 	return files;
 }
-//#endregion
 export { ASSET_CHECKSUM_URL_PATTERN as C, validateMappingRecord as D, hostedAssetHeaders as E, isPlainObject as O, assetAuthoringUrl as S, assetMimeTypeForExtension as T, validateSiteProject as _, resolveAuthoringPackIdentity as a, serializeSiteProject as b, compileSiteProject as c, createFilesystemContentStore as d, createFilesystemCompositionStore as f, acquireAuthoringLease as g, workspaceDomainRoots as h, isAuthoringWorkspaceSourceCurrent as i, ASSET_PROVIDERS as k, createFilesystemSitemapStore as l, createFilesystemWorkspaceRegistry as m, compileAuthoringWorkspaceSnapshot as n, resolveAuthoringRendererIdentity as o, planLinkedJsxModules as p, isAuthoringWorkspaceSnapshotCurrent as r, captureSiteProjectAssetLock as s, captureAuthoringWorkspace as t, createFilesystemMappingStore as u, createComponentCatalog as v, ASSET_IMMUTABLE_CACHE_CONTROL as w, createFilesystemAssetStore as x, canonicalStringifyJson as y };

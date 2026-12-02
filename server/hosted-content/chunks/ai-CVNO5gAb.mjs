@@ -1,12 +1,11 @@
-import { t as EditorialError } from "./types-nfgY3xip.mjs";
-//#region src/content/editorial/differences.ts
+import { t as EditorialError } from "./types-Bc-14jHP.mjs";
+// src/content/editorial/differences.ts
 function canonicalEditorialJson(value) {
 	if (Array.isArray(value)) return `[${value.map(canonicalEditorialJson).join(",")}]`;
 	if (value !== null && typeof value === "object") return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalEditorialJson(value[key])}`).join(",")}}`;
 	return JSON.stringify(value);
 }
-//#endregion
-//#region src/content/editorial/ai.ts
+// src/content/editorial/ai.ts
 /** Field keys and kinds Content-AI may write. Anything else is refused. */
 var CONTENT_AI_FIELD_KEYS = ["title", "body"];
 var CONTENT_AI_KINDS = /* @__PURE__ */ new Set([
@@ -323,5 +322,4 @@ function createFakeContentAiProposer() {
 		}
 	};
 }
-//#endregion
 export { createMemoryContentAiProposalStore as a, createFakeContentAiProposer as i, contentAiCandidateDigest as n, createContentAiService as r, CONTENT_AI_FIELD_KEYS as t };

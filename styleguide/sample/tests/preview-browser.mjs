@@ -99,6 +99,11 @@ try {
     .poll(() => frame.locator("html").getAttribute("data-theme"))
     .toBe("dark");
   console.log("theme, catalog follow and copy passed");
+  const source = page.locator('[data-sg-code-region="source"] .cm-content');
+  const keyword = source.locator(".cm-line span[class]").filter({ hasText: /^import$/ }).first();
+  await expect(keyword).toBeVisible();
+  const sourceColor = await source.evaluate((element) => getComputedStyle(element).color);
+  await expect(keyword).not.toHaveCSS("color", sourceColor);
   const css = page.locator('.cm-content[contenteditable="true"]').last();
   await css.fill("h3 { color: rgb(255, 0, 0) !important; }");
   await expect

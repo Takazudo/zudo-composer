@@ -14,25 +14,25 @@
     "verify:browser": "node tests/preview-browser.mjs"
   },
   "dependencies": {
-    "@takazudo/zdtp": "0.10.1",
-    "@takazudo/zfb": "8.1.0",
-    "@takazudo/zfb-md-wasm": "8.1.0",
-    "@takazudo/zfb-runtime": "8.1.0",
-    "@takazudo/zudo-doc": "15.0.1",
-    "@takazudo/zudo-sg": "^0.13.1",
+    "@takazudo/zdtp": "0.10.2",
+    "@takazudo/zfb": "8.1.2",
+    "@takazudo/zfb-md-wasm": "8.1.2",
+    "@takazudo/zfb-runtime": "8.1.2",
+    "@takazudo/zudo-doc": "15.0.2",
+    "@takazudo/zudo-sg": "^0.13.2",
     "@zudo-composer/component-contract": "git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0",
     "diff": "^8.0.4",
     "esbuild": "0.28.2",
-    "tailwindcss": "^4.2.0",
-    "zod": "^4.3.6"
+    "tailwindcss": "^4.3.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
+    "@types/node": "^22.20.7",
     "typescript": "^5.9.0",
-    "@playwright/test": "1.62.1",
-    "vite": "7.3.7",
-    "@tailwindcss/vite": "^4.2.0",
-    "tsx": "^4.20.0",
+    "@playwright/test": "1.65.1",
+    "vite": "7.3.8",
+    "@tailwindcss/vite": "^4.3.5",
+    "tsx": "^4.23.15",
     "jsdom": "^29.1.1"
   },
   "engines": {

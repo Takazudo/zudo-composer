@@ -18,22 +18,22 @@ const manifest = {
     "zudo-composer": `git+https://github.com/Takazudo/zudo-composer.git#${sha}`,
     "@zudo-composer/component-contract": "git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0",
     // The tool and its editor peer on exactly this zudo-react runtime. The renderer's engine
-    // stack is the ZFB 8.1.0 family: zudo-sg 0.13.1 peers ZFB ^8.1.0, zdtp ^0.10.1 and Doc
-    // ^15.0.1; Doc 15 also requires the ZFB runtime and zod, so strict peers pin each exactly.
-    "@takazudo/zfb": "8.1.0", "@takazudo/zfb-runtime": "8.1.0",
-    "@takazudo/zudo-sg": "0.13.1", "@takazudo/zdtp": "0.10.1", "@takazudo/zudo-doc": "15.0.1", zod: "4.4.3",
+    // stack is the ZFB 8.1.2 family: zudo-sg 0.13.2 peers ZFB ^8.1.2, zdtp ^0.10.2 and Doc
+    // ^15.0.2; Doc 15 also requires the ZFB runtime and zod, so strict peers pin each exactly.
+    "@takazudo/zfb": "8.1.2", "@takazudo/zfb-runtime": "8.1.2",
+    "@takazudo/zudo-sg": "0.13.2", "@takazudo/zdtp": "0.10.2", "@takazudo/zudo-doc": "15.0.2", zod: "4.6.7",
     marked: "16.3.0", // host-only Markdown renderer; never a tool runtime dependency
   },
-  devDependencies: { esbuild: "0.28.2", "@playwright/test": "1.62.1", "@cloudflare/workers-types": "5.20261012.1", tsx: "4.23.12", typescript: "6.0.3", miniflare: "5.20261006.1-alpha" },
+  devDependencies: { esbuild: "0.28.2", "@playwright/test": "1.65.1", "@cloudflare/workers-types": "5.20261012.1", tsx: "4.23.15", typescript: "6.0.3", miniflare: "5.20261006.1-alpha" },
 };
 await writeFile(join(destination, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
 // Exact release-age exclusions this install needs; prune each once it is older than pnpm's default minimum release age.
 /** @type {string[]} */
 const releaseAgeExclude = [
-  "@takazudo/zfb@8.1.0", "@takazudo/zfb-runtime@8.1.0", "@takazudo/zfb-slugify@8.1.0",
-  "@takazudo/zfb-darwin-arm64@8.1.0", "@takazudo/zfb-darwin-x64@8.1.0", "@takazudo/zfb-linux-arm64-gnu@8.1.0",
-  "@takazudo/zfb-linux-x64-gnu@8.1.0", "@takazudo/zfb-win32-x64-msvc@8.1.0",
-  "@takazudo/zudo-sg@0.13.1", "@takazudo/zdtp@0.10.1", "@takazudo/zudo-doc@15.0.1",
+  "@takazudo/zfb@8.1.2", "@takazudo/zfb-runtime@8.1.2", "@takazudo/zfb-slugify@8.1.2",
+  "@takazudo/zfb-darwin-arm64@8.1.2", "@takazudo/zfb-darwin-x64@8.1.2", "@takazudo/zfb-linux-arm64-gnu@8.1.2",
+  "@takazudo/zfb-linux-x64-gnu@8.1.2", "@takazudo/zfb-win32-x64-msvc@8.1.2",
+  "@takazudo/zudo-sg@0.13.2", "@takazudo/zdtp@0.10.2", "@takazudo/zudo-doc@15.0.2",
 ];
 await writeFile(join(destination, "pnpm-workspace.yaml"), `packages: []\nautoInstallPeers: false\nstrictPeerDependencies: true\nallowBuilds:\n  '@zudo-composer/component-contract': true\n  esbuild: true\n  workerd: true\n${releaseAgeExclude.length ? `minimumReleaseAgeExclude:\n${releaseAgeExclude.map(item => `  - '${item}'\n`).join("")}` : ""}`);
 execFileSync("corepack", ["pnpm", "install"], { cwd: destination, stdio: "inherit" });

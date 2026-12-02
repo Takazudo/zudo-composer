@@ -1,4 +1,4 @@
-//#region src/content/editorial/types.ts
+// src/content/editorial/types.ts
 var EditorialError = class extends Error {
 	code;
 	diagnostics;
@@ -9,5 +9,4 @@ var EditorialError = class extends Error {
 		this.diagnostics = diagnostics;
 	}
 };
-//#endregion
 export { EditorialError as t };

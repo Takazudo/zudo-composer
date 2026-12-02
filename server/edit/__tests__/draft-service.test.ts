@@ -15,7 +15,7 @@ afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, {
 async function fixture(config?: string) {
   const root = await mkdtemp(join(tmpdir(), "draft-service-")); roots.push(root);
   await cp(resolve("fixtures/edit-host"), root, { recursive: true });
-  await writeFile(join(root, "package.json"), JSON.stringify({ name: "native-edit-host", version: "1.0.0", type: "module", exports: { "./components": "./components/pack.mjs" }, dependencies: { "@takazudo/zfb": "8.1.0", "@zudo-composer/component-contract": "workspace:*" } }));
+  await writeFile(join(root, "package.json"), JSON.stringify({ name: "native-edit-host", version: "1.0.0", type: "module", exports: { "./components": "./components/pack.mjs" }, dependencies: { "@takazudo/zfb": "8.1.2", "@zudo-composer/component-contract": "workspace:*" } }));
   await mkdir(join(root, "node_modules/@zudo-composer"), { recursive: true });
   await mkdir(join(root, "node_modules/@takazudo"), { recursive: true });
   await symlink(resolve("."), join(root, "node_modules/zudo-composer"), "dir");

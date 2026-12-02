@@ -12,11 +12,11 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@takazudo/zfb": "8.1.0",
-    "@types/node": "^26.4.0",
+    "@takazudo/zfb": "8.1.2",
+    "@types/node": "^26.6.11",
     "@zudo-composer/component-contract": "workspace:*",
     "@zudo-composer/ui": "workspace:*",
-    "vitest": "^4.1.11",
+    "vitest": "^4.1.12",
     "zudo-composer": "workspace:*"
   },
   "engines": {

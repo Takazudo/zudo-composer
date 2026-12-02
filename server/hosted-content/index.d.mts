@@ -821,15 +821,6 @@ declare function readHostedPreviewResponse(event: MessageEventLike, expected: Ex
     reason: "renderer-mismatch";
     detail: string;
 } | GuardResult<{
-    type: "host-ready";
-    frameSession: string;
-    rendererId: string;
-    rendererVersion: string;
-    channel: "composer-preview";
-    v: 2;
-    packId: string;
-    packVersion: string;
-} | {
     type: "document-rendered";
     frameSession: string;
     frameGeneration: number;
@@ -865,6 +856,15 @@ declare function readHostedPreviewResponse(event: MessageEventLike, expected: Ex
     };
     definition: string;
     routeId: string;
+    rendererId: string;
+    rendererVersion: string;
+    channel: "composer-preview";
+    v: 2;
+    packId: string;
+    packVersion: string;
+} | {
+    type: "host-ready";
+    frameSession: string;
     rendererId: string;
     rendererVersion: string;
     channel: "composer-preview";

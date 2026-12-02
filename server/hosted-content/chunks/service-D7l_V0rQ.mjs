@@ -1,7 +1,7 @@
-import { i as CONTENT_FIELD_KINDS, n as createContentEntryRecord, r as diagnoseContentEntryCompleteness, t as canonicalSerialize } from "./canonical-CF-xy2oG.mjs";
+import { i as CONTENT_FIELD_KINDS, n as createContentEntryRecord, r as diagnoseContentEntryCompleteness, t as canonicalSerialize } from "./canonical-Cxo3Z9VY.mjs";
 import { parser } from "@lezer/markdown";
 import { z } from "zod";
-//#region src/hosted-content/types.ts
+// src/hosted-content/types.ts
 var HostedContentError = class extends Error {
 	code;
 	diagnostics;
@@ -14,8 +14,7 @@ var HostedContentError = class extends Error {
 		this.name = "HostedContentError";
 	}
 };
-//#endregion
-//#region src/shared/json.ts
+// src/shared/json.ts
 /**
 * Recursively decides whether a value is JSON-safe: only strings, finite
 * numbers, booleans, null, arrays, and plain objects — never functions,
@@ -59,8 +58,7 @@ function cloneJson(value) {
 	if (!isJsonSafe(value)) throw new TypeError("Cannot clone a value that does not round-trip through JSON exactly.");
 	return JSON.parse(JSON.stringify(value));
 }
-//#endregion
-//#region src/shared/record-identity.ts
+// src/shared/record-identity.ts
 /**
 * Lower-case, case-stable ids safe to embed in owned filenames and URL paths.
 * Dots, separators, percent escapes, whitespace, and leading/trailing
@@ -71,8 +69,7 @@ var RECORD_ID_PATTERN = /^[a-z0-9](?:[a-z0-9_-]{0,126}[a-z0-9])?$/;
 function isSafeRecordId(value) {
 	return typeof value === "string" && RECORD_ID_PATTERN.test(value);
 }
-//#endregion
-//#region src/content/model/validate.ts
+// src/content/model/validate.ts
 var MODEL_RECORD_KEYS = [
 	"id",
 	"createdAt",
@@ -322,8 +319,7 @@ function validatePresentation(value, fields) {
 		"fieldId"
 	]) && isSafeRecordId(item.id) && typeof item.label === "string" && item.label.trim() && isRef(item.source) && isSafeRecordId(item.fieldId)) && new Set(value.inverses.map((item) => item.id)).size === value.inverses.length;
 }
-//#endregion
-//#region src/content/model/values.ts
+// src/content/model/values.ts
 /** Visits structured containers and every populated nested value, in stored order. */
 function traverseContentValues(model, entry) {
 	const result = [];
@@ -355,8 +351,7 @@ function traverseContentSchema(fields) {
 	for (const field of fields) visit(field, field, [field.id]);
 	return result;
 }
-//#endregion
-//#region src/content/library/graph.ts
+// src/content/library/graph.ts
 var contentRefKey = (ref) => JSON.stringify([ref.providerId, ref.recordId]);
 var contentEntryRefKey = (ref) => JSON.stringify([
 	ref.providerId,
@@ -515,8 +510,7 @@ function buildContentGraphIndex(snapshots) {
 		incoming: (ref) => relations.filter((edge) => contentEntryRefKey(edge.target) === contentEntryRefKey(ref))
 	};
 }
-//#endregion
-//#region src/hosted-content/validation.ts
+// src/hosted-content/validation.ts
 var token = z.string().min(1).max(256);
 var ref$1 = z.object({
 	providerId: token,
@@ -760,8 +754,7 @@ function containsProtected(schema) {
 		"asset-use"
 	].includes(schema.kind) || schema.kind === "object" && schema.fields.some(containsProtected) || schema.kind === "list" && containsProtected(schema.item);
 }
-//#endregion
-//#region src/hosted-content/service.ts
+// src/hosted-content/service.ts
 var copy = (value) => structuredClone(value);
 function fail(code, message) {
 	throw new HostedContentError(code, message);
@@ -1510,7 +1503,7 @@ function createHostedContentService(supplied) {
 				if (input.statusVersion <= publication.statusVersion) return { value: publication };
 				if ((input.status === "integrated" || input.status === "deployed") && publication.integratedFence === void 0) fail("invalid-request", "Confirmed integration evidence is required first.");
 				if (terminal(publication) && !(publication.status === "integrated" && input.status === "deployed")) return { value: publication };
-				if ((rank[input.status] ?? Infinity) < (rank[publication.lastProvenStatus ?? publication.status] ?? -1)) return { value: publication };
+				if ((rank[input.status] ?? 1e400) < (rank[publication.lastProvenStatus ?? publication.status] ?? -1)) return { value: publication };
 				publication.status = input.status;
 				if (input.status === "submitted" || input.status === "building" || input.status === "verified" || input.status === "integrated" || input.status === "deployed") publication.lastProvenStatus = input.status;
 				publication.statusVersion = input.statusVersion;
@@ -1620,5 +1613,4 @@ function createHostedContentService(supplied) {
 		}
 	};
 }
-//#endregion
 export { validateContentEntryRecord as a, cloneJson as c, HostedContentError as d, isValueValidForField as i, isJsonSafe as l, buildContentGraphIndex as n, validateContentModelRecord as o, isContentAssetUse as r, isSafeRecordId as s, createHostedContentService as t, isPlainObject as u };

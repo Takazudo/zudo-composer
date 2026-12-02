@@ -19,16 +19,16 @@
     "dev:history": "doc-history-server --port 4322 --content-dir src/content/docs"
   },
   "dependencies": {
-    "@takazudo/zfb": "8.1.0",
-    "@takazudo/zfb-runtime": "8.1.0",
-    "@takazudo/zfb-md-wasm": "8.1.0",
-    "@takazudo/zudo-doc": "^15.0.1",
-    "zod": "^4.3.6",
+    "@takazudo/zfb": "8.1.2",
+    "@takazudo/zfb-runtime": "8.1.2",
+    "@takazudo/zfb-md-wasm": "8.1.2",
+    "@takazudo/zudo-doc": "^15.0.2",
+    "zod": "^4.6.7",
     "diff": "^8.0.3",
-    "@takazudo/zudo-doc-history-server": "^15.0.1"
+    "@takazudo/zudo-doc-history-server": "^15.0.2"
   },
   "devDependencies": {
     "typescript": "^5.9.0",
-    "@types/node": "^22.0.0"
+    "@types/node": "^22.20.7"
   }
 }
