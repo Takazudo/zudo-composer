@@ -53,6 +53,11 @@ try {
   await expect(frame.locator("html")).toHaveAttribute("data-theme", "light");
   report.checks.push("Actual pack source copy, detail workbench readiness and resolved/follow-catalog theme");
 
+  const source = page.locator('[data-sg-code-region="source"] .cm-content');
+  const keyword = source.locator(".cm-line span[class]").filter({ hasText: /^import$/ }).first();
+  await expect(keyword).toBeVisible();
+  const sourceColor = await source.evaluate((element) => getComputedStyle(element).color);
+  await expect(keyword).not.toHaveCSS("color", sourceColor);
   const css = page.locator('.cm-content[contenteditable="true"]').last();
   await css.fill(".sg-preview-root { outline: 7px solid rgb(255, 0, 0); }");
   await expect(frame.locator(".sg-preview-root")).toHaveCSS("outline-width", "7px");
