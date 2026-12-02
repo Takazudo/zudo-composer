@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "98035eca643df54ae671751c59c1b1911e231737",
-  "payloadSha256": "5edaf2fa91843e6cd21f48f57575a2341e6f4bb3840e1129de4f2643dd7bea93",
-  "rawPackageJsonSha256": "a4a65b45c836de52ca9ce33f374e4fc15a054c9c05fd89b5ecaf55d86854014d",
+  "packageOutputSha": "22a619c12641d82cf6b12fbe93099ed21c841612",
+  "payloadSha256": "7e0687070de9b8c7db48fc9283485761c8a54996f4f6ab357ff90434ed5edef3",
+  "rawPackageJsonSha256": "d85c8a746b77f5828cc55ed67ecfbddb1ac68efb6067e4ee8852acf7f82f819f",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -72,9 +72,9 @@
     },
     {
       "path": "docs/native-editing.md",
-      "bytes": 17132,
+      "bytes": 17534,
       "mode": 420,
-      "sha256": "a12be6c2e8fee79afeea337f8703a6cb405967e792226f94edd8226b9a069e26"
+      "sha256": "36f5556b9de5db82ebe35bef1881809bd19a6b9badef5e7ba57e2616b99bb29f"
     },
     {
       "path": "docs/native-workspace-capture.md",
@@ -2622,9 +2622,9 @@
     },
     {
       "path": "src/features/assistant/assistant-route.tsx",
-      "bytes": 33829,
+      "bytes": 33841,
       "mode": 420,
-      "sha256": "c349655c93c04b9022a531c02c11ff760a8f6ab182acbac78d574306597947a8"
+      "sha256": "40204a8576b98cb3b9244b3b50c31fac33881bfadf4b79caa414852ef61b9cdd"
     },
     {
       "path": "src/features/assistant/assistant.css",
@@ -3636,9 +3636,9 @@
     },
     {
       "path": "src/features/native-editing/page-frame.tsx",
-      "bytes": 6107,
+      "bytes": 6347,
       "mode": 420,
-      "sha256": "2cbced7e9a2af072c440432287ad5ee6de719cc50dddd4c5f6e54d62bcf88adf"
+      "sha256": "ba3839aeb801f10730ea351700820e148c4df2d29082784ea3d964d58a443d75"
     },
     {
       "path": "src/features/native-editing/page-route.css",
@@ -3648,9 +3648,9 @@
     },
     {
       "path": "src/features/native-editing/page-route.tsx",
-      "bytes": 17906,
+      "bytes": 18951,
       "mode": 420,
-      "sha256": "0dfc4b87cafd449a64eec3f1d5391f50fc68c3d9aff2b86d988df8256fef32a8"
+      "sha256": "de853e7213b26556be84f31c962b45b19d764f60812a8a6b773324a55983d8d7"
     },
     {
       "path": "src/features/native-editing/reload-hold.ts",
