@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@takazudo/zfb-md-wasm": "8.1.2",
-    "dompurify": "^3.4.16"
+    "dompurify": "^3.5.0"
   },
   "peerDependencies": {
     "@takazudo/zfb": "8.1.2",
