@@ -21,10 +21,10 @@ const manifest = {
     // stack is the ZFB 8.1.2 family: zudo-sg 0.13.2 peers ZFB ^8.1.2, zdtp ^0.10.2 and Doc
     // ^15.0.2; Doc 15 also requires the ZFB runtime and zod, so strict peers pin each exactly.
     "@takazudo/zfb": "8.1.2", "@takazudo/zfb-runtime": "8.1.2",
-    "@takazudo/zudo-sg": "0.13.2", "@takazudo/zdtp": "0.10.2", "@takazudo/zudo-doc": "15.0.2", zod: "4.4.3",
+    "@takazudo/zudo-sg": "0.13.2", "@takazudo/zdtp": "0.10.2", "@takazudo/zudo-doc": "15.0.2", zod: "4.6.7",
     marked: "16.3.0", // host-only Markdown renderer; never a tool runtime dependency
   },
-  devDependencies: { esbuild: "0.28.2", "@playwright/test": "1.62.1", "@cloudflare/workers-types": "5.20261012.1", tsx: "4.23.12", typescript: "6.0.3", miniflare: "5.20261006.1-alpha" },
+  devDependencies: { esbuild: "0.28.2", "@playwright/test": "1.65.1", "@cloudflare/workers-types": "5.20261012.1", tsx: "4.23.15", typescript: "6.0.3", miniflare: "5.20261006.1-alpha" },
 };
 await writeFile(join(destination, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
 // Exact release-age exclusions this install needs; prune each once it is older than pnpm's default minimum release age.
