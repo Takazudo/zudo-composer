@@ -360,7 +360,7 @@ function OrdinaryAssistantRoute({ services }: RouteServicesProps) {
         <Show when={when(() => pageError.value)}>{() => <p role="alert" class="cms-assistant-error">{computed(() => pageError.value ?? "")}</p>}</Show>
         <Show when={when(() => inspection.value?.writeBlockers.length)}>{() => <p role="status" class="cms-assistant-warning">{computed(() => `This page is read-only for the Assistant: ${inspection.value?.writeBlockers.join(" ") ?? ""}`)}</p>}</Show>
         <Show when={when(() => snapshot.value && inspection.value)} fallback={() => <Show when={when(() => !pageError.value)}>{() => <p role="status">Opening page…</p>}</Show>}>{() => <NativePageFrame title={computed(() => showDraft.value ? "Draft page preview" : "Current page preview")} provider={integration.componentProvider} snapshot={snapshot} review={nativeReview} selecting={computed(() => selecting.value && !showDraft.value)} identity={computed(() => inspection.value?.identity ?? null)} draftRevision={computed(() => inspection.value?.revision ?? "")}
-          onRenderReady={value => { renderedSnapshot.value = value ? snapshot.value : null; }}
+          onRenderState={state => { renderedSnapshot.value = state === "ready" ? snapshot.value : null; }}
           onSelect={nodeId => {
             const current = inspection.value;
             const node = current?.allTargets.find(target => target.nodeId === nodeId);

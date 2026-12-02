@@ -11,13 +11,13 @@ export interface NativePageFrameProps {
   provider: ComposerComponentProvider; snapshot: ReadonlySignal<ComposerPreviewSnapshot | null>;
   review?: ReadonlySignal<Omit<NativeReviewIdentity, "frameSession"> | undefined>; selecting: MaybeSignal<boolean>; identity: ReadonlySignal<NativeIdentity | null>; draftRevision: ReadonlySignal<string>;
   onSelect(id: string, revision: number): void; onEvidence(value: boolean): void; onError(message: string): void;
-  onRenderReady?(value: boolean): void;
+  onRenderState?(state: "pending" | "ready" | "unavailable"): void;
   onReviewAnnotated?(message: ReviewAnnotatedMessage): void; focusAnnotation?: ReadonlySignal<{ id: string; nonce: number } | null>; title?: MaybeSignal<string>;
 }
 
 /** Live inputs are signals; callbacks are read once and must not read the signals they write. */
 export function NativePageFrame(props: NativePageFrameProps) {
-  const { provider, onSelect, onEvidence, onError, onReviewAnnotated, onRenderReady } = props;
+  const { provider, onSelect, onEvidence, onError, onReviewAnnotated, onRenderState } = props;
   const scope = getScope();
   const frame: Ref<HTMLIFrameElement> = { current: null };
   let bridge: ReturnType<typeof createComposerPreviewBridge> | null = null;
@@ -30,9 +30,9 @@ export function NativePageFrame(props: NativePageFrameProps) {
   const review = () => props.review?.value;
   const send = () => {
     onEvidence(false);
-    onRenderReady?.(false);
     const snapshot = props.snapshot.value, identity = props.identity.value;
-    if (stale || !snapshot || !identity) return;
+    if (stale || !snapshot || !identity) { onRenderState?.("unavailable"); return; }
+    onRenderState?.("pending");
     invalidated = false;
     sentSnapshot = snapshot;
     renderedOwner = identity;
@@ -48,24 +48,29 @@ export function NativePageFrame(props: NativePageFrameProps) {
         if (read(props.selecting) && !review() && message.revision === connection.revision && message.nativePage.frameSession === session && message.nativePage.draftRevision === props.draftRevision.value && JSON.stringify(message.nativePage.identity) === JSON.stringify(identity) && JSON.stringify(renderedOwner) === JSON.stringify(identity)) onSelect(message.nodeId, message.revision);
       },
       onNativePageRendered: message => {
-        if (sentSnapshot === props.snapshot.value && !invalidated && !stale && message.revision === connection.revision && message.nativePage.frameSession === session && message.nativePage.draftRevision === props.draftRevision.value && JSON.stringify(message.nativePage.identity) === JSON.stringify(props.identity.value)) onRenderReady?.(true);
+        if (sentSnapshot === props.snapshot.value && !invalidated && !stale && message.revision === connection.revision && message.nativePage.frameSession === session && message.nativePage.draftRevision === props.draftRevision.value && JSON.stringify(message.nativePage.identity) === JSON.stringify(props.identity.value)) {
+          onRenderState?.("ready");
+        }
       },
       onRendered: message => {
         const expected = review();
         if (invalidated || stale || sentSnapshot !== props.snapshot.value || !expected || message.nativeReview.frameSession !== session || message.nativeReview.planId !== expected.planId || message.nativeReview.digest !== expected.digest || message.nativeReview.dependencyDigest !== expected.dependencyDigest || JSON.stringify(message.nativeReview.identity) !== JSON.stringify(expected.identity)) return;
         onEvidence(true);
       },
-      onError: message => { invalidated = true; onEvidence(false); onRenderReady?.(false); onError(message); },
+      onError: (message, _recoverable, revision) => {
+        if (revision !== null && revision !== connection.revision) return;
+        invalidated = true; onEvidence(false); onRenderState?.("unavailable"); onError(message);
+      },
       onReviewAnnotated: message => onReviewAnnotated?.(message),
-      onRejected: reason => { if (reason === "pack-mismatch" || reason === "invalid-payload") { invalidated = true; onEvidence(false); onRenderReady?.(false); onError("Preview identity or schema mismatch."); } },
+      onRejected: reason => { if (reason === "pack-mismatch" || reason === "invalid-payload") { invalidated = true; onEvidence(false); onRenderState?.("unavailable"); onError("Preview identity or schema mismatch."); } },
     });
     bridge = connection; send();
-    const invalidate = (event: Event) => { invalidated = true; if (event.type === "native-authoring-stale") stale = true; onRenderReady?.(false); };
+    const invalidate = (event: Event) => { invalidated = true; if (event.type === "native-authoring-stale") stale = true; onRenderState?.("unavailable"); };
     window.addEventListener("native-authoring-stale", invalidate);
     window.addEventListener("native-authoring-invalidated", invalidate);
     return () => {
       window.removeEventListener("native-authoring-stale", invalidate); window.removeEventListener("native-authoring-invalidated", invalidate);
-      onEvidence(false); onRenderReady?.(false); connection.dispose(); bridge = null;
+      onEvidence(false); onRenderState?.("unavailable"); connection.dispose(); bridge = null;
     };
   });
   // Resend whenever any rendered input changes, as the Preact effect on these dependencies did.

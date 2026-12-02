@@ -29,7 +29,7 @@ const panel: ReviewPanelProps & { view: DraftView } = {
 };
 function Harness({ snapshot }: { snapshot: Signal<ComposerPreviewSnapshot> }) {
   const acknowledged = signal<ComposerPreviewSnapshot | null>(null);
-  return <><NativePageFrame provider={provider} snapshot={snapshot} selecting identity={computed(() => identity)} draftRevision={computed(() => "b".repeat(64))} onSelect={noop} onEvidence={noop} onError={noop} onRenderReady={value => { acknowledged.value = value ? snapshot.value : null; }} /><ReviewPanel {...panel} frameReady={computed(() => acknowledged.value === snapshot.value)} /></>;
+  return <><NativePageFrame provider={provider} snapshot={snapshot} selecting identity={computed(() => identity)} draftRevision={computed(() => "b".repeat(64))} onSelect={noop} onEvidence={noop} onError={noop} onRenderState={state => { acknowledged.value = state === "ready" ? snapshot.value : null; }} /><ReviewPanel {...panel} frameReady={computed(() => acknowledged.value === snapshot.value)} /></>;
 }
 const ack = () => nativePageRenderedMessage(fixtureComponentManifest, mock.revision, structuredClone(mock.snapshot.nativePage!));
 it("keeps Undo disabled until the exact delayed current frame renders, including load after acknowledgment", async () => {
@@ -67,6 +67,24 @@ it("keeps Undo disabled until the exact delayed current frame renders, including
   window.dispatchEvent(new CustomEvent("native-authoring-stale")); await settleTasks();
   mock.options.onNativePageRendered?.(ack()); await settleTasks();
   expect(undo.disabled).toBe(true);
+});
+
+it("ends a pending render on a current failure or invalidation so journal recovery remains available", async () => {
+  const snapshot = signal({ document: createFixtureSampleDocument(), localRecordId: "home" });
+  const state = vi.fn();
+  render(<NativePageFrame provider={provider} snapshot={snapshot} selecting identity={computed(() => identity)} draftRevision={computed(() => "b".repeat(64))} onSelect={noop} onEvidence={noop} onError={noop} onRenderState={state} />);
+  await waitFor(() => expect(state).toHaveBeenLastCalledWith("pending"));
+  mock.options.onError?.("Outdated render failure", true, mock.revision - 1);
+  expect(state).toHaveBeenLastCalledWith("pending");
+  mock.options.onError?.("Current render failed", true, mock.revision);
+  expect(state).toHaveBeenLastCalledWith("unavailable");
+  mock.options.onNativePageRendered?.(ack());
+  expect(state).toHaveBeenLastCalledWith("unavailable");
+  fireEvent.load(screen.getByTitle("Native page preview"));
+  await settleTasks();
+  expect(state).toHaveBeenLastCalledWith("pending");
+  window.dispatchEvent(new CustomEvent("native-authoring-invalidated"));
+  expect(state).toHaveBeenLastCalledWith("unavailable");
 });
 
 it("keeps draft cleanup and receipt recovery usable when rendering fails", async () => {
