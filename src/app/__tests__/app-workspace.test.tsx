@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, settle, settleTasks, waitFor } from "../../test/render";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../App";
+import { notifyRouteSelection } from "../route-intents";
 import type { ProductionProviderIntegration } from "../provider-integration";
 import type { AppServices } from "../services";
 import { createWorkspaceSaveRegistry } from "../workspace-sessions";
@@ -35,13 +36,15 @@ vi.mock("../../features/assets", async () => {
 });
 vi.mock("../../features/sitemapper", () => ({ SitemapperRouteContent: () => <h1>Sitemap editor</h1> }));
 function workspace(id = "one") {
+  const contentProvider = { descriptor: { id: "content-filesystem" }, store: {} };
   return {
+    contentProvider,
     componentProvider: activeComponentProvider,
     sessions: createWorkspaceSaveRegistry(),
     workspace: { id, reset: vi.fn(), open: vi.fn() },
     initialization: { initialize: vi.fn(async () => ({ status: "ready" })), retry: vi.fn(async () => ({ status: "ready" })) },
     subscribeChanges: () => () => undefined,
-    compositionProviders: [{ descriptor: { id: "files" } }], contentProviders: [{ descriptor: { id: "content-filesystem" } }],
+    compositionProviders: [{ descriptor: { id: "files" } }], contentProviders: [contentProvider],
     mappingProviders: [{ descriptor: { id: "mapping-filesystem" } }], sitemapProvider: { descriptor: { id: "sitemap-filesystem" } },
     contentCatalog: { listModels: async () => ({ entries: [], failures: [] }) }, compositionCatalog: { listCompositions: async () => ({ entries: [], failures: [] }) },
   };
@@ -271,6 +274,26 @@ describe("application workspace lifetime", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reset workspace" }));
     await screen.findByRole("heading", { name: "Workspace two" }); expect(original.workspace.reset).toHaveBeenCalledTimes(2);
     expect(original.initialization.retry).not.toHaveBeenCalled();
+  });
+  it("keeps the active Content editor when selection qualifies its own provider and switches for a different provider", async () => {
+    const integration = workspace();
+    const other = { descriptor: { id: "other" }, store: {} };
+    integration.contentProviders.push(other);
+    window.history.replaceState(null, "", "/content");
+    render(<App integration={integration as unknown as ProductionProviderIntegration} />);
+    const initial = await screen.findByRole("heading", { name: "Content editor" });
+
+    window.history.replaceState(null, "", "/content?provider=content-filesystem&model=articles");
+    notifyRouteSelection();
+    await settleTasks();
+    expect(screen.getByRole("heading", { name: "Content editor" })).toBe(initial);
+    expect(ContentRouteContent).toHaveBeenCalledTimes(1);
+
+    window.history.replaceState(null, "", "/content?provider=other&model=articles");
+    notifyRouteSelection();
+    await settleTasks();
+    expect(screen.getByRole("heading", { name: "Content editor" })).not.toBe(initial);
+    expect(vi.mocked(ContentRouteContent).mock.lastCall![0].provider).toBe(other);
   });
   it("rejects an unavailable provider before mounting any record editor", async () => {
     window.history.replaceState(null, "", "/content?provider=other&model=people");

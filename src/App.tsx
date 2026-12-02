@@ -372,7 +372,10 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
     // A route's identity is its path plus what its entry component is mounted
     // with: the selected provider, or the Composer's mode.
     const routeKey = target && "providerId" in target ? String(target.providerId) : target?.route === "composer" && "mode" in target ? String(target.mode) : "";
-    return { key: `${prefix}:route:${path.value}:${routeKey}`, kind: "route", path: path.value, location: location.value };
+    // Qualifying a model selection on bare /content keeps the same provider
+    // and its live editor, including the current focus and work mode.
+    const mountedKey = path.value === "/content" && !target ? current.contentProvider.descriptor.id : routeKey;
+    return { key: `${prefix}:route:${path.value}:${mountedKey}`, kind: "route", path: path.value, location: location.value };
   });
 
   function OpeningFailed() {
