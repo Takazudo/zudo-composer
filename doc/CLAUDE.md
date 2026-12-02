@@ -2,7 +2,7 @@
 
 The `doc/` directory is the English developer documentation site for
 `zudo-composer`, built with [zudo-doc](https://github.com/zudolab/zudo-doc)
-15.0.1 on the aligned zfb 8.1.0 family, using zudo-react and Wind. The Drift theme, layout, chrome, routes, and interactive islands
+15.0.2 on the aligned zfb 8.1.2 family, using zudo-react and Wind. The Drift theme, layout, chrome, routes, and interactive islands
 come from the package; this workspace owns the config and MDX content.
 zudo-doc 15 requires Node 24 or later, so `doc/package.json` declares
 `engines.node: ">=24"`; CI builds the site on Node 24.

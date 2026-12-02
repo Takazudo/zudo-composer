@@ -31,7 +31,7 @@ const dependency = {
   "node_modules/dep/style.css": ".dep {}\n",
   "node_modules/@scope/lib/package.json": JSON.stringify({ name: "@scope/lib", version: "0.4.0", exports: "./index.js" }),
   "node_modules/@scope/lib/index.js": "export const lib = 1;\n",
-  "node_modules/@takazudo/zfb/package.json": JSON.stringify({ name: "@takazudo/zfb", version: "8.1.0", exports: { "./zudo-react": "./zudo-react.js", "./zudo-react/jsx-runtime": "./jsx-runtime.js" } }),
+  "node_modules/@takazudo/zfb/package.json": JSON.stringify({ name: "@takazudo/zfb", version: "8.1.2", exports: { "./zudo-react": "./zudo-react.js", "./zudo-react/jsx-runtime": "./jsx-runtime.js" } }),
   "node_modules/@takazudo/zfb/zudo-react.js": "export const getScope = () => null;\n",
   "node_modules/@takazudo/zfb/jsx-runtime.js": "export const jsx = () => null;\n",
 };
@@ -106,7 +106,7 @@ describe("collectPackSourceGraph", () => {
     expect(graph.dependencies).toEqual([
       { name: "@scope/lib", version: "0.4.0" },
       // The automatic JSX runtime import is part of the loaded graph.
-      { name: "@takazudo/zfb", version: "8.1.0" },
+      { name: "@takazudo/zfb", version: "8.1.2" },
       { name: "dep", version: "1.2.3" },
     ]);
   });

@@ -198,7 +198,7 @@
     "hosted:local:proof": "node fixtures/hosted-content-consumer/local-proof.mjs && node fixtures/hosted-content-consumer/local-browser-proof.mjs"
   },
   "peerDependencies": {
-    "@takazudo/zfb": "8.1.0",
+    "@takazudo/zfb": "8.1.2",
     "@zudo-composer/component-contract": "^1.0.0"
   },
   "dependencies": {
@@ -218,7 +218,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.62.1",
-    "@takazudo/zfb": "8.1.0",
+    "@takazudo/zfb": "8.1.2",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^7.0.1",
     "@types/jsdom": "28.0.3",

@@ -12,7 +12,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@takazudo/zfb": "8.1.0",
+    "@takazudo/zfb": "8.1.2",
     "@types/node": "^26.4.0",
     "@zudo-composer/component-contract": "workspace:*",
     "@zudo-composer/ui": "workspace:*",

@@ -14,14 +14,14 @@
     "verify:browser": "node tests/preview-browser.mjs"
   },
   "dependencies": {
-    "@takazudo/zdtp": "0.10.1",
-    "@takazudo/zfb": "8.1.0",
-    "@takazudo/zfb-md-wasm": "8.1.0",
-    "@takazudo/zfb-runtime": "8.1.0",
-    "@takazudo/zudo-doc": "15.0.1",
-    "@takazudo/zudo-sg": "^0.13.1",
+    "@takazudo/zdtp": "0.10.2",
+    "@takazudo/zfb": "8.1.2",
+    "@takazudo/zfb-md-wasm": "8.1.2",
+    "@takazudo/zfb-runtime": "8.1.2",
+    "@takazudo/zudo-doc": "15.0.2",
+    "@takazudo/zudo-sg": "^0.13.2",
     "@zudo-composer/component-contract": "git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0",
-    "@zudo-composer/ui": "git+https://github.com/Takazudo/zudo-composer.git#fdad25ce4eab8f84b4d91b2fef391b25cd3eba1c",
+    "@zudo-composer/ui": "git+https://github.com/Takazudo/zudo-composer.git#3dafb24d9de4cb7f847176883de6afa7c712df12",
     "diff": "^8.0.4",
     "tailwindcss": "^4.2.0",
     "zod": "^4.3.6"
