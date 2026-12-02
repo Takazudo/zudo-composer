@@ -1,5 +1,5 @@
 import { z } from "zod";
-//#region src/features/composer/preview/wire.ts
+// src/features/composer/preview/wire.ts
 /** Envelope discriminator — keeps Composer traffic off other message buses. */
 var COMPOSER_PREVIEW_CHANNEL = "composer-preview";
 /** Protocol version. Bump only on a BREAKING envelope change. */
@@ -49,8 +49,7 @@ function guardPreviewMessage(schema, event, expected) {
 		message: parsed.data
 	};
 }
-//#endregion
-//#region src/hosted-content/preview.ts
+// src/hosted-content/preview.ts
 /** Additive hosted-document messages on the existing guarded Composer wire protocol.
 * This module is portable: no browser globals or renderer implementations. */
 var token = z.string().min(1);
@@ -233,5 +232,4 @@ function hostedDocumentErrorMessage(request, code, message) {
 function matchesHostedPreviewBinding(a, b) {
 	return a.frameSession === b.frameSession && a.frameGeneration === b.frameGeneration && a.requestId === b.requestId && a.snapshotId === b.snapshotId && a.snapshotDigest === b.snapshotDigest && a.draftRevision === b.draftRevision && a.baseline.gitSha === b.baseline.gitSha && a.baseline.contentDigest === b.baseline.contentDigest && a.definition === b.definition && a.routeId === b.routeId;
 }
-//#endregion
 export { hostedReadyMessage as a, hostedRenderSchema as c, matchesHostedPreviewBinding as d, readHostedPreviewRequest as f, COMPOSER_PREVIEW_PROTOCOL_VERSION as h, hostedPreviewResponseSchema as i, hostedRenderedMessage as l, COMPOSER_PREVIEW_CHANNEL as m, hostedDocumentErrorSchema as n, hostedReadySchema as o, readHostedPreviewResponse as p, hostedPreviewBindingSchema as r, hostedRenderMessage as s, hostedDocumentErrorMessage as t, hostedRenderedSchema as u };

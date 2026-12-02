@@ -1,12 +1,12 @@
-import { t as EditorialError } from "./chunks/types-nfgY3xip.mjs";
-import { i as createFakeContentAiProposer } from "./chunks/ai-fVpyFh6B.mjs";
-import { z } from "zod";
 import { spawn } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
-//#region server/config/assistant.ts
+import { z } from "zod";
+import { i as createFakeContentAiProposer } from "./chunks/ai-CVNO5gAb.mjs";
+import { t as EditorialError } from "./chunks/types-Bc-14jHP.mjs";
+// server/config/assistant.ts
 var DEFAULT_ASSISTANT_MODEL = "claude-opus-5-5";
 var DEFAULT_EXECUTABLES = {
 	"claude-cli": "claude",
@@ -166,8 +166,7 @@ function parseContentFields(value) {
 		};
 	});
 }
-//#endregion
-//#region server/assistant/provider.ts
+// server/assistant/provider.ts
 var ProviderError = class extends Error {
 	code;
 	retryable;
@@ -376,8 +375,7 @@ function cliEnvironment(additions = {}, base = process.env) {
 		...additions
 	};
 }
-//#endregion
-//#region server/assistant/claude-cli-provider.ts
+// server/assistant/claude-cli-provider.ts
 /**
 * Claude Code CLI (`claude --print`) as a one-reply model provider.
 *
@@ -658,8 +656,7 @@ var claudeCliProtocol = {
 	prepare: async ({ config, schema }) => ({ args: claudeCliArgs(config, schema) }),
 	createParser
 };
-//#endregion
-//#region server/assistant/structured-turn.ts
+// server/assistant/structured-turn.ts
 /**
 * Shared single-reply contract for CLI providers. A CLI is used only to
 * produce one model reply as JSON; the adapter normalizes it to a
@@ -858,8 +855,7 @@ function parseStructuredTurn(raw, request) {
 		stopReason: reply.stop
 	};
 }
-//#endregion
-//#region server/assistant/cli-provider.ts
+// server/assistant/cli-provider.ts
 var STATUS_TTL_MS = 3e4;
 /**
 * One CLI-backed provider: one CLI invocation per model reply, prompt on
@@ -942,8 +938,7 @@ function createCliProvider(config, protocol, inherited = process.env) {
 		}
 	};
 }
-//#endregion
-//#region server/assistant/codex-cli-provider.ts
+// server/assistant/codex-cli-provider.ts
 var CODEX_CLI_LABEL = "Codex CLI (local login)";
 /** Oldest `codex` release whose flags, feature names and config keys the fixed profile was verified against. */
 var CODEX_CLI_MIN_VERSION = "0.164.0";
@@ -1235,8 +1230,7 @@ function createCodexStreamParser() {
 		}
 	};
 }
-//#endregion
-//#region server/content-ai/model-proposer.ts
+// server/content-ai/model-proposer.ts
 /** Provider text shown to an author never carries the local home directory. */
 function redactLocalPaths(text) {
 	const home = homedir();
@@ -1365,8 +1359,7 @@ function createModelContentAiProposer(provider, label) {
 		}
 	};
 }
-//#endregion
-//#region server/content-ai/provider.ts
+// server/content-ai/provider.ts
 /** A local check that passed is reported as such; an undeterminable one is never reported as signed in. */
 function contentAiInference(status) {
 	const identity = `${status.label}${status.version ? ` ${status.version}` : ""}`;
@@ -1406,8 +1399,7 @@ async function createModelContentAiProvider(kind, model) {
 		inference: async () => contentAiInference(await model.status())
 	};
 }
-//#endregion
-//#region server/content-ai/hosted-node.ts
+// server/content-ai/hosted-node.ts
 /**
 * The one Content-AI provider a host selected. `fake` is the offline
 * deterministic proposer; `claude-cli` and `codex-cli` run the locally
@@ -1428,5 +1420,4 @@ async function createContentAiProvider(config, options = {}) {
 	const env = options.env ?? process.env;
 	return createModelContentAiProvider(kind, createCliProvider(parsed, kind === "claude-cli" ? claudeCliProtocol : codexCliProtocol, env));
 }
-//#endregion
 export { createContentAiProvider };

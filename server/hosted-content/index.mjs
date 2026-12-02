@@ -1,11 +1,11 @@
-import { a as validateContentEntryRecord, c as cloneJson, d as HostedContentError, i as isValueValidForField, l as isJsonSafe, n as buildContentGraphIndex, o as validateContentModelRecord, r as isContentAssetUse, s as isSafeRecordId, t as createHostedContentService, u as isPlainObject } from "./chunks/service-DjLJHz9t.mjs";
-import { t as canonicalSerialize } from "./chunks/canonical-CF-xy2oG.mjs";
-import { a as hostedReadyMessage, c as hostedRenderSchema, d as matchesHostedPreviewBinding, f as readHostedPreviewRequest, h as COMPOSER_PREVIEW_PROTOCOL_VERSION, i as hostedPreviewResponseSchema, l as hostedRenderedMessage, m as COMPOSER_PREVIEW_CHANNEL, n as hostedDocumentErrorSchema, o as hostedReadySchema, p as readHostedPreviewResponse, r as hostedPreviewBindingSchema, s as hostedRenderMessage, t as hostedDocumentErrorMessage, u as hostedRenderedSchema } from "./chunks/preview-D3orPTyN.mjs";
-import { t as EditorialError } from "./chunks/types-nfgY3xip.mjs";
-import { a as createMemoryContentAiProposalStore, i as createFakeContentAiProposer, n as contentAiCandidateDigest, r as createContentAiService, t as CONTENT_AI_FIELD_KEYS } from "./chunks/ai-fVpyFh6B.mjs";
-import { parser } from "@lezer/markdown";
+import { a as validateContentEntryRecord, c as cloneJson, d as HostedContentError, i as isValueValidForField, l as isJsonSafe, n as buildContentGraphIndex, o as validateContentModelRecord, r as isContentAssetUse, s as isSafeRecordId, t as createHostedContentService, u as isPlainObject } from "./chunks/service-D7l_V0rQ.mjs";
+import { t as canonicalSerialize } from "./chunks/canonical-Cxo3Z9VY.mjs";
+import { a as hostedReadyMessage, c as hostedRenderSchema, d as matchesHostedPreviewBinding, f as readHostedPreviewRequest, h as COMPOSER_PREVIEW_PROTOCOL_VERSION, i as hostedPreviewResponseSchema, l as hostedRenderedMessage, m as COMPOSER_PREVIEW_CHANNEL, n as hostedDocumentErrorSchema, o as hostedReadySchema, p as readHostedPreviewResponse, r as hostedPreviewBindingSchema, s as hostedRenderMessage, t as hostedDocumentErrorMessage, u as hostedRenderedSchema } from "./chunks/preview-D84RIKFk.mjs";
 import { ContractValidationError, RESERVED_PERSISTED_KEYS, componentPackManifestSchema, validateFieldValue } from "@zudo-composer/component-contract";
-//#region src/composer/model/types.ts
+import { parser } from "@lezer/markdown";
+import { t as EditorialError } from "./chunks/types-Bc-14jHP.mjs";
+import { a as createMemoryContentAiProposalStore, i as createFakeContentAiProposer, n as contentAiCandidateDigest, r as createContentAiService, t as CONTENT_AI_FIELD_KEYS } from "./chunks/ai-CVNO5gAb.mjs";
+// src/composer/model/types.ts
 /**
 * The stable slot id used when an `InsertionTarget` addresses the virtual
 * document root (`document.root`). It is a pseudo-slot id, never a real
@@ -35,8 +35,7 @@ function createComponentCatalog(source) {
 		ids: () => [...byId.keys()]
 	};
 }
-//#endregion
-//#region src/composer/model/index-model.ts
+// src/composer/model/index-model.ts
 /**
 * Canonical slot ordering for a node: declared slots first (in manifest
 * declaration order), then any extra slot ids present on the node but not
@@ -91,8 +90,7 @@ function indexDocument(document, manifest) {
 function findLocation(document, manifest, nodeId) {
 	return indexDocument(document, manifest).byId.get(nodeId);
 }
-//#endregion
-//#region src/composer/model/node-props.ts
+// src/composer/model/node-props.ts
 var reservedProps = new Set(RESERVED_PERSISTED_KEYS);
 function compareUnicodeCodePoints$1(left, right) {
 	const leftPoints = [...left].map((point) => point.codePointAt(0));
@@ -176,8 +174,7 @@ function validateNodeProps(node, component) {
 		issues
 	};
 }
-//#endregion
-//#region src/composer/model/validate.ts
+// src/composer/model/validate.ts
 var reservedPersistedKeys = new Set(RESERVED_PERSISTED_KEYS);
 function hasOnlyKeys(value, required, optional = []) {
 	const allowed = /* @__PURE__ */ new Set([...required, ...optional]);
@@ -411,8 +408,7 @@ function validateRootForest(roots, policy) {
 	}
 	return { ok: true };
 }
-//#endregion
-//#region src/composer/reuse/materialize.ts
+// src/composer/reuse/materialize.ts
 /**
 * Encode arbitrary string identities without relying on URI encoding (which
 * rejects lone surrogate code units). The result is safe to concatenate into a
@@ -624,8 +620,7 @@ function materializeGlobalTemplateView(consumer, resolution) {
 		}
 	};
 }
-//#endregion
-//#region src/composer/reuse/resolver.ts
+// src/composer/reuse/resolver.ts
 function base(consumer) {
 	return {
 		binding: consumer.document.binding,
@@ -755,8 +750,7 @@ function resolveGlobalTemplateLoad(consumer, source, manifest) {
 		manifest
 	});
 }
-//#endregion
-//#region src/browser/asset-download.mjs
+// src/browser/asset-download.mjs
 /**
 * Self-contained browser handler. JSX export embeds this function's source,
 * so keep every dependency inside the function or on browser globals.
@@ -826,8 +820,7 @@ async function downloadAsset(event, maxBytes) {
 		anchor.removeAttribute("aria-busy");
 	}
 }
-//#endregion
-//#region src/assets/model/asset-kinds.mjs
+// src/assets/model/asset-kinds.mjs
 /** @typedef {"image" | "document" | "archive" | "text"} AssetKindName */
 /** @typedef {{ extension: string, kind: AssetKindName, previewable: boolean, inline: boolean }} AssetKindDescriptor */
 /** @type {Readonly<Record<string, AssetKindDescriptor>>} */
@@ -905,8 +898,7 @@ new RegExp(`^asset-${ASSET_CHECKSUM_FILE_NAME_SOURCE}$`);
 function assetKindForMime(mimeType) {
 	return ASSET_KINDS[mimeType];
 }
-//#endregion
-//#region src/assets/model/types.ts
+// src/assets/model/types.ts
 /** The upload ceiling used by the Assets transport and filesystem providers. */
 var ASSET_MAX_BYTE_LENGTH = 26214400;
 /** Lowercase hexadecimal SHA-256 digest. */
@@ -918,8 +910,7 @@ function assetVersionUrl(checksum, mimeType) {
 function assetAuthoringUrl(assetId) {
 	return `/uploaded-assets/asset-${assetId}`;
 }
-//#endregion
-//#region src/assets/model/validate.ts
+// src/assets/model/validate.ts
 var FILE_NAME_SEPARATOR_PATTERN = /[\\/]/u;
 /** Exact own-key check used at every persisted object boundary. */
 function exactKeys$1(value, keys) {
@@ -983,8 +974,7 @@ function validateAssetVersionPin(value, expected) {
 	};
 	return validateAssetVersionRef(ref) && value.checksum === ref.versionId && isValidAssetType(value.mimeType) && isValidAssetByteLength(value.byteLength) && value.byteLength > 0 && value.url === assetVersionUrl(ref.versionId, value.mimeType) && (expected === void 0 || validateAssetVersionRef(expected) && assetPinKey(ref) === assetPinKey(expected));
 }
-//#endregion
-//#region src/assets/model/presentation.ts
+// src/assets/model/presentation.ts
 function assetTypeLabel(mimeType) {
 	const extension = assetKindForMime(mimeType)?.extension;
 	return extension === "jpg" ? "JPEG" : (extension ?? mimeType.slice(mimeType.indexOf("/") + 1)).toUpperCase();
@@ -1005,8 +995,7 @@ function assetByteLabel(bytes) {
 	if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0)} KB`;
 	return `${(bytes / 1024 ** 2).toFixed(bytes < 10 * 1024 ** 2 ? 1 : 0)} MB`;
 }
-//#endregion
-//#region src/assets/integration/download.ts
+// src/assets/integration/download.ts
 var PREFIX = "<!--zudo-asset-download:";
 function assetDownloadMarkdown(use, resolved) {
 	return `${PREFIX}${encodeURIComponent(JSON.stringify({
@@ -1078,8 +1067,7 @@ function assetDownloadLabel(block) {
 		block.resolved && block.use.showSize ? assetByteLabel(block.resolved.byteLength) : ""
 	].filter(Boolean).join(" · ");
 }
-//#endregion
-//#region src/composer/source/generate-jsx.ts
+// src/composer/source/generate-jsx.ts
 var SIMPLE_STRING = /^[^\\"<>{}&\x00-\x1F\x7F]*$/;
 var VALID_JSX_ATTR_NAME = /^[A-Za-z_$][A-Za-z0-9_$]*(-[A-Za-z0-9_$]+)*$/;
 function renderScalarAttr(name, value) {
@@ -1379,8 +1367,7 @@ function generateJsx(document, manifest, options = {}) {
 		emittedNodeOrder
 	};
 }
-//#endregion
-//#region src/composer/source/plan-linked-jsx.ts
+// src/composer/source/plan-linked-jsx.ts
 function sameBinding(a, b) {
 	return a.sourceRecordId === b.sourceRecordId && a.outletId === b.outletId;
 }
@@ -1582,8 +1569,7 @@ function planLinkedJsxModules(options) {
 		byRecordId: new Map(plans)
 	};
 }
-//#endregion
-//#region src/mapping/model/types.ts
+// src/mapping/model/types.ts
 /** Shared evaluator/grammar contract: record metadata is never a writable Content field. */
 var MAPPING_ENTRY_IDENTITY_CAPABILITY = {
 	source: { kind: "entry-id" },
@@ -1591,8 +1577,7 @@ var MAPPING_ENTRY_IDENTITY_CAPABILITY = {
 	transform: { kind: "identity" },
 	readOnly: true
 };
-//#endregion
-//#region src/mapping/model/validate.ts
+// src/mapping/model/validate.ts
 var RECORD_KEYS$1 = [
 	"id",
 	"createdAt",
@@ -1732,8 +1717,7 @@ function validateMappingRecord(value) {
 		record: value
 	};
 }
-//#endregion
-//#region src/mapping/resolver/compatibility.ts
+// src/mapping/resolver/compatibility.ts
 function assertNever(value, axis) {
 	throw new TypeError(`Unhandled ${axis} kind: ${String(value)}`);
 }
@@ -1882,8 +1866,7 @@ function applyMappingTransform(value, transform) {
 		}
 	}
 }
-//#endregion
-//#region src/mapping/resolver/projections.ts
+// src/mapping/resolver/projections.ts
 function resolveMappingProjectionDefinition(field, projection) {
 	if (!validateMappingSourceProjection(projection)) return {
 		status: "invalid",
@@ -2041,8 +2024,7 @@ function projectContentValue(options) {
 		message: `Route context is ${resolved.status}.`
 	};
 }
-//#endregion
-//#region src/mapping/resolver/targets.ts
+// src/mapping/resolver/targets.ts
 function isStructuredField(field) {
 	return "items" in field.schema || "fields" in field.schema;
 }
@@ -2104,8 +2086,7 @@ function discoverMappingTargets(document, manifest) {
 		diagnostics
 	};
 }
-//#endregion
-//#region src/mapping/resolver/resolver.ts
+// src/mapping/resolver/resolver.ts
 function targetKey(target) {
 	return `${target.nodeId}\u0000${target.prop}`;
 }
@@ -2440,8 +2421,7 @@ function evaluateResolvedMapping(definition, entry, options = {}) {
 		unchangedStaticCount: mapping.document.bindings.length - appliedBindings.length
 	};
 }
-//#endregion
-//#region src/site-project/model/canonical.ts
+// src/site-project/model/canonical.ts
 /** Locale-independent lexicographic comparison by Unicode code point. */
 function compareUnicodeCodePoints(left, right) {
 	const leftPoints = Array.from(left, (character) => character.codePointAt(0));
@@ -2470,8 +2450,7 @@ function canonicalizeSiteProject(project) {
 	copy.collectionAttachments.sort((left, right) => left.order - right.order || compareUnicodeCodePoints(left.id, right.id));
 	return copy;
 }
-//#endregion
-//#region src/mapping/resolver/collection.ts
+// src/mapping/resolver/collection.ts
 function scalar(value) {
 	return value === null || [
 		"string",
@@ -2645,8 +2624,7 @@ function isScalarQueryField(field) {
 		"reference-list"
 	].includes(field.kind);
 }
-//#endregion
-//#region src/sitemapper/model/types.ts
+// src/sitemapper/model/types.ts
 /** Content field kinds that can be presented verbatim as a plain route title. */
 var SITEMAP_DISPLAY_TITLE_FIELD_KINDS = [
 	"text",
@@ -2656,8 +2634,7 @@ var SITEMAP_DISPLAY_TITLE_FIELD_KINDS = [
 function isSitemapDisplayTitleFieldKind(kind) {
 	return SITEMAP_DISPLAY_TITLE_FIELD_KINDS.includes(kind);
 }
-//#endregion
-//#region src/sitemapper/model/validate.ts
+// src/sitemapper/model/validate.ts
 var DOCUMENT_KEYS = [
 	"schemaVersion",
 	"id",
@@ -2791,8 +2768,7 @@ function isStructurallyValidDocument(value) {
 		document: value
 	};
 }
-//#endregion
-//#region src/sitemapper/model/codec.ts
+// src/sitemapper/model/codec.ts
 /** Dispatch an untrusted value by integer schemaVersion only. */
 function decodeSitemapDocument(value) {
 	if (!isPlainObject(value)) return { status: "malformed" };
@@ -2808,8 +2784,7 @@ function decodeSitemapDocument(value) {
 	};
 	return { status: "malformed" };
 }
-//#endregion
-//#region src/sitemapper/routes/expand.ts
+// src/sitemapper/routes/expand.ts
 function isDotPathAlias(part) {
 	let decoded = part.normalize("NFC");
 	for (let pass = 0; pass < 32; pass += 1) {
@@ -3151,8 +3126,7 @@ async function expandSitemapRoutes({ document, catalog, policy = "release" }) {
 		nodes
 	};
 }
-//#endregion
-//#region src/sitemapper/routes/navigation.ts
+// src/sitemapper/routes/navigation.ts
 function indexRoutes(routes) {
 	const byNode = /* @__PURE__ */ new Map(), paths = /* @__PURE__ */ new Map();
 	for (const route of routes) {
@@ -3214,8 +3188,7 @@ function resolveSitemapNavigation(navigation, routes) {
 	}
 	return output;
 }
-//#endregion
-//#region src/assets/references/resolver.ts
+// src/assets/references/resolver.ts
 function pinValue(pin) {
 	return {
 		providerId: pin.providerId,
@@ -3265,8 +3238,7 @@ function resolvePinnedAsset(ref, lock) {
 	if (matches.length !== 1) return void 0;
 	return pinValue(matches[0]);
 }
-//#endregion
-//#region src/site-project/assets/markdown.ts
+// src/site-project/assets/markdown.ts
 var label = (value) => value.replace(/\s+/g, " ").trim().toUpperCase();
 function decodeDestination(value) {
 	return value.replace(/\\([!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~])/g, "$1").replace(/&(?:#(\d+)|#x([a-f\d]+)|(amp|lt|gt|quot|apos|sol|colon|lowbar|period));/gi, (source, decimal, hex, named) => {
@@ -3336,8 +3308,7 @@ function rewriteMarkdownDestinations(source, resolve) {
 	for (const edit of [...edits.values()].sort((a, b) => b.from - a.from)) output = output.slice(0, edit.from) + edit.value + output.slice(edit.to);
 	return output;
 }
-//#endregion
-//#region src/site-project/assets/impact.ts
+// src/site-project/assets/impact.ts
 var URL_PROPERTIES = /* @__PURE__ */ new Set([
 	"src",
 	"href",
@@ -3647,8 +3618,7 @@ function resolveSiteProjectAsset(project, catalog, options = {}) {
 		index: scan.index
 	};
 }
-//#endregion
-//#region src/site-project/model/provider-registry.ts
+// src/site-project/model/provider-registry.ts
 /**
 * Stable SiteProject provider ids and their current browser-provider ids.
 *
@@ -3682,8 +3652,7 @@ function isSiteProjectProviderId(domain, value) {
 function browserProviderIdFor(domain, logicalId) {
 	return SITE_PROJECT_PROVIDER_REGISTRY[domain][logicalId].browserProviderId;
 }
-//#endregion
-//#region src/site-project/model/memory.ts
+// src/site-project/model/memory.ts
 function deepFreeze(value) {
 	if (value !== null && typeof value === "object" && !Object.isFrozen(value)) {
 		for (const child of Object.values(value)) deepFreeze(child);
@@ -3811,8 +3780,7 @@ function createInMemorySiteProjectAdapters(project) {
 		activeSitemap
 	});
 }
-//#endregion
-//#region src/site-project/compiler/compiler.ts
+// src/site-project/compiler/compiler.ts
 function selector(domain, providerId, collection, recordId) {
 	return `$["providers"][${JSON.stringify(domain)}][?(@.id==${JSON.stringify(providerId)})][${JSON.stringify(collection)}][?(@.id==${JSON.stringify(recordId)})]`;
 }
@@ -4707,8 +4675,7 @@ async function compileSiteProject(project, options) {
 	};
 }
 ({ files: "files" }).files;
-//#endregion
-//#region src/composer/model/codec.ts
+// src/composer/model/codec.ts
 /**
 * Classify one untrusted persisted value without mutating or upgrading it.
 * Only the current schema is accepted; older prototypes are malformed.
@@ -4727,8 +4694,7 @@ function decodeCompositionDocument(value) {
 	};
 	return { status: "malformed" };
 }
-//#endregion
-//#region src/composer/library/validate.ts
+// src/composer/library/validate.ts
 /** Canonical UTC ISO instant emitted by `Date#toISOString`. */
 function isValidCompositionTimestamp(value) {
 	if (typeof value !== "string") return false;
@@ -4776,8 +4742,7 @@ function validateCompositionRecord(value) {
 		}
 	};
 }
-//#endregion
-//#region src/sitemapper/library/validate.ts
+// src/sitemapper/library/validate.ts
 var RECORD_KEYS = [
 	"id",
 	"createdAt",
@@ -4822,8 +4787,7 @@ function validateSitemapRecord(value) {
 		}
 	};
 }
-//#endregion
-//#region src/site-project/model/validation.ts
+// src/site-project/model/validation.ts
 var PROJECT_KEYS = [
 	"schemaVersion",
 	"id",
@@ -5229,8 +5193,7 @@ function validateSiteProject(value, context) {
 function compareDiagnostics(left, right) {
 	return compareUnicodeCodePoints(left.path, right.path) || compareUnicodeCodePoints(left.code, right.code) || compareUnicodeCodePoints(left.message, right.message);
 }
-//#endregion
-//#region src/hosted-content/projection.ts
+// src/hosted-content/projection.ts
 var blocked = (diagnostics) => ({
 	status: "blocked",
 	diagnostics: diagnostics.map(({ code, message, path, pathname }) => ({
@@ -5286,8 +5249,7 @@ function createHostedSiteProjector(plan) {
 	const fixed = structuredClone(plan);
 	return async (providers) => JSON.parse(JSON.stringify(await projectHostedSite(fixed, providers)));
 }
-//#endregion
-//#region src/hosted-content/editorial.ts
+// src/hosted-content/editorial.ts
 function createHostedContentEditorial(options) {
 	const actor = options.provenance.actor;
 	if (!actor) throw new EditorialError("forbidden", "Hosted Content requires an authenticated actor.");
@@ -5498,8 +5460,7 @@ function translate(error) {
 		message: item.message
 	})));
 }
-//#endregion
-//#region src/content/editorial/ai-operations.ts
+// src/content/editorial/ai-operations.ts
 function shape(payload, required, optional = []) {
 	if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new EditorialError("invalid-request", "Malformed Content-AI request.");
 	const value = payload;
@@ -5591,5 +5552,4 @@ async function runContentAiOperation(host, operation, payload) {
 		throw error;
 	}
 }
-//#endregion
 export { COMPOSER_PREVIEW_CHANNEL, COMPOSER_PREVIEW_PROTOCOL_VERSION, CONTENT_AI_FIELD_KEYS, EditorialError, HostedContentError, canonicalSerialize, contentAiCandidateDigest, createContentAiService, createFakeContentAiProposer, createHostedContentEditorial, createHostedContentService, createHostedSiteProjector, createMemoryContentAiProposalStore, hostedDocumentErrorMessage, hostedDocumentErrorSchema, hostedPreviewBindingSchema, hostedPreviewResponseSchema, hostedReadyMessage, hostedReadySchema, hostedRenderMessage, hostedRenderSchema, hostedRenderedMessage, hostedRenderedSchema, matchesHostedPreviewBinding, projectHostedSite, readHostedPreviewRequest, readHostedPreviewResponse, runContentAiOperation };

@@ -1,12 +1,12 @@
-import { r as diagnoseContentEntryCompleteness, t as canonicalSerialize } from "./chunks/canonical-CF-xy2oG.mjs";
-import { t as EditorialError } from "./chunks/types-nfgY3xip.mjs";
-import { HostedPreviewError, buildHostedPreviewLocation, createHostedPreviewController, createHostedPreviewFullscreen, createHostedPreviewHost } from "./preview.mjs";
 import { For, Show, computed, getScope, h, isDescription, signal } from "@takazudo/zfb/zudo-react";
 import { mount } from "@takazudo/zfb/zudo-react/client";
 import { Fragment, jsx, jsxs } from "@takazudo/zfb/zudo-react/jsx-runtime";
+import { r as diagnoseContentEntryCompleteness, t as canonicalSerialize } from "./chunks/canonical-Cxo3Z9VY.mjs";
 import { isolateHistory } from "@codemirror/commands";
 import { EditorSelection } from "@codemirror/state";
-//#region src/runtime/root.ts
+import { HostedPreviewError, buildHostedPreviewLocation, createHostedPreviewController, createHostedPreviewFullscreen, createHostedPreviewHost } from "./preview.mjs";
+import { t as EditorialError } from "./chunks/types-Bc-14jHP.mjs";
+// src/runtime/root.ts
 /** The build half of every root identity Composer mounts in the browser. */
 var COMPOSER_ROOT_BUILD = "zudo-composer";
 /**
@@ -55,8 +55,7 @@ function mountOwnedChild(node, options) {
 		}
 	};
 }
-//#endregion
-//#region src/runtime/keyed.tsx
+// src/runtime/keyed.tsx
 /**
 * Replacement for a Preact `key={k}` remount: one keyed `For` item. A key
 * change disposes the old subtree (cleanups, abort) and runs a fresh setup.
@@ -71,8 +70,7 @@ function Keyed(props) {
 		children: (item) => props.children(item)
 	});
 }
-//#endregion
-//#region src/components/rebuild.tsx
+// src/components/rebuild.tsx
 /**
 * Remounts `children` whenever `value` changes identity. For read-only views
 * whose whole shape follows one snapshot (a summary, a status card); a surface
@@ -98,8 +96,7 @@ function Rebuild(props) {
 		children: (entry) => props.children(entry.value.value)
 	});
 }
-//#endregion
-//#region src/components/icons/index.ts
+// src/components/icons/index.ts
 /**
 * Composer/Sitemapper app-chrome icon set — renderer-safe: plain `.ts` + zudo-react `h()`,
 * NO JSX. The composer preview iframe bundle is deliberately JSX-free (see the
@@ -831,8 +828,7 @@ lineIcon(() => [h("line", {
 	x2: 8,
 	y2: 13.25
 }), h("polyline", { points: "4.5 9.75 8 13.25 11.5 9.75" })]);
-//#endregion
-//#region src/components/reactive.ts
+// src/components/reactive.ts
 function isSignal(value) {
 	return typeof value === "object" && value !== null && "$$zudoReactive" in value;
 }
@@ -880,14 +876,12 @@ function externalDraft(scope, source) {
 	});
 	return draft;
 }
-//#endregion
-//#region src/components/ui/class-names.ts
+// src/components/ui/class-names.ts
 /** Joins class-name parts, dropping the falsy branches conditional classes produce. */
 function cx(...parts) {
 	return parts.filter(Boolean).join(" ");
 }
-//#endregion
-//#region src/components/ui/form-controls.tsx
+// src/components/ui/form-controls.tsx
 /** Resolves an `ElementRef` to a plain `Ref` the JSX `ref` prop accepts. */
 function useElementRef(elementRef) {
 	if (elementRef === void 0) return { current: null };
@@ -1003,8 +997,7 @@ function Switch(props) {
 		]
 	});
 }
-//#endregion
-//#region src/hosted-content/session.ts
+// src/hosted-content/session.ts
 var copy = (value) => JSON.parse(JSON.stringify(value));
 function freeze(value) {
 	if (value && typeof value === "object") {
@@ -1561,14 +1554,12 @@ var HostedContentSession = class {
 		this.options.preview?.dispose?.();
 	}
 };
-//#endregion
-//#region src/components/use-dom-id.ts
+// src/components/use-dom-id.ts
 var nextDomId = 0;
 function createDomId() {
 	return `cms-id-${++nextDomId}`;
 }
-//#endregion
-//#region src/components/ui/button.tsx
+// src/components/ui/button.tsx
 function Button(props) {
 	const { variant = "default", size = "md", iconOnly = false, class: className, type = "button", elementRef, busy = false, disabled, children, ...rest } = props;
 	const ariaBusy = rest["aria-busy"];
@@ -1590,8 +1581,7 @@ function Button(props) {
 		}), children]
 	});
 }
-//#endregion
-//#region src/features/content/boolean-control.tsx
+// src/features/content/boolean-control.tsx
 /** Absence stays absent until the author explicitly chooses Yes or No. */
 function ContentBooleanControl({ value, label = "Boolean", id, required, disabled = false, describedBy, field, class: className, onChange }) {
 	const unsetId = createDomId();
@@ -1632,8 +1622,7 @@ function ContentBooleanControl({ value, label = "Boolean", id, required, disable
 		] })
 	})] });
 }
-//#endregion
-//#region src/features/content/scalar-control.tsx
+// src/features/content/scalar-control.tsx
 var text = (value) => typeof value === "string" || typeof value === "number" ? String(value) : "";
 /** The same primitive value widgets serve local structured forms and hosted forms. */
 function ContentScalarControl(props) {
@@ -1785,8 +1774,7 @@ function RetainedNumberControl({ value, label, required, disabled, invalid, desc
 		}
 	});
 }
-//#endregion
-//#region src/features/content/markdown-formatting.ts
+// src/features/content/markdown-formatting.ts
 var WRAPS = {
 	bold: {
 		open: "**",
@@ -1881,8 +1869,7 @@ function applyMarkdownFormat(view, format) {
 	view.focus();
 	return true;
 }
-//#endregion
-//#region src/hosted-content/field-control.tsx
+// src/hosted-content/field-control.tsx
 var hostedControlLabels = {
 	clear: "Clear",
 	addItem: "Add item",
@@ -1980,7 +1967,7 @@ function MarkdownSourceControl({ label, required, invalid, describedBy, value, o
 		controller = null;
 	});
 	scope.onActivate(() => {
-		import("./chunks/markdown-source-CTnN48Pl.mjs").then(({ createMarkdownEditor }) => {
+		import("./chunks/markdown-source-MPNzLTO_.mjs").then(({ createMarkdownEditor }) => {
 			if (scope.abortSignal.aborted || !mount.current) return;
 			appliedValidity = JSON.stringify(validity.value);
 			controller = createMarkdownEditor({
@@ -2333,8 +2320,7 @@ function HostedFieldControl(props) {
 		onChange
 	});
 }
-//#endregion
-//#region src/hosted-content/labels.ts
+// src/hosted-content/labels.ts
 var hostedEditorLabels = {
 	...hostedControlLabels,
 	save: "Save",
@@ -2500,8 +2486,7 @@ var hostedErrorMessagesJa = {
 	"identity-mismatch": "プレビューがこのサイトの部品と一致しません。ページを再読み込みしてください。",
 	"transport-error": "プレビューに接続できませんでした。もう一度お試しください。"
 };
-//#endregion
-//#region src/hosted-content/editor.tsx
+// src/hosted-content/editor.tsx
 var HOSTED_ROOT = {
 	component: "HostedContentEditor",
 	build: COMPOSER_ROOT_BUILD
@@ -3320,8 +3305,7 @@ function mountHostedContentEditor(container, options) {
 		}
 	};
 }
-//#endregion
-//#region src/content/editorial/remote.ts
+// src/content/editorial/remote.ts
 var CODES = [
 	"invalid-request",
 	"not-found",
@@ -3357,5 +3341,4 @@ function createRemoteContentAi(call) {
 		undo: (request) => send("content-ai-undo", request)
 	};
 }
-//#endregion
 export { HostedContentSession, HostedPreviewError, buildHostedPreviewLocation, createHostedPreviewController, createHostedPreviewFullscreen, createHostedPreviewHost, createRemoteContentAi, hostedEditorLabels, hostedEditorLabelsJa, hostedErrorMessages, hostedErrorMessagesJa, mountHostedContentEditor };

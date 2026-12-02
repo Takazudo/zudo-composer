@@ -1,5 +1,5 @@
-import { t as createHostedContentService } from "./chunks/service-DjLJHz9t.mjs";
-//#region src/hosted-content/testing.ts
+import { t as createHostedContentService } from "./chunks/service-D7l_V0rQ.mjs";
+// src/hosted-content/testing.ts
 var receiptKey = (actorId, operationKey) => JSON.stringify([actorId, operationKey]);
 var entryKey = (entry) => JSON.stringify([
 	entry.providerId,
@@ -368,7 +368,7 @@ function createHostedContentConformancePolicy() {
 }
 /** A deterministic test digest; production hosts must supply a cryptographic digest. */
 async function hostedConformanceDigest(value) {
-	let hash = 2166136261;
+	let hash = 0x811c9dc5;
 	for (let i = 0; i < value.length; i++) hash = Math.imul(hash ^ value.charCodeAt(i), 16777619);
 	return `fixture-${(hash >>> 0).toString(16).padStart(8, "0")}-${value.length}`;
 }
@@ -1492,5 +1492,4 @@ async function runHostedContentConformance(factory) {
 	});
 	return report;
 }
-//#endregion
 export { createHostedConformanceService, createHostedContentConformancePolicy, createHostedContentConformanceSeed, createMemoryHostedConformanceFactory, createMemoryHostedStorage, hostedConformanceDigest, runHostedContentConformance };
