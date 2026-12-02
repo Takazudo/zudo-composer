@@ -94,7 +94,9 @@ After Apply, the server invalidates old browser write revisions and clean tabs
 reopen actual records. The retained plan recovers the durable receipt after a
 lost response, reload or server restart. Success is displayed only from that
 receipt. **Guarded Undo** uses the existing journal and refuses to overwrite a
-later structural/browser/CLI edit. **Discard** applies only to pending plans;
+later structural/browser/CLI edit. When the receipt reopens, Undo waits while
+the tab inspects its current page and renders the matching preview. An inspection
+or render error leaves the receipt available for guarded recovery. **Discard** applies only to pending plans;
 it never undoes a committed operation.
 
 ## Browser coordination and recovery

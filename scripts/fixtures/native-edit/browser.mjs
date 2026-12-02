@@ -21,8 +21,12 @@ export async function proveBrowserEdits(page, host, cli, initialized) {
   let operatorHeaders;
   /** @type {{url: string, headers: Record<string, string>, body: string} | undefined} */
   let delayedProvider;
+  let undoRequests = 0;
   page.on("request", request => {
-    if (request.url().endsWith("/__zudo-native-edit")) operatorHeaders = request.headers();
+    if (request.url().endsWith("/__zudo-native-edit")) {
+      operatorHeaders = request.headers();
+      if (request.postDataJSON()?.operation === "undo") undoRequests++;
+    }
     if (request.url().endsWith("/__zudo_composer_file_provider") && request.headers()["x-zudo-native-client"]) delayedProvider = { url: request.url(), headers: request.headers(), body: request.postData() ?? "" };
   });
   await page.goto("http://127.0.0.1:4175/composer?native=1&sitemap=main&page=home");
@@ -164,12 +168,34 @@ export async function proveBrowserEdits(page, host, cli, initialized) {
     if (insertion.kind === "text") assert.equal(added[0].props.text, browserText);
     if (insertion.kind === "image") assert.equal(added[0].props.alt, "Browser managed image");
     if (insertion.kind === "table") { assert.deepEqual(added[0].props.columns, columns); assert.deepEqual(added[0].props.rows, rows); }
-    await page.reload();
+    const undo = page.getByRole("button", { name: "Guarded Undo", exact: true });
+    if (insertion.kind === "table") {
+      const cell = { name: "供給値", exact: true };
+      await expect(second.frameLocator('iframe[title="Composer preview canvas"]').getByRole("cell", cell)).toBeVisible({ timeout: 60_000 });
+      const preview = "**/composer/preview";
+      /** @type {import("@playwright/test").Route[]} */
+      const held = [];
+      await page.route(preview, route => { held.push(route); }, { times: 1 });
+      try {
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await expect(page.getByRole("region", { name: "Durable receipt", exact: true })).toBeVisible({ timeout: 60_000 });
+        await expect.poll(() => held.length).toBe(1);
+        await expect(undo).toBeDisabled();
+        assert.equal(undoRequests, 0);
+      } finally {
+        if (held[0]) await held[0].continue();
+        await page.unroute(preview);
+      }
+      await expect(frame.getByRole("cell", cell)).toBeVisible({ timeout: 60_000 });
+    } else {
+      await page.reload();
+    }
     await expect(page.getByRole("region", { name: "Durable receipt", exact: true })).toBeVisible({ timeout: 60_000 });
     if (insertion.kind === "table") {
-      await page.getByRole("button", { name: "Guarded Undo", exact: true }).click();
+      await undo.click();
       await expect(page.getByRole("heading", { name: "Undo committed", exact: true })).toBeVisible({ timeout: 60_000 });
       assert.deepEqual((await inspect()).record, before.record);
+      assert.equal(undoRequests, 1);
     }
     await page.getByRole("button", { name: "New insertion", exact: true }).click();
   }
