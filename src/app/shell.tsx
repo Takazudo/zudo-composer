@@ -137,8 +137,17 @@ export function Shell({ children, path, themeController, themeSnapshot, summary,
   const open = () => { restoreFocus = false; trigger = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null; temporary.value = true; };
   const collapsed = computed(() => railState.value === "collapsed");
 
-  scope.effect(() => integration.value?.subscribeChanges(() => { modelGeneration.value += 1; }, [CONTENT_FILE_PROVIDER_DOMAIN]));
-  scope.effect(() => summaryValue.value?.subscribe?.(() => { generation.value += 1; }));
+  scope.effect(() => {
+    const source = integration.value;
+    models.value = [];
+    modelError.value = null;
+    return source?.subscribeChanges(() => { modelGeneration.value += 1; }, [CONTENT_FILE_PROVIDER_DOMAIN]);
+  });
+  scope.effect(() => {
+    const source = summaryValue.value;
+    counts.value = null;
+    return source?.subscribe?.(() => { generation.value += 1; });
+  });
   scope.onActivate(() => {
     if (typeof window.matchMedia !== "function") return undefined;
     const query = window.matchMedia("(max-width: 760px)");

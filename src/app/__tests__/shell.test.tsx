@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { storeSignal } from "../../runtime";
 import { bindBreadcrumb, bindEditorStatus, createChromeStore, type ChromeStore, type EditorStatus } from "../chrome-context";
 import { RAIL_STORAGE_KEY } from "../rail";
-import { Shell } from "../shell";
+import { Shell, type ShellProps } from "../shell";
 import type { WorkspaceCounts, WorkspaceSummary } from "../workspace-summary";
 import { createThemeController, THEME_STORAGE_KEY, type ThemeController } from "../../theme/theme";
 import { readFileSync } from "node:fs";
@@ -40,6 +40,34 @@ it("refreshes rail models only for Content/workspace while summary hints update 
     listModels.mockClear(); notifyPersistenceChange(channel); await settle();
     await waitFor(() => expect(listModels).toHaveBeenCalledTimes(1));
   }
+});
+
+it("removes the previous workspace's Content links and counts while its replacement opens", async () => {
+  const graph = (name: string) => workspaceServices({
+    initialization: { initialize: async () => ({ status: "ready" }) },
+    contentProvider: { descriptor: { id: "content-filesystem" }, store: {
+      readAll: async () => ({ models: [{ id: name.toLowerCase(), document: { name, kind: "collection" } }] }),
+    } },
+    subscribeChanges: () => () => undefined,
+  } as unknown as ProductionProviderIntegration);
+  const workspace = signal(graph("Articles")), summary = signal(fakeSummary(readyCounts())), ready = signal(true);
+  render(<ShellHarness workspace={workspace} summary={summary} workspaceReady={ready} />);
+  const count = () => screen.getByRole("link", { name: "Content" }).querySelector(".cms-rail__count");
+  await screen.findByRole("link", { name: "Articles" });
+  expect(count()).toHaveTextContent("2");
+
+  ready.value = false;
+  workspace.value = graph("Courses");
+  summary.value = fakeSummary({ ...readyCounts(), content: { status: "ok", value: { models: 1, entries: 1, incompleteEntries: 0 } } });
+  await settle();
+  expect(screen.queryByRole("link", { name: "Articles" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Courses" })).toBeNull();
+  expect(count()).toBeNull();
+
+  ready.value = true;
+  await screen.findByRole("link", { name: "Courses" });
+  expect(screen.queryByRole("link", { name: "Articles" })).toBeNull();
+  expect(count()).toHaveTextContent("1");
 });
 
 it("gives percentage-height editors a definite route slot without clipping long pages", async () => {
@@ -80,15 +108,16 @@ function workspaceServices(integration: ProductionProviderIntegration): Workspac
 
 interface HarnessProps {
   path?: string;
-  summary?: WorkspaceSummary;
-  workspace?: WorkspaceServices;
+  summary?: ShellProps["summary"];
+  workspace?: ShellProps["workspace"];
+  workspaceReady?: ShellProps["workspaceReady"];
   children?: Child;
   /** A route that publishes into the harness's chrome store. */
   route?: (chrome: ChromeStore) => Child;
 }
 
 /** Mirrors how `App` owns the theme controller and chrome store: created once, then observed. */
-function ShellHarness({ path = "/", summary, workspace, children, route }: HarnessProps) {
+function ShellHarness({ path = "/", summary, workspace, workspaceReady, children, route }: HarnessProps) {
   const scope = getScope();
   const themeController: ThemeController = createThemeController({ preference: "system", resolved: "light" }, {
     root: document.documentElement,
@@ -108,6 +137,7 @@ function ShellHarness({ path = "/", summary, workspace, children, route }: Harne
       chrome={chrome}
       {...(summary ? { summary } : {})}
       {...(workspace ? { workspace } : {})}
+      {...(workspaceReady === undefined ? {} : { workspaceReady })}
     >
       {route ? route(chrome) : children ?? <main>route content</main>}
     </Shell>
