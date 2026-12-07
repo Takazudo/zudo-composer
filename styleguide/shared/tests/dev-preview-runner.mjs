@@ -299,9 +299,11 @@ function hostDir(script) {
   return resolve(repoRoot, dirname(dirname(script)));
 }
 
-function assertCwd(log, dir) {
+function assertCwd(log, dir, fromCommand = 0) {
   const expected = resolve(dir);
-  for (const entry of log.filter((item) => item.event === "start")) {
+  const starts = log.filter((item) => item.event === "start").slice(fromCommand);
+  assert.ok(starts.length > 0, `expected pnpm commands in ${expected}`);
+  for (const entry of starts) {
     assert.equal(resolve(String(entry.cwd)), expected);
   }
 }
@@ -493,12 +495,13 @@ async function runLanding() {
   await delay(300);
   log = await entries();
   assert.deepEqual(commands(log).slice(mark), ["gen", "preview:build", "exec zfb dev"]);
-  assertCwd(log.slice(log.findIndex((entry) => entry.cwd && String(entry.cwd).endsWith("/styleguide/landing"))), dir);
+  assertCwd(log, dir, mark);
   assert.match(output, /Landing: rebuilding corpus/);
   for (const extra of host.extras) {
     const previous = commands(await entries());
     await touch(join(repoRoot, extra, probeName));
     log = await oneRebuild(previous);
+    assertCwd(log, dir, previous.length);
   }
   await assertCleanShutdown("SIGINT", true);
 }
@@ -531,18 +534,14 @@ async function runBlog() {
   });
   await delay(300);
   log = await entries();
-  const blogLog = log.filter((entry) => resolve(String(entry.cwd ?? "")) === dir);
-  assert.deepEqual(commands(blogLog), ["gen", "preview:build", "exec zfb dev"]);
-  assert.equal(commands(log).length, mark + 3);
+  assert.deepEqual(commands(log).slice(mark), ["gen", "preview:build", "exec zfb dev"]);
+  assertCwd(log, dir, mark);
   assert.match(output, /Blog: rebuilding corpus/);
   for (const extra of host.extras) {
     const previous = commands(await entries());
     await touch(join(repoRoot, extra, probeName));
     log = await oneRebuild(previous);
-    assertCwd(
-      (await entries()).filter((entry) => resolve(String(entry.cwd ?? "")) === dir),
-      dir,
-    );
+    assertCwd(log, dir, previous.length);
   }
   await assertCleanShutdown("SIGTERM", false);
 }
@@ -557,7 +556,7 @@ async function runSample() {
   await delay(300);
   log = await entries();
   assert.deepEqual(commands(log).slice(mark), ["gen", "preview:build", "exec zfb dev"]);
-  assertCwd(log.filter((entry) => resolve(String(entry.cwd ?? "")) === dir), dir);
+  assertCwd(log, dir, mark);
   const previous = commands(log);
   await touch(join(repoRoot, "packages/demo-webshop/components", probeName));
   log = await settleUnchanged(previous);
