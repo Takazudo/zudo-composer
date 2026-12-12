@@ -1,7 +1,8 @@
 import { expect, it, vi } from "vitest";
 import { fireEvent, render, screen, settle } from "../../../test/render";
 import type { ProductionProviderIntegration } from "../../../app/provider-integration";
-import { project } from "../../../site-project/compiler/__tests__/fixtures";
+import { compareWorkingEntries } from "../review-details";
+import { entry, project } from "../../../site-project/compiler/__tests__/fixtures";
 import { createReleaseController } from "../controller";
 import type { ReleaseController, ReleaseState } from "../controller";
 import type { ReleasePlan } from "../../../site-project/api/types";
@@ -139,4 +140,56 @@ it.each(phaseActions)("keeps exactly one phase action primary in %s, even when u
     }
     unmount();
   }
+});
+
+it("compares activated fields with inspected values and links to the exact owner", () => {
+  const baseline = project({ entries: [entry("item", "Old title")] });
+  const working = project({ entries: [entry("item", "New title")] });
+  const ref = { providerId: "content-filesystem", modelId: "articles", recordId: "item" };
+  const choices = compareWorkingEntries([{ ref, kind: "changed" }], baseline, working);
+  render(<ReleaseRoute controller={stubController({ working, choices })} href={() => null} />);
+  expect(screen.getByText("0 of 1 Content changes selected")).toBeVisible();
+  expect(screen.getByText('"Old title"')).toBeVisible();
+  expect(screen.getByText('"New title"')).toBeVisible();
+  expect(screen.getByRole("link", { name: "Title" })).toHaveAttribute("href", "/content?provider=content-filesystem&model=articles&entry=item&field=title");
+  expect(screen.queryByRole("link", { name: "Slug" })).toBeNull();
+});
+
+it("distinguishes missing and null fields and omits broken links for deleted records", () => {
+  const ref = { providerId: "content-filesystem", modelId: "articles", recordId: "removed" };
+  const baseline = project({ entries: [entry("removed", null)] });
+  const choices = compareWorkingEntries([{ ref, kind: "deleted" }], baseline, project());
+  expect(choices[0]?.fields?.find(field => field.id === "title")).toMatchObject({ before: "null", after: "No value", href: null });
+  expect(choices[0]?.source).toBeUndefined();
+});
+
+it("puts blocking owners before informational checks without mutating the approval plan", () => {
+  const plan = populatedPlan();
+  plan.checks = [
+    { severity: "info", code: "ready", message: "Ready", path: "$" },
+    { severity: "blocking", code: "content-ref", message: "Missing", path: '["local","item",[]]' },
+    { severity: "blocking", code: "asset-pin", message: "Missing pin", path: "$.assetLock" },
+    { severity: "blocking", code: "field", message: "Field", path: "$.providers.content[0]" },
+  ];
+  const before = structuredClone(plan);
+  render(<ReleaseRoute controller={stubController({ plan, phase: "reviewed", working: project() })} href={() => null} />);
+  expect(screen.getAllByRole("heading", { level: 3 }).map(item => item.textContent)).toEqual(["blocking Content (2)", "blocking Assets (1)", "info Project (1)"]);
+  expect(screen.getByRole("button", { name: "Approve reviewed candidate" })).toBeDisabled();
+  expect(plan).toEqual(before);
+});
+
+it("compares staged A against inspected B and hides an unrelated stage's plan", () => {
+  const plan = populatedPlan();
+  plan.candidate = project({ entries: [entry("item", "Staged A")] });
+  plan.selection = [{ action: "publish", ref: { providerId: "content-filesystem", modelId: "articles", recordId: "item" } }];
+  const working = project({ entries: [entry("item", "Newer B")] });
+  const staged = { schemaVersion: 2 as const, projectId: working.id, revision: plan.projectRevision, buildId: plan.buildId, assetLock: null, toolchain: plan.toolchain, planDigest: plan.planDigest, publication: [] };
+  const { unmount } = render(<ReleaseRoute controller={stubController({ plan, phase: "staged", staged, working })} href={() => null} />);
+  fireEvent.click(screen.getByText("Compare staged Content with inspected drafts"));
+  expect(screen.getByText('"Staged A"')).toBeVisible();
+  expect(screen.getByText('"Newer B"')).toBeVisible();
+  unmount();
+  render(<ReleaseRoute controller={stubController({ plan, phase: "staged", staged: { ...staged, planDigest: "e".repeat(64) }, working })} href={() => null} />);
+  expect(screen.queryByText("Compare staged Content with inspected drafts")).toBeNull();
+  expect(screen.queryByText("Candidate changes")).toBeNull();
 });

@@ -6,6 +6,7 @@ import { reconcileActivatedPublication } from "../../site-project/api/reconcilia
 import { validateStagedRelease } from "../../site-project/api/validation";
 import { canonicalStringifyJson, serializeSiteProject } from "../../site-project/model/canonical";
 import type { SiteProject } from "../../site-project/model";
+import { compareWorkingEntries, type ReviewChoice } from "./review-details";
 import type { ReleaseTransport } from "./transport";
 import { createApplicationOperationGate, type ApplicationOperationGate } from "../../app/operation-gate";
 
@@ -18,7 +19,7 @@ export interface RetainedStage { projectId: string; buildId: string; stageGenera
 export interface ReleaseState {
   busy: boolean; phase: "inspect" | "reviewed" | "approved" | "staged" | "built" | "activated" | "uncertain";
   message: string; error: string | null; changed: boolean; plan: ReleasePlan | null;
-  working: SiteProject | null; choices: ContentPublicationChange[]; selection: ContentPublicationSelection[];
+  working: SiteProject | null; choices: ReviewChoice[]; selection: ContentPublicationSelection[];
   active: SiteProjectActiveSelection | null; staged: StagedRelease | null; stageGeneration: number | null; completed: CompletedRelease | null;
   retainedStages: RetainedStage[];
   gateBlocked: boolean;
@@ -80,7 +81,7 @@ export function createReleaseController(integration: ProductionProviderIntegrati
       captured = next;
       const choices = getContentPublicationChanges(snapshots(next.project), baseline ? snapshots(baseline) : []);
       const selection = state.selection.filter(({ ref, action }) => choices.some((choice) => json(choice.ref) === json(ref) && action === (choice.kind === "deleted" ? "delete" : choice.kind === "unpublish" ? "unpublish" : "publish")));
-      emit({ working: next.project, choices, selection, changed: false, ...(!state.staged ? { phase: "inspect" as const, plan: null } : {}), message: "Select Content publication changes, then run checks. Exact staged output is independent of working drafts." });
+      emit({ working: next.project, choices: compareWorkingEntries(choices, baseline, next.project), selection, changed: false, ...(!state.staged ? { phase: "inspect" as const, plan: null } : {}), message: "Select Content publication changes, then run checks. Exact staged output is independent of working drafts." });
     }),
     selectStage: (target: RetainedStage) => run(async () => { await readCatalog(); if (!state.retainedStages.some((item) => json(item) === json(target))) throw new Error("Selected stage changed; choose its current incarnation."); await inspectStage(target); }),
     select(choice: ContentPublicationChange, selected: boolean) { if (disposed || gate.busy || state.busy || state.staged) return; const selection = state.selection.filter(({ ref }) => json(ref) !== json(choice.ref)); if (selected) selection.push({ ref: choice.ref, action: choice.kind === "deleted" ? "delete" : choice.kind === "unpublish" ? "unpublish" : "publish" }); emit({ selection, plan: null, phase: "inspect" }); },
@@ -101,7 +102,7 @@ export function createReleaseController(integration: ProductionProviderIntegrati
       emit({ staged: stage });
       try {
         const result = await call<{ staged: StagedRelease; stageGeneration: number }>({ protocolVersion: 2, operation: "apply", plan: approved });
-        emit({ staged: result.staged, stageGeneration: result.stageGeneration, phase: "staged", message: "A is staged. New working edits remain separate while A builds." });
+        emit({ staged: result.staged, stageGeneration: result.stageGeneration, phase: "staged", message: "Candidate staged. Building uses the captured revision. Newer drafts stay private." });
       } catch (error) { if ((state as ReleaseState).phase !== "uncertain") emit({ staged: null, phase: "inspect" }); throw error; }
     }),
     build: () => run(async () => { if (state.phase !== "staged" || !state.staged) throw new Error("Inspect or stage an exact candidate first."); const completed = await call<CompletedRelease>({ protocolVersion: 2, operation: "build", projectId: state.staged.projectId, buildId: state.staged.buildId }); emit({ completed, phase: "built", message: "Immutable local build completed. It is not activated." }); }),
