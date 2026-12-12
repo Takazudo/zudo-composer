@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "a4d07c221285c987db4df44ecd99ab063b82cd1d",
-  "payloadSha256": "3b1a4ec2cc026486f902cc3cfacd29ba9a67f4c98e6faac0265219964e60cccc",
-  "rawPackageJsonSha256": "812735bf034ea7f2bd77e319d89d63343dd60f2ddf427ac12f714b43f79b6395",
+  "packageOutputSha": "17b9d9ebdb9991506f5f397d1822a940f3935148",
+  "payloadSha256": "cad55b64a23dea57c6b061097413cd2e76ad703cbb60af22934ee143770927a0",
+  "rawPackageJsonSha256": "b89fd19564a120ee551cbe7c3348cb5ce091d1e6e884ca1a426ec3bc0aa1438d",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -1896,9 +1896,9 @@
     },
     {
       "path": "src/components/outline-tree/outline-tree.css",
-      "bytes": 19924,
+      "bytes": 19957,
       "mode": 420,
-      "sha256": "d7479921949a17290cae5c7cc68fc212c330aea592f2a8c08afc3d906e60a602"
+      "sha256": "aa240bfd8c949ee18947f4706b5b44e9d34572f774fafaee4839e76b3dc5a1c9"
     },
     {
       "path": "src/components/outline-tree/outline-tree.tsx",
@@ -2022,9 +2022,9 @@
     },
     {
       "path": "src/components/ui/data-table.tsx",
-      "bytes": 8041,
+      "bytes": 8364,
       "mode": 420,
-      "sha256": "9854a47e19cca5dee9dc03598029742c0b788013b0192a8c30ea9a4176b4ab7d"
+      "sha256": "61c8f5f2d578dce01220fa34901ddfac824c677f8858212903137e1502b46a3c"
     },
     {
       "path": "src/components/ui/disclosure-button.tsx",
@@ -2094,9 +2094,9 @@
     },
     {
       "path": "src/components/ui/ui.css",
-      "bytes": 23734,
+      "bytes": 23948,
       "mode": 420,
-      "sha256": "21843b898ed154a1f5c83c4b142bdf2b37e5a8efef9442992cfac3044cc6d620"
+      "sha256": "45883b6dc49aa9cb88906da97c0455251b54f5664195af3b2ff28f72adff3f1c"
     },
     {
       "path": "src/components/use-dom-id.ts",
@@ -3642,9 +3642,9 @@
     },
     {
       "path": "src/features/mapping/styles.css",
-      "bytes": 13543,
+      "bytes": 13576,
       "mode": 420,
-      "sha256": "1d008e92a09abf6b8f413b489fc4ca147bb57ae018dfdbdeb980582002bc9b63"
+      "sha256": "7ea4c3b81ca47c5c9558755d1fcf2a769078c7e396fba57d39f52c6f4ecffbd7"
     },
     {
       "path": "src/features/native-editing/frame-input-guard.ts",
@@ -3738,9 +3738,9 @@
     },
     {
       "path": "src/features/release/release-route.tsx",
-      "bytes": 18675,
+      "bytes": 19003,
       "mode": 420,
-      "sha256": "c328d3414b81f63609835dd44a413c0857da22da948a478df5bc44316117c112"
+      "sha256": "cc8b17a661239296c7de4f192e12ebddc372708990c3d985c234e22e7ac9dcf5"
     },
     {
       "path": "src/features/release/review-details.ts",
@@ -3750,9 +3750,9 @@
     },
     {
       "path": "src/features/release/styles.css",
-      "bytes": 3425,
+      "bytes": 3557,
       "mode": 420,
-      "sha256": "741416923c6e20219008bfbe1d9806623c914a733026e4e499c10986e18b9b58"
+      "sha256": "03a549be5d24f2815094e290d6b96090c88fb33eb8a19bac6622c4864f6015b1"
     },
     {
       "path": "src/features/release/transport.ts",
