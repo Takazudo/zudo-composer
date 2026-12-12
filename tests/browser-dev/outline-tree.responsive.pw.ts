@@ -19,6 +19,7 @@
  * approved shared outline; absence cannot silently skip its acceptance proof.
  */
 
+import { expectOutlineConnectors } from "../outline-connectors";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { ensureDevWorkspace } from "./workspace-bootstrap";
@@ -212,6 +213,7 @@ test("no outline row moves when a gap is hovered or its inline editor is open", 
 
   await hit.scrollIntoViewIfNeeded();
   const baseline = await readGeometry(page);
+  await expectOutlineConnectors(tree);
   expect(baseline.rows.length).toBeGreaterThan(1);
 
   await test.step("hovering the gap reveals the tile and moves nothing", async () => {
@@ -251,6 +253,7 @@ test("no outline row moves when a gap is hovered or its inline editor is open", 
     expect(await readGeometry(page)).toEqual(baseline);
 
     // A filled editor is wider than an empty one; still nothing may move.
+    await expectOutlineConnectors(tree);
     await input.fill("Layout probe insert");
     expect(await readGeometry(page)).toEqual(baseline);
 
@@ -265,5 +268,25 @@ test("no outline row moves when a gap is hovered or its inline editor is open", 
     await page.getByRole("treeitem").first().focus();
     if (!coarseLane) await expect.poll(() => opacityOf(tile)).toBe(0);
     expect(await readGeometry(page)).toEqual(baseline);
+  });
+
+  await test.step("trunks survive disclosure, hidden metadata and rename", async () => {
+    const root = tree.getByRole("treeitem").first();
+    await root.press("ArrowLeft");
+    await expect(tree.locator(".cms-tree-vline")).toHaveCount(0);
+    await root.press("ArrowRight");
+    await expect(root).toBeFocused();
+    for (const name of ["Show slug", "Show count"]) {
+      await tree.getByRole("switch", { name }).press("Space");
+    }
+    await expect(tree.locator(".cms-tree-slug").first()).toBeHidden();
+    await expectOutlineConnectors(tree);
+    const row = tree.getByRole("treeitem", { name: /^Layout probe alpha/ });
+    await row.press("F2");
+    const rename = tree.locator(".cms-tree-rename input");
+    await expect(rename).toBeFocused();
+    await expectOutlineConnectors(tree);
+    await rename.press("Escape");
+    await expect(row).toBeFocused();
   });
 });

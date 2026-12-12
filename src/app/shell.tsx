@@ -1,11 +1,12 @@
 import { CONTENT_FILE_PROVIDER_DOMAIN } from "../content/storage/file-provider";
 import { computed, getScope, Show, signal, type Child, type Ref } from "@takazudo/zfb/zudo-react";
 import { Dialog } from "../components/overlay";
-import { Button, DisclosureButton } from "../components/ui";
+import { Button, DisclosureButton, SegmentedControl } from "../components/ui";
 import { readPins, writePins, type NavigationModel, type NavigationPin } from "./navigation-preferences";
 import type { WorkspaceServices } from "./services";
 import { read, toSignal, type MaybeSignal } from "../components/reactive";
 import {
+  SearchIcon,
   ComposerIcon,
   ContentIcon,
   FolderIcon,
@@ -25,6 +26,8 @@ import {
   type RailItem,
   type RailState,
 } from "./rail";
+import { authoringMode, createModeHistory, type AuthoringMode } from "./authoring-mode";
+import { WorkspaceSearch } from "./workspace-search";
 import { Topbar } from "./topbar";
 import type { WorkspaceCounts, WorkspaceSummary } from "./workspace-summary";
 import "./shell.css";
@@ -81,6 +84,7 @@ export const APP_ROUTES: readonly AppRoute[] = [
 ] as const;
 
 export interface ShellProps {
+  canvasAvailable?: boolean;
   hostedDemo?: boolean;
   children: Child;
   path: MaybeSignal<string>;
@@ -111,7 +115,7 @@ export interface ShellProps {
  * document — which is why the rail's Site entry opens its own tab and can never
  * be the current route.
  */
-export function Shell({ children, path, themeController, themeSnapshot, summary, hostedDemo = false, onBeforeNewTab, workspace, workspaceReady = true, chrome }: ShellProps): Child {
+export function Shell({ canvasAvailable = false, children, path, themeController, themeSnapshot, summary, hostedDemo = false, onBeforeNewTab, workspace, workspaceReady = true, chrome }: ShellProps): Child {
   const scope = getScope();
   const workspaceValue = toSignal(workspace ?? null);
   const integration = computed(() => read(workspaceReady) ? workspaceValue.value?.integration : undefined);
@@ -135,6 +139,7 @@ export function Shell({ children, path, themeController, themeSnapshot, summary,
   const closeRef: Ref<HTMLButtonElement> = { current: null };
   const close = (restore = true) => { restoreFocus = restore; temporary.value = false; };
   const open = () => { restoreFocus = false; trigger = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null; temporary.value = true; };
+  const searching = signal(false);
   const collapsed = computed(() => railState.value === "collapsed");
 
   scope.effect(() => {
@@ -195,6 +200,12 @@ export function Shell({ children, path, themeController, themeSnapshot, summary,
     const keyboard = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       if (document.querySelector('[role="menu"], dialog[open], [role="dialog"]:not(dialog):not(.cms-navigation-peek)')) return;
+      if (workspaceValue.value && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        close(false);
+        searching.value = true;
+        return;
+      }
       if (event.key === "Escape" && temporary.value) { event.preventDefault(); close(); return; }
       if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.code === "Backslash" || event.key === "\\")) {
         event.preventDefault(); if (mobile.value) { if (temporary.value) close(); else open(); } else if (temporary.value) close(); else toggleRail();
@@ -275,6 +286,21 @@ export function Shell({ children, path, themeController, themeSnapshot, summary,
       void services.navigate(href, source).then((ok) => { if (ok) { close(false); requestAnimationFrame(() => document.getElementById("workspace-destination")?.focus()); } });
     } } : {}),
   };
+  const mode = computed(() => authoringMode(read(path)) ?? "");
+  let modeHistory = createModeHistory();
+  scope.effect(() => {
+    void integration.value;
+    modeHistory = createModeHistory();
+  });
+  scope.effect(() => {
+    if (canvasAvailable && integration.value) modeHistory.visit(read(path));
+  });
+  const switchMode = (next: AuthoringMode | "") => {
+    if (next && next !== mode.value && integration.value) {
+      modeHistory.visit(read(path));
+      railProps.onNavigate?.(modeHistory.destination(next));
+    }
+  };
   const temporaryRail = () => <Rail {...railProps} collapsed={false} hideToggle />;
   const desktop = computed(() => !mobile.value);
   const peekOpen = computed(() => !mobile.value && temporary.value);
@@ -285,13 +311,25 @@ export function Shell({ children, path, themeController, themeSnapshot, summary,
     <div class="app-shell" data-rail={railState} data-mobile={computed(() => String(mobile.value))}>
       <Show when={desktop}>{() => <Rail {...railProps} collapsed={collapsed} onBrowse={open} />}</Show>
       <div class="cms-frame" ref={frameRef}>
-        <ShellTopbar path={path} store={store} themeController={themeController} themeSnapshot={themeSnapshot} navigationControl={<DisclosureButton elementRef={toggleRef} expanded={computed(() => (mobile.value ? temporary.value : !collapsed.value))} aria-label={computed(() => (mobile.value ? "Expand navigation" : collapsed.value ? "Expand sidebar" : "Collapse sidebar"))} on:click={() => { if (mobile.value) open(); else toggleRail(); }} variant="ghost" />} />
+        <ShellTopbar path={path} store={store} themeController={themeController} themeSnapshot={themeSnapshot} navigationControl={<>
+          <DisclosureButton elementRef={toggleRef} expanded={computed(() => (mobile.value ? temporary.value : !collapsed.value))} aria-label={computed(() => (mobile.value ? "Expand navigation" : collapsed.value ? "Expand sidebar" : "Collapse sidebar"))} on:click={() => { if (mobile.value) open(); else toggleRail(); }} variant="ghost" />
+          {canvasAvailable && <SegmentedControl<AuthoringMode | "">
+            label="Authoring mode"
+            mode="pressed"
+            size="sm"
+            value={mode}
+            options={[{ value: "canvas", label: "Canvas" }, { value: "library", label: "Library" }]}
+            onChange={switchMode}
+          />}
+          {workspace && <Button iconOnly variant="ghost" aria-label="Search workspace" title="Search workspace (Ctrl or ⌘ K)" on:click={() => { searching.value = true; }}><SearchIcon size="sm" /></Button>}
+        </>} />
         <div class="cms-shell-main" id="workspace-destination" tabindex={-1}>
           <Show when={busy}>{() => <p role="status" class="cms-shell-notice">Waiting for workspace saves…</p>}</Show>
           <Show when={computed(() => error.value !== null && error.value !== "")}>{() => <p role="alert" class="cms-shell-notice">{error}</p>}</Show>
           {children}
         </div>
       </div>
+      {workspace && <WorkspaceSearch open={searching} summary={summaryValue} models={models} close={() => { searching.value = false; }} navigate={(href) => railProps.onNavigate?.(href)} />}
       <Show when={peekOpen}>{() => <div ref={temporaryRef} class="cms-navigation-peek" role="dialog" aria-label="Browse navigation"><div class="cms-navigation-toolbar"><Button elementRef={closeRef} on:click={() => close()}>Close navigation</Button><Button on:click={() => { railState.value = "expanded"; persistRailState("expanded"); close(false); requestAnimationFrame(() => toggleRef.current?.focus()); }}>Keep expanded</Button></div>{temporaryRail()}</div>}</Show>
       <Dialog open={computed(() => mobile.value && temporary.value)} label="Navigation" class="cms-navigation-drawer" initialFocusRef={closeRef} onClose={() => close()} header={<div class="cms-navigation-toolbar"><Button elementRef={closeRef} on:click={() => close()}>Close navigation</Button></div>}>{temporaryRail()}</Dialog>
     </div>

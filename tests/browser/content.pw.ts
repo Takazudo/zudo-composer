@@ -1,6 +1,7 @@
 // Content-authoring browser coverage: the journeys that start by authoring
 // Content, and the shared responsive/theme/focus seams the Content panes own.
 // Mapping-owned coverage lives in `mapping.pw.ts`.
+import { expectOutlineConnectors } from "../outline-connectors";
 import { test } from "./host-test";
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { watchRuntimeFailures } from "../runtime-failures";
@@ -227,6 +228,7 @@ test("Content directory, Raw storage, and field-qualified usage links stay model
 
   await contentTree(page).getByRole("treeitem", { name: /^Journal articles/ }).click();
   await contentTree(page).getByRole("treeitem", { name: /^Map the moving parts/ }).click();
+  await expectOutlineConnectors(contentTree(page));
   const heading = page.getByRole("textbox", { name: "Heading", exact: true });
   await expect(heading).toBeVisible();
   const fieldId = (await heading.getAttribute("id"))!.replace(/^content-entry-/, "");

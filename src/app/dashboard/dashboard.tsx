@@ -87,7 +87,7 @@ export function Dashboard({ summary, now, hostedDemo = false }: DashboardProps):
       <header class="cms-dash__hero">
         <div class="cms-dash__greeting">
           <h1>{greeting(now)}</h1>
-          <p>Everything in this workspace lives in this browser.</p>
+          <p>{hostedDemo ? "Changes stay in this tab and reset on reload." : "Drafts are saved to local project files. Review changes before release."}</p>
         </div>
         <Show when={computed(() => !empty.value)}>{() => <QuickActions assetReady={assetReady} />}</Show>
       </header>

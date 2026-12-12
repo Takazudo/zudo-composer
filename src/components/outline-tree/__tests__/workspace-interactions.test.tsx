@@ -8,6 +8,20 @@ import type { OutlineInsertSession, OutlineNode } from "../types";
 const leaf = (id: string): OutlineNode => ({ id, title: id, kind: "leaf" });
 
 describe("workspace tree transactions", () => {
+  it("keeps keyboard focus and full labels when the host rebuilds a row", async () => {
+    const nodes = signal<OutlineNode[]>([leaf("A"), leaf("B")]);
+    render(<OutlineTree nodes={nodes} />);
+    const row = screen.getByRole("treeitem", { name: "B" });
+    row.focus();
+    await settle();
+    const title = "Long entry title · " + "変更".repeat(30);
+    nodes.value = [leaf("A"), { ...leaf("B"), title, tag: "Locked" }];
+    await settle();
+    expect(row).toHaveFocus();
+    expect(row.querySelector(".cms-tree-title")).toHaveAttribute("title", title);
+    expect(row.querySelector(".cms-tree-tag")).toHaveAttribute("title", "Locked");
+  });
+
   it("rests after a visible inline insert while persistence is still pending or later fails", async () => {
     let rejectSave!: (error: Error) => void;
     const save = new Promise<void>((_resolve, reject) => { rejectSave = reject; });

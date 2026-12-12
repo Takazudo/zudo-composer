@@ -75,7 +75,7 @@ function RowMeta({ node }: { node: OutlineNode }): Child {
       {node.slug === undefined ? null : <span class="cms-tree-slug" title={node.slug}>{node.slug}</span>}
       {node.count === undefined ? null : <span class="cms-tree-count">({node.count})</span>}
       {node.tag === undefined ? null : (
-        <span class={cx("cms-tree-tag", node.tagVariant === "rule" && "cms-tree-tag--rule")} title={node.tagDetail}>
+        <span class={cx("cms-tree-tag", node.tagVariant === "rule" && "cms-tree-tag--rule")} title={node.tagDetail ?? node.tag}>
           {node.tag}
         </span>
       )}
@@ -101,7 +101,7 @@ function RowLabel({ node, mark }: { node: ReadonlySignal<OutlineNode>; mark?: bo
       {(current) => (
         <>
           {mark ? <span class="cms-tree-mark" aria-hidden="true">»</span> : null}
-          <span class="cms-tree-title">{current.title}</span>
+          <span class="cms-tree-title" title={current.title}>{current.title}</span>
           <RowHint node={current} />
           <RowMeta node={current} />
         </>

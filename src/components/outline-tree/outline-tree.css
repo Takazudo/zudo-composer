@@ -184,6 +184,7 @@
   opacity: 0;
 }
 
+[role="treeitem"][aria-selected="true"] ~ .cms-tree-acts:has(button),
 .cms-tree-cat__row:hover .cms-tree-acts,
 .cms-tree-cat__row:focus-within .cms-tree-acts,
 .cms-tree-leaf-wrap:hover .cms-tree-acts,
@@ -259,14 +260,14 @@
 
 .cms-tree-title {
   flex: 0 1 auto;
-  min-width: min(100%, 10ch);
+  min-width: min(50%, 10ch);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 @media (min-width: 64rem) {
-  .cms-tree-title { min-width: min(100%, 18ch); }
+  .cms-tree-title { min-width: min(50%, 18ch); }
 }
 
 .cms-tree-group__row { font-weight: 650; }
@@ -315,7 +316,11 @@
 .cms-tree-dot--accent { background: var(--color-accent); }
 
 .cms-tree-tag {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding-inline: 5px;
   border-radius: var(--radius-sm);
   background: var(--color-warning-soft);
@@ -518,6 +523,12 @@
   .cms-tree-add-root { min-height: 44px; }
   .cms-tree-inline--root { min-height: 44px; }
   .cms-tree-insert { height: 44px; }
+  /* Carry the branch through the reserved insertion row. Category roots
+   * have no vline, so separate models never become connected. */
+  .cms-tree-insert + .cms-tree-leaf-wrap > .cms-tree-vline,
+  .cms-tree-insert + .cms-tree-group > .cms-tree-group__header > .cms-tree-vline {
+    inset-block-start: calc(-1 * var(--tree-row));
+  }
   .cms-tree-insert__hit { inset-block: 0; }
   .cms-tree-insert::before { inset-block-start: 50%; }
   .cms-tree-insert__btn { inset-block-start: 50%; width: 44px; height: 44px; }
@@ -535,7 +546,11 @@
   padding-inline: var(--sp-2);
   background: var(--color-surface);
 }
-.cms-tree-rename .cms-input { width: 100%; }
+.cms-tree-group__header > .cms-tree-rename,
+.cms-tree-leaf-wrap > .cms-tree-rename {
+  inset-inline-start: calc(var(--depth) * var(--tree-indent) + var(--tree-offset) + var(--tree-connector));
+}
+.cms-tree-rename .cms-input { width: 100%; min-width: 0; }
 .cms-tree:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 .cms-tree-add.is-active, .cms-tree-add-root.is-active { outline: 2px solid var(--color-focus); }
 
