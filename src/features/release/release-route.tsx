@@ -8,8 +8,9 @@ import { PageIcon } from "../../components/icons";
 import { Rebuild } from "../../components/rebuild";
 import { storeSignal } from "../../runtime";
 import type { ReleaseController, ReleaseState } from "./controller";
-import type { ReleaseChange, ReleaseCheck } from "../../site-project/api/types";
+import type { ReleaseChange, ReleaseCheck, StagedRelease } from "../../site-project/api/types";
 import { compareWorkingEntries, groupChecks, type ReviewChoice } from "./review-details";
+import type { SiteProject } from "../../site-project/model";
 import "./styles.css";
 
 /** Break opportunities preserve copied identity bytes; ordinary prose is untouched. */
@@ -20,6 +21,41 @@ function LiveIdentity({ value }: { value: ReadonlySignal<string> }) { return <Re
 
 function ReleaseCard({ title, children }: { title: string; children: Child }) {
   return <section class="cms-release__card"><h2 class="cms-release__card-title">{title}</h2>{children}</section>;
+}
+
+function StagedData({ project, stage }: { project: SiteProject; stage: StagedRelease }) {
+  const pins = stage.assetLock?.pins ?? [];
+  return <section class="cms-release__snapshot" aria-label="Verified staged data">
+    <h3>{project.name} · staged data</h3>
+    <p>Read-only revision <Identity value={stage.revision} /></p>
+    <p>Active sitemap · {project.activeSitemap.providerId} / {project.activeSitemap.recordId}</p>
+    {project.providers.content.map(provider => <details key={provider.id}>
+      <summary>Content · {provider.id} ({provider.entries.length})</summary>
+      {provider.entries.map(entry => {
+        const model = provider.models.find(item => item.id === entry.modelId);
+        return <details class="cms-release__field" key={entry.id}>
+          <summary>{model?.document.name ?? entry.modelId} / {entry.id}</summary>
+          <dl class="cms-release__facts">{Object.entries(entry.values).map(([id, value]) =>
+            <div key={id}><dt>{model?.document.fields.find(field => field.id === id)?.label ?? id}</dt><dd>{JSON.stringify(value)}</dd></div>
+          )}</dl>
+        </details>;
+      })}
+    </details>)}
+    {(["compositions", "mappings", "sitemaps"] as const).map(domain =>
+      <details key={domain}>
+        <summary>{domain.charAt(0).toUpperCase() + domain.slice(1)}</summary>
+        <ul>{project.providers[domain].map(provider => provider.records.map(record =>
+          <li key={provider.id + "/" + record.id}>{record.document.name} · {provider.id} / {record.id}</li>
+        ))}</ul>
+      </details>
+    )}
+    <details>
+      <summary>Immutable asset versions ({pins.length})</summary>
+      <ul>{pins.map(pin => <li key={pin.url + pin.providerId + "/" + pin.assetId + "/" + pin.versionId}>
+        {pin.providerId} / {pin.assetId} · {pin.versionId} · <Identity value={pin.checksum} />
+      </li>)}</ul>
+    </details>
+  </section>;
 }
 
 function WorkingDetails({ choice, baseline = "Activated" }: { choice: ReviewChoice; baseline?: string }) {
@@ -144,6 +180,11 @@ export function ReleaseRoute({ controller, href, hostedDemo = false, onBeforeNew
             <div><dt>Completed artifact:</dt><dd><LiveIdentity value={computed(() => state.value.completed?.identity.buildId ?? "None inspected")} /></dd></div>
           </dl>
           <Show when={computed(() => !!state.value.staged)}>{() => <p>Working preview follows the workspace. It can differ from the staged revision.</p>}</Show>
+          <Show when={computed(() => controller.available && !!state.value.staged && !!state.value.stageGeneration && ["staged", "built", "activated"].includes(state.value.phase))}>{() => <>
+            <Button disabled={blocked} on:click={() => void controller.inspectStagedProject()}>Inspect staged data</Button>
+            <Rebuild value={computed(() => state.value.stagedProject)}>{project => project && state.value.staged
+              ? <StagedData project={project} stage={state.value.staged} /> : null}</Rebuild>
+          </>}</Show>
           <Rebuild value={stageComparison}>{(comparisons) => comparisons ? <details>
             <summary>Compare staged Content with inspected drafts</summary>
             <p>Use Inspect current state to refresh working values. The staged revision stays fixed.</p>

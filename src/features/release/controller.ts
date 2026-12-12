@@ -1,16 +1,21 @@
 import type { JsonValue } from "@zudo-composer/component-contract";
 import { getContentPublicationChanges, type ContentPublicationChange, type ContentPublicationSelection } from "../../content";
 import type { ProductionProviderIntegration, WorkspaceProjectCaptureOutcome } from "../../app/provider-integration";
-import type { CompletedRelease, ReleasePlan, SiteProjectActiveSelection, SiteProjectApiRequest, StagedRelease } from "../../site-project/api/types";
+import type { CompletedRelease, ReleasePlan, SiteProjectActiveSelection, SiteProjectApiRequest, StagedRelease, StoredSiteProject } from "../../site-project/api/types";
 import { reconcileActivatedPublication } from "../../site-project/api/reconciliation";
 import { validateStagedRelease } from "../../site-project/api/validation";
 import { canonicalStringifyJson, serializeSiteProject } from "../../site-project/model/canonical";
 import type { SiteProject } from "../../site-project/model";
+import { validateSiteProject } from "../../site-project/model/validation";
 import { compareWorkingEntries, type ReviewChoice } from "./review-details";
 import type { ReleaseTransport } from "./transport";
 import { createApplicationOperationGate, type ApplicationOperationGate } from "../../app/operation-gate";
 
 const json = (value: unknown) => canonicalStringifyJson(value as JsonValue);
+async function digest(text: string) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
+}
 const snapshots = (project: SiteProject) => project.providers.content.map((provider) => ({ providerId: provider.id, schemaVersion: 2 as const, mutationToken: 0, models: provider.models, entries: provider.entries }));
 class ReleaseRequestError extends Error { constructor(readonly code: string, message: string) { super(`${code}: ${message}`); } }
 type Captured = Extract<WorkspaceProjectCaptureOutcome, { status: "ready" }>;
@@ -22,16 +27,21 @@ export interface ReleaseState {
   working: SiteProject | null; choices: ReviewChoice[]; selection: ContentPublicationSelection[];
   active: SiteProjectActiveSelection | null; staged: StagedRelease | null; stageGeneration: number | null; completed: CompletedRelease | null;
   retainedStages: RetainedStage[];
+  stagedProject: SiteProject | null;
   gateBlocked: boolean;
 }
 /** Application-lifetime release session: unmount never cancels a staged mutation. */
 export function createReleaseController(integration: ProductionProviderIntegration, transport: ReleaseTransport, gate: ApplicationOperationGate = createApplicationOperationGate()) {
   let disposed = false;
-  let state: ReleaseState = { busy: false, phase: "inspect", message: "Inspect the working workspace before review.", error: null, changed: false, plan: null, working: null, choices: [], selection: [], active: null, staged: null, stageGeneration: null, completed: null, retainedStages: [], gateBlocked: gate.busy };
+  let state: ReleaseState = { busy: false, phase: "inspect", message: "Inspect the working workspace before review.", error: null, changed: false, plan: null, working: null, choices: [], selection: [], active: null, staged: null, stageGeneration: null, completed: null, retainedStages: [], stagedProject: null, gateBlocked: gate.busy };
   let captured: Captured | null = null, catalog: Catalog | null = null, epoch = 0;
   const reconciliations = new Set<Promise<unknown>>();
   const listeners = new Set<() => void>();
-  const emit = (patch: Partial<ReleaseState>) => { state = { ...state, ...patch }; for (const listener of listeners) listener(); };
+  const emit = (patch: Partial<ReleaseState>) => {
+    state = { ...state, ...patch };
+    if ("staged" in patch || patch.phase === "uncertain") state.stagedProject = null;
+    for (const listener of listeners) listener();
+  };
   const stopGate = gate.subscribe(() => emit({ gateBlocked: gate.busy }));
   const invalidate = () => { epoch++; emit({ changed: true, ...(state.phase === "approved" || state.phase === "reviewed" ? { phase: "inspect" as const } : {}) }); };
   const stopWorkspace = integration.subscribeChanges(invalidate), stopRelease = transport.subscribe(invalidate);
@@ -88,6 +98,26 @@ export function createReleaseController(integration: ProductionProviderIntegrati
       captured = next;
       const selection = state.selection.filter(({ ref, action }) => choices.some((choice) => json(choice.ref) === json(ref) && action === (choice.kind === "deleted" ? "delete" : choice.kind === "unpublish" ? "unpublish" : "publish")));
       emit({ working: next.project, choices, selection, changed: false, ...(!state.staged ? { phase: "inspect" as const, plan: null } : {}), message: "Select Content publication changes, then run checks. Exact staged output is independent of working drafts." });
+    }),
+    inspectStagedProject: () => run(async () => {
+      const { staged, stageGeneration, phase } = state;
+      if (!transport.available || !validateStagedRelease(staged) || !stageGeneration || !["staged", "built", "activated"].includes(phase)) {
+        throw new Error("Inspect a confirmed stage before reading its data.");
+      }
+      emit({ stagedProject: null });
+      const { projectId, revision, buildId, assetLock, toolchain } = staged;
+      const stored = await call<StoredSiteProject>({ protocolVersion: 2, operation: "get", projectId, revision });
+      const checked = validateSiteProject(stored.project, { componentPack: integration.componentProvider.manifest });
+      if (!checked.ok || checked.project.id !== projectId || stored.revision !== revision ||
+          await digest(serializeSiteProject(checked.project)) !== revision ||
+          await digest(json({ projectRevision: revision, assetLock, toolchain })) !== buildId) {
+        throw new Error("The stored project or its build inputs do not match this stage. Inspect the local catalog again.");
+      }
+      const retained = await call<{ stage: StagedRelease; stageGeneration: number }>({ protocolVersion: 2, operation: "stage", projectId, buildId });
+      if (retained.stageGeneration !== stageGeneration || !validateStagedRelease(retained.stage) || json(retained.stage) !== json(staged)) {
+        throw new Error("Stage incarnation changed. Refresh the catalog before inspecting its data.");
+      }
+      if (!disposed) emit({ stagedProject: checked.project });
     }),
     selectStage: (target: RetainedStage) => run(async () => { await readCatalog(); if (!state.retainedStages.some((item) => json(item) === json(target))) throw new Error("Selected stage changed; choose its current incarnation."); await inspectStage(target); }),
     select(choice: ContentPublicationChange, selected: boolean) { if (disposed || gate.busy || state.busy || state.staged) return; const selection = state.selection.filter(({ ref }) => json(ref) !== json(choice.ref)); if (selected) selection.push({ ref: choice.ref, action: choice.kind === "deleted" ? "delete" : choice.kind === "unpublish" ? "unpublish" : "publish" }); emit({ selection, plan: null, phase: "inspect" }); },

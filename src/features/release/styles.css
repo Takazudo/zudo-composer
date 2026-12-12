@@ -53,3 +53,11 @@
   .cms-release__grid { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
   .cms-release__facts > div { grid-template-columns: minmax(0, 7rem) minmax(0, 1fr); }
 }
+.cms-release__snapshot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-2);
+  min-inline-size: 0;
+}
+.cms-release__snapshot summary { cursor: pointer; }
+.cms-release__snapshot h3 { margin: 0; font-weight: 600; }

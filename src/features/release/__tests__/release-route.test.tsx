@@ -60,12 +60,12 @@ function stubController(overrides: Partial<ReleaseState> = {}): ReleaseControlle
   const state: ReleaseState = {
     busy: false, phase: "inspect", message: "Inspect the working workspace before review.",
     error: null, changed: false, plan: null, working: null, choices: [], selection: [],
-    active: null, staged: null, stageGeneration: null, completed: null, retainedStages: [], gateBlocked: false,
+    active: null, staged: null, stageGeneration: null, completed: null, retainedStages: [], stagedProject: null, gateBlocked: false,
     ...overrides,
   };
   return {
     available: true, getSnapshot: () => state, subscribe: () => () => {},
-    inspect: vi.fn(async () => {}), selectStage: vi.fn(async () => {}), select: vi.fn(),
+    inspect: vi.fn(async () => {}), inspectStagedProject: vi.fn(async () => {}), selectStage: vi.fn(async () => {}), select: vi.fn(),
     review: vi.fn(async () => {}), approve: vi.fn(), apply: vi.fn(async () => {}),
     build: vi.fn(async () => {}), activate: vi.fn(async () => {}), reconcile: vi.fn(async () => {}),
     discard: vi.fn(async () => {}), newReview: vi.fn(), exportProject: vi.fn(() => null), dispose: vi.fn(),
@@ -192,4 +192,19 @@ it("compares staged A against inspected B and hides an unrelated stage's plan", 
   render(<ReleaseRoute controller={stubController({ plan, phase: "staged", staged: { ...staged, planDigest: "e".repeat(64) }, working })} href={() => null} />);
   expect(screen.queryByText("Compare staged Content with inspected drafts")).toBeNull();
   expect(screen.queryByText("Candidate changes")).toBeNull();
+});
+
+it("shows verified staged fields after reopening without a working draft or plan", () => {
+  const stagedProject = project({ entries: [entry("item", "Staged value")] });
+  const plan = populatedPlan();
+  const staged = { schemaVersion: 2 as const, projectId: stagedProject.id, revision: plan.projectRevision, buildId: plan.buildId, assetLock: null, toolchain: plan.toolchain, planDigest: plan.planDigest, publication: [] };
+  const controller = stubController({ phase: "staged", staged, stagedProject, stageGeneration: 1 });
+  render(<ReleaseRoute controller={controller} href={() => null} />);
+  fireEvent.click(screen.getByRole("button", { name: "Inspect staged data" }));
+  expect(controller.inspectStagedProject).toHaveBeenCalledOnce();
+  expect(screen.getByRole("region", { name: "Verified staged data" })).toBeVisible();
+  fireEvent.click(screen.getByText("Content · content-filesystem (1)"));
+  fireEvent.click(screen.getByText("Articles / item"));
+  expect(screen.getByText('"Staged value"')).toBeVisible();
+  expect(screen.getByText("Immutable asset versions (0)")).toBeVisible();
 });
