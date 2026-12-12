@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "4e363c36d2b1402a2febc46d192424a938183999",
-  "payloadSha256": "b7a40efd4d10ff9e36f7fdf0a440c8c22257d00936f5d3a4e3b8a438df53d6dc",
-  "rawPackageJsonSha256": "a2b7f792050674dd79b29d989a13d1fcea88202af428edbc35617e6fb43dea3b",
+  "packageOutputSha": "a4d07c221285c987db4df44ecd99ab063b82cd1d",
+  "payloadSha256": "3b1a4ec2cc026486f902cc3cfacd29ba9a67f4c98e6faac0265219964e60cccc",
+  "rawPackageJsonSha256": "812735bf034ea7f2bd77e319d89d63343dd60f2ddf427ac12f714b43f79b6395",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -1350,9 +1350,9 @@
     },
     {
       "path": "src/app/dashboard/dashboard.css",
-      "bytes": 9842,
+      "bytes": 9928,
       "mode": 420,
-      "sha256": "1701fc2d3092a57b82853b72e206cde86a583503721a4be56ba491e522080461"
+      "sha256": "54b97320f6b1afaab648717a531c099d06e4d894bb3c97a8dd70362c29863339"
     },
     {
       "path": "src/app/dashboard/dashboard.tsx",
@@ -1434,9 +1434,9 @@
     },
     {
       "path": "src/app/rail.tsx",
-      "bytes": 16211,
+      "bytes": 16607,
       "mode": 420,
-      "sha256": "e00e42858391cbd890b8f33cc5978e4725efef9789cbd4a076f321bce41de867"
+      "sha256": "b48d2cf4100d823b200cac7aea032207ba156ab5d97d5cb141aab7ba9be013a7"
     },
     {
       "path": "src/app/route-intents.ts",
@@ -1458,9 +1458,9 @@
     },
     {
       "path": "src/app/shell.tsx",
-      "bytes": 17558,
+      "bytes": 17609,
       "mode": 420,
-      "sha256": "44af06d92a7794f21c30df6e00f24786fc3c51ac89db65b3448c8336a75c9348"
+      "sha256": "f0d6b2fd62b51d271331ab8135accb2f3b26fdf17612c696a815b0c223ec9765"
     },
     {
       "path": "src/app/site-project-manifest.ts",
@@ -1518,9 +1518,9 @@
     },
     {
       "path": "src/app/workspace-search.tsx",
-      "bytes": 3598,
+      "bytes": 3703,
       "mode": 420,
-      "sha256": "186d94d8ff84a0c3cb9461926b77547248de3251788ffd096e25298205928316"
+      "sha256": "62056416811d1bc5dca6a18473a2541700356e249dc38af32b9b1aea9c1dcd13"
     },
     {
       "path": "src/app/workspace-seeding.ts",
