@@ -4,13 +4,17 @@ import { computed, type Child } from "@takazudo/zfb/zudo-react";
 import { Banner, Button, Chip, Pane, PaneBody, PaneHeader, type DataTableColumn, DataTable } from "../../../../components/ui";
 import { toSignal, type MaybeSignal } from "../../../../components/reactive";
 import { liveSlot, Rebuild, type LiveChild } from "../../../../components/rebuild";
-import { indexDocument, type SitemapDocument } from "../../../../sitemapper/model";
+import { indexDocument, type MappingRef, type SitemapDocument } from "../../../../sitemapper/model";
 import type { DerivedSitemapRoute, SitemapRouteDiagnostic, SitemapRouteExpansion } from "../../../../sitemapper/routes";
+
+export interface AuthoringRouteExpansion extends SitemapRouteExpansion {
+  contentByMapping?: WeakMap<MappingRef, { providerId: string; recordId: string }>;
+}
 
 export interface RoutePreviewPaneProps {
   document: MaybeSignal<SitemapDocument>;
   authoredRoutes: MaybeSignal<ReadonlyMap<string, string>>;
-  expansion: MaybeSignal<SitemapRouteExpansion | null>;
+  expansion: MaybeSignal<AuthoringRouteExpansion | null>;
   selectedId: MaybeSignal<string | null>;
   onSelect: (nodeId: string) => void;
   onDiagnostic?: (diagnostic: SitemapRouteDiagnostic) => void;
@@ -61,21 +65,12 @@ export function RoutePreviewPane({ document: documentProp, authoredRoutes: autho
   const expansion = toSignal(expansionProp);
   const selectedId = toSignal(selectedIdProp);
   // The table is read-only; it rebuilds when its inputs change, while selection only toggles `aria-pressed`.
-  let last: { document: SitemapDocument; authoredRoutes: ReadonlyMap<string, string>; expansion: SitemapRouteExpansion | null } | null = null;
+  let last: { document: SitemapDocument; authoredRoutes: ReadonlyMap<string, string>; expansion: AuthoringRouteExpansion | null } | null = null;
   const inputs = computed(() => {
     const next = { document: document.value, authoredRoutes: authoredRoutes.value, expansion: expansion.value };
     if (!last || last.document !== next.document || last.authoredRoutes !== next.authoredRoutes || last.expansion !== next.expansion) last = next;
     return last;
   });
-  const diagnosticBanner = (diagnostic: SitemapRouteDiagnostic): Child => (
-    <Banner
-      tone={diagnostic.severity === "nonblocking" ? "warn" : "err"}
-      action={diagnostic.nodeId ? <Button size="xs" variant="ghost" on:click={() => inspect(diagnostic)}>Inspect node</Button> : undefined}
-    >
-      {diagnostic.message}
-    </Banner>
-  );
-
   return (
     <Pane variant="canvas" label="Route preview" class="sg-sitemapper-main sg-sitemapper-route-preview">
       <Rebuild value={expansion}>{(value) => <PaneHeader title="Route preview" count={value?.derivedRouteCount} />}</Rebuild>
@@ -88,6 +83,23 @@ export function RoutePreviewPane({ document: documentProp, authoredRoutes: autho
           const routes = currentExpansion.routes;
           const diagnostics = currentExpansion.diagnostics;
           const nodes = indexDocument(current).byId;
+          const diagnosticBanner = (diagnostic: SitemapRouteDiagnostic): Child => {
+            const source = nodes.get(diagnostic.nodeId)?.node.source;
+            const model = source?.kind === "mapping" ? currentExpansion.contentByMapping?.get(source.ref) : undefined;
+            const href = (diagnostic.code === "entry-slug-missing" || diagnostic.code === "entry-slug-invalid")
+              && model && diagnostic.entryId && source?.kind === "mapping" && source.route.kind === "entry-field"
+              ? destination({ route: "content", providerId: model.providerId, modelId: model.recordId, entryId: diagnostic.entryId, fieldId: source.route.fieldId })
+              : undefined;
+            return (
+              <Banner
+                tone={diagnostic.severity === "nonblocking" ? "warn" : "err"}
+                action={href ? <a href={href} on:click={() => flush?.()}>Edit slug · {diagnostic.entryId}</a>
+                  : diagnostic.nodeId ? <Button size="xs" variant="ghost" on:click={() => inspect(diagnostic)}>Inspect node</Button> : undefined}
+              >
+                {diagnostic.message}
+              </Banner>
+            );
+          };
           const columns: readonly DataTableColumn<DerivedSitemapRoute>[] = [
             {
               key: "pattern",

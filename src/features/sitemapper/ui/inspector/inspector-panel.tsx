@@ -41,6 +41,7 @@ const SOURCE_OPTIONS = [
 export function createRouteInspector() {
   return {
     tab: signal<InspectorTab>("page"),
+    changeMapping: createDomId(),
     slug: createDomId(),
     slugField: createDomId(),
     titleField: createDomId(),
@@ -297,6 +298,7 @@ function PageInspector({
                     <Rebuild value={computed(() => node.value.source)}>{(source) => source.kind === "mapping" ?
                       <a href={formatIntent({ route: "mapping", providerId: source.ref.providerId, mappingId: source.ref.recordId })} on:click={() => onFlushPropUpdates?.()}>Open source mapping</a> : null}</Rebuild>
                     <MappingField
+                      changeId={inspector?.changeMapping}
                       slugId={inspector?.slugField}
                       titleId={inspector?.titleField}
                       value={computed(() => { const source = node.value.source; return source.kind === "mapping" ? source : undefined; })}

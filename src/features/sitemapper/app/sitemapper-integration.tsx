@@ -17,14 +17,13 @@ import { cloneJson, createUuidIdFactory, type IdFactory } from "../../../shared"
 import { subscribePersistenceChanges } from "../../../shared/persistence-generation";
 import type { CompositionCatalog } from "../../../sitemapper/catalog";
 import type { SitemapRecord, SitemapStore } from "../../../sitemapper/library";
-import type { SitemapDocument as SitemapDocumentValue, SitemapNode } from "../../../sitemapper/model";
+import type { MappingRef, SitemapDocument as SitemapDocumentValue, SitemapNode } from "../../../sitemapper/model";
 import { indexDocument } from "../../../sitemapper/model";
 import type { SitemapMenu, SitemapNavigationCommand } from "../../../sitemapper/commands/navigation";
 import {
   expandSitemapRoutes,
   type MappingAssignmentCatalog,
   type SitemapNodeRouteInfo,
-  type SitemapRouteExpansion,
   type SitemapRouteDiagnostic,
 } from "../../../sitemapper/routes";
 import { SitemapNameDialog } from "../library/name-dialog";
@@ -36,7 +35,7 @@ import { buildSitemapOutline } from "../ui/tree/outline-model";
 import { PagesPane } from "../ui/tree/pages-pane";
 import { countDescendants } from "../ui/tree/tree-helpers";
 import { NavigationPane } from "../ui/views/navigation-pane";
-import { RoutePreviewPane } from "../ui/views/route-preview-pane";
+import { RoutePreviewPane, type AuthoringRouteExpansion } from "../ui/views/route-preview-pane";
 import { withSitemapperWorkspaceLock } from "./sitemapper-workspace-lock";
 import type { SitemapperSaveStatus } from "./controller-model";
 import { sitemapperHref, SITEMAPPER_ROUTE } from "./sitemapper-intent";
@@ -107,7 +106,7 @@ export function SitemapperIntegration({
   const nameDialog = signal<NameDialogState | null>(null);
   const recordError = signal<string | null>(null);
   const compositions = signal<ReadonlyMap<string, { name: string; providerLabel: string }>>(new Map());
-  const routeExpansionState = signal<{ document: SitemapDocumentValue; epoch: number; expansion: SitemapRouteExpansion } | null>(null);
+  const routeExpansionState = signal<{ document: SitemapDocumentValue; epoch: number; expansion: AuthoringRouteExpansion } | null>(null);
   const catalogEpoch = signal(0);
   const workspaceMetadata = signal<WorkspaceRecord | null>(null);
   const metadataBusy = signal(false);
@@ -205,9 +204,23 @@ export function SitemapperIntegration({
     expandedFor = { document: current, epoch: epochValue };
     if (!mappingCatalog) { routeExpansionState.value = null; return; }
     const epoch = ++routeExpansionEpoch;
-    void expandSitemapRoutes({ document: current, catalog: mappingCatalog.routes, policy: "authoring-preview" }).then((expansion) => {
+    // Failed entry slugs have no route row. Keep their qualified owner from this exact expansion.
+    const contentByMapping = new WeakMap<MappingRef, { providerId: string; recordId: string }>();
+    const routes = mappingCatalog.routes;
+    void expandSitemapRoutes({
+      document: current, policy: "authoring-preview",
+      catalog: {
+        resolveMapping: async (ref) => {
+          const result = await routes.resolveMapping(ref);
+          if (result.status === "resolved") contentByMapping.set(ref, result.record.document.contentModel);
+          return result;
+        },
+        resolveContentSnapshot: (mapping) => routes.resolveContentSnapshot(mapping),
+        resolveDefinitionReadiness: (mapping) => routes.resolveDefinitionReadiness(mapping),
+      },
+    }).then((expansion) => {
       if (!alive() || routeExpansionEpoch !== epoch) return;
-      routeExpansionState.value = { document: current, epoch: epochValue, expansion };
+      routeExpansionState.value = { document: current, epoch: epochValue, expansion: { ...expansion, contentByMapping } };
     }).catch(() => {
       if (alive() && routeExpansionEpoch === epoch) routeExpansionState.value = null;
     });
@@ -260,11 +273,18 @@ export function SitemapperIntegration({
     const page = index.value.byId.get(diagnostic.nodeId)?.node;
     if (!page) return;
     select(page.id);
-    const mapping = page.source.kind === "mapping";
-    inspector.tab.value = mapping ? "source" : "page";
+    const source = page.source;
+    const code = diagnostic.code;
+    let control = inspector.slug;
+    if (source.kind === "mapping" && code !== "route-fragment-invalid" && code !== "unsupported-external-base") {
+      const family = source.route.kind === "entry-field" && routeInfo.value.get(page.id)?.mapping?.kind === "collection";
+      if (family && code.startsWith("title-field-")) control = inspector.titleField;
+      else if (family && (code.startsWith("route-field-") || code.startsWith("entry-slug-") || code === "route-collision")) control = inspector.slugField;
+      else if (code !== "route-collision") control = inspector.changeMapping;
+    }
+    inspector.tab.value = control === inspector.slug ? "page" : "source";
     if (rails.inspCollapsed.value) rails.toggleRail("insp");
     chrome.setActivePane("insp");
-    const control = !mapping ? inspector.slug : diagnostic.code.startsWith("title-field") ? inspector.titleField : inspector.slugField;
     requestAnimationFrame(() => {
       if (alive() && selectedId.value === page.id) window.document.getElementById(control)?.focus();
     });
