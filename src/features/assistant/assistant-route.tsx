@@ -12,7 +12,7 @@ import { ChatPanel, type Attachment, type LiveRun } from "./chat-panel";
 import { createDraftRefreshController } from "./draft-refresh";
 import { ReviewPanel } from "./review-panel";
 import { MemoryDialog } from "./memory-dialog";
-import { annotationId, buildReviewAnnotations } from "./review-model";
+import { adjacentChange, annotationId, buildReviewAnnotations } from "./review-model";
 import type { AssistantStatus, ChatMessage, Conversation, ConversationSummary, DraftChange, DraftView, MessageContext, PageRef, RunRecord } from "./types";
 import { HostAssistantRoute } from "./host-assistant-route";
 import "./assistant.css";
@@ -250,6 +250,7 @@ function OrdinaryAssistantRoute({ services }: RouteServicesProps) {
   });
   const fallback = computed(() => { const value = annotated.value, key = reviewKey.value; return new Set(value?.key === key ? value.results.filter(result => result.words === "fallback" || !result.located).map(result => result.id) : []); });
   const onAnnotated = (message: ReviewAnnotatedMessage) => {
+    if (message.key !== reviewKey.value) return;
     annotated.value = { key: message.key, results: message.results };
     if (pendingFocus && message.results.some(result => result.id === pendingFocus)) { focus.value = { id: pendingFocus, nonce: Date.now() }; pendingFocus = null; }
   };
@@ -259,18 +260,16 @@ function OrdinaryAssistantRoute({ services }: RouteServicesProps) {
     // Keep the chosen version unless the change cannot exist there.
     const target = change.kind === "removed" ? "current" : change.kind === "added" ? "draft" : view.value;
     view.value = target;
+    pendingFocus = null;
     const marks = annotated.value;
     if (keyOf(change.page) !== pageKey.value) { pendingFocus = id; choosePage(keyOf(change.page)); }
-    else if (marks?.results.some(result => result.id === id) && marks.key.endsWith(target)) focus.value = { id, nonce: Date.now() };
+    else if (marks?.results.some(result => result.id === id) && marks.key === reviewKey.value) focus.value = { id, nonce: Date.now() };
     else pendingFocus = id;
   };
   const allChanges = computed(() => open.value?.changes ?? []);
   const step = (direction: 1 | -1) => {
-    const changes = allChanges.value;
-    if (!changes.length) return;
-    const groups = [...new Map(changes.map(change => [annotationId(change), change])).values()];
-    const index = groups.findIndex(change => annotationId(change) === focus.value?.id);
-    openChange(groups[(index + direction + groups.length) % groups.length]!);
+    const next = adjacentChange(allChanges.value, pendingFocus ?? focus.value?.id, direction);
+    if (next) openChange(next);
   };
 
   // ── review actions ────────────────────────────────────────────────────
@@ -370,7 +369,7 @@ function OrdinaryAssistantRoute({ services }: RouteServicesProps) {
           onEvidence={value => { if (!value) return; const digest = open.value?.candidateDigest; if (digest && nativeReview.value) evidence.value = new Set([...evidence.value, `${digest}|${pageKey.value}`]); }}
           onError={message => { pageError.value = message; }} onReviewAnnotated={onAnnotated} focusAnnotation={focus} />}</Show>
       </div>
-      <ReviewPanel view={draft} currentPage={pageKey} evidence={evidence} fallback={fallback} busy={reviewBusy} frameReady={frameReady} canApply={canApply} applyBlocker={applyBlocker} error={reviewError}
+      <ReviewPanel activeId={computed(() => focus.value?.id)} view={draft} currentPage={pageKey} evidence={evidence} fallback={fallback} busy={reviewBusy} frameReady={frameReady} canApply={canApply} applyBlocker={applyBlocker} error={reviewError}
         onOpen={openChange} onPage={value => { view.value = "draft"; choosePage(keyOf(value)); }} onWithdraw={change => void withdraw(change)}
         onApply={() => void apply()} onDiscard={() => { const target = open.value; if (target && confirm("Discard all unstaged AI changes? Saved pages are not affected.")) void act(() => assistantRequest("discard", workspaceId, { draftId: target.id, revision: target.revision })); }}
         onRevalidate={() => { const target = open.value!; void act(() => assistantRequest("revalidate", workspaceId, { draftId: target.id, revision: target.revision })); }}

@@ -703,6 +703,43 @@ async function exactInsertionJourneys() {
   await stop();
 }
 
+async function reviewHomeButton() {
+  const host = await prepareAssistantHost({ kind: "sample", dir: join(temporary, "sample-home"), baseUrl: api.url });
+  await start(host.dir);
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const home = host.pages.find(item => item.pageId === "home-node");
+  assert.ok(home);
+  await page.goto(`${origin}/composer?assistant=1&sitemap=${home.sitemapId}&page=${home.pageId}`);
+  await expect(frame(page, "Current").getByText("Start a conversation", { exact: true }).first()).toBeVisible({ timeout: 90_000 });
+  api.script([
+    { tools: [{ name: "inspect_page", input: {} }] },
+    { tools: [{ name: "propose_changes", input: { operations: [
+      { kind: "updateField", page: home, nodeId: "home-callout-link", prop: "children", value: "Discuss a project", reason: "Clarify the invitation" },
+    ] } }] },
+    { text: "Updated the Home call to action." },
+  ]);
+  await send(page, "Change the Home callout button label to Discuss a project.");
+  await expect(count(page)).toHaveText("1");
+  await page.getByRole("button", { name: /^Draft/ }).click();
+  const draft = frame(page, "Draft");
+  const button = draft.locator('[data-zc-node-id="home-callout-link"] [data-cta-label]');
+  await expect(button).toHaveText("Discuss a project");
+  await expect(page.locator("#assistant-apply-state")).toContainText("rendered successfully", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Next change" }).click();
+  await expect(draft.locator(".zc-review-box[data-focus]")).toHaveCount(1);
+  await expect.poll(async () => {
+    const target = await button.boundingBox();
+    const badge = await draft.locator(".zc-review-badge").boundingBox();
+    const tray = await page.locator(".cms-assistant-review").boundingBox();
+    const preview = await page.locator('iframe[title="Draft page preview"]').boundingBox();
+    return !!(target && badge && tray && preview && badge.y >= preview.y && target.y >= preview.y &&
+      target.y + target.height <= preview.y + preview.height && preview.y + preview.height <= tray.y + 1 && tray.y <= 720);
+  }).toBe(true);
+  await shot(page, "sample-home-next-change-1280");
+  await page.close();
+  await stop();
+}
+
 async function otherThemes() {
   for (const kind of /** @type {const} */ (["blog", "webshop"])) {
     const host = await prepareAssistantHost({ kind, dir: join(temporary, kind), baseUrl: api.url });
@@ -713,6 +750,21 @@ async function otherThemes() {
     await expect(page.locator('iframe[title="Current page preview"]')).toBeVisible({ timeout: 90_000 });
     await page.waitForTimeout(3000);
     await shot(page, `${kind}-assistant`);
+    if (kind === "webshop") {
+      const canvasUrl = page.url();
+      await page.keyboard.press("Control+k");
+      const search = page.getByRole("searchbox", { name: "Search destinations" });
+      await search.fill("Products");
+      await expect(page.getByRole("button", { name: /Products.*content-filesystem/ })).toBeVisible();
+      await search.press("Enter");
+      await expect(page).toHaveURL(/model=products/);
+      const libraryUrl = page.url();
+      const modes = page.getByRole("group", { name: "Authoring mode" });
+      await modes.getByRole("button", { name: "Canvas" }).click();
+      await expect(page).toHaveURL(canvasUrl);
+      await modes.getByRole("button", { name: "Library" }).click();
+      await expect(page).toHaveURL(libraryUrl);
+    }
     log(`${kind}: Assistant opened on the real ${kind} pack`);
     await page.close();
     await stop();
@@ -723,6 +775,7 @@ try {
   await rm(evidence, { recursive: true, force: true });
   await mkdir(evidence, { recursive: true });
   browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
+  await reviewHomeButton();
   await landingJourneys();
   await deviceJourneys();
   await exactInsertionJourneys();
