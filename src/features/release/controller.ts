@@ -54,6 +54,13 @@ export function createReleaseController(integration: ProductionProviderIntegrati
   const run = async (action: () => Promise<void>) => { if (disposed || state.busy) return; const release = gate.claim("release"); if (!release) { emit({ error: "Workspace replacement or another application operation is in progress." }); return; } emit({ busy: true, error: null }); try { await action(); } catch (error) { emit({ error: error instanceof Error ? error.message : "Release operation failed." }); } finally { await Promise.allSettled([...reconciliations]); emit({ busy: false }); release(); } };
   const capture = async () => { const outcome = await integration.captureWorkspace(); if (outcome.status !== "ready") throw new Error(outcome.status === "unavailable" ? outcome.error.message : outcome.status === "save-failed" ? outcome.failures.map(({ error }) => error.message).join("; ") : "Workspace changed during capture; retry after saving."); return outcome; };
   const readCatalog = async () => { catalog = await call<Catalog>({ protocolVersion: 2, operation: "list" }); emit({ active: catalog.active, retainedStages: catalog.projects.flatMap(({ projectId, stages }) => stages.map((buildId) => ({ projectId, buildId, stageGeneration: catalog!.stageGenerations[buildId]! }))) }); return catalog; };
+  const reviewChoices = async (working: SiteProject, active: SiteProjectActiveSelection | null) => {
+    const baseline = active?.projectId === working.id
+      ? (await call<{ project: SiteProject }>({ protocolVersion: 2, operation: "get", projectId: active.projectId, revision: active.revision })).project
+      : null;
+    const choices = getContentPublicationChanges(snapshots(working), baseline ? snapshots(baseline) : []);
+    return compareWorkingEntries(choices, baseline, working);
+  };
   const reconcile = async () => {
     if (state.phase !== "activated" || !state.active || !state.completed) throw new Error("Inspect a matching activated build before reconciliation.");
     const result = await call<{ reconciliation: string }>({ protocolVersion: 2, operation: "activate", ...state.completed.identity, expectedActive: state.active });
@@ -77,20 +84,30 @@ export function createReleaseController(integration: ProductionProviderIntegrati
       if (target) await inspectStage(target);
       else if (state.staged) emit({ phase: "inspect", staged: null, stageGeneration: null, completed: null, plan: null });
       const next = await capture();
-      const baseline = catalog!.active?.projectId === next.project.id ? (await call<{ project: SiteProject }>({ protocolVersion: 2, operation: "get", projectId: catalog!.active.projectId, revision: catalog!.active.revision })).project : null;
+      const choices = await reviewChoices(next.project, catalog!.active);
       captured = next;
-      const choices = getContentPublicationChanges(snapshots(next.project), baseline ? snapshots(baseline) : []);
       const selection = state.selection.filter(({ ref, action }) => choices.some((choice) => json(choice.ref) === json(ref) && action === (choice.kind === "deleted" ? "delete" : choice.kind === "unpublish" ? "unpublish" : "publish")));
-      emit({ working: next.project, choices: compareWorkingEntries(choices, baseline, next.project), selection, changed: false, ...(!state.staged ? { phase: "inspect" as const, plan: null } : {}), message: "Select Content publication changes, then run checks. Exact staged output is independent of working drafts." });
+      emit({ working: next.project, choices, selection, changed: false, ...(!state.staged ? { phase: "inspect" as const, plan: null } : {}), message: "Select Content publication changes, then run checks. Exact staged output is independent of working drafts." });
     }),
     selectStage: (target: RetainedStage) => run(async () => { await readCatalog(); if (!state.retainedStages.some((item) => json(item) === json(target))) throw new Error("Selected stage changed; choose its current incarnation."); await inspectStage(target); }),
     select(choice: ContentPublicationChange, selected: boolean) { if (disposed || gate.busy || state.busy || state.staged) return; const selection = state.selection.filter(({ ref }) => json(ref) !== json(choice.ref)); if (selected) selection.push({ ref: choice.ref, action: choice.kind === "deleted" ? "delete" : choice.kind === "unpublish" ? "unpublish" : "publish" }); emit({ selection, plan: null, phase: "inspect" }); },
     review: () => run(async () => {
       if (!transport.available || state.staged) throw new Error("Review requires local capability and no unfinished stage.");
-      captured = await capture(); catalog = await call<Catalog>({ protocolVersion: 2, operation: "list" }); const before = epoch;
+      emit({ phase: "inspect", plan: null });
+      captured = await capture();
+      const before = epoch;
+      catalog = await call<Catalog>({ protocolVersion: 2, operation: "list" });
       const plan = await call<ReleasePlan>({ protocolVersion: 2, operation: "plan", project: captured.project, workingPrecondition: precondition(captured), selection: state.selection, expectedRevision: catalog.projects.find(({ projectId }) => projectId === captured!.project.id)?.head ?? null, expectedActive: catalog.active });
-      if (before !== epoch || !await integration.isCaptureCurrent(captured.capture)) throw new Error("Workspace changed during review; run checks again.");
-      emit({ plan, phase: "reviewed", active: catalog.active, changed: false, message: "Review Changes, Checks and Affected before approving." });
+      if (json(plan.expectedActive) !== json(catalog.active) || serializeSiteProject(plan.workingProject) !== serializeSiteProject(captured.project)) {
+        throw new Error("Release plan differs from the current capture. Inspect the workspace again.");
+      }
+      const choices = await reviewChoices(plan.workingProject, plan.expectedActive);
+      if (!await integration.isCaptureCurrent(captured.capture) || before !== epoch) throw new Error("Workspace changed during review; run checks again.");
+      emit({
+        plan, phase: "reviewed", active: plan.expectedActive, changed: false,
+        working: plan.workingProject, choices, selection: plan.selection,
+        message: "Review candidate changes, preflight checks and affected resources before approving.",
+      });
     }),
     approve() { if (!disposed && !gate.busy && !state.busy && state.phase === "reviewed" && !state.changed && state.plan && !state.plan.checks.some(({ severity }) => severity === "blocking")) emit({ phase: "approved" }); },
     apply: () => run(async () => {

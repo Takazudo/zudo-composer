@@ -3,15 +3,15 @@ import { notifyPersistenceChange, subscribePersistenceChanges } from "../../../s
 import { describe, expect, it, vi } from "vitest";
 import type { ProductionProviderIntegration } from "../../../app/provider-integration";
 import { createWorkspaceSaveRegistry } from "../../../app/workspace-sessions";
-import { project } from "../../../site-project/compiler/__tests__/fixtures";
+import { entry, project } from "../../../site-project/compiler/__tests__/fixtures";
 import type { ReleasePlan, SiteProjectApiRequest, SiteProjectApiResponse, StagedRelease, SiteProjectActiveSelection } from "../../../site-project/api/types";
 import { createReleaseController } from "../controller";
 import type { ReleaseTransport } from "../transport";
 import { createApplicationOperationGate } from "../../../app/operation-gate";
 
-function harness() {
+function harness(baseline?: ReturnType<typeof project>) {
   let working = project(), generation = 0, listener = () => {}, releaseListener = () => {};
-  let staged: StagedRelease | null = null, active: SiteProjectActiveSelection | null = null, built = false;
+  let staged: StagedRelease | null = null, active: SiteProjectActiveSelection | null = baseline ? { projectId: baseline.id, revision: "1".repeat(64), buildId: "2".repeat(64) } : null, built = false;
   let fail: string | null = null, uncertain = false;
   const requests: SiteProjectApiRequest[] = [];
   const sessions = createWorkspaceSaveRegistry();
@@ -27,7 +27,7 @@ function harness() {
     if (fail === request.operation) return { ok: false, error: { code: uncertain ? "commit-uncertain" : "conflict", message: "injected failure" } };
     let result: unknown;
     if (request.operation === "list") result = { projects: staged ? [{ projectId: staged.projectId, head: staged.revision, stages: [staged.buildId] }] : [], active, generation: staged ? 1 : 0, stageGenerations: staged ? { [staged.buildId]: 1 } : {} };
-    if (request.operation === "get") result = { project: working };
+    if (request.operation === "get") result = { project: baseline ?? working };
     if (request.operation === "stage") result = { stage: staged, stageGeneration: 1 };
     if (request.operation === "plan") result = { schemaVersion: 2, workingProject: structuredClone(working), workingPrecondition: request.workingPrecondition, candidate: structuredClone(working), selection: request.selection, expectedRevision: null, expectedActive: active, storeGeneration: 0, projectRevision: "a".repeat(64), buildId: "b".repeat(64), assetLock: null, toolchain: { compiler: "test", componentPack: { packId: "test", packVersion: "1", contractVersion: 1 }, packSpecifier: "@fixture/pack/composer-pack", packSource: "workspace:*", installedPackDigest: "c".repeat(64), contractDigest: "d".repeat(64) }, changes: [], checks: [{ severity: "info", code: "ready", message: "Ready", path: "$" }], affected: [], publication: [], planDigest: "c".repeat(64) } satisfies ReleasePlan;
     if (request.operation === "apply") { if (!await verify!({ kind: "current", project: request.plan.workingProject, precondition: request.plan.workingPrecondition })) return { ok: false, error: { code: "conflict", message: "stale" } }; const p = request.plan; staged = { schemaVersion: 2, projectId: p.candidate.id, revision: p.projectRevision, buildId: p.buildId, assetLock: p.assetLock, toolchain: p.toolchain, planDigest: p.planDigest, publication: p.publication }; result = { staged, stageGeneration: 1 }; }
@@ -43,6 +43,37 @@ function harness() {
   return { controller, integration, transport, gate, requests, ready, edit, guard: (payload: unknown) => guard(payload), releaseChanged: () => releaseListener(), fail(operation: string | null, unknown = false) { fail = operation; uncertain = unknown; }, working: () => working };
 }
 describe("review and release state machine", () => {
+  it("refreshes the displayed field comparison from the exact reviewed capture and active baseline", async () => {
+    const item = (price: number) => ({ ...entry("item"), values: { price } });
+    const h = harness(project({ entries: [item(148)] }));
+    h.working().providers.content[0]!.entries = [item(151)];
+    await h.controller.inspect();
+    const choice = h.controller.getSnapshot().choices[0]!;
+    expect(choice.fields).toMatchObject([{ id: "price", before: "148", after: "151" }]);
+    h.controller.select(choice, true);
+    h.working().providers.content[0]!.entries = [item(159)];
+    h.edit();
+    await h.controller.review();
+    const reviewed = h.controller.getSnapshot();
+    expect(reviewed).toMatchObject({ phase: "reviewed", changed: false });
+    expect(reviewed.choices[0]?.fields).toMatchObject([{ id: "price", before: "148", after: "159" }]);
+    expect(reviewed.working).toEqual(reviewed.plan?.workingProject);
+    expect(reviewed.selection).toEqual(reviewed.plan?.selection);
+    h.controller.approve();
+    expect(h.controller.getSnapshot().phase).toBe("approved");
+    h.controller.dispose();
+  });
+  it("refuses approval after the activated comparison can no longer be read", async () => {
+    const h = harness(project({ entries: [entry("item", "Old")] }));
+    h.working().providers.content[0]!.entries = [entry("item", "New")];
+    await h.ready();
+    expect(h.controller.getSnapshot().phase).toBe("approved");
+    h.fail("get");
+    await h.controller.review();
+    h.controller.approve();
+    expect(h.controller.getSnapshot()).toMatchObject({ phase: "inspect", plan: null, error: "conflict: injected failure" });
+    h.controller.dispose();
+  });
   it.each([...AUTHORING_PERSISTENCE_CHANNELS, "assets"])("invalidates an approved release on %s writes", async (channel) => {
     const h = harness(); await h.ready(); notifyPersistenceChange(channel);
     await h.controller.apply();
