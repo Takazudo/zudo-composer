@@ -19,7 +19,11 @@ export function ContentModelDirectory({ state, controller, run, onAddModel }: {
     if (kind.value !== "all" && model.kind !== kind.value) return false;
     return `${model.name} ${state.value.modelDescriptions[model.id] ?? ""} ${model.id}`.toLowerCase().includes(query.value.trim().toLowerCase());
   }));
-  const totalEntries = computed(() => Object.values(state.value.entryCounts).reduce((total, count) => total + count, 0));
+  const totalEntries = computed(() => {
+    const { models, entryCounts } = state.value;
+    if (models.some(model => entryCounts[model.id] === undefined)) return "—";
+    return models.reduce((total, model) => total + entryCounts[model.id]!, 0);
+  });
   const hasModels = computed(() => state.value.models.length > 0);
 
   return <div class="sg-content-directory">
@@ -41,7 +45,10 @@ export function ContentModelDirectory({ state, controller, run, onAddModel }: {
         return <button type="button" class="sg-content-model-card" on:click={() => run(() => controller.openModel(id))}>
           <span class="sg-content-model-card__heading"><Icon size="md" /><span><strong>{computed(() => model.value.name)}</strong><small>{computed(() => state.value.providerLabel)}</small></span><Chip class="sg-content-model-card__kind" tone="plain">{model.value.kind}</Chip></span>
           <span class="sg-content-model-card__description">{computed(() => state.value.modelDescriptions[id] || "No description yet.")}</span>
-          <span class="sg-content-model-card__meta"><span>{computed(() => `${state.value.entryCounts[id] ?? 0} entries`)}</span><span>{computed(() => `${model.value.fieldCount} fields`)}</span></span>
+          <span class="sg-content-model-card__meta"><span>{computed(() => `${state.value.entryCounts[id] ?? "—"} entries`)}</span><span>{computed(() => `${model.value.fieldCount} fields`)}</span></span>
+          <Show when={computed(() => Boolean(state.value.incompleteCounts[id]))}>{() =>
+            <Chip tone="warn">{computed(() => state.value.incompleteCounts[id])} incomplete</Chip>}
+          </Show>
         </button>;
       }}</For></div>
     }</Show>

@@ -415,7 +415,7 @@ describe("Dashboard", () => {
     await settleTasks();
 
     expect(screen.getByRole("heading", { name: "Good morning." })).toBeInTheDocument();
-    expect(screen.getByText("Everything in this workspace lives in this browser.")).toBeInTheDocument();
+    expect(screen.getByText("Drafts are saved to local project files. Review changes before release.")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Workspace status" })).not.toBeInTheDocument();
     // Cards that answer "what changed" say nothing at all rather than reading
     // as "nothing has changed".

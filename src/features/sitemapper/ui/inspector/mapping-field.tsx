@@ -73,7 +73,7 @@ function focusCarry(controlId: string) {
   };
 }
 
-function MappingCard({ detail: currentDetail, info, slugLabel, onChange }: { detail: NonNullable<SitemapNodeRouteInfo["mapping"]>; info: SitemapNodeRouteInfo; slugLabel: string | null; onChange: () => void }): Child {
+function MappingCard({ changeId, detail: currentDetail, info, slugLabel, onChange }: { changeId?: string; detail: NonNullable<SitemapNodeRouteInfo["mapping"]>; info: SitemapNodeRouteInfo; slugLabel: string | null; onChange: () => void }): Child {
   return (
     <div class="sg-sitemapper-source__card">
       <MappingIcon size="sm" class="sg-sitemapper-source__glyph" />
@@ -84,7 +84,7 @@ function MappingCard({ detail: currentDetail, info, slugLabel, onChange }: { det
         </span>
       </span>
       <Chip tone={info.status === "ready" ? "ok" : "warn"} dot>{describeRouteStatus(info.status)}</Chip>
-      <Button size="xs" variant="ghost" iconOnly aria-label="Change mapping" on:click={onChange}>
+      <Button id={changeId} size="xs" variant="ghost" iconOnly aria-label="Change mapping" on:click={onChange}>
         <EditIcon size="xs" />
       </Button>
     </div>
@@ -92,13 +92,16 @@ function MappingCard({ detail: currentDetail, info, slugLabel, onChange }: { det
 }
 
 export interface MappingFieldProps {
+  changeId?: string;
+  slugId?: string;
+  titleId?: string;
   value?: MaybeSignal<MappingSource | undefined>;
   routeInfo?: MaybeSignal<SitemapNodeRouteInfo | undefined>;
   catalog: MappingAssignmentCatalog;
   onChange: (source: SitemapPageSource) => void;
 }
 
-export function MappingField({ value: valueInput, routeInfo: routeInfoInput, catalog, onChange }: MappingFieldProps): Child {
+export function MappingField({ changeId, slugId, titleId, value: valueInput, routeInfo: routeInfoInput, catalog, onChange }: MappingFieldProps): Child {
   const value = toSignal(valueInput);
   const routeInfo = toSignal(routeInfoInput);
   const pickerOpen = signal(false);
@@ -172,17 +175,17 @@ export function MappingField({ value: valueInput, routeInfo: routeInfoInput, cat
             <Banner
               tone="err"
               title="Broken reference"
-              action={<Button size="sm" on:click={openPicker}>Change…</Button>}
+              action={<Button id={changeId} size="sm" on:click={openPicker}>Change…</Button>}
             >
               {computed(() => routeInfo.value?.diagnostics[0]?.message ?? "Mapping details are unavailable.")}
             </Banner>
           )}</Show>
           <Show when={resolved}>{() => (
             <>
-              <Rebuild value={card}>{(view) => view && <MappingCard detail={view[0]} info={view[1]} slugLabel={view[2]} onChange={openPicker} />}</Rebuild>
+              <Rebuild value={card}>{(view) => view && <MappingCard changeId={changeId} detail={view[0]} info={view[1]} slugLabel={view[2]} onChange={openPicker} />}</Rebuild>
               <Show when={computed(() => detail.value?.kind === "collection")}>{() => (
                 <>
-                  <Field label="Slug field">{(field) => {
+                  <Field controlId={slugId} label="Slug field">{(field) => {
                     const carry = focusCarry(field.controlId);
                     return (
                       <Keyed value={slugChoices} by={choicesKey}>{(current) => {
@@ -215,7 +218,7 @@ export function MappingField({ value: valueInput, routeInfo: routeInfoInput, cat
                       }}</Keyed>
                     );
                   }}</Field>
-                  <Field label="Entry title field">{(field) => {
+                  <Field controlId={titleId} label="Entry title field">{(field) => {
                     const carry = focusCarry(field.controlId);
                     return (
                       <Keyed value={titleChoices} by={choicesKey}>{(current) => {

@@ -713,3 +713,6 @@
   .cms-status__spinner { animation-duration: .01ms; animation-iteration-count: 1; }
 }
 .cms-disclosure { border-radius: 0; }
+
+.cms-table-scroll-hint { padding-block: var(--sp-1); color: var(--color-muted); font-size: .75rem; text-align: end; }
+.cms-table-wrap:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }

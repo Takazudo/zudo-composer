@@ -1,3 +1,4 @@
+import { expectOutlineConnectors } from "../outline-connectors";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -64,6 +65,7 @@ test("versioned Assets persist bytes, folders, identity and per-use Content text
     await folderDialog.getByLabel("Folder name").fill(`Folder ${suffix}`);
     await folderDialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(folderDialog).toBeHidden();
+    await expectOutlineConnectors(page.getByRole("tree", { name: "Folder outline" }));
     await inspector.getByRole("button", { name: "Move", exact: true }).click();
     const move = page.getByRole("dialog", { name: "Move assets" });
     await move.getByLabel("Destination folder").selectOption({ label: `Folder ${suffix}` });

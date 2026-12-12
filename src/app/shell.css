@@ -338,8 +338,25 @@
 .cms-rail__row { display: flex; align-items: center; min-width: 0; }
 .cms-rail__row > .cms-rail__item { flex: 1; }
 .cms-rail__row > .cms-disclosure { flex: 0 0 auto; color: var(--color-rail-muted); }
-.cms-rail__tree { margin: var(--sp-1) 0 var(--sp-2) var(--sp-3); padding-inline-start: var(--sp-2); list-style: none; border-inline-start: 1px dashed var(--color-rail-border); }
-.cms-rail__tree > li { min-width: 0; }
+.cms-rail__tree { margin: var(--sp-1) 0 var(--sp-2) var(--sp-3); padding: 0; list-style: none; }
+.cms-rail__tree > li { position: relative; min-width: 0; padding-inline-start: 10px; }
+.cms-rail__tree > li::before,
+.cms-rail__tree > li::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  pointer-events: none;
+}
+.cms-rail__tree > li::before {
+  inset-block: 0;
+  border-inline-start: 1px dashed var(--color-rail-muted);
+}
+.cms-rail__tree > li:last-child::before { inset-block-end: 50%; }
+.cms-rail__tree > li::after {
+  inset-block-start: 50%;
+  width: 10px;
+  border-block-start: 1px dashed var(--color-rail-muted);
+}
 .cms-rail__model { flex: 1; min-width: 0; padding: var(--sp-2); color: var(--color-rail-muted); overflow: hidden; text-overflow: ellipsis; text-decoration: none; font-size: .75rem; }
 .cms-rail__model[aria-current="page"] { color: var(--color-rail-fg); background: var(--color-rail-hover-bg); }
 .cms-rail .cms-rail__actions { flex: 0 0 auto; color: var(--color-rail-muted); }
@@ -364,4 +381,27 @@
 
 @media (prefers-reduced-motion: reduce) {
   .app-shell * { scroll-behavior: auto; transition-duration: .01ms; animation-duration: .01ms; animation-iteration-count: 1; }
+}
+
+.cms-destinations { padding: 0; margin: 0; list-style: none; overflow: auto; max-height: 50dvh; }
+.cms-destinations button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: start;
+  gap: var(--sp-3);
+  padding: var(--sp-2);
+  color: var(--color-fg);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.cms-destinations button:is(:hover, :focus-visible) { background: var(--color-surface-2); }
+.cms-destinations button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.cms-destinations small { color: var(--color-muted); }
+.cms-destinations :is(small, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (pointer: coarse) {
+  .cms-destinations button { min-height: 44px; }
 }

@@ -78,3 +78,23 @@ it("keeps long qualified uses intact inside shrinking inspector controls", async
   expect(getComputedStyle(view.container.querySelector("iframe")!).maxWidth).toBe("100%");
  } finally { style.remove(); }
 });
+
+it("limits saved usage links to the selected field and removes them on invalidation", async () => {
+  const field = signal("price");
+  mocks.read.mockResolvedValue({ ...context, uses: [
+    { ...context.uses[0], targets: [{ fieldId: "price" }] },
+    { ...context.uses[0], title: "About", pathname: "/about", pageId: "about", targets: [{ fieldId: "name" }] },
+  ] });
+  const view = render(<SavedHostContentPreview providerId={ref.providerId} entry={entry} saveStatus="dirty" integration={integration} usageFieldId={field} />);
+  const home = await view.findByRole("link", { name: /Home/ });
+  expect(home.getAttribute("href")).toContain("sitemapProvider=sitemap-filesystem");
+  expect(home.getAttribute("href")).toContain("visitor=%2F");
+  expect(view.queryByRole("link", { name: /About/ })).toBeNull();
+  field.value = "name";
+  await view.findByRole("link", { name: /About/ });
+  expect(view.queryByRole("link", { name: /Home/ })).toBeNull();
+  fireEvent(window,new Event("native-authoring-invalidated"));
+  await settle();
+  expect(view.queryByRole("link")).toBeNull();
+  expect(mocks.read).toHaveBeenCalledTimes(1);
+});

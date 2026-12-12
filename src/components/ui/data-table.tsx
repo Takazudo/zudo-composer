@@ -206,9 +206,12 @@ export function DataTable<Row>({
     <div class={cx("cms-table-frame", className)}>
       {liveSlot(bulkBar, (bar) => <div class="cms-table__bulk">{bar}</div>)}
       <div class="cms-table-scroll-shell" data-scroll-edge={scrollEdge}>
-        <div ref={scrollRef} class="cms-table-wrap">
+        <div ref={scrollRef} class="cms-table-wrap" tabindex={computed(() => scrollEdge.value === "none" ? -1 : 0)}>
           <Rebuild value={rowList}>{(list) => <Table rows={list} />}</Rebuild>
         </div>
+      </div>
+      <div class="cms-table-scroll-hint" hidden={computed(() => scrollEdge.value === "none")}>
+        {computed(() => scrollEdge.value === "end" ? "More columns →" : scrollEdge.value === "start" ? "← More columns" : "← More columns →")}
       </div>
     </div>
   );

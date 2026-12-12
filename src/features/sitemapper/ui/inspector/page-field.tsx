@@ -5,6 +5,7 @@ import { Field, Input, Textarea } from "../../../../components/ui";
 export type PageTextProperty = "title" | "slug" | "notes";
 
 export interface PageTextFieldProps {
+  controlId?: string;
   prop: PageTextProperty;
   label: string;
   value: MaybeSignal<string>;
@@ -47,6 +48,7 @@ function createTextField(value: MaybeSignal<string>, onCommit: (value: string) =
 }
 
 export function PageTextField({
+  controlId,
   prop,
   label,
   value,
@@ -65,7 +67,7 @@ export function PageTextField({
   };
 
   return (
-    <Field label={label} help={help} kind={kind}>
+    <Field controlId={controlId} label={label} help={help} kind={kind}>
       {(field) => multiline ? (
         <Textarea
           field={field}

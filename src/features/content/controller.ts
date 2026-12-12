@@ -39,6 +39,7 @@ export type ContentAssetCatalogItem = Omit<ContentAssetSummary, "id"> & { provid
 export interface ContentAssetCatalogSource { descriptor: { id: string; label: string }; store: { list(): Promise<readonly ContentAssetSummary[]> } }
 
 export interface ContentAuthoringState {
+  lastEditedFieldId?: string | null;
   viewId: string | null;
   phase: "idle" | "loading" | "ready" | "recovery" | "error";
   models: readonly ContentModelSummary[];
@@ -368,7 +369,7 @@ export class ContentAuthoringController {
     // that only says the persisted record was loaded, not that this route has
     // authored a change during this session.
     this.baselineEntry = null; this.baselineAvailable = false;
-    this.set({ ...this.current, entry: outcome.record, workMode: "entries", saveStatus: this.aggregateSaveStatus(), message: "Entry loaded.", graphStatus: "idle", graphMessage: "", snapshots: [], incoming: [], publicationState: outcome.record.lifecycle === "draft" ? "draft" : "published-baseline-unavailable" });
+    this.set({ ...this.current, entry: outcome.record, lastEditedFieldId: null, workMode: "entries", saveStatus: this.aggregateSaveStatus(), message: "Entry loaded.", graphStatus: "idle", graphMessage: "", snapshots: [], incoming: [], publicationState: outcome.record.lifecycle === "draft" ? "draft" : "published-baseline-unavailable" });
     void this.refreshGraph(outcome.record, requestId);
     void this.refreshPublication(outcome.record, requestId);
   }
@@ -413,7 +414,7 @@ export class ContentAuthoringController {
     // only change this one Entry's completeness, so the delta is exact.
     const model = this.current.model;
     const delta = model ? Number(this.completeness(updated).length > 0) - Number(this.completeness(entry).length > 0) : 0;
-    this.set({ ...this.current, historyNotice: null, entry: updated, entries: this.current.entries.map((item) => item.id === updated.id ? updated : item), publicationState: this.publicationState(updated),
+    this.set({ ...this.current, historyNotice: null, lastEditedFieldId: fieldId, entry: updated, entries: this.current.entries.map((item) => item.id === updated.id ? updated : item), publicationState: this.publicationState(updated),
       ...(model && delta !== 0 ? { incompleteCounts: shiftCount(this.current.incompleteCounts, model.id, delta) } : {}),
       usedFieldIds: value === undefined || value === "" ? this.current.usedFieldIds : [...new Set([...this.current.usedFieldIds, fieldId])] });
   }

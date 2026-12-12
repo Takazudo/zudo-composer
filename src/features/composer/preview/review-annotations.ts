@@ -161,6 +161,16 @@ export function createReviewAnnotator(win: Window, canvas: () => Element | null,
     position();
     report(review.key, results);
   };
+  const reveal = (item: Marked) => {
+    position();
+    const box = item.box.getBoundingClientRect(), badge = item.badge.getBoundingClientRect();
+    const top = Math.min(box.top, badge.top), bottom = Math.max(box.bottom, badge.bottom);
+    const height = doc.documentElement.clientHeight;
+    if (!height || (top >= 0 && bottom <= height)) return;
+    // Keep the numbered edge in view when a block is taller than the preview.
+    const delta = bottom - top > height ? top : (top + bottom - height) / 2;
+    win.scrollBy({ top: delta, behavior: "instant" });
+  };
   const onScroll = () => schedule();
   win.addEventListener("scroll", onScroll, { passive: true });
   win.addEventListener("resize", onScroll);
@@ -179,10 +189,10 @@ export function createReviewAnnotator(win: Window, canvas: () => Element | null,
     focus(id: string) {
       const item = marked.find(entry => entry.annotation.id === id);
       if (!item) return;
-      item.wrapper.scrollIntoView({ block: "center", inline: "nearest" });
+      item.wrapper.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
       for (const entry of marked) delete entry.box.dataset.focus;
       item.box.dataset.focus = "";
-      schedule();
+      reveal(item);
       win.setTimeout(() => { delete item.box.dataset.focus; }, 1600);
     },
     dispose() {

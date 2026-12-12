@@ -1,3 +1,4 @@
+import { expectOutlineConnectors } from "../outline-connectors";
 import { test } from "./host-test";
 import { expect, type Locator } from "@playwright/test";
 import { watchRuntimeFailures } from "../runtime-failures";
@@ -83,6 +84,7 @@ test("Composer composes, edits, and recovers through toolbar and canvas history"
   const addedRow = structure.getByRole("treeitem", { name: /^SectionHeading Our approach/ });
   await expect(addedRow).toHaveCount(1);
   await addedRow.click();
+  await expectOutlineConnectors(structure.getByRole("tree", { name: "Structure" }));
 
   // Edit a real prop, then prove the toolbar restores and re-applies that value.
   const heading = page.getByRole("textbox", { name: "Heading", exact: true });

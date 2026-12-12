@@ -30,6 +30,7 @@ export interface PreviewState {
   /** Resolved read-only source/outlet context, or `null` for a local/broken view. */
   linked: PreviewLinkedSourceContext | null;
   session: PreviewSession;
+  visitor?: import("./protocol").ComposerPreviewSnapshot["visitor"];
   nativePage?: import("./protocol").NativePageIdentity;
   nativeReview?: import("./protocol").NativeReviewIdentity;
   selectNative?: boolean;
@@ -79,12 +80,13 @@ export function applyInbound(
         linked: message.linked ?? null,
         session: message.session,
         nativeReview: message.nativeReview,
+        visitor: message.visitor,
         nativePage: message.nativePage,
         selectNative: message.selectNative,
         review: message.review,
       };
     case "mode":
-      if (state.nativeReview || state.nativePage) return null;
+      if (state.nativeReview || state.nativePage || state.visitor) return null;
       // Session-only — the document on screen is kept as-is.
       return {
         revision: message.revision,

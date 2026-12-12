@@ -369,7 +369,7 @@ export function ComposerStructurePane({
                 onRequestInsert={requestInsert}
                 addLabel={() => "Add component"}
                 renderActions={renderActions}
-                legend={<Legend />}
+                legend={readOnly.value ? <span class="cms-tree__hint">Read-only structure</span> : <Legend />}
               />
             )}
           </Rebuild>

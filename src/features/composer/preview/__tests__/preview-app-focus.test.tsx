@@ -99,3 +99,27 @@ describe("Composer preview focus preservation", () => {
     }
   });
 });
+
+it("mounts a staged visitor page inert at its selected path and restores the isolated frame URL", async () => {
+  const parent = { postMessage: vi.fn() };
+  const parentWindow = vi.spyOn(window, "parent", "get").mockReturnValue(parent as never);
+  const replace = vi.spyOn(history, "replaceState");
+  const previous = location.href;
+  const view = render(<ComposerPreviewApp provider={fixtureComponentProvider} />);
+  try {
+    await settle();
+    const visitor = { pathname: "/products/field-pen", providerId: "files", routeRecordId: "variant" };
+    window.dispatchEvent(parentMessage(parent, renderMessage(
+      { packId: fixtureComponentManifest.packId, packVersion: fixtureComponentManifest.packVersion },
+      1, { ...snapshot("sample"), visitor }, { mode: "preview", selectedId: null, theme: "light" },
+    )));
+    await settle();
+    expect(view.container.querySelector("main[inert]")).toBeTruthy();
+    expect(replace.mock.calls.map(args => args[2])).toEqual(["/site/products/field-pen", previous]);
+    expect(location.href).toBe(previous);
+  } finally {
+    view.unmount();
+    replace.mockRestore();
+    parentWindow.mockRestore();
+  }
+});

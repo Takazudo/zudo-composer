@@ -13,6 +13,7 @@ import {
 } from "../components/icons";
 import { Button, DisclosureButton } from "../components/ui";
 import { Dialog, Menu, MenuItem, createMenu } from "../components/overlay";
+import { authoringMode } from "./authoring-mode";
 import { formatIntent } from "./route-intents";
 import { pinAvailable, type NavigationModel, type NavigationPin } from "./navigation-preferences";
 import type { WorkspaceCounts } from "./workspace-summary";
@@ -24,7 +25,7 @@ import { read, toSignal, type MaybeSignal } from "../components/reactive";
 // 64rem. Grouping follows the prototype — one Dashboard entry, then the records
 // an author writes, then the structures they are placed into.
 
-export type RailItemId = "home" | "content" | "assets" | "composer" | "mapping" | "sitemapper" | "review" | "site";
+export type RailItemId = "pages" | "home" | "content" | "assets" | "composer" | "mapping" | "sitemapper" | "review" | "site";
 
 export interface RailItem {
   readonly id: RailItemId;
@@ -48,6 +49,11 @@ export interface RailGroup {
   readonly label?: string;
   readonly items: readonly RailItem[];
 }
+
+export const PAGE_ITEM: RailItem = {
+  id: "pages", label: "Pages", icon: PageIcon,
+  href: formatIntent({ route: "composer", mode: "page" }),
+};
 
 export const RAIL_GROUPS: readonly RailGroup[] = [
   {
@@ -142,6 +148,7 @@ export function persistRailState(state: RailState, storage: Storage | null = def
 
 /** The rail item a pathname is currently inside, or `null` for an unknown route. */
 export function currentRailItem(path: string): RailItem | null {
+  if (authoringMode(path) === "canvas") return PAGE_ITEM;
   const normalized = path === "" ? "/" : path;
   // A destination that opens in its own tab is never the authoring document's
   // own route, so it can never be the current item.
@@ -149,6 +156,7 @@ export function currentRailItem(path: string): RailItem | null {
 }
 
 export interface RailProps {
+  canvasAvailable?: boolean;
   hostedDemo?: boolean;
   path: MaybeSignal<string>;
   collapsed: MaybeSignal<boolean>;
@@ -175,7 +183,7 @@ const NO_COUNTS: RailCounts = Object.freeze({});
 const NO_MODELS: readonly NavigationModel[] = Object.freeze([]);
 const NO_PINS: readonly NavigationPin[] = Object.freeze([]);
 
-export function Rail({ path, collapsed, onToggleCollapsed, counts = NO_COUNTS, models = NO_MODELS, modelError = null, pins = NO_PINS, onPinsChange, onBrowse, onNavigate, hideToggle, hostedDemo = false, onBeforeNewTab }: RailProps) {
+export function Rail({ canvasAvailable = false, path, collapsed, onToggleCollapsed, counts = NO_COUNTS, models = NO_MODELS, modelError = null, pins = NO_PINS, onPinsChange, onBrowse, onNavigate, hideToggle, hostedDemo = false, onBeforeNewTab }: RailProps) {
   const pathValue = toSignal(path);
   const isCollapsed = computed(() => read(collapsed));
   const expanded = computed(() => !isCollapsed.value);
@@ -215,7 +223,7 @@ export function Rail({ path, collapsed, onToggleCollapsed, counts = NO_COUNTS, m
               <div class="cms-rail__section" aria-hidden="true">{group.label}</div>
             ) : null}
             <ul class="cms-rail__items" aria-label={group.label}>
-              {group.items.map((item) => {
+              {(canvasAvailable && group.id === "overview" ? [...group.items, PAGE_ITEM] : group.items).map((item) => {
                 const ItemIcon = item.icon;
                 const count = computed(() => countValues.value[item.id]);
                 const hasCount = computed(() => count.value !== undefined);

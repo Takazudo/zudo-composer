@@ -20,6 +20,8 @@ export interface CompositionPreviewHostProps {
   emptyMessage?: MaybeSignal<string>;
   loading?: MaybeSignal<boolean>;
   enlargeable?: boolean;
+  /** Permit scrolling long read-only pages with the keyboard and pointer. */
+  scrollable?: boolean;
   /** Read at call time, so a signal may swap the callback without a remount. */
   onCurrent?: MaybeSignal<(() => void) | undefined>;
   onError?: MaybeSignal<((message: string) => void) | undefined>;
@@ -40,6 +42,7 @@ export function CompositionPreviewHost({
   emptyMessage = "Choose a valid source to render a preview.",
   loading = false,
   enlargeable = true,
+  scrollable = false,
   onCurrent,
   onError,
   assetStore,
@@ -171,7 +174,7 @@ export function CompositionPreviewHost({
     <Show when={enlarged}>{() => <button ref={closeButtonRef} type="button" class="sg-composition-preview__close" aria-label={`Close full-screen ${title}`} on:click={() => { enlarged.value = false; }}><XMarkIcon size="sm" /><span>Close</span></button>}</Show>
     <div class="sg-composition-preview__stage" aria-busy={busy}>
       <Show when={empty}>{() => <div class="sg-composition-preview__empty"><h3>{toSignal(emptyTitle)}</h3><p>{emptyText}</p></div>}</Show>
-      <iframe ref={frameRef} hidden={empty} style={computed(() => (empty.value ? "display: none;" : null))} on:error={() => fail("Preview frame failed to load.")} class="sg-composition-preview__frame" tabindex={-1} aria-hidden={computed(() => (empty.value ? "true" : "false"))} {...frameProps} />
+      <iframe ref={frameRef} hidden={empty} style={computed(() => (empty.value ? "display: none;" : scrollable ? "pointer-events: auto;" : null))} on:error={() => fail("Preview frame failed to load.")} class="sg-composition-preview__frame" tabindex={scrollable ? 0 : -1} aria-hidden={computed(() => (empty.value ? "true" : "false"))} {...frameProps} />
     </div>
   </div>;
 }

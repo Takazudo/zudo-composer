@@ -278,6 +278,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
     const dirty = computed(() => saveStatus.value === "dirty" || saveStatus.value === "saving" || saveStatus.value === "error");
     const entryTitle = computed(() => { const field = titleField.value, entry = state.value.entry; const value = field && entry ? entry.values[field.id] : undefined; return typeof value === "string" ? value : ""; });
     const view = computed(() => { const { model, entry, workMode } = state.value; return !model ? "directory" : workMode === "model-fields" ? "schema" : workMode === "relationships" ? "relationships" : entry ? "entry" : "entries"; });
+    const inspectorTab = signal<"preview" | "mapping" | "usage">("preview");
     const hasEntry = computed(() => state.value.entry !== null);
 
     return (
@@ -457,7 +458,12 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
                     );
                     case "relationships": return <ContentRelationshipsView state={state} />;
                     case "entries": return <ContentEntriesWorkspace state={state} controller={controller} run={run} />;
-                    case "entry": return <EntryWorkspace />;
+                    case "entry": return <EntryWorkspace showUsage={() => {
+                      inspectorTab.value = "usage";
+                      collapseInspector(false);
+                      chrome.setActivePane("insp");
+                      queueMicrotask(() => document.getElementById("sg-content-inspector-usage")?.querySelector("select")?.focus());
+                    }} />;
                   }
                 }}</Keyed>
               </PaneBody>
@@ -465,6 +471,8 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
           }
           inspector={
             <ContentPreviewPane
+              inspectorTab={inspectorTab}
+              usageFieldId={computed(() => state.value.lastEditedFieldId ?? deepSelection.value?.fieldId ?? null)}
               saveStatus={saveStatus}
               providerId={provider.descriptor.id}
               model={computed(() => state.value.model)}
@@ -491,7 +499,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
     );
   };
 
-  function EntryWorkspace() {
+  function EntryWorkspace({ showUsage }: { showUsage(): void }) {
     const activeEntryTab = computed(() => entryTab.value === "fields" && state.value.viewId ? `view:${state.value.viewId}` : entryTab.value);
     const views = computed(() => JSON.stringify((state.value.model?.document.presentation?.views ?? []).map((view) => [view.id, view.label])));
     const incomingCount = computed(() => state.value.incoming.length);
@@ -510,6 +518,11 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
             onSelect={(id) => { deepSelection.value = null; if (id.startsWith("view:")) { controller.selectView(id.slice(5)); entryTab.value = "fields"; } else { controller.selectView(null); entryTab.value = id as "fields" | "raw" | "used-by"; } }}
           />
         )}</Rebuild>
+        {createPreviewSource && componentProvider ? <Show when={computed(() => entryTab.value === "fields")}>{() =>
+          <div class="sg-content-impact"><span>Shared entry · Edits autosave across linked uses.</span>
+            <Button size="sm" on:click={showUsage}>Check usage</Button>
+          </div>}
+        </Show> : null}
         <Keyed value={entryTab} by={(tab) => tab}>{(tab) => tab.value === "raw"
           ? <ContentRawView model={model} entry={entry} />
           : tab.value === "used-by"

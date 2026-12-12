@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { buildReviewAnnotations, stringLeaves, wordDiff } from "../review-model";
+import { adjacentChange, buildReviewAnnotations, stringLeaves, wordDiff } from "../review-model";
 import type { DraftChange } from "../types";
 
 const slice = (text: string, spans: [number, number][]) => spans.map(([start, end]) => text.slice(start, end));
 const change = (patch: Partial<DraftChange>): DraftChange => ({ id: "c", kind: "field", page: { sitemapId: "s", pageId: "p" }, recordId: "home", nodeId: "n1", componentId: "c.text", componentTitle: "Text", operationIds: [], reasons: [], ...patch });
 
 describe("Assistant review model", () => {
+  it("starts previous at the final block and wraps by owner, grouping fields of a block", () => {
+    const changes = [change({}), change({ id: "second", prop: "label" }), change({ id: "third", recordId: "about" })];
+    expect(adjacentChange([], undefined, 1)).toBeUndefined();
+    expect(adjacentChange(changes, undefined, -1)?.recordId).toBe("about");
+    expect(adjacentChange(changes, undefined, 1)?.recordId).toBe("home");
+    expect(adjacentChange(changes, "home:n1", 1)?.recordId).toBe("about");
+    expect(adjacentChange(changes, "about:n1", 1)?.recordId).toBe("home");
+  });
+
   it("marks only changed words, joins adjacent words, and ignores whitespace-only edits", () => {
     const before = "Plan your week in minutes.", after = "Plan your whole week in a few minutes.";
     const diff = wordDiff(before, after);

@@ -1,7 +1,11 @@
 import { batch, computed, For, getScope, Show, signal, type Ref } from "@takazudo/zfb/zudo-react";
 import type { RouteServicesProps } from "../../app/services";
 import { formatIntent, notifyRouteSelection } from "../../app/route-intents";
-import type { SitemapNode } from "../../sitemapper/model/types";
+import { pageChoices, type PageChoice } from "./page-options";
+import { InspectorPanel } from "../composer/ui/inspector/inspector-panel";
+import { ComposerStructurePane } from "../composer/ui/tree/structure-pane";
+import { COMPOSER_VIEWPORT_WIDTHS, isComposerViewport } from "../composer/app/viewport";
+import type { ComposerCanvasViewport } from "../composer/chrome/controller-model";
 import type { NativeInspection, NativePlan, NativeReceipts } from "./types";
 import { NativePageFrame } from "./page-frame";
 import { nativeEditingAvailable, nativeEditRequest } from "./session";
@@ -18,7 +22,7 @@ const retained = (key: string): Pending => { try { const value = JSON.parse(sess
 export function NativePageRoute({ services }: RouteServicesProps) {
   const integration = services.workspace.integration;
   const scope = getScope();
-  const pages = signal<{ sitemapId: string; pageId: string; name: string }[]>([]);
+  const pages = signal<PageChoice[]>([]);
   const pageKey = signal("");
   const page = computed(() => pages.value.find(value => `${value.sitemapId}/${value.pageId}` === pageKey.value));
   const storageKey = computed(() => `zudo-native-input-v1:${integration.workspace.id}:${pageKey.value}`);
@@ -27,6 +31,7 @@ export function NativePageRoute({ services }: RouteServicesProps) {
   const text = signal(""), alt = signal(""), emptyAlt = signal(false), kind = signal<string>("text");
   const inspection = signal<NativeInspection | null>(null);
   const inspecting = signal(false);
+  const inspectedNode = signal<string | null>(null);
   const renderPending = signal(false);
   const receiptOnly = signal(false);
   const plan = signal<NativePlan | null>(null);
@@ -39,7 +44,14 @@ export function NativePageRoute({ services }: RouteServicesProps) {
   const images = signal<{ id: string; name: string }[]>([]);
   const busy = signal(false);
   const error = signal<string | null>(null);
-  const tab = signal<"page" | "edit">("page");
+  const tab = signal<"layers" | "page" | "edit">("page");
+  const layers = signal(true);
+  const viewport = signal<ComposerCanvasViewport>("fluid");
+  const zoom = signal("100");
+  const frameStyle = computed(() => {
+    const width = COMPOSER_VIEWPORT_WIDTHS[viewport.value];
+    return { width: width ? `${width}px` : "100%", zoom: `${zoom.value}%` };
+  });
   let sequence = 0;
   const editPanel: Ref<HTMLElement> = { current: null };
   const save = (value: Pending) => {
@@ -50,7 +62,7 @@ export function NativePageRoute({ services }: RouteServicesProps) {
     const current = page.value;
     if (!current || !nativeEditingAvailable) return;
     const ticket = ++sequence;
-    batch(() => { inspecting.value = true; inspection.value = null; evidence.value = false; error.value = null; });
+    batch(() => { inspectedNode.value = null; inspecting.value = true; inspection.value = null; evidence.value = false; error.value = null; });
     void nativeEditRequest<NativeInspection>("inspect", { workspaceId: integration.workspace.id, sitemapId: current.sitemapId, page: current.pageId }).then(value => {
       if (sequence === ticket && !scope.abortSignal.aborted) batch(() => { inspection.value = value; inspecting.value = false; });
     }, cause => {
@@ -61,8 +73,9 @@ export function NativePageRoute({ services }: RouteServicesProps) {
     void integration.getCurrentSiteProject({ flushSessions: false }).then(result => {
       if (scope.abortSignal.aborted) return;
       if (result.status !== "ready") { error.value = result.error.message; return; }
-      const flatten = (nodes: SitemapNode[]): SitemapNode[] => nodes.flatMap(node => [node, ...flatten(node.children)]);
-      const values = result.project.providers.sitemaps.flatMap(provider => provider.records.flatMap(record => flatten(record.document.root).map(node => ({ sitemapId: record.id, pageId: node.id, name: `${record.document.name} · ${node.title || node.id}` }))));
+      const values = result.project.providers.sitemaps.flatMap(provider =>
+        provider.records.flatMap(record => pageChoices(provider.id, record.id, record.document)));
+      if (!values.length) error.value = "No pages yet. Create a page in Sitemaps to start editing.";
       const params = new URLSearchParams(window.location.search);
       const requested = `${params.get("sitemap")}/${params.get("page")}`;
       batch(() => { pages.value = values; pageKey.value = values.some(value => `${value.sitemapId}/${value.pageId}` === requested) ? requested : values[0] ? `${values[0].sitemapId}/${values[0].pageId}` : ""; });
@@ -108,26 +121,83 @@ export function NativePageRoute({ services }: RouteServicesProps) {
     return `Target: ${draft ? `${draft.identity.workspaceId}/${draft.identity.sitemapId}/${draft.identity.pageId} · ${draft.identity.providerId}/${draft.identity.recordId} · ${draft.request.after.nodeId}` : current && target ? `${current.identity.workspaceId}/${current.identity.sitemapId}/${current.identity.pageId} · ${current.identity.providerId}/${current.identity.recordId} · ${target}` : "Select a standalone native node"}`;
   });
   const reviewCopy = computed(() => evidence.value ? "Exact Proposed render confirmed. Ready for explicit approval." : "Apply waits for this exact Proposed candidate to render successfully.");
-  return <main class="cms-native-page" data-mobile-tab={tab}>
+  const canSelect = computed(() => selecting.value && !plan.value && !receiptOnly.value && !busy.value);
+  const selected = computed(() => {
+    if (!selecting.value || plan.value) return null;
+    return inspectedNode.value ?? (inspection.value?.targets.some(t => t.nodeId === input.value.target) ? input.value.target : null);
+  });
+  const unsupported = computed(() => inspection.value?.allTargets.find(t => t.nodeId === inspectedNode.value));
+  const source = computed(() => {
+    const current = inspection.value;
+    if (!current?.linked) return null;
+    return {
+      name: current.linked.sourceDocument.name,
+      href: formatIntent({ route: "composer", providerId: current.identity.providerId, compositionId: current.linked.sourceRecordId }),
+    };
+  });
+  const choose = (nodeId: string, fromFrame: boolean) => {
+    const current = inspection.value;
+    if (!current || !canSelect.value) return;
+    if (!current.targets.some(target => target.nodeId === nodeId)) {
+      const local = current.allTargets.find(target => target.nodeId === nodeId);
+      if (!local) { error.value = "This target is unsupported. Use its owning source."; return; }
+      inspectedNode.value = local.nodeId;
+      tab.value = "edit";
+      return;
+    }
+    inspectedNode.value = null;
+    update({ target: nodeId });
+    if (fromFrame) { tab.value = "edit"; editPanel.current?.focus(); }
+  };
+  const hasTree = computed(() => !!snapshot.value && !receiptOnly.value);
+  watch(scope, () => [hasTree.value] as const, ([ready]) => { if (!ready && tab.value === "layers") tab.value = "page"; });
+  return <main class="cms-native-page" data-mobile-tab={tab} data-layers={computed(() => layers.value && hasTree.value ? "open" : "closed")}>
     <header class="cms-native-header">
       <label>Page <LiveSelect aria-label="Page" options={pageOptions} value={pageKey} disabled={busy} onChange={next => { pageKey.value = next; const [sitemapId, pageId] = next.split("/"); const url = formatIntent({ route: "composer", mode: "page", sitemapId, pageId }); history.replaceState(null, "", url); notifyRouteSelection("replace"); }} /></label>
-      <button type="button" aria-pressed={selecting} on:click={() => batch(() => { evidence.value = false; selecting.value = !selecting.value; })}>{computed(() => selecting.value ? "Select targets" : "Browse page")}</button>
-      <a href={computed(() => inspection.value ? formatIntent({ route: "composer", providerId: inspection.value.identity.providerId, compositionId: inspection.value.identity.recordId }) : "/composer")}>Structure</a>
+      <button class="cms-native-layers-toggle" type="button" disabled={computed(() => !hasTree.value)} aria-pressed={layers} on:click={() => { layers.value = !layers.value; }}>Layers</button>
+      <LiveSelect aria-label="Canvas viewport" value={viewport} options={[
+        { value: "fluid", label: "Fit width" }, { value: "desktop", label: "Desktop · 1280" },
+        { value: "tablet", label: "Tablet · 768" }, { value: "mobile", label: "Phone · 390" },
+      ]} onChange={value => { if (isComposerViewport(value)) viewport.value = value; }} />
+      <LiveSelect aria-label="Canvas zoom" value={zoom} options={["50", "75", "100", "125"].map(value => ({ value, label: value + "%" }))} onChange={value => { zoom.value = value; }} />
+      <button type="button" aria-pressed={selecting} disabled={computed(() => !!plan.value)} on:click={() => batch(() => { evidence.value = false; selecting.value = !selecting.value; })}>{computed(() => selecting.value ? "Select targets" : "Browse page")}</button>
+      <a href={computed(() => inspection.value ? formatIntent({ route: "composer", providerId: inspection.value.identity.providerId, compositionId: inspection.value.identity.recordId }) : page.value?.sourceUrl ?? "/composer")}>{computed(() => inspection.value ? "Edit composition" : page.value?.sourceLabel ?? "Compositions")}</a>
     </header>
-    <div class="cms-native-tabs" role="tablist" aria-label="Page editing view"><button type="button" role="tab" aria-selected={computed(() => tab.value === "page")} on:click={() => { tab.value = "page"; }}>Page</button><button type="button" role="tab" aria-selected={computed(() => tab.value === "edit")} on:click={() => { tab.value = "edit"; editPanel.current?.focus(); }}>Edit</button></div>
-    <section class="cms-native-canvas" aria-label="Rendered page"><Show when={when(() => !receiptOnly.value && snapshot.value && inspection.value)} fallback={() => <p role="status">{computed(() => receiptOnly.value ? "Preview closed for receipt recovery." : error.value ? "This page cannot be rendered for native editing." : "Opening page…")}</p>}>{() => <NativePageFrame provider={integration.componentProvider} snapshot={snapshot} review={review} selecting={computed(() => selecting.value && !plan.value)} identity={computed(() => inspection.value?.identity ?? null)} draftRevision={computed(() => inspection.value?.revision ?? "")}
-      onSelect={nodeId => {
-        const current = inspection.value;
-        if (!current) return;
-        if (!current.targets.some(target => target.nodeId === nodeId)) { error.value = current.allTargets.find(target => target.nodeId === nodeId)?.reason ?? "This target is unsupported. Use its owning source."; return; }
-        update({ target: nodeId }); tab.value = "edit"; editPanel.current?.focus();
-      }} onRenderState={state => { renderPending.value = state === "pending"; }} onEvidence={value => { evidence.value = value; }} onError={message => { error.value = message; }} />}</Show></section>
+    <div class="cms-native-tabs" role="tablist" aria-label="Page editing view">
+      <button type="button" role="tab" disabled={computed(() => !hasTree.value)} aria-selected={computed(() => tab.value === "layers")} on:click={() => { tab.value = "layers"; }}>Layers</button>
+      <button type="button" role="tab" aria-selected={computed(() => tab.value === "page")} on:click={() => { tab.value = "page"; }}>Page</button>
+      <button type="button" role="tab" aria-selected={computed(() => tab.value === "edit")} on:click={() => { tab.value = "edit"; editPanel.current?.focus(); }}>Edit</button>
+    </div>
+    <Show when={hasTree}>{() => {
+      const initial = snapshot.value!.document;
+      return <div class="cms-native-layers">
+      <ComposerStructurePane document={computed(() => snapshot.value?.document ?? initial)} manifest={integration.componentProvider.catalog} entries={integration.componentProvider.manifest.components}
+        readOnly selectedId={selected} selectedSlot={null} onSelectNode={id => choose(id, false)}
+        onSelectDocument={() => { if (canSelect.value) { inspectedNode.value = null; update({ target: "" }); } }}
+        onSelectSlot={() => {}} onOpenChooser={() => {}} onOpenNodeMenu={() => {}} onOpenInsertMenu={() => {}} />
+    </div>; }}</Show>
+    <section class="cms-native-canvas" aria-label="Rendered page"><Show when={when(() => !receiptOnly.value && snapshot.value && inspection.value)} fallback={() => <p role="status">{computed(() => receiptOnly.value ? "Preview closed for receipt recovery." : error.value ? "This page cannot be rendered for native editing." : "Opening page…")}</p>}>{() => <div class="cms-native-viewport" style={frameStyle}><NativePageFrame provider={integration.componentProvider} snapshot={snapshot} review={review} selecting={computed(() => selecting.value && !plan.value)} selectedId={selected} identity={computed(() => inspection.value?.identity ?? null)} draftRevision={computed(() => inspection.value?.revision ?? "")}
+      onSelect={nodeId => choose(nodeId, true)} onRenderState={state => { renderPending.value = state === "pending"; }} onEvidence={value => { evidence.value = value; }} onError={message => { error.value = message; }} /></div>}</Show></section>
     <aside class="cms-native-edit" ref={editPanel} tabindex={-1} aria-label="Exact native insertion">
-      <h1>Edit this page</h1><p>Supply exact content. No generation provider is connected.</p>
+      <h1>Edit this page</h1>
+      <p>{computed(() => inspection.value?.targets.length ? "Choose an insertion point in Layers or on the page." : "Select a layer to inspect its properties. Open the source composition to edit them.")}</p>
+      <Show when={when(() => source.value)}>{() => <p>Linked template · <a href={computed(() => source.value?.href ?? "/composer")}>{computed(() => source.value?.name ?? "")}</a></p>}</Show>
       <Show when={when(() => error.value)}>{() => <p role="alert">{computed(() => error.value ?? "")}</p>}</Show>
       <For each={computed(() => inspection.value?.writeBlockers ?? [])} by={reason => reason}>{reason => <p role="status">{reason}</p>}</For>
-      <p class="cms-native-target" aria-label="Selected target">{targetText}</p>
-      <Show when={when(() => !plan.value)}>{() => <fieldset disabled={computed(() => busy.value || !inspection.value || !!inspection.value.writeBlockers.length)}>
+      <Show when={when(() => unsupported.value && !plan.value)}>{() => {
+        const initial = inspection.value!.record.document;
+        return <>
+          <p role="alert">{computed(() => unsupported.value?.reason ?? "This layer is read-only here. Edit its source composition.")}</p>
+          <InspectorPanel document={computed(() => inspection.value?.record.document ?? initial)}
+            manifest={integration.componentProvider.catalog} entries={integration.componentProvider.manifest.components}
+            titleFor={id => integration.componentProvider.manifest.components.find(entry => entry.id === id)?.title}
+            mode="preview" selectedId={inspectedNode} onUpdateProps={() => {}} onRemove={() => {}} />
+        </>;
+      }}</Show>
+      <Show when={when(() => plan.value || (!unsupported.value && inspection.value?.targets.length))}>{() =>
+        <p class="cms-native-target" aria-label="Selected target">{targetText}</p>
+      }</Show>
+      <Show when={when(() => !plan.value && !unsupported.value && !!inspection.value?.targets.length)}>{() => <fieldset disabled={computed(() => busy.value || !inspection.value || !!inspection.value.writeBlockers.length)}>
         <label>Insertion <select aria-label="Insertion" modelValue={kind} on:change={event => update({ kind: event.currentTarget.value as Pending["kind"] })}><option value="text">Exact text</option><option value="image">Managed image</option><option value="table">Supplied table</option></select></label>
         <Show when={when(() => input.value.kind === "image")} fallback={() => <label>{computed(() => input.value.kind === "text" ? "Exact text" : "Table JSON: columns and rows")}<textarea modelValue={text} on:keydown={event => { if (isCompositionEnter(event)) event.stopPropagation(); }} on:input={event => update({ text: event.currentTarget.value })} /></label>}>{() => <>
           <label>Existing managed image <LiveSelect aria-label="Existing managed image" options={imageOptions} value={computed(() => input.value.assetId)} onChange={assetId => update({ assetId })} /></label>

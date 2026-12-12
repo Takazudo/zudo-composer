@@ -91,3 +91,10 @@ export function buildReviewAnnotations(changes: readonly DraftChange[], key: str
   return { key, view, items };
 }
 export const annotationId = (change: Pick<DraftChange, "recordId" | "nodeId">) => `${change.recordId}:${change.nodeId}`;
+
+export function adjacentChange(changes: DraftChange[], activeId: string | undefined, direction: 1 | -1) {
+  const groups = [...new Map(changes.map(change => [annotationId(change), change])).values()];
+  const index = groups.findIndex(change => annotationId(change) === activeId);
+  if (index < 0) return direction === 1 ? groups[0] : groups.at(-1);
+  return groups[(index + direction + groups.length) % groups.length];
+}

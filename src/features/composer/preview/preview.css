@@ -707,3 +707,32 @@ html[data-composer-preview-doc][data-theme="dark"] {
   mix-blend-mode: multiply;
 }
 .zc-review-word[data-tone="delete"] { background: var(--zc-preview-review-removed); }
+
+.zc-node[data-zc-owner="local"][role="button"] {
+  cursor: pointer;
+}
+.zc-node[data-zc-owner="local"][role="button"]:hover:not(:has(.zc-node:hover)),
+.zc-node[data-zc-owner="local"][role="button"]:focus-visible {
+  outline: 1px dashed var(--zc-preview-focus);
+  outline-offset: -2px;
+}
+.zc-node[data-zc-owner="local"][role="button"][data-zc-selected] {
+  outline: 2px solid var(--zc-preview-accent);
+  outline-offset: -2px;
+}
+
+/* Native pages use the host body's colors. The composition editor's opaque
+   sheet would otherwise hide host backgrounds beneath light storefront text. */
+[data-zc-native-page] .zc-canvas {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+[data-zc-native-page] .zc-linked-frame {
+  margin: 0;
+  border-radius: 0;
+  color: var(--zc-preview-fg);
+}
+[data-zc-native-page] .zc-linked-shell { padding: 0; border: 0; }
+[data-zc-native-page] .zc-source-lock,
+[data-zc-native-page] .zc-linked-frame-open { display: none; }

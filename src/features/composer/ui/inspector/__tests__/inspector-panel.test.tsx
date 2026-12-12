@@ -810,3 +810,17 @@ describe("InspectorPanel — DOM scoping sanity", () => {
     expect(within(container as HTMLElement).queryByRole("alert")).not.toBeInTheDocument();
   });
 });
+
+it("explains template and detached ownership without remounting the selected field", async () => {
+  const document = signal(reusableDocument());
+  renderPanel({ document, selectedId: "label" });
+  const field = screen.getByRole("textbox");
+  expect(screen.getByText(/Mappings can supply different values/)).toBeInTheDocument();
+  document.value = { ...document.value, publication: { kind: "pattern" } };
+  await settle();
+  expect(screen.getByText(/Existing copies stay independent/)).toBeInTheDocument();
+  document.value = { ...document.value, publication: undefined, binding: { sourceRecordId: "layout", outletId: "main" } };
+  await settle();
+  expect(screen.getByText(/linked template owns the surrounding structure/)).toBeInTheDocument();
+  expect(screen.getByRole("textbox")).toBe(field);
+});

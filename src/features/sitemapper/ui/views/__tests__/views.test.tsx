@@ -81,3 +81,21 @@ describe("Sitemapper unified views", () => {
     expect(onSelect).toHaveBeenCalledWith("broken");
   });
 });
+
+it("hands the exact unresolved diagnostic to the inspector without inventing a visitor route", () => {
+  const onDiagnostic = vi.fn();
+  const issue = { code: "route-field-missing" as const, nodeId: "home", message: "Slug field unavailable" };
+  render(<RoutePreviewPane document={document} authoredRoutes={new Map()} expansion={{ ...expansion, routes: [], derivedRouteCount: 0, diagnostics: [issue] }}
+    selectedId={null} onSelect={vi.fn()} onDiagnostic={onDiagnostic} />);
+  fireEvent.click(screen.getByRole("button", { name: "Inspect node" }));
+  expect(onDiagnostic).toHaveBeenCalledWith(issue);
+  expect(screen.queryByText("Open page")).not.toBeInTheDocument();
+});
+
+it("opens the exact Content slug behind a generated visitor URL", () => {
+  const source = { kind: "mapping" as const, ref: { providerId: "maps", recordId: "articles" }, route: { kind: "entry-field" as const, fieldId: "slug" } };
+  const route = { ...expansion.routes[0]!, sourceKind: "mapping" as const, selectedEntry: { providerId: "content-a", modelId: "posts", recordId: "post-one" } };
+  render(<RoutePreviewPane document={{ ...document, root: [{ ...document.root[0]!, source }] }} authoredRoutes={new Map()}
+    expansion={{ ...expansion, routes: [route] }} selectedId={null} onSelect={vi.fn()} />);
+  expect(screen.getByRole("link", { name: "content-a:posts:post-one" })).toHaveAttribute("href", "/content?provider=content-a&model=posts&entry=post-one&field=slug");
+});

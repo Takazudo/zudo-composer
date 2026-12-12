@@ -186,7 +186,7 @@
  * -------------------------------------------------------------------------- */
 .cms-mapping-query__body { display: grid; gap: var(--sp-3); }
 .cms-mapping-query__nested { display: grid; gap: var(--sp-2); margin-block-start: var(--sp-2); }
-.cms-mapping-query__rows { display: grid; gap: var(--sp-1); }
+.cms-mapping-query__rows { container-type: inline-size; display: grid; gap: var(--sp-1); }
 .cms-mapping-query__row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); align-items: center; }
 .cms-mapping-query__row > .cms-btn { justify-self: end; }
 .cms-mapping-query__exists,
@@ -239,7 +239,7 @@
 .cms-mapping-attachment__preview { display: grid; gap: var(--sp-1); margin-block-start: var(--sp-2); }
 .cms-mapping-attachment__preview h4 { margin: 0; font-size: .75rem; }
 
-@media (min-width: 40rem) {
+@container (min-width: 28rem) {
   .cms-mapping-query__row { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.2fr) auto; }
   .cms-mapping-query__row[data-query-row="sort"] { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; }
 }

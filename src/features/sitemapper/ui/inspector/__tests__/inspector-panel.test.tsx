@@ -308,3 +308,16 @@ describe("Sitemapper InspectorPanel", () => {
     expect(onDelete).toHaveBeenCalledWith("child");
   });
 });
+
+it("shows descendant route impact, old literal paths and collision diagnostics beside the slug", () => {
+  const selected = node("catalog", "Catalog");
+  selected.slug = "all";
+  render(<InspectorPanel {...panelProps(selected)}
+    routes={new Map([["catalog", "/all"]])} originalPath="/products" descendantPaths={12}
+    routeInfo={{ status: "blocked", derivedRouteCount: 1, diagnostics: [
+      { nodeId: "catalog", code: "route-collision", message: "Route /all has 2 concrete destinations." },
+    ] }} />);
+  expect(screen.getByText("Route /all has 2 concrete destinations.")).toBeInTheDocument();
+  expect(screen.getByText("/products")).toBeInTheDocument();
+  expect(screen.getByText(/12 descendant routes/)).toBeInTheDocument();
+});

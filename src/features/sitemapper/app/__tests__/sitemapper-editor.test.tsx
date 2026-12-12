@@ -283,3 +283,60 @@ describe("Sitemapper editor chrome", () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 });
+
+describe("route diagnostic destinations", () => {
+  async function openRoutes(problem: "missing" | "collision" | "invalid-slug" | "missing-slug") {
+    const single = problem === "collision";
+    const model = createContentModelRecord({
+      name: "Products", kind: single ? "single" : "collection",
+      fields: [{ id: "product-slug", key: "slug", label: "Slug", kind: "slug", required: true }],
+    }, { id: "products" });
+    const item = createContentEntryRecord(model.id, problem === "missing-slug" ? {} : { "product-slug": "bad/slug" }, { id: "item" });
+    const value = record();
+    const [about, contact] = value.document.root[0]!.children;
+    about!.slug = contact!.slug = "faq";
+    about!.source = {
+      kind: "mapping", ref: { providerId: "maps", recordId: "mapped" },
+      route: single ? { kind: "single" } : { kind: "entry-field", fieldId: "product-slug" },
+    };
+    const mapping: MappingRecord = {
+      id: "mapped", createdAt: item.createdAt, updatedAt: item.updatedAt,
+      document: {
+        schemaVersion: 2, id: "mapped", name: "Mapped", contentModel: { providerId: "shop-content", recordId: model.id },
+        composition: { providerId: "files", recordId: "page" }, bindings: [],
+        mode: single ? { kind: "single" } : { kind: "collection", query: { publication: "include-drafts", conditions: [], sort: [], pins: [], limit: 10 } },
+      },
+    };
+    const resolveMapping = vi.fn(async () => problem === "missing" ? { status: "not-found" as const } : { status: "resolved" as const, record: mapping });
+    const list = async () => ({ status: "listed" as const, entries: [], failures: [] });
+    render(<SitemapperIntegration providerId="sitemap-filesystem" record={value} store={fakeStore()} catalog={catalog}
+      mappingCatalog={{ list, routes: {
+        list, resolveMapping, resolveDefinitionReadiness: async () => ({ status: "ready" }),
+        resolveContentSnapshot: async () => ({ status: "resolved", model, snapshot: { model, entries: [item], count: 1, diagnostics: [] } }),
+      } }} services={testServices()} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Routes" }));
+    await settle();
+    return resolveMapping;
+  }
+
+  it("focuses Change for a missing mapping", async () => {
+    await openRoutes("missing");
+    fireEvent.click(await screen.findByRole("button", { name: "Inspect node" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Change…" })).toHaveFocus());
+  });
+
+  it("focuses the authored page slug for a single mapping collision", async () => {
+    await openRoutes("collision");
+    const collisions = await screen.findAllByRole("button", { name: /Route \/faq has 2 concrete destinations/ });
+    fireEvent.click(collisions[0]!);
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Slug" })).toHaveFocus());
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("About");
+  });
+
+  it.each(["invalid-slug", "missing-slug"] as const)("links %s to the exact entry field without another lookup", async (problem) => {
+    const resolve = await openRoutes(problem);
+    const link = await screen.findByRole("link", { name: "Edit slug · item" });
+    expect(link).toHaveAttribute("href", "/content?provider=shop-content&model=products&entry=item&field=product-slug");
+    expect(resolve).toHaveBeenCalledTimes(1);
+  });
+});

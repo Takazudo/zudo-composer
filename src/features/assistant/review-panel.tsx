@@ -45,6 +45,7 @@ function AddedDetail({ change }: { change: DraftChange }) {
 type Dependents = { change: DraftChange; items: { id: string; kind: string; reason: string | null }[] } | null;
 /** Live values may be signals; callbacks are read once. */
 export interface ReviewPanelProps {
+  activeId?: ReadonlySignal<string | undefined>;
   view: MaybeSignal<DraftView | null>; currentPage: MaybeSignal<string>; evidence: MaybeSignal<ReadonlySet<string>>; fallback: MaybeSignal<ReadonlySet<string>>;
   busy: MaybeSignal<boolean>; frameReady: MaybeSignal<boolean>; canApply: MaybeSignal<boolean>; applyBlocker: MaybeSignal<string | null>; error: MaybeSignal<string | null>;
   onOpen(change: DraftChange): void; onPage(page: PageRef): void; onWithdraw(change: DraftChange): void;
@@ -111,11 +112,11 @@ function OpenReview(props: ReviewPanelProps & { draft: ReadonlySignal<OpenDraft>
     <ol class="cms-assistant-changes"><For each={changes} by={change => `${change.id}\0${JSON.stringify(change)}`}>{item => {
       const change = item.value, key = keyOf(change.page);
       const fallback = when(() => read(props.fallback).has(annotationId(change)) && read(props.currentPage) === key);
-      return <li class="cms-assistant-change" data-kind={change.kind}>
+      return <li class="cms-assistant-change" data-kind={change.kind} aria-current={computed(() => read(props.currentPage) === key && props.activeId?.value === annotationId(change) ? "true" : null)}>
         <div class="cms-assistant-change__head">
           <span class="cms-assistant-tag" data-kind={change.kind}>{change.kind === "added" ? "Added" : change.kind === "removed" ? "Removed" : "Changed"}</span>
           <button type="button" class="cms-assistant-link" on:click={() => props.onOpen(change)}>{change.componentTitle}{change.fieldLabel ? ` · ${change.fieldLabel}` : ""}</button>
-          <Show when={multiple}>{() => <span class="cms-assistant-hint">{change.page.pageId}</span>}</Show>
+          <span class="cms-assistant-hint">Page {change.page.pageId} · Composition {change.recordId}</span>
         </div>
         {change.kind === "added" ? <AddedDetail change={change} /> : <FieldDetail change={change} />}
         <Show when={fallback}>{() => <p class="cms-assistant-hint">Word highlights aren't available for this block's rendering, so the preview marks the whole block; the exact field change is listed here.</p>}</Show>

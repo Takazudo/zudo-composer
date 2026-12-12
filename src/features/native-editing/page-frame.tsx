@@ -10,6 +10,7 @@ import type { NativeIdentity } from "./types";
 export interface NativePageFrameProps {
   provider: ComposerComponentProvider; snapshot: ReadonlySignal<ComposerPreviewSnapshot | null>;
   review?: ReadonlySignal<Omit<NativeReviewIdentity, "frameSession"> | undefined>; selecting: MaybeSignal<boolean>; identity: ReadonlySignal<NativeIdentity | null>; draftRevision: ReadonlySignal<string>;
+  selectedId?: ReadonlySignal<string | null>;
   onSelect(id: string, revision: number): void; onEvidence(value: boolean): void; onError(message: string): void;
   onRenderState?(state: "pending" | "ready" | "unavailable"): void;
   onReviewAnnotated?(message: ReviewAnnotatedMessage): void; focusAnnotation?: ReadonlySignal<{ id: string; nonce: number } | null>; title?: MaybeSignal<string>;
@@ -37,7 +38,7 @@ export function NativePageFrame(props: NativePageFrameProps) {
     sentSnapshot = snapshot;
     renderedOwner = identity;
     const nativeReview = review();
-    bridge?.render({ ...snapshot, nativePage: { identity, draftRevision: props.draftRevision.value, frameSession: session }, selectNative: read(props.selecting) && !nativeReview, ...(nativeReview ? { nativeReview: { ...nativeReview, frameSession: session } } : {}) }, { mode: "preview", theme: theme.value, selectedId: null });
+    bridge?.render({ ...snapshot, nativePage: { identity, draftRevision: props.draftRevision.value, frameSession: session }, selectNative: read(props.selecting) && !nativeReview, ...(nativeReview ? { nativeReview: { ...nativeReview, frameSession: session } } : {}) }, { mode: "preview", theme: theme.value, selectedId: nativeReview ? null : props.selectedId?.value ?? null });
   };
   scope.onActivate(() => {
     if (!frame.current) return undefined;
@@ -74,7 +75,7 @@ export function NativePageFrame(props: NativePageFrameProps) {
     };
   });
   // Resend whenever any rendered input changes, as the Preact effect on these dependencies did.
-  watch(scope, () => [props.snapshot.value, review(), read(props.selecting), theme.value, props.identity.value, props.draftRevision.value] as const, () => { if (bridge) send(); });
+  watch(scope, () => [props.snapshot.value, review(), read(props.selecting), props.selectedId?.value, theme.value, props.identity.value, props.draftRevision.value] as const, () => { if (bridge) send(); });
   if (props.focusAnnotation) {
     const focus = props.focusAnnotation;
     watch(scope, () => [focus.value] as const, ([value]) => { if (value) bridge?.focusAnnotation?.(value.id); });

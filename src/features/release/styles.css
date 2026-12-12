@@ -21,3 +21,50 @@
 @media (max-width: 40rem) {
   .cms-release__facts > div { grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); }
 }
+
+.cms-release__grid, .cms-release__column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--sp-3);
+  min-inline-size: 0;
+  font-size: .8125rem;
+}
+.cms-release__owner { margin: 0 0 var(--sp-2); font-weight: 600; }
+.cms-release__choice {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  min-inline-size: 0;
+}
+.cms-release__choice + .cms-release__choice {
+  border-block-start: 1px solid var(--color-border);
+  padding-block-start: var(--sp-b2);
+}
+.cms-release__choice > * { min-inline-size: 0; }
+.cms-release__source { margin-inline-start: auto; }
+.cms-release__comparison { flex: 1 1 100%; }
+.cms-release__comparison summary { cursor: pointer; color: var(--color-muted); }
+.cms-release__field { margin-block-start: var(--sp-2); background: var(--color-bg); padding: var(--sp-2); border-radius: var(--radius); }
+.cms-release__field .cms-release__facts { margin-block-start: var(--sp-2); gap: var(--sp-1); }
+.cms-release__field dd { white-space: pre-wrap; }
+.cms-release__actions:focus { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+@media (min-width: 56rem) {
+  .cms-release__jump { display: none; }
+  .cms-release__grid { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+  .cms-release__facts > div { grid-template-columns: minmax(0, 7rem) minmax(0, 1fr); }
+}
+.cms-release__snapshot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-2);
+  min-inline-size: 0;
+}
+.cms-release__snapshot summary { cursor: pointer; }
+.cms-release__snapshot h3 { margin: 0; font-weight: 600; }
+.cms-release__path { max-inline-size: 100%; min-inline-size: 0; padding: var(--sp-2); color: var(--color-fg); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius); }
+.cms-release__preview .cms-dialog__body { flex: 1; display: grid; }
+.cms-release__preview .cms-release__snapshot { grid-template-rows: auto auto minmax(0, 1fr); }
+.cms-release__preview .sg-composition-preview__stage,
+.cms-release__preview .sg-composition-preview__frame { height: 100%; min-height: 12rem; }

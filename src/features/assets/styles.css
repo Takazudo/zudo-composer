@@ -35,12 +35,13 @@
 .sg-assets-tile.sg-assets-tile--selected { border-color: var(--color-accent); outline: 1px solid var(--color-accent); }
 .sg-assets-tile-tools { position: absolute; inset: var(--sp-1) var(--sp-1) auto; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
 .sg-assets-tile-tools > * { pointer-events: auto; }
-.sg-assets-tile-open { display: grid; gap: var(--sp-1); inline-size: 100%; padding: 0 0 var(--sp-2); text-align: start; border: 0; color: var(--color-text); background: var(--color-surface); cursor: pointer; }
+.sg-assets-tile-tools > .cms-btn { background: var(--color-surface); border-color: var(--color-border); }
+.sg-assets-tile-open { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); inline-size: 100%; padding: 0 0 var(--sp-2); text-align: start; border: 0; color: var(--color-text); background: var(--color-surface); cursor: pointer; }
 .sg-assets-tile-open > strong, .sg-assets-tile-open > small { padding-inline: var(--sp-2); min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sg-assets-tile-open > strong { font-size: .8125rem; font-weight: 600; }
 .sg-assets-tile-open > small { font-size: .6875rem; color: var(--color-muted); }
-.sg-assets-tile-art { display: grid; place-items: center; aspect-ratio: 1.35; background: var(--color-surface-2); overflow: hidden; }
-.sg-assets-tile-art > img { inline-size: 100%; block-size: 100%; object-fit: contain; }
+.sg-assets-tile-art { display: grid; inline-size: 100%; min-inline-size: 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; aspect-ratio: 1.35; background: var(--color-surface-2); overflow: hidden; }
+.sg-assets-tile-art > img { min-block-size: 0; inline-size: 100%; block-size: 100%; object-fit: contain; }
 .sg-assets-tile-open:focus-visible, .sg-assets-inspector-preview:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 .sg-assets-inspector { border-inline-start: 1px solid var(--color-border); }
 .sg-assets-inspector > header { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-b2); border-block-end: 1px solid var(--color-border); }
@@ -334,6 +335,7 @@
  * affordance is unreachable there by design.
  * -------------------------------------------------------------------------- */
 @media (hover: hover) and (pointer: fine) {
+  .sg-assets-tile-tools > .cms-btn:hover { background: var(--color-surface-2); }
   .sg-assets-asset__check,
   .sg-assets-asset__acts { opacity: 0; transition: opacity .12s ease; }
 
@@ -482,3 +484,6 @@
 }
 /* The footer after the body holds its Close action only in the error phase; otherwise it carries just zudo-react comment anchors, which :empty ignores. */
 .sg-assets-image-editor-dialog .cms-dialog__body + :empty { display: none; }
+
+.sg-assets-assets > .sg-assets-grid[data-size="compact"] { grid-template-columns: repeat(auto-fill, minmax(min(8rem, 100%), 1fr)); }
+.sg-assets-assets > .sg-assets-grid[data-size="large"] { grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); }
