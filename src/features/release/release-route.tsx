@@ -115,7 +115,7 @@ function StagePages({ build, services }: { build: SiteBuildPlan; services: AppSe
       return <Rebuild value={failure}>{message => message ? <p role="alert">{message}</p> :
         <CompositionPreviewHost enlargeable={false} scrollable title="Staged visitor page" componentProvider={services.workspace.integration.componentProvider}
           document={null} snapshot={{ document, localRecordId: local.recordId,
-            visitor: { providerId: local.providerId, routeRecordId: item.composition.routeRecordId, sourceProviderId: linkedSource?.ref.providerId },
+            visitor: { pathname: item.pathname, providerId: local.providerId, routeRecordId: item.composition.routeRecordId, sourceProviderId: linkedSource?.ref.providerId },
             ...(linkedSource ? { linked: {
             sourceRecordId: linkedSource.ref.recordId, sourceDocument: linkedSource.document, outlet: linkedSource.outlet,
           } } : {}) }} onError={reason => { failure.value = reason; }} />}</Rebuild>;

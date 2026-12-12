@@ -158,7 +158,7 @@ test("review stages A while newer working B survives local activation and reload
   const preview = page.frameLocator('iframe[title="Staged visitor page"]');
   await expect(preview.getByText("A browser-edited studio", { exact: true })).toBeVisible();
   await expect(preview.locator("body")).not.toContainText("Newer working B");
-  await expect(preview.locator("main#main-content")).toBeVisible();
+  await expect(preview.locator("main#main-content[inert]")).toBeVisible();
   await expect(preview.getByRole("button", { name: "Open source" })).toHaveCount(0);
   const frame = page.locator('iframe[title="Staged visitor page"]');
   await expect(frame).toHaveCSS("pointer-events", "auto");

@@ -243,6 +243,10 @@ export type ReviewAnnotations = z.infer<typeof reviewAnnotationsSchema>;
 export type NativeReviewIdentity = z.infer<typeof nativeReviewSchema>;
 
 const visitorSchema = z.object({
+  pathname: z.string().refine(path => {
+    if (!path.startsWith("/") || path.startsWith("//")) return false;
+    try { return new URL(path, "https://visitor.invalid").pathname === path; } catch { return false; }
+  }),
   providerId: z.string().min(1), routeRecordId: z.string().min(1), sourceProviderId: z.string().min(1).optional(),
 }).strict();
 

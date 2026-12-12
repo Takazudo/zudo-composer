@@ -373,11 +373,15 @@ export default function ComposerPreviewApp({ provider }: ComposerPreviewAppProps
     value: state,
     children: ({ visitor, document, linked, localRecordId }: PreviewState) => {
       if (!visitor || !document || !localRecordId) return null;
-      const preventNavigation = (event: Event) => {
-        if (event.type === "submit" || (event.target instanceof Element && event.target.closest("a"))) event.preventDefault();
-      };
-      return h("main", { id: "main-content", class: "site-root__main", "on:click:capture": preventNavigation,
-        "on:auxclick:capture": preventNavigation, "on:submit:capture": preventNavigation },
+      // Pack components read location during mount (e.g. active navigation
+      // and related items). Never fetch the active URL or leave it as a reload target.
+      const previous = location.href;
+      const route = visitor.pathname === "/" ? "/site" : "/site" + visitor.pathname;
+      history.replaceState(history.state, "", route);
+      queueMicrotask(() => { history.replaceState(history.state, "", previous); });
+      // Keep native page scrolling outside the inert tree. Blocking links alone
+      // would still let storefront controls mutate same-origin visitor state.
+      return h("main", { id: "main-content", class: "site-root__main", inert: true },
         h(DeliveryRuntime, {
           pack: provider.pack,
           composition: {

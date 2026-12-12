@@ -146,13 +146,15 @@ describe("Composer preview focus preservation", () => {
 });
 
 it("accepts compiled visitor views only as read-only, origin-checked frames", () => {
-  const visitor = { providerId: "files", routeRecordId: "home" };
+  const visitor = { pathname: "/about", providerId: "files", routeRecordId: "home" };
   const session = { mode: "preview" as const, theme: "light" as const, selectedId: null };
   const message = renderMessage(pack, 1, { ...snapshot(), visitor }, session);
   expect(readParentToPreview(event(message), expected)).toMatchObject({ ok: true, message: { visitor } });
   expect(readParentToPreview({ ...event(message), origin: "https://other.test" }, expected).ok).toBe(false);
   for (const patch of [
     { session: { ...session, mode: "edit" } }, { selectNative: true },
+    { visitor: { ...visitor, pathname: "//other.test" } },
+    { visitor: { ...visitor, pathname: "/../working" } },
     { visitor: { ...visitor, sourceProviderId: "another" } },
   ]) expect(readParentToPreview(event({ ...message, ...patch }), expected).ok).toBe(false);
 });
