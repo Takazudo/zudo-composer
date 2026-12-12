@@ -63,6 +63,7 @@
  * -------------------------------------------------------------------------- */
 .cms-tree__toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-b1);
   min-height: 36px;
@@ -316,7 +317,7 @@
 .cms-tree-dot--accent { background: var(--color-accent); }
 
 .cms-tree-tag {
-  flex: 0 1 auto;
+  flex: none;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -332,6 +333,7 @@
 /* A rule tag is informational, not a problem: a component-restriction slot
  * that is working as declared, not one in need of repair. */
 .cms-tree-tag--rule {
+  flex: 0 1 auto;
   display: inline-flex;
   align-items: center;
   gap: 3px;

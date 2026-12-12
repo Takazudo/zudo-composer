@@ -49,7 +49,9 @@
 .cms-release__field { margin-block-start: var(--sp-2); background: var(--color-bg); padding: var(--sp-2); border-radius: var(--radius); }
 .cms-release__field .cms-release__facts { margin-block-start: var(--sp-2); gap: var(--sp-1); }
 .cms-release__field dd { white-space: pre-wrap; }
+.cms-release__actions:focus { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 @media (min-width: 56rem) {
+  .cms-release__jump { display: none; }
   .cms-release__grid { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
   .cms-release__facts > div { grid-template-columns: minmax(0, 7rem) minmax(0, 1fr); }
 }

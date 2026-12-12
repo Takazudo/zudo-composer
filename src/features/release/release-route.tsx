@@ -1,4 +1,4 @@
-import { computed, For, getScope, Show, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
+import { computed, For, getScope, Show, type Child, type ReadonlySignal, type Ref } from "@takazudo/zfb/zudo-react";
 import { hostDocumentPreviewConfigured, savedHostPreviewHref } from "../delivery/host-preview-policy";
 import type { AppServices } from "../../app/services";
 import { Banner, Button, Checkbox, Chip, cx } from "../../components/ui";
@@ -120,6 +120,7 @@ export function ReleaseRoute({ controller, href, hostedDemo = false, onBeforeNew
         current.projectRevision !== staged.revision || !current.selection.length) return null;
     return compareWorkingEntries(current.selection.map(({ ref }) => ({ ref, kind: "changed" })), current.candidate, working);
   });
+  const pipeline: Ref<HTMLDivElement> = { current: null };
   const choiceKey = (choice: ReleaseState["choices"][number]) => JSON.stringify(choice.ref);
   return <LibraryPage class="cms-release-route" icon={PageIcon} title="Review & release" purpose={hostedDemo ? "Inspect and export the disposable working project." : "Inspect, stage, build and activate a local release."}><div class="cms-release__body">
     <div class="cms-release__notices">
@@ -129,6 +130,12 @@ export function ReleaseRoute({ controller, href, hostedDemo = false, onBeforeNew
       <Show when={computed(() => state.value.changed)}>{() => <Banner tone="warn">Working or release state changed. An unstaged approval is invalid; an exact staged build remains separate from newer drafts.</Banner>}</Show>
       {!controller.available ? <Banner tone="info">{hostedDemo ? "Local release server unavailable." : "Static read-only mode."} Inspect or export the working project; review, staging and activation require a direct loopback connection to the local development server.</Banner> : null}
       <Show when={computed(() => state.value.gateBlocked && !state.value.busy)}>{() => <Banner tone="warn">Workspace replacement is in progress. Release operations are unavailable until it finishes.</Banner>}</Show>
+    </div>
+    <div class="cms-release__jump">
+      <Button size="sm" on:click={() => {
+        pipeline.current?.focus();
+        pipeline.current?.scrollIntoView({ block: "nearest" });
+      }}>Jump to release actions</Button>
     </div>
     <div class="cms-release__grid">
       <div class="cms-release__column">
@@ -162,7 +169,7 @@ export function ReleaseRoute({ controller, href, hostedDemo = false, onBeforeNew
             })}</ul>
           </section>)}
         </ReleaseCard> : null}</Rebuild>
-        <div class="cms-release__actions" role="group" aria-label="Release pipeline">
+        <div class="cms-release__actions" ref={pipeline} tabindex={-1} role="group" aria-label="Release pipeline">
           <PhaseButton disabled={computed(() => writeDisabled.value || !!state.value.staged)} variant={variantFor("review")} onClick={() => void controller.review()}>Run release checks</PhaseButton>
           <PhaseButton disabled={computed(() => writeDisabled.value || state.value.phase !== "reviewed" || state.value.changed || !!state.value.plan?.checks.some(({ severity }) => severity === "blocking"))} variant={variantFor("approve")} onClick={() => controller.approve()}>Approve reviewed candidate</PhaseButton>
           <PhaseButton disabled={computed(() => writeDisabled.value || !phaseIs("approved").value)} variant={variantFor("apply")} onClick={() => void controller.apply()}>Apply / stage exact candidate</PhaseButton>
