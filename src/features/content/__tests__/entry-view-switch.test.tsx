@@ -52,3 +52,36 @@ describe("Content main pane view switch", () => {
     expect(view.diagnostics).toEqual([]);
   });
 });
+
+it("sorts loaded entries without changing navigator order and searches numeric values", async () => {
+  window.history.replaceState(null, "", "/content");
+  const model = createContentModelRecord({ name: "Products", kind: "collection", fields: [
+    { id: "name", key: "name", kind: "text", label: "Name", required: true },
+    { id: "price", key: "price", kind: "number", label: "Price", required: true },
+  ] }, { id: "products", timestamp });
+  const entries = [
+    createContentEntryRecord(model.id, { name: "Lamp", price: 148 }, { id: "lamp", timestamp }),
+    createContentEntryRecord(model.id, { name: "Case", price: 0 }, { id: "case", timestamp }),
+  ];
+  const provider = createMemoryContentProvider({ models: [model], entries });
+  const controller = createContentAuthoringController(provider);
+  await controller.initialize();
+  render(<ContentApp provider={provider} controller={controller} />);
+  await controller.openModel(model.id);
+  await settleTasks();
+  const order = controller.state.entries.map(entry => entry.id);
+  fireEvent.change(screen.getByRole("combobox", { name: "Sort loaded entries" }), { target: { value: "desc" } });
+  await settleTasks();
+  expect(screen.getAllByRole("row")[1]).toHaveTextContent("Lamp");
+  expect(screen.getByRole("cell", { name: "0" })).toBeInTheDocument();
+  expect(controller.state.entries.map(entry => entry.id)).toEqual(order);
+  fireEvent.input(screen.getByRole("textbox", { name: "Search Entries" }), { target: { value: "148" } });
+  await settleTasks();
+  expect(screen.getAllByRole("row")).toHaveLength(2);
+  await controller.openEntry("lamp");
+  controller.updateEntryValue("price", 151);
+  await controller.flushSessions();
+  expect(controller.state.lastEditedFieldId).toBe("price");
+  await controller.openEntry("case");
+  expect(controller.state.lastEditedFieldId).toBeNull();
+});

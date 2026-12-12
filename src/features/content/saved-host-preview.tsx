@@ -1,3 +1,4 @@
+import { formatIntent } from "../../app/route-intents";
 import { computed, getScope, Show, signal, type Child, type Ref } from "@takazudo/zfb/zudo-react";
 import type { ContentEntryRecord } from "../../content/model";
 import type { ContentSaveStatus } from "./controller";
@@ -18,10 +19,11 @@ export interface SavedHostContentPreviewProps {
   saveStatus: MaybeSignal<ContentSaveStatus>;
   /** The mounted workspace's provider graph (`services.workspace.integration`); absent outside a native workspace. */
   integration?: ProductionProviderIntegration;
+  usageFieldId?: MaybeSignal<string>;
 }
 
 /** A saved route document; never an in-memory draft or a fragment renderer. */
-export function SavedHostContentPreview({ providerId, entry: entryProp, saveStatus: saveStatusProp, integration }: SavedHostContentPreviewProps): Child {
+export function SavedHostContentPreview({ providerId, entry: entryProp, saveStatus: saveStatusProp, integration, usageFieldId }: SavedHostContentPreviewProps): Child {
   const scope = getScope();
   const entry = toSignal(entryProp);
   const saveStatus = toSignal(saveStatusProp);
@@ -98,6 +100,19 @@ export function SavedHostContentPreview({ providerId, entry: entryProp, saveStat
     return ["dirty", "saving", "error"].includes(saveStatus.value) || !captured || recordJson(captured.record) !== recordJson(entry.value);
   });
   const hasError = computed(() => error.value !== null);
+  if (usageFieldId !== undefined) {
+    const field = toSignal(usageFieldId);
+    const pages = computed(() => context.value?.uses.filter(use => !field.value || use.targets.some(target => target.fieldId === field.value)));
+    return <section aria-label="Saved page bindings" class="sg-content-inspector__pad">
+      <h3 class="sg-content-host-preview__heading">Saved page bindings</h3>
+      <p class="sg-content-note">Compiled bindings only. Unsaved edits and host-only lookups are excluded.</p>
+      <Show when={hasError}>{() => <p role="alert" class="sg-content-note">{computed(() => error.value ?? "")}</p>}</Show>
+      <Rebuild value={pages}>{(uses) => !uses ? null : !uses.length ? <p class="sg-content-note">No matching saved bindings.</p> :
+        <ul class="sg-content-usage">{uses.map(use => <li><a class="sg-content-link" href={formatIntent({ route: "composer", mode: "page", sitemapProviderId: use.sitemapProviderId, sitemapId: use.sitemapId, pageId: use.pageId, visitorUrl: use.pathname })}>{use.title} · {use.pathname}</a></li>)}</ul>}
+      </Rebuild>
+      <Button disabled={busy} on:click={() => void refresh()}>{computed(() => busy.value ? "Checking saved pages…" : "Refresh affected pages")}</Button>
+    </section>;
+  }
   const status = computed(() => (busy.value ? "Reading saved Content…" : current.value ? "Saved snapshot rendered" : document.value ? "Waiting for the exact saved document…" : "Choose a captured affected page."));
   return <section aria-label="Saved affected-page preview" class="sg-content-inspector__pad sg-content-host-preview">
     <h3 class="sg-content-host-preview__heading">Saved page preview</h3>

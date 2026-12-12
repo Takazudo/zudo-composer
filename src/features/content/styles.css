@@ -143,11 +143,12 @@
 .sg-content-model-card__kind { margin-inline-start: auto; }
 .sg-content-model-card__description { min-height: 2.5em; line-height: var(--leading-normal); }
 .sg-content-model-card__meta { display: flex; justify-content: space-between; border-block-start: 1px solid var(--color-border); padding-block-start: var(--sg-content-space-row-y); }
+.sg-content-collection { grid-template-columns: minmax(0, 1fr); }
 .sg-content-collection__summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sg-content-space-region); }
 .sg-content-collection__summary > div { display: grid; color: var(--color-muted); font-size: var(--text-xs); }
 .sg-content-collection__summary strong { color: var(--color-fg); font-size: var(--text-lg); }
 .sg-content-collection__summary > :last-child { margin-inline-start: auto; }
-.sg-content-entry-link { display: grid; gap: var(--spacing-vsp-3xs); border: 0; color: inherit; background: none; text-align: start; }
+.sg-content-entry-link { display: grid; max-inline-size: 18rem; white-space: normal; overflow-wrap: anywhere; gap: var(--spacing-vsp-3xs); border: 0; color: inherit; background: none; text-align: start; }
 .sg-content-entry-link small { color: var(--color-muted); font-family: var(--font-mono, monospace); }
 .sg-content-entry-tabs { justify-content: start; padding-block-end: var(--sg-content-space-row-y); border-block-end: 1px solid var(--color-border); }
 .sg-content-raw { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -299,3 +300,17 @@
 .sg-content-preview-status { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .sg-content-host-preview__select { min-width: 0; max-width: 100%; width: 100%; }
 .sg-content-host-preview-frame { display: block; width: 100%; min-width: 0; max-width: 100%; min-height: 28rem; border: 0; margin-top: 1rem; }
+
+.sg-content-impact {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--sg-content-space-inline);
+  padding: var(--sg-content-space-inline);
+  color: var(--color-fg);
+  background: var(--color-surface-2);
+  font-size: var(--text-xs);
+  border-radius: var(--radius-sm);
+}
+.sg-content-inspector .sg-content-link { overflow-wrap: anywhere; }

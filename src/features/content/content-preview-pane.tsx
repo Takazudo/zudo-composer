@@ -1,3 +1,5 @@
+import { SavedPageBindings } from "./saved-page-bindings";
+import { formatIntent } from "../../app/route-intents";
 import { hostDocumentPreviewConfigured } from "../delivery/host-preview-policy";
 import { SavedHostContentPreview } from "./saved-host-preview";
 import type { ContentSaveStatus } from "./controller";
@@ -22,6 +24,8 @@ export interface ContentPreviewPaneProps {
   model: MaybeSignal<ContentModelRecord | null>;
   entry: MaybeSignal<ContentEntryRecord | null>;
   entryName: MaybeSignal<string>;
+  inspectorTab?: Signal<InspectorTab>;
+  usageFieldId?: MaybeSignal<string | null>;
   saveStatus?: MaybeSignal<ContentSaveStatus>;
   componentProvider?: ComposerComponentProvider;
   /** Called once in setup; the source lives as long as the pane. */
@@ -84,7 +88,7 @@ function retained<T>(value: ReadonlySignal<T | null>, initial: T): ReadonlySigna
  * which is why the Render-through choice is a session selection and writes no
  * Mapping record.
  */
-export function ContentPreviewPane({ providerId, model: modelProp, entry: entryProp, entryName: entryNameProp, componentProvider, createPreviewSource, saveStatus: saveStatusProp = "pristine", rails, integration, assetStore }: ContentPreviewPaneProps): Child {
+export function ContentPreviewPane({ providerId, model: modelProp, entry: entryProp, entryName: entryNameProp, inspectorTab, usageFieldId = null, componentProvider, createPreviewSource, saveStatus: saveStatusProp = "pristine", rails, integration, assetStore }: ContentPreviewPaneProps): Child {
   const scope = getScope();
   const model = toSignal(modelProp);
   const entry = toSignal(entryProp);
@@ -92,7 +96,7 @@ export function ContentPreviewPane({ providerId, model: modelProp, entry: entryP
   const saveStatus = toSignal(saveStatusProp);
   const source = createPreviewSource?.() ?? null;
   const preview = signal<ContentPreviewState | null>(source?.state ?? null);
-  const tab = signal<InspectorTab>("preview");
+  const tab = inspectorTab ?? signal<InspectorTab>("preview");
 
   if (source) {
     const unsubscribe = source.subscribe((state) => { preview.value = state; });
@@ -148,6 +152,7 @@ export function ContentPreviewPane({ providerId, model: modelProp, entry: entryP
           preview={retained(preview, preview.value!)}
           model={retained(model, model.value!)}
           entry={retained(entry, entry.value!)}
+          usageFieldId={toSignal(usageFieldId)}
           entryName={entryName}
           saveStatus={saveStatus}
           tab={tab}
@@ -166,6 +171,7 @@ interface ReadyInspectorProps {
   preview: ReadonlySignal<ContentPreviewState>;
   model: ReadonlySignal<ContentModelRecord>;
   entry: ReadonlySignal<ContentEntryRecord>;
+  usageFieldId: ReadonlySignal<string | null>;
   entryName: ReadonlySignal<string>;
   saveStatus: ReadonlySignal<ContentSaveStatus>;
   tab: Signal<InspectorTab>;
@@ -202,9 +208,18 @@ function CandidateSelect({ field, preview, onChoose }: { field: FieldControl; pr
   );
 }
 
-function ReadyInspector({ providerId, source, componentProvider, preview, model, entry, entryName, saveStatus, tab, integration, assetStore }: ReadyInspectorProps): Child {
+function ReadyInspector({ providerId, source, componentProvider, preview, model, entry, entryName, usageFieldId, saveStatus, tab, integration, assetStore }: ReadyInspectorProps): Child {
   const bindingCount = computed(() => preview.value.context?.appliedBindings.length ?? 0);
-  const candidateCount = computed(() => preview.value.candidates.length);
+  const fieldId = signal("");
+  let lastSelection = "";
+  getScope().effect(() => {
+    const selection = JSON.stringify([providerId, entry.value.modelId, entry.value.id, usageFieldId.value]);
+    if (selection === lastSelection) return;
+    lastSelection = selection;
+    fieldId.value = usageFieldId.value ?? "";
+  });
+  const activeField = computed(() => model.value.document.fields.find(field => field.id === fieldId.value));
+  const fieldShape = computed(() => JSON.stringify(model.value.document.fields.map(field => [field.id, field.label])));
   const showing = (id: InspectorTab) => computed(() => tab.value === id);
   // Options are static per Select; the list's shape keys a rebuild.
   const optionsShape = computed(() => {
@@ -224,7 +239,7 @@ function ReadyInspector({ providerId, source, componentProvider, preview, model,
         tabs={[
           { id: "preview", label: "Preview" },
           { id: "mapping", label: "Mapping", count: bindingCount },
-          { id: "usage", label: "Usage", count: candidateCount },
+          { id: "usage", label: "Usage" },
         ]}
       />
       <PaneBody>
@@ -318,21 +333,48 @@ function ReadyInspector({ providerId, source, componentProvider, preview, model,
 
         <Show when={showing("usage")}>{() => (
           <div id="sg-content-inspector-usage" role="tabpanel" aria-label="Usage" class="sg-content-inspector">
-            <PaneSection title="Referenced by">
-              <Rebuild value={preview}>{(current) => current.candidates.length === 0 ? (
-                <EmptyState icon={MappingIcon} title="No Mapping references this model" description="A Mapping naming this Content model appears here." inline />
-              ) : (
-                <ul class="sg-content-usage">
-                  {current.candidates.map((candidate) => (
-                    <li>
-                      <a class="sg-content-link" href={mappingHref(candidate.ref)}>{candidate.summary.name}</a>
-                      <span class="sg-content-note">{candidate.providerLabel}</span>
-                      <Chip tone={candidate.status === "ready" ? "ok" : "warn"}>{candidate.status === "ready" ? "ready" : "blocked"}</Chip>
-                    </li>
-                  ))}
-                </ul>
-              )}</Rebuild>
+            <PaneSection title="Shared Content">
+              <Field label="Source field">
+                {(control) => <Rebuild value={fieldShape}>{() => <Select field={control} size="sm" modelValue={fieldId}>
+                  <option value="">All fields</option>
+                  {model.value.document.fields.map(field => <option value={field.id}>{field.label}</option>)}
+                </Select>}</Rebuild>}
+              </Field>
+              <Rebuild value={activeField}>{(field) => field ? <a class="sg-content-link" href={computed(() => formatIntent({ route: "content", providerId, modelId: model.value.id, entryId: entry.value.id, fieldId: field.id }))}>
+                {computed(() => providerId + " / " + model.value.id + " / " + entry.value.id + "." + field.key)}
+              </a> : null}</Rebuild>
+              <p class="sg-content-note">Editing shared fields affects every place that reads this entry. Mapping definitions describe possible uses, not confirmed page placements.</p>
             </PaneSection>
+            <PaneSection title="Mapping references">
+              <Rebuild value={computed(() => ({ current: preview.value, field: activeField.value }))}>{({ current, field }) => {
+                if (current.phase === "idle" || current.phase === "loading") return <p role="status">Checking references…</p>;
+                const incomplete = current.failures.length > 0 || current.phase === "error";
+                const matches = current.candidates.filter(candidate => !field || candidate.definition?.mapping.document.bindings.some(binding => binding.sourceFieldId === field.id));
+                return <>
+                  {incomplete ? <p class="sg-content-note" role="alert">Reference scan incomplete. {current.failures.map(failure => failure.message).join(" ")}</p> : null}
+                  {!matches.length && !incomplete ? <EmptyState icon={MappingIcon} title={field ? "No Mapping binds this field" : "No Mapping references this model"} description="Other fields or direct Content references may still be in use." inline /> : null}
+                  <ul class="sg-content-usage">
+                    {matches.map(candidate => {
+                      const document = candidate.definition?.mapping.document;
+                      return <li>
+                        <div>
+                          <a class="sg-content-link" href={mappingHref(candidate.ref)}>{candidate.summary.name}</a>
+                          <p class="sg-content-note">{candidate.providerLabel}</p>
+                          {document ? <a class="sg-content-link" href={formatIntent({ route: "composer", providerId: document.composition.providerId, compositionId: document.composition.recordId })}>{candidate.definition?.composition?.document.name ?? document.composition.recordId}</a> : null}
+                          {field && document ? document.bindings.filter(binding => binding.sourceFieldId === field.id).map(binding => <p class="sg-content-note">{field.key} → {binding.target.nodeId}.{binding.target.prop}</p>) : null}
+                        </div>
+                        <Chip tone={candidate.status === "ready" ? "ok" : "warn"}>{candidate.status === "ready" ? "ready" : "blocked"}</Chip>
+                      </li>;
+                    })}
+                  </ul>
+                </>;
+              }}</Rebuild>
+            </PaneSection>
+            {hostDocumentPreviewConfigured ? <Keyed value={ownerKey} by={(key: string) => key}>{() =>
+              <SavedHostContentPreview providerId={providerId} entry={entry} saveStatus={saveStatus} integration={integration} usageFieldId={fieldId} />
+            }</Keyed> : integration ? <Keyed value={ownerKey} by={(key: string) => key}>{() =>
+              <SavedPageBindings integration={integration} owner={{ providerId, modelId: entry.value.modelId, recordId: entry.value.id }} fieldId={fieldId} />
+            }</Keyed> : null}
           </div>
         )}</Show>
       </PaneBody>

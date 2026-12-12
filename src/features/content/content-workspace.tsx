@@ -3,26 +3,72 @@ import { computed, For, getScope, Show, signal, type ReadonlySignal } from "@tak
 import { ArrowRightIcon, PlusIcon, SearchIcon, WarningIcon } from "../../components/icons";
 import { keyedBy, read, toSignal, type MaybeSignal } from "../../components/reactive";
 import { Rebuild } from "../../components/rebuild";
-import { Button, Checkbox, Chip, DataTable, EmptyState, Input, SegmentedControl, type DataTableColumn } from "../../components/ui";
+import { Button, Checkbox, Chip, DataTable, EmptyState, Input, Select, SegmentedControl, type DataTableColumn } from "../../components/ui";
 import { formatIntent } from "../../app/route-intents";
-import type { ContentEntryRecord, ContentModelRecord, ContentValueSchema } from "../../content";
+import type { ContentEntryRecord, ContentFieldDefinition, ContentModelRecord, ContentValueSchema } from "../../content";
 import type { ContentAuthoringController, ContentAuthoringState } from "./controller";
 import { contentEntryLabel } from "./presentation";
 
 type LifecycleFilter = "all" | ContentEntryRecord["lifecycle"] | "incomplete";
 
+function displayValue(field: ContentFieldDefinition, entry: ContentEntryRecord): string {
+  const value = entry.values[field.id];
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "number") return String(value);
+  if (typeof value === "string") return field.kind === "choice" ? field.options.find(option => option.value === value)?.label ?? value : value;
+  if (Array.isArray(value)) return `${value.length} ${value.length === 1 ? "item" : "items"}`;
+  return "";
+}
+
 export function ContentEntriesWorkspace({ state, controller, run }: { state: ReadonlySignal<ContentAuthoringState>; controller: ContentAuthoringController; run(action: () => void | Promise<void>): void }) {
-  const query = signal(""), filter = signal<LifecycleFilter>("all");
+  const query = signal(""), filter = signal<LifecycleFilter>("all"), sort = signal("provider");
   let lastModel = state.value.model!;
   const model = computed(() => { const current = state.value.model; if (current) lastModel = current; return lastModel; });
   const fields = computed(() => model.value.document.fields);
-  const entries = computed(() => state.value.entries.filter((entry) => {
-    if (filter.value === "incomplete" && controller.completeness(entry).length === 0) return false;
-    if (filter.value !== "all" && filter.value !== "incomplete" && entry.lifecycle !== filter.value) return false;
-    return `${contentEntryLabel(entry, fields.value)} ${entry.id}`.toLowerCase().includes(query.value.trim().toLowerCase());
-  }));
-  const columns: DataTableColumn<ContentEntryRecord>[] = [{ key: "entry", header: "Entry", cell: (entry) => <button type="button" class="sg-content-entry-link" on:click={() => run(() => controller.openEntry(entry.id))}><strong>{contentEntryLabel(entry, fields.value)}</strong><small>{entry.id}</small></button> }, { key: "status", header: "Lifecycle", cell: (entry) => <Chip tone={entry.lifecycle === "published" ? "accent" : "plain"}>{entry.lifecycle}</Chip> }, { key: "complete", header: "Completeness", cell: (entry) => controller.completeness(entry).length ? <span class="sg-content-field-error"><WarningIcon size="xs" />Needs attention</span> : "Complete" }];
-  return <div class="sg-content-collection"><div class="sg-content-collection__summary"><div><strong>{computed(() => state.value.entryCounts[model.value.id] ?? 0)}</strong><span>entries</span></div><div><strong>{computed(() => state.value.entries.filter((entry) => entry.lifecycle === "published").length)}</strong><span>published on this page</span></div><Button variant="primary" disabled={computed(() => model.value.document.kind === "single" && state.value.entries.length > 0)} on:click={() => run(() => controller.createEntry())}><PlusIcon size="sm" />New Entry</Button></div><div class="sg-content-collection__toolbar"><SegmentedControl<LifecycleFilter> label="Entry lifecycle" value={filter} onChange={(next) => { filter.value = next; }} options={[{ value: "all", label: "All" }, { value: "published", label: "Published" }, { value: "draft", label: "Draft" }, { value: "incomplete", label: "Needs attention" }]} /><Input icon={SearchIcon} aria-label="Search Entries" placeholder="Search Entries…" modelValue={query} /></div><Show when={computed(() => entries.value.length > 0)} fallback={() => <EmptyState inline title="No Entries match" description="Try another search or lifecycle filter." action={<Button on:click={() => { query.value = ""; filter.value = "all"; }}>Clear filters</Button>} />}>{() => <><Rebuild value={computed(() => model.value.document.name)}>{(name) => <DataTable caption={`Entries in ${name}`} columns={columns} rows={entries} rowKey={(entry) => entry.id} />}</Rebuild><Show when={computed(() => Boolean(state.value.nextCursor))}>{() => <Button on:click={() => run(() => controller.loadMoreEntries())}>Load more Entries</Button>}</Show></>}</Show></div>;
+  const visibleFields = computed(() => fields.value.filter(field => ["number", "choice", "boolean", "date", "list", "reference-list"].includes(field.kind)).slice(0, 2));
+  const label = (entry: ContentEntryRecord) => contentEntryLabel(entry, fields.value);
+  const entries = computed(() => {
+    const term = query.value.trim().toLowerCase();
+    const rows = state.value.entries.filter(entry => {
+      if (filter.value === "incomplete" && controller.completeness(entry).length === 0) return false;
+      if (filter.value !== "all" && filter.value !== "incomplete" && entry.lifecycle !== filter.value) return false;
+      return !term || entry.id.toLowerCase().includes(term) || fields.value.some(field => displayValue(field, entry).toLowerCase().includes(term));
+    });
+    if (sort.value === "provider") return rows;
+    const direction = sort.value === "asc" ? 1 : -1;
+    return rows.sort((left, right) => direction * label(left).localeCompare(label(right), undefined, { numeric: true }));
+  });
+  const columns = (): DataTableColumn<ContentEntryRecord>[] => [
+    { key: "entry", header: "Entry", cell: entry => <button type="button" class="sg-content-entry-link" on:click={() => run(() => controller.openEntry(entry.id))}><strong>{label(entry)}</strong><small>{entry.id}</small></button> },
+    ...visibleFields.value.map((field): DataTableColumn<ContentEntryRecord> => ({
+      key: "field:" + field.id, header: field.label, variant: field.kind === "number" ? "num" : "muted",
+      cell: entry => displayValue(field, entry) || "—",
+    })),
+    { key: "status", header: "Lifecycle", cell: entry => <Chip tone={entry.lifecycle === "published" ? "accent" : "plain"}>{entry.lifecycle}</Chip> },
+    { key: "complete", header: "Completeness", cell: entry => controller.completeness(entry).length ? <span class="sg-content-field-error"><WarningIcon size="xs" />Needs attention</span> : "Complete" },
+  ];
+  const hasMore = computed(() => Boolean(state.value.nextCursor));
+  return <div class="sg-content-collection">
+    <div class="sg-content-collection__summary">
+      <div><strong>{computed(() => state.value.entryCounts[model.value.id] ?? "—")}</strong><span>entries</span></div>
+      <div><strong>{computed(() => state.value.entries.filter(entry => entry.lifecycle === "published").length)}</strong><span>published among loaded entries</span></div>
+      <Button variant="primary" disabled={computed(() => state.value.entryCreationPending || state.value.modelSelectionPending || (model.value.document.kind === "single" && state.value.entries.length > 0))} on:click={() => run(() => controller.createEntry())}><PlusIcon size="sm" />New Entry</Button>
+    </div>
+    <div class="sg-content-collection__toolbar">
+      <SegmentedControl<LifecycleFilter> label="Entry lifecycle" value={filter} onChange={(next) => { filter.value = next; }} options={[{ value: "all", label: "All" }, { value: "published", label: "Published" }, { value: "draft", label: "Draft" }, { value: "incomplete", label: "Needs attention" }]} />
+      <Select aria-label="Sort loaded entries" modelValue={sort}>
+        <option value="provider">Newest first</option><option value="asc">Name A–Z</option><option value="desc">Name Z–A</option>
+      </Select>
+      <Input icon={SearchIcon} aria-label="Search Entries" placeholder="Find an entry or field value…" modelValue={query} />
+    </div>
+    <p class="sg-content-note" aria-live="polite">{computed(() => `${entries.value.length} shown · ${state.value.entries.length} loaded${hasMore.value ? " · Search and sort apply to loaded entries only." : ""}`)}</p>
+    <Show when={computed(() => entries.value.length > 0)} fallback={() => <EmptyState inline title="No Entries match" description="Try another search or lifecycle filter." action={<Button on:click={() => { query.value = ""; filter.value = "all"; }}>Clear filters</Button>} />}>
+      {() => <Rebuild value={computed(() => JSON.stringify([model.value.id, model.value.document.name, visibleFields.value]))}>{() =>
+        <DataTable caption={`Entries in ${model.value.document.name}`} columns={columns()} rows={entries} rowKey={entry => entry.id} />}
+      </Rebuild>}
+    </Show>
+    <Show when={hasMore}>{() => <Button on:click={() => run(() => controller.loadMoreEntries())}>Load more Entries</Button>}</Show>
+  </div>;
 }
 
 function humanValue(schema: ContentValueSchema, value: JsonValue | undefined): JsonValue | undefined {

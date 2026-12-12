@@ -306,3 +306,20 @@ describe("Asset workspace", () => {
     await waitFor(() => expect(choose).toHaveBeenCalledWith({ kind: "image", asset: { providerId: provider.descriptor.id, assetId: record.id }, alt: "", decorative: false, caption: "" }));
   });
 });
+
+it("resizes previews and keeps version-specific dimensions through filtering", async () => {
+  const { provider, filesystem } = await providerFixture();
+  await filesystem.upload({ fileName: "lamp.png", declaredMimeType: "image/png", bytes: PNG });
+  const view = render(<AssetApp provider={provider} contentServices={completeServices()} intent={{ status: "none" }} />);
+  const tile = await screen.findByRole("button", { name: "Inspect lamp.png" });
+  await fire.change(screen.getByRole("combobox", { name: "Thumbnail size" }), { target: { value: "large" } });
+  expect(tile.closest(".sg-assets-grid")).toHaveAttribute("data-size", "large");
+  const image = tile.querySelector("img")!;
+  Object.defineProperties(image, { complete: { value: true }, naturalWidth: { value: 320 }, naturalHeight: { value: 240 } });
+  fireEvent.load(image);
+  await waitFor(() => expect(tile).toHaveTextContent("320×240"));
+  await fire.input(screen.getByRole("searchbox", { name: "Search assets" }), { target: { value: "missing" } });
+  await fire.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(screen.getByRole("button", { name: "Inspect lamp.png" })).toHaveTextContent("320×240");
+  expect(view.diagnostics).toEqual([]);
+});

@@ -14,7 +14,7 @@ import type { AssetContentServices, AssetContentLocation, AssetUsageLocation, As
 import { createAssetLibraryController, type AssetLibraryController, type AssetLibraryControllerOptions, type AssetLibraryState } from "./controller";
 import { AssetThumb } from "./assets-thumb";
 import { createAssetDimensions, type AssetDimensionStore } from "./assets-dimensions";
-import { formatBytes, assetTypeLabel } from "./assets-format";
+import { assetCaption, formatBytes, assetTypeLabel } from "./assets-format";
 import { AssetUploadPanel, createAssetUpload } from "./assets-upload";
 import { AssetUsePicker } from "./assets-use-picker";
 import { ImageEditorDialog } from "./image-editor-dialog";
@@ -71,6 +71,7 @@ function ConnectedAsset({ services, provider, controller: supplied, controllerOp
     selected.value = selectedNow;
   };
   const activeId = signal<string | null>(null);
+  const thumbnailSize = signal("regular");
   const search = signal(""); const type = signal("all"); const sort = signal("name");
   const view = signal<"grid" | "list">((() => { try { return localStorage.getItem("zudo-composer.assets.view") === "list" ? "list" : "grid"; } catch { return "grid"; } })());
   const action = signal<Action | null>(null);
@@ -119,6 +120,11 @@ function ConnectedAsset({ services, provider, controller: supplied, controllerOp
     const kind = type.value, order = sort.value;
     return scopedRecords.value.filter((record) => kind === "all" || assetKindForMime(record.mimeType)?.kind === kind)
       .sort((a, b) => (order === "updated" ? b.updatedAt.localeCompare(a.updatedAt) : order === "size" ? b.byteLength - a.byteLength : a.fileName.localeCompare(b.fileName)) || a.id.localeCompare(b.id));
+  });
+  const toggleVisible = (checked: boolean) => setSelected((prior) => {
+    const next = new Set(prior);
+    for (const { id } of rows.value) { if (checked) next.add(id); else next.delete(id); }
+    return next;
   });
   const chosen = computed(() => state.value.records.filter(({ id }) => selected.value.has(id)));
   const active = computed(() => state.value.records.find(({ id }) => id === activeId.value) ?? null);
@@ -234,13 +240,21 @@ function ConnectedAsset({ services, provider, controller: supplied, controllerOp
         <small class="sg-assets-folder-note">Assets are global. Metadata changes retain stable asset IDs and all byte versions.</small>
       </aside>
       <section class="sg-assets-content" aria-label="Assets library">
-        <header class="sg-assets-content-header"><strong>{scopeName}</strong><SegmentedControl label="Assets view" value={view} options={[{ value: "grid", label: "Grid" }, { value: "list", label: "List" }]} onChange={(value) => { view.value = value; try { localStorage.setItem("zudo-composer.assets.view", value); } catch { /* Optional preference. */ } }} /></header>
+        <header class="sg-assets-content-header"><strong>{scopeName}</strong>
+          <Show when={computed(() => view.value === "grid")}>{() =>
+            <Select size="sm" aria-label="Thumbnail size" modelValue={thumbnailSize}>
+              <option value="compact">Small thumbnails</option>
+              <option value="regular">Medium thumbnails</option>
+              <option value="large">Large thumbnails</option>
+            </Select>}
+          </Show>
+          <SegmentedControl label="Assets view" value={view} options={[{ value: "grid", label: "Grid" }, { value: "list", label: "List" }]} onChange={(value) => { view.value = value; try { localStorage.setItem("zudo-composer.assets.view", value); } catch { /* Optional preference. */ } }} /></header>
         <div class="sg-assets-tools">
           <Input type="search" aria-label="Search assets" placeholder="Search files, folders or notes…" modelValue={search} />
           <For each={typeOptions} by={(options) => JSON.stringify(options)}>{(options) => { const model = signal(type.value); return <Select aria-label="Asset type" modelValue={model} on:change={(event) => { type.value = event.currentTarget.value; }}>{options.value.map((option) => <option value={option.value}>{option.label}</option>)}</Select>; }}</For>
           <Select aria-label="Sort assets" modelValue={sort}><option value="name">Name A–Z</option><option value="updated">Recently updated</option><option value="size">Largest first</option></Select>
         </div>
-        <div class="sg-assets-selection"><Checkbox aria-label="Select all visible assets" checked={computed(() => rows.value.length > 0 && rows.value.every(({ id }) => selected.value.has(id)))} onCheckedChange={(checked) => setSelected((prior) => { const next = new Set(prior); for (const { id } of rows.value) { if (checked) next.add(id); else next.delete(id); } return next; })} /><span>{computed(() => `${chosen.value.length} selected`)}</span><Button size="sm" disabled={computed(() => !chosen.value.length)} on:click={() => setSelected(new Set())}>Clear</Button>
+        <div class="sg-assets-selection"><Checkbox aria-label="Select all visible assets" checked={computed(() => rows.value.length > 0 && rows.value.every(({ id }) => selected.value.has(id)))} onCheckedChange={toggleVisible} /><span>{computed(() => `${chosen.value.length} selected`)}</span><Button size="sm" disabled={computed(() => !chosen.value.length)} on:click={() => setSelected(new Set())}>Clear</Button>
           <Show when={inTrash} fallback={() => <><Button size="sm" disabled={computed(() => !chosen.value.length || !writable.value || busy.value)} on:click={() => open({ kind: "move", records: chosen.value })}>Move to…</Button><Button size="sm" disabled={computed(() => !chosen.value.length || !can("trash") || busy.value)} on:click={() => open({ kind: "trash", records: chosen.value })}>Trash…</Button></>}>
             {() => <Button size="sm" disabled={computed(() => !chosen.value.length || !can("restore") || busy.value)} on:click={() => run(() => controller.restore(chosen.value))}>Restore selected</Button>}
           </Show>
@@ -249,10 +263,14 @@ function ConnectedAsset({ services, provider, controller: supplied, controllerOp
         <div class="sg-assets-assets">
           <Show when={computed(() => state.value.phase === "loading")} fallback={() => (
             <Show when={computed(() => rows.value.length === 0)} fallback={() => (
-              <Show when={computed(() => view.value === "grid")} fallback={() => <DataTable<AssetSummary> caption="Assets" rows={rows} rowKey={(record) => record.id} columns={[{ key: "name", header: "Name", cell: (record) => <Button variant="ghost" on:click={() => { activeId.value = record.id; }}>{record.fileName}</Button> }, { key: "type", header: "Type", cell: (record) => assetTypeLabel(record.mimeType) }, { key: "size", header: "Size", cell: (record) => formatBytes(record.byteLength) }, { key: "actions", header: "Actions", cell: recordMenu }]} selection={{ selectedIds: selected, onToggleRow: toggle, onToggleAll: (checked) => setSelected(checked ? new Set(rows.value.map(({ id }) => id)) : new Set()), rowLabel: (record) => record.fileName }} />}>
-                {() => <div class="sg-assets-grid"><For each={rows} by={(record) => record.id}>{(item) => <AssetView record={item}>{(record) => <AssetTile record={record} folders={folders} selected={computed(() => selected.value.has(record.id))} dimensions={dimensions} menu={recordMenu(record)} onToggle={(checked) => toggle(record.id, checked)} onInspect={() => { batch(() => { activeId.value = record.id; setSelected(new Set([record.id])); }); }} />}</AssetView>}</For></div>}
+              <Show when={computed(() => view.value === "grid")} fallback={() => <DataTable<AssetSummary> caption="Assets" rows={rows} rowKey={(record) => record.id} columns={[{ key: "name", header: "Name", cell: (record) => <Button variant="ghost" on:click={() => { activeId.value = record.id; }}>{record.fileName}</Button> }, { key: "type", header: "Type", cell: (record) => assetTypeLabel(record.mimeType) }, { key: "size", header: "Size", cell: (record) => formatBytes(record.byteLength) }, { key: "actions", header: "Actions", cell: recordMenu }]} selection={{ selectedIds: selected, onToggleRow: toggle, onToggleAll: toggleVisible, rowLabel: (record) => record.fileName }} />}>
+                {() => <div class="sg-assets-grid" data-size={thumbnailSize}><For each={rows} by={(record) => record.id}>{(item) => <AssetView record={item}>{(record) => <AssetTile record={record} folders={folders} selected={computed(() => selected.value.has(record.id))} dimensions={dimensions} menu={recordMenu(record)} onToggle={(checked) => toggle(record.id, checked)} onInspect={() => { batch(() => { activeId.value = record.id; setSelected(new Set([record.id])); }); }} />}</AssetView>}</For></div>}
               </Show>
-            )}>{() => <p class="sg-assets-empty">{emptyText}</p>}</Show>
+            )}>{() => <div class="sg-assets-empty"><p>{emptyText}</p>
+              <Show when={computed(() => Boolean(search.value) || type.value !== "all")}>{() =>
+                <Button size="sm" on:click={() => batch(() => { search.value = ""; type.value = "all"; })}>Clear filters</Button>}
+              </Show>
+            </div>}</Show>
           )}>{() => <p role="status">Loading assets…</p>}</Show>
         </div><footer class="sg-assets-library-footer">{computed(() => `${rows.value.length} visible · ${state.value.records.length} in library `)}<Button size="sm" disabled={busy} on:click={() => run(() => controller.reload())}>Refresh</Button></footer>
       </section>
@@ -280,7 +298,7 @@ function ConnectedAsset({ services, provider, controller: supplied, controllerOp
 }
 
 function AssetTile({ record, folders, selected, dimensions, menu, onToggle, onInspect }: { record: AssetSummary; folders: ReadonlySignal<readonly AssetFolder[]>; selected: ReadonlySignal<boolean>; dimensions: AssetDimensionStore; menu: Child; onToggle(checked: boolean): void; onInspect(): void }): Child {
-  return <article class={computed(() => `sg-assets-tile${selected.value ? " sg-assets-tile--selected" : ""}`)}><div class="sg-assets-tile-tools"><Checkbox aria-label={`Select ${record.fileName}`} checked={selected} onCheckedChange={onToggle} />{menu}</div><button class="sg-assets-tile-open" aria-label={`Inspect ${record.fileName}`} on:click={onInspect}><span class="sg-assets-tile-art"><AssetThumb record={record} dimensions={dimensions} /></span><strong>{record.fileName}</strong><small>{assetTypeLabel(record.mimeType)} · {formatBytes(record.byteLength)}</small><small>{computed(() => assetFolderPath(folders.value, record.folderId).join(" / ") || "Unfiled")}</small></button></article>;
+  return <article class={computed(() => `sg-assets-tile${selected.value ? " sg-assets-tile--selected" : ""}`)}><div class="sg-assets-tile-tools"><Checkbox aria-label={`Select ${record.fileName}`} checked={selected} onCheckedChange={onToggle} />{menu}</div><button class="sg-assets-tile-open" aria-label={`Inspect ${record.fileName}`} on:click={onInspect}><span class="sg-assets-tile-art"><AssetThumb record={record} dimensions={dimensions} /></span><strong title={record.fileName}>{record.fileName}</strong><small>{assetTypeLabel(record.mimeType)} · {computed(() => assetCaption(record, dimensions.get(record.versionId)))}</small><small>{computed(() => assetFolderPath(folders.value, record.folderId).join(" / ") || "Unfiled")}</small></button></article>;
 }
 
 interface AssetInspectorProps {
@@ -338,13 +356,13 @@ function AssetInspector({ previewUrl, record: recordSignal, state, controller, d
   const isGif = initial.mimeType === "image/gif";
   const stale = computed(() => { void generation.value; return draftBase.value.revision !== record.value.revision && controller.hasDraft(recordId); });
   const hasDraft = computed(() => { void generation.value; return controller.hasDraft(recordId); });
-  const usageText = (location: AssetUsageLocation) => location.use.kind === "image" ? location.use.alt || "Decorative image" : (location.use.kind === "link" || location.use.kind === "download") ? location.use.label : location.use.title;
+  const usageText = (location: AssetUsageLocation) => location.use.kind === "image" ? location.use.decorative ? "Decorative image" : location.use.alt ? "Alt text: " + location.use.alt : "No alt text" : (location.use.kind === "link" || location.use.kind === "download") ? location.use.label : location.use.title;
   return <aside class="sg-assets-inspector" aria-label="Asset details">
     <header><strong>Asset details</strong><Button size="sm" on:click={onClose}>Close</Button></header>
     <button class="sg-assets-inspector-preview" on:click={() => onPreview(record.value)} aria-label={computed(() => "Preview " + record.value.fileName)}><AssetView record={record}>{(value) => <AssetThumb detail record={value} dimensions={dimensions} />}</AssetView></button>
     <div class="sg-assets-inspector-body">
       <h2>{computed(() => record.value.fileName)}</h2>
-      <p>{computed(() => `${assetTypeLabel(record.value.mimeType)} · ${formatBytes(record.value.byteLength)} · Revision ${record.value.revision}`)}</p>
+      <p>{computed(() => `${assetTypeLabel(record.value.mimeType)} · ${assetCaption(record.value, dimensions.get(record.value.versionId))} · Revision ${record.value.revision}`)}</p>
       <div class="sg-assets-actions"><Button variant="primary" disabled={computed(() => !controller.contentServices || state.value.phase !== "ready" || state.value.uncertain || busy.value || !isActive.value)} on:click={() => onUse(record.value)}>Use in content</Button><Button on:click={() => onPreview(record.value)}>Preview</Button></div>
       <p class="sg-assets-kicker">Location & identity</p>
       <code>{recordId}</code>
@@ -357,11 +375,13 @@ function AssetInspector({ previewUrl, record: recordSignal, state, controller, d
       <Button size="sm" disabled={computed(() => busy.value || state.value.uncertain || !hasDraft.value)} on:click={() => { controller.discardDraft(recordId); const current = record.value; batch(() => { name.value = current.fileName; note.value = current.note; setDraftBase(current); }); }}>Discard unsaved details</Button>
       <section>
         <p class="sg-assets-kicker">Used by</p>
-        <Rebuild value={scan}>{(current) => !current ? <p role="status">Checking structured Content uses…</p> : <><p>{current.message}</p>{current.locations.map((location) => <div class="sg-assets-usage">{usageHref ? <a href={usageHref(location)}>{location.entryTitle}</a> : <strong>{location.entryTitle}</strong>}<small>{location.modelName} · {location.fieldLabel} · {location.valuePath.join(" / ")}</small><small>{usageText(location)}</small></div>)}{current.additionalLocations?.map(({ location, href }) => <div class="sg-assets-usage">{href ? <a href={href}>{location.domain} / {location.sourceRecordId ?? location.recordId}</a> : <strong>{location.recordId}</strong>}<small>{location.fieldId ?? location.nodeId} · {location.property} · {location.pathname}</small></div>)}</>}</Rebuild>
+        {isImage ? <p>Each use owns its alternative text. Open a source below to edit that use.</p> : null}
+        <Rebuild value={scan}>{(current) => !current ? <p role="status">Checking structured Content uses…</p> : <><p>{current.message}</p>{current.locations.map((location) => <div class="sg-assets-usage">{usageHref ? <a href={usageHref(location)}>{location.entryTitle}</a> : <strong>{location.entryTitle}</strong>}<small>{[location.modelName, location.fieldLabel, ...location.valuePath].join(" / ")}</small><small>{usageText(location)}</small></div>)}{current.additionalLocations?.map(({ location, href }) => <div class="sg-assets-usage">{href ? <a href={href}>{location.domain} / {location.sourceRecordId ?? location.recordId}</a> : <strong>{location.recordId}</strong>}<small>{location.fieldId ?? location.nodeId} · {location.property} · {location.pathname}</small></div>)}</>}</Rebuild>
       </section>
       <section>
         <p class="sg-assets-kicker">Immutable versions</p>
-        <Rebuild value={full}>{(current) => current?.document.versions.map((version) => <p><a href={previewUrl?.(version.url) ?? version.url} target="_blank" rel="noreferrer">{version.id.slice(0, 12)}</a> · {version.id === current.document.currentVersionId ? "Latest" : "Historical pin"} · {formatBytes(version.byteLength)}</p>) ?? null}</Rebuild>
+        <p>Replacing a file creates a new version. Existing pins keep their original bytes.</p>
+        <Rebuild value={full}>{(current) => current?.document.versions.map((version) => <p><a title={version.id} href={previewUrl?.(version.url) ?? version.url} target="_blank" rel="noreferrer">{version.id.slice(0, 12)}</a> · {version.id === current.document.currentVersionId ? "Latest" : "Historical pin available"} · {formatBytes(version.byteLength)}</p>) ?? null}</Rebuild>
       </section>
       <div class="sg-assets-actions">
         <Show when={isActive} fallback={() => <Button disabled={computed(() => !can("restore") || busy.value)} on:click={() => run(() => controller.restore([record.value]))}>Restore asset</Button>}>{() => <>
