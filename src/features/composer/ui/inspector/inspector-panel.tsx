@@ -616,6 +616,13 @@ function NodeProperties({
   const props = computed(() => node.value?.props ?? {});
   const present = memo(() => fields.value.filter((field) => Object.hasOwn(props.value, field.prop) || field.required === true));
   const absentOptional = memo(() => fields.value.filter((field) => !Object.hasOwn(props.value, field.prop) && field.required !== true));
+  const ownership = computed(() => {
+    const doc = document.value;
+    if (doc.publication?.kind === "global-template") return "Global template · Changes affect linked pages.";
+    if (doc.publication?.kind === "pattern") return "Pattern source · Existing copies stay independent.";
+    if (doc.binding) return "Local properties · The linked template owns the surrounding structure.";
+    return "Composition properties · Mappings can supply different values on the page.";
+  });
   const nodeFacts = memo(() => {
     const current = location.value;
     const doc = document.value;
@@ -682,6 +689,7 @@ function NodeProperties({
       <Show when={computed(() => present.value.length > 0)}>
         {() => (
           <PaneSection title="Properties" class="sg-composer-inspector-props">
+            <p class="sg-composer-inspector-note">{ownership}</p>
             <For each={present} by={(field) => `${nodeId}:${field.prop}`}>
               {(fieldSignal) => {
                 const field = fieldSignal.value;

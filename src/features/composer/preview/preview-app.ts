@@ -160,8 +160,10 @@ export default function ComposerPreviewApp({ provider }: ComposerPreviewAppProps
     if (!selectNative || nativeReview) return undefined;
     const nodes = [...document.querySelectorAll<HTMLElement>('[data-zc-owner="local"][data-zc-node-id]')];
     for (const node of nodes) { node.tabIndex = 0; node.setAttribute("role", "button"); node.setAttribute("aria-label", `Select native target ${node.dataset.zcNodeId}`); }
+    const selected = nodes.find(node => node.dataset.zcNodeId === state.value.session.selectedId);
+    selected?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     const select = (event: MouseEvent | KeyboardEvent) => {
-      if (event instanceof KeyboardEvent && !["Enter", " "].includes(event.key)) return;
+      if (event instanceof KeyboardEvent && (event.isComposing || event.keyCode === 229 || !["Enter", " "].includes(event.key))) return;
       const node = (event.target as Element | null)?.closest<HTMLElement>('[data-zc-owner="local"][data-zc-node-id]');
       if (!node) {
         if ((event.target as Element | null)?.closest("a, [data-zc-owner=source]")) {
@@ -382,7 +384,10 @@ export default function ComposerPreviewApp({ provider }: ComposerPreviewAppProps
     }),
   });
 
-  return h("div", { "data-composer-preview-root": "" }, banner, body);
+  return h("div", {
+    "data-composer-preview-root": "",
+    "data-zc-native-page": computed(() => state.value.nativePage ? "" : null),
+  }, banner, body);
 }
 
 ComposerPreviewApp.displayName = "ComposerPreviewApp";
