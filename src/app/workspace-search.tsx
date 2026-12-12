@@ -2,12 +2,13 @@ import { computed, For, getScope, Show, signal, type Ref } from "@takazudo/zfb/z
 import { Dialog } from "../components/overlay";
 import { Input } from "../components/ui";
 import { type MaybeSignal, read } from "../components/reactive";
-import { RAIL_ITEMS } from "./rail";
+import { PAGE_ITEM, RAIL_ITEMS } from "./rail";
 import { formatIntent } from "./route-intents";
 import type { NavigationModel } from "./navigation-preferences";
 import type { WorkspaceRecent, WorkspaceSummary } from "./workspace-summary";
 
 interface Props {
+  canvasAvailable: boolean;
   open: MaybeSignal<boolean>;
   summary: MaybeSignal<WorkspaceSummary | undefined>;
   models: MaybeSignal<readonly NavigationModel[]>;
@@ -15,7 +16,7 @@ interface Props {
   navigate: (href: string) => void;
 }
 
-export function WorkspaceSearch({ open, summary, models, close, navigate }: Props) {
+export function WorkspaceSearch({ canvasAvailable, open, summary, models, close, navigate }: Props) {
   const input: Ref<HTMLInputElement> = { current: null };
   const query = signal("");
   getScope().effect(() => { if (!read(open)) query.value = ""; });
@@ -34,7 +35,7 @@ export function WorkspaceSearch({ open, summary, models, close, navigate }: Prop
   const matches = computed(() => {
     const search = query.value.trim().toLocaleLowerCase();
     const destinations = [
-      ...RAIL_ITEMS.filter((item) => !item.newTab).map(({ label, href }) => ({ label, href, kind: "Workspace" })),
+      ...(canvasAvailable ? [PAGE_ITEM, ...RAIL_ITEMS] : RAIL_ITEMS).filter((item) => !item.newTab).map(({ label, href }) => ({ label, href, kind: "Workspace" })),
       ...read(models).flatMap(({ label, providerId, modelId, views }) => {
         const target = { route: "content", providerId, modelId } as const;
         return [

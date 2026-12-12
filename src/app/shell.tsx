@@ -275,7 +275,7 @@ export function Shell({ canvasAvailable = false, children, path, themeController
   };
 
   const rail = computed(() => railCounts(counts.value));
-  const railProps = { hostedDemo,
+  const railProps = { hostedDemo, canvasAvailable,
     path, counts: rail, models, modelError, pins,
     onPinsChange: (value: NavigationPin[]) => { pins.value = value; writePins(value); },
     onToggleCollapsed: toggleRail,
@@ -329,7 +329,7 @@ export function Shell({ canvasAvailable = false, children, path, themeController
           {children}
         </div>
       </div>
-      {workspace && <WorkspaceSearch open={searching} summary={summaryValue} models={models} close={() => { searching.value = false; }} navigate={(href) => railProps.onNavigate?.(href)} />}
+      {workspace && <WorkspaceSearch canvasAvailable={canvasAvailable} open={searching} summary={summaryValue} models={models} close={() => { searching.value = false; }} navigate={(href) => railProps.onNavigate?.(href)} />}
       <Show when={peekOpen}>{() => <div ref={temporaryRef} class="cms-navigation-peek" role="dialog" aria-label="Browse navigation"><div class="cms-navigation-toolbar"><Button elementRef={closeRef} on:click={() => close()}>Close navigation</Button><Button on:click={() => { railState.value = "expanded"; persistRailState("expanded"); close(false); requestAnimationFrame(() => toggleRef.current?.focus()); }}>Keep expanded</Button></div>{temporaryRail()}</div>}</Show>
       <Dialog open={computed(() => mobile.value && temporary.value)} label="Navigation" class="cms-navigation-drawer" initialFocusRef={closeRef} onClose={() => close()} header={<div class="cms-navigation-toolbar"><Button elementRef={closeRef} on:click={() => close()}>Close navigation</Button></div>}>{temporaryRail()}</Dialog>
     </div>

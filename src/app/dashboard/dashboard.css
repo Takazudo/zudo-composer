@@ -39,7 +39,7 @@
 }
 
 .cms-dash__greeting p { margin: 2px 0 0; color: var(--color-muted); }
-.cms-dash__quick { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.cms-dash__quick { max-width: 100%; min-width: 0; flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 
 /* --------------------------------------------------------------------------
  * Stat cards
@@ -261,6 +261,7 @@
 
 @media (max-width: 64rem) {
   .cms-dash { padding: var(--sp-3) var(--sp-3) var(--sp-b3); gap: var(--sp-b2); }
+  .cms-dash { grid-template-columns: minmax(0, 1fr); }
   .cms-dash__hero { flex-wrap: wrap; align-items: flex-start; }
   .cms-dash__greeting { flex-basis: 100%; }
   .cms-dash__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }

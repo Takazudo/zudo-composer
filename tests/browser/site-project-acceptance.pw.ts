@@ -147,6 +147,12 @@ test("review stages A while newer working B survives local activation and reload
   await contentTree.getByRole("treeitem", { name: /^A browser-edited studio/ }).click();
   await heading.fill("Newer working B"); await heading.blur();
   await page.getByRole("link", { name: "Review & release", exact: true }).click();
+  await page.getByRole("button", { name: "Inspect staged data", exact: true }).click();
+  const staged = page.getByRole("region", { name: "Verified staged data" });
+  await staged.locator("summary").filter({ hasText: /^Content ·/ }).first().click();
+  await staged.locator("summary").filter({ hasText: / \/ about-entry$/ }).click();
+  await expect(staged.getByText(/A browser-edited studio/)).toBeVisible();
+  await expect(staged).not.toContainText("Newer working B");
   await page.getByRole("button", { name: "Build staged candidate", exact: true }).click();
   await page.getByRole("button", { name: "Activate locally", exact: true }).click();
   await expect(page.getByText(/Activated locally\. Publication reconciliation/)).toBeVisible();

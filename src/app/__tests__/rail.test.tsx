@@ -49,6 +49,8 @@ describe("rail navigation model", () => {
 
   it("resolves the current item for every in-chrome route", () => {
     expect(currentRailItem("/")?.id).toBe("home");
+    expect(currentRailItem("/composer?native=1&sitemap=site&page=home")?.id).toBe("pages");
+    expect(currentRailItem("/composer?provider=files&composition=home")?.id).toBe("composer");
     expect(currentRailItem("")?.id).toBe("home");
     expect(currentRailItem("/composer")?.id).toBe("composer");
     expect(currentRailItem("/assets")?.id).toBe("assets");
