@@ -7,6 +7,9 @@ export async function expectOutlineConnectors(tree: Locator) {
     const problems: string[] = [];
     const touch = matchMedia("(pointer: coarse)").matches;
     const half = touch ? 22 : 14;
+    for (const category of root.querySelectorAll(".cms-tree-cat__row")) {
+      if (category.querySelector(".cms-tree-vline, .cms-tree-hline, .cms-tree-spine")) problems.push("trunk leaked into a category");
+    }
     for (const row of root.querySelectorAll(".cms-tree-group__header, .cms-tree-leaf-wrap, .cms-tree-add-wrap")) {
       const wrapper = row.matches(".cms-tree-group__header") ? row.parentElement! : row;
       const label = row.textContent?.trim().slice(0, 36);
@@ -30,13 +33,21 @@ export async function expectOutlineConnectors(tree: Locator) {
       for (let parent = row.parentElement; parent && parent !== root; parent = parent.parentElement) {
         if (parent.matches(".cms-tree-children")) depth++;
       }
+      const item = row.querySelector(':scope > [role="treeitem"]');
+      if (item) check(Number(item.getAttribute("aria-level")) === depth + 1, "announced depth");
+      const previous = wrapper.previousElementSibling;
+      if (previous?.matches(".cms-tree-insert")) {
+        const hit = previous.querySelector(".cms-tree-insert__hit")!.getBoundingClientRect();
+        check(previous.getBoundingClientRect().height === (touch ? 44 : 0), "insertion height");
+        check(hit.left >= branch.right || depth === 0, "insertion covers connector");
+      }
       check(vertical.left === bounds.left + depth * 16 + 7 && vertical.width === 1, "indent");
       check(branch.left === vertical.left && branch.width === 10 && branch.height === 1, "branch");
       check(branch.top === bounds.top + half, "midpoint");
-      const gap = wrapper.previousElementSibling;
-      const reserved = gap?.matches(".cms-tree-insert") ? gap.getBoundingClientRect().height : 0;
+      const reserved = previous?.matches(".cms-tree-insert") ? previous.getBoundingClientRect().height : 0;
       check(vertical.top === bounds.top - reserved, "trunk through insertion gap");
       const last = wrapper.nextElementSibling === null;
+      if (row.matches(".cms-tree-add-wrap")) check(last, "Add must terminate its own branch");
       check(vertical.bottom === (last ? branch.top : bounds.bottom), "terminal elbow");
       if (wrapper !== row) {
         if (last) check(!wrapper.querySelector(":scope > .cms-tree-spine"), "trailing spine");

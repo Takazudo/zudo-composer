@@ -274,8 +274,10 @@ test("no outline row moves when a gap is hovered or its inline editor is open", 
     const root = tree.getByRole("treeitem").first();
     await root.press("ArrowLeft");
     await expect(tree.locator(".cms-tree-vline")).toHaveCount(0);
-    await root.press("ArrowRight");
     await expect(root).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(root).toBeFocused();
+    await checkBranchFocus(page, tree, root);
     for (const name of ["Show slug", "Show count"]) {
       await tree.getByRole("switch", { name }).press("Space");
     }
@@ -289,4 +291,105 @@ test("no outline row moves when a gap is hovered or its inline editor is open", 
     await rename.press("Escape");
     await expect(row).toBeFocused();
   });
+});
+
+/** Use keyboard.press after initial focus. Locator.press would silently restore lost focus. */
+async function checkBranchFocus(page: Page, tree: Locator, parent: Locator) {
+  await expect(parent).toHaveAttribute("aria-expanded", "true");
+  const branch = tree.getByRole("group", { name: await parent.locator(".cms-tree-title").innerText(), exact: true });
+  const child = branch.locator('[role="treeitem"][aria-level="2"]').first();
+  await expect(child).toBeVisible();
+  const title = await child.locator(".cms-tree-title").innerText();
+  const selected = tree.locator('[role="treeitem"][aria-selected="true"] .cms-tree-title');
+  const before = await selected.allTextContents();
+  await parent.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(parent).toHaveAttribute("aria-expanded", "false");
+  await expect(parent).toBeFocused();
+  await expect(parent).toHaveAttribute("tabindex", "0");
+  await expect(child).toHaveCount(0);
+  await expect(branch.locator(".cms-tree-vline")).toHaveCount(0);
+  await page.keyboard.press("ArrowRight");
+  await expect(parent).toHaveAttribute("aria-expanded", "true");
+  await expect(parent).toBeFocused();
+  await expect(child.locator(".cms-tree-title")).toHaveText(title);
+  await page.keyboard.press("ArrowRight");
+  await expect(child).toBeFocused();
+  await expect(tree.locator('[role="treeitem"][tabindex="0"]')).toHaveCount(1);
+  await expect(child).toHaveAttribute("tabindex", "0");
+  expect(await selected.allTextContents()).toEqual(before);
+  await expectOutlineConnectors(tree);
+  await expect(child).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(tree.getByRole("treeitem").first()).toBeFocused();
+}
+
+async function openNavigator(page: Page, name: string) {
+  const tree = page.getByRole("tree", { name, exact: true });
+  if (page.viewportSize()!.width < 1024) {
+    await page.getByRole("radiogroup", { name: "Pane", exact: true }).getByRole("radio").first().click({ timeout: 30_000 });
+  }
+  await expect(tree).toBeVisible({ timeout: 30_000 });
+  return tree;
+}
+
+test("Content rebuilds just the active model and preserves collection and Single elbows", async ({ page }) => {
+  test.setTimeout(120_000);
+  await ensureDevWorkspace(page);
+  await page.goto("/content");
+  const tree = await openNavigator(page, "Content");
+  const journal = tree.getByRole("treeitem", { name: /^Journal articles/ });
+  await journal.click();
+  await expect(tree.getByRole("button", { name: "Add entry" })).toBeVisible();
+  await expect(tree.locator(".cms-tree-insert")).toHaveCount(0);
+  await checkBranchFocus(page, tree, journal);
+  const about = tree.getByRole("treeitem", { name: /^About content/ });
+  await about.click();
+  await expect(about).toHaveAttribute("aria-expanded", "true");
+  await expect(tree.getByRole("group")).toHaveCount(1);
+  await expect(tree.locator(".cms-tree-add-wrap, .cms-tree-insert")).toHaveCount(0);
+  await checkBranchFocus(page, tree, about);
+});
+
+test("Composer restores nested structure and keyboard focus without changing selection", async ({ page }) => {
+  test.setTimeout(120_000);
+  await ensureDevWorkspace(page);
+  await page.goto("/composer?provider=files&composition=home-page");
+  const tree = await openNavigator(page, "Structure");
+  await expect(tree.getByRole("treeitem", { name: /^Hero(?:\s|$)/ })).toBeVisible();
+  await checkBranchFocus(page, tree, tree.getByRole("treeitem").first());
+});
+
+test("Asset folder branches survive keyboard collapse and a committed rename", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  await ensureDevWorkspace(page);
+  await page.goto("/assets");
+  const tree = page.getByRole("tree", { name: "Folder outline" });
+  const suffix = info.project.name + "-" + Date.now();
+  const create = async (name: string) => {
+    await page.getByRole("button", { name: "New folder", exact: true }).click({ timeout: 30_000 });
+    const dialog = page.getByRole("dialog", { name: "New folder" });
+    await dialog.getByLabel("Folder name").fill(name);
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    const item = tree.getByRole("treeitem").filter({ hasText: name });
+    await expect(item).toBeVisible();
+    return item;
+  };
+  const parent = await create("Parent " + suffix);
+  await parent.click();
+  await expect(parent).toHaveAttribute("aria-selected", "true");
+  const child = await create("Child " + suffix);
+  await expect(child).toHaveAttribute("aria-level", "2");
+  await checkBranchFocus(page, tree, parent);
+  await child.press("F2");
+  const input = tree.locator(".cms-tree-rename input");
+  await expect(input).toBeFocused();
+  const name = "更新 " + suffix;
+  await input.fill(name);
+  await page.keyboard.press("Enter");
+  const renamed = tree.getByRole("treeitem").filter({ hasText: name });
+  await expect(renamed).toBeFocused();
+  await expectOutlineConnectors(tree);
+  await expect(renamed).toBeFocused();
 });
