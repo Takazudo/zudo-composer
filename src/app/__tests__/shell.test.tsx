@@ -380,3 +380,30 @@ it("retries a failed model catalog after same-epoch authoring resume, preserving
   await settle();
   expect(listModels).toHaveBeenCalledTimes(2);
 });
+
+it("keeps a search typed during opening and navigates only after IME composition ends", async () => {
+  const ready = signal(false);
+  const workspace = workspaceServices({
+    initialization: { initialize: async () => ({ status: "ready" }) },
+    contentProvider: { descriptor: { id: "content-filesystem" }, store: {
+      readAll: async () => ({ models: [{ id: "articles", document: { name: "記事", kind: "collection" } }] }),
+    } },
+    subscribeChanges: () => () => undefined,
+  } as unknown as ProductionProviderIntegration);
+  const navigate = vi.spyOn(workspace, "navigate");
+  render(<ShellHarness workspace={workspace} workspaceReady={ready} summary={fakeSummary(readyCounts())} />);
+  fireEvent.keyDown(document, { key: "k", ctrlKey: true, isComposing: true });
+  await settle();
+  expect(screen.queryByRole("dialog", { name: "Go to" })).toBeNull();
+  fireEvent.keyDown(document, { key: "k", ctrlKey: true });
+  const search = await screen.findByRole("searchbox", { name: "Search destinations" });
+  fireEvent.input(search, { target: { value: "記事" } });
+  ready.value = true;
+  await screen.findByRole("button", { name: /記事.*content-filesystem/ });
+  expect(search).toHaveValue("記事");
+  fireEvent.keyDown(search, { key: "Enter", isComposing: true });
+  expect(navigate).not.toHaveBeenCalled();
+  fireEvent.keyDown(search, { key: "Enter" });
+  await settle();
+  expect(navigate.mock.calls[0]?.[0]).toBe("/content?provider=content-filesystem&model=articles");
+});
