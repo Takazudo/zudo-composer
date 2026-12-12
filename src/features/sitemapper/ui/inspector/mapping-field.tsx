@@ -92,13 +92,15 @@ function MappingCard({ detail: currentDetail, info, slugLabel, onChange }: { det
 }
 
 export interface MappingFieldProps {
+  slugId?: string;
+  titleId?: string;
   value?: MaybeSignal<MappingSource | undefined>;
   routeInfo?: MaybeSignal<SitemapNodeRouteInfo | undefined>;
   catalog: MappingAssignmentCatalog;
   onChange: (source: SitemapPageSource) => void;
 }
 
-export function MappingField({ value: valueInput, routeInfo: routeInfoInput, catalog, onChange }: MappingFieldProps): Child {
+export function MappingField({ slugId, titleId, value: valueInput, routeInfo: routeInfoInput, catalog, onChange }: MappingFieldProps): Child {
   const value = toSignal(valueInput);
   const routeInfo = toSignal(routeInfoInput);
   const pickerOpen = signal(false);
@@ -182,7 +184,7 @@ export function MappingField({ value: valueInput, routeInfo: routeInfoInput, cat
               <Rebuild value={card}>{(view) => view && <MappingCard detail={view[0]} info={view[1]} slugLabel={view[2]} onChange={openPicker} />}</Rebuild>
               <Show when={computed(() => detail.value?.kind === "collection")}>{() => (
                 <>
-                  <Field label="Slug field">{(field) => {
+                  <Field controlId={slugId} label="Slug field">{(field) => {
                     const carry = focusCarry(field.controlId);
                     return (
                       <Keyed value={slugChoices} by={choicesKey}>{(current) => {
@@ -215,7 +217,7 @@ export function MappingField({ value: valueInput, routeInfo: routeInfoInput, cat
                       }}</Keyed>
                     );
                   }}</Field>
-                  <Field label="Entry title field">{(field) => {
+                  <Field controlId={titleId} label="Entry title field">{(field) => {
                     const carry = focusCarry(field.controlId);
                     return (
                       <Keyed value={titleChoices} by={choicesKey}>{(current) => {

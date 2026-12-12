@@ -8,6 +8,7 @@ import type { ContentFieldDefinition, ContentModelRecord, ContentValueSchema } f
 import { isScalarQueryField } from "../../mapping";
 import type { MappingCollectionCondition, MappingCollectionConditionOperator, MappingCollectionQuery, MappingCollectionSort } from "../../mapping";
 import type { MappingEditorState } from "./controller";
+import { QueryExperiment } from "./query-experiment";
 import { ReferenceQueryValue } from "./reference-query-value";
 import { entryLabel, fieldKindLabel } from "./presentation";
 import { writeDomValue } from "./signals";
@@ -101,12 +102,20 @@ export function CollectionQueryPane({ state: given, onModeChange, onQueryChange,
             <Field label="Result limit" help="The limit applies after ordered pins and query results are deduplicated.">
               {(field) => <LimitInput field={field} limit={computed(() => query.value?.limit ?? 0)} onChange={(limit) => onQueryChange({ limit })} />}
             </Field>
-            <div class="cms-mapping-query__result" aria-live="polite">
-              <Rebuild value={memo(() => [evaluation.value, model.value] as const)}>{([result, source]) => <>
-                <div class="cms-mapping-query__result-heading"><strong>Effective records</strong><Chip tone={result?.status === "blocked" ? "err" : "ok"}>{result?.entries.length ?? 0}</Chip></div>
-                {result?.entries.length ? <ol>{result.entries.map((entry) => <li key={entry.id}><span>{entryLabel(entry, source)}</span><code>{entry.id}</code></li>)}</ol> : <EmptyState inline icon={CollectionIcon} title="No records match" description="Adjust filters, publication policy, pins or limit." />}
-              </>}</Rebuild>
-            </div>
+            <Rebuild value={memo(() => [evaluation.value, model.value, query.value, mapping.value?.document.contentModel.providerId, state.value.entries, state.value.entryFailure, state.value.previewStatus === "loading"] as const)}>
+              {([result, source, active, providerId, entries, failure, loading]) => {
+                if (failure) return <Banner tone="err" title="Entries unavailable">{failure}</Banner>;
+                if (loading || !result || !source || !active || !providerId) return <p role="status">Checking query…</p>;
+                if (result.status === "blocked") return <p role="status">Resolve the query issues to preview records.</p>;
+                return <>
+                  <div class="cms-mapping-query__result" aria-live="polite">
+                    <div class="cms-mapping-query__result-heading"><strong>Effective records</strong><Chip tone="ok">{result.entries.length}</Chip></div>
+                    {result.entries.length ? <ol>{result.entries.map((entry, index) => <li key={entry.id}><span>{index + 1}. {entryLabel(entry, source)}</span><code>{entry.id}</code></li>)}</ol> : <EmptyState inline icon={CollectionIcon} title="No records match" description="Adjust filters, publication policy, pins or limit." />}
+                  </div>
+                  <QueryExperiment model={source} providerId={providerId} entries={entries} current={result.entries} query={active} applyLimit={(limit) => onQueryChange({ limit })} />
+                </>;
+              }}
+            </Rebuild>
             <Rebuild value={evaluation}>{(result) => result?.diagnostics.length ? <div class="cms-mapping-query__diagnostics">{result.diagnostics.map((diagnostic) => <Banner key={`${diagnostic.code}:${diagnostic.entryId ?? diagnostic.fieldId ?? ""}`} tone={diagnostic.severity === "blocking" ? "err" : "warn"} title={`${diagnostic.code}${diagnostic.fieldId ? ` · ${diagnostic.fieldId}` : ""}`}>{diagnostic.message}</Banner>)}</div> : null}</Rebuild>
           </div>
         ) : current.value === "unavailable" ? <EmptyState inline icon={CollectionIcon} title="Collection source unavailable" description="Resolve the Content model to author its query." /> : null}</Keyed>

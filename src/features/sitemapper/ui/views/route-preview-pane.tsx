@@ -1,4 +1,5 @@
-import { hostDocumentAvailable } from "../../../native-editing/session";
+import { hostDocumentPreviewConfigured } from "../../../delivery/host-preview-policy";
+import { formatIntent, type RouteIntent } from "../../../../app/route-intents";
 import { computed, type Child } from "@takazudo/zfb/zudo-react";
 import { Banner, Button, Chip, Pane, PaneBody, PaneHeader, type DataTableColumn, DataTable } from "../../../../components/ui";
 import { toSignal, type MaybeSignal } from "../../../../components/reactive";
@@ -12,7 +13,15 @@ export interface RoutePreviewPaneProps {
   expansion: MaybeSignal<SitemapRouteExpansion | null>;
   selectedId: MaybeSignal<string | null>;
   onSelect: (nodeId: string) => void;
+  onDiagnostic?: (diagnostic: SitemapRouteDiagnostic) => void;
+  activeProvider?: MaybeSignal<string | undefined>;
+  flush?: () => void;
   notice?: LiveChild;
+}
+
+function destination(intent: RouteIntent): string | undefined {
+  // An invalid external reference must not hide the rest of the diagnostics table.
+  try { return formatIntent(intent); } catch { return undefined; }
 }
 
 export function routeIdentity(route: DerivedSitemapRoute): string {
@@ -44,7 +53,9 @@ function statusFor(route: DerivedSitemapRoute, diagnostics: readonly SitemapRout
   return routeDiagnostics(route, diagnostics).some((diagnostic) => diagnostic.severity !== "nonblocking") ? "blocked" : "ready";
 }
 
-export function RoutePreviewPane({ document: documentProp, authoredRoutes: authoredRoutesProp, expansion: expansionProp, selectedId: selectedIdProp, onSelect, notice }: RoutePreviewPaneProps): Child {
+export function RoutePreviewPane({ document: documentProp, authoredRoutes: authoredRoutesProp, expansion: expansionProp, selectedId: selectedIdProp, onSelect, onDiagnostic, activeProvider, flush, notice }: RoutePreviewPaneProps): Child {
+  const inspect = onDiagnostic ?? ((item: SitemapRouteDiagnostic) => onSelect(item.nodeId));
+  const provider = toSignal(activeProvider);
   const document = toSignal(documentProp);
   const authoredRoutes = toSignal(authoredRoutesProp);
   const expansion = toSignal(expansionProp);
@@ -59,7 +70,7 @@ export function RoutePreviewPane({ document: documentProp, authoredRoutes: autho
   const diagnosticBanner = (diagnostic: SitemapRouteDiagnostic): Child => (
     <Banner
       tone={diagnostic.severity === "nonblocking" ? "warn" : "err"}
-      action={diagnostic.nodeId ? <Button size="xs" variant="ghost" on:click={() => onSelect(diagnostic.nodeId)}>Inspect node</Button> : undefined}
+      action={diagnostic.nodeId ? <Button size="xs" variant="ghost" on:click={() => inspect(diagnostic)}>Inspect node</Button> : undefined}
     >
       {diagnostic.message}
     </Banner>
@@ -67,7 +78,7 @@ export function RoutePreviewPane({ document: documentProp, authoredRoutes: autho
 
   return (
     <Pane variant="canvas" label="Route preview" class="sg-sitemapper-main sg-sitemapper-route-preview">
-      <PaneHeader title="Route preview" count={computed(() => expansion.value?.derivedRouteCount ?? 0)} />
+      <Rebuild value={expansion}>{(value) => <PaneHeader title="Route preview" count={value?.derivedRouteCount} />}</Rebuild>
       <PaneBody class="sg-sitemapper-main__body">
         <div class="sg-sitemapper-main__notice">{liveSlot(notice)}</div>
         <Rebuild value={inputs}>{({ document: current, authoredRoutes: routesByNode, expansion: currentExpansion }) => {
@@ -99,9 +110,15 @@ export function RoutePreviewPane({ document: documentProp, authoredRoutes: autho
               key: "entry",
               header: "Entry",
               variant: "muted",
-              cell: (route) => route.selectedEntry
-                ? <code class="sg-sitemapper-route">{`${route.selectedEntry.providerId}:${route.selectedEntry.modelId}:${route.selectedEntry.recordId}`}</code>
-                : <span class="sg-sitemapper-blank">—</span>,
+              cell: (route) => {
+                const ref = route.selectedEntry;
+                if (!ref) return <span class="sg-sitemapper-blank">—</span>;
+                const source = nodes.get(route.nodeId)?.node.source;
+                const fieldId = source?.kind === "mapping" && source.route.kind === "entry-field" ? source.route.fieldId : undefined;
+                const href = destination({ route: "content", providerId: ref.providerId, modelId: ref.modelId, entryId: ref.recordId, fieldId });
+                const label = <code class="sg-sitemapper-route">{`${ref.providerId}:${ref.modelId}:${ref.recordId}`}</code>;
+                return href ? <a href={href} on:click={() => flush?.()}>{label}</a> : label;
+              },
             },
             {
               key: "context",
@@ -134,10 +151,19 @@ export function RoutePreviewPane({ document: documentProp, authoredRoutes: autho
                   columns={columns}
                   rows={routes}
                   rowKey={routeIdentity}
-                  rowActions={(route) => <>{hostDocumentAvailable ? <a href={`/composer?native=1&sitemap=${encodeURIComponent(current.id)}&page=${encodeURIComponent(route.nodeId)}`}>Open page</a> : null}<Button size="xs" variant="ghost" aria-pressed={computed(() => (selectedId.value === route.nodeId ? "true" : "false"))} on:click={() => onSelect(route.nodeId)}>Inspect</Button></>}
+                  rowActions={(route) => <>
+                    {hostDocumentPreviewConfigured && statusFor(route, diagnostics) === "ready" ?
+                      <Rebuild value={provider}>{(id) => {
+                        const href = id && destination({
+                          route: "composer", mode: "page", sitemapProviderId: id, sitemapId: current.id, pageId: route.nodeId, visitorUrl: route.pathname,
+                        });
+                        return href ? <a on:click={() => flush?.()} href={href}>Open page</a> : null;
+                      }}</Rebuild> : null}
+                    <Button size="xs" variant="ghost" aria-pressed={computed(() => (selectedId.value === route.nodeId ? "true" : "false"))} on:click={() => onSelect(route.nodeId)}>Inspect</Button>
+                  </>}
                   rowDetail={(route) => {
                     const details = routeDiagnostics(route, diagnostics);
-                    return details.length ? <div class="sg-sitemapper-route-preview__row-detail">{details.map((diagnostic) => <button type="button" class="sg-sitemapper-diagnostic-link" on:click={() => onSelect(route.nodeId)}>{diagnostic.message}</button>)}</div> : null;
+                    return details.length ? <div class="sg-sitemapper-route-preview__row-detail">{details.map((diagnostic) => <button type="button" class="sg-sitemapper-diagnostic-link" on:click={() => inspect(diagnostic)}>{diagnostic.message}</button>)}</div> : null;
                   }}
                   empty={<p>No concrete routes are currently derived.</p>}
                 />

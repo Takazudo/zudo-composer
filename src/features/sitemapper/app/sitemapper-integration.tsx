@@ -25,12 +25,13 @@ import {
   type MappingAssignmentCatalog,
   type SitemapNodeRouteInfo,
   type SitemapRouteExpansion,
+  type SitemapRouteDiagnostic,
 } from "../../../sitemapper/routes";
 import { SitemapNameDialog } from "../library/name-dialog";
 import { CanvasPane, type SitemapView } from "../ui/canvas/canvas-pane";
 import type { PageSourceLabel } from "../ui/canvas/page-source";
 import { clampCanvasZoom, type CanvasLayoutPreference } from "../ui/canvas/sitemap-canvas";
-import { InspectorPanel } from "../ui/inspector/inspector-panel";
+import { createRouteInspector, InspectorPanel } from "../ui/inspector/inspector-panel";
 import { buildSitemapOutline } from "../ui/tree/outline-model";
 import { PagesPane } from "../ui/tree/pages-pane";
 import { countDescendants } from "../ui/tree/tree-helpers";
@@ -136,6 +137,10 @@ export function SitemapperIntegration({
     const current = routeExpansionState.value;
     return current?.document === document.value && current.epoch === catalogEpoch.value ? current.expansion : null;
   });
+  const inspector = createRouteInspector();
+  const originalPaths = buildSitemapOutline(record.document).routes;
+  const descendantPaths = derive(() => [routeExpansion.value, selectedId.value] as const, (expansion, id) =>
+    expansion?.routes.filter((route) => route.ancestors.some((ancestor) => ancestor.nodeId === id)).length);
   const routeInfo = computed(() => routeExpansion.value?.nodes ?? NO_ROUTE_INFO);
   const activeSitemap = computed(() => workspaceMetadata.value?.metadata.activeSitemap.providerId === providerId
     && workspaceMetadata.value.metadata.activeSitemap.recordId === record.id);
@@ -251,6 +256,19 @@ export function SitemapperIntegration({
   });
 
   const select = (pageId: string): void => { dispatch({ type: "select", pageId }); };
+  const inspectDiagnostic = (diagnostic: SitemapRouteDiagnostic): void => {
+    const page = index.value.byId.get(diagnostic.nodeId)?.node;
+    if (!page) return;
+    select(page.id);
+    const mapping = page.source.kind === "mapping";
+    inspector.tab.value = mapping ? "source" : "page";
+    if (rails.inspCollapsed.value) rails.toggleRail("insp");
+    chrome.setActivePane("insp");
+    const control = !mapping ? inspector.slug : diagnostic.code.startsWith("title-field") ? inspector.titleField : inspector.slugField;
+    requestAnimationFrame(() => {
+      if (alive() && selectedId.value === page.id) window.document.getElementById(control)?.focus();
+    });
+  };
 
   const addChild = (parentId: string): void => {
     dispatch({ type: "setExpanded", pageId: parentId, expanded: true });
@@ -501,6 +519,9 @@ export function SitemapperIntegration({
             )}</Show>
             <Show when={computed(() => view.value === "routes")}>{() => (
               <RoutePreviewPane
+                onDiagnostic={inspectDiagnostic}
+                activeProvider={computed(() => activeSitemap.value ? providerId : undefined)}
+                flush={controller.flushPropUpdates}
                 document={document}
                 authoredRoutes={routes}
                 expansion={routeExpansion}
@@ -545,6 +566,9 @@ export function SitemapperIntegration({
         }
         inspector={
           <InspectorPanel
+            inspector={inspector}
+            descendantPaths={descendantPaths}
+            originalPath={computed(() => originalPaths.get(selectedId.value ?? ""))}
             sitemap={derive(() => [activeSitemap.value] as const, (active) => ({ providerId, recordId: record.id, active }))}
             document={document}
             node={selectedNode}

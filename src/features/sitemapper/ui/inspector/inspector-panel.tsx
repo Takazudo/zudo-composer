@@ -1,10 +1,13 @@
 import { computed, Show, signal, type Child, type ReadonlySignal, type Signal } from "@takazudo/zfb/zudo-react";
+import { createDomId } from "../../../../components/use-dom-id";
+import { formatIntent } from "../../../../app/route-intents";
 import { RailCollapseButton, type EditorRailsController } from "../../../../components/editor-chrome";
 import { derive, followModel, memo, toSignal, type MaybeSignal } from "../../../../components/reactive";
 import { Rebuild } from "../../../../components/rebuild";
 import { Keyed } from "../../../../runtime";
 import { PageIcon, TrashIcon } from "../../../../components/icons";
 import {
+  Banner,
   Button,
   Chip,
   Field,
@@ -35,7 +38,19 @@ const SOURCE_OPTIONS = [
   { value: "mapping" as const, label: "Mapping" },
 ];
 
+export function createRouteInspector() {
+  return {
+    tab: signal<InspectorTab>("page"),
+    slug: createDomId(),
+    slugField: createDomId(),
+    titleField: createDomId(),
+  };
+}
+
 export interface InspectorPanelProps {
+  inspector?: ReturnType<typeof createRouteInspector>;
+  descendantPaths?: MaybeSignal<number | undefined>;
+  originalPath?: MaybeSignal<string | undefined>;
   sitemap?: MaybeSignal<{ providerId: string; recordId: string; active: boolean } | undefined>;
   document: MaybeSignal<SitemapDocument>;
   node: MaybeSignal<SitemapNode | null>;
@@ -69,7 +84,7 @@ export function InspectorPanel(props: InspectorPanelProps): Child {
   const rails = props.rails;
   const collapse = rails ? <RailCollapseButton rail="insp" rails={rails} /> : undefined;
   // Both survive a selection change, as the panel's own state did.
-  const tab = signal<InspectorTab>("page");
+  const tab = props.inspector?.tab ?? signal<InspectorTab>("page");
   const chosen = signal<{ pageId: string; kind: SourceKind } | null>(null);
   return (
     <>
@@ -90,6 +105,9 @@ export function InspectorPanel(props: InspectorPanelProps): Child {
 }
 
 function PageInspector({
+  inspector,
+  descendantPaths,
+  originalPath,
   sitemap: sitemapInput,
   document: documentInput,
   node: nodeInput,
@@ -115,6 +133,8 @@ function PageInspector({
   const routes = toSignal(routesInput);
   const routeInfo = toSignal(routeInfoInput);
   const sitemap = toSignal(sitemapInput);
+  const pathCount = toSignal(descendantPaths);
+  const previousPath = toSignal(originalPath);
   const sourceKind = computed(() => node.value.source.kind);
 
   // The segmented control stands ahead of the document only while the page has
@@ -199,6 +219,7 @@ function PageInspector({
               onFlushPending={onFlushPropUpdates}
             />
             <PageTextField
+              controlId={inspector?.slug}
               prop="slug"
               label="Slug"
               mono
@@ -207,6 +228,13 @@ function PageInspector({
               onCommit={commit}
               onFlushPending={onFlushPropUpdates}
             />
+            <Rebuild value={memo(() => [pathCount.value, previousPath.value, routes.value.get(pageId), routeInfo.value] as const)}>
+              {([count, original, path, info]) => <>
+                {info?.diagnostics.map((item) => <Banner tone={item.severity === "nonblocking" ? "warn" : "err"}>{item.message}</Banner>)}
+                {count ? <p class="sg-sitemapper-inspector__empty">Changing this path also affects {count} descendant {count === 1 ? "route" : "routes"}.</p> : null}
+                {original && path && original !== path ? <Banner tone="warn">Review links to <code>{original}</code> and its subpaths. Literal URLs are not rewritten.</Banner> : null}
+              </>}
+            </Rebuild>
             <Field label="Parent" help={computed(() => isRoot.value ? "The root page has no parent." : null)}>
               {(field) => (
                 <Keyed value={parentKey} by={(key) => key}>{() => {
@@ -265,12 +293,18 @@ function PageInspector({
               )}</Show>
               {mappingCatalog ? (
                 <Show when={computed(() => kind.value === "mapping")}>{() => (
-                  <MappingField
-                    value={computed(() => { const source = node.value.source; return source.kind === "mapping" ? source : undefined; })}
-                    routeInfo={routeInfo}
-                    catalog={mappingCatalog}
-                    onChange={(source) => onUpdateSource(pageId, source)}
-                  />
+                  <>
+                    <Rebuild value={computed(() => node.value.source)}>{(source) => source.kind === "mapping" ?
+                      <a href={formatIntent({ route: "mapping", providerId: source.ref.providerId, mappingId: source.ref.recordId })} on:click={() => onFlushPropUpdates?.()}>Open source mapping</a> : null}</Rebuild>
+                    <MappingField
+                      slugId={inspector?.slugField}
+                      titleId={inspector?.titleField}
+                      value={computed(() => { const source = node.value.source; return source.kind === "mapping" ? source : undefined; })}
+                      routeInfo={routeInfo}
+                      catalog={mappingCatalog}
+                      onChange={(source) => onUpdateSource(pageId, source)}
+                    />
+                  </>
                 )}</Show>
               ) : (
                 <Show when={computed(() => kind.value === "mapping")}>{() => (
