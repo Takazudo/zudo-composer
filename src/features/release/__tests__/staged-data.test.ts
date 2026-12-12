@@ -23,12 +23,13 @@ function retainedStage() {
     schemaVersion: 2, projectId: captured.id, revision, buildId, assetLock: null, toolchain, planDigest: "a".repeat(64), publication: [],
   };
   const target = { projectId: stage.projectId, buildId, stageGeneration: 4 };
-  const integration = { componentProvider: { manifest: componentCatalog.pack }, subscribeChanges: () => () => {}, captureWorkspace: vi.fn() } as unknown as ProductionProviderIntegration;
+  const integration = { componentProvider: { manifest: componentCatalog.pack, catalog: componentCatalog }, subscribeChanges: () => () => {}, captureWorkspace: vi.fn() } as unknown as ProductionProviderIntegration;
   const stored = { project: captured, revision };
   const retained = { stage, stageGeneration: target.stageGeneration };
   const request = vi.fn(async (query: SiteProjectApiRequest): Promise<SiteProjectApiResponse> => {
     let result: unknown;
     switch (query.operation) {
+      case "describe": result = { protocolVersion: 2, capabilities: { immutableStage: true }, toolchain }; break;
       case "list": result = { projects: [{ projectId: captured.id, head: revision, stages: [buildId] }], active: null, generation: 5, stageGenerations: { [buildId]: 4 } }; break;
       case "stage": result = structuredClone(retained); break;
       case "completed": return { ok: false, error: { code: "not-found", message: "Unbuilt" } };
@@ -64,5 +65,31 @@ it.each(["wrong revision", "different project bytes", "changed incarnation", "di
   await controller.inspectStagedProject();
   expect(controller.getSnapshot().stagedProject).toBeNull();
   expect(controller.getSnapshot().error).toMatch(/do not match|incarnation changed/);
+  controller.dispose();
+});
+
+it("previews only a retained A without requesting a working capture, build or activation", async () => {
+  const { controller, target, request, integration } = retainedStage();
+  await controller.selectStage(target);
+  await controller.inspectStagedProject(true);
+  expect(controller.getSnapshot().error).toBeNull();
+  expect(controller.getSnapshot().stagedPreview?.routes.length).toBeGreaterThan(0);
+  expect(request.mock.calls.map(([query]) => query.operation)).toEqual(["list", "stage", "completed", "get", "describe", "stage"]);
+  expect(integration.captureWorkspace).not.toHaveBeenCalled();
+  controller.closePreview();
+  expect(controller.getSnapshot().stagedPreview).toBeNull();
+  controller.dispose();
+});
+
+it.each(["missing", "denied", "replaced"] as const)("removes a previous preview when the stage is %s", async reason => {
+  const { controller, target, retained, request } = retainedStage();
+  await controller.selectStage(target);
+  await controller.inspectStagedProject(true);
+  expect(controller.getSnapshot().stagedPreview).toBeTruthy();
+  if (reason === "replaced") retained.stageGeneration++;
+  else request.mockRejectedValueOnce(new Error(reason));
+  await controller.inspectStagedProject(true);
+  expect(controller.getSnapshot().stagedPreview).toBeNull();
+  expect(controller.getSnapshot().error).toContain(reason === "replaced" ? "incarnation" : reason);
   controller.dispose();
 });

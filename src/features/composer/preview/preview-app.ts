@@ -17,6 +17,8 @@
 // name.
 
 import { computed, getScope, h, Show, signal, type Child } from "@takazudo/zfb/zudo-react";
+import { DeliveryRuntime } from "../../delivery/runtime";
+import { Rebuild } from "../../../components/rebuild";
 import { diagnoseDocument } from "../../../composer/model/validate";
 import type { InsertionTarget } from "../headless-api";
 import type { ComposerComponentProvider } from "../active-pack";
@@ -365,6 +367,32 @@ export default function ComposerPreviewApp({ provider }: ComposerPreviewAppProps
     onNodeError,
   });
 
+  // Only compiled route data crosses the existing origin-checked bridge. Keep
+  // links inside the frame from navigating to live, working or external pages.
+  const visitorPage = (): Child => h(Rebuild<PreviewState>, {
+    value: state,
+    children: ({ visitor, document, linked, localRecordId }: PreviewState) => {
+      if (!visitor || !document || !localRecordId) return null;
+      const preventNavigation = (event: Event) => {
+        if (event.type === "submit" || (event.target instanceof Element && event.target.closest("a"))) event.preventDefault();
+      };
+      return h("main", { id: "main-content", class: "site-root__main", "on:click:capture": preventNavigation,
+        "on:auxclick:capture": preventNavigation, "on:submit:capture": preventNavigation },
+        h(DeliveryRuntime, {
+          pack: provider.pack,
+          composition: {
+            local: { providerId: visitor.providerId, recordId: localRecordId },
+            routeRecordId: visitor.routeRecordId, document,
+            ...(linked && visitor.sourceProviderId ? { linkedSource: {
+              ref: { providerId: visitor.sourceProviderId, recordId: linked.sourceRecordId },
+              document: linked.sourceDocument, outlet: linked.outlet,
+            } } : {}),
+          },
+          onComponentError: ({ nodeId }: { nodeId: string }) => onNodeError(nodeId, "Staged page rendering failed."),
+        }));
+    },
+  });
+
   const body = h(Show, {
     when: hasFatal,
     children: () => h(
@@ -375,7 +403,7 @@ export default function ComposerPreviewApp({ provider }: ComposerPreviewAppProps
     ),
     fallback: () => h(Show, {
       when: hasCanvas,
-      children: canvas,
+      children: () => h(Show, { when: computed(() => !!state.value.visitor), children: visitorPage, fallback: canvas }),
       fallback: () => h(Show, {
         when: hasDocument,
         children: () => h("p", { class: "zc-error", role: "alert" }, "Preview received a composition without a local record identity."),

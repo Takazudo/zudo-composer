@@ -122,7 +122,7 @@ test("crawls every emitted SiteProject route with refresh, Entry content, chrome
   }
 });
 
-test("review stages A while newer working B survives local activation and reload", async ({ page }) => {
+test("review stages A while newer working B survives local activation and reload", async ({ page }, info) => {
   const failures = watchRuntimeFailures(page);
   await page.goto("/content");
   const contentTree = page.getByRole("tree", { name: "Content" });
@@ -153,6 +153,20 @@ test("review stages A while newer working B survives local activation and reload
   await staged.locator("summary").filter({ hasText: / \/ about-entry$/ }).click();
   await expect(staged.getByText(/A browser-edited studio/)).toBeVisible();
   await expect(staged).not.toContainText("Newer working B");
+  await page.getByRole("button", { name: "Preview staged pages" }).click();
+  await page.getByLabel("Staged visitor path").selectOption("/about");
+  const preview = page.frameLocator('iframe[title="Staged visitor page"]');
+  await expect(preview.getByText("A browser-edited studio", { exact: true })).toBeVisible();
+  await expect(preview.locator("body")).not.toContainText("Newer working B");
+  await expect(preview.locator("main#main-content")).toBeVisible();
+  await expect(preview.getByRole("button", { name: "Open source" })).toHaveCount(0);
+  const frame = page.locator('iframe[title="Staged visitor page"]');
+  await expect(frame).toHaveCSS("pointer-events", "auto");
+  await frame.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("staged-about.png") });
+  await page.getByRole("button", { name: "Close staged preview" }).click();
+  await expect(page.getByLabel("Staged visitor path")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Preview staged pages" })).toBeFocused();
   await page.getByRole("button", { name: "Build staged candidate", exact: true }).click();
   await page.getByRole("button", { name: "Activate locally", exact: true }).click();
   await expect(page.getByText(/Activated locally\. Publication reconciliation/)).toBeVisible();

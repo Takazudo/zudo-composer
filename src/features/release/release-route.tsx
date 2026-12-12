@@ -1,4 +1,7 @@
-import { computed, For, getScope, Show, type Child, type ReadonlySignal, type Ref } from "@takazudo/zfb/zudo-react";
+import { computed, signal, For, getScope, Show, type Child, type ReadonlySignal, type Ref } from "@takazudo/zfb/zudo-react";
+import { Dialog } from "../../components/overlay";
+import { CompositionPreviewHost } from "../composer/preview";
+import type { SiteBuildPlan } from "../../site-project/compiler";
 import { hostDocumentPreviewConfigured, savedHostPreviewHref } from "../delivery/host-preview-policy";
 import type { AppServices } from "../../app/services";
 import { Banner, Button, Checkbox, Chip, cx } from "../../components/ui";
@@ -97,10 +100,34 @@ export interface ReleaseRouteProps {
 type Step = "review" | "approve" | "apply" | "build" | "activate" | "newReview";
 const PRIMARY_STEP: Record<ReleaseState["phase"], Step> = { inspect: "review", reviewed: "approve", approved: "apply", staged: "build", built: "activate", activated: "newReview", uncertain: "newReview" };
 
-export function ReleaseRoute({ controller, href, hostedDemo = false, onBeforeNewTab }: ReleaseRouteProps) {
+function StagePages({ build, services }: { build: SiteBuildPlan; services: AppServices }) {
+  const path = signal(build.routes[0]?.pathname);
+  const route = computed(() => build.routes.find(item => item.pathname === path.value));
+  return <section class="cms-release__snapshot" aria-label="Staged page preview">
+    <p>Read-only staged pages · Choose a visitor path to see the reviewed content before building.</p>
+    <select class="cms-release__path" aria-label="Staged visitor path" on:change={event => { path.value = event.currentTarget.value; }}>
+      {build.routes.map(item => <option key={item.pathname} value={item.pathname}>{`${item.pathname} · ${item.displayTitle}`}</option>)}
+    </select>
+    <Rebuild value={route}>{item => {
+      if (!item) return <p role="alert">No staged route available.</p>;
+      const { document, local, linkedSource } = item.composition;
+      const failure = signal("");
+      return <Rebuild value={failure}>{message => message ? <p role="alert">{message}</p> :
+        <CompositionPreviewHost enlargeable={false} scrollable title="Staged visitor page" componentProvider={services.workspace.integration.componentProvider}
+          document={null} snapshot={{ document, localRecordId: local.recordId,
+            visitor: { providerId: local.providerId, routeRecordId: item.composition.routeRecordId, sourceProviderId: linkedSource?.ref.providerId },
+            ...(linkedSource ? { linked: {
+            sourceRecordId: linkedSource.ref.recordId, sourceDocument: linkedSource.document, outlet: linkedSource.outlet,
+          } } : {}) }} onError={reason => { failure.value = reason; }} />}</Rebuild>;
+    }}</Rebuild>
+  </section>;
+}
+
+export function ReleaseRoute({ services, controller, href, hostedDemo = false, onBeforeNewTab }: ReleaseRouteProps) {
   const scope = getScope();
+  const previewTrigger: Ref<HTMLButtonElement> = { current: null };
   const state = storeSignal(scope, controller);
-  scope.onActivate(() => { if (!controller.getSnapshot().working) void controller.inspect(); });
+  scope.onActivate(() => { if (!controller.getSnapshot().working) void controller.inspect(); return () => controller.closePreview(); });
   const blocked = computed(() => state.value.busy || state.value.gateBlocked);
   const writeDisabled = computed(() => blocked.value || !controller.available);
   const exportWorking = () => { const source = controller.exportProject(); if (!source) return; const url = URL.createObjectURL(new Blob([source], { type: "application/json" })); const anchor = document.createElement("a"); anchor.href = url; anchor.download = "working-site-project.json"; anchor.click(); URL.revokeObjectURL(url); };
@@ -189,6 +216,18 @@ export function ReleaseRoute({ controller, href, hostedDemo = false, onBeforeNew
           <Show when={computed(() => !!state.value.staged)}>{() => <p>Working preview follows the workspace. It can differ from the staged revision.</p>}</Show>
           <Show when={computed(() => controller.available && !!state.value.staged && !!state.value.stageGeneration && ["staged", "built", "activated"].includes(state.value.phase))}>{() => <>
             <Button disabled={blocked} on:click={() => void controller.inspectStagedProject()}>Inspect staged data</Button>
+            {services && !hostedDemo && (hostDocumentPreviewConfigured
+              ? <p>Staged page preview unavailable. This host requires an exact-release document renderer.</p>
+              : <>
+                <Button elementRef={previewTrigger} disabled={blocked} on:click={() => void controller.inspectStagedProject(true)}>Preview staged pages</Button>
+                <Rebuild value={computed(() => state.value.stagedPreview)}>{build => build && <>
+                  <Dialog open size="full" class="cms-release__preview" closeLabel="Close staged preview"
+                    title={`Staged preview · ${state.value.staged?.buildId.slice(0, 12)}`}
+                    onClose={() => { controller.closePreview(); queueMicrotask(() => previewTrigger.current?.focus()); }}>
+                    <StagePages build={build} services={services} />
+                  </Dialog>
+                </>}</Rebuild>
+              </>)}
             <Rebuild value={computed(() => state.value.stagedProject)}>{project => project && state.value.staged
               ? <StagedData project={project} stage={state.value.staged} /> : null}</Rebuild>
           </>}</Show>

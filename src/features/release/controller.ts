@@ -1,3 +1,5 @@
+import { compileStagedPreview } from "./staged-preview";
+import type { SiteBuildPlan } from "../../site-project/compiler";
 import type { JsonValue } from "@zudo-composer/component-contract";
 import { getContentPublicationChanges, type ContentPublicationChange, type ContentPublicationSelection } from "../../content";
 import type { ProductionProviderIntegration, WorkspaceProjectCaptureOutcome } from "../../app/provider-integration";
@@ -28,18 +30,24 @@ export interface ReleaseState {
   active: SiteProjectActiveSelection | null; staged: StagedRelease | null; stageGeneration: number | null; completed: CompletedRelease | null;
   retainedStages: RetainedStage[];
   stagedProject: SiteProject | null;
+  stagedPreview: SiteBuildPlan | null;
   gateBlocked: boolean;
 }
 /** Application-lifetime release session: unmount never cancels a staged mutation. */
 export function createReleaseController(integration: ProductionProviderIntegration, transport: ReleaseTransport, gate: ApplicationOperationGate = createApplicationOperationGate()) {
   let disposed = false;
-  let state: ReleaseState = { busy: false, phase: "inspect", message: "Inspect the working workspace before review.", error: null, changed: false, plan: null, working: null, choices: [], selection: [], active: null, staged: null, stageGeneration: null, completed: null, retainedStages: [], stagedProject: null, gateBlocked: gate.busy };
+  let state: ReleaseState = { busy: false, phase: "inspect", message: "Inspect the working workspace before review.", error: null, changed: false, plan: null, working: null, choices: [], selection: [], active: null, staged: null, stageGeneration: null, completed: null, retainedStages: [], stagedProject: null, stagedPreview: null, gateBlocked: gate.busy };
   let captured: Captured | null = null, catalog: Catalog | null = null, epoch = 0;
   const reconciliations = new Set<Promise<unknown>>();
   const listeners = new Set<() => void>();
+  let previewRequest = 0;
   const emit = (patch: Partial<ReleaseState>) => {
     state = { ...state, ...patch };
     if ("staged" in patch || patch.phase === "uncertain") state.stagedProject = null;
+    if ("staged" in patch || patch.phase === "uncertain" || patch.changed || patch.error || patch.stagedProject === null) {
+      previewRequest++;
+      state.stagedPreview = null;
+    }
     for (const listener of listeners) listener();
   };
   const stopGate = gate.subscribe(() => emit({ gateBlocked: gate.busy }));
@@ -99,12 +107,14 @@ export function createReleaseController(integration: ProductionProviderIntegrati
       const selection = state.selection.filter(({ ref, action }) => choices.some((choice) => json(choice.ref) === json(ref) && action === (choice.kind === "deleted" ? "delete" : choice.kind === "unpublish" ? "unpublish" : "publish")));
       emit({ working: next.project, choices, selection, changed: false, ...(!state.staged ? { phase: "inspect" as const, plan: null } : {}), message: "Select Content publication changes, then run checks. Exact staged output is independent of working drafts." });
     }),
-    inspectStagedProject: () => run(async () => {
+    closePreview() { previewRequest++; if (state.stagedPreview) emit({ stagedPreview: null }); },
+    inspectStagedProject: (preview = false) => run(async () => {
       const { staged, stageGeneration, phase } = state;
       if (!transport.available || !validateStagedRelease(staged) || !stageGeneration || !["staged", "built", "activated"].includes(phase)) {
         throw new Error("Inspect a confirmed stage before reading its data.");
       }
       emit({ stagedProject: null });
+      const request = previewRequest;
       const { projectId, revision, buildId, assetLock, toolchain } = staged;
       const stored = await call<StoredSiteProject>({ protocolVersion: 2, operation: "get", projectId, revision });
       const checked = validateSiteProject(stored.project, { componentPack: integration.componentProvider.manifest });
@@ -113,11 +123,21 @@ export function createReleaseController(integration: ProductionProviderIntegrati
           await digest(json({ projectRevision: revision, assetLock, toolchain })) !== buildId) {
         throw new Error("The stored project or its build inputs do not match this stage. Inspect the local catalog again.");
       }
+      let stagedPreview: SiteBuildPlan | null = null;
+      if (preview) {
+        const description = await call<{ protocolVersion: number; capabilities: { immutableStage: boolean }; toolchain: StagedRelease["toolchain"] }>({ protocolVersion: 2, operation: "describe" });
+        if (description.protocolVersion !== 2 || description.capabilities?.immutableStage !== true) throw new Error("Immutable stage preview unavailable.");
+        stagedPreview = await compileStagedPreview({
+          project: checked.project, stage: staged, toolchain: description.toolchain,
+          catalog: integration.componentProvider.catalog, assetStore: integration.assetProvider?.store,
+        });
+      }
       const retained = await call<{ stage: StagedRelease; stageGeneration: number }>({ protocolVersion: 2, operation: "stage", projectId, buildId });
       if (retained.stageGeneration !== stageGeneration || !validateStagedRelease(retained.stage) || json(retained.stage) !== json(staged)) {
         throw new Error("Stage incarnation changed. Refresh the catalog before inspecting its data.");
       }
-      if (!disposed) emit({ stagedProject: checked.project });
+      if (preview && request !== previewRequest) throw new Error("Preview interrupted. Reopen the staged preview to verify its identity.");
+      if (!disposed) emit({ stagedProject: checked.project, stagedPreview });
     }),
     selectStage: (target: RetainedStage) => run(async () => { await readCatalog(); if (!state.retainedStages.some((item) => json(item) === json(target))) throw new Error("Selected stage changed; choose its current incarnation."); await inspectStage(target); }),
     select(choice: ContentPublicationChange, selected: boolean) { if (disposed || gate.busy || state.busy || state.staged) return; const selection = state.selection.filter(({ ref }) => json(ref) !== json(choice.ref)); if (selected) selection.push({ ref: choice.ref, action: choice.kind === "deleted" ? "delete" : choice.kind === "unpublish" ? "unpublish" : "publish" }); emit({ selection, plan: null, phase: "inspect" }); },
