@@ -337,3 +337,15 @@ describe('consumer boundary ledger and CLI', () => {
     }
   });
 });
+
+it('distinguishes the standalone CLI from an installed site and retains configured hosts', () => {
+  const host = fixture();
+  const creator = join(host.root, 'packages/create-zudo-composer');
+  host.write('package.json', JSON.stringify({
+    name: 'create-zudo-composer', bin: { 'create-zudo-composer': './bin/create-zudo-composer.mjs' },
+    dependencies: { 'zudo-composer': 'workspace:*' },
+  }), creator);
+  expect(discoverConsumerHosts(host.root)).not.toContain(creator);
+  host.write('zudo-composer.config.ts', 'export default {};', creator);
+  expect(discoverConsumerHosts(host.root)).toContain(creator);
+});

@@ -69,6 +69,10 @@ export function discoverConsumerHosts(root) {
       // A missing manifest must not make an existing demo/configured host
       // disappear from coverage: scanConsumerHost will report the read error.
       const manifest = existsSync(manifestFile) ? object(JSON.parse(readFileSync(manifestFile, 'utf8'))) : {};
+      // The first-party initializer consumes the CLI but ships no site. Its generated output is scanned separately.
+      if (directory === 'packages' && entry.name === 'create-zudo-composer' && manifest.name === entry.name
+        && object(manifest.bin)[entry.name] === './bin/create-zudo-composer.mjs' && !hasConfig
+        && !['site-project.ts', 'site-project.json', 'cms'].some(name => existsSync(path.join(candidate, name)))) continue;
       if (entry.name.startsWith('demo-') || hasConfig || dependencySections.some((section) => Object.hasOwn(object(manifest[section]), 'zudo-composer'))) {
         hosts.push(candidate);
       }
