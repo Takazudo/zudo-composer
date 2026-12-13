@@ -3,7 +3,7 @@
 // host project's node_modules the package directory and the host project
 // directory are different places, and no single Vite root satisfies both.
 
-import { globSync, realpathSync, statSync } from "node:fs";
+import { accessSync, constants, globSync, realpathSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, isAbsolute, resolve, sep } from "node:path";
 
@@ -14,6 +14,30 @@ export const SITE_BUILD_ENTRY = "server/site-build/client/main.tsx";
 
 /** The installed package directory. Never derived from `config.root`. */
 export const APP_ROOT = resolve(fileURLToPath(import.meta.url), "../..");
+
+export const APPLICATION_RESOURCES = Object.freeze([
+  "index.html",
+  APP_ENTRY,
+  "src/style.css",
+  "src/features/composer/preview/preview-app.ts",
+  "packages/image-editor/src/worker/worker.ts",
+  SITE_BUILD_ENTRY,
+]);
+
+/** @param {string} [packageRoot] */
+export function inspectApplicationResources(packageRoot = APP_ROOT) {
+  const root = realpathSync(packageRoot);
+  return APPLICATION_RESOURCES.filter((resource) => {
+    try {
+      const path = resolve(root, resource);
+      if (realpathSync(path) !== path || !statSync(path).isFile()) return true;
+      accessSync(path, constants.R_OK);
+      return false;
+    } catch {
+      return true;
+    }
+  });
+}
 
 /**
  * Vite dev-server id for any absolute path outside the host root. A

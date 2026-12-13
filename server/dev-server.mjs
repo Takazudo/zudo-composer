@@ -22,7 +22,7 @@ import composerAppHtmlPlugin, { APP_ENTRY_MODULE } from "../plugins/composer-app
 import componentPackPlugin from "../plugins/component-pack-plugin.mjs";
 import { devPrebundleIncludes } from "../plugins/dev-prebundle.mjs";
 import hostStylesPlugin from "../plugins/host-styles-plugin.mjs";
-import { APP_ROOT, resolveAppWarmupFiles, resolveFsAllow, resolvePublicDir, resolveSiteProjectLocalRoot, resolveWatchIgnored, resolveWorkspaceRoot } from "../plugins/roots.mjs";
+import { APP_ROOT, inspectApplicationResources, resolveAppWarmupFiles, resolveFsAllow, resolvePublicDir, resolveSiteProjectLocalRoot, resolveWatchIgnored, resolveWorkspaceRoot } from "../plugins/roots.mjs";
 import { createModuleEvaluator } from "./module-evaluator.mjs";
 import { loadHostConfig } from "./host-context.mjs";
 
@@ -30,6 +30,13 @@ import { resolveComposerModules, zudoReactOxc } from "../plugins/module-resoluti
 import zudoReactIdentityPlugin from "../plugins/zudo-react-identity-plugin.mjs";
 
 export { loadHostConfig };
+
+export function inspectComposerInstallation() {
+  const unavailable = inspectApplicationResources();
+  return unavailable.length
+    ? /** @type {const} */ ({ status: "unavailable", resources: unavailable })
+    : /** @type {const} */ ({ status: "ready" });
+}
 
 /**
  * Packages Vite's dependency optimizer must not scan beyond the configured
@@ -46,6 +53,10 @@ export const OPTIMIZE_DEPS_EXCLUDE = Object.freeze(["@takazudo/zfb-md-wasm"]);
  * @param {{workspaceRoot?: string, env?: Record<string, string | undefined>}} [options]
  */
 export async function resolveComposerDevConfig(options = {}) {
+  const installation = inspectComposerInstallation();
+  if (installation.status === "unavailable") {
+    throw new Error(`Incomplete Composer installation. Restore the installed package before starting the editor. Unavailable resources: ${installation.resources.join(", ")}`);
+  }
   const workspaceRoot = resolveWorkspaceRoot(options.workspaceRoot);
   const composerConfig = await loadHostConfig(workspaceRoot, options.env);
   const { paths, settings } = composerConfig;

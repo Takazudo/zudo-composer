@@ -29,7 +29,7 @@
 // are allowed only after the installed public artifact verifier accepts them.
 
 import assert from "node:assert/strict";
-import { lstat, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { chromium } from "@playwright/test";
 import { AUTHORING_ROUTES } from "./routes.mjs";
@@ -65,6 +65,28 @@ function step(message) {
 /** @param {string} command @param {string[]} args @param {string} cwd */
 function run(command, args, cwd) {
   return runCommand(command, args, cwd, { env: environment });
+}
+
+/** @param {string} hostRoot */
+async function verifyInstallationPreflight(hostRoot) {
+  const resource = "packages/image-editor/src/worker/worker.ts";
+  const worker = join(hostRoot, "node_modules", "zudo-composer", resource);
+  const probe = `
+    import assert from "node:assert/strict";
+    import { inspectComposerInstallation, resolveComposerDevConfig } from "zudo-composer";
+  `;
+  await rename(worker, worker + ".withheld");
+  try {
+    await run(process.execPath, ["--input-type=module", "-e", probe + `
+      assert.deepEqual(inspectComposerInstallation(), { status: "unavailable", resources: [${JSON.stringify(resource)}] });
+      await assert.rejects(resolveComposerDevConfig({ workspaceRoot: "invalid" }), /Incomplete Composer installation/);
+    `], hostRoot);
+  } finally {
+    await rename(worker + ".withheld", worker);
+  }
+  await run(process.execPath, ["--input-type=module", "-e", probe + `
+    assert.deepEqual(inspectComposerInstallation(), { status: "ready" });
+  `], hostRoot);
 }
 
 /** @param {string} hostRoot */
@@ -195,6 +217,7 @@ async function proveSynthesizedHost(workspace, tarballs, toolPackage) {
     await run(pnpm, ["install", "--no-frozen-lockfile"], hostRoot);
     await run(pnpm, ["install", "--frozen-lockfile"], hostRoot);
     await assertInstalledHost(hostRoot, environment, roots);
+    if (generated) await verifyInstallationPreflight(hostRoot);
     const installedTree = await tree(hostRoot);
 
     step("booting, with no sample activation of any kind");
@@ -444,6 +467,7 @@ async function proveDiskHost(sourceHost, workspace, tarballs, toolPackage, negat
     const installed = await assertInstalledHost(hostRoot, environment, roots);
     step(`${name}: package resolution is confined to ${hostRoot}/node_modules (${declared.length} packed packages)`);
     assert.deepEqual(Object.keys(installed), declared);
+    if (generated) await verifyInstallationPreflight(hostRoot);
     const installedTree = await tree(hostRoot);
     const readyCms = generated ? await snapshotPackedFiles(join(hostRoot, "cms")) : undefined;
 
