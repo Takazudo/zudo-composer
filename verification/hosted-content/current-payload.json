@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "0fbfbc2ba2230555b3e83a29554fb84990b7ec7f",
-  "payloadSha256": "1be9e5c21bed8e338403a95a861e8b39ad6ed0c31869663772de2dcd7ad49f1f",
+  "packageOutputSha": "04b273b0946710deae11b746d539fc13ff603502",
+  "payloadSha256": "b9d3de02829180d4650f8b049b547ef1e40988aac71f5040b20ed93c881f28e1",
   "rawPackageJsonSha256": "6f67c46a220b859bc5b1badd1c9f256af018f907becfa56e0ede6d86dbbc2bd5",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1176,9 +1176,9 @@
     },
     {
       "path": "server/mcp/draft.mjs",
-      "bytes": 6928,
+      "bytes": 9490,
       "mode": 420,
-      "sha256": "00a289e9d4ba648e6e7195b5441a307e9bbd7d6fbbc6930c74309348824c3f1a"
+      "sha256": "9375e2d9a15229e5d3b5dca08d72e7f12e727e59be3355cc2339ac2292ec6f98"
     },
     {
       "path": "server/mcp/project.ts",
