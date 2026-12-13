@@ -3,11 +3,12 @@
 // its own `realpath`, and Vite's watcher compares its ignore globs against
 // paths it discovers itself.
 
+import { APPLICATION_RESOURCES, inspectApplicationResources } from "../../server/installation.mjs";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { APPLICATION_RESOURCES, inspectApplicationResources, resolveWatchIgnored, resolveWorkspaceRoot } from "../roots.mjs";
+import { resolveWatchIgnored, resolveWorkspaceRoot } from "../roots.mjs";
 
 const roots: string[] = [];
 afterEach(async () => {

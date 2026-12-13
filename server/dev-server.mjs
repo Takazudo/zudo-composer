@@ -8,6 +8,7 @@
 // therefore built here in JavaScript rather than read from a `vite.config.ts`:
 // an installed package has no config file at the host root to be found.
 
+import { inspectApplicationResources } from "./installation.mjs";
 import { resolve } from "node:path";
 import { createServer } from "vite";
 import tailwindPlugin from "../plugins/tailwind-plugin.mjs";
@@ -22,7 +23,7 @@ import composerAppHtmlPlugin, { APP_ENTRY_MODULE } from "../plugins/composer-app
 import componentPackPlugin from "../plugins/component-pack-plugin.mjs";
 import { devPrebundleIncludes } from "../plugins/dev-prebundle.mjs";
 import hostStylesPlugin from "../plugins/host-styles-plugin.mjs";
-import { APP_ROOT, inspectApplicationResources, resolveAppWarmupFiles, resolveFsAllow, resolvePublicDir, resolveSiteProjectLocalRoot, resolveWatchIgnored, resolveWorkspaceRoot } from "../plugins/roots.mjs";
+import { APP_ROOT, resolveAppWarmupFiles, resolveFsAllow, resolvePublicDir, resolveSiteProjectLocalRoot, resolveWatchIgnored, resolveWorkspaceRoot } from "../plugins/roots.mjs";
 import { createModuleEvaluator } from "./module-evaluator.mjs";
 import { loadHostConfig } from "./host-context.mjs";
 

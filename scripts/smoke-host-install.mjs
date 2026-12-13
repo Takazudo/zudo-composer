@@ -29,7 +29,7 @@
 // are allowed only after the installed public artifact verifier accepts them.
 
 import assert from "node:assert/strict";
-import { lstat, mkdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { chmod, cp, lstat, mkdir, readdir, symlink, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { chromium } from "@playwright/test";
 import { AUTHORING_ROUTES } from "./routes.mjs";
@@ -65,6 +65,64 @@ function step(message) {
 /** @param {string} command @param {string[]} args @param {string} cwd */
 function run(command, args, cwd) {
   return runCommand(command, args, cwd, { env: environment });
+}
+
+/** @param {string} directory @param {boolean} locked */
+async function setPackageAccess(directory, locked) {
+  if (!locked) await chmod(directory, 0o755);
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) await setPackageAccess(path, locked);
+    else if (entry.isFile()) {
+      const mode = (await lstat(path)).mode & 0o777;
+      await chmod(path, locked ? mode & ~0o222 : mode | 0o200);
+    } else throw new Error("Unexpected package link in installed fixture");
+  }
+  if (locked) await chmod(directory, 0o555);
+}
+
+/** @param {string} hostRoot */
+async function verifySharedInstallation(hostRoot) {
+  const modules = join(hostRoot, "node_modules");
+  const runtime = await realpath(join(modules, "zudo-composer"));
+  const second = join(hostRoot, "..", "second-host");
+  const original = runtime + ".original";
+  const before = await snapshotPackedFiles(join(hostRoot, "cms"));
+  // pnpm may hardlink the store. Change permissions only on an independent copy.
+  await rename(runtime, original);
+  try {
+    await cp(original, runtime, { recursive: true });
+    await setPackageAccess(runtime, true);
+    const packageBytes = await snapshotPackedFiles(runtime);
+    await copyPackedHost(hostRoot, second);
+    await rm(join(second, "cms"), { recursive: true });
+    await symlink(modules, join(second, "node_modules"), "dir");
+    assert.equal(await realpath(join(second, "node_modules", "zudo-composer")), runtime);
+    const source = join(second, "site-project.ts");
+    const heading = "Second studio welcome";
+    const cli = join(runtime, "bin", "zudo-composer.mjs");
+    await writeFile(source, (await readFile(source, "utf8")).replace("Welcome to your site", heading));
+    for (const args of [["generate"], ["assets", "import", "images-src/manifest.json"], ["seed", "--ready-workspace"]]) {
+      await run(process.execPath, [cli, ...args], second);
+    }
+    const secondBefore = await snapshotPackedFiles(join(second, "cms"));
+    assert.notDeepEqual(secondBefore, before);
+    for (const [host, expected] of [[second, heading], [hostRoot, "Welcome to your site"]]) {
+      const server = await spawnHostServer(host, { env: environment, command: process.execPath, args: [cli, "dev", "--host", "127.0.0.1", "--port", "4175", "--strict-port"] });
+      try {
+        await verifyGeneratedReadyHost(host, expected);
+      } finally { await server.stop(); }
+    }
+    assert.deepEqual(await snapshotPackedFiles(join(hostRoot, "cms")), before);
+    assert.deepEqual(await snapshotPackedFiles(join(second, "cms")), secondBefore);
+    assert.deepEqual(await snapshotPackedFiles(runtime), packageBytes);
+    step("generated: separate preview content and unchanged CMS roots on one read-only runtime");
+  } finally {
+    await rm(second, { recursive: true, force: true });
+    await setPackageAccess(runtime, false);
+    await rm(runtime, { recursive: true });
+    await rename(original, runtime);
+  }
 }
 
 /** @param {string} hostRoot */
@@ -387,7 +445,7 @@ async function verifyInstalledSiteRoutes(routes) {
 
 /** Confirm ready state through the actual installed authoring UI before seed.
  * @param {string} hostRoot */
-async function verifyGeneratedReadyHost(hostRoot) {
+async function verifyGeneratedReadyHost(hostRoot, heading = "Welcome to your site") {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
@@ -428,7 +486,7 @@ async function verifyGeneratedReadyHost(hostRoot) {
     assert.equal(await page.getByText("Required Assets asset is missing.").count(), 0, "Generated ready host's working preview is unexpectedly missing an asset");
     const generatedPreviewMain = page.locator("main#main-content");
     await generatedPreviewMain.waitFor({ state: "visible", timeout: 90_000 });
-    await generatedPreviewMain.getByRole("heading", { name: "Welcome to your site", exact: true }).waitFor({ timeout: 90_000 });
+    await generatedPreviewMain.getByRole("heading", { name: heading, exact: true }).waitFor({ timeout: 90_000 });
     await generatedPreviewMain.getByText(
       "Your first page is ready. Edit its content, arrange components, and make it yours.",
       { exact: true },
@@ -466,7 +524,10 @@ async function proveDiskHost(sourceHost, workspace, tarballs, toolPackage, negat
     const installed = await assertInstalledHost(hostRoot, environment, roots);
     step(`${name}: package resolution is confined to ${hostRoot}/node_modules (${declared.length} packed packages)`);
     assert.deepEqual(Object.keys(installed), declared);
-    if (generated) await verifyInstallationPreflight(hostRoot);
+    if (generated) {
+      await verifyInstallationPreflight(hostRoot);
+      await verifySharedInstallation(hostRoot);
+    }
     const installedTree = await tree(hostRoot);
     const readyCms = generated ? await snapshotPackedFiles(join(hostRoot, "cms")) : undefined;
 
