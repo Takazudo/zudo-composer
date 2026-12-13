@@ -2350,6 +2350,13 @@ interface ComposerSettings {
     pack: string;
 }
 
+interface RenderCapabilities {
+    version: 1;
+    preview: "saved" | "overlay";
+    occurrences: boolean;
+    metadata: boolean;
+}
+
 /** Explicit host opt-in. Semantic kinds never derive from component names. */
 interface NativeEditingConfig {
     source: "workspace";
@@ -2430,6 +2437,8 @@ type HostComponentPresentation = Record<string, {
     transparent?: boolean;
 }>;
 interface HostDocumentConfig {
+    /** Declares adapter support only. A template binding and provider authorization are still required. */
+    capabilities?: RenderCapabilities;
     componentPresentation?: HostComponentPresentation;
     module: string;
     rendererId: string;

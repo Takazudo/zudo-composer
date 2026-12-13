@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "50e7daf647abfa2d7f777b56ca84ef9ba442cefa",
-  "payloadSha256": "1fcf2bcdd800c99d0588aa1de49553dfe1c71a00e3d6c31497144f15e021b8c4",
+  "packageOutputSha": "7c537604a8a6ab281e339ac81ad84a59ddb8582d",
+  "payloadSha256": "13ec42258a5e600a3cc92e5b2504d8660720f7c52380f734b18082ba168ef59f",
   "rawPackageJsonSha256": "681ffca1074bf00ca899ab7b81170c0b5f0efb3cb2e99e074f65b81278a6fe71",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -600,9 +600,9 @@
     },
     {
       "path": "server/authoring.d.mts",
-      "bytes": 54717,
+      "bytes": 54997,
       "mode": 420,
-      "sha256": "f6cf69e995a323da88ca2c04e3ea3917549c26ce3fd81e5e57e737f9bfc7a1ba"
+      "sha256": "b0372601bb093e21d6ea4e75b134c94bbeb0d95e78c8ce714fcf004f532f9499"
     },
     {
       "path": "server/authoring.mjs",
@@ -726,9 +726,9 @@
     },
     {
       "path": "server/config-public.d.mts",
-      "bytes": 8976,
+      "bytes": 9597,
       "mode": 420,
-      "sha256": "e0ad19de7aaba5f00d33a376e91d1b210b2f807803e3f081742b7c34ec54895a"
+      "sha256": "833127b4b7d7c1895064fba744c3e36640112011fb4f0c1624bc0d06a458baba"
     },
     {
       "path": "server/config/assistant.ts",
@@ -750,27 +750,27 @@
     },
     {
       "path": "server/config/define.d.mts",
-      "bytes": 467,
+      "bytes": 836,
       "mode": 420,
-      "sha256": "96a6bd817c1be5a35c763389e8db3aefd37a179488606f11a333e261001e0e7c"
+      "sha256": "5bf7ce476f3dba5422d573b10847beffc440edb41d788e8a2bf44ccbb55a9375"
     },
     {
       "path": "server/config/define.mjs",
-      "bytes": 653,
+      "bytes": 1386,
       "mode": 420,
-      "sha256": "bed76ca1acb7e9f7293fd2fd80eda5e6e46ef9596fc4db057e41df6de11f432b"
+      "sha256": "d07119726cedd28bebc9f9d9cac2299f28c261a1b8dc99c90f333a6fd70a3671"
     },
     {
       "path": "server/config/host-document.ts",
-      "bytes": 4891,
+      "bytes": 5265,
       "mode": 420,
-      "sha256": "487480158e5299d653a7d78639d46dcf6a19b4978b218150b95a81c1fd3a919f"
+      "sha256": "bee43c72cac218aa93be4e878eb8dedfe54571e56d60aa8b239cf208d0403b97"
     },
     {
       "path": "server/config/index.ts",
-      "bytes": 698,
+      "bytes": 763,
       "mode": 420,
-      "sha256": "c8de872a1b495c23ec873c38d142c4688acbc95fa9393c057a552766e811630d"
+      "sha256": "29f9a912fd4497dfecd7ab055238820a7f848f2d33d2403162a43e74375f112a"
     },
     {
       "path": "server/config/load.ts",
@@ -783,6 +783,12 @@
       "bytes": 2572,
       "mode": 420,
       "sha256": "c5ada42fd07c33c5a774f2c1b8fc3c758aa9617205f151b235eb3c1a374ad561"
+    },
+    {
+      "path": "server/config/render-capabilities.ts",
+      "bytes": 1249,
+      "mode": 420,
+      "sha256": "39a46e4222d4272ed1ea6c354b6d7426e8048639071afc47bad9cdf8a7bc3e82"
     },
     {
       "path": "server/config/settings.ts",
@@ -906,9 +912,9 @@
     },
     {
       "path": "server/editing.d.mts",
-      "bytes": 113673,
+      "bytes": 113953,
       "mode": 420,
-      "sha256": "85a24c4ab0da5f76175fb13259a8c318b7144eac202ae38eb4da1fad893af9a7"
+      "sha256": "761aefeb18b134ec47f0e4851ae2776f70ce1c6fe9237c46d1224447a74e1264"
     },
     {
       "path": "server/editing.mjs",
@@ -1326,9 +1332,9 @@
     },
     {
       "path": "server/vite.d.mts",
-      "bytes": 29299,
+      "bytes": 29579,
       "mode": 420,
-      "sha256": "f675fbb150a4d1a61de7f4a88e5f63a3f5e2c6947c596b5e2fcc6870f772a08d"
+      "sha256": "accccb9a8758f6de0bd2d14a93632fd6b8cbc0c9c5fe369994a16911429754be"
     },
     {
       "path": "src/App.tsx",

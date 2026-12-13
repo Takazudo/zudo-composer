@@ -1,3 +1,4 @@
+import { checkRenderCapability } from "zudo-composer/config";
 import { inspectComposerInstallation } from "zudo-composer";
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -21,6 +22,7 @@ assert.deepEqual(authoring.imageUse("proof", "Proof image"), { kind: "image", as
 assert.deepEqual(inspectComposerInstallation(), { status: "ready" });
 const { composerConfig, pack, packIdentity, workspaceRoot } = await loadHostContext({ workspaceRoot: process.cwd() });
 assert.equal(workspaceRoot, process.cwd());
+assert.deepEqual(checkRenderCapability(composerConfig.hostDocument, "overlay"), { status: "unavailable", reason: "undeclared" });
 assert.equal(packIdentity.packageRoot, process.cwd());
 assert.equal(packIdentity.specifier, "public-entry-host/components");
 const assetsStoreRoot = join(workspaceRoot, "cms/assets");

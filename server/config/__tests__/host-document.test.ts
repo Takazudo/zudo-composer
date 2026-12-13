@@ -1,3 +1,4 @@
+import { checkRenderCapability } from "../define.mjs";
 import { describe, expect, it } from "vitest";
 import { composer } from "../config";
 
@@ -29,4 +30,35 @@ it("accepts explicit presentation hints and rejects executable or mistyped hints
   const hostDocument = { module: "host/document", rendererId: "host", rendererVersion: "1", componentPresentation: { section: { labelProp: "title" }, group: { transparent: true } } };
   expect(composer({ pack: "host/pack", hostDocument }).hostDocument).toEqual(hostDocument);
   for (const componentPresentation of [[], { section: { labelProp: "" } }, { section: { transparent: "yes" } }, { section: { label: () => "Title" } }]) expect(() => composer({ pack: "host/pack", hostDocument: { ...hostDocument, componentPresentation } } as never)).toThrow();
+});
+
+describe("declared renderer capabilities", () => {
+  const renderer = { module: "studio/document", rendererId: "studio", rendererVersion: "1" };
+  const capabilities = { version: 1, preview: "overlay", occurrences: true, metadata: false } as const;
+  it("retains a detached declaration outside browser settings", () => {
+    const hostDocument = { ...renderer, capabilities: { ...capabilities } };
+    const resolved = composer({ pack: "studio/pack", hostDocument });
+    expect(resolved.hostDocument?.capabilities).toEqual(capabilities);
+    expect(resolved.hostDocument?.capabilities).not.toBe(hostDocument.capabilities);
+    expect(resolved.settings).not.toHaveProperty("capabilities");
+    expect(composer({ pack: "studio/pack", hostDocument: renderer }).hostDocument).toEqual(renderer);
+  });
+  it.each([null, [], false, {}, { version: 1 }, { ...capabilities, version: 2 },
+    { ...capabilities, preview: "mock" }, { ...capabilities, occurrences: "false" },
+    { ...capabilities, metadata: 1 }, { ...capabilities, publish: true },
+  ])("rejects malformed or unsupported declarations (%j)", value => {
+    expect(() => composer({ pack: "studio/pack", hostDocument: { ...renderer, capabilities: value } } as never)).toThrow(/capabilities/);
+  });
+});
+
+it("distinguishes absent renderers, legacy adapters and unsupported operations", () => {
+  const renderer = { module: "studio/document", rendererId: "studio", rendererVersion: "1" };
+  const host = { ...renderer, capabilities: { version: 1, preview: "saved", occurrences: true, metadata: false } } as const;
+  expect(checkRenderCapability(undefined, "metadata")).toEqual({ status: "unavailable", reason: "missing-renderer" });
+  expect(checkRenderCapability(renderer, "overlay")).toEqual({ status: "unavailable", reason: "undeclared" });
+  expect(checkRenderCapability(host, "overlay")).toEqual({ status: "unavailable", reason: "unsupported-capability" });
+  expect(checkRenderCapability(host, "occurrences")).toEqual({ status: "declared" });
+  expect(checkRenderCapability(host, "metadata").status).toBe("unavailable");
+  expect(checkRenderCapability({ ...renderer, capabilities: { version: 9 } } as never, "metadata"))
+    .toEqual({ status: "unavailable", reason: "unsupported-version" });
 });

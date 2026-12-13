@@ -15,3 +15,12 @@ export type {
   ContentValidationConfig,
 } from "./config";
 export type { ComposerSettingDefaults, ComposerSettings } from "./settings";
+export type { RenderCapabilities } from "./render-capabilities";
+
+export declare function checkRenderCapability(
+  hostDocument: ComposerConfig["hostDocument"],
+  capability: "overlay" | "occurrences" | "metadata",
+): { status: "declared" } | {
+  status: "unavailable";
+  reason: "missing-renderer" | "undeclared" | "unsupported-version" | "unsupported-capability";
+};

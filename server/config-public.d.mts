@@ -80,11 +80,20 @@ interface CliAssistantConfig extends AssistantCommonConfig {
 }
 type AssistantConfig = AnthropicAssistantConfig | FakeAssistantConfig | CliAssistantConfig;
 
+interface RenderCapabilities {
+    version: 1;
+    preview: "saved" | "overlay";
+    occurrences: boolean;
+    metadata: boolean;
+}
+
 type HostComponentPresentation = Record<string, {
     labelProp?: string;
     transparent?: boolean;
 }>;
 interface HostDocumentConfig {
+    /** Declares adapter support only. A template binding and provider authorization are still required. */
+    capabilities?: RenderCapabilities;
     componentPresentation?: HostComponentPresentation;
     module: string;
     rendererId: string;
@@ -233,5 +242,14 @@ interface ComposerRuntime {
 
 declare function defineComposerConfig(config: ComposerConfig): ComposerConfig;
 
-export { defineComposerConfig };
-export type { AssistantConfig, ComposerConfig, ComposerConfigInput, ComposerConfigOverrides, ComposerPaths, ComposerRuntime, ComposerSettingDefaults, ComposerSettings, ContentValidationConfig, HostDocumentConfig, NativeEditingConfig, ResolvedComposerConfig };
+
+declare function checkRenderCapability(
+  hostDocument: ComposerConfig["hostDocument"],
+  capability: "overlay" | "occurrences" | "metadata",
+): { status: "declared" } | {
+  status: "unavailable";
+  reason: "missing-renderer" | "undeclared" | "unsupported-version" | "unsupported-capability";
+};
+
+export { checkRenderCapability, defineComposerConfig };
+export type { AssistantConfig, ComposerConfig, ComposerConfigInput, ComposerConfigOverrides, ComposerPaths, ComposerRuntime, ComposerSettingDefaults, ComposerSettings, ContentValidationConfig, HostDocumentConfig, NativeEditingConfig, RenderCapabilities, ResolvedComposerConfig };
