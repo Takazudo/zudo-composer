@@ -128,6 +128,14 @@ async function verifyRuntimeUpgrade(hostRoot, tarballs, packageManager) {
       const destination = new URL((await direct.getAttribute("href")) ?? "", ORIGIN);
       assert.equal(destination.pathname, "/content");
       for (const key of ["provider", "model", "entry"]) assert.ok(destination.searchParams.get(key), key);
+      await direct.click();
+      await page.waitForURL(destination.href, { timeout: 8000 });
+      const title = page.getByRole("textbox", { name: "Entry title", exact: true });
+      await title.waitFor({ timeout: 10000 });
+      await page.waitForFunction(() => Array.from(globalThis.document.querySelectorAll("input")).some(input => input.value === "Welcome to your site"), undefined, { timeout: 10000 });
+      assert.equal(await title.inputValue(), "Welcome to your site");
+      await page.goBack();
+      await direct.waitFor({ timeout: 8000 });
       assert.deepEqual(await primary.getByRole("link").evaluateAll(links => links.map(link => link.getAttribute("aria-label"))),
         ["Sitemap", "Content", "Assets", "Compositions"]);
       await page.keyboard.press("Control+k");
