@@ -242,7 +242,17 @@ export type ReviewAnnotation = z.infer<typeof reviewAnnotationSchema>;
 export type ReviewAnnotations = z.infer<typeof reviewAnnotationsSchema>;
 export type NativeReviewIdentity = z.infer<typeof nativeReviewSchema>;
 
+const visitorSchema = z.object({
+  pathname: z.string().refine(path => {
+    if (!path.startsWith("/") || path.startsWith("//")) return false;
+    try { return new URL(path, "https://visitor.invalid").pathname === path; } catch { return false; }
+  }),
+  providerId: z.string().min(1), routeRecordId: z.string().min(1), sourceProviderId: z.string().min(1).optional(),
+}).strict();
+
 export interface ComposerPreviewSnapshot {
+  /** Compiled visitor composition. No authoring commands or review receipts. */
+  visitor?: z.infer<typeof visitorSchema>;
   document: CompositionDocument;
   localRecordId: string;
   nativeReview?: NativeReviewIdentity;
@@ -316,12 +326,16 @@ export const renderMessageSchema = z
     /** Optional already-resolved source/outlet context for a linked Global template. */
     linked: previewLinkedSourceContextSchema.optional(),
     session: previewSessionSchema,
+    visitor: visitorSchema.optional(),
     nativeReview: nativeReviewSchema.optional(),
     nativePage: nativePageSchema.optional(),
     selectNative: z.boolean().optional(),
     review: reviewAnnotationsSchema.optional(),
   })
-  .strict().refine(value => !value.nativeReview || (value.session.mode === "preview" && !value.selectNative), "A reviewed candidate is read-only.");
+  .strict().refine(value => !value.visitor || (value.session.mode === "preview" && !value.selectNative &&
+    !value.nativePage && !value.nativeReview && !value.review && !!value.linked === !!value.visitor.sourceProviderId &&
+    (!value.linked || value.visitor.sourceProviderId === value.visitor.providerId)), "Visitor pages are read-only.")
+  .refine(value => !value.nativeReview || (value.session.mode === "preview" && !value.selectNative), "A reviewed candidate is read-only.");
 
 /**
  * Session-only update (Edit/Preview toggle, theme change, selection move). Sent
@@ -608,6 +622,7 @@ export function renderMessage(
     localRecordId: snapshot.localRecordId,
     ...(snapshot.linked ? { linked: snapshot.linked } : {}),
     session,
+    ...(snapshot.visitor ? { visitor: snapshot.visitor } : {}),
     ...(snapshot.nativePage ? { nativePage: snapshot.nativePage } : {}),
     ...(snapshot.nativeReview ? { nativeReview: snapshot.nativeReview } : {}),
     ...(snapshot.selectNative === undefined ? {} : { selectNative: snapshot.selectNative }),
