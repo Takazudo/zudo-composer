@@ -66,7 +66,17 @@ are private proposal data. The host owns directory retention and secure
 disposal. Successful store transactions prune expired rows.
 
 This increment supports whole editable fields on existing entries, up to 20
-changes. Keep unsupported fields read-only. Creation, metadata, nested
-paths, draft rendering and human acceptance are still pending. The adapter
+changes. Keep unsupported fields read-only. Nested paths, draft rendering and human acceptance are still pending. The adapter
 cannot approve, publish or promote staged files. Keep the profile disabled
 on hosts without authenticated review. Existing saved reads remain available.
+
+Creation requires an eligible list with editable schema fields and a pure
+`proposeId(change, revision, pendingCreations)` policy. It must verify
+provider membership, capacity, placement and ID availability against
+the complete source, returning a proposed record ID or null without
+reserving anything in canonical storage. Check these conditions again at
+review. A metadata proposal requires a scoped page descriptor and a
+`metadata(path, revision)` callback supplying the exact templateId, owner,
+source policy and permitted assets for the same snapshot. Both callbacks
+are synchronous. Composer resolves title parts through its metadata helper
+and rejects duplicate edits to the same qualified field within a patch.

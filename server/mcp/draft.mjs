@@ -1,3 +1,4 @@
+import { prepareMetadataEdit } from "../metadata.mjs";
 import { z } from "zod";
 import { readSession } from "./read.mjs";
 import { proposals } from "./proposals.mjs";
@@ -15,33 +16,72 @@ const recovery = new Map(Object.entries({
 const fail = code => ({ ok: false, error: { code, recovery: recovery.get(code), message: "Proposal unavailable. Check scope and revision." } });
 const impact = { coverage: "unknown", locations: [], issues: [] };
 
-function patch(data, input) {
+const sameModel = (a, b) => a.providerId === b.providerId && a.modelId === b.modelId;
+const sameEntry = (a, b) => sameModel(a, b) && a.recordId === b.recordId;
+const lookup = (data, ref) => data.entries.find(row => sameEntry(row.record.entry, ref));
+
+function metadataUpdate(data, change, policy) {
+  const page = data.pages.find(row => row.page.path === change.path);
+  const metadata = page?.metadata;
+  if (!metadata || metadata.templateId !== change.templateId ||
+    !Object.keys(change.values).every(key => metadata.editable.includes(key))) throw new Error("access_denied");
+  const row = lookup(data, metadata.owner);
+  const binding = policy.metadata?.(change.path, data.revision);
+  if (!row || !binding || binding.templateId !== metadata.templateId || !sameEntry(binding.owner, metadata.owner) ||
+    (binding.policy.title.suffix ?? "") !== metadata.titleSuffix) throw new Error("stale_source");
+  const edits = Object.entries(change.values).map(([input, value]) => ({ input, value }));
+  let prepared;
+  try { prepared = prepareMetadataEdit(binding.policy, row, binding.assets, edits); }
+  catch { throw new Error("validation"); }
+  return { kind: "entry.update", entry: metadata.owner, expectedEntryGeneration: row.record.generation,
+    fields: Object.entries(prepared.values).map(([fieldId, value]) => ({ fieldId, value, op: "set" })) };
+}
+
+function patch(data, input, policy) {
   return overlay => {
     const changes = globalThis.structuredClone(overlay.changes);
+    const creations = globalThis.structuredClone(overlay.creations ?? []);
+    const created = [];
     const seen = new Set();
-    for (const change of input.changes) {
-      if (change.kind !== "entry.update") throw new Error("unsupported");
-      const { providerId, modelId, recordId } = change.entry;
-      const row = data.entries.find(({ record: { entry } }) => entry.providerId === providerId &&
-        entry.modelId === modelId && entry.recordId === recordId);
-      if (!row) throw new Error("access_denied");
-      if (row.record.generation !== change.expectedEntryGeneration) throw new Error("conflict");
-      for (const field of change.fields) {
+    for (const raw of input.changes) {
+      const change = raw.kind === "metadata.update" ? metadataUpdate(data, raw, policy) : raw;
+      const creating = change.kind === "entry.create";
+      let entry, row, fields;
+      if (creating) {
+        const model = data.models.find(item => sameModel(item.model, change.model));
+        if (!model?.canCreate || model.cardinality !== "list") throw new Error("access_denied");
+        if (model.fields.some(field => field.required && !Object.hasOwn(change.values, field.fieldId))) throw new Error("validation");
+        const recordId = policy.proposeId?.(change, data.revision, globalThis.structuredClone(creations));
+        if (typeof recordId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/.test(recordId)) throw new Error("access_denied");
+        entry = { ...change.model, recordId };
+        if (lookup(data, entry) || creations.some(item => sameEntry(item.entry, entry))) throw new Error("conflict");
+        creations.push({ entry, collectionId: change.collectionId, before: change.before });
+        created.push(entry);
+        row = { fields: model.fields, values: {} };
+        fields = Object.entries(change.values).map(([fieldId, value]) => ({ fieldId, value, op: "create" }));
+      } else {
+        entry = change.entry;
+        row = lookup(data, entry);
+        if (!row) throw new Error("access_denied");
+        if (row.record.generation !== change.expectedEntryGeneration) throw new Error("conflict");
+        fields = change.fields;
+      }
+      for (const field of fields) {
         const { fieldId } = field;
         const descriptor = row.fields.find(item => item.fieldId === fieldId);
         if (!descriptor?.editable || field.valuePath?.length) throw new Error("access_denied");
-        const id = JSON.stringify([providerId, modelId, recordId, fieldId]);
+        const id = JSON.stringify([entry.providerId, entry.modelId, entry.recordId, fieldId]);
         if (seen.has(id) || seen.size >= 20) throw new Error("validation");
         seen.add(id);
         if (field.op === "clear" ? descriptor.required : !z.fromJSONSchema(descriptor.schema).safeParse(field.value).success)
           throw new Error("validation");
         const before = Object.hasOwn(row.values, fieldId) ? row.values[fieldId] : null;
-        const diff = { entry: change.entry, fieldId, before, after: field.op === "clear" ? null : field.value, kind: field.op };
+        const diff = { entry, fieldId, before, after: field.op === "clear" ? null : field.value, kind: field.op };
         changes[id] = { diff, expectedEntryGeneration: change.expectedEntryGeneration };
       }
     }
     if (Object.keys(changes).length > 20 || Buffer.byteLength(JSON.stringify(changes)) > 128 * 1024) throw new Error("too_large");
-    return { overlay: { ...overlay, changes }, created: [] };
+    return { overlay: { ...overlay, changes, creations }, created };
   };
 }
 
@@ -93,7 +133,7 @@ export async function draftSession(host) {
       return { draft: describe(row, data.revision), changes, impact, nextCursor: null };
     }
     const open = name === "composer_draft_open";
-    const prepare = open ? () => ({ overlay: { title: args.title, changes: {} } }) : image ?? patch(data, args);
+    const prepare = open ? () => ({ overlay: { title: args.title, changes: {} } }) : image ?? patch(data, args, host.drafts);
     const row = store.stage(name, args, data.revision, prepare);
     const draft = describe(row, data.revision);
     return open ? draft : upload ? { draft, staged: row.staged } : { draft, created: row.created, impact };

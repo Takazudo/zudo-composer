@@ -106,10 +106,16 @@ it("prepares isolated changes through the draft bin and recovers a receipt", asy
   const cwd = await mkdtemp(join(tmpdir(), "composer-proposals-"));
   const data = globalThis.structuredClone(projection);
   data.entries[0].fields[0].editable = true;
+  data.models[0].canCreate = true;
+  data.pages[0].metadata = { owner: entry, templateId: "standard", titleSuffix: " | Studio", editable: ["title"] };
   await writeFile(join(cwd, "composer.mcp.mjs"), `
     export const authorize = () => (${JSON.stringify({ ...grant, profile: "draft" })});
     export const read = () => (${JSON.stringify(data)});
-    export const drafts = { directory: process.cwd(), current: authorize, decode: async (bytes, options) => {
+    export const drafts = { directory: process.cwd(), current: authorize,
+      proposeId: (change, revision, pending) => !pending.length && !change.collectionId && revision === "r1" ? "new-note" : null,
+      metadata: () => ({ templateId: "standard", owner: ${JSON.stringify(entry)},
+        policy: { title: { fieldId: "title", suffix: " | Studio" } }, assets: { origin: "https://example.org", images: [] } }),
+      decode: async (bytes, options) => {
       const { default: sharp } = await import(${JSON.stringify(import.meta.resolve("sharp"))});
       const image = sharp(bytes, options);
       const { format, width, height } = await image.metadata();
@@ -154,6 +160,17 @@ it("prepares isolated changes through the draft bin and recovers a receipt", asy
     expect(staged).toMatchObject({ ok: true, data: { draft: { generation: 2 }, staged: { byteLength: 1048576 } } });
     expect(await call("draft_asset_upload", upload)).toEqual(staged);
     expect((await call("receipt_get", { operationKey: upload.operationKey })).data.staged).toEqual(staged.data.staged);
+    const meta = { kind: "metadata.update", path: "/", templateId: "standard", values: { title: "Spring | Studio" } };
+    const create = { kind: "entry.create", model, values: { title: "Autumn" } };
+    const mixed = { draftId, operationKey: "mixed-operation", expectedGeneration: 2, changes: [create, meta] };
+    expect((await call("draft_patch", { ...mixed, changes: [meta, update] })).error.code).toBe("validation");
+    expect((await call("draft_patch", { ...mixed, changes: [create, create] })).error.code).toBe("access_denied");
+    const saved = await call("draft_patch", mixed);
+    expect(saved).toMatchObject({ ok: true, data: { created: [{ ...model, recordId: "new-note" }], draft: { generation: 3 } } });
+    expect(await call("draft_patch", mixed)).toEqual(saved);
+    expect((await call("draft_get", { draftId })).data.changes).toMatchObject([
+      { kind: "set", before: "Orchard", after: "Spring" }, { kind: "create", before: null, after: "Autumn" },
+    ]);
     expect((await call("publish", {})).error.code).toBe("access_denied");
   } finally {
     child.stdin.end();
