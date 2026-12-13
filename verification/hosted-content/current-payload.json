@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "1e35339b524aacd686d64c701f7b60ebfb68f54f",
-  "payloadSha256": "ee15a243f9b34e08bd00b1b3bc1007fda4fd65e4e00963965802af219719b007",
+  "packageOutputSha": "bf1698b7c2bc3b3ae61985e77445bc90e8211bc1",
+  "payloadSha256": "49bf8a8330427a57da111f178e5beb33696f8acef3a9500dc282ac67b6e9edae",
   "rawPackageJsonSha256": "43ddfa68ad3fd2a8824e5f22d53d83980f89922a84fc4c367c82ed4c44f90cbd",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -318,9 +318,9 @@
     },
     {
       "path": "plugins/domain-file-provider-plugin.mjs",
-      "bytes": 6465,
+      "bytes": 6520,
       "mode": 420,
-      "sha256": "a4337b6545a179b6c7001f4c0880f22a7519ee305bd69ed8a2759acde0021d2a"
+      "sha256": "6ff804be7f3644be3acff8c7a69828eea829c498932b5e41d6402e5562762d05"
     },
     {
       "path": "plugins/domain-file-provider.d.mts",
@@ -1350,9 +1350,9 @@
     },
     {
       "path": "src/App.tsx",
-      "bytes": 29393,
+      "bytes": 29813,
       "mode": 420,
-      "sha256": "3e33e784d535898681e33b99931bf28ac24e44b5380f8427f64eef5100067f37"
+      "sha256": "4fc8bf6ddd70186789d0773fa1aeed3de82e0f7956cb45dbf0d8babc3b7ffb42"
     },
     {
       "path": "src/app/bulk-record-cache.ts",
@@ -1491,6 +1491,18 @@
       "bytes": 1565,
       "mode": 420,
       "sha256": "053d7733ab3170d95db7d5214ae1daa7b6e02f2db9bce7f4d70b605bf8b5e6ee"
+    },
+    {
+      "path": "src/app/source-structure.css",
+      "bytes": 257,
+      "mode": 420,
+      "sha256": "7ba560970c1f5480916cc6139a64e29d559731dd550c5b69e3f56e9b531d724e"
+    },
+    {
+      "path": "src/app/source-structure.tsx",
+      "bytes": 5800,
+      "mode": 420,
+      "sha256": "71d1a0c5c7ddd34bb55e9a1dbf1be01ff156b6f7619519bb5fe01e05c553873b"
     },
     {
       "path": "src/app/topbar.tsx",
@@ -4782,9 +4794,9 @@
     },
     {
       "path": "src/types/composer-domain-providers.d.ts",
-      "bytes": 405,
+      "bytes": 425,
       "mode": 420,
-      "sha256": "c30ddb5a9cf6a5ac1befafd4aabce2efc3183e6a41a5c12eb7d5d98b2c83c342"
+      "sha256": "564a54c675000d3f1323182984f28ec8c798cd21b1e7ce046ed1dc5b93fbc2ed"
     },
     {
       "path": "src/types/composer-file-provider-config.d.ts",
