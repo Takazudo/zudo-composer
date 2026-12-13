@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "82a3189f4d19dc73f7b068882cbcd4c932cdb267",
-  "payloadSha256": "df74aaee622b29d8b9a8c56bd584a894eb1702987fd08eb950c39a04b230d804",
-  "rawPackageJsonSha256": "ef406cd221b7b0f6d756658ecbb1d704ba156febc46c2cebf7df2110d4d53ab2",
+  "packageOutputSha": "ccc732623c80df01ef644e31e2cdc2b7ed507d9e",
+  "payloadSha256": "bad55263993543de09362f2cea73655f98e5432a02620bc99a96db86ce865a84",
+  "rawPackageJsonSha256": "70af6ec48283b1f79cb7d89bb3dd096338779c47062402c91718b70bf62b3afc",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -1191,6 +1191,12 @@
       "bytes": 7969,
       "mode": 420,
       "sha256": "c69567edb669d58e544fc0e0bfac7cd89cd337e32a0af8bad775e343a1069718"
+    },
+    {
+      "path": "server/mcp/stage-image.mjs",
+      "bytes": 2094,
+      "mode": 420,
+      "sha256": "f856a7fdd0eed1ff35d921be05f9d830d6e64c0efe6786b1ba6459de24d9dfa5"
     },
     {
       "path": "server/mcp/stdio.d.mts",
