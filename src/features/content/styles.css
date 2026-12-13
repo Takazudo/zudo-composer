@@ -304,3 +304,14 @@
 .sg-content-host-devices [aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -2px; }
 .sg-content-host-stage { position: relative; height: 28rem; min-height: 12rem; resize: vertical; overflow: hidden; margin-top: 1rem; }
 .sg-content-host-viewport { position: absolute; left: 50%; translate: -50% 0; transform-origin: center top; }
+
+.sg-content-host-inspection {
+  position: static; width: 100%; margin: 0; padding: 0; border: 0;
+  color: var(--color-fg); background: var(--color-bg);
+}
+.sg-content-host-inspection:modal {
+  position: fixed; inset: 0; width: 100vw; height: 100dvh; max-height: none;
+  display: flex; flex-direction: column; box-sizing: border-box;
+}
+.sg-content-host-inspection:modal .sg-content-host-devices { padding: .5rem; }
+.sg-content-host-inspection:modal .sg-content-host-stage { flex: 1; min-height: 0; resize: none; margin: 0; }

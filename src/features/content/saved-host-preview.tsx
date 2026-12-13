@@ -152,6 +152,24 @@ export function SavedHostContentPreview({ providerId, entry: entryProp, saveStat
 const widths = { Desktop: 1152, Tablet: 820, Mobile: 390 } as const;
 
 function PreviewViewport({ device, children }: { device: ReturnType<typeof signal<string>>; children: Child }): Child {
+  const panel: Ref<HTMLDialogElement> = { current: null };
+  const full = signal(false);
+  let opener: HTMLElement | null = null;
+  const toggle = () => {
+    const dialog = panel.current;
+    if (!dialog) return;
+    if (full.value) {
+      dialog.close();
+      dialog.show();
+      full.value = false;
+      opener?.focus();
+    } else {
+      opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      dialog.close();
+      dialog.showModal();
+      full.value = true;
+    }
+  };
   const stage: Ref<HTMLDivElement> = { current: null };
   const size = signal({ width: 0, height: 0 });
   getScope().effect(() => {
@@ -165,16 +183,18 @@ function PreviewViewport({ device, children }: { device: ReturnType<typeof signa
   });
   const dimensions = computed(() => {
     const { width, height } = size.value;
-    const target = device.value === "Mobile" ? widths.Mobile : device.value === "Tablet" ? widths.Tablet : Math.max(widths.Desktop, width);
+    const target = device.value === "Mobile" ? widths.Mobile : device.value === "Tablet" ? widths.Tablet : Math.max(full.value ? 320 : widths.Desktop, width);
     const scale = width ? Math.min(1, width / target) : 1;
     return { width: target + "px", height: Math.ceil(height / scale) + "px", transform: "scale(" + scale + ")" };
   });
-  return <>
+  return <dialog open ref={panel} class="sg-content-host-inspection" aria-label="Page inspection"
+    on:cancel={(event: Event) => { event.preventDefault(); if (full.value) toggle(); }}>
     <div role="group" aria-label="Preview device" class="sg-content-host-devices">
       {Object.keys(widths).map(name => <Button aria-pressed={computed(() => device.value === name)} on:click={() => { device.value = name; }}>{name}</Button>)}
+      <Button on:click={toggle}>{computed(() => full.value ? "Close inspection" : "Full inspection")}</Button>
     </div>
     <div ref={stage} class="sg-content-host-stage">
       <div class="sg-content-host-viewport" style={dimensions}>{children}</div>
     </div>
-  </>;
+  </dialog>;
 }

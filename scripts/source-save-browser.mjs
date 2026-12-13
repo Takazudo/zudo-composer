@@ -25,6 +25,15 @@ try {
     await expect(frame).toHaveAttribute("src", initial);
     await expect(frame).toBeVisible();
   }
+  const inspect = page.getByRole("button", { name: "Full inspection" });
+  const documentBefore = await frame.evaluateHandle(node => node.contentDocument);
+  await inspect.click({ timeout: 5000 });
+  await expect(page.locator("dialog:modal")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Close inspection" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(inspect).toBeFocused();
+  assert.equal(await frame.evaluate((node, previous) => node.contentDocument === previous, documentBefore), true);
+  await documentBefore.dispose();
   const held = Promise.withResolvers();
   await page.route("**/*", async route => {
     if (Object.values(route.request().headers()).includes("editorial-save")) await held.promise;
