@@ -8,6 +8,7 @@
 // therefore built here in JavaScript rather than read from a `vite.config.ts`:
 // an installed package has no config file at the host root to be found.
 
+import { inspectApplicationResources } from "./installation.mjs";
 import { resolve } from "node:path";
 import { createServer } from "vite";
 import tailwindPlugin from "../plugins/tailwind-plugin.mjs";
@@ -31,6 +32,13 @@ import zudoReactIdentityPlugin from "../plugins/zudo-react-identity-plugin.mjs";
 
 export { loadHostConfig };
 
+export function inspectComposerInstallation() {
+  const unavailable = inspectApplicationResources();
+  return unavailable.length
+    ? /** @type {const} */ ({ status: "unavailable", resources: unavailable })
+    : /** @type {const} */ ({ status: "ready" });
+}
+
 /**
  * Packages Vite's dependency optimizer must not scan beyond the configured
  * component pack, which `componentPackPlugin` adds itself. A pack and
@@ -46,6 +54,10 @@ export const OPTIMIZE_DEPS_EXCLUDE = Object.freeze(["@takazudo/zfb-md-wasm"]);
  * @param {{workspaceRoot?: string, env?: Record<string, string | undefined>}} [options]
  */
 export async function resolveComposerDevConfig(options = {}) {
+  const installation = inspectComposerInstallation();
+  if (installation.status === "unavailable") {
+    throw new Error(`Incomplete Composer installation. Restore the installed package before starting the editor. Unavailable resources: ${installation.resources.join(", ")}`);
+  }
   const workspaceRoot = resolveWorkspaceRoot(options.workspaceRoot);
   const composerConfig = await loadHostConfig(workspaceRoot, options.env);
   const { paths, settings } = composerConfig;

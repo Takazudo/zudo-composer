@@ -3,9 +3,10 @@
 // its own `realpath`, and Vite's watcher compares its ignore globs against
 // paths it discovers itself.
 
-import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
+import { APPLICATION_RESOURCES, inspectApplicationResources } from "../../server/installation.mjs";
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { resolveWatchIgnored, resolveWorkspaceRoot } from "../roots.mjs";
 
@@ -68,5 +69,30 @@ describe("resolveWatchIgnored()", () => {
   it("drops absent roots and repeats, so an unconfigured domain adds no pattern", () => {
     const root = resolve("/tmp/host/cms");
     expect(resolveWatchIgnored([root, undefined, "", root])).toEqual([`${root.split(sep).join("/")}/**`]);
+  });
+});
+
+describe("installed application resources", () => {
+  it("finds shipped entries independently of the host", () => {
+    expect(inspectApplicationResources()).toEqual([]);
+  });
+
+  it("reports missing, directory and redirected entries by package-relative name", async () => {
+    const parent = await temporaryRoot();
+    const root = join(parent, "package");
+    const worker = "packages/image-editor/src/worker/worker.ts";
+    for (const resource of APPLICATION_RESOURCES) {
+      const path = join(root, resource);
+      await mkdir(dirname(path), { recursive: true });
+      if (resource !== worker) await writeFile(path, "fixture");
+    }
+    expect(inspectApplicationResources(root)).toEqual([worker]);
+    const external = join(parent, "host-worker.ts");
+    await writeFile(external, "host");
+    await symlink(external, join(root, worker));
+    expect(inspectApplicationResources(root)).toEqual([worker]);
+    await rm(join(root, worker));
+    await mkdir(join(root, worker));
+    expect(inspectApplicationResources(root)).toEqual([worker]);
   });
 });

@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "22a619c12641d82cf6b12fbe93099ed21c841612",
-  "payloadSha256": "7e0687070de9b8c7db48fc9283485761c8a54996f4f6ab357ff90434ed5edef3",
-  "rawPackageJsonSha256": "d85c8a746b77f5828cc55ed67ecfbddb1ac68efb6067e4ee8852acf7f82f819f",
+  "packageOutputSha": "50e7daf647abfa2d7f777b56ca84ef9ba442cefa",
+  "payloadSha256": "1fcf2bcdd800c99d0588aa1de49553dfe1c71a00e3d6c31497144f15e021b8c4",
+  "rawPackageJsonSha256": "681ffca1074bf00ca899ab7b81170c0b5f0efb3cb2e99e074f65b81278a6fe71",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -834,15 +834,15 @@
     },
     {
       "path": "server/dev-server.d.mts",
-      "bytes": 820,
+      "bytes": 1079,
       "mode": 420,
-      "sha256": "cf46f096768270469f696cab000e339cfd85b3a96582e65fbc5553cfafc1f94e"
+      "sha256": "6a0c44e3ba1dcf8017c938490dc390d519f6bf59d771e48e2a314aa46dc62574"
     },
     {
       "path": "server/dev-server.mjs",
-      "bytes": 8479,
+      "bytes": 9087,
       "mode": 420,
-      "sha256": "26bfe76965c7945ae1bce2132e300d67922856b8324d1bb96e4f4834785f04a3"
+      "sha256": "1ed622d3423b775f187c67204614853676c943a4a0e20688facfdee74c1f29e8"
     },
     {
       "path": "server/edit/authoring-lease.mjs",
@@ -1107,6 +1107,18 @@
       "bytes": 50937,
       "mode": 420,
       "sha256": "a08efef59fa04baf1aa9a6b335f8d15c2f95e4b895fcb273728d76ccfb20f8b2"
+    },
+    {
+      "path": "server/installation.d.mts",
+      "bytes": 132,
+      "mode": 420,
+      "sha256": "758c59aa73594d1a092380af507ec56cbb2b7a5708c8ec56236e220ca162cb2c"
+    },
+    {
+      "path": "server/installation.mjs",
+      "bytes": 870,
+      "mode": 420,
+      "sha256": "2ef8a0f0fbc8591122ab617cac5d0099409389b0f5f1af6c414df99c6a037dc0"
     },
     {
       "path": "server/module-evaluator.d.mts",
