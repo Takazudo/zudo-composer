@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "9f7cec6877ec2f28b0d96418905de207c4a1f388",
-  "payloadSha256": "2937bd098d0c83b29f9bb34beb1eab5f9e24b866cb7399966daac66b46ae848a",
-  "rawPackageJsonSha256": "953617381d57936f56a8df03ec6dce8a5c9ed159e7f1eecfd0dfd9c7feccca33",
+  "packageOutputSha": "7a438998ab2882837fdc488553495643aea10741",
+  "payloadSha256": "ef1e39c828e76321139ae5117980160eac01853b991dfc951bd236d4d063a7c6",
+  "rawPackageJsonSha256": "5fa102efd0bb2170b47f66877f9b91321241fa475cbf9c38f3d310f1fa2b582f",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -714,9 +714,9 @@
     },
     {
       "path": "server/cli/run.mjs",
-      "bytes": 19008,
+      "bytes": 19431,
       "mode": 420,
-      "sha256": "f3d485a41800e21fa1ec8dd5336c3953d8184ba17d9c64c33d7bd666b1de6d7b"
+      "sha256": "c1188c0b5d20a84f03794a1683b182eda0508da63caaeeab0f1514156f22c130"
     },
     {
       "path": "server/cli/seed-entry.mjs",
@@ -1167,6 +1167,24 @@
       "bytes": 870,
       "mode": 420,
       "sha256": "2ef8a0f0fbc8591122ab617cac5d0099409389b0f5f1af6c414df99c6a037dc0"
+    },
+    {
+      "path": "server/mcp/read-tools.json",
+      "bytes": 156329,
+      "mode": 420,
+      "sha256": "51b3f1f9d0469967eae87418fea9193d615a909ab517edecf43ebe5cb452de7c"
+    },
+    {
+      "path": "server/mcp/read.mjs",
+      "bytes": 7969,
+      "mode": 420,
+      "sha256": "c69567edb669d58e544fc0e0bfac7cd89cd337e32a0af8bad775e343a1069718"
+    },
+    {
+      "path": "server/mcp/stdio.mjs",
+      "bytes": 3533,
+      "mode": 420,
+      "sha256": "4c4476a25d05c539419c8c704a8f63c1c3f0565c18b0893b68bc040f1d82b76a"
     },
     {
       "path": "server/metadata.d.mts",
