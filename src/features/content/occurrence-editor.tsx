@@ -51,7 +51,7 @@ export function OccurrenceEditor({ selection, children }: { selection: Signal<Fi
   return <dialog open ref={panel} class="sg-content-occurrence" aria-label="Entry fields"
     on:cancel={(event: Event) => { event.preventDefault(); close(); }}>
     <Show when={computed(() => selection.value !== null)}>{() => <div class="sg-content-occurrence-bar">
-      <button type="button" class="sg-content-occurrence-move" aria-label="Move editor with arrow keys"
+      <Button variant="ghost" class="sg-content-occurrence-move" aria-label="Move editor with arrow keys"
         on:pointerdown={(event: PointerEvent) => {
           const node = panel.current;
           if (!node || event.button !== 0) return;
@@ -68,7 +68,7 @@ export function OccurrenceEditor({ selection, children }: { selection: Signal<Fi
           event.preventDefault();
           move(node.offsetLeft + (event.key === "ArrowLeft" ? -16 : event.key === "ArrowRight" ? 16 : 0),
             node.offsetTop + (event.key === "ArrowUp" ? -16 : event.key === "ArrowDown" ? 16 : 0));
-        }}>Move editor</button>
+        }}>Move editor</Button>
       <Button on:click={() => { if (panel.current) panel.current.style.cssText = ""; }}>Reset position</Button>
       <Button on:click={close}>Close editor</Button>
     </div>}</Show>

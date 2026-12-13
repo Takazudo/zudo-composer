@@ -323,8 +323,8 @@
   background: var(--color-bg); color: var(--color-fg); border: 1px solid var(--color-border);
 }
 .sg-content-occurrence-bar { display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; background: var(--color-bg); z-index: 1; }
-.sg-content-occurrence-move { touch-action: none; cursor: move; color: inherit; background: transparent; border: none; min-height: 44px; }
+.sg-content-occurrence-bar .sg-content-occurrence-move { touch-action: none; cursor: move; }
 @media (max-width: 760px) {
   .sg-content-occurrence:modal { inset: auto 0 0 !important; width: 100vw !important; height: 80dvh !important; resize: none; }
-  .sg-content-occurrence-move { display: none; }
+  .sg-content-occurrence-bar .sg-content-occurrence-move { display: none; }
 }
