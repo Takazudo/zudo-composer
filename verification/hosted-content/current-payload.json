@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "19ade84d2fdb393b60b5b5cdc51d47efbfbc6e6e",
-  "payloadSha256": "6f36c5b1309c21037d1d5e8dda9fe4b4ec1e60e2bf70690a3e5b7079aef7e90e",
-  "rawPackageJsonSha256": "aa2d34594fc4b80a4b612864df49408a09132c23f9d3e357a920348534f1b238",
+  "packageOutputSha": "39b7a596faec88fb47ba98144d79dca60955560a",
+  "payloadSha256": "5222fc2765dcc7b9f27e20b5fd113769cc2e12287bf6fee31f4fa4c2cb3ee9e0",
+  "rawPackageJsonSha256": "b89fd19564a120ee551cbe7c3348cb5ce091d1e6e884ca1a426ec3bc0aa1438d",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -1362,9 +1362,9 @@
     },
     {
       "path": "src/App.tsx",
-      "bytes": 29813,
+      "bytes": 30003,
       "mode": 420,
-      "sha256": "4fc8bf6ddd70186789d0773fa1aeed3de82e0f7956cb45dbf0d8babc3b7ffb42"
+      "sha256": "704403a196c71ad9b883e3f8611d28b203a68589f9e2f941abd3ccc33f6f15c1"
     },
     {
       "path": "src/app/bulk-record-cache.ts",
@@ -1488,15 +1488,15 @@
     },
     {
       "path": "src/app/shell.css",
-      "bytes": 14089,
+      "bytes": 15640,
       "mode": 420,
-      "sha256": "8489d10bd596f7a78b6d2230145458d32a43163efde6b85399af704a449e5941"
+      "sha256": "e5574767a10f11dd9be788b30f353983f72a99e7bc99009e7e10d7e30335219c"
     },
     {
       "path": "src/app/shell.tsx",
-      "bytes": 15765,
+      "bytes": 17188,
       "mode": 420,
-      "sha256": "148d26e812c23201855455225419a6b7609c7c95cb545c19b59d281bcbd77a2a"
+      "sha256": "107350d46b647a131898d7c710b6a7a0a806f515b74462752de6d4225e8cf413"
     },
     {
       "path": "src/app/site-project-manifest.ts",
@@ -1563,6 +1563,12 @@
       "bytes": 5164,
       "mode": 420,
       "sha256": "0aee3dfbeee3a46798894d6b94e9cfc3f63799b31f99b2d25c01740b138fb072"
+    },
+    {
+      "path": "src/app/workspace-search.tsx",
+      "bytes": 3964,
+      "mode": 420,
+      "sha256": "041568db5908d1864f74de336f8b104dd7542aa0a9b1caa25319b937a04b47e2"
     },
     {
       "path": "src/app/workspace-seeding.ts",
