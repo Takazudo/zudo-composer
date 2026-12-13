@@ -85,7 +85,7 @@ export default function domainFileProviderPlugin(options) {
         ...(descriptor.workspaceScoped === false ? {} : { workspaceHeader: FILE_PROVIDER_WORKSPACE_HEADER }),
         maxBodyBytes,
       }]));
-      return `export const domainProviderConfig = ${JSON.stringify({ domains })};\n`;
+      return `export const domainProviderConfig = ${JSON.stringify({ domains, ...(options.sourceOwned ? { sourceOwned: true } : {}) })};\n`;
     },
     async configureServer(server) {
       const activeCapability = capability;

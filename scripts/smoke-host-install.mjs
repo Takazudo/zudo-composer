@@ -117,6 +117,29 @@ async function verifyRuntimeUpgrade(hostRoot, tarballs, packageManager) {
   const server = await startHostServer(hostRoot);
   try {
     await verifyGeneratedReadyHost(hostRoot);
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ locale: "ja-JP", reducedMotion: "reduce" });
+      for (const route of ["/composer", "/sitemapper", "/mapping"]) {
+        await page.goto(ORIGIN + route);
+        const view = page.getByRole("main", { name: "Source structure" });
+        const first = view.getByRole("treeitem").first();
+        await first.waitFor({ timeout: 15000 });
+        await first.focus();
+        await page.keyboard.press("F2");
+        await page.keyboard.press("Insert");
+        assert.equal(await view.locator("input,textarea,[contenteditable=true]").count(), 0);
+        for (const width of [1440, 1280, 1050, 1049, 1024, 1023, 860, 859, 761, 760, 390, 320]) {
+          await page.setViewportSize({ width, height: width < 400 ? 844 : width === 1440 ? 900 : 720 });
+          assert.ok(await first.isVisible());
+          assert.ok(await view.evaluate(node => node.scrollWidth <= node.clientWidth + 1), route + " overflows at " + width);
+        }
+      }
+      for (const query of ["new=1", "native=1", "assistant=1"]) {
+        await page.goto(ORIGIN + "/composer?" + query);
+        await page.getByRole("main", { name: "Source structure" }).getByRole("alert").waitFor({ timeout: 15000 });
+      }
+    } finally { await browser.close(); }
   } finally { await server.stop(); }
   assert.deepEqual(await projectFiles(), sourceFiles);
   step("generated: explicit source authority opened populated routes without project changes");

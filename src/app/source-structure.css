@@ -1,0 +1,12 @@
+.cms-source-structure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: auto;
+}
+.cms-source-structure__note {
+  margin: 0 0 var(--sp-b2);
+  color: var(--color-muted);
+  font-size: .8125rem;
+}

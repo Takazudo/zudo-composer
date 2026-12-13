@@ -1,3 +1,5 @@
+import { domainProviderConfig } from "virtual:composer-domain-providers";
+import { isStructurePath, SourceStructure } from "./app/source-structure";
 import { HostDocumentPage } from "./features/host-document/page";
 import { hostDocumentAvailable } from "./features/native-editing/session";
 import { NativePageRoute } from "./features/native-editing/page-route";
@@ -371,7 +373,9 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
     }
     // A route's identity is its path plus what its entry component is mounted
     // with: the selected provider, or the Composer's mode.
-    const routeKey = target && "providerId" in target ? String(target.providerId) : target?.route === "composer" && "mode" in target ? String(target.mode) : "";
+    const routeKey = domainProviderConfig?.sourceOwned && isStructurePath(path.value)
+      ? location.value.search
+      : target && "providerId" in target ? String(target.providerId) : target?.route === "composer" && "mode" in target ? String(target.mode) : "";
     // Qualifying a model selection on bare /content keeps the same provider
     // and its live editor, including the current focus and work mode.
     const mountedKey = path.value === "/content" && !target ? current.contentProvider.descriptor.id : routeKey;
@@ -409,6 +413,9 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
     const services: AppServices = { workspace: workspace.value, chrome, pageLoading };
     const intent = parseIntent(current.location);
     const target = intent.status === "matched" ? intent.intent : null;
+    if (domainProviderConfig?.sourceOwned && isStructurePath(current.path)) {
+      return <SourceStructure graph={graph} path={current.path} target={target} />;
+    }
     switch (current.path) {
       case "/composer":
         if (target?.route === "composer" && "mode" in target) {
