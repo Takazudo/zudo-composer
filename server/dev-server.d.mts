@@ -20,3 +20,8 @@ export function resolveComposerDevConfig(
 export function startComposerDevServer(
   options?: ComposerDevServerOptions,
 ): Promise<{ server: ViteDevServer; composerConfig: ResolvedComposerConfig }>;
+
+/** Check core package resources without loading host configuration or opening project storage. */
+export function inspectComposerInstallation():
+  | { readonly status: "ready" }
+  | { readonly status: "unavailable"; readonly resources: readonly string[] };

@@ -1,4 +1,5 @@
 import { checkRenderCapability } from "zudo-composer/config";
+import { inspectComposerInstallation } from "zudo-composer";
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -18,6 +19,7 @@ assert.equal(authoring.assetMimeTypeForExtension("PDF"), "application/pdf");
 assert.equal(authoring.canonicalStringifyJson({ z: 1, a: [2] }), '{"a":[2],"z":1}\n');
 assert.deepEqual(authoring.imageUse("proof", "Proof image"), { kind: "image", asset: { providerId: authoring.ASSET_PROVIDER_ID, assetId: "proof" }, alt: "Proof image", decorative: false, caption: "" });
 
+assert.deepEqual(inspectComposerInstallation(), { status: "ready" });
 const { composerConfig, pack, packIdentity, workspaceRoot } = await loadHostContext({ workspaceRoot: process.cwd() });
 assert.equal(workspaceRoot, process.cwd());
 assert.deepEqual(checkRenderCapability(composerConfig.hostDocument, "overlay"), { status: "unavailable", reason: "undeclared" });
