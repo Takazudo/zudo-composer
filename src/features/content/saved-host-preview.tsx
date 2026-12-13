@@ -20,7 +20,7 @@ export interface SavedHostContentPreviewProps {
   integration?: ProductionProviderIntegration;
 }
 
-/** A saved route document; never an in-memory draft or a fragment renderer. */
+/** A saved route, optionally rendered with a field overlay on its captured revision. */
 export function SavedHostContentPreview({ providerId, entry: entryProp, saveStatus: saveStatusProp, integration }: SavedHostContentPreviewProps): Child {
   const scope = getScope();
   const entry = toSignal(entryProp);
@@ -61,15 +61,37 @@ export function SavedHostContentPreview({ providerId, entry: entryProp, saveStat
     const stop = integration?.subscribeChanges((channel) => { if (channel !== "sessions") invalidate(); });
     return () => { stop?.(); window.removeEventListener("native-authoring-invalidated", invalidate); window.removeEventListener("native-authoring-stale", invalidate); window.removeEventListener("native-authoring-disconnected", invalidate); };
   });
-  const choose = async (index: string) => {
+  let draftInput: string | undefined;
+  scope.effect(() => {
+    const latest = recordJson(entry.value);
+    if (draftInput !== undefined && draftInput !== latest) {
+      draftInput = undefined;
+      sequence++;
+      acknowledged = null;
+      document.value = null;
+      current.value = false;
+      busy.value = false;
+      error.value = "Draft changed. Select the affected page again.";
+    }
+  });
+  const choose = async (index: string, overlay = false) => {
+    draftInput = overlay ? recordJson(entry.value) : undefined;
     document.value = null; current.value = false; acknowledged = null; const request = ++sequence;
     const captured = context.value;
     const use = captured?.uses[Number(index)]; if (!captured || index === "" || !use || !workspaceId) return;
     busy.value = true; error.value = null; invalid = false;
     try {
-      const value = await nativeContentRead<HostContentDocument>("content-document-preview", { workspaceId, entry: ownerRef(), revision: captured.revision, sitemapProviderId: use.sitemapProviderId, sitemapId: use.sitemapId, pageId: use.pageId, pathname: use.pathname });
+      const local = entry.value;
+      if (overlay && local.generation !== captured.record.generation) throw new Error("Entry changed. Refresh affected pages.");
+      const values = Object.fromEntries(Object.entries(local.values).filter(([id, value]) =>
+        !Object.hasOwn(captured.record.values, id) || canonicalStringifyJson(value) !== canonicalStringifyJson(captured.record.values[id]!)));
+      const clear = Object.keys(captured.record.values).filter(id => !Object.hasOwn(local.values, id));
+      if (overlay && !Object.keys(values).length && !clear.length) throw new Error("No field differences to preview.");
+      const value = await nativeContentRead<HostContentDocument>("content-document-preview", { workspaceId, entry: ownerRef(), revision: captured.revision, sitemapProviderId: use.sitemapProviderId, sitemapId: use.sitemapId, pageId: use.pageId, pathname: use.pathname, ...(overlay ? { draft: { generation: local.generation, values, clear } } : {}) });
       if (request !== sequence || scope.abortSignal.aborted) return;
-      if (value.identity.workspaceId !== workspaceId || value.identity.revision !== captured.revision || value.identity.pathname !== use.pathname
+      if (overlay && (draftInput !== recordJson(entry.value) || !value.draftRevision || !/^[a-f0-9]{64}$/.test(value.draftRevision) || value.draftRevision === captured.revision))
+        throw new Error("Draft preview changed. Retry with the current fields.");
+      if (value.identity.workspaceId !== workspaceId || value.identity.revision !== (overlay ? value.draftRevision : captured.revision) || value.identity.pathname !== use.pathname
         || value.identity.packId !== captured.pack.packId || value.identity.packVersion !== captured.pack.packVersion || value.identity.rendererId !== captured.renderer.id
         || value.identity.rendererVersion !== captured.renderer.version || value.identity.rendererDigest !== captured.renderer.digest
         || value.content.workspaceId !== captured.workspaceId || value.content.revision !== captured.revision
@@ -98,12 +120,12 @@ export function SavedHostContentPreview({ providerId, entry: entryProp, saveStat
     return ["dirty", "saving", "error"].includes(saveStatus.value) || !captured || recordJson(captured.record) !== recordJson(entry.value);
   });
   const hasError = computed(() => error.value !== null);
-  const status = computed(() => (busy.value ? "Reading saved Content…" : current.value ? "Saved snapshot rendered" : document.value ? "Waiting for the exact saved document…" : "Choose a captured affected page."));
+  const status = computed(() => (busy.value ? "Reading saved Content…" : current.value ? (document.value?.draftRevision ? "Draft rendered" : "Saved snapshot rendered") : document.value ? "Waiting for the selected document…" : "Choose a captured affected page."));
   return <section aria-label="Saved affected-page preview" class="sg-content-inspector__pad sg-content-host-preview">
     <h3 class="sg-content-host-preview__heading">Saved page preview</h3>
-    <p class="sg-content-note">Saved authoring workspace only. This is not the activated release or a preview of unsaved input.</p>
-    <Show when={excluded}>{() => <p class="sg-content-note" role="note">Unsaved or newer Content changes are not included. Refresh after saving to inspect the saved state.</p>}</Show>
-    <p class="sg-content-note">Unsaved Content drafts and standalone Mapping fragments are unsupported by this host renderer.</p>
+    <p class="sg-content-note">Select an affected page to compare its saved state with the current fields. This preview is not the activated release.</p>
+    <Show when={excluded}>{() => <p class="sg-content-note" role="note">{computed(() => document.value?.draftRevision ? "Showing current field edits." : "Unsaved edits are not included in the saved view.")}</p>}</Show>
+    <p class="sg-content-note">Only bound pages are available. Other standalone Mapping fragments are unsupported.</p>
     <Button disabled={busy} on:click={() => void refresh()}>Refresh affected pages</Button>
     <Show when={hasError}>{() => <p class="sg-content-note" role="alert">{computed(() => error.value ?? "")}</p>}</Show>
     <p class="sg-content-note" role="status">{status}</p>
@@ -113,7 +135,9 @@ export function SavedHostContentPreview({ providerId, entry: entryProp, saveStat
       {!captured.uses.length ? <p class="sg-content-note">No saved page has a proven compiled binding to this entry.</p> : <Field label="Saved affected page" class="sg-content-host-preview__field">{(field: FieldControl) => <Select field={field} size="sm" class="sg-content-host-preview__select" aria-label="Saved affected page" disabled={busy} modelValue={selection} on:change={(event: Event) => void choose((event.currentTarget as HTMLSelectElement).value)}>
         <option value="">Choose a saved affected page</option>{captured.uses.map((use, index) => <option value={String(index)}>{`${use.title} · ${use.pathname} · ${use.sitemapProviderId}/${use.sitemapId}/${use.pageId}`}</option>)}
       </Select>}</Field>}
-      <Rebuild value={document}>{(shown) => shown ? <><ul class="sg-content-diagnostics" aria-label="Saved Content affected targets">{(captured.uses.find((use) => use.pathname === shown.identity.pathname)?.targets ?? []).map((use) => <li>{use.fieldLabel} → {use.target.providerId}/{use.target.recordId}/{use.target.nodeId}.{use.prop}</li>)}</ul><p class="sg-content-note">Captured revision: <code>{shown.identity.revision}</code></p><iframe class="sg-content-host-preview-frame" ref={frame} title="Saved Content affected page" sandbox="allow-scripts allow-same-origin" src={shown.documentUrl} on:load={() => {
+      <Button disabled={computed(() => busy.value || selection.value === "")} on:click={() => void choose(selection.value)}>Show saved</Button>
+      <Button disabled={computed(() => busy.value || selection.value === "" || !excluded.value)} on:click={() => void choose(selection.value, true)}>Preview draft</Button>
+      <Rebuild value={document}>{(shown) => shown ? <><ul class="sg-content-diagnostics" aria-label="Saved Content affected targets">{(captured.uses.find((use) => use.pathname === shown.identity.pathname)?.targets ?? []).map((use) => <li>{use.fieldLabel} → {use.target.providerId}/{use.target.recordId}/{use.target.nodeId}.{use.prop}</li>)}</ul><p class="sg-content-note">Captured revision: <code>{shown.identity.revision}</code></p><iframe class="sg-content-host-preview-frame" ref={frame} title={shown.draftRevision ? "Draft Content affected page" : "Saved Content affected page"} sandbox="allow-scripts allow-same-origin" src={shown.documentUrl} on:load={() => {
         if (acknowledged !== frame.current?.contentDocument || !matchesHostDocumentFrame(frame.current, shown, window.location.origin)) { acknowledged = null; current.value = false; }
       }} /></> : null}</Rebuild>
     </> : null}</Rebuild>

@@ -1,3 +1,7 @@
+import { createHash } from "node:crypto";
+import type { JsonValue } from "@zudo-composer/component-contract";
+import { canonicalStringifyJson } from "../../src/site-project/model/canonical";
+import { isJsonSafe } from "../../src/shared";
 import { z } from "zod";
 import type { ComponentPackManifest } from "@zudo-composer/component-contract";
 import type { AuthoringWorkspaceSnapshot, compileAuthoringWorkspaceSnapshot } from "../authoring-workspace/capture";
@@ -7,7 +11,9 @@ import { describeHostFieldSources } from "./field-sources";
 import { hostDocumentTargets } from "./render";
 const entrySchema = z.object({ providerId: z.string().min(1), modelId: z.string().min(1), recordId: z.string().min(1) }).strict();
 export const hostContentContextInput = z.object({ workspaceId: z.string().min(1), entry: entrySchema }).strict();
-export const hostContentDocumentInput = hostContentContextInput.extend({ revision: z.string().regex(/^[a-f0-9]{64}$/), sitemapProviderId: z.string().min(1), sitemapId: z.string().min(1), pageId: z.string().min(1), pathname: z.string().startsWith("/") }).strict();
+export const hostContentDocumentInput = hostContentContextInput.extend({ revision: z.string().regex(/^[a-f0-9]{64}$/), sitemapProviderId: z.string().min(1), sitemapId: z.string().min(1), pageId: z.string().min(1), pathname: z.string().startsWith("/"),
+  draft: z.object({ generation: z.number().int().nonnegative(), values: z.record(z.string(), z.unknown()), clear: z.array(z.string()).max(128) }).strict().optional(),
+}).strict();
 const refuse = (code: string, message: string): never => { throw Object.assign(new Error(message), { code }); };
 const sameEntry = (a: ContentEntryRef, b: ContentEntryRef) => a.providerId === b.providerId && a.modelId === b.modelId && a.recordId === b.recordId;
 export function describeHostContent(snapshot: AuthoringWorkspaceSnapshot, compiled: Awaited<ReturnType<typeof compileAuthoringWorkspaceSnapshot>>, manifest: ComponentPackManifest, input: z.infer<typeof hostContentContextInput>): HostContentContext {
@@ -23,7 +29,7 @@ export function describeHostContent(snapshot: AuthoringWorkspaceSnapshot, compil
     if (matches.length) uses.push({ sitemapProviderId: compiled.build.activeSitemap.providerId, sitemapId: compiled.build.activeSitemap.recordId, pageId: route.sitemapNode.id, pathname: route.pathname, title: route.displayTitle, targets: [...new Map(matches.map(match => [JSON.stringify(match), match])).values()] });
   }
   return { mode: "saved-page", workspaceId: snapshot.workspaceId, revision: snapshot.digest, entry: { ...input.entry }, record: structuredClone(record), pack: { packId: manifest.packId, packVersion: manifest.packVersion }, renderer: { id: snapshot.renderer.id, version: snapshot.renderer.version, digest: snapshot.renderer.digest }, uses,
-    unsupported: "Unsaved Content drafts and standalone Mapping fragments cannot be rendered by this host preview. Uses include compiled bindings only; host-only metadata dependencies are not inferred." };
+    unsupported: "Unsaved Content drafts require explicit overlay selection. Standalone Mapping fragments are unsupported. Uses include compiled bindings only; host-only metadata dependencies are not inferred." };
 }
 export function selectHostContentUse(context: HostContentContext, input: z.infer<typeof hostContentDocumentInput>): HostContentUse {
   if (context.workspaceId !== input.workspaceId || !sameEntry(context.entry, input.entry)) return refuse("wrong-target", "The qualified Content owner differs.");
@@ -31,4 +37,22 @@ export function selectHostContentUse(context: HostContentContext, input: z.infer
   const matches = context.uses.filter(use => use.sitemapProviderId === input.sitemapProviderId && use.sitemapId === input.sitemapId && use.pageId === input.pageId && use.pathname === input.pathname);
   if (matches.length !== 1) return refuse("not-found", "Choose one captured affected page for this Content entry.");
   return matches[0]!;
+}
+
+/** Called only after saved-route membership has been checked. Never publish this derived capture. */
+export function overlayHostContent(snapshot: AuthoringWorkspaceSnapshot, input: z.infer<typeof hostContentDocumentInput>) {
+  if (!input.draft) return snapshot;
+  if (input.revision !== snapshot.digest || input.workspaceId !== snapshot.workspaceId) return refuse("stale-plan", "Saved preview changed.");
+  const { digest: baseRevision, ...body } = structuredClone(snapshot);
+  const provider = body.project.providers.content.find(item => item.id === input.entry.providerId);
+  const record = provider?.entries.find(item => item.id === input.entry.recordId && item.modelId === input.entry.modelId);
+  const model = provider?.models.find(item => item.id === input.entry.modelId);
+  if (!record || !model || record.generation !== input.draft.generation || !baseRevision) return refuse("stale-plan", "Entry changed.");
+  const { values, clear } = input.draft;
+  const ids = [...Object.keys(values), ...clear];
+  if (!ids.length || ids.length > 128 || ids.length !== new Set(ids).size || !isJsonSafe(values) ||
+      ids.some(id => !model.document.fields.some(field => field.id === id))) return refuse("invalid-request", "Invalid preview fields.");
+  record.values = { ...record.values, ...structuredClone(values) as Record<string, JsonValue> };
+  for (const id of clear) delete record.values[id];
+  return { ...body, digest: createHash("sha256").update(canonicalStringifyJson(body as unknown as JsonValue)).digest("hex") };
 }

@@ -78,3 +78,23 @@ it("keeps long qualified uses intact inside shrinking inspector controls", async
   expect(getComputedStyle(view.container.querySelector("iframe")!).maxWidth).toBe("100%");
  } finally { style.remove(); }
 });
+
+it("compares a draft with saved fields and clears the frame on a later input", async () => {
+  const local = signal({ ...entry, values: { price: "159" } });
+  const draftRevision = "d".repeat(64);
+  mocks.read.mockImplementation(async (operation, request) => operation === "content-preview-context" ? context :
+    request.draft ? { ...document, identity: { ...identity, revision: draftRevision }, draftRevision } : document);
+  const view = render(<SavedHostContentPreview providerId={ref.providerId} entry={local} saveStatus="dirty" integration={integration} />);
+  fireEvent.change(await view.findByRole("combobox"), { target: { value: "0" } });
+  await view.findByTitle("Saved Content affected page");
+  fireEvent.click(view.getByText("Preview draft"));
+  await view.findByTitle("Draft Content affected page");
+  expect(mocks.read.mock.calls[2]![1].draft).toEqual({ generation: entry.generation, values: { price: "159" }, clear: [] });
+  fireEvent.click(view.getByText("Show saved"));
+  await view.findByTitle("Saved Content affected page");
+  fireEvent.click(view.getByText("Preview draft"));
+  await view.findByTitle("Draft Content affected page");
+  local.value = { ...entry, values: { price: "161" } };
+  await settle();
+  expect(view.container.querySelector("iframe")).toBeNull();
+});
