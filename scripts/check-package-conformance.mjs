@@ -149,6 +149,7 @@ const expectedRootExports = {
   '.': { types: './server/dev-server.d.mts', default: './server/dev-server.mjs' },
   './config': { types: './server/config-public.d.mts', default: './server/config/define.mjs' },
   './vite': { types: './server/vite.d.mts', default: './plugins/index.mjs' },
+  './metadata': { types: './server/metadata.d.mts', default: './server/metadata.mjs' },
   './authoring': { types: './server/authoring.d.mts', default: './server/authoring.mjs' },
   './site-build': { types: './server/site-build.d.mts', default: './server/site-build.mjs' },
   './site-project': { types: './server/site-project.d.mts' },
