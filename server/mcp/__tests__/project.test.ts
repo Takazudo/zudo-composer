@@ -18,6 +18,10 @@ it("shares occurrence coordinates across a scoped page and entry without exposin
   expect(result.entries[0]?.record).toMatchObject({ label: "consultation", detail: "100" });
   expect(JSON.stringify(result)).not.toContain("untouched");
   expect(result.models[0]?.count).toBe(1);
+  const restricted = projectRows(compiled, manifest, input, { ...scope, models: scope.models.map(model => ({ ...model, fieldIds: [] })) });
+  expect(restricted.entries[0]?.values).toEqual({});
+  expect(restricted.entries[0]?.record.detail).toBe("");
+  expect(restricted.pages[0]?.locations).toEqual([]);
   const narrowed = projectRows(compiled, manifest, input, { ...scope, models: [] });
   expect(narrowed.entries).toEqual([]);
   expect(narrowed.pages[0]?.locations).toEqual([]);
