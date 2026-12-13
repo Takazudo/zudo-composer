@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "69b1ed452c169f02e4b708c5511d37a8f03ed981",
-  "payloadSha256": "3a1f67113bf5005c7adf720431f4dbc2a960740d7ce38f6e22136634a77f8d53",
-  "rawPackageJsonSha256": "2aa6c442c07d7345769a8801e339cec98da3434a99ce65ca32ce2908920a5f8b",
+  "packageOutputSha": "9d9c3dc4e9cd632684a7fa8c3d740bfb687586e7",
+  "payloadSha256": "17a16099cb32a879255c51778e5393599147554786e7832d21035296271da686",
+  "rawPackageJsonSha256": "e6c545956e8c476e11b317c4d51c7d06e2ef726c8cb662d527987706f7dd2810",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -2988,9 +2988,9 @@
     },
     {
       "path": "src/features/composer/preview/composition-preview-host.tsx",
-      "bytes": 8016,
+      "bytes": 8196,
       "mode": 420,
-      "sha256": "eff3208ee9429612021fdc3d4e77510c00dbbe931d87e05d6167d3bd88e7cd55"
+      "sha256": "a9caa9f40e41d6d2c3694ce8736602e17c11e03dab68ab4aeb149dbba33f33f7"
     },
     {
       "path": "src/features/composer/preview/index.ts",
@@ -3006,9 +3006,9 @@
     },
     {
       "path": "src/features/composer/preview/preview-app.ts",
-      "bytes": 19173,
+      "bytes": 21078,
       "mode": 420,
-      "sha256": "e2fd66bdbcfae06a84c250a1bd20ee4e2b1e4c8c0615eb082628aa3d415577b4"
+      "sha256": "47210e83f26843e636caa1270eb901cd7a336a2281d3d90aaf82c08484de10c2"
     },
     {
       "path": "src/features/composer/preview/preview-entry.ts",
@@ -3036,9 +3036,9 @@
     },
     {
       "path": "src/features/composer/preview/protocol.ts",
-      "bytes": 32324,
+      "bytes": 33266,
       "mode": 420,
-      "sha256": "8bcdf903b2461399935b06a30f00521756f42072e321cd95f959308ee47610d0"
+      "sha256": "d592a211b563a09f20bc8651ea64f3a7ab96adcbe400d284dc6137416e05efb7"
     },
     {
       "path": "src/features/composer/preview/renderer.ts",
@@ -3066,9 +3066,9 @@
     },
     {
       "path": "src/features/composer/preview/snapshot-store.ts",
-      "bytes": 4250,
+      "bytes": 4370,
       "mode": 420,
-      "sha256": "8a707b189f280c2fcc49386849564ca4b426f99522f8d82919403018e6664ca4"
+      "sha256": "809e6e6e02ce77c4f4ee475a0b1a7e0b9820ced2fe9b97c277bb307924b3f009"
     },
     {
       "path": "src/features/composer/preview/wire.ts",
@@ -3822,9 +3822,9 @@
     },
     {
       "path": "src/features/release/controller.ts",
-      "bytes": 15223,
+      "bytes": 18645,
       "mode": 420,
-      "sha256": "89a4f17c7d84b073a4fd32581a35a10e7d35225e5ce0b5692d8d9d7271c0b1f1"
+      "sha256": "67c92e2a290e5708b6f7beaf6f3ffedb5c4851bdd98e7231a4c9f06c2db88561"
     },
     {
       "path": "src/features/release/index.ts",
@@ -3834,15 +3834,21 @@
     },
     {
       "path": "src/features/release/release-route.tsx",
-      "bytes": 12065,
+      "bytes": 17649,
       "mode": 420,
-      "sha256": "ee7dcb2c7e1e4152f2a64455154b439ad6470cff05484e9f5cd2475eb6510291"
+      "sha256": "8cf7ccfdfaa37efb0c2ce481e9958afc8008ca10ff19eb79bde4f843bbe6d5f0"
+    },
+    {
+      "path": "src/features/release/staged-preview.ts",
+      "bytes": 3285,
+      "mode": 420,
+      "sha256": "60a31f45443c7be34d42ff3114fe7bc2a20f8f59d1930f0176390b1f7bdfcee3"
     },
     {
       "path": "src/features/release/styles.css",
-      "bytes": 1953,
+      "bytes": 2714,
       "mode": 420,
-      "sha256": "acf6b7a6a225b31ea653f8f9258eb9cb888cb7cd4d8256428078e8c954a2ee39"
+      "sha256": "d1d714a82dacfec7dd95ef3beaa0d71e313204d16b39a9a77b7738156d866ca8"
     },
     {
       "path": "src/features/release/transport.ts",
