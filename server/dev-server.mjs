@@ -113,8 +113,9 @@ export async function resolveComposerDevConfig(options = {}) {
         hostStylesPlugin({ stylesPath: paths.styles, styles: settings.styles, configPath: composerConfig.configPath }),
         releaseApiPlugin({ assetsStoreRoot: paths.assets, workspaceRoot, packIdentity: componentPack.identity, stylesPath: paths.styles }),
         siteProjectSourcePlugin({ workspaceRoot, packIdentity: componentPack.identity, stylesPath: paths.styles }),
-        composerFileProviderPlugin({ workspaceRoot, compositionsRoot: paths.compositions, assetsStoreRoot: paths.assets, nativeEditing: !!composerConfig.nativeEditing }),
+        composerFileProviderPlugin({ sourceOwned: composerConfig.authoringAuthority === "source", workspaceRoot, compositionsRoot: paths.compositions, assetsStoreRoot: paths.assets, nativeEditing: !!composerConfig.nativeEditing }),
         domainFileProviderPlugin({
+          sourceOwned: composerConfig.authoringAuthority === "source",
           workspaceRoot,
           descriptors: [
             workspaceDomainProvider({

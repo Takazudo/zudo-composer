@@ -49,6 +49,7 @@ export interface DevResponse {
 }
 
 export function createComposerFileProviderMiddleware(options: {
+  sourceOwned?: boolean;
   endpoint?: string;
   capability: string;
   maxBodyBytes?: number;
@@ -64,4 +65,4 @@ export function createComposerFileProviderMiddleware(options: {
 
 export function validateAssetStoreRoot(root: string | undefined): string | undefined;
 export function resolveCompositionsRoot(workspaceRoot: string, configured?: string): string;
-export default function composerFileProviderPlugin(options?: { assetsStoreRoot?: string; compositionsRoot?: string; workspaceRoot?: string }): Plugin;
+export default function composerFileProviderPlugin(options?: { sourceOwned?: boolean; nativeEditing?: boolean; assetsStoreRoot?: string; compositionsRoot?: string; workspaceRoot?: string }): Plugin;

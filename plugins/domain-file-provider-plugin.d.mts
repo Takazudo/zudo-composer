@@ -22,5 +22,6 @@ export interface DomainProviderDescriptor {
 export default function domainFileProviderPlugin(options: {
   descriptors: readonly DomainProviderDescriptor[];
   workspaceRoot?: string;
+  sourceOwned?: boolean;
   maxBodyBytes?: number;
 }): Plugin;

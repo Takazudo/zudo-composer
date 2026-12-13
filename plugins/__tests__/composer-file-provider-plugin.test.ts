@@ -1042,3 +1042,16 @@ describe("dev/build registration boundary", () => {
     } finally { vi.unstubAllEnvs(); }
   });
 });
+
+it("denies source-owned composition mutations before resolving the workspace store", async () => {
+  const createStore = vi.fn(async () => { throw new Error("must not open"); });
+  const handler = createComposerFileProviderMiddleware({
+    capability: CAPABILITY, sourceOwned: true, validateRecord: validateCompositionRecord, createStore,
+  });
+  for (const body of [{ operation: "clear" }, { operation: "delete", id: "alpha" }, { operation: "put", record: record(), outputsById: {} }]) {
+    const response = await handler(request(body));
+    expect(response.status).toBe(403);
+    expect(payload(response).error.code).toBe("blocked");
+  }
+  expect(createStore).not.toHaveBeenCalled();
+});

@@ -538,6 +538,7 @@ function validateEnvelope(payload) {
  * already-loaded closure the browser must plan.
  *
  * @param {{
+ *   sourceOwned?: boolean,
  *   endpoint?: string,
  *   capability: string,
  *   maxBodyBytes?: number,
@@ -585,6 +586,9 @@ export function createComposerFileProviderMiddleware(options) {
       return errorResponse(400, "invalid-request", envelope.error);
     }
 
+    if (options.sourceOwned && !["list", "get", "snapshot"].includes(envelope.operation)) {
+      return errorResponse(403, "blocked", "Composition structure is owned by the host source.", envelope.operation);
+    }
     const outputsById = "outputsById" in envelope ? envelope.outputsById : Object.create(null);
     try {
       const store = await options.createStore({
@@ -648,7 +652,7 @@ const VIRTUAL_CONFIG_ID = "virtual:composer-file-provider-config";
 const RESOLVED_VIRTUAL_CONFIG_ID = `\0${VIRTUAL_CONFIG_ID}`;
 
 /** Vite plugin. Each dev server closure receives an independent capability.
- * @param {{assetsStoreRoot?: string, compositionsRoot?: string, workspaceRoot?: string, nativeEditing?: boolean}} options
+ * @param {{sourceOwned?: boolean, assetsStoreRoot?: string, compositionsRoot?: string, workspaceRoot?: string, nativeEditing?: boolean}} options
  */
 export default function composerFileProviderPlugin(options = {}) {
   const explicitAssetRoot = validateAssetStoreRoot(options.assetsStoreRoot);
@@ -714,6 +718,7 @@ export default function composerFileProviderPlugin(options = {}) {
           validateCompositionRecord,
         } = await server.ssrLoadModule(appModuleId("src/composer/storage/file-provider/dev-server-entry.ts"));
         const handler = createComposerFileProviderMiddleware({
+          sourceOwned: options.sourceOwned === true,
           capability: activeCapability,
           validateRecord: validateCompositionRecord,
           createStore: ({ workspaceId, provideJsx }) => createWorkspaceScopedCompositionStore(
