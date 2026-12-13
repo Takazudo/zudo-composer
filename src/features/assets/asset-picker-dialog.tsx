@@ -38,7 +38,7 @@ const IMAGE_ASSET_ACCEPT = IMAGE_ASSET_TYPES.join(",");
 const IMAGE_ASSET_HINT = IMAGE_ASSET_TYPES.map(assetTypeLabel).join(", ");
 
 function freshUse(kind: AssetUse["kind"], providerId: string, record: AssetSummary): AssetUse {
-  const asset = { providerId, assetId: record.id };
+  const asset = { providerId, assetId: record.id, versionId: record.versionId };
   switch (kind) {
     case "image": return { kind, asset, alt: "", decorative: false, caption: "" };
     case "link": return { kind, asset, label: record.fileName };

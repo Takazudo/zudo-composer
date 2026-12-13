@@ -1,3 +1,5 @@
+import { projectContentValue } from "../../../mapping/resolver/projections";
+import { createContentEntryRecord } from "../../../content/library/helpers";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -111,4 +113,20 @@ describe("bulk exact-version verification (#995)", () => {
     expect(await verifyAssetLockIntegrity(locked.lock, { resolveVersion })).toBe(true);
     expect(resolveVersion).toHaveBeenCalledTimes(1);
   });
+});
+
+it("projects the selected image checksum after the head changes", async () => {
+  const { store, bytes, record, ref } = await setup();
+  const asset = { ...ref, versionId: record.document.currentVersionId };
+  await store.replace(record.id, { bytes: new Uint8Array([...bytes, 9]) }, { expectedRevision: record.revision });
+  const locked = await createAssetReferenceLock(store, [asset, ref]);
+  if (locked.status !== "ready") throw new Error("Missing lock");
+  const entry = createContentEntryRecord("copy", { hero: { kind: "image", asset, alt: "Context", caption: "", decorative: false } }, { id: "one" });
+  const result = projectContentValue({ entry, providerId: "content-filesystem", projection: { kind: "asset-url" },
+    field: { id: "hero", key: "hero", label: "Image", required: false, kind: "asset-use", use: "image" } });
+  if (result.status !== "projected" || typeof result.value !== "string") throw new Error("Missing URL");
+  const parsed = parseManagedAssetUrl(result.value, ref.providerId);
+  expect(parsed).toEqual(asset);
+  expect(resolvePinnedAsset(parsed!, locked.lock)?.url).toBe(record.document.versions[0]!.url);
+  expect(resolvePinnedAsset(ref, locked.lock)?.url).not.toBe(record.document.versions[0]!.url);
 });

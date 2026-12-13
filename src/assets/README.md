@@ -77,7 +77,14 @@ the immutable URL, so its final response follows the same policy.
   again before approving it.
 
 `assetAuthoringUrl(id)` produces `/uploaded-assets/asset-<id>`. Development delivery
-resolves it to the active head with a non-cacheable redirect. Immutable URLs use
+resolves it to the active head with a non-cacheable redirect. Existing Content
+uses without a version keep that behavior. New library selections store the
+version ID (the SHA-256 of the selected bytes) alongside the provider and asset
+IDs. Their mapped URL is `/uploaded-assets/asset-<id>/sha256-<versionId>`.
+Development checks that this version belongs to the named active record. A
+missing version fails closed. Replacing a file leaves those uses pinned until
+an editor explicitly selects a different version. Alt text and captions stay
+on individual uses. Immutable URLs use
 `/uploaded-assets/sha256-<checksum>.<allowlisted extension>`. Renames and moves
 change neither URL. Trashed assets do not resolve through the authoring URL;
 retained exact-version URLs remain readable.

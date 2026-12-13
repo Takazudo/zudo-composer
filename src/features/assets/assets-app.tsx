@@ -369,6 +369,7 @@ function AssetInspector({ previewUrl, record: recordSignal, state, controller, d
               {usageHref ? <a href={usageHref(location)}>{location.entryTitle}</a> : <strong>{location.entryTitle}</strong>}
               <small>{location.modelName} · {location.fieldLabel} · {location.valuePath.join(" / ")}</small>
               <small>{usageText(location)}</small>
+              <small>{location.use.asset.versionId ? "Pinned version " + location.use.asset.versionId : "Follows latest version"}</small>
             </div>)}
             {additional.map(({ location, href, versionId }) => <div class="sg-assets-usage">
               {href ? <a href={href}>{location.domain} / {location.sourceRecordId ?? location.recordId}</a> : <strong>{location.recordId}</strong>}

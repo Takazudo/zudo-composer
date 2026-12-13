@@ -105,17 +105,11 @@ interface ContentRecordRef {
 interface ContentEntryRef extends ContentRecordRef {
     modelId: RecordId;
 }
-/**
- * Stable authoring identity for a managed asset.
- *
- * Content deliberately does not persist a versionId: the current Asset head
- * may change while a draft is being edited. The provider-qualified shape is
- * shared structurally with AssetAssetRef so release can add an exact version
- * without losing which Asset provider owns the asset.
- */
+/** New selections retain the exact checksum. Legacy references continue to follow the head. */
 type ContentAssetRef = {
     providerId: string;
     assetId: string;
+    versionId?: string;
 };
 type ContentAssetUse = {
     kind: "image";

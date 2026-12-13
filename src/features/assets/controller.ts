@@ -272,6 +272,7 @@ export class AssetLibraryController {
     return this.mutate("Content usage", async () => {
       const current = await this.provider.store.get(value.asset.assetId);
       if (value.asset.providerId !== this.provider.descriptor.id || current.status !== "loaded" || current.record.document.state !== "active") throw new Error("The selected asset is unavailable or trashed.");
+      if (value.asset.versionId && value.asset.versionId !== current.record.document.currentVersionId) throw new Error("The selected asset was replaced. Review the new version first.");
       if (value.kind === "image" && !summarizeAsset(current.record).mimeType.startsWith("image/")) throw new Error("The asset is no longer an image. Choose another asset or presentation.");
       await this.contentServices!.insert(target, value);
     });

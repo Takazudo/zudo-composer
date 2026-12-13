@@ -51,7 +51,7 @@ describe("Asset workspace", () => {
     // The destination select is rebuilt when its options change; each rebuild keeps the Field's label.
     expect(within(picker).getByRole("combobox", { name: "Content destination" }).tagName).toBe("SELECT");
     await fire.click(within(picker).getByRole("button", { name: "Use in content" }));
-    await waitFor(() => expect(insert).toHaveBeenCalledWith(expect.objectContaining({ kind: "download" }), { kind: "download", asset: { providerId: provider.descriptor.id, assetId: archive.id }, label: "bundle.zip", showSize: true, showType: false }));
+    await waitFor(() => expect(insert).toHaveBeenCalledWith(expect.objectContaining({ kind: "download" }), { kind: "download", asset: { providerId: provider.descriptor.id, assetId: archive.id, versionId: archive.document.currentVersionId }, label: "bundle.zip", showSize: true, showType: false }));
   });
 
   it("counts only the selected folder and search before applying the type facet", async () => {
@@ -289,7 +289,7 @@ describe("Asset workspace", () => {
     await fire.click(await within(dialog).findByRole("button", { name: "hero.png" }));
     expect(within(dialog).queryByLabelText("Alternative text for this usage")).toBeNull();
     await fire.click(within(dialog).getByRole("button", { name: "Use this image" }));
-    await waitFor(() => expect(choose).toHaveBeenCalledWith({ kind: "image", asset: { providerId: provider.descriptor.id, assetId: record.id }, alt: "", decorative: false, caption: "" }));
+    await waitFor(() => expect(choose).toHaveBeenCalledWith({ kind: "image", asset: { providerId: provider.descriptor.id, assetId: record.id, versionId: record.document.currentVersionId }, alt: "", decorative: false, caption: "" }));
     expect(await filesystem.get(record.id)).toMatchObject({ record: { document: { note: "Asset note" } } });
     expect(close).toHaveBeenCalledTimes(1);
   });
@@ -305,6 +305,6 @@ describe("Asset workspace", () => {
     expect(screen.queryByRole("button", { name: "guide.pdf" })).toBeNull();
     expect(screen.queryByRole("combobox", { name: "Asset type" })).toBeNull();
     await fire.click(screen.getByRole("button", { name: "Keep this image" }));
-    await waitFor(() => expect(choose).toHaveBeenCalledWith({ kind: "image", asset: { providerId: provider.descriptor.id, assetId: record.id }, alt: "", decorative: false, caption: "" }));
+    await waitFor(() => expect(choose).toHaveBeenCalledWith({ kind: "image", asset: { providerId: provider.descriptor.id, assetId: record.id, versionId: record.document.currentVersionId }, alt: "", decorative: false, caption: "" }));
   });
 });

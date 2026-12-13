@@ -24,7 +24,7 @@ function ImagePlaceholder() {
 }
 
 function makeUse(kind: ContentAssetUse["kind"], item: ContentAssetCatalogItem): ContentAssetUse {
-  const asset = { providerId: item.providerId, assetId: item.assetId };
+  const asset = { providerId: item.providerId, assetId: item.assetId, ...(item.versionId ? { versionId: item.versionId } : {}) };
   switch (kind) {
     case "image": return { kind, asset, alt: "", decorative: false, caption: "" };
     case "link": return { kind, asset, label: item.label };
@@ -47,7 +47,7 @@ export function AssetUseCard({ kind, value, controller, renderAssetPicker, asset
   const pixels = signal<{ url: string; width: number; height: number } | null>(null);
   const failedPreview = signal<string | null>(null);
   const use = computed(() => value.value && typeof value.value === "object" && !Array.isArray(value.value) ? value.value as unknown as ContentAssetUse : null);
-  const assetKey = computed(() => use.value ? `${use.value.asset.providerId}\u0000${use.value.asset.assetId}` : "");
+  const assetKey = computed(() => use.value ? `${use.value.asset.providerId}\u0000${use.value.asset.assetId}\u0000${use.value.asset.versionId ?? ""}` : "");
 
   // Reload after the picker closes: it may have uploaded or replaced a file.
   // A rerun that changes neither the open picker nor the asset starts no read.
@@ -62,14 +62,14 @@ export function AssetUseCard({ kind, value, controller, renderAssetPicker, asset
     const live = () => token === load && !scope.abortSignal.aborted;
     loading.value = true;
     error.value = null;
-    void controller.assetAssets().then((items) => {
+    void controller.assetAssets(use.value?.asset).then((items) => {
       if (live()) { assets.value = items; loading.value = false; }
     }, (cause: unknown) => {
       if (live()) { assets.value = []; loading.value = false; error.value = cause instanceof Error ? cause.message : "Asset catalog unavailable."; }
     });
   });
 
-  const asset = computed(() => { const current = use.value; return current ? assets.value.find((item) => item.providerId === current.asset.providerId && item.assetId === current.asset.assetId) : undefined; });
+  const asset = computed(() => { const current = use.value; return current ? assets.value.find((item) => item.providerId === current.asset.providerId && item.assetId === current.asset.assetId && (!current.asset.versionId || item.versionId === current.asset.versionId)) : undefined; });
   const activeAssets = computed(() => assets.value.filter((item) => item.state === "active"));
   const selectedActive = computed(() => asset.value?.state === "active");
   const warning = computed(() => Boolean(use.value && (asset.value?.state === "trash" || (!asset.value && !loading.value))));
@@ -84,7 +84,7 @@ export function AssetUseCard({ kind, value, controller, renderAssetPicker, asset
     picker.value = null;
     fallbackOpen.value = false;
   };
-  const unavailableOption = computed(() => use.value ? `unavailable:${use.value.asset.providerId}:${use.value.asset.assetId}` : "");
+  const unavailableOption = computed(() => use.value ? `unavailable:${use.value.asset.providerId}:${use.value.asset.assetId}\u0000${use.value.asset.versionId ?? ""}` : "");
   const update = (patch: object) => { const current = use.value; if (current) commit({ ...current, ...patch } as unknown as JsonValue); };
   const choose = (intent?: "upload") => { if (renderAssetPicker) picker.value = intent ? { intent } : {}; else fallbackOpen.value = true; };
   const remove = () => { commit(undefined); failedPreview.value = null; fallbackOpen.value = false; picker.value = null; };
@@ -95,7 +95,7 @@ export function AssetUseCard({ kind, value, controller, renderAssetPicker, asset
     catch { /* Clipboard access can be blocked by the browser. */ }
   };
   // The fallback select's options are static, so it is rebuilt with them.
-  const fallbackChoices = keyedBy(() => ({ active: activeAssets.value, unavailable: use.value && !selectedActive.value ? { value: unavailableOption.value, label: asset.value?.state === "trash" ? `In trash · ${asset.value.fileName}` : `Unavailable asset · ${use.value.asset.assetId}` } : null }), (current) => JSON.stringify([current.active.map((item) => [item.assetId, item.label]), current.unavailable]));
+  const fallbackChoices = keyedBy(() => ({ active: activeAssets.value, unavailable: use.value && !selectedActive.value ? { value: unavailableOption.value, label: asset.value?.state === "trash" ? `In trash · ${asset.value.fileName}` : `Unavailable asset · ${use.value.asset.assetId}\u0000${use.value.asset.versionId ?? ""}` } : null }), (current) => JSON.stringify([current.active.map((item) => [item.assetId, item.label]), current.unavailable]));
   const fallback = () => <Rebuild value={fallbackChoices}>{(choices) => <FallbackSelect choices={choices} current={computed(() => selectedActive.value ? asset.value!.assetId : unavailableOption.value)} onChange={(next) => {
     if (next === "") { remove(); return; }
     const item = activeAssets.value.find((candidate) => candidate.assetId === next);

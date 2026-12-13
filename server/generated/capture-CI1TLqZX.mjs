@@ -407,8 +407,8 @@ function assetVersionUrl(checksum, mimeType) {
 	return `/uploaded-assets/sha256-${checksum}.${ASSET_EXTENSION_BY_TYPE[mimeType]}`;
 }
 /** Authoring references retain asset identity; release uses exact version URLs. */
-function assetAuthoringUrl(assetId) {
-	return `/uploaded-assets/asset-${assetId}`;
+function assetAuthoringUrl(assetId, versionId) {
+	return `/uploaded-assets/asset-${assetId}` + (versionId === void 0 ? "" : "/sha256-" + versionId);
 }
 // src/assets/model/sniff.ts
 function startsWith(bytes, signature) {
@@ -2960,7 +2960,11 @@ function isEntryRef(value) {
 	]) && typeof value.providerId === "string" && value.providerId.trim().length > 0 && isSafeRecordId(value.recordId) && isSafeRecordId(value.modelId);
 }
 function isContentAssetUse(value) {
-	if (!isPlainObject(value) || !isPlainObject(value.asset) || !exactKeys$1(value.asset, ["providerId", "assetId"]) || !isSafeRecordId(value.asset.providerId) || !isSafeRecordId(value.asset.assetId)) return false;
+	if (!isPlainObject(value) || !isPlainObject(value.asset) || !(exactKeys$1(value.asset, ["providerId", "assetId"]) || exactKeys$1(value.asset, [
+		"providerId",
+		"assetId",
+		"versionId"
+	]) && typeof value.asset.versionId === "string" && /^[a-f0-9]{64}$/.test(value.asset.versionId)) || !isSafeRecordId(value.asset.providerId) || !isSafeRecordId(value.asset.assetId)) return false;
 	switch (value.kind) {
 		case "image": return exactKeys$1(value, [
 			"kind",
@@ -9330,6 +9334,15 @@ function pinValue(pin) {
 }
 function parseManagedAssetUrl(value, providerId = "asset-files") {
 	if (!value.startsWith("/uploaded-assets/asset-")) return void 0;
+	const exact = /^([^/]+)\/sha256-([0-9a-f]{64})$/.exec(value.slice(23));
+	if (exact) {
+		const pin = {
+			providerId,
+			assetId: exact[1],
+			versionId: exact[2]
+		};
+		return validateAssetVersionRef(pin) && value === assetAuthoringUrl(pin.assetId, pin.versionId) ? pin : void 0;
+	}
 	const ref = {
 		providerId,
 		assetId: value.slice(23)
@@ -9755,7 +9768,7 @@ function projectContentValue(options) {
 		const asset = value;
 		if (projection.kind === "asset-url") return {
 			status: "projected",
-			value: assetAuthoringUrl(asset.asset.assetId)
+			value: assetAuthoringUrl(asset.asset.assetId, asset.asset.versionId)
 		};
 		const text = projection.field in asset ? asset[projection.field] : void 0;
 		return typeof text === "string" ? {

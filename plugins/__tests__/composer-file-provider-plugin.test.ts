@@ -723,6 +723,13 @@ describe("dev/build registration boundary", () => {
       await invokeRegistered([middleware], assetRequest("GET", `/uploaded-assets/asset-${record.id}`), response);
       expect(response.statusCode).toBe(307); expect(response.headers["cache-control"]).toBe("no-store");
       expect(response.headers.location).toBe(replacement.document.versions[1]!.url);
+      const pinned = assetResponse();
+      await invokeRegistered([middleware], assetRequest("GET", `/uploaded-assets/asset-${record.id}/sha256-${record.document.currentVersionId}`), pinned);
+      expect(pinned.statusCode).toBe(307);
+      expect(pinned.headers.location).toBe(oldUrl);
+      const missing = assetResponse();
+      await invokeRegistered([middleware], assetRequest("GET", `/uploaded-assets/asset-${record.id}/sha256-${"0".repeat(64)}`), missing);
+      expect(missing.statusCode).toBe(404);
       const exact = assetResponse(); await invokeRegistered([middleware], assetRequest("GET", oldUrl), exact);
       expect(await responseBytes(exact)).toEqual(Buffer.from(original));
       await store.trash(record.id, { expectedRevision: 2 });

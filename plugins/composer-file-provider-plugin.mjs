@@ -195,15 +195,18 @@ export function createAssetFileMiddleware(options) {
         res.statusCode = 404; res.setHeader("cache-control", "no-store"); res.end(); return;
       }
     } catch { res.statusCode = 400; res.end(); return; }
-    const authoring = typeof pathname === "string" && ASSET_AUTHORING_URL_PATTERN.test(pathname)
-      ? pathname.slice("/uploaded-assets/asset-".length) : undefined;
+    const pin = typeof pathname === "string" ? /^(.*)\/sha256-([a-f0-9]{64})$/.exec(pathname) : null;
+    const address = pin?.[1] ?? pathname;
+    const authoring = typeof address === "string" && ASSET_AUTHORING_URL_PATTERN.test(address)
+      ? address.slice("/uploaded-assets/asset-".length) : undefined;
     if (authoring !== undefined && options.createStore) {
       res.setHeader("cache-control", "no-store");
       res.setHeader("x-content-type-options", "nosniff");
       try {
         const result = await (await options.createStore()).get(authoring);
         if (result.status !== "loaded" || result.record.document.state !== "active") { res.statusCode = 404; res.end(); return; }
-        const version = result.record.document.versions.find((version) => version.id === result.record.document.currentVersionId);
+        const version = result.record.document.versions.find((version) => version.id === (pin?.[2] ?? result.record.document.currentVersionId));
+        if (!version) { res.statusCode = 404; res.end(); return; }
         res.statusCode = 307;
         res.setHeader("location", version.url);
         res.end();
