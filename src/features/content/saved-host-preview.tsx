@@ -108,7 +108,12 @@ export function SavedHostContentPreview({ providerId, entry: entryProp, saveStat
     : shown.content.uses.find(use => use.pathname === shown.identity.pathname)?.targets ?? [];
   scope.effect(() => {
     const shown = document.value;
-    if (!shown?.occurrences || !current.value || !markers.value || !onField || !acknowledged) return;
+    if (!shown || !current.value || !acknowledged || !matchesHostDocumentFrame(frame.current, shown, window.location.origin)) return;
+    const selecting = !!shown.occurrences && markers.value && !!onField;
+    frame.current?.contentWindow?.postMessage({
+      protocol: "zudo-host-document-v1", frameId: shown.frameId, type: "mode", selecting,
+    }, window.location.origin);
+    if (!selecting || !onField) return;
     const elements = [...acknowledged.querySelectorAll<HTMLElement>("[data-composer-target]")];
     const cleanup: (() => void)[] = [];
     for (const element of elements) {

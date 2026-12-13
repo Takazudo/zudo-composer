@@ -45,6 +45,8 @@ try {
   const before = await editor.boundingBox();
   await editor.getByRole("button", { name: "Move editor with arrow keys" }).press("ArrowRight");
   await expect.poll(async () => (await editor.boundingBox()).x).toBe(before.x + 16);
+  await editor.getByRole("button", { name: "Reset position" }).click();
+  await expect.poll(async () => (await editor.boundingBox()).x).toBe(before.x);
   await page.keyboard.press("Escape");
   await expect(editor).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
