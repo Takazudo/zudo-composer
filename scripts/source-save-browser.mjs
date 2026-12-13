@@ -14,7 +14,7 @@ try {
   await affected.selectOption("0", { timeout: 15000 });
   const savedFrame = page.frameLocator('iframe[title="Saved Content affected page"]');
   await expect(savedFrame.locator("title")).toHaveJSProperty("textContent", "Edited over HTTP | Studio", { timeout: 10000 });
-  await expect(savedFrame.locator("body")).toContainText("Installed proof");
+  await expect(savedFrame.getByRole("heading")).toHaveText("Edited over HTTP");
   const frame = page.getByTitle("Saved Content affected page", { exact: true });
   const initial = await frame.getAttribute("src");
   for (const [name, width] of [["Desktop", 1152], ["Tablet", 820], ["Mobile", 390]]) {
@@ -70,6 +70,7 @@ try {
     await page.getByRole("button", { name: "Preview draft" }).click({ timeout: 5000 });
     const draftFrame = page.frameLocator('iframe[title="Draft Content affected page"]');
     await expect(draftFrame.locator("title")).toHaveJSProperty("textContent", "Edited in Content | Studio");
+    await expect(draftFrame.getByRole("heading")).toHaveText("Edited in Content");
     await page.getByRole("button", { name: "Show saved" }).click();
     await expect(savedFrame.locator("title")).toHaveJSProperty("textContent", "Edited over HTTP | Studio");
   } finally { held.resolve(); }

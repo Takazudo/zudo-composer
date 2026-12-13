@@ -1639,6 +1639,7 @@ interface HostDocumentTarget {
     }[];
 }
 interface HostDocumentRenderInput {
+    purpose?: "preview" | "visitor";
     route: SiteCompiledRoute;
     project?: SiteProject;
     identity: HostDocumentIdentity;

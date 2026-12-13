@@ -789,5 +789,126 @@ type SiteManifest = {
     files: Record<string, string>;
 };
 
-export { SITE_HEADERS, SITE_MANIFEST, compileAuthoringWorkspaceSnapshot, compileStaticSite, createSiteManifest, siteHeaders, verifySiteStaticArtifact };
+interface HostDocumentIdentity {
+    workspaceId: string;
+    revision: string;
+    pathname: string;
+    packId: string;
+    packVersion: string;
+    rendererId: string;
+    rendererVersion: string;
+    rendererDigest: string;
+}
+/** Informational captured provenance, never an editing capability. */
+interface HostFieldSource {
+    prop: string;
+    label: string;
+    sources: readonly {
+        entry: {
+            providerId: string;
+            modelId: string;
+            recordId: string;
+        };
+        fieldId?: string;
+        fieldLabel: string;
+        reason?: string;
+        pageCount?: number;
+        locationCount?: number;
+        coverage?: "complete" | "partial" | "stale";
+        affectedUses: readonly {
+            pathname: string;
+            renderedNodeId: string;
+            prop: string;
+        }[];
+    }[];
+    reason?: string;
+}
+interface HostDocumentTarget {
+    fieldSources?: readonly HostFieldSource[];
+    presentation?: {
+        label: string;
+        kindTitle: string;
+        transparent: boolean;
+    };
+    capabilities?: {
+        remove?: {
+            allowed: boolean;
+            reason?: string;
+        };
+        fields: {
+            allowed: boolean;
+            reason?: string;
+        };
+        structure: {
+            allowed: boolean;
+            reason?: string;
+        };
+        placement: {
+            allowed: boolean;
+            reason?: string;
+        };
+        uses: readonly string[];
+        insertSlots: readonly {
+            slotId: string;
+            label: string;
+            reason?: string;
+            components: readonly {
+                id: string;
+                title: string;
+            }[];
+        }[];
+    };
+    renderedNodeId: string;
+    providerId: string;
+    recordId: string;
+    nodeId: string;
+    componentId: string;
+    parentRenderedNodeId: string | null;
+    slotId: string | null;
+    /** Local page placeholder that owns this materialized root's arrangement. */
+    placement?: {
+        providerId: string;
+        recordId: string;
+        nodeId: string;
+        parentNodeId: string | null;
+        slotId: string | null;
+    };
+    props: JsonObject;
+    entries: readonly {
+        providerId: string;
+        modelId: string;
+        recordId: string;
+    }[];
+}
+interface HostDocumentRenderInput {
+    purpose?: "preview" | "visitor";
+    route: SiteCompiledRoute;
+    project?: SiteProject;
+    identity: HostDocumentIdentity;
+    targets: readonly HostDocumentTarget[];
+}
+/** Trusted host code, never model-generated source. Mark selectable elements with data-composer-target. */
+interface HostDocumentRenderer {
+    renderDocument(input: HostDocumentRenderInput): string | Promise<string>;
+}
+
+/** Offline only. The caller supplies the independently retained approval and trusted renderer.
+ * Never look up a working provider, resolve a head version or inject the authoring bridge. */
+declare function renderReviewedHostSite(options: CompileAuthoringWorkspaceSnapshotOptions & {
+    approvedDigest: string;
+    host: HostDocumentRenderer;
+}): Promise<{
+    revision: string;
+    projectSourceRevision: string;
+    documents: {
+        pathname: string;
+        html: string;
+    }[];
+    assetFiles: {
+        fileName: string;
+        source: Uint8Array;
+    }[];
+}>;
+
+export { SITE_HEADERS, SITE_MANIFEST, compileAuthoringWorkspaceSnapshot, compileStaticSite, createSiteManifest, renderReviewedHostSite, siteHeaders, verifySiteStaticArtifact };
 export type { AuthoringWorkspaceSnapshot, CompileAuthoringWorkspaceSnapshotOptions, SiteManifest, StaticSiteCompilation, ToolIdentity };

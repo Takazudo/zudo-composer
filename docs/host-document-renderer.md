@@ -77,3 +77,29 @@ The page tree follows rendered parent and named-slot relationships, including lo
 Captured previews are served at their actual route paths with short-lived opaque token queries with `Cache-Control: no-store`. The in-memory cache is bounded and performs no live canonical reads on GET. Before any host script runs, a trusted head bootstrap restores the real visitor pathname, query and fragment using the History API, removing only the transport token added to the request. The real request pathname also preserves relative asset resolution during speculative browser preloads; no synthetic `<base>` is inserted. The initial frame URL also carries the fragment so native anchor scrolling remains available. Host scripts therefore read their normal `location` values, including stable `?course=` references.
 
 In Browse mode, same-origin links to captured routes request a fresh exact route capture through the guarded bridge. Same-page fragments scroll normally. The native-page editor URL retains the visited path/query/fragment in its validated `visitor` parameter so an authoring reload reopens that route. Assistant and ordinary Composition links reject this parameter. The source, origin, frame, full capture identity and current visitor URL are checked; destinations must belong to the captured route inventory. A single trailing slash may identify the same captured directory route (for example, `/lessons/` resolves to `/lessons`); explicit exact matches win and file outputs such as `/404.html` do not gain directory aliases. The visitor URL itself retains its slash, query and fragment. Unexpected loads, external navigation and programmatic departures revoke the old selection. Only the issued document marker, expected full URL and exact ready acknowledgement can restore editing. Refresh the saved page after leaving the captured preview. External delivery and form submission are not authorized by this navigation feature.
+
+## Offline rendering of an approved capture
+
+Use one trusted host renderer for preview and visitor output. Its input carries
+`purpose` set to `"preview"` or `"visitor"`. Add selectable target attributes
+only in preview. Render both modes from the supplied route and project. Reading
+working files inside the renderer could substitute a later draft.
+
+After the editor stops, retain the reviewed capture and its approval digest
+separately. Load the same host module and independently resolve its renderer
+and pack identities. Pass those identities to the installed build API.
+
+```ts
+import { renderReviewedHostSite } from "zudo-composer/site-build";
+
+const site = await renderReviewedHostSite({
+  snapshot, approvedDigest, host, pack, packIdentity, renderer,
+});
+```
+
+The call verifies the capture, renderer identity, component pack and locked
+bytes before returning documents and asset files in memory. The host owns the
+trusted module binding, output paths and offline artifact verification. This
+call grants no approval and performs no activation or deployment. Keep a newer
+working capture separate. If the approval is stale or a version is missing,
+stop and request a fresh review.

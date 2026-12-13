@@ -15,3 +15,4 @@ export {
   type SiteManifest,
   type ToolIdentity,
 } from "../site-build/artifact.mjs";
+export { renderReviewedHostSite } from "../host-document/reviewed-site.js";

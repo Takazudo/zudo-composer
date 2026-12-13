@@ -13,7 +13,7 @@ assert.deepEqual(Object.keys(authoring).sort(), ["ASSET_PROVIDER_ID", "COMPOSITI
 assert.deepEqual(Object.keys(editing), ["createEditingService"]);
 assert.equal(typeof editing.createEditingService, "function");
 assert.equal(typeof authoring.initializeAuthoringWorkspace, "function");
-assert.deepEqual(Object.keys(siteBuild).sort(), ["SITE_HEADERS", "SITE_MANIFEST", "compileAuthoringWorkspaceSnapshot", "compileStaticSite", "createSiteManifest", "siteHeaders", "verifySiteStaticArtifact"]);
+assert.deepEqual(Object.keys(siteBuild).sort(), ["SITE_HEADERS", "SITE_MANIFEST", "compileAuthoringWorkspaceSnapshot", "compileStaticSite", "createSiteManifest", "renderReviewedHostSite", "siteHeaders", "verifySiteStaticArtifact"]);
 assert.equal(authoring.assetAuthoringUrl("proof"), "/uploaded-assets/asset-proof");
 assert.equal(authoring.assetMimeTypeForExtension("PDF"), "application/pdf");
 assert.equal(authoring.canonicalStringifyJson({ z: 1, a: [2] }), '{"a":[2],"z":1}\n');
@@ -65,7 +65,7 @@ await writeFile(identityPath, authoring.canonicalStringifyJson(identityProject))
 await assert.rejects(siteBuild.compileStaticSite({ projectPath: identityPath, pack, assetsStoreRoot }), /Pinned Entry.*was not found/);
 
 const site = authoring.defineSite({ id: "installed-proof", name: "Installed proof", componentPack: pack });
-const home = site.page({ id: "home", name: "Home", root: [authoring.node("proof.banner", { headline: "Packed site" }, {}, "banner")] });
+const home = site.page({ id: "home", name: "Home", root: [authoring.node("proof.banner", { headline: "Packed site", src: authoring.assetAuthoringUrl(record.id) }, {}, "banner")] });
 const copyModel = site.model({ id: "copy", name: "Copy", kind: "single", fields: [{ key: "label", kind: "text" }] });
 site.entry(copyModel, { id: "welcome", values: { label: "Original" } });
 const copyMapping = site.mapping({ name: "Welcome copy", model: copyModel, composition: home,
@@ -216,17 +216,44 @@ try {
   assert.deepEqual(await inventory(originalRoot), originalBytes);
 } finally { await writeFile(configFile, originalConfig); }
 
+// A is the reviewed, serialized capture. The stopped disposable editor has newer B.
+const reviewed = JSON.parse(JSON.stringify(nativeSnapshot));
+const approvedDigest = nativeSnapshot.digest;
+const laterStore = await authoring.createFilesystemAssetStore({ assetsStoreRoot: paths.assets });
+await laterStore.replace(record.id, { declaredMimeType: "text/plain", bytes: new TextEncoder().encode("Private replacement") }, { expectedRevision: 1 });
+const later = await authoring.captureAuthoringWorkspace(sourceHost);
+assert.equal(later.project.providers.content[0].entries[0].values[field], "Updated");
+assert.notEqual(later.assets.lock.pins[0].versionId, reviewed.assets.lock.pins[0].versionId);
+const renderInputs = { ...captureOptions, host: hostRenderer, approvedDigest, snapshot: reviewed };
+await assert.rejects(siteBuild.renderReviewedHostSite({ ...renderInputs, snapshot: later }), /approved revision/);
+await assert.rejects(siteBuild.renderReviewedHostSite({ ...renderInputs, renderer: upgradedRuntime.renderer }), /identity mismatch/);
+await assert.rejects(siteBuild.renderReviewedHostSite({ ...renderInputs, host: { renderDocument: () => preview.html } }), /markers/);
+const offline = await siteBuild.renderReviewedHostSite(renderInputs);
+assert.equal(offline.revision, approvedDigest);
+assert.deepEqual(offline.documents.map(item => item.pathname), ["/"]);
+const html = offline.documents[0].html;
+assert.ok(html.includes("<title>Original | Studio</title>") && html.includes("<h1>Original</h1>"));
+assert.ok(html.includes(reviewed.assets.lock.pins[0].url));
+assert.doesNotMatch(html, /Updated|Private replacement|data-composer|zudo-host-document|installed-native-proof/);
+assert.deepEqual(await authoring.captureAuthoringWorkspace(sourceHost), later);
 const directory = join(workspaceRoot, "dist-site");
 await mkdir(directory);
-await writeFile(join(directory, "index.html"), "<!doctype html><title>Packed site</title>");
-await writeFile(join(directory, siteBuild.SITE_HEADERS), siteBuild.siteHeaders([]));
-const manifest = await siteBuild.createSiteManifest({ directory, projectId: project.id, sourceRevision: "a".repeat(40), projectSourceRevision: compiled.projectSourceRevision, routes: ["/"] });
+await writeFile(join(directory, "index.html"), html);
+await mkdir(join(directory, "uploaded-assets"));
+assert.equal(offline.assetFiles.length, 1);
+const asset = offline.assetFiles[0];
+assert.equal("/" + asset.fileName, reviewed.assets.lock.pins[0].url);
+await writeFile(join(directory, asset.fileName), asset.source);
+assert.equal(await readFile(join(directory, asset.fileName), "utf8"), "Installed authoring");
+assert.equal(await readFile(join(directory, "index.html"), "utf8"), html);
+await writeFile(join(directory, siteBuild.SITE_HEADERS), siteBuild.siteHeaders([{ path: asset.fileName, byteLength: asset.source.byteLength }]));
+const manifest = await siteBuild.createSiteManifest({ directory, projectId: project.id, sourceRevision: "a".repeat(40), projectSourceRevision: offline.projectSourceRevision, routes: ["/"] });
 const toolPackage = JSON.parse(await readFile(new URL(import.meta.resolve("zudo-composer/package.json")), "utf8"));
 assert.deepEqual(manifest.tool, { name: toolPackage.name, version: toolPackage.version, ...(toolPackage.gitHead === undefined ? {} : { gitHead: toolPackage.gitHead }) });
 await writeFile(join(directory, siteBuild.SITE_MANIFEST), JSON.stringify(manifest));
 assert.deepEqual(await siteBuild.verifySiteStaticArtifact({ directory, expectedSourceRevision: "a".repeat(40) }), manifest);
 await assert.rejects(siteBuild.verifySiteStaticArtifact({ directory, expectedSourceRevision: "b".repeat(40) }), /sourceRevision does not match/);
-const withoutRevision = await siteBuild.createSiteManifest({ directory, projectId: project.id, projectSourceRevision: compiled.projectSourceRevision, routes: ["/"] });
+const withoutRevision = await siteBuild.createSiteManifest({ directory, projectId: project.id, projectSourceRevision: offline.projectSourceRevision, routes: ["/"] });
 assert.equal(Object.hasOwn(withoutRevision, "sourceRevision"), false);
 assert.deepEqual(withoutRevision.tool, manifest.tool);
 await writeFile(join(directory, siteBuild.SITE_MANIFEST), JSON.stringify(withoutRevision));
