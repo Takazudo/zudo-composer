@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "c2c84ab9297b4b3c13febfdd8abdb7d856147cac",
-  "payloadSha256": "6e5f17a267d1410d7db5a41342c7bf5c68ba83bae4a5b2e820a93c14d3779b07",
+  "packageOutputSha": "c6ef22072f1c9608099e8502b8bdc2573aa0b950",
+  "payloadSha256": "0f653716b4d16842c37755e556af766927ce3718335a2afc9784075930824015",
   "rawPackageJsonSha256": "6f67c46a220b859bc5b1badd1c9f256af018f907becfa56e0ede6d86dbbc2bd5",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1002,9 +1002,9 @@
     },
     {
       "path": "server/host-document/metadata.ts",
-      "bytes": 4389,
+      "bytes": 6839,
       "mode": 420,
-      "sha256": "217c3de3f60c936c328d3e4ec976999e9b9a37b71c9706b86e86e103dc12feb3"
+      "sha256": "8e8d06175b74e1152022fcd1743a477f6a8d1a5ab8054b79b6acbdea7d3d9c9f"
     },
     {
       "path": "server/host-document/occurrences.ts",
@@ -1164,15 +1164,15 @@
     },
     {
       "path": "server/metadata.d.mts",
-      "bytes": 2777,
+      "bytes": 4590,
       "mode": 420,
-      "sha256": "65d8423e7ab5373b2c825ae6ca590748ca376b05bc8e466a307c029c9ab309fb"
+      "sha256": "696da1330e987028971a97a92272d8febe52c0612a6419ec28c8a03312c8f4b4"
     },
     {
       "path": "server/metadata.mjs",
-      "bytes": 3795,
+      "bytes": 5893,
       "mode": 420,
-      "sha256": "e775d38b47c8f09b6eafcf8b5805469f50ca22d3629629d158c0833bfe5dd56d"
+      "sha256": "e215c75625ab015c63bbde6cf3445e38120e890cbb4f461ea1e31f84ccb25331"
     },
     {
       "path": "server/module-evaluator.d.mts",
@@ -1206,9 +1206,9 @@
     },
     {
       "path": "server/public/metadata.mts",
-      "bytes": 114,
+      "bytes": 174,
       "mode": 420,
-      "sha256": "2d99bc216373c9029d2020a05c031dd49283747afa4ae7ada84639b4b6c5606a"
+      "sha256": "272780af16c1bf602ad14d7299c6389da0222d8d38addc9d9b895cb75814c62e"
     },
     {
       "path": "server/public/site-build.mts",
