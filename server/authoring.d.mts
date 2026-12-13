@@ -107,6 +107,9 @@ interface ContentRecordRef {
     providerId: string;
     recordId: RecordId;
 }
+interface ContentEntryRef extends ContentRecordRef {
+    modelId: RecordId;
+}
 /**
  * Stable authoring identity for a managed asset.
  *
@@ -1362,6 +1365,35 @@ declare function initializeAuthoringWorkspace(options: {
     workspaceId: string;
 }): Promise<WorkspaceRecord>;
 
+/** Trusted host code. Field-local validation only; never mutates or normalizes values. */
+interface ContentFieldValidationInput {
+    providerId: string;
+    model: ContentModelRecord;
+    entry: ContentEntryRecord;
+    field: ContentFieldDefinition;
+    value: JsonValue | undefined;
+    previousValue: JsonValue | undefined;
+    purpose: "write" | "publish";
+}
+interface ContentPolicyIssue {
+    code: string;
+    message: string;
+}
+interface ContentValidationModule {
+    validateContentField(input: ContentFieldValidationInput): readonly ContentPolicyIssue[];
+}
+
+interface ResolvedComponentPack {
+  /** The config `pack` value, verbatim. */
+  specifier: string;
+  /** Scope + name, without the export subpath. */
+  packageName: string;
+  /** Directory of the resolved package. */
+  packageRoot: string;
+  /** Absolute path of the pack module. */
+  entryPath: string;
+}
+
 type WorkspaceToken = string | number;
 
 interface LockedAssetPin extends AssetVersionPin {
@@ -1440,17 +1472,6 @@ interface SiteCompiledRoute {
     ancestors: readonly SitemapRouteAncestor[];
     composition: SiteCompiledRouteComposition;
     modules: readonly SiteCompiledModule[];
-}
-
-interface ResolvedComponentPack {
-  /** The config `pack` value, verbatim. */
-  specifier: string;
-  /** Scope + name, without the export subpath. */
-  packageName: string;
-  /** Directory of the resolved package. */
-  packageRoot: string;
-  /** Absolute path of the pack module. */
-  entryPath: string;
 }
 
 interface AuthoringRendererIdentity {
@@ -1648,24 +1669,6 @@ declare function renderHostDocument(renderer: HostDocumentRenderer, route: SiteC
     pathnames: readonly string[];
 }): Promise<HostDocumentPreview>;
 
-/** Trusted host code. Field-local validation only; never mutates or normalizes values. */
-interface ContentFieldValidationInput {
-    providerId: string;
-    model: ContentModelRecord;
-    entry: ContentEntryRecord;
-    field: ContentFieldDefinition;
-    value: JsonValue | undefined;
-    previousValue: JsonValue | undefined;
-    purpose: "write" | "publish";
-}
-interface ContentPolicyIssue {
-    code: string;
-    message: string;
-}
-interface ContentValidationModule {
-    validateContentField(input: ContentFieldValidationInput): readonly ContentPolicyIssue[];
-}
-
 interface SourceStructurePolicy {
     version: 1;
     workspaceId: string;
@@ -1686,5 +1689,32 @@ declare function compareSourceStructure(options: CompileAuthoringWorkspaceSnapsh
     recovery: "clear" | "pending" | "unknown";
 }): SourceComparison;
 
-export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, node, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, slugify, validateSiteProject };
-export type { AuthoringPackIdentity, AuthoringPublicFile, AuthoringRendererIdentity, AuthoringWorkspaceSnapshot, CaptureAuthoringWorkspaceOptions, CapturedPublicFile, ContentFieldValidationInput, ContentPolicyIssue, ContentValidationModule, HostDocumentIdentity, HostDocumentPreview, HostDocumentRenderInput, HostDocumentRenderer, HostDocumentTarget, SourceComparison, SourceStructurePolicy };
+interface EditorialFieldsRequest {
+    entry: ContentEntryRef;
+    /** The `expected` of the view the change was prepared against. */
+    expected: string;
+    values: Record<string, JsonValue>;
+    clear: string[];
+}
+interface EditorialReceipt {
+    operationKey: string;
+    entry: ContentEntryRef;
+    /** The revision the operation appended, or the unchanged head when nothing changed. */
+    revisionId: string | null;
+    /** The precondition after this operation, for a follow-up such as an undo. */
+    expected: string;
+}
+
+/** Trusted local host context. Only the field request may originate from the client. */
+interface SourceContentHost extends CaptureAuthoringWorkspaceOptions {
+    policy: SourceStructurePolicy;
+    approvedFingerprint: string;
+    recovery(): Promise<"clear" | "pending" | "unknown">;
+}
+/** Save through the existing history and receipt owner. No structural operations. */
+declare function saveSourceContent(host: SourceContentHost, request: EditorialFieldsRequest & {
+    operationKey: string;
+}): Promise<EditorialReceipt>;
+
+export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, node, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, saveSourceContent, slugify, validateSiteProject };
+export type { AuthoringPackIdentity, AuthoringPublicFile, AuthoringRendererIdentity, AuthoringWorkspaceSnapshot, CaptureAuthoringWorkspaceOptions, CapturedPublicFile, ContentFieldValidationInput, ContentPolicyIssue, ContentValidationModule, HostDocumentIdentity, HostDocumentPreview, HostDocumentRenderInput, HostDocumentRenderer, HostDocumentTarget, SourceComparison, SourceContentHost, SourceStructurePolicy };
