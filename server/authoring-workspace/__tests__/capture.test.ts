@@ -1,4 +1,4 @@
-import { restoreSourceRevision, saveSourceContent } from "../source-content";
+import { readSourceReceipt, reviewSourceFields, restoreSourceRevision, saveSourceContent } from "../source-content";
 import { createNativeContentEditorial } from "../../../src/content/editorial/native";
 import { compareSourceStructure } from "../source-policy";
 import { createHash } from "node:crypto";
@@ -342,4 +342,17 @@ it("fences recovery and drift, then saves an independent field through the nativ
   expect((await read()).values[fieldId]).toMatchObject({ alt: "New description" });
   const reopened = await captureAuthoringWorkspace(options);
   expect(compareSourceStructure({ ...options, policy, snapshot: reopened, recovery: "clear" })).toMatchObject({ status: "content-only", fingerprint: comparison.fingerprint });
+  const reviewer = { ...host, actorId: "editor", permits: () => true };
+  const generation = reopened.project.providers.content[0]!.entries.find(row => row.id === entry.recordId)!.generation;
+  const proposed = { entry, baseRevision: reopened.digest, expectedEntryGeneration: generation,
+    values: before.values, clear: [], operationKey: "human-approved" };
+  await expect(reviewSourceFields({ ...reviewer, permits: () => false }, proposed)).rejects.toThrow(/denied/);
+  await expect(reviewSourceFields(reviewer, { ...proposed, expectedEntryGeneration: generation + 1 })).rejects.toThrow(/changed/);
+  await expect(reviewSourceFields(reviewer, { ...proposed, baseRevision: snapshot.digest })).rejects.toThrow(/changed/);
+  expect(await isAuthoringWorkspaceSnapshotCurrent(options, reopened)).toBe(true);
+  const accepted = await reviewSourceFields(reviewer, proposed);
+  expect(await readSourceReceipt(reviewer, proposed)).toEqual(accepted);
+  expect(await readSourceReceipt({ ...reviewer, actorId: "other" }, proposed)).toBeNull();
+  expect((await read()).values).toEqual(before.values);
+  await expect(reviewSourceFields(reviewer, proposed)).rejects.toThrow(/changed/);
 });

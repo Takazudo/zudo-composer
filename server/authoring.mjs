@@ -1003,7 +1003,33 @@ async function saveSourceContent(host, request) {
 async function restoreSourceRevision(host, request) {
 	return guardedEdit(host, (editor) => editor.restoreRevision(request));
 }
-async function guardedEdit(host, apply) {
+async function reviewSourceFields(host, input) {
+	const request = structuredClone(input);
+	const actor = host.actorId;
+	return guardedEdit(host, async (editor, snapshot) => {
+		const { entry, operationKey, values, clear } = request;
+		const record = snapshot.project.providers.content.find((provider) => provider.id === entry.providerId)?.entries.find((row) => row.modelId === entry.modelId && row.id === entry.recordId);
+		if (request.baseRevision !== snapshot.digest || !record || record.generation !== request.expectedEntryGeneration) throw new Error("Review source changed.");
+		const fields = [...Object.keys(values), ...clear];
+		if (!actor || !fields.length || new Set(fields).size !== fields.length || host.permits(actor, structuredClone(entry), fields) !== true) throw new Error("Review access denied.");
+		return editor.saveFields({
+			entry,
+			operationKey,
+			values,
+			clear,
+			expected: String(snapshot.tokens.content)
+		});
+	}, actor);
+}
+async function readSourceReceipt(host, input) {
+	const actor = host.actorId;
+	const request = structuredClone(input);
+	return guardedEdit(host, (editor) => {
+		if (!actor || host.permits(actor, structuredClone(request.entry), []) !== true) throw new Error("Review access denied.");
+		return editor.readOperation(request);
+	}, actor);
+}
+async function guardedEdit(host, apply, actor = "local-owner") {
 	const { composerConfig: config, policy, approvedFingerprint } = host;
 	if (config.authoringAuthority !== "source" || policy.version !== 1 || !/^[a-f0-9]{64}$/.test(approvedFingerprint)) throw new Error("A reviewed source policy is required.");
 	return executeAuthoringOperation(config.workspaceRoot, async () => {
@@ -1029,11 +1055,11 @@ async function guardedEdit(host, apply) {
 					validationPolicy: await (await identityRuntime()).loadContentValidation(config)
 				}),
 				provenance: {
-					actor: { id: "local-owner" },
+					actor: { id: actor },
 					source: "content-editor"
 				},
 				readPublished: async () => null
-			}));
+			}), snapshot);
 		};
 		const lock = (index) => index === barriers.length ? save() : withMutationBarrier(barriers[index], () => lock(index + 1));
 		return lock(0);
@@ -1338,4 +1364,4 @@ function projectRows(compiled, manifest, snapshot, scope) {
 		}))
 	};
 }
-export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, node, projectSavedRead, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, restoreSourceRevision, saveSourceContent, slugify, validateSiteProject };
+export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, node, projectSavedRead, readSourceReceipt, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, restoreSourceRevision, reviewSourceFields, saveSourceContent, slugify, validateSiteProject };

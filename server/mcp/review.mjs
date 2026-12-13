@@ -29,6 +29,7 @@ export function humanReview(store, host) {
       const revision = await host.revision();
       if (actor !== await authorize(id)) throw new Error("access_denied");
       if (decision === "accept" && (!host.apply || !host.receipt)) throw new Error("unsupported");
+      if (decision === "accept") host.validate?.(store.get(id));
       const body = store.decide(id, generation, revision, actor, decision);
       if (decision === "reject") return body.review;
       let result;
@@ -39,9 +40,49 @@ export function humanReview(store, host) {
     async reconcile(id) {
       await authorize(id);
       const body = store.pending(id);
-      const result = await host.receipt(body.review.operationKey);
+      const result = await host.receipt(body.review.operationKey, body);
       await authorize(id);
       return finish(body, result);
     },
   };
+}
+
+// Only one existing native entry is atomic. Refuse mixed providers, creation and
+// media promotion before freezing a decision. Never approximate a multi-write batch.
+function singleEntry(body) {
+  const { changes, images, creations } = body.overlay;
+  const items = Object.values(changes);
+  if (!items.length || images?.length || creations?.length) throw new Error("unsupported");
+  const { entry } = items[0].diff;
+  const { expectedEntryGeneration } = items[0];
+  const values = [];
+  const clear = [];
+  for (const item of items) {
+    const { diff } = item;
+    if (item.expectedEntryGeneration !== expectedEntryGeneration ||
+      diff.entry.providerId !== entry.providerId || diff.entry.modelId !== entry.modelId ||
+      diff.entry.recordId !== entry.recordId || !["set", "clear"].includes(diff.kind)) throw new Error("unsupported");
+    if (diff.kind === "clear") clear.push(diff.fieldId);
+    else values.push([diff.fieldId, diff.after]);
+  }
+  return { entry, expectedEntryGeneration, values: Object.fromEntries(values), clear, baseRevision: body.baseRevision };
+}
+
+export async function nativeReview(store, host) {
+  const { captureAuthoringWorkspace, reviewSourceFields, readSourceReceipt } = await import("../authoring.mjs");
+  return humanReview(store, {
+    editor: id => host.editor(id),
+    revision: async () => (await captureAuthoringWorkspace(host.source)).digest,
+    validate: singleEntry,
+    async apply(body) {
+      const { operationKey, actor } = body.review;
+      const receipt = await reviewSourceFields({ ...host.source, actorId: actor }, { ...singleEntry(body), operationKey });
+      return { operationKey: receipt.operationKey, status: "applied" };
+    },
+    async receipt(operationKey, body) {
+      const { entry } = singleEntry(body);
+      const receipt = await readSourceReceipt({ ...host.source, actorId: body.review.actor }, { entry, operationKey });
+      return receipt ? { operationKey: receipt.operationKey, status: "applied" } : null;
+    },
+  });
 }

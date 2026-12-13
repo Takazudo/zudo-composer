@@ -10,7 +10,7 @@ import * as editing from "zudo-composer/editing";
 import * as siteBuild from "zudo-composer/site-build";
 import { loadHostContext } from "zudo-composer/vite";
 
-assert.deepEqual(Object.keys(authoring).sort(), ["ASSET_PROVIDER_ID", "COMPOSITION_PROVIDER_ID", "CONTENT_PROVIDER_ID", "DEFAULT_TIMESTAMP", "MAPPING_PROVIDER_ID", "SITEMAP_PROVIDER_ID", "assetAuthoringUrl", "assetMimeTypeForExtension", "canonicalStringifyJson", "captureAuthoringWorkspace", "compareSourceStructure", "createFilesystemAssetStore", "defineSite", "entryRef", "hostDocumentTargets", "imageUse", "initializeAuthoringWorkspace", "isAuthoringWorkspaceSnapshotCurrent", "isAuthoringWorkspaceSourceCurrent", "node", "projectSavedRead", "renderHostDocument", "resolveAuthoringPackIdentity", "resolveAuthoringRendererIdentity", "restoreSourceRevision", "saveSourceContent", "slugify", "validateSiteProject"]);
+assert.deepEqual(Object.keys(authoring).sort(), ["ASSET_PROVIDER_ID", "COMPOSITION_PROVIDER_ID", "CONTENT_PROVIDER_ID", "DEFAULT_TIMESTAMP", "MAPPING_PROVIDER_ID", "SITEMAP_PROVIDER_ID", "assetAuthoringUrl", "assetMimeTypeForExtension", "canonicalStringifyJson", "captureAuthoringWorkspace", "compareSourceStructure", "createFilesystemAssetStore", "defineSite", "entryRef", "hostDocumentTargets", "imageUse", "initializeAuthoringWorkspace", "isAuthoringWorkspaceSnapshotCurrent", "isAuthoringWorkspaceSourceCurrent", "node", "projectSavedRead", "readSourceReceipt", "renderHostDocument", "resolveAuthoringPackIdentity", "resolveAuthoringRendererIdentity", "restoreSourceRevision", "reviewSourceFields", "saveSourceContent", "slugify", "validateSiteProject"]);
 assert.deepEqual(Object.keys(editing), ["createEditingService"]);
 assert.equal(typeof editing.createEditingService, "function");
 assert.equal(typeof authoring.initializeAuthoringWorkspace, "function");
@@ -292,6 +292,15 @@ assert.equal(results[1].tools.length, 13);
 assert.equal(results[2].structuredContent.data.generation, 0);
 assert.deepEqual(results[3].structuredContent.data.draft, results[2].structuredContent.data);
 assert.deepEqual(await authoring.captureAuthoringWorkspace(sourceHost), later);
+const reviewer = { ...sourceHost, actorId: "human", permits: (actor, entry, ids) =>
+  actor === "human" && entry.recordId === ref.recordId && ids.every(id => id === field) };
+const decision = { entry: ref, operationKey: "accepted-copy", expectedEntryGeneration: later.project.providers.content[0].entries[0].generation,
+  baseRevision: later.digest, values: { [field]: "Human reviewed" }, clear: [] };
+await assert.rejects(authoring.reviewSourceFields(reviewer, { ...decision, baseRevision: reviewed.digest }), /changed/);
+assert.deepEqual(await authoring.captureAuthoringWorkspace(sourceHost), later);
+const accepted = await authoring.reviewSourceFields(reviewer, decision);
+assert.deepEqual(await authoring.readSourceReceipt(reviewer, { entry: ref, operationKey: decision.operationKey }), accepted);
+assert.equal((await authoring.captureAuthoringWorkspace(sourceHost)).project.providers.content[0].entries[0].values[field], "Human reviewed");
 const directory = join(workspaceRoot, "dist-site");
 await mkdir(directory);
 await writeFile(join(directory, "index.html"), html);
