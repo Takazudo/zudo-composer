@@ -82,3 +82,42 @@ export function resolvePageMetadata(policy: PageMetadataPolicy | undefined, reco
   meta("og:image", og.image?.url);
   return { part, title, description, keywords, tags, og };
 }
+
+export interface MetadataEdit {
+  input: "title" | "description" | "keywords" | "ogTitle" | "ogDescription" | "ogImage";
+  value: ContentEntryRecord["values"][string];
+}
+
+/** Prepare one entry's field delta. The caller still owns authorization, generation and validation. */
+export function prepareMetadataEdit(policy: PageMetadataPolicy, record: Pick<ContentEntryRecord, "values">, assets: MetadataAssets,
+  edits: readonly MetadataEdit[], contentFields: readonly string[] = []) {
+  const bindings = { title: policy.title.fieldId, description: policy.description?.fieldId, keywords: policy.keywords,
+    ogTitle: policy.social?.title, ogDescription: policy.social?.description, ogImage: policy.social?.image };
+  const occupied = new Set(contentFields);
+  const changes = new Map<string, MetadataEdit["value"]>();
+  for (const edit of edits) {
+    const field = Object.hasOwn(bindings, edit.input) ? bindings[edit.input] : undefined;
+    if (!field) throw new Error("Undeclared metadata input.");
+    if (occupied.has(field)) throw new Error("Duplicate edit to the same content field.");
+    occupied.add(field);
+    changes.set(field, edit.value);
+  }
+  const resolved = resolvePageMetadata(policy, { values: { ...record.values, ...Object.fromEntries(changes) } }, assets)!;
+  for (const { input, value } of edits) {
+    const field = bindings[input]!;
+    if (input === "title") changes.set(field, resolved.part);
+    if (input === "keywords") changes.set(field, Array.isArray(record.values[field]) ? resolved.keywords : resolved.keywords.join(", "));
+    if (input === "description" || input === "ogDescription" || input === "ogTitle") changes.set(field, text(value));
+  }
+  return { values: Object.fromEntries(changes), resolved };
+}
+
+/** A migration candidate is never approval to rewrite source data. */
+export function inspectLegacyTitle(policy: PageMetadataPolicy, original: string, previousSuffix?: string) {
+  const old = original.trim();
+  if (!old || (previousSuffix && !old.endsWith(previousSuffix))) return { status: "review" as const, original };
+  const stored = previousSuffix ? old.slice(0, -previousSuffix.length).trimEnd() : old;
+  if (!stored || (previousSuffix && stored.endsWith(previousSuffix)) ||
+    (policy.title.suffix && stored.endsWith(policy.title.suffix))) return { status: "review" as const, original };
+  return { status: "candidate" as const, original, stored, resolved: stored + (policy.title.suffix ?? "") };
+}

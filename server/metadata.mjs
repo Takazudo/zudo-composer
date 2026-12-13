@@ -90,4 +90,57 @@ function resolvePageMetadata(policy, record, assets) {
 		og
 	};
 }
-export { resolvePageMetadata };
+/** Prepare one entry's field delta. The caller still owns authorization, generation and validation. */
+function prepareMetadataEdit(policy, record, assets, edits, contentFields = []) {
+	const bindings = {
+		title: policy.title.fieldId,
+		description: policy.description?.fieldId,
+		keywords: policy.keywords,
+		ogTitle: policy.social?.title,
+		ogDescription: policy.social?.description,
+		ogImage: policy.social?.image
+	};
+	const occupied = new Set(contentFields);
+	const changes = /* @__PURE__ */ new Map();
+	for (const edit of edits) {
+		const field = Object.hasOwn(bindings, edit.input) ? bindings[edit.input] : void 0;
+		if (!field) throw new Error("Undeclared metadata input.");
+		if (occupied.has(field)) throw new Error("Duplicate edit to the same content field.");
+		occupied.add(field);
+		changes.set(field, edit.value);
+	}
+	const resolved = resolvePageMetadata(policy, { values: {
+		...record.values,
+		...Object.fromEntries(changes)
+	} }, assets);
+	for (const { input, value } of edits) {
+		const field = bindings[input];
+		if (input === "title") changes.set(field, resolved.part);
+		if (input === "keywords") changes.set(field, Array.isArray(record.values[field]) ? resolved.keywords : resolved.keywords.join(", "));
+		if (input === "description" || input === "ogDescription" || input === "ogTitle") changes.set(field, text(value));
+	}
+	return {
+		values: Object.fromEntries(changes),
+		resolved
+	};
+}
+/** A migration candidate is never approval to rewrite source data. */
+function inspectLegacyTitle(policy, original, previousSuffix) {
+	const old = original.trim();
+	if (!old || previousSuffix && !old.endsWith(previousSuffix)) return {
+		status: "review",
+		original
+	};
+	const stored = previousSuffix ? old.slice(0, -previousSuffix.length).trimEnd() : old;
+	if (!stored || previousSuffix && stored.endsWith(previousSuffix) || policy.title.suffix && stored.endsWith(policy.title.suffix)) return {
+		status: "review",
+		original
+	};
+	return {
+		status: "candidate",
+		original,
+		stored,
+		resolved: stored + (policy.title.suffix ?? "")
+	};
+}
+export { inspectLegacyTitle, prepareMetadataEdit, resolvePageMetadata };

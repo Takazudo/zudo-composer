@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { resolvePageMetadata } from "../metadata";
+import { inspectLegacyTitle, prepareMetadataEdit, resolvePageMetadata } from "../metadata";
 import { assetVersionUrl } from "../../../src/assets/model";
 
 const policy = { title: { fieldId: "name", suffix: " | Studio" }, description: { fieldId: "intro" }, keywords: "tags",
@@ -35,4 +35,23 @@ it("uses the exact authorized override or an inherited site image and rejects st
   expect(resolvePageMetadata(policy, { values }, { ...assets, defaultImage: pin })?.og?.image?.source).toBe("default");
   expect(() => resolvePageMetadata(policy, { values: { ...values, image: ref } }, { ...site, images: [] })).toThrow(/unavailable/);
   expect(() => resolvePageMetadata(policy, { values }, { ...assets, defaultImage: { sourcePath: "//other.example/card.png" } })).toThrow(/path/);
+});
+
+it("reports known title conversions and holds custom punctuation for review", () => {
+  expect(inspectLegacyTitle(policy, "FAQ - Studio", " - Studio")).toEqual({
+    status: "candidate", original: "FAQ - Studio", stored: "FAQ", resolved: "FAQ | Studio",
+  });
+  expect(inspectLegacyTitle(policy, "FAQ — Studio", " - Studio").status).toBe("review");
+  expect(inspectLegacyTitle(policy, "FAQ - Studio - Studio", " - Studio").status).toBe("review");
+});
+it("rejects aliases and emits only declared, changed inputs without rewriting the entry", () => {
+  const entry = { values: { ...values, tags: ["A"], ogTitle: "Social" } };
+  const edit = { input: "title", value: "Revised | Studio" } as const;
+  expect(() => prepareMetadataEdit(policy, entry, assets, [edit], ["name"])).toThrow(/Duplicate/);
+  expect(() => prepareMetadataEdit(policy, entry, assets, [edit, edit])).toThrow(/Duplicate/);
+  expect(() => prepareMetadataEdit({ title: policy.title }, entry, assets, [{ input: "ogTitle", value: "" }])).toThrow(/Undeclared/);
+  const patch = prepareMetadataEdit(policy, entry, assets, [edit, { input: "keywords", value: "One、Two，One" }, { input: "ogDescription", value: null }]);
+  expect(patch.values).toEqual({ name: "Revised", tags: ["One", "Two"], ogIntro: "" });
+  expect(patch.resolved.og).toMatchObject({ title: "Social", descriptionInherited: true });
+  expect(entry.values.tags).toEqual(["A"]);
 });
