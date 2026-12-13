@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "e3f7d73bc876e59f9949f91c9517f98b35de1b26",
-  "payloadSha256": "96b08020be528bc5d0aca4c2e1e0dfabd801b9cd3da799564ec6bf7e947bbd2c",
-  "rawPackageJsonSha256": "6e8cc117ed4bd5b8a6ce2aafb5a5656ae47371e449c6d0ba4c476a063ba627b3",
+  "packageOutputSha": "30be8a907751abdad203a24a5d68d49b7114cbe5",
+  "payloadSha256": "7b8d49e2ba02154fb9e20a65e731cc27ae22ca1504a95e34161d304ff82be53f",
+  "rawPackageJsonSha256": "812735bf034ea7f2bd77e319d89d63343dd60f2ddf427ac12f714b43f79b6395",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -438,9 +438,9 @@
     },
     {
       "path": "plugins/roots.mjs",
-      "bytes": 8915,
+      "bytes": 8223,
       "mode": 420,
-      "sha256": "7bfe000ee11b225a00338f701e770aa9d9751e6dcbede24fca40796425c23971"
+      "sha256": "eb079802454b72283e7f967fd454ad9d6a9cd612ce4e4d6a91552cee8e0d1eb6"
     },
     {
       "path": "plugins/site-project-source-plugin.d.mts",
@@ -840,9 +840,9 @@
     },
     {
       "path": "server/dev-server.mjs",
-      "bytes": 9050,
+      "bytes": 9087,
       "mode": 420,
-      "sha256": "66265d949693fc151c61095710b4a6f20f55fed34cf4eaec5c3dd0d3eb826d15"
+      "sha256": "1ed622d3423b775f187c67204614853676c943a4a0e20688facfdee74c1f29e8"
     },
     {
       "path": "server/edit/authoring-lease.mjs",
@@ -1107,6 +1107,12 @@
       "bytes": 50937,
       "mode": 420,
       "sha256": "a08efef59fa04baf1aa9a6b335f8d15c2f95e4b895fcb273728d76ccfb20f8b2"
+    },
+    {
+      "path": "server/installation.mjs",
+      "bytes": 870,
+      "mode": 420,
+      "sha256": "2ef8a0f0fbc8591122ab617cac5d0099409389b0f5f1af6c414df99c6a037dc0"
     },
     {
       "path": "server/module-evaluator.d.mts",
