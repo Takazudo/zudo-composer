@@ -1,3 +1,5 @@
+import { domainProviderConfig } from "virtual:composer-domain-providers";
+import { PersonalModelList } from "./personal-model-list";
 import { computed, getScope, Show, signal, type Ref } from "@takazudo/zfb/zudo-react";
 import { bindBreadcrumb, type BreadcrumbItem, type EditorStatus } from "../../app/chrome-context";
 import { encodeContentValuePath, formatIntent, notifyRouteSelection, parseIntent } from "../../app/route-intents";
@@ -384,7 +386,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
           chrome={chrome}
           rails={rails}
           nav={
-            <ContentNavigator
+            domainProviderConfig?.sourceOwned && integration?.workspace.id ? <PersonalModelList project={integration.workspace.id} state={state} open={id => run(async () => { await controller.openModel(id); controller.browseEntries(); })} /> : <ContentNavigator
               state={state}
               controller={controller}
               chrome={chrome}
