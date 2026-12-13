@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "ca44449fdd3ddfe4c33dd03da8f89d3f80138998",
-  "payloadSha256": "02613d2606027850d8ab11d49a2e7a1bb134d1ab71174f5298bcde2d6e8c3b6e",
-  "rawPackageJsonSha256": "5a05581999eb7a49631a3e260331eee518011a7e75a530c6d2a3fcacc5e5051c",
+  "packageOutputSha": "69b1ed452c169f02e4b708c5511d37a8f03ed981",
+  "payloadSha256": "3a1f67113bf5005c7adf720431f4dbc2a960740d7ce38f6e22136634a77f8d53",
+  "rawPackageJsonSha256": "2aa6c442c07d7345769a8801e339cec98da3434a99ce65ca32ce2908920a5f8b",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -3378,9 +3378,9 @@
     },
     {
       "path": "src/features/content/occurrence-editor.tsx",
-      "bytes": 3450,
+      "bytes": 4034,
       "mode": 420,
-      "sha256": "2311297cd77559aa6031672bab979f6c36497e6847414f0232dec2af89032a98"
+      "sha256": "907097a41d983824c24201717ee20607da89617ec58d229cf7e5290e0c09286f"
     },
     {
       "path": "src/features/content/personal-model-list.css",
@@ -3420,9 +3420,9 @@
     },
     {
       "path": "src/features/content/saved-host-preview.tsx",
-      "bytes": 18287,
+      "bytes": 18602,
       "mode": 420,
-      "sha256": "564bfc20bd565457e91f74dcf6c6a48361e57479d5dae6167e16b699b1ef9ab7"
+      "sha256": "65c6f9daba9f3d9c169d0a47a4a5cda641108d562ca280d8b03eff672b9fdf79"
     },
     {
       "path": "src/features/content/scalar-control.tsx",
