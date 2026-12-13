@@ -134,6 +134,22 @@ async function verifyRuntimeUpgrade(hostRoot, tarballs, packageManager) {
       await page.waitForURL(ORIGIN + "/", { timeout: 8000 });
       await page.goForward();
       await page.waitForURL(ORIGIN + "/composer", { timeout: 8000 });
+      await primary.getByRole("link", { name: "Content", exact: true }).click();
+      const types = page.getByRole("region", { name: "Content types" });
+      await types.waitFor({ timeout: 15000 });
+      for (const label of ["Create model", "More Content actions", "Schema"]) {
+        assert.equal(await page.getByRole("button", { name: label, exact: true }).count(), 0);
+      }
+      const rows = types.locator("[data-model]");
+      await rows.first().waitFor({ timeout: 10000 });
+      const original = await rows.evaluateAll(items => items.map(item => item.getAttribute("data-model")));
+      const query = types.getByRole("searchbox");
+      await query.fill("no-match-187439");
+      await types.getByText("No matching models").waitFor({ timeout: 5000 });
+      await query.fill("");
+      await rows.first().waitFor();
+      assert.deepEqual(await rows.evaluateAll(items => items.map(item => item.getAttribute("data-model"))), original);
+      await types.getByText("Reset order").click();
       for (const route of ["/composer", "/sitemapper", "/mapping"]) {
         await page.goto(ORIGIN + route);
         const view = page.getByRole("main", { name: "Source structure" });

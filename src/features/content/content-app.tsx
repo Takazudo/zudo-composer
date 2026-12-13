@@ -84,6 +84,7 @@ function contentHref(providerId: string, modelId: string, entryId?: string, view
 export function ContentApp({ provider, controller: supplied, componentProvider, createPreviewSource, renderAssetPicker, assetPickerCapabilities, loadActivatedBaseline, services }: ContentRouteContentProps) {
   const scope = getScope();
   const integration = services?.workspace.integration;
+  const sourceOwned = domainProviderConfig?.sourceOwned === true;
   const controller = supplied ?? createContentAuthoringController(provider, { providers: integration?.contentProviders, assetProvider: integration?.assetProvider, loadActivatedBaseline });
   const state = controllerState(scope, controller);
   const actionError = signal<string | null>(null);
@@ -294,7 +295,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
               value={computed(() => state.value.model?.document.name ?? "")}
               label="Model name"
               placeholder="Model name"
-              disabled={computed(() => state.value.model === null)}
+              disabled={computed(() => sourceOwned || state.value.model === null)}
               onCommit={(next) => run(() => controller.renameModel(next))}
             />
           ) : (
@@ -311,7 +312,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
         dirty={dirty}
         // The switch renders each label as live text.
         paneLabels={{ nav: "Content", main: computed(() => (schemaMode.value ? "Schema" : "Entry")) as unknown as string, insp: "Preview" }}
-        center={
+        center={sourceOwned ? null :
           <Rebuild value={computed(() => state.value.model === null)}>{(noModel) => (
             <SegmentedControl<ContentWorkMode>
               label="Editor mode"
@@ -343,6 +344,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
               <CheckIcon size="sm" />
               Save
             </Button>
+            {!sourceOwned && <>
             <Button variant="ghost" iconOnly elementRef={overflowRef} aria-label="More Content actions" {...overflow.triggerProps}>
               <EllipsisIcon size="sm" />
             </Button>
@@ -379,6 +381,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
                 {computed(() => `Delete ${hasEntry.value ? "entry" : "model"}…`)}
               </MenuItem>
             </Menu>
+            </>}
           </>
         }
       >
@@ -386,7 +389,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
           chrome={chrome}
           rails={rails}
           nav={
-            domainProviderConfig?.sourceOwned && integration?.workspace.id ? <PersonalModelList project={integration.workspace.id} state={state} open={id => run(async () => { await controller.openModel(id); controller.browseEntries(); })} /> : <ContentNavigator
+            sourceOwned && integration?.workspace.id ? <PersonalModelList project={integration.workspace.id} state={state} open={id => run(async () => { await controller.openModel(id); controller.browseEntries(); })} /> : <ContentNavigator
               state={state}
               controller={controller}
               chrome={chrome}
@@ -442,8 +445,8 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
                 <Show when={computed(() => notice.value !== null)}>{() => <Banner tone="info">{computed(() => notice.value ?? "")}</Banner>}</Show>
                 <Keyed value={view} by={(kind) => kind}>{(kind) => {
                   switch (kind.value) {
-                    case "directory": return <><p class="sg-content-hint">No model selected</p><ContentModelDirectory state={state} controller={controller} run={run} onAddModel={() => { addModelOpen.value = true; }} /></>;
-                    case "schema": return (
+                    case "directory": return sourceOwned ? <p class="sg-content-hint">Select a content type to browse entries.</p> : <><p class="sg-content-hint">No model selected</p><ContentModelDirectory state={state} controller={controller} run={run} onAddModel={() => { addModelOpen.value = true; }} /></>;
+                    case "schema": return sourceOwned ? <p class="sg-content-hint">The project source defines these fields.</p> : (
                       <ContentSchemaAuthor
                         state={state}
                         controller={controller}
