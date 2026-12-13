@@ -740,6 +740,14 @@ function compareSourceStructure(options) {
 		status: "blocked",
 		reason: "recovery"
 	};
+	if (!policy?.project) return {
+		status: "blocked",
+		reason: "invalid-source"
+	};
+	if (!snapshot?.project) return {
+		status: "blocked",
+		reason: "invalid-capture"
+	};
 	if (policy.version !== 1 || snapshot.schemaVersion !== 1 || policy.project.schemaVersion !== 2 || snapshot.project.schemaVersion !== 2) return {
 		status: "blocked",
 		reason: "unsupported-version"

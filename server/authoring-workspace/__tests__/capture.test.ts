@@ -270,6 +270,10 @@ it("distinguishes source drift and content edits without updating the captured w
   const snapshot = await captureAuthoringWorkspace(options);
   const policy = { version: 1, workspaceId: snapshot.workspaceId, project: structuredClone(snapshot.project), templatePolicy: {} } as const;
   const input = { ...options, snapshot, policy, recovery: "clear" } as const;
+  for (const missing of [null, {}, { project: null }]) {
+    expect(compareSourceStructure({ ...input, policy: missing as never })).toEqual({ status: "blocked", reason: "invalid-source" });
+    expect(compareSourceStructure({ ...input, snapshot: missing as never })).toEqual({ status: "blocked", reason: "invalid-capture" });
+  }
   const initial = compareSourceStructure(input);
   expect(initial.status).toBe("equivalent");
   if (initial.status !== "equivalent") throw new Error("Missing baseline");
