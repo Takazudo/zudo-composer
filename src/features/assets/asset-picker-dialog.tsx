@@ -199,6 +199,10 @@ export function AssetPickerDialog({ provider, kind, current, intent, onSelect, o
       if (loaded.status !== "loaded" || loaded.record.document.state !== "active") throw new Error("This asset is no longer available. Choose another asset.");
       const latest = summarizeAsset(loaded.record);
       if (kind === "image" && !isAssetImage(latest)) throw new Error("The selected asset is no longer an image.");
+      if (latest.versionId !== record.versionId || latest.checksum !== record.checksum) {
+        await refreshLibrary(record.id);
+        throw new Error("The asset was replaced. Review the new version before selecting it.");
+      }
       await onSelect(freshUse(kind, provider.descriptor.id, latest));
       if (!live()) return;
       onClose();

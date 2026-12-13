@@ -6,7 +6,7 @@ import type { ComponentCatalog, CompositionDocument, CompositionNode } from "../
 import type { ContentValueSchema } from "../../content/model";
 import type { SiteProject } from "../model";
 import type { SiteCompiledRoute } from "../compiler/types";
-import { validateAssetAssetRef, type AssetSnapshot, type AssetAssetRef } from "../../assets/model";
+import { validateAssetAssetRef, validateAssetVersionRef, type AssetSnapshot } from "../../assets/model";
 import { isImmutableAssetUrl, parseManagedAssetUrl, resolvePinnedAsset, type AssetReferenceLock } from "../../assets/references";
 import { markdownAssetDestinations, rewriteMarkdownDestinations } from "./markdown";
 import type { AssetImpactIndex, AssetImpactLocation } from "./types";
@@ -75,13 +75,19 @@ function collector(options: AssetImpactOptions = {}) {
   };
   const arbitrary = (value: JsonValue | undefined, location: AssetImpactLocation) => {
     if (typeof value === "string" && managedHint(value)) advisory(location, "Managed-looking value has no supported URL/Markdown declaration.", value, true);
-    else if (validateAssetAssetRef(value)) { index.references.push({ ref: value, location }); }
+    else if (validateAssetAssetRef(value) || validateAssetVersionRef(value)) { index.references.push({ ref: value, location }); }
     else if (Array.isArray(value)) value.forEach((item, i) => arbitrary(item, { ...location, valuePath: [...location.valuePath, i] }));
     else if (value && typeof value === "object") for (const [key, item] of Object.entries(value)) arbitrary(item, { ...location, valuePath: [...location.valuePath, key] });
   };
   const content = (schema: ContentValueSchema, value: JsonValue | undefined, location: AssetImpactLocation): JsonValue | undefined => {
     if (value === undefined) return value;
-    if (schema.kind === "asset-use" && value && typeof value === "object" && !Array.isArray(value) && validateAssetAssetRef((value as Record<string, JsonValue>).asset)) { index.references.push({ ref: (value as Record<string, JsonValue>).asset as unknown as AssetAssetRef, location: { ...location, selectionPath: location.valuePath, valuePath: [...location.valuePath, "asset"] } }); return value; }
+    if (schema.kind === "asset-use" && value !== null) {
+      const ref = typeof value === "object" && "asset" in value ? value.asset : undefined;
+      if (validateAssetAssetRef(ref) || validateAssetVersionRef(ref)) {
+        index.references.push({ ref, location: { ...location, selectionPath: location.valuePath, valuePath: [...location.valuePath, "asset"] } });
+      } else advisory(location, "The asset reference is invalid. Usage cannot be verified.", "", true);
+      return value;
+    }
     if (schema.kind === "url" && typeof value === "string") return url(value, location);
     if (schema.kind === "markdown" && typeof value === "string") return markdown(value, location);
     if (schema.kind === "object" && value && typeof value === "object" && !Array.isArray(value)) {
@@ -96,7 +102,7 @@ function collector(options: AssetImpactOptions = {}) {
       if (URL_PROPERTIES.has(key) || ("format" in schema.schema && schema.schema.format === "url")) return url(value, location);
     }
     if (schema.schema.type === "object" && value && typeof value === "object" && !Array.isArray(value)) {
-      if (validateAssetAssetRef(value)) index.references.push({ ref: value, location });
+      if (validateAssetAssetRef(value) || validateAssetVersionRef(value)) index.references.push({ ref: value, location });
       else for (const field of schema.schema.fields) { const next = property(field, (value as Record<string, JsonValue>)[field.key], { ...location, valuePath: [...location.valuePath, field.key] }, field.key); if (next !== undefined) (value as Record<string, JsonValue>)[field.key] = next; }
     } else if (schema.schema.type === "array" && Array.isArray(value)) value.forEach((item, i) => { value[i] = property(schema.schema.type === "array" ? schema.schema.items : schema, item, { ...location, valuePath: [...location.valuePath, i] }, key)!; });
     else if (schema.schema.type === "tuple" && Array.isArray(value)) schema.schema.items.forEach((field, i) => { if (value[i] !== undefined) value[i] = property(field, value[i], { ...location, valuePath: [...location.valuePath, i] }, key)!; });

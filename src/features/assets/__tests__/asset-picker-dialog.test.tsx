@@ -228,6 +228,21 @@ describe("Asset picker dialog", () => {
     expect(screen.getByRole("button", { name: "Use this asset" })).toBeDisabled();
   });
 
+  it("requires another confirmation when the selected image bytes change", async () => {
+    const { provider, filesystem, hero } = await libraryFixture();
+    const choose = vi.fn(); const close = vi.fn();
+    render(<AssetPickerDialog provider={provider} kind="image" onSelect={choose} onClose={close} />);
+    await settle();
+    await fire.click(await screen.findByRole("button", { name: "hero.png" }));
+    await filesystem.replace(hero.id, { bytes: Uint8Array.from([...PNG, 5]) }, { expectedRevision: hero.revision });
+    await fire.click(screen.getByRole("button", { name: "Use this image" }));
+    await screen.findByText("The asset was replaced. Review the new version before selecting it.");
+    expect(choose).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+    await fire.click(screen.getByRole("button", { name: "Use this image" }));
+    await waitFor(() => expect(choose).toHaveBeenCalledTimes(1));
+  });
+
   it.each(["trashed", "non-image"])("refuses a selection that became %s before submit", async (change) => {
     const { provider, filesystem, hero, guide } = await libraryFixture();
     const choose = vi.fn(); const close = vi.fn();

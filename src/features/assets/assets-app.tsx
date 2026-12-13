@@ -357,7 +357,26 @@ function AssetInspector({ previewUrl, record: recordSignal, state, controller, d
       <Button size="sm" disabled={computed(() => busy.value || state.value.uncertain || !hasDraft.value)} on:click={() => { controller.discardDraft(recordId); const current = record.value; batch(() => { name.value = current.fileName; note.value = current.note; setDraftBase(current); }); }}>Discard unsaved details</Button>
       <section>
         <p class="sg-assets-kicker">Used by</p>
-        <Rebuild value={scan}>{(current) => !current ? <p role="status">Checking structured Content uses…</p> : <><p>{current.message}</p>{current.locations.map((location) => <div class="sg-assets-usage">{usageHref ? <a href={usageHref(location)}>{location.entryTitle}</a> : <strong>{location.entryTitle}</strong>}<small>{location.modelName} · {location.fieldLabel} · {location.valuePath.join(" / ")}</small><small>{usageText(location)}</small></div>)}{current.additionalLocations?.map(({ location, href }) => <div class="sg-assets-usage">{href ? <a href={href}>{location.domain} / {location.sourceRecordId ?? location.recordId}</a> : <strong>{location.recordId}</strong>}<small>{location.fieldId ?? location.nodeId} · {location.property} · {location.pathname}</small></div>)}</>}</Rebuild>
+        <Rebuild value={scan}>{current => {
+          if (!current) return <p role="status">Checking structured Content uses…</p>;
+          const additional = current.additionalLocations ?? [];
+          const paths = new Set(additional.flatMap(({ location }) => location.pathname ? [location.pathname] : []));
+          const count = current.locations.length + additional.length;
+          return <>
+            <p>{current.message}</p>
+            <p>{count} known {count === 1 ? "location" : "locations"} · {paths.size} identified {paths.size === 1 ? "page" : "pages"}</p>
+            {current.locations.map(location => <div class="sg-assets-usage">
+              {usageHref ? <a href={usageHref(location)}>{location.entryTitle}</a> : <strong>{location.entryTitle}</strong>}
+              <small>{location.modelName} · {location.fieldLabel} · {location.valuePath.join(" / ")}</small>
+              <small>{usageText(location)}</small>
+            </div>)}
+            {additional.map(({ location, href, versionId }) => <div class="sg-assets-usage">
+              {href ? <a href={href}>{location.domain} / {location.sourceRecordId ?? location.recordId}</a> : <strong>{location.recordId}</strong>}
+              <small>{[location.fieldId ?? location.nodeId, location.property, location.pathname].filter(Boolean).join(" · ")}</small>
+              <small>{versionId ? "Pinned version " + versionId : "No exact version recorded"}</small>
+            </div>)}
+          </>;
+        }}</Rebuild>
       </section>
       <section>
         <p class="sg-assets-kicker">Immutable versions</p>

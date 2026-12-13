@@ -3427,7 +3427,7 @@ function collector(options = {}) {
 	};
 	const arbitrary = (value, location) => {
 		if (typeof value === "string" && managedHint(value)) advisory(location, "Managed-looking value has no supported URL/Markdown declaration.", value, true);
-		else if (validateAssetAssetRef(value)) index.references.push({
+		else if (validateAssetAssetRef(value) || validateAssetVersionRef(value)) index.references.push({
 			ref: value,
 			location
 		});
@@ -3442,15 +3442,17 @@ function collector(options = {}) {
 	};
 	const content = (schema, value, location) => {
 		if (value === void 0) return value;
-		if (schema.kind === "asset-use" && value && typeof value === "object" && !Array.isArray(value) && validateAssetAssetRef(value.asset)) {
-			index.references.push({
-				ref: value.asset,
+		if (schema.kind === "asset-use" && value !== null) {
+			const ref = typeof value === "object" && "asset" in value ? value.asset : void 0;
+			if (validateAssetAssetRef(ref) || validateAssetVersionRef(ref)) index.references.push({
+				ref,
 				location: {
 					...location,
 					selectionPath: location.valuePath,
 					valuePath: [...location.valuePath, "asset"]
 				}
 			});
+			else advisory(location, "The asset reference is invalid. Usage cannot be verified.", "", true);
 			return value;
 		}
 		if (schema.kind === "url" && typeof value === "string") return url(value, location);
@@ -3477,7 +3479,7 @@ function collector(options = {}) {
 			if (URL_PROPERTIES.has(key) || "format" in schema.schema && schema.schema.format === "url") return url(value, location);
 		}
 		if (schema.schema.type === "object" && value && typeof value === "object" && !Array.isArray(value)) {
-			if (validateAssetAssetRef(value)) index.references.push({
+			if (validateAssetAssetRef(value) || validateAssetVersionRef(value)) index.references.push({
 				ref: value,
 				location
 			});
