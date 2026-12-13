@@ -1,15 +1,15 @@
 import { checkRenderCapability } from "zudo-composer/config";
 import { inspectComposerInstallation } from "zudo-composer";
 import assert from "node:assert/strict";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { join, relative } from "node:path";
 import { TextEncoder } from "node:util";
 import * as authoring from "zudo-composer/authoring";
 import * as editing from "zudo-composer/editing";
 import * as siteBuild from "zudo-composer/site-build";
 import { loadHostContext } from "zudo-composer/vite";
 
-assert.deepEqual(Object.keys(authoring).sort(), ["ASSET_PROVIDER_ID", "COMPOSITION_PROVIDER_ID", "CONTENT_PROVIDER_ID", "DEFAULT_TIMESTAMP", "MAPPING_PROVIDER_ID", "SITEMAP_PROVIDER_ID", "assetAuthoringUrl", "assetMimeTypeForExtension", "canonicalStringifyJson", "captureAuthoringWorkspace", "compareSourceStructure", "createFilesystemAssetStore", "defineSite", "entryRef", "hostDocumentTargets", "imageUse", "initializeAuthoringWorkspace", "isAuthoringWorkspaceSnapshotCurrent", "isAuthoringWorkspaceSourceCurrent", "node", "renderHostDocument", "resolveAuthoringPackIdentity", "resolveAuthoringRendererIdentity", "slugify", "validateSiteProject"]);
+assert.deepEqual(Object.keys(authoring).sort(), ["ASSET_PROVIDER_ID", "COMPOSITION_PROVIDER_ID", "CONTENT_PROVIDER_ID", "DEFAULT_TIMESTAMP", "MAPPING_PROVIDER_ID", "SITEMAP_PROVIDER_ID", "assetAuthoringUrl", "assetMimeTypeForExtension", "canonicalStringifyJson", "captureAuthoringWorkspace", "compareSourceStructure", "createFilesystemAssetStore", "defineSite", "entryRef", "hostDocumentTargets", "imageUse", "initializeAuthoringWorkspace", "isAuthoringWorkspaceSnapshotCurrent", "isAuthoringWorkspaceSourceCurrent", "node", "renderHostDocument", "resolveAuthoringPackIdentity", "resolveAuthoringRendererIdentity", "saveSourceContent", "slugify", "validateSiteProject"]);
 assert.deepEqual(Object.keys(editing), ["createEditingService"]);
 assert.equal(typeof editing.createEditingService, "function");
 assert.equal(typeof authoring.initializeAuthoringWorkspace, "function");
@@ -67,6 +67,8 @@ await assert.rejects(siteBuild.compileStaticSite({ projectPath: identityPath, pa
 const site = authoring.defineSite({ id: "installed-proof", name: "Installed proof", componentPack: pack });
 const home = site.page({ id: "home", name: "Home", root: [authoring.node("proof.banner", { headline: "Packed site" }, {}, "banner")] });
 site.sitemap({ id: "main", name: "Main", root: { id: "home", title: "Home", page: home } });
+const copyModel = site.model({ id: "copy", name: "Copy", kind: "single", fields: [{ key: "label", kind: "text" }] });
+site.entry(copyModel, { id: "welcome", values: { label: "Original" } });
 const project = site.toSiteProject();
 assert.equal(home.record.createdAt, authoring.DEFAULT_TIMESTAMP);
 const validation = authoring.validateSiteProject(project, { componentPack: pack.manifest });
@@ -108,6 +110,52 @@ assert.ok(preview.html.includes("zudo-host-document-v1"));
 assert.deepEqual(preview.targets, authoring.hostDocumentTargets(route));
 const tampered = globalThis.structuredClone(nativeSnapshot); tampered.project.name = "Not reviewed";
 await assert.rejects(siteBuild.compileAuthoringWorkspaceSnapshot({ ...captureOptions, snapshot: tampered }), /digest mismatch/);
+
+const policy = { version: 1, workspaceId: nativeSnapshot.workspaceId, project, templatePolicy: {} };
+const comparison = authoring.compareSourceStructure({ ...captureOptions, policy, snapshot: nativeSnapshot, recovery: "clear" });
+assert.equal(comparison.status, "equivalent");
+// The installed host stays stopped. Exercise conversion only on a detached stage.
+const originalRoot = join(workspaceRoot, "cms");
+const stageRoot = join(workspaceRoot, "disposable-stage");
+async function inventory(root) {
+  const entries = await readdir(root, { recursive: true, withFileTypes: true });
+  const files = {};
+  for (const item of entries) {
+    assert.ok(!item.isSymbolicLink());
+    const path = join(item.parentPath, item.name);
+    if (item.isFile()) files[relative(root, path)] = await readFile(path);
+  }
+  return files;
+}
+const originalBytes = await inventory(originalRoot);
+await cp(originalRoot, stageRoot, { recursive: true, force: false, errorOnExist: true });
+const paths = { ...composerConfig.paths };
+for (const domain of ["data", "compositions", "content", "mappings", "sitemaps", "assets"]) {
+  const suffix = relative(originalRoot, paths[domain]);
+  assert.ok(!suffix.startsWith(".."));
+  paths[domain] = join(stageRoot, suffix);
+}
+const sourceHost = { ...captureOptions, composerConfig: { ...composerConfig, paths, authoringAuthority: "source" },
+  policy, approvedFingerprint: comparison.fingerprint, recovery: async () => "clear" };
+const content = project.providers.content[0];
+const field = copyModel.fieldId("label");
+const edit = { entry: { providerId: content.id, modelId: content.models[0].id, recordId: content.entries[0].id },
+  operationKey: "installed-copy-save", expected: String(nativeSnapshot.tokens.content), values: { [field]: "Updated" }, clear: [] };
+await assert.rejects(authoring.saveSourceContent({ ...sourceHost, recovery: async () => "unknown" }, edit), /recovery/);
+assert.equal(await authoring.isAuthoringWorkspaceSnapshotCurrent(captureOptions, nativeSnapshot), true);
+const divergent = globalThis.structuredClone(policy);
+divergent.project.providers.sitemaps[0].records[0].document.root[0].title = "Unreviewed";
+await assert.rejects(authoring.saveSourceContent({ ...sourceHost, policy: divergent }, edit), /structure/);
+assert.deepEqual(await inventory(stageRoot), originalBytes);
+const receipt = await authoring.saveSourceContent(sourceHost, edit);
+assert.deepEqual(await authoring.saveSourceContent(sourceHost, edit), receipt);
+const reopened = await authoring.captureAuthoringWorkspace(sourceHost);
+assert.equal(reopened.project.providers.content[0].entries[0].values[field], "Updated");
+assert.equal(authoring.compareSourceStructure({ ...sourceHost, snapshot: reopened, recovery: "clear" }).status, "content-only");
+
+// Rolling back selects the untouched original, with its original history and tokens.
+assert.deepEqual(await inventory(originalRoot), originalBytes);
+assert.deepEqual(await authoring.captureAuthoringWorkspace(captureOptions), nativeSnapshot);
 
 const directory = join(workspaceRoot, "dist-site");
 await mkdir(directory);

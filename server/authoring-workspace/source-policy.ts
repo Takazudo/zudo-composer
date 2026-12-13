@@ -53,7 +53,12 @@ function projection(project: SiteProject) {
       visit(record.document.root, []);
     }
   }
-  return { parts, content: hash(providers.content.map(({ id, entries }) => ({ id, entries }))) };
+  // Storage assigns generations on seed and save. They fence writes separately
+  // from the semantic comparison and are never copied back from source.
+  const content = providers.content.map(({ id, entries }) => ({
+    id, entries: entries.map(({ schemaVersion, id, modelId, values, lifecycle }) => ({ schemaVersion, id, modelId, values, lifecycle })),
+  }));
+  return { parts, content: hash(content) };
 }
 
 function valid(project: SiteProject, pack: TrustedComponentPack) {

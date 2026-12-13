@@ -57,7 +57,7 @@ export interface CompileAuthoringWorkspaceSnapshotOptions {
 const hash = (bytes: string | Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const digest = (value: unknown) => hash(canonicalStringifyJson(value as JsonValue));
 const manifestIdentity = (options: Pick<CaptureAuthoringWorkspaceOptions, "pack" | "packIdentity">) => ({ ...options.packIdentity, manifestDigest: digest(options.pack.manifest) });
-async function identityRuntime(): Promise<typeof import("./identity-runtime.mjs")> {
+export async function identityRuntime(): Promise<typeof import("./identity-runtime.mjs")> {
   const root = dirname(fileURLToPath(import.meta.resolve("zudo-composer/package.json")));
   return import(pathToFileURL(join(root, "server/authoring-workspace/identity-runtime.mjs")).href);
 }

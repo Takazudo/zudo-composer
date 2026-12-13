@@ -1,3 +1,5 @@
+import { saveSourceContent } from "../source-content";
+import { createNativeContentEditorial } from "../../../src/content/editorial/native";
 import { compareSourceStructure } from "../source-policy";
 import { createHash } from "node:crypto";
 import { canonicalStringifyJson } from "../../../src/site-project/model/canonical";
@@ -281,6 +283,9 @@ it("distinguishes source drift and content edits without updating the captured w
     .not.toMatchObject({ fingerprint: initial.fingerprint });
   expect(compareSourceStructure({ ...input, policy: { ...policy, templatePolicy: Number.NaN } }))
     .toMatchObject({ reason: "invalid-source" });
+  const seeded = structuredClone(policy);
+  seeded.project.providers.content[0]!.entries[0]!.generation++;
+  expect(compareSourceStructure({ ...input, policy: seeded })).toEqual(initial);
   const different = structuredClone(policy);
   different.project.providers.sitemaps[0]!.records[0]!.document.root[0]!.title = "Other title";
   different.project.providers.content[0]!.models[0]!.document.fields[0]!.label = "Photo";
@@ -297,4 +302,36 @@ it("distinguishes source drift and content edits without updating the captured w
   expect(compareSourceStructure({ ...input, policy: { ...policy, version: 2 } as never })).toMatchObject({ reason: "unsupported-version" });
   expect(compareSourceStructure({ ...input, snapshot: { ...snapshot, digest: "" } })).toMatchObject({ reason: "invalid-capture" });
   expect(await isAuthoringWorkspaceSnapshotCurrent(options, snapshot)).toBe(true);
+});
+
+it("fences recovery and drift, then saves an independent field through the native receipt owner", async () => {
+  const options = await fixture();
+  options.composerConfig.authoringAuthority = "source";
+  const snapshot = await captureAuthoringWorkspace(options);
+  const policy = { version: 1, workspaceId: snapshot.workspaceId, project: structuredClone(snapshot.project), templatePolicy: {} } as const;
+  const comparison = compareSourceStructure({ ...options, snapshot, policy, recovery: "clear" });
+  if (comparison.status !== "equivalent") throw new Error("Expected equivalent projection");
+  const host = { ...options, policy, approvedFingerprint: comparison.fingerprint, recovery: async () => "clear" as const };
+  const open = async () => {
+    const { stores } = await captureHost({ config: options.composerConfig, pack: options.pack });
+    return createNativeContentEditorial({ store: stores.content, provenance: { actor: { id: "local-owner" }, source: "content-editor" }, readPublished: async () => null });
+  };
+  const entry = { providerId: "content-filesystem", modelId: "hero", recordId: "hero-entry" };
+  const read = async () => (await open()).readEntry({ entry, perspective: "working" });
+  const before = await read();
+  const fieldId = Object.keys(before.values)[0]!;
+  const request = { entry, expected: before.expected, operationKey: "edit-alt", values: { [fieldId]: { ...before.values[fieldId] as object, alt: "New description" } }, clear: [] };
+  await expect(saveSourceContent({ ...host, recovery: async () => "pending" }, request)).rejects.toThrow(/recovery/);
+  await expect(saveSourceContent({ ...host, approvedFingerprint: "0".repeat(64) }, request)).rejects.toThrow(/structure/);
+  const drift = structuredClone(policy);
+  drift.project.providers.sitemaps[0]!.records[0]!.document.root[0]!.title = "Changed title";
+  await expect(saveSourceContent({ ...host, policy: drift }, request)).rejects.toThrow(/structure/);
+  expect(await isAuthoringWorkspaceSnapshotCurrent(options, snapshot)).toBe(true);
+  const receipt = await saveSourceContent(host, request);
+  expect(await saveSourceContent(host, request)).toEqual(receipt);
+  await expect(saveSourceContent(host, { ...request, operationKey: "stale-change" })).rejects.toMatchObject({ code: "revision-conflict" });
+  await expect(saveSourceContent(host, { ...request, values: {} })).rejects.toMatchObject({ code: "operation-key-reuse" });
+  expect((await read()).values[fieldId]).toMatchObject({ alt: "New description" });
+  const reopened = await captureAuthoringWorkspace(options);
+  expect(compareSourceStructure({ ...options, policy, snapshot: reopened, recovery: "clear" })).toMatchObject({ status: "content-only", fingerprint: comparison.fingerprint });
 });

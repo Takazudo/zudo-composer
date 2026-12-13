@@ -1491,6 +1491,47 @@ var TransactionalRecordStore = class TransactionalRecordStore {
 function createTransactionalRecordStore(options) {
 	return TransactionalRecordStore.create(options);
 }
+// src/shared/node-fs/mutation-barrier.ts
+var MutationBarrierError = class extends Error {
+	code;
+	constructor(code, message, cause) {
+		super(message, { cause });
+		this.code = code;
+	}
+};
+/**
+* Hold a domain's existing kernel writer lock without occupying its read queue.
+* The callback may call snapshot APIs, but must not mutate this root. Writers
+* fail immediately on O_EXCL contention; there is no queue/lock wait inversion.
+* Nest roots in a single deterministic order. Never wrap Composer, whose reads
+* also acquire its writer lock for journal recovery.
+*/
+async function withMutationBarrier(root, task) {
+	const filesystem = await SafeRootFilesystem.create({
+		root,
+		initializeOperation: "barrier",
+		rootLabel: "Mutation barrier root",
+		ownerLabel: "Mutation barrier",
+		recordLabel: "record",
+		errors: {
+			isError: (value) => value instanceof MutationBarrierError,
+			create: (_operation, code, message, cause) => new MutationBarrierError(code, message, cause),
+			rethrow: (_operation, code, message, cause) => {
+				if (cause instanceof MutationBarrierError) throw cause;
+				throw new MutationBarrierError(code, message, cause);
+			}
+		}
+	});
+	await filesystem.assertRoot("barrier");
+	const lock = await MutationLock.acquire(filesystem, "barrier", () => (/* @__PURE__ */ new Date()).toISOString());
+	try {
+		const value = await task();
+		await filesystem.assertRoot("barrier");
+		return value;
+	} finally {
+		await lock.release(false);
+	}
+}
 // src/assets/storage/filesystem/store.ts
 var NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
 var BYTES_DIRECTORY = "versions";
@@ -11860,4 +11901,4 @@ async function publicDirectoryManifest(root, directory) {
 	await visit(directory, "");
 	return files;
 }
-export { isJsonSafe as A, createFilesystemAssetStore as C, assetMimeTypeForExtension as D, ASSET_IMMUTABLE_CACHE_CONTROL as E, ASSET_PROVIDERS as M, hostedAssetHeaders as O, serializeSiteProject as S, ASSET_CHECKSUM_URL_PATTERN as T, acquireAuthoringLease as _, resolveAuthoringPackIdentity as a, canonicalStringifyJson as b, captureSiteProjectAssetLock as c, createFilesystemMappingStore as d, createFilesystemContentStore as f, workspaceDomainRoots as g, createFilesystemWorkspaceRegistry as h, isAuthoringWorkspaceSourceCurrent as i, isPlainObject as j, validateMappingRecord as k, compileSiteProject as l, planLinkedJsxModules as m, compileAuthoringWorkspaceSnapshot as n, resolveAuthoringRendererIdentity as o, createFilesystemCompositionStore as p, isAuthoringWorkspaceSnapshotCurrent as r, validateSnapshot as s, captureAuthoringWorkspace as t, createFilesystemSitemapStore as u, validateSiteProject as v, assetAuthoringUrl as w, canonicalizeSiteProject as x, createComponentCatalog as y };
+export { ASSET_CHECKSUM_URL_PATTERN as A, createComponentCatalog as C, createFilesystemAssetStore as D, serializeSiteProject as E, isJsonSafe as F, isPlainObject as I, ASSET_PROVIDERS as L, assetMimeTypeForExtension as M, hostedAssetHeaders as N, withMutationBarrier as O, validateMappingRecord as P, isValueValidForField as S, canonicalizeSiteProject as T, workspaceDomainRoots as _, isAuthoringWorkspaceSourceCurrent as a, validateSiteProject as b, validateSnapshot as c, createFilesystemSitemapStore as d, createFilesystemMappingStore as f, createFilesystemWorkspaceRegistry as g, planLinkedJsxModules as h, isAuthoringWorkspaceSnapshotCurrent as i, ASSET_IMMUTABLE_CACHE_CONTROL as j, assetAuthoringUrl as k, captureSiteProjectAssetLock as l, createFilesystemCompositionStore as m, compileAuthoringWorkspaceSnapshot as n, resolveAuthoringPackIdentity as o, createFilesystemContentStore as p, identityRuntime as r, resolveAuthoringRendererIdentity as s, captureAuthoringWorkspace as t, compileSiteProject as u, acquireAuthoringLease as v, canonicalStringifyJson as w, ContentPersistenceError as x, executeAuthoringOperation as y };
