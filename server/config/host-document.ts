@@ -1,6 +1,9 @@
 import type { ComponentPackManifest } from "@zudo-composer/component-contract";
+import { parseRenderCapabilities, type RenderCapabilities } from "./render-capabilities";
 export type HostComponentPresentation = Record<string, { labelProp?: string; transparent?: boolean }>;
 export interface HostDocumentConfig {
+  /** Declares adapter support only. A template binding and provider authorization are still required. */
+  capabilities?: RenderCapabilities;
   componentPresentation?: HostComponentPresentation;
   module: string;
   rendererId: string;
@@ -16,7 +19,7 @@ export function parseHostDocument(value: unknown): HostDocumentConfig | undefine
   if (!value || typeof value !== "object" || Array.isArray(value)
     || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) throw new Error("hostDocument must be a plain object.");
   const input = value as Record<string, unknown>;
-  for (const key of Object.keys(input)) if (!["module", "rendererId", "rendererVersion", "publicDir", "jsxImportSource", "componentPresentation"].includes(key)) throw new Error(`hostDocument.${key} is not supported.`);
+  for (const key of Object.keys(input)) if (!["module", "rendererId", "rendererVersion", "publicDir", "jsxImportSource", "componentPresentation", "capabilities"].includes(key)) throw new Error(`hostDocument.${key} is not supported.`);
   for (const key of ["module", "rendererId", "rendererVersion"]) {
     if (typeof input[key] !== "string" || !input[key].trim() || input[key] !== input[key].trim()) throw new Error(`hostDocument.${key} must be a nonempty unpadded string.`);
   }
@@ -35,7 +38,8 @@ export function parseHostDocument(value: unknown): HostDocumentConfig | undefine
       return [id, { ...(value.labelProp === undefined ? {} : { labelProp: value.labelProp as string }), ...(value.transparent === undefined ? {} : { transparent: value.transparent as boolean }) }];
     }));
   }
-  return { ...(componentPresentation === undefined ? {} : { componentPresentation }), module: input.module as string, rendererId: input.rendererId as string, rendererVersion: input.rendererVersion as string, ...(input.jsxImportSource === undefined ? {} : { jsxImportSource: input.jsxImportSource as string }), ...(input.publicDir === undefined ? {} : { publicDir: input.publicDir as string }) };
+  const capabilities = parseRenderCapabilities(input.capabilities);
+  return { ...(capabilities === undefined ? {} : { capabilities }), ...(componentPresentation === undefined ? {} : { componentPresentation }), module: input.module as string, rendererId: input.rendererId as string, rendererVersion: input.rendererVersion as string, ...(input.jsxImportSource === undefined ? {} : { jsxImportSource: input.jsxImportSource as string }), ...(input.publicDir === undefined ? {} : { publicDir: input.publicDir as string }) };
 }
 
 /** Config can choose display metadata only from the installed pack, never guess prop ownership. */

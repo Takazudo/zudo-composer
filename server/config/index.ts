@@ -28,3 +28,4 @@ export {
   type ComposerConfigModule,
   type LoadComposerConfigOptions,
 } from "./load";
+export type { RenderCapabilities } from "./render-capabilities";
