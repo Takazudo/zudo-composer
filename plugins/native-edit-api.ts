@@ -219,7 +219,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
             }
             if (content && !await captureModule.isAuthoringWorkspaceSnapshotCurrent(options, snapshot)) throw Object.assign(new Error("Saved workspace changed while rendering Content."), { code: "stale-plan" });
             const editAuthority = request.operation === "document-preview" ? await hostDocumentEditAuthority(context.composerConfig, snapshot.workspaceId) : undefined;
-            return { ...preview, ...(content ? { content } : {}), ...(display !== snapshot ? {
+            return { ...preview, ...(content ? { content, occurrences: host.capabilities?.occurrences === true } : {}), ...(display !== snapshot ? {
               draftRevision: display.digest,
               draftTargets: describeHostContent(display, compiled, context.pack.manifest, content!).uses
                 .find(use => use.pathname === route.pathname && use.pageId === route.sitemapNode.id)?.targets ?? [],

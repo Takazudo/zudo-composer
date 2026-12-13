@@ -1,3 +1,4 @@
+import { OccurrenceEditor, type FieldSelection } from "./occurrence-editor";
 import { domainProviderConfig } from "virtual:composer-domain-providers";
 import { PersonalModelList } from "./personal-model-list";
 import { computed, getScope, Show, signal, type Ref } from "@takazudo/zfb/zudo-react";
@@ -92,6 +93,11 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
   const error = computed(() => [actionError.value, intentError.value].filter(Boolean).join(" ") || null);
   const notice = signal<string | null>(null);
   const addModelOpen = signal(false);
+  const occurrence = signal<FieldSelection | null>(null);
+  const owner = computed(() => JSON.stringify([provider.descriptor.id, state.value.model?.id, state.value.entry?.id]));
+  scope.effect(() => {
+    if (occurrence.value && occurrence.value.owner !== owner.value) occurrence.value = null;
+  });
   const entryTab = signal<"fields" | "raw" | "used-by">("fields");
   const deepSelection = signal<{ fieldId: string; valuePath?: readonly (string | number)[] } | null>(null);
   const inspectorCollapsed = signal(readEditorCollapsed(CONTENT_EDITOR_KEY).insp);
@@ -275,6 +281,13 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
 
   const ready = () => {
     const chrome = createEditorChrome({ editorKey: CONTENT_EDITOR_KEY });
+    let returnToPreview = false;
+    getScope().effect(() => {
+      if (!occurrence.value && returnToPreview) {
+        returnToPreview = false;
+        chrome.setActivePane("insp");
+      }
+    });
     const rails = createEditorRails({ chrome, navLabel: "Content", inspectorLabel: "Preview", inspectorCollapsed, onInspectorCollapsedChange: collapseInspector });
     const saveStatus = computed(() => state.value.saveStatus);
     const status = computed(() => statusOf(saveStatus.value, state.value.message, () => controller.retrySave()));
@@ -470,6 +483,14 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
           }
           inspector={
             <ContentPreviewPane
+              onField={(fieldId) => {
+                if (!state.value.model?.document.fields.some(field => field.id === fieldId)) return;
+                controller.selectView(null);
+                entryTab.value = "fields";
+                returnToPreview = chrome.activePane.value === "insp";
+                if (returnToPreview) chrome.setActivePane("main");
+                occurrence.value = { fieldId, owner: owner.value };
+              }}
               saveStatus={saveStatus}
               providerId={provider.descriptor.id}
               model={computed(() => state.value.model)}
@@ -505,7 +526,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
     let lastModel = state.value.model!;
     const model = computed(() => { const current = state.value.model; if (current) lastModel = current; return lastModel; });
     return (
-      <div class="sg-content-entry-workspace">
+      <OccurrenceEditor selection={occurrence}><div class="sg-content-entry-workspace">
         <Rebuild value={views}>{(serialized) => (
           <PaneTabs
             label="Entry workspace"
@@ -520,7 +541,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
           : tab.value === "used-by"
             ? <ContentUsedByView state={state} controller={controller} />
             : <ContentEntryAuthor state={state} controller={controller} run={run} renderAssetPicker={renderAssetPicker} assetPickerCapabilities={assetPickerCapabilities} integration={integration} />}</Keyed>
-      </div>
+      </div></OccurrenceEditor>
     );
   }
 

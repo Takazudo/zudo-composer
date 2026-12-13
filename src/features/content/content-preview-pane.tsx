@@ -29,6 +29,7 @@ export interface ContentPreviewPaneProps {
   /** The editor's rails controller; the collapse control renders only when given. */
   rails?: EditorRailsController;
   /** `services.workspace.integration`, for the saved host-document preview. */
+  onField?: (fieldId: string) => void;
   integration?: ProductionProviderIntegration;
   assetStore?: VersionedAssetStore;
 }
@@ -84,7 +85,7 @@ function retained<T>(value: ReadonlySignal<T | null>, initial: T): ReadonlySigna
  * which is why the Render-through choice is a session selection and writes no
  * Mapping record.
  */
-export function ContentPreviewPane({ providerId, model: modelProp, entry: entryProp, entryName: entryNameProp, componentProvider, createPreviewSource, saveStatus: saveStatusProp = "pristine", rails, integration, assetStore }: ContentPreviewPaneProps): Child {
+export function ContentPreviewPane({ providerId, model: modelProp, entry: entryProp, entryName: entryNameProp, componentProvider, createPreviewSource, saveStatus: saveStatusProp = "pristine", rails, onField, integration, assetStore }: ContentPreviewPaneProps): Child {
   const scope = getScope();
   const model = toSignal(modelProp);
   const entry = toSignal(entryProp);
@@ -151,6 +152,7 @@ export function ContentPreviewPane({ providerId, model: modelProp, entry: entryP
           entryName={entryName}
           saveStatus={saveStatus}
           tab={tab}
+          onField={onField}
           integration={integration}
           assetStore={assetStore}
         />;
@@ -169,6 +171,7 @@ interface ReadyInspectorProps {
   entryName: ReadonlySignal<string>;
   saveStatus: ReadonlySignal<ContentSaveStatus>;
   tab: Signal<InspectorTab>;
+  onField?: (fieldId: string) => void;
   integration?: ProductionProviderIntegration;
   assetStore?: VersionedAssetStore;
 }
@@ -202,7 +205,7 @@ function CandidateSelect({ field, preview, onChoose }: { field: FieldControl; pr
   );
 }
 
-function ReadyInspector({ providerId, source, componentProvider, preview, model, entry, entryName, saveStatus, tab, integration, assetStore }: ReadyInspectorProps): Child {
+function ReadyInspector({ providerId, source, componentProvider, preview, model, entry, entryName, saveStatus, tab, onField, integration, assetStore }: ReadyInspectorProps): Child {
   const bindingCount = computed(() => preview.value.context?.appliedBindings.length ?? 0);
   const candidateCount = computed(() => preview.value.candidates.length);
   const showing = (id: InspectorTab) => computed(() => tab.value === id);
@@ -248,7 +251,7 @@ function ReadyInspector({ providerId, source, componentProvider, preview, model,
               }}</Rebuild>
             </div>
             {hostDocumentPreviewConfigured
-              ? <Keyed value={ownerKey} by={(key: string) => key}>{() => <SavedHostContentPreview providerId={providerId} entry={entry} saveStatus={saveStatus} integration={integration} />}</Keyed>
+              ? <Keyed value={ownerKey} by={(key: string) => key}>{() => <SavedHostContentPreview onField={onField} providerId={providerId} entry={entry} saveStatus={saveStatus} integration={integration} />}</Keyed>
               : <CompositionPreviewHost
                 componentProvider={componentProvider}
                 document={computed(() => preview.value.document)}

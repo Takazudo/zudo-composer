@@ -17,11 +17,12 @@ export interface SavedHostContentPreviewProps {
   entry: MaybeSignal<ContentEntryRecord>;
   saveStatus: MaybeSignal<ContentSaveStatus>;
   /** The mounted workspace's provider graph (`services.workspace.integration`); absent outside a native workspace. */
+  onField?: (fieldId: string) => void;
   integration?: ProductionProviderIntegration;
 }
 
 /** A saved route, optionally rendered with a field overlay on its captured revision. */
-export function SavedHostContentPreview({ providerId, entry: entryProp, saveStatus: saveStatusProp, integration }: SavedHostContentPreviewProps): Child {
+export function SavedHostContentPreview({ providerId, entry: entryProp, saveStatus: saveStatusProp, integration, onField }: SavedHostContentPreviewProps): Child {
   const scope = getScope();
   const entry = toSignal(entryProp);
   const saveStatus = toSignal(saveStatusProp);
@@ -32,6 +33,7 @@ export function SavedHostContentPreview({ providerId, entry: entryProp, saveStat
   const busy = signal(false), current = signal(false);
   const selection = signal("");
   let sequence = 0, invalid = false, acknowledged: Document | null = null;
+  const markers = signal(false);
   const device = signal("Desktop");
   const frame: Ref<HTMLIFrameElement> = { current: null };
   const ownerRef = () => { const value = entry.value; return { providerId, modelId: value.modelId, recordId: value.id }; };
@@ -102,12 +104,52 @@ export function SavedHostContentPreview({ providerId, entry: entryProp, saveStat
     } catch (cause) { if (request === sequence && !scope.abortSignal.aborted) error.value = cause instanceof Error ? cause.message : "Saved page unavailable."; }
     finally { if (request === sequence && !scope.abortSignal.aborted) busy.value = false; }
   };
+  const bindings = (shown: HostContentDocument) => shown.draftRevision ? shown.draftTargets ?? []
+    : shown.content.uses.find(use => use.pathname === shown.identity.pathname)?.targets ?? [];
+  scope.effect(() => {
+    const shown = document.value;
+    if (!shown?.occurrences || !current.value || !markers.value || !onField || !acknowledged) return;
+    const elements = [...acknowledged.querySelectorAll<HTMLElement>("[data-composer-target]")];
+    const cleanup: (() => void)[] = [];
+    for (const element of elements) {
+      const id = element.dataset.composerTarget;
+      if (!id || elements.filter(other => other.dataset.composerTarget === id).length !== 1) continue;
+      const matches = bindings(shown).filter(use => use.target.renderedNodeId === id);
+      const field = matches[0];
+      if (matches.length !== 1 || !field?.fieldId || !shown.targets.some(target =>
+        target.renderedNodeId === id && target.recordId === field.target.recordId
+        && target.providerId === field.target.providerId && target.nodeId === field.target.nodeId)) continue;
+      const fieldId = field.fieldId;
+      const button = acknowledged.createElement("button");
+      button.type = "button";
+      button.textContent = "Edit " + field.fieldLabel;
+      button.style.cssText = "position:absolute;z-index:1;min-height:44px;cursor:pointer";
+      button.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (shown === document.value && current.value && markers.value && !invalid && button.isConnected
+          && acknowledged === frame.current?.contentDocument && matchesHostDocumentFrame(frame.current, shown, window.location.origin)) onField(fieldId);
+      });
+      element.before(button);
+      cleanup.push(() => button.remove());
+    }
+    return () => cleanup.forEach(remove => remove());
+  });
   scope.effect(() => {
     const shown = document.value;
     if (!shown) return undefined;
     const message = (event: MessageEvent) => {
       const accepted = acceptHostDocumentMessage(event, frame.current?.contentWindow ?? null, window.location.origin, shown);
       if (accepted?.type === "ready" && !invalid && matchesHostDocumentFrame(frame.current, shown, window.location.origin)) { acknowledged = frame.current?.contentDocument ?? null; current.value = true; }
+      else if (accepted?.type === "select" && shown.occurrences && current.value && markers.value && onField
+        && acknowledged === frame.current?.contentDocument && matchesHostDocumentFrame(frame.current, shown, window.location.origin)) {
+        const target = accepted.target;
+        const matches = bindings(shown).filter(({ target: use }) => use.renderedNodeId === target.renderedNodeId
+          && use.providerId === target.providerId && use.recordId === target.recordId && use.nodeId === target.nodeId);
+        const nodes = [...(acknowledged?.querySelectorAll<HTMLElement>("[data-composer-target]") ?? [])]
+          .filter(element => element.dataset.composerTarget === target.renderedNodeId);
+        if (nodes.length === 1 && matches.length === 1 && matches[0]?.fieldId) onField(matches[0].fieldId);
+      }
       else if (accepted?.type === "navigate" || accepted?.type === "leaving") { clear(); error.value = "Saved preview left the selected use. Refresh affected pages."; }
     };
     window.addEventListener("message", message); return () => window.removeEventListener("message", message);
@@ -141,7 +183,7 @@ export function SavedHostContentPreview({ providerId, entry: entryProp, saveStat
       <Rebuild value={document}>{(shown) => shown ? <>{shown.draftRevision && !shown.draftTargets?.length
         ? <p role="note">This draft has no compiled binding to the entry on this page.</p>
         : <ul class="sg-content-diagnostics" aria-label={shown.draftRevision ? "Draft Content affected targets" : "Saved Content affected targets"}>{(shown.draftRevision ? shown.draftTargets ?? [] : captured.uses.find((use) => use.pathname === shown.identity.pathname)?.targets ?? []).map((use) => <li>{use.fieldLabel} → {use.target.providerId}/{use.target.recordId}/{use.target.nodeId}.{use.prop}</li>)}</ul>}<p class="sg-content-note">Captured revision: <code>{shown.identity.revision}</code></p>
-        <PreviewViewport device={device}>
+        <PreviewViewport device={device} markers={shown.occurrences && onField ? markers : undefined}>
         <iframe class="sg-content-host-preview-frame" ref={frame} title={shown.draftRevision ? "Draft Content affected page" : "Saved Content affected page"} sandbox="allow-scripts allow-same-origin" src={shown.documentUrl} on:load={() => {
         if (acknowledged !== frame.current?.contentDocument || !matchesHostDocumentFrame(frame.current, shown, window.location.origin)) { acknowledged = null; current.value = false; }
       }} /></PreviewViewport></> : null}</Rebuild>
@@ -151,7 +193,7 @@ export function SavedHostContentPreview({ providerId, entry: entryProp, saveStat
 
 const widths = { Desktop: 1152, Tablet: 820, Mobile: 390 } as const;
 
-function PreviewViewport({ device, children }: { device: ReturnType<typeof signal<string>>; children: Child }): Child {
+function PreviewViewport({ device, children, markers }: { markers?: ReturnType<typeof signal<boolean>>; device: ReturnType<typeof signal<string>>; children: Child }): Child {
   const panel: Ref<HTMLDialogElement> = { current: null };
   const full = signal(false);
   let opener: HTMLElement | null = null;
@@ -191,6 +233,7 @@ function PreviewViewport({ device, children }: { device: ReturnType<typeof signa
     on:cancel={(event: Event) => { event.preventDefault(); if (full.value) toggle(); }}>
     <div role="group" aria-label="Preview device" class="sg-content-host-devices">
       {Object.keys(widths).map(name => <Button aria-pressed={computed(() => device.value === name)} on:click={() => { device.value = name; }}>{name}</Button>)}
+      {markers ? <Button aria-pressed={markers} on:click={() => { markers.value = !markers.value; }}>Editable fields</Button> : null}
       <Button on:click={toggle}>{computed(() => full.value ? "Close inspection" : "Full inspection")}</Button>
     </div>
     <div ref={stage} class="sg-content-host-stage">

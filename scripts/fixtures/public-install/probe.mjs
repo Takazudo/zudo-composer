@@ -164,7 +164,7 @@ assert.deepEqual(await authoring.captureAuthoringWorkspace(captureOptions), nati
 // Exercise the same scoped HTTP operation used by the installed Content editor.
 const configFile = join(workspaceRoot, "zudo-composer.config.ts");
 const originalConfig = await readFile(configFile, "utf8");
-await writeFile(configFile, originalConfig.replace('rendererVersion: "1"', 'rendererVersion: "1", capabilities: { version: 1, preview: "overlay", metadata: true, occurrences: false }').replace('authoringAuthority: "workspace"', 'authoringAuthority: "source", dataDir: "disposable-stage"'));
+await writeFile(configFile, originalConfig.replace('rendererVersion: "1"', 'rendererVersion: "1", capabilities: { version: 1, preview: "overlay", metadata: true, occurrences: true }').replace('authoringAuthority: "workspace"', 'authoringAuthority: "source", dataDir: "disposable-stage"'));
 try {
   const context = await loadHostContext({ workspaceRoot });
   const active = { composerConfig: context.composerConfig, pack: context.pack,
