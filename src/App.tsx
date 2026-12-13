@@ -413,6 +413,7 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
     const services: AppServices = { workspace: workspace.value, chrome, pageLoading };
     const intent = parseIntent(current.location);
     const target = intent.status === "matched" ? intent.intent : null;
+    if (domainProviderConfig?.sourceOwned && current.path === "/") return <SourceStructure graph={graph} path="/sitemapper" target={null} />;
     if (domainProviderConfig?.sourceOwned && isStructurePath(current.path)) {
       return <SourceStructure graph={graph} path={current.path} target={target} />;
     }
@@ -449,7 +450,7 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
   }
 
   return <>
-    <Shell hostedDemo={hostedDemo} path={location} themeController={activeThemeController} themeSnapshot={themeSnapshot} summary={computed(() => resources.value.summary)} workspace={workspace} workspaceReady={ready} chrome={chrome} onBeforeNewTab={flushOnPreviewActivation}>
+    <Shell sourceOwned={domainProviderConfig?.sourceOwned} hostedDemo={hostedDemo} path={location} themeController={activeThemeController} themeSnapshot={themeSnapshot} summary={computed(() => resources.value.summary)} workspace={workspace} workspaceReady={ready} chrome={chrome} onBeforeNewTab={flushOnPreviewActivation}>
       <>
         <Show when={nativeStale}>{() => <p role="alert">This tab retains edits from an older draft revision. Keep and copy/export pending values before reopening current records. Old writes are blocked; reconnecting cannot overwrite the newer draft.</p>}</Show>
         {hostedDemo && <HostedDemoNotice includeExport />}

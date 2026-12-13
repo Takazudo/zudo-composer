@@ -120,6 +120,20 @@ async function verifyRuntimeUpgrade(hostRoot, tarballs, packageManager) {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ locale: "ja-JP", reducedMotion: "reduce" });
+      await page.goto(ORIGIN);
+      const primary = page.getByRole("navigation", { name: "Workspace", exact: true });
+      await primary.waitFor({ timeout: 15000 });
+      assert.deepEqual(await primary.getByRole("link").evaluateAll(links => links.map(link => link.getAttribute("aria-label"))),
+        ["Sitemap", "Content", "Assets", "Compositions"]);
+      await page.keyboard.press("Control+k");
+      const search = page.getByRole("searchbox", { name: "Search destinations" });
+      await search.fill("Compositions", { timeout: 8000 });
+      await search.press("Enter");
+      await page.waitForURL(ORIGIN + "/composer", { timeout: 8000 });
+      await page.goBack();
+      await page.waitForURL(ORIGIN + "/", { timeout: 8000 });
+      await page.goForward();
+      await page.waitForURL(ORIGIN + "/composer", { timeout: 8000 });
       for (const route of ["/composer", "/sitemapper", "/mapping"]) {
         await page.goto(ORIGIN + route);
         const view = page.getByRole("main", { name: "Source structure" });
@@ -132,6 +146,9 @@ async function verifyRuntimeUpgrade(hostRoot, tarballs, packageManager) {
         for (const width of [1440, 1280, 1050, 1049, 1024, 1023, 860, 859, 761, 760, 390, 320]) {
           await page.setViewportSize({ width, height: width < 400 ? 844 : width === 1440 ? 900 : 720 });
           assert.ok(await first.isVisible());
+          assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), "Workspace overflow at " + width);
+          assert.ok(await primary.getByRole("link").evaluateAll(links => links.length === 4 && links.every(link => link.getBoundingClientRect().width >= 44)));
+          assert.equal(await primary.locator("a svg:visible").count(), 4, "Missing navigation icon at " + width);
           assert.ok(await view.evaluate(node => node.scrollWidth <= node.clientWidth + 1), route + " overflows at " + width);
         }
       }

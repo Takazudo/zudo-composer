@@ -1,3 +1,4 @@
+import { WorkspaceSearch, sourceDestinations } from "./workspace-search";
 import { CONTENT_FILE_PROVIDER_DOMAIN } from "../content/storage/file-provider";
 import { computed, getScope, Show, signal, type Child, type Ref } from "@takazudo/zfb/zudo-react";
 import { Dialog } from "../components/overlay";
@@ -12,6 +13,7 @@ import {
   HomeIcon,
   MappingIcon,
   SitemapperIcon,
+  SearchIcon,
   type IconComponent,
 } from "../components/icons";
 import type { ThemeController, ThemeSnapshot } from "../theme/theme";
@@ -81,6 +83,7 @@ export const APP_ROUTES: readonly AppRoute[] = [
 ] as const;
 
 export interface ShellProps {
+  sourceOwned?: boolean;
   hostedDemo?: boolean;
   children: Child;
   path: MaybeSignal<string>;
@@ -111,8 +114,9 @@ export interface ShellProps {
  * document — which is why the rail's Site entry opens its own tab and can never
  * be the current route.
  */
-export function Shell({ children, path, themeController, themeSnapshot, summary, hostedDemo = false, onBeforeNewTab, workspace, workspaceReady = true, chrome }: ShellProps): Child {
+export function Shell({ sourceOwned = false, children, path, themeController, themeSnapshot, summary, hostedDemo = false, onBeforeNewTab, workspace, workspaceReady = true, chrome }: ShellProps): Child {
   const scope = getScope();
+  const searching = signal(false);
   const workspaceValue = toSignal(workspace ?? null);
   const integration = computed(() => read(workspaceReady) ? workspaceValue.value?.integration : undefined);
   const summaryValue = computed(() => read(workspaceReady) ? read(summary) : undefined);
@@ -195,6 +199,13 @@ export function Shell({ children, path, themeController, themeSnapshot, summary,
     const keyboard = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       if (document.querySelector('[role="menu"], dialog[open], [role="dialog"]:not(dialog):not(.cms-navigation-peek)')) return;
+      if (sourceOwned) {
+        if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
+          event.preventDefault();
+          searching.value = true;
+        }
+        return;
+      }
       if (event.key === "Escape" && temporary.value) { event.preventDefault(); close(); return; }
       if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.code === "Backslash" || event.key === "\\")) {
         event.preventDefault(); if (mobile.value) { if (temporary.value) close(); else open(); } else if (temporary.value) close(); else toggleRail();
@@ -276,22 +287,37 @@ export function Shell({ children, path, themeController, themeSnapshot, summary,
     } } : {}),
   };
   const temporaryRail = () => <Rail {...railProps} collapsed={false} hideToggle />;
-  const desktop = computed(() => !mobile.value);
+  const desktop = computed(() => !sourceOwned && !mobile.value);
   const peekOpen = computed(() => !mobile.value && temporary.value);
   const busy = computed(() => workspaceValue.value?.busy.value ?? false);
   const error = computed(() => workspaceValue.value?.error.value ?? null);
 
   return (
-    <div class="app-shell" data-rail={railState} data-mobile={computed(() => String(mobile.value))}>
+    <div class={sourceOwned ? "app-shell cms-source-shell" : "app-shell"} data-rail={railState} data-mobile={computed(() => String(mobile.value))}>
       <Show when={desktop}>{() => <Rail {...railProps} collapsed={collapsed} onBrowse={open} />}</Show>
       <div class="cms-frame" ref={frameRef}>
-        <ShellTopbar path={path} store={store} themeController={themeController} themeSnapshot={themeSnapshot} navigationControl={<DisclosureButton elementRef={toggleRef} expanded={computed(() => (mobile.value ? temporary.value : !collapsed.value))} aria-label={computed(() => (mobile.value ? "Expand navigation" : collapsed.value ? "Expand sidebar" : "Collapse sidebar"))} on:click={() => { if (mobile.value) open(); else toggleRail(); }} variant="ghost" />} />
+        <ShellTopbar path={path} store={store} themeController={themeController} themeSnapshot={themeSnapshot} navigationControl={sourceOwned ? <>
+          <nav class="cms-primary" aria-label="Workspace">
+            {sourceDestinations.map(({ href, label, icon: Icon }) => {
+              const active = computed(() => {
+                const current = read(path).split(/[?#]/)[0];
+                return (current === "/" ? "/sitemapper" : current) === href ? "page" as const : undefined;
+              });
+              return <a key={href} href={href} aria-label={label} aria-current={active} title={label}>
+                <Icon size="sm" /><span>{label}</span>
+              </a>;
+            })}
+          </nav>
+          <Button variant="ghost" aria-label="Search workspace" on:click={() => { searching.value = true; }}><SearchIcon size="sm" /></Button>
+        </> : <DisclosureButton elementRef={toggleRef} expanded={computed(() => (mobile.value ? temporary.value : !collapsed.value))} aria-label={computed(() => (mobile.value ? "Expand navigation" : collapsed.value ? "Expand sidebar" : "Collapse sidebar"))} on:click={() => { if (mobile.value) open(); else toggleRail(); }} variant="ghost" />} />
         <div class="cms-shell-main" id="workspace-destination" tabindex={-1}>
           <Show when={busy}>{() => <p role="status" class="cms-shell-notice">Waiting for workspace saves…</p>}</Show>
           <Show when={computed(() => error.value !== null && error.value !== "")}>{() => <p role="alert" class="cms-shell-notice">{error}</p>}</Show>
           {children}
         </div>
       </div>
+      {sourceOwned && <WorkspaceSearch open={searching} summary={summaryValue} models={models}
+        close={() => { searching.value = false; }} navigate={href => railProps.onNavigate?.(href)} />}
       <Show when={peekOpen}>{() => <div ref={temporaryRef} class="cms-navigation-peek" role="dialog" aria-label="Browse navigation"><div class="cms-navigation-toolbar"><Button elementRef={closeRef} on:click={() => close()}>Close navigation</Button><Button on:click={() => { railState.value = "expanded"; persistRailState("expanded"); close(false); requestAnimationFrame(() => toggleRef.current?.focus()); }}>Keep expanded</Button></div>{temporaryRail()}</div>}</Show>
       <Dialog open={computed(() => mobile.value && temporary.value)} label="Navigation" class="cms-navigation-drawer" initialFocusRef={closeRef} onClose={() => close()} header={<div class="cms-navigation-toolbar"><Button elementRef={closeRef} on:click={() => close()}>Close navigation</Button></div>}>{temporaryRail()}</Dialog>
     </div>
