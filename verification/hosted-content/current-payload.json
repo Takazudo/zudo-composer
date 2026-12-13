@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "e6a78b13bdd12d1460b51a82b756db6cc91d8888",
-  "payloadSha256": "333f7b7e23ea159d62f99d70d291fe2bdc09353c7ebdafcd39e2be94358a528f",
-  "rawPackageJsonSha256": "b89fd19564a120ee551cbe7c3348cb5ce091d1e6e884ca1a426ec3bc0aa1438d",
+  "packageOutputSha": "c2e4e2bfdf49a063c2268720e28bf35d0a3868c4",
+  "payloadSha256": "9df8e7796c589b8ed74668d72f1ccb902897e4110943fae613c9561164098ebb",
+  "rawPackageJsonSha256": "681ffca1074bf00ca899ab7b81170c0b5f0efb3cb2e99e074f65b81278a6fe71",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -330,9 +330,9 @@
     },
     {
       "path": "plugins/domain-file-provider.mjs",
-      "bytes": 8428,
+      "bytes": 8470,
       "mode": 420,
-      "sha256": "6a92ee1cbb21cc35a6442f8b1165f53d9174c953523d089456ac224c864f5577"
+      "sha256": "7555118fe4dfeec85ada0cbd84320944c3777b75f7e82a4c0892848d2e259aee"
     },
     {
       "path": "plugins/entry-graph-plugin.d.mts",
@@ -1338,9 +1338,9 @@
     },
     {
       "path": "server/vite.d.mts",
-      "bytes": 29579,
+      "bytes": 29627,
       "mode": 420,
-      "sha256": "accccb9a8758f6de0bd2d14a93632fd6b8cbc0c9c5fe369994a16911429754be"
+      "sha256": "d663af3526757e40c4beede809f8f73ad4918314ee6f6aef6a77c962b1829ed6"
     },
     {
       "path": "src/App.tsx",
