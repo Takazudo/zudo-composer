@@ -46,7 +46,7 @@ const RESOLVED_DOMAIN_PROVIDERS_MODULE_ID = `\0${DOMAIN_PROVIDERS_MODULE_ID}`;
  */
 
 /**
- * @param {{sourceOwned?: boolean, saveSourceFields?: (workspaceId: string, input: any) => Promise<unknown>, descriptors: readonly DomainProviderDescriptor[], workspaceRoot?: string, maxBodyBytes?: number}} options
+ * @param {{sourceOwned?: boolean, restoreSourceRevision?: (workspaceId: string, input: any) => Promise<unknown>, saveSourceFields?: (workspaceId: string, input: any) => Promise<unknown>, descriptors: readonly DomainProviderDescriptor[], workspaceRoot?: string, maxBodyBytes?: number}} options
  */
 export default function domainFileProviderPlugin(options) {
   const descriptors = options.descriptors;
@@ -98,6 +98,7 @@ export default function domainFileProviderPlugin(options) {
         const handler = createDomainFileProviderMiddleware({
           domain: descriptor.domain,
           sourceOwned: options.sourceOwned === true,
+          restoreSourceRevision: options.restoreSourceRevision,
           saveSourceFields: options.saveSourceFields,
           capability: activeCapability,
           endpoint,

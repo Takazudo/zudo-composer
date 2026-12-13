@@ -9,7 +9,7 @@ import * as editing from "zudo-composer/editing";
 import * as siteBuild from "zudo-composer/site-build";
 import { loadHostContext } from "zudo-composer/vite";
 
-assert.deepEqual(Object.keys(authoring).sort(), ["ASSET_PROVIDER_ID", "COMPOSITION_PROVIDER_ID", "CONTENT_PROVIDER_ID", "DEFAULT_TIMESTAMP", "MAPPING_PROVIDER_ID", "SITEMAP_PROVIDER_ID", "assetAuthoringUrl", "assetMimeTypeForExtension", "canonicalStringifyJson", "captureAuthoringWorkspace", "compareSourceStructure", "createFilesystemAssetStore", "defineSite", "entryRef", "hostDocumentTargets", "imageUse", "initializeAuthoringWorkspace", "isAuthoringWorkspaceSnapshotCurrent", "isAuthoringWorkspaceSourceCurrent", "node", "renderHostDocument", "resolveAuthoringPackIdentity", "resolveAuthoringRendererIdentity", "saveSourceContent", "slugify", "validateSiteProject"]);
+assert.deepEqual(Object.keys(authoring).sort(), ["ASSET_PROVIDER_ID", "COMPOSITION_PROVIDER_ID", "CONTENT_PROVIDER_ID", "DEFAULT_TIMESTAMP", "MAPPING_PROVIDER_ID", "SITEMAP_PROVIDER_ID", "assetAuthoringUrl", "assetMimeTypeForExtension", "canonicalStringifyJson", "captureAuthoringWorkspace", "compareSourceStructure", "createFilesystemAssetStore", "defineSite", "entryRef", "hostDocumentTargets", "imageUse", "initializeAuthoringWorkspace", "isAuthoringWorkspaceSnapshotCurrent", "isAuthoringWorkspaceSourceCurrent", "node", "renderHostDocument", "resolveAuthoringPackIdentity", "resolveAuthoringRendererIdentity", "restoreSourceRevision", "saveSourceContent", "slugify", "validateSiteProject"]);
 assert.deepEqual(Object.keys(editing), ["createEditingService"]);
 assert.equal(typeof editing.createEditingService, "function");
 assert.equal(typeof authoring.initializeAuthoringWorkspace, "function");
@@ -177,10 +177,10 @@ try {
     const { domainProviderConfig } = await server.ssrLoadModule("virtual:composer-domain-providers");
     const domain = domainProviderConfig.domains.content;
     const change = { ...edit, expected: String(current.tokens.content), operationKey: "installed-http-save", values: { [field]: "Edited over HTTP" } };
-    const send = (operation, workspace = policy.workspaceId) => fetch(origin + domain.endpoint, {
+    const send = (operation, workspace = policy.workspaceId, payload = change) => fetch(origin + domain.endpoint, {
       method: "POST", headers: { origin, "sec-fetch-site": "same-origin", "content-type": "application/json",
         [domain.capabilityHeader]: domain.capability, [domain.operationHeader]: operation, [domain.workspaceHeader]: workspace },
-      body: JSON.stringify(change), signal: globalThis.AbortSignal.timeout(15000),
+      body: JSON.stringify(payload), signal: globalThis.AbortSignal.timeout(15000),
     });
     assert.equal((await send("put-model")).status, 403);
     assert.equal((await send("editorial-save", "another-workspace")).status, 409);
@@ -197,9 +197,18 @@ try {
       const query = new globalThis.URLSearchParams({ provider: edit.entry.providerId, model: edit.entry.modelId, entry: edit.entry.recordId });
       await promisify(execFile)(process.execPath, [process.argv[2], origin + "/content?" + query]);
     }
+    const changed = (await (await send("editorial-read", policy.workspaceId, { entry: edit.entry, perspective: "working" })).json()).result.value;
+    assert.equal(changed.values[field], process.argv[2] ? "Edited in Content" : "Edited over HTTP");
+    const restore = { entry: edit.entry, operationKey: "installed-restore", expected: changed.expected, revisionId: receipt.revisionId };
+    recovery = "pending";
+    assert.equal((await send("editorial-restore", policy.workspaceId, restore)).status, 409);
+    recovery = "clear";
+    const restored = await (await send("editorial-restore", policy.workspaceId, restore)).json();
+    assert.equal(restored.result.ok, true);
+    assert.deepEqual(await (await send("editorial-restore", policy.workspaceId, restore)).json(), restored);
   } finally { await server.close(); }
   const after = await authoring.captureAuthoringWorkspace(active);
-  assert.equal(after.project.providers.content[0].entries[0].values[field], process.argv[2] ? "Edited in Content" : "Edited over HTTP");
+  assert.equal(after.project.providers.content[0].entries[0].values[field], "Updated");
   assert.deepEqual(await inventory(originalRoot), originalBytes);
 } finally { await writeFile(configFile, originalConfig); }
 

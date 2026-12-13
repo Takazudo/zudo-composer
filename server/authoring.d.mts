@@ -1718,6 +1718,10 @@ interface SourceContentHost extends CaptureAuthoringWorkspaceOptions {
 declare function saveSourceContent(host: SourceContentHost, request: EditorialFieldsRequest & {
     operationKey: string;
 }): Promise<EditorialReceipt>;
+declare function restoreSourceRevision(host: SourceContentHost, request: Pick<EditorialFieldsRequest, "entry" | "expected"> & {
+    revisionId: string;
+    operationKey: string;
+}): Promise<EditorialReceipt>;
 
-export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, node, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, saveSourceContent, slugify, validateSiteProject };
+export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, node, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, restoreSourceRevision, saveSourceContent, slugify, validateSiteProject };
 export type { AuthoringPackIdentity, AuthoringPublicFile, AuthoringRendererIdentity, AuthoringWorkspaceSnapshot, CaptureAuthoringWorkspaceOptions, CapturedPublicFile, ContentFieldValidationInput, ContentPolicyIssue, ContentValidationModule, HostDocumentIdentity, HostDocumentPreview, HostDocumentRenderInput, HostDocumentRenderer, HostDocumentTarget, SourceComparison, SourceContentHost, SourceStructurePolicy };

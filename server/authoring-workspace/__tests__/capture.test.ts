@@ -1,4 +1,4 @@
-import { saveSourceContent } from "../source-content";
+import { restoreSourceRevision, saveSourceContent } from "../source-content";
 import { createNativeContentEditorial } from "../../../src/content/editorial/native";
 import { compareSourceStructure } from "../source-policy";
 import { createHash } from "node:crypto";
@@ -331,6 +331,14 @@ it("fences recovery and drift, then saves an independent field through the nativ
   expect(await saveSourceContent(host, request)).toEqual(receipt);
   await expect(saveSourceContent(host, { ...request, operationKey: "stale-change" })).rejects.toMatchObject({ code: "revision-conflict" });
   await expect(saveSourceContent(host, { ...request, values: {} })).rejects.toMatchObject({ code: "operation-key-reuse" });
+  expect((await read()).values[fieldId]).toMatchObject({ alt: "New description" });
+  const second = await saveSourceContent(host, { ...request, expected: receipt.expected, operationKey: "edit-again", values: before.values });
+  const restore = { entry, expected: second.expected, operationKey: "restore-alt", revisionId: receipt.revisionId! };
+  await expect(restoreSourceRevision({ ...host, recovery: async () => "unknown" }, restore)).rejects.toThrow(/recovery/);
+  await expect(restoreSourceRevision(host, { ...restore, expected: receipt.expected })).rejects.toMatchObject({ code: "revision-conflict" });
+  const restored = await restoreSourceRevision(host, restore);
+  expect(restored.revisionId).not.toEqual(receipt.revisionId);
+  expect(await restoreSourceRevision(host, restore)).toEqual(restored);
   expect((await read()).values[fieldId]).toMatchObject({ alt: "New description" });
   const reopened = await captureAuthoringWorkspace(options);
   expect(compareSourceStructure({ ...options, policy, snapshot: reopened, recovery: "clear" })).toMatchObject({ status: "content-only", fingerprint: comparison.fingerprint });

@@ -1118,6 +1118,12 @@ function translate(error) {
 // server/authoring-workspace/source-content.ts
 /** Save through the existing history and receipt owner. No structural operations. */
 async function saveSourceContent(host, request) {
+	return guardedEdit(host, (editor) => editor.saveFields(request));
+}
+async function restoreSourceRevision(host, request) {
+	return guardedEdit(host, (editor) => editor.restoreRevision(request));
+}
+async function guardedEdit(host, apply) {
 	const { composerConfig: config, policy, approvedFingerprint } = host;
 	if (config.authoringAuthority !== "source" || policy.version !== 1 || !/^[a-f0-9]{64}$/.test(approvedFingerprint)) throw new Error("A reviewed source policy is required.");
 	return executeAuthoringOperation(config.workspaceRoot, async () => {
@@ -1137,7 +1143,7 @@ async function saveSourceContent(host, request) {
 				recovery: await host.recovery()
 			});
 			if (comparison.status === "blocked" || comparison.status === "drift" || comparison.fingerprint !== approvedFingerprint) throw new Error("Source structure or recovery state changed. Review the workspace before saving.");
-			return createNativeContentEditorial({
+			return apply(createNativeContentEditorial({
 				store: await createFilesystemContentStore({
 					contentRoot: roots.content,
 					validationPolicy: await (await identityRuntime()).loadContentValidation(config)
@@ -1147,10 +1153,10 @@ async function saveSourceContent(host, request) {
 					source: "content-editor"
 				},
 				readPublished: async () => null
-			}).saveFields(request);
+			}));
 		};
 		const lock = (index) => index === barriers.length ? save() : withMutationBarrier(barriers[index], () => lock(index + 1));
 		return lock(0);
 	});
 }
-export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, node, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, saveSourceContent, slugify, validateSiteProject };
+export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, node, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, restoreSourceRevision, saveSourceContent, slugify, validateSiteProject };

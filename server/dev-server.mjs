@@ -68,13 +68,14 @@ export async function resolveComposerDevConfig(options = {}) {
   }
   /** @type {Awaited<ReturnType<typeof import("./edit/authoring-lease.mjs").acquireAuthoringLease>> | undefined} */
   let activeLease;
-  /** @param {string} workspaceId @param {Parameters<typeof import("./authoring.mjs").saveSourceContent>[1]} request */
-  async function saveSourceFields(workspaceId, request) {
+  /** @param {string} workspaceId @param {any} request @param {boolean} [restore] */
+  async function saveSourceFields(workspaceId, request, restore = false) {
     if (!binding || !activeLease || workspaceId !== binding.policy.workspaceId) throw new Error("Source workspace unavailable.");
     return activeLease.execute(async () => {
       const { pack, packIdentity } = await loadHostContext({ workspaceRoot, env: options.env });
       const authoring = await import("./authoring.mjs");
-      return authoring.saveSourceContent({
+      const apply = restore ? authoring.restoreSourceRevision : authoring.saveSourceContent;
+      return apply({
         composerConfig, pack, policy: binding.policy, approvedFingerprint: binding.approvedFingerprint,
         recovery: () => binding.recovery(),
         renderer: await authoring.resolveAuthoringRendererIdentity({ composerConfig }),
@@ -138,6 +139,7 @@ export async function resolveComposerDevConfig(options = {}) {
         domainFileProviderPlugin({
           sourceOwned: composerConfig.authoringAuthority === "source",
           workspaceRoot,
+          restoreSourceRevision: binding ? (workspaceId, request) => saveSourceFields(workspaceId, request, true) : undefined,
           saveSourceFields: binding ? saveSourceFields : undefined,
           descriptors: [
             workspaceDomainProvider({
