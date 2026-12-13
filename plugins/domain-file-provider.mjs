@@ -31,9 +31,9 @@ export const TRANSACTION_OPERATION = "transaction";
 // Batch operations and new commands must never inherit write access.
 const sourceReads = new Map([
   ["workspace", ["list", "selection", "generation", "open", "find-seeding", "missing-directories"]],
-  ["mapping", ["list", "read-all", "snapshot", "get"]],
-  ["sitemapper", ["list", "read-all", "snapshot", "get"]],
-  ["content", ["read-all", "list-models", "get-model", "count-entries", "get-entry", "page-entries", "scan-entries",
+  ["mapping", ["initialize", "list", "read-all", "snapshot", "get"]],
+  ["sitemapper", ["initialize", "list", "read-all", "snapshot", "get"]],
+  ["content", ["initialize", "read-all", "list-models", "get-model", "count-entries", "get-entry", "page-entries", "scan-entries",
     "editorial-read", "editorial-fields", "editorial-revisions", "editorial-revision", "editorial-compare", "editorial-validate"]],
 ]);
 

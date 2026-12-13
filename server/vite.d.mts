@@ -118,7 +118,7 @@ interface AssetVersionPin extends AssetVersionRef {
     url: string;
 }
 
-declare function composerFileProviderPlugin(options?: { assetsStoreRoot?: string; compositionsRoot?: string; workspaceRoot?: string }): Plugin;
+declare function composerFileProviderPlugin(options?: { sourceOwned?: boolean; nativeEditing?: boolean; assetsStoreRoot?: string; compositionsRoot?: string; workspaceRoot?: string }): Plugin;
 
 interface ResolvedComponentPack {
   /** The config `pack` value, verbatim. */

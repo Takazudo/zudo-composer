@@ -210,6 +210,9 @@ describe("domain file provider endpoint", () => {
 it.each([
   ["content", "put-model", "read-all"],
   ["content", "transact", "get-entry"],
+  ["content", "start-fresh", "initialize"],
+  ["mapping", "start-fresh", "initialize"],
+  ["sitemapper", "start-fresh", "initialize"],
   ["mapping", "clear", "snapshot"],
   ["sitemapper", "seed", "get"],
   ["workspace", "create", "open"],

@@ -108,6 +108,18 @@ async function verifyRuntimeUpgrade(hostRoot, tarballs, packageManager) {
     assert.deepEqual(await projectFiles(), before);
   }
   step("generated: dependency-only editor upgrade preserved source and ready workspace");
+  const config = join(hostRoot, "zudo-composer.config.ts");
+  const original = await readFile(config, "utf8");
+  const guarded = original.replace("  pack:", '  authoringAuthority: "source",\n  pack:');
+  assert.notEqual(guarded, original);
+  await writeFile(config, guarded);
+  const sourceFiles = await projectFiles();
+  const server = await startHostServer(hostRoot);
+  try {
+    await verifyGeneratedReadyHost(hostRoot);
+  } finally { await server.stop(); }
+  assert.deepEqual(await projectFiles(), sourceFiles);
+  step("generated: explicit source authority opened populated routes without project changes");
 }
 
 /** @param {string} directory @param {boolean} locked */
