@@ -1,3 +1,4 @@
+import { compareSourceStructure } from "../source-policy";
 import { createHash } from "node:crypto";
 import { canonicalStringifyJson } from "../../../src/site-project/model/canonical";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -262,4 +263,38 @@ it.each(["missing", "corrupt"])("still refuses %s immutable asset bytes for an u
   await expect(captureAuthoringWorkspace(options)).rejects.toThrow("Referenced Assets could not be captured exactly.");
   expect(await host.stores.sitemaps.snapshot()).toEqual(saved);
   expect((await host.stores.content.readAll()).mutationToken).toEqual(before.tokens.content);
+});
+
+it("distinguishes source drift and content edits without updating the captured workspace", async () => {
+  const options = await fixture();
+  const snapshot = await captureAuthoringWorkspace(options);
+  const policy = { version: 1, workspaceId: snapshot.workspaceId, project: structuredClone(snapshot.project), templatePolicy: {} } as const;
+  const input = { ...options, snapshot, policy, recovery: "clear" } as const;
+  for (const missing of [null, {}, { project: null }]) {
+    expect(compareSourceStructure({ ...input, policy: missing as never })).toEqual({ status: "blocked", reason: "invalid-source" });
+    expect(compareSourceStructure({ ...input, snapshot: missing as never })).toEqual({ status: "blocked", reason: "invalid-capture" });
+  }
+  const initial = compareSourceStructure(input);
+  expect(initial.status).toBe("equivalent");
+  if (initial.status !== "equivalent") throw new Error("Missing baseline");
+  expect(compareSourceStructure({ ...input, policy: { ...policy, templatePolicy: { suffix: " | Studio" } } }))
+    .not.toMatchObject({ fingerprint: initial.fingerprint });
+  expect(compareSourceStructure({ ...input, policy: { ...policy, templatePolicy: Number.NaN } }))
+    .toMatchObject({ reason: "invalid-source" });
+  const different = structuredClone(policy);
+  different.project.providers.sitemaps[0]!.records[0]!.document.root[0]!.title = "Other title";
+  different.project.providers.content[0]!.models[0]!.document.fields[0]!.label = "Photo";
+  expect(compareSourceStructure({ ...input, policy: different })).toMatchObject({
+    status: "drift", changed: expect.arrayContaining([expect.stringMatching(/^fields\//), expect.stringMatching(/^pages\//)]),
+  });
+  policy.project.providers.content[0]!.entries = [];
+  expect(compareSourceStructure(input)).toEqual({ ...initial, status: "content-only" });
+  policy.project.providers.compositions[0]!.records[0]!.document.name = "Different source";
+  expect(compareSourceStructure(input)).toMatchObject({ status: "drift", changed: [expect.stringMatching(/^compositions\//)] });
+  for (const recovery of ["pending", "unknown"] as const) {
+    expect(compareSourceStructure({ ...input, recovery })).toEqual({ status: "blocked", reason: "recovery" });
+  }
+  expect(compareSourceStructure({ ...input, policy: { ...policy, version: 2 } as never })).toMatchObject({ reason: "unsupported-version" });
+  expect(compareSourceStructure({ ...input, snapshot: { ...snapshot, digest: "" } })).toMatchObject({ reason: "invalid-capture" });
+  expect(await isAuthoringWorkspaceSnapshotCurrent(options, snapshot)).toBe(true);
 });

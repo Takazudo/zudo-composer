@@ -1506,6 +1506,12 @@ interface CaptureAuthoringWorkspaceOptions {
     packIdentity: AuthoringPackIdentity;
     renderer: AuthoringRendererIdentity;
 }
+interface CompileAuthoringWorkspaceSnapshotOptions {
+    snapshot: AuthoringWorkspaceSnapshot;
+    pack: TrustedComponentPack;
+    packIdentity: AuthoringPackIdentity;
+    renderer: AuthoringRendererIdentity;
+}
 declare function resolveAuthoringPackIdentity(options: {
     composerConfig: ResolvedComposerConfig;
     pack: TrustedComponentPack;
@@ -1660,5 +1666,25 @@ interface ContentValidationModule {
     validateContentField(input: ContentFieldValidationInput): readonly ContentPolicyIssue[];
 }
 
-export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, createFilesystemAssetStore, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, node, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, slugify, validateSiteProject };
-export type { AuthoringPackIdentity, AuthoringPublicFile, AuthoringRendererIdentity, AuthoringWorkspaceSnapshot, CaptureAuthoringWorkspaceOptions, CapturedPublicFile, ContentFieldValidationInput, ContentPolicyIssue, ContentValidationModule, HostDocumentIdentity, HostDocumentPreview, HostDocumentRenderInput, HostDocumentRenderer, HostDocumentTarget };
+interface SourceStructurePolicy {
+    version: 1;
+    workspaceId: string;
+    project: SiteProject;
+    templatePolicy: JsonValue;
+}
+type SourceComparison = {
+    status: "blocked";
+    reason: "recovery" | "unsupported-version" | "invalid-source" | "invalid-capture" | "wrong-workspace";
+} | {
+    status: "drift" | "equivalent" | "content-only";
+    fingerprint: string;
+    changed: string[];
+};
+/** Offline diagnostics only. The caller must obtain recovery state from its journal owner. */
+declare function compareSourceStructure(options: CompileAuthoringWorkspaceSnapshotOptions & {
+    policy: SourceStructurePolicy;
+    recovery: "clear" | "pending" | "unknown";
+}): SourceComparison;
+
+export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, node, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, slugify, validateSiteProject };
+export type { AuthoringPackIdentity, AuthoringPublicFile, AuthoringRendererIdentity, AuthoringWorkspaceSnapshot, CaptureAuthoringWorkspaceOptions, CapturedPublicFile, ContentFieldValidationInput, ContentPolicyIssue, ContentValidationModule, HostDocumentIdentity, HostDocumentPreview, HostDocumentRenderInput, HostDocumentRenderer, HostDocumentTarget, SourceComparison, SourceStructurePolicy };

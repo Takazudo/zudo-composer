@@ -209,7 +209,7 @@ function validateSnapshotIntegrity(snapshot: AuthoringWorkspaceSnapshot) {
     || snapshot.assets.snapshot.mutationToken !== snapshot.assets.lock.mutationToken) throw new Error("Workspace snapshot Assets identity is invalid.");
 }
 
-function validateSnapshot(snapshot: AuthoringWorkspaceSnapshot, options: Pick<CaptureAuthoringWorkspaceOptions, "pack" | "packIdentity" | "renderer">) {
+export function validateSnapshot(snapshot: AuthoringWorkspaceSnapshot, options: Pick<CaptureAuthoringWorkspaceOptions, "pack" | "packIdentity" | "renderer">) {
   validateIdentities(options);
   validateSnapshotIntegrity(snapshot);
   if (digest(snapshot.componentPack) !== digest(manifestIdentity(options)) || digest(snapshot.renderer) !== digest(options.renderer)) throw new Error("Workspace snapshot component-pack or renderer identity mismatch.");
