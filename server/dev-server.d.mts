@@ -6,6 +6,8 @@ export const OPTIMIZE_DEPS_EXCLUDE: readonly string[];
 export function loadHostConfig(workspaceRoot: string, env?: Record<string, string | undefined>): Promise<ResolvedComposerConfig>;
 
 export interface ComposerDevServerOptions {
+  /** Trusted source-owned policy. Recovery is checked on the server at each save. */
+  sourceContent?: Pick<import("zudo-composer/authoring").SourceContentHost, "policy" | "approvedFingerprint" | "recovery">;
   workspaceRoot?: string;
   env?: Record<string, string | undefined>;
   port?: number;

@@ -1,5 +1,5 @@
 import { checkRenderCapability } from "zudo-composer/config";
-import { inspectComposerInstallation } from "zudo-composer";
+import { inspectComposerInstallation, startComposerDevServer } from "zudo-composer";
 import assert from "node:assert/strict";
 import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
@@ -156,6 +156,46 @@ assert.equal(authoring.compareSourceStructure({ ...sourceHost, snapshot: reopene
 // Rolling back selects the untouched original, with its original history and tokens.
 assert.deepEqual(await inventory(originalRoot), originalBytes);
 assert.deepEqual(await authoring.captureAuthoringWorkspace(captureOptions), nativeSnapshot);
+
+// Exercise the same scoped HTTP operation used by the installed Content editor.
+const configFile = join(workspaceRoot, "zudo-composer.config.ts");
+const originalConfig = await readFile(configFile, "utf8");
+await writeFile(configFile, originalConfig.replace('authoringAuthority: "workspace"', 'authoringAuthority: "source", dataDir: "disposable-stage"'));
+try {
+  const context = await loadHostContext({ workspaceRoot });
+  const active = { composerConfig: context.composerConfig, pack: context.pack,
+    packIdentity: await authoring.resolveAuthoringPackIdentity(context),
+    renderer: await authoring.resolveAuthoringRendererIdentity(context) };
+  const current = await authoring.captureAuthoringWorkspace(active);
+  const checked = authoring.compareSourceStructure({ ...active, snapshot: current, policy, recovery: "clear" });
+  assert.equal(checked.status, "content-only");
+  let recovery = "pending";
+  const { server } = await startComposerDevServer({ workspaceRoot, host: "127.0.0.1", port: 0,
+    sourceContent: { policy, approvedFingerprint: checked.fingerprint, recovery: async () => recovery } });
+  try {
+    const origin = "http://127.0.0.1:" + server.httpServer.address().port;
+    const { domainProviderConfig } = await server.ssrLoadModule("virtual:composer-domain-providers");
+    const domain = domainProviderConfig.domains.content;
+    const change = { ...edit, expected: String(current.tokens.content), operationKey: "installed-http-save", values: { [field]: "Edited over HTTP" } };
+    const send = (operation, workspace = policy.workspaceId) => fetch(origin + domain.endpoint, {
+      method: "POST", headers: { origin, "sec-fetch-site": "same-origin", "content-type": "application/json",
+        [domain.capabilityHeader]: domain.capability, [domain.operationHeader]: operation, [domain.workspaceHeader]: workspace },
+      body: JSON.stringify(change), signal: globalThis.AbortSignal.timeout(15000),
+    });
+    assert.equal((await send("put-model")).status, 403);
+    assert.equal((await send("editorial-save", "another-workspace")).status, 409);
+    assert.equal((await send("editorial-save")).status, 409);
+    recovery = "clear";
+    const saved = await send("editorial-save");
+    assert.equal(saved.status, 200);
+    const result = await saved.json();
+    assert.equal(result.result.ok, true);
+    assert.deepEqual(await (await send("editorial-save")).json(), result);
+  } finally { await server.close(); }
+  const after = await authoring.captureAuthoringWorkspace(active);
+  assert.equal(after.project.providers.content[0].entries[0].values[field], "Edited over HTTP");
+  assert.deepEqual(await inventory(originalRoot), originalBytes);
+} finally { await writeFile(configFile, originalConfig); }
 
 const directory = join(workspaceRoot, "dist-site");
 await mkdir(directory);

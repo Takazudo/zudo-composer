@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "ee7f130202ec64f2c8c87ef9d08d98d03ef45a52",
-  "payloadSha256": "a023675767f59a218ff49bff4a951c9f591623dd8a0cd90b63e995fe39466c0e",
-  "rawPackageJsonSha256": "1f364b3accaafe5c229fc4d5fbbb958bdbfa19d7647e892fc0b5f1dc626295fa",
+  "packageOutputSha": "1e35339b524aacd686d64c701f7b60ebfb68f54f",
+  "payloadSha256": "ee15a243f9b34e08bd00b1b3bc1007fda4fd65e4e00963965802af219719b007",
+  "rawPackageJsonSha256": "43ddfa68ad3fd2a8824e5f22d53d83980f89922a84fc4c367c82ed4c44f90cbd",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -282,9 +282,9 @@
     },
     {
       "path": "plugins/composer-file-provider-plugin.mjs",
-      "bytes": 38831,
+      "bytes": 38943,
       "mode": 420,
-      "sha256": "64416e69d1b66f4263d93e39fe7641568f6ec3c6967e0afe1d78e045b5d56db3"
+      "sha256": "19a7c609bd10c23d78bb7c0660cb35b2ecdd7ad3976c254fe573d43ed9bfbe97"
     },
     {
       "path": "plugins/content-domain-provider.d.mts",
@@ -318,21 +318,21 @@
     },
     {
       "path": "plugins/domain-file-provider-plugin.mjs",
-      "bytes": 6337,
+      "bytes": 6465,
       "mode": 420,
-      "sha256": "d6736961959829b6fb30787b5bb5e675cd796ac9d67659caf0d1d24a0c834d76"
+      "sha256": "a4337b6545a179b6c7001f4c0880f22a7519ee305bd69ed8a2759acde0021d2a"
     },
     {
       "path": "plugins/domain-file-provider.d.mts",
-      "bytes": 1321,
+      "bytes": 1397,
       "mode": 420,
-      "sha256": "5e9e7118d7327729e07c9f3aa64ac5a359828bece797448da8121d23cbb1e21a"
+      "sha256": "f1542134e812e75505ceff1fbcdb198972fb23c9d90f682b56e6ea485618d135"
     },
     {
       "path": "plugins/domain-file-provider.mjs",
-      "bytes": 8470,
+      "bytes": 9481,
       "mode": 420,
-      "sha256": "7555118fe4dfeec85ada0cbd84320944c3777b75f7e82a4c0892848d2e259aee"
+      "sha256": "e699bc41a4d4eb735b11a0cd4d2dd8d20bfc339a0ffc7436d00572231fec26f6"
     },
     {
       "path": "plugins/entry-graph-plugin.d.mts",
@@ -852,15 +852,15 @@
     },
     {
       "path": "server/dev-server.d.mts",
-      "bytes": 1079,
+      "bytes": 1289,
       "mode": 420,
-      "sha256": "6a0c44e3ba1dcf8017c938490dc390d519f6bf59d771e48e2a314aa46dc62574"
+      "sha256": "568267938fc63d101acba6e7130f1e29cd9ddf2567627c7bdc75b7ac503385e4"
     },
     {
       "path": "server/dev-server.mjs",
-      "bytes": 9219,
+      "bytes": 10730,
       "mode": 420,
-      "sha256": "ab0b5edeaf822b6a572726a82954edd3608ed61ea381a063935d49b2436ef97d"
+      "sha256": "6394a8c192c3bd5e09a8d4810ce740c8840ae02f73c53780d472df666940adef"
     },
     {
       "path": "server/edit/authoring-lease.mjs",

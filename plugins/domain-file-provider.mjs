@@ -96,6 +96,7 @@ export function serializeDomainError(domain, cause, fallbackOperation, isDomainE
  *   domain: string,
  *   capability: string,
  *   sourceOwned?: boolean,
+ *   saveSourceFields?: (workspaceId: string, input: any) => Promise<unknown>,
  *   endpoint?: string,
  *   maxBodyBytes?: number,
  *   isDomainError: (value: unknown) => boolean,
@@ -130,7 +131,9 @@ export function createDomainFileProviderMiddleware(options) {
       return errorResponse(400, "invalid-request", `A valid ${options.domain} operation header is required.`);
     }
 
-    if (options.sourceOwned && !sourceReads.get(options.domain)?.includes(operation)) {
+    const saveFields = options.sourceOwned && options.domain === "content" && operation === "editorial-save"
+      ? options.saveSourceFields : undefined;
+    if (options.sourceOwned && !saveFields && !sourceReads.get(options.domain)?.includes(operation)) {
       return json(403, { ok: false, error: { domain: options.domain, operation, code: "blocked", message: "This provider is owned by the host source." } });
     }
 
@@ -139,6 +142,19 @@ export function createDomainFileProviderMiddleware(options) {
       payload = req.body === undefined || req.body === "" ? undefined : JSON.parse(req.body);
     } catch {
       return errorResponse(400, "malformed-json", "Request body is not valid JSON.");
+    }
+
+    if (saveFields) {
+      try {
+        const value = await saveFields(workspaceId, payload);
+        return json(200, { ok: true, result: { ok: true, value } });
+      } catch (error) {
+        // Never expose filesystem paths or host loader errors over HTTP.
+        if (error?.name === "EditorialError" && typeof error.code === "string" && Array.isArray(error.diagnostics)) {
+          return json(200, { ok: true, result: { ok: false, error: { code: error.code, message: error.message, diagnostics: error.diagnostics } } });
+        }
+        return json(409, { ok: false, error: { domain: options.domain, operation, code: "blocked", message: "Cannot confirm the source edit. Check recovery and refresh the workspace before retrying." } });
+      }
     }
 
     if (operation === TRANSACTION_OPERATION) {

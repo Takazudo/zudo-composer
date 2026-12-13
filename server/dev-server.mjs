@@ -25,7 +25,7 @@ import { devPrebundleIncludes } from "../plugins/dev-prebundle.mjs";
 import hostStylesPlugin from "../plugins/host-styles-plugin.mjs";
 import { APP_ROOT, resolveAppWarmupFiles, resolveFsAllow, resolvePublicDir, resolveSiteProjectLocalRoot, resolveWatchIgnored, resolveWorkspaceRoot } from "../plugins/roots.mjs";
 import { createModuleEvaluator } from "./module-evaluator.mjs";
-import { loadHostConfig } from "./host-context.mjs";
+import { loadHostConfig, loadHostContext } from "./host-context.mjs";
 
 import { resolveComposerModules, zudoReactOxc } from "../plugins/module-resolution.mjs";
 import zudoReactIdentityPlugin from "../plugins/zudo-react-identity-plugin.mjs";
@@ -51,7 +51,7 @@ export const OPTIMIZE_DEPS_EXCLUDE = Object.freeze(["@takazudo/zfb-md-wasm"]);
 
 /**
  * The complete inline Vite config for a host-rooted dev server.
- * @param {{workspaceRoot?: string, env?: Record<string, string | undefined>}} [options]
+ * @param {import("./dev-server.mjs").ComposerDevServerOptions} [options]
  */
 export async function resolveComposerDevConfig(options = {}) {
   const installation = inspectComposerInstallation();
@@ -61,6 +61,27 @@ export async function resolveComposerDevConfig(options = {}) {
   const workspaceRoot = resolveWorkspaceRoot(options.workspaceRoot);
   const composerConfig = await loadHostConfig(workspaceRoot, options.env);
   const { paths, settings } = composerConfig;
+  const binding = options.sourceContent;
+  if (binding !== undefined && (composerConfig.authoringAuthority !== "source" || !composerConfig.hostDocument
+    || binding?.policy?.version !== 1 || typeof binding.recovery !== "function" || !/^[a-f0-9]{64}$/.test(binding.approvedFingerprint))) {
+    throw new Error("Source Content requires explicit source authority, a renderer and a reviewed version 1 policy.");
+  }
+  /** @type {Awaited<ReturnType<typeof import("./edit/authoring-lease.mjs").acquireAuthoringLease>> | undefined} */
+  let activeLease;
+  /** @param {string} workspaceId @param {Parameters<typeof import("./authoring.mjs").saveSourceContent>[1]} request */
+  async function saveSourceFields(workspaceId, request) {
+    if (!binding || !activeLease || workspaceId !== binding.policy.workspaceId) throw new Error("Source workspace unavailable.");
+    return activeLease.execute(async () => {
+      const { pack, packIdentity } = await loadHostContext({ workspaceRoot, env: options.env });
+      const authoring = await import("./authoring.mjs");
+      return authoring.saveSourceContent({
+        composerConfig, pack, policy: binding.policy, approvedFingerprint: binding.approvedFingerprint,
+        recovery: () => binding.recovery(),
+        renderer: await authoring.resolveAuthoringRendererIdentity({ composerConfig }),
+        packIdentity: await authoring.resolveAuthoringPackIdentity({ composerConfig, pack, packIdentity }),
+      }, request);
+    });
+  }
   const { default: releaseApiPlugin } = /** @type {{default: (options: unknown) => any}} */ (
     await createModuleEvaluator(APP_ROOT)(resolve(APP_ROOT, "plugins/release-api-plugin.ts"))
   );
@@ -113,10 +134,11 @@ export async function resolveComposerDevConfig(options = {}) {
         hostStylesPlugin({ stylesPath: paths.styles, styles: settings.styles, configPath: composerConfig.configPath }),
         releaseApiPlugin({ assetsStoreRoot: paths.assets, workspaceRoot, packIdentity: componentPack.identity, stylesPath: paths.styles }),
         siteProjectSourcePlugin({ workspaceRoot, packIdentity: componentPack.identity, stylesPath: paths.styles }),
-        composerFileProviderPlugin({ sourceOwned: composerConfig.authoringAuthority === "source", workspaceRoot, compositionsRoot: paths.compositions, assetsStoreRoot: paths.assets, nativeEditing: !!composerConfig.nativeEditing }),
+        composerFileProviderPlugin({ onLease: lease => { activeLease = lease; }, sourceOwned: composerConfig.authoringAuthority === "source", workspaceRoot, compositionsRoot: paths.compositions, assetsStoreRoot: paths.assets, nativeEditing: !!composerConfig.nativeEditing }),
         domainFileProviderPlugin({
           sourceOwned: composerConfig.authoringAuthority === "source",
           workspaceRoot,
+          saveSourceFields: binding ? saveSourceFields : undefined,
           descriptors: [
             workspaceDomainProvider({
               registryRoot: resolveWorkspaceRegistryRoot(paths.data),
@@ -141,7 +163,7 @@ export async function resolveComposerDevConfig(options = {}) {
 
 /**
  * Boot the dev server and start listening.
- * @param {{workspaceRoot?: string, env?: Record<string, string | undefined>, port?: number, host?: string | boolean, strictPort?: boolean}} [options]
+ * @param {import("./dev-server.mjs").ComposerDevServerOptions} [options]
  */
 export async function startComposerDevServer(options = {}) {
   const { composerConfig, inlineConfig } = await resolveComposerDevConfig(options);
