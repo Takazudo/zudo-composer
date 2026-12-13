@@ -36,3 +36,4 @@ export type { HostDocumentRenderer, HostDocumentRenderInput, HostDocumentIdentit
 export { renderHostDocument, hostDocumentTargets } from "../host-document/render.js";
 
 export type { ContentFieldValidationInput, ContentPolicyIssue, ContentValidationModule } from "../../src/content/validation.js";
+export { compareSourceStructure, type SourceStructurePolicy, type SourceComparison } from "../authoring-workspace/source-policy.js";
