@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "c6ef22072f1c9608099e8502b8bdc2573aa0b950",
-  "payloadSha256": "0f653716b4d16842c37755e556af766927ce3718335a2afc9784075930824015",
-  "rawPackageJsonSha256": "6f67c46a220b859bc5b1badd1c9f256af018f907becfa56e0ede6d86dbbc2bd5",
+  "packageOutputSha": "f680b2fe1e5a93206b2afaa29425ddd98d0ce234",
+  "payloadSha256": "5bd57d9d73d33c373a89c72b7000067477207d6dec28b92aba3daca5a1925a7f",
+  "rawPackageJsonSha256": "70af6ec48283b1f79cb7d89bb3dd096338779c47062402c91718b70bf62b3afc",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -420,9 +420,9 @@
     },
     {
       "path": "plugins/native-edit-api.ts",
-      "bytes": 27216,
+      "bytes": 27639,
       "mode": 420,
-      "sha256": "7e50d0d000bd120eeacc7f493f43a09fd063078a2a5705639a93a3c6ac7dedb1"
+      "sha256": "16eb3b9367b59dbcd87c3cc8bb47d29df5f2825abf83bc0ba40d91748c407cc0"
     },
     {
       "path": "plugins/release-api-plugin.ts",
@@ -966,9 +966,9 @@
     },
     {
       "path": "server/host-document/content-preview.ts",
-      "bytes": 4353,
+      "bytes": 6292,
       "mode": 420,
-      "sha256": "4a70256650c4bc20aa899c3257b88c0fa8d960d58a0e5dde76c2e8fb96f481ff"
+      "sha256": "18793ab312ad23099748bea0ffa412e13b736486f436a5910b37cdcdb9193c63"
     },
     {
       "path": "server/host-document/document-cache.ts",
@@ -3414,9 +3414,9 @@
     },
     {
       "path": "src/features/content/saved-host-preview.tsx",
-      "bytes": 10616,
+      "bytes": 12578,
       "mode": 420,
-      "sha256": "198e476356fa48b5d28a01545780d3716f7bb56f62379b8a2b786c7e79e60df7"
+      "sha256": "86f997292d4112dadeb72f788480c021a5808d7cf63febd05961477a6acc4541"
     },
     {
       "path": "src/features/content/scalar-control.tsx",
@@ -4380,9 +4380,9 @@
     },
     {
       "path": "src/shared/host-content-preview.ts",
-      "bytes": 920,
+      "bytes": 946,
       "mode": 420,
-      "sha256": "73eb82a5682ebf3c50a75bff32d91bea6031f20de7908107441bd2c21a74a8d7"
+      "sha256": "f4dccc147e323cf498c83182e3138ffb97e734e9277b92571d7cf076ebb88647"
     },
     {
       "path": "src/shared/host-review-types.ts",
