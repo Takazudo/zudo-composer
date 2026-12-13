@@ -172,6 +172,7 @@ async function landingJourneys() {
   api.script([{ holdUntilAbort: true }]);
   await page.locator("#assistant-input").fill("Write a long essay.");
   await page.getByRole("button", { name: "Send" }).click();
+  await expect.poll(() => api.pending(), { message: "the held request reached the loopback API" }).toBe(0);
   await page.getByRole("button", { name: "Stop" }).click();
   await idle(page);
   await expect(lastReply(page).getByText("Stopped")).toBeVisible();
@@ -318,7 +319,9 @@ async function inViewport(page, target) {
  * virtual-keyboard height, highlight geometry through scroll/resize/rotation,
  * and a keyboard-only review → Apply → Undo path.
  */
-async function deviceJourneys() {
+/** @param {Awaited<ReturnType<typeof startFakeMessagesApi>>} api */
+async function deviceJourneys(api) {
+  const lastRequest = () => api.requests().at(-1);
   const host = await prepareAssistantHost({ kind: "landing", dir: join(temporary, "devices"), baseUrl: api.url, name: "Orrery Bot" });
   const homeRef = { sitemapId: "demo-landing-sitemap", pageId: "home-node" };
   const json = join(host.dir, "cms/compositions/workspace-v1-landing-assistant/composition-home.composition.json");
@@ -539,6 +542,7 @@ async function deviceJourneys() {
     await page.getByRole("button", { name: "Send" }).tap();
     await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
     assert.ok(await inViewport(page, page.getByRole("button", { name: "Stop" })), `Stop stays visible above a virtual keyboard (${fold.name})`);
+    await expect.poll(() => api.pending(), { message: "the held mobile request reached the loopback API" }).toBe(0);
     await page.getByRole("button", { name: "Stop" }).tap();
     await idle(page);
     await expect(lastReply(page).getByText("Stopped")).toBeVisible();
@@ -724,7 +728,10 @@ try {
   await mkdir(evidence, { recursive: true });
   browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
   await landingJourneys();
-  await deviceJourneys();
+  // Abort and retry scripts from the prior host cannot supply an IME reply.
+  const devices = await startFakeMessagesApi();
+  try { await deviceJourneys(devices); }
+  finally { await devices.close(); }
   await exactInsertionJourneys();
   await otherThemes();
   log(`passed; screenshots in ${evidence}`);
