@@ -19,6 +19,8 @@ export default tseslint.config(
       'work/**',
       'server/generated/**',
       'server/hosted-content/**',
+      'server/metadata.mjs',
+      'server/metadata.d.mts',
       'server/authoring.mjs',
       'server/authoring.d.mts',
       'server/editing.d.mts',
