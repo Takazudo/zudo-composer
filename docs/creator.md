@@ -1,8 +1,11 @@
 # Creating a host
 
-The creator is `zudo-composer init`, shipped in the tool package. This keeps the
-creator, canonical writers, templates and target tool version in one release;
-there is no separately versioned `create-zudo-composer` package.
+The thin `create-zudo-composer` package checks the installed runtime version and
+calls its public `zudo-composer init` command. The runtime owns the templates,
+canonical writers and initialization sequence. The generated project has no
+dependency on the creator. Upgrade an existing host through its runtime
+dependency and lockfile.
+
 The bootstrap pnpm version is retained as `engines.pnpm`: packing strips the
 tool's top-level `packageManager`, so source checks require both pins to agree.
 
@@ -78,7 +81,17 @@ zudo-composer init my-site \
   --contract-tarball /absolute/path/zudo-composer-component-contract-1.0.0.tgz
 ```
 
-The creator reads the archived package metadata, checks package names and
+The [creator package guide](../packages/create-zudo-composer/README.md) explains
+how to pack and install the matching launcher outside the project. From that
+launcher, use a different absent destination to compare the two entry points.
+
+```sh
+./node_modules/.bin/create-zudo-composer second-site \
+  --tool-tarball /absolute/path/zudo-composer-0.0.0.tgz \
+  --contract-tarball /absolute/path/zudo-composer-component-contract-1.0.0.tgz
+```
+
+The runtime reads the archived package metadata, checks package names and
 versions, and copies the archives into its temporary install area. Temporary
 pnpm overrides resolve both the tool and contract there. Before invoking any
 producer it verifies the installed package metadata and rejects dependencies
@@ -95,8 +108,8 @@ lane owns that installation; its local paths belong only to its disposable
 copy. No tool Git spec or machine-local dependency path is committed.
 
 When tool and contract versions are published, the same CLI can use the normal
-registry path and preserve the portable registry lockfile. There is no
-first-activation migration or separate creator release to coordinate.
+registry path and preserve the portable registry lockfile. Keep the creator and
+runtime versions aligned whenever packaging the standalone launcher.
 
 ## Give agents the grammar
 
