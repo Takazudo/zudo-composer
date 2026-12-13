@@ -66,9 +66,11 @@ await assert.rejects(siteBuild.compileStaticSite({ projectPath: identityPath, pa
 
 const site = authoring.defineSite({ id: "installed-proof", name: "Installed proof", componentPack: pack });
 const home = site.page({ id: "home", name: "Home", root: [authoring.node("proof.banner", { headline: "Packed site" }, {}, "banner")] });
-site.sitemap({ id: "main", name: "Main", root: { id: "home", title: "Home", page: home } });
 const copyModel = site.model({ id: "copy", name: "Copy", kind: "single", fields: [{ key: "label", kind: "text" }] });
 site.entry(copyModel, { id: "welcome", values: { label: "Original" } });
+const copyMapping = site.mapping({ name: "Welcome copy", model: copyModel, composition: home,
+  bindings: [{ field: "label", nodeId: "banner", prop: "headline" }] });
+site.sitemap({ id: "main", name: "Main", root: { id: "home", title: "Home", mapping: copyMapping, route: "single" } });
 const project = site.toSiteProject();
 assert.equal(home.record.createdAt, authoring.DEFAULT_TIMESTAMP);
 const validation = authoring.validateSiteProject(project, { componentPack: pack.manifest });
@@ -162,7 +164,7 @@ assert.deepEqual(await authoring.captureAuthoringWorkspace(captureOptions), nati
 // Exercise the same scoped HTTP operation used by the installed Content editor.
 const configFile = join(workspaceRoot, "zudo-composer.config.ts");
 const originalConfig = await readFile(configFile, "utf8");
-await writeFile(configFile, originalConfig.replace('authoringAuthority: "workspace"', 'authoringAuthority: "source", dataDir: "disposable-stage"'));
+await writeFile(configFile, originalConfig.replace('rendererVersion: "1"', 'rendererVersion: "1", capabilities: { version: 1, preview: "overlay", metadata: true, occurrences: false }').replace('authoringAuthority: "workspace"', 'authoringAuthority: "source", dataDir: "disposable-stage"'));
 try {
   const context = await loadHostContext({ workspaceRoot });
   const active = { composerConfig: context.composerConfig, pack: context.pack,

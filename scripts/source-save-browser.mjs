@@ -10,8 +10,25 @@ try {
   await page.goto(url.href);
   const title = page.getByRole("textbox", { name: "Entry title", exact: true });
   await expect(title).toHaveValue("Edited over HTTP", { timeout: 20000 });
+  const affected = page.getByRole("combobox", { name: "Saved affected page" });
+  await affected.selectOption("0", { timeout: 15000 });
+  const savedFrame = page.frameLocator('iframe[title="Saved Content affected page"]');
+  await expect(savedFrame.locator("title")).toHaveJSProperty("textContent", "Edited over HTTP | Studio", { timeout: 10000 });
+  await expect(savedFrame.locator("body")).toContainText("Installed proof");
+  const held = Promise.withResolvers();
+  await page.route("**/*", async route => {
+    if (Object.values(route.request().headers()).includes("editorial-save")) await held.promise;
+    await route.continue();
+  });
   await title.fill("Edited in Content");
   await title.press("Enter");
+  try {
+    await page.getByRole("button", { name: "Preview draft" }).click({ timeout: 5000 });
+    const draftFrame = page.frameLocator('iframe[title="Draft Content affected page"]');
+    await expect(draftFrame.locator("title")).toHaveJSProperty("textContent", "Edited in Content | Studio");
+    await page.getByRole("button", { name: "Show saved" }).click();
+    await expect(savedFrame.locator("title")).toHaveJSProperty("textContent", "Edited over HTTP | Studio");
+  } finally { held.resolve(); }
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled({ timeout: 10000 });
   await page.reload();
   await expect(title).toHaveValue("Edited in Content", { timeout: 15000 });

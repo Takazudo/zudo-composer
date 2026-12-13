@@ -64,7 +64,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
     return renderer;
   };
   if (hostDocument) await checkedDocumentRendererIdentity();
-  const assistantConfig = context.composerConfig.assistant;
+  const assistantConfig = context.composerConfig.authoringAuthority === "source" ? undefined : context.composerConfig.assistant;
   let assistant: { endpoint: string; name: string } | undefined;
   let assistantRunner: { stopAll(): Promise<void> } | undefined;
   for (const event of ["add", "change", "unlink"] as const) server.watcher.on(event, () => server.ws.send("native:invalidated", {}));
@@ -155,6 +155,8 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
     const timer = setTimeout(() => req.destroy(), 5000);
     try {
       const request = command.parse(JSON.parse(await readBody(req, 256 * 1024) as string)); clearTimeout(timer);
+      if (context.composerConfig.authoringAuthority === "source" && !["content-preview-context", "content-document-preview"].includes(request.operation))
+        return respond(403, { ok: false, error: { code: "unsupported-scope", message: "Source hosts allow Content previews only." } });
       if (["apply", "undo", "document-edit"].includes(request.operation) && req.headers["x-zudo-native-approval"] !== approvalCapability) return respond(403, { ok: false, error: { code: "approval-required", message: "Explicit operator approval required." } });
       const execute = async () => {
         if (["plan", "resolve"].includes(request.operation)) {
@@ -197,6 +199,8 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
               const selected = hostContentDocumentInput.parse(input);
               selectHostContentUse(content, selected);
               if (selected.draft) {
+                if (host.capabilities?.version !== 1 || host.capabilities.preview !== "overlay")
+                  throw Object.assign(new Error("Renderer does not support overlays."), { code: "unsupported-capability" });
                 display = overlayHostContent(snapshot, selected);
                 compiled = await captureModule.compileAuthoringWorkspaceSnapshot({ ...options, snapshot: display });
               }
@@ -215,7 +219,11 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
             }
             if (content && !await captureModule.isAuthoringWorkspaceSnapshotCurrent(options, snapshot)) throw Object.assign(new Error("Saved workspace changed while rendering Content."), { code: "stale-plan" });
             const editAuthority = request.operation === "document-preview" ? await hostDocumentEditAuthority(context.composerConfig, snapshot.workspaceId) : undefined;
-            return { ...preview, ...(content ? { content } : {}), ...(display !== snapshot ? { draftRevision: display.digest } : {}), ...(editAuthority ? { editAuthority } : {}), targets: describeHostDocumentTargets(preview.targets, display.project, context.pack.manifest, host.componentPresentation, uses).map(target => ({ ...target, fieldSources: fieldSources(route, target) })), documentUrl: documentCache.put(preview.html, preview.navigation.url), routes };
+            return { ...preview, ...(content ? { content } : {}), ...(display !== snapshot ? {
+              draftRevision: display.digest,
+              draftTargets: describeHostContent(display, compiled, context.pack.manifest, content!).uses
+                .find(use => use.pathname === route.pathname && use.pageId === route.sitemapNode.id)?.targets ?? [],
+            } : {}), ...(editAuthority ? { editAuthority } : {}), targets: describeHostDocumentTargets(preview.targets, display.project, context.pack.manifest, host.componentPresentation, uses).map(target => ({ ...target, fieldSources: fieldSources(route, target) })), documentUrl: documentCache.put(preview.html, preview.navigation.url), routes };
           }
           case "plan": {
             const plan = await service.plan(request.input);

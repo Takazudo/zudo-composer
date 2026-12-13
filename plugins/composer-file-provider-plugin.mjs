@@ -655,7 +655,7 @@ const VIRTUAL_CONFIG_ID = "virtual:composer-file-provider-config";
 const RESOLVED_VIRTUAL_CONFIG_ID = `\0${VIRTUAL_CONFIG_ID}`;
 
 /** Vite plugin. Each dev server closure receives an independent capability.
- * @param {{onLease?: (lease: Awaited<ReturnType<typeof acquireAuthoringLease>>) => void, sourceOwned?: boolean, assetsStoreRoot?: string, compositionsRoot?: string, workspaceRoot?: string, nativeEditing?: boolean}} options
+ * @param {{onLease?: (lease: Awaited<ReturnType<typeof acquireAuthoringLease>>) => void, sourceOwned?: boolean, assetsStoreRoot?: string, compositionsRoot?: string, workspaceRoot?: string, nativeEditing?: boolean; sourcePreview?: boolean}} options
  */
 export default function composerFileProviderPlugin(options = {}) {
   const explicitAssetRoot = validateAssetStoreRoot(options.assetsStoreRoot);
@@ -704,15 +704,15 @@ export default function composerFileProviderPlugin(options = {}) {
       /** @type {any} */
       let nativeApi;
       const coordination = {
-        isProvider: (/** @type {import("node:http").IncomingMessage} */ req) => nativeApi?.isProvider(req) ?? false,
-        provider: (/** @type {import("node:http").IncomingMessage} */ req, /** @type {() => unknown} */ action) => nativeApi ? nativeApi.provider(req, action) : Promise.resolve(action()),
+        isProvider: (/** @type {import("node:http").IncomingMessage} */ req) => options.nativeEditing === true && (nativeApi?.isProvider(req) ?? false),
+        provider: (/** @type {import("node:http").IncomingMessage} */ req, /** @type {() => unknown} */ action) => nativeApi && options.nativeEditing === true ? nativeApi.provider(req, action) : Promise.resolve(action()),
         close: () => nativeApi?.close(),
         drain: () => nativeApi?.drain(),
       };
       installAuthoringShutdown(server, lease, coordination);
       try {
         options.onLease?.(lease);
-        if (options.nativeEditing === true) {
+        if (options.nativeEditing === true || (options.sourceOwned && options.sourcePreview)) {
           const module = await server.ssrLoadModule(appModuleId("plugins/native-edit-api.ts"));
           nativeApi = await module.installNativeEditApi(server, lease, workspaceRoot);
           nativeEditing = nativeApi.config;

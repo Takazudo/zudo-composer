@@ -29,7 +29,7 @@ async function fixture(realStorage=false){
  let contentStore: Awaited<ReturnType<typeof createFilesystemContentStore>> | undefined;
  if(realStorage){
   const workspaceRoot=await mkdtemp(join(tmpdir(),"content-preview-api-"));cleanup.push(()=>rm(workspaceRoot,{recursive:true}));
-  const composerConfig=composer({workspaceRoot,pack:"proof/components",authoringAuthority:"workspace",nativeEditing:{source:"workspace"},hostDocument:{module:"proof/renderer",jsxImportSource:"@takazudo/zfb/zudo-react",rendererId:"host",rendererVersion:"1"}},{env:{}});
+  const composerConfig=composer({workspaceRoot,pack:"proof/components",authoringAuthority:"workspace",nativeEditing:{source:"workspace"},hostDocument:{module:"proof/renderer",capabilities:{version:1,preview:"overlay",metadata:false,occurrences:false},jsxImportSource:"@takazudo/zfb/zudo-react",rendererId:"host",rendererVersion:"1"}},{env:{}});
   await createFilesystemAssetStore({assetsStoreRoot:composerConfig.paths.assets});
   await initializeAuthoringWorkspace({composerConfig,pack:data.pack,project:data.snapshot.project,workspaceId:"proof"});
   const packIdentity={specifier:"proof/components",source:"self",digest:"a".repeat(64),compiler:"proof",contractDigest:"c".repeat(64)};
@@ -116,8 +116,27 @@ it("renders a generation-bound field overlay with no canonical write or mutation
   expect(response.status).toBe(200);
   expect(response.body.result.identity.revision).toBe(response.body.result.draftRevision);
   expect(response.body.result.draftRevision).not.toBe(saved.revision);
+  expect(response.body.result.draftTargets).toEqual(saved.uses[0].targets);
   const rendered = mocks.renderer.renderDocument.mock.calls[0] as unknown as [{ project: typeof before.project }];
   expect(rendered[0].project.providers.content[0]!.entries.find(item => item.id === "consultation")!.values["course-price"]).toBe("145");
   expect(await f.readSnapshot!()).toEqual(before);
   expect(f.peer.send).not.toHaveBeenCalled();
+});
+
+it("keeps source previews read-only and refuses drafts without explicit renderer support", async () => {
+  const f = await fixture();
+  const { composerConfig } = mocks.context as { composerConfig: { authoringAuthority?: string } };
+  composerConfig.authoringAuthority = "source";
+  for (const operation of ["plan", "apply", "document-edit", "undo", "document-preview"]) {
+    expect((await f.call(operation, {})).status).toBe(403);
+  }
+  expect(f.lease.execute).not.toHaveBeenCalled();
+  const context = (await f.call("content-preview-context", input)).body.result;
+  const { sitemapProviderId, sitemapId, pageId, pathname } = context.uses[0];
+  const response = await f.call("content-document-preview", {
+    ...input, revision: context.revision, sitemapProviderId, sitemapId, pageId, pathname,
+    draft: { generation: context.record.generation, values: { "course-price": "150" }, clear: [] },
+  });
+  expect(response.body.error.code).toBe("unsupported-capability");
+  expect(mocks.renderer.renderDocument).not.toHaveBeenCalled();
 });

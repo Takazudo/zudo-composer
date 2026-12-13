@@ -57,8 +57,8 @@ try {
   const { version: tailwindVersion } = JSON.parse(await readFile(join(root, "node_modules/tailwindcss/package.json"), "utf8"));
   await writeFile(join(host, "pnpm-workspace.yaml"), `packages: []\nstrictPeerDependencies: true\noverrides:\n  zudo-composer: '${tarballs["zudo-composer"]}'\n  '@zudo-composer/component-contract': '${tarballs["@zudo-composer/component-contract"]}'\n  tailwindcss: '${tailwindVersion}'\n`);
   await writeFile(join(host, "zudo-composer.config.ts"), 'import { defineComposerConfig } from "zudo-composer/config";\nexport default defineComposerConfig({ pack: "public-entry-host/components", authoringAuthority: "workspace", hostDocument: { module: "public-entry-host/renderer", rendererId: "public-proof", rendererVersion: "1" } });\n');
-  await writeFile(join(host, "renderer.mjs"), `export async function renderDocument({ project }) {
-  const { resolvePageMetadata } = await import("zudo-composer/metadata");
+  await writeFile(join(host, "renderer.mjs"), `import { resolvePageMetadata } from "zudo-composer/metadata";
+export async function renderDocument({ project }) {
   const copy = project.providers.content[0];
   const fieldId = copy.models[0].document.fields.find(field => field.key === "label").id;
   const metadata = resolvePageMetadata({ title: { fieldId, suffix: " | Studio" }, social: {} },

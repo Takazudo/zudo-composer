@@ -14,5 +14,6 @@ export interface HostContentContext {
 }
 export interface HostContentDocument extends HostDocumentPreview {
   draftRevision?: string;
+  draftTargets?: HostContentUse["targets"];
   documentUrl: string; content: HostContentContext;
 }
