@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "7a438998ab2882837fdc488553495643aea10741",
-  "payloadSha256": "ef1e39c828e76321139ae5117980160eac01853b991dfc951bd236d4d063a7c6",
-  "rawPackageJsonSha256": "5fa102efd0bb2170b47f66877f9b91321241fa475cbf9c38f3d310f1fa2b582f",
+  "packageOutputSha": "8d8ba598be0777785fc524b0d01cb65c68d127f3",
+  "payloadSha256": "c1bfda139b8e83094019d8c117b014197582d87e554d4757bf7f11ea15944612",
+  "rawPackageJsonSha256": "6f67c46a220b859bc5b1badd1c9f256af018f907becfa56e0ede6d86dbbc2bd5",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -1179,6 +1179,12 @@
       "bytes": 7969,
       "mode": 420,
       "sha256": "c69567edb669d58e544fc0e0bfac7cd89cd337e32a0af8bad775e343a1069718"
+    },
+    {
+      "path": "server/mcp/stdio.d.mts",
+      "bytes": 167,
+      "mode": 420,
+      "sha256": "57b6d7fd621f1e5a9ac147c884164c831e0b53f214dbbb587d37734570ab313e"
     },
     {
       "path": "server/mcp/stdio.mjs",
