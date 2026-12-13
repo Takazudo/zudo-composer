@@ -234,3 +234,26 @@ it.each([
   expect((await handler(request(read, {}, { url }))).status).toBe(200);
   expect(opened).toBe(1);
 });
+
+it("admits only scoped editorial saves through the trusted source service", async () => {
+  const calls: unknown[] = [];
+  const handler = createDomainFileProviderMiddleware({
+    domain: "content", capability: CAPABILITY, isDomainError, sourceOwned: true,
+    operations: { "editorial-save": () => { throw new Error("raw save"); }, "put-entry": () => true },
+    createStore: async () => { throw new Error("unexpected store"); },
+    async saveSourceFields(workspace, payload) {
+      calls.push({ workspace, payload });
+      if (payload === null) throw new Error("/private/host-path");
+      return { revision: 3 };
+    },
+  });
+  expect((await handler(request("put-entry", { sourceOwned: false }))).status).toBe(403);
+  expect((await handler(request("editorial-save", {}, { headers: {} }))).status).not.toBe(200);
+  expect(calls).toEqual([]);
+  const result = await handler(request("editorial-save", { expected: "2" }));
+  expect(JSON.parse(result.body)).toEqual({ ok: true, result: { ok: true, value: { revision: 3 } } });
+  expect(calls).toEqual([{ workspace: WORKSPACE, payload: { expected: "2" } }]);
+  const failure = await handler(request("editorial-save", null));
+  expect(failure.status).toBe(409);
+  expect(failure.body).not.toContain("host-path");
+});
