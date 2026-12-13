@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "30be8a907751abdad203a24a5d68d49b7114cbe5",
-  "payloadSha256": "7b8d49e2ba02154fb9e20a65e731cc27ae22ca1504a95e34161d304ff82be53f",
-  "rawPackageJsonSha256": "812735bf034ea7f2bd77e319d89d63343dd60f2ddf427ac12f714b43f79b6395",
+  "packageOutputSha": "50e7daf647abfa2d7f777b56ca84ef9ba442cefa",
+  "payloadSha256": "1fcf2bcdd800c99d0588aa1de49553dfe1c71a00e3d6c31497144f15e021b8c4",
+  "rawPackageJsonSha256": "681ffca1074bf00ca899ab7b81170c0b5f0efb3cb2e99e074f65b81278a6fe71",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -1107,6 +1107,12 @@
       "bytes": 50937,
       "mode": 420,
       "sha256": "a08efef59fa04baf1aa9a6b335f8d15c2f95e4b895fcb273728d76ccfb20f8b2"
+    },
+    {
+      "path": "server/installation.d.mts",
+      "bytes": 132,
+      "mode": 420,
+      "sha256": "758c59aa73594d1a092380af507ec56cbb2b7a5708c8ec56236e220ca162cb2c"
     },
     {
       "path": "server/installation.mjs",
