@@ -33,8 +33,7 @@ install a different themeset instead — see
 The standalone `styleguide/sample/` host is outside this tool; it catalogs the
 owned pack with the `zudo-sg` engine.
 
-Create a populated standalone host with `create-zudo-composer <new-directory>`
-or `zudo-composer init <new-directory>`. Both use the same generator.
+Create a populated standalone host with `zudo-composer init <new-directory>`.
 The [creator guide](./docs/creator.md) covers the installed command, the
 unpublished-package preview, and which generated files to commit.
 
