@@ -1,3 +1,5 @@
+import * as metadataPublic from "zudo-composer/metadata";
+export type MetadataExports = Assert<Equal<keyof typeof metadataPublic, "resolvePageMetadata">>;
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as rootPublic from "zudo-composer";

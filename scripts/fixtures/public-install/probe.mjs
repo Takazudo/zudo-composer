@@ -99,7 +99,7 @@ assert.deepEqual(exact.build.routes.map(({ pathname }) => pathname), ["/"]);
 assert.deepEqual(exact.project, nativeSnapshot.project);
 const route = exact.build.routes[0];
 assert.equal(authoring.hostDocumentTargets(route)[0].nodeId, "banner");
-const hostRenderer = await import("public-entry-host/components");
+const hostRenderer = await import("public-entry-host/renderer");
 const preview = await authoring.renderHostDocument(hostRenderer, route, {
   workspaceId: nativeSnapshot.workspaceId, revision: nativeSnapshot.digest, pathname: route.pathname,
   packId: pack.manifest.packId, packVersion: pack.manifest.packVersion,
@@ -107,6 +107,8 @@ const preview = await authoring.renderHostDocument(hostRenderer, route, {
 }, exact.project);
 assert.equal(preview.identity.revision, nativeSnapshot.digest);
 assert.ok(preview.html.includes("zudo-host-document-v1"));
+assert.ok(preview.html.includes("<title>Original | Studio</title>"));
+assert.ok(preview.html.includes('<meta property="og:title" content="Original | Studio">'));
 assert.deepEqual(preview.targets, authoring.hostDocumentTargets(route));
 const tampered = globalThis.structuredClone(nativeSnapshot); tampered.project.name = "Not reviewed";
 await assert.rejects(siteBuild.compileAuthoringWorkspaceSnapshot({ ...captureOptions, snapshot: tampered }), /digest mismatch/);
