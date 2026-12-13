@@ -3,6 +3,7 @@ import { inspectComposerInstallation, startComposerDevServer } from "zudo-compos
 import assert from "node:assert/strict";
 import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
+import { spawnSync } from "node:child_process";
 import { TextEncoder } from "node:util";
 import * as authoring from "zudo-composer/authoring";
 import * as editing from "zudo-composer/editing";
@@ -235,6 +236,34 @@ const html = offline.documents[0].html;
 assert.ok(html.includes("<title>Original | Studio</title>") && html.includes("<h1>Original</h1>"));
 assert.ok(html.includes(reviewed.assets.lock.pins[0].url));
 assert.doesNotMatch(html, /Updated|Private replacement|data-composer|zudo-host-document|installed-native-proof/);
+assert.deepEqual(await authoring.captureAuthoringWorkspace(sourceHost), later);
+// Run the shipped bin from the unrelated host, projecting one saved field only.
+const scopedRecord = later.project.providers.content[0].entries[0];
+const ref = edit.entry;
+const grant = { profile: "read", active: true, expiresAt: null, workspaceId: later.workspaceId,
+  principal: "local-editor", grantId: "installed-proof", permissionRevision: "v1" };
+const projection = { ...grant, revision: later.digest, site: "Installed proof", pages: [], models: [], assets: [],
+  entries: [{ record: { entry: ref, label: "Welcome", lifecycle: "draft", generation: scopedRecord.generation },
+    fields: [{ fieldId: field, kind: "text", label: "Welcome", schema: { type: "string" }, required: false, editable: false }],
+    values: { [field]: scopedRecord.values[field] }, impact: { coverage: "unknown", issues: [], locations: [] } }] };
+await writeFile(join(workspaceRoot, "composer.mcp.mjs"),
+  "export const authorize = () => (" + JSON.stringify(grant) + ");\nexport const read = () => (" + JSON.stringify(projection) + ");\n");
+const messages = [
+  { id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "probe", version: "1" } } },
+  { method: "notifications/initialized" },
+  { id: 2, method: "tools/list" },
+  { id: 3, method: "tools/call", params: { name: "composer_entry_get", arguments: { source: { revision: later.digest }, entry: ref } } },
+  { id: 4, method: "tools/call", params: { name: "composer_draft_open", arguments: {} } },
+];
+const mcp = spawnSync(process.execPath, [join(workspaceRoot, "node_modules/zudo-composer/bin/zudo-composer.mjs"), "mcp"], {
+  cwd: workspaceRoot, encoding: "utf8", timeout: 15000, input: messages.map(message => JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n").join(""),
+});
+assert.equal(mcp.status, 0);
+const replies = mcp.stdout.trim().split("\n").map(line => JSON.parse(line));
+assert.deepEqual(replies.map(row => row.id), [1, 2, 3, 4]);
+assert.equal(replies[1].result.tools.length, 9);
+assert.deepEqual(replies[2].result.structuredContent.data.values, { [field]: "Updated" });
+assert.equal(replies[3].result.structuredContent.error.code, "access_denied");
 assert.deepEqual(await authoring.captureAuthoringWorkspace(sourceHost), later);
 const directory = join(workspaceRoot, "dist-site");
 await mkdir(directory);

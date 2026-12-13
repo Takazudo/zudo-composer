@@ -1,0 +1,101 @@
+import { spawn } from "node:child_process";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { createInterface } from "node:readline";
+import { expect, it } from "vitest";
+import { readSession } from "../read.mjs";
+
+const grant = { workspaceId: "studio", principal: "editor", grantId: "read1", profile: "read", active: true, permissionRevision: "policy1", expiresAt: null, previewOrigin: "http://127.0.0.1:4141" };
+const source = { revision: "r1" };
+const model = { providerId: "copy", modelId: "notes" };
+const entry = { ...model, recordId: "orchard" };
+const asset = { providerId: "media", assetId: "sky", versionId: "v1" };
+const fields = [{ fieldId: "title", label: "Title", kind: "text", editable: false, required: true, schema: { type: "string" } }];
+const locations = [{ path: "/", locationId: "heading", label: "Header", entry, fieldIds: ["title"], kind: "body" }];
+const impact = { coverage: "partial", locations, issues: [] };
+const projection = {
+  workspaceId: "studio", principal: "editor", grantId: "read1", permissionRevision: "policy1", site: "Field Notes", ...source,
+  pages: ["/", "/garden"].map(path => ({ page: { path, label: "Notes", parent: null, hasMetadata: false },
+    composition: [], groups: [], locations: path === "/" ? locations : [], metadata: null, coverage: "partial" })),
+  models: [{ model, label: "Notes", cardinality: "list", count: 1, canCreate: false, fields }],
+  entries: [{ record: { entry, label: "Orchard", generation: 4, lifecycle: "draft" }, fields,
+    values: { title: "Orchard", secret: "hidden property" }, impact }],
+  assets: [{ asset, fileName: "sky.png", mime: "image/png", byteLength: 100, kind: "managed", selectable: false, folderId: null, sha256: "a".repeat(64) }],
+  assetUsage: [{ asset, impact }],
+};
+
+it("negotiates stdio through the public bin, applies read schemas and rechecks revocation", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "composer-stdio-"));
+  const policy = join(cwd, "policy.json");
+  await writeFile(policy, JSON.stringify(grant));
+  await writeFile(join(cwd, "composer.mcp.mjs"), `
+    import {readFile} from "node:fs/promises";
+    export const authorize = async () => JSON.parse(await readFile("policy.json", "utf8"));
+    export const read = async () => (${JSON.stringify(projection)});
+    export const preview = async (_grant, input) => ({...input.source, path:input.path, renderId:"render1",
+      previewUrl:"http://127.0.0.1:4141/private/view", expiresAt:new Date(Date.now()+60000).toISOString(),issues:[]});
+  `);
+  const child = spawn(process.execPath, [resolve("bin/zudo-composer.mjs"), "mcp"], { cwd, stdio: "pipe" });
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  let id = 0;
+  const send = async (method, params = {}) => {
+    child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }) + "\n");
+    const line = await lines.next();
+    if (line.done) throw new Error(String(child.stderr.read()).slice(0,300));
+    const response = JSON.parse(line.value);
+    expect(response.id).toBe(id);
+    return response;
+  };
+  const call = async (name, args = {}) => (await send("tools/call", { name: "composer_" + name, arguments: args })).result.structuredContent;
+  try {
+    child.stdin.write("x".repeat(65537) + "\n");
+    expect(JSON.parse((await lines.next()).value).error.code).toBe(-32600);
+    expect((await send("tools/list")).error.code).toBe(-32600);
+    expect((await send("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "1" } })).result.capabilities.tools).toBeTruthy();
+    child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+    const tools = (await send("tools/list")).result.tools;
+    expect(tools).toHaveLength(9);
+    expect(tools.every(tool => tool.annotations.readOnlyHint)).toBe(true);
+    expect((await call("guide")).data.revision).toBe("r1");
+    const first = (await call("pages_list", { source, limit: 1 })).data;
+    expect(first.items[0].path).toBe("/");
+    const cursor = first.nextCursor;
+    expect((await call("pages_list", { source, cursor, limit: 1 })).data.items[0].path).toBe("/garden");
+    expect((await call("pages_list", { source, cursor, limit: 2 })).error.code).toBe("stale_source");
+    expect((await call("page_get", { source, path: "/" })).data.locations).toEqual(locations);
+    expect((await call("models_list", { source })).data.items[0].count).toBe(1);
+    expect((await call("entries_list", { source, model, path: "/" })).data.items).toHaveLength(1);
+    expect((await call("entry_get", { source, entry })).data.values).toEqual({ title: "Orchard" });
+    expect((await call("entry_get", { source, entry: { ...entry, providerId: "outside" } })).error.code).toBe("not_found");
+    expect((await call("assets_list", { source, asset })).data.items).toHaveLength(1);
+    expect((await call("usage_get", { source, target: { entry, fieldId: "title" } })).data.coverage).toBe("partial");
+    expect((await call("preview", { source, path: "/", locationId: "heading" })).data.renderId).toBe("render1");
+    expect((await call("preview", { source, path: "/", includeImage: true })).error.code).toBe("unsupported");
+    expect((await call("pages_list", { source: { revision: "r2" } })).error.code).toBe("stale_source");
+    expect((await call("pages_list", { source: { draftId: "d1", generation: 0 } })).error.code).toBe("validation");
+    expect((await call("guide", { root: "/tmp" })).error.code).toBe("validation");
+    for (const name of ["draft_open", "draft_patch", "draft_get", "draft_asset_upload", "receipt_get", "publish", "delete"])
+      expect((await call(name)).error.code).toBe("access_denied");
+    await writeFile(policy, JSON.stringify({ ...grant, active: false }));
+    expect((await call("guide")).error.code).toBe("access_denied");
+    expect((await send("tools/list")).error).toBeDefined();
+  } finally {
+    child.stdin.end();
+    child.kill();
+    await rm(cwd, { recursive: true, force: true });
+  }
+});
+
+it("withholds a result on permission changes, cross-workspace snapshots and missing renderers", async () => {
+  let current = grant;
+  const session = await readSession({ authorize: () => current, read: () => {
+    current = { ...grant, permissionRevision: "changed" };
+    return projection;
+  } });
+  expect((await session.call("composer_guide", {})).error.code).toBe("access_denied");
+  const other = await readSession({ authorize: () => grant, read: () => ({ ...projection, workspaceId: "other" }) });
+  expect((await other.call("composer_guide", {})).error.code).toBe("access_denied");
+  const saved = await readSession({ authorize: () => grant, read: () => projection });
+  expect((await saved.call("composer_preview", { source, path: "/" })).error.code).toBe("renderer_unavailable");
+});
