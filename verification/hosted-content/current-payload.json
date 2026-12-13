@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "8d8ba598be0777785fc524b0d01cb65c68d127f3",
-  "payloadSha256": "c1bfda139b8e83094019d8c117b014197582d87e554d4757bf7f11ea15944612",
-  "rawPackageJsonSha256": "6f67c46a220b859bc5b1badd1c9f256af018f907becfa56e0ede6d86dbbc2bd5",
+  "packageOutputSha": "7439b6ca53017c0fc1131cef670a6a8d6f5d53b9",
+  "payloadSha256": "0b8966e5d3351bb0bb1f246d3dac73c08a1b74b24c5b488ebd1d47fdc78f7e6c",
+  "rawPackageJsonSha256": "f5854b6febe57738fdcc3571ea7bb9b34bc0dc8d990b90854444eb004e486308",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -612,15 +612,15 @@
     },
     {
       "path": "server/authoring.d.mts",
-      "bytes": 57317,
+      "bytes": 61947,
       "mode": 420,
-      "sha256": "06ca91ee548d04fa9a8f8d81c45ebe61dbd761b9035d4c507708663b04ef7043"
+      "sha256": "4619180de61271fffff3adb7c8e602bf503cd1765f72d467d6e24bac74c13df6"
     },
     {
       "path": "server/authoring.mjs",
-      "bytes": 39417,
+      "bytes": 50543,
       "mode": 420,
-      "sha256": "a22decbca13336665ecc3650222f50635f44c79da1cb4f574f4a12c625d3a1ea"
+      "sha256": "f104fcc531d27e4134db59fc35b2338283a0b6fdc74727cd1339f5ffbf2dbc56"
     },
     {
       "path": "server/cli/assets-import-entry.mjs",
@@ -1169,6 +1169,12 @@
       "sha256": "2ef8a0f0fbc8591122ab617cac5d0099409389b0f5f1af6c414df99c6a037dc0"
     },
     {
+      "path": "server/mcp/project.ts",
+      "bytes": 7309,
+      "mode": 420,
+      "sha256": "60d64bd8bfd76ba8caa71a00f2d25eeebac7902e660144b1b1d62487eb561b28"
+    },
+    {
       "path": "server/mcp/read-tools.json",
       "bytes": 156329,
       "mode": 420,
@@ -1218,9 +1224,9 @@
     },
     {
       "path": "server/public/authoring.mts",
-      "bytes": 1958,
+      "bytes": 2034,
       "mode": 420,
-      "sha256": "8f838124d9c1a17b76de25012453fd8e73a75d873ed7b62a8582dd87aba4f213"
+      "sha256": "990217d07520337dede7409e3171ef5e414254d265d7e07061c68a848aa95a12"
     },
     {
       "path": "server/public/config.mts",
