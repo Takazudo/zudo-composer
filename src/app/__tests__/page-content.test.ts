@@ -1,6 +1,8 @@
+import { loadSampleSiteProject } from "../../test/site-project-fixture";
+import { activeSiteProjectValidationContext } from "../site-project-manifest";
 import { expect, it } from "vitest";
 import { createEmptySiteProject } from "../empty-site-project";
-import { pageContent } from "../page-content";
+import { attachedGroups, pageContent } from "../page-content";
 import { parseIntent } from "../route-intents";
 
 it("resolves a qualified singleton and refuses missing or cross-provider selections", () => {
@@ -30,4 +32,35 @@ it("resolves a qualified singleton and refuses missing or cross-provider selecti
   expect(pageContent(project, page).href).toBeUndefined();
   page.source.route.entry.providerId = providerId;
   expect(pageContent(project, page).note).toBe("Fixed entry");
+});
+
+it("projects separate attached lists, pin order, empty and missing sources without mutation", () => {
+  const project = loadSampleSiteProject(activeSiteProjectValidationContext);
+  const page = project.providers.sitemaps[0]!.records[0]!.document.root[0]!;
+  const attachment = { id: "cards", order: 0, composition: { providerId: "files", recordId: "home-page" },
+    target: { nodeId: "home-copy-stack", slotId: "content" }, mapping: { providerId: "mapping-filesystem", recordId: "journal-entry-mapping" } } as const;
+  page.source = { kind: "composition", ref: attachment.composition };
+  project.collectionAttachments.push({ ...attachment, id: "more", order: 1, target: { nodeId: "other", slotId: "items" } }, attachment);
+  const mapping = project.providers.mappings[0]!.records.find(item => item.id === attachment.mapping.recordId)!.document;
+  if (mapping.mode.kind !== "collection") throw new Error("Expected collection");
+  const modelId = mapping.contentModel.recordId;
+  const content = project.providers.content[0]!;
+  const entries = content.entries.filter(row => row.modelId === modelId);
+  const entryId = entries.at(-1)!.id;
+  const query = mapping.mode.query;
+  query.publication = "include-drafts";
+  query.pins = [{ providerId: content.id, modelId, recordId: entryId }];
+  query.limit = 1;
+  const original = JSON.stringify(project);
+  const groups = attachedGroups(project, page);
+  expect(groups.map(row => row.placement)).toEqual(["home-copy-stack / content", "other / items"]);
+  expect(groups[0]!.entries).toHaveLength(1);
+  expect(groups[0]!.entries[0]!.pinned).toBe(true);
+  expect(parseIntent(groups[0]!.entries[0]!.href)).toMatchObject({ intent: { providerId: content.id, modelId, entryId } });
+  expect(JSON.stringify(project)).toBe(original);
+  query.pins = [];
+  content.entries = [];
+  expect(attachedGroups(project, page)[0]).toMatchObject({ entries: [], note: expect.stringContaining("No matching entries") });
+  project.providers.mappings[0]!.records = [];
+  expect(attachedGroups(project, page)[0]!.href).toBeUndefined();
 });

@@ -1,13 +1,13 @@
 import { computed, getScope, signal } from "@takazudo/zfb/zudo-react";
 import { OutlineTree, collectExpandableIds, collectNodeIds, type OutlineNode } from "../components/outline-tree";
 import { Rebuild } from "../components/rebuild";
-import { Pane, PaneBody, PaneHeader } from "../components/ui";
+import { Button, Pane, PaneBody, PaneHeader } from "../components/ui";
 import type { CompositionNode } from "../composer/model/types";
 import type { SitemapNode } from "../sitemapper/model/types";
 import type { SiteProject } from "../site-project/model/types";
 import type { ProductionProviderIntegration } from "./provider-integration";
 import type { RouteIntent } from "./route-intents";
-import { pageContent } from "./page-content";
+import { attachedGroups, pageContent } from "./page-content";
 import "./source-structure.css";
 
 type Path = "/composer" | "/sitemapper" | "/mapping";
@@ -95,7 +95,7 @@ export function SourceStructure({ graph, path, target }: { graph: ProductionProv
       while (stack.length) {
         const page = stack.shift()!;
         if (!selected.value || key(key(provider.id, map.id), page.id) === selected.value) {
-          return { title: page.title, ...pageContent(site, page) };
+          return { title: page.title, groups: attachedGroups(site, page), ...pageContent(site, page) };
         }
         stack.unshift(...page.children);
       }
@@ -109,7 +109,8 @@ export function SourceStructure({ graph, path, target }: { graph: ProductionProv
         <Rebuild value={group}>{item => item ? <section aria-label="Page content">
           <h2>{item.title}</h2>
           {"href" in item && item.href ? <a href={item.href}>{item.label}</a> : null}
-          <p>{item.note}</p>
+          {item.groups.length && !("href" in item) ? null : <p>{item.note}</p>}
+          {item.groups.map(list => <AttachedList list={list} />)}
         </section> : null}</Rebuild>
         <p class="cms-source-structure__note">Read only. Change structure in the project source.</p>
         <Rebuild value={nodes}>{items => {
@@ -124,4 +125,25 @@ export function SourceStructure({ graph, path, target }: { graph: ProductionProv
       </PaneBody>
     </Pane>
   </main>;
+}
+
+function AttachedList({ list }: { list: ReturnType<typeof attachedGroups>[number] }) {
+  const offset = signal(0);
+  const size = 20;
+  const end = computed(() => Math.min(offset.value + size, list.entries.length));
+  return <section class="cms-source-structure__group" aria-label={list.label}>
+    <h3>{list.href ? <a href={list.href}>{list.label}</a> : list.label}</h3>
+    <p>{list.placement}</p>
+    <p>{list.note}</p>
+    <Rebuild value={offset}>{start => list.entries.length ? <ol start={start + 1}>
+      {list.entries.slice(start, start + size).map(entry => <li>
+        <a href={entry.href}>{entry.label}</a>{entry.pinned ? " · Pinned" : null}
+      </li>)}
+    </ol> : null}</Rebuild>
+    {list.entries.length > size ? <div>
+      <Button disabled={computed(() => offset.value === 0)} on:click={() => { offset.value -= size; }}>Previous</Button>
+      <span role="status">{computed(() => (offset.value + 1) + "–" + end.value + " of " + list.entries.length)}</span>
+      <Button disabled={computed(() => end.value === list.entries.length)} on:click={() => { offset.value += size; }}>Next</Button>
+    </div> : null}
+  </section>;
 }

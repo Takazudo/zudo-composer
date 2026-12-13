@@ -10,3 +10,13 @@
   color: var(--color-muted);
   font-size: .8125rem;
 }
+.cms-source-structure__group {
+  overflow-wrap: anywhere;
+  padding-block: var(--sp-b2);
+}
+.cms-source-structure__group > div {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-b2);
+  flex-wrap: wrap;
+}

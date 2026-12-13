@@ -1,3 +1,5 @@
+import { evaluateCollectionQuery } from "../mapping/resolver/collection";
+import { compareUnicodeCodePoints } from "../site-project/model/canonical";
 import type { SiteProject } from "../site-project/model/types";
 import type { SitemapNode } from "../sitemapper/model/types";
 import { formatIntent } from "./route-intents";
@@ -27,4 +29,52 @@ export function pageContent(project: SiteProject, page: SitemapNode) {
       ? "Filtered list · limit " + mode.query.limit + " · " + mode.query.pins.length + " pinned. Content shows the full list."
       : "Open the list to choose an entry.",
   };
+}
+
+interface AttachedGroup {
+  label: string;
+  placement: string;
+  note: string;
+  href?: string;
+  entries: { label: string; href: string; pinned: boolean }[];
+}
+
+/** One group per attachment. This is query membership, not proof of rendered coverage. */
+export function attachedGroups(project: SiteProject, page: SitemapNode): AttachedGroup[] {
+  const source = page.source;
+  if (source.kind === "unassigned") return [];
+  const mappingFor = (ref: { providerId: string; recordId: string }) =>
+    project.providers.mappings.find(item => item.id === ref.providerId)?.records.find(row => row.id === ref.recordId)?.document;
+  const owner = source.kind === "composition" ? source.ref : mappingFor(source.ref)?.composition;
+  if (!owner) return [];
+  return project.collectionAttachments.filter(item => item.composition.providerId === owner.providerId &&
+    item.composition.recordId === owner.recordId).sort((a, b) => a.order - b.order || compareUnicodeCodePoints(a.id, b.id))
+    .map((item): AttachedGroup => {
+      const placement = item.target.nodeId + " / " + item.target.slotId;
+      const mapping = mappingFor(item.mapping);
+      const blocked = (note: string) => ({ label: mapping?.name ?? "Unavailable list", placement, note, entries: [] });
+      if (mapping?.mode.kind !== "collection") return blocked("The collection mapping is unavailable.");
+      const { providerId, recordId: modelId } = mapping.contentModel;
+      const provider = project.providers.content.find(row => row.id === providerId);
+      const model = provider?.models.find(row => row.id === modelId);
+      if (!provider || !model) return blocked("The content model is unavailable.");
+      const query = mapping.mode.query;
+      const result = evaluateCollectionQuery({ providerId, model, entries: provider.entries, query });
+      if (result.status === "blocked") return blocked(result.diagnostics.map(issue => issue.message).join(" "));
+      const target = { route: "content", providerId, modelId } as const;
+      const fields = model.document.fields;
+      const label = (id: string) => fields.find(field => field.id === id)?.label ?? id;
+      const sort = query.sort.map(row => label(row.fieldId) + " " + row.direction).join(", ") || "Entry ID";
+      const filters = query.conditions.map(row => label(row.fieldId) + " " + row.operator +
+        (row.operator === "exists" ? "" : " " + JSON.stringify(row.value))).join(", ");
+      const count = result.entries.length;
+      const note = [count ? count + " matching" : "No matching entries", query.publication === "published-only" ? "Published only" : "Includes drafts",
+        filters, "Sorted by " + sort, "Limit " + query.limit, query.pins.length + " pinned"].filter(Boolean).join(" · ");
+      return { label: mapping.name, placement, note, href: formatIntent(target), entries: result.entries.map(entry => {
+        const text = fields.filter(field => field.kind === "text").map(field => entry.values[field.id])
+          .filter(value => typeof value === "string" && value.trim()).slice(0, 2);
+        return { label: [...text, entry.id].join(" · "), href: formatIntent({ ...target, entryId: entry.id }),
+          pinned: query.pins.some(pin => pin.recordId === entry.id) };
+      }) };
+    });
 }
