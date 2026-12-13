@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "2201dd3e22c7c47c0a4e75d3d6d16f416e156212",
-  "payloadSha256": "29d7aba6a1bef99c5b81ae1dd3639d2f85f46c7630b85a0041a4b0ba2e601b89",
-  "rawPackageJsonSha256": "5a05581999eb7a49631a3e260331eee518011a7e75a530c6d2a3fcacc5e5051c",
+  "packageOutputSha": "ff64e10ae26e7b76dc144fbc31e17fce8707606a",
+  "payloadSha256": "46efb6bd3a6dc939d75709aaecdcc192619428126954bbe0cf12eab744f5b545",
+  "rawPackageJsonSha256": "6f67c46a220b859bc5b1badd1c9f256af018f907becfa56e0ede6d86dbbc2bd5",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -600,9 +600,9 @@
     },
     {
       "path": "server/authoring-workspace/source-content.ts",
-      "bytes": 3357,
+      "bytes": 5313,
       "mode": 420,
-      "sha256": "7b9ad0529e937252e088fc25cee79f7b4611ce5302e45d0b6d9bd5370e6be542"
+      "sha256": "01a80ba57e87c417f1b2cb013c14946a674ff73a7603c7c7d4f3c6e203026922"
     },
     {
       "path": "server/authoring-workspace/source-policy.ts",
@@ -612,15 +612,15 @@
     },
     {
       "path": "server/authoring.d.mts",
-      "bytes": 61947,
+      "bytes": 62685,
       "mode": 420,
-      "sha256": "4619180de61271fffff3adb7c8e602bf503cd1765f72d467d6e24bac74c13df6"
+      "sha256": "6ab5ca9fb61b5117e225ef01f0e745f2443ef242c9f71338171e40af303f79ec"
     },
     {
       "path": "server/authoring.mjs",
-      "bytes": 50543,
+      "bytes": 51899,
       "mode": 420,
-      "sha256": "f104fcc531d27e4134db59fc35b2338283a0b6fdc74727cd1339f5ffbf2dbc56"
+      "sha256": "0faaa8628958f6b73a9e95b2b584a49ad74e59a78913c99bf3c46adde8f004dc"
     },
     {
       "path": "server/cli/assets-import-entry.mjs",
@@ -1206,9 +1206,9 @@
     },
     {
       "path": "server/mcp/review.mjs",
-      "bytes": 2154,
+      "bytes": 4226,
       "mode": 420,
-      "sha256": "b61193aa7ec0a39af4307d0b8e97d9b5b5739c895b0efc3275a17cdef314d6c7"
+      "sha256": "a79dff5bd254d174f5921f870c5142c6a68ca5d46b5167fed988c988a1f46e8f"
     },
     {
       "path": "server/mcp/stage-image.mjs",
@@ -1254,9 +1254,9 @@
     },
     {
       "path": "server/public/authoring.mts",
-      "bytes": 2034,
+      "bytes": 2098,
       "mode": 420,
-      "sha256": "990217d07520337dede7409e3171ef5e414254d265d7e07061c68a848aa95a12"
+      "sha256": "c3e74c770bdd7063864a54b8f859da5177c48a83d7765c49c5dcf242762e151b"
     },
     {
       "path": "server/public/config.mts",
