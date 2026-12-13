@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "bf1698b7c2bc3b3ae61985e77445bc90e8211bc1",
-  "payloadSha256": "49bf8a8330427a57da111f178e5beb33696f8acef3a9500dc282ac67b6e9edae",
-  "rawPackageJsonSha256": "43ddfa68ad3fd2a8824e5f22d53d83980f89922a84fc4c367c82ed4c44f90cbd",
+  "packageOutputSha": "afb28873ceeb151414b09b9d45cc6d038d666a95",
+  "payloadSha256": "ae9bbbc0204f2e959e492461cb537b72a97149ef8b9a8073f9aeb7a0f85a6eb5",
+  "rawPackageJsonSha256": "681ffca1074bf00ca899ab7b81170c0b5f0efb3cb2e99e074f65b81278a6fe71",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -4146,15 +4146,21 @@
     },
     {
       "path": "src/mapping/resolver/index.ts",
-      "bytes": 149,
+      "bytes": 231,
       "mode": 420,
-      "sha256": "623978937e8d7de74593f26433195c115d67a70dbc53bdaf912d80f84b1e40e9"
+      "sha256": "bee75726370034dfd071307d696cb4ac5ee2b60a52024463bec4045d1f86236b"
     },
     {
       "path": "src/mapping/resolver/projections.ts",
       "bytes": 6997,
       "mode": 420,
       "sha256": "c83bc5bef877643572cd8a3f3798f4fa0f6eb4953f6d5cadb0b03e8cdda4c2a9"
+    },
+    {
+      "path": "src/mapping/resolver/query-impact.ts",
+      "bytes": 2448,
+      "mode": 420,
+      "sha256": "a97f4928c80047b6b1208e0fb209aa6da03194767fc2d8a18f15c48089b599f6"
     },
     {
       "path": "src/mapping/resolver/resolver.ts",
