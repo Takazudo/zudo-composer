@@ -67,6 +67,49 @@ function run(command, args, cwd) {
   return runCommand(command, args, cwd, { env: environment });
 }
 
+/** Exercise a resource-only update without regenerating an existing host.
+ * @param {string} hostRoot @param {Tarballs} tarballs @param {string} packageManager */
+async function verifyRuntimeUpgrade(hostRoot, tarballs, packageManager) {
+  const staging = join(hostRoot, "..", "prior-runtime");
+  await mkdir(staging);
+  const current = tarballs["zudo-composer"];
+  await run("tar", ["-xzf", current.slice(5), "-C", staging], staging);
+  const resource = join(staging, "package", "index.html");
+  const marker = "fixture-prior-editor-resource";
+  await writeFile(resource, (await readFile(resource, "utf8")).replace("</head>", '<meta name="' + marker + '"></head>'));
+  const prior = join(staging, "prior.tgz");
+  await run("tar", ["-czf", prior, "package"], staging);
+  const old = "file:" + prior;
+  await configurePackedHost(hostRoot, { ...tarballs, "zudo-composer": old }, packageManager);
+  async function projectFiles() {
+    const files = await snapshotPackedFiles(hostRoot);
+    for (const path of ["package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml"]) delete files[path];
+    return files;
+  }
+  const before = await projectFiles();
+  for (const previous of [true, false]) {
+    if (!previous) {
+      for (const path of ["package.json", "pnpm-workspace.yaml"]) {
+        const file = join(hostRoot, path);
+        const text = await readFile(file, "utf8");
+        assert.ok(text.includes(old));
+        await writeFile(file, text.replaceAll(old, current));
+      }
+    }
+    await run(pnpm, ["install", "--no-frozen-lockfile"], hostRoot);
+    await run(pnpm, ["install", "--frozen-lockfile"], hostRoot);
+    const server = await startHostServer(hostRoot);
+    try {
+      const response = await fetch(ORIGIN, { headers: { accept: "text/html" }, signal: AbortSignal.timeout(30_000) });
+      assert.equal(response.status, 200);
+      assert.equal((await response.text()).includes(marker), previous);
+      await verifyGeneratedReadyHost(hostRoot);
+    } finally { await server.stop(); }
+    assert.deepEqual(await projectFiles(), before);
+  }
+  step("generated: dependency-only editor upgrade preserved source and ready workspace");
+}
+
 /** @param {string} directory @param {boolean} locked */
 async function setPackageAccess(directory, locked) {
   if (!locked) await chmod(directory, 0o755);
@@ -610,6 +653,9 @@ try {
   if (selection.generated) {
     step("generated: creating canonical ready output through a separately installed CLI");
     const generated = await createPackedGeneratedHost({ root, workspace, roots, tarballs, env: environment });
+    const upgrade = join(workspace, "upgrade-host");
+    await copyPackedHost(generated.created, upgrade);
+    await verifyRuntimeUpgrade(upgrade, tarballs, toolPackage.packageManager);
     const copies = join(workspace, "generated-proof");
     await mkdir(copies);
     await proveDiskHost(generated.source, copies, tarballs, toolPackage, undefined, true);
