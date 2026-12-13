@@ -181,6 +181,7 @@ function parseInit(args) {
     } else if (argument.startsWith("-")) return { error: `Unknown init option "${argument}".` };
     else if (options.target !== undefined) return { error: "init accepts one new directory." };
     else if (argument.trim() === "") return { error: "init requires a new directory." };
+    else if (argument.split(/[\\/]/u).includes("..")) return { error: "init refuses parent traversal in the target." };
     else options.target = resolve(argument);
   }
   if (options.target === undefined) return { error: "init requires a new directory." };

@@ -32,6 +32,17 @@ describe("reachable validation commands cannot deploy", () => {
     expect(result.sources).toBeGreaterThan(30);
   });
 
+  it.each(["packages/create-zudo-composer/bin/create-zudo-composer.mjs", "bin/zudo-composer.mjs"])(
+    "checks both sides of creator delegation for mutations in %s", async path => {
+      const root = await fixture("pnpm exec create-zudo-composer fresh");
+      await put(root, "packages/create-zudo-composer/bin/create-zudo-composer.mjs", "export {}");
+      await put(root, "bin/zudo-composer.mjs", "export {}");
+      expect(() => audit(root)).not.toThrow();
+      await put(root, path, 'import { execSync } from "node:child_process"; execSync("wrangler deploy");');
+      expect(() => audit(root)).toThrow(/No-deploy assertion/u);
+    },
+  );
+
   it("keeps an unreachable production entry while allowing explicit build, verify and dry-run commands", async () => {
     const root = await fixture("pnpm verify && pnpm preview", { verify: "node scripts/verify.mjs", preview: "corepack pnpm exec wrangler deploy --dry-run --config wrangler.jsonc" });
     await put(root, ".github/workflows/hosted-demo-deploy.yml", "jobs:\n  production:\n    steps:\n      - run: pnpm hosted-demo:deploy\n");

@@ -1,0 +1,20 @@
+#!/usr/bin/env node
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+
+const args = process.argv.slice(2);
+if (args.length === 1 && ["-h", "--help"].includes(args[0])) {
+  console.log("create-zudo-composer <new-dir> [--name <package>] [--tool-tarball <file> --contract-tarball <file>]");
+} else {
+  const manifest = import.meta.resolve("zudo-composer/package.json");
+  const runtime = JSON.parse(await readFile(new URL(manifest), "utf8"));
+  const creator = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+  if (runtime.name !== "zudo-composer" || runtime.version !== creator.version ||
+      runtime.bin?.["zudo-composer"] !== "./bin/zudo-composer.mjs") {
+    throw new Error("Install the matching zudo-composer CLI before creating a project.");
+  }
+  // Run the public bin in this process so the initializer owns cancellation and cleanup.
+  const cli = new URL(runtime.bin["zudo-composer"], manifest);
+  process.argv = [process.execPath, fileURLToPath(cli), "init", ...args];
+  await import(cli.href);
+}

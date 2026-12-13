@@ -115,8 +115,31 @@ async function verifySharedInstallation(hostRoot) {
     }
     assert.deepEqual(await snapshotPackedFiles(join(hostRoot, "cms")), before);
     assert.deepEqual(await snapshotPackedFiles(join(second, "cms")), secondBefore);
+    const saved = "Saved in the second project";
+    const editor = await spawnHostServer(second, { env: environment, command: process.execPath, args: [cli, "dev", "--host", "127.0.0.1", "--port", "4175", "--strict-port"] });
+    try {
+      const browser = await chromium.launch();
+      try {
+        const page = await browser.newPage();
+        await page.goto(ORIGIN + "/content");
+        const tree = page.getByRole("tree", { name: "Content" });
+        await tree.getByRole("treeitem", { name: /^Welcome/ }).first().click();
+        await tree.getByRole("treeitem", { name: /^Second studio welcome/ }).click();
+        const field = page.getByRole("textbox", { name: "Heading", exact: true });
+        await field.fill(saved);
+        await field.blur();
+        await page.locator(".cms-topbar__status").filter({ hasText: "Saved" }).waitFor();
+        await page.goto(ORIGIN + "/website-preview");
+        await page.getByRole("heading", { name: saved, exact: true }).waitFor();
+      } finally { await browser.close(); }
+    } finally { await editor.stop(); }
+    const reopened = await spawnHostServer(second, { env: environment, command: process.execPath, args: [cli, "dev", "--host", "127.0.0.1", "--port", "4175", "--strict-port"] });
+    try { await verifyGeneratedReadyHost(second, saved); }
+    finally { await reopened.stop(); }
+    assert.notDeepEqual(await snapshotPackedFiles(join(second, "cms")), secondBefore);
+    assert.deepEqual(await snapshotPackedFiles(join(hostRoot, "cms")), before);
     assert.deepEqual(await snapshotPackedFiles(runtime), packageBytes);
-    step("generated: separate preview content and unchanged CMS roots on one read-only runtime");
+    step("generated: isolated preview, content save and restart on one read-only runtime");
   } finally {
     await rm(second, { recursive: true, force: true });
     await setPackageAccess(runtime, false);
@@ -590,6 +613,7 @@ try {
     const copies = join(workspace, "generated-proof");
     await mkdir(copies);
     await proveDiskHost(generated.source, copies, tarballs, toolPackage, undefined, true);
+    await proveDiskHost(generated.created, copies, tarballs, toolPackage, undefined, true);
     await generated.assertPristine();
     step("generated: passed installed creation, strict pristine-output checks and the full packed-host proof");
   }

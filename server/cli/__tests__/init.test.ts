@@ -37,7 +37,7 @@ describe("create-only init arguments", () => {
     ["init"], ["init", " "], ["init", "one", "two"], ["init", "one", "--name"],
     ["init", "one", "--name", "a", "--name", "b"], ["init", "one", "--tool-tarball", "tool.tgz"],
     ["init", "one", "--contract-tarball", "contract.tgz"], ["init", "one", "--skip-install"],
-    ["init", "one", "--upgrade"], ["upgrade", "one"],
+    ["init", "../external"], ["init", "one/../two"], ["init", "one", "--upgrade"], ["upgrade", "one"],
   ].map((args) => ({ args })))("rejects incomplete, ambiguous or upgrading invocation $args", ({ args }) => {
     expect(parseArguments(args)).toHaveProperty("error");
   });
