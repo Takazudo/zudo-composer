@@ -27,6 +27,16 @@ export { domainFileProviderEndpoint };
 /** Reserved on every domain endpoint: a whole multi-operation transaction. */
 export const TRANSACTION_OPERATION = "transaction";
 
+// Explicit source authority exposes inspection only on raw provider routes.
+// Batch operations and new commands must never inherit write access.
+const sourceReads = new Map([
+  ["workspace", ["list", "selection", "generation", "open", "find-seeding", "missing-directories"]],
+  ["mapping", ["initialize", "list", "read-all", "snapshot", "get"]],
+  ["sitemapper", ["initialize", "list", "read-all", "snapshot", "get"]],
+  ["content", ["initialize", "read-all", "list-models", "get-model", "count-entries", "get-entry", "page-entries", "scan-entries",
+    "editorial-read", "editorial-fields", "editorial-revisions", "editorial-revision", "editorial-compare", "editorial-validate"]],
+]);
+
 const STATUS_BY_CODE = Object.freeze({
   validation: 422,
   "unsupported-version": 422,
@@ -85,6 +95,7 @@ export function serializeDomainError(domain, cause, fallbackOperation, isDomainE
  * @param {{
  *   domain: string,
  *   capability: string,
+ *   sourceOwned?: boolean,
  *   endpoint?: string,
  *   maxBodyBytes?: number,
  *   isDomainError: (value: unknown) => boolean,
@@ -117,6 +128,10 @@ export function createDomainFileProviderMiddleware(options) {
     if (typeof operation !== "string"
       || (operation !== TRANSACTION_OPERATION && !Object.hasOwn(options.operations, operation))) {
       return errorResponse(400, "invalid-request", `A valid ${options.domain} operation header is required.`);
+    }
+
+    if (options.sourceOwned && !sourceReads.get(options.domain)?.includes(operation)) {
+      return json(403, { ok: false, error: { domain: options.domain, operation, code: "blocked", message: "This provider is owned by the host source." } });
     }
 
     let payload;

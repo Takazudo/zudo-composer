@@ -206,3 +206,31 @@ describe("domain file provider endpoint", () => {
     expect(JSON.parse(response.body).error.message).toContain("does not accept transactions");
   });
 });
+
+it.each([
+  ["content", "put-model", "read-all"],
+  ["content", "transact", "get-entry"],
+  ["content", "start-fresh", "initialize"],
+  ["mapping", "start-fresh", "initialize"],
+  ["sitemapper", "start-fresh", "initialize"],
+  ["mapping", "clear", "snapshot"],
+  ["sitemapper", "seed", "get"],
+  ["workspace", "create", "open"],
+])("blocks source-owned %s %s before opening a store", async (domain, write, read) => {
+  const url = domainFileProviderEndpoint(domain);
+  let opened = 0;
+  const handler = createDomainFileProviderMiddleware({
+    domain, capability: CAPABILITY, isDomainError, sourceOwned: true,
+    operations: { [write]: () => true, [read]: () => true, future: () => true },
+    createStore: async () => { opened++; return {}; },
+    applyTransaction: async () => true,
+  });
+  for (const operation of [write, "transaction", "future"]) {
+    const result = await handler(request(operation, { steps: [{ operation: write }] }, { url }));
+    expect(result.status).toBe(403);
+    expect(JSON.parse(result.body).error).toMatchObject({ domain, operation, code: "blocked" });
+  }
+  expect(opened).toBe(0);
+  expect((await handler(request(read, {}, { url }))).status).toBe(200);
+  expect(opened).toBe(1);
+});
