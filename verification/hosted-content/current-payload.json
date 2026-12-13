@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "d1f4bdd010030f72317c673c5348143487be9e54",
-  "payloadSha256": "63905304398af3477411dcd4828ad6cb44f63b7e05e0ddd3f07780be36d6d97e",
-  "rawPackageJsonSha256": "1f364b3accaafe5c229fc4d5fbbb958bdbfa19d7647e892fc0b5f1dc626295fa",
+  "packageOutputSha": "292026c0309c3f7e3624ac6c909e2d730600f35c",
+  "payloadSha256": "6e7d7342a247e9735e8b2530d89ee8ffde2e294421531b2036f539882865d662",
+  "rawPackageJsonSha256": "d85c8a746b77f5828cc55ed67ecfbddb1ac68efb6067e4ee8852acf7f82f819f",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -600,9 +600,9 @@
     },
     {
       "path": "server/authoring-workspace/source-policy.ts",
-      "bytes": 4687,
+      "bytes": 4850,
       "mode": 420,
-      "sha256": "807ec56a110e980039b6b0505a6ad541e3fb7272e3c14e9890b16ac7c7bf073e"
+      "sha256": "6e75e0dc3137e8d4bf843637553663e32953d77a6a739fc5142b781afde1ee78"
     },
     {
       "path": "server/authoring.d.mts",
@@ -612,9 +612,9 @@
     },
     {
       "path": "server/authoring.mjs",
-      "bytes": 32536,
+      "bytes": 32707,
       "mode": 420,
-      "sha256": "4802d99cbb201a3f2f375ee033df91dbb0de0f418e983c40d3c892ee52575083"
+      "sha256": "913f4edf0e6553813cb64b3706152aa40a8ea8c3ddf888d0f76c858fe5f99e16"
     },
     {
       "path": "server/cli/assets-import-entry.mjs",
