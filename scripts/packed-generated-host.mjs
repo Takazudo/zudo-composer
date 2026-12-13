@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { assertExternalWorkspace, assertInstalledHost, configurePackedHost, pnpm, run, tree } from "./packed-host-helpers.mjs";
+import { assertExternalWorkspace, assertInstalledHost, configurePackedHost, packPackage, pnpm, run, tree } from "./packed-host-helpers.mjs";
 import { checkNoDeploy } from "./check-no-deploy.mjs";
 
 /** @param {string} directory */
@@ -46,19 +46,40 @@ export async function createPackedGeneratedHost({ root, workspace, roots, tarbal
     dependencies: { "zudo-composer": tool.version, "@zudo-composer/component-contract": contract.version, "@takazudo/zfb": tool.peerDependencies["@takazudo/zfb"] },
   }, null, 2)}\n`);
   await configurePackedHost(launcher, tarballs, tool.packageManager);
+  const creatorArchive = await packPackage(join(root, "packages/create-zudo-composer"), join(workspace, "creator-archive"));
+  const launcherManifest = join(launcher, "package.json");
+  const manifest = JSON.parse(await readFile(launcherManifest, "utf8"));
+  manifest.dependencies["create-zudo-composer"] = creatorArchive;
+  await writeFile(launcherManifest, JSON.stringify(manifest));
+  console.log("Creator archive SHA-256", createHash("sha256").update(await readFile(creatorArchive.slice(5))).digest("hex"));
   await run(pnpm, ["install", "--no-frozen-lockfile"], launcher, { env });
   await run(pnpm, ["install", "--frozen-lockfile"], launcher, { env });
   await assertInstalledHost(launcher, env, roots);
   await run(process.execPath, [join(launcher, "node_modules/zudo-composer/bin/zudo-composer.mjs"), "init", source,
     "--name", "packed-generated-host", "--tool-tarball", tarballs["zudo-composer"].slice(5),
     "--contract-tarball", tarballs["@zudo-composer/component-contract"].slice(5)], launcher, { env });
+  const created = join(workspace, "created");
+  const cli = join(launcher, "node_modules/.bin/create-zudo-composer");
+  const options = ["--name", "packed-generated-host", "--tool-tarball", tarballs["zudo-composer"].slice(5),
+    "--contract-tarball", tarballs["@zudo-composer/component-contract"].slice(5)];
+  await assert.rejects(run(cli, [created, ...options.slice(0, 4)], launcher, { env }), /supplied together/);
+  await assert.rejects(lstat(created), { code: "ENOENT" });
+  await run(cli, [created, ...options], launcher, { env });
+  const createdSnapshot = await snapshotGeneratedHost(created);
+  await assert.rejects(run(cli, [created, ...options], launcher, { env }), /existing path was preserved/);
+  assert.deepEqual(await snapshotGeneratedHost(created), createdSnapshot);
   await assertExternalWorkspace(roots, source);
   // Version refs, no overrides and the strict source boundary must pass BEFORE
   // configurePackedHost introduces temporary file: dependencies in a copy.
   await run(process.execPath, [join(root, "scripts/check-creator.mjs"), "--host", source], root, { env });
   checkNoDeploy({ root, hostRoots: [source] });
   const snapshot = await snapshotGeneratedHost(source);
-  return { source, async assertPristine() {
+  for (const [path, digest] of Object.entries(snapshot)) {
+    if (!path.startsWith("cms/")) assert.equal(createdSnapshot[path], digest, path);
+  }
+  await run(process.execPath, [join(root, "scripts/check-creator.mjs"), "--host", created], root, { env });
+  return { source, created, async assertPristine() {
+    assert.deepEqual(await snapshotGeneratedHost(created), createdSnapshot);
     assert.deepEqual(await snapshotGeneratedHost(source), snapshot, "Packed proof changed retained creator output");
     await run(process.execPath, [join(root, "scripts/check-creator.mjs"), "--host", source], root, { env });
   } };

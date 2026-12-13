@@ -213,6 +213,10 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
       else if (!fromSource) fail(`unresolved Node wrapper ${candidate}`, origin);
       return;
     }
+    if (binary === "create-zudo-composer") {
+      source(join(root, "packages/create-zudo-composer/bin/create-zudo-composer.mjs"), root, origin);
+      return source(join(root, "bin/zudo-composer.mjs"), root, origin);
+    }
     if (localBinaries.has(binary)) {
       // CLI/build configurations may import local wrappers too.
       for (const name of binary === "vite" ? ["vite.config"] : binary === "vitest" ? ["vitest.config", "vite.config"] : []) {
