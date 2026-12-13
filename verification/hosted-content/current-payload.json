@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "ccc732623c80df01ef644e31e2cdc2b7ed507d9e",
-  "payloadSha256": "bad55263993543de09362f2cea73655f98e5432a02620bc99a96db86ce865a84",
-  "rawPackageJsonSha256": "70af6ec48283b1f79cb7d89bb3dd096338779c47062402c91718b70bf62b3afc",
+  "packageOutputSha": "0fbfbc2ba2230555b3e83a29554fb84990b7ec7f",
+  "payloadSha256": "1be9e5c21bed8e338403a95a861e8b39ad6ed0c31869663772de2dcd7ad49f1f",
+  "rawPackageJsonSha256": "6f67c46a220b859bc5b1badd1c9f256af018f907becfa56e0ede6d86dbbc2bd5",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -1169,6 +1169,18 @@
       "sha256": "2ef8a0f0fbc8591122ab617cac5d0099409389b0f5f1af6c414df99c6a037dc0"
     },
     {
+      "path": "server/mcp/draft-tools.json",
+      "bytes": 256764,
+      "mode": 420,
+      "sha256": "438061e4b6142cbfb5be579d396c892aad4b9fffe137caf7bcff19a85da4c264"
+    },
+    {
+      "path": "server/mcp/draft.mjs",
+      "bytes": 6928,
+      "mode": 420,
+      "sha256": "00a289e9d4ba648e6e7195b5441a307e9bbd7d6fbbc6930c74309348824c3f1a"
+    },
+    {
       "path": "server/mcp/project.ts",
       "bytes": 7309,
       "mode": 420,
@@ -1206,9 +1218,9 @@
     },
     {
       "path": "server/mcp/stdio.mjs",
-      "bytes": 3533,
+      "bytes": 3725,
       "mode": 420,
-      "sha256": "4c4476a25d05c539419c8c704a8f63c1c3f0565c18b0893b68bc040f1d82b76a"
+      "sha256": "7193de1b018987348610e951b0c5c93dc0061a52d4613360f3dc39e2872155f3"
     },
     {
       "path": "server/metadata.d.mts",
