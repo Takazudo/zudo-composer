@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "7439b6ca53017c0fc1131cef670a6a8d6f5d53b9",
-  "payloadSha256": "0b8966e5d3351bb0bb1f246d3dac73c08a1b74b24c5b488ebd1d47fdc78f7e6c",
-  "rawPackageJsonSha256": "f5854b6febe57738fdcc3571ea7bb9b34bc0dc8d990b90854444eb004e486308",
+  "packageOutputSha": "82a3189f4d19dc73f7b068882cbcd4c932cdb267",
+  "payloadSha256": "df74aaee622b29d8b9a8c56bd584a894eb1702987fd08eb950c39a04b230d804",
+  "rawPackageJsonSha256": "ef406cd221b7b0f6d756658ecbb1d704ba156febc46c2cebf7df2110d4d53ab2",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -1173,6 +1173,12 @@
       "bytes": 7309,
       "mode": 420,
       "sha256": "60d64bd8bfd76ba8caa71a00f2d25eeebac7902e660144b1b1d62487eb561b28"
+    },
+    {
+      "path": "server/mcp/proposals.mjs",
+      "bytes": 4928,
+      "mode": 420,
+      "sha256": "dc702da028d25162601f0d9b1cc1d3d8d0addb1266a0dd7be481f27bc69e7623"
     },
     {
       "path": "server/mcp/read-tools.json",
