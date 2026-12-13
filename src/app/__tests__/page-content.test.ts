@@ -1,5 +1,5 @@
-import { loadSampleSiteProject } from "../../test/site-project-fixture";
-import { activeSiteProjectValidationContext } from "../site-project-manifest";
+import { loadSampleSiteProjectWithAssetLock } from "../../test/sample-asset-lock";
+import { activeComponentProvider } from "../../features/composer/active-pack";
 import { expect, it } from "vitest";
 import { createEmptySiteProject } from "../empty-site-project";
 import { attachedGroups, pageContent } from "../page-content";
@@ -34,8 +34,8 @@ it("resolves a qualified singleton and refuses missing or cross-provider selecti
   expect(pageContent(project, page).note).toBe("Fixed entry");
 });
 
-it("projects separate attached lists, pin order, empty and missing sources without mutation", () => {
-  const project = loadSampleSiteProject(activeSiteProjectValidationContext);
+it("projects separate attached lists, pin order, empty and missing sources without mutation", async () => {
+  const { project } = await loadSampleSiteProjectWithAssetLock(activeComponentProvider.catalog);
   const page = project.providers.sitemaps[0]!.records[0]!.document.root[0]!;
   const attachment = { id: "cards", order: 0, composition: { providerId: "files", recordId: "home-page" },
     target: { nodeId: "home-copy-stack", slotId: "content" }, mapping: { providerId: "mapping-filesystem", recordId: "journal-entry-mapping" } } as const;
