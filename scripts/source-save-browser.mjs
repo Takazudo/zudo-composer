@@ -15,6 +15,16 @@ try {
   const savedFrame = page.frameLocator('iframe[title="Saved Content affected page"]');
   await expect(savedFrame.locator("title")).toHaveJSProperty("textContent", "Edited over HTTP | Studio", { timeout: 10000 });
   await expect(savedFrame.locator("body")).toContainText("Installed proof");
+  const frame = page.getByTitle("Saved Content affected page", { exact: true });
+  const initial = await frame.getAttribute("src");
+  for (const [name, width] of [["Desktop", 1152], ["Tablet", 820], ["Mobile", 390]]) {
+    const button = page.getByRole("group", { name: "Preview device" }).getByRole("button", { name });
+    await button.click({ timeout: 5000 });
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => frame.evaluate(node => node.contentWindow.innerWidth)).toBe(width);
+    await expect(frame).toHaveAttribute("src", initial);
+    await expect(frame).toBeVisible();
+  }
   const held = Promise.withResolvers();
   await page.route("**/*", async route => {
     if (Object.values(route.request().headers()).includes("editorial-save")) await held.promise;

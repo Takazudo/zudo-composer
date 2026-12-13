@@ -32,6 +32,7 @@ export function SavedHostContentPreview({ providerId, entry: entryProp, saveStat
   const busy = signal(false), current = signal(false);
   const selection = signal("");
   let sequence = 0, invalid = false, acknowledged: Document | null = null;
+  const device = signal("Desktop");
   const frame: Ref<HTMLIFrameElement> = { current: null };
   const ownerRef = () => { const value = entry.value; return { providerId, modelId: value.modelId, recordId: value.id }; };
   const clear = () => { sequence++; invalid = true; acknowledged = null; current.value = false; document.value = null; context.value = null; busy.value = false; };
@@ -139,9 +140,41 @@ export function SavedHostContentPreview({ providerId, entry: entryProp, saveStat
       <Button disabled={computed(() => busy.value || selection.value === "" || !excluded.value)} on:click={() => void choose(selection.value, true)}>Preview draft</Button>
       <Rebuild value={document}>{(shown) => shown ? <>{shown.draftRevision && !shown.draftTargets?.length
         ? <p role="note">This draft has no compiled binding to the entry on this page.</p>
-        : <ul class="sg-content-diagnostics" aria-label={shown.draftRevision ? "Draft Content affected targets" : "Saved Content affected targets"}>{(shown.draftRevision ? shown.draftTargets ?? [] : captured.uses.find((use) => use.pathname === shown.identity.pathname)?.targets ?? []).map((use) => <li>{use.fieldLabel} → {use.target.providerId}/{use.target.recordId}/{use.target.nodeId}.{use.prop}</li>)}</ul>}<p class="sg-content-note">Captured revision: <code>{shown.identity.revision}</code></p><iframe class="sg-content-host-preview-frame" ref={frame} title={shown.draftRevision ? "Draft Content affected page" : "Saved Content affected page"} sandbox="allow-scripts allow-same-origin" src={shown.documentUrl} on:load={() => {
+        : <ul class="sg-content-diagnostics" aria-label={shown.draftRevision ? "Draft Content affected targets" : "Saved Content affected targets"}>{(shown.draftRevision ? shown.draftTargets ?? [] : captured.uses.find((use) => use.pathname === shown.identity.pathname)?.targets ?? []).map((use) => <li>{use.fieldLabel} → {use.target.providerId}/{use.target.recordId}/{use.target.nodeId}.{use.prop}</li>)}</ul>}<p class="sg-content-note">Captured revision: <code>{shown.identity.revision}</code></p>
+        <PreviewViewport device={device}>
+        <iframe class="sg-content-host-preview-frame" ref={frame} title={shown.draftRevision ? "Draft Content affected page" : "Saved Content affected page"} sandbox="allow-scripts allow-same-origin" src={shown.documentUrl} on:load={() => {
         if (acknowledged !== frame.current?.contentDocument || !matchesHostDocumentFrame(frame.current, shown, window.location.origin)) { acknowledged = null; current.value = false; }
-      }} /></> : null}</Rebuild>
+      }} /></PreviewViewport></> : null}</Rebuild>
     </> : null}</Rebuild>
   </section>;
+}
+
+const widths = { Desktop: 1152, Tablet: 820, Mobile: 390 } as const;
+
+function PreviewViewport({ device, children }: { device: ReturnType<typeof signal<string>>; children: Child }): Child {
+  const stage: Ref<HTMLDivElement> = { current: null };
+  const size = signal({ width: 0, height: 0 });
+  getScope().effect(() => {
+    const element = stage.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const update = () => { size.value = { width: element.clientWidth, height: element.clientHeight }; };
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    update();
+    return () => observer.disconnect();
+  });
+  const dimensions = computed(() => {
+    const { width, height } = size.value;
+    const target = device.value === "Mobile" ? widths.Mobile : device.value === "Tablet" ? widths.Tablet : Math.max(widths.Desktop, width);
+    const scale = width ? Math.min(1, width / target) : 1;
+    return { width: target + "px", height: Math.ceil(height / scale) + "px", transform: "scale(" + scale + ")" };
+  });
+  return <>
+    <div role="group" aria-label="Preview device" class="sg-content-host-devices">
+      {Object.keys(widths).map(name => <Button aria-pressed={computed(() => device.value === name)} on:click={() => { device.value = name; }}>{name}</Button>)}
+    </div>
+    <div ref={stage} class="sg-content-host-stage">
+      <div class="sg-content-host-viewport" style={dimensions}>{children}</div>
+    </div>
+  </>;
 }

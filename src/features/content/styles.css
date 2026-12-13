@@ -298,4 +298,9 @@
 .sg-content-preview-field, .sg-content-host-preview__field { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .sg-content-preview-status { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .sg-content-host-preview__select { min-width: 0; max-width: 100%; width: 100%; }
-.sg-content-host-preview-frame { display: block; width: 100%; min-width: 0; max-width: 100%; min-height: 28rem; border: 0; margin-top: 1rem; }
+.sg-content-host-preview-frame { display: block; width: 100%; min-width: 0; max-width: 100%; height: 100%; border: 0; }
+
+.sg-content-host-devices { display: flex; gap: .25rem; flex-wrap: wrap; }
+.sg-content-host-devices [aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -2px; }
+.sg-content-host-stage { position: relative; height: 28rem; min-height: 12rem; resize: vertical; overflow: hidden; margin-top: 1rem; }
+.sg-content-host-viewport { position: absolute; left: 50%; translate: -50% 0; transform-origin: center top; }
