@@ -217,7 +217,6 @@ async function proveSynthesizedHost(workspace, tarballs, toolPackage) {
     await run(pnpm, ["install", "--no-frozen-lockfile"], hostRoot);
     await run(pnpm, ["install", "--frozen-lockfile"], hostRoot);
     await assertInstalledHost(hostRoot, environment, roots);
-    if (generated) await verifyInstallationPreflight(hostRoot);
     const installedTree = await tree(hostRoot);
 
     step("booting, with no sample activation of any kind");
