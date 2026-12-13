@@ -59,7 +59,7 @@ type EditingService = Awaited<ReturnType<typeof editing.createEditingService>>;
 export type EditingPlan = Assert<Equal<Awaited<ReturnType<EditingService["plan"]>>, EditPlan>>;
 export type EditingReceipt = Assert<Equal<Awaited<ReturnType<EditingService["apply"]>>, EditReceipt>>;
 export type EditingRequest = Assert<Equal<EditPlan["request"], EditRequest>>;
-export type RootExports = Assert<Equal<keyof typeof rootPublic, "OPTIMIZE_DEPS_EXCLUDE" | "loadHostConfig" | "resolveComposerDevConfig" | "startComposerDevServer">>;
+export type RootExports = Assert<Equal<keyof typeof rootPublic, "OPTIMIZE_DEPS_EXCLUDE" | "inspectComposerInstallation" | "loadHostConfig" | "resolveComposerDevConfig" | "startComposerDevServer">>;
 export type ConfigExports = Assert<Equal<keyof typeof configPublic, "defineComposerConfig">>;
 export type ViteExports = Assert<Equal<keyof typeof vitePublic,
   "APP_ENTRY_MODULE" | "APP_ROOT" | "COMPONENT_PACK_ID" | "HOST_STYLES_ID" |
