@@ -47,3 +47,26 @@ The helper omits references and nested fields. It reports partial coverage for
 body locations and unknown coverage for assets. No empty result authorizes
 deletion. The host must resolve its own metadata capabilities and private
 preview service before offering them.
+
+## Experimental local proposals
+
+A host opts in with a draft-profile grant and a trusted `drafts` export.
+Its `directory` must be an operator-owned private directory (0700) outside
+the application, repository, public output and any synchronized folders.
+The synchronous `current()` callback must read the live grant during the
+transaction. The async `authorize()` must agree with it. Rotate the permission
+revision on every scope change. Use one grant per principal and workspace.
+The host supplies an authenticated loopback review route at
+`/review/<draftId>` on the preview origin. The ID carries no authorization.
+
+The optional async `decode(bytes, { limitInputPixels })` must fully decode one
+image within the limit and return format, width, height and page count.
+Omitting it removes upload from discovery and denies direct calls. Uploads
+are private proposal data. The host owns directory retention and secure
+disposal. Successful store transactions prune expired rows.
+
+This increment supports whole editable fields on existing entries, up to 20
+changes. Keep unsupported fields read-only. Creation, metadata, nested
+paths, draft rendering and human acceptance are still pending. The adapter
+cannot approve, publish or promote staged files. Keep the profile disabled
+on hosts without authenticated review. Existing saved reads remain available.

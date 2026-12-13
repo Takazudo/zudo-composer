@@ -273,6 +273,24 @@ assert.deepEqual(replies.map(row => row.id), [1, 2, 3, 4]);
 assert.equal(replies[1].result.tools.length, 9);
 assert.deepEqual(replies[2].result.structuredContent.data.values, { [field]: "Updated" });
 assert.equal(replies[3].result.structuredContent.error.code, "access_denied");
+await mkdir(join(workspaceRoot, ".private-proposals"), { mode: 0o700 });
+const draftGrant = { ...grant, profile: "draft", previewOrigin: "http://127.0.0.1:4321" };
+await writeFile(join(workspaceRoot, "composer.mcp.mjs"),
+  "export const authorize = () => (" + JSON.stringify(draftGrant) + ");\nexport const read = () => (" + JSON.stringify(projection) +
+  ");\nexport const drafts = { current: authorize, directory: '.private-proposals' };\n");
+const operationKey = "installed-open";
+const draftMessages = [...messages.slice(0, 3),
+  { id: 3, method: "tools/call", params: { name: "composer_draft_open", arguments: { baseRevision: later.digest, title: "Proof", operationKey } } },
+  { id: 4, method: "tools/call", params: { name: "composer_receipt_get", arguments: { operationKey } } },
+];
+const proposals = spawnSync(process.execPath, [join(workspaceRoot, "node_modules/zudo-composer/bin/zudo-composer.mjs"), "mcp"], {
+  cwd: workspaceRoot, encoding: "utf8", timeout: 15000, input: draftMessages.map(message => JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n").join(""),
+});
+assert.equal(proposals.status, 0);
+const results = proposals.stdout.trim().split("\n").map(line => JSON.parse(line).result);
+assert.equal(results[1].tools.length, 13);
+assert.equal(results[2].structuredContent.data.generation, 0);
+assert.deepEqual(results[3].structuredContent.data.draft, results[2].structuredContent.data);
 assert.deepEqual(await authoring.captureAuthoringWorkspace(sourceHost), later);
 const directory = join(workspaceRoot, "dist-site");
 await mkdir(directory);

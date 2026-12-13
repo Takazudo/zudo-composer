@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import sharp from "sharp";
 import { spawn } from "node:child_process";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -98,4 +100,64 @@ it("withholds a result on permission changes, cross-workspace snapshots and miss
   expect((await other.call("composer_guide", {})).error.code).toBe("access_denied");
   const saved = await readSession({ authorize: () => grant, read: () => projection });
   expect((await saved.call("composer_preview", { source, path: "/" })).error.code).toBe("renderer_unavailable");
+});
+
+it("prepares isolated changes through the draft bin and recovers a receipt", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "composer-proposals-"));
+  const data = globalThis.structuredClone(projection);
+  data.entries[0].fields[0].editable = true;
+  await writeFile(join(cwd, "composer.mcp.mjs"), `
+    export const authorize = () => (${JSON.stringify({ ...grant, profile: "draft" })});
+    export const read = () => (${JSON.stringify(data)});
+    export const drafts = { directory: process.cwd(), current: authorize, decode: async (bytes, options) => {
+      const { default: sharp } = await import(${JSON.stringify(import.meta.resolve("sharp"))});
+      const image = sharp(bytes, options);
+      const { format, width, height } = await image.metadata();
+      await image.raw().toBuffer();
+      return { format, width, height, pages: 1 };
+    } };
+  `);
+  const child = spawn(process.execPath, [resolve("bin/zudo-composer.mjs"), "mcp"], { cwd, stdio: "pipe" });
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  let id = 0;
+  const send = async (method, params) => {
+    child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }) + "\n");
+    const line = await lines.next();
+    if (line.done) throw new Error(String(child.stderr.read()).slice(0,300));
+    return JSON.parse(line.value).result;
+  };
+  const call = async (name, args = {}) => (await send("tools/call", { name: "composer_" + name, arguments: args })).structuredContent;
+  try {
+    await send("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test" } });
+    child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+    expect((await send("tools/list")).tools).toHaveLength(14);
+    expect(await call("guide")).toMatchObject({ ok: true, data: { access: "draft" } });
+    const open = await call("draft_open", { baseRevision: "r1", operationKey: "open-operation", title: "Notes" });
+    expect(open).toMatchObject({ ok: true, data: { generation: 0 } });
+    const draftId = open.data.draftId;
+    const operationKey = "patch-operation";
+    const update = { kind: "entry.update", entry, expectedEntryGeneration: 4, fields: [{ op: "set", fieldId: "title", value: "Garden" }] };
+    const input = { draftId, operationKey, expectedGeneration: 0, changes: [update] };
+    expect((await call("draft_patch", { ...input, changes: [{ ...update, expectedEntryGeneration: 3 }] })).error.code).toBe("conflict");
+    expect((await call("draft_patch", { ...input, changes: [update, update] })).error.code).toBe("validation");
+    const result = await call("draft_patch", input);
+    expect(result).toMatchObject({ ok: true, data: { draft: { generation: 1 } } });
+    expect(await call("draft_patch", input)).toEqual(result);
+    expect(await call("draft_get", { draftId })).toMatchObject({ ok: true, data: { changes: [{ before: "Orchard", after: "Garden" }] } });
+    expect(await call("receipt_get", { operationKey })).toMatchObject({ ok: true, data: { status: "applied" } });
+    expect((await call("entry_get", { source, entry })).data.values.title).toBe("Orchard");
+    const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: "red" } }).png().toBuffer();
+    const bytes = Buffer.concat([png], 1048576);
+    const upload = { draftId, operationKey: "upload-operation", expectedGeneration: 1, fileName: "garden.png", mime: "image/png",
+      sha256: createHash("sha256").update(bytes).digest("hex"), dataBase64: bytes.toString("base64") };
+    const staged = await call("draft_asset_upload", upload);
+    expect(staged).toMatchObject({ ok: true, data: { draft: { generation: 2 }, staged: { byteLength: 1048576 } } });
+    expect(await call("draft_asset_upload", upload)).toEqual(staged);
+    expect((await call("receipt_get", { operationKey: upload.operationKey })).data.staged).toEqual(staged.data.staged);
+    expect((await call("publish", {})).error.code).toBe("access_denied");
+  } finally {
+    child.stdin.end();
+    if (child.exitCode === null) await new Promise(resolve => child.once("exit", resolve));
+    await rm(cwd, { recursive: true });
+  }
 });
