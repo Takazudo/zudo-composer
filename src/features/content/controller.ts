@@ -1,3 +1,4 @@
+import { sourceFieldWriter } from "./source-save";
 import {
   CONTENT_FIELD_KINDS,
   createContentEntryRecord,
@@ -133,7 +134,9 @@ export class ContentAuthoringController {
   /** Identifies the candidate render whose acknowledgement may still approve Apply. */
   private aiRenderToken = 0;
 
-  constructor(readonly provider: ContentProvider, options: { idFactory?: IdFactory; now?: () => string; providers?: readonly ContentProvider[]; assetProvider?: ContentAssetCatalogSource; loadActivatedBaseline?: () => Promise<readonly ContentSnapshot[]> } = {}) {
+  private readonly sourceOwned: boolean;
+  constructor(readonly provider: ContentProvider, options: { sourceOwned?: boolean; idFactory?: IdFactory; now?: () => string; providers?: readonly ContentProvider[]; assetProvider?: ContentAssetCatalogSource; loadActivatedBaseline?: () => Promise<readonly ContentSnapshot[]> } = {}) {
+    this.sourceOwned = options.sourceOwned === true;
     this.idFactory = options.idFactory ?? createUuidIdFactory();
     this.now = options.now ?? (() => new Date().toISOString());
     this.providers = [...new Map([provider, ...(options.providers ?? [])].map((candidate) => [candidate.store.provider.id, candidate])).values()];
@@ -809,8 +812,11 @@ export class ContentAuthoringController {
     this.unsubscribeModel = this.subscribeQueue(this.modelQueue, "model");
   }
   private installEntryQueue(record: ContentEntryRecord): void {
+    const write = this.sourceOwned
+      ? sourceFieldWriter(record, this.provider.descriptor.id, () => this.provider.store.readAll(), this.editorial, () => this.idFactory("source-edit"))
+      : (draft: ContentEntryRecord) => this.provider.store.putEntry(draft);
     this.entryQueue = createSaveQueue({ ref: { providerId: this.provider.descriptor.id, recordId: record.id }, initialRecord: record,
-      write: ({ record: draft }) => this.provider.store.putEntry(draft) });
+      write: ({ record: draft }) => write(draft) });
     this.unsubscribeEntry = this.subscribeQueue(this.entryQueue, "entry");
   }
   private ensureCurrentQueues(): void {
@@ -1075,7 +1081,7 @@ function shiftCount(counts: Readonly<Record<string, number>>, modelId: string, d
   return { ...counts, [modelId]: Math.max(0, (counts[modelId] ?? 0) + delta) };
 }
 
-export function createContentAuthoringController(provider: ContentProvider, options?: { idFactory?: IdFactory; now?: () => string; providers?: readonly ContentProvider[]; assetProvider?: ContentAssetCatalogSource; loadActivatedBaseline?: () => Promise<readonly ContentSnapshot[]> }): ContentAuthoringController {
+export function createContentAuthoringController(provider: ContentProvider, options?: { sourceOwned?: boolean; idFactory?: IdFactory; now?: () => string; providers?: readonly ContentProvider[]; assetProvider?: ContentAssetCatalogSource; loadActivatedBaseline?: () => Promise<readonly ContentSnapshot[]> }): ContentAuthoringController {
   return new ContentAuthoringController(provider, options);
 }
 

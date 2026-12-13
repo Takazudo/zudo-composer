@@ -191,9 +191,15 @@ try {
     const result = await saved.json();
     assert.equal(result.result.ok, true);
     assert.deepEqual(await (await send("editorial-save")).json(), result);
+    if (process.argv[2]) {
+      const { execFile } = await import("node:child_process");
+      const { promisify } = await import("node:util");
+      const query = new globalThis.URLSearchParams({ provider: edit.entry.providerId, model: edit.entry.modelId, entry: edit.entry.recordId });
+      await promisify(execFile)(process.execPath, [process.argv[2], origin + "/content?" + query]);
+    }
   } finally { await server.close(); }
   const after = await authoring.captureAuthoringWorkspace(active);
-  assert.equal(after.project.providers.content[0].entries[0].values[field], "Edited over HTTP");
+  assert.equal(after.project.providers.content[0].entries[0].values[field], process.argv[2] ? "Edited in Content" : "Edited over HTTP");
   assert.deepEqual(await inventory(originalRoot), originalBytes);
 } finally { await writeFile(configFile, originalConfig); }
 

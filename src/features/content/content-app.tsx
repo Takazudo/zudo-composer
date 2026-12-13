@@ -85,7 +85,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
   const scope = getScope();
   const integration = services?.workspace.integration;
   const sourceOwned = domainProviderConfig?.sourceOwned === true;
-  const controller = supplied ?? createContentAuthoringController(provider, { providers: integration?.contentProviders, assetProvider: integration?.assetProvider, loadActivatedBaseline });
+  const controller = supplied ?? createContentAuthoringController(provider, { sourceOwned, providers: integration?.contentProviders, assetProvider: integration?.assetProvider, loadActivatedBaseline });
   const state = controllerState(scope, controller);
   const actionError = signal<string | null>(null);
   const intentError = signal<string | null>(null);
