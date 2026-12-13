@@ -103,9 +103,9 @@ export async function draftSession(host) {
   const { workspaceId, principal, permissionRevision, grantId } = initial;
   const binding = { workspaceId, principal, permissionRevision, grantId };
   const store = proposals(host.drafts.directory, binding, check);
-  const describe = ({ draftId, generation, baseRevision, expires }, revision) => ({
+  const describe = ({ draftId, generation, baseRevision, expires, review }, revision) => ({
     draftId, generation, baseRevision, expiresAt: new Date(expires).toISOString(),
-    state: expires <= Date.now() ? "expired" : baseRevision === revision ? "open" : "stale",
+    state: expires <= Date.now() ? "expired" : review ? (review.state === "accepted" ? "accepted" : "closed") : baseRevision === revision ? "open" : "stale",
     reviewUrl: origin.origin + "/review/" + draftId,
   });
   async function run(name, args) {

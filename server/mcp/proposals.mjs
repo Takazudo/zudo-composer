@@ -41,7 +41,7 @@ export function proposals(directory, binding, authorize, clock = Date.now) {
       const now = clock();
       const response = action(now);
       check();
-      db.prepare("DELETE FROM drafts WHERE expires <= ?").run(now);
+      db.prepare("DELETE FROM drafts WHERE expires <= ? AND json_extract(body, '$.review.state') IS NOT 'pending'").run(now);
       db.prepare("DELETE FROM receipts WHERE expires <= ?").run(now);
       db.exec("COMMIT");
       return response;
@@ -55,15 +55,42 @@ export function proposals(directory, binding, authorize, clock = Date.now) {
     if (row && row.policy !== policy) throw new Error("access_denied");
     return row;
   }
-  function read(id, now) {
+  function read(id, now, reconcile = false) {
     const row = db.prepare("SELECT * FROM drafts WHERE scope=? AND id=? AND policy=?").get(scope, id, policy);
     if (!row) throw new Error("not_found");
-    if (now >= row.expires) throw new Error("expired");
-    return JSON.parse(row.body);
+    const body = JSON.parse(row.body);
+    if (now >= row.expires && !(reconcile && body.review?.state === "pending")) throw new Error("expired");
+    return body;
+  }
+  function update(body) {
+    db.prepare("UPDATE drafts SET body=? WHERE scope=? AND id=? AND policy=?")
+      .run(JSON.stringify(body), scope, body.draftId, policy);
+    return body;
   }
   return {
     close: () => db.close(),
     get: id => transaction(now => read(id, now)),
+    // Server-only. The stdio session exposes neither review method.
+    decide: (id, generation, revision, actor, decision) => transaction(now => {
+      if (!actor || typeof actor !== "string" || !["accept", "reject"].includes(decision)) throw new Error("access_denied");
+      const body = read(id, now);
+      if (body.generation !== generation || body.review) throw new Error("conflict");
+      if (decision === "accept" && body.baseRevision !== revision) throw new Error("stale_source");
+      body.review = { state: decision === "reject" ? "closed" : "pending", actor, operationKey: randomUUID(), at: now };
+      return update(body);
+    }),
+    pending: id => transaction(now => {
+      const body = read(id, now, true);
+      if (body.review?.state !== "pending") throw new Error("conflict");
+      return body;
+    }),
+    resolve: (id, operationKey, outcome) => transaction(now => {
+      const body = read(id, now, true);
+      if (body.review?.state !== "pending" || body.review.operationKey !== operationKey ||
+          !["applied", "rejected"].includes(outcome)) throw new Error("conflict");
+      body.review.state = outcome === "applied" ? "accepted" : "closed";
+      return update(body).review;
+    }),
     receipt: key => transaction(now => {
       const row = lookup(key, now);
       return row ? JSON.parse(row.result) : { status: "unknown" };
@@ -78,7 +105,7 @@ export function proposals(directory, binding, authorize, clock = Date.now) {
       }
       const opening = method === "composer_draft_open";
       const previous = opening ? null : read(input.draftId, now);
-      if (previous && previous.generation !== input.expectedGeneration) throw new Error("conflict");
+      if (previous && (previous.review || previous.generation !== input.expectedGeneration)) throw new Error("conflict");
       const baseRevision = previous?.baseRevision ?? input.baseRevision;
       if (!baseRevision || baseRevision !== currentRevision) throw new Error("stale_source");
       const draftId = previous?.draftId ?? randomUUID();

@@ -1,3 +1,4 @@
+import { humanReview } from "../review.mjs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -78,4 +79,49 @@ it("leaves the previous generation intact after validation and late receipt fail
     ({ overlay: ["new"], created: ["a".repeat(65536)] }))).toThrow("too_large");
   expect(store.get(draftId)).toMatchObject({ generation: 0, overlay: [] });
   expect(store.receipt("key")).toEqual({ status: "unknown" });
+});
+
+it("requires independent editor authentication, exact review and a fresh base", async () => {
+  const store = connect();
+  const { draftId } = open(store);
+  let actor = null;
+  let revision = "r1";
+  const review = humanReview(store, {
+    editor: () => actor, revision: () => revision,
+    apply: body => ({ operationKey: body.review.operationKey, status: "applied" }), receipt: () => null,
+  });
+  await expect(review.inspect(draftId)).rejects.toThrow("access_denied");
+  await expect(review.decide(draftId, 0, "accept")).rejects.toThrow("access_denied");
+  actor = "human";
+  await expect(review.decide(draftId, 2, "accept")).rejects.toThrow("conflict");
+  revision = "r2";
+  await expect(review.decide(draftId, 0, "accept")).rejects.toThrow("stale_source");
+  expect(await review.decide(draftId, 0, "reject")).toMatchObject({ state: "closed", actor });
+  expect(() => patch(store, { draftId, operationKey: "p1", expectedGeneration: 0, changes: [] })).toThrow("conflict");
+  revision = "r1";
+  await expect(review.decide(draftId, 0, "accept")).rejects.toThrow("conflict");
+});
+
+it("reconciles uncertain acceptance after expiry without a second provider call", async () => {
+  const store = connect();
+  const { draftId, expires } = open(store);
+  let calls = 0;
+  let receipt;
+  const review = humanReview(store, {
+    editor: () => "human", revision: () => "r1",
+    apply(body) {
+      calls++;
+      receipt = { operationKey: body.review.operationKey, status: "applied" };
+      throw new Error("lost response");
+    },
+    receipt: () => receipt,
+  });
+  await expect(review.decide(draftId, 0, "accept")).rejects.toThrow("commit_uncertain");
+  await expect(review.decide(draftId, 0, "accept")).rejects.toThrow("conflict");
+  now = expires + 1;
+  expect(store.receipt("open1").status).toBe("applied");
+  expect(() => store.get(draftId)).toThrow("expired");
+  expect(await review.reconcile(draftId)).toMatchObject({ state: "accepted" });
+  expect(calls).toBe(1);
+  expect(() => store.pending(draftId)).toThrow("not_found");
 });
