@@ -10,7 +10,7 @@ import * as editing from "zudo-composer/editing";
 import * as siteBuild from "zudo-composer/site-build";
 import { loadHostContext } from "zudo-composer/vite";
 
-assert.deepEqual(Object.keys(authoring).sort(), ["ASSET_PROVIDER_ID", "COMPOSITION_PROVIDER_ID", "CONTENT_PROVIDER_ID", "DEFAULT_TIMESTAMP", "MAPPING_PROVIDER_ID", "SITEMAP_PROVIDER_ID", "assetAuthoringUrl", "assetMimeTypeForExtension", "canonicalStringifyJson", "captureAuthoringWorkspace", "compareSourceStructure", "createFilesystemAssetStore", "defineSite", "entryRef", "hostDocumentTargets", "imageUse", "initializeAuthoringWorkspace", "isAuthoringWorkspaceSnapshotCurrent", "isAuthoringWorkspaceSourceCurrent", "node", "renderHostDocument", "resolveAuthoringPackIdentity", "resolveAuthoringRendererIdentity", "restoreSourceRevision", "saveSourceContent", "slugify", "validateSiteProject"]);
+assert.deepEqual(Object.keys(authoring).sort(), ["ASSET_PROVIDER_ID", "COMPOSITION_PROVIDER_ID", "CONTENT_PROVIDER_ID", "DEFAULT_TIMESTAMP", "MAPPING_PROVIDER_ID", "SITEMAP_PROVIDER_ID", "assetAuthoringUrl", "assetMimeTypeForExtension", "canonicalStringifyJson", "captureAuthoringWorkspace", "compareSourceStructure", "createFilesystemAssetStore", "defineSite", "entryRef", "hostDocumentTargets", "imageUse", "initializeAuthoringWorkspace", "isAuthoringWorkspaceSnapshotCurrent", "isAuthoringWorkspaceSourceCurrent", "node", "projectSavedRead", "renderHostDocument", "resolveAuthoringPackIdentity", "resolveAuthoringRendererIdentity", "restoreSourceRevision", "saveSourceContent", "slugify", "validateSiteProject"]);
 assert.deepEqual(Object.keys(editing), ["createEditingService"]);
 assert.equal(typeof editing.createEditingService, "function");
 assert.equal(typeof authoring.initializeAuthoringWorkspace, "function");
@@ -238,14 +238,23 @@ assert.ok(html.includes(reviewed.assets.lock.pins[0].url));
 assert.doesNotMatch(html, /Updated|Private replacement|data-composer|zudo-host-document|installed-native-proof/);
 assert.deepEqual(await authoring.captureAuthoringWorkspace(sourceHost), later);
 // Run the shipped bin from the unrelated host, projecting one saved field only.
-const scopedRecord = later.project.providers.content[0].entries[0];
 const ref = edit.entry;
 const grant = { profile: "read", active: true, expiresAt: null, workspaceId: later.workspaceId,
   principal: "local-editor", grantId: "installed-proof", permissionRevision: "v1" };
-const projection = { ...grant, revision: later.digest, site: "Installed proof", pages: [], models: [], assets: [],
-  entries: [{ record: { entry: ref, label: "Welcome", lifecycle: "draft", generation: scopedRecord.generation },
-    fields: [{ fieldId: field, kind: "text", label: "Welcome", schema: { type: "string" }, required: false, editable: false }],
-    values: { [field]: scopedRecord.values[field] }, impact: { coverage: "unknown", issues: [], locations: [] } }] };
+const permitted = { ...grant, site: "Installed proof", pages: [{ path: "/", label: "Home" }],
+  models: [{ providerId: ref.providerId, modelId: ref.modelId, recordIds: [ref.recordId], fieldIds: [field], labelFieldId: field }],
+  assets: [later.assets.lock.pins[0]] };
+const projection = await authoring.projectSavedRead({ ...captureOptions, snapshot: later }, permitted);
+assert.equal(projection.pages[0].locations[0].fieldIds[0], field);
+assert.equal(projection.entries[0].record.label, "Updated");
+assert.equal(projection.assets[0].asset.versionId, later.assets.lock.pins[0].versionId);
+const restricted = await authoring.projectSavedRead({ ...captureOptions, snapshot: later },
+  { ...permitted, models: [{ ...permitted.models[0], fieldIds: [] }], assets: [] });
+assert.deepEqual(restricted.pages[0].locations, []);
+assert.deepEqual(restricted.assets, []);
+assert.ok(!JSON.stringify(restricted).includes("Updated"));
+await assert.rejects(authoring.projectSavedRead({ ...captureOptions, snapshot: later },
+  { ...permitted, workspaceId: "elsewhere" }), /workspace/);
 await writeFile(join(workspaceRoot, "composer.mcp.mjs"),
   "export const authorize = () => (" + JSON.stringify(grant) + ");\nexport const read = () => (" + JSON.stringify(projection) + ");\n");
 const messages = [

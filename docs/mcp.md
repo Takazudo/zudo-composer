@@ -32,3 +32,18 @@ Initialize the connection, send `notifications/initialized`, then discover
 reads require `source: { revision }`. Keep the filter and page size identical
 between cursor requests. A changed permission revision requires a new session.
 The adapter rejects drafts and mutation tools even when called directly.
+
+## Projecting an installed capture
+
+`projectSavedRead` from `zudo-composer/authoring` compiles an immutable capture
+and uses Composer’s occurrence index. Supply the snapshot, installed pack,
+pack identity and renderer identity as the first argument. The second is a
+`SavedReadPolicy` bound to the current grant. List permitted paths with safe
+labels, model and record IDs, scalar field IDs and exact asset versions. Use
+`labelFieldId` and `detailFieldId` to distinguish records using visible fields.
+A page grant exposes component structure. Exclude a page if that is sensitive.
+
+The helper omits references and nested fields. It reports partial coverage for
+body locations and unknown coverage for assets. No empty result authorizes
+deletion. The host must resolve its own metadata capabilities and private
+preview service before offering them.
