@@ -7,6 +7,7 @@ import type { SitemapNode } from "../sitemapper/model/types";
 import type { SiteProject } from "../site-project/model/types";
 import type { ProductionProviderIntegration } from "./provider-integration";
 import type { RouteIntent } from "./route-intents";
+import { pageContent } from "./page-content";
 import "./source-structure.css";
 
 type Path = "/composer" | "/sitemapper" | "/mapping";
@@ -66,15 +67,18 @@ export function structureNodes(project: SiteProject, path: Path, target: RouteIn
 export function SourceStructure({ graph, path, target }: { graph: ProductionProviderIntegration; path: Path; target: RouteIntent | null }) {
   const nodes = signal<OutlineNode[] | "error" | null>(null);
   const scope = getScope();
+  const project = signal<SiteProject | null>(null);
   const selected = signal<string | undefined>(target?.route === "sitemapper" && target.pageId
     ? key(key(target.providerId, target.sitemapId), target.pageId) : undefined);
   scope.onActivate(() => {
     let epoch = 0;
     const refresh = async () => {
       const current = ++epoch;
+      project.value = null;
       nodes.value = null;
       try {
         const result = await graph.getCurrentSiteProject({ flushSessions: false });
+        if (epoch === current && result.status === "ready") project.value = result.project;
         if (epoch === current) nodes.value = result.status === "ready" ? structureNodes(result.project, path, target) : "error";
       } catch { if (epoch === current) nodes.value = "error"; }
     };
@@ -82,10 +86,31 @@ export function SourceStructure({ graph, path, target }: { graph: ProductionProv
     void refresh();
     return () => { epoch++; unsubscribe(); };
   });
+  const group = computed(() => {
+    const site = project.value;
+    if (!site || path !== "/sitemapper") return null;
+    for (const provider of site.providers.sitemaps) for (const map of provider.records) {
+      if (target && (target.route !== "sitemapper" || target.providerId !== provider.id || target.sitemapId !== map.id)) continue;
+      const stack = [...map.document.root];
+      while (stack.length) {
+        const page = stack.shift()!;
+        if (!selected.value || key(key(provider.id, map.id), page.id) === selected.value) {
+          return { title: page.title, ...pageContent(site, page) };
+        }
+        stack.unshift(...page.children);
+      }
+    }
+    return null;
+  });
   return <main class="cms-source-structure" aria-label="Source structure">
     <Pane>
       <PaneHeader as="h1" title={titles[path]} />
       <PaneBody padded>
+        <Rebuild value={group}>{item => item ? <section aria-label="Page content">
+          <h2>{item.title}</h2>
+          {"href" in item && item.href ? <a href={item.href}>{item.label}</a> : null}
+          <p>{item.note}</p>
+        </section> : null}</Rebuild>
         <p class="cms-source-structure__note">Read only. Change structure in the project source.</p>
         <Rebuild value={nodes}>{items => {
           if (items === null) return <p role="status">Loading structure…</p>;

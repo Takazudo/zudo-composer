@@ -123,6 +123,11 @@ async function verifyRuntimeUpgrade(hostRoot, tarballs, packageManager) {
       await page.goto(ORIGIN);
       const primary = page.getByRole("navigation", { name: "Workspace", exact: true });
       await primary.waitFor({ timeout: 15000 });
+      const direct = page.getByRole("region", { name: "Page content" }).getByRole("link");
+      await direct.waitFor({ timeout: 10000 });
+      const destination = new URL((await direct.getAttribute("href")) ?? "", ORIGIN);
+      assert.equal(destination.pathname, "/content");
+      for (const key of ["provider", "model", "entry"]) assert.ok(destination.searchParams.get(key), key);
       assert.deepEqual(await primary.getByRole("link").evaluateAll(links => links.map(link => link.getAttribute("aria-label"))),
         ["Sitemap", "Content", "Assets", "Compositions"]);
       await page.keyboard.press("Control+k");
