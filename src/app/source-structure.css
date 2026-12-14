@@ -143,3 +143,24 @@
   .cms-meta-actions button, .cms-page-toolbar button, .cms-meta-field :is(input, textarea),
   .cms-source-structure__content :is([role="tab"], summary) { min-block-size: 44px; }
 }
+.cms-source-structure[data-compositions="true"] {
+  grid-template-columns: clamp(234px, 19vw, 302px) minmax(240px, 1fr) minmax(0, 1.4fr);
+}
+.cms-composition-pages, .cms-composition-preview {
+  min-inline-size: 0;
+  border-inline-start: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+.cms-composition-use { display: flex; gap: var(--sp-b2); align-items: center; margin-block-end: var(--sp-b2); }
+.cms-composition-use button { min-inline-size: 0; white-space: normal; block-size: auto; min-block-size: 32px; }
+.cms-composition-use button[aria-pressed="true"] { border-color: var(--color-accent); }
+.cms-composition-use a { color: var(--color-accent); font-size: .8125rem; }
+@media (max-width: 859px) {
+  .cms-source-structure[data-compositions="true"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(12rem, 35%) minmax(15rem, auto) minmax(30rem, auto);
+  }
+}
+@media (pointer: coarse) {
+  .cms-composition-use :is(button, a) { display: inline-flex; align-items: center; min-block-size: 44px; }
+}

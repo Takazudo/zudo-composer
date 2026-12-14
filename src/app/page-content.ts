@@ -80,3 +80,24 @@ export function attachedGroups(project: SiteProject, page: SitemapNode): Attache
       }) };
     });
 }
+
+/** Resolve direct and mapped page ownership without matching unqualified record IDs. */
+export function compositionPages(project: SiteProject, providerId: string, recordId: string) {
+  const rows = [];
+  for (const provider of project.providers.sitemaps) for (const map of provider.records) {
+    const stack = [...map.document.root];
+    while (stack.length) {
+      const page = stack.shift()!;
+      stack.unshift(...page.children);
+      const source = page.source;
+      if (source.kind === "unassigned") continue;
+      const owner = source.kind === "composition" ? source.ref : project.providers.mappings
+        .find(item => item.id === source.ref.providerId)?.records.find(row => row.id === source.ref.recordId)?.document.composition;
+      if (!owner || owner.providerId !== providerId || owner.recordId !== recordId) continue;
+      const ref = { sitemapProviderId: provider.id, sitemapId: map.id, pageId: page.id };
+      rows.push({ ref, title: page.title, preview: pageContent(project, page).preview,
+        href: formatIntent({ route: "sitemapper", providerId: provider.id, sitemapId: map.id, pageId: page.id }) });
+    }
+  }
+  return rows;
+}

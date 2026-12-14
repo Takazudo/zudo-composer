@@ -9,7 +9,7 @@ import type { SiteProject } from "../site-project/model/types";
 import type { ProductionProviderIntegration } from "./provider-integration";
 import { createContentEntryRecord } from "../content";
 import { formatIntent, type RouteIntent } from "./route-intents";
-import { attachedGroups, pageContent } from "./page-content";
+import { attachedGroups, compositionPages, pageContent } from "./page-content";
 import { SavedHostContentPreview } from "../features/content/saved-host-preview";
 import { hostDocumentPreviewConfigured } from "../features/delivery/host-preview-policy";
 import "../features/content/styles.css";
@@ -167,6 +167,18 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
     }
     return null;
   });
+  const composition = computed(() => {
+    const site = project.value;
+    const roots = nodes.value;
+    if (path !== "/composer" || !site || !roots || roots === "error") return null;
+    const id = selected.value;
+    const root = id ? roots.find(row => collectNodeIds([row]).includes(id)) : roots[0];
+    if (!root) return null;
+    for (const provider of site.providers.compositions) for (const record of provider.records) {
+      if (key(provider.id, record.id) === root.id) return { title: root.title, pages: compositionPages(site, provider.id, record.id) };
+    }
+    return null;
+  });
   const navigation = () => <Pane class="cms-source-navigation">
       <PaneHeader as="h1" title={titles[path]} actions={<span class="cms-source-map-name">{mapName}</span>} />
       <PaneBody padded>
@@ -182,8 +194,28 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
         }}</Rebuild>
       </PaneBody>
     </Pane>;
-  return <main class="cms-source-structure" data-preview={computed(() => String(mobilePreview.value))} data-sitemap={String(path === "/sitemapper")} aria-label="Source structure">
+  return <main class="cms-source-structure" data-compositions={String(path === "/composer")} data-preview={computed(() => String(mobilePreview.value))} data-sitemap={String(path === "/sitemapper")} aria-label="Source structure">
     {navigation()}
+    {path === "/composer" && <Rebuild value={composition}>{item => {
+      if (!item) return null;
+      const chosen = signal(item.pages.find(row => row.preview) ?? item.pages[0]);
+      return <>
+        <Pane class="cms-composition-pages"><PaneHeader title="Pages using this composition" /><PaneBody padded>
+          <h2>{item.title}</h2>
+          {!item.pages.length && <p>No attached pages.</p>}
+          {item.pages.map(row => <div class="cms-composition-use">
+            <Button aria-pressed={computed(() => chosen.value === row)} on:click={() => { chosen.value = row; }}>{row.title}</Button>
+            <a href={row.href}>Sitemap</a>
+          </div>)}
+        </PaneBody></Pane>
+        <Pane class="cms-composition-preview"><PaneHeader title="Page preview" /><PaneBody padded>
+          <Rebuild value={chosen}>{row => row?.preview && hostDocumentPreviewConfigured
+            ? <SavedHostContentPreview page={row.ref} providerId={row.preview.providerId} entry={row.preview.entry}
+              saveStatus="saved" integration={graph} />
+            : <p class="cms-source-structure__note">No saved host preview is available for this selection.</p>}</Rebuild>
+        </PaneBody></Pane>
+      </>;
+    }}</Rebuild>}
     {path === "/sitemapper" && <Dialog open={drawer} title="Page navigation" onClose={() => { drawer.value = false; }}>
       {navigation()}
     </Dialog>}

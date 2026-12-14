@@ -8,7 +8,12 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
 
-  await page.goto(url.origin + "/sitemapper");
+  
+  await page.goto(url.origin + "/composer");
+  await expect(page.locator(".cms-composition-use")).toHaveCount(1, { timeout: 15000 });
+  await expect(page.frameLocator('iframe[title="Saved Content affected page"]').getByRole("heading")).toHaveText("Edited over HTTP", { timeout: 20000 });
+  await page.locator(".cms-composition-use a").click();
+  await page.waitForURL(target => target.pathname === "/sitemapper" && target.searchParams.has("page"));
   const sitemapFrame = page.frameLocator('iframe[title="Saved Content affected page"]');
   await expect(sitemapFrame.getByRole("heading")).toHaveText("Edited over HTTP", { timeout: 20000 });
   const divider = page.getByRole("separator", { name: "Resize page content" });
