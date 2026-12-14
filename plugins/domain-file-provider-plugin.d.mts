@@ -23,5 +23,6 @@ export default function domainFileProviderPlugin(options: {
   descriptors: readonly DomainProviderDescriptor[];
   workspaceRoot?: string;
   sourceOwned?: boolean;
+  sourceWorkspaceId?: string;
   maxBodyBytes?: number;
 }): Plugin;

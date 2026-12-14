@@ -56,3 +56,23 @@ export function createHostEditRecovery(storage: Storage, session: Storage, origi
     },
   };
 }
+
+/** Source mode cannot replay legacy page mutations. Inspect without allocating
+ * an actor, modifying the journal or disclosing its contents to the server. */
+export function sourceRecoveryBlocked(getStorage: () => Storage, origin: string, workspaceId?: string): boolean {
+  try {
+    const storage = getStorage();
+    for (let index = 0; index < storage.length; index++) {
+      const name = storage.key(index);
+      if (!name?.startsWith(prefix) || name.endsWith(":receipt")) continue;
+      const value = envelope.parse(JSON.parse(storage.getItem(name) ?? "null"));
+      if (value.origin !== origin || name !== `${prefix}${value.actorId}:${value.request.operationId}` ||
+          value.identity.workspaceId !== value.request.workspaceId ||
+          value.identity.pathname !== value.request.pathname || value.identity.revision !== value.request.revision ||
+          !workspaceId || value.identity.workspaceId === workspaceId) return true;
+    }
+    return false;
+  } catch {
+    return true;
+  }
+}

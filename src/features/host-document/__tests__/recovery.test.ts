@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createHostEditRecovery } from "../recovery";
+import { createHostEditRecovery, sourceRecoveryBlocked } from "../recovery";
 const storage = (): Storage => {
   const data = new Map<string, string>();
   return { get length() { return data.size; }, key: index => [...data.keys()][index] ?? null, getItem: key => data.get(key) ?? null, setItem: (key, value) => { data.set(key, value); }, removeItem: key => { data.delete(key); }, clear: () => data.clear() };
@@ -45,4 +45,21 @@ describe("durable host edit recovery", () => {
     expect(() => recovery.list(identity)).toThrow("malformed"); expect(local.getItem(key)).toBe("malformed");
     expect(() => recovery.complete(pending)).toThrow("changed");
   });
+});
+
+it("fences source startup without replaying, mutating or creating a recovery identity", () => {
+  const local = storage(), ids = [id("1"), id("2")], origin = "http://localhost:4000";
+  const blocked = (workspace = identity.workspaceId) => sourceRecoveryBlocked(() => local, origin, workspace);
+  expect(blocked()).toBe(false);
+  expect(local.length).toBe(0);
+  const owner = createHostEditRecovery(local, storage(), origin, () => ids.shift()!);
+  const saved = owner.save(identity, request());
+  expect(blocked()).toBe(true);
+  expect(blocked("other")).toBe(false);
+  expect(owner.list(identity)).toEqual([saved]);
+  owner.complete(saved, { status: "applied" });
+  expect(blocked()).toBe(false);
+  local.setItem("zudo-host-document-recovery-v1:damaged", "{");
+  expect(blocked()).toBe(true);
+  expect(sourceRecoveryBlocked(() => { throw new Error("denied"); }, origin)).toBe(true);
 });
