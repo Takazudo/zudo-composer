@@ -1,5 +1,6 @@
 import { domainProviderConfig } from "virtual:composer-domain-providers";
 import { isStructurePath, SourceStructure } from "./app/source-structure";
+import { sourceRecoveryBlocked } from "./features/host-document/recovery";
 import { HostDocumentPage } from "./features/host-document/page";
 import { hostDocumentAvailable } from "./features/native-editing/session";
 import { NativePageRoute } from "./features/native-editing/page-route";
@@ -98,6 +99,10 @@ function createWorkspaceResources(providers: ProductionProviderIntegration, oper
 }
 
 export function App({ themeController, integration, hostedDemo = false, onIntegration }: AppProps = {}): Child {
+  if (domainProviderConfig?.sourceOwned && sourceRecoveryBlocked(() => window.localStorage, window.location.origin, domainProviderConfig.sourceWorkspaceId)) {
+    return <main class="route-placeholder"><h1>Page recovery required</h1>
+      <p role="alert">Editing is paused. Preserve this browser profile and reconcile the earlier save in its original editor before reopening this workspace.</p></main>;
+  }
   const scope = getScope();
   const operationGate = createApplicationOperationGate();
   const ownedThemeController = themeController ? null : createThemeController(bootstrapTheme());

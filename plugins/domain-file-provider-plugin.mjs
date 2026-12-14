@@ -46,7 +46,7 @@ const RESOLVED_DOMAIN_PROVIDERS_MODULE_ID = `\0${DOMAIN_PROVIDERS_MODULE_ID}`;
  */
 
 /**
- * @param {{sourceOwned?: boolean, templatePolicy?: unknown, createLimits?: Readonly<Record<string, number>>, createSourceEntry?: (workspaceId: string, input: any) => Promise<unknown>, restoreSourceRevision?: (workspaceId: string, input: any) => Promise<unknown>, saveSourceFields?: (workspaceId: string, input: any) => Promise<unknown>, descriptors: readonly DomainProviderDescriptor[], workspaceRoot?: string, maxBodyBytes?: number}} options
+ * @param {{sourceOwned?: boolean, sourceWorkspaceId?: string, templatePolicy?: unknown, createLimits?: Readonly<Record<string, number>>, createSourceEntry?: (workspaceId: string, input: any) => Promise<unknown>, restoreSourceRevision?: (workspaceId: string, input: any) => Promise<unknown>, saveSourceFields?: (workspaceId: string, input: any) => Promise<unknown>, descriptors: readonly DomainProviderDescriptor[], workspaceRoot?: string, maxBodyBytes?: number}} options
  */
 export default function domainFileProviderPlugin(options) {
   // Expose only declared public field coordinates, never the host policy object.
@@ -93,7 +93,7 @@ export default function domainFileProviderPlugin(options) {
         ...(descriptor.workspaceScoped === false ? {} : { workspaceHeader: FILE_PROVIDER_WORKSPACE_HEADER }),
         maxBodyBytes,
       }]));
-      return `export const domainProviderConfig = ${JSON.stringify({ domains, ...(options.sourceOwned ? { sourceOwned: true, pageMetadata, createLimits: options.createLimits } : {}) })};\n`;
+      return `export const domainProviderConfig = ${JSON.stringify({ domains, ...(options.sourceOwned ? { sourceOwned: true, sourceWorkspaceId: options.sourceWorkspaceId, pageMetadata, createLimits: options.createLimits } : {}) })};\n`;
     },
     async configureServer(server) {
       const activeCapability = capability;

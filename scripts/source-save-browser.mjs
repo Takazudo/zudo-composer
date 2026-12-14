@@ -6,6 +6,19 @@ const url = new URL(process.argv[2]);
 assert.equal(url.hostname, "127.0.0.1");
 const browser = await chromium.launch();
 try {
+  const retained = await browser.newPage();
+  await retained.addInitScript(() => {
+    const storage = globalThis.localStorage;
+    if (!storage.length) storage.setItem("zudo-host-document-recovery-v1:damaged", "synthetic-private-value");
+  });
+  for (const path of ["/", "/composer?native=1", "/content", "/assets"]) {
+    await retained.goto(url.origin + path);
+    await expect(retained.getByRole("heading", { name: "Page recovery required" })).toBeVisible({ timeout: 15000 });
+    await expect(retained.locator("button,input,textarea")).toHaveCount(0);
+    await expect(retained.locator("body")).not.toContainText("synthetic-private-value");
+    assert.equal(await retained.evaluate(() => globalThis.localStorage.getItem("zudo-host-document-recovery-v1:damaged")), "synthetic-private-value");
+  }
+  await retained.context().close();
   const page = await browser.newPage();
 
   await page.goto(url.origin + "/composer");
