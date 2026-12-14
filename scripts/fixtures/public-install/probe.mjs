@@ -117,6 +117,13 @@ assert.ok(preview.html.includes("zudo-host-document-v1"));
 assert.ok(preview.html.includes("<title>Original | Studio</title>"));
 assert.ok(preview.html.includes('<meta property="og:title" content="Original | Studio">'));
 assert.deepEqual(preview.targets, authoring.hostDocumentTargets(route));
+// Record the complete visitor output before any private edits or asset replacement.
+const approvedSite = await siteBuild.renderReviewedHostSite({
+  ...captureOptions, host: hostRenderer, approvedDigest: nativeSnapshot.digest, snapshot: nativeSnapshot,
+});
+const head = html => html.match(/<head>.*?<\/head>/s)?.[0];
+assert.match(head(preview.html), /property="og:image"/);
+assert.equal(head(approvedSite.documents[0].html), head(preview.html));
 const tampered = globalThis.structuredClone(nativeSnapshot); tampered.project.name = "Not reviewed";
 await assert.rejects(siteBuild.compileAuthoringWorkspaceSnapshot({ ...captureOptions, snapshot: tampered }), /digest mismatch/);
 
@@ -367,6 +374,8 @@ await assert.rejects(siteBuild.renderReviewedHostSite({ ...renderInputs, rendere
 await assert.rejects(siteBuild.renderReviewedHostSite({ ...renderInputs, host: { renderDocument: () => preview.html } }), /markers/);
 const offline = await siteBuild.renderReviewedHostSite(renderInputs);
 assert.equal(offline.revision, approvedDigest);
+assert.deepEqual(offline.documents, approvedSite.documents);
+assert.deepEqual(offline.assetFiles, approvedSite.assetFiles);
 assert.deepEqual(offline.documents.map(item => item.pathname), ["/"]);
 const html = offline.documents[0].html;
 assert.ok(html.includes("<title>Original | Studio</title>") && html.includes("<h1>Original</h1>"));

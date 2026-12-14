@@ -48,7 +48,7 @@ export async function trashSourceAsset(host: SourceTrashHost, assetId: string, e
       });
     };
     const lock = (index: number): ReturnType<typeof commit> => index === barriers.length
-      ? commit() : withMutationBarrier(barriers[index]!, () => lock(index + 1));
+      ? commit() : withMutationBarrier(barriers[index]!, () => lock(index + 1), { existingOnly: true });
     return lock(0);
   });
 }
