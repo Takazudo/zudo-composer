@@ -9,7 +9,7 @@ import type { SiteProject } from "../site-project/model/types";
 import type { ProductionProviderIntegration } from "./provider-integration";
 import { createContentEntryRecord } from "../content";
 import { formatIntent, type RouteIntent } from "./route-intents";
-import { attachedGroups, compositionPages, pageContent } from "./page-content";
+import { attachedGroups, compositionPages, detailPages, pageContent } from "./page-content";
 import { SavedHostContentPreview } from "../features/content/saved-host-preview";
 import { hostDocumentPreviewConfigured } from "../features/delivery/host-preview-policy";
 import "../features/content/styles.css";
@@ -24,12 +24,21 @@ export function isStructurePath(path: string): path is Path {
 }
 const titles = { "/composer": "Compositions", "/sitemapper": "Sitemap", "/mapping": "Mapping rules" };
 const key = (...parts: string[]) => JSON.stringify(parts);
-function pages(prefix: string, items: SitemapNode[]): OutlineNode[] {
-  return items.map(page => ({
-    id: key(prefix, page.id), title: page.title, slug: page.slug, kind: page.children.length ? "group" : "leaf",
-    hint: page.source.kind === "unassigned" ? "Unassigned" : page.source.ref.recordId,
-    children: pages(prefix, page.children),
+function pageRows(project: SiteProject, prefix: string, page: SitemapNode, templateId?: string) {
+  const details = detailPages(project, page);
+  const rows = details.map(({ ref, node }) => ({
+    id: key(prefix, page.id, ref.providerId, ref.modelId, ref.recordId), node, ref,
   }));
+  const template = { id: key(prefix, page.id), node: page, ref: undefined };
+  return !rows.length || templateId === page.id ? [template, ...rows] : rows;
+}
+
+function pages(project: SiteProject, prefix: string, items: SitemapNode[], templateId?: string): OutlineNode[] {
+  return items.flatMap(item => pageRows(project, prefix, item, templateId).map(({ id, node: page }) => ({
+    id, title: page.title, slug: page.slug, kind: page.children.length ? "group" as const : "leaf" as const,
+    hint: page.source.kind === "unassigned" ? "Unassigned" : page.source.ref.recordId,
+    children: pages(project, prefix, page.children, templateId),
+  })));
 }
 function components(prefix: string, items: CompositionNode[]): OutlineNode[] {
   return items.map(node => {
@@ -52,7 +61,7 @@ export function structureNodes(project: SiteProject, path: Path, target: RouteIn
   if (path === "/sitemapper") for (const provider of project.providers.sitemaps) for (const { id, document } of provider.records) {
     if (!matches(provider.id, id)) continue;
     const prefix = key(provider.id, id);
-    const children = pages(prefix, document.root);
+    const children = pages(project, prefix, document.root, target?.route === "sitemapper" ? target.pageId : undefined);
     if (target?.route === "sitemapper" && target.pageId && !collectNodeIds(children).includes(key(prefix, target.pageId))) continue;
     nodes.push({ id: prefix, kind: "group", title: document.name, children });
   }
@@ -151,21 +160,26 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
       if (target && (target.route !== "sitemapper" || target.providerId !== provider.id || target.sitemapId !== map.id)) continue;
       const stack = [...map.document.root];
       while (stack.length) {
-        const page = stack.shift()!;
-        if (!selected.value || key(key(provider.id, map.id), page.id) === selected.value) {
+        const original = stack.shift()!;
+        const row = pageRows(site, key(provider.id, map.id), original, target?.route === "sitemapper" ? target.pageId : undefined).find(item => item.id === selected.value);
+        if (row) {
+          const page = row.node;
           const ref = { sitemapProviderId: provider.id, sitemapId: map.id, pageId: page.id };
           const groups = attachedGroups(site, page);
           const owners = domainProviderConfig?.pageMetadata?.filter(row => row.sitemapProviderId === provider.id &&
             row.sitemapId === map.id && row.pageId === page.id);
           const content = pageContent(site, page, owners?.length === 1 ? owners[0] : undefined, groups);
-          const metadata = pageMetadata(site, ref, content.preview, domainProviderConfig?.pageMetadata);
+          const owner = row.ref;
+          const declarations = owner ? owners?.filter(rule => rule.providerId === owner.providerId &&
+            rule.modelId === owner.modelId && rule.recordId === owner.recordId) : owners;
+          const metadata = pageMetadata(site, ref, content.preview, declarations);
           const draft = metadata && content.preview ? metadataDraft(graph, content.preview.providerId, content.preview.entry, metadata, setDirty, reload) : undefined;
-          return { page: ref, node: page, title: page.title, groups, ...content,
+          return { page: ref, node: original, title: page.title, groups, ...content,
             metadata, draft, isDraft: signal(false),
             showMetadata: signal(false), inspectPage: signal(false), head: signal<ReturnType<typeof readMetadataHead> | null>(null),
             tags: signal("Waiting for the saved host preview.") };
         }
-        stack.unshift(...page.children);
+        stack.unshift(...original.children);
       }
     }
     return null;

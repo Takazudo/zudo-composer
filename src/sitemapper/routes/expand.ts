@@ -37,7 +37,7 @@ export function authoredPath(fragments: readonly string[]): string {
   return parts.length === 0 ? "/" : `/${parts.join("/")}`;
 }
 
-function entrySegment(value: unknown): { ok: true; segment: string } | { ok: false; missing: boolean } {
+export function entrySegment(value: unknown): { ok: true; segment: string } | { ok: false; missing: boolean } {
   if (typeof value !== "string") return { ok: false, missing: value === undefined || value === null };
   const normalized = value.trim().normalize("NFC");
   if (!normalized) return { ok: false, missing: true };
