@@ -49,6 +49,7 @@ async function openMappingLibrary(page: Page, documentReady: DocumentReady): Pro
   });
   await expect(page.getByRole("heading", { name: "Mappings", exact: true })).toBeVisible();
   await expect(page.locator(".cms-table-scroll-shell")).toHaveCount(1);
+  await expect(page.locator('.cms-table tbody a[href*="journal-entry-mapping"]')).toBeVisible();
 }
 
 test("the coarse lane is genuinely coarse, or nothing below proves anything", async ({ page, documentReady }) => {
@@ -145,13 +146,19 @@ test("the mapping table signals each horizontal scroll edge without blocking its
     const y = headerRect.top + headerRect.height / 2;
     const hitHeader = document.elementFromPoint(x, y)?.closest("th");
     const index = hitHeader ? headers.indexOf(hitHeader as HTMLElement) : -1;
-    return { index, x, y };
+    // Read the same painted cell in this frame. A later locator resolution
+    // can see a replacement row after the initial library refresh.
+    const box = hitHeader?.getBoundingClientRect();
+    return { index, x, y, box: box ? { x: box.x, y: box.y, width: box.width, height: box.height } : null };
   });
   expect(hit, "no sticky header cell was hit beneath the end fade").not.toBeNull();
   expect(hit!.index, "the end fade intercepted sticky-header hit testing").toBeGreaterThanOrEqual(0);
   const hitHeader = page.locator(".cms-table th").nth(hit!.index);
-  const hitHeaderBox = await hitHeader.boundingBox();
+  const hitHeaderBox = hit!.box;
   expect(hitHeaderBox).not.toBeNull();
+  expect(hitHeaderBox!.width).toBeGreaterThan(0);
+  expect(hitHeaderBox!.height).toBeGreaterThan(0);
+  await expect(hitHeader).toBeVisible();
   await hitHeader.click({
     position: { x: hit!.x - hitHeaderBox!.x, y: hit!.y - hitHeaderBox!.y },
   });
