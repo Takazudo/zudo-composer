@@ -59,6 +59,7 @@ it("projects separate attached lists, pin order, empty and missing sources witho
   expect(pageContent(project, page).preview).toMatchObject({ providerId: content.id, entry: { id: entryId, modelId } });
   const preferred = { providerId: content.id, modelId, recordId: entries[0]!.id };
   expect(pageContent(project, page, preferred).preview?.entry.id).toBe(entryId);
+  expect(pageContent(project, page, { ...preferred, templateId: "landing", title: "heading" }).preview?.entry.id).toBe(preferred.recordId);
   query.limit = entries.length;
   expect(pageContent(project, page, preferred).preview?.entry.id).toBe(preferred.recordId);
   expect(pageContent(project, page, { ...preferred, providerId: "foreign" }).preview?.entry.id).toBe(entryId);

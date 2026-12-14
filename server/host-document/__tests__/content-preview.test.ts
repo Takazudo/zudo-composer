@@ -30,3 +30,27 @@ it("retains distinct qualified affected routes instead of choosing the first",as
  const f=await fixture(true),context=describeHostContent(f.snapshot,f.compiled,f.manifest,{workspaceId:"proof",entry});expect(context.uses.map(use=>[use.pageId,use.pathname])).toEqual([["home","/"],["lessons","/lessons"]]);
  const use=context.uses[1]!;expect(selectHostContentUse(context,{workspaceId:"proof",entry,revision:context.revision,...use}).pageId).toBe("lessons");
 });
+
+it("admits only the declared static metadata owner and its fields without inventing body markers", async () => {
+  const f = await fixture(true);
+  const snapshot = structuredClone(f.snapshot);
+  const record = structuredClone(snapshot.project.providers.content[0]!.entries[0]!);
+  record.id = "settings";
+  record.lifecycle = "published";
+  snapshot.project.providers.content[0]!.entries.push(record);
+  const input = { workspaceId: "proof", entry: { ...entry, recordId: record.id } };
+  const rule = { ...input.entry, sitemapProviderId: "sitemap-filesystem", sitemapId: "main", pageId: "home",
+    templateId: "landing", title: "course-price" };
+  const describe = (pageMetadata: unknown[], workspaceId = "proof") => describeHostContent(snapshot, f.compiled, f.manifest, input, { workspaceId, templatePolicy: { pageMetadata } });
+  expect(describe([rule], "another").uses).toEqual([]);
+  const context = describe([rule]);
+  expect(context.uses).toMatchObject([{ pathname: "/", targets: [], metadataFields: ["course-price"] }]);
+  const selected = { ...input, ...context.uses[0]!, revision: context.revision };
+  const draft = { generation: record.generation, values: { "course-price": "120" }, clear: [] };
+  expect(selectHostContentUse(context, { ...selected, draft })).toEqual(context.uses[0]);
+  expect(() => selectHostContentUse(context, { ...selected, draft: { ...draft, clear: ["course-private"] } })).toThrow();
+  for (const rules of [[], [rule, rule], [{ ...rule, providerId: "other" }], [{ ...rule, title: "missing" }],
+    [{ ...rule, description: rule.title }], [{ ...rule, sitemapId: "elsewhere" }]]) expect(describe(rules).uses).toEqual([]);
+  record.lifecycle = "draft";
+  expect(describe([rule]).uses).toEqual([]);
+});
