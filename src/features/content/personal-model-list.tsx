@@ -66,7 +66,7 @@ export function PersonalModelList({ state, project, open }: {
         <button type="button" aria-pressed={computed(() => state.value.model?.id === id)} on:click={() => open(id)}>
           <Icon size="sm" />{label}
         </button>
-        <Rebuild value={visible}>{ids =>
+        <Rebuild value={visible}>{ids => !ids.includes(id) ? null :
           <Select aria-label={computed(() => "Position of " + label.value)} modelValue={signal(String(ids.indexOf(id)))}
             on:change={event => move(id, Number(event.currentTarget.value))}>
             {ids.map((_, i) => <option value={String(i)}>{i + 1}</option>)}

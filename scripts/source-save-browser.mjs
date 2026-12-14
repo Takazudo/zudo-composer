@@ -8,7 +8,6 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
 
-  
   await page.goto(url.origin + "/composer");
   await expect(page.locator(".cms-composition-use")).toHaveCount(1, { timeout: 15000 });
   await expect(page.frameLocator('iframe[title="Saved Content affected page"]').getByRole("heading")).toHaveText("Edited over HTTP", { timeout: 20000 });

@@ -179,6 +179,11 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
     }
     return null;
   });
+  const chosenPage = signal("");
+  const chosen = computed(() => {
+    const rows = composition.value?.pages ?? [];
+    return rows.find(row => row.href === chosenPage.value) ?? rows.find(row => row.preview) ?? rows[0];
+  });
   const navigation = () => <Pane class="cms-source-navigation">
       <PaneHeader as="h1" title={titles[path]} actions={<span class="cms-source-map-name">{mapName}</span>} />
       <PaneBody padded>
@@ -198,24 +203,23 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
     {navigation()}
     {path === "/composer" && <Rebuild value={composition}>{item => {
       if (!item) return null;
-      const chosen = signal(item.pages.find(row => row.preview) ?? item.pages[0]);
       return <>
         <Pane class="cms-composition-pages"><PaneHeader title="Pages using this composition" /><PaneBody padded>
           <h2>{item.title}</h2>
           {!item.pages.length && <p>No attached pages.</p>}
           {item.pages.map(row => <div class="cms-composition-use">
-            <Button aria-pressed={computed(() => chosen.value === row)} on:click={() => { chosen.value = row; }}>{row.title}</Button>
+            <Button aria-pressed={computed(() => chosen.value === row)} on:click={() => { chosenPage.value = row.href; }}>{row.title}</Button>
             <a href={row.href}>Sitemap</a>
           </div>)}
         </PaneBody></Pane>
-        <Pane class="cms-composition-preview"><PaneHeader title="Page preview" /><PaneBody padded>
+      </>;
+    }}</Rebuild>}
+    {path === "/composer" && <Pane class="cms-composition-preview"><PaneHeader title="Page preview" /><PaneBody padded>
           <Rebuild value={chosen}>{row => row?.preview && hostDocumentPreviewConfigured
             ? <SavedHostContentPreview page={row.ref} providerId={row.preview.providerId} entry={row.preview.entry}
               saveStatus="saved" integration={graph} />
             : <p class="cms-source-structure__note">No saved host preview is available for this selection.</p>}</Rebuild>
-        </PaneBody></Pane>
-      </>;
-    }}</Rebuild>}
+        </PaneBody></Pane>}
     {path === "/sitemapper" && <Dialog open={drawer} title="Page navigation" onClose={() => { drawer.value = false; }}>
       {navigation()}
     </Dialog>}
