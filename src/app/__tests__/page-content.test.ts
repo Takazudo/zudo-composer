@@ -56,10 +56,27 @@ it("projects separate attached lists, pin order, empty and missing sources witho
   expect(groups.map(row => row.placement)).toEqual(["home-copy-stack / content", "other / items"]);
   expect(groups[0]!.entries).toHaveLength(1);
   expect(groups[0]!.entries[0]!.pinned).toBe(true);
+  expect(pageContent(project, page).preview).toMatchObject({ providerId: content.id, entry: { id: entryId, modelId } });
+  const preferred = { providerId: content.id, modelId, recordId: entries[0]!.id };
+  expect(pageContent(project, page, preferred).preview?.entry.id).toBe(entryId);
+  query.limit = entries.length;
+  expect(pageContent(project, page, preferred).preview?.entry.id).toBe(preferred.recordId);
+  expect(pageContent(project, page, { ...preferred, providerId: "foreign" }).preview?.entry.id).toBe(entryId);
+  query.limit = 1;
   expect(parseIntent(groups[0]!.entries[0]!.href)).toMatchObject({ intent: { providerId: content.id, modelId, entryId } });
   expect(JSON.stringify(project)).toBe(original);
+  const model = content.models.find(row => row.id === modelId)!.document;
+  const pinned = entries.at(-1)!;
+  const labels = ["internal", "display", "season", "region"];
+  model.fields = [...model.fields, ...labels.map(id => ({ id, key: id, label: id, kind: "text" as const, required: true }))];
+  pinned.values = { ...pinned.values, internal: "Omit", display: "Market", season: "Spring", region: "East" };
+  mapping.bindings = labels.slice(1).map(id => ({
+    id, sourceFieldId: id, projection: { kind: "value" }, target: { nodeId: "card", prop: id }, transform: { kind: "identity" },
+  }));
+  expect(attachedGroups(project, page)[0]!.entries[0]!.label).toBe(`Market · Spring · East · ${entryId}`);
   query.pins = [];
   content.entries = [];
+  expect(pageContent(project, page).preview).toBeUndefined();
   expect(attachedGroups(project, page)[0]).toMatchObject({ entries: [], note: expect.stringContaining("No matching entries") });
   project.providers.mappings[0]!.records = [];
   expect(attachedGroups(project, page)[0]!.href).toBeUndefined();

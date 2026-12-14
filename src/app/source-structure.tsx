@@ -154,10 +154,13 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
         const page = stack.shift()!;
         if (!selected.value || key(key(provider.id, map.id), page.id) === selected.value) {
           const ref = { sitemapProviderId: provider.id, sitemapId: map.id, pageId: page.id };
-          const content = pageContent(site, page);
+          const groups = attachedGroups(site, page);
+          const owners = domainProviderConfig?.pageMetadata?.filter(row => row.sitemapProviderId === provider.id &&
+            row.sitemapId === map.id && row.pageId === page.id);
+          const content = pageContent(site, page, owners?.length === 1 ? owners[0] : undefined, groups);
           const metadata = pageMetadata(site, ref, content.preview, domainProviderConfig?.pageMetadata);
           const draft = metadata && content.preview ? metadataDraft(graph, content.preview.providerId, content.preview.entry, metadata, setDirty, reload) : undefined;
-          return { page: ref, node: page, title: page.title, groups: attachedGroups(site, page), ...content,
+          return { page: ref, node: page, title: page.title, groups, ...content,
             metadata, draft, isDraft: signal(false),
             showMetadata: signal(false), inspectPage: signal(false), head: signal<ReturnType<typeof readMetadataHead> | null>(null),
             tags: signal("Waiting for the saved host preview.") };
