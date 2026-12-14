@@ -67,9 +67,12 @@ await assert.rejects(siteBuild.compileStaticSite({ projectPath: identityPath, pa
 
 const site = authoring.defineSite({ id: "installed-proof", name: "Installed proof", componentPack: pack });
 const home = site.page({ id: "home", name: "Home", root: [authoring.node("proof.banner", { headline: "Packed site", src: authoring.assetAuthoringUrl(record.id) }, {}, "banner")] });
-const copyModel = site.model({ id: "copy", name: "Copy", kind: "single", fields: [{ key: "label", kind: "text" }] });
+const copyModel = site.model({ id: "copy", name: "Copy", kind: "single", fields: [{ key: "label", kind: "text" }, { key: "guide", kind: "asset-use", use: "download" }] });
 site.model({ id: "zz-notes", name: "Studio notes", kind: "collection", fields: [{ key: "title", kind: "text" }] });
-site.entry(copyModel, { id: "welcome", values: { label: "Original" } });
+site.entry(copyModel, { id: "welcome", values: { label: "Original", guide: {
+  kind: "download", asset: { providerId: authoring.ASSET_PROVIDER_ID, assetId: record.id },
+  label: "Studio guide", showSize: true, showType: true,
+} } });
 const copyMapping = site.mapping({ name: "Welcome copy", model: copyModel, composition: home,
   bindings: [{ field: "label", nodeId: "banner", prop: "headline" }] });
 site.sitemap({ id: "main", name: "Main", root: { id: "home", title: "Home", mapping: copyMapping, route: "single" } });
@@ -223,7 +226,7 @@ try {
       const { execFile } = await import("node:child_process");
       const { promisify } = await import("node:util");
       const query = new globalThis.URLSearchParams({ provider: edit.entry.providerId, model: edit.entry.modelId, entry: edit.entry.recordId });
-      await promisify(execFile)(process.execPath, [process.argv[2], origin + "/content?" + query, reviewId]);
+      await promisify(execFile)(process.execPath, [process.argv[2], origin + "/content?" + query, reviewId, copyModel.fieldId("guide")]);
       assert.equal(proposal.state, "closed");
     }
     if (!process.argv[2]) assert.equal((await create(draft)).status, 200);

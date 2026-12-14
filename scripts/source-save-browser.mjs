@@ -103,6 +103,17 @@ try {
   await expect(add).toHaveCount(0);
 
   await page.goto(url.origin + "/assets");
+  await page.getByRole("button", { name: "Inspect proof.txt" }).click({ timeout: 15000 });
+  const use = page.locator(".sg-assets-usage").filter({ hasText: "Studio guide" });
+  await expect(use).toContainText("Follows latest version");
+  await page.getByRole("button", { name: "Trash…", exact: true }).last().click({ timeout: 5000 });
+  await expect(page.getByRole("dialog")).toContainText("Trash is blocked");
+  await page.keyboard.press("Escape");
+  await use.getByRole("link").click({ timeout: 5000 });
+  await page.waitForURL(target => target.pathname === "/content" && target.searchParams.get("field") === process.argv[4], { timeout: 8000 });
+  for (const key of ["provider", "model", "entry"]) assert.equal(new URL(page.url()).searchParams.get(key), new URL(process.argv[2]).searchParams.get(key));
+  await expect(title).toHaveValue("Edited in Content");
+  await page.goto(url.origin + "/assets");
   const file = text => ({ name: "journey.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
   const uploadPicker = page.waitForEvent("filechooser", { timeout: 15000 });
   await page.getByRole("button", { name: "Upload", exact: true }).click({ timeout: 12000 });
