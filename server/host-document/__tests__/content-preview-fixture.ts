@@ -21,7 +21,7 @@ export async function contentPreviewFixture(multiple = false) {
   const project = site.toSiteProject(), result = await compileSiteProject(project, { componentCatalog: createComponentCatalog(pack.manifest), policy: "release" });
   if (result.status !== "ready") throw new Error(JSON.stringify(result.diagnostics));
   const compiled: Awaited<ReturnType<typeof compileAuthoringWorkspaceSnapshot>> = { project, build: result.build, projectSourceRevision: "a".repeat(64), assetFiles: [] };
-  const snapshot = { digest: "a".repeat(64), workspaceId: "proof", project, renderer: {id: "host", version: "1", digest: "b".repeat(64)} } as AuthoringWorkspaceSnapshot;
+  const snapshot = { assets: { lock: { schemaVersion: 1, providerId: "asset-files", mutationToken: "0", pins: [] } }, digest: "a".repeat(64), workspaceId: "proof", project, renderer: {id: "host", version: "1", digest: "b".repeat(64)} } as AuthoringWorkspaceSnapshot;
   const targets = hostDocumentTargets(compiled.build.routes[0]!);
   const select = (id: string, prop?: string) => { const target = targets.find(target => target.nodeId === id)!; return { revision: snapshot.digest, pathname: "/", target: { renderedNodeId: target.renderedNodeId, providerId: target.providerId, recordId: target.recordId, nodeId: target.nodeId }, ...(prop ? { prop } : {}) }; };
   const contentFields = [{ providerId: "content-filesystem", modelId: "course", fieldIds: ["course-price", "course-private"] }];
