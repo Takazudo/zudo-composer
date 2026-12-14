@@ -401,3 +401,21 @@ clearing the library retain complete inventory/diagnostic reads. A stale earlier
 library pass cannot restore obsolete readiness after a newer save. Deferred rows
 remain Checking, never implicitly Ready. This affects authoring responsiveness,
 not storage validation, attachment guards or cross-domain transaction semantics.
+
+### Local proposal review
+
+Configure `nativeProposalReview` on the source dev server with the private proposal directory and
+the original grant binding. Check grant expiry and revocation in `current()`. Resolve an independent
+editor session for the exact draft in `editor(request, draftId)`. Possession of the URL or an agent
+grant never authenticates the editor.
+
+Grant `permits(actor, entry, fieldIds)` only for fields the editor can inspect and review, including
+historical and proposed values. Return only authorized route paths from `reviewPaths(actor, draftId)`.
+The default hides all paths. Usage counts cover visible mapped occurrences only and are partial.
+For staged media, authorize the exact version in `permitsImage(actor, draftId, asset)`. Without this
+permission the entire media proposal is unavailable. The browser receives version metadata only.
+
+A stale proposal can be rejected. Prepare a fresh proposal against the new revision to apply changes.
+Only an explicit editor decision can apply a single existing native entry. Creation, multiple owners
+and staged media promotion remain unsupported. Removing the review configuration disables this
+endpoint without modifying saved entries or proposal receipts.

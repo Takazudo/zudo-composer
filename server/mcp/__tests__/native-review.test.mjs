@@ -42,7 +42,14 @@ it("applies only the reviewed generation through the native history owner", asyn
       () => ({ overlay: { title: "Edit", changes: {} } }));
     store.stage("composer_draft_patch", { operationKey: "patch", draftId, expectedGeneration: 0 }, snapshot.digest,
       () => ({ overlay: { title: "Edit", changes: { title: { diff, expectedEntryGeneration: row.generation } } } }));
-    expect((await review.inspect(draftId)).changes).toEqual([diff]);
+    expect(await review.inspect(draftId)).toMatchObject({ changes: [diff], context: {
+      fields: [{ available: true, current: "Original", changed: false, usages: [] }], diagnostics: [],
+    } });
+    let checks = 0;
+    const limited = await nativeReview(store, { source: { ...source, permits: () => checks === 1 },
+      editor: () => { checks++; return "owner"; } });
+    await expect(limited.inspect(draftId)).rejects.toThrow("access_denied");
+    await expect(limited.decide(draftId, 1, "reject")).rejects.toThrow("access_denied");
     await expect(review.decide(draftId, 0, "accept")).rejects.toThrow("conflict");
     expect((await captureAuthoringWorkspace(options)).digest).toBe(snapshot.digest);
     expect(await review.decide(draftId, 1, "accept")).toMatchObject({ state: "accepted" });

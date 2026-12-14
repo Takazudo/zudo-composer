@@ -272,7 +272,7 @@ try {
   assert.equal(after.project.providers.content[0].entries.find(row => row.id === edit.entry.recordId).values[field], "Updated");
   if (process.argv[2]) {
     // A new disposable grant and real stdio subprocess. The editor principal is independent.
-    const { randomUUID } = await import("node:crypto");
+    const { randomUUID, createHash } = await import("node:crypto");
     const { promisify } = await import("node:util");
     const { execFile } = await import("node:child_process");
     const session = randomUUID();
@@ -283,20 +283,25 @@ try {
     const scoped = await authoring.projectSavedRead({ ...active, snapshot: after }, { ...binding, site: "Studio",
       pages: [{ path: "/", label: "Home" }], assets: [], models: [{ providerId: entry.providerId,
         modelId: entry.modelId, recordIds: [entry.recordId], fieldIds: [field], labelFieldId: field }] });
+    const png = await readFile(join(paths.publicAssets, "..", "media", "studio.png"));
+    const sha256 = createHash("sha256").update(png).digest("hex");
     const row = scoped.entries[0];
     assert.equal(row.fields.length, 1);
     assert.equal(row.fields[0].fieldId, field);
     row.fields[0].editable = true;
     await writeFile(join(workspaceRoot, "composer.mcp.mjs"),
       "export const authorize = () => ({..." + JSON.stringify(binding) + ", profile: 'draft', active: true, expiresAt: null, previewOrigin: process.env.TEST_REVIEW_ORIGIN});\n" +
-      "export const read = () => (" + JSON.stringify(scoped) + ");\nexport const drafts = { current: authorize, directory: " + JSON.stringify(directory) + " };\n");
+      "export const read = () => (" + JSON.stringify(scoped) + ");\nexport const drafts = { current: authorize, " +
+      "decode: async bytes => bytes.toString('base64') === '" + png.toString("base64") + "' ? {format:'png',width:120,height:63,pages:1} : null, directory: " + JSON.stringify(directory) + " };\n");
     const reviewServer = await startComposerDevServer({ workspaceRoot, host: "127.0.0.1", port: 0,
       sourceContent: { policy, approvedFingerprint: checked.fingerprint, recovery: async () => "clear" },
       nativeProposalReview: { binding, directory, current: () => true,
         editor: async (req, id) => req.headers.cookie === "synthetic=" + session && id === allowed ? "synthetic-human" : null,
-        permits: (actor, ref, fields) => actor === "synthetic-human" && ref.providerId === entry.providerId &&
+        reviewPaths: () => mode === "hidden" ? [] : ["/"],
+        permitsImage: (actor, id, asset) => mode === "image" && id === allowed && asset.versionId === sha256,
+        permits: (actor, ref, fields) => mode !== "denied" && actor === "synthetic-human" && ref.providerId === entry.providerId &&
           ref.modelId === entry.modelId && ref.recordId === entry.recordId && fields.every(key => key === field) } });
-    let allowed;
+    let allowed, mode;
     try {
       const origin = "http://127.0.0.1:" + reviewServer.server.httpServer.address().port;
       function call(name, args) {
@@ -313,15 +318,32 @@ try {
         assert.equal(result.ok, true, result.error?.code);
         return result.data;
       }
-      const draft = call("composer_draft_open", { baseRevision: after.digest, title: "Disposable " + session, operationKey: "browser-open" });
-      allowed = draft.draftId;
-      const patched = call("composer_draft_patch", { draftId: allowed, expectedGeneration: 0, operationKey: "browser-patch",
-        changes: [{ kind: "entry.update", entry, expectedEntryGeneration: row.record.generation,
-          fields: [{ fieldId: field, op: "set", value: "Synthetic copy edit" }] }] });
-      assert.equal(patched.draft.generation, 1);
-      assert.equal(patched.draft.reviewUrl, origin + "/review/" + allowed);
-      await promisify(execFile)(process.execPath, [process.argv[3], origin, patched.draft.reviewUrl, session]);
-      assert.equal(call("composer_draft_get", { draftId: allowed }).draft.state, "accepted");
+      function propose(key, value) {
+        const { draftId } = call("composer_draft_open", { baseRevision: after.digest, title: "Disposable " + session, operationKey: "review-" + key + "-open" });
+        const patched = call("composer_draft_patch", { draftId, expectedGeneration: 0, operationKey: "review-" + key + "-patch",
+          changes: [{ kind: "entry.update", entry, expectedEntryGeneration: row.record.generation,
+            fields: [{ fieldId: field, op: "set", value }] }] });
+        assert.equal(patched.draft.generation, 1);
+        assert.equal(patched.draft.reviewUrl, origin + "/review/" + draftId);
+        return draftId;
+      }
+      async function inspect(id, action, state) {
+        allowed = id;
+        mode = action;
+        await promisify(execFile)(process.execPath, [process.argv[3], origin, origin + "/review/" + id, session, action, sha256, String(png.length)]);
+        assert.equal(call("composer_draft_get", { draftId: id }).draft.state, state);
+      }
+      const mediaId = propose("media", "Separate image");
+      call("composer_draft_asset_upload", { draftId: mediaId, expectedGeneration: 1, operationKey: "upload-fixture",
+        fileName: "review.png", mime: "image/png", sha256, dataBase64: png.toString("base64") });
+      await inspect(mediaId, "no-image", "open");
+      await inspect(mediaId, "image", "closed");
+      const staleId = propose("stale", "Earlier proposal");
+      const editId = propose("browser", "Synthetic copy edit");
+      await inspect(editId, "denied", "open");
+      await inspect(editId, "hidden", "open");
+      await inspect(editId, "accept", "accepted");
+      await inspect(staleId, "stale", "closed");
     } finally { await reviewServer.server.close(); }
     const acceptedSnapshot = await authoring.captureAuthoringWorkspace(active);
     assert.equal(acceptedSnapshot.project.providers.content[0].entries.find(item => item.id === entry.recordId).values[field], "Synthetic copy edit");

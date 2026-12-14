@@ -14,6 +14,10 @@ export interface NativeProposalReview {
   current(): boolean;
   /** Independent authenticated editor allowed to inspect this exact proposal. */
   editor(request: IncomingMessage, draftId: string): Promise<string | null>;
+  /** Only these paths may be identified in field usage. Defaults to none. */
+  reviewPaths?(actor: string, draftId: string): readonly string[];
+  /** Required for review of any staged version. */
+  permitsImage?(actor: string, draftId: string, asset: { providerId: string; assetId: string; versionId: string }): boolean;
   permits: import("zudo-composer/authoring").ReviewedSourceHost["permits"];
 }
 export function nativeEditorReview(options: NativeProposalReview, run: <T>(operation: (source: import("zudo-composer/authoring").SourceContentHost) => Promise<T>) => Promise<T>): ResolveEditor;

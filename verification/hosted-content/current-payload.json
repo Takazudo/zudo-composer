@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "dd3a1cfaa312c9fd9bb503dc15111a19514d8495",
-  "payloadSha256": "fd4da5eb97185a5f62fcf5572abb91ba03f3734dc48a79f880433746f3959bdb",
-  "rawPackageJsonSha256": "d195c4315d211065a1925b071a6a84399bd4fb243f716742f753f4307ce55de9",
+  "packageOutputSha": "5f66c67757a9d474982de0c28b8b4c731e9993af",
+  "payloadSha256": "c5508beeddeac86433d999fc3a10e0d5096b719f0c77c0f667aff2535c7189ee",
+  "rawPackageJsonSha256": "6f67c46a220b859bc5b1badd1c9f256af018f907becfa56e0ede6d86dbbc2bd5",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -84,9 +84,9 @@
     },
     {
       "path": "docs/structural-authoring.md",
-      "bytes": 26729,
+      "bytes": 27956,
       "mode": 420,
-      "sha256": "c13ec9052c5f5bb8da59db0eb39e779965e45c7322e8e130869c1183caaa0767"
+      "sha256": "c6bc7a59210f2ca8c0b68166f99d2be1af41c5da5c8c384cb7f5ddd920f732fe"
     },
     {
       "path": "index.html",
@@ -1188,15 +1188,15 @@
     },
     {
       "path": "server/mcp/editor-review.d.mts",
-      "bytes": 1312,
+      "bytes": 1634,
       "mode": 420,
-      "sha256": "43b6e7c83aa6419637beae7a56f659a47776a18ee802d60fac555d9d07c2d368"
+      "sha256": "a43217ab8ecd9f49a5756d2c03df0f0c5d6b059634e959a7cc0d7297daeaedd4"
     },
     {
       "path": "server/mcp/editor-review.mjs",
-      "bytes": 5241,
+      "bytes": 6957,
       "mode": 420,
-      "sha256": "08d59ff7965ea653a28316b48a6057c5e7d3cc898f4c8234083de0dcbde78595"
+      "sha256": "271037672e7d3b3be9e5e4e35287b59592ee5f24ffbc182dff972b15b2401cad"
     },
     {
       "path": "server/mcp/project.ts",
@@ -1224,9 +1224,9 @@
     },
     {
       "path": "server/mcp/review.mjs",
-      "bytes": 4226,
+      "bytes": 7849,
       "mode": 420,
-      "sha256": "a79dff5bd254d174f5921f870c5142c6a68ca5d46b5167fed988c988a1f46e8f"
+      "sha256": "d04548531fe8c06ec8c668546349e67386e0eb99a4078f453a35320b9ff3defd"
     },
     {
       "path": "server/mcp/stage-image.mjs",
