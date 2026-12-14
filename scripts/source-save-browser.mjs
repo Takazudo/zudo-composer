@@ -131,4 +131,11 @@ try {
     assert.equal(response.status(), 200);
     assert.equal(await response.text(), path === first ? "First version" : "Second version");
   }
+  await page.context().addCookies([{ url: url.origin, name: "proof", value: "editor", httpOnly: true }]);
+  await page.goto(url.origin + "/review/" + process.argv[3]);
+  await expect(page.getByRole("heading", { name: "Synthetic copy" })).toBeVisible();
+  await expect(page.locator("pre")).toContainText("Proposed");
+  await page.getByRole("button", { name: "Reject proposal" }).click({ timeout: 5000 });
+  await expect(page.getByRole("status")).toHaveText("closed");
+  await expect(page.getByRole("button", { name: "Accept proposal" })).toHaveCount(0);
 } finally { await browser.close(); }

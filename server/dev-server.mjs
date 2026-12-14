@@ -8,6 +8,7 @@
 // therefore built here in JavaScript rather than read from a `vite.config.ts`:
 // an installed package has no config file at the host root to be found.
 
+import { editorReview } from "./mcp/editor-review.mjs";
 import { inspectApplicationResources } from "./installation.mjs";
 import { resolve } from "node:path";
 import { createServer } from "vite";
@@ -130,6 +131,9 @@ export async function resolveComposerDevConfig(options = {}) {
       // fallbacks do not apply in this lane. The SiteProject release root is
       // not a config setting and keeps its own `ZUDO_SITE_PROJECT_ROOT`.
       plugins: [
+        options.proposalReview && { name: "composer-editor-review", configureServer(/** @type {import("vite").ViteDevServer} */ server) {
+          if (options.proposalReview) server.middlewares.use(editorReview(options.proposalReview));
+        } },
         zudoReactIdentityPlugin(),
         componentPack,
         hostStylesPlugin({ stylesPath: paths.styles, styles: settings.styles, configPath: composerConfig.configPath }),
@@ -177,7 +181,7 @@ export async function startComposerDevServer(options = {}) {
   try {
     const server = await createServer({
       ...inlineConfig,
-      plugins: [{ name: "zudo-authoring-boot-cleanup", enforce: "pre", configureServer(server) { started = server; } }, ...(inlineConfig.plugins ?? [])],
+      plugins: [{ name: "zudo-authoring-boot-cleanup", enforce: "pre", configureServer(/** @type {import("vite").ViteDevServer} */ server) { started = server; } }, ...(inlineConfig.plugins ?? [])],
       server: {
         ...inlineConfig.server,
         ...(options.port === undefined ? {} : { port: options.port }),

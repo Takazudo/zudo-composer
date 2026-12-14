@@ -178,10 +178,22 @@ try {
   const checked = authoring.compareSourceStructure({ ...active, snapshot: current, policy, recovery: "clear" });
   assert.equal(checked.status, "content-only");
   let recovery = "pending";
+  const reviewId = "cafefeed-0000-4000-8000-000000000001";
+  const proposal = { title: "Synthetic copy", generation: 1, stale: false, state: "open", changes: [{ before: "Original", after: "Proposed" }], images: [] };
   const { server } = await startComposerDevServer({ workspaceRoot, host: "127.0.0.1", port: 0,
+    proposalReview: async (request, id) => id === reviewId && request.headers.cookie === "proof=editor" ? {
+      inspect: async () => proposal,
+      decide: async (target, generation, decision) => {
+        assert.equal(target, reviewId);
+        assert.equal(generation, 1);
+        assert.equal(decision, "reject");
+        proposal.state = "closed";
+      },
+    } : null,
     sourceContent: { policy, createLimits: { "zz-notes": 1, copy: 2 }, approvedFingerprint: checked.fingerprint, recovery: async () => recovery } });
   try {
     const origin = "http://127.0.0.1:" + server.httpServer.address().port;
+    assert.equal((await fetch(origin + "/review/" + reviewId)).status, 403);
     const { domainProviderConfig } = await server.ssrLoadModule("virtual:composer-domain-providers");
     assert.equal(JSON.stringify(domainProviderConfig).includes("never-forward"), false);
     const domain = domainProviderConfig.domains.content;
@@ -211,7 +223,8 @@ try {
       const { execFile } = await import("node:child_process");
       const { promisify } = await import("node:util");
       const query = new globalThis.URLSearchParams({ provider: edit.entry.providerId, model: edit.entry.modelId, entry: edit.entry.recordId });
-      await promisify(execFile)(process.execPath, [process.argv[2], origin + "/content?" + query]);
+      await promisify(execFile)(process.execPath, [process.argv[2], origin + "/content?" + query, reviewId]);
+      assert.equal(proposal.state, "closed");
     }
     if (!process.argv[2]) assert.equal((await create(draft)).status, 200);
     assert.equal((await create({ ...draft, id: "over-limit" })).status, 409);
