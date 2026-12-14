@@ -30,7 +30,7 @@ const planProjection = (plan: EditPlan) => ({ id: plan.id, digest: plan.digest, 
 const receiptProjection = (receipt: EditReceipt | null) => receipt && ({ schemaVersion: receipt.schemaVersion, operationId: receipt.operationId, planId: receipt.planId, reviewDigest: receipt.reviewDigest, kind: receipt.kind, identity: receipt.identity, beforeDigest: receipt.beforeDigest, afterDigest: receipt.afterDigest, committedAt: receipt.committedAt });
 
 /** Finite local operator adapter. No release operations or source text escape. */
-export async function installNativeEditApi(server: ViteDevServer, lease: { execute<T>(action: () => Promise<T>): Promise<T> }, workspaceRoot: string) {
+export async function installNativeEditApi(server: ViteDevServer, lease: { execute<T>(action: () => Promise<T>): Promise<T> }, workspaceRoot: string, previewPolicy?: unknown) {
   const watchers: ReturnType<typeof watch>[] = [];
   let watching = false;
   const capability = randomBytes(32).toString("hex");
@@ -188,7 +188,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
             const snapshot = await captureModule.captureAuthoringWorkspace(options);
             if (snapshot.workspaceId !== input.workspaceId) throw Object.assign(new Error("Workspace changed."), { code: "wrong-workspace" });
             let compiled: Awaited<ReturnType<typeof import("../server/authoring-workspace/capture").compileAuthoringWorkspaceSnapshot>> = await captureModule.compileAuthoringWorkspaceSnapshot({ ...options, snapshot });
-            const content = request.operation === "document-preview" ? undefined : describeHostContent(snapshot, compiled, context.pack.manifest, hostContentContextInput.parse({ workspaceId: input.workspaceId, entry: (input as { entry?: unknown }).entry }));
+            const content = request.operation === "document-preview" ? undefined : describeHostContent(snapshot, compiled, context.pack.manifest, hostContentContextInput.parse({ workspaceId: input.workspaceId, entry: (input as { entry?: unknown }).entry }), previewPolicy);
             if (content) watchDrafts();
             if (request.operation === "content-preview-context") {
               if (!await captureModule.isAuthoringWorkspaceSnapshotCurrent(options, snapshot)) throw Object.assign(new Error("Saved workspace changed during Content discovery."), { code: "stale-plan" });
@@ -221,7 +221,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
             const editAuthority = request.operation === "document-preview" ? await hostDocumentEditAuthority(context.composerConfig, snapshot.workspaceId) : undefined;
             return { ...preview, ...(content ? { content, occurrences: host.capabilities?.occurrences === true } : {}), ...(display !== snapshot ? {
               draftRevision: display.digest,
-              draftTargets: describeHostContent(display, compiled, context.pack.manifest, content!).uses
+              draftTargets: describeHostContent(display, compiled, context.pack.manifest, content!, previewPolicy).uses
                 .find(use => use.pathname === route.pathname && use.pageId === route.sitemapNode.id)?.targets ?? [],
             } : {}), ...(editAuthority ? { editAuthority } : {}), targets: describeHostDocumentTargets(preview.targets, display.project, context.pack.manifest, host.componentPresentation, uses).map(target => ({ ...target, fieldSources: fieldSources(route, target) })), documentUrl: documentCache.put(preview.html, preview.navigation.url), routes };
           }

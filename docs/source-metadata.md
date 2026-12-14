@@ -44,3 +44,9 @@ Selecting a detail row uses only that record's declaration. Repeated
 declarations for the same owner suppress its Metadata tab. A link to the
 template itself keeps the template available without selecting a record.
 Invalid or duplicate route segments leave the original template visible.
+
+For a static composition, the declared metadata owner can be a published
+record that has no body placement. The server uses the source declaration
+and compiled page identity to include that route in affected pages. It
+creates no body markers. Draft preview through that metadata-only use
+accepts only declared fields. The browser cannot supply its own binding.

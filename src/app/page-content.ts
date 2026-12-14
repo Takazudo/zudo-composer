@@ -7,13 +7,18 @@ import { entrySegment } from "../sitemapper/routes/expand";
 import { isSitemapDisplayTitleFieldKind } from "../sitemapper/model";
 import { formatIntent } from "./route-intents";
 
-export function pageContent(project: SiteProject, page: SitemapNode, preferred?: ContentEntryRef, groups?: AttachedGroup[]) {
+export function pageContent(project: SiteProject, page: SitemapNode, preferred?: ContentEntryRef & { templateId?: string; title?: string }, groups?: AttachedGroup[]) {
   const source = page.source;
   if (source.kind !== "mapping") {
     // The compiled host still verifies the selected entry occurs on this exact route.
     const candidates = (groups ?? attachedGroups(project, page)).flatMap(group => group.entries.map(row => row.owner));
     const preview = preferred && candidates.find(({ providerId, entry }) => providerId === preferred.providerId &&
       entry.modelId === preferred.modelId && entry.id === preferred.recordId);
+    if (!preview && preferred?.templateId && preferred.title && source.kind === "composition") {
+      const entry = project.providers.content.find(row => row.id === preferred.providerId)?.entries.find(row =>
+        row.modelId === preferred.modelId && row.id === preferred.recordId && row.lifecycle === "published");
+      if (entry) return { preview: { providerId: preferred.providerId, entry }, note: "Declared page metadata." };
+    }
     return { preview: preview ?? candidates[0], note: "No direct content mapping." };
   }
   const mapping = project.providers.mappings.find(provider => provider.id === source.ref.providerId)

@@ -16,7 +16,14 @@ export const hostContentDocumentInput = hostContentContextInput.extend({ revisio
 }).strict();
 const refuse = (code: string, message: string): never => { throw Object.assign(new Error(message), { code }); };
 const sameEntry = (a: ContentEntryRef, b: ContentEntryRef) => a.providerId === b.providerId && a.modelId === b.modelId && a.recordId === b.recordId;
-export function describeHostContent(snapshot: AuthoringWorkspaceSnapshot, compiled: Awaited<ReturnType<typeof compileAuthoringWorkspaceSnapshot>>, manifest: ComponentPackManifest, input: z.infer<typeof hostContentContextInput>): HostContentContext {
+const field = z.string().min(1);
+const metadataPolicy = z.object({ workspaceId: field, templatePolicy: z.object({ pageMetadata: z.array(entrySchema.extend({
+  sitemapProviderId: field, sitemapId: field, pageId: field, templateId: field,
+  title: field, description: field.optional(), keywords: field.optional(), ogTitle: field.optional(),
+  ogDescription: field.optional(), ogImage: field.optional(), suffix: z.string().optional(), publicSocialImage: field.optional(),
+})) }) });
+
+export function describeHostContent(snapshot: AuthoringWorkspaceSnapshot, compiled: Awaited<ReturnType<typeof compileAuthoringWorkspaceSnapshot>>, manifest: ComponentPackManifest, input: z.infer<typeof hostContentContextInput>, previewPolicy?: unknown): HostContentContext {
   if (snapshot.workspaceId !== input.workspaceId) return refuse("wrong-workspace", "Workspace changed.");
   const provider = snapshot.project.providers.content.find(provider => provider.id === input.entry.providerId);
   const record = provider?.entries.find(entry => entry.id === input.entry.recordId && entry.modelId === input.entry.modelId);
@@ -24,19 +31,38 @@ export function describeHostContent(snapshot: AuthoringWorkspaceSnapshot, compil
   const routes = compiled.build.routes.map(route => ({ route, targets: hostDocumentTargets(route) }));
   const sources = describeHostFieldSources(snapshot.project, manifest, routes, snapshot.digest);
   const uses: HostContentUse[] = [];
+  // Only server-supplied source policy can associate a head-only owner with a static route.
+  const policy = metadataPolicy.safeParse(previewPolicy).data;
+  const declarations = policy?.workspaceId === snapshot.workspaceId ? policy.templatePolicy.pageMetadata : [];
+  const active = compiled.build.activeSitemap;
+  const model = provider.models.find(row => row.id === record.modelId)!;
   for (const { route, targets } of routes) {
     const matches = targets.flatMap(target => sources(route, target).flatMap(field => field.sources.filter(source => sameEntry(source.entry, input.entry)).map(source => ({ target: { renderedNodeId: target.renderedNodeId, providerId: target.providerId, recordId: target.recordId, nodeId: target.nodeId }, ...(source.fieldId ? { fieldId: source.fieldId } : {}), fieldLabel: source.fieldLabel, prop: field.prop }))));
+    if (!matches.length && !route.selectedEntry && record.lifecycle === "published") {
+      const rules = declarations.filter(rule => rule.sitemapProviderId === active.providerId &&
+        rule.sitemapId === active.recordId && rule.pageId === route.sitemapNode.id);
+      const rule = rules[0];
+      if (rules.length !== 1 || !rule || !sameEntry(rule, input.entry)) continue;
+      const ids = [rule.title, rule.description, rule.keywords, rule.ogTitle, rule.ogDescription, rule.ogImage]
+        .filter((id): id is string => id !== undefined);
+      if (new Set(ids).size !== ids.length || ids.some(id => !model.document.fields.some(item => item.id === id))) continue;
+      uses.push({ sitemapProviderId: active.providerId, sitemapId: active.recordId, pageId: route.sitemapNode.id,
+        pathname: route.pathname, title: route.displayTitle, targets: [], metadataFields: ids });
+    }
     if (matches.length) uses.push({ sitemapProviderId: compiled.build.activeSitemap.providerId, sitemapId: compiled.build.activeSitemap.recordId, pageId: route.sitemapNode.id, pathname: route.pathname, title: route.displayTitle, targets: [...new Map(matches.map(match => [JSON.stringify(match), match])).values()] });
   }
   return { mode: "saved-page", workspaceId: snapshot.workspaceId, revision: snapshot.digest, entry: { ...input.entry }, record: structuredClone(record), pack: { packId: manifest.packId, packVersion: manifest.packVersion }, renderer: { id: snapshot.renderer.id, version: snapshot.renderer.version, digest: snapshot.renderer.digest }, uses,
-    unsupported: "Unsaved Content drafts require explicit overlay selection. Standalone Mapping fragments are unsupported. Uses include compiled bindings only; host-only metadata dependencies are not inferred." };
+    unsupported: "Unsaved Content drafts require explicit overlay selection. Standalone Mapping fragments are unsupported. Uses include compiled bindings and explicitly declared static metadata. Other host dependencies are not inferred." };
 }
 export function selectHostContentUse(context: HostContentContext, input: z.infer<typeof hostContentDocumentInput>): HostContentUse {
   if (context.workspaceId !== input.workspaceId || !sameEntry(context.entry, input.entry)) return refuse("wrong-target", "The qualified Content owner differs.");
   if (context.revision !== input.revision) return refuse("stale-plan", "Saved Content context changed. Refresh affected pages.");
   const matches = context.uses.filter(use => use.sitemapProviderId === input.sitemapProviderId && use.sitemapId === input.sitemapId && use.pageId === input.pageId && use.pathname === input.pathname);
   if (matches.length !== 1) return refuse("not-found", "Choose one captured affected page for this Content entry.");
-  return matches[0]!;
+  const use = matches[0]!;
+  if (use.metadataFields && input.draft && [...Object.keys(input.draft.values), ...input.draft.clear]
+    .some(id => !use.metadataFields!.includes(id))) return refuse("wrong-target", "Only declared metadata fields can be previewed on this page.");
+  return use;
 }
 
 /** Called only after saved-route membership has been checked. Never publish this derived capture. */
