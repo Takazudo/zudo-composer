@@ -138,7 +138,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
         if (!selected.value || key(key(provider.id, map.id), page.id) === selected.value) {
           const ref = { sitemapProviderId: provider.id, sitemapId: map.id, pageId: page.id };
           const content = pageContent(site, page);
-          return { page: ref, title: page.title, groups: attachedGroups(site, page), ...content,
+          return { page: ref, node: page, title: page.title, groups: attachedGroups(site, page), ...content,
             metadata: pageMetadata(site, ref, content.preview, domainProviderConfig?.pageMetadata),
             showMetadata: signal(false), inspectPage: signal(false), head: signal<ReturnType<typeof readMetadataHead> | null>(null),
             tags: signal("Waiting for the saved host preview.") };
@@ -169,13 +169,22 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
       {navigation()}
     </Dialog>}
     {path === "/sitemapper" && <div class="cms-source-structure__page">
-      <Pane class="cms-source-structure__content"><PaneHeader title="Content" actions={<>
+      <header class="cms-page-toolbar">
         <span class="cms-open-sitemap"><Button size="sm" on:click={() => { drawer.value = true; }}>Pages</Button></span>
-        <span class="cms-open-preview"><Button size="sm" on:click={() => { mobilePreview.value = true; }}>Preview</Button></span>
-      </>} /><PaneBody padded>
+        <h2>{computed(() => group.value?.title ?? "Content")}</h2>
+        <Rebuild value={group}>{item => item?.preview && hostDocumentPreviewConfigured ?
+          <span class="cms-page-toolbar__inspect" hidden={computed(() => !item.showMetadata.value)}>
+            <Button size="sm" on:click={() => { item.inspectPage.value = !item.inspectPage.value; }}>
+              {computed(() => item.inspectPage.value ? "Show metadata" : "Open preview")}
+            </Button>
+          </span> : null}</Rebuild>
+        <span class="cms-open-preview"><Button size="sm" on:click={() => { mobilePreview.value = !mobilePreview.value; }}>
+          {computed(() => mobilePreview.value ? "Back to content" : "Preview")}
+        </Button></span>
+      </header>
+      <Pane class="cms-source-structure__content"><PaneBody padded>
         <Rebuild value={group}>{item => item ? <section aria-label="Page content">
-          <h2>{item.title}</h2>
-          <PageSections inputs={item.metadata} tags={item.tags} onMetadata={show => { item.showMetadata.value = show; item.inspectPage.value = false; }}>
+          <PageSections node={item.node} inputs={item.metadata} tags={item.tags} onMetadata={show => { item.showMetadata.value = show; item.inspectPage.value = false; }}>
           {"href" in item && item.href ? <a href={item.href}>{item.label}</a> : null}
           {item.groups.length && !("href" in item) ? null : <p>{item.note}</p>}
           {item.groups.map(list => {
@@ -192,15 +201,13 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
         <Rebuild value={warning}>{message => message ? <p role="alert">{message}</p> : null}</Rebuild>
       </PaneBody></Pane>
       <PreviewDivider />
-      <Pane class="cms-source-structure__preview"><PaneHeader title="Preview" actions={<span class="cms-open-preview">
-        <Button size="sm" on:click={() => { mobilePreview.value = false; }}>Back to content</Button>
-      </span>} /><PaneBody padded>
+      <Pane class="cms-source-structure__preview"><PaneHeader title="Preview" /><PaneBody padded>
         <Rebuild value={group}>{item => item?.preview && hostDocumentPreviewConfigured
           ? <>
             <div hidden={computed(() => !item.showMetadata.value)}>
-              <Button size="sm" on:click={() => { item.inspectPage.value = !item.inspectPage.value; }}>
+              <span class="cms-open-preview"><Button size="sm" on:click={() => { item.inspectPage.value = !item.inspectPage.value; }}>
                 {computed(() => item.inspectPage.value ? "Show metadata" : "Open preview")}
-              </Button>
+              </Button></span>
               <div hidden={item.inspectPage}><MetadataPreview snapshot={item.head} /></div>
             </div>
             <div hidden={computed(() => item.showMetadata.value && !item.inspectPage.value)}><SavedHostContentPreview page={item.page} providerId={item.preview.providerId} entry={item.preview.entry}

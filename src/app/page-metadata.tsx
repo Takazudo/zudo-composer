@@ -3,6 +3,7 @@ import { PaneTabs } from "../components/ui";
 import { Rebuild } from "../components/rebuild";
 import type { SiteProject } from "../site-project/model/types";
 import type { ContentEntryRecord } from "../content/model";
+import type { SitemapNode } from "../sitemapper/model/types";
 import { formatIntent } from "./route-intents";
 
 const names = { title: "Title", description: "Description", keywords: "Keywords",
@@ -50,16 +51,28 @@ export function pageMetadata(project: SiteProject, page: Pick<MetadataBinding, "
   return inputs;
 }
 
-export function PageSections({ inputs, tags, children, onMetadata }: {
-  onMetadata?: (show: boolean) => void; inputs: ReturnType<typeof pageMetadata>; tags: ReadonlySignal<string>; children: Child;
+export function PageSections({ node, inputs, tags, children, onMetadata }: {
+  node?: SitemapNode; onMetadata?: (show: boolean) => void; inputs: ReturnType<typeof pageMetadata>; tags: ReadonlySignal<string>; children: Child;
 }) {
-  const active = signal<"content" | "metadata">("content");
-  if (!inputs) return children;
+  const active = signal<"content" | "metadata" | "structure">("content");
+  if (!inputs && !node) return children;
   return <>
-    <PaneTabs label="Page sections" tabs={[{ id: "content", label: "Content" }, { id: "metadata", label: "Metadata" }]}
+    <PaneTabs label="Page sections" tabs={[{ id: "content", label: "Content" }, ...(inputs ? [{ id: "metadata" as const, label: "Metadata" }] : []), ...(node ? [{ id: "structure" as const, label: "Structure" }] : [])]}
       activeId={active} onSelect={id => { active.value = id; onMetadata?.(id === "metadata"); }} />
     <div hidden={computed(() => active.value !== "content")}>{children}</div>
-    <Rebuild value={active}>{tab => tab === "metadata" ? <section aria-label="Page metadata">
+    <Rebuild value={active}>{tab => tab === "structure" && node ? <section aria-label="Page structure">
+      <p class="cms-source-structure__note">Read only. Change structure in the project source.</p>
+      <dl>
+        <dt>Page ID</dt><dd>{node.id}</dd>
+        <dt>Source</dt><dd>{node.source.kind}</dd>
+        {node.source.kind !== "unassigned" && <>
+          <dt>Provider</dt><dd>{node.source.ref.providerId}</dd>
+          <dt>Record</dt><dd>{node.source.ref.recordId}</dd>
+        </>}
+        {node.source.kind === "mapping" && <><dt>Route</dt><dd>{node.source.route.kind}</dd></>}
+        <dt>Child pages</dt><dd>{node.children.length}</dd>
+      </dl>
+    </section> : tab === "metadata" && inputs ? <section aria-label="Page metadata">
       <h3>Page metadata</h3>
       <p class="cms-source-structure__note">Select a field to edit it in Content.</p>
       {inputs.map(input => <div class="cms-meta-field">

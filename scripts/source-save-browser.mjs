@@ -28,6 +28,10 @@ try {
   await expect.poll(contentWidth).toBe(initialWidth + 32);
   await divider.press("Enter");
   await expect(sitemapFrame.getByRole("heading")).toHaveText("Edited over HTTP");
+  await page.getByRole("tab", { name: "Structure", exact: true }).click();
+  const structure = page.getByRole("region", { name: "Page structure" });
+  await expect(structure).toContainText("mapping");
+  await expect(structure.locator("input, textarea, button, [contenteditable=true]")).toHaveCount(0);
   await page.getByRole("tab", { name: "Metadata", exact: true }).click({ timeout: 5000 });
   const metadata = page.getByRole("region", { name: "Page metadata" });
   await expect(metadata).toContainText("Locked suffix");
