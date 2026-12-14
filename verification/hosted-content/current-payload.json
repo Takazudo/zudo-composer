@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "e212d51803b15e6353f3b262f0bbb5193d2a23c2",
-  "payloadSha256": "97491a8368a8b3ace50f624ad1423e9a37662b8f9f1400fecad8c1dd429830c8",
-  "rawPackageJsonSha256": "6f67c46a220b859bc5b1badd1c9f256af018f907becfa56e0ede6d86dbbc2bd5",
+  "packageOutputSha": "223900d3a259d6a1cf398f0abb095681e10ce307",
+  "payloadSha256": "695f51d0bb6285dbe092d9b9be0edef603ec8e9e6d3f9b94dbd71491aa931f77",
+  "rawPackageJsonSha256": "d195c4315d211065a1925b071a6a84399bd4fb243f716742f753f4307ce55de9",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -1584,9 +1584,9 @@
     },
     {
       "path": "src/app/page-metadata.tsx",
-      "bytes": 3575,
+      "bytes": 4912,
       "mode": 420,
-      "sha256": "e4e097b4bf376c5e6f255c55a35c1c92b8fc66244865ccd898a1fc54aa5f7c4c"
+      "sha256": "7992a0a28747127fd1236ccdbc455a11e74374b08f627599d6ad8580762397db"
     },
     {
       "path": "src/app/persistence-channels.ts",
@@ -1638,15 +1638,15 @@
     },
     {
       "path": "src/app/source-structure.css",
-      "bytes": 2915,
+      "bytes": 3891,
       "mode": 420,
-      "sha256": "d7472aecfa9d77412610b19a451dcf1130e4fd51a91af4a4251dcbb30cca82c1"
+      "sha256": "eb804ac8896b98298e954e1a67c34d2f0de8812919cc276f84acef4f19c970b2"
     },
     {
       "path": "src/app/source-structure.tsx",
-      "bytes": 15785,
+      "bytes": 16658,
       "mode": 420,
-      "sha256": "dad5fe7d5d8c979e4bc414638048e80b4d31fd116f391752951e761a9dd43478"
+      "sha256": "97e8f763a89283a2f0826733dff5516d3ae926a92fcf93d45b4570f57464f15e"
     },
     {
       "path": "src/app/topbar.tsx",
@@ -3510,9 +3510,9 @@
     },
     {
       "path": "src/features/content/saved-host-preview.tsx",
-      "bytes": 19690,
+      "bytes": 19829,
       "mode": 420,
-      "sha256": "b7b33e700a21dc72a5dba2eb10bbf4ceae71a81c956a5aaf0f520a8c56bc958d"
+      "sha256": "f6757866ca53121294dfebbb38ed1dc82381a64ad08d390e04c2cb4198384b57"
     },
     {
       "path": "src/features/content/scalar-control.tsx",
