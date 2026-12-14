@@ -95,6 +95,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
   const nodes = signal<OutlineNode[] | "error" | null>(null);
   const scope = getScope();
   const project = signal<SiteProject | null>(null);
+  const mapName = signal("");
   const drawer = signal(false);
   const mobilePreview = signal(false);
   const expanded = signal<string[]>([]);
@@ -115,6 +116,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
         if (epoch !== current) return;
         if (result.status !== "ready") { nodes.value = "error"; return; }
         const roots = structureNodes(result.project, path, target);
+        mapName.value = path === "/sitemapper" && roots.length === 1 ? roots[0]!.title : "";
         const visible = path === "/sitemapper" && roots.length === 1 ? [...(roots[0]!.children ?? [])] : roots;
         if (path === "/sitemapper" && !selected.value) selected.value = roots[0]?.children?.[0]?.id;
         expanded.value = collectExpandableIds(visible);
@@ -146,7 +148,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
     return null;
   });
   const navigation = () => <Pane class="cms-source-navigation">
-      <PaneHeader as="h1" title={titles[path]} />
+      <PaneHeader as="h1" title={titles[path]} actions={<span class="cms-source-map-name">{mapName}</span>} />
       <PaneBody padded>
         <p class="cms-source-structure__note">Read only. Change structure in the project source.</p>
         <Rebuild value={nodes}>{items => {
@@ -188,6 +190,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
         </section> : null}</Rebuild>
         <Rebuild value={warning}>{message => message ? <p role="alert">{message}</p> : null}</Rebuild>
       </PaneBody></Pane>
+      <PreviewDivider />
       <Pane class="cms-source-structure__preview"><PaneHeader title="Preview" actions={<span class="cms-open-preview">
         <Button size="sm" on:click={() => { mobilePreview.value = false; }}>Back to content</Button>
       </span>} /><PaneBody padded>
@@ -221,4 +224,64 @@ function AttachedList({ list, action }: { action: import("@takazudo/zfb/zudo-rea
       <Button disabled={computed(() => end.value === list.entries.length)} on:click={() => { offset.value += size; }}>Next</Button>
     </div> : null}
   </section>;
+}
+
+function PreviewDivider() {
+  const ref = { current: null as HTMLDivElement | null };
+  getScope().onActivate(() => {
+    const handle = ref.current;
+    const parent = handle?.parentElement;
+    if (!handle || !parent) return;
+    const width = () => handle.previousElementSibling!.getBoundingClientRect().width;
+    function bounds() {
+      const wide = window.innerWidth >= 1750;
+      const min = wide ? 370 : 346;
+      return { min, max: Math.max(min, parent!.clientWidth - (wide ? 400 : 345)) };
+    }
+    const sync = () => {
+      const { min, max } = bounds();
+      handle.setAttribute("aria-valuemin", String(min));
+      handle.setAttribute("aria-valuemax", String(max));
+      handle.setAttribute("aria-valuenow", String(Math.round(width())));
+    };
+    const set = (value: number) => {
+      const { min, max } = bounds();
+      parent.style.setProperty("--source-content-width", Math.min(max, Math.max(min, value)) + "px");
+      sync();
+    };
+    const reset = () => { parent.style.removeProperty("--source-content-width"); sync(); };
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "ArrowRight") set(width() + 16);
+      else if (event.key === "ArrowLeft") set(width() - 16);
+      else if (event.key === "Home") set(bounds().min);
+      else if (event.key === "End") set(bounds().max);
+      else if (event.key === "Enter") reset();
+      else return;
+      event.preventDefault();
+    };
+    let origin = 0;
+    const start = (event: PointerEvent) => {
+      if (!event.isPrimary || event.button !== 0) return;
+      origin = width() - event.clientX;
+      handle.setPointerCapture(event.pointerId);
+    };
+    const move = (event: PointerEvent) => {
+      if (handle.hasPointerCapture(event.pointerId)) set(origin + event.clientX);
+    };
+    handle.addEventListener("keydown", key);
+    handle.addEventListener("pointerdown", start);
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("dblclick", reset);
+    window.addEventListener("resize", sync);
+    sync();
+    return () => {
+      handle.removeEventListener("keydown", key);
+      handle.removeEventListener("pointerdown", start);
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("dblclick", reset);
+      window.removeEventListener("resize", sync);
+    };
+  });
+  return <div ref={ref} role="separator" aria-label="Resize page content" aria-orientation="vertical"
+    tabindex={0} class="cms-source-divider" />;
 }
