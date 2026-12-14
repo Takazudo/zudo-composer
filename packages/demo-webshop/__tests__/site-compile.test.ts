@@ -1,5 +1,7 @@
 // The committed site-project.json compiled through the public static build
 // API: validation, an exact Assets lock, and release policy.
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { CompositionNode } from "zudo-composer/site-project";
@@ -139,4 +141,40 @@ describe("demo-webshop compiled site", () => {
     const compositionIds = compiled.project.providers.compositions.flatMap((provider) => provider.records.map((record) => record.id));
     expect(compositionIds.filter((id) => /404|not-found/.test(id))).toEqual([]);
   });
+});
+
+it("changes only bound Wick Lamp prices across the compiled Nightjar routes", async () => {
+  const source = resolve(packageRoot, "site-project.json");
+  const original = await readFile(source, "utf8");
+  const project = structuredClone(compiled.project);
+  const product = project.providers.content.find(provider => provider.id === "content-filesystem")!.entries.find(entry => entry.id === "wick-lamp")!;
+  expect(product.values["products-price"]).toBe(148);
+  product.values["products-price"] = 151;
+  const directory = await mkdtemp(resolve(tmpdir(), "nightjar-price-"));
+  try {
+    const projectPath = resolve(directory, "candidate.json");
+    await writeFile(projectPath, JSON.stringify(project));
+    const candidate = await compileStaticSite({ projectPath, pack: componentPack, assetsStoreRoot: resolve(packageRoot, "cms/assets") });
+    expect(candidate.build.routes.map(r => r.pathname)).toEqual(compiled.build.routes.map(r => r.pathname));
+    const affected = new Map<string, number>();
+    for (const actual of candidate.build.routes) {
+      const expected = structuredClone(route(actual.pathname));
+      for (const node of nodes(expected)) {
+        const card = node.componentId === "shop.product-card" && node.props.slug === "wick-lamp";
+        const detail = actual.pathname === "/products/wick-lamp" && ["product-price", "product-cart"].includes(node.id);
+        if (!card && !detail) continue;
+        expect(node.props.price).toBe(148);
+        node.props.price = 151;
+        affected.set(actual.pathname, (affected.get(actual.pathname) ?? 0) + 1);
+      }
+      expect(actual.composition.document, actual.pathname).toEqual(expected.composition.document);
+    }
+    expect(affected.get("/")).toBe(1);
+    expect(affected.get("/products")).toBe(1);
+    expect(affected.get("/light")).toBe(1);
+    expect(affected.get("/products/wick-lamp")).toBe(3);
+    expect(affected.size).toBe(15);
+    expect([...affected.values()].reduce((a, b) => a + b, 0)).toBe(17);
+    expect(await readFile(source, "utf8")).toEqual(original);
+  } finally { await rm(directory, { recursive: true, force: true }); }
 });

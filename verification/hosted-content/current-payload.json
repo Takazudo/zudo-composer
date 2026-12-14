@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "1e35339b524aacd686d64c701f7b60ebfb68f54f",
-  "payloadSha256": "ee15a243f9b34e08bd00b1b3bc1007fda4fd65e4e00963965802af219719b007",
-  "rawPackageJsonSha256": "43ddfa68ad3fd2a8824e5f22d53d83980f89922a84fc4c367c82ed4c44f90cbd",
+  "packageOutputSha": "79babcf1d308e3e9899507235fbd572e69c39062",
+  "payloadSha256": "ea8d5c1caa38db425f12a27f6ef728c3ac67498fff8ffe7400430fdbfb92b925",
+  "rawPackageJsonSha256": "aa2d34594fc4b80a4b612864df49408a09132c23f9d3e357a920348534f1b238",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -420,9 +420,9 @@
     },
     {
       "path": "plugins/native-edit-api.ts",
-      "bytes": 27199,
+      "bytes": 27216,
       "mode": 420,
-      "sha256": "25b06feff39e3f161805271ae7abab97745f7715e7597dc58334490eb3df18c6"
+      "sha256": "7e50d0d000bd120eeacc7f493f43a09fd063078a2a5705639a93a3c6ac7dedb1"
     },
     {
       "path": "plugins/release-api-plugin.ts",
@@ -612,9 +612,9 @@
     },
     {
       "path": "server/authoring.d.mts",
-      "bytes": 57143,
+      "bytes": 57256,
       "mode": 420,
-      "sha256": "914b7713ba1d499288119b8c5f8d5cc60d9214a12ee16bfff54a3dd1a9c8cb8f"
+      "sha256": "b1d0bc4eb7f03d572edc01a1c7cb0d5fb2e21d81960f0245700e94b951716bfb"
     },
     {
       "path": "server/authoring.mjs",
@@ -960,9 +960,9 @@
     },
     {
       "path": "server/host-document/content-preview.ts",
-      "bytes": 4336,
+      "bytes": 4353,
       "mode": 420,
-      "sha256": "cc5df277cdf5f8b5c309610cee5f4c021589c3e78d7cd3bdf2570ced6aa778d2"
+      "sha256": "4a70256650c4bc20aa899c3257b88c0fa8d960d58a0e5dde76c2e8fb96f481ff"
     },
     {
       "path": "server/host-document/document-cache.ts",
@@ -983,10 +983,22 @@
       "sha256": "d5f8cff688ba623271b8f66290425813cb8014ae3b858d5912991a4f5133ab87"
     },
     {
-      "path": "server/host-document/field-sources.ts",
-      "bytes": 4928,
+      "path": "server/host-document/field-bindings.ts",
+      "bytes": 2056,
       "mode": 420,
-      "sha256": "bb82babbdad7c8197d5fd4c8dc714b416572e07d8c57960bfff2d6b371480768"
+      "sha256": "8e7a5317f1ded5d0698228f739bb9ed8dc2b2fb29bee309b610bf28d8f750d0d"
+    },
+    {
+      "path": "server/host-document/field-sources.ts",
+      "bytes": 2837,
+      "mode": 420,
+      "sha256": "d878dbe7424a74d378857f624bfb8465c0f139ab7870561ea36c69f0ee6ee845"
+    },
+    {
+      "path": "server/host-document/occurrences.ts",
+      "bytes": 4185,
+      "mode": 420,
+      "sha256": "2ec0f37ab97c514396c17478ed9891532897eeaf31832b521fbe999cc5e38bea"
     },
     {
       "path": "server/host-document/ownership.ts",
@@ -1020,9 +1032,9 @@
     },
     {
       "path": "server/host-document/types.ts",
-      "bytes": 2469,
+      "bytes": 2570,
       "mode": 420,
-      "sha256": "dcb142beecd017559caa8412e42d776e29a8bb6d7fd9764be335a9314bb7ba18"
+      "sha256": "38cf6f00e963f67bf57879f3b88e1b976b632a4edb3ab78731d415c84c31e6a7"
     },
     {
       "path": "server/hosted-content/chunks/ai-CVNO5gAb.mjs",
@@ -4134,15 +4146,21 @@
     },
     {
       "path": "src/mapping/resolver/index.ts",
-      "bytes": 149,
+      "bytes": 231,
       "mode": 420,
-      "sha256": "623978937e8d7de74593f26433195c115d67a70dbc53bdaf912d80f84b1e40e9"
+      "sha256": "bee75726370034dfd071307d696cb4ac5ee2b60a52024463bec4045d1f86236b"
     },
     {
       "path": "src/mapping/resolver/projections.ts",
       "bytes": 6997,
       "mode": 420,
       "sha256": "c83bc5bef877643572cd8a3f3798f4fa0f6eb4953f6d5cadb0b03e8cdda4c2a9"
+    },
+    {
+      "path": "src/mapping/resolver/query-impact.ts",
+      "bytes": 2448,
+      "mode": 420,
+      "sha256": "a97f4928c80047b6b1208e0fb209aa6da03194767fc2d8a18f15c48089b599f6"
     },
     {
       "path": "src/mapping/resolver/resolver.ts",

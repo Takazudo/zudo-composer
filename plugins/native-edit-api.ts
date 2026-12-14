@@ -198,7 +198,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
             const route = selectHostDocumentRoute(compiled.build.routes, compiled.build.activeSitemap, selection);
             const preview = await renderModule.renderHostDocument(renderer, route, { workspaceId: snapshot.workspaceId, revision: snapshot.digest, pathname: route.pathname, packId: context.pack.manifest.packId, packVersion: context.pack.manifest.packVersion, rendererId: host.rendererId, rendererVersion: host.rendererVersion, rendererDigest: snapshot.renderer.digest }, snapshot.project, { url: selection.visitorUrl ?? route.pathname, pathnames: routes.map((value: { pathname: string }) => value.pathname) });
             const capturedRoutes = compiled.build.routes.map((route: import("../src/site-project/compiler/types").SiteCompiledRoute) => ({ route, targets: renderModule.hostDocumentTargets(route) }));
-            const fieldSources = describeHostFieldSources(snapshot.project, context.pack.manifest, capturedRoutes);
+            const fieldSources = describeHostFieldSources(snapshot.project, context.pack.manifest, capturedRoutes, snapshot.digest);
             const uses = new Map<string, string[]>();
             for (const compiledRoute of compiled.build.routes) for (const target of renderModule.hostDocumentTargets(compiledRoute)) {
               const key = `${target.providerId}/${target.recordId}`, paths = uses.get(key) ?? [];

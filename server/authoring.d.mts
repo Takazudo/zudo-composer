@@ -1576,6 +1576,9 @@ interface HostFieldSource {
         fieldId?: string;
         fieldLabel: string;
         reason?: string;
+        pageCount?: number;
+        locationCount?: number;
+        coverage?: "complete" | "partial" | "stale";
         affectedUses: readonly {
             pathname: string;
             renderedNodeId: string;

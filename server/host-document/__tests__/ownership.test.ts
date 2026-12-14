@@ -138,7 +138,7 @@ it("human bound fields show cross-page uses without Assistant policy and ignore 
   const { describeHostFieldSources } = await import("../field-sources");
   const input = await dynamicFixture();
   const routes = input.compiled.build.routes.map(route => ({ route, targets: hostDocumentTargets(route) }));
-  const describe = describeHostFieldSources(input.snapshot.project, input.manifest, routes);
+  const describe = describeHostFieldSources(input.snapshot.project, input.manifest, routes, "proof-revision");
   const home = routes.find(value => value.route.pathname === "/")!;
   const target = home.targets.find(target => target.nodeId === "copy" && target.entries.some(entry => entry.recordId === "consultation"))!;
   const fields = describe(home.route, target);
@@ -161,12 +161,12 @@ it("human source descriptions distinguish entry identity and transformed values"
   original.transform = { kind: "prefix", prefix: "Price: " };
   mapping.document.bindings = [original];
   const bound = routes[0]!.targets.find(target => target.nodeId === "copy")!;
-  expect(describeHostFieldSources(input.snapshot.project, input.manifest, routes)(routes[0]!.route, bound)[0]!.sources[0]).toMatchObject({ fieldId: "course-price", reason: expect.stringContaining("transformed") });
+  expect(describeHostFieldSources(input.snapshot.project, input.manifest, routes, "proof-revision")(routes[0]!.route, bound)[0]!.sources[0]).toMatchObject({ fieldId: "course-price", reason: expect.stringContaining("transformed") });
   input.snapshot.project.providers.content[0]!.entries = [];
-  expect(describeHostFieldSources(input.snapshot.project, input.manifest, routes)(routes[0]!.route, bound)[0]!.sources[0]!.reason).toContain("unavailable");
+  expect(describeHostFieldSources(input.snapshot.project, input.manifest, routes, "proof-revision")(routes[0]!.route, bound)[0]!.sources[0]!.reason).toContain("unavailable");
   mapping.document.bindings = [{ id: "identity", source: { kind: "entry-id" }, target: { nodeId: "copy", prop: "text" }, transform: { kind: "identity" } }];
   const target = routes[0]!.targets.find(target => target.nodeId === "copy")!;
-  expect(describeHostFieldSources(input.snapshot.project, input.manifest, routes)(routes[0]!.route, target)[0]!.sources[0]).toMatchObject({ fieldLabel: "Entry identity", reason: expect.stringContaining("read-only") });
+  expect(describeHostFieldSources(input.snapshot.project, input.manifest, routes, "proof-revision")(routes[0]!.route, target)[0]!.sources[0]).toMatchObject({ fieldLabel: "Entry identity", reason: expect.stringContaining("read-only") });
 });
 
 it("returns editing constraints only for the exact selected allowed Content source, without changing authority", async () => {
@@ -184,4 +184,35 @@ it("returns editing constraints only for the exact selected allowed Content sour
   expect(JSON.stringify(result)).not.toMatch(/Private field guidance|Foreign provider guidance|Foreign model guidance/);
   expect(resolveHostOwnership({ ...input, contentFields, selection: input.select("local", "text") })).toEqual(resolveHostOwnership({ ...input, selection: input.select("local", "text") }));
   expect(resolveHostOwnership({ ...input, contentFields: [{ ...contentFields[0]!, fieldIds: [] }], selection }).owner.domain).toBe("unsupported");
+});
+
+it("counts repeated fields separately from pages and withholds stale, forbidden and colliding locations", async () => {
+  const { indexFieldOccurrences } = await import("../occurrences");
+  const input = await dynamicFixture();
+  const routes = input.compiled.build.routes.map(route => ({ route, targets: hostDocumentTargets(route) }));
+  const home = routes.find(value => value.route.pathname === "/")!;
+  const original = home.targets.find(target => target.nodeId === "copy" && target.entries.some(entry => entry.recordId === "consultation"))!;
+  const entry = original.entries.find(entry => entry.recordId === "consultation")!;
+  const repeated = { ...original, renderedNodeId: original.renderedNodeId + "-second" };
+  // Mirror a real repeated materialization using the captured mapping provenance.
+  const prior = home.route.materializationSources?.find(source => source.renderedNodeId === original.renderedNodeId);
+  if (prior) home.route.materializationSources = [...home.route.materializationSources!, { ...prior, renderedNodeId: repeated.renderedNodeId }];
+  home.targets.push(repeated);
+  let permitted = true;
+  const build = () => indexFieldOccurrences(input.snapshot.project, input.manifest, routes, {
+    revision: "r1", coverage: "complete", allows: use => permitted || use.pathname === "/",
+  });
+  const index = build();
+  const field = () => index.forField("r1", entry, "course-price");
+  expect(field()).toMatchObject({ status: "complete", pageCount: 2, locationCount: 3 });
+  expect(index.forPage("r1", "/").uses.filter(use => use.fieldId === "course-price" && use.entry.recordId === entry.recordId)).toHaveLength(2);
+  expect(index.forField("r2", entry, "course-price")).toMatchObject({ status: "stale", uses: [] });
+  permitted = false;
+  expect(field()).toMatchObject({ status: "partial", pageCount: 1, locationCount: 2 });
+  expect(index.forPage("r1", "/untouched").uses).toEqual([]);
+  permitted = true;
+  routes.push(home);
+  expect(build().forPage("r1", "/")).toMatchObject({ status: "partial", uses: [] });
+  input.snapshot.project.providers.content[0]!.entries = [];
+  expect(build().forField("r1", entry, "course-price")).toMatchObject({ status: "partial", uses: [] });
 });
