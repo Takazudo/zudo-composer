@@ -33,9 +33,9 @@ describe("injected complete Assets / Content integration", () => {
     const provider = await content(), asset = { providerId: "asset-files", assetId: "hero" };
     const absent = createAssetContentServices([provider], async () => undefined);
     expect((await absent.scan(asset)).status).toBe("incomplete");
-    const impact = { ...completeImpact, read: async () => ({ revision: "project", index: { complete: true, references: [{ ref: asset, location: { domain: "compositions" as const, providerId: "files", recordId: "page", nodeId: "image", property: "src", valuePath: ["src"] } }], advisory: [] } }) };
+    const impact = { ...completeImpact, read: async () => ({ revision: "project", index: { complete: true, references: [{ ref: { ...asset, versionId: "old-pin" }, location: { domain: "compositions" as const, providerId: "files", recordId: "page", nodeId: "image", property: "src", valuePath: ["src"] } }], advisory: [] } }) };
     const service = createAssetContentServices([provider], async () => undefined, undefined, impact);
-    expect(await service.scan(asset)).toMatchObject({ status: "complete", additionalLocations: [{ location: { domain: "compositions", recordId: "page", nodeId: "image" } }] });
+    expect(await service.scan(asset)).toMatchObject({ status: "complete", additionalLocations: [{ versionId: "old-pin", location: { domain: "compositions", recordId: "page", nodeId: "image" } }] });
   });
   it("coalesces inspector and dialog scans for an asset/event while execution can force a fresh check", async () => {
     const provider = await content(); const read = vi.spyOn(provider.store, "readAll");

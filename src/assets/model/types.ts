@@ -118,6 +118,6 @@ export function assetVersionUrl(checksum: string, mimeType: AssetType): string {
 }
 
 /** Authoring references retain asset identity; release uses exact version URLs. */
-export function assetAuthoringUrl(assetId: string): string {
-  return `/uploaded-assets/asset-${assetId}`;
+export function assetAuthoringUrl(assetId: string, versionId?: string): string {
+  return `/uploaded-assets/asset-${assetId}` + (versionId === undefined ? "" : "/sha256-" + versionId);
 }

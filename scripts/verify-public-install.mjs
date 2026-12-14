@@ -46,7 +46,7 @@ try {
   }
   await writeFile(join(host, "package.json"), JSON.stringify({
     name: "public-entry-host", private: true, version: "0.0.0", type: "module", packageManager: toolPackage.packageManager,
-    exports: { "./components": "./components/pack.mjs" },
+    exports: { "./components": "./components/pack.mjs", "./renderer": "./renderer.mjs" },
     dependencies: { ...tarballs, "@takazudo/zfb": toolPackage.peerDependencies["@takazudo/zfb"] },
     // Public plugin/server type identity is compared with the host's Vite import.
     devDependencies: { typescript: toolPackage.devDependencies.typescript, "@types/node": toolPackage.devDependencies["@types/node"], vite: toolPackage.dependencies.vite },
@@ -56,14 +56,25 @@ try {
   // through the host stylesheet) at the checkout's installed version.
   const { version: tailwindVersion } = JSON.parse(await readFile(join(root, "node_modules/tailwindcss/package.json"), "utf8"));
   await writeFile(join(host, "pnpm-workspace.yaml"), `packages: []\nstrictPeerDependencies: true\noverrides:\n  zudo-composer: '${tarballs["zudo-composer"]}'\n  '@zudo-composer/component-contract': '${tarballs["@zudo-composer/component-contract"]}'\n  tailwindcss: '${tailwindVersion}'\n`);
-  await writeFile(join(host, "zudo-composer.config.ts"), 'import { defineComposerConfig } from "zudo-composer/config";\nexport default defineComposerConfig({ pack: "public-entry-host/components", authoringAuthority: "workspace", hostDocument: { module: "public-entry-host/components", rendererId: "public-proof", rendererVersion: "1" } });\n');
+  await writeFile(join(host, "zudo-composer.config.ts"), 'import { defineComposerConfig } from "zudo-composer/config";\nexport default defineComposerConfig({ pack: "public-entry-host/components", authoringAuthority: "workspace", hostDocument: { module: "public-entry-host/renderer", rendererId: "public-proof", rendererVersion: "1" } });\n');
+  await writeFile(join(host, "renderer.mjs"), `import { resolvePageMetadata } from "zudo-composer/metadata";
+export async function renderDocument({ project, targets, purpose }) {
+  const copy = project.providers.content[0];
+  const fieldId = copy.models[0].document.fields.find(field => field.key === "label").id;
+  const metadata = resolvePageMetadata({ title: { fieldId, suffix: " | Studio" }, social: {} },
+    copy.entries[0], { origin: "https://studio.example", images: [], defaultImage: { sourcePath: copy.entries[0].values[fieldId] === "Private comparison" ? "/media/studio.png" : "/uploaded-assets/sha256-6c01a4fbe113abf686b9a0e0c571612183867566689c64956a647b494a14ea89.png" } });
+  const banner = targets[0].props;
+  const escape = value => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(String.fromCharCode(34), "&quot;");
+  const mark = purpose === "preview" ? ' data-composer-target="' + escape(targets[0].renderedNodeId) + '"' : "";
+  return '<html><head>' + metadata.tags.join("") + '</head><body><h1' + mark + '>' + escape(banner.headline) + '</h1><a href="' + escape(banner.src) + '">Download</a></body></html>';
+}
+`);
   await writeFile(join(host, "components/pack.mjs"), `import { defineComponent, defineComponentPack } from "@zudo-composer/component-contract";
 export function Banner() { return null; }
-export function renderDocument() { return "<html><body>Installed proof</body></html>"; }
 export const componentPack = defineComponentPack({ packId: "public-entry-host", packVersion: "1.0.0", components: [defineComponent()(Banner, {
   id: "proof.banner", schemaVersion: 1, title: "Banner", category: "Proof", description: "Installed entry proof",
   source: { module: "public-entry-host/components", exportKind: "named", exportName: "Banner" },
-  defaults: { headline: "Banner" }, fields: [{ prop: "headline", label: "Headline", schema: { type: "string" }, editor: { kind: "text" } }],
+  defaults: { headline: "Banner", src: "" }, fields: [{ prop: "src", label: "Download", schema: { type: "string" }, editor: { kind: "text" } }, { prop: "headline", label: "Headline", schema: { type: "string" }, editor: { kind: "text" } }],
 })] });\n`);
   // The configured (default) `styles` file every host must own; its Tailwind
   // imports resolve from the installed tool, as in a real isolated host.
@@ -75,7 +86,7 @@ export const componentPack = defineComponentPack({ packId: "public-entry-host", 
   await pnpm(["install", "--frozen-lockfile"], host);
   const lock = await readFile(join(host, "pnpm-lock.yaml"), "utf8");
   assert.ok(!lock.includes(UI_PACK.packageName), "An installed host must not receive the repository's demo provider");
-  const probe = await execFile(process.execPath, [join(host, "probe.mjs")], { cwd: host, encoding: "utf8", maxBuffer: 4 * 1024 * 1024 });
+  const probe = await execFile(process.execPath, [join(host, "probe.mjs"), ...(process.argv.includes("--source-browser") ? [join(root, "scripts/source-save-browser.mjs"), join(root, "scripts/synthetic-review-browser.mjs")] : [])], { cwd: host, encoding: "utf8", maxBuffer: 4 * 1024 * 1024 });
   console.log(probe.stdout.trim());
   await pnpm(["exec", "tsc", "--ignoreConfig", "--noEmit", "--strict", "--verbatimModuleSyntax", "--module", "ESNext", "--moduleResolution", "Bundler", "--target", "ES2023", "types.mts", "site-project.ts"], host);
   // Exercise the same public root/config/Vite/authoring/site-build contracts

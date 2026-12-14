@@ -21,6 +21,8 @@ export const ASSET_UPLOAD_MAX_BYTES: number;
 export const ASSET_FILE_PROVIDER_ROOT: string;
 
 export function createAssetUploadMiddleware(options: {
+  sourceTrash?: (id: string, revision: number) => Promise<unknown>;
+  sourceOwned?: boolean;
   capability: string;
   maxBodyBytes?: number;
   createStore(): Promise<FilesystemAssetStore>;
@@ -65,4 +67,4 @@ export function createComposerFileProviderMiddleware(options: {
 
 export function validateAssetStoreRoot(root: string | undefined): string | undefined;
 export function resolveCompositionsRoot(workspaceRoot: string, configured?: string): string;
-export default function composerFileProviderPlugin(options?: { sourceOwned?: boolean; nativeEditing?: boolean; assetsStoreRoot?: string; compositionsRoot?: string; workspaceRoot?: string }): Plugin;
+export default function composerFileProviderPlugin(options?: { sourceTrash?: (id: string, revision: number) => Promise<unknown>; sourceOwned?: boolean; nativeEditing?: boolean; sourcePreview?: boolean; assetsStoreRoot?: string; compositionsRoot?: string; workspaceRoot?: string }): Plugin;

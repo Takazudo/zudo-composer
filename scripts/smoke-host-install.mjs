@@ -117,6 +117,84 @@ async function verifyRuntimeUpgrade(hostRoot, tarballs, packageManager) {
   const server = await startHostServer(hostRoot);
   try {
     await verifyGeneratedReadyHost(hostRoot);
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ locale: "ja-JP", reducedMotion: "reduce" });
+      await page.goto(ORIGIN);
+      const primary = page.getByRole("navigation", { name: "Workspace", exact: true });
+      await primary.waitFor({ timeout: 15000 });
+      const direct = page.getByRole("region", { name: "Page content" }).getByRole("link");
+      await direct.waitFor({ timeout: 10000 });
+      const destination = new URL((await direct.getAttribute("href")) ?? "", ORIGIN);
+      assert.equal(destination.pathname, "/content");
+      for (const key of ["provider", "model", "entry"]) assert.ok(destination.searchParams.get(key), key);
+      await direct.click();
+      await page.waitForURL(destination.href, { timeout: 8000 });
+      const title = page.getByRole("textbox", { name: "Entry title", exact: true });
+      await title.waitFor({ timeout: 10000 });
+      await page.waitForFunction(() => Array.from(globalThis.document.querySelectorAll("input")).some(input => input.value === "Welcome to your site"), undefined, { timeout: 10000 });
+      assert.equal(await title.inputValue(), "Welcome to your site");
+      await page.goBack();
+      await direct.waitFor({ timeout: 8000 });
+      assert.deepEqual(await primary.getByRole("link").evaluateAll(links => links.map(link => link.getAttribute("aria-label"))),
+        ["Sitemap", "Content", "Assets", "Compositions"]);
+      await page.keyboard.press("Control+k");
+      const search = page.getByRole("searchbox", { name: "Search destinations" });
+      await search.fill("Compositions", { timeout: 8000 });
+      await search.press("Enter");
+      await page.waitForURL(ORIGIN + "/composer", { timeout: 8000 });
+      await page.goBack();
+      await page.waitForURL(ORIGIN + "/", { timeout: 8000 });
+      await page.goForward();
+      await page.waitForURL(ORIGIN + "/composer", { timeout: 8000 });
+      await primary.getByRole("link", { name: "Content", exact: true }).click();
+      const types = page.getByRole("region", { name: "Content types" });
+      await types.waitFor({ timeout: 15000 });
+      for (const label of ["Create model", "More Content actions", "Schema"]) {
+        assert.equal(await page.getByRole("button", { name: label, exact: true }).count(), 0);
+      }
+      const rows = types.locator("[data-model]");
+      await rows.first().waitFor({ timeout: 10000 });
+      const original = await rows.evaluateAll(items => items.map(item => item.getAttribute("data-model")));
+      const query = types.getByRole("searchbox");
+      await query.fill("no-match-187439");
+      await types.getByText("No matching models").waitFor({ timeout: 5000 });
+      await query.fill("");
+      await rows.first().waitFor();
+      assert.deepEqual(await rows.evaluateAll(items => items.map(item => item.getAttribute("data-model"))), original);
+      await types.getByText("Reset order").click();
+      for (const route of ["/composer", "/sitemapper", "/mapping"]) {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(ORIGIN + route);
+        const view = page.getByRole("main", { name: "Source structure" });
+        const first = view.getByRole("treeitem").first();
+        await first.waitFor({ timeout: 15000 });
+        await first.focus();
+        await page.keyboard.press("F2");
+        await page.keyboard.press("Insert");
+        assert.equal(await view.locator("input,textarea,[contenteditable=true]").count(), 0);
+        for (const width of [1440, 1280, 1050, 1049, 1024, 1023, 860, 859, 761, 760, 390, 320]) {
+          await page.setViewportSize({ width, height: width < 400 ? 844 : width === 1440 ? 900 : 720 });
+          if (route === "/sitemapper" && width <= 1049) {
+            assert.ok(!await first.isVisible());
+            const pages = view.getByRole("button", { name: "Pages", exact: true });
+            await pages.click({ timeout: 5000 });
+            await page.getByRole("dialog", { name: "Page navigation" }).getByRole("treeitem").first().waitFor({ timeout: 5000 });
+            await page.keyboard.press("Escape");
+            await page.getByRole("dialog", { name: "Page navigation" }).waitFor({ state: "hidden", timeout: 5000 });
+          } else assert.ok(await first.isVisible());
+          assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), "Workspace overflow at " + width);
+          assert.ok(await primary.getByRole("link").evaluateAll(links => links.length === 4 && links.every(link => link.getBoundingClientRect().width >= 44)));
+          assert.equal(await primary.locator("a svg:visible").count(), width >= 860 ? 4 : 0, "Unexpected icon visibility at " + width);
+          assert.deepEqual(await primary.locator("a > span:last-child:visible").allTextContents(), ["Sitemap", "Content", "Assets", "Compositions"]);
+          assert.ok(await view.evaluate(node => node.scrollWidth <= node.clientWidth + 1), route + " overflows at " + width);
+        }
+      }
+      for (const query of ["new=1", "native=1", "assistant=1"]) {
+        await page.goto(ORIGIN + "/composer?" + query);
+        await page.getByRole("main", { name: "Source structure" }).getByRole("alert").waitFor({ timeout: 15000 });
+      }
+    } finally { await browser.close(); }
   } finally { await server.stop(); }
   assert.deepEqual(await projectFiles(), sourceFiles);
   step("generated: explicit source authority opened populated routes without project changes");

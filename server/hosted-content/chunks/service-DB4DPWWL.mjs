@@ -246,7 +246,11 @@ function isEntryRef(value) {
 	]) && typeof value.providerId === "string" && value.providerId.trim().length > 0 && isSafeRecordId(value.recordId) && isSafeRecordId(value.modelId);
 }
 function isContentAssetUse(value) {
-	if (!isPlainObject(value) || !isPlainObject(value.asset) || !exactKeys(value.asset, ["providerId", "assetId"]) || !isSafeRecordId(value.asset.providerId) || !isSafeRecordId(value.asset.assetId)) return false;
+	if (!isPlainObject(value) || !isPlainObject(value.asset) || !(exactKeys(value.asset, ["providerId", "assetId"]) || exactKeys(value.asset, [
+		"providerId",
+		"assetId",
+		"versionId"
+	]) && typeof value.asset.versionId === "string" && /^[a-f0-9]{64}$/.test(value.asset.versionId)) || !isSafeRecordId(value.asset.providerId) || !isSafeRecordId(value.asset.assetId)) return false;
 	switch (value.kind) {
 		case "image": return exactKeys(value, [
 			"kind",

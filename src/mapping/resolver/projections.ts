@@ -71,7 +71,7 @@ export function projectContentValue(options: {
   if (projection.kind === "asset-url" || projection.kind === "asset-text") {
     if (options.field.kind !== "asset-use" || value === null || Array.isArray(value) || typeof value !== "object") return { status: "invalid", message: "Asset projection requires an asset-use value." };
     const asset = value as unknown as ContentAssetUse;
-    if (projection.kind === "asset-url") return { status: "projected", value: assetAuthoringUrl(asset.asset.assetId) };
+    if (projection.kind === "asset-url") return { status: "projected", value: assetAuthoringUrl(asset.asset.assetId, asset.asset.versionId) };
     const text = projection.field in asset ? (asset as unknown as Record<string, JsonValue>)[projection.field] : undefined;
     return typeof text === "string" ? { status: "projected", value: text } : { status: "invalid", message: `Asset ${projection.field} is unavailable for this use.` };
   }

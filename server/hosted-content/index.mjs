@@ -1,4 +1,4 @@
-import { a as validateContentEntryRecord, c as cloneJson, d as HostedContentError, i as isValueValidForField, l as isJsonSafe, n as buildContentGraphIndex, o as validateContentModelRecord, r as isContentAssetUse, s as isSafeRecordId, t as createHostedContentService, u as isPlainObject } from "./chunks/service-D7l_V0rQ.mjs";
+import { a as validateContentEntryRecord, c as cloneJson, d as HostedContentError, i as isValueValidForField, l as isJsonSafe, n as buildContentGraphIndex, o as validateContentModelRecord, r as isContentAssetUse, s as isSafeRecordId, t as createHostedContentService, u as isPlainObject } from "./chunks/service-DB4DPWWL.mjs";
 import { t as canonicalSerialize } from "./chunks/canonical-Cxo3Z9VY.mjs";
 import { a as hostedReadyMessage, c as hostedRenderSchema, d as matchesHostedPreviewBinding, f as readHostedPreviewRequest, h as COMPOSER_PREVIEW_PROTOCOL_VERSION, i as hostedPreviewResponseSchema, l as hostedRenderedMessage, m as COMPOSER_PREVIEW_CHANNEL, n as hostedDocumentErrorSchema, o as hostedReadySchema, p as readHostedPreviewResponse, r as hostedPreviewBindingSchema, s as hostedRenderMessage, t as hostedDocumentErrorMessage, u as hostedRenderedSchema } from "./chunks/preview-D84RIKFk.mjs";
 import { ContractValidationError, RESERVED_PERSISTED_KEYS, componentPackManifestSchema, validateFieldValue } from "@zudo-composer/component-contract";
@@ -907,8 +907,8 @@ function assetVersionUrl(checksum, mimeType) {
 	return `/uploaded-assets/sha256-${checksum}.${ASSET_EXTENSION_BY_TYPE[mimeType]}`;
 }
 /** Authoring references retain asset identity; release uses exact version URLs. */
-function assetAuthoringUrl(assetId) {
-	return `/uploaded-assets/asset-${assetId}`;
+function assetAuthoringUrl(assetId, versionId) {
+	return `/uploaded-assets/asset-${assetId}` + (versionId === void 0 ? "" : "/sha256-" + versionId);
 }
 // src/assets/model/validate.ts
 var FILE_NAME_SEPARATOR_PATTERN = /[\\/]/u;
@@ -1979,7 +1979,7 @@ function projectContentValue(options) {
 		const asset = value;
 		if (projection.kind === "asset-url") return {
 			status: "projected",
-			value: assetAuthoringUrl(asset.asset.assetId)
+			value: assetAuthoringUrl(asset.asset.assetId, asset.asset.versionId)
 		};
 		const text = projection.field in asset ? asset[projection.field] : void 0;
 		return typeof text === "string" ? {
@@ -3202,6 +3202,15 @@ function pinValue(pin) {
 }
 function parseManagedAssetUrl(value, providerId = "asset-files") {
 	if (!value.startsWith("/uploaded-assets/asset-")) return void 0;
+	const exact = /^([^/]+)\/sha256-([0-9a-f]{64})$/.exec(value.slice(23));
+	if (exact) {
+		const pin = {
+			providerId,
+			assetId: exact[1],
+			versionId: exact[2]
+		};
+		return validateAssetVersionRef(pin) && value === assetAuthoringUrl(pin.assetId, pin.versionId) ? pin : void 0;
+	}
 	const ref = {
 		providerId,
 		assetId: value.slice(23)
@@ -3427,7 +3436,7 @@ function collector(options = {}) {
 	};
 	const arbitrary = (value, location) => {
 		if (typeof value === "string" && managedHint(value)) advisory(location, "Managed-looking value has no supported URL/Markdown declaration.", value, true);
-		else if (validateAssetAssetRef(value)) index.references.push({
+		else if (validateAssetAssetRef(value) || validateAssetVersionRef(value)) index.references.push({
 			ref: value,
 			location
 		});
@@ -3442,15 +3451,17 @@ function collector(options = {}) {
 	};
 	const content = (schema, value, location) => {
 		if (value === void 0) return value;
-		if (schema.kind === "asset-use" && value && typeof value === "object" && !Array.isArray(value) && validateAssetAssetRef(value.asset)) {
-			index.references.push({
-				ref: value.asset,
+		if (schema.kind === "asset-use" && value !== null) {
+			const ref = typeof value === "object" && "asset" in value ? value.asset : void 0;
+			if (validateAssetAssetRef(ref) || validateAssetVersionRef(ref)) index.references.push({
+				ref,
 				location: {
 					...location,
 					selectionPath: location.valuePath,
 					valuePath: [...location.valuePath, "asset"]
 				}
 			});
+			else advisory(location, "The asset reference is invalid. Usage cannot be verified.", "", true);
 			return value;
 		}
 		if (schema.kind === "url" && typeof value === "string") return url(value, location);
@@ -3477,7 +3488,7 @@ function collector(options = {}) {
 			if (URL_PROPERTIES.has(key) || "format" in schema.schema && schema.schema.format === "url") return url(value, location);
 		}
 		if (schema.schema.type === "object" && value && typeof value === "object" && !Array.isArray(value)) {
-			if (validateAssetAssetRef(value)) index.references.push({
+			if (validateAssetAssetRef(value) || validateAssetVersionRef(value)) index.references.push({
 				ref: value,
 				location
 			});

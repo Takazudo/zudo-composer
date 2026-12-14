@@ -1,4 +1,8 @@
-import { computed, For, getScope, Show, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
+import { computed, signal, For, getScope, Show, type Child, type ReadonlySignal, type Ref } from "@takazudo/zfb/zudo-react";
+import { Dialog } from "../../components/overlay";
+import { CompositionPreviewHost } from "../composer/preview";
+import type { SiteBuildPlan } from "../../site-project/compiler";
+import type { SiteProject } from "../../site-project/model";
 import { hostDocumentPreviewConfigured, savedHostPreviewHref } from "../delivery/host-preview-policy";
 import type { AppServices } from "../../app/services";
 import { Banner, Button, Checkbox, Chip, cx } from "../../components/ui";
@@ -8,7 +12,7 @@ import { PageIcon } from "../../components/icons";
 import { Rebuild } from "../../components/rebuild";
 import { storeSignal } from "../../runtime";
 import type { ReleaseController, ReleaseState } from "./controller";
-import type { ReleaseChange, ReleaseCheck } from "../../site-project/api/types";
+import type { ReleaseChange, ReleaseCheck, StagedRelease } from "../../site-project/api/types";
 import "./styles.css";
 
 /** Break opportunities preserve copied identity bytes; ordinary prose is untouched. */
@@ -43,8 +47,68 @@ export interface ReleaseRouteProps {
 type Step = "review" | "approve" | "apply" | "build" | "activate" | "newReview";
 const PRIMARY_STEP: Record<ReleaseState["phase"], Step> = { inspect: "review", reviewed: "approve", approved: "apply", staged: "build", built: "activate", activated: "newReview", uncertain: "newReview" };
 
-export function ReleaseRoute({ controller, href, hostedDemo = false, onBeforeNewTab }: ReleaseRouteProps) {
+function StagedData({ project, stage }: { project: SiteProject; stage: StagedRelease }) {
+  const pins = stage.assetLock?.pins ?? [];
+  return <section class="cms-release__snapshot" aria-label="Verified staged data">
+    <h3>{project.name} · staged data</h3>
+    <p>Read-only revision <Identity value={stage.revision} /></p>
+    <p>Active sitemap · {project.activeSitemap.providerId} / {project.activeSitemap.recordId}</p>
+    {project.providers.content.map(provider => <details key={provider.id}>
+      <summary>Content · {provider.id} ({provider.entries.length})</summary>
+      {provider.entries.map(entry => {
+        const model = provider.models.find(item => item.id === entry.modelId);
+        return <details class="cms-release__field" key={entry.id}>
+          <summary>{model?.document.name ?? entry.modelId} / {entry.id}</summary>
+          <dl class="cms-release__facts">{Object.entries(entry.values).map(([id, value]) =>
+            <div key={id}><dt>{model?.document.fields.find(field => field.id === id)?.label ?? id}</dt><dd>{JSON.stringify(value)}</dd></div>
+          )}</dl>
+        </details>;
+      })}
+    </details>)}
+    {(["compositions", "mappings", "sitemaps"] as const).map(domain =>
+      <details key={domain}>
+        <summary>{domain.charAt(0).toUpperCase() + domain.slice(1)}</summary>
+        <ul>{project.providers[domain].map(provider => provider.records.map(record =>
+          <li key={provider.id + "/" + record.id}>{record.document.name} · {provider.id} / {record.id}</li>
+        ))}</ul>
+      </details>
+    )}
+    <details>
+      <summary>Immutable asset versions ({pins.length})</summary>
+      <ul>{pins.map(pin => <li key={pin.url + pin.providerId + "/" + pin.assetId + "/" + pin.versionId}>
+        {pin.providerId} / {pin.assetId} · {pin.versionId} · <Identity value={pin.checksum} />
+      </li>)}</ul>
+    </details>
+  </section>;
+}
+
+function StagePages({ build, services }: { build: SiteBuildPlan; services: AppServices }) {
+  const path = signal(build.routes[0]?.pathname);
+  const route = computed(() => build.routes.find(item => item.pathname === path.value));
+  return <section class="cms-release__snapshot" aria-label="Staged page preview">
+    <p>Read-only staged pages · Choose a visitor path to see the reviewed content before building.</p>
+    <select class="cms-release__path" aria-label="Staged visitor path" on:change={event => { path.value = event.currentTarget.value; }}>
+      {build.routes.map(item => <option key={item.pathname} value={item.pathname}>{`${item.pathname} · ${item.displayTitle}`}</option>)}
+    </select>
+    <Rebuild value={route}>{item => {
+      if (!item) return <p role="alert">No staged route available.</p>;
+      const { document, local, linkedSource } = item.composition;
+      const failure = signal("");
+      return <Rebuild value={failure}>{message => message ? <p role="alert">{message}</p> :
+        <CompositionPreviewHost enlargeable={false} scrollable title="Staged visitor page" componentProvider={services.workspace.integration.componentProvider}
+          document={null} snapshot={{ document, localRecordId: local.recordId,
+            visitor: { pathname: item.pathname, providerId: local.providerId, routeRecordId: item.composition.routeRecordId, sourceProviderId: linkedSource?.ref.providerId },
+            ...(linkedSource ? { linked: {
+            sourceRecordId: linkedSource.ref.recordId, sourceDocument: linkedSource.document, outlet: linkedSource.outlet,
+          } } : {}) }} onError={reason => { failure.value = reason; }} />}</Rebuild>;
+    }}</Rebuild>
+  </section>;
+}
+
+export function ReleaseRoute({ services, controller, href, hostedDemo = false, onBeforeNewTab }: ReleaseRouteProps) {
   const scope = getScope();
+  const previewTrigger: Ref<HTMLButtonElement> = { current: null };
+
   const state = storeSignal(scope, controller);
   scope.onActivate(() => { if (!controller.getSnapshot().working) void controller.inspect(); });
   const blocked = computed(() => state.value.busy || state.value.gateBlocked);
@@ -79,6 +143,24 @@ export function ReleaseRoute({ controller, href, hostedDemo = false, onBeforeNew
     <ReleaseCard title="Retained server stages">
       <p>{hostedDemo ? "No release server is connected to this demo; there are no retained server stages." : "These records come from the local release catalog, including stages created in another tab or through the CLI. Selecting one never replaces working drafts."}</p>
       <ul class="cms-release__stages"><For each={computed(() => state.value.retainedStages)} by={(stage) => `${stage.projectId}:${stage.buildId}:${stage.stageGeneration}`}>{(stage) => { const current = stage.value; return <li><span class="cms-release__stage-identity"><Identity value={`${current.projectId} / ${current.buildId}`} /> · incarnation {current.stageGeneration}</span> <Button disabled={writeDisabled} on:click={() => void controller.selectStage(stage.value)}>Inspect stage {current.buildId.slice(0, 8)}</Button></li>; }}</For></ul>
+          <Show when={computed(() => !!state.value.staged)}>{() => <p>Working preview follows the workspace. It can differ from the staged revision.</p>}</Show>
+          <Show when={computed(() => controller.available && !!state.value.staged && !!state.value.stageGeneration && ["staged", "built", "activated"].includes(state.value.phase))}>{() => <>
+            <Button disabled={blocked} on:click={() => void controller.inspectStagedProject()}>Inspect staged data</Button>
+            {services && !hostedDemo && (hostDocumentPreviewConfigured
+              ? <p>Staged page preview unavailable. This host requires an exact-release document renderer.</p>
+              : <>
+                <Button elementRef={previewTrigger} disabled={blocked} on:click={() => void controller.inspectStagedProject(true)}>Preview staged pages</Button>
+                <Rebuild value={computed(() => state.value.stagedPreview)}>{build => build && <>
+                  <Dialog open size="full" class="cms-release__preview" closeLabel="Close staged preview"
+                    title={`Staged preview · ${state.value.staged?.buildId.slice(0, 12)}`}
+                    onClose={() => { controller.closePreview(); queueMicrotask(() => previewTrigger.current?.focus()); }}>
+                    <StagePages build={build} services={services} />
+                  </Dialog>
+                </>}</Rebuild>
+              </>)}
+            <Rebuild value={computed(() => state.value.stagedProject)}>{project => project && state.value.staged
+              ? <StagedData project={project} stage={state.value.staged} /> : null}</Rebuild>
+          </>}</Show>
     </ReleaseCard>
     <ReleaseCard title="Select Content changes">
       <p>Selection changes only the candidate. Unselected published entries retain their activated values; unselected new drafts stay private. Unpublish intent is set in the Content editor.</p>

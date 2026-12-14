@@ -78,3 +78,45 @@ it("keeps long qualified uses intact inside shrinking inspector controls", async
   expect(getComputedStyle(view.container.querySelector("iframe")!).maxWidth).toBe("100%");
  } finally { style.remove(); }
 });
+
+it("compares a draft with saved fields and clears the frame on a later input", async () => {
+  const local = signal({ ...entry, values: { price: "159" } });
+  const draftRevision = "d".repeat(64);
+  mocks.read.mockImplementation(async (operation, request) => operation === "content-preview-context" ? context :
+    request.draft ? { ...document, identity: { ...identity, revision: draftRevision }, draftRevision, draftTargets: [] } : document);
+  const view = render(<SavedHostContentPreview providerId={ref.providerId} entry={local} saveStatus="dirty" integration={integration} />);
+  fireEvent.change(await view.findByRole("combobox"), { target: { value: "0" } });
+  await view.findByTitle("Saved Content affected page");
+  fireEvent.click(view.getByText("Preview draft"));
+  await view.findByTitle("Draft Content affected page");
+  expect(view.getByText(/no compiled binding/)).toBeTruthy();
+  expect(view.queryByText(/Shared field →/)).toBeNull();
+  expect(mocks.read.mock.calls[2]![1].draft).toEqual({ generation: entry.generation, values: { price: "159" }, clear: [] });
+  fireEvent.click(view.getByText("Show saved"));
+  await view.findByTitle("Saved Content affected page");
+  fireEvent.click(view.getByText("Preview draft"));
+  await view.findByTitle("Draft Content affected page");
+  local.value = { ...entry, values: { price: "161" } };
+  await settle();
+  expect(view.container.querySelector("iframe")).toBeNull();
+});
+
+it("auto-opens only the selected sitemap page even when another map reuses the same page ID", async () => {
+  const page = context.uses[0]!;
+  const shared = { ...context, uses: [{ ...page, sitemapId: "other", pathname: "/other/" }, page] };
+  mocks.read.mockImplementation(async op => op === "content-preview-context" ? shared : { ...document, content: shared });
+  const view = render(<SavedHostContentPreview page={page} providerId={ref.providerId} entry={entry} saveStatus="saved" integration={integration} />);
+  await waitFor(() => expect(view.container.querySelector("iframe")).not.toBeNull());
+  expect(mocks.read.mock.calls[1]?.[1]).toMatchObject({ sitemapId: "main", pageId: "home", pathname: "/" });
+  expect(view.queryByText(/other/)).toBeNull();
+});
+
+it("requires a route choice for multiple generated paths of the same sitemap node", async () => {
+  const page = context.uses[0]!;
+  mocks.read.mockResolvedValue({ ...context, uses: [page, { ...page, pathname: "/second/" }] });
+  const view = render(<SavedHostContentPreview page={page} providerId={ref.providerId} entry={entry} saveStatus="saved" integration={integration} />);
+  await settle();
+  expect(await view.findByRole("combobox")).toHaveValue("");
+  expect(mocks.read).toHaveBeenCalledTimes(1);
+  expect(view.container.querySelector("iframe")).toBeNull();
+});

@@ -1,3 +1,5 @@
+import * as metadataPublic from "zudo-composer/metadata";
+export type MetadataExports = Assert<Equal<keyof typeof metadataPublic, "inspectLegacyTitle" | "prepareMetadataEdit" | "resolvePageMetadata">>;
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as rootPublic from "zudo-composer";
@@ -27,14 +29,15 @@ import type { InlineConfig, Plugin, ViteDevServer } from "vite";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
 type Assert<T extends true> = T;
-export type AuthoringExports = Assert<Equal<keyof typeof authoring, "ASSET_PROVIDER_ID" | "COMPOSITION_PROVIDER_ID" | "CONTENT_PROVIDER_ID" | "DEFAULT_TIMESTAMP" | "MAPPING_PROVIDER_ID" | "SITEMAP_PROVIDER_ID" | "assetAuthoringUrl" | "assetMimeTypeForExtension" | "createFilesystemAssetStore" | "canonicalStringifyJson" | "captureAuthoringWorkspace" | "compareSourceStructure" | "defineSite" | "entryRef" | "hostDocumentTargets" | "imageUse" | "initializeAuthoringWorkspace" | "isAuthoringWorkspaceSnapshotCurrent" | "isAuthoringWorkspaceSourceCurrent" | "node" | "renderHostDocument" | "resolveAuthoringPackIdentity" | "resolveAuthoringRendererIdentity" | "saveSourceContent" | "slugify" | "validateSiteProject">>;
-export type SiteBuildExports = Assert<Equal<keyof typeof siteBuild, "SITE_HEADERS" | "SITE_MANIFEST" | "compileAuthoringWorkspaceSnapshot" | "compileStaticSite" | "createSiteManifest" | "siteHeaders" | "verifySiteStaticArtifact">>;
+export type AuthoringExports = Assert<Equal<keyof typeof authoring, "ASSET_PROVIDER_ID" | "COMPOSITION_PROVIDER_ID" | "CONTENT_PROVIDER_ID" | "DEFAULT_TIMESTAMP" | "MAPPING_PROVIDER_ID" | "SITEMAP_PROVIDER_ID" | "assetAuthoringUrl" | "assetMimeTypeForExtension" | "createFilesystemAssetStore" | "createSourceEntry" | "canonicalStringifyJson" | "captureAuthoringWorkspace" | "compareSourceStructure" | "defineSite" | "entryRef" | "hostDocumentTargets" | "imageUse" | "initializeAuthoringWorkspace" | "isAuthoringWorkspaceSnapshotCurrent" | "isAuthoringWorkspaceSourceCurrent" | "node" | "projectSavedRead" | "readSourceReceipt" | "renderHostDocument" | "resolveAuthoringPackIdentity" | "resolveAuthoringRendererIdentity" | "restoreSourceRevision" | "reviewSourceFields" | "saveSourceContent" | "slugify" | "trashSourceAsset" | "validateSiteProject">>;
+export type SiteBuildExports = Assert<Equal<keyof typeof siteBuild, "SITE_HEADERS" | "SITE_MANIFEST" | "compileAuthoringWorkspaceSnapshot" | "compileStaticSite" | "createSiteManifest" | "renderReviewedHostSite" | "siteHeaders" | "verifySiteStaticArtifact">>;
 export type CaptureReturn = Assert<Equal<Awaited<ReturnType<typeof authoring.captureAuthoringWorkspace>>, AuthoringWorkspaceSnapshot>>;
 export type CaptureOptions = Assert<Equal<Parameters<typeof authoring.captureAuthoringWorkspace>[0], CaptureAuthoringWorkspaceOptions>>;
 export type CapturePackIdentity = Assert<Equal<Awaited<ReturnType<typeof authoring.resolveAuthoringPackIdentity>>, AuthoringPackIdentity>>;
 export type CaptureRendererIdentity = Assert<Equal<Awaited<ReturnType<typeof authoring.resolveAuthoringRendererIdentity>>, AuthoringRendererIdentity>>;
 export type ExactCompileReturn = Assert<Equal<Awaited<ReturnType<typeof siteBuild.compileAuthoringWorkspaceSnapshot>>, StaticSiteCompilation>>;
 export type ExactCompileSnapshot = Assert<Equal<Parameters<typeof siteBuild.compileAuthoringWorkspaceSnapshot>[0]["snapshot"], AuthoringWorkspaceSnapshot>>;
+export type ReviewedSnapshot = Assert<Equal<Parameters<typeof siteBuild.renderReviewedHostSite>[0]["snapshot"], AuthoringWorkspaceSnapshot>>;
 export type DocumentTargets = Assert<Equal<ReturnType<typeof authoring.hostDocumentTargets>, HostDocumentTarget[]>>;
 export type DocumentPreview = Assert<Equal<Awaited<ReturnType<typeof authoring.renderHostDocument>>, HostDocumentPreview>>;
 export type DocumentRenderer = Assert<Equal<Parameters<typeof authoring.renderHostDocument>[0], HostDocumentRenderer>>;

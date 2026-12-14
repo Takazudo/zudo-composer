@@ -8,9 +8,14 @@ export interface LockedAssetPin extends AssetVersionPin { fileName?: string; met
 export interface AssetReferenceLock { schemaVersion: 1; providerId: string; mutationToken: string; pins: LockedAssetPin[] }
 export type AssetLockOutcome = { status: "ready"; lock: AssetReferenceLock } | { status: "blocked"; diagnostics: AssetReferenceDiagnostic[] };
 function pinValue(pin: AssetVersionPin): AssetVersionPin { return { providerId: pin.providerId, assetId: pin.assetId, versionId: pin.versionId, checksum: pin.checksum, mimeType: pin.mimeType, byteLength: pin.byteLength, url: pin.url }; }
-export function parseManagedAssetUrl(value: string, providerId = "asset-files"): AssetAssetRef | undefined {
+export function parseManagedAssetUrl(value: string, providerId = "asset-files"): ManagedAssetReference | undefined {
   const prefix = "/uploaded-assets/asset-";
   if (!value.startsWith(prefix)) return undefined;
+  const exact = /^([^/]+)\/sha256-([0-9a-f]{64})$/.exec(value.slice(prefix.length));
+  if (exact) {
+    const pin = { providerId, assetId: exact[1]!, versionId: exact[2]! };
+    return validateAssetVersionRef(pin) && value === assetAuthoringUrl(pin.assetId, pin.versionId) ? pin : undefined;
+  }
   const ref = { providerId, assetId: value.slice(prefix.length) };
   return validateAssetAssetRef(ref) && value === assetAuthoringUrl(ref.assetId) ? ref : undefined;
 }

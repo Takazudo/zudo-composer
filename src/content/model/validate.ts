@@ -154,7 +154,8 @@ function isEntryRef(value: unknown): value is { providerId: string; modelId: str
 }
 
 export function isContentAssetUse(value: unknown): value is ContentAssetUse {
-  if (!isPlainObject(value) || !isPlainObject(value.asset) || !exactKeys(value.asset, ["providerId", "assetId"])
+  if (!isPlainObject(value) || !isPlainObject(value.asset) || !(exactKeys(value.asset, ["providerId", "assetId"])
+    || (exactKeys(value.asset, ["providerId", "assetId", "versionId"]) && typeof value.asset.versionId === "string" && /^[a-f0-9]{64}$/.test(value.asset.versionId)))
     || !isSafeRecordId(value.asset.providerId) || !isSafeRecordId(value.asset.assetId)) return false;
   switch (value.kind) {
     case "image": return exactKeys(value, ["kind", "asset", "alt", "decorative", "caption"]) && typeof value.alt === "string" && typeof value.decorative === "boolean" && typeof value.caption === "string" && (!value.decorative || value.alt === "");

@@ -48,6 +48,7 @@ export interface HostDocumentTarget {
   entries: readonly { providerId: string; modelId: string; recordId: string }[];
 }
 export interface HostDocumentRenderInput {
+  purpose?: "preview" | "visitor";
   route: SiteCompiledRoute;
   project?: import("../../src/site-project/model/types").SiteProject;
   identity: HostDocumentIdentity;

@@ -96,7 +96,8 @@ export function serializeDomainError(domain, cause, fallbackOperation, isDomainE
  *   domain: string,
  *   capability: string,
  *   sourceOwned?: boolean,
- *   saveSourceFields?: (workspaceId: string, input: any) => Promise<unknown>,
+ *   createSourceEntry?: (workspaceId: string, input: any) => Promise<unknown>,
+ *   restoreSourceRevision?: (workspaceId: string, input: any) => Promise<unknown>, saveSourceFields?: (workspaceId: string, input: any) => Promise<unknown>,
  *   endpoint?: string,
  *   maxBodyBytes?: number,
  *   isDomainError: (value: unknown) => boolean,
@@ -131,8 +132,9 @@ export function createDomainFileProviderMiddleware(options) {
       return errorResponse(400, "invalid-request", `A valid ${options.domain} operation header is required.`);
     }
 
-    const saveFields = options.sourceOwned && options.domain === "content" && operation === "editorial-save"
-      ? options.saveSourceFields : undefined;
+    const saveFields = options.sourceOwned && options.domain === "content"
+      ? operation === "put-entry" ? options.createSourceEntry : operation === "editorial-save" ? options.saveSourceFields : operation === "editorial-restore" ? options.restoreSourceRevision : undefined
+      : undefined;
     if (options.sourceOwned && !saveFields && !sourceReads.get(options.domain)?.includes(operation)) {
       return json(403, { ok: false, error: { domain: options.domain, operation, code: "blocked", message: "This provider is owned by the host source." } });
     }

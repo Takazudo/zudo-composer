@@ -138,3 +138,17 @@ describe("schema.format url declarations", () => {
     expect(result.index.advisory).toContainEqual(expect.objectContaining({ value: "/uploaded-assets/asset-asset" }));
   });
 });
+
+it("preserves exact versions and fences invalid pins in declared Content uses", () => {
+  const value = project();
+  const provider = value.providers.content[0]!;
+  provider.models[0]!.document.fields.push({ id: "hero", key: "hero", label: "Hero", required: false, kind: "asset-use", use: "image" });
+  const record = entry("one");
+  const asset = { providerId: "asset-files", assetId: "hero", versionId: checksum };
+  record.values.hero = { kind: "image", asset, alt: "Context", decorative: false, caption: "" };
+  provider.entries.push(record);
+  const captured = resolveSiteProjectAsset(value, catalog);
+  expect(captured.index.references).toContainEqual(expect.objectContaining({ ref: asset }));
+  asset.versionId = "invalid";
+  expect(resolveSiteProjectAsset(value, catalog).index.complete).toBe(false);
+});

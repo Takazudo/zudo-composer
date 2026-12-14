@@ -13,5 +13,8 @@ export interface HostContentContext {
   unsupported: string;
 }
 export interface HostContentDocument extends HostDocumentPreview {
+  occurrences?: boolean;
+  draftRevision?: string;
+  draftTargets?: HostContentUse["targets"];
   documentUrl: string; content: HostContentContext;
 }

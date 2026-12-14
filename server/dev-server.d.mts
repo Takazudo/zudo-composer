@@ -7,7 +7,11 @@ export function loadHostConfig(workspaceRoot: string, env?: Record<string, strin
 
 export interface ComposerDevServerOptions {
   /** Trusted source-owned policy. Recovery is checked on the server at each save. */
-  sourceContent?: Pick<import("zudo-composer/authoring").SourceContentHost, "policy" | "approvedFingerprint" | "recovery">;
+  authorizeTrash?: import("zudo-composer/authoring").SourceTrashHost["authorizeTrash"];
+  sourceContent?: Pick<import("zudo-composer/authoring").SourceContentHost, "policy" | "approvedFingerprint" | "recovery" | "createLimits">;
+  /** Resolve the authenticated local editor independently of the MCP grant. */
+  proposalReview?: import("./mcp/editor-review.mjs").ResolveEditor;
+  nativeProposalReview?: import("./mcp/editor-review.mjs").NativeProposalReview;
   workspaceRoot?: string;
   env?: Record<string, string | undefined>;
   port?: number;

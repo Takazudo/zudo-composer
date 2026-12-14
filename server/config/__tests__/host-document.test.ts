@@ -3,6 +3,14 @@ import { describe, expect, it } from "vitest";
 import { composer } from "../config";
 
 describe("host document and authority configuration", () => {
+  it("disables legacy providers before source adapters receive the resolved host", () => {
+    const host = { pack: "host/pack", assistant: { provider: "fake", name: "Legacy", permission: "propose" } } as const;
+    const source = composer({ ...host, authoringAuthority: "source" });
+    expect(source.assistant).toBeUndefined();
+    expect(source.settings).not.toHaveProperty("assistant");
+    expect(composer({ ...host, authoringAuthority: "workspace" }).assistant).toMatchObject(host.assistant);
+    expect(() => composer({ ...host, authoringAuthority: "source", assistant: { provider: "unknown" } } as never)).toThrow();
+  });
   it("preserves explicit host declarations outside browser settings", () => {
     const hostDocument = { module: "host/document", rendererId: "host", rendererVersion: "1", jsxImportSource: "@host/framework/jsx" };
     const config = composer({ pack: "host/pack", hostDocument, authoringAuthority: "workspace" });

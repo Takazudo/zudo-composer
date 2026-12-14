@@ -400,6 +400,15 @@ describe("assets upload request boundary and core integration", () => {
     return httpResponse();
   }
 
+  it.each(["delete", "clear", "trash", "trash-folder"])("blocks raw source disposal %s before opening storage", async operation => {
+    const createStore = vi.fn();
+    const handler = createAssetUploadMiddleware({ capability: CAPABILITY, sourceOwned: true, createStore });
+    const res = connectResponse();
+    await handler(assetRequest([], { headers: { ...assetRequest([]).headers, "content-type": "application/json", [ASSET_FILE_PROVIDER_OPERATION_HEADER]: operation } }), res);
+    expect(res.statusCode).toBe(403);
+    expect(createStore).not.toHaveBeenCalled();
+  });
+
   it("streams exact bytes into the assets store and returns frozen JSON headers", async () => {
     const bytes = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
     const handler = createAssetUploadMiddleware({ capability: CAPABILITY, createStore: () => createFilesystemAssetStore({ assetsStoreRoot: join(sandbox, ASSET_FILE_PROVIDER_ROOT), idFactory: () => "pixel", now: () => T1 }) });
@@ -723,6 +732,13 @@ describe("dev/build registration boundary", () => {
       await invokeRegistered([middleware], assetRequest("GET", `/uploaded-assets/asset-${record.id}`), response);
       expect(response.statusCode).toBe(307); expect(response.headers["cache-control"]).toBe("no-store");
       expect(response.headers.location).toBe(replacement.document.versions[1]!.url);
+      const pinned = assetResponse();
+      await invokeRegistered([middleware], assetRequest("GET", `/uploaded-assets/asset-${record.id}/sha256-${record.document.currentVersionId}`), pinned);
+      expect(pinned.statusCode).toBe(307);
+      expect(pinned.headers.location).toBe(oldUrl);
+      const missing = assetResponse();
+      await invokeRegistered([middleware], assetRequest("GET", `/uploaded-assets/asset-${record.id}/sha256-${"0".repeat(64)}`), missing);
+      expect(missing.statusCode).toBe(404);
       const exact = assetResponse(); await invokeRegistered([middleware], assetRequest("GET", oldUrl), exact);
       expect(await responseBytes(exact)).toEqual(Buffer.from(original));
       await store.trash(record.id, { expectedRevision: 2 });

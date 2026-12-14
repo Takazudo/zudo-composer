@@ -136,7 +136,7 @@ describe("Asset picker dialog", () => {
     await waitFor(() => expect(uploaded).toHaveAttribute("aria-pressed", "true"));
     await fire.click(screen.getByRole("button", { name: "Use this image" }));
     await waitFor(() => expect(choose).toHaveBeenCalledExactlyOnceWith({
-      kind: "image", asset: { providerId: provider.descriptor.id, assetId: expect.any(String) }, alt: "", decorative: false, caption: "",
+      kind: "image", asset: { providerId: provider.descriptor.id, assetId: expect.any(String), versionId: expect.stringMatching(/^[a-f0-9]{64}$/) }, alt: "", decorative: false, caption: "",
     }));
     expect(close).toHaveBeenCalledOnce();
   });
@@ -183,7 +183,7 @@ describe("Asset picker dialog", () => {
     await settle();
     expect(screen.getByRole("button", { name: "Use this asset" })).toBeDisabled();
     await fire.dblClick(await screen.findByRole("button", { name: "guide.pdf" }));
-    const asset = { providerId: provider.descriptor.id, assetId: guide.id };
+    const asset = { providerId: provider.descriptor.id, assetId: guide.id, versionId: guide.document.currentVersionId };
     const value = kind === "link" ? { kind, asset, label: "guide.pdf" }
       : kind === "download" ? { kind, asset, label: "guide.pdf", showSize: true, showType: true }
         : { kind, asset, title: "guide.pdf", description: "" };
@@ -228,6 +228,21 @@ describe("Asset picker dialog", () => {
     expect(screen.getByRole("button", { name: "Use this asset" })).toBeDisabled();
   });
 
+  it("requires another confirmation when the selected image bytes change", async () => {
+    const { provider, filesystem, hero } = await libraryFixture();
+    const choose = vi.fn(); const close = vi.fn();
+    render(<AssetPickerDialog provider={provider} kind="image" onSelect={choose} onClose={close} />);
+    await settle();
+    await fire.click(await screen.findByRole("button", { name: "hero.png" }));
+    await filesystem.replace(hero.id, { bytes: Uint8Array.from([...PNG, 5]) }, { expectedRevision: hero.revision });
+    await fire.click(screen.getByRole("button", { name: "Use this image" }));
+    await screen.findByText("The asset was replaced. Review the new version before selecting it.");
+    expect(choose).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+    await fire.click(screen.getByRole("button", { name: "Use this image" }));
+    await waitFor(() => expect(choose).toHaveBeenCalledTimes(1));
+  });
+
   it.each(["trashed", "non-image"])("refuses a selection that became %s before submit", async (change) => {
     const { provider, filesystem, hero, guide } = await libraryFixture();
     const choose = vi.fn(); const close = vi.fn();
@@ -253,7 +268,7 @@ describe("Asset picker dialog", () => {
     await filesystem.updateMetadata(guide.id, { fileName: "renamed.pdf" }, { expectedRevision: guide.revision });
     await fire.click(screen.getByRole("button", { name: "Use this asset" }));
     await screen.findByText("Content changed; retry selection.");
-    expect(choose).toHaveBeenCalledWith({ kind: "link", asset: { providerId: provider.descriptor.id, assetId: guide.id }, label: "renamed.pdf" });
+    expect(choose).toHaveBeenCalledWith({ kind: "link", asset: { providerId: provider.descriptor.id, assetId: guide.id, versionId: guide.document.currentVersionId }, label: "renamed.pdf" });
     expect(close).not.toHaveBeenCalled();
   });
 

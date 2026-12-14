@@ -1,15 +1,17 @@
+import { validateContentEntryRecord, type ContentEntryRecord } from "../../src/content/model";
 import { join } from "node:path";
 import { withMutationBarrier } from "../../src/shared/node-fs";
 import { workspaceDomainRoots } from "../../src/shared/workspace-scope";
 import { createNativeContentEditorial } from "../../src/content/editorial/native";
-import type { EditorialFieldsRequest } from "../../src/content/editorial/types";
+import type { ContentEditorialBoundary, EditorialFieldsRequest } from "../../src/content/editorial/types";
 import { createFilesystemContentStore } from "../../src/content/storage/filesystem/store";
 import { executeAuthoringOperation } from "../edit/authoring-lease.mjs";
-import { captureAuthoringWorkspace, identityRuntime, type CaptureAuthoringWorkspaceOptions } from "./capture";
+import { captureAuthoringWorkspace, identityRuntime, type AuthoringWorkspaceSnapshot, type CaptureAuthoringWorkspaceOptions } from "./capture";
 import { compareSourceStructure, type SourceStructurePolicy } from "./source-policy";
 
 /** Trusted local host context. Only the field request may originate from the client. */
 export interface SourceContentHost extends CaptureAuthoringWorkspaceOptions {
+  createLimits?: Readonly<Record<string, number>>;
   policy: SourceStructurePolicy;
   approvedFingerprint: string;
   recovery(): Promise<"clear" | "pending" | "unknown">;
@@ -17,6 +19,70 @@ export interface SourceContentHost extends CaptureAuthoringWorkspaceOptions {
 
 /** Save through the existing history and receipt owner. No structural operations. */
 export async function saveSourceContent(host: SourceContentHost, request: EditorialFieldsRequest & { operationKey: string }) {
+  return guardedEdit(host, editor => editor.saveFields(request));
+}
+
+export async function restoreSourceRevision(host: SourceContentHost, request: Pick<EditorialFieldsRequest, "entry" | "expected"> & { revisionId: string; operationKey: string }) {
+  return guardedEdit(host, editor => editor.restoreRevision(request));
+}
+
+/** Local editor authority only. Never expose this binding to the stdio client. */
+export interface ReviewedSourceHost extends SourceContentHost {
+  actorId: string;
+  permits(actorId: string, entry: EditorialFieldsRequest["entry"], fieldIds: readonly string[]): boolean;
+}
+
+export async function reviewSourceFields(host: ReviewedSourceHost, input: Omit<EditorialFieldsRequest, "expected"> & {
+  operationKey: string; baseRevision: string; expectedEntryGeneration: number;
+}) {
+  const request = structuredClone(input);
+  const actor = host.actorId;
+  return guardedEdit(host, async (editor, snapshot) => {
+    const { entry, operationKey, values, clear } = request;
+    const record = snapshot.project.providers.content.find(provider => provider.id === entry.providerId)
+      ?.entries.find(row => row.modelId === entry.modelId && row.id === entry.recordId);
+    if (request.baseRevision !== snapshot.digest || !record || record.generation !== request.expectedEntryGeneration)
+      throw new Error("Review source changed.");
+    const fields = [...Object.keys(values), ...clear];
+    if (!actor || !fields.length || new Set(fields).size !== fields.length ||
+        host.permits(actor, structuredClone(entry), fields) !== true) throw new Error("Review access denied.");
+    return editor.saveFields({ entry, operationKey, values, clear, expected: String(snapshot.tokens.content) });
+  }, actor);
+}
+
+export async function readSourceReceipt(host: ReviewedSourceHost, input: Pick<EditorialFieldsRequest, "entry"> & { operationKey: string }) {
+  const actor = host.actorId;
+  const request = structuredClone(input);
+  return guardedEdit(host, editor => {
+    if (!actor || host.permits(actor, structuredClone(request.entry), []) !== true) throw new Error("Review access denied.");
+    return editor.readOperation(request);
+  }, actor);
+}
+
+/** Opt-in blank drafts only. The server owns the current token, limits and identity check. */
+export async function createSourceEntry(host: SourceContentHost, input: { record: ContentEntryRecord }) {
+  const validated = validateContentEntryRecord(input?.record);
+  if (!validated.ok) throw new Error("Invalid entry.");
+  const record = structuredClone(validated.value);
+  if (record.lifecycle !== "draft" || record.generation !== 0 || Object.keys(record.values).length ||
+      record.createdAt !== record.updatedAt) throw new Error("Expected a blank draft.");
+  return guardedEdit(host, async (_editor, snapshot, store) => {
+    const provider = snapshot.project.providers.content.find(row => row.id === "content-filesystem");
+    const model = provider?.models.find(row => row.id === record.modelId);
+    const limits = host.createLimits;
+    const limit = limits && Object.hasOwn(limits, record.modelId) ? limits[record.modelId] : undefined;
+    if (!provider || model?.document.kind !== "collection" || !limit || !Number.isSafeInteger(limit) ||
+        provider.entries.filter(row => row.modelId === record.modelId).length >= limit ||
+        provider.entries.some(row => row.id === record.id)) throw new Error("Entry creation unavailable.");
+    const expectedMutationToken = snapshot.tokens.content;
+    if (typeof expectedMutationToken !== "number") throw new Error("Missing content token.");
+    await store.transact({ expectedMutationToken, operations: [{ kind: "put-entry", record }] });
+    return { id: record.id };
+  });
+}
+
+async function guardedEdit<T>(host: SourceContentHost,
+  apply: (editor: ContentEditorialBoundary, snapshot: AuthoringWorkspaceSnapshot, store: Awaited<ReturnType<typeof createFilesystemContentStore>>) => Promise<T>, actor = "local-owner") {
   const { composerConfig: config, policy, approvedFingerprint } = host;
   if (config.authoringAuthority !== "source" || policy.version !== 1 || !/^[a-f0-9]{64}$/.test(approvedFingerprint)) {
     throw new Error("A reviewed source policy is required.");
@@ -35,10 +101,10 @@ export async function saveSourceContent(host: SourceContentHost, request: Editor
         contentRoot: roots.content, validationPolicy: await (await identityRuntime()).loadContentValidation(config),
       });
       const editor = createNativeContentEditorial({
-        store, provenance: { actor: { id: "local-owner" }, source: "content-editor" },
+        store, provenance: { actor: { id: actor }, source: "content-editor" },
         readPublished: async () => null,
       });
-      return editor.saveFields(request);
+      return apply(editor, snapshot, store);
     };
     const lock = (index: number): ReturnType<typeof save> => index === barriers.length
       ? save() : withMutationBarrier(barriers[index]!, () => lock(index + 1));

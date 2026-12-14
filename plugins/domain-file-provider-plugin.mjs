@@ -46,9 +46,17 @@ const RESOLVED_DOMAIN_PROVIDERS_MODULE_ID = `\0${DOMAIN_PROVIDERS_MODULE_ID}`;
  */
 
 /**
- * @param {{sourceOwned?: boolean, saveSourceFields?: (workspaceId: string, input: any) => Promise<unknown>, descriptors: readonly DomainProviderDescriptor[], workspaceRoot?: string, maxBodyBytes?: number}} options
+ * @param {{sourceOwned?: boolean, templatePolicy?: unknown, createLimits?: Readonly<Record<string, number>>, createSourceEntry?: (workspaceId: string, input: any) => Promise<unknown>, restoreSourceRevision?: (workspaceId: string, input: any) => Promise<unknown>, saveSourceFields?: (workspaceId: string, input: any) => Promise<unknown>, descriptors: readonly DomainProviderDescriptor[], workspaceRoot?: string, maxBodyBytes?: number}} options
  */
 export default function domainFileProviderPlugin(options) {
+  // Expose only declared public field coordinates, never the host policy object.
+  const policy = options.templatePolicy;
+  const fields = ["sitemapProviderId", "sitemapId", "pageId", "templateId", "providerId", "modelId", "recordId",
+    "title", "suffix", "description", "keywords", "ogTitle", "ogDescription", "ogImage", "publicSocialImage"];
+  const pageMetadata = policy && typeof policy === "object" && "pageMetadata" in policy && Array.isArray(policy.pageMetadata)
+    ? policy.pageMetadata.filter(row => row && typeof row === "object").map(row =>
+      Object.fromEntries(fields.filter(key => Object.hasOwn(row, key) && typeof row[key] === "string").map(key => [key, row[key]])))
+    : undefined;
   const descriptors = options.descriptors;
   const duplicate = descriptors.find((descriptor, index) =>
     descriptors.findIndex((other) => other.domain === descriptor.domain) !== index);
@@ -85,7 +93,7 @@ export default function domainFileProviderPlugin(options) {
         ...(descriptor.workspaceScoped === false ? {} : { workspaceHeader: FILE_PROVIDER_WORKSPACE_HEADER }),
         maxBodyBytes,
       }]));
-      return `export const domainProviderConfig = ${JSON.stringify({ domains })};\n`;
+      return `export const domainProviderConfig = ${JSON.stringify({ domains, ...(options.sourceOwned ? { sourceOwned: true, pageMetadata, createLimits: options.createLimits } : {}) })};\n`;
     },
     async configureServer(server) {
       const activeCapability = capability;
@@ -98,6 +106,8 @@ export default function domainFileProviderPlugin(options) {
         const handler = createDomainFileProviderMiddleware({
           domain: descriptor.domain,
           sourceOwned: options.sourceOwned === true,
+          createSourceEntry: options.createSourceEntry,
+          restoreSourceRevision: options.restoreSourceRevision,
           saveSourceFields: options.saveSourceFields,
           capability: activeCapability,
           endpoint,

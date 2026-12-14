@@ -27,6 +27,7 @@ export const INIT_ENTRY_PATH = resolve(APP_ROOT, "server/cli/init-entry.mjs");
 export const USAGE = `Usage: zudo-composer <command> [options]
 
 Commands:
+  mcp         Serve read-only MCP over stdio from the trusted host directory.
   init <dir>  Create a populated host in a new directory.
   dev         Start the authoring dev server, rooted at the current project.
   edit <verb> Run deterministic draft editing with one JSON request on stdin.
@@ -258,6 +259,17 @@ export function superviseDevServer(server, proc = process) {
  */
 export async function runComposerCli(argv, deps = {}) {
   const proc = deps.proc ?? process;
+  if (argv[0] === "mcp") {
+    try {
+      if (argv.length !== 1) throw new Error();
+      const { runStdio } = await import("../mcp/stdio.mjs");
+      await runStdio(proc);
+    } catch {
+      proc.stderr.write("[zudo-composer] MCP unavailable. Check the local host configuration and access.\n");
+      proc.exitCode = 1;
+    }
+    return;
+  }
   const parsed = parseArguments(argv);
 
   if ("error" in parsed) {

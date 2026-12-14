@@ -1,4 +1,5 @@
-import { saveSourceContent } from "../source-content";
+import { trashSourceAsset } from "../source-trash";
+import { readSourceReceipt, reviewSourceFields, restoreSourceRevision, saveSourceContent } from "../source-content";
 import { createNativeContentEditorial } from "../../../src/content/editorial/native";
 import { compareSourceStructure } from "../source-policy";
 import { createHash } from "node:crypto";
@@ -332,6 +333,56 @@ it("fences recovery and drift, then saves an independent field through the nativ
   await expect(saveSourceContent(host, { ...request, operationKey: "stale-change" })).rejects.toMatchObject({ code: "revision-conflict" });
   await expect(saveSourceContent(host, { ...request, values: {} })).rejects.toMatchObject({ code: "operation-key-reuse" });
   expect((await read()).values[fieldId]).toMatchObject({ alt: "New description" });
+  const second = await saveSourceContent(host, { ...request, expected: receipt.expected, operationKey: "edit-again", values: before.values });
+  const restore = { entry, expected: second.expected, operationKey: "restore-alt", revisionId: receipt.revisionId! };
+  await expect(restoreSourceRevision({ ...host, recovery: async () => "unknown" }, restore)).rejects.toThrow(/recovery/);
+  await expect(restoreSourceRevision(host, { ...restore, expected: receipt.expected })).rejects.toMatchObject({ code: "revision-conflict" });
+  const restored = await restoreSourceRevision(host, restore);
+  expect(restored.revisionId).not.toEqual(receipt.revisionId);
+  expect(await restoreSourceRevision(host, restore)).toEqual(restored);
+  expect((await read()).values[fieldId]).toMatchObject({ alt: "New description" });
   const reopened = await captureAuthoringWorkspace(options);
   expect(compareSourceStructure({ ...options, policy, snapshot: reopened, recovery: "clear" })).toMatchObject({ status: "content-only", fingerprint: comparison.fingerprint });
+  const reviewer = { ...host, actorId: "editor", permits: () => true };
+  const generation = reopened.project.providers.content[0]!.entries.find(row => row.id === entry.recordId)!.generation;
+  const proposed = { entry, baseRevision: reopened.digest, expectedEntryGeneration: generation,
+    values: before.values, clear: [], operationKey: "human-approved" };
+  await expect(reviewSourceFields({ ...reviewer, permits: () => false }, proposed)).rejects.toThrow(/denied/);
+  await expect(reviewSourceFields(reviewer, { ...proposed, expectedEntryGeneration: generation + 1 })).rejects.toThrow(/changed/);
+  await expect(reviewSourceFields(reviewer, { ...proposed, baseRevision: snapshot.digest })).rejects.toThrow(/changed/);
+  expect(await isAuthoringWorkspaceSnapshotCurrent(options, reopened)).toBe(true);
+  const accepted = await reviewSourceFields(reviewer, proposed);
+  expect(await readSourceReceipt(reviewer, proposed)).toEqual(accepted);
+  expect(await readSourceReceipt({ ...reviewer, actorId: "other" }, proposed)).toBeNull();
+  expect((await read()).values).toEqual(before.values);
+  await expect(reviewSourceFields(reviewer, proposed)).rejects.toThrow(/changed/);
+});
+
+it("requires complete host clearance, no project use and a current catalog for reversible trash", async () => {
+  const options = await fixture();
+  options.composerConfig.authoringAuthority = "source";
+  const store = options.assets;
+  const used = (await store.snapshot()).records[0]!;
+  const upload = (fileName: string) => store.upload({ fileName, declaredMimeType: "text/plain", bytes: Buffer.from(fileName) });
+  const unused = await upload("unused.txt");
+  const snapshot = await captureAuthoringWorkspace(options);
+  const policy = { version: 1, workspaceId: snapshot.workspaceId, project: snapshot.project, templatePolicy: {} } as const;
+  const comparison = compareSourceStructure({ ...options, snapshot, policy, recovery: "clear" });
+  if (comparison.status !== "equivalent") throw new Error("Expected equivalent projection");
+  const host = { ...options, policy, approvedFingerprint: comparison.fingerprint, recovery: async () => "clear" as const,
+    authorizeTrash: async () => "complete-unused" as const };
+  await expect(trashSourceAsset(host, used.id, used.revision)).rejects.toMatchObject({ code: "blocked" });
+  await expect(trashSourceAsset({ ...host, authorizeTrash: async () => "blocked" }, unused.id, unused.revision)).rejects.toMatchObject({ code: "blocked" });
+  await expect(trashSourceAsset({ ...host, recovery: async () => "pending" }, unused.id, unused.revision)).rejects.toMatchObject({ code: "blocked" });
+  await expect(trashSourceAsset(host, unused.id, unused.revision + 1)).rejects.toMatchObject({ code: "blocked" });
+  expect(await store.snapshot()).toEqual(snapshot.assets.snapshot);
+  await expect(trashSourceAsset({ ...host, authorizeTrash: async () => {
+    await upload("concurrent.txt");
+    return "complete-unused";
+  } }, unused.id, unused.revision)).rejects.toMatchObject({ code: "conflict" });
+  const trashed = await trashSourceAsset(host, unused.id, unused.revision);
+  expect(trashed.document.state).toBe("trash");
+  const restored = await store.restore(unused.id, { expectedRevision: trashed.revision });
+  expect(restored.document.versions).toEqual(unused.document.versions);
+  expect(restored.document.state).toBe("active");
 });

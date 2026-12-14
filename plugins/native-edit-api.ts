@@ -1,4 +1,4 @@
-import { describeHostContent, selectHostContentUse, hostContentContextInput, hostContentDocumentInput } from "../server/host-document/content-preview";
+import { overlayHostContent, describeHostContent, selectHostContentUse, hostContentContextInput, hostContentDocumentInput } from "../server/host-document/content-preview";
 import { describeHostFieldSources } from "../server/host-document/field-sources";
 import { describeHostDocumentTargets } from "../server/host-document/capabilities";
 import { validateHostComponentPresentation } from "../server/config/host-document";
@@ -64,7 +64,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
     return renderer;
   };
   if (hostDocument) await checkedDocumentRendererIdentity();
-  const assistantConfig = context.composerConfig.assistant;
+  const assistantConfig = context.composerConfig.authoringAuthority === "source" ? undefined : context.composerConfig.assistant;
   let assistant: { endpoint: string; name: string } | undefined;
   let assistantRunner: { stopAll(): Promise<void> } | undefined;
   for (const event of ["add", "change", "unlink"] as const) server.watcher.on(event, () => server.ws.send("native:invalidated", {}));
@@ -155,6 +155,8 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
     const timer = setTimeout(() => req.destroy(), 5000);
     try {
       const request = command.parse(JSON.parse(await readBody(req, 256 * 1024) as string)); clearTimeout(timer);
+      if (context.composerConfig.authoringAuthority === "source" && !["content-preview-context", "content-document-preview"].includes(request.operation))
+        return respond(403, { ok: false, error: { code: "unsupported-scope", message: "Source hosts allow Content previews only." } });
       if (["apply", "undo", "document-edit"].includes(request.operation) && req.headers["x-zudo-native-approval"] !== approvalCapability) return respond(403, { ok: false, error: { code: "approval-required", message: "Explicit operator approval required." } });
       const execute = async () => {
         if (["plan", "resolve"].includes(request.operation)) {
@@ -185,20 +187,30 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
             const options = { composerConfig: context.composerConfig, pack: context.pack, renderer: rendererIdentity, packIdentity: await captureModule.resolveAuthoringPackIdentity({ composerConfig: context.composerConfig, pack: context.pack, packIdentity: context.packIdentity }) };
             const snapshot = await captureModule.captureAuthoringWorkspace(options);
             if (snapshot.workspaceId !== input.workspaceId) throw Object.assign(new Error("Workspace changed."), { code: "wrong-workspace" });
-            const compiled: Awaited<ReturnType<typeof import("../server/authoring-workspace/capture").compileAuthoringWorkspaceSnapshot>> = await captureModule.compileAuthoringWorkspaceSnapshot({ ...options, snapshot });
+            let compiled: Awaited<ReturnType<typeof import("../server/authoring-workspace/capture").compileAuthoringWorkspaceSnapshot>> = await captureModule.compileAuthoringWorkspaceSnapshot({ ...options, snapshot });
             const content = request.operation === "document-preview" ? undefined : describeHostContent(snapshot, compiled, context.pack.manifest, hostContentContextInput.parse({ workspaceId: input.workspaceId, entry: (input as { entry?: unknown }).entry }));
             if (content) watchDrafts();
             if (request.operation === "content-preview-context") {
               if (!await captureModule.isAuthoringWorkspaceSnapshotCurrent(options, snapshot)) throw Object.assign(new Error("Saved workspace changed during Content discovery."), { code: "stale-plan" });
               return content;
             }
-            if (content) selectHostContentUse(content, hostContentDocumentInput.parse(input));
+            let display = snapshot;
+            if (content) {
+              const selected = hostContentDocumentInput.parse(input);
+              selectHostContentUse(content, selected);
+              if (selected.draft) {
+                if (host.capabilities?.version !== 1 || host.capabilities.preview !== "overlay")
+                  throw Object.assign(new Error("Renderer does not support overlays."), { code: "unsupported-capability" });
+                display = overlayHostContent(snapshot, selected);
+                compiled = await captureModule.compileAuthoringWorkspaceSnapshot({ ...options, snapshot: display });
+              }
+            }
             const selection = input as { pathname?: string; visitorUrl?: string; pageId?: string; sitemapId?: string; sitemapProviderId?: string };
             const routes = compiled.build.routes.map((route: { pathname: string; displayTitle: string; sitemapNode: { id: string } }) => ({ pathname: route.pathname, title: route.displayTitle, pageId: route.sitemapNode.id }));
             const route = selectHostDocumentRoute(compiled.build.routes, compiled.build.activeSitemap, selection);
-            const preview = await renderModule.renderHostDocument(renderer, route, { workspaceId: snapshot.workspaceId, revision: snapshot.digest, pathname: route.pathname, packId: context.pack.manifest.packId, packVersion: context.pack.manifest.packVersion, rendererId: host.rendererId, rendererVersion: host.rendererVersion, rendererDigest: snapshot.renderer.digest }, snapshot.project, { url: selection.visitorUrl ?? route.pathname, pathnames: routes.map((value: { pathname: string }) => value.pathname) });
+            const preview = await renderModule.renderHostDocument(renderer, route, { workspaceId: snapshot.workspaceId, revision: display.digest, pathname: route.pathname, packId: context.pack.manifest.packId, packVersion: context.pack.manifest.packVersion, rendererId: host.rendererId, rendererVersion: host.rendererVersion, rendererDigest: snapshot.renderer.digest }, display.project, { url: selection.visitorUrl ?? route.pathname, pathnames: routes.map((value: { pathname: string }) => value.pathname) });
             const capturedRoutes = compiled.build.routes.map((route: import("../src/site-project/compiler/types").SiteCompiledRoute) => ({ route, targets: renderModule.hostDocumentTargets(route) }));
-            const fieldSources = describeHostFieldSources(snapshot.project, context.pack.manifest, capturedRoutes, snapshot.digest);
+            const fieldSources = describeHostFieldSources(display.project, context.pack.manifest, capturedRoutes, display.digest);
             const uses = new Map<string, string[]>();
             for (const compiledRoute of compiled.build.routes) for (const target of renderModule.hostDocumentTargets(compiledRoute)) {
               const key = `${target.providerId}/${target.recordId}`, paths = uses.get(key) ?? [];
@@ -207,7 +219,11 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
             }
             if (content && !await captureModule.isAuthoringWorkspaceSnapshotCurrent(options, snapshot)) throw Object.assign(new Error("Saved workspace changed while rendering Content."), { code: "stale-plan" });
             const editAuthority = request.operation === "document-preview" ? await hostDocumentEditAuthority(context.composerConfig, snapshot.workspaceId) : undefined;
-            return { ...preview, ...(content ? { content } : {}), ...(editAuthority ? { editAuthority } : {}), targets: describeHostDocumentTargets(preview.targets, snapshot.project, context.pack.manifest, host.componentPresentation, uses).map(target => ({ ...target, fieldSources: fieldSources(route, target) })), documentUrl: documentCache.put(preview.html, preview.navigation.url), routes };
+            return { ...preview, ...(content ? { content, occurrences: host.capabilities?.occurrences === true } : {}), ...(display !== snapshot ? {
+              draftRevision: display.digest,
+              draftTargets: describeHostContent(display, compiled, context.pack.manifest, content!).uses
+                .find(use => use.pathname === route.pathname && use.pageId === route.sitemapNode.id)?.targets ?? [],
+            } : {}), ...(editAuthority ? { editAuthority } : {}), targets: describeHostDocumentTargets(preview.targets, display.project, context.pack.manifest, host.componentPresentation, uses).map(target => ({ ...target, fieldSources: fieldSources(route, target) })), documentUrl: documentCache.put(preview.html, preview.navigation.url), routes };
           }
           case "plan": {
             const plan = await service.plan(request.input);

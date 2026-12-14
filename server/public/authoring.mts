@@ -37,4 +37,6 @@ export { renderHostDocument, hostDocumentTargets } from "../host-document/render
 
 export type { ContentFieldValidationInput, ContentPolicyIssue, ContentValidationModule } from "../../src/content/validation.js";
 export { compareSourceStructure, type SourceStructurePolicy, type SourceComparison } from "../authoring-workspace/source-policy.js";
-export { saveSourceContent, type SourceContentHost } from "../authoring-workspace/source-content.js";
+export { createSourceEntry, readSourceReceipt, reviewSourceFields, type ReviewedSourceHost, restoreSourceRevision, saveSourceContent, type SourceContentHost } from "../authoring-workspace/source-content.js";
+export { projectSavedRead, type SavedReadPolicy } from "../mcp/project.js";
+export { trashSourceAsset, type SourceTrashHost } from "../authoring-workspace/source-trash.js";

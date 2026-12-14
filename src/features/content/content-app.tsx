@@ -1,3 +1,6 @@
+import { OccurrenceEditor, type FieldSelection } from "./occurrence-editor";
+import { domainProviderConfig } from "virtual:composer-domain-providers";
+import { PersonalModelList } from "./personal-model-list";
 import { computed, getScope, Show, signal, type Ref } from "@takazudo/zfb/zudo-react";
 import { bindBreadcrumb, type BreadcrumbItem, type EditorStatus } from "../../app/chrome-context";
 import { encodeContentValuePath, formatIntent, notifyRouteSelection, parseIntent } from "../../app/route-intents";
@@ -82,13 +85,19 @@ function contentHref(providerId: string, modelId: string, entryId?: string, view
 export function ContentApp({ provider, controller: supplied, componentProvider, createPreviewSource, renderAssetPicker, assetPickerCapabilities, loadActivatedBaseline, services }: ContentRouteContentProps) {
   const scope = getScope();
   const integration = services?.workspace.integration;
-  const controller = supplied ?? createContentAuthoringController(provider, { providers: integration?.contentProviders, assetProvider: integration?.assetProvider, loadActivatedBaseline });
+  const sourceOwned = domainProviderConfig?.sourceOwned === true;
+  const controller = supplied ?? createContentAuthoringController(provider, { sourceOwned, providers: integration?.contentProviders, assetProvider: integration?.assetProvider, loadActivatedBaseline });
   const state = controllerState(scope, controller);
   const actionError = signal<string | null>(null);
   const intentError = signal<string | null>(null);
   const error = computed(() => [actionError.value, intentError.value].filter(Boolean).join(" ") || null);
   const notice = signal<string | null>(null);
   const addModelOpen = signal(false);
+  const occurrence = signal<FieldSelection | null>(null);
+  const owner = computed(() => JSON.stringify([provider.descriptor.id, state.value.model?.id, state.value.entry?.id]));
+  scope.effect(() => {
+    if (occurrence.value && occurrence.value.owner !== owner.value) occurrence.value = null;
+  });
   const entryTab = signal<"fields" | "raw" | "used-by">("fields");
   const deepSelection = signal<{ fieldId: string; valuePath?: readonly (string | number)[] } | null>(null);
   const inspectorCollapsed = signal(readEditorCollapsed(CONTENT_EDITOR_KEY).insp);
@@ -272,6 +281,13 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
 
   const ready = () => {
     const chrome = createEditorChrome({ editorKey: CONTENT_EDITOR_KEY });
+    let returnToPreview = false;
+    getScope().effect(() => {
+      if (!occurrence.value && returnToPreview) {
+        returnToPreview = false;
+        chrome.setActivePane("insp");
+      }
+    });
     const rails = createEditorRails({ chrome, navLabel: "Content", inspectorLabel: "Preview", inspectorCollapsed, onInspectorCollapsedChange: collapseInspector });
     const saveStatus = computed(() => state.value.saveStatus);
     const status = computed(() => statusOf(saveStatus.value, state.value.message, () => controller.retrySave()));
@@ -292,7 +308,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
               value={computed(() => state.value.model?.document.name ?? "")}
               label="Model name"
               placeholder="Model name"
-              disabled={computed(() => state.value.model === null)}
+              disabled={computed(() => sourceOwned || state.value.model === null)}
               onCommit={(next) => run(() => controller.renameModel(next))}
             />
           ) : (
@@ -309,7 +325,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
         dirty={dirty}
         // The switch renders each label as live text.
         paneLabels={{ nav: "Content", main: computed(() => (schemaMode.value ? "Schema" : "Entry")) as unknown as string, insp: "Preview" }}
-        center={
+        center={sourceOwned ? null :
           <Rebuild value={computed(() => state.value.model === null)}>{(noModel) => (
             <SegmentedControl<ContentWorkMode>
               label="Editor mode"
@@ -341,6 +357,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
               <CheckIcon size="sm" />
               Save
             </Button>
+            {!sourceOwned && <>
             <Button variant="ghost" iconOnly elementRef={overflowRef} aria-label="More Content actions" {...overflow.triggerProps}>
               <EllipsisIcon size="sm" />
             </Button>
@@ -377,6 +394,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
                 {computed(() => `Delete ${hasEntry.value ? "entry" : "model"}…`)}
               </MenuItem>
             </Menu>
+            </>}
           </>
         }
       >
@@ -384,7 +402,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
           chrome={chrome}
           rails={rails}
           nav={
-            <ContentNavigator
+            sourceOwned && integration?.workspace.id ? <PersonalModelList project={integration.workspace.id} state={state} open={id => run(async () => { await controller.openModel(id); controller.browseEntries(); })} /> : <ContentNavigator
               state={state}
               controller={controller}
               chrome={chrome}
@@ -440,8 +458,8 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
                 <Show when={computed(() => notice.value !== null)}>{() => <Banner tone="info">{computed(() => notice.value ?? "")}</Banner>}</Show>
                 <Keyed value={view} by={(kind) => kind}>{(kind) => {
                   switch (kind.value) {
-                    case "directory": return <><p class="sg-content-hint">No model selected</p><ContentModelDirectory state={state} controller={controller} run={run} onAddModel={() => { addModelOpen.value = true; }} /></>;
-                    case "schema": return (
+                    case "directory": return sourceOwned ? <p class="sg-content-hint">Select a content type to browse entries.</p> : <><p class="sg-content-hint">No model selected</p><ContentModelDirectory state={state} controller={controller} run={run} onAddModel={() => { addModelOpen.value = true; }} /></>;
+                    case "schema": return sourceOwned ? <p class="sg-content-hint">The project source defines these fields.</p> : (
                       <ContentSchemaAuthor
                         state={state}
                         controller={controller}
@@ -456,7 +474,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
                       />
                     );
                     case "relationships": return <ContentRelationshipsView state={state} />;
-                    case "entries": return <ContentEntriesWorkspace state={state} controller={controller} run={run} />;
+                    case "entries": return <ContentEntriesWorkspace sourceLimits={sourceOwned ? domainProviderConfig?.createLimits ?? {} : undefined} state={state} controller={controller} run={run} />;
                     case "entry": return <EntryWorkspace />;
                   }
                 }}</Keyed>
@@ -465,6 +483,14 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
           }
           inspector={
             <ContentPreviewPane
+              onField={(fieldId) => {
+                if (!state.value.model?.document.fields.some(field => field.id === fieldId)) return;
+                controller.selectView(null);
+                entryTab.value = "fields";
+                returnToPreview = chrome.activePane.value === "insp";
+                if (returnToPreview) chrome.setActivePane("main");
+                occurrence.value = { fieldId, owner: owner.value };
+              }}
               saveStatus={saveStatus}
               providerId={provider.descriptor.id}
               model={computed(() => state.value.model)}
@@ -500,7 +526,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
     let lastModel = state.value.model!;
     const model = computed(() => { const current = state.value.model; if (current) lastModel = current; return lastModel; });
     return (
-      <div class="sg-content-entry-workspace">
+      <OccurrenceEditor selection={occurrence}><div class="sg-content-entry-workspace">
         <Rebuild value={views}>{(serialized) => (
           <PaneTabs
             label="Entry workspace"
@@ -515,7 +541,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
           : tab.value === "used-by"
             ? <ContentUsedByView state={state} controller={controller} />
             : <ContentEntryAuthor state={state} controller={controller} run={run} renderAssetPicker={renderAssetPicker} assetPickerCapabilities={assetPickerCapabilities} integration={integration} />}</Keyed>
-      </div>
+      </div></OccurrenceEditor>
     );
   }
 

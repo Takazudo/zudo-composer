@@ -29,6 +29,8 @@ export interface DomainFileProviderMiddlewareOptions<Store> {
   capability: string;
   endpoint?: string;
   sourceOwned?: boolean;
+  createSourceEntry?(workspaceId: string, input: unknown): Promise<unknown>;
+  restoreSourceRevision?(workspaceId: string, input: unknown): Promise<unknown>;
   saveSourceFields?(workspaceId: string, input: unknown): Promise<unknown>;
   maxBodyBytes?: number;
   isDomainError(value: unknown): boolean;

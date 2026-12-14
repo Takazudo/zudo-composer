@@ -195,15 +195,18 @@ export function createAssetFileMiddleware(options) {
         res.statusCode = 404; res.setHeader("cache-control", "no-store"); res.end(); return;
       }
     } catch { res.statusCode = 400; res.end(); return; }
-    const authoring = typeof pathname === "string" && ASSET_AUTHORING_URL_PATTERN.test(pathname)
-      ? pathname.slice("/uploaded-assets/asset-".length) : undefined;
+    const pin = typeof pathname === "string" ? /^(.*)\/sha256-([a-f0-9]{64})$/.exec(pathname) : null;
+    const address = pin?.[1] ?? pathname;
+    const authoring = typeof address === "string" && ASSET_AUTHORING_URL_PATTERN.test(address)
+      ? address.slice("/uploaded-assets/asset-".length) : undefined;
     if (authoring !== undefined && options.createStore) {
       res.setHeader("cache-control", "no-store");
       res.setHeader("x-content-type-options", "nosniff");
       try {
         const result = await (await options.createStore()).get(authoring);
         if (result.status !== "loaded" || result.record.document.state !== "active") { res.statusCode = 404; res.end(); return; }
-        const version = result.record.document.versions.find((version) => version.id === result.record.document.currentVersionId);
+        const version = result.record.document.versions.find((version) => version.id === (pin?.[2] ?? result.record.document.currentVersionId));
+        if (!version) { res.statusCode = 404; res.end(); return; }
         res.statusCode = 307;
         res.setHeader("location", version.url);
         res.end();
@@ -333,7 +336,7 @@ export function createAssetFileMiddleware(options) {
  * Raw-body assets transport. The request async iterator is passed directly to
  * the filesystem sink, preserving backpressure and avoiding a second buffer.
  *
- * @param {{capability: string, maxBodyBytes?: number, createStore: () => Promise<any>}} options
+ * @param {{sourceTrash?: (id: string, revision: number) => Promise<unknown>, sourceOwned?: boolean, capability: string, maxBodyBytes?: number, createStore: () => Promise<any>}} options
  */
 export function createAssetUploadMiddleware(options) {
   const maxBodyBytes = options.maxBodyBytes ?? ASSET_UPLOAD_MAX_BYTES;
@@ -357,6 +360,12 @@ export function createAssetUploadMiddleware(options) {
     }
     if (!["initialize", "list", "get", "upload", "replace", "delete", "clear", "snapshot", "metadata", "trash", "restore", "create-folder", "update-folder", "trash-folder", "restore-folder", "resolve-version", "pin-manifest"].includes(operation)) {
       sendConnectResponse(res, errorResponse(400, "invalid-request", "A valid assets operation header is required."));
+      return;
+    }
+    // The raw store cannot establish authoritative usage across host renderers.
+    // Browser scan results are advisory and cannot authorize disposal.
+    if (options.sourceOwned && (["delete", "clear", "trash-folder"].includes(operation) || (operation === "trash" && !options.sourceTrash))) {
+      sendConnectResponse(res, errorResponse(403, "blocked", "Asset disposal requires complete host usage coverage.", operation));
       return;
     }
     const contentLengthText = req.headers["content-length"];
@@ -400,7 +409,9 @@ export function createAssetUploadMiddleware(options) {
         case "get": result = await store.get(req.headers[ASSET_FILE_PROVIDER_RECORD_ID_HEADER] ?? ""); break;
         case "delete": result = await store.delete(id, data.precondition); break;
         case "metadata": result = await store.updateMetadata(id, data.patch, data.precondition); break;
-        case "trash": result = await store.trash(id, data.precondition); break;
+        case "trash": result = options.sourceOwned
+          ? await options.sourceTrash(id, data.precondition?.expectedRevision)
+          : await store.trash(id, data.precondition); break;
         case "restore": result = await store.restore(id, data.precondition); break;
         case "create-folder": result = await store.createFolder(data.input, data.expectedMutationToken); break;
         case "update-folder": result = await store.updateFolder(id, data.patch, data.precondition); break;
@@ -652,7 +663,7 @@ const VIRTUAL_CONFIG_ID = "virtual:composer-file-provider-config";
 const RESOLVED_VIRTUAL_CONFIG_ID = `\0${VIRTUAL_CONFIG_ID}`;
 
 /** Vite plugin. Each dev server closure receives an independent capability.
- * @param {{onLease?: (lease: Awaited<ReturnType<typeof acquireAuthoringLease>>) => void, sourceOwned?: boolean, assetsStoreRoot?: string, compositionsRoot?: string, workspaceRoot?: string, nativeEditing?: boolean}} options
+ * @param {{sourceTrash?: (id: string, revision: number) => Promise<unknown>, onLease?: (lease: Awaited<ReturnType<typeof acquireAuthoringLease>>) => void, sourceOwned?: boolean, assetsStoreRoot?: string, compositionsRoot?: string, workspaceRoot?: string, nativeEditing?: boolean; sourcePreview?: boolean}} options
  */
 export default function composerFileProviderPlugin(options = {}) {
   const explicitAssetRoot = validateAssetStoreRoot(options.assetsStoreRoot);
@@ -701,15 +712,15 @@ export default function composerFileProviderPlugin(options = {}) {
       /** @type {any} */
       let nativeApi;
       const coordination = {
-        isProvider: (/** @type {import("node:http").IncomingMessage} */ req) => nativeApi?.isProvider(req) ?? false,
-        provider: (/** @type {import("node:http").IncomingMessage} */ req, /** @type {() => unknown} */ action) => nativeApi ? nativeApi.provider(req, action) : Promise.resolve(action()),
+        isProvider: (/** @type {import("node:http").IncomingMessage} */ req) => options.nativeEditing === true && (nativeApi?.isProvider(req) ?? false),
+        provider: (/** @type {import("node:http").IncomingMessage} */ req, /** @type {() => unknown} */ action) => nativeApi && options.nativeEditing === true ? nativeApi.provider(req, action) : Promise.resolve(action()),
         close: () => nativeApi?.close(),
         drain: () => nativeApi?.drain(),
       };
       installAuthoringShutdown(server, lease, coordination);
       try {
         options.onLease?.(lease);
-        if (options.nativeEditing === true) {
+        if (options.nativeEditing === true || (options.sourceOwned && options.sourcePreview)) {
           const module = await server.ssrLoadModule(appModuleId("plugins/native-edit-api.ts"));
           nativeApi = await module.installNativeEditApi(server, lease, workspaceRoot);
           nativeEditing = nativeApi.config;
@@ -731,6 +742,8 @@ export default function composerFileProviderPlugin(options = {}) {
         const { createFilesystemAssetStore } = await server.ssrLoadModule(appModuleId("src/assets/storage/file-provider/dev-server-entry.ts"));
         const assetsStoreRoot = explicitAssetRoot ?? resolve(workspaceRoot, ASSET_FILE_PROVIDER_ROOT);
         const assetHandler = createAssetUploadMiddleware({
+          sourceTrash: options.sourceTrash,
+          sourceOwned: options.sourceOwned === true,
           capability: activeCapability,
           createStore: () => createFilesystemAssetStore({ assetsStoreRoot }),
         });

@@ -1,0 +1,66 @@
+import { loadSampleSiteProjectWithAssetLock } from "../../test/sample-asset-lock";
+import { activeComponentProvider } from "../../features/composer/active-pack";
+import { expect, it } from "vitest";
+import { createEmptySiteProject } from "../empty-site-project";
+import { attachedGroups, pageContent } from "../page-content";
+import { parseIntent } from "../route-intents";
+
+it("resolves a qualified singleton and refuses missing or cross-provider selections", () => {
+  const project = createEmptySiteProject("Studio");
+  const content = project.providers.content[0]!;
+  const mappings = project.providers.mappings[0]!;
+  const page = project.providers.sitemaps[0]!.records[0]!.document.root[0]!;
+  const timestamps = { createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" };
+  const providerId = content.id;
+  const modelId = "copy";
+  const entryId = "welcome";
+  const ref = { providerId: mappings.id, recordId: "headline" };
+  page.source = { kind: "mapping", ref, route: { kind: "single" } };
+  expect(pageContent(project, page).href).toBeUndefined();
+  mappings.records.push({ ...timestamps, id: ref.recordId, document: {
+    schemaVersion: 2, id: ref.recordId, name: "Title", mode: { kind: "single" },
+    contentModel: { providerId, recordId: modelId },
+    composition: { providerId: "files", recordId: "hero" }, bindings: [],
+  } });
+  content.models.push({ ...timestamps, id: modelId, document: {
+    schemaVersion: 1, id: modelId, name: "Welcome", description: "", kind: "single", fields: [],
+  } });
+  expect(pageContent(project, page).href).toBeUndefined();
+  content.entries.push({ ...timestamps, schemaVersion: 1, id: entryId, modelId, lifecycle: "draft", generation: 1, values: {} });
+  expect(parseIntent(pageContent(project, page).href!)).toMatchObject({ intent: { route: "content", providerId, modelId, entryId } });
+  page.source.route = { kind: "selected-entry", entry: { providerId: "other", modelId, recordId: entryId } };
+  expect(pageContent(project, page).href).toBeUndefined();
+  page.source.route.entry.providerId = providerId;
+  expect(pageContent(project, page).note).toBe("Fixed entry");
+});
+
+it("projects separate attached lists, pin order, empty and missing sources without mutation", async () => {
+  const { project } = await loadSampleSiteProjectWithAssetLock(activeComponentProvider.catalog);
+  const page = project.providers.sitemaps[0]!.records[0]!.document.root[0]!;
+  const attachment = { id: "cards", order: 0, composition: { providerId: "files", recordId: "home-page" },
+    target: { nodeId: "home-copy-stack", slotId: "content" }, mapping: { providerId: "mapping-filesystem", recordId: "journal-entry-mapping" } } as const;
+  page.source = { kind: "composition", ref: attachment.composition };
+  project.collectionAttachments.push({ ...attachment, id: "more", order: 1, target: { nodeId: "other", slotId: "items" } }, attachment);
+  const mapping = project.providers.mappings[0]!.records.find(item => item.id === attachment.mapping.recordId)!.document;
+  if (mapping.mode.kind !== "collection") throw new Error("Expected collection");
+  const modelId = mapping.contentModel.recordId;
+  const content = project.providers.content[0]!;
+  const entries = content.entries.filter(row => row.modelId === modelId);
+  const entryId = entries.at(-1)!.id;
+  const query = mapping.mode.query;
+  query.publication = "include-drafts";
+  query.pins = [{ providerId: content.id, modelId, recordId: entryId }];
+  query.limit = 1;
+  const original = JSON.stringify(project);
+  const groups = attachedGroups(project, page);
+  expect(groups.map(row => row.placement)).toEqual(["home-copy-stack / content", "other / items"]);
+  expect(groups[0]!.entries).toHaveLength(1);
+  expect(groups[0]!.entries[0]!.pinned).toBe(true);
+  expect(parseIntent(groups[0]!.entries[0]!.href)).toMatchObject({ intent: { providerId: content.id, modelId, entryId } });
+  expect(JSON.stringify(project)).toBe(original);
+  query.pins = [];
+  content.entries = [];
+  expect(attachedGroups(project, page)[0]).toMatchObject({ entries: [], note: expect.stringContaining("No matching entries") });
+  project.providers.mappings[0]!.records = [];
+  expect(attachedGroups(project, page)[0]!.href).toBeUndefined();
+});

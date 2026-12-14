@@ -210,6 +210,8 @@ export function composer(user: ComposerConfigInput = {}, runtime: ComposerRuntim
   // (1) The shallow top-level merge, over a complete table.
   const merged: ComposerSettingDefaults & { pack?: string } = { ...base, ...supplied };
 
+  // Validate legacy declarations even when source authority disables inference.
+  const assistant = parseAssistant(user.assistant);
   const settings: ComposerSettings = {
     dataDir: assertHostRelativePath("dataDir", merged.dataDir, configPath),
     compositionsDir: assertHostRelativePath("compositionsDir", merged.compositionsDir, configPath),
@@ -229,7 +231,7 @@ export function composer(user: ComposerConfigInput = {}, runtime: ComposerRuntim
     workspaceRoot,
     configPath,
     nativeEditing: parseNativeEditing(user.nativeEditing),
-    assistant: parseAssistant(user.assistant),
+    assistant: user.authoringAuthority === "source" ? undefined : assistant,
     settings,
     paths: {
       workspaceRoot,

@@ -59,11 +59,12 @@ function stubController(overrides: Partial<ReleaseState> = {}): ReleaseControlle
   const state: ReleaseState = {
     busy: false, phase: "inspect", message: "Inspect the working workspace before review.",
     error: null, changed: false, plan: null, working: null, choices: [], selection: [],
-    active: null, staged: null, stageGeneration: null, completed: null, retainedStages: [], gateBlocked: false,
+    active: null, staged: null, stageGeneration: null, completed: null, retainedStages: [], stagedProject: null, stagedPreview: null, gateBlocked: false,
     ...overrides,
   };
   return {
     available: true, getSnapshot: () => state, subscribe: () => () => {},
+    closePreview: vi.fn(), inspectStagedProject: vi.fn(async () => {}),
     inspect: vi.fn(async () => {}), selectStage: vi.fn(async () => {}), select: vi.fn(),
     review: vi.fn(async () => {}), approve: vi.fn(), apply: vi.fn(async () => {}),
     build: vi.fn(async () => {}), activate: vi.fn(async () => {}), reconcile: vi.fn(async () => {}),

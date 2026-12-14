@@ -170,6 +170,7 @@ describe("runComposerCli", () => {
     expect(USAGE).toBe(`Usage: zudo-composer <command> [options]
 
 Commands:
+  mcp         Serve read-only MCP over stdio from the trusted host directory.
   init <dir>  Create a populated host in a new directory.
   dev         Start the authoring dev server, rooted at the current project.
   edit <verb> Run deterministic draft editing with one JSON request on stdin.

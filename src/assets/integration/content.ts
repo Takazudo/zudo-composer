@@ -10,7 +10,7 @@ export interface AssetContentLocation { providerId: string; modelId: string; ent
 export interface AssetUsageLocation extends AssetContentLocation { modelName: string; entryTitle: string; fieldLabel: string; use: AssetUse }
 export interface AssetUsageScan {
   projectRevision?: string;
-  additionalLocations?: readonly { location: AssetImpactLocation; href?: string }[];
+  additionalLocations?: readonly { versionId?: string; location: AssetImpactLocation; href?: string }[];
   status: "complete" | "incomplete" | "unavailable";
   locations: readonly AssetUsageLocation[];
   tokens: Readonly<Record<string, number>>;
@@ -91,13 +91,13 @@ export function createAssetContentServices(providers: readonly ContentProvider[]
         const locations = graph.index.assetUses.filter(({ use }) => use.asset.providerId === asset.providerId && use.asset.assetId === asset.assetId).map(({ location, use }) => {
           const snapshot = graph.snapshots.find(({ providerId }) => providerId === location.entry.providerId)!;
           const model = snapshot.models.find(({ id }) => id === location.entry.modelId)!;
-          const entry = snapshot.entries.find(({ id }) => id === location.entry.recordId)!;
+          const entry = snapshot.entries.find(({ id, modelId }) => id === location.entry.recordId && modelId === location.entry.modelId)!;
           return { providerId: snapshot.providerId, modelId: model.id, entryId: entry.id, fieldId: String(location.path[0]),
             valuePath: location.path.slice(1), modelName: model.document.name, entryTitle: entry.id,
             fieldLabel: model.document.fields.find(({ id }) => id === location.fieldId)?.label ?? location.fieldId, use };
         });
         const inspected = await impact?.read();
-        const additionalLocations = inspected?.index.references.filter(({ ref, location }) => ref.providerId === asset.providerId && ref.assetId === asset.assetId && location.selectionPath === undefined).map(({ location }) => ({ location, href: impact?.href?.(location) })) ?? [];
+        const additionalLocations = inspected?.index.references.filter(({ ref, location }) => ref.providerId === asset.providerId && ref.assetId === asset.assetId && location.selectionPath === undefined).map(({ ref, location }) => ({ location, href: impact?.href?.(location), ...("versionId" in ref ? { versionId: ref.versionId } : {}) })) ?? [];
         const complete = graph.index.complete && inspected?.index.complete === true;
         return { status: complete ? "complete" : "incomplete", locations, additionalLocations,
           ...(inspected ? { projectRevision: inspected.revision } : {}),

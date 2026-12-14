@@ -2,9 +2,10 @@
 import { createHash } from "node:crypto";
 import { lstat, readFile, readdir } from "node:fs/promises";
 import { basename, join, normalize, resolve, sep } from "node:path";
-import { A as ASSET_CHECKSUM_URL_PATTERN, C as createComponentCatalog, D as createFilesystemAssetStore, E as serializeSiteProject, N as hostedAssetHeaders, b as validateSiteProject, j as ASSET_IMMUTABLE_CACHE_CONTROL, l as captureSiteProjectAssetLock, n as compileAuthoringWorkspaceSnapshot, u as compileSiteProject } from "./generated/capture-BFW307--.mjs";
+import { M as serializeSiteProject, N as createFilesystemAssetStore, T as validateSiteProject, a as compileAuthoringWorkspaceSnapshot, f as captureSiteProjectAssetLock, k as createComponentCatalog, m as compileSiteProject, n as hostRoute } from "./generated/render-DlfhFrP9.mjs";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
+import { C as ASSET_IMMUTABLE_CACHE_CONTROL, D as hostedAssetHeaders, S as ASSET_CHECKSUM_URL_PATTERN } from "./generated/model-DEzl0ss_.mjs";
 // server/site-build/compile.ts
 var sha256$1 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 async function hostAssetStore(assetsStoreRoot) {
@@ -233,4 +234,49 @@ async function verifySiteStaticArtifact({ directory, expectedSourceRevision }) {
 	})))), "Site header rules must match the pinned assets");
 	return manifest;
 }
-export { SITE_HEADERS, SITE_MANIFEST, compileAuthoringWorkspaceSnapshot, compileStaticSite, createSiteManifest, siteHeaders, verifySiteStaticArtifact };
+// server/host-document/reviewed-site.ts
+/** Offline only. The caller supplies the independently retained approval and trusted renderer.
+* Never look up a working provider, resolve a head version or inject the authoring bridge. */
+async function renderReviewedHostSite(options) {
+	const { approvedDigest, host, pack } = options;
+	const snapshot = structuredClone(options.snapshot);
+	if (!/^[a-f0-9]{64}$/.test(approvedDigest) || approvedDigest !== snapshot.digest) throw new Error("The capture differs from the approved revision.");
+	const compiled = await compileAuthoringWorkspaceSnapshot({
+		...options,
+		snapshot
+	});
+	const documents = [];
+	for (const source of compiled.build.routes) {
+		const { route, targets } = hostRoute(source);
+		const { pathname } = route;
+		const html = await host.renderDocument({
+			purpose: "visitor",
+			route,
+			targets,
+			project: structuredClone(compiled.project),
+			identity: {
+				workspaceId: snapshot.workspaceId,
+				revision: approvedDigest,
+				pathname,
+				packId: pack.manifest.packId,
+				packVersion: pack.manifest.packVersion,
+				rendererId: snapshot.renderer.id,
+				rendererVersion: snapshot.renderer.version,
+				rendererDigest: snapshot.renderer.digest
+			}
+		});
+		if (typeof html !== "string" || !/<head[\s>]/i.test(html) || !/<\/body\s*>/i.test(html)) throw new Error("The visitor renderer must return a complete document.");
+		if (/data-composer-(?:target|selected)|zudo-host-document-v1|__zudo-native-edit|__zudo_composer_|data-zc-inline-editing/i.test(html)) throw new Error("Authoring markers are forbidden in visitor output.");
+		documents.push({
+			pathname,
+			html
+		});
+	}
+	return {
+		revision: approvedDigest,
+		projectSourceRevision: compiled.projectSourceRevision,
+		documents,
+		assetFiles: compiled.assetFiles
+	};
+}
+export { SITE_HEADERS, SITE_MANIFEST, compileAuthoringWorkspaceSnapshot, compileStaticSite, createSiteManifest, renderReviewedHostSite, siteHeaders, verifySiteStaticArtifact };

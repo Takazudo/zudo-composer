@@ -64,7 +64,7 @@ function AssetUseForm({ record, providerId, kind, onKindChange, onSubmit, onClos
   const text = signal(""); const label = signal(record.fileName); const decorative = signal(false);
   const busy = signal(false); const error = signal<string | null>(null);
   const showSize = signal(true); const showType = signal(true);
-  const asset = { providerId, assetId: record.id };
+  const asset = { providerId, assetId: record.id, versionId: record.versionId };
   const value = computed((): AssetUse => {
     const current = kind.value;
     return current === "image" ? { kind: current, asset, alt: decorative.value ? "" : text.value, decorative: decorative.value, caption: label.value }
