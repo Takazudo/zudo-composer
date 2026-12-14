@@ -24,6 +24,8 @@ export interface MetadataBinding {
   ogTitle?: string;
   ogDescription?: string;
   ogImage?: string;
+  /** Exact HTTPS URL of a site-owned raster served at the same public path. */
+  publicSocialImage?: string;
 }
 
 export function pageMetadata(project: SiteProject, page: Pick<MetadataBinding, "sitemapProviderId" | "sitemapId" | "pageId">,
@@ -49,7 +51,7 @@ export function pageMetadata(project: SiteProject, page: Pick<MetadataBinding, "
     const field = model.document.fields.find(row => row.id === fieldId)!;
     const editable = input !== "ogImage" && (field.kind === "text" || field.kind === "long-text") &&
       (value === undefined || typeof value === "string");
-    inputs.push({ scope: [rule.templateId, rule.sitemapProviderId, rule.sitemapId, rule.pageId], input, fieldId, editable, required: field.required, label: names[input], display, suffix: input === "title" ? rule.suffix : undefined,
+    inputs.push({ publicSocialImage: rule.publicSocialImage, scope: [rule.templateId, rule.sitemapProviderId, rule.sitemapId, rule.pageId], input, fieldId, editable, required: field.required, label: names[input], display, suffix: input === "title" ? rule.suffix : undefined,
       href: formatIntent({ route: "content", providerId, modelId: entry.modelId, entryId: entry.id, fieldId }) });
   }
   return inputs;
@@ -123,18 +125,21 @@ export function readMetadataHead(head: HTMLHeadElement) {
     socialDescription: meta("og:description") || description, image: meta("og:image") };
 }
 
-/** Never load a visitor origin in the editor. Only the local immutable byte route is eligible. */
-export function socialImagePath(value: string) {
+/** Never load a visitor origin in the editor. Use immutable uploads or the exact declared public raster path. */
+export function socialImagePath(value: string, declared?: string) {
   try {
     const url = new URL(value);
-    if (url.protocol === "https:" && !url.username && !url.password && !url.search && !url.hash &&
+    if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash || value !== url.href) return null;
+    if (declared === value && !url.pathname.startsWith("/uploaded-assets/") &&
+      /^\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?:png|jpe?g|gif|webp)$/.test(url.pathname)) return url.pathname;
+    if (
       /^\/uploaded-assets\/sha256-[a-f0-9]{64}\.(?:png|jpg|gif|webp)$/.test(url.pathname)) return url.pathname;
   } catch { /* Keep an unrecognized reference visible as text. */ }
   return null;
 }
 
-function SocialImage({ value }: { value: string }) {
-  const path = socialImagePath(value);
+function SocialImage({ value, declared }: { value: string; declared: string | undefined }) {
+  const path = socialImagePath(value, declared);
   const failed = signal(false);
   if (!path) return <code>{value}</code>;
   return <>
@@ -143,13 +148,13 @@ function SocialImage({ value }: { value: string }) {
   </>;
 }
 
-export function MetadataPreview({ snapshot, isDraft, status }: { status: ReadonlySignal<string>; isDraft: ReadonlySignal<boolean>; snapshot: ReadonlySignal<ReturnType<typeof readMetadataHead> | null> }) {
+export function MetadataPreview({ snapshot, isDraft, status, declared }: { declared: string | undefined; status: ReadonlySignal<string>; isDraft: ReadonlySignal<boolean>; snapshot: ReadonlySignal<ReturnType<typeof readMetadataHead> | null> }) {
   return <Rebuild value={snapshot}>{data => data ? <section class="cms-meta-preview" aria-label={computed(() => isDraft.value ? "Draft metadata preview" : "Saved metadata preview")}>
     <p role="status">{computed(() => isDraft.value ? "Unsaved draft" : "Original")}</p>
     <h3>Search result</h3>
     <article><strong>{data.title}</strong><p>{data.description}</p></article>
     <h3>Social share</h3>
-    <article>{data.image ? <SocialImage value={data.image} /> : null}
+    <article>{data.image ? <SocialImage declared={declared} value={data.image} /> : null}
       <strong>{data.socialTitle}</strong><p>{data.socialDescription}</p></article>
   </section> : <p role="status">{status}</p>}</Rebuild>;
 }

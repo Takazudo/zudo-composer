@@ -86,6 +86,9 @@ try {
   await draftButton.click();
   await expect(page.getByRole("region", { name: "Draft metadata preview" })).toContainText("Private comparison | Studio", { timeout: 15000 });
   await expect(metadata.locator("pre")).toContainText("Private comparison | Studio");
+  const sourceImage = page.getByRole("region", { name: "Draft metadata preview" }).getByRole("img");
+  await expect(sourceImage).toHaveAttribute("src", "/media/studio.png");
+  await expect.poll(() => sourceImage.evaluate(node => /** @type {HTMLImageElement} */ (node).naturalWidth)).toBe(120);
   await metadata.getByRole("button", { name: "Original" }).click();
   await expect(cards).toContainText("Edited over HTTP | Studio", { timeout: 15000 });
   await expect(inline).toHaveValue("Private comparison");

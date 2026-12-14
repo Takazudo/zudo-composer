@@ -47,3 +47,13 @@ it("projects a recognized immutable image onto the local byte route only", () =>
   for (const value of ["https://studio.example/default.png", "data:image/png,abc", "https://studio.example" + path + "?token=1",
     "https://studio.example" + path.replace(".png", ".pdf"), "//studio.example" + path]) expect(socialImagePath(value)).toBeNull();
 });
+
+it("permits only an exact host-declared public raster in addition to catalog bytes", () => {
+  const allowed = "https://studio.example/media/header.png";
+  expect(socialImagePath(allowed, allowed)).toBe("/media/header.png");
+  expect(socialImagePath(allowed, "https://other.example/media/header.png")).toBeNull();
+  for (const value of [allowed + "?token=x", allowed + "#x", allowed + ".svg", allowed.replace("media", ".."),
+    allowed.replace("media", "@fs"), allowed.replace("media", "uploaded-assets"), allowed.replace("https:", "http:")]) {
+    expect(socialImagePath(value, value)).toBeNull();
+  }
+});

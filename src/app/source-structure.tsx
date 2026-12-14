@@ -227,7 +227,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
               <span class="cms-open-preview"><Button size="sm" on:click={() => { item.inspectPage.value = !item.inspectPage.value; }}>
                 {computed(() => item.inspectPage.value ? "Show metadata" : "Open preview")}
               </Button></span>
-              <div hidden={item.inspectPage}><MetadataPreview status={item.tags} isDraft={item.isDraft} snapshot={item.head} /></div>
+              <div hidden={item.inspectPage}><MetadataPreview declared={item.metadata?.[0]?.publicSocialImage} status={item.tags} isDraft={item.isDraft} snapshot={item.head} /></div>
             </div>
             <div hidden={computed(() => item.showMetadata.value && !item.inspectPage.value)}><SavedHostContentPreview page={item.page} providerId={item.preview.providerId} entry={item.draft?.entry ?? item.preview.entry} comparison={item.draft?.request}
             saveStatus="saved" integration={graph} onHead={(tags, head, draft, status) => {

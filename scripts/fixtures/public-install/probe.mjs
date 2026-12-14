@@ -122,7 +122,7 @@ await assert.rejects(siteBuild.compileAuthoringWorkspaceSnapshot({ ...captureOpt
 
 const policy = { version: 1, workspaceId: nativeSnapshot.workspaceId, project, templatePolicy: { privateSetting: "never-forward",
   pageMetadata: [{ sitemapProviderId: project.providers.sitemaps[0].id, sitemapId: "main", pageId: "home", templateId: "standard",
-    providerId: project.providers.content[0].id, modelId: "copy", recordId: "welcome", title: copyModel.fieldId("label"), suffix: " | Studio" }] } };
+    providerId: project.providers.content[0].id, modelId: "copy", recordId: "welcome", title: copyModel.fieldId("label"), publicSocialImage: "https://studio.example/media/studio.png", suffix: " | Studio" }] } };
 const comparison = authoring.compareSourceStructure({ ...captureOptions, policy, snapshot: nativeSnapshot, recovery: "clear" });
 assert.equal(comparison.status, "equivalent");
 // The installed host stays stopped. Exercise conversion only on a detached stage.
@@ -182,10 +182,13 @@ try {
   assert.equal(checked.status, "content-only");
   let recovery = "pending";
   const disposableAssets = await authoring.createFilesystemAssetStore({ assetsStoreRoot: paths.assets });
-  if (process.argv[2]) await disposableAssets.upload({
-    fileName: "synthetic-social.png", declaredMimeType: "image/png",
-    bytes: new Uint8Array(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAHgAAAA/CAIAAACkW5tRAAAA9ElEQVR42u3QUQnAMBDA0EiqpWqYvQrZR8VMxQUGgQh4hHPf0dZ+RvuLny47frrs+Omy46fLjp8uO3667PjpsuOny46fLjt+uuz46bLjp8uOny47frrs+Omy46fLjp8uO3667PjpsuOny46fLjt+uuz46bLjp8uOny47frrs+Omy46fLjp8uO3667PjpsuOny46fLjt+uuz46bLjp8uOny47frrs+Omy46fLjp8uO3667PjpsuOny46fLjt+uuz46bLjp8uOny47frrs+Omy46fLjp8uO3667PjpsuOny46fLjt+uuz46bLjp8uOny47frrs+D+Ga/oPU04buQAAAABJRU5ErkJggg==", "base64")),
-  });
+  if (process.argv[2]) {
+    const bytes = new Uint8Array(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAHgAAAA/CAIAAACkW5tRAAAA9ElEQVR42u3QUQnAMBDA0EiqpWqYvQrZR8VMxQUGgQh4hHPf0dZ+RvuLny47frrs+Omy46fLjp8uO3667PjpsuOny46fLjt+uuz46bLjp8uOny47frrs+Omy46fLjp8uO3667PjpsuOny46fLjt+uuz46bLjp8uOny47frrs+Omy46fLjp8uO3667PjpsuOny46fLjt+uuz46bLjp8uOny47frrs+Omy46fLjp8uO3667PjpsuOny46fLjt+uuz46bLjp8uOny47frrs+Omy46fLjp8uO3667PjpsuOny46fLjt+uuz46bLjp8uOny47frrs+D+Ga/oPU04buQAAAABJRU5ErkJggg==", "base64"));
+    await disposableAssets.upload({ fileName: "synthetic-social.png", declaredMimeType: "image/png", bytes });
+    const media = join(paths.publicAssets, "..", "media");
+    await mkdir(media, { recursive: true });
+    await writeFile(join(media, "studio.png"), bytes, { flag: "wx" });
+  }
   const disposable = process.argv[2] && await disposableAssets.upload({
     fileName: "unused.txt", declaredMimeType: "text/plain", bytes: new TextEncoder().encode("Synthetic unreferenced file"),
   });

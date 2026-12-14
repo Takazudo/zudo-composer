@@ -52,7 +52,7 @@ export default function domainFileProviderPlugin(options) {
   // Expose only declared public field coordinates, never the host policy object.
   const policy = options.templatePolicy;
   const fields = ["sitemapProviderId", "sitemapId", "pageId", "templateId", "providerId", "modelId", "recordId",
-    "title", "suffix", "description", "keywords", "ogTitle", "ogDescription", "ogImage"];
+    "title", "suffix", "description", "keywords", "ogTitle", "ogDescription", "ogImage", "publicSocialImage"];
   const pageMetadata = policy && typeof policy === "object" && "pageMetadata" in policy && Array.isArray(policy.pageMetadata)
     ? policy.pageMetadata.filter(row => row && typeof row === "object").map(row =>
       Object.fromEntries(fields.filter(key => Object.hasOwn(row, key) && typeof row[key] === "string").map(key => [key, row[key]])))
