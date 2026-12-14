@@ -297,6 +297,7 @@ export function Shell({ sourceOwned = false, children, path, themeController, th
       <Show when={desktop}>{() => <Rail {...railProps} collapsed={collapsed} onBrowse={open} />}</Show>
       <div class="cms-frame" ref={frameRef}>
         <ShellTopbar path={path} store={store} themeController={themeController} themeSnapshot={themeSnapshot} navigationControl={sourceOwned ? <>
+          <div class="cms-source-brand"><span class="cms-rail__logo" aria-hidden="true">Z</span><b>zudo-composer</b></div>
           <nav class="cms-primary" aria-label="Workspace">
             {sourceDestinations.map(({ href, label, icon: Icon }) => {
               const active = computed(() => {

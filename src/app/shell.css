@@ -370,16 +370,35 @@
   grid-template-columns: minmax(0, 1fr);
   --zc-topbar-h: 60px;
 }
-.cms-primary { display: flex; align-self: stretch; gap: var(--sp-1); }
+.cms-source-shell .cms-topbar {
+  padding-inline: 23px 20px;
+  gap: 6px;
+  font: 14px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+}
+.cms-source-brand { display: flex; align-items: center; gap: 10px; margin-inline-end: 40px; position: relative; }
+.cms-source-brand b { font-size: 16px; letter-spacing: -.45px; font-weight: 710; }
+.cms-source-brand .cms-rail__logo { width: 26px; height: 26px; border-radius: 7px; font-size: 16px; }
+.cms-source-brand::after { content: ""; position: absolute; right: -27px; height: 21px; border-inline-end: 1px solid var(--color-border); }
+.cms-source-shell .cms-crumbs { display: none; }
+.cms-primary { display: flex; align-self: stretch; gap: 8px; }
 .cms-primary a {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-1);
-  padding-inline: var(--sp-2);
+  justify-content: center;
+  gap: 8px;
+  padding-inline: 13px;
   color: var(--color-muted);
-  border-block-end: 2px solid transparent;
-  font-size: .875rem;
+  font-weight: 540;
   text-decoration: none;
+}
+.cms-primary a[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: auto 9px -1px;
+  height: 2px;
+  background: currentColor;
+  border-radius: 2px 2px 0 0;
 }
 .cms-primary a:hover { color: var(--color-fg); }
 .cms-primary a[aria-current] { color: var(--color-accent); border-color: currentColor; }
@@ -401,13 +420,53 @@
 }
 .cms-destinations small { color: var(--color-muted); }
 .cms-destinations button:hover { background: var(--color-accent-soft); }
-@media (max-width: 859px) {
-  .app-shell.cms-source-shell { --zc-topbar-h: 50px; }
-  .cms-primary { gap: 0; }
-  .cms-primary a { justify-content: center; width: 44px; padding: 0; }
-  .cms-primary a > span:last-child { display: none; }
+@media (max-height: 850px) {
+  .app-shell.cms-source-shell { --zc-topbar-h: 54px; }
 }
-@media (max-width: 480px) {
-  .cms-source-shell .cms-crumbs { display: none; }
-  .cms-source-shell .cms-topbar { gap: 0; padding-inline: 2px; }
+@media (max-width: 1200px) {
+  .cms-source-shell .cms-topbar { padding-inline: 14px; }
+  .cms-primary { gap: 1px; }
+  .cms-primary a { padding-inline: 10px; }
+}
+@media (max-width: 859px) {
+  .app-shell.cms-source-shell { --zc-topbar-h: 53px; }
+  .cms-source-shell .cms-topbar { gap: 2px; padding-inline: 12px; }
+  .cms-source-brand { margin-inline-end: 4px; }
+  .cms-source-brand b, .cms-source-brand::after, .cms-primary a > :first-child { display: none; }
+  .cms-primary a { padding-inline: 9px; }
+}
+@media (max-width: 690px) {
+  .cms-primary a { padding-inline: 6px; }
+}
+@media (max-width: 600px) {
+  .app-shell.cms-source-shell { --zc-topbar-h: 50px; }
+  .cms-source-shell .cms-topbar { gap: 1px; padding-inline: 8px; }
+  .cms-source-brand { margin-inline-end: 0; }
+  .cms-source-brand .cms-rail__logo { width: 23px; height: 23px; }
+  .cms-primary a { font-size: 13px; letter-spacing: -.15px; }
+  .cms-primary a[aria-current]::after { inset-inline: 5px; }
+  .cms-source-shell .cms-topbar button { min-width: 0; width: 29px; padding: 0; }
+  .cms-source-shell .cms-topbar__right { gap: 0; }
+  .cms-source-shell .cms-topbar__control-label { display: none; }
+}
+@media (max-width: 500px) {
+  .cms-source-shell .cms-topbar { padding-inline: 6px; }
+  .cms-source-brand { margin-inline-end: 1px; }
+  .cms-primary a { font-size: 12px; padding-inline: 5px; }
+  .cms-source-shell .cms-topbar button { width: 26px; }
+}
+@media (max-width: 388px) {
+  .cms-source-brand { display: none; }
+  .cms-primary a { padding-inline: 4px; }
+}
+@media (max-width: 344px) {
+  .cms-primary a { padding-inline: 3px; }
+}
+@media (pointer: coarse) {
+  .cms-source-shell .cms-topbar button, .cms-primary a { min-width: 44px; min-height: 44px; }
+}
+@media (pointer: coarse) and (max-width: 440px) {
+  .app-shell.cms-source-shell { --zc-topbar-h: 92px; }
+  .cms-source-shell .cms-topbar { flex-wrap: wrap; }
+  .cms-primary { order: 1; flex-basis: 100%; justify-content: space-around; }
 }

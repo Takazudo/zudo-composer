@@ -177,7 +177,8 @@ async function verifyRuntimeUpgrade(hostRoot, tarballs, packageManager) {
           assert.ok(await first.isVisible());
           assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), "Workspace overflow at " + width);
           assert.ok(await primary.getByRole("link").evaluateAll(links => links.length === 4 && links.every(link => link.getBoundingClientRect().width >= 44)));
-          assert.equal(await primary.locator("a svg:visible").count(), 4, "Missing navigation icon at " + width);
+          assert.equal(await primary.locator("a svg:visible").count(), width >= 860 ? 4 : 0, "Unexpected icon visibility at " + width);
+          assert.deepEqual(await primary.locator("a > span:last-child:visible").allTextContents(), ["Sitemap", "Content", "Assets", "Compositions"]);
           assert.ok(await view.evaluate(node => node.scrollWidth <= node.clientWidth + 1), route + " overflows at " + width);
         }
       }
