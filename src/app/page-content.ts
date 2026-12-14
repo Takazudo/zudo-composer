@@ -52,7 +52,7 @@ interface AttachedGroup {
   placement: string;
   note: string;
   href?: string;
-  entries: { label: string; href: string; pinned: boolean; owner: { providerId: string; entry: ContentEntryRecord } }[];
+  entries: { label: string; heading: string; description: string; href: string; pinned: boolean; owner: { providerId: string; entry: ContentEntryRecord } }[];
 }
 
 /** One group per attachment. This is query membership, not proof of rendered coverage. */
@@ -90,7 +90,9 @@ export function attachedGroups(project: SiteProject, page: SitemapNode): Attache
         const text = fields.filter(field => field.kind === "text" &&
           mapping.bindings.some(binding => binding.sourceFieldId === field.id)).map(field => entry.values[field.id])
           .filter(value => typeof value === "string" && value.trim()).slice(0, 3);
-        return { owner: { providerId, entry }, label: [...text, entry.id].join(" · "), href: formatIntent({ ...target, entryId: entry.id }),
+        return { owner: { providerId, entry }, label: [...text, entry.id].join(" · "),
+          heading: String(text[0] ?? entry.id), description: text.length ? [...text.slice(1), entry.id].join(" · ") : "",
+          href: formatIntent({ ...target, entryId: entry.id }),
           pinned: query.pins.some(pin => pin.recordId === entry.id) };
       }) };
     });

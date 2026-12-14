@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "0f9c7d7a241433f9970d37ef9c7d01693bdebbaa",
-  "payloadSha256": "ad151d68cdafce51b7db7f0b844c01f14598b063deb1781f2406a11a1fcea057",
-  "rawPackageJsonSha256": "2aa6c442c07d7345769a8801e339cec98da3434a99ce65ca32ce2908920a5f8b",
+  "packageOutputSha": "47cb79cc237cbf939d52d571a47eb00e8c669d7d",
+  "payloadSha256": "a767144d4fcea6df780a419ac4051f22c3c76a3d0120a7ea5bb78f6ff54d9223",
+  "rawPackageJsonSha256": "6f67c46a220b859bc5b1badd1c9f256af018f907becfa56e0ede6d86dbbc2bd5",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -1566,9 +1566,9 @@
     },
     {
       "path": "src/app/page-content.ts",
-      "bytes": 10162,
+      "bytes": 10333,
       "mode": 420,
-      "sha256": "23e9909034b6483474f6036e018cf867155416d6d9ea19f83ba15d20625c8a8e"
+      "sha256": "99fb314ef2f9618df31a081d7da1f6f3f4e332102402b50ce8c9f9ab975f18a6"
     },
     {
       "path": "src/app/page-loading/page-loading-overlay.tsx",
@@ -1644,15 +1644,15 @@
     },
     {
       "path": "src/app/source-structure.css",
-      "bytes": 5917,
+      "bytes": 8225,
       "mode": 420,
-      "sha256": "72cd52581dbacef531a6ccbf96cd3c8e176a5bedc405e651a82a890537016db5"
+      "sha256": "0938e492e4d101eb1ca0ccadd6c3bbb9dd217b6020b5ba3a449eb698d6cf4a4e"
     },
     {
       "path": "src/app/source-structure.tsx",
-      "bytes": 21811,
+      "bytes": 22575,
       "mode": 420,
-      "sha256": "66195556d26661e198e46462fea231375bdbe97e59e066e9918c9cf6f3b09d6a"
+      "sha256": "9848b19cccfb93aa48a6175b65fa3943461a4e9fcd1fc326dac71a87fd4bdf93"
     },
     {
       "path": "src/app/topbar.tsx",

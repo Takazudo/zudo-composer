@@ -75,6 +75,9 @@ it("projects separate attached lists, pin order, empty and missing sources witho
     id, sourceFieldId: id, projection: { kind: "value" }, target: { nodeId: "card", prop: id }, transform: { kind: "identity" },
   }));
   expect(attachedGroups(project, page)[0]!.entries[0]!.label).toBe(`Market · Spring · East · ${entryId}`);
+  expect(attachedGroups(project, page)[0]!.entries[0]).toMatchObject({
+    heading: "Market", description: "Spring · East · " + entryId,
+  });
   query.pins = [];
   content.entries = [];
   expect(pageContent(project, page).preview).toBeUndefined();
