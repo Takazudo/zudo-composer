@@ -400,6 +400,15 @@ describe("assets upload request boundary and core integration", () => {
     return httpResponse();
   }
 
+  it.each(["delete", "clear", "trash", "trash-folder"])("blocks raw source disposal %s before opening storage", async operation => {
+    const createStore = vi.fn();
+    const handler = createAssetUploadMiddleware({ capability: CAPABILITY, sourceOwned: true, createStore });
+    const res = connectResponse();
+    await handler(assetRequest([], { headers: { ...assetRequest([]).headers, "content-type": "application/json", [ASSET_FILE_PROVIDER_OPERATION_HEADER]: operation } }), res);
+    expect(res.statusCode).toBe(403);
+    expect(createStore).not.toHaveBeenCalled();
+  });
+
   it("streams exact bytes into the assets store and returns frozen JSON headers", async () => {
     const bytes = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
     const handler = createAssetUploadMiddleware({ capability: CAPABILITY, createStore: () => createFilesystemAssetStore({ assetsStoreRoot: join(sandbox, ASSET_FILE_PROVIDER_ROOT), idFactory: () => "pixel", now: () => T1 }) });

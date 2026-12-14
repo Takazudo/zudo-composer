@@ -101,4 +101,32 @@ try {
   await expect(page.getByRole("textbox", { name: "Search Entries" })).toBeVisible({ timeout: 10000 });
   await expect(page.locator(".sg-content-collection__summary strong").first()).toHaveText("1");
   await expect(add).toHaveCount(0);
+
+  await page.goto(url.origin + "/assets");
+  const file = text => ({ name: "journey.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
+  await page.getByLabel("Upload asset", { exact: true }).setInputFiles(file("First version"), { timeout: 15000 });
+  const inspectFile = page.getByRole("button", { name: "Inspect journey.txt", exact: true });
+  await expect(inspectFile).toBeVisible({ timeout: 12000 });
+  await page.getByLabel("Search assets").fill("journey");
+  await expect(page.getByRole("button", { name: "Inspect proof.txt" })).toHaveCount(0);
+  await inspectFile.click();
+  await expect(page.getByText(/known locations/)).toBeVisible();
+  const versions = page.getByText("Immutable versions", { exact: true }).locator("..").getByRole("link");
+  await expect(versions).toHaveCount(1);
+  const first = await versions.first().getAttribute("href");
+  const picker = page.waitForEvent("filechooser", { timeout: 8000 });
+  await page.getByRole("button", { name: "Replace file", exact: true }).click();
+  await (await picker).setFiles(file("Second version"));
+  await expect(versions).toHaveCount(2);
+  await expect(page.getByText(/Historical pin/)).toBeVisible();
+  const urls = await versions.evaluateAll(nodes => nodes.map(node => node.getAttribute("href")));
+  assert.ok(first && urls.includes(first));
+  for (const path of urls) {
+    assert.ok(path);
+    const target = new URL(path, url);
+    assert.equal(target.origin, url.origin);
+    const response = await page.request.get(target.href, { maxRedirects: 0 });
+    assert.equal(response.status(), 200);
+    assert.equal(await response.text(), path === first ? "First version" : "Second version");
+  }
 } finally { await browser.close(); }

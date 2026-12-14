@@ -21,6 +21,7 @@ export const ASSET_UPLOAD_MAX_BYTES: number;
 export const ASSET_FILE_PROVIDER_ROOT: string;
 
 export function createAssetUploadMiddleware(options: {
+  sourceOwned?: boolean;
   capability: string;
   maxBodyBytes?: number;
   createStore(): Promise<FilesystemAssetStore>;

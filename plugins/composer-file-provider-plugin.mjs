@@ -336,7 +336,7 @@ export function createAssetFileMiddleware(options) {
  * Raw-body assets transport. The request async iterator is passed directly to
  * the filesystem sink, preserving backpressure and avoiding a second buffer.
  *
- * @param {{capability: string, maxBodyBytes?: number, createStore: () => Promise<any>}} options
+ * @param {{sourceOwned?: boolean, capability: string, maxBodyBytes?: number, createStore: () => Promise<any>}} options
  */
 export function createAssetUploadMiddleware(options) {
   const maxBodyBytes = options.maxBodyBytes ?? ASSET_UPLOAD_MAX_BYTES;
@@ -360,6 +360,12 @@ export function createAssetUploadMiddleware(options) {
     }
     if (!["initialize", "list", "get", "upload", "replace", "delete", "clear", "snapshot", "metadata", "trash", "restore", "create-folder", "update-folder", "trash-folder", "restore-folder", "resolve-version", "pin-manifest"].includes(operation)) {
       sendConnectResponse(res, errorResponse(400, "invalid-request", "A valid assets operation header is required."));
+      return;
+    }
+    // The raw store cannot establish authoritative usage across host renderers.
+    // Browser scan results are advisory and cannot authorize disposal.
+    if (options.sourceOwned && ["delete", "clear", "trash", "trash-folder"].includes(operation)) {
+      sendConnectResponse(res, errorResponse(403, "blocked", "Asset disposal requires complete host usage coverage.", operation));
       return;
     }
     const contentLengthText = req.headers["content-length"];
@@ -734,6 +740,7 @@ export default function composerFileProviderPlugin(options = {}) {
         const { createFilesystemAssetStore } = await server.ssrLoadModule(appModuleId("src/assets/storage/file-provider/dev-server-entry.ts"));
         const assetsStoreRoot = explicitAssetRoot ?? resolve(workspaceRoot, ASSET_FILE_PROVIDER_ROOT);
         const assetHandler = createAssetUploadMiddleware({
+          sourceOwned: options.sourceOwned === true,
           capability: activeCapability,
           createStore: () => createFilesystemAssetStore({ assetsStoreRoot }),
         });
