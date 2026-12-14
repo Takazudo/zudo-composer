@@ -164,3 +164,65 @@
 @media (pointer: coarse) {
   .cms-composition-use :is(button, a) { display: inline-flex; align-items: center; min-block-size: 44px; }
 }
+
+.cms-source-structure__group .cms-group-heading {
+  margin-block: 14px 12px;
+  min-block-size: 31px;
+  gap: 9px;
+}
+.cms-group-heading h3 { margin: 0; font-size: 1rem; min-inline-size: 0; }
+.cms-group-heading h3 a { color: var(--color-fg); text-decoration: none; }
+.cms-group-heading button { margin-inline-start: auto; }
+.cms-group-heading > span, .cms-entry-pin, .cms-source-structure__group details {
+  color: var(--color-muted);
+  font-size: .8125rem;
+}
+.cms-source-structure__group summary {
+  cursor: pointer;
+  padding-block: 7px;
+  min-block-size: 32px;
+}
+.cms-source-structure__group ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.cms-source-structure__group li + li { border-block-start: 1px solid var(--color-border); }
+.cms-source-structure__group .cms-entry-link {
+  display: flex;
+  min-block-size: 74px;
+  padding: 14px 16px;
+  gap: 14px;
+  color: var(--color-muted);
+  text-decoration: none;
+}
+.cms-entry-link > svg { flex-shrink: 0; }
+.cms-entry-copy { flex: 1; min-inline-size: 0; }
+.cms-entry-copy strong, .cms-entry-copy small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cms-entry-copy strong { font-size: .9375rem; line-height: 1.5; font-weight: 600; color: var(--color-fg); }
+.cms-entry-copy small { margin-block-start: 3px; font-size: .8125rem; line-height: 1.6; }
+.cms-entry-link:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--color-accent) 6%, var(--color-surface)); }
+.cms-entry-link:is(:hover, :focus-visible) strong, .cms-group-heading a:hover { color: var(--color-accent); }
+.cms-entry-link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+@media (min-width: 1750px) {
+  .cms-source-structure__group .cms-entry-link { min-block-size: 84px; padding: 16px 20px; }
+}
+@media (max-height: 850px) {
+  .cms-source-structure__group .cms-entry-link { min-block-size: 64px; padding: 10px 13px; gap: 12px; }
+  .cms-entry-copy small { margin-block-start: 1px; }
+}
+@media (max-width: 440px) {
+  .cms-source-structure__group .cms-entry-link { padding: 12px; gap: 10px; }
+}
+@media (pointer: coarse) {
+  .cms-source-structure__group summary { min-block-size: 44px; }
+}

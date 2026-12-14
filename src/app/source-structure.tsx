@@ -1,4 +1,5 @@
 import { computed, getScope, signal } from "@takazudo/zfb/zudo-react";
+import { EditIcon, EntryIcon } from "../components/icons";
 import { Dialog } from "../components/overlay";
 import { OutlineTree, collectExpandableIds, collectNodeIds, type OutlineNode } from "../components/outline-tree";
 import { Rebuild } from "../components/rebuild";
@@ -300,15 +301,30 @@ function AttachedList({ list, action }: { action: import("@takazudo/zfb/zudo-rea
   const size = 20;
   const end = computed(() => Math.min(offset.value + size, list.entries.length));
   return <section class="cms-source-structure__group" aria-label={list.label}>
-    <h3>{list.href ? <a href={list.href}>{list.label}</a> : list.label}</h3>
-    <p>{list.placement}</p>
-    <p>{list.note}</p>
-    {action}
+    <div class="cms-group-heading">
+      <h3>{list.href ? <a href={list.href}>{list.label}</a> : list.label}</h3>
+      {list.collection ? <span>{list.entries.length}</span> : null}
+      {action}
+    </div>
+    {!list.entries.length ? <p class="cms-source-structure__note">{list.note}</p> : null}
     <Rebuild value={offset}>{start => list.entries.length ? <ol start={start + 1}>
       {list.entries.slice(start, start + size).map(entry => <li>
-        <a href={entry.href}>{entry.label}</a>{entry.pinned ? " · Pinned" : null}
+        <a class="cms-entry-link" href={entry.href} title={entry.label} aria-label={entry.label + (entry.pinned ? " · Pinned" : "")}>
+          <EntryIcon size="sm" />
+          <span class="cms-entry-copy">
+            <strong>{entry.heading}</strong>
+            {entry.description ? <small>{entry.description}</small> : null}
+          </span>
+          {entry.pinned ? <span class="cms-entry-pin">Pinned</span> : null}
+          <EditIcon size="sm" />
+        </a>
       </li>)}
     </ol> : null}</Rebuild>
+    <details>
+      <summary>Placement and query</summary>
+      <p>{list.placement}</p>
+      {list.entries.length ? <p>{list.note}</p> : null}
+    </details>
     {list.entries.length > size ? <div>
       <Button disabled={computed(() => offset.value === 0)} on:click={() => { offset.value -= size; }}>Previous</Button>
       <span role="status">{computed(() => (offset.value + 1) + "–" + end.value + " of " + list.entries.length)}</span>
