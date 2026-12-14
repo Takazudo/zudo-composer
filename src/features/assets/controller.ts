@@ -1,5 +1,5 @@
 import { assetDownloadMarkdown } from "../../assets/integration/download";
-import { assetKindForMime } from "../../assets/model";
+import { assetKindForMime, validateAssetVersionRef } from "../../assets/model";
 import { summarizeAsset, type AssetProvider, type AssetSummary, type AssetSnapshot, type AssetRecord, type AssetMetadataPatch, type AssetFolderPatch } from "../../assets";
 import type { AssetFileProviderStore } from "../../assets/storage/file-provider";
 import type { AssetContentServices, AssetUsageScan, AssetInsertionTarget, AssetUse } from "../../assets/integration/content";
@@ -22,6 +22,14 @@ export interface AssetLibraryState {
   generation: number;
   uncertain: boolean;
 }
+// Equal checksums can belong to distinct records. Keep both IDs bound to the selection.
+export async function readSelectedAsset(provider: AssetProvider, assetId: string) {
+  const loaded = await provider.store.get(assetId);
+  if (loaded.status !== "loaded" || loaded.record.id !== assetId || loaded.record.document.id !== assetId ||
+      loaded.record.document.state !== "active") return undefined;
+  return summarizeAsset(loaded.record);
+}
+
 export function versionedAssetStore(provider: AssetProvider): AssetFileProviderStore | undefined {
   const store = provider.store as Partial<AssetFileProviderStore>;
   return store.capabilities?.snapshot && typeof store.snapshot === "function" ? store as AssetFileProviderStore : undefined;
@@ -269,11 +277,13 @@ export class AssetLibraryController {
   }
   insert(target: AssetInsertionTarget, value: AssetUse) {
     if (!this.contentServices) return Promise.reject(new Error("Content insertion is unavailable."));
+    if (!validateAssetVersionRef(value.asset) || value.asset.providerId !== this.provider.descriptor.id)
+      return Promise.reject(new Error("The selected asset is unavailable or trashed."));
     return this.mutate("Content usage", async () => {
-      const current = await this.provider.store.get(value.asset.assetId);
-      if (value.asset.providerId !== this.provider.descriptor.id || current.status !== "loaded" || current.record.document.state !== "active") throw new Error("The selected asset is unavailable or trashed.");
-      if (value.asset.versionId && value.asset.versionId !== current.record.document.currentVersionId) throw new Error("The selected asset was replaced. Review the new version first.");
-      if (value.kind === "image" && !summarizeAsset(current.record).mimeType.startsWith("image/")) throw new Error("The asset is no longer an image. Choose another asset or presentation.");
+      const current = await readSelectedAsset(this.provider, value.asset.assetId);
+      if (!current) throw new Error("The selected asset is unavailable or trashed.");
+      if (value.asset.versionId !== current.versionId) throw new Error("The selected asset was replaced. Review the new version first.");
+      if (value.kind === "image" && !current.mimeType.startsWith("image/")) throw new Error("The asset is no longer an image. Choose another asset or presentation.");
       await this.contentServices!.insert(target, value);
     });
   }

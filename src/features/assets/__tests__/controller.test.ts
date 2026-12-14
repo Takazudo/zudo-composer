@@ -5,6 +5,30 @@ import { createAssetLibraryController, assetMarkdown } from "../controller";
 import { providerFixture, completeServices, PNG, PDF } from "./versioned-fixture";
 
 describe("versioned Asset controller", () => {
+  it("rejects foreign and unpinned insertions before lookup and rechecks the returned identity", async () => {
+    const { provider, filesystem } = await providerFixture();
+    const upload = (fileName: string) => filesystem.upload({ fileName, declaredMimeType: "image/png", bytes: PNG });
+    const hero = await upload("hero.png");
+    const other = await upload("other.png");
+    const insert = vi.fn();
+    const controller = createAssetLibraryController(provider, { contentServices: completeServices({ insert }) });
+    await controller.initialize();
+    const target = { providerId: "content", modelId: "page", entryId: "home", fieldId: "cover", valuePath: [],
+      modelName: "Page", entryTitle: "Home", fieldLabel: "Cover", kind: "image" as const, append: false, mutationToken: 1 };
+    const ref = { providerId: provider.descriptor.id, assetId: hero.id };
+    const use = { kind: "image" as const, asset: { ...ref, versionId: hero.document.currentVersionId }, alt: "", decorative: true, caption: "" };
+    const get = vi.spyOn(filesystem, "get");
+    for (const asset of [{ ...use.asset, providerId: "other" }, ref]) {
+      await expect(controller.insert(target, { ...use, asset })).rejects.toThrow(/unavailable/);
+    }
+    expect(get).not.toHaveBeenCalled();
+    get.mockResolvedValueOnce({ status: "loaded", record: other });
+    await expect(controller.insert(target, use)).rejects.toThrow(/unavailable/);
+    expect(insert).not.toHaveBeenCalled();
+    await controller.insert(target, use);
+    expect(insert).toHaveBeenCalledExactlyOnceWith(target, use);
+  });
+
   it("blocks trash for injected Composition impacts even without structured Content uses", async () => {
     const { provider, filesystem } = await providerFixture();
     await filesystem.upload({ fileName: "hero.png", declaredMimeType: "image/png", bytes: PNG });

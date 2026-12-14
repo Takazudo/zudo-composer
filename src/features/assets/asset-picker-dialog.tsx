@@ -1,6 +1,6 @@
 import { batch, computed, For, getScope, Show, signal, type Child, type ReadonlySignal, type Ref } from "@takazudo/zfb/zudo-react";
 import type { AppServices } from "../../app/services";
-import { ASSET_ACCEPT, ASSET_MAX_BYTE_LENGTH, ASSET_TYPES, ASSET_UPLOAD_HINT, assetFolderPath, assetKindForMime, summarizeAsset, type AssetFolder, type AssetProvider, type AssetSummary } from "../../assets";
+import { ASSET_ACCEPT, ASSET_MAX_BYTE_LENGTH, ASSET_TYPES, ASSET_UPLOAD_HINT, assetFolderPath, assetKindForMime, type AssetFolder, type AssetProvider, type AssetSummary } from "../../assets";
 import type { AssetUse } from "../../assets/integration/content";
 import type { ContentAssetRef } from "../../content";
 import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, FolderIcon, GridIcon, ListIcon, SearchIcon, UploadIcon, XMarkIcon } from "../../components/icons";
@@ -11,7 +11,7 @@ import { createAssetDimensions, type AssetDimensionStore } from "./assets-dimens
 import { assetTypeLabel, formatBytes, formatPixelSize, isAssetImage } from "./assets-format";
 import { ASSET_SORTS, ASSET_TYPE_FACET } from "./assets-library";
 import { AssetThumb } from "./assets-thumb";
-import { versionedAssetStore } from "./controller";
+import { readSelectedAsset, versionedAssetStore } from "./controller";
 import { normalizedFilesFromTransfer } from "./upload-input";
 import { createDomId } from "../../components/use-dom-id";
 import { AssetView, LiveIcon } from "./live";
@@ -194,10 +194,9 @@ export function AssetPickerDialog({ provider, kind, current, intent, onSelect, o
     if (!provider || !record || submitting) return;
     submitting = true; busy.value = true; error.value = null;
     try {
-      const loaded = await provider.store.get(record.id);
+      const latest = await readSelectedAsset(provider, record.id);
       if (!live()) return;
-      if (loaded.status !== "loaded" || loaded.record.document.state !== "active") throw new Error("This asset is no longer available. Choose another asset.");
-      const latest = summarizeAsset(loaded.record);
+      if (!latest) throw new Error("This asset is no longer available. Choose another asset.");
       if (kind === "image" && !isAssetImage(latest)) throw new Error("The selected asset is no longer an image.");
       if (latest.versionId !== record.versionId || latest.checksum !== record.checksum) {
         await refreshLibrary(record.id);
