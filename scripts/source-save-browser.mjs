@@ -127,6 +127,25 @@ try {
   const versions = page.getByText("Immutable versions", { exact: true }).locator("..").getByRole("link");
   await expect(versions).toHaveCount(1);
   const first = await versions.first().getAttribute("href");
+  await page.goto(process.argv[2]);
+  const card = page.locator(".sg-content-asset-card");
+  const replaceUse = card.getByRole("button", { name: "Replace…", exact: true });
+  const dialog = page.getByRole("dialog");
+  const choice = dialog.getByRole("button", { name: "journey.txt", exact: true });
+  await replaceUse.click({ timeout: 12000 });
+  await choice.click({ timeout: 6000 });
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(card).toContainText("proof.txt");
+  await replaceUse.click();
+  await choice.click();
+  const saveUse = page.waitForResponse(response => Object.values(response.request().headers()).includes("editorial-save"), { timeout: 12000 });
+  await dialog.getByRole("button", { name: "Use this asset" }).click();
+  assert.equal((await saveUse).status(), 200);
+  await expect(card).toContainText("journey.txt");
+  await expect(page.getByRole("textbox", { name: "Download label" })).toHaveValue("Studio guide");
+  await page.goto(url.origin + "/assets");
+  await inspectFile.click({ timeout: 12000 });
+  await expect(use).toContainText("Pinned version");
   const picker = page.waitForEvent("filechooser", { timeout: 8000 });
   await page.getByRole("button", { name: "Replace file", exact: true }).click();
   await (await picker).setFiles(file("Second version"));
@@ -142,6 +161,12 @@ try {
     assert.equal(response.status(), 200);
     assert.equal(await response.text(), path === first ? "First version" : "Second version");
   }
+  await page.reload();
+  await inspectFile.click({ timeout: 12000 });
+  await expect(use).toContainText("Pinned version");
+  await use.getByRole("link").click();
+  await expect(card).toContainText("journey.txt", { timeout: 10000 });
+  await expect(page.getByRole("textbox", { name: "Download label" })).toHaveValue("Studio guide");
   await page.context().addCookies([{ url: url.origin, name: "proof", value: "editor", httpOnly: true }]);
   await page.goto(url.origin + "/review/" + process.argv[3]);
   await expect(page.getByRole("heading", { name: "Synthetic copy" })).toBeVisible();

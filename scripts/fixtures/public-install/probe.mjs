@@ -233,6 +233,13 @@ try {
     assert.equal((await create({ ...draft, id: "over-limit" })).status, 409);
     const changed = (await (await send("editorial-read", policy.workspaceId, { entry: edit.entry, perspective: "working" })).json()).result.value;
     assert.equal(changed.values[field], process.argv[2] ? "Edited in Content" : "Edited over HTTP");
+    if (process.argv[2]) {
+      const { createHash } = await import("node:crypto");
+      const guide = changed.values[copyModel.fieldId("guide")];
+      assert.equal(guide.label, "Studio guide");
+      assert.equal(guide.asset.versionId, createHash("sha256").update("First version").digest("hex"));
+      assert.notEqual(guide.asset.assetId, record.id);
+    }
     const restore = { entry: edit.entry, operationKey: "installed-restore", expected: changed.expected, revisionId: receipt.revisionId };
     recovery = "pending";
     assert.equal((await send("editorial-restore", policy.workspaceId, restore)).status, 409);
