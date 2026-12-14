@@ -104,7 +104,9 @@ try {
 
   await page.goto(url.origin + "/assets");
   const file = text => ({ name: "journey.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
-  await page.getByLabel("Upload asset", { exact: true }).setInputFiles(file("First version"), { timeout: 15000 });
+  const uploadPicker = page.waitForEvent("filechooser", { timeout: 15000 });
+  await page.getByRole("button", { name: "Upload", exact: true }).click({ timeout: 12000 });
+  await (await uploadPicker).setFiles(file("First version"));
   const inspectFile = page.getByRole("button", { name: "Inspect journey.txt", exact: true });
   await expect(inspectFile).toBeVisible({ timeout: 12000 });
   await page.getByLabel("Search assets").fill("journey");
