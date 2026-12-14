@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "42d0583deddc40a23e718525e7a1319c0e693c0e",
-  "payloadSha256": "67ca8a7c9dd5ca35b6a16ff701930d4e53ca3055d1e1eb8f1d6ccef333f2b1fe",
-  "rawPackageJsonSha256": "ef406cd221b7b0f6d756658ecbb1d704ba156febc46c2cebf7df2110d4d53ab2",
+  "packageOutputSha": "ed33e9c9a27dc08e5d239353380c8041344db40d",
+  "payloadSha256": "76a42f3cf9a320f2828da7d91fab013ff8b51afc4877e1aaca88be460461cd16",
+  "rawPackageJsonSha256": "6c08cfce5dc639825dedeed2b8db1dd0bcd101b8259739a6da1ed0d61735b06c",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -1542,9 +1542,9 @@
     },
     {
       "path": "src/app/page-content.ts",
-      "bytes": 5556,
+      "bytes": 5656,
       "mode": 420,
-      "sha256": "e6a1f4599ed187e37be1597923e48d6a44011d5df0243610e11acf2f1881140f"
+      "sha256": "8cf97128687c6395b47539800b617ad9df4367f70284262870f08382bbf6f75a"
     },
     {
       "path": "src/app/page-loading/page-loading-overlay.tsx",
@@ -1614,15 +1614,15 @@
     },
     {
       "path": "src/app/source-structure.css",
-      "bytes": 467,
+      "bytes": 1680,
       "mode": 420,
-      "sha256": "66b91669eb44acb51ec3fe24eaf949faf23d0ffff51e191e54e981e7c140eefe"
+      "sha256": "3dab615d9bf8d4d1e20858b6c2e986045e5f764056bb199d9417727032f9d1a2"
     },
     {
       "path": "src/app/source-structure.tsx",
-      "bytes": 10018,
+      "bytes": 11146,
       "mode": 420,
-      "sha256": "db7d99951379c19209da3122519f4cf46f9860a2183755aa3905f5548db40550"
+      "sha256": "47acfe85e6bb9df5b1c5c53a8403cbc6e56966d6de659e9c5136ffe5e1c6542d"
     },
     {
       "path": "src/app/topbar.tsx",
@@ -3444,9 +3444,9 @@
     },
     {
       "path": "src/features/content/occurrence-editor.tsx",
-      "bytes": 4036,
+      "bytes": 4319,
       "mode": 420,
-      "sha256": "cd7260359a1f44ef2ddcda5b589f43db92a0bd933b58add8211499d0fb946160"
+      "sha256": "cea65ae2e20a239a86d09b3ada61ce45f5a004bcb5210787b42f9f8a30750226"
     },
     {
       "path": "src/features/content/personal-model-list.css",
@@ -3486,9 +3486,9 @@
     },
     {
       "path": "src/features/content/saved-host-preview.tsx",
-      "bytes": 18602,
+      "bytes": 19089,
       "mode": 420,
-      "sha256": "65c6f9daba9f3d9c169d0a47a4a5cda641108d562ca280d8b03eff672b9fdf79"
+      "sha256": "2ec3730b3d4e809cbffb7a9612c3f7fb3b7cf35067c2edbd42e4f28ca5697dfe"
     },
     {
       "path": "src/features/content/scalar-control.tsx",
