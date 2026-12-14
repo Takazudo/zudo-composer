@@ -49,7 +49,7 @@ export function pageMetadata(project: SiteProject, page: Pick<MetadataBinding, "
     const field = model.document.fields.find(row => row.id === fieldId)!;
     const editable = input !== "ogImage" && (field.kind === "text" || field.kind === "long-text") &&
       (value === undefined || typeof value === "string");
-    inputs.push({ input, fieldId, editable, required: field.required, label: names[input], display, suffix: input === "title" ? rule.suffix : undefined,
+    inputs.push({ scope: [rule.templateId, rule.sitemapProviderId, rule.sitemapId, rule.pageId], input, fieldId, editable, required: field.required, label: names[input], display, suffix: input === "title" ? rule.suffix : undefined,
       href: formatIntent({ route: "content", providerId, modelId: entry.modelId, entryId: entry.id, fieldId }) });
   }
   return inputs;
@@ -92,8 +92,14 @@ export function PageSections({ draft, node, inputs, tags, children, onMetadata }
         </div>;
       })}
       {draft && <>
-        <p role="alert">{computed(() => draft.invalid.value ? "Complete required fields and leave the locked suffix out of the title." : draft.message.value)}</p>
+        <p role="alert">{computed(() => draft.message.value || (draft.invalid.value ? "Complete required fields and leave the locked suffix out of the title." : ""))}</p>
         <div class="cms-meta-actions">
+          <span hidden={computed(() => !draft.invalid.value || !draft.dirty.value)}>
+            <Button disabled={draft.busy} on:click={draft.keep}>Keep partial draft in this tab</Button>
+          </span>
+          <span hidden={computed(() => !draft.retained.value)}>
+            <Button disabled={draft.busy} on:click={draft.discard}>Discard partial draft</Button>
+          </span>
           <Button disabled={draft.busy} on:click={() => { draft.request.value = { draft: false }; }}>Original</Button>
           <Button disabled={computed(() => draft.busy.value || !draft.dirty.value || draft.invalid.value)}
             on:click={() => { draft.request.value = { draft: true }; }}>Draft</Button>
