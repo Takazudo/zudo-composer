@@ -137,7 +137,7 @@ function SocialImage({ value }: { value: string }) {
   </>;
 }
 
-export function MetadataPreview({ snapshot, isDraft }: { isDraft: ReadonlySignal<boolean>; snapshot: ReadonlySignal<ReturnType<typeof readMetadataHead> | null> }) {
+export function MetadataPreview({ snapshot, isDraft, status }: { status: ReadonlySignal<string>; isDraft: ReadonlySignal<boolean>; snapshot: ReadonlySignal<ReturnType<typeof readMetadataHead> | null> }) {
   return <Rebuild value={snapshot}>{data => data ? <section class="cms-meta-preview" aria-label={computed(() => isDraft.value ? "Draft metadata preview" : "Saved metadata preview")}>
     <p role="status">{computed(() => isDraft.value ? "Unsaved draft" : "Original")}</p>
     <h3>Search result</h3>
@@ -145,5 +145,5 @@ export function MetadataPreview({ snapshot, isDraft }: { isDraft: ReadonlySignal
     <h3>Social share</h3>
     <article>{data.image ? <SocialImage value={data.image} /> : null}
       <strong>{data.socialTitle}</strong><p>{data.socialDescription}</p></article>
-  </section> : <p role="status">Saved metadata preview unavailable.</p>}</Rebuild>;
+  </section> : <p role="status">{status}</p>}</Rebuild>;
 }

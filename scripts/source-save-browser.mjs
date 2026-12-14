@@ -55,7 +55,19 @@ try {
   await expect(saveMetadata).toBeDisabled();
   await inline.fill("Private comparison");
   await expect(saveMetadata).toBeEnabled();
-  await metadata.getByRole("button", { name: "Draft", exact: true }).click();
+  const draftButton = metadata.getByRole("button", { name: "Draft", exact: true });
+  let failPreview = true;
+  await page.route("**/*", async route => {
+    if (!failPreview || !route.request().postData()?.includes('"content-document-preview"')) return route.continue();
+    failPreview = false;
+    await route.fulfill({ status: 400, json: { ok: false, error: { message: "Synthetic renderer unavailable" } } });
+  });
+  await draftButton.click();
+  await expect(page.getByText("Synthetic renderer unavailable", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(cards).toHaveCount(0);
+  await expect(inline).toHaveValue("Private comparison");
+  await page.unroute("**/*");
+  await draftButton.click();
   await expect(page.getByRole("region", { name: "Draft metadata preview" })).toContainText("Private comparison | Studio", { timeout: 15000 });
   await expect(metadata.locator("pre")).toContainText("Private comparison | Studio");
   await metadata.getByRole("button", { name: "Original" }).click();

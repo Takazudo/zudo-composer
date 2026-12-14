@@ -14,7 +14,7 @@ const recordJson = (entry: ContentEntryRecord) => canonicalStringifyJson(entry a
 
 export interface SavedHostContentPreviewProps {
   comparison?: import("@takazudo/zfb/zudo-react").ReadonlySignal<{ draft: boolean } | null> | undefined;
-  onHead?: (text: string, head?: HTMLHeadElement, draft?: boolean) => void;
+  onHead?: (text: string, head?: HTMLHeadElement, draft?: boolean, status?: string) => void;
   page?: { sitemapProviderId: string; sitemapId: string; pageId: string };
   providerId: string;
   entry: MaybeSignal<ContentEntryRecord>;
@@ -175,7 +175,10 @@ export function SavedHostContentPreview({ comparison, onHead, page, providerId, 
     if (!onHead) return;
     const shown = document.value;
     if (!shown || !current.value || !acknowledged || acknowledged !== frame.current?.contentDocument ||
-      !matchesHostDocumentFrame(frame.current, shown, window.location.origin)) { onHead(""); return; }
+      !matchesHostDocumentFrame(frame.current, shown, window.location.origin)) {
+      onHead("", undefined, false, error.value ?? (busy.value || shown ? "Rendering metadata…" : "Metadata preview unavailable."));
+      return;
+    }
     const selector = 'title,meta[name="description"],meta[name="keywords"],meta[property="og:title"],meta[property="og:description"],meta[property="og:image"]';
     onHead([...acknowledged.head.querySelectorAll(selector)].map(node => node.outerHTML).join("\n"), acknowledged.head, !!shown.draftRevision);
   });

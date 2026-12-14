@@ -227,12 +227,12 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
               <span class="cms-open-preview"><Button size="sm" on:click={() => { item.inspectPage.value = !item.inspectPage.value; }}>
                 {computed(() => item.inspectPage.value ? "Show metadata" : "Open preview")}
               </Button></span>
-              <div hidden={item.inspectPage}><MetadataPreview isDraft={item.isDraft} snapshot={item.head} /></div>
+              <div hidden={item.inspectPage}><MetadataPreview status={item.tags} isDraft={item.isDraft} snapshot={item.head} /></div>
             </div>
             <div hidden={computed(() => item.showMetadata.value && !item.inspectPage.value)}><SavedHostContentPreview page={item.page} providerId={item.preview.providerId} entry={item.draft?.entry ?? item.preview.entry} comparison={item.draft?.request}
-            saveStatus="saved" integration={graph} onHead={(tags, head, draft) => {
+            saveStatus="saved" integration={graph} onHead={(tags, head, draft, status) => {
               item.isDraft.value = !!draft;
-              item.tags.value = tags || "No rendered tags available.";
+              item.tags.value = tags || status || "No rendered tags available.";
               item.head.value = head && tags ? readMetadataHead(head) : null;
             }} /></div></>
           : <p class="cms-source-structure__note">{item?.preview ? "This project has no saved host renderer." : "Select a page with a bound entry to preview its saved content."}</p>}
