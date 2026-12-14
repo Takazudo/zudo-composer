@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "90fb817eb12050235f670caff9808e8857613b25",
-  "payloadSha256": "3328a7f5bb6da177888717a11b1ae24af54c4acd58b1acca296fabee4acdbc03",
-  "rawPackageJsonSha256": "6f67c46a220b859bc5b1badd1c9f256af018f907becfa56e0ede6d86dbbc2bd5",
+  "packageOutputSha": "a9300f0c877ace14c4cc2d413391888ee6fbbcc7",
+  "payloadSha256": "6ad9673a0a8d6b1c50c3783a1b406c089a7f12879fe61cf44ad8b92734b54b43",
+  "rawPackageJsonSha256": "8d16e2bcdd8a51bf1bd809c66c0035a2edf397ede54580bc42a67b26555bc927",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -750,9 +750,9 @@
     },
     {
       "path": "server/config/config.ts",
-      "bytes": 11749,
+      "bytes": 11912,
       "mode": 420,
-      "sha256": "8b1d904aad25590fc1772efe72f8e93aa466086db2d69d4af9e8908f266d4ddb"
+      "sha256": "e05ee3c18b2c4fa2e7f6d075c68485ccf3340511dae768c392cb198b955a4728"
     },
     {
       "path": "server/config/content-validation.ts",
