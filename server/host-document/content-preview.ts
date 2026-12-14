@@ -16,7 +16,7 @@ export function describeHostContent(snapshot: AuthoringWorkspaceSnapshot, compil
   const record = provider?.entries.find(entry => entry.id === input.entry.recordId && entry.modelId === input.entry.modelId);
   if (!record || !provider?.models.some(model => model.id === input.entry.modelId)) return refuse("not-found", "The qualified saved Content entry is unavailable.");
   const routes = compiled.build.routes.map(route => ({ route, targets: hostDocumentTargets(route) }));
-  const sources = describeHostFieldSources(snapshot.project, manifest, routes);
+  const sources = describeHostFieldSources(snapshot.project, manifest, routes, snapshot.digest);
   const uses: HostContentUse[] = [];
   for (const { route, targets } of routes) {
     const matches = targets.flatMap(target => sources(route, target).flatMap(field => field.sources.filter(source => sameEntry(source.entry, input.entry)).map(source => ({ target: { renderedNodeId: target.renderedNodeId, providerId: target.providerId, recordId: target.recordId, nodeId: target.nodeId }, ...(source.fieldId ? { fieldId: source.fieldId } : {}), fieldLabel: source.fieldLabel, prop: field.prop }))));
