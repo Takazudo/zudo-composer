@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "e6d2c808a7b65d3ff02688c3d7d7f63cecb42469",
-  "payloadSha256": "eb78999c3c4a47d45458abe05b1058a811e9db1309bd241494bcaab348807941",
-  "rawPackageJsonSha256": "f5854b6febe57738fdcc3571ea7bb9b34bc0dc8d990b90854444eb004e486308",
+  "packageOutputSha": "3d304c4045a518ef8d4e7e295a14ce7e8cfe7323",
+  "payloadSha256": "3d65e537bafbaffd70a28f9af3257fea61c3521ea83b4725557be14baf258fe0",
+  "rawPackageJsonSha256": "2df60c86ed7321af370408fac77da6e6fbf73e40b0dd70ed334b8c6dc6ad6d14",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -1536,9 +1536,9 @@
     },
     {
       "path": "src/app/metadata-draft.ts",
-      "bytes": 3180,
+      "bytes": 5426,
       "mode": 420,
-      "sha256": "9ec65babbb717cc1e2d028253d5a7c287dc35baa58db73507fa221f603a643e5"
+      "sha256": "4eceb0bd29ab11153ed7a78576c0bcb14a0de0a80b39edad134f2da859ce25dc"
     },
     {
       "path": "src/app/model-order.ts",
@@ -1590,9 +1590,9 @@
     },
     {
       "path": "src/app/page-metadata.tsx",
-      "bytes": 8618,
+      "bytes": 9092,
       "mode": 420,
-      "sha256": "bab7529070d47ae50c6c6f377ce03a3e2974b5d314bc59ce823f786494de6f73"
+      "sha256": "2a551dd93513b1da00f0852c76e17f8e44f53872a55c79c59ccc2c1d6fbf6c49"
     },
     {
       "path": "src/app/persistence-channels.ts",
