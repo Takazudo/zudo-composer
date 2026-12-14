@@ -2,7 +2,7 @@ import { signal } from "@takazudo/zfb/zudo-react";
 import { expect, it } from "vitest";
 import { render } from "../../test/render";
 import { createEmptySiteProject } from "../empty-site-project";
-import { pageMetadata, PageSections, readMetadataHead } from "../page-metadata";
+import { pageMetadata, PageSections, readMetadataHead, socialImagePath } from "../page-metadata";
 import { parseIntent } from "../route-intents";
 
 it("omits the Metadata tab without a declaration", () => {
@@ -39,4 +39,11 @@ it("reads saved search and social values independently without loading an image"
   expect(readMetadataHead(head)).toEqual({
     title: "A & B", description: "Copy", socialTitle: "Share", socialDescription: "Copy", image: "/pinned.png",
   });
+});
+
+it("projects a recognized immutable image onto the local byte route only", () => {
+  const path = "/uploaded-assets/sha256-" + "a".repeat(64) + ".png";
+  expect(socialImagePath("https://studio.example" + path)).toBe(path);
+  for (const value of ["https://studio.example/default.png", "data:image/png,abc", "https://studio.example" + path + "?token=1",
+    "https://studio.example" + path.replace(".png", ".pdf"), "//studio.example" + path]) expect(socialImagePath(value)).toBeNull();
 });

@@ -62,7 +62,7 @@ export async function renderDocument({ project, targets, purpose }) {
   const copy = project.providers.content[0];
   const fieldId = copy.models[0].document.fields.find(field => field.key === "label").id;
   const metadata = resolvePageMetadata({ title: { fieldId, suffix: " | Studio" }, social: {} },
-    copy.entries[0], { origin: "https://studio.example", images: [] });
+    copy.entries[0], { origin: "https://studio.example", images: [], defaultImage: { sourcePath: "/uploaded-assets/sha256-6c01a4fbe113abf686b9a0e0c571612183867566689c64956a647b494a14ea89.png" } });
   const banner = targets[0].props;
   const escape = value => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(String.fromCharCode(34), "&quot;");
   const mark = purpose === "preview" ? ' data-composer-target="' + escape(targets[0].renderedNodeId) + '"' : "";

@@ -37,6 +37,9 @@ try {
   await expect(metadata).toContainText("Locked suffix");
   const cards = page.getByRole("region", { name: "Saved metadata preview" });
   await expect(cards.getByRole("article")).toHaveCount(2);
+  const social = cards.getByRole("img", { name: "Social share preview" });
+  await expect.poll(() => social.evaluate(node => /** @type {HTMLImageElement} */ (node).naturalWidth)).toBe(120);
+  assert.match(await social.getAttribute("src") ?? "", /^\/uploaded-assets\/sha256-[a-f0-9]{64}\.png$/);
   await expect(cards.getByRole("article").first()).toContainText("Edited over HTTP | Studio");
   await page.getByRole("button", { name: "Open preview", exact: true }).click();
   await expect(sitemapFrame.getByRole("heading")).toBeVisible();
@@ -60,6 +63,17 @@ try {
   await expect(inline).toHaveValue("Private comparison");
   await metadata.getByRole("button", { name: "Cancel" }).click();
   await expect(inline).toHaveValue("Edited over HTTP");
+  for (const label of ["Explicit metadata edit", "Edited over HTTP"]) {
+    await inline.fill(label);
+    await saveMetadata.click();
+    await expect(inline).toHaveCount(0);
+    await page.getByRole("tab", { name: "Metadata", exact: true }).click();
+    await expect(inline).toHaveValue(label);
+    await expect(cards).toContainText(label + " | Studio", { timeout: 15000 });
+    await page.reload();
+    await page.getByRole("tab", { name: "Metadata", exact: true }).click();
+    await expect(inline).toHaveValue(label);
+  }
   await metadata.getByRole("link", { name: "Title", exact: true }).click();
   await page.waitForURL(target => target.pathname === "/content" && target.searchParams.has("field"));
   const title = page.getByRole("textbox", { name: "Entry title", exact: true });

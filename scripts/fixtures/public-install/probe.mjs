@@ -182,6 +182,10 @@ try {
   assert.equal(checked.status, "content-only");
   let recovery = "pending";
   const disposableAssets = await authoring.createFilesystemAssetStore({ assetsStoreRoot: paths.assets });
+  if (process.argv[2]) await disposableAssets.upload({
+    fileName: "synthetic-social.png", declaredMimeType: "image/png",
+    bytes: new Uint8Array(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAHgAAAA/CAIAAACkW5tRAAAA9ElEQVR42u3QUQnAMBDA0EiqpWqYvQrZR8VMxQUGgQh4hHPf0dZ+RvuLny47frrs+Omy46fLjp8uO3667PjpsuOny46fLjt+uuz46bLjp8uOny47frrs+Omy46fLjp8uO3667PjpsuOny46fLjt+uuz46bLjp8uOny47frrs+Omy46fLjp8uO3667PjpsuOny46fLjt+uuz46bLjp8uOny47frrs+Omy46fLjp8uO3667PjpsuOny46fLjt+uuz46bLjp8uOny47frrs+Omy46fLjp8uO3667PjpsuOny46fLjt+uuz46bLjp8uOny47frrs+D+Ga/oPU04buQAAAABJRU5ErkJggg==", "base64")),
+  });
   const disposable = process.argv[2] && await disposableAssets.upload({
     fileName: "unused.txt", declaredMimeType: "text/plain", bytes: new TextEncoder().encode("Synthetic unreferenced file"),
   });

@@ -117,13 +117,33 @@ export function readMetadataHead(head: HTMLHeadElement) {
     socialDescription: meta("og:description") || description, image: meta("og:image") };
 }
 
+/** Never load a visitor origin in the editor. Only the local immutable byte route is eligible. */
+export function socialImagePath(value: string) {
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && !url.username && !url.password && !url.search && !url.hash &&
+      /^\/uploaded-assets\/sha256-[a-f0-9]{64}\.(?:png|jpg|gif|webp)$/.test(url.pathname)) return url.pathname;
+  } catch { /* Keep an unrecognized reference visible as text. */ }
+  return null;
+}
+
+function SocialImage({ value }: { value: string }) {
+  const path = socialImagePath(value);
+  const failed = signal(false);
+  if (!path) return <code>{value}</code>;
+  return <>
+    <img hidden={failed} src={path} alt="Social share preview" on:error={() => { failed.value = true; }} />
+    <p hidden={computed(() => !failed.value)} role="status">Social image unavailable.</p>
+  </>;
+}
+
 export function MetadataPreview({ snapshot, isDraft }: { isDraft: ReadonlySignal<boolean>; snapshot: ReadonlySignal<ReturnType<typeof readMetadataHead> | null> }) {
   return <Rebuild value={snapshot}>{data => data ? <section class="cms-meta-preview" aria-label={computed(() => isDraft.value ? "Draft metadata preview" : "Saved metadata preview")}>
     <p role="status">{computed(() => isDraft.value ? "Unsaved draft" : "Original")}</p>
     <h3>Search result</h3>
     <article><strong>{data.title}</strong><p>{data.description}</p></article>
     <h3>Social share</h3>
-    <article>{data.image ? <code>{data.image}</code> : null}
+    <article>{data.image ? <SocialImage value={data.image} /> : null}
       <strong>{data.socialTitle}</strong><p>{data.socialDescription}</p></article>
   </section> : <p role="status">Saved metadata preview unavailable.</p>}</Rebuild>;
 }
