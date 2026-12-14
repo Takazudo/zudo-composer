@@ -57,7 +57,7 @@ export function humanReview(store, host) {
 function singleEntry(body) {
   const { changes, images, creations } = body.overlay;
   const items = Object.values(changes);
-  if (!items.length || images?.length || creations?.length) throw new Error("unsupported");
+  if (!items.length || images?.length || creations?.length || (items.some(item => item.image) && items.length !== 1)) throw new Error("unsupported");
   const { entry } = items[0].diff;
   const { expectedEntryGeneration } = items[0];
   const values = [];
@@ -75,9 +75,16 @@ function singleEntry(body) {
 
 export async function nativeReview(store, host) {
   const { captureAuthoringWorkspace, reviewSourceFields, readSourceReceipt, projectSavedRead } = await import("../authoring.mjs");
+  function checkVersion(actor, body, asset) {
+    if (host.permitsVersion?.(actor, body.draftId, globalThis.structuredClone(asset)) !== true) throw new Error("access_denied");
+  }
   function checkScope(actor, body) {
-    for (const { diff } of Object.values(body.overlay.changes)) {
+    for (const { diff, image } of Object.values(body.overlay.changes)) {
       if (host.source.permits(actor, diff.entry, [diff.fieldId]) !== true) throw new Error("access_denied");
+      if (image) {
+        if (diff.before !== null) checkVersion(actor, body, diff.before.asset);
+        checkVersion(actor, body, diff.after.asset);
+      }
     }
     for (const { staged } of body.overlay.images ?? []) {
       if (host.permitsImage?.(actor, body.draftId, staged.asset) !== true) throw new Error("access_denied");
@@ -88,7 +95,23 @@ export async function nativeReview(store, host) {
     async inspect(actor, body) {
       checkScope(actor, body);
       const snapshot = await captureAuthoringWorkspace(host.source);
+      if (host.workspaceId && snapshot.workspaceId !== host.workspaceId) throw new Error("access_denied");
       const items = Object.values(body.overlay.changes);
+      const assets = [];
+      for (const { diff, image } of items) {
+        if (!image) continue;
+        const { entry, fieldId } = diff;
+        const record = snapshot.project.providers.content.find(row => row.id === entry.providerId)
+          ?.entries.find(row => row.id === entry.recordId && row.modelId === entry.modelId);
+        const current = record?.values[fieldId];
+        if (current !== undefined) {
+          if (!current?.asset) throw new Error("access_denied");
+          checkVersion(actor, body, current.asset);
+          assets.push(current.asset);
+        }
+        if (diff.before) assets.push(diff.before.asset);
+        assets.push(diff.after.asset);
+      }
       const models = new Map();
       for (const { diff: { entry, fieldId } } of items) {
         const { providerId, modelId, recordId } = entry;
@@ -101,16 +124,24 @@ export async function nativeReview(store, host) {
       const paths = () => new Set(host.reviewPaths?.(actor, body.draftId) ?? []);
       const projection = await projectSavedRead({ ...host.source, snapshot }, {
         workspaceId: snapshot.workspaceId, principal: actor, grantId: body.draftId, permissionRevision: snapshot.digest,
-        site: "Review", pages: [...paths()].map(path => ({ path, label: path })), models: [...models.values()], assets: [],
+        site: "Review", pages: [...paths()].map(path => ({ path, label: path, metadata: host.reviewMetadata?.(actor, body.draftId, path) })), models: [...models.values()], assets, ...(assets.length && { preset: "project-authoring" }),
       });
       // Recheck after the last asynchronous boundary. Never return the projection itself.
       return { revision: snapshot.digest, disclose() {
         checkScope(actor, body);
+        for (const asset of assets) {
+          checkVersion(actor, body, asset);
+          if (!projection.assets.some(item => item.asset.providerId === asset.providerId &&
+              item.asset.assetId === asset.assetId && item.asset.versionId === asset.versionId)) throw new Error("access_denied");
+        }
         const allowed = paths();
-        const fields = items.map(({ diff: { entry, fieldId }, expectedEntryGeneration }) => {
+        const fields = items.map(({ diff: { entry, fieldId, after }, expectedEntryGeneration, image }) => {
           const row = projection.entries.find(({ record }) => record.entry.providerId === entry.providerId &&
             record.entry.modelId === entry.modelId && record.entry.recordId === entry.recordId);
           const available = row?.fields.some(field => field.fieldId === fieldId) === true;
+          if (image && (!available || row.values[fieldId]?.state || !projection.assets.some(item => item.selectable &&
+              item.asset.providerId === after.asset.providerId && item.asset.assetId === after.asset.assetId &&
+              item.asset.versionId === after.asset.versionId))) throw new Error("access_denied");
           const usages = (row?.impact.locations ?? []).filter(use => allowed.has(use.path) && use.fieldIds.includes(fieldId))
             .map(({ path, label }) => ({ path, label }));
           return { available, current: available && Object.hasOwn(row.values, fieldId) ? row.values[fieldId] : null,
@@ -132,7 +163,8 @@ export async function nativeReview(store, host) {
     validate: singleEntry,
     async apply(body) {
       const { operationKey, actor } = body.review;
-      const receipt = await reviewSourceFields({ ...host.source, actorId: actor }, { ...singleEntry(body), operationKey });
+      const receipt = await reviewSourceFields({ ...host.source, actorId: actor,
+        permitsVersion: asset => host.permitsVersion?.(actor, body.draftId, asset) === true }, { ...singleEntry(body), operationKey });
       return { operationKey: receipt.operationKey, status: "applied" };
     },
     async receipt(operationKey, body) {

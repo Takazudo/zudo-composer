@@ -90,7 +90,7 @@ export function nativeEditorReview(options, run) {
     const actor = await options.editor(request, id);
     if (!actor || options.current() !== true) return null;
     const { workspaceId, principal, grantId, permissionRevision } = options.binding;
-    const binding = { workspaceId, principal, grantId, permissionRevision };
+    const binding = { workspaceId, principal, grantId, permissionRevision, ...(options.binding.preset && { preset: options.binding.preset }) };
     const current = () => options.current() === true && Object.keys(binding).every(key => binding[key] === options.binding[key]);
     const editor = async target => target === id && current() && await options.editor(request, id) === actor ? actor : null;
     const execute = action => run(async source => {
@@ -99,7 +99,10 @@ export function nativeEditorReview(options, run) {
       const { nativeReview } = await import("./review.mjs");
       const store = proposals(options.directory, binding, current);
       try {
-        const service = await nativeReview(store, { editor, reviewPaths: options.reviewPaths, permitsImage: options.permitsImage, source: { ...source,
+        const service = await nativeReview(store, { editor, workspaceId, reviewMetadata: options.reviewMetadata,
+          permitsVersion: (user, draftId, ref) => user === actor && draftId === id && binding.preset === "project-authoring" &&
+            current() && options.permitsVersion?.(user, draftId, ref) === true,
+          reviewPaths: options.reviewPaths, permitsImage: options.permitsImage, source: { ...source,
           permits: (user, entry, fields) => user === actor && current() && options.permits(user, entry, fields) === true,
         } });
         return await action(service);

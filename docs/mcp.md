@@ -43,7 +43,7 @@ labels, model and record IDs, scalar field IDs and exact asset versions. Use
 `labelFieldId` and `detailFieldId` to distinguish records using visible fields.
 A page grant exposes component structure. Exclude a page if that is sensitive.
 
-The helper omits references and nested fields. It reports partial coverage for
+By default the helper omits references and nested fields. It reports partial coverage for
 body locations and unknown coverage for assets. No empty result authorizes
 deletion. The host must resolve its own metadata capabilities and private
 preview service before offering them.
@@ -66,7 +66,7 @@ are private proposal data. The host owns directory retention and secure
 disposal. Successful store transactions prune expired rows.
 
 This increment supports whole editable fields on existing entries, up to 20
-changes. Keep unsupported fields read-only. Nested paths, draft rendering and human acceptance are still pending. The adapter
+changes. Keep unsupported fields read-only. Nested paths are unsupported. Only the authenticated local editor can accept or reject a proposal. The adapter
 cannot approve, publish or promote staged files. Keep the profile disabled
 on hosts without authenticated review. Existing saved reads remain available.
 
@@ -80,3 +80,69 @@ review. A metadata proposal requires a scoped page descriptor and a
 source policy and permitted assets for the same snapshot. Both callbacks
 are synchronous. Composer resolves title parts through its metadata helper
 and rejects duplicate edits to the same qualified field within a patch.
+
+## Opting into project authoring
+
+An operator can grant one project the `project-authoring` preset. Issue a
+fresh draft grant and permission revision. Set `preset: "project-authoring"`
+on the grant, the saved read policy and the native review binding. Existing
+connectors keep their current scope. Never infer a grant from an open tab or
+an agent-supplied project ID.
+
+The host derives permitted pages, records, field IDs and exact asset
+references from its project policy. There is no consent prompt per field.
+Keep internal fields outside that projection. List visible fields that the
+agent cannot propose in `readOnlyFieldIds` on the model. Include only
+safe labels. Return a fresh projection on each read and rotate the
+permission revision when access changes.
+
+For metadata, supply a page's `metadata` declaration with a qualified
+`owner`, `templateId`, `titleSuffix` and `fields` mapping each editable
+input to its real field ID. Supply the matching template through
+`drafts.metadata`. Pass only validated seven-field pins internally to
+the resolver. Use `reviewPaths` and `reviewMetadata` for the editor's
+independent route scope. Body and head locations are partial. Unknown
+coverage cannot establish absence.
+
+Use `composer_assets_list` with a query or exact asset reference.
+Only a selectable, approved version can replace an image. An authorized
+older version can still identify a current use. `composer_entry_get`
+returns an image's exact reference and local alt, null for an unset
+field, or `{"state":"withheld"}` when the version cannot be disclosed.
+Do not replace withheld values. Look up locations with `composer_usage_get`.
+
+Send one `entry.update` field in `composer_draft_patch` to change a use.
+The following example assumes a trusted client has already selected
+a row and read the entry's generation.
+
+```js
+const change = {
+  kind: "entry.update",
+  entry: row.record.entry,
+  expectedEntryGeneration: row.record.generation,
+  fields: [{ fieldId: "copy-cover", op: "set", value: { asset: selected.asset, alt: "" } }],
+}
+```
+
+Only providerId, assetId and versionId belong in the asset reference.
+Omit alt to retain the existing text. An explicit empty string remains
+empty. The host preserves local captions and decoration. Use
+`metadata.update` with the same three-key reference for a declared
+`ogImage`. Replacing an image is a single-use operation. Staged bytes,
+multiple records and mixed image changes cannot be applied together.
+
+Configure the authenticated editor's `permits` for fields and
+`permitsVersion(actor, draftId, ref)` for each managed version. Require
+both the originating grant and the editor's current permissions.
+`permitsImage` is separately reserved for inspecting staged uploads.
+A stale revision or generation requires a fresh proposal. Recover a
+lost acknowledgement with `composer_receipt_get` and the original key.
+
+A host offering `composer_preview` renders saved pages or accepts a
+third argument containing authorized draft differences. Render on a
+private copy. Echo the exact draftId and generation along with the
+base revision and saved-preview response fields. Refuse unsupported
+inputs. Bind link access to the same project, actor, permissions and
+revision until expiry. The adapter checks the grant and generation
+again after rendering. Omit the preview callback to hide this capability
+for the preset. There are no MCP approval or publication tools.

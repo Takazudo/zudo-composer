@@ -50,39 +50,60 @@ try {
         await expect(accept).toBeVisible();
       }
     }
-    const stale = mode === "stale";
-    const image = mode === "image";
-    await expect(page.locator("dd")).toHaveText(['"Updated"', stale ? '"Synthetic copy edit"' : '"Updated"',
-      stale ? '"Earlier proposal"' : image ? '"Separate image"' : '"Synthetic copy edit"']);
-    await expect(page.getByRole("status")).toHaveText(stale ? "open · Source changed" : "open");
-    if (mode === "hidden") {
-      await expect(page.locator("li")).toHaveCount(0);
-      await expect(page.getByText("Visible pages 0 · Locations 0 · Partial coverage")).toBeVisible();
-    } else {
-      await expect(page.locator("li")).toHaveText(["/ · headline"]);
-      await expect(page.getByText("Visible pages 1 · Locations 1 · Partial coverage")).toBeVisible();
-      if (image) {
-        for (const text of ["review.png", "image/png · " + length + " bytes", "Version " + digest, "SHA-256 " + digest,
-          "Staged images require separate review. Promotion is unavailable."]) await expect(page.getByText(text, { exact: true })).toBeVisible();
-        assert.ok(!(await response.text()).includes("iVBOR"));
+    if (mode.startsWith("managed-")) {
+      const values = page.locator("dd");
+      await expect(values).toHaveCount(3);
+      await expect(values.nth(0)).toContainText(length);
+      await expect(values.nth(1)).toContainText("Original alt");
+      await expect(values.nth(2)).toContainText(digest);
+      await expect(values.nth(2)).toContainText('"alt":""');
+      await expect(page.locator("li")).toHaveText(["/ · ogImage"]);
+      if (process.env.COMPOSER_SYNTHETIC_REVIEW_SHOT) {
+        await page.screenshot({ path: process.env.COMPOSER_SYNTHETIC_REVIEW_SHOT + "-" + mode + ".png", fullPage: true });
       }
-      if (stale) await expect(page.getByText("Source changed. Prepare a new proposal from the current revision.")).toBeVisible();
-      if (image || stale) {
-        await expect(accept).toBeDisabled();
-        await refuseSubmission();
-        const reject = page.getByRole("button", { name: "Reject proposal" });
-        await reject.focus();
-        await expect(reject).toBeFocused();
-        await submit(() => page.keyboard.press("Enter"));
-      } else {
-        assert.equal(mode, "accept");
-        await submit(() => accept.click());
-      }
-      const state = image || stale ? "closed" : "accepted";
-      await expect(page.getByRole("status")).toHaveText(state);
+      const apply = mode === "managed-accept";
+      const button = apply ? accept : page.getByRole("button", { name: "Reject proposal" });
+      await button.focus();
+      await expect(button).toBeFocused();
+      await submit(() => page.keyboard.press("Enter"));
+      await expect(page.getByRole("status")).toHaveText(apply ? "accepted" : "closed");
       await page.reload();
-      await expect(page.getByRole("status")).toHaveText(state);
       await expect(page.getByRole("button")).toHaveCount(0);
+    } else {
+      const stale = mode === "stale";
+      const image = mode === "image";
+      await expect(page.locator("dd")).toHaveText(['"Updated"', stale ? '"Synthetic copy edit"' : '"Updated"',
+        stale ? '"Earlier proposal"' : image ? '"Separate image"' : '"Synthetic copy edit"']);
+      await expect(page.getByRole("status")).toHaveText(stale ? "open · Source changed" : "open");
+      if (mode === "hidden") {
+        await expect(page.locator("li")).toHaveCount(0);
+        await expect(page.getByText("Visible pages 0 · Locations 0 · Partial coverage")).toBeVisible();
+      } else {
+        await expect(page.locator("li")).toHaveText(["/ · headline"]);
+        await expect(page.getByText("Visible pages 1 · Locations 1 · Partial coverage")).toBeVisible();
+        if (image) {
+          for (const text of ["review.png", "image/png · " + length + " bytes", "Version " + digest, "SHA-256 " + digest,
+            "Staged images require separate review. Promotion is unavailable."]) await expect(page.getByText(text, { exact: true })).toBeVisible();
+          assert.ok(!(await response.text()).includes("iVBOR"));
+        }
+        if (stale) await expect(page.getByText("Source changed. Prepare a new proposal from the current revision.")).toBeVisible();
+        if (image || stale) {
+          await expect(accept).toBeDisabled();
+          await refuseSubmission();
+          const reject = page.getByRole("button", { name: "Reject proposal" });
+          await reject.focus();
+          await expect(reject).toBeFocused();
+          await submit(() => page.keyboard.press("Enter"));
+        } else {
+          assert.equal(mode, "accept");
+          await submit(() => accept.click());
+        }
+        const state = image || stale ? "closed" : "accepted";
+        await expect(page.getByRole("status")).toHaveText(state);
+        await page.reload();
+        await expect(page.getByRole("status")).toHaveText(state);
+        await expect(page.getByRole("button")).toHaveCount(0);
+      }
     }
   }
 } finally { await browser.close(); }

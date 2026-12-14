@@ -11,30 +11,34 @@ const failure = (code, recovery = "stop") => ({ ok: false, error: { code, recove
 const denied = () => failure("access_denied", "reauthorize");
 const stale = () => failure("stale_source", "reread");
 const missing = () => failure("not_found", "reread");
-const bind = grant => JSON.stringify([grant.workspaceId, grant.principal, grant.grantId, grant.permissionRevision, grant.previewOrigin]);
+const bind = grant => JSON.stringify([grant.workspaceId, grant.principal, grant.grantId, grant.permissionRevision, grant.previewOrigin, grant.preset]);
 const valid = grant => grant?.profile === "read" && grant.active === true &&
   [grant.workspaceId, grant.principal, grant.grantId, grant.permissionRevision].every(item => typeof item === "string" && item.length > 0) &&
   (grant.expiresAt === null || Date.parse(grant.expiresAt) > Date.now());
 
 /** A host projection is already scoped. Never accept a raw provider snapshot as a tool response. */
 export async function readSession(host) {
-  const initial = await host.authorize();
+  const initial = globalThis.structuredClone(await host.authorize());
   if (!valid(initial)) throw new Error("Unavailable");
   const binding = bind(initial);
+  const available = initial.preset === "project-authoring" && !host.preview
+    ? { tools: catalog.tools.filter(tool => tool.name !== "composer_preview") } : catalog;
   const secret = randomBytes(32);
   async function access() {
     const grant = await host.authorize();
-    return valid(grant) && bind(grant) === binding ? grant : null;
+    return valid(initial) && valid(grant) && bind(grant) === binding ? grant : null;
   }
   async function call(name, args) {
     const grant = await access();
-    const tool = tools.get(name);
+    const tool = name === "composer_preview" && initial.preset === "project-authoring" && host.draftPreview
+      ? host.previewSchema : tools.get(name);
     if (!grant || !tool) return denied();
     if (!tool.input.safeParse(args).success) return failure("validation", "correct_input");
     const data = globalThis.structuredClone(await host.read(grant));
-    if (data.workspaceId !== grant.workspaceId || data.permissionRevision !== grant.permissionRevision ||
+    if (data.preset !== grant.preset || data.workspaceId !== grant.workspaceId || data.permissionRevision !== grant.permissionRevision ||
       data.principal !== grant.principal || data.grantId !== grant.grantId) return denied();
-    if (name !== "composer_guide" && args.source.revision !== data.revision) return stale();
+    const draftPreview = name === "composer_preview" && grant.preset === "project-authoring" && args.source.draftId && host.draftPreview;
+    if (!draftPreview && name !== "composer_guide" && args.source.revision !== data.revision) return stale();
     const { cursor, limit = 20, ...filter } = args;
     const sign = offset => offset + "." + createHmac("sha256", secret).update(JSON.stringify([name, filter, limit, offset])).digest("hex");
     const start = cursor === undefined ? 0 : Number(cursor.split(".")[0]);
@@ -46,7 +50,7 @@ export async function readSession(host) {
     switch (name) {
       case "composer_guide":
         result = { workspaceId: grant.workspaceId, site: data.site, revision: data.revision, access: "read",
-          capabilities: [...tools.keys()], expiresAt: grant.expiresAt, limits: { maxUploadBytes: 0, maxPatchOps: 0 }, reviewPolicy: "human" };
+          capabilities: available.tools.map(item => item.name), expiresAt: grant.expiresAt, limits: { maxUploadBytes: 0, maxPatchOps: 0 }, reviewPolicy: "human" };
         break;
       case "composer_pages_list":
         result = batch(data.pages.map(row => row.page).filter(row =>
@@ -105,7 +109,7 @@ export async function readSession(host) {
         if (!page || (args.locationId && !page.locations.some(row => row.locationId === args.locationId))) return missing();
         if (args.includeImage) return failure("unsupported");
         if (!host.preview) return failure("renderer_unavailable");
-        const rendered = await host.preview(grant, args);
+        const rendered = draftPreview ? await host.draftPreview(grant, args, data) : await host.preview(grant, args);
         const expires = Date.parse(rendered?.expiresAt);
         if (!rendered || rendered.revision !== data.revision || rendered.path !== args.path ||
           !(expires > Date.now() && expires <= Date.now() + 900000)) return failure("renderer_unavailable");
@@ -120,10 +124,14 @@ export async function readSession(host) {
       default: return denied();
     }
     if (!await access()) return denied();
+    if (grant.preset === "project-authoring" && name === "composer_preview") {
+      const latest = await host.read(grant);
+      if (bind({ ...latest, previewOrigin: grant.previewOrigin }) !== binding || latest.revision !== data.revision || !await access()) return denied();
+    }
     const envelope = { ok: true, data: result };
     if (!tool.output.safeParse(envelope).success) return failure("unsupported");
     if (Buffer.byteLength(JSON.stringify(envelope)) > 256 * 1024) return failure("too_large", "correct_input");
     return envelope;
   }
-  return { call, list: async () => await access() ? catalog : null };
+  return { call, list: async () => await access() ? available : null };
 }
