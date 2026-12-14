@@ -255,7 +255,7 @@ try {
     assert.deepEqual(await (await send("editorial-restore", policy.workspaceId, restore)).json(), restored);
   } finally { await server.close(); }
   if (disposable) {
-    const restoredFile = await disposableAssets.get(disposable.id);
+    const restoredFile = (await disposableAssets.snapshot()).records.find(item => item.id === disposable.id);
     assert.equal(restoredFile.document.state, "active");
     assert.equal(restoredFile.revision, disposable.revision + 2);
     assert.deepEqual(restoredFile.document.versions, disposable.document.versions);
