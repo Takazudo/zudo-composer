@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "bbd66eb455bd4049f300447021fa6c5fff597668",
-  "payloadSha256": "bf16f40a5bc4b99274e4332e5125139859b83ca5bb0ff0ee29e6adcedfb6a8db",
+  "packageOutputSha": "e7619fd5e5d47770c753ac3ce58b31f10e7cf873",
+  "payloadSha256": "84fcca0d5e90f87f0897e8b5839a9124a063d268a05c45a7bf4a6c7e638366ac",
   "rawPackageJsonSha256": "5a05581999eb7a49631a3e260331eee518011a7e75a530c6d2a3fcacc5e5051c",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -3522,9 +3522,9 @@
     },
     {
       "path": "src/features/content/saved-host-preview.tsx",
-      "bytes": 20521,
+      "bytes": 21970,
       "mode": 420,
-      "sha256": "b333231fd9b1590a432a939e2658554365cdb5cc92e5ea89e9e81e4eda9cb7d6"
+      "sha256": "55155658bb1b4a07cf9d7eec468eea5b37e24ebf01d8a6471dd64cf985e4455c"
     },
     {
       "path": "src/features/content/scalar-control.tsx",

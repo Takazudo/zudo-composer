@@ -120,3 +120,38 @@ it("requires a route choice for multiple generated paths of the same sitemap nod
   expect(mocks.read).toHaveBeenCalledTimes(1);
   expect(view.container.querySelector("iframe")).toBeNull();
 });
+
+it("offers explicit choices for a shared root and rejects stale selections", async () => {
+  const target = { renderedNodeId: "banner", providerId: "compositions", recordId: "home", nodeId: "banner" };
+  const targets = ["price", "title", "price"].map(fieldId => ({ target, fieldId, fieldLabel: fieldId, prop: fieldId }));
+  const content = { ...context, uses: [{ ...context.uses[0]!, targets }] };
+  const shown = { ...document, content, occurrences: true, targets: [target] };
+  mocks.read.mockImplementation(async op => op === "content-preview-context" ? content : shown);
+  const onField = vi.fn();
+  const view = render(<SavedHostContentPreview providerId={ref.providerId} entry={entry} saveStatus="saved"
+    integration={integration} onField={onField} />);
+  fireEvent.change(await view.findByRole("combobox"), { target: { value: "0" } });
+  await waitFor(() => expect(view.container.querySelector("iframe")).not.toBeNull());
+  const frame = view.container.querySelector("iframe")!;
+  const body = frame.contentDocument!.body;
+  body.innerHTML = '<h1 data-composer-target="banner">Banner</h1>';
+  await waitFor(() => {
+    fireEvent(window, new MessageEvent("message", { source: frame.contentWindow, origin: window.location.origin,
+      data: { protocol: "zudo-host-document-v1", type: "ready", identity, frameId: "frame", visitorUrl: "/" } }));
+    expect(view.getByRole("status").textContent).toBe("Saved snapshot rendered");
+  });
+  fireEvent.click(view.getByText("Editable fields"));
+  await settle();
+  const picker = body.querySelector("select")!;
+  expect([...picker.options].map(option => option.value)).toEqual(["", "price", "title"]);
+  expect(onField).not.toHaveBeenCalled();
+  fireEvent.change(picker, { target: { value: "title" } });
+  expect(onField).toHaveBeenCalledWith("title");
+  expect(picker.value).toBe("");
+  mocks.matches.mockReturnValue(false);
+  fireEvent.change(picker, { target: { value: "price" } });
+  expect(onField).toHaveBeenCalledTimes(1);
+  fireEvent.click(view.getByText("Editable fields"));
+  await settle();
+  expect(picker.isConnected).toBe(false);
+});

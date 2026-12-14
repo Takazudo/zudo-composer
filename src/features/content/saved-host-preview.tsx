@@ -128,23 +128,57 @@ export function SavedHostContentPreview({ comparison, onHead, page, providerId, 
       const id = element.dataset.composerTarget;
       if (!id || elements.filter(other => other.dataset.composerTarget === id).length !== 1) continue;
       const matches = bindings(shown).filter(use => use.target.renderedNodeId === id);
-      const field = matches[0];
-      if (matches.length !== 1 || !field?.fieldId || !shown.targets.some(target =>
-        target.renderedNodeId === id && target.recordId === field.target.recordId
-        && target.providerId === field.target.providerId && target.nodeId === field.target.nodeId)) continue;
-      const fieldId = field.fieldId;
-      const button = acknowledged.createElement("button");
-      button.type = "button";
-      button.textContent = "Edit " + field.fieldLabel;
-      button.style.cssText = "position:absolute;z-index:1;min-height:44px;cursor:pointer";
-      button.addEventListener("click", event => {
-        event.preventDefault();
-        event.stopPropagation();
-        if (shown === document.value && current.value && markers.value && !invalid && button.isConnected
+      const targets = shown.targets.filter(target => target.renderedNodeId === id);
+      const target = targets[0];
+      if (targets.length !== 1 || !target || matches.some(({ target: use }) =>
+        target.recordId !== use.recordId || target.providerId !== use.providerId || target.nodeId !== use.nodeId)) continue;
+      const fields = new Map<string, string>();
+      for (const { fieldId, fieldLabel } of matches) if (fieldId) fields.set(fieldId, fieldLabel);
+      if (!fields.size) continue;
+      const choose = (fieldId: string) => {
+        if (fields.has(fieldId) && shown === document.value && current.value && markers.value && !invalid
+          && control.isConnected && element.isConnected && element.dataset.composerTarget === id
           && acknowledged === frame.current?.contentDocument && matchesHostDocumentFrame(frame.current, shown, window.location.origin)) onField(fieldId);
-      });
-      element.before(button);
-      cleanup.push(() => button.remove());
+      };
+      let control: HTMLButtonElement | HTMLSelectElement;
+      if (fields.size === 1) {
+        const [fieldId, label] = [...fields][0]!;
+        const button = acknowledged.createElement("button");
+        button.type = "button";
+        button.textContent = "Edit " + label;
+        button.addEventListener("click", event => {
+          event.preventDefault();
+          event.stopPropagation();
+          choose(fieldId);
+        });
+        control = button;
+      } else {
+        // A component root can expose several properties. Never infer a field from their order.
+        const picker = acknowledged.createElement("select");
+        picker.setAttribute("aria-label", "Edit field");
+        const prompt = acknowledged.createElement("option");
+        prompt.textContent = "Edit field…";
+        prompt.value = "";
+        prompt.disabled = true;
+        picker.append(prompt);
+        for (const [fieldId, label] of fields) {
+          const option = acknowledged.createElement("option");
+          option.value = fieldId;
+          option.textContent = label;
+          picker.append(option);
+        }
+        picker.selectedIndex = 0;
+        picker.addEventListener("change", event => {
+          event.stopPropagation();
+          const selected = picker.value;
+          picker.selectedIndex = 0;
+          choose(selected);
+        });
+        control = picker;
+      }
+      control.style.cssText = "position:absolute;z-index:1;min-height:44px;max-width:100%;cursor:pointer";
+      element.before(control);
+      cleanup.push(() => control.remove());
     }
     return () => cleanup.forEach(remove => remove());
   });
