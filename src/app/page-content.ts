@@ -1,12 +1,19 @@
+import type { ContentEntryRecord, ContentEntryRef } from "../content/model";
 import { evaluateCollectionQuery } from "../mapping/resolver/collection";
 import { compareUnicodeCodePoints } from "../site-project/model/canonical";
 import type { SiteProject } from "../site-project/model/types";
 import type { SitemapNode } from "../sitemapper/model/types";
 import { formatIntent } from "./route-intents";
 
-export function pageContent(project: SiteProject, page: SitemapNode) {
+export function pageContent(project: SiteProject, page: SitemapNode, preferred?: ContentEntryRef, groups?: AttachedGroup[]) {
   const source = page.source;
-  if (source.kind !== "mapping") return { note: "No direct content mapping." };
+  if (source.kind !== "mapping") {
+    // The compiled host still verifies the selected entry occurs on this exact route.
+    const candidates = (groups ?? attachedGroups(project, page)).flatMap(group => group.entries.map(row => row.owner));
+    const preview = preferred && candidates.find(({ providerId, entry }) => providerId === preferred.providerId &&
+      entry.modelId === preferred.modelId && entry.id === preferred.recordId);
+    return { preview: preview ?? candidates[0], note: "No direct content mapping." };
+  }
   const mapping = project.providers.mappings.find(provider => provider.id === source.ref.providerId)
     ?.records.find(record => record.id === source.ref.recordId)?.document;
   if (!mapping) return { note: "The mapping is unavailable." };
@@ -38,7 +45,7 @@ interface AttachedGroup {
   placement: string;
   note: string;
   href?: string;
-  entries: { label: string; href: string; pinned: boolean }[];
+  entries: { label: string; href: string; pinned: boolean; owner: { providerId: string; entry: ContentEntryRecord } }[];
 }
 
 /** One group per attachment. This is query membership, not proof of rendered coverage. */
@@ -73,9 +80,10 @@ export function attachedGroups(project: SiteProject, page: SitemapNode): Attache
       const note = [count ? count + " matching" : "No matching entries", query.publication === "published-only" ? "Published only" : "Includes drafts",
         filters, "Sorted by " + sort, "Limit " + query.limit, query.pins.length + " pinned"].filter(Boolean).join(" · ");
       return { collection: { providerId, modelId, count: provider.entries.filter(row => row.modelId === modelId).length }, label: mapping.name, placement, note, href: formatIntent(target), entries: result.entries.map(entry => {
-        const text = fields.filter(field => field.kind === "text").map(field => entry.values[field.id])
-          .filter(value => typeof value === "string" && value.trim()).slice(0, 2);
-        return { label: [...text, entry.id].join(" · "), href: formatIntent({ ...target, entryId: entry.id }),
+        const text = fields.filter(field => field.kind === "text" &&
+          mapping.bindings.some(binding => binding.sourceFieldId === field.id)).map(field => entry.values[field.id])
+          .filter(value => typeof value === "string" && value.trim()).slice(0, 3);
+        return { owner: { providerId, entry }, label: [...text, entry.id].join(" · "), href: formatIntent({ ...target, entryId: entry.id }),
           pinned: query.pins.some(pin => pin.recordId === entry.id) };
       }) };
     });
