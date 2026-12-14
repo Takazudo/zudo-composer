@@ -392,6 +392,9 @@
   font-weight: 540;
   text-decoration: none;
 }
+.cms-primary a > :first-child { width: 18px; height: 18px; }
+.cms-source-shell .cms-topbar > button[aria-label="Search workspace"] { margin-inline-start: auto; }
+.cms-source-shell .cms-topbar__right { margin-inline-start: 0; }
 .cms-primary a[aria-current]::after {
   content: "";
   position: absolute;
@@ -437,6 +440,7 @@
 }
 @media (max-width: 690px) {
   .cms-primary a { padding-inline: 6px; }
+  .cms-source-brand { margin-inline-end: 3px; }
 }
 @media (max-width: 600px) {
   .app-shell.cms-source-shell { --zc-topbar-h: 50px; }
@@ -460,7 +464,8 @@
   .cms-primary a { padding-inline: 4px; }
 }
 @media (max-width: 344px) {
-  .cms-primary a { padding-inline: 3px; }
+  .cms-primary a { padding-inline: 3px; min-width: 44px; }
+  .cms-primary { gap: 0; }
 }
 @media (pointer: coarse) {
   .cms-source-shell .cms-topbar button, .cms-primary a { min-width: 44px; min-height: 44px; }
