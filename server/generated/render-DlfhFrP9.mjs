@@ -11162,6 +11162,9 @@ async function inspectSiteProjectAssetWithCauses(project, catalog, snapshot, pro
 		causes
 	};
 }
+async function inspectSiteProjectAsset(project, catalog, snapshot, providerId) {
+	return (await inspectSiteProjectAssetWithCauses(project, catalog, snapshot, providerId)).index;
+}
 async function captureSiteProjectAssetLock(project, catalog, store, suppliedSnapshot) {
 	return captureAssetLock(project, catalog, store, suppliedSnapshot, false);
 }
@@ -11643,4 +11646,4 @@ async function renderHostDocument(renderer, route, identity, project, navigation
 		html: output
 	};
 }
-export { serializeSiteProject as A, validateSiteProject as C, createComponentCatalog as D, validateContentEntryRecord as E, withMutationBarrier as M, validateMappingRecord as N, canonicalStringifyJson as O, ASSET_PROVIDERS as P, executeAuthoringOperation as S, isValueValidForField as T, createFilesystemCompositionStore as _, compileAuthoringWorkspaceSnapshot as a, workspaceDomainRoots as b, isAuthoringWorkspaceSourceCurrent as c, validateSnapshot as d, captureSiteProjectAssetLock as f, createFilesystemContentStore as g, createFilesystemMappingStore as h, captureAuthoringWorkspace as i, createFilesystemAssetStore as j, canonicalizeSiteProject as k, resolveAuthoringPackIdentity as l, createFilesystemSitemapStore as m, hostRoute as n, identityRuntime as o, compileSiteProject as p, renderHostDocument as r, isAuthoringWorkspaceSnapshotCurrent as s, hostDocumentTargets as t, resolveAuthoringRendererIdentity as u, planLinkedJsxModules as v, ContentPersistenceError as w, acquireAuthoringLease as x, createFilesystemWorkspaceRegistry as y };
+export { canonicalStringifyJson as A, acquireAuthoringLease as C, isValueValidForField as D, ContentPersistenceError as E, validateMappingRecord as F, ASSET_PROVIDERS as I, serializeSiteProject as M, createFilesystemAssetStore as N, validateContentEntryRecord as O, withMutationBarrier as P, workspaceDomainRoots as S, validateSiteProject as T, createFilesystemMappingStore as _, compileAuthoringWorkspaceSnapshot as a, planLinkedJsxModules as b, isAuthoringWorkspaceSourceCurrent as c, validateSnapshot as d, captureSiteProjectAssetLock as f, createFilesystemSitemapStore as g, captureHost as h, captureAuthoringWorkspace as i, canonicalizeSiteProject as j, createComponentCatalog as k, resolveAuthoringPackIdentity as l, compileSiteProject as m, hostRoute as n, identityRuntime as o, inspectSiteProjectAsset as p, renderHostDocument as r, isAuthoringWorkspaceSnapshotCurrent as s, hostDocumentTargets as t, resolveAuthoringRendererIdentity as u, createFilesystemContentStore as v, executeAuthoringOperation as w, createFilesystemWorkspaceRegistry as x, createFilesystemCompositionStore as y };

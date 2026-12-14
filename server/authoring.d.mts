@@ -1898,5 +1898,17 @@ declare function projectSavedRead(options: CompileAuthoringWorkspaceSnapshotOpti
     }[];
 }>;
 
-export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, createSourceEntry, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, node, projectSavedRead, readSourceReceipt, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, restoreSourceRevision, reviewSourceFields, saveSourceContent, slugify, validateSiteProject };
-export type { AuthoringPackIdentity, AuthoringPublicFile, AuthoringRendererIdentity, AuthoringWorkspaceSnapshot, CaptureAuthoringWorkspaceOptions, CapturedPublicFile, ContentFieldValidationInput, ContentPolicyIssue, ContentValidationModule, HostDocumentIdentity, HostDocumentPreview, HostDocumentRenderInput, HostDocumentRenderer, HostDocumentTarget, ReviewedSourceHost, SavedReadPolicy, SourceComparison, SourceContentHost, SourceStructurePolicy };
+interface SourceTrashHost extends SourceContentHost {
+    /** Check editor permission and all consumers outside the active project, including other workspaces and metadata. */
+    authorizeTrash(target: {
+        workspaceId: string;
+        assetId: string;
+        revision: number;
+        digest: string;
+    }): Promise<"complete-unused" | "blocked">;
+}
+/** The server owns both the usage scan and the catalog precondition. No permanent removal. */
+declare function trashSourceAsset(host: SourceTrashHost, assetId: string, expectedRevision: number): Promise<AssetRecord>;
+
+export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, createSourceEntry, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, node, projectSavedRead, readSourceReceipt, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, restoreSourceRevision, reviewSourceFields, saveSourceContent, slugify, trashSourceAsset, validateSiteProject };
+export type { AuthoringPackIdentity, AuthoringPublicFile, AuthoringRendererIdentity, AuthoringWorkspaceSnapshot, CaptureAuthoringWorkspaceOptions, CapturedPublicFile, ContentFieldValidationInput, ContentPolicyIssue, ContentValidationModule, HostDocumentIdentity, HostDocumentPreview, HostDocumentRenderInput, HostDocumentRenderer, HostDocumentTarget, ReviewedSourceHost, SavedReadPolicy, SourceComparison, SourceContentHost, SourceStructurePolicy, SourceTrashHost };

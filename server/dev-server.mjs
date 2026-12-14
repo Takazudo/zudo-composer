@@ -139,7 +139,22 @@ export async function resolveComposerDevConfig(options = {}) {
         hostStylesPlugin({ stylesPath: paths.styles, styles: settings.styles, configPath: composerConfig.configPath }),
         releaseApiPlugin({ assetsStoreRoot: paths.assets, workspaceRoot, packIdentity: componentPack.identity, stylesPath: paths.styles }),
         siteProjectSourcePlugin({ workspaceRoot, packIdentity: componentPack.identity, stylesPath: paths.styles }),
-        composerFileProviderPlugin({ onLease: lease => { activeLease = lease; }, sourceOwned: composerConfig.authoringAuthority === "source", workspaceRoot, compositionsRoot: paths.compositions, assetsStoreRoot: paths.assets, nativeEditing: !!composerConfig.nativeEditing, sourcePreview: binding !== undefined }),
+        composerFileProviderPlugin({
+          sourceTrash: binding && options.authorizeTrash ? async (assetId, revision) => {
+            const authorizeTrash = options.authorizeTrash;
+            if (!activeLease || !authorizeTrash) throw new Error("Source workspace unavailable.");
+            return activeLease.execute(async () => {
+              const { pack, packIdentity } = await loadHostContext({ workspaceRoot, env: options.env });
+              const authoring = await import("./authoring.mjs");
+              return authoring.trashSourceAsset({
+                composerConfig, pack, authorizeTrash, policy: binding.policy, approvedFingerprint: binding.approvedFingerprint,
+                recovery: () => binding.recovery(),
+                renderer: await authoring.resolveAuthoringRendererIdentity({ composerConfig }),
+                packIdentity: await authoring.resolveAuthoringPackIdentity({ composerConfig, pack, packIdentity }),
+              }, assetId, revision);
+            });
+          } : undefined,
+          onLease: lease => { activeLease = lease; }, sourceOwned: composerConfig.authoringAuthority === "source", workspaceRoot, compositionsRoot: paths.compositions, assetsStoreRoot: paths.assets, nativeEditing: !!composerConfig.nativeEditing, sourcePreview: binding !== undefined }),
         domainFileProviderPlugin({
           sourceOwned: composerConfig.authoringAuthority === "source",
           workspaceRoot,

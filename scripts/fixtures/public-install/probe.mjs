@@ -10,7 +10,7 @@ import * as editing from "zudo-composer/editing";
 import * as siteBuild from "zudo-composer/site-build";
 import { loadHostContext } from "zudo-composer/vite";
 
-assert.deepEqual(Object.keys(authoring).sort(), ["ASSET_PROVIDER_ID", "COMPOSITION_PROVIDER_ID", "CONTENT_PROVIDER_ID", "DEFAULT_TIMESTAMP", "MAPPING_PROVIDER_ID", "SITEMAP_PROVIDER_ID", "assetAuthoringUrl", "assetMimeTypeForExtension", "canonicalStringifyJson", "captureAuthoringWorkspace", "compareSourceStructure", "createFilesystemAssetStore", "createSourceEntry", "defineSite", "entryRef", "hostDocumentTargets", "imageUse", "initializeAuthoringWorkspace", "isAuthoringWorkspaceSnapshotCurrent", "isAuthoringWorkspaceSourceCurrent", "node", "projectSavedRead", "readSourceReceipt", "renderHostDocument", "resolveAuthoringPackIdentity", "resolveAuthoringRendererIdentity", "restoreSourceRevision", "reviewSourceFields", "saveSourceContent", "slugify", "validateSiteProject"]);
+assert.deepEqual(Object.keys(authoring).sort(), ["ASSET_PROVIDER_ID", "COMPOSITION_PROVIDER_ID", "CONTENT_PROVIDER_ID", "DEFAULT_TIMESTAMP", "MAPPING_PROVIDER_ID", "SITEMAP_PROVIDER_ID", "assetAuthoringUrl", "assetMimeTypeForExtension", "canonicalStringifyJson", "captureAuthoringWorkspace", "compareSourceStructure", "createFilesystemAssetStore", "createSourceEntry", "defineSite", "entryRef", "hostDocumentTargets", "imageUse", "initializeAuthoringWorkspace", "isAuthoringWorkspaceSnapshotCurrent", "isAuthoringWorkspaceSourceCurrent", "node", "projectSavedRead", "readSourceReceipt", "renderHostDocument", "resolveAuthoringPackIdentity", "resolveAuthoringRendererIdentity", "restoreSourceRevision", "reviewSourceFields", "saveSourceContent", "slugify", "trashSourceAsset", "validateSiteProject"]);
 assert.deepEqual(Object.keys(editing), ["createEditingService"]);
 assert.equal(typeof editing.createEditingService, "function");
 assert.equal(typeof authoring.initializeAuthoringWorkspace, "function");
@@ -181,9 +181,15 @@ try {
   const checked = authoring.compareSourceStructure({ ...active, snapshot: current, policy, recovery: "clear" });
   assert.equal(checked.status, "content-only");
   let recovery = "pending";
+  const disposableAssets = await authoring.createFilesystemAssetStore({ assetsStoreRoot: paths.assets });
+  const disposable = process.argv[2] && await disposableAssets.upload({
+    fileName: "unused.txt", declaredMimeType: "text/plain", bytes: new TextEncoder().encode("Synthetic unreferenced file"),
+  });
   const reviewId = "cafefeed-0000-4000-8000-000000000001";
   const proposal = { title: "Synthetic copy", generation: 1, stale: false, state: "open", changes: [{ before: "Original", after: "Proposed" }], images: [] };
   const { server } = await startComposerDevServer({ workspaceRoot, host: "127.0.0.1", port: 0,
+    authorizeTrash: async target => disposable && target.workspaceId === policy.workspaceId &&
+      target.assetId === disposable.id && target.revision === disposable.revision ? "complete-unused" : "blocked",
     proposalReview: async (request, id) => id === reviewId && request.headers.cookie === "proof=editor" ? {
       inspect: async () => proposal,
       decide: async (target, generation, decision) => {
@@ -248,6 +254,12 @@ try {
     assert.equal(restored.result.ok, true);
     assert.deepEqual(await (await send("editorial-restore", policy.workspaceId, restore)).json(), restored);
   } finally { await server.close(); }
+  if (disposable) {
+    const restoredFile = await disposableAssets.get(disposable.id);
+    assert.equal(restoredFile.document.state, "active");
+    assert.equal(restoredFile.revision, disposable.revision + 2);
+    assert.deepEqual(restoredFile.document.versions, disposable.document.versions);
+  }
   const after = await authoring.captureAuthoringWorkspace(active);
   assert.equal(after.project.providers.content[0].entries.filter(row => row.modelId === "zz-notes").length, 1);
   assert.equal(after.project.providers.content[0].entries.find(row => row.id === edit.entry.recordId).values[field], "Updated");

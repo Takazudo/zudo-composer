@@ -336,7 +336,7 @@ export function createAssetFileMiddleware(options) {
  * Raw-body assets transport. The request async iterator is passed directly to
  * the filesystem sink, preserving backpressure and avoiding a second buffer.
  *
- * @param {{sourceOwned?: boolean, capability: string, maxBodyBytes?: number, createStore: () => Promise<any>}} options
+ * @param {{sourceTrash?: (id: string, revision: number) => Promise<unknown>, sourceOwned?: boolean, capability: string, maxBodyBytes?: number, createStore: () => Promise<any>}} options
  */
 export function createAssetUploadMiddleware(options) {
   const maxBodyBytes = options.maxBodyBytes ?? ASSET_UPLOAD_MAX_BYTES;
@@ -364,7 +364,7 @@ export function createAssetUploadMiddleware(options) {
     }
     // The raw store cannot establish authoritative usage across host renderers.
     // Browser scan results are advisory and cannot authorize disposal.
-    if (options.sourceOwned && ["delete", "clear", "trash", "trash-folder"].includes(operation)) {
+    if (options.sourceOwned && (["delete", "clear", "trash-folder"].includes(operation) || (operation === "trash" && !options.sourceTrash))) {
       sendConnectResponse(res, errorResponse(403, "blocked", "Asset disposal requires complete host usage coverage.", operation));
       return;
     }
@@ -409,7 +409,9 @@ export function createAssetUploadMiddleware(options) {
         case "get": result = await store.get(req.headers[ASSET_FILE_PROVIDER_RECORD_ID_HEADER] ?? ""); break;
         case "delete": result = await store.delete(id, data.precondition); break;
         case "metadata": result = await store.updateMetadata(id, data.patch, data.precondition); break;
-        case "trash": result = await store.trash(id, data.precondition); break;
+        case "trash": result = options.sourceOwned
+          ? await options.sourceTrash(id, data.precondition?.expectedRevision)
+          : await store.trash(id, data.precondition); break;
         case "restore": result = await store.restore(id, data.precondition); break;
         case "create-folder": result = await store.createFolder(data.input, data.expectedMutationToken); break;
         case "update-folder": result = await store.updateFolder(id, data.patch, data.precondition); break;
@@ -661,7 +663,7 @@ const VIRTUAL_CONFIG_ID = "virtual:composer-file-provider-config";
 const RESOLVED_VIRTUAL_CONFIG_ID = `\0${VIRTUAL_CONFIG_ID}`;
 
 /** Vite plugin. Each dev server closure receives an independent capability.
- * @param {{onLease?: (lease: Awaited<ReturnType<typeof acquireAuthoringLease>>) => void, sourceOwned?: boolean, assetsStoreRoot?: string, compositionsRoot?: string, workspaceRoot?: string, nativeEditing?: boolean; sourcePreview?: boolean}} options
+ * @param {{sourceTrash?: (id: string, revision: number) => Promise<unknown>, onLease?: (lease: Awaited<ReturnType<typeof acquireAuthoringLease>>) => void, sourceOwned?: boolean, assetsStoreRoot?: string, compositionsRoot?: string, workspaceRoot?: string, nativeEditing?: boolean; sourcePreview?: boolean}} options
  */
 export default function composerFileProviderPlugin(options = {}) {
   const explicitAssetRoot = validateAssetStoreRoot(options.assetsStoreRoot);
@@ -740,6 +742,7 @@ export default function composerFileProviderPlugin(options = {}) {
         const { createFilesystemAssetStore } = await server.ssrLoadModule(appModuleId("src/assets/storage/file-provider/dev-server-entry.ts"));
         const assetsStoreRoot = explicitAssetRoot ?? resolve(workspaceRoot, ASSET_FILE_PROVIDER_ROOT);
         const assetHandler = createAssetUploadMiddleware({
+          sourceTrash: options.sourceTrash,
           sourceOwned: options.sourceOwned === true,
           capability: activeCapability,
           createStore: () => createFilesystemAssetStore({ assetsStoreRoot }),

@@ -39,3 +39,4 @@ export type { ContentFieldValidationInput, ContentPolicyIssue, ContentValidation
 export { compareSourceStructure, type SourceStructurePolicy, type SourceComparison } from "../authoring-workspace/source-policy.js";
 export { createSourceEntry, readSourceReceipt, reviewSourceFields, type ReviewedSourceHost, restoreSourceRevision, saveSourceContent, type SourceContentHost } from "../authoring-workspace/source-content.js";
 export { projectSavedRead, type SavedReadPolicy } from "../mcp/project.js";
+export { trashSourceAsset, type SourceTrashHost } from "../authoring-workspace/source-trash.js";
