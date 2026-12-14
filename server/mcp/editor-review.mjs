@@ -1,6 +1,34 @@
+import { createHash } from "node:crypto";
+
+const styles = "main{overflow-wrap:anywhere}dd{white-space:pre-wrap}pre{white-space:pre-wrap}";
+const styleHash = createHash("sha256").update(styles).digest("base64");
+
 // Only the host can resolve an authenticated editor session. No MCP credentials
 // or decision parameters from a review link are accepted as authorization.
 const escape = value => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+
+function acceptable(view) {
+  return !view.stale && view.changes.length && !view.images.length && !view.context?.diagnostics.length;
+}
+
+function comparison(view) {
+  if (!view.context) return `<pre>${escape(JSON.stringify(view.changes, null, 2))}</pre>` +
+    (view.images.length ? "<p>Staged images require separate review.</p>" : "");
+  const value = item => escape(JSON.stringify(item));
+  const changes = view.changes.map(({ entry, fieldId, before, after, kind }, index) => {
+    const { available, current, usages } = view.context.fields[index];
+    const pages = new Set(usages.map(use => use.path));
+    return `<section><h4>${escape(fieldId)}</h4><p>${escape(entry.providerId)} / ${escape(entry.modelId)} / ${escape(entry.recordId)}</p>
+      <dl><dt>Base</dt><dd>${value(before)}</dd><dt>Current</dt><dd>${available ? value(current) : "Unavailable"}</dd>
+      <dt>Proposed</dt><dd>${kind === "clear" ? "Clear field" : value(after)}</dd></dl>
+      <p>Visible pages ${pages.size} · Locations ${usages.length} · Partial coverage</p>
+      <ul>${usages.map(use => `<li>${escape(use.path)} · ${escape(use.label)}</li>`).join("")}</ul></section>`;
+  });
+  const images = view.images.map(({ fileName, mime, byteLength, asset, sha256 }) =>
+    `<section><h4>${escape(fileName)}</h4><p>${escape(mime)} · ${escape(byteLength)} bytes</p>
+    <p>Staged asset ${escape(asset.assetId)}</p><p>Version ${escape(asset.versionId)}</p><p>SHA-256 ${escape(sha256)}</p></section>`);
+  return [...view.context.diagnostics.map(text => `<p>${escape(text)}</p>`), ...changes, ...images].join("");
+}
 
 export function editorReview(resolveEditor) {
   return async (req, res, next) => {
@@ -9,7 +37,7 @@ export function editorReview(resolveEditor) {
     const id = match[1];
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Referrer-Policy", "same-origin");
-    res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+    res.setHeader("Content-Security-Policy", `default-src 'none'; style-src 'sha256-${styleHash}'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'`);
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     const unavailable = () => { res.statusCode = 403; res.end("Review unavailable. Reopen the proposal in your editor session."); };
     const host = req.headers.host;
@@ -31,7 +59,7 @@ export function editorReview(resolveEditor) {
         if (!editor) return unavailable();
         const current = await editor.inspect(id);
         if (current.state !== "open" || current.generation !== Number(form[1]) ||
-            (form[2] === "accept" && (current.stale || !current.changes.length || current.images.length))) return unavailable();
+            (form[2] === "accept" && !acceptable(current))) return unavailable();
         // The service rechecks authorization and generation at the atomic decision.
         await editor.decide(id, current.generation, form[2]);
         res.writeHead(303, { location: "/review/" + id });
@@ -41,13 +69,12 @@ export function editorReview(resolveEditor) {
       if (!editor) return unavailable();
       const view = await editor.inspect(id);
       const editable = view.state === "open";
-      const accept = editable && !view.stale && view.changes.length && !view.images.length;
+      const accept = editable && acceptable(view);
       res.end(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Review proposal · Composer</title><main><h1>Review proposal</h1>
+        <style>${styles}</style><title>Review proposal · Composer</title><main><h1>Review proposal</h1>
         <h2>${escape(view.title)}</h2><p>Generation ${escape(view.generation)}</p>
         <p role="status">${escape(view.state)}${view.stale && editable ? " · Source changed" : ""}</p>
-        <h3>Proposed changes</h3><pre>${escape(JSON.stringify(view.changes, null, 2))}</pre>
-        ${view.images.length ? "<p>Staged images require separate review.</p>" : ""}
+        <h3>Proposed changes</h3>${comparison(view)}
         ${editable ? `<form method="post"><input type="hidden" name="generation" value="${escape(view.generation)}">
           <button type="submit" name="decision" value="reject">Reject proposal</button>
           <button type="submit" name="decision" value="accept" ${accept ? "" : "disabled"}>Accept proposal</button></form>` : ""}
@@ -72,7 +99,7 @@ export function nativeEditorReview(options, run) {
       const { nativeReview } = await import("./review.mjs");
       const store = proposals(options.directory, binding, current);
       try {
-        const service = await nativeReview(store, { editor, source: { ...source,
+        const service = await nativeReview(store, { editor, reviewPaths: options.reviewPaths, permitsImage: options.permitsImage, source: { ...source,
           permits: (user, entry, fields) => user === actor && current() && options.permits(user, entry, fields) === true,
         } });
         return await action(service);

@@ -15,19 +15,24 @@ export function humanReview(store, host) {
   }
   return {
     async inspect(id) {
-      await authorize(id);
+      const actor = await authorize(id);
       const body = store.get(id);
-      const revision = await host.revision();
-      await authorize(id);
+      const inspection = await host.inspect?.(actor, body);
+      const revision = inspection?.revision ?? await host.revision();
+      if (actor !== await authorize(id)) throw new Error("access_denied");
+      const latest = store.get(id);
+      if (latest.generation !== body.generation || latest.review?.state !== body.review?.state) throw new Error("conflict");
+      const context = inspection?.disclose();
       const { title, changes, images = [] } = body.overlay;
       return { title, generation: body.generation, baseRevision: body.baseRevision, stale: revision !== body.baseRevision,
         state: body.review?.state ?? "open", changes: Object.values(changes).map(item => item.diff),
-        images: images.map(item => item.staged) };
+        images: images.map(item => item.staged), ...(context && { context }) };
     },
     async decide(id, generation, decision) {
       const actor = await authorize(id);
       const revision = await host.revision();
       if (actor !== await authorize(id)) throw new Error("access_denied");
+      host.checkScope?.(actor, store.get(id));
       if (decision === "accept" && (!host.apply || !host.receipt)) throw new Error("unsupported");
       if (decision === "accept") host.validate?.(store.get(id));
       const body = store.decide(id, generation, revision, actor, decision);
@@ -69,8 +74,59 @@ function singleEntry(body) {
 }
 
 export async function nativeReview(store, host) {
-  const { captureAuthoringWorkspace, reviewSourceFields, readSourceReceipt } = await import("../authoring.mjs");
+  const { captureAuthoringWorkspace, reviewSourceFields, readSourceReceipt, projectSavedRead } = await import("../authoring.mjs");
+  function checkScope(actor, body) {
+    for (const { diff } of Object.values(body.overlay.changes)) {
+      if (host.source.permits(actor, diff.entry, [diff.fieldId]) !== true) throw new Error("access_denied");
+    }
+    for (const { staged } of body.overlay.images ?? []) {
+      if (host.permitsImage?.(actor, body.draftId, staged.asset) !== true) throw new Error("access_denied");
+    }
+  }
   return humanReview(store, {
+    checkScope,
+    async inspect(actor, body) {
+      checkScope(actor, body);
+      const snapshot = await captureAuthoringWorkspace(host.source);
+      const items = Object.values(body.overlay.changes);
+      const models = new Map();
+      for (const { diff: { entry, fieldId } } of items) {
+        const { providerId, modelId, recordId } = entry;
+        const key = JSON.stringify([providerId, modelId]);
+        const rule = models.get(key) ?? { providerId, modelId, recordIds: [], fieldIds: [] };
+        rule.recordIds.push(recordId);
+        rule.fieldIds.push(fieldId);
+        models.set(key, rule);
+      }
+      const paths = () => new Set(host.reviewPaths?.(actor, body.draftId) ?? []);
+      const projection = await projectSavedRead({ ...host.source, snapshot }, {
+        workspaceId: snapshot.workspaceId, principal: actor, grantId: body.draftId, permissionRevision: snapshot.digest,
+        site: "Review", pages: [...paths()].map(path => ({ path, label: path })), models: [...models.values()], assets: [],
+      });
+      // Recheck after the last asynchronous boundary. Never return the projection itself.
+      return { revision: snapshot.digest, disclose() {
+        checkScope(actor, body);
+        const allowed = paths();
+        const fields = items.map(({ diff: { entry, fieldId }, expectedEntryGeneration }) => {
+          const row = projection.entries.find(({ record }) => record.entry.providerId === entry.providerId &&
+            record.entry.modelId === entry.modelId && record.entry.recordId === entry.recordId);
+          const available = row?.fields.some(field => field.fieldId === fieldId) === true;
+          const usages = (row?.impact.locations ?? []).filter(use => allowed.has(use.path) && use.fieldIds.includes(fieldId))
+            .map(({ path, label }) => ({ path, label }));
+          return { available, current: available && Object.hasOwn(row.values, fieldId) ? row.values[fieldId] : null,
+            changed: row?.record.generation !== expectedEntryGeneration, usages };
+        });
+        const diagnostics = [];
+        if (snapshot.digest !== body.baseRevision) diagnostics.push("Source changed. Prepare a new proposal from the current revision.");
+        if (fields.some(field => field.changed || !field.available)) diagnostics.push("Entry generation changed or field unavailable.");
+        if (body.overlay.images?.length) diagnostics.push("Staged images require separate review. Promotion is unavailable.");
+        if (body.overlay.creations?.length || items.length) {
+          try { singleEntry({ ...body, overlay: { ...body.overlay, images: [] } }); }
+          catch { diagnostics.push("Only changes to one existing entry can be accepted."); }
+        }
+        return { fields, diagnostics };
+      } };
+    },
     editor: id => host.editor(id),
     revision: async () => (await captureAuthoringWorkspace(host.source)).digest,
     validate: singleEntry,

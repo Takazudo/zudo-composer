@@ -1,7 +1,7 @@
 // Spawned only by the disposable public-install fixture, with its one-run test session.
 import assert from "node:assert/strict";
 import { chromium, expect } from "@playwright/test";
-const [origin, reviewUrl, session] = process.argv.slice(2);
+const [origin, reviewUrl, session, mode, digest, length] = process.argv.slice(2);
 const target = new URL(reviewUrl);
 assert.equal(target.origin, origin);
 assert.equal(target.hostname, "127.0.0.1");
@@ -9,19 +9,68 @@ assert.match(target.pathname, /^\/review\/[a-f0-9-]{36}$/);
 assert.match(session, /^[a-f0-9-]{36}$/);
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage();
+  const page = await browser.newPage({ locale: "ja-JP", reducedMotion: "reduce", viewport: { width: 320, height: 640 } });
   page.setDefaultTimeout(7000);
   await page.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   assert.equal((await page.goto(reviewUrl)).status(), 403);
   await page.context().addCookies([{ url: origin, name: "synthetic", value: session, httpOnly: true }]);
-  await page.goto(reviewUrl);
-  await expect(page.getByRole("heading", { name: "Disposable " + session })).toBeVisible();
-  await expect(page.locator("pre")).toContainText("Updated");
-  await expect(page.locator("pre")).toContainText("Synthetic copy edit");
-  await expect(page.getByRole("status")).toHaveText("open");
-  await page.getByRole("button", { name: "Accept proposal" }).click();
-  await expect(page.getByRole("status")).toHaveText("accepted");
-  await page.reload();
-  await expect(page.getByRole("status")).toHaveText("accepted");
-  await expect(page.getByRole("button")).toHaveCount(0);
+  const response = await page.goto(reviewUrl);
+  const accept = page.getByRole("button", { name: "Accept proposal" });
+  async function refuseSubmission() {
+    const result = await page.request.post(reviewUrl, {
+      headers: { origin, "sec-fetch-site": "same-origin" },
+      form: { generation: mode.includes("image") ? "2" : "1", decision: "accept" }, maxRedirects: 0,
+    });
+    assert.equal(result.status(), 403);
+  }
+  if (mode === "denied" || mode === "no-image") {
+    assert.equal(response.status(), 403);
+    assert.equal(await response.text(), "Review unavailable. Reopen the proposal in your editor session.");
+    await refuseSubmission();
+  } else {
+    assert.equal(response.status(), 200);
+    await expect(page.getByRole("heading", { name: "Disposable " + session })).toBeVisible();
+    for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme });
+      for (const width of [1440, 1280, 1050, 1049, 1024, 1023, 860, 859, 761, 760, 390, 320]) {
+        await page.setViewportSize({ width, height: width === 1440 ? 900 : width === 390 ? 844 : 720 });
+        assert.ok(await page.locator("html").evaluate(root => root.scrollWidth <= root.clientWidth));
+        await expect(accept).toBeVisible();
+      }
+    }
+    const stale = mode === "stale";
+    const image = mode === "image";
+    await expect(page.locator("dd")).toHaveText(['"Updated"', stale ? '"Synthetic copy edit"' : '"Updated"',
+      stale ? '"Earlier proposal"' : image ? '"Separate image"' : '"Synthetic copy edit"']);
+    await expect(page.getByRole("status")).toHaveText(stale ? "open · Source changed" : "open");
+    if (mode === "hidden") {
+      await expect(page.locator("li")).toHaveCount(0);
+      await expect(page.getByText("Visible pages 0 · Locations 0 · Partial coverage")).toBeVisible();
+    } else {
+      await expect(page.locator("li")).toHaveText(["/ · headline"]);
+      await expect(page.getByText("Visible pages 1 · Locations 1 · Partial coverage")).toBeVisible();
+      if (image) {
+        for (const text of ["review.png", "image/png · " + length + " bytes", "Version " + digest, "SHA-256 " + digest,
+          "Staged images require separate review. Promotion is unavailable."]) await expect(page.getByText(text, { exact: true })).toBeVisible();
+        assert.ok(!(await response.text()).includes("iVBOR"));
+      }
+      if (stale) await expect(page.getByText("Source changed. Prepare a new proposal from the current revision.")).toBeVisible();
+      if (image || stale) {
+        await expect(accept).toBeDisabled();
+        await refuseSubmission();
+        const reject = page.getByRole("button", { name: "Reject proposal" });
+        await reject.focus();
+        await expect(reject).toBeFocused();
+        await page.keyboard.press("Enter");
+      } else {
+        assert.equal(mode, "accept");
+        await accept.click();
+      }
+      const state = image || stale ? "closed" : "accepted";
+      await expect(page.getByRole("status")).toHaveText(state);
+      await page.reload();
+      await expect(page.getByRole("status")).toHaveText(state);
+      await expect(page.getByRole("button")).toHaveCount(0);
+    }
+  }
 } finally { await browser.close(); }
