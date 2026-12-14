@@ -6,7 +6,8 @@ import type { CompositionNode } from "../composer/model/types";
 import type { SitemapNode } from "../sitemapper/model/types";
 import type { SiteProject } from "../site-project/model/types";
 import type { ProductionProviderIntegration } from "./provider-integration";
-import type { RouteIntent } from "./route-intents";
+import { createContentEntryRecord } from "../content";
+import { formatIntent, type RouteIntent } from "./route-intents";
 import { attachedGroups, pageContent } from "./page-content";
 import "./source-structure.css";
 
@@ -64,7 +65,27 @@ export function structureNodes(project: SiteProject, path: Path, target: RouteIn
   return nodes;
 }
 
-export function SourceStructure({ graph, path, target }: { graph: ProductionProviderIntegration; path: Path; target: RouteIntent | null }) {
+interface Creation {
+  limits: Readonly<Record<string, number>> | undefined;
+  navigate(href: string): Promise<boolean>;
+}
+
+export function SourceStructure({ graph, path, target, creation }: { creation?: Creation; graph: ProductionProviderIntegration; path: Path; target: RouteIntent | null }) {
+  const pending = signal(false);
+  const warning = signal("");
+  const create = async (providerId: string, modelId: string) => {
+    if (!creation || pending.value || graph.contentProvider.descriptor.id !== providerId) return;
+    const entry = createContentEntryRecord(modelId, {}, {});
+    warning.value = "";
+    pending.value = true;
+    try {
+      await graph.contentProvider.store.putEntry(entry);
+      const href = formatIntent({ route: "content", providerId, modelId, entryId: entry.id });
+      if (!await creation.navigate(href)) warning.value = "Draft saved. Open " + entry.id + " in Content.";
+    } catch {
+      warning.value = "Check Content for " + entry.id + " before trying again.";
+    } finally { pending.value = false; }
+  };
   const nodes = signal<OutlineNode[] | "error" | null>(null);
   const scope = getScope();
   const project = signal<SiteProject | null>(null);
@@ -110,8 +131,17 @@ export function SourceStructure({ graph, path, target }: { graph: ProductionProv
           <h2>{item.title}</h2>
           {"href" in item && item.href ? <a href={item.href}>{item.label}</a> : null}
           {item.groups.length && !("href" in item) ? null : <p>{item.note}</p>}
-          {item.groups.map(list => <AttachedList list={list} />)}
+          {item.groups.map(list => {
+            const model = list.collection;
+            const limits = creation?.limits;
+            const limit = model && limits && Object.hasOwn(limits, model.modelId) ? limits[model.modelId] : undefined;
+            const allowed = model && model.providerId === "content-filesystem" && limit !== undefined &&
+              Number.isSafeInteger(limit) && model.count < limit;
+            return <AttachedList list={list} action={allowed ? <Button disabled={pending}
+              on:click={() => { void create(model.providerId, model.modelId); }}>Add entry</Button> : null} />;
+          })}
         </section> : null}</Rebuild>
+        <Rebuild value={warning}>{message => message ? <p role="alert">{message}</p> : null}</Rebuild>
         <p class="cms-source-structure__note">Read only. Change structure in the project source.</p>
         <Rebuild value={nodes}>{items => {
           if (items === null) return <p role="status">Loading structure…</p>;
@@ -127,7 +157,7 @@ export function SourceStructure({ graph, path, target }: { graph: ProductionProv
   </main>;
 }
 
-function AttachedList({ list }: { list: ReturnType<typeof attachedGroups>[number] }) {
+function AttachedList({ list, action }: { action: import("@takazudo/zfb/zudo-react").Child; list: ReturnType<typeof attachedGroups>[number] }) {
   const offset = signal(0);
   const size = 20;
   const end = computed(() => Math.min(offset.value + size, list.entries.length));
@@ -135,6 +165,7 @@ function AttachedList({ list }: { list: ReturnType<typeof attachedGroups>[number
     <h3>{list.href ? <a href={list.href}>{list.label}</a> : list.label}</h3>
     <p>{list.placement}</p>
     <p>{list.note}</p>
+    {action}
     <Rebuild value={offset}>{start => list.entries.length ? <ol start={start + 1}>
       {list.entries.slice(start, start + size).map(entry => <li>
         <a href={entry.href}>{entry.label}</a>{entry.pinned ? " · Pinned" : null}

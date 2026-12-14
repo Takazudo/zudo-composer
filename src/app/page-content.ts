@@ -32,6 +32,7 @@ export function pageContent(project: SiteProject, page: SitemapNode) {
 }
 
 interface AttachedGroup {
+  collection?: { providerId: string; modelId: string; count: number };
   label: string;
   placement: string;
   note: string;
@@ -70,7 +71,7 @@ export function attachedGroups(project: SiteProject, page: SitemapNode): Attache
       const count = result.entries.length;
       const note = [count ? count + " matching" : "No matching entries", query.publication === "published-only" ? "Published only" : "Includes drafts",
         filters, "Sorted by " + sort, "Limit " + query.limit, query.pins.length + " pinned"].filter(Boolean).join(" · ");
-      return { label: mapping.name, placement, note, href: formatIntent(target), entries: result.entries.map(entry => {
+      return { collection: { providerId, modelId, count: provider.entries.filter(row => row.modelId === modelId).length }, label: mapping.name, placement, note, href: formatIntent(target), entries: result.entries.map(entry => {
         const text = fields.filter(field => field.kind === "text").map(field => entry.values[field.id])
           .filter(value => typeof value === "string" && value.trim()).slice(0, 2);
         return { label: [...text, entry.id].join(" · "), href: formatIntent({ ...target, entryId: entry.id }),

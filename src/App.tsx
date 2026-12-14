@@ -413,9 +413,9 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
     const services: AppServices = { workspace: workspace.value, chrome, pageLoading };
     const intent = parseIntent(current.location);
     const target = intent.status === "matched" ? intent.intent : null;
-    if (domainProviderConfig?.sourceOwned && current.path === "/") return <SourceStructure graph={graph} path="/sitemapper" target={null} />;
+    if (domainProviderConfig?.sourceOwned && current.path === "/") return <SourceStructure graph={graph} creation={{ limits: domainProviderConfig.createLimits, navigate }} path="/sitemapper" target={null} />;
     if (domainProviderConfig?.sourceOwned && isStructurePath(current.path)) {
-      return <SourceStructure graph={graph} path={current.path} target={target} />;
+      return <SourceStructure graph={graph} creation={{ limits: domainProviderConfig.createLimits, navigate }} path={current.path} target={target} />;
     }
     switch (current.path) {
       case "/composer":
