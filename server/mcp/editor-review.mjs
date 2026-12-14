@@ -55,3 +55,32 @@ export function editorReview(resolveEditor) {
     } catch { unavailable(); }
   };
 }
+
+// Resolve each request against independent host authentication. Hold the server's
+// lease for one action only, never for the duration of human consideration.
+export function nativeEditorReview(options, run) {
+  return async (request, id) => {
+    const actor = await options.editor(request, id);
+    if (!actor || options.current() !== true) return null;
+    const { workspaceId, principal, grantId, permissionRevision } = options.binding;
+    const binding = { workspaceId, principal, grantId, permissionRevision };
+    const current = () => options.current() === true && Object.keys(binding).every(key => binding[key] === options.binding[key]);
+    const editor = async target => target === id && current() && await options.editor(request, id) === actor ? actor : null;
+    const execute = action => run(async source => {
+      if (source.policy.workspaceId !== workspaceId || !await editor(id)) throw new Error("access_denied");
+      const { proposals } = await import("./proposals.mjs");
+      const { nativeReview } = await import("./review.mjs");
+      const store = proposals(options.directory, binding, current);
+      try {
+        const service = await nativeReview(store, { editor, source: { ...source,
+          permits: (user, entry, fields) => user === actor && current() && options.permits(user, entry, fields) === true,
+        } });
+        return await action(service);
+      } finally { store.close(); }
+    });
+    return {
+      inspect: target => execute(service => service.inspect(target)),
+      decide: (target, generation, decision) => execute(service => service.decide(target, generation, decision)),
+    };
+  };
+}

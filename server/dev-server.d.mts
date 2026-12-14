@@ -11,6 +11,7 @@ export interface ComposerDevServerOptions {
   sourceContent?: Pick<import("zudo-composer/authoring").SourceContentHost, "policy" | "approvedFingerprint" | "recovery" | "createLimits">;
   /** Resolve the authenticated local editor independently of the MCP grant. */
   proposalReview?: import("./mcp/editor-review.mjs").ResolveEditor;
+  nativeProposalReview?: import("./mcp/editor-review.mjs").NativeProposalReview;
   workspaceRoot?: string;
   env?: Record<string, string | undefined>;
   port?: number;

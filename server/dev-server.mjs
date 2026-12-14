@@ -8,7 +8,7 @@
 // therefore built here in JavaScript rather than read from a `vite.config.ts`:
 // an installed package has no config file at the host root to be found.
 
-import { editorReview } from "./mcp/editor-review.mjs";
+import { editorReview, nativeEditorReview } from "./mcp/editor-review.mjs";
 import { inspectApplicationResources } from "./installation.mjs";
 import { resolve } from "node:path";
 import { createServer } from "vite";
@@ -69,20 +69,34 @@ export async function resolveComposerDevConfig(options = {}) {
   }
   /** @type {Awaited<ReturnType<typeof import("./edit/authoring-lease.mjs").acquireAuthoringLease>> | undefined} */
   let activeLease;
-  /** @param {string} workspaceId @param {any} request @param {boolean} [restore] @param {boolean} [create] */
-  async function saveSourceFields(workspaceId, request, restore = false, create = false) {
-    if (!binding || !activeLease || workspaceId !== binding.policy.workspaceId) throw new Error("Source workspace unavailable.");
-    return activeLease.execute(async () => {
+  /**
+   * @template T
+   * @param {(source: import("zudo-composer/authoring").SourceContentHost) => Promise<T>} action
+   */
+  async function withSource(action) {
+    const lease = activeLease;
+    if (!binding || !lease) throw new Error("Source workspace unavailable.");
+    return lease.execute(async () => {
       const { pack, packIdentity } = await loadHostContext({ workspaceRoot, env: options.env });
       const authoring = await import("./authoring.mjs");
-      const apply = create ? authoring.createSourceEntry : restore ? authoring.restoreSourceRevision : authoring.saveSourceContent;
-      return apply({
+      return action({
         composerConfig, pack, createLimits: binding.createLimits, policy: binding.policy, approvedFingerprint: binding.approvedFingerprint,
         recovery: () => binding.recovery(),
         renderer: await authoring.resolveAuthoringRendererIdentity({ composerConfig }),
         packIdentity: await authoring.resolveAuthoringPackIdentity({ composerConfig, pack, packIdentity }),
-      }, request);
+      });
     });
+  }
+  if (options.nativeProposalReview && (!binding || options.proposalReview)) {
+    throw new Error("Native proposal review requires one source-bound editor.");
+  }
+  const review = options.nativeProposalReview ? nativeEditorReview(options.nativeProposalReview, withSource) : options.proposalReview;
+  /** @param {string} workspaceId @param {any} request @param {boolean} [restore] @param {boolean} [create] */
+  async function saveSourceFields(workspaceId, request, restore = false, create = false) {
+    if (!binding || workspaceId !== binding.policy.workspaceId) throw new Error("Source workspace unavailable.");
+    const authoring = await import("./authoring.mjs");
+    const apply = create ? authoring.createSourceEntry : restore ? authoring.restoreSourceRevision : authoring.saveSourceContent;
+    return withSource(source => apply(source, request));
   }
   const { default: releaseApiPlugin } = /** @type {{default: (options: unknown) => any}} */ (
     await createModuleEvaluator(APP_ROOT)(resolve(APP_ROOT, "plugins/release-api-plugin.ts"))
@@ -131,8 +145,8 @@ export async function resolveComposerDevConfig(options = {}) {
       // fallbacks do not apply in this lane. The SiteProject release root is
       // not a config setting and keeps its own `ZUDO_SITE_PROJECT_ROOT`.
       plugins: [
-        options.proposalReview && { name: "composer-editor-review", configureServer(/** @type {import("vite").ViteDevServer} */ server) {
-          if (options.proposalReview) server.middlewares.use(editorReview(options.proposalReview));
+        review && { name: "composer-editor-review", configureServer(/** @type {import("vite").ViteDevServer} */ server) {
+          server.middlewares.use(editorReview(review));
         } },
         zudoReactIdentityPlugin(),
         componentPack,
@@ -142,17 +156,9 @@ export async function resolveComposerDevConfig(options = {}) {
         composerFileProviderPlugin({
           sourceTrash: binding && options.authorizeTrash ? async (assetId, revision) => {
             const authorizeTrash = options.authorizeTrash;
-            if (!activeLease || !authorizeTrash) throw new Error("Source workspace unavailable.");
-            return activeLease.execute(async () => {
-              const { pack, packIdentity } = await loadHostContext({ workspaceRoot, env: options.env });
-              const authoring = await import("./authoring.mjs");
-              return authoring.trashSourceAsset({
-                composerConfig, pack, authorizeTrash, policy: binding.policy, approvedFingerprint: binding.approvedFingerprint,
-                recovery: () => binding.recovery(),
-                renderer: await authoring.resolveAuthoringRendererIdentity({ composerConfig }),
-                packIdentity: await authoring.resolveAuthoringPackIdentity({ composerConfig, pack, packIdentity }),
-              }, assetId, revision);
-            });
+            if (!authorizeTrash) throw new Error("Source workspace unavailable.");
+            const authoring = await import("./authoring.mjs");
+            return withSource(source => authoring.trashSourceAsset({ ...source, authorizeTrash }, assetId, revision));
           } : undefined,
           onLease: lease => { activeLease = lease; }, sourceOwned: composerConfig.authoringAuthority === "source", workspaceRoot, compositionsRoot: paths.compositions, assetsStoreRoot: paths.assets, nativeEditing: !!composerConfig.nativeEditing, sourcePreview: binding !== undefined }),
         domainFileProviderPlugin({

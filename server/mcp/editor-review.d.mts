@@ -5,3 +5,15 @@ export type ResolveEditor = (request: IncomingMessage, draftId: string) => Promi
   decide(id: string, generation: number, decision: "accept" | "reject"): Promise<unknown>;
 } | null>;
 export function editorReview(resolveEditor: ResolveEditor): (req: IncomingMessage, res: ServerResponse, next: () => void) => Promise<void>;
+
+export interface NativeProposalReview {
+  /** Private proposal directory shared only with the local stdio grant. */
+  directory: string;
+  binding: { workspaceId: string; principal: string; grantId: string; permissionRevision: string };
+  /** Synchronous check of the originating grant, including expiry and revocation. */
+  current(): boolean;
+  /** Independent authenticated editor allowed to inspect this exact proposal. */
+  editor(request: IncomingMessage, draftId: string): Promise<string | null>;
+  permits: import("zudo-composer/authoring").ReviewedSourceHost["permits"];
+}
+export function nativeEditorReview(options: NativeProposalReview, run: <T>(operation: (source: import("zudo-composer/authoring").SourceContentHost) => Promise<T>) => Promise<T>): ResolveEditor;
