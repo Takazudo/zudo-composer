@@ -32,7 +32,7 @@ export function metadataDraft(graph: ProductionProviderIntegration, providerId: 
   const edits = signal<Record<string, string>>(checkpoint);
   const dirty = computed(() => fields.some(field => edits.value[field.fieldId] !== checkpoint[field.fieldId]));
   const busy = signal(false), message = signal("");
-  if (retained.value) message.value = "Partial draft restored in this tab. Saved content is unchanged.";
+  if (Object.keys(checkpoint).length) message.value = "Partial draft restored in this tab. Saved content is unchanged.";
   const request = signal<{ draft: boolean } | null>(null);
   const entry = computed(() => {
     const values = { ...original.values };
