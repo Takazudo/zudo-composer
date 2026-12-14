@@ -9,6 +9,9 @@ import type { ProductionProviderIntegration } from "./provider-integration";
 import { createContentEntryRecord } from "../content";
 import { formatIntent, type RouteIntent } from "./route-intents";
 import { attachedGroups, pageContent } from "./page-content";
+import { SavedHostContentPreview } from "../features/content/saved-host-preview";
+import { hostDocumentPreviewConfigured } from "../features/delivery/host-preview-policy";
+import "../features/content/styles.css";
 import "./source-structure.css";
 
 type Path = "/composer" | "/sitemapper" | "/mapping";
@@ -116,17 +119,31 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
       while (stack.length) {
         const page = stack.shift()!;
         if (!selected.value || key(key(provider.id, map.id), page.id) === selected.value) {
-          return { title: page.title, groups: attachedGroups(site, page), ...pageContent(site, page) };
+          return { page: { sitemapProviderId: provider.id, sitemapId: map.id, pageId: page.id }, title: page.title, groups: attachedGroups(site, page), ...pageContent(site, page) };
         }
         stack.unshift(...page.children);
       }
     }
     return null;
   });
-  return <main class="cms-source-structure" aria-label="Source structure">
+  return <main class="cms-source-structure" data-sitemap={String(path === "/sitemapper")} aria-label="Source structure">
     <Pane>
       <PaneHeader as="h1" title={titles[path]} />
       <PaneBody padded>
+        <p class="cms-source-structure__note">Read only. Change structure in the project source.</p>
+        <Rebuild value={nodes}>{items => {
+          if (items === null) return <p role="status">Loading structure…</p>;
+          if (items === "error") return <p role="alert">The saved structure is unavailable. Reopen the workspace to retry.</p>;
+          if (!items.length) return target ? <p role="alert">This target is unavailable in the source view.</p> : <p>No records yet.</p>;
+          const expanded = signal(collectExpandableIds(items));
+          return <OutlineTree label={titles[path]} nodes={items} selectedId={computed(() => selected.value)}
+            onSelect={id => { selected.value = id; }} expandedIds={expanded} onExpandedChange={ids => { expanded.value = ids; }}
+            canInsert={() => false} canRename={() => false} showToolbar={false} />;
+        }}</Rebuild>
+      </PaneBody>
+    </Pane>
+    {path === "/sitemapper" && <div class="cms-source-structure__page">
+      <Pane class="cms-source-structure__content"><PaneHeader title="Content" /><PaneBody padded>
         <Rebuild value={group}>{item => item ? <section aria-label="Page content">
           <h2>{item.title}</h2>
           {"href" in item && item.href ? <a href={item.href}>{item.label}</a> : null}
@@ -142,18 +159,15 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
           })}
         </section> : null}</Rebuild>
         <Rebuild value={warning}>{message => message ? <p role="alert">{message}</p> : null}</Rebuild>
-        <p class="cms-source-structure__note">Read only. Change structure in the project source.</p>
-        <Rebuild value={nodes}>{items => {
-          if (items === null) return <p role="status">Loading structure…</p>;
-          if (items === "error") return <p role="alert">The saved structure is unavailable. Reopen the workspace to retry.</p>;
-          if (!items.length) return target ? <p role="alert">This target is unavailable in the source view.</p> : <p>No records yet.</p>;
-          const expanded = signal(collectExpandableIds(items));
-          return <OutlineTree label={titles[path]} nodes={items} selectedId={computed(() => selected.value)}
-            onSelect={id => { selected.value = id; }} expandedIds={expanded} onExpandedChange={ids => { expanded.value = ids; }}
-            canInsert={() => false} canRename={() => false} showToolbar={false} />;
-        }}</Rebuild>
-      </PaneBody>
-    </Pane>
+      </PaneBody></Pane>
+      <Pane class="cms-source-structure__preview"><PaneHeader title="Preview" /><PaneBody padded>
+        <Rebuild value={group}>{item => item?.preview && hostDocumentPreviewConfigured
+          ? <SavedHostContentPreview page={item.page} providerId={item.preview.providerId} entry={item.preview.entry}
+            saveStatus="saved" integration={graph} />
+          : <p class="cms-source-structure__note">{item?.preview ? "This project has no saved host renderer." : "Select a page with a bound entry to preview its saved content."}</p>}
+        </Rebuild>
+      </PaneBody></Pane>
+    </div>}
   </main>;
 }
 

@@ -23,6 +23,7 @@ export function pageContent(project: SiteProject, page: SitemapNode) {
   const entryId = selection?.recordId ?? (model.kind === "single" ? entries[0]?.id : undefined);
   const mode = mapping.mode;
   return {
+    preview: entryId ? { providerId, entry: entries.find(row => row.id === entryId)! } : undefined,
     href: formatIntent(entryId ? { ...target, entryId } : target),
     label: model.name,
     note: selection ? "Fixed entry" : model.kind === "single" ? "Single entry" : mode.kind === "collection"

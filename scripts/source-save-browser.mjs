@@ -7,7 +7,11 @@ assert.equal(url.hostname, "127.0.0.1");
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
-  await page.goto(url.href);
+
+  await page.goto(url.origin + "/sitemapper");
+  const sitemapFrame = page.frameLocator('iframe[title="Saved Content affected page"]');
+  await expect(sitemapFrame.getByRole("heading")).toHaveText("Edited over HTTP", { timeout: 20000 });
+  await page.getByRole("region", { name: "Page content" }).getByRole("link", { name: "Copy", exact: true }).click();
   const title = page.getByRole("textbox", { name: "Entry title", exact: true });
   await expect(title).toHaveValue("Edited over HTTP", { timeout: 20000 });
   const affected = page.getByRole("combobox", { name: "Saved affected page" });
