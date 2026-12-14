@@ -1,3 +1,6 @@
+import { createFilesystemAssetStore } from "../../src/assets/storage/filesystem/store";
+import { replaceImage } from "../mcp/image-policy";
+import type { AssetVersionRef } from "../../src/assets/model";
 import { validateContentEntryRecord, type ContentEntryRecord } from "../../src/content/model";
 import { join } from "node:path";
 import { withMutationBarrier } from "../../src/shared/node-fs";
@@ -29,6 +32,7 @@ export async function restoreSourceRevision(host: SourceContentHost, request: Pi
 /** Local editor authority only. Never expose this binding to the stdio client. */
 export interface ReviewedSourceHost extends SourceContentHost {
   actorId: string;
+  permitsVersion?(asset: AssetVersionRef): boolean;
   permits(actorId: string, entry: EditorialFieldsRequest["entry"], fieldIds: readonly string[]): boolean;
 }
 
@@ -46,6 +50,21 @@ export async function reviewSourceFields(host: ReviewedSourceHost, input: Omit<E
     const fields = [...Object.keys(values), ...clear];
     if (!actor || !fields.length || new Set(fields).size !== fields.length ||
         host.permits(actor, structuredClone(entry), fields) !== true) throw new Error("Review access denied.");
+    const model = snapshot.project.providers.content.find(provider => provider.id === entry.providerId)
+      ?.models.find(item => item.id === entry.modelId);
+    for (const id of fields) {
+      const field = model?.document.fields.find(item => item.id === id);
+      // Direct native reviewers submit complete host values. MCP always supplies
+      // a version guard and accepts only the narrower reference + alt payload.
+      if (field?.kind !== "asset-use" || !host.permitsVersion) continue;
+      if (fields.length !== 1 || field.use !== "image" || clear.length)
+        throw new Error("Review image access denied.");
+      const replacement = replaceImage(snapshot.assets.snapshot, record.values[id], values[id], host.permitsVersion);
+      const assets = await createFilesystemAssetStore({ assetsStoreRoot: host.composerConfig.paths.assets });
+      await assets.resolveVersion(replacement.asset);
+      if (host.permits(actor, structuredClone(entry), fields) !== true) throw new Error("Review access denied.");
+      values[id] = replaceImage(snapshot.assets.snapshot, record.values[id], values[id], host.permitsVersion);
+    }
     return editor.saveFields({ entry, operationKey, values, clear, expected: String(snapshot.tokens.content) });
   }, actor);
 }

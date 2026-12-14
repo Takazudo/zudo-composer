@@ -59,6 +59,16 @@ try {
   await writeFile(join(host, "zudo-composer.config.ts"), 'import { defineComposerConfig } from "zudo-composer/config";\nexport default defineComposerConfig({ pack: "public-entry-host/components", authoringAuthority: "workspace", hostDocument: { module: "public-entry-host/renderer", rendererId: "public-proof", rendererVersion: "1" } });\n');
   await writeFile(join(host, "renderer.mjs"), `import { resolvePageMetadata } from "zudo-composer/metadata";
 export async function renderDocument({ project, targets, purpose, assetPins }) {
+  const entry = project.providers.content[0].entries[0];
+  if (entry.values["copy-cover"]) {
+    const renderImage = field => {
+      const { asset, alt } = entry.values[field];
+      const pin = assetPins.find(item => item.providerId === asset.providerId && item.assetId === asset.assetId && item.versionId === asset.versionId);
+      if (!pin) throw new Error("Missing synthetic image");
+      return '<img src="' + pin.url + '" alt="' + alt.replaceAll("&", "&amp;").replaceAll('"', "&quot;") + '">';
+    };
+    return "<html><head><title>Studio</title></head><body>" + renderImage("copy-cover") + renderImage("copy-second") + "</body></html>";
+  }
   if (assetPins.length !== 1 || assetPins[0].url !== targets[0].props.src ||
       Object.keys(assetPins[0]).sort().join(",") !== "assetId,byteLength,checksum,mimeType,providerId,url,versionId")
     throw new Error("Expected only the referenced capture pin matching the rendered download.");
@@ -83,7 +93,7 @@ export const componentPack = defineComponentPack({ packId: "public-entry-host", 
   // imports resolve from the installed tool, as in a real isolated host.
   await mkdir(join(host, "styles"));
   await copyFile(join(root, "templates/host/styles/base.css"), join(host, "styles/base.css"));
-  for (const file of ["probe.mjs", "types.mts"]) await copyFile(join(root, "scripts/fixtures/public-install", file), join(host, file));
+  for (const file of ["probe.mjs", "types.mts", "managed-image.mjs"]) await copyFile(join(root, "scripts/fixtures/public-install", file), join(host, file));
   await copyFile(join(root, "type-tests/site-project.ts"), join(host, "site-project.ts"));
   await pnpm(["install"], host);
   await pnpm(["install", "--frozen-lockfile"], host);
@@ -91,6 +101,8 @@ export const componentPack = defineComponentPack({ packId: "public-entry-host", 
   assert.ok(!lock.includes(UI_PACK.packageName), "An installed host must not receive the repository's demo provider");
   const probe = await execFile(process.execPath, [join(host, "probe.mjs"), ...(process.argv.includes("--source-browser") ? [join(root, "scripts/source-save-browser.mjs"), join(root, "scripts/synthetic-review-browser.mjs")] : [])], { cwd: host, encoding: "utf8", maxBuffer: 4 * 1024 * 1024 });
   console.log(probe.stdout.trim());
+  const managed = await execFile(process.execPath, [join(host, "managed-image.mjs"), ...(process.argv.includes("--source-browser") ? ["--browser", join(root, "scripts/synthetic-review-browser.mjs")] : [])], { cwd: host, encoding: "utf8", maxBuffer: 4 * 1024 * 1024 });
+  console.log(managed.stdout.trim());
   await pnpm(["exec", "tsc", "--ignoreConfig", "--noEmit", "--strict", "--verbatimModuleSyntax", "--module", "ESNext", "--moduleResolution", "Bundler", "--target", "ES2023", "types.mts", "site-project.ts"], host);
   // Exercise the same public root/config/Vite/authoring/site-build contracts
   // and SiteProject demo under both consumer resolution modes.

@@ -178,3 +178,53 @@ it("prepares isolated changes through the draft bin and recovers a receipt", asy
     await rm(cwd, { recursive: true });
   }
 });
+
+it("pins the project preset and draft preview to current scope, generation and version", async () => {
+  const { draftSession } = await import("../draft.mjs");
+  const { imageSchema } = await import("../image-policy");
+  const directory = await mkdtemp(join(tmpdir(), "image-proposal-"));
+  const auth = { ...grant, profile: "draft", preset: "project-authoring" };
+  const data = globalThis.structuredClone({ ...projection, preset: auth.preset });
+  const ref = { ...asset, versionId: "a".repeat(64) };
+  const next = { ...asset, versionId: "b".repeat(64) };
+  data.assets = [ref, next].map(item => ({ ...data.assets[0], asset: item, selectable: true }));
+  const row = data.entries[0];
+  row.fields = [{ fieldId: "cover", label: "Cover", required: false, editable: true, kind: "asset-use", schema: imageSchema }];
+  row.values = { cover: { asset: ref, alt: "Retain" } };
+  const current = () => auth;
+  let renders = 0;
+  const session = await draftSession({ authorize: current, read: () => data, drafts: { directory, current },
+    preview: async (_, input, changes) => {
+      renders++;
+      expect(changes[0].after).toEqual({ asset: next, alt: "Retain" });
+      return { ...input.source, revision: "r1", path: "/", renderId: "r2", issues: [],
+        previewUrl: grant.previewOrigin + "/private/review", expiresAt: new Date(Date.now() + 30000).toISOString() };
+    } });
+  try {
+    const call = (name, args) => session.call("composer_" + name, args);
+    const { draftId } = (await call("draft_open", { operationKey: "original-open", title: "Image", baseRevision: "r1" })).data;
+    const patch = value => call("draft_patch", { draftId, operationKey: "replace-image", expectedGeneration: 0,
+      changes: [{ kind: "entry.update", entry, expectedEntryGeneration: 4, fields: [{ op: "set", fieldId: "cover", value }] }] });
+    expect((await patch({ asset: next, url: "/private" })).error.code).toBe("validation");
+    expect((await patch({ asset: next })).ok).toBe(true);
+    const preview = generation => call("preview", { source: { draftId, generation }, path: "/" });
+    expect((await preview(0)).error.code).toBe("stale_source");
+    expect((await preview(1)).ok).toBe(true);
+    expect(row.values.cover.asset).toEqual(ref);
+    for (const withheld of [ref, next]) {
+      const saved = data.assets;
+      data.assets = saved.filter(item => item.asset !== withheld);
+      expect((await call("draft_get", { draftId })).error.code).toBe("access_denied");
+      expect((await preview(1)).error.code).toBe("access_denied");
+      data.assets = saved;
+    }
+    expect(renders).toBe(1);
+    row.record.generation++;
+    expect((await call("draft_get", { draftId })).error.code).toBe("stale_source");
+    auth.preset = undefined;
+    expect(await session.list()).toBeNull();
+  } finally {
+    session.close();
+    await rm(directory, { recursive: true });
+  }
+});

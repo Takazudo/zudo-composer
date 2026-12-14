@@ -9,13 +9,16 @@ export function editorReview(resolveEditor: ResolveEditor): (req: IncomingMessag
 export interface NativeProposalReview {
   /** Private proposal directory shared only with the local stdio grant. */
   directory: string;
-  binding: { workspaceId: string; principal: string; grantId: string; permissionRevision: string };
+  binding: { preset?: "project-authoring"; workspaceId: string; principal: string; grantId: string; permissionRevision: string };
   /** Synchronous check of the originating grant, including expiry and revocation. */
   current(): boolean;
   /** Independent authenticated editor allowed to inspect this exact proposal. */
   editor(request: IncomingMessage, draftId: string): Promise<string | null>;
   /** Only these paths may be identified in field usage. Defaults to none. */
   reviewPaths?(actor: string, draftId: string): readonly string[];
+  reviewMetadata?(actor: string, draftId: string, path: string): import("zudo-composer/authoring").SavedReadPolicy["pages"][number]["metadata"];
+  /** Independent exact managed-version access for project authoring. */
+  permitsVersion?(actor: string, draftId: string, asset: { providerId: string; assetId: string; versionId: string }): boolean;
   /** Required for review of any staged version. */
   permitsImage?(actor: string, draftId: string, asset: { providerId: string; assetId: string; versionId: string }): boolean;
   permits: import("zudo-composer/authoring").ReviewedSourceHost["permits"];

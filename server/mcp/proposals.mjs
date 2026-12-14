@@ -70,6 +70,12 @@ export function proposals(directory, binding, authorize, clock = Date.now) {
   return {
     close: () => db.close(),
     get: id => transaction(now => read(id, now)),
+    preview(id) {
+      check();
+      const body = read(id, clock());
+      check();
+      return body;
+    },
     // Server-only. The stdio session exposes neither review method.
     decide: (id, generation, revision, actor, decision) => transaction(now => {
       if (!actor || typeof actor !== "string" || !["accept", "reject"].includes(decision)) throw new Error("access_denied");
