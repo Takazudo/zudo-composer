@@ -164,6 +164,7 @@ async function verifyRuntimeUpgrade(hostRoot, tarballs, packageManager) {
       assert.deepEqual(await rows.evaluateAll(items => items.map(item => item.getAttribute("data-model"))), original);
       await types.getByText("Reset order").click();
       for (const route of ["/composer", "/sitemapper", "/mapping"]) {
+        await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto(ORIGIN + route);
         const view = page.getByRole("main", { name: "Source structure" });
         const first = view.getByRole("treeitem").first();
@@ -174,7 +175,14 @@ async function verifyRuntimeUpgrade(hostRoot, tarballs, packageManager) {
         assert.equal(await view.locator("input,textarea,[contenteditable=true]").count(), 0);
         for (const width of [1440, 1280, 1050, 1049, 1024, 1023, 860, 859, 761, 760, 390, 320]) {
           await page.setViewportSize({ width, height: width < 400 ? 844 : width === 1440 ? 900 : 720 });
-          assert.ok(await first.isVisible());
+          if (route === "/sitemapper" && width <= 1049) {
+            assert.ok(!await first.isVisible());
+            const pages = view.getByRole("button", { name: "Pages", exact: true });
+            await pages.click({ timeout: 5000 });
+            await page.getByRole("dialog", { name: "Page navigation" }).getByRole("treeitem").first().waitFor({ timeout: 5000 });
+            await page.keyboard.press("Escape");
+            await page.getByRole("dialog", { name: "Page navigation" }).waitFor({ state: "hidden", timeout: 5000 });
+          } else assert.ok(await first.isVisible());
           assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), "Workspace overflow at " + width);
           assert.ok(await primary.getByRole("link").evaluateAll(links => links.length === 4 && links.every(link => link.getBoundingClientRect().width >= 44)));
           assert.equal(await primary.locator("a svg:visible").count(), width >= 860 ? 4 : 0, "Unexpected icon visibility at " + width);

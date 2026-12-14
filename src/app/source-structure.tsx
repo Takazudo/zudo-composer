@@ -1,4 +1,5 @@
 import { computed, getScope, signal } from "@takazudo/zfb/zudo-react";
+import { Dialog } from "../components/overlay";
 import { OutlineTree, collectExpandableIds, collectNodeIds, type OutlineNode } from "../components/outline-tree";
 import { Rebuild } from "../components/rebuild";
 import { Button, Pane, PaneBody, PaneHeader } from "../components/ui";
@@ -94,9 +95,15 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
   const nodes = signal<OutlineNode[] | "error" | null>(null);
   const scope = getScope();
   const project = signal<SiteProject | null>(null);
+  const drawer = signal(false);
+  const mobilePreview = signal(false);
+  const expanded = signal<string[]>([]);
   const selected = signal<string | undefined>(target?.route === "sitemapper" && target.pageId
     ? key(key(target.providerId, target.sitemapId), target.pageId) : undefined);
   scope.onActivate(() => {
+    const narrow = window.matchMedia?.("(max-width: 1049px)");
+    const closeDrawer = () => { drawer.value = false; };
+    narrow?.addEventListener("change", closeDrawer);
     let epoch = 0;
     const refresh = async () => {
       const current = ++epoch;
@@ -105,12 +112,18 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
       try {
         const result = await graph.getCurrentSiteProject({ flushSessions: false });
         if (epoch === current && result.status === "ready") project.value = result.project;
-        if (epoch === current) nodes.value = result.status === "ready" ? structureNodes(result.project, path, target) : "error";
+        if (epoch !== current) return;
+        if (result.status !== "ready") { nodes.value = "error"; return; }
+        const roots = structureNodes(result.project, path, target);
+        const visible = path === "/sitemapper" && roots.length === 1 ? [...(roots[0]!.children ?? [])] : roots;
+        if (path === "/sitemapper" && !selected.value) selected.value = roots[0]?.children?.[0]?.id;
+        expanded.value = collectExpandableIds(visible);
+        nodes.value = visible;
       } catch { if (epoch === current) nodes.value = "error"; }
     };
     const unsubscribe = graph.subscribeChanges(() => { void refresh(); });
     void refresh();
-    return () => { epoch++; unsubscribe(); };
+    return () => { epoch++; unsubscribe(); narrow?.removeEventListener("change", closeDrawer); };
   });
   const group = computed(() => {
     const site = project.value;
@@ -132,8 +145,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
     }
     return null;
   });
-  return <main class="cms-source-structure" data-sitemap={String(path === "/sitemapper")} aria-label="Source structure">
-    <Pane>
+  const navigation = () => <Pane class="cms-source-navigation">
       <PaneHeader as="h1" title={titles[path]} />
       <PaneBody padded>
         <p class="cms-source-structure__note">Read only. Change structure in the project source.</p>
@@ -141,15 +153,23 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
           if (items === null) return <p role="status">Loading structure…</p>;
           if (items === "error") return <p role="alert">The saved structure is unavailable. Reopen the workspace to retry.</p>;
           if (!items.length) return target ? <p role="alert">This target is unavailable in the source view.</p> : <p>No records yet.</p>;
-          const expanded = signal(collectExpandableIds(items));
+
           return <OutlineTree label={titles[path]} nodes={items} selectedId={computed(() => selected.value)}
-            onSelect={id => { selected.value = id; }} expandedIds={expanded} onExpandedChange={ids => { expanded.value = ids; }}
+            onSelect={id => { selected.value = id; drawer.value = false; }} expandedIds={expanded} onExpandedChange={ids => { expanded.value = ids; }}
             canInsert={() => false} canRename={() => false} showToolbar={false} />;
         }}</Rebuild>
       </PaneBody>
-    </Pane>
+    </Pane>;
+  return <main class="cms-source-structure" data-preview={computed(() => String(mobilePreview.value))} data-sitemap={String(path === "/sitemapper")} aria-label="Source structure">
+    {navigation()}
+    {path === "/sitemapper" && <Dialog open={drawer} title="Page navigation" onClose={() => { drawer.value = false; }}>
+      {navigation()}
+    </Dialog>}
     {path === "/sitemapper" && <div class="cms-source-structure__page">
-      <Pane class="cms-source-structure__content"><PaneHeader title="Content" /><PaneBody padded>
+      <Pane class="cms-source-structure__content"><PaneHeader title="Content" actions={<>
+        <span class="cms-open-sitemap"><Button size="sm" on:click={() => { drawer.value = true; }}>Pages</Button></span>
+        <span class="cms-open-preview"><Button size="sm" on:click={() => { mobilePreview.value = true; }}>Preview</Button></span>
+      </>} /><PaneBody padded>
         <Rebuild value={group}>{item => item ? <section aria-label="Page content">
           <h2>{item.title}</h2>
           <PageSections inputs={item.metadata} tags={item.tags}>
@@ -168,7 +188,9 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
         </section> : null}</Rebuild>
         <Rebuild value={warning}>{message => message ? <p role="alert">{message}</p> : null}</Rebuild>
       </PaneBody></Pane>
-      <Pane class="cms-source-structure__preview"><PaneHeader title="Preview" /><PaneBody padded>
+      <Pane class="cms-source-structure__preview"><PaneHeader title="Preview" actions={<span class="cms-open-preview">
+        <Button size="sm" on:click={() => { mobilePreview.value = false; }}>Back to content</Button>
+      </span>} /><PaneBody padded>
         <Rebuild value={group}>{item => item?.preview && hostDocumentPreviewConfigured
           ? <SavedHostContentPreview page={item.page} providerId={item.preview.providerId} entry={item.preview.entry}
             saveStatus="saved" integration={graph} onHead={tags => { item.tags.value = tags || "No rendered tags available."; }} />
