@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "743444ef9c7502b2bd93243ead85117910b8fc8e",
-  "payloadSha256": "f233f01ae2f607b99ed0e3b14ba510914e291d1c161396d4c013157991cd00dc",
-  "rawPackageJsonSha256": "d195c4315d211065a1925b071a6a84399bd4fb243f716742f753f4307ce55de9",
+  "packageOutputSha": "4f44d195fa77edc69c6781d861dfa5834116f533",
+  "payloadSha256": "44d6afc3bc185366038e819cf6cd91cf3a688245cbfdaf2eba48c5ad3e58ea0f",
+  "rawPackageJsonSha256": "6f67c46a220b859bc5b1badd1c9f256af018f907becfa56e0ede6d86dbbc2bd5",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -858,15 +858,15 @@
     },
     {
       "path": "server/dev-server.d.mts",
-      "bytes": 1542,
+      "bytes": 1623,
       "mode": 420,
-      "sha256": "acc36a0d7c2dab9d9ec2c8137a4356dccf7353b12cc0a83294c6225d658a9ae6"
+      "sha256": "03fd54141de994220f5c05bec3ca70d1c4cefefe3800e0836eed4e3f916580b4"
     },
     {
       "path": "server/dev-server.mjs",
-      "bytes": 12666,
+      "bytes": 12729,
       "mode": 420,
-      "sha256": "aa284d47ea982ee9c0c5700265743763954d9a421871e33324d393a0b161d656"
+      "sha256": "174efba7a58204dba1b9ef6bfe3a6020001245f21b4ee5b3c97c7d939e4fdbb9"
     },
     {
       "path": "server/edit/authoring-lease.mjs",
@@ -1188,15 +1188,15 @@
     },
     {
       "path": "server/mcp/editor-review.d.mts",
-      "bytes": 535,
+      "bytes": 1312,
       "mode": 420,
-      "sha256": "7214750c8e6745bfc9a183aa1b91fd535599c9b71f5917c63b8473d914c8bc25"
+      "sha256": "43b6e7c83aa6419637beae7a56f659a47776a18ee802d60fac555d9d07c2d368"
     },
     {
       "path": "server/mcp/editor-review.mjs",
-      "bytes": 3595,
+      "bytes": 5241,
       "mode": 420,
-      "sha256": "c344893b5b04a0cc3310b67b9342a1c1dd66c8eed5f44e2afe8f2398f89ae773"
+      "sha256": "08d59ff7965ea653a28316b48a6057c5e7d3cc898f4c8234083de0dcbde78595"
     },
     {
       "path": "server/mcp/project.ts",
