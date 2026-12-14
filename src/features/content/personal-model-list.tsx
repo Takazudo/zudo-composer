@@ -7,9 +7,10 @@ import type { ContentAuthoringState } from "./controller";
 import "./personal-model-list.css";
 
 type Filter = "all" | "collection" | "single";
-export function PersonalModelList({ state, project, open }: {
+export function PersonalModelList({ state, project, fixed, open }: {
   state: ReadonlySignal<ContentAuthoringState>;
   project: string;
+  fixed?: ReadonlySignal<ReadonlyMap<string, string>>;
   open(id: string): void;
 }) {
   const key = { project, profile: "local-browser", provider: state.value.providerId };
@@ -22,9 +23,11 @@ export function PersonalModelList({ state, project, open }: {
     const schema = [...models.value.keys()];
     return preferred.value === null ? readOrder(key, schema) : reconcileOrder(schema, preferred.value);
   });
+  const kind = (id: string) => fixed?.value.has(id) && state.value.entryCounts[id] === 1
+    ? "single" : models.value.get(id)?.kind;
   const visible = computed(() => order.value.filter(id => {
     const model = models.value.get(id)!;
-    return (filter.value === "all" || filter.value === model.kind) &&
+    return (filter.value === "all" || filter.value === kind(id)) &&
       (model.name + " " + id).toLocaleLowerCase().includes(query.value.trim().toLocaleLowerCase());
   }));
   let drag: { id: string; ids: readonly string[] } | null = null;
@@ -44,7 +47,7 @@ export function PersonalModelList({ state, project, open }: {
       const id = item.value;
       const model = computed(() => models.value.get(id));
       const label = computed(() => model.value?.name ?? id);
-      const Icon = model.value?.kind === "single" ? SingleIcon : CollectionIcon;
+      const single = computed(() => kind(id) === "single");
       return <div class="personal-model" data-model={id}
         on:dragover={event => { if (drag) event.preventDefault(); }}
         on:drop={event => {
@@ -64,7 +67,7 @@ export function PersonalModelList({ state, project, open }: {
             queueMicrotask(() => grip.focus());
           }}><DragGripIcon size="sm" /></button>
         <button type="button" aria-pressed={computed(() => state.value.model?.id === id)} on:click={() => open(id)}>
-          <Icon size="sm" />{label}
+          <Rebuild value={single}>{isSingle => isSingle ? <SingleIcon size="sm" /> : <CollectionIcon size="sm" />}</Rebuild>{label}
         </button>
         <Rebuild value={visible}>{ids => !ids.includes(id) ? null :
           <Select aria-label={computed(() => "Position of " + label.value)} modelValue={signal(String(ids.indexOf(id)))}

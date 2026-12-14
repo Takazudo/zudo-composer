@@ -1,3 +1,4 @@
+import { fixedEntries } from "./fixed-entry";
 import { OccurrenceEditor, type FieldSelection } from "./occurrence-editor";
 import { domainProviderConfig } from "virtual:composer-domain-providers";
 import { PersonalModelList } from "./personal-model-list";
@@ -88,6 +89,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
   const sourceOwned = domainProviderConfig?.sourceOwned === true;
   const controller = supplied ?? createContentAuthoringController(provider, { sourceOwned, providers: integration?.contentProviders, assetProvider: integration?.assetProvider, loadActivatedBaseline });
   const state = controllerState(scope, controller);
+  const fixed = signal<ReadonlyMap<string, string>>(new Map());
   const actionError = signal<string | null>(null);
   const intentError = signal<string | null>(null);
   const error = computed(() => [actionError.value, intentError.value].filter(Boolean).join(" ") || null);
@@ -108,6 +110,13 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
   scope.onActivate(() => {
     if (controller.state.phase === "idle") void controller.initialize();
     if (!integration) return undefined;
+    if (sourceOwned) {
+      void integration.getCurrentSiteProject({ flushSessions: false }).then(result => {
+        if (!scope.abortSignal.aborted && result.status === "ready") {
+          fixed.value = fixedEntries(result.project, provider.descriptor.id, domainProviderConfig?.createLimits);
+        }
+      }).catch(() => { /* Without a verified projection, keep ordinary list navigation. */ });
+    }
     const session = integration.sessions.register({ feature: "Content", providerId: provider.descriptor.id, workspaceId: integration.workspace.id }, { flush: () => controller.flushSessions(), retry: () => controller.retrySave() });
     let model = controller.state.model, entry = controller.state.entry;
     const unsubscribe = controller.subscribe((next) => {
@@ -402,7 +411,15 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
           chrome={chrome}
           rails={rails}
           nav={
-            sourceOwned && integration?.workspace.id ? <PersonalModelList project={integration.workspace.id} state={state} open={id => run(async () => { await controller.openModel(id); controller.browseEntries(); })} /> : <ContentNavigator
+            sourceOwned && integration?.workspace.id ? <PersonalModelList project={integration.workspace.id} state={state} fixed={fixed} open={id => run(async () => {
+              await controller.openModel(id);
+              const current = controller.state;
+              if (current.model?.id !== id || current.modelSelectionPending) return;
+              const owner = fixed.value.get(id);
+              if (owner && current.entryCounts[id] === 1 && current.entries[0]?.id === owner) {
+                await controller.openEntry(owner);
+              } else controller.browseEntries();
+            })} /> : <ContentNavigator
               state={state}
               controller={controller}
               chrome={chrome}
