@@ -1,3 +1,4 @@
+import { resolvePageMetadata } from "../metadata";
 import { runInNewContext } from "node:vm";
 import { authoringProbeMessage } from "../../../src/features/composer/preview/protocol";
 import { describe, expect, it } from "vitest";
@@ -93,4 +94,25 @@ it("bridges known Browse links with query/hash, retains native fragments and rev
   expect(posted.at(-1)).toMatchObject({ type: "authoring-settled", clean: false });
   history.replaceState(null, "", "/not-captured/"); expect(posted.at(-1)).toMatchObject({ type: "leaving" });
   expect(follow("https://outside.test/")).toBe(false); expect(posted.at(-1)).toMatchObject({ type: "leaving" });
+});
+
+it("passes only the selected capture pin to a social-image renderer", async () => {
+  const versionId = "b".repeat(64);
+  const ref = { providerId: "asset-files", assetId: "cover", versionId };
+  const pin = { ...ref, checksum: versionId, byteLength: 42, mimeType: "image/png" as const,
+    url: "/uploaded-assets/sha256-" + versionId + ".png" };
+  const locked = { ...pin, fileName: "private.png", headVersionId: "c".repeat(64), metadataRevision: 4 };
+  const preview = await renderHostDocument({ renderDocument: ({ assetPins }) => {
+    expect(assetPins).toEqual([pin]);
+    const result = resolvePageMetadata({ title: { fieldId: "title" }, social: { image: "cover" } },
+      { values: { title: "Studio", cover: ref } }, { origin: "https://studio.example", images: assetPins! });
+    return "<html><head>" + result!.tags.join("") + "</head><body></body></html>";
+  } }, route, identity, undefined, undefined, [locked]);
+  expect(preview.html).toContain('property="og:image" content="https://studio.example' + pin.url + '"');
+  expect(preview.html).not.toContain("private.png");
+  expect(preview).not.toHaveProperty("assetPins");
+  const renderer = { renderDocument: () => "<body></body>" };
+  for (const pins of [[pin, pin], [{ ...pin, url: "/different.png" }]]) {
+    await expect(renderHostDocument(renderer, route, identity, undefined, undefined, pins)).rejects.toThrow("Invalid renderer asset pins");
+  }
 });

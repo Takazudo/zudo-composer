@@ -11606,7 +11606,24 @@ function hostDocumentTargets(route) {
 }
 var scriptJson = (value) => JSON.stringify(value).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
 /** Only this tool-owned bridge enters authoring output; static builds call the host renderer directly. */
-async function renderHostDocument(renderer, route, identity, project, navigation) {
+/** Project the capture lock without provider metadata, names or mutable head pointers. */
+function rendererAssetPins(source) {
+	const pins = source.map(({ providerId, assetId, versionId, checksum, byteLength, mimeType, url }) => ({
+		providerId,
+		assetId,
+		versionId,
+		checksum,
+		byteLength,
+		mimeType,
+		url
+	}));
+	if (!validateAssetPinManifest({
+		schemaVersion: 1,
+		pins
+	})) throw new Error("Invalid renderer asset pins.");
+	return pins;
+}
+async function renderHostDocument(renderer, route, identity, project, navigation, assetPins = []) {
 	if (identity.pathname !== route.pathname) throw new Error("Document route identity differs from the compiled route.");
 	if (navigation) {
 		const url = new URL(navigation.url, "http://document.invalid");
@@ -11620,6 +11637,7 @@ async function renderHostDocument(renderer, route, identity, project, navigation
 	const targets = rendered.targets;
 	const html = await renderer.renderDocument({
 		purpose: "preview",
+		assetPins: rendererAssetPins(assetPins),
 		route: rendered.route,
 		identity,
 		targets,
@@ -11646,4 +11664,4 @@ async function renderHostDocument(renderer, route, identity, project, navigation
 		html: output
 	};
 }
-export { canonicalStringifyJson as A, acquireAuthoringLease as C, isValueValidForField as D, ContentPersistenceError as E, validateMappingRecord as F, ASSET_PROVIDERS as I, serializeSiteProject as M, createFilesystemAssetStore as N, validateContentEntryRecord as O, withMutationBarrier as P, workspaceDomainRoots as S, validateSiteProject as T, createFilesystemMappingStore as _, compileAuthoringWorkspaceSnapshot as a, planLinkedJsxModules as b, isAuthoringWorkspaceSourceCurrent as c, validateSnapshot as d, captureSiteProjectAssetLock as f, createFilesystemSitemapStore as g, captureHost as h, captureAuthoringWorkspace as i, canonicalizeSiteProject as j, createComponentCatalog as k, resolveAuthoringPackIdentity as l, compileSiteProject as m, hostRoute as n, identityRuntime as o, inspectSiteProjectAsset as p, renderHostDocument as r, isAuthoringWorkspaceSnapshotCurrent as s, hostDocumentTargets as t, resolveAuthoringRendererIdentity as u, createFilesystemContentStore as v, executeAuthoringOperation as w, createFilesystemWorkspaceRegistry as x, createFilesystemCompositionStore as y };
+export { createComponentCatalog as A, workspaceDomainRoots as C, ContentPersistenceError as D, validateSiteProject as E, withMutationBarrier as F, validateMappingRecord as I, ASSET_PROVIDERS as L, canonicalizeSiteProject as M, serializeSiteProject as N, isValueValidForField as O, createFilesystemAssetStore as P, createFilesystemWorkspaceRegistry as S, executeAuthoringOperation as T, createFilesystemSitemapStore as _, captureAuthoringWorkspace as a, createFilesystemCompositionStore as b, isAuthoringWorkspaceSnapshotCurrent as c, resolveAuthoringRendererIdentity as d, validateSnapshot as f, captureHost as g, compileSiteProject as h, rendererAssetPins as i, canonicalStringifyJson as j, validateContentEntryRecord as k, isAuthoringWorkspaceSourceCurrent as l, inspectSiteProjectAsset as m, hostRoute as n, compileAuthoringWorkspaceSnapshot as o, captureSiteProjectAssetLock as p, renderHostDocument as r, identityRuntime as s, hostDocumentTargets as t, resolveAuthoringPackIdentity as u, createFilesystemMappingStore as v, acquireAuthoringLease as w, planLinkedJsxModules as x, createFilesystemContentStore as y };

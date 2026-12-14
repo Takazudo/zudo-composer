@@ -220,7 +220,7 @@ export function createHostReviewService(deps: HostReviewDependencies): HostRevie
       if (!review.card.routes.some(route => route.pathname === input.pathname)) return failure("Select an affected route from this review.", "unsupported-target");
       const build = await compile(review.base, review.project), route = build.routes.find(route => route.pathname === input.pathname)!;
       const identity: HostDocumentIdentity = { workspaceId: review.base.workspaceId, revision: review.card.candidateDigest, pathname: route.pathname, packId: review.project.componentPack.packId, packVersion: review.project.componentPack.packVersion, rendererId: review.base.renderer.id, rendererVersion: review.base.renderer.version, rendererDigest: review.base.renderer.digest };
-      const preview = await renderHostDocument(deps.renderer, route, identity, review.project, { url: route.pathname, pathnames: build.routes.map(route => route.pathname) });
+      const preview = await renderHostDocument(deps.renderer, route, identity, review.project, { url: route.pathname, pathnames: build.routes.map(route => route.pathname) }, review.base.assets.lock.pins);
       previews.set(`${review.id}/${route.pathname}`, { reviewId: review.id, candidateDigest: review.card.candidateDigest, baseDigest: review.base.digest, identity, frameId: preview.frameId });
       const { html, ...publicPreview } = preview;
       return { reviewId: review.id, candidateDigest: review.card.candidateDigest, baseDigest: review.base.digest, preview: publicPreview, documentUrl: deps.documentCache.put(html, route.pathname) };

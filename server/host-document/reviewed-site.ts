@@ -1,5 +1,5 @@
 import { compileAuthoringWorkspaceSnapshot, type CompileAuthoringWorkspaceSnapshotOptions } from "../authoring-workspace/capture";
-import { hostRoute } from "./render";
+import { hostRoute, rendererAssetPins } from "./render";
 import type { HostDocumentRenderer } from "./types";
 
 /** Offline only. The caller supplies the independently retained approval and trusted renderer.
@@ -18,7 +18,7 @@ export async function renderReviewedHostSite(options: CompileAuthoringWorkspaceS
     const { route, targets } = hostRoute(source);
     const { pathname } = route;
     const html = await host.renderDocument({
-      purpose: "visitor", route, targets, project: structuredClone(compiled.project),
+      purpose: "visitor", route, targets, assetPins: rendererAssetPins(snapshot.assets.lock.pins), project: structuredClone(compiled.project),
       identity: {
         workspaceId: snapshot.workspaceId, revision: approvedDigest, pathname,
         packId: pack.manifest.packId, packVersion: pack.manifest.packVersion,
