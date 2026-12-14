@@ -3,6 +3,8 @@ import { evaluateCollectionQuery } from "../mapping/resolver/collection";
 import { compareUnicodeCodePoints } from "../site-project/model/canonical";
 import type { SiteProject } from "../site-project/model/types";
 import type { SitemapNode } from "../sitemapper/model/types";
+import { entrySegment } from "../sitemapper/routes/expand";
+import { isSitemapDisplayTitleFieldKind } from "../sitemapper/model";
 import { formatIntent } from "./route-intents";
 
 export function pageContent(project: SiteProject, page: SitemapNode, preferred?: ContentEntryRef, groups?: AttachedGroup[]) {
@@ -108,4 +110,38 @@ export function compositionPages(project: SiteProject, providerId: string, recor
     }
   }
   return rows;
+}
+
+// Project only leaf routes. The compiler remains authoritative for the actual pathname.
+export function detailPages(project: SiteProject, page: SitemapNode) {
+  const source = page.source;
+  if (source.kind !== "mapping" || source.route.kind !== "entry-field" || page.children.length) return [];
+  const route = source.route;
+  const mapping = project.providers.mappings.find(row => row.id === source.ref.providerId)
+    ?.records.find(row => row.id === source.ref.recordId)?.document;
+  if (mapping?.mode.kind !== "collection") return [];
+  const { providerId, recordId: modelId } = mapping.contentModel;
+  const provider = project.providers.content.find(row => row.id === providerId);
+  const model = provider?.models.find(row => row.id === modelId);
+  if (!provider || model?.document.kind !== "collection") return [];
+  const fields = model.document.fields;
+  if (!fields.some(field => field.id === route.fieldId && field.kind === "slug") ||
+      (route.titleFieldId && !fields.some(field => field.id === route.titleFieldId && isSitemapDisplayTitleFieldKind(field.kind)))) return [];
+  const result = evaluateCollectionQuery({ providerId, model, entries: provider.entries,
+    query: { ...mapping.mode.query, publication: "published-only" } });
+  if (result.status === "blocked") return [];
+  const seen = new Set<string>();
+  const details = [];
+  for (const entry of result.entries) {
+    const slug = entrySegment(entry.values[route.fieldId]);
+    if (!slug.ok || seen.has(slug.segment)) return [];
+    seen.add(slug.segment);
+    const title = route.titleFieldId && entry.values[route.titleFieldId];
+    const ref = { providerId, modelId, recordId: entry.id };
+    const node: SitemapNode = { ...page, title: typeof title === "string" && title.trim() ? title : page.title,
+      slug: [page.slug, slug.segment].filter(Boolean).join("/"),
+      source: { ...source, route: { kind: "selected-entry", entry: ref } } };
+    details.push({ ref, node });
+  }
+  return details;
 }
