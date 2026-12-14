@@ -13,6 +13,7 @@ import { attachedGroups, pageContent } from "./page-content";
 import { SavedHostContentPreview } from "../features/content/saved-host-preview";
 import { hostDocumentPreviewConfigured } from "../features/delivery/host-preview-policy";
 import "../features/content/styles.css";
+import { metadataDraft } from "./metadata-draft";
 import { MetadataPreview, pageMetadata, PageSections, readMetadataHead } from "./page-metadata";
 import { domainProviderConfig } from "virtual:composer-domain-providers";
 import "./source-structure.css";
@@ -77,6 +78,21 @@ interface Creation {
 }
 
 export function SourceStructure({ graph, path, target, creation }: { creation?: Creation; graph: ProductionProviderIntegration; path: Path; target: RouteIntent | null }) {
+  let dirty = false;
+  let reload = () => {};
+  let registration: ReturnType<typeof graph.sessions.register> | undefined;
+  const setDirty = (value: boolean) => {
+    dirty = value;
+    if (dirty && !registration) {
+      registration = graph.sessions.register({ feature: "Metadata", providerId: graph.contentProvider.descriptor.id }, {
+        async flush() { if (dirty) throw new Error("Save or cancel your metadata draft before leaving."); },
+      });
+      registration.changed();
+    } else if (!dirty && registration) {
+      registration.detach();
+      registration = undefined;
+    }
+  };
   const pending = signal(false);
   const warning = signal("");
   const create = async (providerId: string, modelId: string) => {
@@ -123,9 +139,10 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
         nodes.value = visible;
       } catch { if (epoch === current) nodes.value = "error"; }
     };
-    const unsubscribe = graph.subscribeChanges(() => { void refresh(); });
+    reload = () => { void refresh(); };
+    const unsubscribe = graph.subscribeChanges(channel => { if (channel !== "sessions" && !dirty) void refresh(); });
     void refresh();
-    return () => { epoch++; unsubscribe(); narrow?.removeEventListener("change", closeDrawer); };
+    return () => { epoch++; unsubscribe(); setDirty(false); narrow?.removeEventListener("change", closeDrawer); };
   });
   const group = computed(() => {
     const site = project.value;
@@ -138,8 +155,10 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
         if (!selected.value || key(key(provider.id, map.id), page.id) === selected.value) {
           const ref = { sitemapProviderId: provider.id, sitemapId: map.id, pageId: page.id };
           const content = pageContent(site, page);
+          const metadata = pageMetadata(site, ref, content.preview, domainProviderConfig?.pageMetadata);
+          const draft = metadata && content.preview ? metadataDraft(graph, content.preview.providerId, content.preview.entry, metadata, setDirty, reload) : undefined;
           return { page: ref, node: page, title: page.title, groups: attachedGroups(site, page), ...content,
-            metadata: pageMetadata(site, ref, content.preview, domainProviderConfig?.pageMetadata),
+            metadata, draft, isDraft: signal(false),
             showMetadata: signal(false), inspectPage: signal(false), head: signal<ReturnType<typeof readMetadataHead> | null>(null),
             tags: signal("Waiting for the saved host preview.") };
         }
@@ -158,7 +177,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
           if (!items.length) return target ? <p role="alert">This target is unavailable in the source view.</p> : <p>No records yet.</p>;
 
           return <OutlineTree label={titles[path]} nodes={items} selectedId={computed(() => selected.value)}
-            onSelect={id => { selected.value = id; drawer.value = false; }} expandedIds={expanded} onExpandedChange={ids => { expanded.value = ids; }}
+            onSelect={id => { if (dirty) { warning.value = "Save or cancel your metadata draft first."; drawer.value = false; return; } warning.value = ""; selected.value = id; drawer.value = false; }} expandedIds={expanded} onExpandedChange={ids => { expanded.value = ids; }}
             canInsert={() => false} canRename={() => false} showToolbar={false} />;
         }}</Rebuild>
       </PaneBody>
@@ -184,7 +203,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
       </header>
       <Pane class="cms-source-structure__content"><PaneBody padded>
         <Rebuild value={group}>{item => item ? <section aria-label="Page content">
-          <PageSections node={item.node} inputs={item.metadata} tags={item.tags} onMetadata={show => { item.showMetadata.value = show; item.inspectPage.value = false; }}>
+          <PageSections draft={item.draft} node={item.node} inputs={item.metadata} tags={item.tags} onMetadata={show => { item.showMetadata.value = show; item.inspectPage.value = false; }}>
           {"href" in item && item.href ? <a href={item.href}>{item.label}</a> : null}
           {item.groups.length && !("href" in item) ? null : <p>{item.note}</p>}
           {item.groups.map(list => {
@@ -208,10 +227,11 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
               <span class="cms-open-preview"><Button size="sm" on:click={() => { item.inspectPage.value = !item.inspectPage.value; }}>
                 {computed(() => item.inspectPage.value ? "Show metadata" : "Open preview")}
               </Button></span>
-              <div hidden={item.inspectPage}><MetadataPreview snapshot={item.head} /></div>
+              <div hidden={item.inspectPage}><MetadataPreview isDraft={item.isDraft} snapshot={item.head} /></div>
             </div>
-            <div hidden={computed(() => item.showMetadata.value && !item.inspectPage.value)}><SavedHostContentPreview page={item.page} providerId={item.preview.providerId} entry={item.preview.entry}
-            saveStatus="saved" integration={graph} onHead={(tags, head) => {
+            <div hidden={computed(() => item.showMetadata.value && !item.inspectPage.value)}><SavedHostContentPreview page={item.page} providerId={item.preview.providerId} entry={item.draft?.entry ?? item.preview.entry} comparison={item.draft?.request}
+            saveStatus="saved" integration={graph} onHead={(tags, head, draft) => {
+              item.isDraft.value = !!draft;
               item.tags.value = tags || "No rendered tags available.";
               item.head.value = head && tags ? readMetadataHead(head) : null;
             }} /></div></>

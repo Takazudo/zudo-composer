@@ -1,5 +1,6 @@
 import { computed, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
-import { PaneTabs } from "../components/ui";
+import type { MetadataDraft } from "./metadata-draft";
+import { Button, Input, Textarea, PaneTabs } from "../components/ui";
 import { Rebuild } from "../components/rebuild";
 import type { SiteProject } from "../site-project/model/types";
 import type { ContentEntryRecord } from "../content/model";
@@ -45,20 +46,23 @@ export function pageMetadata(project: SiteProject, page: Pick<MetadataBinding, "
     seen.add(fieldId);
     const value = Object.hasOwn(entry.values, fieldId) ? entry.values[fieldId] : undefined;
     const display = typeof value === "string" ? value : Array.isArray(value) ? value.join(", ") : value ? "Selected image" : "";
-    inputs.push({ label: names[input], display, suffix: input === "title" ? rule.suffix : undefined,
+    const field = model.document.fields.find(row => row.id === fieldId)!;
+    const editable = input !== "ogImage" && (field.kind === "text" || field.kind === "long-text") &&
+      (value === undefined || typeof value === "string");
+    inputs.push({ input, fieldId, editable, required: field.required, label: names[input], display, suffix: input === "title" ? rule.suffix : undefined,
       href: formatIntent({ route: "content", providerId, modelId: entry.modelId, entryId: entry.id, fieldId }) });
   }
   return inputs;
 }
 
-export function PageSections({ node, inputs, tags, children, onMetadata }: {
-  node?: SitemapNode; onMetadata?: (show: boolean) => void; inputs: ReturnType<typeof pageMetadata>; tags: ReadonlySignal<string>; children: Child;
+export function PageSections({ draft, node, inputs, tags, children, onMetadata }: {
+  draft?: MetadataDraft; node?: SitemapNode; onMetadata?: (show: boolean) => void; inputs: ReturnType<typeof pageMetadata>; tags: ReadonlySignal<string>; children: Child;
 }) {
   const active = signal<"content" | "metadata" | "structure">("content");
   if (!inputs && !node) return children;
   return <>
     <PaneTabs label="Page sections" tabs={[{ id: "content", label: "Content" }, ...(inputs ? [{ id: "metadata" as const, label: "Metadata" }] : []), ...(node ? [{ id: "structure" as const, label: "Structure" }] : [])]}
-      activeId={active} onSelect={id => { active.value = id; onMetadata?.(id === "metadata"); }} />
+      activeId={active} onSelect={id => { if (draft?.dirty.value && id !== "metadata") { draft.message.value = "Save or cancel your metadata draft first."; return; } active.value = id; onMetadata?.(id === "metadata"); }} />
     <div hidden={computed(() => active.value !== "content")}>{children}</div>
     <Rebuild value={active}>{tab => tab === "structure" && node ? <section aria-label="Page structure">
       <p class="cms-source-structure__note">Read only. Change structure in the project source.</p>
@@ -74,14 +78,30 @@ export function PageSections({ node, inputs, tags, children, onMetadata }: {
       </dl>
     </section> : tab === "metadata" && inputs ? <section aria-label="Page metadata">
       <h3>Page metadata</h3>
-      <p class="cms-source-structure__note">Select a field to edit it in Content.</p>
-      {inputs.map(input => <div class="cms-meta-field">
-        <a aria-label={input.label} href={input.href}>
-          <strong>{input.label}</strong><span>Edit</span>
-          <span>{input.display || "No override"}</span>
-        </a>
-        {input.suffix ? <small>Locked suffix <code>{input.suffix}</code></small> : null}
-      </div>)}
+      {inputs.map(input => {
+        const props = {
+          "aria-label": input.label, disabled: draft?.busy,
+          modelValue: draft?.controls.get(input.fieldId),
+          "on:input": (event: Event) => draft?.change(input, (event.currentTarget as HTMLInputElement).value),
+        };
+        return <div class="cms-meta-field">
+          <a aria-label={input.label} href={input.href}><strong>{input.label}</strong><span>Open in Content</span></a>
+          {draft && input.editable ? input.input === "description" || input.input === "ogDescription"
+            ? <Textarea {...props} rows={3} /> : <Input type="text" {...props} /> : <span>{input.display || "No override"}</span>}
+          {input.suffix ? <small>Locked suffix <code>{input.suffix}</code></small> : null}
+        </div>;
+      })}
+      {draft && <>
+        <p role="alert">{computed(() => draft.invalid.value ? "Complete required fields and leave the locked suffix out of the title." : draft.message.value)}</p>
+        <div class="cms-meta-actions">
+          <Button disabled={draft.busy} on:click={() => { draft.request.value = { draft: false }; }}>Original</Button>
+          <Button disabled={computed(() => draft.busy.value || !draft.dirty.value || draft.invalid.value)}
+            on:click={() => { draft.request.value = { draft: true }; }}>Draft</Button>
+          <Button disabled={computed(() => !draft.dirty.value || draft.busy.value)} on:click={draft.cancel}>Cancel</Button>
+          <Button disabled={computed(() => !draft.dirty.value || draft.busy.value || draft.invalid.value)}
+            on:click={() => void draft.save()}>Save draft</Button>
+        </div>
+      </>}
       <details><summary>Generated HTML</summary>
         <pre class="cms-source-structure__tags">{tags}</pre>
       </details>
@@ -97,8 +117,9 @@ export function readMetadataHead(head: HTMLHeadElement) {
     socialDescription: meta("og:description") || description, image: meta("og:image") };
 }
 
-export function MetadataPreview({ snapshot }: { snapshot: ReadonlySignal<ReturnType<typeof readMetadataHead> | null> }) {
-  return <Rebuild value={snapshot}>{data => data ? <section class="cms-meta-preview" aria-label="Saved metadata preview">
+export function MetadataPreview({ snapshot, isDraft }: { isDraft: ReadonlySignal<boolean>; snapshot: ReadonlySignal<ReturnType<typeof readMetadataHead> | null> }) {
+  return <Rebuild value={snapshot}>{data => data ? <section class="cms-meta-preview" aria-label={computed(() => isDraft.value ? "Draft metadata preview" : "Saved metadata preview")}>
+    <p role="status">{computed(() => isDraft.value ? "Unsaved draft" : "Original")}</p>
     <h3>Search result</h3>
     <article><strong>{data.title}</strong><p>{data.description}</p></article>
     <h3>Social share</h3>

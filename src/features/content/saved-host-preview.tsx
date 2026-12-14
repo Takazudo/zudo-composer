@@ -13,7 +13,8 @@ import type { JsonValue } from "@zudo-composer/component-contract";
 const recordJson = (entry: ContentEntryRecord) => canonicalStringifyJson(entry as unknown as JsonValue);
 
 export interface SavedHostContentPreviewProps {
-  onHead?: (text: string, head?: HTMLHeadElement) => void;
+  comparison?: import("@takazudo/zfb/zudo-react").ReadonlySignal<{ draft: boolean } | null> | undefined;
+  onHead?: (text: string, head?: HTMLHeadElement, draft?: boolean) => void;
   page?: { sitemapProviderId: string; sitemapId: string; pageId: string };
   providerId: string;
   entry: MaybeSignal<ContentEntryRecord>;
@@ -24,7 +25,7 @@ export interface SavedHostContentPreviewProps {
 }
 
 /** A saved route, optionally rendered with a field overlay on its captured revision. */
-export function SavedHostContentPreview({ onHead, page, providerId, entry: entryProp, saveStatus: saveStatusProp, integration, onField }: SavedHostContentPreviewProps): Child {
+export function SavedHostContentPreview({ comparison, onHead, page, providerId, entry: entryProp, saveStatus: saveStatusProp, integration, onField }: SavedHostContentPreviewProps): Child {
   const scope = getScope();
   const entry = toSignal(entryProp);
   const saveStatus = toSignal(saveStatusProp);
@@ -176,7 +177,15 @@ export function SavedHostContentPreview({ onHead, page, providerId, entry: entry
     if (!shown || !current.value || !acknowledged || acknowledged !== frame.current?.contentDocument ||
       !matchesHostDocumentFrame(frame.current, shown, window.location.origin)) { onHead(""); return; }
     const selector = 'title,meta[name="description"],meta[name="keywords"],meta[property="og:title"],meta[property="og:description"],meta[property="og:image"]';
-    onHead([...acknowledged.head.querySelectorAll(selector)].map(node => node.outerHTML).join("\n"), acknowledged.head);
+    onHead([...acknowledged.head.querySelectorAll(selector)].map(node => node.outerHTML).join("\n"), acknowledged.head, !!shown.draftRevision);
+  });
+  let lastComparison: { draft: boolean } | null = null;
+  scope.effect(() => {
+    const request = comparison?.value;
+    if (!request || lastComparison === request || !page || context.value?.uses.length !== 1 || invalid) return;
+    lastComparison = request;
+    if (!request.draft && document.value && !document.value.draftRevision) return;
+    void choose("0", request.draft);
   });
   const excluded = computed(() => {
     const captured = context.value;
