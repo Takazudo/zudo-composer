@@ -50,23 +50,46 @@ export function pageMetadata(project: SiteProject, page: Pick<MetadataBinding, "
   return inputs;
 }
 
-export function PageSections({ inputs, tags, children }: {
-  inputs: ReturnType<typeof pageMetadata>; tags: ReadonlySignal<string>; children: Child;
+export function PageSections({ inputs, tags, children, onMetadata }: {
+  onMetadata?: (show: boolean) => void; inputs: ReturnType<typeof pageMetadata>; tags: ReadonlySignal<string>; children: Child;
 }) {
   const active = signal<"content" | "metadata">("content");
   if (!inputs) return children;
   return <>
     <PaneTabs label="Page sections" tabs={[{ id: "content", label: "Content" }, { id: "metadata", label: "Metadata" }]}
-      activeId={active} onSelect={id => { active.value = id; }} />
+      activeId={active} onSelect={id => { active.value = id; onMetadata?.(id === "metadata"); }} />
     <div hidden={computed(() => active.value !== "content")}>{children}</div>
     <Rebuild value={active}>{tab => tab === "metadata" ? <section aria-label="Page metadata">
-      <p>Open a field in Content to edit its saved value.</p>
-      <dl>{inputs.map(input => <>
-        <dt><a href={input.href}>{input.label}</a></dt>
-        <dd>{input.display || "No override"}{input.suffix ? <span> · Locked suffix <code>{input.suffix}</code></span> : null}</dd>
-      </>)}</dl>
-      <h3>Rendered tags</h3>
-      <pre class="cms-source-structure__tags">{tags}</pre>
+      <h3>Page metadata</h3>
+      <p class="cms-source-structure__note">Select a field to edit it in Content.</p>
+      {inputs.map(input => <div class="cms-meta-field">
+        <a aria-label={input.label} href={input.href}>
+          <strong>{input.label}</strong><span>Edit</span>
+          <span>{input.display || "No override"}</span>
+        </a>
+        {input.suffix ? <small>Locked suffix <code>{input.suffix}</code></small> : null}
+      </div>)}
+      <details><summary>Generated HTML</summary>
+        <pre class="cms-source-structure__tags">{tags}</pre>
+      </details>
     </section> : null}</Rebuild>
   </>;
+}
+
+export function readMetadataHead(head: HTMLHeadElement) {
+  const meta = (key: string) => head.querySelector<HTMLMetaElement>(`meta[name="${key}"],meta[property="${key}"]`)?.content;
+  const title = head.querySelector("title")?.textContent || "";
+  const description = meta("description");
+  return { title, description, socialTitle: meta("og:title") || title,
+    socialDescription: meta("og:description") || description, image: meta("og:image") };
+}
+
+export function MetadataPreview({ snapshot }: { snapshot: ReadonlySignal<ReturnType<typeof readMetadataHead> | null> }) {
+  return <Rebuild value={snapshot}>{data => data ? <section class="cms-meta-preview" aria-label="Saved metadata preview">
+    <h3>Search result</h3>
+    <article><strong>{data.title}</strong><p>{data.description}</p></article>
+    <h3>Social share</h3>
+    <article>{data.image ? <code>{data.image}</code> : null}
+      <strong>{data.socialTitle}</strong><p>{data.socialDescription}</p></article>
+  </section> : <p role="status">Saved metadata preview unavailable.</p>}</Rebuild>;
 }

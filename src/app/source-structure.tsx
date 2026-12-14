@@ -13,7 +13,7 @@ import { attachedGroups, pageContent } from "./page-content";
 import { SavedHostContentPreview } from "../features/content/saved-host-preview";
 import { hostDocumentPreviewConfigured } from "../features/delivery/host-preview-policy";
 import "../features/content/styles.css";
-import { pageMetadata, PageSections } from "./page-metadata";
+import { MetadataPreview, pageMetadata, PageSections, readMetadataHead } from "./page-metadata";
 import { domainProviderConfig } from "virtual:composer-domain-providers";
 import "./source-structure.css";
 
@@ -140,6 +140,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
           const content = pageContent(site, page);
           return { page: ref, title: page.title, groups: attachedGroups(site, page), ...content,
             metadata: pageMetadata(site, ref, content.preview, domainProviderConfig?.pageMetadata),
+            showMetadata: signal(false), inspectPage: signal(false), head: signal<ReturnType<typeof readMetadataHead> | null>(null),
             tags: signal("Waiting for the saved host preview.") };
         }
         stack.unshift(...page.children);
@@ -174,7 +175,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
       </>} /><PaneBody padded>
         <Rebuild value={group}>{item => item ? <section aria-label="Page content">
           <h2>{item.title}</h2>
-          <PageSections inputs={item.metadata} tags={item.tags}>
+          <PageSections inputs={item.metadata} tags={item.tags} onMetadata={show => { item.showMetadata.value = show; item.inspectPage.value = false; }}>
           {"href" in item && item.href ? <a href={item.href}>{item.label}</a> : null}
           {item.groups.length && !("href" in item) ? null : <p>{item.note}</p>}
           {item.groups.map(list => {
@@ -195,8 +196,18 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
         <Button size="sm" on:click={() => { mobilePreview.value = false; }}>Back to content</Button>
       </span>} /><PaneBody padded>
         <Rebuild value={group}>{item => item?.preview && hostDocumentPreviewConfigured
-          ? <SavedHostContentPreview page={item.page} providerId={item.preview.providerId} entry={item.preview.entry}
-            saveStatus="saved" integration={graph} onHead={tags => { item.tags.value = tags || "No rendered tags available."; }} />
+          ? <>
+            <div hidden={computed(() => !item.showMetadata.value)}>
+              <Button size="sm" on:click={() => { item.inspectPage.value = !item.inspectPage.value; }}>
+                {computed(() => item.inspectPage.value ? "Show metadata" : "Open preview")}
+              </Button>
+              <div hidden={item.inspectPage}><MetadataPreview snapshot={item.head} /></div>
+            </div>
+            <div hidden={computed(() => item.showMetadata.value && !item.inspectPage.value)}><SavedHostContentPreview page={item.page} providerId={item.preview.providerId} entry={item.preview.entry}
+            saveStatus="saved" integration={graph} onHead={(tags, head) => {
+              item.tags.value = tags || "No rendered tags available.";
+              item.head.value = head && tags ? readMetadataHead(head) : null;
+            }} /></div></>
           : <p class="cms-source-structure__note">{item?.preview ? "This project has no saved host renderer." : "Select a page with a bound entry to preview its saved content."}</p>}
         </Rebuild>
       </PaneBody></Pane>

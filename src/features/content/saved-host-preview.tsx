@@ -13,7 +13,7 @@ import type { JsonValue } from "@zudo-composer/component-contract";
 const recordJson = (entry: ContentEntryRecord) => canonicalStringifyJson(entry as unknown as JsonValue);
 
 export interface SavedHostContentPreviewProps {
-  onHead?: (text: string) => void;
+  onHead?: (text: string, head?: HTMLHeadElement) => void;
   page?: { sitemapProviderId: string; sitemapId: string; pageId: string };
   providerId: string;
   entry: MaybeSignal<ContentEntryRecord>;
@@ -176,7 +176,7 @@ export function SavedHostContentPreview({ onHead, page, providerId, entry: entry
     if (!shown || !current.value || !acknowledged || acknowledged !== frame.current?.contentDocument ||
       !matchesHostDocumentFrame(frame.current, shown, window.location.origin)) { onHead(""); return; }
     const selector = 'title,meta[name="description"],meta[name="keywords"],meta[property="og:title"],meta[property="og:description"],meta[property="og:image"]';
-    onHead([...acknowledged.head.querySelectorAll(selector)].map(node => node.outerHTML).join("\n"));
+    onHead([...acknowledged.head.querySelectorAll(selector)].map(node => node.outerHTML).join("\n"), acknowledged.head);
   });
   const excluded = computed(() => {
     const captured = context.value;
@@ -185,17 +185,17 @@ export function SavedHostContentPreview({ onHead, page, providerId, entry: entry
   const hasError = computed(() => error.value !== null);
   const status = computed(() => (busy.value ? "Reading saved Content…" : current.value ? (document.value?.draftRevision ? "Draft rendered" : "Saved snapshot rendered") : document.value ? "Waiting for the selected document…" : "Choose a captured affected page."));
   return <section aria-label="Saved affected-page preview" class="sg-content-inspector__pad sg-content-host-preview">
-    <h3 class="sg-content-host-preview__heading">Saved page preview</h3>
+    {!page && <h3 class="sg-content-host-preview__heading">Saved page preview</h3>}
     {!page && <p class="sg-content-note">Select an affected page to compare its saved state with the current fields. This preview is not the activated release.</p>}
     <Show when={excluded}>{() => <p class="sg-content-note" role="note">{computed(() => document.value?.draftRevision ? "Showing current field edits." : "Unsaved edits are not included in the saved view.")}</p>}</Show>
     {!page && <p class="sg-content-note">Only bound pages are available. Other standalone Mapping fragments are unsupported.</p>}
-    <Button disabled={busy} on:click={() => void refresh()}>Refresh affected pages</Button>
+    <Button size="sm" disabled={busy} on:click={() => void refresh()}>{page ? "Refresh preview" : "Refresh affected pages"}</Button>
     <Show when={hasError}>{() => <p class="sg-content-note" role="alert">{computed(() => error.value ?? "")}</p>}</Show>
     <p class="sg-content-note" role="status">{status}</p>
     <Rebuild value={context}>{(captured) => captured ? <>
       {!page && <><p class="sg-content-note">{captured.entry.providerId} / {captured.entry.modelId} / {captured.entry.recordId}</p>
       <p class="sg-content-note">Compiled bound uses only. Host-only metadata dependencies are not inferred.</p></>}
-      {!captured.uses.length ? <p class="sg-content-note">No saved page has a proven compiled binding to this entry.</p> : <Field label="Saved affected page" class="sg-content-host-preview__field">{(field: FieldControl) => <Select field={field} size="sm" class="sg-content-host-preview__select" aria-label="Saved affected page" disabled={busy} modelValue={selection} on:change={(event: Event) => void choose((event.currentTarget as HTMLSelectElement).value)}>
+      {!captured.uses.length ? <p class="sg-content-note">No saved page has a proven compiled binding to this entry.</p> : page && captured.uses.length === 1 ? null : <Field label="Saved affected page" class="sg-content-host-preview__field">{(field: FieldControl) => <Select field={field} size="sm" class="sg-content-host-preview__select" aria-label="Saved affected page" disabled={busy} modelValue={selection} on:change={(event: Event) => void choose((event.currentTarget as HTMLSelectElement).value)}>
         <option value="">Choose a saved affected page</option>{captured.uses.map((use, index) => <option value={String(index)}>{`${use.title} · ${use.pathname} · ${use.sitemapProviderId}/${use.sitemapId}/${use.pageId}`}</option>)}
       </Select>}</Field>}
       {!page && <><Button disabled={computed(() => busy.value || selection.value === "")} on:click={() => void choose(selection.value)}>Show saved</Button>

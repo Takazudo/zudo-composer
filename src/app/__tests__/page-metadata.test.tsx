@@ -2,7 +2,7 @@ import { signal } from "@takazudo/zfb/zudo-react";
 import { expect, it } from "vitest";
 import { render } from "../../test/render";
 import { createEmptySiteProject } from "../empty-site-project";
-import { pageMetadata, PageSections } from "../page-metadata";
+import { pageMetadata, PageSections, readMetadataHead } from "../page-metadata";
 import { parseIntent } from "../route-intents";
 
 it("omits the Metadata tab without a declaration", () => {
@@ -31,4 +31,12 @@ it("requires the exact owner and unique declared fields", () => {
     [{ ...rule, sitemapId: "other" }], [{ ...rule, title: "missing" }]]) {
     expect(pageMetadata(project, page, preview, declarations)).toBeNull();
   }
+});
+
+it("reads saved search and social values independently without loading an image", () => {
+  const head = document.createElement("head");
+  head.innerHTML = '<title>A &amp; B</title><meta name="description" content="Copy"><meta property="og:title" content="Share"><meta property="og:image" content="/pinned.png">';
+  expect(readMetadataHead(head)).toEqual({
+    title: "A & B", description: "Copy", socialTitle: "Share", socialDescription: "Copy", image: "/pinned.png",
+  });
 });

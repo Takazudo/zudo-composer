@@ -31,6 +31,14 @@ try {
   await page.getByRole("tab", { name: "Metadata", exact: true }).click({ timeout: 5000 });
   const metadata = page.getByRole("region", { name: "Page metadata" });
   await expect(metadata).toContainText("Locked suffix");
+  const cards = page.getByRole("region", { name: "Saved metadata preview" });
+  await expect(cards.getByRole("article")).toHaveCount(2);
+  await expect(cards.getByRole("article").first()).toContainText("Edited over HTTP | Studio");
+  await page.getByRole("button", { name: "Open preview", exact: true }).click();
+  await expect(sitemapFrame.getByRole("heading")).toBeVisible();
+  await page.getByRole("button", { name: "Show metadata", exact: true }).click();
+  await expect(cards).toBeVisible();
+  await metadata.getByText("Generated HTML").click();
   await expect(metadata.locator("pre")).toContainText("<title>Edited over HTTP | Studio</title>");
   await metadata.getByRole("link", { name: "Title", exact: true }).click();
   await page.waitForURL(target => target.pathname === "/content" && target.searchParams.has("field"));
