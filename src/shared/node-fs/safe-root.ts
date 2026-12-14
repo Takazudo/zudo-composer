@@ -45,6 +45,7 @@ export interface SafeRootErrorPolicy<Operation extends string, ExtraCode extends
 
 export interface SafeRootFilesystemOptions<Operation extends string, ExtraCode extends string = never> {
   root: string;
+  existingOnly?: boolean;
   operations?: Partial<SafeRootFilesystemOperations>;
   randomToken?: () => string;
   errors: SafeRootErrorPolicy<Operation, ExtraCode>;
@@ -122,7 +123,7 @@ export class SafeRootFilesystem<Operation extends string, ExtraCode extends stri
     const rootPath = resolve(options.root);
     const operations = { ...defaultOperations, ...options.operations };
     try {
-      await operations.mkdir(rootPath, { recursive: true });
+      if (!options.existingOnly) await operations.mkdir(rootPath, { recursive: true });
       const rootStats = await operations.lstat(rootPath);
       if (rootStats.isSymbolicLink() || !rootStats.isDirectory()) {
         throw options.errors.create(

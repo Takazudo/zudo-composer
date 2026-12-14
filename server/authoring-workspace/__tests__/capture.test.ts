@@ -4,7 +4,7 @@ import { createNativeContentEditorial } from "../../../src/content/editorial/nat
 import { compareSourceStructure } from "../source-policy";
 import { createHash } from "node:crypto";
 import { canonicalStringifyJson } from "../../../src/site-project/model/canonical";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
@@ -303,6 +303,27 @@ it("distinguishes source drift and content edits without updating the captured w
   expect(compareSourceStructure({ ...input, policy: { ...policy, version: 2 } as never })).toMatchObject({ reason: "unsupported-version" });
   expect(compareSourceStructure({ ...input, snapshot: { ...snapshot, digest: "" } })).toMatchObject({ reason: "invalid-capture" });
   expect(await isAuthoringWorkspaceSnapshotCurrent(options, snapshot)).toBe(true);
+});
+
+it("leaves absent workspace domains absent on rejected edits and disposal", async () => {
+  const options = await fixture();
+  options.composerConfig.authoringAuthority = "source";
+  const snapshot = await captureAuthoringWorkspace(options);
+  const policy = { version: 1, workspaceId: "unselected", project: snapshot.project, templatePolicy: {} } as const;
+  const host = { ...options, policy, approvedFingerprint: "0".repeat(64), recovery: async () => "clear" as const,
+    authorizeTrash: async () => "complete-unused" as const };
+  const entry = { providerId: "content-filesystem", modelId: "hero", recordId: "hero-entry" };
+  const roots = workspaceDomainRoots(options.composerConfig.paths, policy.workspaceId);
+  const unchanged = async () => {
+    for (const root of Object.values(roots)) await expect(lstat(root)).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await captureAuthoringWorkspace(options)).toEqual(snapshot);
+  };
+  await expect(saveSourceContent(host, { entry, expected: String(snapshot.tokens.content), operationKey: "wrong-workspace",
+    values: {}, clear: [] })).rejects.toThrow();
+  await unchanged();
+  const asset = snapshot.assets.snapshot.records[0]!;
+  await expect(trashSourceAsset(host, asset.id, asset.revision)).rejects.toThrow();
+  await unchanged();
 });
 
 it("fences recovery and drift, then saves an independent field through the native receipt owner", async () => {

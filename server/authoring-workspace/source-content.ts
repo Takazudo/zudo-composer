@@ -126,7 +126,7 @@ async function guardedEdit<T>(host: SourceContentHost,
       return apply(editor, snapshot, store);
     };
     const lock = (index: number): ReturnType<typeof save> => index === barriers.length
-      ? save() : withMutationBarrier(barriers[index]!, () => lock(index + 1));
+      ? save() : withMutationBarrier(barriers[index]!, () => lock(index + 1), { existingOnly: true });
     return lock(0);
   });
 }

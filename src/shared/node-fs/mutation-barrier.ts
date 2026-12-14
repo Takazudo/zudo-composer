@@ -12,9 +12,9 @@ export class MutationBarrierError extends Error {
  * Nest roots in a single deterministic order. Never wrap Composer, whose reads
  * also acquire its writer lock for journal recovery.
  */
-export async function withMutationBarrier<T>(root: string, task: () => Promise<T>): Promise<T> {
+export async function withMutationBarrier<T>(root: string, task: () => Promise<T>, options: { existingOnly?: boolean } = {}): Promise<T> {
   const filesystem = await SafeRootFilesystem.create<"barrier", DurableExtraErrorCode>({
-    root, initializeOperation: "barrier", rootLabel: "Mutation barrier root", ownerLabel: "Mutation barrier", recordLabel: "record",
+    root, existingOnly: options.existingOnly === true, initializeOperation: "barrier", rootLabel: "Mutation barrier root", ownerLabel: "Mutation barrier", recordLabel: "record",
     errors: {
       isError: value => value instanceof MutationBarrierError,
       create: (_operation, code, message, cause) => new MutationBarrierError(code, message, cause),

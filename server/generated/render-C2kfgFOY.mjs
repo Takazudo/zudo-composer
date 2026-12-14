@@ -423,7 +423,7 @@ var SafeRootFilesystem = class SafeRootFilesystem {
 			...options.operations
 		};
 		try {
-			await operations.mkdir(rootPath, { recursive: true });
+			if (!options.existingOnly) await operations.mkdir(rootPath, { recursive: true });
 			const rootStats = await operations.lstat(rootPath);
 			if (rootStats.isSymbolicLink() || !rootStats.isDirectory()) throw options.errors.create(options.initializeOperation, "blocked", `${options.rootLabel} is not a real directory: ${rootPath}`);
 			const realRoot = await operations.realpath(rootPath);
@@ -1112,9 +1112,10 @@ var MutationBarrierError = class extends Error {
 * Nest roots in a single deterministic order. Never wrap Composer, whose reads
 * also acquire its writer lock for journal recovery.
 */
-async function withMutationBarrier(root, task) {
+async function withMutationBarrier(root, task, options = {}) {
 	const filesystem = await SafeRootFilesystem.create({
 		root,
+		existingOnly: options.existingOnly === true,
 		initializeOperation: "barrier",
 		rootLabel: "Mutation barrier root",
 		ownerLabel: "Mutation barrier",
