@@ -228,6 +228,25 @@ describe("Asset picker dialog", () => {
     expect(screen.getByRole("button", { name: "Use this asset" })).toBeDisabled();
   });
 
+  it("refuses a different asset with identical bytes returned for the selected ID", async () => {
+    const { provider, filesystem, hero } = await libraryFixture();
+    const other = await filesystem.upload({ fileName: "other.png", declaredMimeType: "image/png", bytes: PNG });
+    expect(other.document.currentVersionId).toBe(hero.document.currentVersionId);
+    const choose = vi.fn(); const close = vi.fn();
+    render(<AssetPickerDialog provider={provider} kind="image" onSelect={choose} onClose={close} />);
+    await settle();
+    await fire.click(await screen.findByRole("button", { name: "hero.png" }));
+    vi.spyOn(filesystem, "get").mockResolvedValueOnce({ status: "loaded", record: other });
+    await fire.click(screen.getByRole("button", { name: "Use this image" }));
+    await screen.findByText("This asset is no longer available. Choose another asset.");
+    expect(choose).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+    await fire.click(screen.getByRole("button", { name: "Use this image" }));
+    await waitFor(() => expect(choose).toHaveBeenCalledWith(expect.objectContaining({
+      asset: { providerId: provider.descriptor.id, assetId: hero.id, versionId: hero.document.currentVersionId },
+    })));
+  });
+
   it("requires another confirmation when the selected image bytes change", async () => {
     const { provider, filesystem, hero } = await libraryFixture();
     const choose = vi.fn(); const close = vi.fn();
