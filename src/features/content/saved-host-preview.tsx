@@ -13,6 +13,7 @@ import type { JsonValue } from "@zudo-composer/component-contract";
 const recordJson = (entry: ContentEntryRecord) => canonicalStringifyJson(entry as unknown as JsonValue);
 
 export interface SavedHostContentPreviewProps {
+  onHead?: (text: string) => void;
   page?: { sitemapProviderId: string; sitemapId: string; pageId: string };
   providerId: string;
   entry: MaybeSignal<ContentEntryRecord>;
@@ -23,7 +24,7 @@ export interface SavedHostContentPreviewProps {
 }
 
 /** A saved route, optionally rendered with a field overlay on its captured revision. */
-export function SavedHostContentPreview({ page, providerId, entry: entryProp, saveStatus: saveStatusProp, integration, onField }: SavedHostContentPreviewProps): Child {
+export function SavedHostContentPreview({ onHead, page, providerId, entry: entryProp, saveStatus: saveStatusProp, integration, onField }: SavedHostContentPreviewProps): Child {
   const scope = getScope();
   const entry = toSignal(entryProp);
   const saveStatus = toSignal(saveStatusProp);
@@ -168,6 +169,14 @@ export function SavedHostContentPreview({ page, providerId, entry: entryProp, sa
   scope.effect(() => {
     const captured = context.value, shown = document.value;
     selection.value = captured && shown ? String(captured.uses.findIndex((use) => use.pathname === shown.identity.pathname)) : "";
+  });
+  scope.effect(() => {
+    if (!onHead) return;
+    const shown = document.value;
+    if (!shown || !current.value || !acknowledged || acknowledged !== frame.current?.contentDocument ||
+      !matchesHostDocumentFrame(frame.current, shown, window.location.origin)) { onHead(""); return; }
+    const selector = 'title,meta[name="description"],meta[name="keywords"],meta[property="og:title"],meta[property="og:description"],meta[property="og:image"]';
+    onHead([...acknowledged.head.querySelectorAll(selector)].map(node => node.outerHTML).join("\n"));
   });
   const excluded = computed(() => {
     const captured = context.value;

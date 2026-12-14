@@ -11,7 +11,12 @@ try {
   await page.goto(url.origin + "/sitemapper");
   const sitemapFrame = page.frameLocator('iframe[title="Saved Content affected page"]');
   await expect(sitemapFrame.getByRole("heading")).toHaveText("Edited over HTTP", { timeout: 20000 });
-  await page.getByRole("region", { name: "Page content" }).getByRole("link", { name: "Copy", exact: true }).click();
+  await page.getByRole("tab", { name: "Metadata", exact: true }).click({ timeout: 5000 });
+  const metadata = page.getByRole("region", { name: "Page metadata" });
+  await expect(metadata).toContainText("Locked suffix");
+  await expect(metadata.locator("pre")).toContainText("<title>Edited over HTTP | Studio</title>");
+  await metadata.getByRole("link", { name: "Title", exact: true }).click();
+  await page.waitForURL(target => target.pathname === "/content" && target.searchParams.has("field"));
   const title = page.getByRole("textbox", { name: "Entry title", exact: true });
   await expect(title).toHaveValue("Edited over HTTP", { timeout: 20000 });
   const affected = page.getByRole("combobox", { name: "Saved affected page" });

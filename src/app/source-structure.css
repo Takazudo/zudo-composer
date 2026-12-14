@@ -63,3 +63,8 @@
   .cms-source-structure__content,
   .cms-source-structure__preview { border-inline-start: 0; }
 }
+.cms-source-structure__tags {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--text-xs);
+}

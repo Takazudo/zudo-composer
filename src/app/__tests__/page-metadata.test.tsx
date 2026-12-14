@@ -1,0 +1,34 @@
+import { signal } from "@takazudo/zfb/zudo-react";
+import { expect, it } from "vitest";
+import { render } from "../../test/render";
+import { createEmptySiteProject } from "../empty-site-project";
+import { pageMetadata, PageSections } from "../page-metadata";
+import { parseIntent } from "../route-intents";
+
+it("omits the Metadata tab without a declaration", () => {
+  const view = render(<PageSections tags={signal("")} inputs={null}><p>Page fields</p></PageSections>);
+  expect(view.queryByRole("tab", { name: "Metadata" })).toBeNull();
+  expect(view.getByText("Page fields")).toBeVisible();
+});
+
+it("requires the exact owner and unique declared fields", () => {
+  const project = createEmptySiteProject("Studio");
+  const content = project.providers.content[0]!;
+  const stamp = { createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" };
+  const modelId = "copy";
+  const page = { sitemapProviderId: "sitemap-filesystem", sitemapId: "main", pageId: "welcome" };
+  const rule = { ...page, providerId: content.id, modelId, recordId: "intro", templateId: "standard", title: "heading", suffix: " | Studio" };
+  content.models.push({ ...stamp, id: modelId, document: {
+    schemaVersion: 1, id: modelId, name: "Copy", description: "", kind: "single",
+    fields: [{ id: "heading", key: "heading", label: "Heading", kind: "text", required: true }],
+  } });
+  const preview = { providerId: content.id, entry: { ...stamp, id: "intro", modelId, generation: 1, schemaVersion: 1 as const,
+    lifecycle: "draft" as const, values: { heading: "Welcome" } } };
+  const fields = pageMetadata(project, page, preview, [rule]);
+  expect(fields).toMatchObject([{ display: "Welcome", suffix: " | Studio" }]);
+  expect(parseIntent(fields![0]!.href)).toMatchObject({ intent: { providerId: content.id, modelId, entryId: "intro", fieldId: "heading" } });
+  for (const declarations of [[], [rule, rule], [{ ...rule, description: "heading" }], [{ ...rule, recordId: "other" }],
+    [{ ...rule, sitemapId: "other" }], [{ ...rule, title: "missing" }]]) {
+    expect(pageMetadata(project, page, preview, declarations)).toBeNull();
+  }
+});

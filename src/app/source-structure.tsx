@@ -12,6 +12,8 @@ import { attachedGroups, pageContent } from "./page-content";
 import { SavedHostContentPreview } from "../features/content/saved-host-preview";
 import { hostDocumentPreviewConfigured } from "../features/delivery/host-preview-policy";
 import "../features/content/styles.css";
+import { pageMetadata, PageSections } from "./page-metadata";
+import { domainProviderConfig } from "virtual:composer-domain-providers";
 import "./source-structure.css";
 
 type Path = "/composer" | "/sitemapper" | "/mapping";
@@ -119,7 +121,11 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
       while (stack.length) {
         const page = stack.shift()!;
         if (!selected.value || key(key(provider.id, map.id), page.id) === selected.value) {
-          return { page: { sitemapProviderId: provider.id, sitemapId: map.id, pageId: page.id }, title: page.title, groups: attachedGroups(site, page), ...pageContent(site, page) };
+          const ref = { sitemapProviderId: provider.id, sitemapId: map.id, pageId: page.id };
+          const content = pageContent(site, page);
+          return { page: ref, title: page.title, groups: attachedGroups(site, page), ...content,
+            metadata: pageMetadata(site, ref, content.preview, domainProviderConfig?.pageMetadata),
+            tags: signal("Waiting for the saved host preview.") };
         }
         stack.unshift(...page.children);
       }
@@ -146,6 +152,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
       <Pane class="cms-source-structure__content"><PaneHeader title="Content" /><PaneBody padded>
         <Rebuild value={group}>{item => item ? <section aria-label="Page content">
           <h2>{item.title}</h2>
+          <PageSections inputs={item.metadata} tags={item.tags}>
           {"href" in item && item.href ? <a href={item.href}>{item.label}</a> : null}
           {item.groups.length && !("href" in item) ? null : <p>{item.note}</p>}
           {item.groups.map(list => {
@@ -157,13 +164,14 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
             return <AttachedList list={list} action={allowed ? <Button disabled={pending}
               on:click={() => { void create(model.providerId, model.modelId); }}>Add entry</Button> : null} />;
           })}
+          </PageSections>
         </section> : null}</Rebuild>
         <Rebuild value={warning}>{message => message ? <p role="alert">{message}</p> : null}</Rebuild>
       </PaneBody></Pane>
       <Pane class="cms-source-structure__preview"><PaneHeader title="Preview" /><PaneBody padded>
         <Rebuild value={group}>{item => item?.preview && hostDocumentPreviewConfigured
           ? <SavedHostContentPreview page={item.page} providerId={item.preview.providerId} entry={item.preview.entry}
-            saveStatus="saved" integration={graph} />
+            saveStatus="saved" integration={graph} onHead={tags => { item.tags.value = tags || "No rendered tags available."; }} />
           : <p class="cms-source-structure__note">{item?.preview ? "This project has no saved host renderer." : "Select a page with a bound entry to preview its saved content."}</p>}
         </Rebuild>
       </PaneBody></Pane>

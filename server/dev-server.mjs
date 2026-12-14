@@ -140,6 +140,7 @@ export async function resolveComposerDevConfig(options = {}) {
           sourceOwned: composerConfig.authoringAuthority === "source",
           workspaceRoot,
           restoreSourceRevision: binding ? (workspaceId, request) => saveSourceFields(workspaceId, request, true) : undefined,
+          templatePolicy: binding?.policy.templatePolicy,
           createLimits: binding?.createLimits,
           createSourceEntry: binding?.createLimits ? (workspaceId, request) => saveSourceFields(workspaceId, request, false, true) : undefined,
           saveSourceFields: binding ? saveSourceFields : undefined,

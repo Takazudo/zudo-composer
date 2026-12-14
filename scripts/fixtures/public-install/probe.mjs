@@ -117,7 +117,9 @@ assert.deepEqual(preview.targets, authoring.hostDocumentTargets(route));
 const tampered = globalThis.structuredClone(nativeSnapshot); tampered.project.name = "Not reviewed";
 await assert.rejects(siteBuild.compileAuthoringWorkspaceSnapshot({ ...captureOptions, snapshot: tampered }), /digest mismatch/);
 
-const policy = { version: 1, workspaceId: nativeSnapshot.workspaceId, project, templatePolicy: {} };
+const policy = { version: 1, workspaceId: nativeSnapshot.workspaceId, project, templatePolicy: { privateSetting: "never-forward",
+  pageMetadata: [{ sitemapProviderId: project.providers.sitemaps[0].id, sitemapId: "main", pageId: "home", templateId: "standard",
+    providerId: project.providers.content[0].id, modelId: "copy", recordId: "welcome", title: copyModel.fieldId("label"), suffix: " | Studio" }] } };
 const comparison = authoring.compareSourceStructure({ ...captureOptions, policy, snapshot: nativeSnapshot, recovery: "clear" });
 assert.equal(comparison.status, "equivalent");
 // The installed host stays stopped. Exercise conversion only on a detached stage.
@@ -181,6 +183,7 @@ try {
   try {
     const origin = "http://127.0.0.1:" + server.httpServer.address().port;
     const { domainProviderConfig } = await server.ssrLoadModule("virtual:composer-domain-providers");
+    assert.equal(JSON.stringify(domainProviderConfig).includes("never-forward"), false);
     const domain = domainProviderConfig.domains.content;
     const change = { ...edit, expected: String(current.tokens.content), operationKey: "installed-http-save", values: { [field]: "Edited over HTTP" } };
     const send = (operation, workspace = policy.workspaceId, payload = change) => fetch(origin + domain.endpoint, {
