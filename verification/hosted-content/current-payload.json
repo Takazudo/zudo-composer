@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "47cb79cc237cbf939d52d571a47eb00e8c669d7d",
-  "payloadSha256": "a767144d4fcea6df780a419ac4051f22c3c76a3d0120a7ea5bb78f6ff54d9223",
+  "packageOutputSha": "56940a717bb43735b9948c0bddbdfcd475b1ba3f",
+  "payloadSha256": "f768a1f3a8309edabc810524cc50297db014aa15247ab2d9a9e58fea150ef3b4",
   "rawPackageJsonSha256": "6f67c46a220b859bc5b1badd1c9f256af018f907becfa56e0ede6d86dbbc2bd5",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -3378,9 +3378,9 @@
     },
     {
       "path": "src/features/content/content-app.tsx",
-      "bytes": 31863,
+      "bytes": 32770,
       "mode": 420,
-      "sha256": "92d3bde5a00e113e59f95286576d89fb6f629da83b083bceb4c86d728b6a82a8"
+      "sha256": "7808ca97abf5126c631181ef04b8fc71d3445c4eb4213e56390024acc278bc08"
     },
     {
       "path": "src/features/content/content-author.tsx",
@@ -3437,6 +3437,12 @@
       "sha256": "6e76fea93f8141c9ef3ab7f4b2e16db0c3180f71a95d69e19a7e284a7ada80da"
     },
     {
+      "path": "src/features/content/fixed-entry.ts",
+      "bytes": 1533,
+      "mode": 420,
+      "sha256": "a7de25d642e2c3808a4e56f23293b76a2e44b9050e99f8fb3cae13198ca7c6ff"
+    },
+    {
       "path": "src/features/content/fixtures.ts",
       "bytes": 8133,
       "mode": 420,
@@ -3486,9 +3492,9 @@
     },
     {
       "path": "src/features/content/personal-model-list.tsx",
-      "bytes": 4472,
+      "bytes": 4741,
       "mode": 420,
-      "sha256": "979b185a721b88e02ffd67ca1ff7c01f888d92134bf1c458e45661f6e770f6ef"
+      "sha256": "57af96906397e37b8b9bec27094ce5a7799a455960a425311f0d968c80d6f6cc"
     },
     {
       "path": "src/features/content/presentation.ts",
