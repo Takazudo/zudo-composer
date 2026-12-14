@@ -1640,6 +1640,8 @@ interface HostDocumentTarget {
     }[];
 }
 interface HostDocumentRenderInput {
+    /** Exact referenced versions from the same capture. Never resolve a live head. */
+    assetPins?: readonly AssetVersionPin[];
     purpose?: "preview" | "visitor";
     route: SiteCompiledRoute;
     project?: SiteProject;
@@ -1662,11 +1664,10 @@ interface HostDocumentPreview {
 }
 
 declare function hostDocumentTargets(route: SiteCompiledRoute): HostDocumentTarget[];
-/** Only this tool-owned bridge enters authoring output; static builds call the host renderer directly. */
 declare function renderHostDocument(renderer: HostDocumentRenderer, route: SiteCompiledRoute, identity: HostDocumentIdentity, project?: SiteProject, navigation?: {
     url: string;
     pathnames: readonly string[];
-}): Promise<HostDocumentPreview>;
+}, assetPins?: readonly AssetVersionPin[]): Promise<HostDocumentPreview>;
 
 interface SourceStructurePolicy {
     version: 1;

@@ -58,7 +58,10 @@ try {
   await writeFile(join(host, "pnpm-workspace.yaml"), `packages: []\nstrictPeerDependencies: true\noverrides:\n  zudo-composer: '${tarballs["zudo-composer"]}'\n  '@zudo-composer/component-contract': '${tarballs["@zudo-composer/component-contract"]}'\n  tailwindcss: '${tailwindVersion}'\n`);
   await writeFile(join(host, "zudo-composer.config.ts"), 'import { defineComposerConfig } from "zudo-composer/config";\nexport default defineComposerConfig({ pack: "public-entry-host/components", authoringAuthority: "workspace", hostDocument: { module: "public-entry-host/renderer", rendererId: "public-proof", rendererVersion: "1" } });\n');
   await writeFile(join(host, "renderer.mjs"), `import { resolvePageMetadata } from "zudo-composer/metadata";
-export async function renderDocument({ project, targets, purpose }) {
+export async function renderDocument({ project, targets, purpose, assetPins }) {
+  if (assetPins.length !== 1 || assetPins[0].url !== targets[0].props.src ||
+      Object.keys(assetPins[0]).sort().join(",") !== "assetId,byteLength,checksum,mimeType,providerId,url,versionId")
+    throw new Error("Expected only the referenced capture pin matching the rendered download.");
   const copy = project.providers.content[0];
   const fieldId = copy.models[0].document.fields.find(field => field.key === "label").id;
   const metadata = resolvePageMetadata({ title: { fieldId, suffix: " | Studio" }, social: {} },

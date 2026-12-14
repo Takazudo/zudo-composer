@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { lstat, readFile, readdir } from "node:fs/promises";
 import { basename, join, normalize, resolve, sep } from "node:path";
-import { M as serializeSiteProject, N as createFilesystemAssetStore, T as validateSiteProject, a as compileAuthoringWorkspaceSnapshot, f as captureSiteProjectAssetLock, k as createComponentCatalog, m as compileSiteProject, n as hostRoute } from "./generated/render-DlfhFrP9.mjs";
+import { A as createComponentCatalog, E as validateSiteProject, N as serializeSiteProject, P as createFilesystemAssetStore, h as compileSiteProject, i as rendererAssetPins, n as hostRoute, o as compileAuthoringWorkspaceSnapshot, p as captureSiteProjectAssetLock } from "./generated/render-CO9418c4.mjs";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { C as ASSET_IMMUTABLE_CACHE_CONTROL, D as hostedAssetHeaders, S as ASSET_CHECKSUM_URL_PATTERN } from "./generated/model-DEzl0ss_.mjs";
@@ -253,6 +253,7 @@ async function renderReviewedHostSite(options) {
 			purpose: "visitor",
 			route,
 			targets,
+			assetPins: rendererAssetPins(snapshot.assets.lock.pins),
 			project: structuredClone(compiled.project),
 			identity: {
 				workspaceId: snapshot.workspaceId,

@@ -881,6 +881,8 @@ interface HostDocumentTarget {
     }[];
 }
 interface HostDocumentRenderInput {
+    /** Exact referenced versions from the same capture. Never resolve a live head. */
+    assetPins?: readonly AssetVersionPin[];
     purpose?: "preview" | "visitor";
     route: SiteCompiledRoute;
     project?: SiteProject;

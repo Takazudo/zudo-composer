@@ -111,7 +111,7 @@ const preview = await authoring.renderHostDocument(hostRenderer, route, {
   workspaceId: nativeSnapshot.workspaceId, revision: nativeSnapshot.digest, pathname: route.pathname,
   packId: pack.manifest.packId, packVersion: pack.manifest.packVersion,
   rendererId: captureOptions.renderer.id, rendererVersion: captureOptions.renderer.version, rendererDigest: captureOptions.renderer.digest,
-}, exact.project);
+}, exact.project, undefined, nativeSnapshot.assets.lock.pins);
 assert.equal(preview.identity.revision, nativeSnapshot.digest);
 assert.ok(preview.html.includes("zudo-host-document-v1"));
 assert.ok(preview.html.includes("<title>Original | Studio</title>"));

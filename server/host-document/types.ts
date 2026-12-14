@@ -48,6 +48,8 @@ export interface HostDocumentTarget {
   entries: readonly { providerId: string; modelId: string; recordId: string }[];
 }
 export interface HostDocumentRenderInput {
+  /** Exact referenced versions from the same capture. Never resolve a live head. */
+  assetPins?: readonly import("../../src/assets/model").AssetVersionPin[];
   purpose?: "preview" | "visitor";
   route: SiteCompiledRoute;
   project?: import("../../src/site-project/model/types").SiteProject;
