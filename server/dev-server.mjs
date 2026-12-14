@@ -68,15 +68,15 @@ export async function resolveComposerDevConfig(options = {}) {
   }
   /** @type {Awaited<ReturnType<typeof import("./edit/authoring-lease.mjs").acquireAuthoringLease>> | undefined} */
   let activeLease;
-  /** @param {string} workspaceId @param {any} request @param {boolean} [restore] */
-  async function saveSourceFields(workspaceId, request, restore = false) {
+  /** @param {string} workspaceId @param {any} request @param {boolean} [restore] @param {boolean} [create] */
+  async function saveSourceFields(workspaceId, request, restore = false, create = false) {
     if (!binding || !activeLease || workspaceId !== binding.policy.workspaceId) throw new Error("Source workspace unavailable.");
     return activeLease.execute(async () => {
       const { pack, packIdentity } = await loadHostContext({ workspaceRoot, env: options.env });
       const authoring = await import("./authoring.mjs");
-      const apply = restore ? authoring.restoreSourceRevision : authoring.saveSourceContent;
+      const apply = create ? authoring.createSourceEntry : restore ? authoring.restoreSourceRevision : authoring.saveSourceContent;
       return apply({
-        composerConfig, pack, policy: binding.policy, approvedFingerprint: binding.approvedFingerprint,
+        composerConfig, pack, createLimits: binding.createLimits, policy: binding.policy, approvedFingerprint: binding.approvedFingerprint,
         recovery: () => binding.recovery(),
         renderer: await authoring.resolveAuthoringRendererIdentity({ composerConfig }),
         packIdentity: await authoring.resolveAuthoringPackIdentity({ composerConfig, pack, packIdentity }),
@@ -140,6 +140,8 @@ export async function resolveComposerDevConfig(options = {}) {
           sourceOwned: composerConfig.authoringAuthority === "source",
           workspaceRoot,
           restoreSourceRevision: binding ? (workspaceId, request) => saveSourceFields(workspaceId, request, true) : undefined,
+          createLimits: binding?.createLimits,
+          createSourceEntry: binding?.createLimits ? (workspaceId, request) => saveSourceFields(workspaceId, request, false, true) : undefined,
           saveSourceFields: binding ? saveSourceFields : undefined,
           descriptors: [
             workspaceDomainProvider({

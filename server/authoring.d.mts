@@ -1706,6 +1706,7 @@ interface EditorialReceipt {
 
 /** Trusted local host context. Only the field request may originate from the client. */
 interface SourceContentHost extends CaptureAuthoringWorkspaceOptions {
+    createLimits?: Readonly<Record<string, number>>;
     policy: SourceStructurePolicy;
     approvedFingerprint: string;
     recovery(): Promise<"clear" | "pending" | "unknown">;
@@ -1731,6 +1732,12 @@ declare function reviewSourceFields(host: ReviewedSourceHost, input: Omit<Editor
 declare function readSourceReceipt(host: ReviewedSourceHost, input: Pick<EditorialFieldsRequest, "entry"> & {
     operationKey: string;
 }): Promise<EditorialReceipt | null>;
+/** Opt-in blank drafts only. The server owns the current token, limits and identity check. */
+declare function createSourceEntry(host: SourceContentHost, input: {
+    record: ContentEntryRecord;
+}): Promise<{
+    id: string;
+}>;
 
 interface ModelScope {
     providerId: string;
@@ -1891,5 +1898,5 @@ declare function projectSavedRead(options: CompileAuthoringWorkspaceSnapshotOpti
     }[];
 }>;
 
-export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, node, projectSavedRead, readSourceReceipt, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, restoreSourceRevision, reviewSourceFields, saveSourceContent, slugify, validateSiteProject };
+export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, createSourceEntry, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, node, projectSavedRead, readSourceReceipt, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, restoreSourceRevision, reviewSourceFields, saveSourceContent, slugify, validateSiteProject };
 export type { AuthoringPackIdentity, AuthoringPublicFile, AuthoringRendererIdentity, AuthoringWorkspaceSnapshot, CaptureAuthoringWorkspaceOptions, CapturedPublicFile, ContentFieldValidationInput, ContentPolicyIssue, ContentValidationModule, HostDocumentIdentity, HostDocumentPreview, HostDocumentRenderInput, HostDocumentRenderer, HostDocumentTarget, ReviewedSourceHost, SavedReadPolicy, SourceComparison, SourceContentHost, SourceStructurePolicy };

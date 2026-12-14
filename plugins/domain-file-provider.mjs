@@ -96,6 +96,7 @@ export function serializeDomainError(domain, cause, fallbackOperation, isDomainE
  *   domain: string,
  *   capability: string,
  *   sourceOwned?: boolean,
+ *   createSourceEntry?: (workspaceId: string, input: any) => Promise<unknown>,
  *   restoreSourceRevision?: (workspaceId: string, input: any) => Promise<unknown>, saveSourceFields?: (workspaceId: string, input: any) => Promise<unknown>,
  *   endpoint?: string,
  *   maxBodyBytes?: number,
@@ -132,7 +133,7 @@ export function createDomainFileProviderMiddleware(options) {
     }
 
     const saveFields = options.sourceOwned && options.domain === "content"
-      ? operation === "editorial-save" ? options.saveSourceFields : operation === "editorial-restore" ? options.restoreSourceRevision : undefined
+      ? operation === "put-entry" ? options.createSourceEntry : operation === "editorial-save" ? options.saveSourceFields : operation === "editorial-restore" ? options.restoreSourceRevision : undefined
       : undefined;
     if (options.sourceOwned && !saveFields && !sourceReads.get(options.domain)?.includes(operation)) {
       return json(403, { ok: false, error: { domain: options.domain, operation, code: "blocked", message: "This provider is owned by the host source." } });

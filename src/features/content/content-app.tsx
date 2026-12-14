@@ -474,7 +474,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
                       />
                     );
                     case "relationships": return <ContentRelationshipsView state={state} />;
-                    case "entries": return <ContentEntriesWorkspace state={state} controller={controller} run={run} />;
+                    case "entries": return <ContentEntriesWorkspace sourceLimits={sourceOwned ? domainProviderConfig?.createLimits ?? {} : undefined} state={state} controller={controller} run={run} />;
                     case "entry": return <EntryWorkspace />;
                   }
                 }}</Keyed>

@@ -1,8 +1,9 @@
+import { validateContentEntryRecord, type ContentEntryRecord } from "../../src/content/model";
 import { join } from "node:path";
 import { withMutationBarrier } from "../../src/shared/node-fs";
 import { workspaceDomainRoots } from "../../src/shared/workspace-scope";
 import { createNativeContentEditorial } from "../../src/content/editorial/native";
-import type { ContentEditorialBoundary, EditorialFieldsRequest, EditorialReceipt } from "../../src/content/editorial/types";
+import type { ContentEditorialBoundary, EditorialFieldsRequest } from "../../src/content/editorial/types";
 import { createFilesystemContentStore } from "../../src/content/storage/filesystem/store";
 import { executeAuthoringOperation } from "../edit/authoring-lease.mjs";
 import { captureAuthoringWorkspace, identityRuntime, type AuthoringWorkspaceSnapshot, type CaptureAuthoringWorkspaceOptions } from "./capture";
@@ -10,6 +11,7 @@ import { compareSourceStructure, type SourceStructurePolicy } from "./source-pol
 
 /** Trusted local host context. Only the field request may originate from the client. */
 export interface SourceContentHost extends CaptureAuthoringWorkspaceOptions {
+  createLimits?: Readonly<Record<string, number>>;
   policy: SourceStructurePolicy;
   approvedFingerprint: string;
   recovery(): Promise<"clear" | "pending" | "unknown">;
@@ -57,8 +59,30 @@ export async function readSourceReceipt(host: ReviewedSourceHost, input: Pick<Ed
   }, actor);
 }
 
-async function guardedEdit<T extends EditorialReceipt | null>(host: SourceContentHost,
-  apply: (editor: ContentEditorialBoundary, snapshot: AuthoringWorkspaceSnapshot) => Promise<T>, actor = "local-owner") {
+/** Opt-in blank drafts only. The server owns the current token, limits and identity check. */
+export async function createSourceEntry(host: SourceContentHost, input: { record: ContentEntryRecord }) {
+  const validated = validateContentEntryRecord(input?.record);
+  if (!validated.ok) throw new Error("Invalid entry.");
+  const record = structuredClone(validated.value);
+  if (record.lifecycle !== "draft" || record.generation !== 0 || Object.keys(record.values).length ||
+      record.createdAt !== record.updatedAt) throw new Error("Expected a blank draft.");
+  return guardedEdit(host, async (_editor, snapshot, store) => {
+    const provider = snapshot.project.providers.content.find(row => row.id === "content-filesystem");
+    const model = provider?.models.find(row => row.id === record.modelId);
+    const limits = host.createLimits;
+    const limit = limits && Object.hasOwn(limits, record.modelId) ? limits[record.modelId] : undefined;
+    if (!provider || model?.document.kind !== "collection" || !limit || !Number.isSafeInteger(limit) ||
+        provider.entries.filter(row => row.modelId === record.modelId).length >= limit ||
+        provider.entries.some(row => row.id === record.id)) throw new Error("Entry creation unavailable.");
+    const expectedMutationToken = snapshot.tokens.content;
+    if (typeof expectedMutationToken !== "number") throw new Error("Missing content token.");
+    await store.transact({ expectedMutationToken, operations: [{ kind: "put-entry", record }] });
+    return { id: record.id };
+  });
+}
+
+async function guardedEdit<T>(host: SourceContentHost,
+  apply: (editor: ContentEditorialBoundary, snapshot: AuthoringWorkspaceSnapshot, store: Awaited<ReturnType<typeof createFilesystemContentStore>>) => Promise<T>, actor = "local-owner") {
   const { composerConfig: config, policy, approvedFingerprint } = host;
   if (config.authoringAuthority !== "source" || policy.version !== 1 || !/^[a-f0-9]{64}$/.test(approvedFingerprint)) {
     throw new Error("A reviewed source policy is required.");
@@ -80,7 +104,7 @@ async function guardedEdit<T extends EditorialReceipt | null>(host: SourceConten
         store, provenance: { actor: { id: actor }, source: "content-editor" },
         readPublished: async () => null,
       });
-      return apply(editor, snapshot);
+      return apply(editor, snapshot, store);
     };
     const lock = (index: number): ReturnType<typeof save> => index === barriers.length
       ? save() : withMutationBarrier(barriers[index]!, () => lock(index + 1));

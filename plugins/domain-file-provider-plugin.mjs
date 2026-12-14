@@ -46,7 +46,7 @@ const RESOLVED_DOMAIN_PROVIDERS_MODULE_ID = `\0${DOMAIN_PROVIDERS_MODULE_ID}`;
  */
 
 /**
- * @param {{sourceOwned?: boolean, restoreSourceRevision?: (workspaceId: string, input: any) => Promise<unknown>, saveSourceFields?: (workspaceId: string, input: any) => Promise<unknown>, descriptors: readonly DomainProviderDescriptor[], workspaceRoot?: string, maxBodyBytes?: number}} options
+ * @param {{sourceOwned?: boolean, createLimits?: Readonly<Record<string, number>>, createSourceEntry?: (workspaceId: string, input: any) => Promise<unknown>, restoreSourceRevision?: (workspaceId: string, input: any) => Promise<unknown>, saveSourceFields?: (workspaceId: string, input: any) => Promise<unknown>, descriptors: readonly DomainProviderDescriptor[], workspaceRoot?: string, maxBodyBytes?: number}} options
  */
 export default function domainFileProviderPlugin(options) {
   const descriptors = options.descriptors;
@@ -85,7 +85,7 @@ export default function domainFileProviderPlugin(options) {
         ...(descriptor.workspaceScoped === false ? {} : { workspaceHeader: FILE_PROVIDER_WORKSPACE_HEADER }),
         maxBodyBytes,
       }]));
-      return `export const domainProviderConfig = ${JSON.stringify({ domains, ...(options.sourceOwned ? { sourceOwned: true } : {}) })};\n`;
+      return `export const domainProviderConfig = ${JSON.stringify({ domains, ...(options.sourceOwned ? { sourceOwned: true, createLimits: options.createLimits } : {}) })};\n`;
     },
     async configureServer(server) {
       const activeCapability = capability;
@@ -98,6 +98,7 @@ export default function domainFileProviderPlugin(options) {
         const handler = createDomainFileProviderMiddleware({
           domain: descriptor.domain,
           sourceOwned: options.sourceOwned === true,
+          createSourceEntry: options.createSourceEntry,
           restoreSourceRevision: options.restoreSourceRevision,
           saveSourceFields: options.saveSourceFields,
           capability: activeCapability,

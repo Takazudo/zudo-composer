@@ -10,7 +10,7 @@ import * as editing from "zudo-composer/editing";
 import * as siteBuild from "zudo-composer/site-build";
 import { loadHostContext } from "zudo-composer/vite";
 
-assert.deepEqual(Object.keys(authoring).sort(), ["ASSET_PROVIDER_ID", "COMPOSITION_PROVIDER_ID", "CONTENT_PROVIDER_ID", "DEFAULT_TIMESTAMP", "MAPPING_PROVIDER_ID", "SITEMAP_PROVIDER_ID", "assetAuthoringUrl", "assetMimeTypeForExtension", "canonicalStringifyJson", "captureAuthoringWorkspace", "compareSourceStructure", "createFilesystemAssetStore", "defineSite", "entryRef", "hostDocumentTargets", "imageUse", "initializeAuthoringWorkspace", "isAuthoringWorkspaceSnapshotCurrent", "isAuthoringWorkspaceSourceCurrent", "node", "projectSavedRead", "readSourceReceipt", "renderHostDocument", "resolveAuthoringPackIdentity", "resolveAuthoringRendererIdentity", "restoreSourceRevision", "reviewSourceFields", "saveSourceContent", "slugify", "validateSiteProject"]);
+assert.deepEqual(Object.keys(authoring).sort(), ["ASSET_PROVIDER_ID", "COMPOSITION_PROVIDER_ID", "CONTENT_PROVIDER_ID", "DEFAULT_TIMESTAMP", "MAPPING_PROVIDER_ID", "SITEMAP_PROVIDER_ID", "assetAuthoringUrl", "assetMimeTypeForExtension", "canonicalStringifyJson", "captureAuthoringWorkspace", "compareSourceStructure", "createFilesystemAssetStore", "createSourceEntry", "defineSite", "entryRef", "hostDocumentTargets", "imageUse", "initializeAuthoringWorkspace", "isAuthoringWorkspaceSnapshotCurrent", "isAuthoringWorkspaceSourceCurrent", "node", "projectSavedRead", "readSourceReceipt", "renderHostDocument", "resolveAuthoringPackIdentity", "resolveAuthoringRendererIdentity", "restoreSourceRevision", "reviewSourceFields", "saveSourceContent", "slugify", "validateSiteProject"]);
 assert.deepEqual(Object.keys(editing), ["createEditingService"]);
 assert.equal(typeof editing.createEditingService, "function");
 assert.equal(typeof authoring.initializeAuthoringWorkspace, "function");
@@ -68,6 +68,7 @@ await assert.rejects(siteBuild.compileStaticSite({ projectPath: identityPath, pa
 const site = authoring.defineSite({ id: "installed-proof", name: "Installed proof", componentPack: pack });
 const home = site.page({ id: "home", name: "Home", root: [authoring.node("proof.banner", { headline: "Packed site", src: authoring.assetAuthoringUrl(record.id) }, {}, "banner")] });
 const copyModel = site.model({ id: "copy", name: "Copy", kind: "single", fields: [{ key: "label", kind: "text" }] });
+site.model({ id: "zz-notes", name: "Studio notes", kind: "collection", fields: [{ key: "title", kind: "text" }] });
 site.entry(copyModel, { id: "welcome", values: { label: "Original" } });
 const copyMapping = site.mapping({ name: "Welcome copy", model: copyModel, composition: home,
   bindings: [{ field: "label", nodeId: "banner", prop: "headline" }] });
@@ -176,7 +177,7 @@ try {
   assert.equal(checked.status, "content-only");
   let recovery = "pending";
   const { server } = await startComposerDevServer({ workspaceRoot, host: "127.0.0.1", port: 0,
-    sourceContent: { policy, approvedFingerprint: checked.fingerprint, recovery: async () => recovery } });
+    sourceContent: { policy, createLimits: { "zz-notes": 1, copy: 2 }, approvedFingerprint: checked.fingerprint, recovery: async () => recovery } });
   try {
     const origin = "http://127.0.0.1:" + server.httpServer.address().port;
     const { domainProviderConfig } = await server.ssrLoadModule("virtual:composer-domain-providers");
@@ -188,9 +189,16 @@ try {
       body: JSON.stringify(payload), signal: globalThis.AbortSignal.timeout(15000),
     });
     assert.equal((await send("put-model")).status, 403);
+    const draft = { ...content.entries[0], id: "note-test", modelId: "zz-notes", generation: 0, lifecycle: "draft", values: {} };
+    const create = record => send("put-entry", policy.workspaceId, { record });
+    assert.equal((await create(draft)).status, 409);
     assert.equal((await send("editorial-save", "another-workspace")).status, 409);
     assert.equal((await send("editorial-save")).status, 409);
     recovery = "clear";
+    assert.equal((await create({ ...draft, modelId: "copy" })).status, 409);
+    assert.equal((await create({ ...draft, id: edit.entry.recordId })).status, 409);
+    assert.equal((await create({ ...draft, lifecycle: "published" })).status, 409);
+    assert.equal((await create({ ...draft, values: { title: "Blocked" } })).status, 409);
     const saved = await send("editorial-save");
     assert.equal(saved.status, 200);
     const result = await saved.json();
@@ -202,6 +210,8 @@ try {
       const query = new globalThis.URLSearchParams({ provider: edit.entry.providerId, model: edit.entry.modelId, entry: edit.entry.recordId });
       await promisify(execFile)(process.execPath, [process.argv[2], origin + "/content?" + query]);
     }
+    if (!process.argv[2]) assert.equal((await create(draft)).status, 200);
+    assert.equal((await create({ ...draft, id: "over-limit" })).status, 409);
     const changed = (await (await send("editorial-read", policy.workspaceId, { entry: edit.entry, perspective: "working" })).json()).result.value;
     assert.equal(changed.values[field], process.argv[2] ? "Edited in Content" : "Edited over HTTP");
     const restore = { entry: edit.entry, operationKey: "installed-restore", expected: changed.expected, revisionId: receipt.revisionId };
@@ -213,7 +223,8 @@ try {
     assert.deepEqual(await (await send("editorial-restore", policy.workspaceId, restore)).json(), restored);
   } finally { await server.close(); }
   const after = await authoring.captureAuthoringWorkspace(active);
-  assert.equal(after.project.providers.content[0].entries[0].values[field], "Updated");
+  assert.equal(after.project.providers.content[0].entries.filter(row => row.modelId === "zz-notes").length, 1);
+  assert.equal(after.project.providers.content[0].entries.find(row => row.id === edit.entry.recordId).values[field], "Updated");
   assert.deepEqual(await inventory(originalRoot), originalBytes);
 } finally { await writeFile(configFile, originalConfig); }
 
@@ -223,7 +234,7 @@ const approvedDigest = nativeSnapshot.digest;
 const laterStore = await authoring.createFilesystemAssetStore({ assetsStoreRoot: paths.assets });
 await laterStore.replace(record.id, { declaredMimeType: "text/plain", bytes: new TextEncoder().encode("Private replacement") }, { expectedRevision: 1 });
 const later = await authoring.captureAuthoringWorkspace(sourceHost);
-assert.equal(later.project.providers.content[0].entries[0].values[field], "Updated");
+assert.equal(later.project.providers.content[0].entries.find(row => row.id === edit.entry.recordId).values[field], "Updated");
 assert.notEqual(later.assets.lock.pins[0].versionId, reviewed.assets.lock.pins[0].versionId);
 const renderInputs = { ...captureOptions, host: hostRenderer, approvedDigest, snapshot: reviewed };
 await assert.rejects(siteBuild.renderReviewedHostSite({ ...renderInputs, snapshot: later }), /approved revision/);
@@ -294,13 +305,13 @@ assert.deepEqual(results[3].structuredContent.data.draft, results[2].structuredC
 assert.deepEqual(await authoring.captureAuthoringWorkspace(sourceHost), later);
 const reviewer = { ...sourceHost, actorId: "human", permits: (actor, entry, ids) =>
   actor === "human" && entry.recordId === ref.recordId && ids.every(id => id === field) };
-const decision = { entry: ref, operationKey: "accepted-copy", expectedEntryGeneration: later.project.providers.content[0].entries[0].generation,
+const decision = { entry: ref, operationKey: "accepted-copy", expectedEntryGeneration: later.project.providers.content[0].entries.find(row => row.id === edit.entry.recordId).generation,
   baseRevision: later.digest, values: { [field]: "Human reviewed" }, clear: [] };
 await assert.rejects(authoring.reviewSourceFields(reviewer, { ...decision, baseRevision: reviewed.digest }), /changed/);
 assert.deepEqual(await authoring.captureAuthoringWorkspace(sourceHost), later);
 const accepted = await authoring.reviewSourceFields(reviewer, decision);
 assert.deepEqual(await authoring.readSourceReceipt(reviewer, { entry: ref, operationKey: decision.operationKey }), accepted);
-assert.equal((await authoring.captureAuthoringWorkspace(sourceHost)).project.providers.content[0].entries[0].values[field], "Human reviewed");
+assert.equal((await authoring.captureAuthoringWorkspace(sourceHost)).project.providers.content[0].entries.find(row => row.id === edit.entry.recordId).values[field], "Human reviewed");
 const directory = join(workspaceRoot, "dist-site");
 await mkdir(directory);
 await writeFile(join(directory, "index.html"), html);

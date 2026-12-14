@@ -77,4 +77,19 @@ try {
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled({ timeout: 10000 });
   await page.reload();
   await expect(title).toHaveValue("Edited in Content", { timeout: 15000 });
+  url.searchParams.set("model", "zz-notes");
+  url.searchParams.delete("entry");
+  await page.goto(url.href);
+  const add = page.getByRole("button", { name: "Add entry", exact: true });
+  const createResponse = page.waitForResponse(response => Object.values(response.request().headers()).includes("put-entry"), { timeout: 12000 });
+  await add.click({ timeout: 12000 });
+  const creation = await createResponse;
+  assert.equal(creation.status(), 200);
+  const newId = (await creation.json()).result.value.id;
+  await page.waitForURL(candidate => candidate.searchParams.get("entry") === newId, { timeout: 10000 });
+  await expect(title).toBeVisible({ timeout: 10000 });
+  await page.goto(url.href);
+  await expect(page.getByRole("textbox", { name: "Search Entries" })).toBeVisible({ timeout: 10000 });
+  await expect(page.locator(".sg-content-collection__summary strong").first()).toHaveText("1");
+  await expect(add).toHaveCount(0);
 } finally { await browser.close(); }

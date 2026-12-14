@@ -7,7 +7,7 @@ export function loadHostConfig(workspaceRoot: string, env?: Record<string, strin
 
 export interface ComposerDevServerOptions {
   /** Trusted source-owned policy. Recovery is checked on the server at each save. */
-  sourceContent?: Pick<import("zudo-composer/authoring").SourceContentHost, "policy" | "approvedFingerprint" | "recovery">;
+  sourceContent?: Pick<import("zudo-composer/authoring").SourceContentHost, "policy" | "approvedFingerprint" | "recovery" | "createLimits">;
   workspaceRoot?: string;
   env?: Record<string, string | undefined>;
   port?: number;
