@@ -63,7 +63,8 @@ try {
     await route.fulfill({ status: 400, json: { ok: false, error: { message: "Synthetic renderer unavailable" } } });
   });
   await draftButton.click();
-  await expect(page.getByText("Synthetic renderer unavailable", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Synthetic renderer unavailable" })).toBeVisible();
+  await expect(metadata.locator("pre")).toHaveText("Synthetic renderer unavailable");
   await expect(cards).toHaveCount(0);
   await expect(inline).toHaveValue("Private comparison");
   await page.unroute("**/*");
