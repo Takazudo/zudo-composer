@@ -16,6 +16,18 @@ try {
   await page.context().addCookies([{ url: origin, name: "synthetic", value: session, httpOnly: true }]);
   const response = await page.goto(reviewUrl);
   const accept = page.getByRole("button", { name: "Accept proposal" });
+  async function submit(action) {
+    // Read the final status only after the native form has redirected back to the review.
+    const [post, result] = await Promise.all([
+      page.waitForResponse(r => r.url() === reviewUrl && r.request().method() === "POST", { timeout: 60000 }),
+      page.waitForResponse(r => r.url() === reviewUrl && r.request().isNavigationRequest()
+        && r.request().redirectedFrom()?.method() === "POST", { timeout: 60000 }),
+      action(),
+    ]);
+    assert.equal(post.status(), 303);
+    assert.equal(result.status(), 200);
+    await result.finished();
+  }
   async function refuseSubmission() {
     const result = await page.request.post(reviewUrl, {
       headers: { origin, "sec-fetch-site": "same-origin" },
@@ -61,10 +73,10 @@ try {
         const reject = page.getByRole("button", { name: "Reject proposal" });
         await reject.focus();
         await expect(reject).toBeFocused();
-        await page.keyboard.press("Enter");
+        await submit(() => page.keyboard.press("Enter"));
       } else {
         assert.equal(mode, "accept");
-        await accept.click();
+        await submit(() => accept.click());
       }
       const state = image || stale ? "closed" : "accepted";
       await expect(page.getByRole("status")).toHaveText(state);
