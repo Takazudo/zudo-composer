@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "5f66c67757a9d474982de0c28b8b4c731e9993af",
-  "payloadSha256": "c5508beeddeac86433d999fc3a10e0d5096b719f0c77c0f667aff2535c7189ee",
-  "rawPackageJsonSha256": "6f67c46a220b859bc5b1badd1c9f256af018f907becfa56e0ede6d86dbbc2bd5",
+  "packageOutputSha": "48b573d787a4183e449e4b8ca2e8e717c9983c6b",
+  "payloadSha256": "3ba8564daadc59a1b43b9cc54335b9c52251829ff075de5a302ad931442997d8",
+  "rawPackageJsonSha256": "5cbd39cd719ce4f50818af5b92e6fb17419558f57ab4159989ba5ffdaa37aa41",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -312,15 +312,15 @@
     },
     {
       "path": "plugins/domain-file-provider-plugin.d.mts",
-      "bytes": 1025,
+      "bytes": 1055,
       "mode": 420,
-      "sha256": "0740c84be8e603097837300c053c993779a947e8cfe4257d9899e2d6349aa0be"
+      "sha256": "3e671d8d337c0496306dd1c310c91f5f77296f25a48e26f1c3bec0d6a8a1b4d1"
     },
     {
       "path": "plugins/domain-file-provider-plugin.mjs",
-      "bytes": 7625,
+      "bytes": 7699,
       "mode": 420,
-      "sha256": "9c5bdddf7495c5e8f010e2fed905ee72e770118d7811f0c19f30528d166e3b14"
+      "sha256": "f90193b1d30335e5e0a902504265e16bf6142122701ca013e433592068fe48be"
     },
     {
       "path": "plugins/domain-file-provider.d.mts",
@@ -864,9 +864,9 @@
     },
     {
       "path": "server/dev-server.mjs",
-      "bytes": 12729,
+      "bytes": 12787,
       "mode": 420,
-      "sha256": "174efba7a58204dba1b9ef6bfe3a6020001245f21b4ee5b3c97c7d939e4fdbb9"
+      "sha256": "b47430f364436f86fd64e1d5fdcb0b456f69b58e88c60c633daaca7501783cee"
     },
     {
       "path": "server/edit/authoring-lease.mjs",
@@ -1476,9 +1476,9 @@
     },
     {
       "path": "src/App.tsx",
-      "bytes": 30137,
+      "bytes": 30620,
       "mode": 420,
-      "sha256": "34363e34d11294df96d2ee308dae2a8e42838618981ea499ce512f9de8b57568"
+      "sha256": "e3cc3ad3f8486cfa29d87e19dadf9ad36c4c0da4b5a372c49778249d9a2d6062"
     },
     {
       "path": "src/app/bulk-record-cache.ts",
@@ -3678,9 +3678,9 @@
     },
     {
       "path": "src/features/host-document/recovery.ts",
-      "bytes": 4949,
+      "bytes": 5957,
       "mode": 420,
-      "sha256": "2cede664b068d4b257a4334ec533a4a17c0a04d2890b04d50cd50bd5f93cd667"
+      "sha256": "07abd60edf19cca87cd3f37fca4b4c9c4a3c073149dff1ced2636ea0a699e3ee"
     },
     {
       "path": "src/features/host-document/tree-presentation.ts",
@@ -4986,9 +4986,9 @@
     },
     {
       "path": "src/types/composer-domain-providers.d.ts",
-      "bytes": 548,
+      "bytes": 576,
       "mode": 420,
-      "sha256": "384615fce49d0f8eb14a4170626019fc854482c0b9c5edf2117b046530423dc5"
+      "sha256": "236d47596b4c6624059d20f8e9441dc9049ffcebb182d35f7ccb66dae297e41f"
     },
     {
       "path": "src/types/composer-file-provider-config.d.ts",
