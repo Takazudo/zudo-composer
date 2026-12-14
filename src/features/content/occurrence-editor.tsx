@@ -24,7 +24,12 @@ export function OccurrenceEditor({ selection, children }: { selection: Signal<Fi
     const opener = document.activeElement;
     node.close();
     node.showModal();
-    const adjust = () => move(node.offsetLeft, node.offsetTop);
+    const adjust = () => {
+      // Keep the CSS default responsive until the user moves or resizes the dialog.
+      if (!node.style.left && !node.style.width && !node.style.height) return;
+      const rect = node.getBoundingClientRect();
+      move(rect.x, rect.y);
+    };
     const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(adjust);
     observer?.observe(node);
     window.addEventListener("resize", adjust);
@@ -56,7 +61,8 @@ export function OccurrenceEditor({ selection, children }: { selection: Signal<Fi
           const node = panel.current;
           if (!node || event.button !== 0) return;
           (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-          drag = { x: event.clientX - node.offsetLeft, y: event.clientY - node.offsetTop, pointer: event.pointerId };
+          const rect = node.getBoundingClientRect();
+          drag = { x: event.clientX - rect.x, y: event.clientY - rect.y, pointer: event.pointerId };
         }}
         on:pointermove={(event: PointerEvent) => {
           if (drag?.pointer === event.pointerId) move(event.clientX - drag.x, event.clientY - drag.y);
@@ -66,8 +72,9 @@ export function OccurrenceEditor({ selection, children }: { selection: Signal<Fi
           const node = panel.current;
           if (!node || event.isComposing || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
           event.preventDefault();
-          move(node.offsetLeft + (event.key === "ArrowLeft" ? -16 : event.key === "ArrowRight" ? 16 : 0),
-            node.offsetTop + (event.key === "ArrowUp" ? -16 : event.key === "ArrowDown" ? 16 : 0));
+          const rect = node.getBoundingClientRect();
+          move(rect.x + (event.key === "ArrowLeft" ? -16 : event.key === "ArrowRight" ? 16 : 0),
+            rect.y + (event.key === "ArrowUp" ? -16 : event.key === "ArrowDown" ? 16 : 0));
         }}>Move editor</Button>
       <Button on:click={() => { if (panel.current) panel.current.style.cssText = ""; }}>Reset position</Button>
       <Button on:click={close}>Close editor</Button>

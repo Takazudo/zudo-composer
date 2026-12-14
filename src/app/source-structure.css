@@ -1,4 +1,5 @@
 .cms-source-structure {
+  block-size: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-block-size: 0;
