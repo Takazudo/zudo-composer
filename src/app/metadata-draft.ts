@@ -11,11 +11,9 @@ export function metadataDraft(graph: ProductionProviderIntegration, providerId: 
   const store = graph.contentProvider.store as typeof graph.contentProvider.store & { editorial?: ContentEditorialBoundary };
   if (providerId !== graph.contentProvider.descriptor.id || !store.editorial) return;
   const write = sourceFieldWriter(original, providerId, () => store.readAll(), store.editorial, () => crypto.randomUUID());
-  const controls = new Map(fields.map(field => [field.fieldId, signal(field.display)]));
   // An explicit per-tab checkpoint, never a workspace entry or a publication input.
   const key = "composer:partial:v1:" + JSON.stringify([graph.workspace.id, providerId, original.modelId, original.id,
     original.generation, original.updatedAt, fields.map(field => [field.scope, field.input, field.fieldId, field.suffix])]);
-  const retained = signal(false);
   let checkpoint: Record<string, string> = {};
   try {
     const raw = sessionStorage.getItem(key);
@@ -24,15 +22,15 @@ export function metadataDraft(graph: ProductionProviderIntegration, providerId: 
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && Object.keys(parsed).length &&
         Object.entries(parsed).every(([id, value]) => typeof value === "string" && fields.some(field => field.editable && field.fieldId === id))) {
         checkpoint = parsed as Record<string, string>;
-        retained.value = true;
-        for (const [id, value] of Object.entries(checkpoint)) controls.get(id)!.value = value;
       }
     }
   } catch { /* Blocked storage must not prevent working with saved data. */ }
+  const controls = new Map(fields.map(field => [field.fieldId, signal(checkpoint[field.fieldId] ?? field.display)]));
+  const restored = Object.keys(checkpoint).length > 0;
+  const retained = signal(restored);
   const edits = signal<Record<string, string>>(checkpoint);
   const dirty = computed(() => fields.some(field => edits.value[field.fieldId] !== checkpoint[field.fieldId]));
-  const busy = signal(false), message = signal("");
-  if (Object.keys(checkpoint).length) message.value = "Partial draft restored in this tab. Saved content is unchanged.";
+  const busy = signal(false), message = signal(restored ? "Partial draft restored in this tab. Saved content is unchanged." : "");
   const request = signal<{ draft: boolean } | null>(null);
   const entry = computed(() => {
     const values = { ...original.values };
