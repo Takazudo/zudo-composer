@@ -101,7 +101,7 @@ export const componentPack = defineComponentPack({ packId: "public-entry-host", 
   assert.ok(!lock.includes(UI_PACK.packageName), "An installed host must not receive the repository's demo provider");
   const probe = await execFile(process.execPath, [join(host, "probe.mjs"), ...(process.argv.includes("--source-browser") ? [join(root, "scripts/source-save-browser.mjs"), join(root, "scripts/synthetic-review-browser.mjs")] : [])], { cwd: host, encoding: "utf8", maxBuffer: 4 * 1024 * 1024 });
   console.log(probe.stdout.trim());
-  const managed = await execFile(process.execPath, [join(host, "managed-image.mjs"), ...(process.argv.includes("--source-browser") ? ["--browser", join(root, "scripts/synthetic-review-browser.mjs")] : [])], { cwd: host, encoding: "utf8", maxBuffer: 4 * 1024 * 1024 });
+  const managed = await execFile(process.execPath, [join(host, "managed-image.mjs"), ...(process.argv.includes("--source-browser") ? ["--browser", join(root, "scripts/synthetic-review-browser.mjs"), join(root, "scripts/source-image-browser.mjs")] : [])], { cwd: host, encoding: "utf8", maxBuffer: 4 * 1024 * 1024 });
   console.log(managed.stdout.trim());
   await pnpm(["exec", "tsc", "--ignoreConfig", "--noEmit", "--strict", "--verbatimModuleSyntax", "--module", "ESNext", "--moduleResolution", "Bundler", "--target", "ES2023", "types.mts", "site-project.ts"], host);
   // Exercise the same public root/config/Vite/authoring/site-build contracts
