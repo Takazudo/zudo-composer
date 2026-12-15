@@ -45,8 +45,12 @@ jobs:
           version: 11.5.2
       - run: pnpm install --frozen-lockfile
       - run: pnpm no-deploy:check
+      - run: pnpm exec tsc -b packages/component-contract --force
       - run: node scripts/npm/pack.mjs archives
+      - run: node scripts/npm/verify-policy.mjs
       - run: node scripts/npm/check.mjs archives/manifest.json
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: node scripts/npm/smoke.mjs
       - id: rehearsal
         run: node scripts/npm/release.mjs dry
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

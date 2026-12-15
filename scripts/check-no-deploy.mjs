@@ -170,6 +170,7 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
     }
     if ([binary, ...words].some((word) => /api\.cloudflare\.com|(?:^|\/)cloudflare(?:$|@)/iu.test(word))) fail("direct Cloudflare API/SDK invocation is outside build/verify/dry-run", origin);
     if (binary === "pnpm" || binary === "npm" || binary === "npx") {
+      if (binary === "npm" && origin.includes("scripts/npm/smoke.mjs") && words.join(" ") === "create @takazudo/zudo-composer@latest -- my-site") return;
       // The only release operations are script-free uploads of the reviewed archive.
       if (binary === "npm" && origin.includes("scripts/npm/release.mjs") &&
           (words.join(" ") === "--version" ||

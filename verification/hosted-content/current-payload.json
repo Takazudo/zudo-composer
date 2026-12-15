@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "a87c2ecc905afd4bf8b32668d3a597682ed50ae5",
-  "payloadSha256": "7bc8e6c300ca1f87e8c467957ad4802f63068af22fffe2e1a2472e54c79edeac",
-  "rawPackageJsonSha256": "5cbd39cd719ce4f50818af5b92e6fb17419558f57ab4159989ba5ffdaa37aa41",
+  "packageOutputSha": "c6e058a76ca2836613a6f5142e9e25692933b0b7",
+  "payloadSha256": "fb583da0c41831b76f5bb6f0f4608dd343284e2ec655f5e1f16ccce211847b5c",
+  "rawPackageJsonSha256": "19ff15cc3a5d517b2d0734f7ff8ac65948b6b66173e4f2e2cd25cdd65bd64d0e",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -720,9 +720,9 @@
     },
     {
       "path": "server/cli/run.mjs",
-      "bytes": 19431,
+      "bytes": 19586,
       "mode": 420,
-      "sha256": "c1188c0b5d20a84f03794a1683b182eda0508da63caaeeab0f1514156f22c130"
+      "sha256": "2b272196308a003008b8a322ee996319c44f6330b8184835e6ad1a41bad4d0f2"
     },
     {
       "path": "server/cli/seed-entry.mjs",
@@ -846,9 +846,9 @@
     },
     {
       "path": "server/creator/init.mjs",
-      "bytes": 8800,
+      "bytes": 8952,
       "mode": 420,
-      "sha256": "72e116e5b7efad8c1503580e67c4966d31000ce718f0a74bbb22a29fcc309680"
+      "sha256": "76e24c61e61812ac1cd746e6114e7b06e42df8eb72f542f3eb92862d46c34aab"
     },
     {
       "path": "server/creator/project.mjs",

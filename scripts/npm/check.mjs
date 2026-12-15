@@ -1,3 +1,4 @@
+import { policy } from "./policy.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { validate } from "./release.mjs";
@@ -5,7 +6,7 @@ import { validate } from "./release.mjs";
 const manifest = JSON.parse(readFileSync(process.argv[2]));
 const context = {
   GITHUB_REPOSITORY: "Takazudo/zudo-composer", GITHUB_REF: "refs/heads/main",
-  REVISION: manifest.sha, GITHUB_SHA: manifest.sha, VERSION: "0.1.0",
+  REVISION: manifest.sha, GITHUB_SHA: manifest.sha, VERSION: policy.version,
 };
 validate(context, manifest);
 for (const change of [{ GITHUB_REF: "refs/heads/other" }, { REVISION: "0".repeat(40) },

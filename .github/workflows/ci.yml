@@ -33,6 +33,7 @@ jobs:
         run: node scripts/prepare-packed-pnpm.mjs
       - run: pnpm install --frozen-lockfile
       - run: pnpm no-deploy:check
+      - run: node scripts/npm/verify-policy.mjs
       - run: pnpm public:check
       - run: pnpm hosted:check
       - run: pnpm hosted:durable
