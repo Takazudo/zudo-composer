@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "4040c2aecfc50f68dd79c688f939230867c56e52",
-  "payloadSha256": "81d1d68193b6276f304427de3acf8cee685434d6a47503b8452c54a217f451d9",
-  "rawPackageJsonSha256": "953617381d57936f56a8df03ec6dce8a5c9ed159e7f1eecfd0dfd9c7feccca33",
+  "packageOutputSha": "a87c2ecc905afd4bf8b32668d3a597682ed50ae5",
+  "payloadSha256": "7bc8e6c300ca1f87e8c467957ad4802f63068af22fffe2e1a2472e54c79edeac",
+  "rawPackageJsonSha256": "5cbd39cd719ce4f50818af5b92e6fb17419558f57ab4159989ba5ffdaa37aa41",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -306,9 +306,9 @@
     },
     {
       "path": "plugins/dev-prebundle.mjs",
-      "bytes": 4095,
+      "bytes": 4192,
       "mode": 420,
-      "sha256": "56513aef1fcaf720dfd378a64746a41cfefda6ffceb219741babc52177dcc1a6"
+      "sha256": "1cba7f501a12f31fa8ac5040da58398f6f7b06cb8654eb9b87445bd32ce25e70"
     },
     {
       "path": "plugins/domain-file-provider-plugin.d.mts",
@@ -846,15 +846,15 @@
     },
     {
       "path": "server/creator/init.mjs",
-      "bytes": 8745,
+      "bytes": 8800,
       "mode": 420,
-      "sha256": "3f7adde8540247680ad41ef24dd25435a5504ceef9ad2cfd26b7f6f36cce9bd3"
+      "sha256": "72e116e5b7efad8c1503580e67c4966d31000ce718f0a74bbb22a29fcc309680"
     },
     {
       "path": "server/creator/project.mjs",
-      "bytes": 8515,
+      "bytes": 9583,
       "mode": 420,
-      "sha256": "7eb65a7ea903ff06534823858e7f81613c78b835f01dfb07e7f4ddd25094bad1"
+      "sha256": "9ff0a67ff8af350c279c704fb789a4effb91d8928d4010f9ac6be9b413ae8e87"
     },
     {
       "path": "server/dev-server.d.mts",
