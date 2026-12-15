@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { forwardedSignals } from "../cli/supervise.mjs";
-import { assertCreatorVersionParity, readCreatorMetadata, validateHostName, writeHostProject } from "./project.mjs";
+import { installedName, assertCreatorVersionParity, readCreatorMetadata, validateHostName, writeHostProject } from "./project.mjs";
 
 /** @typedef {{target: string, name?: string, toolTarball?: string, contractTarball?: string}} InitOptions */
 /** @typedef {{cwd: string, env: NodeJS.ProcessEnv, timeout: number}} CommandOptions */
@@ -18,7 +18,7 @@ export function runInitCommand(command, args, options) {
     const handlers = new Map();
     const child = execFile(command, args, { ...options, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
       for (const [signal, handler] of handlers) process.off(signal, handler);
-      if (error) reject(new Error(`${basename(command)} ${args.join(" ")} failed: ${stderr || error.message}`, { cause: error }));
+      if (error) reject(new Error(`${basename(command)} ${args.join(" ")} failed: ${stderr || stdout || error.message}`, { cause: error }));
       else settle(stdout);
     });
     child.stdin?.end();
@@ -109,7 +109,7 @@ export async function initHostProject(options, dependencies = {}) {
       const part = relative(stage, installedRoot);
       if (part === ".." || part.startsWith(`..${sep}`) || isAbsolute(part)) throw new Error(`Creator dependency resolved outside its isolated install: ${packageName}`);
       const installed = JSON.parse(await readFile(join(installedRoot, "package.json"), "utf8"));
-      if (installed.name !== packageName || installed.version !== expected) throw new Error(`Creator installed version mismatch for ${packageName}: expected ${expected}, received ${installed.version}.`);
+      if (installed.name !== installedName(metadata.tool, packageName) || installed.version !== expected) throw new Error(`Creator installed version mismatch for ${packageName}: expected ${expected}, received ${installed.version}.`);
     }
     const bin = join(root, "node_modules/zudo-composer/bin/zudo-composer.mjs");
     for (const args of [["generate"], ["assets", "import", "images-src/manifest.json"], ["seed", "--ready-workspace"]]) {

@@ -43,7 +43,8 @@ export const ZUDO_REACT_DEV_ENTRIES = Object.freeze([
 function toolProvidedPackages() {
   /** @type {{name: string, dependencies?: Record<string, string>, peerDependencies?: Record<string, string>}} */
   const tool = JSON.parse(readFileSync(resolve(APP_ROOT, "package.json"), "utf8"));
-  return new Set([tool.name, ...Object.keys(tool.dependencies ?? {}), ...Object.keys(tool.peerDependencies ?? {})]);
+  // Registry hosts import the scoped runtime through the original package key.
+  return new Set(["zudo-composer", tool.name, ...Object.keys(tool.dependencies ?? {}), ...Object.keys(tool.peerDependencies ?? {})]);
 }
 
 /**

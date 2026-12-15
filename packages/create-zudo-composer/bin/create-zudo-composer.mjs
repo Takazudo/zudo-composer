@@ -9,7 +9,8 @@ if (args.length === 1 && ["-h", "--help"].includes(args[0])) {
   const manifest = import.meta.resolve("zudo-composer/package.json");
   const runtime = JSON.parse(await readFile(new URL(manifest), "utf8"));
   const creator = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-  if (runtime.name !== "zudo-composer" || runtime.version !== creator.version ||
+  const expected = creator.name === "@takazudo/create-zudo-composer" ? "@takazudo/zudo-composer" : "zudo-composer";
+  if (runtime.name !== expected || runtime.version !== creator.version ||
       runtime.bin?.["zudo-composer"] !== "./bin/zudo-composer.mjs") {
     throw new Error("Install the matching zudo-composer CLI before creating a project.");
   }
