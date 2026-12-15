@@ -1,0 +1,86 @@
+name: Composer npm
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [dry, publish]
+        required: true
+      revision:
+        description: Reviewed main SHA
+        type: string
+        required: true
+      version:
+        description: Runtime and creator stable version
+        type: string
+        required: true
+      evidence:
+        description: Successful dry run ID for publication
+        type: string
+      digest:
+        description: Reviewed manifest SHA256 for publication
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: composer-npm
+  cancel-in-progress: false
+env:
+  REVISION: ${{ inputs.revision }}
+  VERSION: ${{ inputs.version }}
+jobs:
+  prepare:
+    if: github.repository == 'Takazudo/zudo-composer' && github.ref == 'refs/heads/main' && inputs.revision == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24.22.3
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320
+        with:
+          version: 11.5.2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm no-deploy:check
+      - run: pnpm exec tsc -b packages/component-contract --force
+      - run: node scripts/npm/pack.mjs archives
+      - run: node scripts/npm/verify-policy.mjs
+      - run: node scripts/npm/check.mjs archives/manifest.json
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: node scripts/npm/smoke.mjs
+      - id: rehearsal
+        run: node scripts/npm/release.mjs dry
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ inputs.mode }}-${{ steps.rehearsal.outputs.digest }}
+          path: archives/
+          if-no-files-found: error
+  publish:
+    needs: prepare
+    if: inputs.mode == 'publish' && github.ref_protected && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: npm-production
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24.22.3
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: publish-${{ inputs.digest }}
+          path: archives
+      - run: node scripts/npm/release.mjs publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVIDENCE: ${{ inputs.evidence }}
+          DIGEST: ${{ inputs.digest }}

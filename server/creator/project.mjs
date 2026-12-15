@@ -9,8 +9,14 @@ const toolManifestPath = new URL("../../package.json", import.meta.url);
 const contractName = "@zudo-composer/component-contract";
 const json = (/** @type {unknown} */ value) => `${JSON.stringify(value, null, 2)}\n`;
 
-/** @typedef {{name: string, version: string, packageManager?: string, engines: {node: string, pnpm: string}, peerDependencies: Record<string, string>, devDependencies: Record<string, string>}} ToolManifest */
+/** @typedef {{name: string, version: string, packageManager?: string, engines: {node: string, pnpm: string}, peerDependencies: Record<string, string>, dependencies?: Record<string, string>, devDependencies: Record<string, string>}} ToolManifest */
 /** @typedef {{tool: ToolManifest, contractVersion: string}} CreatorMetadata */
+
+/** @param {ToolManifest} tool @param {string} key */
+export function installedName(tool, key) {
+  if (tool.name !== "@takazudo/zudo-composer") return key;
+  return key === contractName ? "@takazudo/zudo-composer-component-contract" : tool.name;
+}
 
 /** Resolve the installed ESM contract without requiring an unexported subpath. */
 export async function readCreatorMetadata() {
@@ -20,7 +26,13 @@ export async function readCreatorMetadata() {
   for (;;) {
     try {
       const manifest = JSON.parse(await readFile(join(directory, "package.json"), "utf8"));
-      if (manifest.name === contractName && typeof manifest.version === "string") return { tool, contractVersion: manifest.version };
+      if (manifest.name === installedName(tool, contractName) && typeof manifest.version === "string") {
+        if (tool.name === "@takazudo/zudo-composer" &&
+            tool.dependencies?.[contractName] !== `npm:${manifest.name}@${manifest.version}`) {
+          throw new Error("Installed contract does not match the released runtime.");
+        }
+        return { tool, contractVersion: manifest.version };
+      }
     } catch (error) {
       if (/** @type {NodeJS.ErrnoException} */ (error).code !== "ENOENT") throw error;
     }
@@ -43,7 +55,7 @@ export function creatorPackageManager(tool) {
 /** @param {string} name */
 export function validateHostName(name) {
   if (name.length > 214 || !/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(name)
-    || ["node_modules", "favicon.ico", "zudo-composer", contractName, "@zudo-composer/ui", "@takazudo/zfb", "@types/node", "vitest", "typescript"].includes(name)
+    || ["node_modules", "favicon.ico", "zudo-composer", contractName, "@takazudo/zudo-composer", "@takazudo/zudo-composer-component-contract", "@zudo-composer/ui", "@takazudo/zfb", "@types/node", "vitest", "typescript"].includes(name)
     || name.split("/").some((part) => part === "src")) {
     throw new Error(`Invalid host package name "${name}". Use a lowercase npm name, distinct from its dependencies.`);
   }
@@ -51,11 +63,12 @@ export function validateHostName(name) {
 
 /** @param {CreatorMetadata} metadata */
 export function creatorDependencyVersions({ tool, contractVersion }) {
+  const scoped = tool.name === "@takazudo/zudo-composer";
   return {
     dependencies: {
       "@takazudo/zfb": tool.peerDependencies["@takazudo/zfb"],
-      "@zudo-composer/component-contract": contractVersion,
-      "zudo-composer": tool.version,
+      "@zudo-composer/component-contract": scoped ? `npm:${installedName(tool, contractName)}@${contractVersion}` : contractVersion,
+      "zudo-composer": scoped ? `npm:${tool.name}@${tool.version}` : tool.version,
     },
     devDependencies: Object.fromEntries(["@types/node", "typescript", "vitest"]
       .map((name) => [name, tool.devDependencies[name]])),
@@ -90,8 +103,13 @@ export function createHostManifest(name, metadata) {
 export function assertCreatorVersionParity(manifest, metadata) {
   // Read the tool metadata independently of the manifest-writing helper. A
   // wrong literal introduced into that helper must not become its own oracle.
+  const scoped = metadata.tool.name === "@takazudo/zudo-composer";
   const expectedVersions = {
-    dependencies: { "zudo-composer": metadata.tool.version, "@zudo-composer/component-contract": metadata.contractVersion, "@takazudo/zfb": metadata.tool.peerDependencies["@takazudo/zfb"] },
+    dependencies: {
+      "zudo-composer": scoped ? `npm:@takazudo/zudo-composer@${metadata.tool.version}` : metadata.tool.version,
+      "@zudo-composer/component-contract": scoped ? `npm:@takazudo/zudo-composer-component-contract@${metadata.contractVersion}` : metadata.contractVersion,
+      "@takazudo/zfb": metadata.tool.peerDependencies["@takazudo/zfb"],
+    },
     devDependencies: Object.fromEntries(["@types/node", "typescript", "vitest"].map((name) => [name, metadata.tool.devDependencies[name]])),
   };
   for (const [section, versions] of Object.entries(expectedVersions)) {

@@ -28,7 +28,7 @@ describe("reachable validation commands cannot deploy", () => {
   it("audits the actual repository without executing a build, browser or mutation", () => {
     const result = checkNoDeploy({ root: repositoryRoot });
     expect(result.scripts).toBeGreaterThan(30);
-    expect(result.workflows).toBe(1);
+    expect(result.workflows).toBe(2); // CI and the manual npm release.
     expect(result.sources).toBeGreaterThan(30);
   });
 

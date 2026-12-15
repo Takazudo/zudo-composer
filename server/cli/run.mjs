@@ -7,6 +7,7 @@
 // SiteProject release API. `release`, `seed`, `assets import`, `generate` and the one-shot
 // `build-site` run in child processes, supervised by `spawnSupervised`.
 
+import { readFileSync } from "node:fs";
 import { constants as osConstants } from "node:os";
 import { resolve } from "node:path";
 import { APP_ROOT } from "../../plugins/roots.mjs";
@@ -48,10 +49,10 @@ Commands:
 
 init options:
   --name <name>   Lowercase npm package name (default: directory basename).
-  --tool-tarball <file> --contract-tarball <file>
+${JSON.parse(readFileSync(resolve(APP_ROOT, "package.json"), "utf8")).name === "@takazudo/zudo-composer" ? "" : `  --tool-tarball <file> --contract-tarball <file>
                   Preview unpublished matching packages using temporary,
                   isolated overrides. Both archives are required together.
-                  Creation runs install, generate, assets import and the ready
+`}                  Creation runs install, generate, assets import and the ready
                   workspace producer; it never upgrades an existing project.
 
 dev options:

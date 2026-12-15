@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "4040c2aecfc50f68dd79c688f939230867c56e52",
-  "payloadSha256": "81d1d68193b6276f304427de3acf8cee685434d6a47503b8452c54a217f451d9",
-  "rawPackageJsonSha256": "953617381d57936f56a8df03ec6dce8a5c9ed159e7f1eecfd0dfd9c7feccca33",
+  "packageOutputSha": "c6e058a76ca2836613a6f5142e9e25692933b0b7",
+  "payloadSha256": "fb583da0c41831b76f5bb6f0f4608dd343284e2ec655f5e1f16ccce211847b5c",
+  "rawPackageJsonSha256": "19ff15cc3a5d517b2d0734f7ff8ac65948b6b66173e4f2e2cd25cdd65bd64d0e",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -306,9 +306,9 @@
     },
     {
       "path": "plugins/dev-prebundle.mjs",
-      "bytes": 4095,
+      "bytes": 4192,
       "mode": 420,
-      "sha256": "56513aef1fcaf720dfd378a64746a41cfefda6ffceb219741babc52177dcc1a6"
+      "sha256": "1cba7f501a12f31fa8ac5040da58398f6f7b06cb8654eb9b87445bd32ce25e70"
     },
     {
       "path": "plugins/domain-file-provider-plugin.d.mts",
@@ -720,9 +720,9 @@
     },
     {
       "path": "server/cli/run.mjs",
-      "bytes": 19431,
+      "bytes": 19586,
       "mode": 420,
-      "sha256": "c1188c0b5d20a84f03794a1683b182eda0508da63caaeeab0f1514156f22c130"
+      "sha256": "2b272196308a003008b8a322ee996319c44f6330b8184835e6ad1a41bad4d0f2"
     },
     {
       "path": "server/cli/seed-entry.mjs",
@@ -846,15 +846,15 @@
     },
     {
       "path": "server/creator/init.mjs",
-      "bytes": 8745,
+      "bytes": 8952,
       "mode": 420,
-      "sha256": "3f7adde8540247680ad41ef24dd25435a5504ceef9ad2cfd26b7f6f36cce9bd3"
+      "sha256": "76e24c61e61812ac1cd746e6114e7b06e42df8eb72f542f3eb92862d46c34aab"
     },
     {
       "path": "server/creator/project.mjs",
-      "bytes": 8515,
+      "bytes": 9583,
       "mode": 420,
-      "sha256": "7eb65a7ea903ff06534823858e7f81613c78b835f01dfb07e7f4ddd25094bad1"
+      "sha256": "9ff0a67ff8af350c279c704fb789a4effb91d8928d4010f9ac6be9b413ae8e87"
     },
     {
       "path": "server/dev-server.d.mts",
