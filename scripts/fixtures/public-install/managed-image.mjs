@@ -21,8 +21,10 @@ try {
     const record = await assets.upload({ fileName, declaredMimeType: "image/png", bytes: Buffer.from(base64, "base64") });
     return { providerId: api.ASSET_PROVIDER_ID, assetId: record.id, versionId: record.document.currentVersionId };
   }
-  const old = await upload("original.png", "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=");
-  const next = await upload("next.png", "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
+  const originalBytes = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=";
+  const nextBytes = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+  const old = await upload("original.png", originalBytes);
+  const next = await upload("next.png", nextBytes);
   const workspaceId = "image-proof";
   const site = api.defineSite({ id: workspaceId, name: "Image proof", componentPack: pack });
   const page = site.page({ id: "home", name: "Home", root: [api.node("proof.banner", { headline: "Studio", src: "" }, {}, "banner")] });
@@ -149,4 +151,58 @@ try {
   assert.equal(changedHtml, originalHtml.replace(old.versionId, next.versionId).replace('alt="Original alt"', 'alt=""'));
   assert.equal((await api.captureAuthoringWorkspace(active)).digest, after.digest);
   console.log("Managed image proposal passed through installed stdio and native review.");
+  if (process.argv[4]) {
+    const media = join(composerConfig.paths.publicAssets, "..", "media");
+    await mkdir(media, { recursive: true });
+    await writeFile(join(media, "source-only.png"), Buffer.from(nextBytes, "base64"), { flag: "wx" });
+    const twin = await upload("twin.png", originalBytes);
+    assert.equal(twin.versionId, old.versionId);
+    assert.notEqual(twin.assetId, old.assetId);
+    const before = await api.captureAuthoringWorkspace(active);
+    const sourceContent = { policy, approvedFingerprint: fingerprint, recovery: async () => "clear" };
+    const unavailable = [{ ...next, assetId: "source-only" }, { ...next, providerId: "other" }];
+    const catalog = await api.projectSavedRead({ ...active, snapshot: before }, { ...scope, assets: [old, next, twin, ...unavailable] });
+    assert.equal(catalog.assets.length, 3);
+    for (const ref of [old, next, twin]) {
+      const item = catalog.assets.find(row => row.asset.assetId === ref.assetId);
+      assert.deepEqual(item.asset, ref);
+      assert.equal(item.kind, "managed");
+      assert.equal(item.selectable, true);
+    }
+    for (const asset of unavailable) {
+      await assert.rejects(assets.pinManifest([asset]));
+      await assert.rejects(api.saveSourceContent({ ...active, ...sourceContent }, {
+        entry, expected: String(before.tokens.content), operationKey: randomUUID(), clear: [],
+        values: { [fieldId]: { ...actual.values[fieldId], asset } },
+      }));
+    }
+    for (const foreign of [{ ...entry, providerId: "other" }, { ...entry, modelId: "other" }]) {
+      await assert.rejects(api.saveSourceContent({ ...active, ...sourceContent }, {
+        entry: foreign, expected: String(before.tokens.content), operationKey: randomUUID(), clear: [],
+        values: { [fieldId]: { ...actual.values[fieldId], asset: old } },
+      }));
+    }
+    assert.equal((await api.captureAuthoringWorkspace(active)).digest, before.digest);
+    const { server: pickerServer } = await startComposerDevServer({ workspaceRoot, host: "127.0.0.1", port: 0, sourceContent });
+    try {
+      const query = new globalThis.URLSearchParams({ provider: entry.providerId, model: entry.modelId, entry: entry.recordId });
+      const url = "http://127.0.0.1:" + pickerServer.httpServer.address().port + "/content?" + query;
+      await promisify(execFile)(process.execPath, [process.argv[4], url, next.assetId, next.versionId]);
+    } finally { await pickerServer.close(); }
+    const picked = await api.captureAuthoringWorkspace(active);
+    const pickedEntry = picked.project.providers.content[0].entries[0];
+    assert.deepEqual(pickedEntry.values, { ...actual.values, [fieldId]: { ...actual.values[fieldId], asset: old } });
+    assert.equal(pickedEntry.generation, actual.generation + 1);
+    // Replacing the twin retained its bytes but retired its old head. A pin
+    // remains readable without authorizing a new selection at that version.
+    const stale = await api.projectSavedRead({ ...active, snapshot: picked }, { ...scope, assets: [twin] });
+    assert.deepEqual(stale.assets[0].asset, twin);
+    assert.equal(stale.assets[0].selectable, false);
+    await assert.rejects(api.saveSourceContent({ ...active, ...sourceContent }, {
+      entry, expected: String(picked.tokens.content), operationKey: randomUUID(), clear: [],
+      values: { [fieldId]: { ...pickedEntry.values[fieldId], asset: twin } },
+    }), /current managed asset/);
+    assert.equal((await api.captureAuthoringWorkspace(active)).digest, picked.digest);
+    console.log("Installed source file exclusion, stale retry and exact image selection passed.");
+  }
 } finally { await writeFile(config, original); }
