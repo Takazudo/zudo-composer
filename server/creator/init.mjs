@@ -74,6 +74,9 @@ export async function initHostProject(options, dependencies = {}) {
   if (!(await lstat(parent)).isDirectory()) throw new Error("The target's parent must be an existing directory.");
   const destination = join(parent, basename(target));
   const metadata = dependencies.metadata ?? await readCreatorMetadata();
+  if (preview && metadata.tool.name === "@takazudo/zudo-composer") {
+    throw new Error("Tarball preview is available only in the source build.");
+  }
   if (options.toolTarball && options.contractTarball) {
     await assertCreatorTarball(resolve(options.toolTarball), "zudo-composer", metadata.tool.version);
     await assertCreatorTarball(resolve(options.contractTarball), "@zudo-composer/component-contract", metadata.contractVersion);
