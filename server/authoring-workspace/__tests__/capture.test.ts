@@ -326,6 +326,36 @@ it("leaves absent workspace domains absent on rejected edits and disposal", asyn
   await unchanged();
 });
 
+it("checks newly selected images before persistence and preserves pinned uses and receipts after replacement", async () => {
+  const options = await fixture();
+  options.composerConfig.authoringAuthority = "source";
+  const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=", "base64");
+  const twin = await options.assets.upload({ fileName: "twin.png", declaredMimeType: "image/png", bytes });
+  const text = await options.assets.upload({ fileName: "file.txt", declaredMimeType: "text/plain", bytes: Buffer.from("text") });
+  const snapshot = await captureAuthoringWorkspace(options);
+  const policy = { version: 1, workspaceId: snapshot.workspaceId, project: snapshot.project, templatePolicy: {} } as const;
+  const comparison = compareSourceStructure({ ...options, snapshot, policy, recovery: "clear" });
+  if (comparison.status !== "equivalent") throw new Error("Expected equivalent projection");
+  const host = { ...options, policy, approvedFingerprint: comparison.fingerprint, recovery: async () => "clear" as const };
+  const entry = { providerId: "content-filesystem", modelId: "hero", recordId: "hero-entry" };
+  const field = Object.keys(snapshot.project.providers.content[0]!.entries[0]!.values)[0]!;
+  const exact = { providerId: "asset-files", assetId: twin.id, versionId: twin.document.currentVersionId };
+  const values = (asset: { providerId: string; assetId: string; versionId?: string }, alt = "Pixel") => ({ [field]: { ...imageUse(twin.id, alt), asset } });
+  const request = { entry, operationKey: "select-twin", expected: String(snapshot.tokens.content), clear: [], values: values(exact) };
+  for (const asset of [{ ...exact, assetId: "source" }, { ...exact, providerId: "other" },
+    { ...exact, versionId: "f".repeat(64) }, { providerId: exact.providerId, assetId: twin.id },
+    { ...exact, assetId: text.id, versionId: text.document.currentVersionId }]) {
+    await expect(saveSourceContent(host, { ...request, values: values(asset) })).rejects.toThrow();
+  }
+  expect((await captureAuthoringWorkspace(options)).digest).toBe(snapshot.digest);
+  const receipt = await saveSourceContent(host, request);
+  await options.assets.replace(twin.id, { declaredMimeType: "image/png", bytes: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64") }, { expectedRevision: twin.revision });
+  expect(await saveSourceContent(host, request)).toEqual(receipt);
+  await saveSourceContent(host, { ...request, expected: receipt.expected, operationKey: "keep-pin", values: values(exact, "New alt") });
+  const saved = (await captureAuthoringWorkspace(options)).project.providers.content[0]!.entries[0]!;
+  expect(saved.values).toEqual(values(exact, "New alt"));
+});
+
 it("fences recovery and drift, then saves an independent field through the native receipt owner", async () => {
   const options = await fixture();
   options.composerConfig.authoringAuthority = "source";

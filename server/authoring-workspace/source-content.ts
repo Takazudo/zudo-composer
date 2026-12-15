@@ -1,7 +1,7 @@
 import { createFilesystemAssetStore } from "../../src/assets/storage/filesystem/store";
 import { replaceImage } from "../mcp/image-policy";
-import type { AssetVersionRef } from "../../src/assets/model";
-import { validateContentEntryRecord, type ContentEntryRecord } from "../../src/content/model";
+import { validateAssetVersionRef, type AssetVersionRef } from "../../src/assets/model";
+import { isContentAssetUse, traverseContentValues, validateContentEntryRecord, type ContentEntryRecord } from "../../src/content/model";
 import { join } from "node:path";
 import { withMutationBarrier } from "../../src/shared/node-fs";
 import { workspaceDomainRoots } from "../../src/shared/workspace-scope";
@@ -22,7 +22,40 @@ export interface SourceContentHost extends CaptureAuthoringWorkspaceOptions {
 
 /** Save through the existing history and receipt owner. No structural operations. */
 export async function saveSourceContent(host: SourceContentHost, request: EditorialFieldsRequest & { operationKey: string }) {
-  return guardedEdit(host, editor => editor.saveFields(request));
+  const input = structuredClone(request);
+  return guardedEdit(host, async (editor, snapshot) => {
+    // Replays belong to the receipt owner, even after the selected head changes.
+    if (!await editor.readOperation(input)) await checkAssetSelections(host, snapshot, input);
+    return editor.saveFields(input);
+  });
+}
+
+// Inside the Assets barrier, validate new uses against the same catalog as the
+// captured project. Alt/caption edits keep legacy and historical refs intact.
+async function checkAssetSelections(host: SourceContentHost, snapshot: AuthoringWorkspaceSnapshot,
+  { entry, values }: Pick<EditorialFieldsRequest, "entry" | "values">) {
+  const provider = snapshot.project.providers.content.find(item => item.id === entry.providerId);
+  const model = provider?.models.find(item => item.id === entry.modelId);
+  const record = provider?.entries.find(item => item.modelId === entry.modelId && item.id === entry.recordId);
+  if (!model || !record) throw new Error("Entry is unavailable.");
+  const previous = new Map(traverseContentValues(model, record).map(item => [JSON.stringify(item.path), item.value]));
+  const refs: AssetVersionRef[] = [];
+  for (const { schema, value, path } of traverseContentValues(model, { ...record, values })) {
+    if (schema.kind !== "asset-use" || !isContentAssetUse(value)) continue;
+    const before = previous.get(JSON.stringify(path));
+    const ref = value.asset;
+    if (isContentAssetUse(before) && before.asset.providerId === ref.providerId &&
+        before.asset.assetId === ref.assetId && before.asset.versionId === ref.versionId) continue;
+    const asset = snapshot.assets.snapshot.records.find(row => row.id === ref.assetId)?.document;
+    if (!validateAssetVersionRef(ref) || !asset || asset.state !== "active" || asset.currentVersionId !== ref.versionId ||
+        (schema.use === "image" && !asset.versions.find(version => version.id === ref.versionId)?.mimeType.startsWith("image/")))
+      throw new Error("Choose a current managed asset.");
+    refs.push(ref);
+  }
+  if (refs.length) {
+    const store = await createFilesystemAssetStore({ assetsStoreRoot: host.composerConfig.paths.assets });
+    await store.pinManifest(refs);
+  }
 }
 
 export async function restoreSourceRevision(host: SourceContentHost, request: Pick<EditorialFieldsRequest, "entry" | "expected"> & { revisionId: string; operationKey: string }) {
@@ -65,6 +98,7 @@ export async function reviewSourceFields(host: ReviewedSourceHost, input: Omit<E
       if (host.permits(actor, structuredClone(entry), fields) !== true) throw new Error("Review access denied.");
       values[id] = replaceImage(snapshot.assets.snapshot, record.values[id], values[id], host.permitsVersion);
     }
+    if (!host.permitsVersion) await checkAssetSelections(host, snapshot, { entry, values });
     return editor.saveFields({ entry, operationKey, values, clear, expected: String(snapshot.tokens.content) });
   }, actor);
 }
