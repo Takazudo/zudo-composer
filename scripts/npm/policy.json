@@ -1,6 +1,36 @@
 {
   "version": "0.1.0",
   "contract": "1.0.0",
-  "maintainers": [],
-  "previous": {}
+  "maintainers": [
+    "takazudo"
+  ],
+  "previous": {
+    "@takazudo/zudo-composer-component-contract": {
+      "kind": "placeholder",
+      "version": "0.0.0-stage",
+      "integrity": "sha512-Xjyt1kWz4WVTXwrNNTfmORK1MRntKItDT6AuOYs4vCvVduiHBsEF87XZyeIB+8vR1D1gbc8Wkc1B1V/fDlp9rg==",
+      "tags": {
+        "latest": "0.0.0-stage"
+      },
+      "approval": "https://github.com/Takazudo/zudo-composer/issues/1102#issuecomment-7756082926"
+    },
+    "@takazudo/zudo-composer": {
+      "kind": "placeholder",
+      "version": "0.0.0-stage",
+      "integrity": "sha512-74oso+lNnn+sYcR892SS2tBXFCdd6h1SKu643zOvbHqfV9jLmKeXNh0nkCyTxv7hfDjrSRCFZ1gExUa/CcZzKg==",
+      "tags": {
+        "latest": "0.0.0-stage"
+      },
+      "approval": "https://github.com/Takazudo/zudo-composer/issues/1102#issuecomment-7756082926"
+    },
+    "@takazudo/create-zudo-composer": {
+      "kind": "placeholder",
+      "version": "0.0.0-stage",
+      "integrity": "sha512-/sEXvLebi3YYehWE1r5vX9UeuymiFFkqEQaekbIPJpfHbKFBY+LLLhEQG+xbOT1rpqDofMLCpCDQOTS2e9dXyw==",
+      "tags": {
+        "latest": "0.0.0-stage"
+      },
+      "approval": "https://github.com/Takazudo/zudo-composer/issues/1102#issuecomment-7756082926"
+    }
+  }
 }
