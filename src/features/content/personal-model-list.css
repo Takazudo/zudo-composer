@@ -1,9 +1,26 @@
-.personal-models { display: grid; align-content: start; gap: var(--sp-2); padding: var(--sp-2); min-width: 0; }
-.personal-model { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
-.personal-model button, .personal-model select { background: var(--color-surface); color: var(--color-fg); border: 0; min-height: 32px; }
-.personal-model button { display: flex; align-items: center; gap: var(--sp-1); overflow-wrap: anywhere; text-align: start; }
-.personal-model button[aria-pressed=true] { color: var(--color-accent); background: var(--color-surface-2); }
-.personal-model button[draggable] { cursor: grab; }
+.personal-models { display: grid; align-content: start; gap: var(--sp-b2); padding: var(--sp-2); min-width: 0; }
+.personal-models__head { display: flex; align-items: center; gap: var(--sp-b2); }
+.personal-models__head h2 { margin: 0; font-size: .9375rem; font-weight: 650; }
+.personal-models__search { inline-size: 100%; }
+.personal-models .cms-seg { inline-size: 100%; }
+.personal-models .cms-seg__option { flex: 1; justify-content: center; gap: 6px; }
+.personal-model { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; border-radius: 6px; }
+.personal-model > button { background: transparent; color: var(--color-fg); border: 0; min-height: 36px; }
+.personal-model button[draggable] { display: grid; place-items: center; padding: 0; color: var(--color-faint); cursor: grab; opacity: .7; }
+.personal-model:is(:hover, :has(:focus-visible)) button[draggable] { opacity: 1; }
+.personal-model__open { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 0 8px; border-radius: 6px; text-align: start; font-size: .875rem; }
+.personal-model__open > :first-child { color: var(--color-muted); }
+.personal-model__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.personal-model__count { color: var(--color-muted); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.personal-model__open:hover { background: var(--color-surface-2); }
+.personal-model__open[aria-pressed=true] { color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 14%, transparent); }
+.personal-model__open[aria-pressed=true] > :first-child, .personal-model__open[aria-pressed=true] .personal-model__count { color: var(--color-accent); }
+/* Position stays keyboard-reachable for exact moves; it appears only while the row is in use. */
+.personal-model__position { position: absolute; inset-inline-end: 4px; inset-block-start: 50%; translate: 0 -50%; opacity: 0; pointer-events: none; }
+.personal-model:is(:hover, :has(:focus-visible)) .personal-model__position { opacity: 1; pointer-events: auto; }
+.personal-models [role=status]:empty { display: none; }
 @media (pointer: coarse) {
-  .personal-model button, .personal-model select { min-height: 44px; min-width: 44px; }
+  .personal-model > button, .personal-model__position select { min-height: 44px; min-width: 44px; }
+  .personal-model { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .personal-model__position { opacity: 1; pointer-events: auto; position: static; translate: none; }
 }

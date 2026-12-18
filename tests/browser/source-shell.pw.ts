@@ -214,3 +214,27 @@ test("Compositions lists pages and shows the chosen page's composition beside it
   expect(columns).toHaveLength(3);
   for (const width of columns) expect(width).toBeGreaterThan(200);
 });
+
+test("the Content type list keeps one line per type with its kind counts", async ({ page, documentReady }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await documentReady({
+    id: "source-shell-content-types", kind: "goto",
+    transition: ({ remainingMs }) => page.goto("/content", { timeout: remainingMs() }),
+    ready: async ({ remainingMs }) => {
+      await expect(page.locator(".personal-model__open").first()).toBeVisible({ timeout: remainingMs() });
+    },
+    settle: "shell",
+  });
+  const list = page.getByRole("region", { name: "Content types" });
+  await expect(list.getByRole("heading", { name: "Content types" })).toBeVisible();
+  const rows = await list.locator(".personal-model").evaluateAll((items) => items.map((row) => {
+    const position = row.querySelector(".personal-model__position")!;
+    return { height: row.getBoundingClientRect().height, positionHidden: getComputedStyle(position).opacity === "0" };
+  }));
+  expect(rows.length).toBeGreaterThan(1);
+  for (const row of rows) {
+    expect(row.height).toBeLessThan(44);
+    expect(row.positionHidden).toBe(true);
+  }
+  await expect(page.getByPlaceholder("Untitled Entry")).toHaveCount(0);
+});
