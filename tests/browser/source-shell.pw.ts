@@ -147,31 +147,46 @@ test("the Compositions view leaves no empty column when no composition is chosen
   expect(gap).toBeLessThanOrEqual(1);
 });
 
-test("the Structure tab lays each fact out as a label beside its value", async ({ page, documentReady }) => {
+test("the Structure tab shows the source-owned placement tree under a read-only banner", async ({ page, documentReady }) => {
   await openSitemap(page, documentReady);
   const view = page.getByRole("main", { name: "Source structure" });
   await view.getByRole("treeitem", { name: /^About/ }).click();
+  await expect(view.locator(".cms-page-toolbar__route").last()).toHaveText(/^\/.+/);
   await view.getByRole("tab", { name: "Structure", exact: true }).click();
-  const facts = view.getByRole("region", { name: "Page structure" }).locator("dl");
-  await expect(facts).toBeVisible();
-  const layout = await facts.evaluate((list) => {
-    const style = getComputedStyle(list);
-    const rows = Array.from(list.querySelectorAll("dt")).map((term) => {
-      const value = term.nextElementSibling;
-      if (!(value instanceof HTMLElement) || value.tagName !== "DD") throw new Error("A term has no value");
-      const termRect = term.getBoundingClientRect();
-      const valueRect = value.getBoundingClientRect();
-      return { sameRow: Math.abs(termRect.top - valueRect.top) < 1, valueRight: valueRect.left >= termRect.right - 0.5,
-        label: term.textContent, valueLeft: Math.round(valueRect.left) };
-    });
-    return { display: style.display, borderWidth: style.borderTopWidth, rows };
+  const region = view.getByRole("region", { name: "Page structure" });
+  await expect(region.getByRole("note")).toContainText("Managed in source code");
+  const tree = region.getByRole("tree", { name: "Page structure" });
+  await expect(tree).toBeVisible();
+  const rows = await tree.getByRole("treeitem").allTextContents();
+  expect(rows.length).toBeGreaterThan(1);
+  expect(rows[0]).toContain("Page");
+  const banner = await region.getByRole("note").evaluate((note) => {
+    const style = getComputedStyle(note);
+    return { display: style.display, border: style.borderTopWidth, radius: style.borderTopLeftRadius };
   });
-  expect(layout.display).toBe("grid");
-  expect(layout.borderWidth).toBe("1px");
-  expect(layout.rows.map((row) => row.label)).toEqual(expect.arrayContaining(["Page ID", "Source", "Child pages"]));
-  for (const row of layout.rows) {
-    expect(row.sameRow, `${row.label} sits beside its value`).toBe(true);
-    expect(row.valueRight, `${row.label} value follows its label`).toBe(true);
-  }
-  expect(new Set(layout.rows.map((row) => row.valueLeft)).size, "values share one column").toBe(1);
+  expect(banner).toEqual({ display: "flex", border: "1px", radius: "8px" });
+});
+
+test("the Map button swaps the page view for a read-only visual sitemap", async ({ page, documentReady }) => {
+  await openSitemap(page, documentReady);
+  const view = page.getByRole("main", { name: "Source structure" });
+  const toggle = view.getByRole("button", { name: /^Map$/ });
+  await toggle.click();
+  const map = view.locator(".cms-source-map");
+  await expect(map).toBeVisible();
+  await expect(view.locator(".cms-source-structure__page")).toBeHidden();
+  await expect(map).toContainText("Read only");
+  const nodes = map.locator(".sg-sitemapper-node");
+  await expect(nodes.first()).toBeVisible();
+  expect(await nodes.count()).toBeGreaterThan(2);
+  await expect(map.locator(".sg-sitemapper-node__menu-trigger")).toHaveCount(0);
+  const geometry = await map.evaluate((pane) => {
+    const scroll = pane.querySelector(".sg-sitemapper-canvas__scroll")!.getBoundingClientRect();
+    return { width: scroll.width, height: scroll.height };
+  });
+  expect(geometry.width).toBeGreaterThan(400);
+  expect(geometry.height).toBeGreaterThan(300);
+  await map.locator(".sg-sitemapper-node", { hasText: "About" }).first().click();
+  await expect(view.locator(".cms-source-structure__page")).toBeVisible();
+  await expect(view.locator(".cms-source-structure__page h2")).toHaveText(/About/);
 });

@@ -1,5 +1,5 @@
 import { computed, getScope, signal } from "@takazudo/zfb/zudo-react";
-import { EditIcon, EntryIcon } from "../components/icons";
+import { EditIcon, EntryIcon, LockIcon, SitemapperIcon } from "../components/icons";
 import { Dialog } from "../components/overlay";
 import { OutlineTree, collectExpandableIds, collectNodeIds, type OutlineNode } from "../components/outline-tree";
 import { Rebuild } from "../components/rebuild";
@@ -17,6 +17,12 @@ import "../features/content/styles.css";
 import { metadataDraft } from "./metadata-draft";
 import { MetadataPreview, pageMetadata, PageSections, readMetadataHead } from "./page-metadata";
 import { domainProviderConfig } from "virtual:composer-domain-providers";
+import type { SitemapDocument } from "../sitemapper/model/types";
+import { buildSitemapOutline } from "../features/sitemapper/ui/tree/outline-model";
+import { SitemapCanvas, clampCanvasZoom } from "../features/sitemapper/ui/canvas/sitemap-canvas";
+import type { PageSourceLabel } from "../features/sitemapper/ui/canvas/page-source";
+import { pageSources, pageStructure } from "./page-structure";
+import "../features/sitemapper/styles/canvas.css";
 import "./source-structure.css";
 
 type Path = "/composer" | "/sitemapper" | "/mapping";
@@ -122,6 +128,11 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
   const scope = getScope();
   const project = signal<SiteProject | null>(null);
   const mapName = signal("");
+  interface SitemapView { prefix: string; document: SitemapDocument; routes: ReadonlyMap<string, string>; sources: ReadonlyMap<string, PageSourceLabel> }
+  const sitemap = signal<SitemapView | null>(null);
+  const pageCount = signal(0);
+  const view = signal<"page" | "map">("page");
+  const zoom = signal(1);
   const drawer = signal(false);
   const mobilePreview = signal(false);
   const expanded = signal<string[]>([]);
@@ -143,6 +154,16 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
         if (result.status !== "ready") { nodes.value = "error"; return; }
         const roots = structureNodes(result.project, path, target);
         mapName.value = path === "/sitemapper" && roots.length === 1 ? roots[0]!.title : "";
+        sitemap.value = null;
+        if (path === "/sitemapper" && roots.length === 1) for (const provider of result.project.providers.sitemaps) for (const map of provider.records) {
+          if (key(provider.id, map.id) !== roots[0]!.id) continue;
+          let count = 0;
+          const tally = (items: readonly SitemapDocument["root"][number][]) => { for (const item of items) { count++; tally(item.children); } };
+          tally(map.document.root);
+          pageCount.value = count;
+          sitemap.value = { prefix: roots[0]!.id, document: map.document, routes: buildSitemapOutline(map.document).routes,
+            sources: pageSources(result.project, map.document) };
+        }
         const visible = path === "/sitemapper" && roots.length === 1 ? [...(roots[0]!.children ?? [])] : roots;
         if (path === "/sitemapper" && !selected.value) selected.value = roots[0]?.children?.[0]?.id;
         expanded.value = collectExpandableIds(visible);
@@ -175,7 +196,8 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
             rule.modelId === owner.modelId && rule.recordId === owner.recordId) : owners;
           const metadata = pageMetadata(site, ref, content.preview, declarations);
           const draft = metadata && content.preview ? metadataDraft(graph, content.preview.providerId, content.preview.entry, metadata, setDirty, reload) : undefined;
-          return { page: ref, node: original, title: page.title, groups, ...content,
+          const route = buildSitemapOutline(map.document).routes.get(page.id) ?? "/";
+          return { page: ref, node: original, title: page.title, route, structure: pageStructure(site, original, route), groups, ...content,
             metadata, draft, isDraft: signal(false),
             showMetadata: signal(false), inspectPage: signal(false), head: signal<ReturnType<typeof readMetadataHead> | null>(null),
             tags: signal("Waiting for the saved host preview.") };
@@ -203,7 +225,12 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
     return rows.find(row => row.href === chosenPage.value) ?? rows.find(row => row.preview) ?? rows[0];
   });
   const navigation = () => <Pane class="cms-source-navigation">
-      <PaneHeader as="h1" title={titles[path]} actions={<span class="cms-source-map-name">{mapName}</span>} />
+      {path === "/sitemapper"
+        ? <PaneHeader as="h1" title="Pages" count={pageCount} actions={<Rebuild value={sitemap}>{map => map ? <Button size="sm"
+            aria-pressed={computed(() => String(view.value === "map"))} title={mapName.value ? "Visual sitemap of " + mapName.value : "Visual sitemap"}
+            on:click={() => { view.value = view.value === "map" ? "page" : "map"; drawer.value = false; }}>
+            <SitemapperIcon size="sm" />{computed(() => view.value === "map" ? "Tree" : "Map")}</Button> : null}</Rebuild>} />
+        : <PaneHeader as="h1" title={titles[path]} actions={<span class="cms-source-map-name">{mapName}</span>} />}
       <PaneBody padded>
         <p class="cms-source-structure__note">Read only. Change structure in the project source.</p>
         <Rebuild value={nodes}>{items => {
@@ -212,12 +239,33 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
           if (!items.length) return target ? <p role="alert">This target is unavailable in the source view.</p> : <p>No records yet.</p>;
 
           return <OutlineTree label={titles[path]} nodes={items} selectedId={computed(() => selected.value)}
-            onSelect={id => { if (dirty) { warning.value = "Save or cancel your metadata draft first."; drawer.value = false; return; } warning.value = ""; selected.value = id; drawer.value = false; }} expandedIds={expanded} onExpandedChange={ids => { expanded.value = ids; }}
+            onSelect={id => { if (dirty) { warning.value = "Save or cancel your metadata draft first."; drawer.value = false; return; } warning.value = ""; selected.value = id; drawer.value = false; view.value = "page"; }} expandedIds={expanded} onExpandedChange={ids => { expanded.value = ids; }}
             canInsert={() => false} canRename={() => false} showToolbar={false} />;
         }}</Rebuild>
       </PaneBody>
     </Pane>;
-  return <main class="cms-source-structure" data-compositions={String(path === "/composer")} data-preview={computed(() => String(mobilePreview.value))} data-sitemap={String(path === "/sitemapper")} aria-label="Source structure">
+  const selectedPage = computed(() => {
+    const map = sitemap.value;
+    const id = selected.value;
+    if (!map || !id) return null;
+    const parts = JSON.parse(id) as string[];
+    return parts.length === 2 && parts[0] === map.prefix ? parts[1]! : null;
+  });
+  const visualSitemap = () => <Rebuild value={sitemap}>{map => map ? <Pane class="cms-source-map" label="Visual sitemap">
+    <PaneHeader title={<><SitemapperIcon size="sm" /> Visual sitemap</>} actions={<>
+      <span class="cms-source-map__lock"><LockIcon size="xs" />Read only</span>
+      <Button size="sm" on:click={() => { view.value = "page"; }}>Page view</Button>
+    </>} />
+    <PaneBody class="cms-source-map__body">
+      <SitemapCanvas readOnly document={map.document} routes={map.routes} sources={map.sources}
+        selectedId={selectedPage} zoom={zoom} onZoomChange={next => { zoom.value = clampCanvasZoom(next); }}
+        onSelect={id => {
+          if (dirty) { warning.value = "Save or cancel your metadata draft first."; return; }
+          warning.value = ""; selected.value = key(map.prefix, id); view.value = "page";
+        }} />
+    </PaneBody>
+  </Pane> : null}</Rebuild>;
+  return <main class="cms-source-structure" data-view={view} data-compositions={String(path === "/composer")} data-preview={computed(() => String(mobilePreview.value))} data-sitemap={String(path === "/sitemapper")} aria-label="Source structure">
     {navigation()}
     {path === "/composer" && <Rebuild value={composition}>{item => {
       if (!item) return null;
@@ -241,10 +289,19 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
     {path === "/sitemapper" && <Dialog open={drawer} title="Page navigation" onClose={() => { drawer.value = false; }}>
       {navigation()}
     </Dialog>}
-    {path === "/sitemapper" && <div class="cms-source-structure__page">
+    {path === "/sitemapper" && <div class="cms-source-structure__map" hidden={computed(() => view.value !== "map")}>
+      <header class="cms-page-toolbar">
+        <span class="cms-open-sitemap"><Button size="sm" on:click={() => { drawer.value = true; }}>Pages</Button></span>
+        <h2>{computed(() => group.value?.title ?? "Sitemap")}</h2>
+        <Rebuild value={group}>{item => item ? <code class="cms-page-toolbar__route">{item.route}</code> : null}</Rebuild>
+      </header>
+      {visualSitemap()}
+    </div>}
+    {path === "/sitemapper" && <div class="cms-source-structure__page" hidden={computed(() => view.value === "map")}>
       <header class="cms-page-toolbar">
         <span class="cms-open-sitemap"><Button size="sm" on:click={() => { drawer.value = true; }}>Pages</Button></span>
         <h2>{computed(() => group.value?.title ?? "Content")}</h2>
+        <Rebuild value={group}>{item => item ? <code class="cms-page-toolbar__route">{item.route}</code> : null}</Rebuild>
         <Rebuild value={group}>{item => item?.preview && hostDocumentPreviewConfigured ?
           <span class="cms-page-toolbar__inspect" hidden={computed(() => !item.showMetadata.value)}>
             <Button size="sm" on:click={() => { item.inspectPage.value = !item.inspectPage.value; }}>
@@ -257,7 +314,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
       </header>
       <Pane class="cms-source-structure__content"><PaneBody padded>
         <Rebuild value={group}>{item => item ? <section aria-label="Page content">
-          <PageSections draft={item.draft} node={item.node} inputs={item.metadata} tags={item.tags} onMetadata={show => { item.showMetadata.value = show; item.inspectPage.value = false; }}>
+          <PageSections draft={item.draft} node={item.node} structure={item.structure} inputs={item.metadata} tags={item.tags} onMetadata={show => { item.showMetadata.value = show; item.inspectPage.value = false; }}>
           {"href" in item && item.href ? <a href={item.href}>{item.label}</a> : null}
           {item.groups.length && !("href" in item) ? null : <p>{item.note}</p>}
           {item.groups.map(list => {

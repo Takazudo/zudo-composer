@@ -2,6 +2,8 @@ import { computed, signal, type Child, type ReadonlySignal } from "@takazudo/zfb
 import type { MetadataDraft } from "./metadata-draft";
 import { Button, Input, Textarea, PaneTabs } from "../components/ui";
 import { Rebuild } from "../components/rebuild";
+import { LockIcon } from "../components/icons";
+import { OutlineTree, type OutlineNode } from "../components/outline-tree";
 import type { SiteProject } from "../site-project/model/types";
 import type { ContentEntryRecord } from "../content/model";
 import type { SitemapNode } from "../sitemapper/model/types";
@@ -57,8 +59,8 @@ export function pageMetadata(project: SiteProject, page: Pick<MetadataBinding, "
   return inputs;
 }
 
-export function PageSections({ draft, node, inputs, tags, children, onMetadata }: {
-  draft?: MetadataDraft; node?: SitemapNode; onMetadata?: (show: boolean) => void; inputs: ReturnType<typeof pageMetadata>; tags: ReadonlySignal<string>; children: Child;
+export function PageSections({ draft, node, structure = [], inputs, tags, children, onMetadata }: {
+  draft?: MetadataDraft; node?: SitemapNode; structure?: readonly OutlineNode[]; onMetadata?: (show: boolean) => void; inputs: ReturnType<typeof pageMetadata>; tags: ReadonlySignal<string>; children: Child;
 }) {
   const active = signal<"content" | "metadata" | "structure">("content");
   if (!inputs && !node) return children;
@@ -66,18 +68,15 @@ export function PageSections({ draft, node, inputs, tags, children, onMetadata }
     <PaneTabs label="Page sections" tabs={[{ id: "content", label: "Content" }, ...(inputs ? [{ id: "metadata" as const, label: "Metadata" }] : []), ...(node ? [{ id: "structure" as const, label: "Structure" }] : [])]}
       activeId={active} onSelect={id => { if (draft?.dirty.value && id !== "metadata") { draft.message.value = "Save or cancel your metadata draft first."; return; } active.value = id; onMetadata?.(id === "metadata"); }} />
     <div hidden={computed(() => active.value !== "content")}>{children}</div>
-    <Rebuild value={active}>{tab => tab === "structure" && node ? <section aria-label="Page structure">
-      <p class="cms-source-structure__note">Read only. Change structure in the project source.</p>
-      <dl class="cms-structure-facts">
-        <dt>Page ID</dt><dd>{node.id}</dd>
-        <dt>Source</dt><dd>{node.source.kind}</dd>
-        {node.source.kind !== "unassigned" && <>
-          <dt>Provider</dt><dd>{node.source.ref.providerId}</dd>
-          <dt>Record</dt><dd>{node.source.ref.recordId}</dd>
-        </>}
-        {node.source.kind === "mapping" && <><dt>Route</dt><dd>{node.source.route.kind}</dd></>}
-        <dt>Child pages</dt><dd>{node.children.length}</dd>
-      </dl>
+    <Rebuild value={active}>{tab => tab === "structure" && node ? <section aria-label="Page structure" class="cms-page-structure">
+      <div class="cms-source-banner" role="note">
+        <LockIcon size="sm" />
+        <span><strong>Managed in source code</strong>
+          <small>Layout and component rules are read-only. Page ID {node.id} · {node.source.kind}{node.source.kind === "unassigned" ? "" : " " + node.source.ref.recordId}{node.children.length ? " · " + node.children.length + " child pages" : ""}</small></span>
+      </div>
+      {structure.length ? <OutlineTree label="Page structure" nodes={structure}
+        canInsert={() => false} canRename={() => false} showToolbar={false} />
+        : <p class="cms-source-structure__note">This page has no composition to show.</p>}
     </section> : tab === "metadata" && inputs ? <section aria-label="Page metadata">
       <h3>Page metadata</h3>
       {inputs.map(input => {
