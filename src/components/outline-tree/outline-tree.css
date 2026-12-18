@@ -303,13 +303,32 @@
 
 .cms-tree-hint {
   flex: 0 1 auto;
-  min-width: 4ch;
+  min-width: 0;
   overflow: hidden;
   color: var(--color-faint);
   font-size: .75rem;
   font-style: italic;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Only inside a measured row: elsewhere (the Add row) a hint keeps shrinking to nothing. */
+:is(.cms-tree-cat__link, .cms-tree-group__row, .cms-tree-leaf) .cms-tree-hint { min-width: 4ch; }
+
+/* The thresholds track the minimums: a title of up to 18ch, hint 4ch, slug
+ * padding + 4ch, then whatever fixed items follow. A trailing count or rule tag
+ * needs its own room, so a row carrying one drops its hint and slug sooner. */
+@container cms-tree-row (inline-size < 20rem) {
+  .cms-tree-hint:has(~ .cms-tree-tag),
+  .cms-tree-slug:has(~ .cms-tree-tag) {
+    position: absolute;
+    width: 1px;
+    min-width: 0;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 @container cms-tree-row (inline-size < 15rem) {
