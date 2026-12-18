@@ -69,6 +69,7 @@ for (const forbidden of [
   "COMPOSER_FILE_PROVIDER_ENDPOINT",
   "ASSET_FILE_PROVIDER_ENDPOINT",
   "/__zudo_composer_asset_file_provider",
+  "/__zudo_composer_site_files",
   "cms/assets",
   "src/assets/storage/file-provider/dev-server-entry.ts",
   "/__zudo_composer_file_provider",

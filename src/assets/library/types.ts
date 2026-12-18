@@ -144,7 +144,13 @@ export type AssetInitializationOutcome =
   | { status: "recovery-required"; summaries: readonly AssetSummary[]; recovery: AssetRecoveryOutcome }
   | { status: "error"; error: AssetPersistenceError };
 
+/** A committed file the host's site serves from its public directory. Read-only: never a catalog record. */
+export interface SiteFile { readonly path: string; readonly url: string; readonly mimeType: string; readonly byteLength: number; readonly updatedAt: string }
+export interface SiteFileList { readonly files: readonly SiteFile[]; readonly truncated: boolean }
+
 export interface AssetProvider {
+  /** Lists the host's committed site files; absent where the provider cannot see the host. */
+  siteFiles?(): Promise<SiteFileList>;
   /** Optional realm-local display URL for embedded previews; records keep canonical URLs. */
   previewUrl?(versionUrl: string): string;
   readonly descriptor: AssetProviderDescriptor;

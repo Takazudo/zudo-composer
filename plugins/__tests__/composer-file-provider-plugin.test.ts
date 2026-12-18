@@ -632,7 +632,7 @@ describe("dev/build registration boundary", () => {
     });
     await hookHandler(instance.configureServer).call(strictFixture({}), server);
     authoringServers.push(server);
-    expect(middlewares).toHaveLength(3);
+    expect(middlewares).toHaveLength(4);
     return { instance, source, middlewares, ssrLoadModule };
   }
 

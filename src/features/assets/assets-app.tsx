@@ -7,7 +7,7 @@ import { LibraryPage, RowMenu, type RowMenuAction } from "../../components/libra
 import { Dialog } from "../../components/overlay";
 import { liveSlot, Rebuild } from "../../components/rebuild";
 import { Banner, Button, Checkbox, DataTable, Field, Input, Select, SegmentedControl, Textarea } from "../../components/ui";
-import { FolderIcon, UploadIcon } from "../../components/icons";
+import { FolderIcon, LockIcon, UploadIcon } from "../../components/icons";
 import { Keyed } from "../../runtime";
 import { ASSET_ACCEPT, ASSET_MAX_BYTE_LENGTH, ASSET_KIND_LABELS, assetKindForMime, assetDownloadFileName, assetFolderPath as resolveFolderPath, type AssetProvider, type AssetSummary, type AssetFolder } from "../../assets";
 import type { AssetContentServices, AssetContentLocation, AssetUsageLocation, AssetUsageScan } from "../../assets/integration/content";
@@ -19,6 +19,7 @@ import { AssetUploadPanel, createAssetUpload } from "./assets-upload";
 import { AssetUsePicker } from "./assets-use-picker";
 import { ImageEditorDialog } from "./image-editor-dialog";
 import { AssetView } from "./live";
+import { SiteFileInspector, SiteFilesPane, siteFileCount, type SiteFilesState } from "./site-files";
 
 export interface AssetRouteContentProps {
   /** The shell's route services; absent when the route is rendered on its own (tests, embeds). */
@@ -30,7 +31,7 @@ export interface AssetRouteContentProps {
   usageHref?: (location: AssetContentLocation) => string;
   intent?: RouteIntentParseOutcome;
 }
-type Scope = "all" | "trash" | { folderId: string | null };
+type Scope = "all" | "trash" | "site" | { folderId: string | null };
 type Action = { kind: "folder"; folder?: AssetFolder; parentId: string | null; index: number; token: string; session?: OutlineInsertSession }
   | { kind: "move" | "trash"; records: readonly AssetSummary[] }
   | { kind: "preview"; record: AssetSummary } | { kind: "use"; record: AssetSummary };
@@ -74,6 +75,20 @@ function ConnectedAsset({ services, provider, controller: supplied, controllerOp
   const search = signal(""); const type = signal("all"); const sort = signal("name");
   const view = signal<"grid" | "list">((() => { try { return localStorage.getItem("zudo-composer.assets.view") === "list" ? "list" : "grid"; } catch { return "grid"; } })());
   const action = signal<Action | null>(null);
+  const siteFiles = signal<SiteFilesState>({ status: "loading" });
+  const siteActive = signal<string | null>(null);
+  let siteEpoch = 0;
+  const loadSiteFiles = () => {
+    const list = provider.siteFiles;
+    if (!list) return;
+    const epoch = ++siteEpoch;
+    void list.call(provider).then(
+      (value) => { if (epoch === siteEpoch && !scopeHandle.abortSignal.aborted) siteFiles.value = { status: "ready", list: value }; },
+      (error) => { if (epoch === siteEpoch && !scopeHandle.abortSignal.aborted) siteFiles.value = { status: "error", message: error instanceof Error ? error.message : "Site files could not be listed." }; },
+    );
+  };
+  const inSite = computed(() => scope.value === "site");
+  const siteFile = computed(() => (siteFiles.value.status === "ready" ? siteFiles.value.list.files.find((file) => file.path === siteActive.value) ?? null : null));
   const editorRecord = signal<AssetSummary | null>(null);
   const dialogError = signal<string | null>(null);
   const dimensions = createAssetDimensions();
@@ -93,6 +108,7 @@ function ConnectedAsset({ services, provider, controller: supplied, controllerOp
     const stop = controller.subscribe((next) => { if (next.generation !== generation) { generation = next.generation; session.changed(); } });
     return () => { stop(); session.detach(); };
   });
+  scopeHandle.onActivate(() => { loadSiteFiles(); return () => { siteEpoch++; }; });
   scopeHandle.onActivate(() => {
     const refresh = () => { if (!controller.state.busy) void controller.refresh().catch((error) => controller.reportFailure(error)); };
     window.addEventListener("focus", refresh); return () => window.removeEventListener("focus", refresh);
@@ -104,11 +120,12 @@ function ConnectedAsset({ services, provider, controller: supplied, controllerOp
   const scopeName = computed(() => {
     const value = scope.value;
     if (value === "trash") return "Trash";
+    if (value === "site") return "Site files";
     if (value === "all") return "All assets";
     if (folderId.value === null) return "Unfiled";
     return activeFolders.value.find(({ id }) => id === folderId.value)?.name ?? "Folder unavailable";
   });
-  const chooseScope = (next: Scope) => { batch(() => { scope.value = next; setSelected(new Set()); activeId.value = null; search.value = ""; }); };
+  const chooseScope = (next: Scope) => { batch(() => { scope.value = next; setSelected(new Set()); activeId.value = null; siteActive.value = null; search.value = ""; }); };
   const scopedRecords = computed(() => {
     const value = scope.value, text = search.value.toLowerCase(), allFolders = folders.value;
     return state.value.records.filter((record) => (value === "trash" ? record.state === "trash" : record.state === "active")
@@ -155,7 +172,7 @@ function ConnectedAsset({ services, provider, controller: supplied, controllerOp
   const busy = computed(() => state.value.busy);
   const ready = computed(() => state.value.phase === "ready");
   const writable = computed(() => can("metadata") && ready.value);
-  const canUpload = computed(() => ready.value && can("replace") && typeof controller.store?.upload === "function" && scope.value !== "trash");
+  const canUpload = computed(() => ready.value && can("replace") && typeof controller.store?.upload === "function" && scope.value !== "trash" && scope.value !== "site");
   const editingBlocked = computed(() => !can("replace") || !ready.value || state.value.uncertain || busy.value);
   const open = (next: Action) => {
     dialogError.value = null;
@@ -206,12 +223,13 @@ function ConnectedAsset({ services, provider, controller: supplied, controllerOp
     { value: "all", label: `All types (${scopedRecords.value.length})` },
     ...Object.entries(ASSET_KIND_LABELS).flatMap(([kind, label]) => { const count = scopedRecords.value.filter((record) => assetKindForMime(record.mimeType)?.kind === kind).length; return count || type.value === kind ? [{ value: kind, label: `${label} (${count})` }] : []; }),
   ]]);
-  const emptyText = computed(() => (search.value || type.value !== "all" ? "No assets match these filters." : scope.value === "trash" ? "Trash is empty." : "No assets in this location. Upload a file to get started."));
+  const siteHint = computed(() => (scope.value === "all" && siteFiles.value.status === "ready" && siteFiles.value.list.files.length ? ` The site's own files are under Site files (${siteFiles.value.list.files.length}).` : ""));
+  const emptyText = computed(() => (search.value || type.value !== "all" ? "No assets match these filters." : scope.value === "trash" ? "Trash is empty." : `No uploaded assets in this location. Upload a file to get started.${siteHint.value}`));
   const inTrash = computed(() => scope.value === "trash");
   const actionKey = objectIdentity<Action>();
   const editorKey = (record: AssetSummary | null) => (record ? `${record.id}:${record.revision}:${record.versionId}` : "none");
-  const activeKey = computed(() => activeId.value ?? "empty");
-  return <LibraryPage class="sg-assets-route" title="Assets" icon={FolderIcon} purpose="Organize reusable files, inspect their uses, and connect them to content." primaryAction={<Button variant="primary" disabled={computed(() => !canUpload.value || busy.value || upload.state.value.busy)} on:click={upload.openPicker}><UploadIcon size="sm" /> Upload</Button>} actions={<Button disabled={computed(() => !writable.value || busy.value)} on:click={newFolder}>New folder</Button>}>
+  const activeKey = computed(() => (inSite.value ? `site:${siteFile.value?.path ?? ""}` : activeId.value ?? "empty"));
+  return <LibraryPage class="sg-assets-route" title="Assets" icon={FolderIcon} purpose="Organize reusable files, inspect their uses, and connect them to content." primaryAction={<Button variant="primary" disabled={computed(() => !canUpload.value || busy.value || upload.state.value.busy)} on:click={upload.openPicker}><UploadIcon size="sm" /> Upload</Button>} actions={<Button disabled={computed(() => !writable.value || busy.value || inSite.value)} on:click={newFolder}>New folder</Button>}>
     {!controller.store ? <Banner tone="info">This provider is read-only. Folder editing, uploads, replacement and trash are unavailable.</Banner> : null}
     <Show when={computed(() => Boolean(intentError.value))}>{() => <Banner tone="err" action={<Button disabled={busy} on:click={() => run(async () => { await controller.reload(); intentRetry.value += 1; })}>Retry asset link</Button>}>{computed(() => intentError.value ?? "")}</Banner>}</Show>
     {liveSlot(computed((): Child => { const current = notice.value; return current ? <Banner tone={current.tone === "err" ? "err" : "info"} action={current.tone === "err" ? <Button disabled={busy} on:click={() => run(() => controller.reload())}>Reload current state</Button> : undefined}>{current.text}</Banner> : null; }))}
@@ -224,6 +242,7 @@ function ConnectedAsset({ services, provider, controller: supplied, controllerOp
         <Button variant="ghost" aria-pressed={computed(() => typeof scope.value === "object" && scope.value.folderId === null)} on:click={() => chooseScope({ folderId: null })}>Unfiled</Button>
         <Button variant="ghost" aria-pressed={inTrash} on:click={() => chooseScope("trash")}>Trash <span>{computed(() => String(state.value.records.filter((record) => record.state === "trash").length))}</span></Button>
         <p class="sg-assets-kicker">Folders</p>
+        {provider.siteFiles ? <Button variant="ghost" class="sg-assets-site-folder" aria-pressed={inSite} on:click={() => chooseScope("site")}><span><FolderIcon size="sm" /> Site files <LockIcon size="sm" class="sg-assets-site-folder__lock" /><span class="cms-sr-only"> (read only)</span></span><span>{computed(() => siteFileCount(siteFiles.value))}</span></Button> : null}
         <OutlineTree label="Folder outline" nodes={nodes} selectedId={computed(() => folderId.value ?? undefined)} onSelect={(id) => chooseScope({ folderId: id })}
           canInsert={() => (writable.value && !busy.value) || (busy.value && !state.value.uncertain && action.value?.kind === "folder" && action.value.session !== undefined)}
           onRequestInsert={(target, session) => { open({ kind: "folder", ...target, token: state.value.snapshot!.mutationToken, session }); }}
@@ -233,7 +252,12 @@ function ConnectedAsset({ services, provider, controller: supplied, controllerOp
         <Show when={inTrash}>{() => <section><p class="sg-assets-kicker">Trashed folders</p><For each={computed(() => folders.value.filter((folder) => folder.state === "trash"))} by={(folder) => folder.id}>{(folder) => <div>{computed(() => folder.value.name)} <Button size="sm" disabled={computed(() => !writable.value || busy.value)} on:click={() => { const current = folder.value; run(() => controller.changeFolderState(current.id, current.revision, true)); }}>Restore folder</Button></div>}</For></section>}</Show>
         <small class="sg-assets-folder-note">Assets are global. Metadata changes retain stable asset IDs and all byte versions.</small>
       </aside>
-      <section class="sg-assets-content" aria-label="Assets library">
+      <Show when={inSite}>{() => <section class="sg-assets-content" aria-label="Site files">
+        <header class="sg-assets-content-header"><strong>Site files</strong></header>
+        <div class="sg-assets-tools"><Input type="search" aria-label="Search site files" placeholder="Search site files…" modelValue={search} /></div>
+        <SiteFilesPane state={siteFiles} search={search} active={siteActive} onInspect={(path) => { siteActive.value = path; }} onReload={loadSiteFiles} />
+      </section>}</Show>
+      <section class="sg-assets-content" aria-label="Assets library" hidden={inSite}>
         <header class="sg-assets-content-header"><strong>{scopeName}</strong><SegmentedControl label="Assets view" value={view} options={[{ value: "grid", label: "Grid" }, { value: "list", label: "List" }]} onChange={(value) => { view.value = value; try { localStorage.setItem("zudo-composer.assets.view", value); } catch { /* Optional preference. */ } }} /></header>
         <div class="sg-assets-tools">
           <Input type="search" aria-label="Search assets" placeholder="Search files, folders or notes…" modelValue={search} />
@@ -254,9 +278,9 @@ function ConnectedAsset({ services, provider, controller: supplied, controllerOp
               </Show>
             )}>{() => <p class="sg-assets-empty">{emptyText}</p>}</Show>
           )}>{() => <p role="status">Loading assets…</p>}</Show>
-        </div><footer class="sg-assets-library-footer">{computed(() => `${rows.value.length} visible · ${state.value.records.length} in library `)}<Button size="sm" disabled={busy} on:click={() => run(() => controller.reload())}>Refresh</Button></footer>
+        </div><footer class="sg-assets-library-footer">{computed(() => `${rows.value.length} visible · ${state.value.records.length} in library `)}<Button size="sm" disabled={busy} on:click={() => { loadSiteFiles(); run(() => controller.reload()); }}>Refresh</Button></footer>
       </section>
-      <Keyed value={activeKey} by={(key) => key}>{() => <AssetInspector previewUrl={provider.previewUrl} record={active} state={state} controller={controller} dimensions={dimensions} usageHref={usageHref} onClose={() => { activeId.value = null; }} onPreview={(record) => open({ kind: "preview", record })} onUse={(record) => open({ kind: "use", record })} onMove={(record) => open({ kind: "move", records: [record] })} onReplace={replace} onEdit={openEditor} onTrash={(record) => open({ kind: "trash", records: [record] })} run={run} />}</Keyed>
+      <Keyed value={activeKey} by={(key) => key}>{() => inSite.value ? (siteFile.value ? <SiteFileInspector file={siteFile.value} onClose={() => { siteActive.value = null; }} /> : <aside class="sg-assets-inspector" aria-label="Asset details"><header><strong>File details</strong></header><p class="sg-assets-empty">Select a site file to see where the site serves it.</p></aside>) : <AssetInspector previewUrl={provider.previewUrl} record={active} state={state} controller={controller} dimensions={dimensions} usageHref={usageHref} onClose={() => { activeId.value = null; }} onPreview={(record) => open({ kind: "preview", record })} onUse={(record) => open({ kind: "use", record })} onMove={(record) => open({ kind: "move", records: [record] })} onReplace={replace} onEdit={openEditor} onTrash={(record) => open({ kind: "trash", records: [record] })} run={run} />}</Keyed>
     </div>
     <input ref={replaceInput} class="sg-assets-upload__input" aria-label="Replacement file" type="file" accept={ASSET_ACCEPT} on:change={(event) => { const input = event.currentTarget; const file = input.files?.[0]; input.value = ""; const target = replaceTarget; if (file && target) run(() => controller.replace(target, file)); }} />
     <Keyed value={action} by={actionKey}>{(current) => current.value ? <AssetActionDialog previewUrl={provider.previewUrl} action={current.value} state={state} controller={controller} folders={folders} error={dialogError} close={close} run={run} usageHref={usageHref} /> : null}</Keyed>

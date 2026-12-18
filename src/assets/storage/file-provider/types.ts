@@ -2,6 +2,7 @@ import type { AssetInitializationOutcome, AssetProvider, AssetRecord, VersionedA
 
 export interface AssetFileProviderConfig {
   assetEndpoint: string;
+  siteFilesEndpoint?: string;
   capability: string;
   capabilityHeader: string;
   assetMaxBodyBytes: number;

@@ -238,3 +238,28 @@ test("the Content type list keeps one line per type with its kind counts", async
   }
   await expect(page.getByPlaceholder("Untitled Entry")).toHaveCount(0);
 });
+
+test("Assets lists the host's committed site files in a read-only folder", async ({ page, documentReady }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await documentReady({
+    id: "source-shell-assets-site-files", kind: "goto",
+    transition: ({ remainingMs }) => page.goto("/assets", { timeout: remainingMs() }),
+    ready: async ({ remainingMs }) => {
+      await expect(page.getByRole("button", { name: /Site files/ })).toContainText("1", { timeout: remainingMs() });
+    },
+    settle: "shell",
+  });
+  await page.getByRole("button", { name: /Site files/ }).click();
+  const library = page.getByRole("region", { name: "Site files" });
+  await expect(page.getByRole("region", { name: "Assets library" })).toBeHidden();
+  await expect(library.getByText("read-only here")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upload" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "New folder" })).toBeDisabled();
+  await library.getByRole("button", { name: "Inspect images/site-photo.png" }).click();
+  const details = page.getByRole("complementary", { name: "Asset details" });
+  await expect(details.getByRole("heading", { name: "site-photo.png" })).toBeVisible();
+  await expect(details.getByText("/images/site-photo.png", { exact: true })).toBeVisible();
+  await expect(details.getByRole("link", { name: "Download" })).toHaveAttribute("href", "/images/site-photo.png");
+  const image = await library.locator("img").evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth);
+  expect(image).toBe(1);
+});
