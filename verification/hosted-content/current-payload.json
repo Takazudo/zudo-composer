@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "c7c74f969127149d28d41f32afa2c92ea12a542e",
-  "payloadSha256": "6255b023e03475f151236c8e49637188efa059d5d6fa015e66b463c6206a3ab4",
-  "rawPackageJsonSha256": "4943e10ca747cf59aaaa283aa736123a09b1de27b0d545f3ef1a190dd1e6e522",
+  "packageOutputSha": "b570eccdd3164c4047ea5b60bba8c3e7eca01c1b",
+  "payloadSha256": "6d118bdacef3dcca710d5b7f492d29d7166839e5bd85d3a13bfc550e7af65b38",
+  "rawPackageJsonSha256": "953617381d57936f56a8df03ec6dce8a5c9ed159e7f1eecfd0dfd9c7feccca33",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -2094,9 +2094,9 @@
     },
     {
       "path": "src/components/outline-tree/outline-tree.css",
-      "bytes": 20418,
+      "bytes": 21119,
       "mode": 420,
-      "sha256": "aac913ae7ae5f3e8b18086912dca451cd97aa3105cfd9e5302916d027e01f9c6"
+      "sha256": "22ba38da09c3ed88c69f91f16ccb5bd2390d62480e46eb0c145d99e6c0b24db4"
     },
     {
       "path": "src/components/outline-tree/outline-tree.tsx",
