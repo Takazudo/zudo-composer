@@ -30,10 +30,12 @@ export interface SitemapCanvasProps {
   zoom: MaybeSignal<number>;
   onZoomChange: (zoom: number) => void;
   onSelect: (id: string) => void;
-  onAddChild: (id: string) => void;
-  onDuplicate: (id: string) => void;
-  onDelete: (id: string) => void;
-  onCreateRoot: () => void;
+  onAddChild?: (id: string) => void;
+  onDuplicate?: (id: string) => void;
+  onDelete?: (id: string) => void;
+  onCreateRoot?: () => void;
+  /** Source-owned structure: no page actions and no page creation. */
+  readOnly?: boolean;
   /** Auto follows the responsive seam; the other choices remain author-controlled. */
   layoutPreference?: MaybeSignal<CanvasLayoutPreference>;
   onLayoutPreferenceChange?: (preference: CanvasLayoutPreference) => void;
@@ -106,7 +108,7 @@ export function SitemapCanvas(props: SitemapCanvasProps): Child {
           icon={SitemapperIcon}
           title="No pages yet"
           description="Create the Home page to start mapping this site."
-          action={<Button variant="primary" on:click={() => props.onCreateRoot()}>Create Home page</Button>}
+          action={props.readOnly || !props.onCreateRoot ? undefined : <Button variant="primary" on:click={() => props.onCreateRoot?.()}>Create Home page</Button>}
         />
       )}</Show>
       <Show when={computed(() => document.value.root.length > 0)}>{() => <CanvasSurface {...props} document={document} />}</Show>
@@ -125,6 +127,7 @@ function CanvasSurface({
   onAddChild,
   onDuplicate,
   onDelete,
+  readOnly = false,
   layoutPreference: preferenceInput = "auto",
   onLayoutPreferenceChange,
 }: SitemapCanvasProps & { document: ReadonlySignal<SitemapDocument> }): Child {
@@ -376,6 +379,7 @@ function CanvasSurface({
                   onAddChild={onAddChild}
                   onDuplicate={onDuplicate}
                   onDelete={onDelete}
+                  readOnly={readOnly}
                 />
               );
             }}</For>

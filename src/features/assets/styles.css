@@ -482,3 +482,9 @@
 }
 /* The footer after the body holds its Close action only in the error phase; otherwise it carries just zudo-react comment anchors, which :empty ignores. */
 .sg-assets-image-editor-dialog .cms-dialog__body + :empty { display: none; }
+.sg-assets-content[hidden] { display: none; }
+.sg-assets-site-folder > span:first-child { display: inline-flex; align-items: center; gap: var(--sp-1); min-inline-size: 0; }
+.sg-assets-site-folder__lock, .sg-assets-site-lock { color: var(--color-muted); }
+.sg-assets-site-lock { display: inline-flex; align-items: center; gap: var(--sp-1); margin-inline-start: auto; font-size: .75rem; }
+.sg-assets-site-banner { margin: var(--sp-2) var(--sp-b2) 0; }
+.sg-assets-tile--site .sg-assets-tile-open { padding-block-start: 0; }

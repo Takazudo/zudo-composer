@@ -134,6 +134,9 @@ async function convertToSourceHost(hostRoot) {
   pack:`);
   if (source === config) throw new Error("Unexpected host fixture config");
   writeFileSync(configFile, source);
+  // A committed site file for the read-only Site files folder in Assets.
+  mkdirSync(join(hostRoot, "public/images"), { recursive: true });
+  writeFileSync(join(hostRoot, "public/images/site-photo.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64"));
   await seedReadyWorkspace(hostRoot);
 }
 

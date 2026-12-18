@@ -331,3 +331,7 @@
   .sg-content-occurrence:modal { inset: auto 0 0 !important; width: 100vw !important; height: 80dvh !important; resize: none; }
   .sg-content-occurrence-bar .sg-content-occurrence-move { display: none; }
 }
+
+.sg-content-title { display: inline-flex; align-items: baseline; gap: var(--sp-b2); min-inline-size: 0; }
+.sg-content-title strong { overflow: hidden; font-size: 1rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.sg-content-title small { color: var(--color-muted); font-family: var(--font-mono); font-size: .75rem; white-space: nowrap; }

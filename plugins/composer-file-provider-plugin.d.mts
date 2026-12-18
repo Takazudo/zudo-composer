@@ -67,4 +67,4 @@ export function createComposerFileProviderMiddleware(options: {
 
 export function validateAssetStoreRoot(root: string | undefined): string | undefined;
 export function resolveCompositionsRoot(workspaceRoot: string, configured?: string): string;
-export default function composerFileProviderPlugin(options?: { sourceTrash?: (id: string, revision: number) => Promise<unknown>; sourceOwned?: boolean; nativeEditing?: boolean; previewPolicy?: unknown; sourcePreview?: boolean; assetsStoreRoot?: string; compositionsRoot?: string; workspaceRoot?: string }): Plugin;
+export default function composerFileProviderPlugin(options?: { publicAssetsRoot?: string; sourceTrash?: (id: string, revision: number) => Promise<unknown>; sourceOwned?: boolean; nativeEditing?: boolean; previewPolicy?: unknown; sourcePreview?: boolean; assetsStoreRoot?: string; compositionsRoot?: string; workspaceRoot?: string }): Plugin;

@@ -12,6 +12,7 @@ import {
   type AssetPersistenceOperation,
   type AssetRecord,
   type AssetSummary,
+  type SiteFileList,
   type AssetMutationPrecondition, type AssetMetadataPatch, type AssetFolderPatch, type AssetListOptions,
 } from "../../library";
 import { loadAssetRecord, validateAssetSnapshot, validateAssetFolder, validateAssetVersionRef, validateAssetVersionPin, validateAssetPinManifest, type AssetSnapshot, type AssetFolder, type AssetVersionRef, type AssetVersionPin, type AssetPinManifest } from "../../model";
@@ -136,6 +137,26 @@ class BrowserFileProviderAssetStore implements AssetFileProviderStore {
   }
 }
 
+function isSiteFileList(value: unknown): value is SiteFileList {
+  if (typeof value !== "object" || value === null || !("files" in value) || !Array.isArray(value.files) || !("truncated" in value) || typeof value.truncated !== "boolean") return false;
+  return value.files.every((file: unknown) => typeof file === "object" && file !== null
+    && ["path", "url", "mimeType", "updatedAt"].every((key) => typeof (file as Record<string, unknown>)[key] === "string")
+    && typeof (file as Record<string, unknown>).byteLength === "number" && ((file as Record<string, unknown>).url as string).startsWith("/"));
+}
+async function fetchSiteFiles(config: AssetFileProviderConfig, endpoint: string, fetchImpl: typeof fetch): Promise<SiteFileList> {
+  let payload: unknown;
+  try {
+    const response = await fetchImpl(endpoint, { method: "POST", headers: { "content-type": "application/json", [config.capabilityHeader]: config.capability }, body: "{}", cache: "no-store", credentials: "same-origin" });
+    payload = await response.json();
+  } catch (cause) {
+    throw new Error(transportFailureMessage(cause, "Site files are unavailable. Confirm `pnpm dev` is running and retry."), { cause });
+  }
+  if (!isProtocolResponse<unknown>(payload)) throw new Error("Site files returned an invalid response.");
+  if (!payload.ok) throw new Error(payload.error.message);
+  if (!isSiteFileList(payload.result)) throw new Error("Site files returned an invalid listing.");
+  return payload.result;
+}
+
 export interface CreateFileProviderAssetStoreOptions { fetch?: typeof fetch }
 export function createFileProviderAssetStore(options: CreateFileProviderAssetStoreOptions = {}): AssetFileProviderStore | undefined {
   if (fileProviderConfig === undefined) return undefined;
@@ -151,7 +172,10 @@ export function createFileProviderAssetProvider(options: CreateFileProviderAsset
     try { return await store.initialize(); }
     catch (error) { return { status: "error", error: error instanceof AssetPersistenceError ? error : persistenceError("initialize", "unknown", "Assets storage initialization failed.", error) }; }
   };
-  return { descriptor: ASSET_PROVIDERS.files, store, initialization: { initialize, retry: initialize,
+  const config = fileProviderConfig as AssetFileProviderConfig;
+  const fetchImpl = options.fetch ?? authoringFetch;
+  const siteFiles = config.siteFilesEndpoint ? () => fetchSiteFiles(config, config.siteFilesEndpoint!, fetchImpl) : undefined;
+  return { descriptor: ASSET_PROVIDERS.files, store, ...(siteFiles ? { siteFiles } : {}), initialization: { initialize, retry: initialize,
     startFresh: async () => ({ status: "error", error: persistenceError("clear", "blocked", "Automatic reset is unavailable. Assets source and all versions are preserved for recovery.") }),
   } };
 }

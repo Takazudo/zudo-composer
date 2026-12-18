@@ -147,31 +147,120 @@ test("the Compositions view leaves no empty column when no composition is chosen
   expect(gap).toBeLessThanOrEqual(1);
 });
 
-test("the Structure tab lays each fact out as a label beside its value", async ({ page, documentReady }) => {
+test("the Structure tab shows the source-owned placement tree under a read-only banner", async ({ page, documentReady }) => {
   await openSitemap(page, documentReady);
   const view = page.getByRole("main", { name: "Source structure" });
   await view.getByRole("treeitem", { name: /^About/ }).click();
+  await expect(view.locator(".cms-page-toolbar__route").last()).toHaveText(/^\/.+/);
   await view.getByRole("tab", { name: "Structure", exact: true }).click();
-  const facts = view.getByRole("region", { name: "Page structure" }).locator("dl");
-  await expect(facts).toBeVisible();
-  const layout = await facts.evaluate((list) => {
-    const style = getComputedStyle(list);
-    const rows = Array.from(list.querySelectorAll("dt")).map((term) => {
-      const value = term.nextElementSibling;
-      if (!(value instanceof HTMLElement) || value.tagName !== "DD") throw new Error("A term has no value");
-      const termRect = term.getBoundingClientRect();
-      const valueRect = value.getBoundingClientRect();
-      return { sameRow: Math.abs(termRect.top - valueRect.top) < 1, valueRight: valueRect.left >= termRect.right - 0.5,
-        label: term.textContent, valueLeft: Math.round(valueRect.left) };
-    });
-    return { display: style.display, borderWidth: style.borderTopWidth, rows };
+  const region = view.getByRole("region", { name: "Page structure" });
+  await expect(region.getByRole("note")).toContainText("Managed in source code");
+  const tree = region.getByRole("tree", { name: "Page structure" });
+  await expect(tree).toBeVisible();
+  const rows = await tree.getByRole("treeitem").allTextContents();
+  expect(rows.length).toBeGreaterThan(1);
+  expect(rows[0]).toContain("Page");
+  const banner = await region.getByRole("note").evaluate((note) => {
+    const style = getComputedStyle(note);
+    return { display: style.display, border: style.borderTopWidth, radius: style.borderTopLeftRadius };
   });
-  expect(layout.display).toBe("grid");
-  expect(layout.borderWidth).toBe("1px");
-  expect(layout.rows.map((row) => row.label)).toEqual(expect.arrayContaining(["Page ID", "Source", "Child pages"]));
-  for (const row of layout.rows) {
-    expect(row.sameRow, `${row.label} sits beside its value`).toBe(true);
-    expect(row.valueRight, `${row.label} value follows its label`).toBe(true);
+  expect(banner).toEqual({ display: "flex", border: "1px", radius: "8px" });
+});
+
+test("the Map button swaps the page view for a read-only visual sitemap", async ({ page, documentReady }) => {
+  await openSitemap(page, documentReady);
+  const view = page.getByRole("main", { name: "Source structure" });
+  const toggle = view.getByRole("button", { name: /^Map$/ });
+  await toggle.click();
+  const map = view.locator(".cms-source-map");
+  await expect(map).toBeVisible();
+  await expect(view.locator(".cms-source-structure__page")).toBeHidden();
+  await expect(map).toContainText("Read only");
+  const nodes = map.locator(".sg-sitemapper-node");
+  await expect(nodes.first()).toBeVisible();
+  expect(await nodes.count()).toBeGreaterThan(2);
+  await expect(map.locator(".sg-sitemapper-node__menu-trigger")).toHaveCount(0);
+  const geometry = await map.evaluate((pane) => {
+    const scroll = pane.querySelector(".sg-sitemapper-canvas__scroll")!.getBoundingClientRect();
+    return { width: scroll.width, height: scroll.height };
+  });
+  expect(geometry.width).toBeGreaterThan(400);
+  expect(geometry.height).toBeGreaterThan(300);
+  await map.locator(".sg-sitemapper-node", { hasText: "About" }).first().click();
+  await expect(view.locator(".cms-source-structure__page")).toBeVisible();
+  await expect(view.locator(".cms-source-structure__page h2")).toHaveText(/About/);
+});
+
+test("Compositions lists pages and shows the chosen page's composition beside its preview", async ({ page, documentReady }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await documentReady({
+    id: "source-shell-compositions-pages", kind: "goto",
+    transition: ({ remainingMs }) => page.goto("/composer", { timeout: remainingMs() }),
+    ready: async ({ remainingMs }) => {
+      await expect(page.getByRole("main", { name: "Source structure" }).getByRole("treeitem").first()).toBeVisible({ timeout: remainingMs() });
+    },
+    settle: "shell",
+  });
+  const view = page.getByRole("main", { name: "Source structure" });
+  await expect(view.getByRole("tree", { name: "Compositions" }).getByRole("treeitem", { name: /^About/ })).toBeVisible();
+  await view.getByRole("tree", { name: "Compositions" }).getByRole("treeitem", { name: /^About/ }).click();
+  const pane = view.locator(".cms-composition-page");
+  await expect(pane.locator("h2")).toHaveText(/About/);
+  await expect(pane.getByRole("note")).toContainText("Managed in source code");
+  expect(await pane.getByRole("tree", { name: "Page composition" }).getByRole("treeitem").count()).toBeGreaterThan(1);
+  await expect(pane.getByRole("tree", { name: "Page composition" }).getByText("Site frame", { exact: true })).toBeVisible();
+  await expect(view.locator(".cms-composition-preview")).toBeVisible();
+  const columns = await view.evaluate((main) => Array.from(main.children)
+    .filter((child) => child.getBoundingClientRect().width > 0).map((child) => Math.round(child.getBoundingClientRect().width)));
+  expect(columns).toHaveLength(3);
+  for (const width of columns) expect(width).toBeGreaterThan(200);
+});
+
+test("the Content type list keeps one line per type with its kind counts", async ({ page, documentReady }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await documentReady({
+    id: "source-shell-content-types", kind: "goto",
+    transition: ({ remainingMs }) => page.goto("/content", { timeout: remainingMs() }),
+    ready: async ({ remainingMs }) => {
+      await expect(page.locator(".personal-model__open").first()).toBeVisible({ timeout: remainingMs() });
+    },
+    settle: "shell",
+  });
+  const list = page.getByRole("region", { name: "Content types" });
+  await expect(list.getByRole("heading", { name: "Content types" })).toBeVisible();
+  const rows = await list.locator(".personal-model").evaluateAll((items) => items.map((row) => {
+    const position = row.querySelector(".personal-model__position")!;
+    return { height: row.getBoundingClientRect().height, positionHidden: getComputedStyle(position).opacity === "0" };
+  }));
+  expect(rows.length).toBeGreaterThan(1);
+  for (const row of rows) {
+    expect(row.height).toBeLessThan(44);
+    expect(row.positionHidden).toBe(true);
   }
-  expect(new Set(layout.rows.map((row) => row.valueLeft)).size, "values share one column").toBe(1);
+  await expect(page.getByPlaceholder("Untitled Entry")).toHaveCount(0);
+});
+
+test("Assets lists the host's committed site files in a read-only folder", async ({ page, documentReady }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await documentReady({
+    id: "source-shell-assets-site-files", kind: "goto",
+    transition: ({ remainingMs }) => page.goto("/assets", { timeout: remainingMs() }),
+    ready: async ({ remainingMs }) => {
+      await expect(page.getByRole("button", { name: /Site files/ })).toContainText("1", { timeout: remainingMs() });
+    },
+    settle: "shell",
+  });
+  await page.getByRole("button", { name: /Site files/ }).click();
+  const library = page.getByRole("region", { name: "Site files" });
+  await expect(page.getByRole("region", { name: "Assets library" })).toBeHidden();
+  await expect(library.getByText("read-only here")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upload" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "New folder" })).toBeDisabled();
+  await library.getByRole("button", { name: "Inspect images/site-photo.png" }).click();
+  const details = page.getByRole("complementary", { name: "Asset details" });
+  await expect(details.getByRole("heading", { name: "site-photo.png" })).toBeVisible();
+  await expect(details.getByText("/images/site-photo.png", { exact: true })).toBeVisible();
+  await expect(details.getByRole("link", { name: "Download" })).toHaveAttribute("href", "/images/site-photo.png");
+  const image = await library.locator("img").evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth);
+  expect(image).toBe(1);
 });

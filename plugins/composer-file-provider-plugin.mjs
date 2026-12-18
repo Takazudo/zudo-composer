@@ -13,6 +13,7 @@ import { constants } from "node:fs";
 import * as fsPromises from "node:fs/promises";
 import { resolve, posix, dirname, basename } from "node:path";
 import { serializeDomainError } from "./domain-file-provider.mjs";
+import { SITE_FILES_ENDPOINT, listSiteFiles } from "./site-files.mjs";
 import {
   ASSET_AUTHORING_URL_PATTERN,
   ASSET_CHECKSUM_FILE_NAME_SOURCE,
@@ -663,7 +664,7 @@ const VIRTUAL_CONFIG_ID = "virtual:composer-file-provider-config";
 const RESOLVED_VIRTUAL_CONFIG_ID = `\0${VIRTUAL_CONFIG_ID}`;
 
 /** Vite plugin. Each dev server closure receives an independent capability.
- * @param {{sourceTrash?: (id: string, revision: number) => Promise<unknown>, onLease?: (lease: Awaited<ReturnType<typeof acquireAuthoringLease>>) => void, sourceOwned?: boolean, assetsStoreRoot?: string, compositionsRoot?: string, workspaceRoot?: string, nativeEditing?: boolean; previewPolicy?: unknown; sourcePreview?: boolean}} options
+ * @param {{publicAssetsRoot?: string, sourceTrash?: (id: string, revision: number) => Promise<unknown>, onLease?: (lease: Awaited<ReturnType<typeof acquireAuthoringLease>>) => void, sourceOwned?: boolean, assetsStoreRoot?: string, compositionsRoot?: string, workspaceRoot?: string, nativeEditing?: boolean; previewPolicy?: unknown; sourcePreview?: boolean}} options
  */
 export default function composerFileProviderPlugin(options = {}) {
   const explicitAssetRoot = validateAssetStoreRoot(options.assetsStoreRoot);
@@ -691,6 +692,7 @@ export default function composerFileProviderPlugin(options = {}) {
       return `export const fileProviderConfig = ${JSON.stringify({
         endpoint: COMPOSER_FILE_PROVIDER_ENDPOINT,
         assetEndpoint: ASSET_FILE_PROVIDER_ENDPOINT,
+        siteFilesEndpoint: SITE_FILES_ENDPOINT,
         capability,
         capabilityHeader: COMPOSER_FILE_PROVIDER_CAPABILITY_HEADER,
         workspaceHeader: COMPOSER_FILE_PROVIDER_WORKSPACE_HEADER,
@@ -750,6 +752,18 @@ export default function composerFileProviderPlugin(options = {}) {
         server.middlewares.use(async (req, res, next) => {
           if (req.url !== ASSET_FILE_PROVIDER_ENDPOINT) return next();
           await assetHandler(req, res);
+        });
+        server.middlewares.use(async (req, res, next) => {
+          if (req.url !== SITE_FILES_ENDPOINT) return next();
+          const headError = validateRequestHead(connectRequestHead(req), SITE_FILES_ENDPOINT, activeCapability);
+          if (headError !== undefined) { sendConnectResponse(res, headError); return; }
+          req.resume();
+          const publicDir = typeof server.config.publicDir === "string" && server.config.publicDir ? server.config.publicDir : undefined;
+          try {
+            sendConnectResponse(res, json(200, { ok: true, result: await listSiteFiles({ publicDir, excludeDirs: [assetsStoreRoot, ...(options.publicAssetsRoot ? [options.publicAssetsRoot] : [])] }) }));
+          } catch {
+            sendConnectResponse(res, errorResponse(503, "read-failed", "Site files could not be listed."));
+          }
         });
         server.middlewares.use(async (req, res, next) => {
           if (req.url !== COMPOSER_FILE_PROVIDER_ENDPOINT) return next();

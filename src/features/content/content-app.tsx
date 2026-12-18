@@ -321,13 +321,22 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
               onCommit={(next) => run(() => controller.renameModel(next))}
             />
           ) : (
-            <RecordTitle
-              value={entryTitle}
-              label="Entry title"
-              placeholder="Untitled Entry"
-              disabled={computed(() => state.value.entry === null || titleField.value === null)}
-              onCommit={(next) => run(() => { const field = titleField.value; if (field) controller.updateEntryValue(field.id, next); })}
-            />
+            <Rebuild value={hasEntry}>{(open) => open ? (
+              <RecordTitle
+                value={entryTitle}
+                label="Entry title"
+                placeholder="Untitled Entry"
+                disabled={computed(() => titleField.value === null)}
+                onCommit={(next) => run(() => { const field = titleField.value; if (field) controller.updateEntryValue(field.id, next); })}
+              />
+            ) : (
+              <span class="sg-content-title">
+                <strong>{computed(() => state.value.model?.document.name ?? "Content")}</strong>
+                <Rebuild value={computed(() => state.value.model)}>{(model) => model && model.document.kind !== "single"
+                  ? <small>{computed(() => { const n = state.value.entryCounts[model.id] ?? 0; return n + (n === 1 ? " entry" : " entries"); })}</small>
+                  : null}</Rebuild>
+              </span>
+            )}</Rebuild>
           )}</Keyed>
         }
         status={status}

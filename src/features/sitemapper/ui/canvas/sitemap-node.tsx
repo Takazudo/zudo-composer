@@ -20,9 +20,11 @@ export interface SitemapNodeProps {
   /** Called with the node's element once it is in the document, and with `null` when it leaves. */
   onElement: (id: string, element: HTMLDivElement | null) => void;
   onSelect: (id: string) => void;
-  onAddChild: (id: string) => void;
-  onDuplicate: (id: string) => void;
-  onDelete: (id: string) => void;
+  onAddChild?: (id: string) => void;
+  onDuplicate?: (id: string) => void;
+  onDelete?: (id: string) => void;
+  /** Hides the page actions menu. */
+  readOnly?: boolean;
 }
 
 export function SitemapNode({
@@ -38,6 +40,7 @@ export function SitemapNode({
   onAddChild,
   onDuplicate,
   onDelete,
+  readOnly = false,
 }: SitemapNodeProps): Child {
   const scope = getScope();
   const wrapRef: Ref<HTMLDivElement> = { current: null };
@@ -83,7 +86,7 @@ export function SitemapNode({
           );
         }}</Rebuild>
       </button>
-      <button
+      {readOnly ? null : <><button
         type="button"
         ref={triggerRef}
         class="cms-btn cms-btn--ghost cms-btn--xs cms-btn--icon sg-sitemapper-node__menu-trigger"
@@ -94,12 +97,12 @@ export function SitemapNode({
       </button>
       <Rebuild value={title}>{(currentTitle) => (
         <Menu controller={menu} label={`${currentTitle} actions`}>
-          <MenuItem icon={PlusIcon} onSelect={() => onAddChild(id)}>Add child page</MenuItem>
-          <MenuItem icon={DuplicateIcon} disabled={isRoot} onSelect={() => onDuplicate(id)}>Duplicate</MenuItem>
+          <MenuItem icon={PlusIcon} onSelect={() => onAddChild?.(id)}>Add child page</MenuItem>
+          <MenuItem icon={DuplicateIcon} disabled={isRoot} onSelect={() => onDuplicate?.(id)}>Duplicate</MenuItem>
           <MenuSeparator />
-          <MenuItem icon={TrashIcon} tone="danger" disabled={isRoot} onSelect={() => onDelete(id)}>Delete…</MenuItem>
+          <MenuItem icon={TrashIcon} tone="danger" disabled={isRoot} onSelect={() => onDelete?.(id)}>Delete…</MenuItem>
         </Menu>
-      )}</Rebuild>
+      )}</Rebuild></>}
     </div>
   );
 }

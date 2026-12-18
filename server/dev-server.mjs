@@ -160,7 +160,7 @@ export async function resolveComposerDevConfig(options = {}) {
             const authoring = await import("./authoring.mjs");
             return withSource(source => authoring.trashSourceAsset({ ...source, authorizeTrash }, assetId, revision));
           } : undefined,
-          onLease: lease => { activeLease = lease; }, sourceOwned: composerConfig.authoringAuthority === "source", workspaceRoot, compositionsRoot: paths.compositions, assetsStoreRoot: paths.assets, nativeEditing: !!composerConfig.nativeEditing, sourcePreview: binding !== undefined, previewPolicy: binding && { workspaceId: binding.policy.workspaceId, templatePolicy: binding.policy.templatePolicy } }),
+          onLease: lease => { activeLease = lease; }, publicAssetsRoot: paths.publicAssets, sourceOwned: composerConfig.authoringAuthority === "source", workspaceRoot, compositionsRoot: paths.compositions, assetsStoreRoot: paths.assets, nativeEditing: !!composerConfig.nativeEditing, sourcePreview: binding !== undefined, previewPolicy: binding && { workspaceId: binding.policy.workspaceId, templatePolicy: binding.policy.templatePolicy } }),
         domainFileProviderPlugin({
           sourceOwned: composerConfig.authoringAuthority === "source",
           workspaceRoot,
