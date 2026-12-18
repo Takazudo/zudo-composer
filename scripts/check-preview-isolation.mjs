@@ -32,6 +32,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const FORBIDDEN_SOURCE_PATTERNS = [
   { label: "src/base.css", test: (id) => id === "src/base.css" },
   { label: "src/style.css", test: (id) => id === "src/style.css" },
+  { label: "src/chrome-reset.css", test: (id) => id === "src/chrome-reset.css" },
   { label: "src/styles/app-tokens.css", test: (id) => id === "src/styles/app-tokens.css" },
   { label: "src/app/**/*.css", test: (id) => id.startsWith("src/app/") && id.endsWith(".css") },
   { label: "src/components/**/*.css", test: (id) => id.startsWith("src/components/") && id.endsWith(".css") },

@@ -414,6 +414,19 @@ missing file is a loud config error. Every custom property the editor chrome
 consumes is declared in the tool's own `src/styles/app-tokens.css`, so a themeset
 that ships none of them still leaves a working editor.
 
+The `styles` entry reaches the **editor document** as well as the preview and
+visitor documents: the Content route renders the pack's components inline, so
+the editor loads the entry before its own chrome sheet. The chrome brings its
+own reset (Tailwind preflight in its lowest cascade layer, `zc-chrome-preflight`,
+declared before any host layer), so the entry does not need to supply one, but
+every rule in the entry also applies to the editor chrome wherever the chrome
+sets nothing. Keep the entry a component-pack sheet: leave site-global element
+rules (`html`, `body`, headings, `p` and lists, `button`/`input`) out of it, or
+scope them to the pack's own root class so they cannot match Composer chrome.
+A host whose public site needs such rules can keep them in its site stylesheet
+and point `styles` at a pack-level entry that imports only tokens and component
+CSS.
+
 The `styles` entry also carries a contract for the visitor document. The
 tool's own visitor sheet (`src/features/delivery/visitor.css`) colours the
 only tool-rendered surfaces of a delivered site — the skip link and the

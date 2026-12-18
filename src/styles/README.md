@@ -14,6 +14,14 @@ Tailwind utilities. The editor document also imports the host's styles entry
 renders the pack's `ProseMd` inline — the editor needs the pack's CSS
 available even though its own chrome never reads a pack token.
 
+The chrome owns its reset. `src/chrome-reset.css` imports Tailwind preflight
+into `layer(zc-chrome-preflight)` and is the first sheet `src/main.tsx` loads,
+before the host's styles entry, so that layer is declared first and sits below
+every layer the host declares. A host rule, layered or not, still beats it;
+the chrome no longer depends on the installed pack to ship a preflight. It is
+an editor-document sheet like the others and `pnpm styles:isolation` keeps it
+out of preview and visitor documents.
+
 Component barrels carry the CSS for components that own their presentation:
 `ui/index.ts`, `editor-chrome/index.ts`, `outline-tree/index.ts`,
 `overlay/index.ts`, and `library-page/index.ts` each import their sibling sheet.
