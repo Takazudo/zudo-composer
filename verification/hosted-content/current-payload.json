@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "5dd4cdc486ffbdb5a7ebde25496ddb0b04a83338",
-  "payloadSha256": "79b8bab352662a688be07ed9ebd82f8251b652e6b1be0b70c1f4eb7301bc8880",
-  "rawPackageJsonSha256": "6f67c46a220b859bc5b1badd1c9f256af018f907becfa56e0ede6d86dbbc2bd5",
+  "packageOutputSha": "966a9c5d7946b17e9f44c682b4ff27a23357e99b",
+  "payloadSha256": "f44a0573a58d69b9c89ecab7c4ee3c5ac9e915da998d57bc305b6f461a226290",
+  "rawPackageJsonSha256": "2aa6c442c07d7345769a8801e339cec98da3434a99ce65ca32ce2908920a5f8b",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -2094,9 +2094,9 @@
     },
     {
       "path": "src/components/outline-tree/outline-tree.css",
-      "bytes": 19220,
+      "bytes": 20418,
       "mode": 420,
-      "sha256": "ac5a675f9155fbcd64a9f9044ce14d22845a3827fdf4c7e2808262fdd9bb558f"
+      "sha256": "aac913ae7ae5f3e8b18086912dca451cd97aa3105cfd9e5302916d027e01f9c6"
     },
     {
       "path": "src/components/outline-tree/outline-tree.tsx",
@@ -3534,9 +3534,9 @@
     },
     {
       "path": "src/features/content/saved-host-preview.tsx",
-      "bytes": 21970,
+      "bytes": 22172,
       "mode": 420,
-      "sha256": "55155658bb1b4a07cf9d7eec468eea5b37e24ebf01d8a6471dd64cf985e4455c"
+      "sha256": "07421f5f38630aca7fee40b696326e282ed9b403aeebae2bdc1ac1563932c673"
     },
     {
       "path": "src/features/content/scalar-control.tsx",
@@ -3564,9 +3564,9 @@
     },
     {
       "path": "src/features/content/styles.css",
-      "bytes": 28579,
+      "bytes": 28878,
       "mode": 420,
-      "sha256": "7c8f967655f906e364353aba0db06f1b1443f1e028a603dfba9b77a899e627bf"
+      "sha256": "c6248c70e949bd3010065be95b938064d5d3cb766f807bb5836b1e06b12f70b3"
     },
     {
       "path": "src/features/delivery/activated-source.ts",
