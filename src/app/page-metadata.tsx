@@ -59,6 +59,16 @@ export function pageMetadata(project: SiteProject, page: Pick<MetadataBinding, "
   return inputs;
 }
 
+/** The read-only notice over source-owned structure, with the page's own identity. */
+export function SourceBanner({ node }: { node: SitemapNode }) {
+  const source = node.source;
+  return <div class="cms-source-banner" role="note">
+    <LockIcon size="sm" />
+    <span><strong>Managed in source code</strong>
+      <small>Layout and component rules are read-only. Page ID {node.id} · {source.kind}{source.kind === "unassigned" ? "" : " " + source.ref.recordId}{node.children.length ? " · " + node.children.length + " child pages" : ""}</small></span>
+  </div>;
+}
+
 export function PageSections({ draft, node, structure = [], inputs, tags, children, onMetadata }: {
   draft?: MetadataDraft; node?: SitemapNode; structure?: readonly OutlineNode[]; onMetadata?: (show: boolean) => void; inputs: ReturnType<typeof pageMetadata>; tags: ReadonlySignal<string>; children: Child;
 }) {
@@ -69,11 +79,7 @@ export function PageSections({ draft, node, structure = [], inputs, tags, childr
       activeId={active} onSelect={id => { if (draft?.dirty.value && id !== "metadata") { draft.message.value = "Save or cancel your metadata draft first."; return; } active.value = id; onMetadata?.(id === "metadata"); }} />
     <div hidden={computed(() => active.value !== "content")}>{children}</div>
     <Rebuild value={active}>{tab => tab === "structure" && node ? <section aria-label="Page structure" class="cms-page-structure">
-      <div class="cms-source-banner" role="note">
-        <LockIcon size="sm" />
-        <span><strong>Managed in source code</strong>
-          <small>Layout and component rules are read-only. Page ID {node.id} · {node.source.kind}{node.source.kind === "unassigned" ? "" : " " + node.source.ref.recordId}{node.children.length ? " · " + node.children.length + " child pages" : ""}</small></span>
-      </div>
+      <SourceBanner node={node} />
       {structure.length ? <OutlineTree label="Page structure" nodes={structure}
         canInsert={() => false} canRename={() => false} showToolbar={false} />
         : <p class="cms-source-structure__note">This page has no composition to show.</p>}

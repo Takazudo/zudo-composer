@@ -148,27 +148,20 @@
 }
 /* Without a chosen composition there is no pages pane; the preview takes its column. */
 @media (min-width: 860px) {
-  .cms-source-structure[data-compositions="true"]:not(:has(> .cms-composition-pages)) {
+  .cms-source-structure[data-compositions="true"]:not(:has(> .cms-composition-page)) {
     grid-template-columns: clamp(234px, 19vw, 302px) minmax(0, 1fr);
   }
 }
-.cms-composition-pages, .cms-composition-preview {
+.cms-composition-page, .cms-composition-empty, .cms-composition-preview {
   min-inline-size: 0;
   border-inline-start: 1px solid var(--color-border);
   overflow-wrap: anywhere;
 }
-.cms-composition-use { display: flex; gap: var(--sp-b2); align-items: center; margin-block-end: var(--sp-b2); }
-.cms-composition-use button { min-inline-size: 0; white-space: normal; block-size: auto; min-block-size: 32px; }
-.cms-composition-use button[aria-pressed="true"] { border-color: var(--color-accent); }
-.cms-composition-use a { color: var(--color-accent); font-size: .8125rem; }
 @media (max-width: 859px) {
   .cms-source-structure[data-compositions="true"] {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(12rem, 35%) minmax(15rem, auto) minmax(30rem, auto);
   }
-}
-@media (pointer: coarse) {
-  .cms-composition-use :is(button, a) { display: inline-flex; align-items: center; min-block-size: 44px; }
 }
 
 .cms-source-structure__group .cms-group-heading {
@@ -282,3 +275,7 @@
 .cms-source-banner > svg { flex-shrink: 0; margin-block-start: 3px; }
 .cms-source-banner strong { display: block; color: var(--color-fg); font-size: .875rem; }
 .cms-source-banner small { display: block; margin-block-start: 2px; font-size: .8125rem; overflow-wrap: anywhere; }
+.cms-composition-page__title { display: flex; align-items: baseline; gap: var(--sp-b2); min-inline-size: 0; margin-block-end: 1rem; }
+.cms-composition-page__title h2 { margin: 0; font-size: 1.25rem; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cms-composition-page .cms-pane__title { display: inline-flex; align-items: center; gap: var(--sp-b2); }
+.cms-composition-page a { color: var(--color-accent); font-size: .8125rem; }

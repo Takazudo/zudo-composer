@@ -190,3 +190,27 @@ test("the Map button swaps the page view for a read-only visual sitemap", async 
   await expect(view.locator(".cms-source-structure__page")).toBeVisible();
   await expect(view.locator(".cms-source-structure__page h2")).toHaveText(/About/);
 });
+
+test("Compositions lists pages and shows the chosen page's composition beside its preview", async ({ page, documentReady }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await documentReady({
+    id: "source-shell-compositions-pages", kind: "goto",
+    transition: ({ remainingMs }) => page.goto("/composer", { timeout: remainingMs() }),
+    ready: async ({ remainingMs }) => {
+      await expect(page.getByRole("main", { name: "Source structure" }).getByRole("treeitem").first()).toBeVisible({ timeout: remainingMs() });
+    },
+    settle: "shell",
+  });
+  const view = page.getByRole("main", { name: "Source structure" });
+  await expect(view.getByRole("tree", { name: "Compositions" }).getByRole("treeitem", { name: /^About/ })).toBeVisible();
+  await view.getByRole("tree", { name: "Compositions" }).getByRole("treeitem", { name: /^About/ }).click();
+  const pane = view.locator(".cms-composition-page");
+  await expect(pane.locator("h2")).toHaveText(/About/);
+  await expect(pane.getByRole("note")).toContainText("Managed in source code");
+  expect(await pane.getByRole("tree", { name: "Page composition" }).getByRole("treeitem").count()).toBeGreaterThan(1);
+  await expect(view.locator(".cms-composition-preview")).toBeVisible();
+  const columns = await view.evaluate((main) => Array.from(main.children)
+    .filter((child) => child.getBoundingClientRect().width > 0).map((child) => Math.round(child.getBoundingClientRect().width)));
+  expect(columns).toHaveLength(3);
+  for (const width of columns) expect(width).toBeGreaterThan(200);
+});
