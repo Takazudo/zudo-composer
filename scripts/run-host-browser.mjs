@@ -27,6 +27,7 @@ import { UI_PACK } from "./ui-pack-identity.mjs";
 /** @typedef {{devDependencies: Record<string, string>, peerDependencies: Record<string, string>}} PackageManifest */
 
 const root = resolve(import.meta.dirname, "..");
+const HOST_PACKAGE = "zudo-composer-host-browser-fixture";
 // Extra arguments pass straight through to Playwright, so a single spec can be
 // re-run against a real host fixture (`... -- tests/browser/x.pw.ts -g "name"`).
 // Without this the whole lane is the only way to reproduce one failure.
@@ -85,7 +86,7 @@ function createHostFixture(parent) {
   const manifest = /** @type {PackageManifest} */ (JSON.parse(readFileSync(join(root, "package.json"), "utf8")));
   const packPackage = UI_PACK.packageName;
   writeFileSync(join(hostRoot, "package.json"), `${JSON.stringify({
-    name: "zudo-composer-host-browser-fixture",
+    name: HOST_PACKAGE,
     version: "0.0.0",
     private: true,
     type: "module",
@@ -103,6 +104,37 @@ function createHostFixture(parent) {
 async function activateSampleProject(hostRoot) {
   const result = await run(process.execPath, [join(root, "bin/zudo-composer.mjs"), "seed"], { cwd: hostRoot });
   if (result.status !== 0) throw new Error(`seed exited ${result.status}: ${result.stderr || result.stdout}`);
+}
+
+/** @param {string} hostRoot */
+async function seedReadyWorkspace(hostRoot) {
+  const result = await run(process.execPath, [join(root, "bin/zudo-composer.mjs"), "seed", "--ready-workspace"], { cwd: hostRoot });
+  if (result.status !== 0) throw new Error(`seed --ready-workspace exited ${result.status}: ${result.stderr || result.stdout}`);
+}
+
+/**
+ * The source-authority variant (`fixtures/source-host/README.md`): the same
+ * host, made read-only source authority with a host document renderer and a
+ * `styles` entry that ships no preflight, holding a ready CMS workspace.
+ * @param {string} hostRoot
+ */
+async function convertToSourceHost(hostRoot) {
+  const manifestFile = join(hostRoot, "package.json");
+  const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+  if (manifest.name !== HOST_PACKAGE) throw new Error("Unexpected host fixture manifest");
+  writeFileSync(manifestFile, `${JSON.stringify({ ...manifest, exports: { "./renderer": "./renderer.mjs" } }, null, 2)}\n`);
+  cpSync(join(root, "fixtures/source-host/renderer.mjs"), join(hostRoot, "renderer.mjs"));
+  cpSync(join(root, "fixtures/source-host/base.css"), join(hostRoot, "styles/base.css"));
+  const configFile = join(hostRoot, "zudo-composer.config.ts");
+  const config = readFileSync(configFile, "utf8");
+  const source = config.replace("  pack:", `  authoringAuthority: "source",
+  nativeEditing: { source: "workspace" },
+  hostDocument: { module: "${HOST_PACKAGE}/renderer", rendererId: "source-host", rendererVersion: "1",
+    capabilities: { version: 1, preview: "overlay", metadata: true, occurrences: true } },
+  pack:`);
+  if (source === config) throw new Error("Unexpected host fixture config");
+  writeFileSync(configFile, source);
+  await seedReadyWorkspace(hostRoot);
 }
 
 /**
@@ -146,7 +178,13 @@ for (const target of specTargets) {
   const temporaryRoot = await realpath(await mkdtemp(join(tmpdir(), "zudo-composer-host-browser-")));
   try {
     const hostRoot = createHostFixture(temporaryRoot);
-    await activateSampleProject(hostRoot);
+    // A named spec run is one target and one host, so it may not mix the
+    // source-authority specs with the others. `file.pw.ts:27` names a spec too.
+    const specs = target.filter((argument) => /\.pw\.ts(?::\d+)*$/.test(argument));
+    const source = specs.filter((spec) => /(^|\/)source-[^/:]*\.pw\.ts(?::\d+)*$/.test(spec));
+    if (source.length && source.length !== specs.length) throw new Error("Run source-*.pw.ts specs separately: they need the source-authority host.");
+    if (source.length) await convertToSourceHost(hostRoot);
+    else await activateSampleProject(hostRoot);
     const playwright = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
     const result = await run(playwright, ["exec", "playwright", "test", "--config", "playwright.host.config.ts", ...target], {
       env: { ...process.env, ZUDO_COMPOSER_HOST_ROOT: hostRoot },

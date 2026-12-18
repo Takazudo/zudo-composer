@@ -1,0 +1,11 @@
+/* A pack-level `styles` entry that ships no preflight: the pack's tokens and
+   colours only, the way a consumer such as a ZFB site pack does. The chrome's
+   own reset has to carry the editor document on its own. */
+@import "@zudo-composer/ui/styles/tokens.css";
+@import "@zudo-composer/ui/styles/colors.css";
+
+/* A host-declared layer. The chrome reset (`zc-chrome-preflight`) must sit
+   below it, so this host rule wins over preflight's `blockquote { margin: 0 }`. */
+@layer source-host-probe {
+  blockquote { margin: 7px; }
+}
