@@ -127,3 +127,22 @@ test("the saved page preview keeps Refresh at its intrinsic width beside a statu
   expect(geometry.sameRow).toBe(true);
   expect(geometry.statusAfter).toBe(true);
 });
+
+test("the Compositions view leaves no empty column when no composition is chosen", async ({ page, documentReady }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await documentReady({
+    id: "source-shell-compositions-unchosen", kind: "goto",
+    transition: ({ remainingMs }) => page.goto("/composer?native=1", { timeout: remainingMs() }),
+    ready: async ({ remainingMs }) => {
+      await expect(page.getByRole("main", { name: "Source structure" }).getByRole("alert")).toBeVisible({ timeout: remainingMs() });
+    },
+    settle: "shell",
+  });
+  const gap = await page.getByRole("main", { name: "Source structure" }).evaluate((main) => {
+    const panes = Array.from(main.children).filter((child) => child.getBoundingClientRect().width > 0);
+    const last = panes[panes.length - 1];
+    if (!last) throw new Error("No panes");
+    return main.getBoundingClientRect().right - last.getBoundingClientRect().right;
+  });
+  expect(gap).toBeLessThanOrEqual(1);
+});
