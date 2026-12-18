@@ -178,9 +178,12 @@ for (const target of specTargets) {
   const temporaryRoot = await realpath(await mkdtemp(join(tmpdir(), "zudo-composer-host-browser-")));
   try {
     const hostRoot = createHostFixture(temporaryRoot);
-    // A named spec run is one target; it is a source run when every spec is.
-    const specs = target.filter((argument) => argument.endsWith(".pw.ts"));
-    if (specs.length && specs.every((spec) => /(^|\/)source-[^/]*\.pw\.ts$/.test(spec))) await convertToSourceHost(hostRoot);
+    // A named spec run is one target and one host, so it may not mix the
+    // source-authority specs with the others. `file.pw.ts:27` names a spec too.
+    const specs = target.filter((argument) => /\.pw\.ts(?::\d+)*$/.test(argument));
+    const source = specs.filter((spec) => /(^|\/)source-[^/:]*\.pw\.ts(?::\d+)*$/.test(spec));
+    if (source.length && source.length !== specs.length) throw new Error("Run source-*.pw.ts specs separately: they need the source-authority host.");
+    if (source.length) await convertToSourceHost(hostRoot);
     else await activateSampleProject(hostRoot);
     const playwright = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
     const result = await run(playwright, ["exec", "playwright", "test", "--config", "playwright.host.config.ts", ...target], {
