@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "ed50f403ba85314360dd6419c0bdc180e3167294",
-  "payloadSha256": "57bdab71382f412d122cd436bf2b3509487c405d58252434fbb3d25237749983",
-  "rawPackageJsonSha256": "6f67c46a220b859bc5b1badd1c9f256af018f907becfa56e0ede6d86dbbc2bd5",
+  "packageOutputSha": "00745e2955d5433b3998784ee9dde5945eff8e9b",
+  "payloadSha256": "5f91800539956d1359c9875b9defb4be24cca26f44ff985307d75be040f24a78",
+  "rawPackageJsonSha256": "70af6ec48283b1f79cb7d89bb3dd096338779c47062402c91718b70bf62b3afc",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -1596,9 +1596,15 @@
     },
     {
       "path": "src/app/page-metadata.tsx",
-      "bytes": 9661,
+      "bytes": 9936,
       "mode": 420,
-      "sha256": "1ef5fdb7de068e8f232075b746d8ec8dec456d6f80314bc7faa7a254d9a2a80a"
+      "sha256": "fdffcf3fb6152cd15de3833d3e4b9fdfdec6a733510feed90cec52ab81a5d929"
+    },
+    {
+      "path": "src/app/page-structure.ts",
+      "bytes": 4098,
+      "mode": 420,
+      "sha256": "3cece2c233170052fd8b11834451426fbc550c8ff9f8b800ab8f82875943c969"
     },
     {
       "path": "src/app/persistence-channels.ts",
@@ -1650,15 +1656,15 @@
     },
     {
       "path": "src/app/source-structure.css",
-      "bytes": 9554,
+      "bytes": 10149,
       "mode": 420,
-      "sha256": "a96bb35cdb9cc01b06fd1d2ce4400ea4f4ff5386df9c3450fd45e3ce9d77fd48"
+      "sha256": "e78eafa3df4e25efc8eeb2d50aa0c964804975631109e6bed5172e2af9ac8642"
     },
     {
       "path": "src/app/source-structure.tsx",
-      "bytes": 22575,
+      "bytes": 26662,
       "mode": 420,
-      "sha256": "9848b19cccfb93aa48a6175b65fa3943461a4e9fcd1fc326dac71a87fd4bdf93"
+      "sha256": "31b34d28d5d91f48ad38e83350b1f468594276a115075f1f010f91e4d93fa007"
     },
     {
       "path": "src/app/topbar.tsx",
@@ -4092,15 +4098,15 @@
     },
     {
       "path": "src/features/sitemapper/ui/canvas/sitemap-canvas.tsx",
-      "bytes": 16645,
+      "bytes": 16854,
       "mode": 420,
-      "sha256": "3207be397f11ef7fce0f155d4cfc38132771d5d264327ac84babf5c22eb7e835"
+      "sha256": "f8e5d592b3a776024d42066a1d22617c25bf2c99594e73278ad7c0d2e1e73762"
     },
     {
       "path": "src/features/sitemapper/ui/canvas/sitemap-node.tsx",
-      "bytes": 4308,
+      "bytes": 4422,
       "mode": 420,
-      "sha256": "9c2754fcf701460f8cfb73a5eb79f54f413d8a0d2a165ce5b26f9f91b68a9ddd"
+      "sha256": "402b916d337b22c73a6cb7598dbe773ea351925871a1dd332115871167ce3bed"
     },
     {
       "path": "src/features/sitemapper/ui/inspector/composition-field.tsx",
