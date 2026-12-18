@@ -240,7 +240,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
           ? <PaneHeader as="h1" title={titles[path]} count={pageCount} actions={<span class="cms-source-map__lock" title="Compositions are managed in source code"><LockIcon size="xs" /><span class="sr-only">Read only</span></span>} />
           : <PaneHeader as="h1" title={titles[path]} actions={<span class="cms-source-map-name">{mapName}</span>} />}
       <PaneBody padded>
-        <p class="cms-source-structure__note">Read only. Change structure in the project source.</p>
+        <p class="cms-source-structure__note">{path === "/sitemapper" ? <Rebuild value={mapName}>{name => name ? <><strong class="cms-source-structure__site">{name}</strong><br /></> : null}</Rebuild> : null}Read only. Change structure in the project source.</p>
         <Rebuild value={nodes}>{items => {
           if (items === null) return <p role="status">Loading structure…</p>;
           if (items === "error") return <p role="alert">The saved structure is unavailable. Reopen the workspace to retry.</p>;

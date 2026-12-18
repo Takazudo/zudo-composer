@@ -30,28 +30,45 @@ function attachmentLabels(project: SiteProject, owner: { providerId: string; rec
 /**
  * The page's source-owned placement tree: each composition node under its
  * component title, each slot under the pack's slot label, and each collection
- * attachment named on the slot that receives it.
+ * attachment named on the slot that receives it. A page bound to a Global
+ * template shows that template's frame, with the page's own nodes placed in
+ * the template's outlet slot.
  */
 export function pageStructure(project: SiteProject, page: SitemapNode, route: string): OutlineNode[] {
   const owner = compositionOwner(project, page);
-  const record = owner && project.providers.compositions.find(row => row.id === owner.providerId)
-    ?.records.find(row => row.id === owner.recordId);
+  const records = owner && project.providers.compositions.find(row => row.id === owner.providerId)?.records;
+  const record = owner && records?.find(row => row.id === owner.recordId);
   if (!owner || !record) return [];
   const manifest = new Map(activeSiteProjectComponentManifest.components.map(item => [item.id, item]));
-  const attached = attachmentLabels(project, owner);
-  const visit = (node: CompositionNode): OutlineNode => {
-    const component = manifest.get(node.componentId);
-    const children = Object.entries(node.slots).map(([slot, nodes]): OutlineNode => {
-      const lists = attached.get(key(node.id, slot)) ?? [];
-      const inner = nodes.map(visit);
-      return { id: key(node.id, slot), variant: "slot", kind: inner.length ? "group" : "leaf",
-        title: component?.slots.find(item => item.id === slot)?.label ?? slot,
-        ...(lists.length ? { hint: lists.join(" · ") } : {}), children: inner };
-    });
-    return { id: key(node.id), kind: children.length ? "group" : "leaf", title: component?.title ?? node.componentId,
-      slug: node.componentId, children };
+  type Outlet = { parentId: string; slotId: string; nodes: () => OutlineNode[] };
+  const tree = (nodes: readonly CompositionNode[], at: { providerId: string; recordId: string }, scope: string, outlet?: Outlet): OutlineNode[] => {
+    const attached = attachmentLabels(project, at);
+    const visit = (node: CompositionNode): OutlineNode => {
+      const component = manifest.get(node.componentId);
+      const slots = Object.entries(node.slots);
+      if (outlet && node.id === outlet.parentId && !slots.some(([slot]) => slot === outlet.slotId)) slots.push([outlet.slotId, []]);
+      const children = slots.map(([slot, nested]): OutlineNode => {
+        const lists = attached.get(key(node.id, slot)) ?? [];
+        const inner = [...nested.map(visit), ...(outlet && node.id === outlet.parentId && slot === outlet.slotId ? outlet.nodes() : [])];
+        return { id: key(scope, node.id, slot), variant: "slot", kind: inner.length ? "group" : "leaf",
+          title: component?.slots.find(item => item.id === slot)?.label ?? slot,
+          ...(lists.length ? { hint: lists.join(" · ") } : {}), children: inner };
+      });
+      return { id: key(scope, node.id), kind: children.length ? "group" : "leaf", title: component?.title ?? node.componentId,
+        slug: node.componentId, children };
+    };
+    return nodes.map(visit);
   };
-  return [{ id: key("page", page.id), kind: "category", title: "Page", slug: route, children: record.document.root.map(visit) }];
+  const own = () => tree(record.document.root, owner, "page");
+  const binding = record.document.binding;
+  const template = binding && records?.find(row => row.id === binding.sourceRecordId);
+  const publication = template?.document.publication;
+  const framed = template && publication?.kind === "global-template" && publication.outlet.id === binding.outletId
+    ? [{ id: key("template", template.id), kind: "group" as const, title: template.document.name, hint: "Global template",
+      children: tree(template.document.root, { providerId: owner.providerId, recordId: template.id }, "template",
+        { parentId: publication.outlet.target.parentId, slotId: publication.outlet.target.slotId, nodes: own }) }]
+    : own();
+  return [{ id: key("page", page.id), kind: "category", title: "Page", slug: route, children: framed }];
 }
 
 /** What renders each page, for the read-only map's node labels. */

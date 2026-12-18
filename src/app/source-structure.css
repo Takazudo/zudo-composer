@@ -279,3 +279,4 @@
 .cms-composition-page__title h2 { margin: 0; font-size: 1.25rem; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cms-composition-page .cms-pane__title { display: inline-flex; align-items: center; gap: var(--sp-b2); }
 .cms-composition-page a { color: var(--color-accent); font-size: .8125rem; }
+.cms-source-structure__site { color: var(--color-text); font-weight: 600; }

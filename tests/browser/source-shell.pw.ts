@@ -208,6 +208,7 @@ test("Compositions lists pages and shows the chosen page's composition beside it
   await expect(pane.locator("h2")).toHaveText(/About/);
   await expect(pane.getByRole("note")).toContainText("Managed in source code");
   expect(await pane.getByRole("tree", { name: "Page composition" }).getByRole("treeitem").count()).toBeGreaterThan(1);
+  await expect(pane.getByRole("tree", { name: "Page composition" }).getByText("Site frame", { exact: true })).toBeVisible();
   await expect(view.locator(".cms-composition-preview")).toBeVisible();
   const columns = await view.evaluate((main) => Array.from(main.children)
     .filter((child) => child.getBoundingClientRect().width > 0).map((child) => Math.round(child.getBoundingClientRect().width)));
