@@ -100,10 +100,16 @@ function createHostFixture(parent) {
   return hostRoot;
 }
 
-/** @param {string} hostRoot @param {string[]} [extra] */
-async function activateSampleProject(hostRoot, extra = []) {
-  const result = await run(process.execPath, [join(root, "bin/zudo-composer.mjs"), "seed", ...extra], { cwd: hostRoot });
+/** @param {string} hostRoot */
+async function activateSampleProject(hostRoot) {
+  const result = await run(process.execPath, [join(root, "bin/zudo-composer.mjs"), "seed"], { cwd: hostRoot });
   if (result.status !== 0) throw new Error(`seed exited ${result.status}: ${result.stderr || result.stdout}`);
+}
+
+/** @param {string} hostRoot */
+async function seedReadyWorkspace(hostRoot) {
+  const result = await run(process.execPath, [join(root, "bin/zudo-composer.mjs"), "seed", "--ready-workspace"], { cwd: hostRoot });
+  if (result.status !== 0) throw new Error(`seed --ready-workspace exited ${result.status}: ${result.stderr || result.stdout}`);
 }
 
 /**
@@ -128,7 +134,7 @@ async function convertToSourceHost(hostRoot) {
   pack:`);
   if (source === config) throw new Error("Unexpected host fixture config");
   writeFileSync(configFile, source);
-  await activateSampleProject(hostRoot, ["--ready-workspace"]);
+  await seedReadyWorkspace(hostRoot);
 }
 
 /**
