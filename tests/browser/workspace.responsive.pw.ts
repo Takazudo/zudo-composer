@@ -14,6 +14,11 @@ async function noOverflow(page: Page) {
   expect(root.scroll).toBeLessThanOrEqual(root.width);
   const boxes = await page.locator(".cms-editor__region:visible").evaluateAll((elements) => elements.map((element) => { const r = element.getBoundingClientRect(); return { left: r.left, right: r.right, bottom: r.bottom, width: innerWidth, height: innerHeight }; }));
   for (const box of boxes) { expect(box.left).toBeGreaterThanOrEqual(0); expect(box.right).toBeLessThanOrEqual(box.width + 1); expect(box.bottom).toBeLessThanOrEqual(box.height + 1); }
+  const toolbars = await page.locator(".cms-tree__toolbar:visible").evaluateAll((elements) => elements.map((element) => {
+    const tree = element.closest(".cms-tree")!.getBoundingClientRect();
+    return { scroll: element.scrollWidth, client: element.clientWidth, overflowing: Array.from(element.children).filter((child) => { const r = child.getBoundingClientRect(); return r.width > 0 && (r.right > tree.right + 1 || r.left < tree.left - 1); }).length };
+  }));
+  for (const toolbar of toolbars) { expect(toolbar.scroll).toBeLessThanOrEqual(toolbar.client + 1); expect(toolbar.overflowing).toBe(0); }
 }
 
 for (const width of WORKSPACE_WIDTHS) for (const theme of ["light", "dark"] as const) {

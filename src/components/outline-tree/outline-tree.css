@@ -63,15 +63,18 @@
  * -------------------------------------------------------------------------- */
 .cms-tree__toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-b1);
+  gap: var(--sp-1) var(--sp-b1);
   min-height: 36px;
-  padding: 0 var(--sp-2) 0 var(--sp-1);
+  padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-1);
   border-block-end: 1px solid var(--color-border);
   background: color-mix(in oklch, var(--color-fg) 2.5%, var(--color-surface));
   font-size: .75rem;
 }
 
+/* In a narrow rail (the 13rem Assets folders column) the switches wrap onto
+ * their own row instead of leaving the tree (#1111). */
 .cms-tree__spacer { flex: 1; }
 .cms-tree__toolbar .cms-btn--sm { padding-inline: var(--sp-b1); }
 .cms-tree__toolbar .cms-switch { gap: 5px; color: var(--color-muted); font-size: .75rem; white-space: nowrap; }
