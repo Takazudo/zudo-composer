@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "c6e058a76ca2836613a6f5142e9e25692933b0b7",
-  "payloadSha256": "fb583da0c41831b76f5bb6f0f4608dd343284e2ec655f5e1f16ccce211847b5c",
-  "rawPackageJsonSha256": "19ff15cc3a5d517b2d0734f7ff8ac65948b6b66173e4f2e2cd25cdd65bd64d0e",
+  "packageOutputSha": "5dd4cdc486ffbdb5a7ebde25496ddb0b04a83338",
+  "payloadSha256": "79b8bab352662a688be07ed9ebd82f8251b652e6b1be0b70c1f4eb7301bc8880",
+  "rawPackageJsonSha256": "6f67c46a220b859bc5b1badd1c9f256af018f907becfa56e0ede6d86dbbc2bd5",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -12,9 +12,9 @@
     },
     {
       "path": "README.md",
-      "bytes": 42241,
+      "bytes": 43116,
       "mode": 420,
-      "sha256": "cf7e61d3332ddd58af28297c9efb06822bbd4a16c34e600d55bbbff845721f7c"
+      "sha256": "798e9069b5df0a872456debe6429bf9df18ad0efb8ef9b1d90330f80b89d1b42"
     },
     {
       "path": "bin/zudo-composer.mjs",
@@ -1911,6 +1911,12 @@
       "bytes": 2846,
       "mode": 420,
       "sha256": "91e1a74ab896fcd561ce5d773a80acaeedc6b5ffcad7b1b1fb7c8609886232b3"
+    },
+    {
+      "path": "src/chrome-reset.css",
+      "bytes": 535,
+      "mode": 420,
+      "sha256": "c07ec89ea53394ac0d87f31c046b4389473a57206aef3196b0f33b853d1ae802"
     },
     {
       "path": "src/components/asset-download-markdown.ts",
@@ -4272,9 +4278,9 @@
     },
     {
       "path": "src/main.tsx",
-      "bytes": 2562,
+      "bytes": 2748,
       "mode": 420,
-      "sha256": "338be12fcf2b8cbcee6eb648b11341d77f80251ad1d9523dedf90220892b0bba"
+      "sha256": "ea7494b48693b21079d4fc60188bd48ace13595643a30d93c88e1d94336e698a"
     },
     {
       "path": "src/mapping/catalog/catalog.ts",
@@ -4974,9 +4980,9 @@
     },
     {
       "path": "src/styles/README.md",
-      "bytes": 3867,
+      "bytes": 4373,
       "mode": 420,
-      "sha256": "40855dac0d4c8583f7af486fc4cc5bbb8db2c5d4fea079a73ce66295382f6f42"
+      "sha256": "d9ac8a8ad7b6cebafd1e481c08d62e4b203b17276e895776fa7682ca515d15c5"
     },
     {
       "path": "src/styles/app-tokens.css",
