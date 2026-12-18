@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "c7169aae1c63e061f4204032a414d2d00a565ca0",
-  "payloadSha256": "8c4f9f2dd305388f81138d74dd68476f303059e9cbf83573ada9f979bfc434d7",
-  "rawPackageJsonSha256": "953617381d57936f56a8df03ec6dce8a5c9ed159e7f1eecfd0dfd9c7feccca33",
+  "packageOutputSha": "7d0cdfdecd4361227750ac6117dc3dd909cc0601",
+  "payloadSha256": "857098ca99812915db2c1752a17df21de4ce9a8ac0cb0f579989f7d15e6df138",
+  "rawPackageJsonSha256": "6f67c46a220b859bc5b1badd1c9f256af018f907becfa56e0ede6d86dbbc2bd5",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -1488,9 +1488,9 @@
     },
     {
       "path": "server/vite.d.mts",
-      "bytes": 29515,
+      "bytes": 29542,
       "mode": 420,
-      "sha256": "49ecdc0932e5be042b25de1dcd39d80ae2134233e10bbc19d25415143d846d1d"
+      "sha256": "a30e54f0dd2b0133dba8ff0f97ffff376df13fd8f2e24bb644391430c0ada4ab"
     },
     {
       "path": "src/App.tsx",
