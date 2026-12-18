@@ -232,3 +232,29 @@
 @media (pointer: coarse) {
   .cms-source-structure__group summary { min-block-size: 44px; }
 }
+.cms-source-structure__note:has(+ .cms-structure-facts) { margin-block-start: var(--sp-b2); }
+.cms-structure-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  overflow: hidden;
+  font-size: .875rem;
+}
+.cms-structure-facts :is(dt, dd) {
+  margin: 0;
+  padding: 10px 16px;
+  min-inline-size: 0;
+}
+.cms-structure-facts dt:nth-of-type(n + 2),
+.cms-structure-facts dt:nth-of-type(n + 2) + dd { border-block-start: 1px solid var(--color-border); }
+.cms-structure-facts dt { color: var(--color-muted); font-size: .8125rem; }
+.cms-structure-facts dd { color: var(--color-fg); font-family: var(--font-mono); overflow-wrap: anywhere; }
+@media (max-width: 440px) {
+  .cms-structure-facts { grid-template-columns: minmax(0, 1fr); }
+  .cms-structure-facts dt { padding-block-end: 0; }
+  .cms-structure-facts dd { padding-block-start: 2px; }
+  .cms-structure-facts dt:nth-of-type(n + 2) + dd { border-block-start: 0; }
+}

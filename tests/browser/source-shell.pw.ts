@@ -146,3 +146,32 @@ test("the Compositions view leaves no empty column when no composition is chosen
   });
   expect(gap).toBeLessThanOrEqual(1);
 });
+
+test("the Structure tab lays each fact out as a label beside its value", async ({ page, documentReady }) => {
+  await openSitemap(page, documentReady);
+  const view = page.getByRole("main", { name: "Source structure" });
+  await view.getByRole("treeitem", { name: /^About/ }).click();
+  await view.getByRole("tab", { name: "Structure", exact: true }).click();
+  const facts = view.getByRole("region", { name: "Page structure" }).locator("dl");
+  await expect(facts).toBeVisible();
+  const layout = await facts.evaluate((list) => {
+    const style = getComputedStyle(list);
+    const rows = Array.from(list.querySelectorAll("dt")).map((term) => {
+      const value = term.nextElementSibling;
+      if (!(value instanceof HTMLElement) || value.tagName !== "DD") throw new Error("A term has no value");
+      const termRect = term.getBoundingClientRect();
+      const valueRect = value.getBoundingClientRect();
+      return { sameRow: Math.abs(termRect.top - valueRect.top) < 1, valueRight: valueRect.left >= termRect.right - 0.5,
+        label: term.textContent, valueLeft: Math.round(valueRect.left) };
+    });
+    return { display: style.display, borderWidth: style.borderTopWidth, rows };
+  });
+  expect(layout.display).toBe("grid");
+  expect(layout.borderWidth).toBe("1px");
+  expect(layout.rows.map((row) => row.label)).toEqual(expect.arrayContaining(["Page ID", "Source", "Child pages"]));
+  for (const row of layout.rows) {
+    expect(row.sameRow, `${row.label} sits beside its value`).toBe(true);
+    expect(row.valueRight, `${row.label} value follows its label`).toBe(true);
+  }
+  expect(new Set(layout.rows.map((row) => row.valueLeft)).size, "values share one column").toBe(1);
+});
