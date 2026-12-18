@@ -149,7 +149,7 @@
  * -------------------------------------------------------------------------- */
 .cms-tree-slug {
   flex: 0 1 auto;
-  min-width: 0;
+  min-width: calc(var(--sp-2) + 4ch);
   margin-inline-start: auto;
   padding-inline-start: var(--sp-2);
   overflow: hidden;
@@ -157,6 +157,7 @@
   font-family: var(--font-mono);
   font-size: .75rem;
   font-weight: 400;
+  text-align: end;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -257,6 +258,16 @@
   overflow: hidden;
 }
 
+/* Each row is the container its metadata measures (#1107). Below a width that
+ * fits the title's minimum and a legible ellipsis, the hint and then the slug
+ * leave the visual row instead of shrinking into one or two clipped glyphs.
+ * They stay in the row's accessible name, as the RowMeta comment requires. */
+.cms-tree-cat__link,
+.cms-tree-group__row,
+.cms-tree-leaf {
+  container: cms-tree-row / inline-size;
+}
+
 .cms-tree-title {
   flex: 0 1 auto;
   min-width: min(100%, 10ch);
@@ -292,13 +303,49 @@
 
 .cms-tree-hint {
   flex: 0 1 auto;
-  min-width: 0;
+  min-width: 4ch;
   overflow: hidden;
   color: var(--color-faint);
   font-size: .75rem;
   font-style: italic;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@container cms-tree-row (inline-size < 15rem) {
+  .cms-tree-hint {
+    position: absolute;
+    width: 1px;
+    min-width: 0;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* A count after the slug needs its own room, so such a row drops its slug sooner. */
+@container cms-tree-row (inline-size < 16rem) {
+  .cms-tree-slug:has(~ .cms-tree-count) {
+    position: absolute;
+    width: 1px;
+    min-width: 0;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@container cms-tree-row (inline-size < 12.5rem) {
+  .cms-tree-slug {
+    position: absolute;
+    width: 1px;
+    min-width: 0;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 .cms-tree-leaf:focus-visible,

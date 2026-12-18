@@ -235,9 +235,11 @@ export function SavedHostContentPreview({ comparison, onHead, page, providerId, 
     {!page && <p class="sg-content-note">Select an affected page to compare its saved state with the current fields. This preview is not the activated release.</p>}
     <Show when={excluded}>{() => <p class="sg-content-note" role="note">{computed(() => document.value?.draftRevision ? "Showing current field edits." : "Unsaved edits are not included in the saved view.")}</p>}</Show>
     {!page && <p class="sg-content-note">Only bound pages are available. Other standalone Mapping fragments are unsupported.</p>}
-    <Button size="sm" disabled={busy} on:click={() => void refresh()}>{page ? "Refresh preview" : "Refresh affected pages"}</Button>
+    <div class="sg-content-host-preview__bar">
+      <Button size="sm" disabled={busy} on:click={() => void refresh()}>{page ? "Refresh preview" : "Refresh affected pages"}</Button>
+      <p class={computed(() => (current.value && !busy.value ? "cms-status cms-status--ok sg-content-host-preview__status" : "cms-status sg-content-host-preview__status"))} role="status">{status}</p>
+    </div>
     <Show when={hasError}>{() => <p class="sg-content-note" role="alert">{computed(() => error.value ?? "")}</p>}</Show>
-    <p class="sg-content-note" role="status">{status}</p>
     <Rebuild value={context}>{(captured) => captured ? <>
       {!page && <><p class="sg-content-note">{captured.entry.providerId} / {captured.entry.modelId} / {captured.entry.recordId}</p>
       <p class="sg-content-note">Compiled bound uses only. Host-only metadata dependencies are not inferred.</p></>}

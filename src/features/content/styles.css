@@ -294,6 +294,9 @@
  * provenance readable by wrapping it, rather than clipping or hiding overflow. */
 .sg-content-host-preview { max-width: 100%; font-size: var(--text-xs); line-height: var(--leading-normal); overflow-wrap: anywhere; }
 .sg-content-host-preview > * { min-width: 0; max-width: 100%; }
+/* Refresh keeps its intrinsic button width; its status reads as a status chip beside it (#1107). */
+.sg-content-host-preview__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-hsp-sm); }
+.sg-content-host-preview__status { margin: 0; min-width: 0; white-space: normal; }
 .sg-content-host-preview__heading { margin: 0; font-size: var(--text-sm); font-weight: 600; }
 .sg-content-preview-field, .sg-content-host-preview__field { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .sg-content-preview-status { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
