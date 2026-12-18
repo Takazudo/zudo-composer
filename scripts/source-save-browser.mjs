@@ -22,9 +22,9 @@ try {
   const page = await browser.newPage();
 
   await page.goto(url.origin + "/composer");
-  await expect(page.locator(".cms-composition-use")).toHaveCount(1, { timeout: 15000 });
+  await expect(page.getByRole("tree", { name: "Page composition" })).toBeVisible({ timeout: 15000 });
   await expect(page.frameLocator('iframe[title="Saved Content affected page"]').getByRole("heading")).toHaveText("Edited over HTTP", { timeout: 20000 });
-  await page.locator(".cms-composition-use a").click();
+  await page.getByRole("link", { name: "Edit this page's content in Sitemap" }).click();
   await page.waitForURL(target => target.pathname === "/sitemapper" && target.searchParams.has("page"));
   const sitemapFrame = page.frameLocator('iframe[title="Saved Content affected page"]');
   await expect(sitemapFrame.getByRole("heading")).toHaveText("Edited over HTTP", { timeout: 20000 });
@@ -48,7 +48,7 @@ try {
   await page.getByRole("tab", { name: "Structure", exact: true }).click();
   const structure = page.getByRole("region", { name: "Page structure" });
   await expect(structure).toContainText("mapping");
-  await expect(structure.locator("input, textarea, button, [contenteditable=true]")).toHaveCount(0);
+  await expect(structure.locator("input, textarea, button:not(.cms-disclosure):not([role=treeitem]), [contenteditable=true]")).toHaveCount(0);
   await page.getByRole("tab", { name: "Metadata", exact: true }).click({ timeout: 5000 });
   const metadata = page.getByRole("region", { name: "Page metadata" });
   await expect(metadata).toContainText("Locked suffix");
