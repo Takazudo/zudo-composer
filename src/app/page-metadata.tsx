@@ -68,7 +68,7 @@ export function PageSections({ draft, node, inputs, tags, children, onMetadata }
     <div hidden={computed(() => active.value !== "content")}>{children}</div>
     <Rebuild value={active}>{tab => tab === "structure" && node ? <section aria-label="Page structure">
       <p class="cms-source-structure__note">Read only. Change structure in the project source.</p>
-      <dl>
+      <dl class="cms-structure-facts">
         <dt>Page ID</dt><dd>{node.id}</dd>
         <dt>Source</dt><dd>{node.source.kind}</dd>
         {node.source.kind !== "unassigned" && <>
