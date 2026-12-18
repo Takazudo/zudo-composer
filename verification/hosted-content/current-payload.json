@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "f61551ab7bc1c86208c4d159afcd26503004a3d7",
-  "payloadSha256": "c6900b3181b42c02513e253591e5453be7f63ab347b9c8538a9e4977a17f43fe",
-  "rawPackageJsonSha256": "953617381d57936f56a8df03ec6dce8a5c9ed159e7f1eecfd0dfd9c7feccca33",
+  "packageOutputSha": "87993352b1d832ba6cea7ea5a65b9c6cc6232645",
+  "payloadSha256": "10e8ef9e1e8f4faf9b49bb6ad731b5a76f6a9649cde2c4508f62ca3b64e0b336",
+  "rawPackageJsonSha256": "6c08cfce5dc639825dedeed2b8db1dd0bcd101b8259739a6da1ed0d61735b06c",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -3396,9 +3396,9 @@
     },
     {
       "path": "src/features/content/content-app.tsx",
-      "bytes": 32770,
+      "bytes": 33330,
       "mode": 420,
-      "sha256": "7808ca97abf5126c631181ef04b8fc71d3445c4eb4213e56390024acc278bc08"
+      "sha256": "ef5800293c286b7b97cdd576dba157cabe6cc4a1924566c949ce1be559f9d488"
     },
     {
       "path": "src/features/content/content-author.tsx",
@@ -3504,15 +3504,15 @@
     },
     {
       "path": "src/features/content/personal-model-list.css",
-      "bytes": 759,
+      "bytes": 2471,
       "mode": 420,
-      "sha256": "3375267643bf8470ea893b7fb546a2bbd28346bd9ba94b2d8e6f73796b8f7265"
+      "sha256": "bc667e0f201dd868089bfb9a0bc467a94d5be37fafddad132da1774b91138f4b"
     },
     {
       "path": "src/features/content/personal-model-list.tsx",
-      "bytes": 4741,
+      "bytes": 5641,
       "mode": 420,
-      "sha256": "57af96906397e37b8b9bec27094ce5a7799a455960a425311f0d968c80d6f6cc"
+      "sha256": "b8dca867a418f0661fe6524d7422f8a3bc35b20077abb59676cdc1879e54b486"
     },
     {
       "path": "src/features/content/presentation.ts",
@@ -3570,9 +3570,9 @@
     },
     {
       "path": "src/features/content/styles.css",
-      "bytes": 28878,
+      "bytes": 29239,
       "mode": 420,
-      "sha256": "c6248c70e949bd3010065be95b938064d5d3cb766f807bb5836b1e06b12f70b3"
+      "sha256": "d664ad9293d5cf8ce7d52aaa2a766e910dc30907cf95301cf8e98a63e6884155"
     },
     {
       "path": "src/features/delivery/activated-source.ts",
