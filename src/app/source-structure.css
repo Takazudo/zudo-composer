@@ -146,6 +146,12 @@
 .cms-source-structure[data-compositions="true"] {
   grid-template-columns: clamp(234px, 19vw, 302px) minmax(240px, 1fr) minmax(0, 1.4fr);
 }
+/* Without a chosen composition there is no pages pane; the preview takes its column. */
+@media (min-width: 860px) {
+  .cms-source-structure[data-compositions="true"]:not(:has(> .cms-composition-pages)) {
+    grid-template-columns: clamp(234px, 19vw, 302px) minmax(0, 1fr);
+  }
+}
 .cms-composition-pages, .cms-composition-preview {
   min-inline-size: 0;
   border-inline-start: 1px solid var(--color-border);

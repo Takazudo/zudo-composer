@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "5dd4cdc486ffbdb5a7ebde25496ddb0b04a83338",
-  "payloadSha256": "79b8bab352662a688be07ed9ebd82f8251b652e6b1be0b70c1f4eb7301bc8880",
-  "rawPackageJsonSha256": "6f67c46a220b859bc5b1badd1c9f256af018f907becfa56e0ede6d86dbbc2bd5",
+  "packageOutputSha": "b570eccdd3164c4047ea5b60bba8c3e7eca01c1b",
+  "payloadSha256": "6d118bdacef3dcca710d5b7f492d29d7166839e5bd85d3a13bfc550e7af65b38",
+  "rawPackageJsonSha256": "953617381d57936f56a8df03ec6dce8a5c9ed159e7f1eecfd0dfd9c7feccca33",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -1650,9 +1650,9 @@
     },
     {
       "path": "src/app/source-structure.css",
-      "bytes": 8225,
+      "bytes": 8505,
       "mode": 420,
-      "sha256": "0938e492e4d101eb1ca0ccadd6c3bbb9dd217b6020b5ba3a449eb698d6cf4a4e"
+      "sha256": "7c9e04d264a64f93a250d0f94baa7a0d6738c1d713280a9e64824a7abb859060"
     },
     {
       "path": "src/app/source-structure.tsx",
@@ -2094,9 +2094,9 @@
     },
     {
       "path": "src/components/outline-tree/outline-tree.css",
-      "bytes": 19220,
+      "bytes": 21119,
       "mode": 420,
-      "sha256": "ac5a675f9155fbcd64a9f9044ce14d22845a3827fdf4c7e2808262fdd9bb558f"
+      "sha256": "22ba38da09c3ed88c69f91f16ccb5bd2390d62480e46eb0c145d99e6c0b24db4"
     },
     {
       "path": "src/components/outline-tree/outline-tree.tsx",
@@ -3534,9 +3534,9 @@
     },
     {
       "path": "src/features/content/saved-host-preview.tsx",
-      "bytes": 21970,
+      "bytes": 22172,
       "mode": 420,
-      "sha256": "55155658bb1b4a07cf9d7eec468eea5b37e24ebf01d8a6471dd64cf985e4455c"
+      "sha256": "07421f5f38630aca7fee40b696326e282ed9b403aeebae2bdc1ac1563932c673"
     },
     {
       "path": "src/features/content/scalar-control.tsx",
@@ -3564,9 +3564,9 @@
     },
     {
       "path": "src/features/content/styles.css",
-      "bytes": 28579,
+      "bytes": 28878,
       "mode": 420,
-      "sha256": "7c8f967655f906e364353aba0db06f1b1443f1e028a603dfba9b77a899e627bf"
+      "sha256": "c6248c70e949bd3010065be95b938064d5d3cb766f807bb5836b1e06b12f70b3"
     },
     {
       "path": "src/features/delivery/activated-source.ts",
