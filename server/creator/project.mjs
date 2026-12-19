@@ -44,11 +44,13 @@ export async function readCreatorMetadata() {
 
 /** pnpm strips packageManager on pack; engines is retained in the installed
  * manifest. Verify the source-only field when present, never depend on it.
+ * The source field may carry Corepack's `+sha512.<hex>` integrity suffix; only
+ * its version must equal the engine pin.
  * @param {ToolManifest} tool */
 export function creatorPackageManager(tool) {
   if (!/^\d+\.\d+\.\d+$/.test(tool.engines.pnpm)) throw new Error("The creator requires an exact engines.pnpm version.");
   const expected = `pnpm@${tool.engines.pnpm}`;
-  if (tool.packageManager !== undefined && tool.packageManager !== expected) throw new Error("Creator pnpm engine and tool packageManager versions disagree.");
+  if (tool.packageManager !== undefined && tool.packageManager.replace(/\+sha512\.[0-9a-f]+$/, "") !== expected) throw new Error("Creator pnpm engine and tool packageManager versions disagree.");
   return expected;
 }
 

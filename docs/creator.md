@@ -12,8 +12,8 @@ tool's top-level `packageManager`, so source checks require both pins to agree.
 ```sh
 zudo-composer init my-site
 cd my-site
-corepack pnpm install --frozen-lockfile
-corepack pnpm dev
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
 Use `--name @your-team/site` when the directory basename is not the desired
@@ -96,8 +96,8 @@ versions, and copies the archives into its temporary install area. Temporary
 pnpm overrides resolve both the tool and contract there. Before invoking any
 producer it verifies the installed package metadata and rejects dependencies
 whose real paths escape that isolated install. It never uses the caller's root
-`node_modules` or workspace dependency protocols. `tar` and Corepack must be
-available for this workflow.
+`node_modules` or workspace dependency protocols. `tar` and the pinned `pnpm`
+must be on `PATH` for this workflow.
 
 The retained manifest still names matching versions. The temporary overrides,
 archive copies, preview lockfile and `node_modules` are omitted. The preview is
@@ -134,7 +134,7 @@ declare slot rules.
 
 ## Checks
 
-`corepack pnpm consumer:boundary` also scans a verbatim template copy with its
+`pnpm consumer:boundary` also scans a verbatim template copy with its
 code-generated configuration and checks every emitted dependency version. It
 does not install dependencies or start a browser. Check a real generated tree:
 

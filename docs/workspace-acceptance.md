@@ -114,9 +114,9 @@ R0b used 12 synthetic busy workers ready before startup through landmark observa
 Safe worker commands (no browser/server/build):
 
 ```sh
-corepack pnpm exec tsc -p tests/browser/tsconfig.json --pretty false
-corepack pnpm exec eslint tests/browser tests/browser-dev
-corepack pnpm exec vitest run tests/browser/acceptance-contract.test.ts
+pnpm exec tsc -p tests/browser/tsconfig.json --pretty false
+pnpm exec eslint tests/browser tests/browser-dev
+pnpm exec vitest run tests/browser/acceptance-contract.test.ts
 ```
 
 Manager must run the full integrated CI-equivalent gates without omissions:

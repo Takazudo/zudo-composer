@@ -7,7 +7,7 @@ The host has no generated SiteProject source or JSON. Initialization authors an
 in-memory project and persists it through the canonical workspace stores; the
 image is uploaded through the managed Assets store.
 
-Run `corepack pnpm edit:installed` after preparing the public entries.
+Run `pnpm edit:installed` after preparing the public entries.
 The proof owns browser port 4175 and must run under the heavy-test guard with
 other browser lanes stopped. It exercises three CLI edits and opens the resulting
 records in the actual Composer UI, then reopens them after a server restart.

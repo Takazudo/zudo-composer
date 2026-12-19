@@ -43,7 +43,7 @@ publication until the owner supplies that evidence. A 404 cannot prove ownership
 
 ## Rehearsal and evidence
 
-Use Node 24.22.3 with bundled npm 11.19.1 and pnpm 11.5.2. From a clean checkout
+Use Node 26.15.0 with bundled npm 11.21.3 and pnpm 12.29.0 (the root mise.toml). From a clean checkout
 install frozen, run pnpm no-deploy:check, then run the following locally.
 
 ```sh
@@ -149,7 +149,6 @@ npx @takazudo/create-zudo-composer@0.1.0 another-site
 Repeat on an occupied destination and verify no changes. Inspect the populated
 CMS, identical source and delivered asset bytes, exact aliases, one physical
 contract and runtime, no creator dependency, no Git or local lockfile paths.
-Commit the seed in a disposable project and clone it. Run corepack pnpm install
---frozen-lockfile, corepack pnpm check, corepack pnpm build:site and corepack
-pnpm dev. Check cold optimization and the studio after startup. Record the
+Commit the seed in a disposable project and clone it. Run pnpm install
+--frozen-lockfile, pnpm check, pnpm build:site and pnpm dev. Check cold optimization and the studio after startup. Record the
 results before any downstream migration.

@@ -55,10 +55,10 @@ async function installedInventory() {
 run(process.execPath, [join(root, "scripts/install-hosted-consumer.mjs"), sha, consumer], root);
 const inventory = await installedInventory();
 await writeFile(join(consumer, "tool-payload-inventory.json"), JSON.stringify(inventory, null, 2) + "\n");
-run("corepack", ["pnpm", "exec", "zudo-composer", "--help"]);
-run("corepack", ["pnpm", "exec", "tsc", "-p", "tsconfig.worker.json", "--pretty", "false"]);
-run("corepack", ["pnpm", "exec", "tsc", "-p", "tsconfig.browser.json", "--pretty", "false"]);
-run("corepack", ["pnpm", "exec", "tsc", "-p", "tsconfig.content-ai.json", "--pretty", "false"]);
+run("pnpm", ["exec", "zudo-composer", "--help"]);
+run("pnpm", ["exec", "tsc", "-p", "tsconfig.worker.json", "--pretty", "false"]);
+run("pnpm", ["exec", "tsc", "-p", "tsconfig.browser.json", "--pretty", "false"]);
+run("pnpm", ["exec", "tsc", "-p", "tsconfig.content-ai.json", "--pretty", "false"]);
 run(process.execPath, ["content-ai-entries.mjs"]);
 run(process.execPath, ["worker-proof.mjs"]);
 run(process.execPath, ["browser-bundle-proof.mjs", join(consumer, "work/install-browser-bundle")]);
@@ -73,13 +73,13 @@ run(process.execPath, ["d1-proof.mjs", join(consumer, "work/install-d1")]);
 run(process.execPath, ["article-cms/worker-host-proof.mjs", join(consumer, "work/install-worker-host")]);
 await rm(join(consumer, "node_modules"), { recursive: true, force: true });
 await rm(join(consumer, "renderer/node_modules"), { recursive: true, force: true });
-run("corepack", ["pnpm", "install", "--frozen-lockfile"]);
-run("corepack", ["pnpm", "install", "--frozen-lockfile"], join(consumer, "renderer"));
+run("pnpm", ["install", "--frozen-lockfile"]);
+run("pnpm", ["install", "--frozen-lockfile"], join(consumer, "renderer"));
 assert.deepEqual(await installedInventory(), inventory, "Frozen reinstall must preserve the complete delivered tool payload");
-run("corepack", ["pnpm", "exec", "zudo-composer", "--help"]);
-run("corepack", ["pnpm", "exec", "tsc", "-p", "tsconfig.worker.json", "--pretty", "false"]);
-run("corepack", ["pnpm", "exec", "tsc", "-p", "tsconfig.browser.json", "--pretty", "false"]);
-run("corepack", ["pnpm", "exec", "tsc", "-p", "tsconfig.content-ai.json", "--pretty", "false"]);
+run("pnpm", ["exec", "zudo-composer", "--help"]);
+run("pnpm", ["exec", "tsc", "-p", "tsconfig.worker.json", "--pretty", "false"]);
+run("pnpm", ["exec", "tsc", "-p", "tsconfig.browser.json", "--pretty", "false"]);
+run("pnpm", ["exec", "tsc", "-p", "tsconfig.content-ai.json", "--pretty", "false"]);
 run(process.execPath, ["content-ai-entries.mjs"]);
 run(process.execPath, ["worker-proof.mjs"]);
 run(process.execPath, ["browser-bundle-proof.mjs", join(consumer, "work/frozen-browser-bundle")]);
@@ -93,7 +93,7 @@ run(process.execPath, ["article-cms/ai-http-proof.mjs", join(consumer, "work/fro
 run(process.execPath, ["d1-proof.mjs", join(consumer, "work/frozen-d1")]);
 run(process.execPath, ["article-cms/worker-host-proof.mjs", join(consumer, "work/frozen-worker-host")]);
 if (!noBrowser) {
-  run("corepack", ["pnpm", "exec", "playwright", "install", "--with-deps", "chromium"]);
+  run("pnpm", ["exec", "playwright", "install", "--with-deps", "chromium"]);
   run(process.execPath, ["browser-proof.mjs", join(consumer, "work/browser.sqlite")]);
   run(process.execPath, ["browser-broad-proof.mjs", join(consumer, "work/browser-broad.sqlite"), join(consumer, "work/browser-broad")]);
   run(process.execPath, ["browser-feedback-proof.mjs", join(consumer, "work/browser-feedback.sqlite"), join(consumer, "work/browser-feedback")]);
@@ -112,7 +112,7 @@ for (const path of ["package.json", "pnpm-lock.yaml", "renderer/package.json", "
   lockDigests[path] = digest(await readFile(join(consumer, path)));
 await writeFile(join(consumer, "verification.json"), JSON.stringify({ installedToolSha: sha, node: process.version,
   packageManager: JSON.parse(await readFile(join(consumer, "package.json"), "utf8")).packageManager,
-  contractSha: "c0b452da075b66757c60bd0d721a47062d4354d0", contractProtocol: 2, peerZfb: "8.1.2", commands,
+  contractSha: "c0b452da075b66757c60bd0d721a47062d4354d0", contractProtocol: 2, peerZfb: "9.2.0", commands,
   payloadSha256: inventory.sha256, lockDigests,
   independentInstall: "passed", frozenReinstall: "passed", worker: "passed", browserBundle: "passed", nodeBoundary: "passed", sqlite: "passed", httpTransport: "passed", staticRenderer: "passed",
   contentAiEntries: "passed (types and runtime: hosted-content, /editor, /editor.css, /preview, /testing, /node; /browser not exported)",

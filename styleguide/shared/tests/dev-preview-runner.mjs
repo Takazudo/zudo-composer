@@ -488,6 +488,9 @@ async function runShop() {
 async function runLanding() {
   const host = hosts.landing;
   const dir = hostDir(host.script);
+  // The real package manager from mise.toml, not the stand-in on binDir.
+  const pnpm = (process.env.PATH ?? "").split(":").map((entry) => join(entry, "pnpm")).find((candidate) => existsSync(candidate));
+  assert.ok(pnpm, "The mise.toml pnpm must be on PATH");
   await setControl({ holdGen: false, failGen: 0 });
   const mark = commands(await entries()).length;
   launch([process.execPath, resolve(repoRoot, host.script)], repoRoot);
@@ -509,16 +512,16 @@ async function runLanding() {
 async function runBlog() {
   const host = hosts.blog;
   const dir = hostDir(host.script);
-  const corepack = join(dirname(process.execPath), "corepack");
-  assert.equal(existsSync(corepack), true, "Node 24 corepack is required");
+  // The real package manager from mise.toml, not the stand-in on binDir.
+  const pnpm = (process.env.PATH ?? "").split(":").map((entry) => join(entry, "pnpm")).find((candidate) => existsSync(candidate));
+  assert.ok(pnpm, "The mise.toml pnpm must be on PATH");
   await setControl({ holdGen: false, failGen: 0 });
   const mark = commands(await entries()).length;
   // Skip pnpm's dependency check so the stand-in is not asked to install the host.
   // The script that actually runs is still `dev`: node scripts/dev.mjs.
   launch(
     [
-      corepack,
-      "pnpm",
+      pnpm,
       "--config.verify-deps-before-run=false",
       "-C",
       "styleguide/blog",

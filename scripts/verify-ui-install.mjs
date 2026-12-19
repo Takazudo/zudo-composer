@@ -29,7 +29,7 @@ const forceExact = process.argv.slice(2).includes('--exact');
 const forceLocal = process.argv.slice(2).includes('--local');
 const isCi = process.env.CI === 'true' || process.env.GITHUB_ACTIONS === 'true';
 const expectedSidecars = 12;
-const expectedMarkdownRuntime = '8.1.2';
+const expectedMarkdownRuntime = '9.2.0';
 
 /** @param {string} message @returns {never} */
 function fail(message) {
@@ -158,12 +158,12 @@ async function writeFixture(directory, dependencies) {
     version: '0.0.0',
     private: true,
     type: 'module',
-    packageManager: 'pnpm@11.5.2',
+    packageManager: 'pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871',
     dependencies,
   }, null, 2)}\n`);
   // Keep this consumer workspace empty so neither package inherits repository
   // projects; the contract build is the only lifecycle permission needed.
-  await writeFile(path.join(directory, 'pnpm-workspace.yaml'), `packages: []\nallowBuilds:\n  '${contractName}': true\n`);
+  await writeFile(path.join(directory, 'pnpm-workspace.yaml'), `packages: []\nallowBuilds:\n  '${contractName}@git+https://github.com/Takazudo/zudo-composer.git': true\n`);
 }
 
 /** @param {string} treeish @returns {Promise<string>} */

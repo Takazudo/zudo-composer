@@ -79,8 +79,8 @@ the source file; never fix generated records or their digests by hand.
 From the repository root:
 
 ```sh
-corepack pnpm cms:regenerate
-corepack pnpm cms:check
+pnpm cms:regenerate
+pnpm cms:check
 ```
 
 Both commands hash the local `packages/component-contract/dist` into every
@@ -90,14 +90,14 @@ skips when the lockfile is unchanged — so after pulling a contract source
 change, rebuild it first:
 
 ```sh
-corepack pnpm -C packages/component-contract run build
+pnpm -C packages/component-contract run build
 ```
 
 `cms:check`/`cms:regenerate` detect a stale local build before hashing it and
 fail with that same instruction instead of misreporting every committed host
 as stale; do not run `cms:regenerate` in response to that message.
 
-The check is also part of `corepack pnpm check`. It discovers source-bearing
+The check is also part of `pnpm check`. It discovers source-bearing
 hosts under `packages/` and `fixtures/`, including a future `demo-sample`, and
 requires previously registered hosts to remain present. It runs the installed
 `zudo-composer generate --check`, then `seed --ready-workspace --output` in fresh
@@ -284,7 +284,7 @@ record. No API silently falls back to sample data or mutable current content.
 
 ## JSON-stdin examples
 
-Run `corepack pnpm site-project:api` inside this repository, or `zudo-composer release`
+Run `pnpm site-project:api` inside this repository, or `zudo-composer release`
 from an installed host project — the same service, same protocol, same exit codes.
 Each invocation accepts exactly one UTF-8
 JSON object (8 MiB maximum) and writes one canonical JSON response with newline.
@@ -292,10 +292,10 @@ All operation shapes are exact: extra keys are rejected. Obtain current shapes
 and capabilities first:
 
 ```sh
-corepack pnpm site-project:api <<'JSON'
+pnpm site-project:api <<'JSON'
 {"protocolVersion":2,"operation":"describe"}
 JSON
-corepack pnpm site-project:api <<'JSON'
+pnpm site-project:api <<'JSON'
 {"protocolVersion":2,"operation":"list"}
 JSON
 ```
@@ -306,7 +306,7 @@ editorial releases should name only the entries being approved. Use the actual
 head revision and active triple from `list` for subsequent reviews.
 
 ```sh
-node --input-type=module <<'NODE' | corepack pnpm site-project:api > release-plan.json
+node --input-type=module <<'NODE' | pnpm site-project:api > release-plan.json
 import { readFileSync } from 'node:fs';
 const project = JSON.parse(readFileSync('packages/demo-sample/site-project.json', 'utf8'));
 const selection = project.providers.content.flatMap(p => p.entries.map(e => ({
@@ -321,7 +321,7 @@ Inspect `result.changes`, `result.checks`, `result.affected`, `candidate`, and p
 before approving. Do not edit a plan or invent its digest. Stage the exact plan:
 
 ```sh
-node --input-type=module <<'NODE' | corepack pnpm site-project:api
+node --input-type=module <<'NODE' | pnpm site-project:api
 import { readFileSync } from 'node:fs';
 const response = JSON.parse(readFileSync('release-plan.json', 'utf8'));
 if (!response.ok) throw new Error('Planning failed');

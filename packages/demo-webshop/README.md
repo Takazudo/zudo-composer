@@ -11,7 +11,7 @@ and the reasoning behind it are in
 Run these commands from this package directory:
 
 ```sh
-corepack pnpm dev --port 4181
+pnpm dev --port 4181
 ```
 
 The committed `initial` workspace opens populated without a seeding step or
@@ -27,8 +27,8 @@ for fresh-output regeneration and unchanged reruns.
 For an explicit source update and local website release:
 
 ```sh
-corepack pnpm generate   # site-project.ts -> site-project.json
-corepack pnpm seed       # images-src -> cms/assets, then an activated release
+pnpm generate   # site-project.ts -> site-project.json
+pnpm seed       # images-src -> cms/assets, then an activated release
 ```
 
 `seed` imports Assets and activates a local website release in the ignored
@@ -54,6 +54,6 @@ full mechanism, worked from this exact host, and `zudo-composer grammar
 --template category-page` (run from this directory) to print its rule.
 
 The site is delivered at `/site` on the dev server and at
-`https://zc-demo-shop.zudolab.dev` from `corepack pnpm demo:build-site webshop`.
+`https://zc-demo-shop.zudolab.dev` from `pnpm demo:build-site webshop`.
 Its disposable editor is published at
-`https://zc-demo-shop-editor.zudolab.dev` from `corepack pnpm demo:build-editor shop`.
+`https://zc-demo-shop-editor.zudolab.dev` from `pnpm demo:build-editor shop`.

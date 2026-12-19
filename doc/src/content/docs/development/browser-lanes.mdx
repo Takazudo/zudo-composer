@@ -13,11 +13,11 @@ Playwright configs are the executable source of truth:
 
 | Lane | Command | Port | Config | What it proves |
 | --- | --- | ---: | --- | --- |
-| Host | `corepack pnpm test:browser:host` | 4173 | `playwright.host.config.ts` | Runs `zudo-composer dev` through the package's installed-bin shape against a disposable host, after activating the Sample Studio project, and exercises the `tests/browser` authoring proof (excluding the SiteProject spec). |
-| Development | `corepack pnpm test:browser:dev` | 5173 | `playwright.dev.config.ts` | Runs this repository's own `pnpm dev` with disposable release, Assets, Composition, and CMS roots, the Assets root pre-seeded with the sample's committed bytes, and exercises `tests/browser-dev`. |
-| SiteProject | `corepack pnpm test:browser:site-project` | 4174 | `playwright.site-project.config.ts` | Verifies the Sample Studio static artifact and frozen route parity, activates the committed project into isolated roots, and crawls `site-project-acceptance.pw.ts` against the repository Vite app. |
-| Demos | `corepack pnpm test:browser:demos` | 4176 | `playwright.demos.config.ts` | Visits each of `demo-sample`, `demo-webshop`, `demo-landing`, and `demo-blog` in turn through its installed host dev server, crawls every verified static route, and performs the demo's one mock interaction. |
-| Demo editor | `corepack pnpm test:browser:demo-editor [sample\|shop\|landing\|blog]` | 4175 | `playwright.demo-editor.config.ts` | Serves each prepared per-host `dist-editor` artifact in turn, verifies its `demo-editor-manifest.json`, and runs the editor acceptance proof. |
+| Host | `pnpm test:browser:host` | 4173 | `playwright.host.config.ts` | Runs `zudo-composer dev` through the package's installed-bin shape against a disposable host, after activating the Sample Studio project, and exercises the `tests/browser` authoring proof (excluding the SiteProject spec). |
+| Development | `pnpm test:browser:dev` | 5173 | `playwright.dev.config.ts` | Runs this repository's own `pnpm dev` with disposable release, Assets, Composition, and CMS roots, the Assets root pre-seeded with the sample's committed bytes, and exercises `tests/browser-dev`. |
+| SiteProject | `pnpm test:browser:site-project` | 4174 | `playwright.site-project.config.ts` | Verifies the Sample Studio static artifact and frozen route parity, activates the committed project into isolated roots, and crawls `site-project-acceptance.pw.ts` against the repository Vite app. |
+| Demos | `pnpm test:browser:demos` | 4176 | `playwright.demos.config.ts` | Visits each of `demo-sample`, `demo-webshop`, `demo-landing`, and `demo-blog` in turn through its installed host dev server, crawls every verified static route, and performs the demo's one mock interaction. |
+| Demo editor | `pnpm test:browser:demo-editor [sample\|shop\|landing\|blog]` | 4175 | `playwright.demo-editor.config.ts` | Serves each prepared per-host `dist-editor` artifact in turn, verifies its `demo-editor-manifest.json`, and runs the editor acceptance proof. |
 
 The demo-editor and packed-host smoke proofs share port 4175 and must run
 serially, so they cannot overlap. The reserved set is therefore 4173,
@@ -31,16 +31,16 @@ The SiteProject and demos lanes consume artifacts prepared before the browser
 run:
 
 ```sh
-corepack pnpm demo:build-sites
-corepack pnpm test:browser:site-project
-corepack pnpm test:browser:demos
-corepack pnpm demo:build-editors
-corepack pnpm test:browser:demo-editor
+pnpm demo:build-sites
+pnpm test:browser:site-project
+pnpm test:browser:demos
+pnpm demo:build-editors
+pnpm test:browser:demo-editor
 ```
 
 The four static-site artifacts and four editor artifacts have separate target
-contracts. Use `corepack pnpm demo:build-sites` before the SiteProject/demos
-lanes and `corepack pnpm demo:build-editors` before the editor lane.
+contracts. Use `pnpm demo:build-sites` before the SiteProject/demos
+lanes and `pnpm demo:build-editors` before the editor lane.
 
 Preparation builds and verifies; browser lanes only read the verified bytes and
 never rebuild them. Before using a route, the SiteProject and demo runners

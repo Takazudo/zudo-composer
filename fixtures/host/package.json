@@ -8,12 +8,12 @@
     "dev": "zudo-composer dev"
   },
   "devDependencies": {
-    "@takazudo/zfb": "8.1.2",
+    "@takazudo/zfb": "9.2.0",
     "@zudo-composer/component-contract": "workspace:*",
     "@zudo-composer/ui": "workspace:*",
     "zudo-composer": "workspace:*"
   },
   "engines": {
-    "node": ">=24 <25"
+    "node": ">=26.15.0 <27"
   }
 }

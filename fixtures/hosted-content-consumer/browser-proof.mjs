@@ -120,7 +120,7 @@ export async function buildBrowserFixture({ requireBroadControls = true } = {}) 
   assert(css.includes(".hosted-content-editor") && css.includes("--hosted-surface"), "Delivered editor CSS contains its actual chrome and own tokens");
   assert(inputs.some(input => /hosted-content[/\\]editor\.css$/.test(input)), "The explicit shipped public editor CSS must enter this host's browser asset graph");
   // The manager-owned host config uses DOM only and types:[], never implicit Node ambient types.
-  await run("corepack", ["pnpm", "exec", "tsc", "--noEmit", "-p", "tsconfig.browser.json"], root);
+  await run("pnpm", ["exec", "tsc", "--noEmit", "-p", "tsconfig.browser.json"], root);
   const evidence = { proof: "installed-editor-browser-assets-and-declarations", browserExecution: "NOT RUN", editorJavascriptBundle: "PASS", explicitPublicEditorCss: "PASS",
     emittedDependencyMetafile: "PASS", editorHostRendererNodeVirtualLeaks: hostLeaks, strictPublicBrowserHostDeclarations: "PASS", actualSourceMarkdownControls: sourceMarkdown ? "PASS" : "NOT REQUIRED: foundation probe", assetHashes: hashes };
   await writeFile(join(rendererRoot, "dist/browser-assets-evidence.json"), JSON.stringify(evidence, null, 2));

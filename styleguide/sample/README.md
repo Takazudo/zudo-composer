@@ -6,15 +6,15 @@ it is deliberately outside the repository's root pnpm workspace.
 
 ## Commands
 
-Use Node 24 and the package's pinned pnpm version. From the repository root:
+Use Node 26.15.0 and the package's pinned pnpm version (the repository `mise.toml`). From the repository root:
 
 ```sh
-corepack pnpm -C styleguide/sample install --frozen-lockfile
-corepack pnpm -C styleguide/sample exec playwright install chromium
-corepack pnpm -C styleguide/sample check
-corepack pnpm -C styleguide/sample build
-corepack pnpm -C styleguide/sample dev
-corepack pnpm -C styleguide/sample verify:browser
+pnpm -C styleguide/sample install --frozen-lockfile
+pnpm -C styleguide/sample exec playwright install chromium
+pnpm -C styleguide/sample check
+pnpm -C styleguide/sample build
+pnpm -C styleguide/sample dev
+pnpm -C styleguide/sample verify:browser
 ```
 
 Development uses port **4397** with base `/`. The build writes `dist/`, including
@@ -89,6 +89,6 @@ Integration friction and local workarounds are recorded in
 [UPSTREAM-NOTES.md](./UPSTREAM-NOTES.md).
 
 The hosted catalog is <https://zc-sg-sample.zudolab.dev> (`sample-sg`). From
-the repository root, `corepack pnpm sg:build-site` builds and verifies
+the repository root, `pnpm sg:build-site` builds and verifies
 `styleguide/sample/dist`. Deployment and the other styleguide hosts are
 documented in [`docs/hosted-demo.md`](../../docs/hosted-demo.md).

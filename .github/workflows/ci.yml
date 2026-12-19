@@ -20,14 +20,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4
-        with:
-          version: 11.5.2
-          run_install: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 24
-          cache: pnpm
+      - uses: ./.github/actions/setup-node-pnpm
       # Unit tests include an actual isolated package-install regression too.
       - name: Expose pnpm to isolated hosts
         run: node scripts/prepare-packed-pnpm.mjs
@@ -90,14 +83,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4
-        with:
-          version: 11.5.2
-          run_install: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 24
-          cache: pnpm
+      - uses: ./.github/actions/setup-node-pnpm
       - name: Expose pnpm to isolated hosts
         run: node scripts/prepare-packed-pnpm.mjs
       - run: pnpm install --frozen-lockfile
@@ -112,14 +98,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4
-        with:
-          version: 11.5.2
-          run_install: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 24
-          cache: pnpm
+      - uses: ./.github/actions/setup-node-pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       # Real dev server, pack renderers and Assistant adapter against a loopback
@@ -148,14 +127,7 @@ jobs:
       BLOG_PROOF_ARTIFACTS: test-results/content-editorial
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4
-        with:
-          version: 11.5.2
-          run_install: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 24
-          cache: pnpm
+      - uses: ./.github/actions/setup-node-pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:browser:content-history
@@ -173,13 +145,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4
+      - uses: ./.github/actions/setup-node-pnpm
         with:
-          version: 11.5.2
-          run_install: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 24
+          cache: "false"
       - run: pnpm install --frozen-lockfile
       - run: pnpm public:check
       - name: Verify retained package-output payload
@@ -231,14 +199,7 @@ jobs:
       matrix: ${{ steps.hosts.outputs.matrix }}
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4
-        with:
-          version: 11.5.2
-          run_install: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 24
-          cache: pnpm
+      - uses: ./.github/actions/setup-node-pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm no-deploy:check
       - id: hosts
@@ -255,16 +216,9 @@ jobs:
       matrix: ${{ fromJSON(needs.packed-host-matrix.outputs.matrix) }}
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4
-        with:
-          version: 11.5.2
-          run_install: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 24
-          cache: pnpm
-      # The isolated host PATH excludes node_modules, including action-setup's
-      # own bin directory. Expose only its pnpm executable through a clean shim.
+      - uses: ./.github/actions/setup-node-pnpm
+      # The isolated host PATH excludes node_modules and repository bins. Expose
+      # only the mise.toml pnpm executable through a clean shim.
       - name: Expose pnpm to isolated hosts
         run: node scripts/prepare-packed-pnpm.mjs
       - run: pnpm install --frozen-lockfile
@@ -306,14 +260,7 @@ jobs:
             artifact_name: demo-site-blog
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4
-        with:
-          version: 11.5.2
-          run_install: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 24
-          cache: pnpm
+      - uses: ./.github/actions/setup-node-pnpm
       - run: pnpm install --frozen-lockfile
       # Build and verify the exact registry artifact. The explicit host_dir is
       # required because `shop` is backed by packages/demo-webshop.
@@ -354,14 +301,7 @@ jobs:
             artifact_name: demo-editor-blog
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4
-        with:
-          version: 11.5.2
-          run_install: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 24
-          cache: pnpm
+      - uses: ./.github/actions/setup-node-pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm demo:build-editor "${{ matrix.name }}"
       - run: pnpm hosted-demo:verify "${{ matrix.dist_dir }}" "${{ github.sha }}"
@@ -390,14 +330,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4
-        with:
-          version: 11.5.2
-          run_install: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 24
-          cache: pnpm
+      - uses: ./.github/actions/setup-node-pnpm
       - run: pnpm install --frozen-lockfile
       # Epic #827's leak appears only from the second host onward when the
       # four editors build serially in one parent process
@@ -442,14 +375,7 @@ jobs:
     steps:
       # The doc-history preBuild is verified with the default shallow checkout.
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4
-        with:
-          version: 11.5.2
-          run_install: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 24
-          cache: pnpm
+      - uses: ./.github/actions/setup-node-pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm doc:check
       - run: pnpm doc:build-site
@@ -468,24 +394,18 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4
+      - uses: ./.github/actions/setup-node-pnpm
         with:
-          version: 11.5.2
-          run_install: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 24
-          cache: pnpm
           cache-dependency-path: |
             pnpm-lock.yaml
             styleguide/sample/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: corepack pnpm sg:pins
+      - run: pnpm sg:pins
       # Thumbnail capture renders the real zudo-react preview during the build.
       - run: pnpm exec playwright install --with-deps chromium
-      - run: corepack pnpm sg:build-site
+      - run: pnpm sg:build-site
       - run: pnpm -C styleguide/sample exec zfb wind audit --plan build --fail-on error
-      - run: corepack pnpm sg:computed-styles
+      - run: pnpm sg:computed-styles
       - run: pnpm -C styleguide/sample verify:browser
       - run: pnpm -C styleguide/sample check
       - run: pnpm hosted-demo:verify styleguide/sample/dist "${{ github.sha }}"
@@ -503,26 +423,20 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4
+      - uses: ./.github/actions/setup-node-pnpm
         with:
-          version: 11.5.2
-          run_install: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 24
-          cache: pnpm
           cache-dependency-path: |
             pnpm-lock.yaml
             styleguide/shop/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm -C styleguide/shop install --frozen-lockfile
-      - run: corepack pnpm sg:pins
+      - run: pnpm sg:pins
       - run: pnpm -C styleguide/shop check
       # Thumbnail capture renders the real zudo-react preview during the build.
       - run: pnpm exec playwright install --with-deps chromium
-      - run: corepack pnpm sg:build-styleguide shop-sg --skip-install
+      - run: pnpm sg:build-styleguide shop-sg --skip-install
       - run: pnpm -C styleguide/shop exec zfb wind audit --plan build --fail-on error
-      - run: corepack pnpm sg:computed-styles shop-sg
+      - run: pnpm sg:computed-styles shop-sg
       - run: pnpm -C styleguide/shop verify:browser
       - run: pnpm hosted-demo:verify styleguide/shop/dist "${{ github.sha }}"
         env:
@@ -546,26 +460,20 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4
+      - uses: ./.github/actions/setup-node-pnpm
         with:
-          version: 11.5.2
-          run_install: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 24
-          cache: pnpm
           cache-dependency-path: |
             pnpm-lock.yaml
             styleguide/landing/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm -C styleguide/landing install --frozen-lockfile
-      - run: corepack pnpm sg:pins
+      - run: pnpm sg:pins
       - run: pnpm -C styleguide/landing check
       # Thumbnail capture renders the real zudo-react preview during the build.
       - run: pnpm exec playwright install --with-deps chromium
-      - run: corepack pnpm sg:build-styleguide landing-sg --skip-install
+      - run: pnpm sg:build-styleguide landing-sg --skip-install
       - run: pnpm -C styleguide/landing exec zfb wind audit --plan build --fail-on error
-      - run: corepack pnpm sg:computed-styles landing-sg
+      - run: pnpm sg:computed-styles landing-sg
       - run: pnpm -C styleguide/landing verify:browser
       - run: pnpm hosted-demo:verify styleguide/landing/dist "${{ github.sha }}"
         env:
@@ -589,26 +497,20 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4
+      - uses: ./.github/actions/setup-node-pnpm
         with:
-          version: 11.5.2
-          run_install: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 24
-          cache: pnpm
           cache-dependency-path: |
             pnpm-lock.yaml
             styleguide/blog/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm -C styleguide/blog install --frozen-lockfile
-      - run: corepack pnpm sg:pins
+      - run: pnpm sg:pins
       - run: pnpm -C styleguide/blog check
       # Thumbnail capture renders the real zudo-react preview during the build.
       - run: pnpm exec playwright install --with-deps chromium
-      - run: corepack pnpm sg:build-styleguide blog-sg --skip-install
+      - run: pnpm sg:build-styleguide blog-sg --skip-install
       - run: pnpm -C styleguide/blog exec zfb wind audit --plan build --fail-on error
-      - run: corepack pnpm sg:computed-styles blog-sg
+      - run: pnpm sg:computed-styles blog-sg
       - run: pnpm -C styleguide/blog verify:browser
       - run: pnpm hosted-demo:verify styleguide/blog/dist "${{ github.sha }}"
         env:

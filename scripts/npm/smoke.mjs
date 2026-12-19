@@ -86,7 +86,7 @@ try {
   await run("git", ["clone", "-q", ".", "../fresh"], git);
   const cwd = join(root, "fresh");
   const options = { cwd, env: { ...env, XDG_DATA_HOME: join(root, "fresh-data") } };
-  await run("corepack", ["pnpm", "install", "--frozen-lockfile"], options);
+  await run("pnpm", ["install", "--frozen-lockfile"], options);
   const modules = join(cwd, "node_modules");
   const tool = realpathSync(join(modules, "zudo-composer"));
   const peer = "@zudo-composer/component-contract";

@@ -35,7 +35,7 @@ any request whose worst-case cost would pass the approved cap.
 
 ```sh
 ZUDO_ASSISTANT_LIVE_API_KEY=… ZUDO_ASSISTANT_LIVE_MAX_USD=15 \
-  corepack pnpm test:browser:assistant:live
+  pnpm test:browser:assistant:live
 ```
 
 | Variable | Default | Meaning |

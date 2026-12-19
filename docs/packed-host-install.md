@@ -4,7 +4,7 @@ Run the complete lane from the repository root, with the other browser lanes
 stopped:
 
 ```sh
-corepack pnpm smoke:host-install
+pnpm smoke:host-install
 ```
 
 The lane owns port **4175** and runs hosts serially. It packs the actual tool,
@@ -12,10 +12,10 @@ component-contract and UI pack with `pnpm pack` once each, then installs the
 declared archives into disposable projects outside both this checkout and any
 containing checkout.
 Its temporary parent must also have no ambient `node_modules` or pnpm workspace.
-The complete command is also part of `corepack pnpm check`; that aggregate
+The complete command is also part of `pnpm check`; that aggregate
 therefore requires network access, installed Playwright Chromium and exclusive
 use of the browser lanes. Install Chromium with
-`corepack pnpm exec playwright install chromium` before the first local run.
+`pnpm exec playwright install chromium` before the first local run.
 
 The default command retains the synthesized `fixtures/self-host` proof: boot
 without activation, author a sitemap in a browser, execute the installed image
@@ -88,7 +88,7 @@ checks that opening and closing the host changed no CMS bytes. It also runs
 the generated host's own `check`, including its typecheck. The untouched
 creator output is scanned again and compared byte for byte after the proof.
 
-`corepack pnpm packed-host:matrix` prints the matrix used by CI. Its host list
+`pnpm packed-host:matrix` prints the matrix used by CI. Its host list
 comes from the same disk discovery and selector as the runner: currently the
 four package hosts, `generated`, and `self-host`. A later configured package is
 included automatically, regardless of workspace membership. CI has one job per
@@ -100,9 +100,9 @@ in the main validation job.
 For diagnosis, select a host by name or its discovered package path:
 
 ```sh
-corepack pnpm smoke:host-install -- --host demo-blog
-corepack pnpm smoke:host-install -- --host generated
-corepack pnpm smoke:host-install -- --host self-host
+pnpm smoke:host-install -- --host demo-blog
+pnpm smoke:host-install -- --host generated
+pnpm smoke:host-install -- --host self-host
 ```
 
 `--host` is repeatable. An explicit selection runs exactly those entries. The
@@ -114,8 +114,8 @@ failure, after their installs complete. They do not convert arbitrary failures
 into a passing negative test:
 
 ```sh
-corepack pnpm smoke:host-install -- --host demo-blog --negative missing-runtime
-corepack pnpm smoke:host-install -- --host demo-blog --negative hoisted-dependency
+pnpm smoke:host-install -- --host demo-blog --negative missing-runtime
+pnpm smoke:host-install -- --host demo-blog --negative hoisted-dependency
 ```
 
 `missing-runtime` unpacks the real tool archive, adds `!plugins/roots.mjs` to
@@ -136,7 +136,7 @@ bounded wrapper checks the missing-runtime result and retains a diagnostic log:
 
 ```sh
 packed_missing_log=$(mktemp /tmp/packed-host-missing-runtime.XXXXXX.log)
-if corepack pnpm smoke:host-install -- --host demo-blog --negative missing-runtime >"$packed_missing_log" 2>&1; then
+if pnpm smoke:host-install -- --host demo-blog --negative missing-runtime >"$packed_missing_log" 2>&1; then
   cat "$packed_missing_log"
   exit 1
 fi
@@ -149,9 +149,9 @@ pnpm's pre-exec dependency verification, both negative mechanisms, actual
 artifact checksum rejection, environment isolation and process-group cleanup:
 
 ```sh
-corepack pnpm exec vitest run scripts/__tests__/packed-host-install.test.ts
-corepack pnpm exec vitest run scripts/__tests__/no-deploy.test.ts
-corepack pnpm typecheck:scripts
+pnpm exec vitest run scripts/__tests__/packed-host-install.test.ts
+pnpm exec vitest run scripts/__tests__/no-deploy.test.ts
+pnpm typecheck:scripts
 ```
 
 These tests do not replace the full installed/browser lane, the exact provider
@@ -159,7 +159,7 @@ pin and 12-component runtime/CSS/WASM gates, or the repository's other checks.
 
 ## Deployment assertion
 
-`corepack pnpm no-deploy:check` is a bounded static check; it executes none of
+`pnpm no-deploy:check` is a bounded static check; it executes none of
 the commands it audits. It runs first in the aggregate, before packed installs,
 and in CI before matrix discovery and each selected host. Newly generated
 output receives the same audit before its scripts run.

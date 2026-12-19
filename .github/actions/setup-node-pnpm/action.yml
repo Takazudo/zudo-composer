@@ -1,0 +1,51 @@
+name: Setup Node.js and pnpm
+description: >
+  Installs Node.js and pnpm from the root mise.toml (the single source of truth,
+  matching zudolab/zudo-doc), prints both versions, and caches the pnpm store.
+
+inputs:
+  cache:
+    description: Restore and save the pnpm store, keyed by the listed lockfiles.
+    required: false
+    default: "true"
+  cache-dependency-path:
+    description: Newline-separated lockfiles that key the pnpm store cache.
+    required: false
+    default: pnpm-lock.yaml
+  working-directory:
+    description: The checkout whose mise.toml selects the tools.
+    required: false
+    default: .
+
+runs:
+  using: composite
+  steps:
+    - name: Setup mise (Node.js and pnpm)
+      uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      with:
+        cache: true
+        working_directory: ${{ inputs.working-directory }}
+
+    - name: Show toolchain versions
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        node -p process.version
+        pnpm --version
+
+    - name: Get pnpm store path
+      if: inputs.cache == 'true'
+      id: pnpm-store
+      shell: bash
+      run: |
+        printf 'path=' >> "$GITHUB_OUTPUT"
+        pnpm store path --silent >> "$GITHUB_OUTPUT"
+
+    - name: Cache pnpm store
+      if: inputs.cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ${{ steps.pnpm-store.outputs.path }}
+        key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(inputs.cache-dependency-path) }}
+        restore-keys: |
+          pnpm-store-${{ runner.os }}-${{ runner.arch }}-

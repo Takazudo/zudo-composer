@@ -9,7 +9,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parse } from "yaml";
+import { parseAllDocuments } from "yaml";
 
 export const RUNTIME_PACKAGE = "@takazudo/zfb";
 /** Lockfile importers outside the tool's runtime graph. */
@@ -23,6 +23,17 @@ const SOURCE_PATTERNS = [
   new RegExp(String.raw`\b(?:import|require)\s*\(\s*(["'\`])${PREACT_SPECIFIER}\1\s*\)`, "g"),
   new RegExp(String.raw`["']?jsxImportSource["']?\s*[:=]\s*(["'\`])${PREACT_SPECIFIER}\1`, "g"),
 ];
+
+/** pnpm 12 writes the package-manager environment lockfile as a first YAML
+ * document; the dependency graph is the last document. Older lockfiles hold
+ * only that graph.
+ * @param {string} text @returns {any} */
+export function parsePnpmLockfile(text) {
+  const documents = parseAllDocuments(text);
+  if (!Array.isArray(documents) || documents.length === 0) return {};
+  for (const document of documents) if (document.errors.length) throw document.errors[0];
+  return documents.at(-1)?.toJS() ?? {};
+}
 
 /** True when a package name is Preact or one of its satellite packages. @param {string} name */
 export function isPreactPackage(name) {
@@ -56,7 +67,7 @@ function packageNameOf(key) {
  * @returns {string[]}
  */
 export function lockRuntimeViolations(lockText, { peerVersion, separateImporters = SEPARATE_GRAPH_IMPORTERS }) {
-  const lock = /** @type {{ importers?: Record<string, any>, packages?: Record<string, unknown>, snapshots?: Record<string, any> }} */ (parse(lockText) ?? {});
+  const lock = /** @type {{ importers?: Record<string, any>, packages?: Record<string, unknown>, snapshots?: Record<string, any> }} */ (parsePnpmLockfile(lockText));
   const violations = [];
   for (const key of [...Object.keys(lock.packages ?? {}), ...Object.keys(lock.snapshots ?? {})]) {
     if (isPreactPackage(packageNameOf(key))) violations.push(`lockfile resolves ${key}`);

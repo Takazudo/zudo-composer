@@ -321,6 +321,13 @@ export function createAssetFileMiddleware(options) {
       };
       res.once("close", onResponseClose);
       stream.once("close", () => res.off?.("close", onResponseClose));
+      // A request aborted while the file was being opened has already emitted
+      // "close"; Node 26 turns a FileHandle left to the garbage collector into a
+      // fatal error, so release it now instead of piping into a closed response.
+      if (res.destroyed === true || res.closed === true) {
+        onResponseClose();
+        return;
+      }
     }
 
     try {

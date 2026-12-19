@@ -23,7 +23,7 @@ let browser;
  * @param {string[]} args @param {unknown} input
  */
 async function cli(args, input) {
-  const child = spawn("corepack", ["pnpm", "exec", "zudo-composer", ...args], { cwd: host, env, stdio: ["pipe", "pipe", "pipe"] });
+  const child = spawn("pnpm", ["exec", "zudo-composer", ...args], { cwd: host, env, stdio: ["pipe", "pipe", "pipe"] });
   let stdout = "", stderr = "";
   child.stdout.on("data", chunk => { stdout += String(chunk); });
   child.stderr.on("data", chunk => { stderr += String(chunk); });
@@ -46,8 +46,8 @@ try {
     dependencies: { "zudo-composer": tool, "@zudo-composer/component-contract": contract, "@takazudo/zfb": manifest.peerDependencies["@takazudo/zfb"] },
   }, null, 2));
   await writeFile(join(host, "pnpm-workspace.yaml"), `packages: []\nstrictPeerDependencies: true\noverrides:\n  zudo-composer: '${tool}'\n  '@zudo-composer/component-contract': '${contract}'\n`);
-  await run("corepack", ["pnpm", "install"], host, { env });
-  await run("corepack", ["pnpm", "install", "--frozen-lockfile"], host, { env });
+  await run("pnpm", ["install"], host, { env });
+  await run("pnpm", ["install", "--frozen-lockfile"], host, { env });
   const { stdout } = await run(process.execPath, ["initialize.mjs"], host, { env });
   const initialized = JSON.parse(stdout);
   assert.equal(initialized.workspaceId, "native-proof");

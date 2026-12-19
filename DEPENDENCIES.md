@@ -373,3 +373,58 @@ family and report no unmet peers; the styleguide hosts' earlier deliberate
 unmet-peer state is gone. Exact `minimumReleaseAgeExclude` entries list only the
 new releases each scope installs and should be pruned once they age out.
 Composer's own `getEntry`/snapshot persistence APIs are unrelated and unchanged.
+
+## Node 26 / pnpm 12 and the ZFB 9.2 family (#1121)
+
+The toolchain follows zudolab/zudo-doc `main` (`1ef783b`): the root `mise.toml`
+pins Node 26.15.0 and pnpm 12.29.0, the root `packageManager` carries zudo-doc's
+exact `pnpm@12.29.0+sha512.…` string, and live `engines.node` ranges are
+`>=26.15.0 <27` (the contract package keeps its own range; its bytes are
+unchanged). Every CI job installs both from `mise.toml` through the SHA-pinned
+`jdx/mise-action` in `.github/actions/setup-node-pnpm`. Node 26 bundles no
+Corepack, so scripts and current guidance call `pnpm` directly.
+
+pnpm 12 behavior adopted here: a Git-hosted dependency's build is approved
+only by its repository-URL key
+(`"@zudo-composer/component-contract@git+https://github.com/Takazudo/zudo-composer.git": true`),
+never by its bare name; the lockfile gains a first YAML document for the
+package-manager environment, so lockfile readers take the last document; the
+first re-resolving install rewrote `supports-color` peer variants of the
+ESLint graph. `pnpm pack` still strips `packageManager`, `pnpm` and the
+publish/pack lifecycle scripts. Node 25+ defines a global Web Storage
+`localStorage` that is undefined without `--localstorage-file` and shadows
+jsdom's, so Vitest workers run with `--no-experimental-webstorage`.
+
+The resolver census (`resolve-bumps.mjs`, read-only) scanned 60 manifests with
+246 rows; the 200 rows under historical `verification/hosted-content/<id>/`
+are unchanged. Applied, by peer coupling:
+
+- **UPDATE** `@takazudo/zfb`, `zfb-runtime`, `zfb-md-wasm` 8.1.2 -> 9.2.0
+  everywhere (root peer, packages, fixtures, `doc`, the UI pack and all four
+  styleguide hosts).
+- **UPDATE** `@takazudo/zudo-doc` / history server `^15.0.2` -> `^18.0.0` in
+  `doc` (create-zudo-doc 18.0.0 itself pairs Doc 18 with ZFB 9.2.0), and
+  15.0.2 -> 17.1.1 in the styleguide hosts.
+- **UPDATE** `@takazudo/zudo-sg` `^0.13.2` -> `^0.16.0`; `@takazudo/zdtp`
+  0.10.2 -> 0.11.3.
+- **ADD** the five CodeMirror packages that zudo-sg 0.16.0 now requires as
+  host peers (`@codemirror/commands`, `lang-markdown`, `language`, `state`,
+  `view`, template ranges) to each styleguide host, and their exact resolved
+  versions to the strict-peer hosted consumer.
+
+**HOLD** ZFB 10.0.0 (published 2026-12-19): no published zudo-doc (18.0.0
+peers `^9.2.0`) or zudo-sg (0.16.0 peers `^9.1.0` and Doc `^17.0.2`) accepts
+it, and the UI pack, `doc` and the Sample styleguide must share one md-wasm.
+**HOLD** zudo-doc 18.0.0 in the styleguide hosts for the same zudo-sg peer.
+Both holds are recorded on #1120 with the upstream follow-ups.
+
+The ZFB 9.2 `zudo-react` scheduler, reactive and scope modules are
+byte-identical to 8.1.2, so the inlined-runtime markers are unchanged;
+`render-html`/`hydrate` treat `textarea` as RCDATA and recover a failed branch
+activation. md-wasm 9.2.0 changes only its WASM binaries, manifest and
+version. The UI pack moves through package commit
+`a6eeee9f7eaf9009c7aeec1dc5aeb3a2310ad35a` on `package/ui-v1`, a fast-forward
+from `3dafb24d` whose root tree equals `packages/ui`. All five install scopes
+report no unmet peers (`pnpm peers check`). Exact `minimumReleaseAgeExclude`
+entries cover only Doc/history 18.0.0 (root) and zdtp 0.11.3 / Doc 17.1.1
+(styleguides); the 8.1.2 / 15.0.2 / 0.13.2 / 0.10.2 entries are pruned.

@@ -8,12 +8,12 @@ authored sitemap rows live in `site-project.ts`; longer copy lives in `content/`
 Run these commands from this directory:
 
 ```sh
-corepack pnpm install --frozen-lockfile
-corepack pnpm generate
-corepack pnpm test
-corepack pnpm seed
-corepack pnpm dev
-corepack pnpm build:site
+pnpm install --frozen-lockfile
+pnpm generate
+pnpm test
+pnpm seed
+pnpm dev
+pnpm build:site
 ```
 
 The committed ready CMS opens the authoring libraries populated with Sample
@@ -27,7 +27,7 @@ from the generated project, without a local release.
 
 The static site is published at `https://zc-demo-sample.zudolab.dev`; its
 disposable editor is published at `https://zc-demo-sample-editor.zudolab.dev`
-from `corepack pnpm demo:build-editor sample`.
+from `pnpm demo:build-editor sample`.
 
 Keep `site-project.json` and `cms/` generated. The repository's canonical CMS
 regenerator discovers this host and owns its ready workspace alongside the

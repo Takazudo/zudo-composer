@@ -136,13 +136,13 @@ async function writeFixture(directory, gitSpec) {
     name: 'zudo-composer-contract-install-fixture',
     version: '0.0.0',
     private: true,
-    packageManager: 'pnpm@11.5.2',
+    packageManager: 'pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871',
     dependencies: { [packageName]: gitSpec },
   }, null, 2)}\n`);
-  // pnpm 11 requires an explicit build allowlist for Git dependencies. Keep
+  // pnpm 12 approves a Git dependency's build only by its repository URL key. Keep
   // this consumer workspace empty so the package does not inherit repository
   // projects; the only handoff permission is the contract build itself.
-  await writeFile(path.join(directory, 'pnpm-workspace.yaml'), `packages: []\nallowBuilds:\n  '${packageName}': true\n`);
+  await writeFile(path.join(directory, 'pnpm-workspace.yaml'), `packages: []\nallowBuilds:\n  '${packageName}@git+https://github.com/Takazudo/zudo-composer.git': true\n`);
 }
 
 /** @param {string} directory */
@@ -168,7 +168,7 @@ async function assertExactLock(directory, sha, gitSpec) {
   assertNoDependencyProtocols(gitSpec, 'fixture dependency spec');
   const workspaceConfig = await readFile(path.join(directory, 'pnpm-workspace.yaml'), 'utf8');
   assert(workspaceConfig.startsWith('packages: []\n'), 'external fixture must not prepare repository-root workspace projects');
-  assert(workspaceConfig.includes(`'${packageName}': true`), 'external fixture must explicitly allow only the contract build');
+  assert(workspaceConfig.includes(`'${packageName}@git+https://github.com/Takazudo/zudo-composer.git': true`), 'external fixture must explicitly allow only the contract build');
   assertNoDependencyProtocols(workspaceConfig, 'external fixture workspace config');
   assert(!workspaceConfig.includes('../') && !workspaceConfig.includes('..\\'), 'external fixture workspace config must not contain sibling paths');
   const lock = await readFile(path.join(directory, 'pnpm-lock.yaml'), 'utf8');

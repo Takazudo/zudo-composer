@@ -8,10 +8,10 @@
     "./components": "./components/pack.ts"
   },
   "devDependencies": {
-    "@takazudo/zfb": "8.1.2",
+    "@takazudo/zfb": "9.2.0",
     "@zudo-composer/component-contract": "^1.0.0"
   },
   "engines": {
-    "node": ">=24 <25"
+    "node": ">=26.15.0 <27"
   }
 }

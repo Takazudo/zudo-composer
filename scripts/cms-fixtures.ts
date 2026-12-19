@@ -125,7 +125,7 @@ export function inventoryDifferences(actual: ReadyWorkspaceInventory, expected: 
 
 function assertInventory(actual: ReadyWorkspaceInventory, expected: ReadyWorkspaceInventory, label: string): void {
   const differences = inventoryDifferences(actual, expected);
-  if (differences.length) throw new Error(`${label}:\n${differences.map((item) => `  ${item}`).join("\n")}\nRun corepack pnpm cms:regenerate and commit all generated hosts with their source.`);
+  if (differences.length) throw new Error(`${label}:\n${differences.map((item) => `  ${item}`).join("\n")}\nRun pnpm cms:regenerate and commit all generated hosts with their source.`);
 }
 
 export async function checkCmsFixture(options: {
@@ -173,7 +173,7 @@ export async function runInstalledComposer(host: string, args: readonly string[]
   const manifestPath = createRequire(join(host, "package.json")).resolve("zudo-composer/package.json");
   const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as { bin: Record<string, string> };
   const bin = manifest.bin["zudo-composer"];
-  if (typeof bin !== "string") throw new Error(`No installed zudo-composer bin in ${host}. Run corepack pnpm install --frozen-lockfile.`);
+  if (typeof bin !== "string") throw new Error(`No installed zudo-composer bin in ${host}. Run pnpm install --frozen-lockfile.`);
   try {
     const env = { ...process.env };
     for (const key of Object.values(SETTING_ENVIRONMENT_KEYS)) delete env[key];
@@ -191,7 +191,7 @@ async function git(root: string, args: string[]): Promise<Buffer> {
   return (await exec("git", ["-C", root, ...args], { encoding: "buffer", maxBuffer: 32 * 1024 * 1024 })).stdout;
 }
 
-const CONTRACT_STALE_MESSAGE = "the local component-contract build is stale; run `corepack pnpm -C packages/component-contract run build` and retry.";
+const CONTRACT_STALE_MESSAGE = "the local component-contract build is stale; run `pnpm -C packages/component-contract run build` and retry.";
 
 /**
  * The same directory `resolveLocalReleaseToolchain` hashes into
@@ -403,13 +403,13 @@ export async function runCmsFixtures(options: { root?: string; check: boolean; r
       nextOwnership.hosts[host] = roots;
       const item = { host, context, roots, oldRoots, output, source, expected, before, sourceBefore };
       if (options.check) {
-        if (canonical(ownership.hosts[host]) !== canonical(roots)) throw new Error(`${host}: generated directory ownership is stale. Run corepack pnpm cms:regenerate.`);
+        if (canonical(ownership.hosts[host]) !== canonical(roots)) throw new Error(`${host}: generated directory ownership is stale. Run pnpm cms:regenerate.`);
         await checkCmsFixture({ root: hostRoot, config: context.composerConfig, pack: context.pack, expected });
       } else await assertReplaceable(root, item, base!);
       prepared.push(item);
     }
     if (options.check) {
-      if (ownershipBefore !== canonical(nextOwnership)) throw new Error("CMS fixture ownership is stale. Run corepack pnpm cms:regenerate.");
+      if (ownershipBefore !== canonical(nextOwnership)) throw new Error("CMS fixture ownership is stale. Run pnpm cms:regenerate.");
       report(`CMS fixtures passed: ${hosts.length} hosts; current readers and exact canonical inventories.`);
       return;
     }

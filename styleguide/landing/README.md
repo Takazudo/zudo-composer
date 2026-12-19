@@ -4,11 +4,11 @@ Standalone `zudo-sg` catalog for `packages/demo-landing`. From a clean
 checkout, run at the repository root:
 
 ```sh
-corepack pnpm install --frozen-lockfile
-corepack pnpm -C styleguide/landing install --frozen-lockfile
-corepack pnpm -C styleguide/landing check
-corepack pnpm -C styleguide/landing build
-corepack pnpm -C styleguide/landing dev
+pnpm install --frozen-lockfile
+pnpm -C styleguide/landing install --frozen-lockfile
+pnpm -C styleguide/landing check
+pnpm -C styleguide/landing build
+pnpm -C styleguide/landing dev
 ```
 
 The dev port is **4399**. This host is excluded from the root pnpm workspace
@@ -27,7 +27,7 @@ navigation. Preview iframes load the real Landing stylesheet without catalog
 chrome; their light canvas and text colors use Landing's semantic tokens.
 
 The hosted catalog is <https://zc-sg-landing.zudolab.dev> (`landing-sg`). From
-the repository root, `corepack pnpm sg:build-styleguide landing-sg` builds and
+the repository root, `pnpm sg:build-styleguide landing-sg` builds and
 verifies `styleguide/landing/dist`; the command performs this host's frozen
 install. This host pins `@zudo-composer/component-contract` to the exact root
 handoff and does not install Sample's `@zudo-composer/ui` package.

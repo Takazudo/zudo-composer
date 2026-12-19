@@ -11,7 +11,7 @@ and the reasoning behind it are in
 Run these commands from this package directory:
 
 ```sh
-corepack pnpm dev --port 4182
+pnpm dev --port 4182
 ```
 
 The committed `initial` workspace opens populated without a seeding step or
@@ -27,8 +27,8 @@ for fresh-output regeneration and unchanged reruns.
 For an explicit source update and local website release:
 
 ```sh
-corepack pnpm generate   # site-project.ts -> site-project.json
-corepack pnpm seed       # images-src -> cms/assets, then an activated release
+pnpm generate   # site-project.ts -> site-project.json
+pnpm seed       # images-src -> cms/assets, then an activated release
 ```
 
 `seed` imports Assets and activates a local website release in the ignored
@@ -40,4 +40,4 @@ edits under `pnpm dev` dirty the catalog by design.
 The site is delivered at `/site` on the dev server and, once the static build
 exists, at `https://zc-demo-landing.zudolab.dev`. Its disposable editor is
 published at `https://zc-demo-landing-editor.zudolab.dev` from
-`corepack pnpm demo:build-editor landing`.
+`pnpm demo:build-editor landing`.

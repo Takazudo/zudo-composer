@@ -23,7 +23,7 @@ assert.ok(fromRepository === ".." || fromRepository.startsWith(`..${sep}`) || is
 /** @param {string[]} args @param {string} cwd */
 async function pnpm(args, cwd) {
   try {
-    return await execFile("corepack", ["pnpm", ...args], { cwd, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+    return await execFile("pnpm", [...args], { cwd, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
   } catch (error) {
     if (error && typeof error === "object" && "stdout" in error) console.error(error.stdout);
     if (error && typeof error === "object" && "stderr" in error) console.error(error.stderr);
