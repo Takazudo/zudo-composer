@@ -916,6 +916,29 @@ describe("dev/build registration boundary", () => {
       expect(response.headers["content-type"]).toBe("text/plain");
       await expect(responseBytes(response)).resolves.toEqual(Buffer.from("Unable to read uploaded assets file."));
     });
+
+    it("closes the file at once when the client aborted while it was being opened", async () => {
+      const bytes = new Uint8Array(256 * 1024).fill(7);
+      const fileName = `sha256-${createHash("sha256").update(bytes).digest("hex")}.png`;
+      await writeAssetBytes(fileName, bytes);
+      const { open: openFile } = await import("node:fs/promises");
+      const response = assetResponse();
+      const handles: Awaited<ReturnType<typeof openFile>>[] = [];
+      const open = vi.fn(async (...args: Parameters<typeof openFile>) => {
+        const handle = await openFile(...args);
+        handles.push(handle);
+        // A destroyed socket accepts no more bytes and never drains.
+        response.destroy();
+        response.write = vi.fn(() => false) as unknown as typeof response.write;
+        return handle;
+      });
+      const middleware = createAssetFileMiddleware({ workspaceRoot: sandbox, operations: { open }, createStore: () => createFilesystemAssetStore({ assetsStoreRoot: join(sandbox, ASSET_FILE_PROVIDER_ROOT) }) });
+
+      await invokeRegistered([middleware], assetRequest("GET", `/uploaded-assets/${fileName}`), response);
+
+      expect(handles).toHaveLength(1);
+      await vi.waitFor(() => expect(handles[0]!.fd).toBe(-1));
+    });
   });
 
   it("injects an unguessable per-server capability only for dev", () => {
