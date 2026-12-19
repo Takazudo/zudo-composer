@@ -168,7 +168,7 @@ async function assertExactLock(directory, sha, gitSpec) {
   assertNoDependencyProtocols(gitSpec, 'fixture dependency spec');
   const workspaceConfig = await readFile(path.join(directory, 'pnpm-workspace.yaml'), 'utf8');
   assert(workspaceConfig.startsWith('packages: []\n'), 'external fixture must not prepare repository-root workspace projects');
-  assert(workspaceConfig.includes(`'${packageName}': true`), 'external fixture must explicitly allow only the contract build');
+  assert(workspaceConfig.includes(`'${packageName}@git+https://github.com/Takazudo/zudo-composer.git': true`), 'external fixture must explicitly allow only the contract build');
   assertNoDependencyProtocols(workspaceConfig, 'external fixture workspace config');
   assert(!workspaceConfig.includes('../') && !workspaceConfig.includes('..\\'), 'external fixture workspace config must not contain sibling paths');
   const lock = await readFile(path.join(directory, 'pnpm-lock.yaml'), 'utf8');

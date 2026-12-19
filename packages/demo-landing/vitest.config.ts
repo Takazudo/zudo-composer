@@ -8,6 +8,8 @@ export default defineConfig({
     name: "demo-landing",
     include: ["__tests__/**/*.test.?(c|m)[jt]s?(x)"],
     environment: "node",
+    // Node 25+ exposes a webstorage global that shadows the DOM test environment's localStorage.
+    execArgv: ["--no-experimental-webstorage"],
     testTimeout: 60_000,
   },
 });
