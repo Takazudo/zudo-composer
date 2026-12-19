@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "5755e341036202c6a82ee1c97a14a25539a0f612",
-  "payloadSha256": "c5732891ada3f53bd28527a829ad5bd7840ddbda0855049719b8cca24e42db1d",
-  "rawPackageJsonSha256": "d195c4315d211065a1925b071a6a84399bd4fb243f716742f753f4307ce55de9",
+  "packageOutputSha": "3f2b82d27a2acc6ec902539ad5791f5d367889e2",
+  "payloadSha256": "b44e81aa546f5b14bbe97579955f64fe5fa1a56861244825e1bdbc0c03e42884",
+  "rawPackageJsonSha256": "fa60f32e487c10dfd5722ce00e57e3326cf37cea54717b41828db7e775187664",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -12,9 +12,9 @@
     },
     {
       "path": "README.md",
-      "bytes": 43116,
+      "bytes": 42996,
       "mode": 420,
-      "sha256": "798e9069b5df0a872456debe6429bf9df18ad0efb8ef9b1d90330f80b89d1b42"
+      "sha256": "c2d93daac41dfd0410428a008a900648abb3186a1817fc3040d3c3c097d180d5"
     },
     {
       "path": "bin/zudo-composer.mjs",
@@ -54,9 +54,9 @@
     },
     {
       "path": "docs/hosted-content.md",
-      "bytes": 50196,
+      "bytes": 50202,
       "mode": 420,
-      "sha256": "175063515c55464900755262a6abcad6b5dd406e1e5132ecd41496f1231fdcf0"
+      "sha256": "39dfcd71f237c0dd34ed9d1e19a1c962d4ebc2471f7484c6546caf73b8787560"
     },
     {
       "path": "docs/mapping-entry-identity.md",
@@ -78,9 +78,9 @@
     },
     {
       "path": "docs/native-workspace-capture.md",
-      "bytes": 7683,
+      "bytes": 7647,
       "mode": 420,
-      "sha256": "086d2114aba0c54acaa11efc7dd3bf11d9d2bc0e1d7d83a668229ba78e79c9c8"
+      "sha256": "07358c1ee75969d5c060511290c066f58dc21b7f2712bed227a8aa7e40c9fd6a"
     },
     {
       "path": "docs/structural-authoring.md",
@@ -96,9 +96,9 @@
     },
     {
       "path": "package.json",
-      "bytes": 10178,
+      "bytes": 10184,
       "mode": 420,
-      "sha256": "057881b24543200217a7392ac44db5d82f0d09e1760136fc484a30058dae8d13"
+      "sha256": "16448696e840a3e5230c4558f4a2116e8f5b848530fd757f0380ccca595f8aea"
     },
     {
       "path": "packages/image-editor/src/core/encode.ts",
@@ -702,9 +702,9 @@
     },
     {
       "path": "server/cli/init-entry.mjs",
-      "bytes": 1311,
+      "bytes": 1293,
       "mode": 420,
-      "sha256": "89c4f8b62d228d2446f8848fbe7e6b8a9211f25255c9c845478d57aaf7363ff4"
+      "sha256": "641af93365d782cd33132fec041ef3e9b1cddb735768178319d2b050e58d7aa9"
     },
     {
       "path": "server/cli/json-io.ts",
@@ -858,15 +858,15 @@
     },
     {
       "path": "server/creator/init.mjs",
-      "bytes": 8952,
+      "bytes": 8940,
       "mode": 420,
-      "sha256": "76e24c61e61812ac1cd746e6114e7b06e42df8eb72f542f3eb92862d46c34aab"
+      "sha256": "38fd3ce41022bd4dae299b0d6b81762052d000c3b01a3420fbf062b297d9ef1d"
     },
     {
       "path": "server/creator/project.mjs",
-      "bytes": 9583,
+      "bytes": 9741,
       "mode": 420,
-      "sha256": "9ff0a67ff8af350c279c704fb789a4effb91d8928d4010f9ac6be9b413ae8e87"
+      "sha256": "ddc0860aa17c43c9e674df14081215f8fb4e99fd90e779e3c3b59d0e49a04bd2"
     },
     {
       "path": "server/dev-server.d.mts",
@@ -1446,9 +1446,9 @@
     },
     {
       "path": "server/site-project-local/installed-identity.ts",
-      "bytes": 10146,
+      "bytes": 10183,
       "mode": 420,
-      "sha256": "b9a454cc9991b87121925ab8dd7e56e3b448290bc65da53a0d17ace8ece31bf7"
+      "sha256": "354c86e4fccbc37af847c8e2ec7f169e363d675cbf7e621bbf2a2c3f98f6c0a2"
     },
     {
       "path": "server/site-project-local/load-boundary.ts",
@@ -5064,9 +5064,9 @@
     },
     {
       "path": "templates/host/README.md",
-      "bytes": 2057,
+      "bytes": 1994,
       "mode": 420,
-      "sha256": "4be32d6dfd999ec57ea5781425953927ab90395a6c555065917ca30b705c199d"
+      "sha256": "38b2ccb09ee6b08c3d44aae9384133b6b840a36e3291261a12c91c3fdee92dd6"
     },
     {
       "path": "templates/host/components/pack.ts",
@@ -5114,7 +5114,7 @@
       "path": "ui-handoff.json",
       "bytes": 282,
       "mode": 420,
-      "sha256": "e4da03bc9d16856842d1847778e0c07a23df0c8e532129d0ae57dbabc5447020"
+      "sha256": "aabbdfdbe2346a3d1c5a3a9439a527242a752dce62db70e2a53fa7ac2dbbe098"
     }
   ]
 }
