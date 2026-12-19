@@ -36,7 +36,7 @@ const declared = () => ({
   name: "demo-proof", version: "0.0.0", private: true, type: "module",
   exports: { "./components": "./components/pack.ts" },
   scripts: { test: "vitest run", seed: "zudo-composer seed" },
-  devDependencies: { "zudo-composer": "workspace:*", "@zudo-composer/component-contract": "workspace:*", "@takazudo/zfb": "8.1.2" },
+  devDependencies: { "zudo-composer": "workspace:*", "@zudo-composer/component-contract": "workspace:*", "@takazudo/zfb": "9.2.0" },
 });
 const archiveSpecs = { "zudo-composer": "file:/tmp/tool.tgz", "@zudo-composer/component-contract": "file:/tmp/contract.tgz", "@zudo-composer/ui": "file:/tmp/ui.tgz" };
 const { "@zudo-composer/ui": uiArchive, ...mandatoryArchives } = archiveSpecs;
@@ -45,16 +45,16 @@ it("preserves a location-dependent CI package-manager launcher without exposing 
   const root = await temporary();
   const actionBin = join(root, "action's tools/node_modules/.bin");
   await mkdir(actionBin, { recursive: true });
-  await writeFile(join(actionBin, "version"), "11.5.2\n");
+  await writeFile(join(actionBin, "version"), "12.29.0\n");
   await writeFile(join(actionBin, "pnpm"), '#!/bin/sh\ncat "$(dirname "$0")/version"\nprintf "%s\\n" "$@"\n', { mode: 0o755 });
   const pathFile = join(root, "github-path");
-  const bin = await preparePackedPnpm({ RUNNER_TEMP: root, PNPM_HOME: actionBin, GITHUB_PATH: pathFile });
+  const bin = await preparePackedPnpm({ RUNNER_TEMP: root, PATH: [actionBin, process.env.PATH].join(delimiter), GITHUB_PATH: pathFile });
   const env = isolatedEnvironment([repositoryRoot], { ...process.env, PATH: [actionBin, bin, process.env.PATH].join(delimiter) });
   expect(env.PATH?.split(delimiter)).not.toContain(actionBin);
   expect(env.PATH?.split(delimiter)).toContain(bin);
   expect(await readFile(pathFile, "utf8")).toBe(`${bin}\n`);
   expect((await run("pnpm", ["--version", "argument with spaces"], root, { env })).stdout)
-    .toBe("11.5.2\n--version\nargument with spaces\n");
+    .toBe("12.29.0\n--version\nargument with spaces\n");
 });
 
 describe("packed host discovery and manifest isolation", () => {
@@ -314,7 +314,7 @@ describe("real bounded package/install and negative mechanics", () => {
   it("repackages a broken files allowlist and fails an actual runtime import from that tarball", async () => {
     const workspace = await temporary();
     const source = join(workspace, "tool");
-    await put(source, "package.json", JSON.stringify({ name: "zudo-composer", version: "1.0.0", packageManager, engines: { pnpm: packageManager.split("@")[1] }, files: ["plugins"] }));
+    await put(source, "package.json", JSON.stringify({ name: "zudo-composer", version: "1.0.0", packageManager, engines: { pnpm: packageManager.split("@")[1]!.split("+")[0] }, files: ["plugins"] }));
     await put(source, MISSING_RUNTIME, "export const root = true;");
     await put(source, "plugins/entry.mjs", "import './roots.mjs';");
     const good = await packPackage(source, join(workspace, "tarballs"));

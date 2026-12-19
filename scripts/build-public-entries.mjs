@@ -47,7 +47,7 @@ try {
     logLevel: "error",
     oxc: zudoReactOxc(),
     build: {
-      target: "node24",
+      target: "node26",
       ssr: true,
       minify: false,
       outDir: generated,

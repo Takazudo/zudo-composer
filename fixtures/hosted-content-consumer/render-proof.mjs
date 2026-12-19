@@ -43,7 +43,7 @@ export function run(command, args, cwd = rendererRoot) {
 }
 export async function buildRenderer() {
   await run(process.execPath, ["scripts/build-preview.mjs"]);
-  await run("corepack", ["pnpm", "exec", "zfb", "build"]);
+  await run("pnpm", ["exec", "zfb", "build"]);
   await run(process.execPath, ["scripts/verify-static.mjs"]);
   await run(process.execPath, ["scripts/verify-markdown.mjs"]);
 }

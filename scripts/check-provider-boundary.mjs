@@ -15,7 +15,9 @@ const root = resolve(import.meta.dirname, "..");
 const packageJson = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const sourcePackage = JSON.parse(readFileSync(join(root, UI_PACK.sourcePath, "package.json"), "utf8"));
 const installedRoot = join(root, "node_modules", UI_PACK.packageName);
-const lock = readFileSync(join(root, "pnpm-lock.yaml"), "utf8");
+// pnpm 12 writes its package-manager environment as a first YAML document;
+// the dependency graph is the last one.
+const lock = readFileSync(join(root, "pnpm-lock.yaml"), "utf8").split(/^---\n/m).at(-1) ?? "";
 const packSource = readFileSync(join(installedRoot, "src/composer-pack.ts"), "utf8");
 
 /** @param {string} source @param {string} heading @param {string} [nextHeading] @returns {string} */

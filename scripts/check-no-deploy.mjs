@@ -11,6 +11,14 @@ import ts from "typescript";
 import { parse } from "yaml";
 import { discoverConsumerHosts } from "./check-consumer-boundary.mjs";
 
+// Exact reviewed third-party actions. mise-action installs only the Node.js and
+// pnpm pinned in mise.toml; actions/cache stores the pnpm store. Neither deploys.
+const REVIEWED_EXACT_ACTIONS = new Set([
+  "actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0",
+  "jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01",
+  "actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+]);
+
 const self = fileURLToPath(import.meta.url);
 const localEntries = ["check", "sg:pins", "sg:build-site", "sg:build-styleguide", "sg:build-styleguides", "sg:computed-styles", "smoke:host-install", "packed-host:matrix", "consumer:boundary", "creator:check", "cms:check", "cms:regenerate", "public:check", "public:installed", "sample:check", "demo:build-sites", "demo:build-site", "demo:build-editor", "demo:build-editors", "test:browser:demo-editor", "site-static:verify", "doc:build-site", "doc:build", "doc:check"];
 const packageOperations = new Set(["install", "pack", "add", "remove", "rebuild"]);
@@ -170,6 +178,9 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
     }
     if ([binary, ...words].some((word) => /api\.cloudflare\.com|(?:^|\/)cloudflare(?:$|@)/iu.test(word))) fail("direct Cloudflare API/SDK invocation is outside build/verify/dry-run", origin);
     if (binary === "pnpm" || binary === "npm" || binary === "npx") {
+      // CI prints the mise.toml package manager and locates its store for the
+      // cache; these exact read-only queries run no package script.
+      if (binary === "pnpm" && ["--version", "store path --silent >> $GITHUB_OUTPUT"].includes(words.join(" "))) return;
       if (binary === "npm" && origin.includes("scripts/npm/smoke.mjs") && words.join(" ") === "create @takazudo/zudo-composer@latest -- my-site") return;
       // The only release operations are script-free uploads of the reviewed archive.
       if (binary === "npm" && origin.includes("scripts/npm/release.mjs") &&
@@ -526,7 +537,7 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
             if (!action) fail(`unresolved local action ${mapping.uses}`, file);
             workflow(/** @type {string} */ (action));
           }
-        } else if (mapping.uses !== "actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0" && !/^(?:actions\/(?:checkout|setup-node|upload-artifact)|pnpm\/action-setup)@[a-f0-9]{40}$/u.test(mapping.uses)) fail(`unreviewed external action ${mapping.uses}`, file);
+        } else if (!REVIEWED_EXACT_ACTIONS.has(mapping.uses) && !/^actions\/(?:checkout|upload-artifact)@[a-f0-9]{40}$/u.test(mapping.uses)) fail(`unreviewed external action ${mapping.uses}`, file);
       }
       // All three Node-action lifecycle entries execute on the runner.
       for (const stage of ["pre", "main", "post"]) if (typeof mapping[stage] === "string") source(resolve(dirname(file), mapping[stage]), cwd, file);

@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { parse } from "yaml";
+import { parseAllDocuments } from "yaml";
 import { INLINED_RUNTIME_MARKER } from "../../scripts/zudo-react-boundary.mjs";
 import { ZUDO_REACT_DEV_ENTRIES, devPrebundleIncludes } from "../dev-prebundle.mjs";
 import { ZUDO_REACT_JSX_IMPORT_SOURCE, ZUDO_REACT_PACKAGE, resolveComposerModules, zudoReactOxc, zudoReactSsr } from "../module-resolution.mjs";
@@ -33,7 +33,8 @@ describe("one zudo-react runtime in the tool graph", () => {
   it("locks exactly one @takazudo/zfb version for every tool-graph importer, equal to the tool's peer", () => {
     const peer = readJson("package.json").peerDependencies[ZUDO_REACT_PACKAGE];
     expect(peer).toMatch(/^\d+\.\d+\.\d+$/);
-    const lock = parse(readFileSync(join(repo, "pnpm-lock.yaml"), "utf8")) as { importers: Record<string, Record<string, Record<string, { version: string }> | undefined>> };
+    // pnpm 12 writes its package-manager environment as a first document.
+    const lock = parseAllDocuments(readFileSync(join(repo, "pnpm-lock.yaml"), "utf8")).at(-1)!.toJS() as { importers: Record<string, Record<string, Record<string, { version: string }> | undefined>> };
     const versions = new Set<string>();
     for (const member of TOOL_GRAPH) {
       const importer = lock.importers[member]!;

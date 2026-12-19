@@ -2,8 +2,13 @@ import { configDefaults, defineConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';
 import { ZUDO_REACT_PACKAGE, zudoReactOxc } from './plugins/module-resolution.mjs';
 
+// Node 25+ defines a global Web Storage `localStorage` that is undefined
+// without --localstorage-file and shadows jsdom's; the workers keep jsdom's.
+const execArgv = ['--no-experimental-webstorage'];
+
 export default defineConfig({
   test: {
+    execArgv,
     projects: [
       {
         // Node-lane specs may import a component pack, whose sidecars are
@@ -12,6 +17,7 @@ export default defineConfig({
         // installed lane.
         oxc: zudoReactOxc(),
         test: {
+          execArgv,
           name: 'server',
           // Must stay as wide as the app project's `server/**` exclusion, or a server spec
           // in any other supported extension would be claimed by neither project and silently
@@ -57,6 +63,7 @@ export default defineConfig({
           },
         },
         test: {
+          execArgv,
           name: 'app',
           environment: 'jsdom',
           setupFiles: ['./src/test/setup.ts'],
@@ -79,6 +86,7 @@ export default defineConfig({
         // the server project's JSX runtime and timeout.
         oxc: zudoReactOxc(),
         test: {
+          execArgv,
           name: 'demos',
           include: ['packages/demo-*/**/*.test.?(c|m)[jt]s?(x)'],
           environment: 'node',
@@ -91,6 +99,7 @@ export default defineConfig({
         // for the migration; none of the app project's setup or aliases.
         oxc: zudoReactOxc(),
         test: {
+          execArgv,
           name: 'zudo-react-proof',
           include: ['tests/zudo-react-proof/**/*.test.?(c|m)[jt]s?(x)'],
           environment: 'jsdom',
@@ -105,6 +114,7 @@ export default defineConfig({
         // never depend on.
         oxc: zudoReactOxc(),
         test: {
+          execArgv,
           name: 'ui',
           // Must stay as wide as the app project's `tests/ui-pack/**` exclusion, or a
           // ui-pack spec in any other supported extension would be claimed by neither

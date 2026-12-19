@@ -22,7 +22,7 @@ await build({ entryPoints: { preview: "src/preview.tsx", review: "src/review.ts"
 // A genuine zudo-react mount requires the SDK-generated skip-SSR root boundary.
 const { spawn } = await import("node:child_process");
 await new Promise((ready, reject) => {
-  const child = spawn("corepack", ["pnpm", "exec", "tsx", "--tsconfig", "tsconfig.json", "scripts/build-preview-document.mjs"], { stdio: "inherit" });
+  const child = spawn("pnpm", ["exec", "tsx", "--tsconfig", "tsconfig.json", "scripts/build-preview-document.mjs"], { stdio: "inherit" });
   child.once("error", reject);
   child.once("exit", code => code === 0 ? ready() : reject(Error(`SDK preview boundary generation exited ${code}`)));
 });

@@ -100,7 +100,7 @@ it("produces a complete portable starter through canonical writers and reopens i
     const invocationOrder: string[] = [];
     const concurrent = { target: undefined as string | undefined };
     const run: InitCommand = async (binary, args, { cwd }) => {
-      if (binary === "corepack") {
+      if (binary === "pnpm") {
         invocationOrder.push("install");
         for (const [packageName, version] of [["zudo-composer", metadata.tool.version], ["@zudo-composer/component-contract", metadata.contractVersion]]) {
           const path = join(cwd, "node_modules", packageName);

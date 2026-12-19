@@ -1,3 +1,180 @@
+---
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    configDependencies: {}
+    packageManagerDependencies:
+      pnpm:
+        specifier: 12.29.0
+        version: 12.29.0
+
+packages:
+
+  '@pnpm/exe.android-arm64@12.29.0':
+    resolution: {integrity: sha512-ZmPIJSxTwkYLwBTkxkv41jKaNUFL9+0u1rTSrYs+PJo+WJGYQ58LJhMZhaqFWmItcf+yczBevOAVb/FfNPe2Yw==}
+    cpu: [arm64]
+    os: [android]
+
+  '@pnpm/exe.android-x64@12.29.0':
+    resolution: {integrity: sha512-GmerSw4ZcDDwWLBovWyx9G/BW+NqMTa1a0c5shkbga/8ONTlL0zdR0cDeFoP24u2TFq8KehAEmYdyAf8W+BZNA==}
+    cpu: [x64]
+    os: [android]
+
+  '@pnpm/exe.darwin-arm64@12.29.0':
+    resolution: {integrity: sha512-TORKHG9GItCv7/14kQ6zZXSn/bygexOmhQGQnGHNVMjOZnIGO//3tgyXFJGYUhsVCst9F3JllzvWfFikxpE9HA==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@pnpm/exe.darwin-x64@12.29.0':
+    resolution: {integrity: sha512-/zm+wzVr5L3KUXobSRf7o2XKKxwF4wuD+b0XiuvvU2vRvRi8QsBgDr1YBkZekaHzl879Rnmqa1KJOxcriby0eA==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@pnpm/exe.freebsd-x64@12.29.0':
+    resolution: {integrity: sha512-XhKuxemgNKnVofGv/p0CLD16h6pCxwYmueBYEU4perAa7aGLlMlXb8LiuXozH1rDEg0TdHu1hUSGH38sX/NHsQ==}
+    cpu: [x64]
+    os: [freebsd]
+
+  '@pnpm/exe.linux-arm64-musl@12.29.0':
+    resolution: {integrity: sha512-QLxTQdIv48YhEDVpqjjWPO1DHOalo0mHKf64yxwFpItf0M1oJS9+DdGj2OKB6g65ZIB9RAsImV4rOl66Zm/VqQ==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@pnpm/exe.linux-arm64@12.29.0':
+    resolution: {integrity: sha512-tejnXtwjwGTI/vmQU5oX5ixkL0EWtLh0Hdi2o+ULaMNxMHMX4nYmV6WXOI4btYxHpC1bz3vx9XhVl4urDg5I3g==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@pnpm/exe.linux-loong64@12.29.0':
+    resolution: {integrity: sha512-Ygo4BKonDop7DmVHOsR6WAdMQbZRGAGbfKByn1GCdpH6F34rDUnsWgife3T4llhy4eNcDMp7KDgkhs3qve+rfw==}
+    cpu: [loong64]
+    os: [linux]
+    libc: [glibc]
+
+  '@pnpm/exe.linux-ppc64@12.29.0':
+    resolution: {integrity: sha512-wVfbR0Tydxj2Fpa/Cc3jQl0slz3FnPhjzuQ36qLgG1fgNLw5T4kfGjjJenXjZuJMXSKDyJM62TlFQ6aBMtoQ9g==}
+    cpu: [ppc64]
+    os: [linux]
+    libc: [glibc]
+
+  '@pnpm/exe.linux-riscv64@12.29.0':
+    resolution: {integrity: sha512-NSR1TLEBufeEyMay1wJFJHcYEcUUxsmN9rtItggiXRKRf2bVI5OxEL7K+QG2PCY7vPc5Nie6Rg6AsHlw9wExnQ==}
+    cpu: [riscv64]
+    os: [linux]
+    libc: [glibc]
+
+  '@pnpm/exe.linux-s390x@12.29.0':
+    resolution: {integrity: sha512-w6q9l2BTxBw1GlhYFHES8bxD8PvAFMb9EUH9ZlTkl39jowuKsOhW1buvLCGbj1U8V1mpHQ3hARG10OnxIu4n6g==}
+    cpu: [s390x]
+    os: [linux]
+    libc: [glibc]
+
+  '@pnpm/exe.linux-x64-musl@12.29.0':
+    resolution: {integrity: sha512-zUBAx9QItglXuR1ds6BYCNi/K+jYzIshfOUZca8wrbarVv9l6dsck7YDTV5Lu/I5slG5+N83wo7txij9azzdnQ==}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@pnpm/exe.linux-x64@12.29.0':
+    resolution: {integrity: sha512-mDruKCmsGUqjfdPn8UuE8f/AyzOnM4jOOcV+biMlUwTZ2JnmZJ2z0Jn0aszNxaMiBR7np8qKvUq+hp+zHYbTQQ==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@pnpm/exe.netbsd-x64@12.29.0':
+    resolution: {integrity: sha512-kDApgDB2yTTGVbF8JvjdKA+hBSMLrJHImYhRoHoIgvGJw5AZ5SyVImXV3ulZxncYnUTF6390UfO5DG9Yp7seCg==}
+    cpu: [x64]
+    os: [netbsd]
+
+  '@pnpm/exe.win32-arm64@12.29.0':
+    resolution: {integrity: sha512-R5Hdr1GMPRQX6gkpYEjkkLZWCJobRKu0hfmQ+F3Fk9wlc3WXBRXYlr9w7eE7/QCAIUOIyO/UW9p8hhlzYOXiHg==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@pnpm/exe.win32-x64@12.29.0':
+    resolution: {integrity: sha512-5tZodpAuQ2IDOP3sCDBJwjeq9C0y0vycMOoAUdQzX1urqIcusSRaDy4rwooBLyXZPDbN/0z71kqLTgLfJ9k0MQ==}
+    cpu: [x64]
+    os: [win32]
+
+  pnpm@12.29.0:
+    resolution: {integrity: sha512-3q6a4pKKUXx0tiL0aCmoYSZcAk2KJvCQDVUaiU8CaVG4w6i/oJzM2hUtNUra4p/eozZn9nrWsZwHlFClI5oocQ==}
+    engines: {node: '>=18'}
+    hasBin: true
+
+snapshots:
+
+  '@pnpm/exe.android-arm64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.android-x64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.darwin-arm64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.darwin-x64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.freebsd-x64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.linux-arm64-musl@12.29.0':
+    optional: true
+
+  '@pnpm/exe.linux-arm64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.linux-loong64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.linux-ppc64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.linux-riscv64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.linux-s390x@12.29.0':
+    optional: true
+
+  '@pnpm/exe.linux-x64-musl@12.29.0':
+    optional: true
+
+  '@pnpm/exe.linux-x64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.netbsd-x64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.win32-arm64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.win32-x64@12.29.0':
+    optional: true
+
+  pnpm@12.29.0:
+    optionalDependencies:
+      '@pnpm/exe.android-arm64': 12.29.0
+      '@pnpm/exe.android-x64': 12.29.0
+      '@pnpm/exe.darwin-arm64': 12.29.0
+      '@pnpm/exe.darwin-x64': 12.29.0
+      '@pnpm/exe.freebsd-x64': 12.29.0
+      '@pnpm/exe.linux-arm64': 12.29.0
+      '@pnpm/exe.linux-arm64-musl': 12.29.0
+      '@pnpm/exe.linux-loong64': 12.29.0
+      '@pnpm/exe.linux-ppc64': 12.29.0
+      '@pnpm/exe.linux-riscv64': 12.29.0
+      '@pnpm/exe.linux-s390x': 12.29.0
+      '@pnpm/exe.linux-x64': 12.29.0
+      '@pnpm/exe.linux-x64-musl': 12.29.0
+      '@pnpm/exe.netbsd-x64': 12.29.0
+      '@pnpm/exe.win32-arm64': 12.29.0
+      '@pnpm/exe.win32-x64': 12.29.0
+
+---
 lockfileVersion: '9.0'
 
 settings:
@@ -8,24 +185,39 @@ importers:
 
   .:
     dependencies:
+      '@codemirror/commands':
+        specifier: ^6.10.4
+        version: 6.11.2
+      '@codemirror/lang-markdown':
+        specifier: ^6.5.0
+        version: 6.5.3
+      '@codemirror/language':
+        specifier: ^6.12.4
+        version: 6.13.1
+      '@codemirror/state':
+        specifier: ^6.7.1
+        version: 6.7.6
+      '@codemirror/view':
+        specifier: ^6.43.8
+        version: 6.44.2
       '@takazudo/zdtp':
-        specifier: 0.10.2
-        version: 0.10.2(@takazudo/zfb@8.1.2)
+        specifier: 0.11.3
+        version: 0.11.3(@takazudo/zfb@9.2.0)
       '@takazudo/zfb':
-        specifier: 8.1.2
-        version: 8.1.2
+        specifier: 9.2.0
+        version: 9.2.0
       '@takazudo/zfb-md-wasm':
-        specifier: 8.1.2
-        version: 8.1.2
+        specifier: 9.2.0
+        version: 9.2.0
       '@takazudo/zfb-runtime':
-        specifier: 8.1.2
-        version: 8.1.2(@takazudo/zfb@8.1.2)
+        specifier: 9.2.0
+        version: 9.2.0(@takazudo/zfb@9.2.0)
       '@takazudo/zudo-doc':
-        specifier: 15.0.2
-        version: 15.0.2(@takazudo/zdtp@0.10.2(@takazudo/zfb@8.1.2))(@takazudo/zfb-md-wasm@8.1.2)(@takazudo/zfb-runtime@8.1.2(@takazudo/zfb@8.1.2))(@takazudo/zfb@8.1.2)(@types/node@22.20.7)(diff@8.0.4)(zod@4.6.7)
+        specifier: 17.1.1
+        version: 17.1.1(@takazudo/zdtp@0.11.3(@takazudo/zfb@9.2.0))(@takazudo/zfb-md-wasm@9.2.0)(@takazudo/zfb-runtime@9.2.0(@takazudo/zfb@9.2.0))(@takazudo/zfb@9.2.0)(@types/node@22.20.7)(diff@8.0.4)(zod@4.6.7)
       '@takazudo/zudo-sg':
-        specifier: ^0.13.2
-        version: 0.13.2(@takazudo/zdtp@0.10.2(@takazudo/zfb@8.1.2))(@takazudo/zfb@8.1.2)(@takazudo/zudo-doc@15.0.2(@takazudo/zdtp@0.10.2(@takazudo/zfb@8.1.2))(@takazudo/zfb-md-wasm@8.1.2)(@takazudo/zfb-runtime@8.1.2(@takazudo/zfb@8.1.2))(@takazudo/zfb@8.1.2)(@types/node@22.20.7)(diff@8.0.4)(zod@4.6.7))
+        specifier: ^0.16.0
+        version: 0.16.0(@codemirror/commands@6.11.2)(@codemirror/lang-markdown@6.5.3)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(@takazudo/zdtp@0.11.3(@takazudo/zfb@9.2.0))(@takazudo/zfb@9.2.0)(@takazudo/zudo-doc@17.1.1(@takazudo/zdtp@0.11.3(@takazudo/zfb@9.2.0))(@takazudo/zfb-md-wasm@9.2.0)(@takazudo/zfb-runtime@9.2.0(@takazudo/zfb@9.2.0))(@takazudo/zfb@9.2.0)(@types/node@22.20.7)(diff@8.0.4)(zod@4.6.7))
       '@zudo-composer/component-contract':
         specifier: git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0
         version: https://codeload.github.com/Takazudo/zudo-composer/tar.gz/c0b452da075b66757c60bd0d721a47062d4354d0
@@ -63,6 +255,23 @@ importers:
 
 packages:
 
+  '@babel/helper-string-parser@7.29.20':
+    resolution: {integrity: sha512-sPRQqeKNPZPktD7DhGmytVyH0Ay2SSAMww5db18ElaHSYjeQAJU6sDteBQSNRK9lJyOMPReVD5AzsFDAE2vhew==}
+    engines: {node: '>=6.9.0'}
+
+  '@babel/helper-validator-identifier@7.29.20':
+    resolution: {integrity: sha512-k1kpe/n+l8pQW3pgxjRZQbnesfk1DSQpVV7pQ98VEe0EtK4LD79cFg576z6epzA/5WsKv5Gm866TD2tkH2+kvA==}
+    engines: {node: '>=6.9.0'}
+
+  '@babel/parser@7.29.20':
+    resolution: {integrity: sha512-hp/uLQa2Si2A8J2gOh0q6rWHuJq3krhqPS9NiTUKj4VNZrnvNd+Dicy+Ot0uJTVKc63XLZnny0Rg9KdUZLvHKQ==}
+    engines: {node: '>=6.0.0'}
+    hasBin: true
+
+  '@babel/types@7.29.20':
+    resolution: {integrity: sha512-Ba/6lOf3owPUZdMZL2e28M8VRCJ9MTC8Kni0sIdTAneihvp+frPRIuVDBMktmpx2Wpk74ZH7OYQ+SZq+KN58Kg==}
+    engines: {node: '>=6.9.0'}
+
   '@codemirror/autocomplete@6.20.3':
     resolution: {integrity: sha512-tlosUqb+3BbxCxZdu4tKeRghPFC+QM7q4X5YhKV2eCmPG+1r2F3f4AaSz5sCrFqUtX4Jh20VFTKecl16MgiV9g==}
 
@@ -72,8 +281,14 @@ packages:
   '@codemirror/lang-css@6.3.1':
     resolution: {integrity: sha512-kr5fwBGiGtmz6l0LSJIbno9QrifNMUusivHbnA1H6Dmqy4HZFte3UAICix1VuKo0lMPKQr2rqB+0BkKi/S3Ejg==}
 
+  '@codemirror/lang-html@6.4.12':
+    resolution: {integrity: sha512-pw2ReWKUqSkbvh76RAT4NYxiogRu+PWkR2ukAwO9uOgrm8uipkzjtKKtNpyeAQwHOqxEeSvAXZ6vr3AfyB9y/w==}
+
   '@codemirror/lang-javascript@6.2.5':
     resolution: {integrity: sha512-zD4e5mS+50htS7F+TYjBPsiIFGanfVqg4HyUz6WNFikgOPf2BgKlx+TQedI1w6n/IqRBVBbBWmGFdLB/7uxO4A==}
+
+  '@codemirror/lang-markdown@6.5.3':
+    resolution: {integrity: sha512-gNfFYi5jS6JkWD5kLW3cXB3g2uMYec9wzjYurMLDHeB0P2Ppc/Qe8UtDv7EBR5BzPQbkaW3/50+7qLtS//1Pqw==}
 
   '@codemirror/language@6.13.1':
     resolution: {integrity: sha512-zfvU2r3TyylQLMj/te+5CnQ0rSqZi8B1oTCBbQkagcLW4Xc6imab6qN+pEJhsuNOLaJqiRyBXp9UhWA1DhVvDw==}
@@ -405,11 +620,17 @@ packages:
   '@lezer/highlight@1.2.5':
     resolution: {integrity: sha512-O1GMVKgtf5YspFaRzpmqkVgMtIk2HG9uMAbH6wdAIdNh3TVzCsch/+cRi+6l2//UGDKe6NB9BW3cvuR5ezMQ0w==}
 
+  '@lezer/html@1.3.14':
+    resolution: {integrity: sha512-eX9cwtLgt4q+C+M0ILnAf83PWkoF4OWijkk7sJmmnHhG/hZNKi4CHS1Fsk2xrvL3LkpaBokNuK7awwyL/Hc6kA==}
+
   '@lezer/javascript@1.5.6':
     resolution: {integrity: sha512-sEvOqpl4vJQca0NugSQK02vQPbc5KrvoojnYGoqqFgFO0MtcYhwGiHKVEB+LuXYJnfyXo4QPA8ztbrEa4Fw5NA==}
 
   '@lezer/lr@1.4.11':
     resolution: {integrity: sha512-UwgZcl1R66H2hDzBrA7kWyYmX6s8p5TQ+e/t7CuvgCtBEPxbEPaHYHu+pJBvTvDotEJpuQkJjbXuHiw5Cixxgw==}
+
+  '@lezer/markdown@1.8.3':
+    resolution: {integrity: sha512-rI5BN6IpWmigtUPwvWvFck8/nptMhyYshEKCnyponMu8B+lBlt1d9rMbwHm4ejS+wd1fwd6P7hgAWZirfZ1lYg==}
 
   '@marijn/find-cluster-break@1.0.4':
     resolution: {integrity: sha512-Wy0V7+SGUjnF9/TkiM1hKVDPj7jKXduPNboMVtHTA8dySMURWqfg/JZ9E2Sq8JgSJmkl7k7Qe9FLeMSrSraWmQ==}
@@ -564,8 +785,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@tailwindcss/browser@4.3.2':
-    resolution: {integrity: sha512-R6hewP9HHwLAY88bFkgAYFIQMRGi9bqx6sR1anI3IThTJtwhPlAm4aHIzDKrnJ8Ct4M3d5A9PCsah8Z5+EjLiQ==}
+  '@tailwindcss/browser@4.3.5':
+    resolution: {integrity: sha512-jm+efl1BzNaCMLSd1gSApQjaXYbuiwUtJLVPA2JVEZqN1MluOlZLR2LVnWvokY9B6Di1uJKq4SGMS/rupr0kbg==}
 
   '@tailwindcss/node@4.3.5':
     resolution: {integrity: sha512-yT53FzV4ke0cr/BguDxhWMpm5MJu1O2muzk+tKw6lKHjODAsYArBbWwFbJiaksfzFv1tpkO9QHGzmfs1hJT66g==}
@@ -660,71 +881,71 @@ packages:
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
 
-  '@takazudo/zdtp@0.10.2':
-    resolution: {integrity: sha512-/r6ZiC4cKl5mFt7qqjzq/iMxv8z7yEavZ3WQOdjBOnLhNJhZ5Bp+89RvDgEYDvFKZu373VOKH+nl78uScw0TjQ==}
+  '@takazudo/zdtp@0.11.3':
+    resolution: {integrity: sha512-8gHcRhjtCvDRwoZQmRciHaX8eRqVfL77tLwhHyRJLZmAWo5v1IQcRXd2Jut3cnqqoA4YOEk/EPM2BgeqIrgGjQ==}
     engines: {node: '>=24.0.0', pnpm: '>=10.0.0'}
     hasBin: true
     peerDependencies:
-      '@takazudo/zfb': ^8.0.0
+      '@takazudo/zfb': ^9.0.1 || ^10.0.0
     peerDependenciesMeta:
       '@takazudo/zfb':
         optional: true
 
-  '@takazudo/zfb-darwin-arm64@8.1.2':
-    resolution: {integrity: sha512-xOxpfw4lRs5elMAxwCEcFpiXcIDOoggj6lTw51fO3+fnzbRh8lBGZlkDn+A0V5zhpZI4PDjI5t6DleGEohs7Yg==}
+  '@takazudo/zfb-darwin-arm64@9.2.0':
+    resolution: {integrity: sha512-pqaio6XqH0EGo6rXqL2ND0gFvokD3jTW9rpI4fq1K3vORlh4/1XNUSg/Tu2PmO1O2To/LRpJxgpkuIIusF/NBA==}
     cpu: [arm64]
     os: [darwin]
 
-  '@takazudo/zfb-darwin-x64@8.1.2':
-    resolution: {integrity: sha512-qNPOL66F97V2z6KTEoXtUIRuCLOhdl9KIzJO8Dm0D1/gH6INX+nwtufybuq7PZjKZMc07IFn3qGVVhchFYE4pg==}
+  '@takazudo/zfb-darwin-x64@9.2.0':
+    resolution: {integrity: sha512-8vfhyILodVm5mpHLSxld3ZC71/Wk1oIOCrorpavoQvaVDoaXzKvcP+5Po2iVJXf1Ew5LZhCOFYgyPE7ajxcdEw==}
     cpu: [x64]
     os: [darwin]
 
-  '@takazudo/zfb-linux-arm64-gnu@8.1.2':
-    resolution: {integrity: sha512-8ujjOmDwmnRLX6mWVT9ntUGxIw81YExApeXs/01hDfd07ETlN/Ced8M5alpHWjmug/KbzVne/VYJChdKGtgeiA==}
+  '@takazudo/zfb-linux-arm64-gnu@9.2.0':
+    resolution: {integrity: sha512-k8wsi79puqpJpAMVY/dAPWfwkXaI3q1mV8DXAXO7jpF+7H2uYQitV0KrREMftphAi7+FGPG+aqn7wfC3s6hNuw==}
     cpu: [arm64]
     os: [linux]
 
-  '@takazudo/zfb-linux-x64-gnu@8.1.2':
-    resolution: {integrity: sha512-BrZUrGLHaGyoXup2T3pE3GJqYyaTOjpblcUEE/iCZea6sT616Un3SgFCX05pb3oVV6RQp6g9Gmdu3G5vZbN8+A==}
+  '@takazudo/zfb-linux-x64-gnu@9.2.0':
+    resolution: {integrity: sha512-S7KH2zK/twnMiJUnHcC25k2DxfuY7kWkGjseVBV4k+7VEpL6LILpaovvFai41A1XbxGk6zqkHSjpe0/CBJq+Fg==}
     cpu: [x64]
     os: [linux]
 
-  '@takazudo/zfb-md-wasm@8.1.2':
-    resolution: {integrity: sha512-ed9FBIa6wl+gqcxiqVdRb2eHFcBkQT76WBi5xUQmziIwwumL38fQCWkRhMHlRXndScj+YQf9QyxSApLEx36uLA==}
+  '@takazudo/zfb-md-wasm@9.2.0':
+    resolution: {integrity: sha512-40kIFqUJAL7UN9+xQTd8B/b1AJLbs7Ogrq+pmuOE3cDgAmUPXXyNILQw58GeU9KIf1DXNsLxwcaTOP/O0vf/WQ==}
     engines: {node: '>=20.0.0', pnpm: '>=10.0.0'}
 
-  '@takazudo/zfb-runtime@8.1.2':
-    resolution: {integrity: sha512-+Ymu6YgxaWc5LcGiRNbMYmbGU0mmHKHuRYz2L5Ne1R7aH7YQmv/Omcda7uihfHSo5mnGkcPRpqc4zphT3C0CcA==}
+  '@takazudo/zfb-runtime@9.2.0':
+    resolution: {integrity: sha512-x8foTUI1AvgOLXKXS8IX4IXbAMtkEbW95RnGiX0FbNn4DAdaovGmnkisb30dBa4/dEk5GtvpKKcU6LoDmzlOCw==}
     engines: {node: '>=24.0.0', pnpm: '>=10.0.0'}
     peerDependencies:
-      '@takazudo/zfb': 8.1.2
+      '@takazudo/zfb': 9.2.0
 
-  '@takazudo/zfb-slugify@8.1.2':
-    resolution: {integrity: sha512-VGWdVtISJpkNV+YYqwp+XNPcFCoIoiFFCWi4xVqHTjtWqMeYZAZkGgkJC5dTgb1f9aQbMowndHk9pDZuMLOU9g==}
+  '@takazudo/zfb-slugify@9.2.0':
+    resolution: {integrity: sha512-a8R663gfipoT/csHeon5a5A2p18SaC+dec8H9YZSEPkviu9Bjy8B+ITICjbQQv3h4qHWPriXIy4hZhE88m+jkQ==}
     engines: {node: '>=24.0.0', pnpm: '>=10.0.0'}
 
-  '@takazudo/zfb-win32-x64-msvc@8.1.2':
-    resolution: {integrity: sha512-UAA+wBBADsXG5rTgt/KBpWs4iczNFqamI9V6ES6wP7aqGWSURnHouc9O96rW/eAZmdbgpD97yCkom0ZThbII1g==}
+  '@takazudo/zfb-win32-x64-msvc@9.2.0':
+    resolution: {integrity: sha512-F3JuIFUxrIuBPMdg2Ds1j95Jf8A0asSfyYTRFDjofSR919+9Ljnvanevii/bWFF+vsxoMg4owmV9hQ7pu2rzQQ==}
     cpu: [x64]
     os: [win32]
 
-  '@takazudo/zfb@8.1.2':
-    resolution: {integrity: sha512-OaFJXRwpRkgzAk5CK3eI9rgY/xVV/gKj/JQHgkpWfExcz2tiBH61W4ExeMt3um5cEPswffTxMwqg//VnUbJPIw==}
+  '@takazudo/zfb@9.2.0':
+    resolution: {integrity: sha512-2Yrh/LivAXEcsNsozEh33Q3x4BysD59alr5imrovQ73XUyZCnMTCE0LjgQSFVlwtj0PLMReanLegCcTNCTAnFA==}
     engines: {node: '>=24.0.0', pnpm: '>=10.0.0'}
     hasBin: true
 
-  '@takazudo/zudo-doc@15.0.2':
-    resolution: {integrity: sha512-tEp3eP3DBQeXLTTiCutaRtQLC++vi+Anrwhjmq0jqbK3GunxIuxvlf1FSIOeQ51e7oPe88QJHALB2xbaQ+bG6Q==}
-    engines: {node: '>=24'}
+  '@takazudo/zudo-doc@17.1.1':
+    resolution: {integrity: sha512-wn+TulnK6fLt0W5gi4XQPYNfMoiPgULlRPM9dMqcoiCA2CMHw+7+ec+ONE2GTjxwxjUyFKZtYfZ2voq+JeX41A==}
+    engines: {node: '>=26.15.0'}
     hasBin: true
     peerDependencies:
-      '@modelcontextprotocol/sdk': 1.32.2
-      '@takazudo/zdtp': ^0.10.0
-      '@takazudo/zfb': ^8.1.2
-      '@takazudo/zfb-md-wasm': ^8.1.2
-      '@takazudo/zfb-runtime': ^8.1.2
-      '@takazudo/zudo-doc-history-server': ^15.0.0
+      '@modelcontextprotocol/sdk': 1.32.3
+      '@takazudo/zdtp': ^0.11.0
+      '@takazudo/zfb': ^9.2.0
+      '@takazudo/zfb-md-wasm': ^9.2.0
+      '@takazudo/zfb-runtime': ^9.2.0
+      '@takazudo/zudo-doc-history-server': ^17.0.0
       diff: ^8.0.0 || ^9.0.0
       katex: ^0.18.2 || ^0.19.0
       zod: ^4.3.6
@@ -742,14 +963,44 @@ packages:
       katex:
         optional: true
 
-  '@takazudo/zudo-sg@0.13.2':
-    resolution: {integrity: sha512-o1B33Its6K1Zi691TvYZ+tt2MgVoPxL8zk62nZU8avRcNTIHbUHpTivJ7tJcXkHwhSxjCOueY4dFoMdOFQEtXQ==}
-    engines: {node: '>=24 <25'}
+  '@takazudo/zudo-editor@0.1.5':
+    resolution: {integrity: sha512-OxZyQDqURm/jQLXzVaYZPuCYXKmvifgceyAqSbBQHAs4VHYDO+ud6nRIBwYm4LKEimMZYuZkqMtrTX0puY3R6g==}
+    peerDependencies:
+      '@codemirror/autocomplete': ^6.20.4
+      '@codemirror/commands': ^6.10.4
+      '@codemirror/lang-markdown': ^6.5.0
+      '@codemirror/language': ^6.12.4
+      '@codemirror/language-data': ^6.5.2
+      '@codemirror/search': ^6.7.3
+      '@codemirror/state': ^6.7.1
+      '@codemirror/view': ^6.43.8
+      '@replit/codemirror-vim': ^6.4.0
+    peerDependenciesMeta:
+      '@codemirror/autocomplete':
+        optional: true
+      '@codemirror/language-data':
+        optional: true
+      '@codemirror/search':
+        optional: true
+      '@replit/codemirror-vim':
+        optional: true
+
+  '@takazudo/zudo-icons@0.1.0':
+    resolution: {integrity: sha512-qp8d68ek5A6cq5JNiNtwh+X/nGq6C06jgFeNPGaujZoDN4T1ShTmFfWl6PBrg9Vpe8XWq/sP6ZRmOg0Wx3uk4g==}
+
+  '@takazudo/zudo-sg@0.16.0':
+    resolution: {integrity: sha512-d0GSoQEwpVB8QNebA5K+7iTpQ+KR9SIc8RkjJzOAQmLe6VOXNscGq3RMfMVqSmXAJAESS/tqcW4y6R7ypevZlA==}
+    engines: {node: '>=26.15.0 <27'}
     hasBin: true
     peerDependencies:
-      '@takazudo/zdtp': ^0.10.2
-      '@takazudo/zfb': ^8.1.2
-      '@takazudo/zudo-doc': ^15.0.2
+      '@codemirror/commands': ^6.10.4
+      '@codemirror/lang-markdown': ^6.5.0
+      '@codemirror/language': ^6.12.4
+      '@codemirror/state': ^6.7.1
+      '@codemirror/view': ^6.43.8
+      '@takazudo/zdtp': ^0.11.2
+      '@takazudo/zfb': ^9.1.0
+      '@takazudo/zudo-doc': ^17.0.2
 
   '@types/debug@4.1.13':
     resolution: {integrity: sha512-KSVgmQmzMwPlmtljOomayoR89W4FynCAi3E8PPs7vmDVPe84hT+vGPKkJfThkmXs0x0jAaa9U8uW8bbfyS2fWw==}
@@ -989,8 +1240,8 @@ packages:
   magic-string@1.4.5:
     resolution: {integrity: sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w==}
 
-  mdast-util-directive@3.1.0:
-    resolution: {integrity: sha512-I3fNFt+DHmpWCYAT7quoM6lHf9wuqtI+oCOfvILnoicNIqjh5E3dEJWiXuYME2gNe8vl1iMQwyUHa7bgFmak6Q==}
+  mdast-util-directive@3.2.1:
+    resolution: {integrity: sha512-KAzmHyiPBxPEgX9dh+uk6a9xivmiQIqAvRnQSMm3xkk+iX/EsXEXHT1CTGsMc3jerKDCbQbOgLEejfrUjRTnaw==}
 
   mdast-util-from-markdown@2.0.3:
     resolution: {integrity: sha512-W4mAWTvSlKvf8L6J+VN9yLSqQ9AOAAvHuoDAmPkz4dHf553m5gVj2ejadHJhoJmcmxEnOv6Pa8XJhpxE93kb8Q==}
@@ -1012,6 +1263,9 @@ packages:
 
   mdast-util-to-markdown@2.1.2:
     resolution: {integrity: sha512-xj68wMTvGXVOKonmog6LwyJKrYXZPvlwabaryTjLh9LuvovB/KAH+kvi8Gjj+7rJjsFi23nkUxRQv1KqSroMqA==}
+
+  mdast-util-to-markdown@2.2.6:
+    resolution: {integrity: sha512-GDbyC4afP2aT/HEji0xCZw2EC3rx38tYMXPPM9nMPEVd9VF1876GjqxxIgne6IwrmywDRbMv4p1+uBNrmmAROA==}
 
   mdast-util-to-string@4.0.0:
     resolution: {integrity: sha512-0H44vDimn51F0YwvxSJSm0eCDOJTRlmN0R1yBh4HLj9wiV1Dn0QoXGbvFAWj2hSItVTlCmBF1hqKlIyUBVFLPg==}
@@ -1151,8 +1405,8 @@ packages:
   style-mod@4.1.4:
     resolution: {integrity: sha512-XXWIQt633/EpAFx8aZDOTjBzrCaGmhvEQlQo6MVPfa2OzO2cWo+4hV9h+6UkHYlXGfy+ODXKUdP7Pthmcu5ATw==}
 
-  tailwind-merge@3.6.0:
-    resolution: {integrity: sha512-uxL7qAVQriqRQPAyK3pj66VqskWqoZ37PW94jwOTwNfq/z9oyu1V+eqrZqtR2+fCiXdYOZe/Modt8GtvqNzu+w==}
+  tailwind-merge@3.7.3:
+    resolution: {integrity: sha512-mso1nJGehpi+6B8vjy21KqSBRiH07O2gTohSaf7TjbNTYRtT8CHqKJ+6IykDEhfE8e1UpKX7Cx5WjL3QI7jbrQ==}
 
   tailwindcss@4.3.5:
     resolution: {integrity: sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ==}
@@ -1253,6 +1507,19 @@ packages:
 
 snapshots:
 
+  '@babel/helper-string-parser@7.29.20': {}
+
+  '@babel/helper-validator-identifier@7.29.20': {}
+
+  '@babel/parser@7.29.20':
+    dependencies:
+      '@babel/types': 7.29.20
+
+  '@babel/types@7.29.20':
+    dependencies:
+      '@babel/helper-string-parser': 7.29.20
+      '@babel/helper-validator-identifier': 7.29.20
+
   '@codemirror/autocomplete@6.20.3':
     dependencies:
       '@codemirror/language': 6.13.1
@@ -1275,6 +1542,18 @@ snapshots:
       '@lezer/common': 1.5.3
       '@lezer/css': 1.3.9
 
+  '@codemirror/lang-html@6.4.12':
+    dependencies:
+      '@codemirror/autocomplete': 6.20.3
+      '@codemirror/lang-css': 6.3.1
+      '@codemirror/lang-javascript': 6.2.5
+      '@codemirror/language': 6.13.1
+      '@codemirror/state': 6.7.6
+      '@codemirror/view': 6.44.2
+      '@lezer/common': 1.5.3
+      '@lezer/css': 1.3.9
+      '@lezer/html': 1.3.14
+
   '@codemirror/lang-javascript@6.2.5':
     dependencies:
       '@codemirror/autocomplete': 6.20.3
@@ -1284,6 +1563,16 @@ snapshots:
       '@codemirror/view': 6.44.2
       '@lezer/common': 1.5.3
       '@lezer/javascript': 1.5.6
+
+  '@codemirror/lang-markdown@6.5.3':
+    dependencies:
+      '@codemirror/autocomplete': 6.20.3
+      '@codemirror/lang-html': 6.4.12
+      '@codemirror/language': 6.13.1
+      '@codemirror/state': 6.7.6
+      '@codemirror/view': 6.44.2
+      '@lezer/common': 1.5.3
+      '@lezer/markdown': 1.8.3
 
   '@codemirror/language@6.13.1':
     dependencies:
@@ -1543,6 +1832,12 @@ snapshots:
     dependencies:
       '@lezer/common': 1.5.3
 
+  '@lezer/html@1.3.14':
+    dependencies:
+      '@lezer/common': 1.5.3
+      '@lezer/highlight': 1.2.5
+      '@lezer/lr': 1.4.11
+
   '@lezer/javascript@1.5.6':
     dependencies:
       '@lezer/common': 1.5.3
@@ -1552,6 +1847,11 @@ snapshots:
   '@lezer/lr@1.4.11':
     dependencies:
       '@lezer/common': 1.5.3
+
+  '@lezer/markdown@1.8.3':
+    dependencies:
+      '@lezer/common': 1.5.3
+      '@lezer/highlight': 1.2.5
 
   '@marijn/find-cluster-break@1.0.4': {}
 
@@ -1637,7 +1937,7 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.64.5':
     optional: true
 
-  '@tailwindcss/browser@4.3.2': {}
+  '@tailwindcss/browser@4.3.5': {}
 
   '@tailwindcss/node@4.3.5':
     dependencies:
@@ -1707,59 +2007,61 @@ snapshots:
       tailwindcss: 4.3.5
       vite: 7.3.8(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1)
 
-  '@takazudo/zdtp@0.10.2(@takazudo/zfb@8.1.2)':
+  '@takazudo/zdtp@0.11.3(@takazudo/zfb@9.2.0)':
     dependencies:
-      '@tailwindcss/browser': 4.3.2
+      '@tailwindcss/browser': 4.3.5
       culori: 4.0.2
-      tailwind-merge: 3.6.0
+      tailwind-merge: 3.7.3
     optionalDependencies:
-      '@takazudo/zfb': 8.1.2
+      '@takazudo/zfb': 9.2.0
 
-  '@takazudo/zfb-darwin-arm64@8.1.2':
+  '@takazudo/zfb-darwin-arm64@9.2.0':
     optional: true
 
-  '@takazudo/zfb-darwin-x64@8.1.2':
+  '@takazudo/zfb-darwin-x64@9.2.0':
     optional: true
 
-  '@takazudo/zfb-linux-arm64-gnu@8.1.2':
+  '@takazudo/zfb-linux-arm64-gnu@9.2.0':
     optional: true
 
-  '@takazudo/zfb-linux-x64-gnu@8.1.2':
+  '@takazudo/zfb-linux-x64-gnu@9.2.0':
     optional: true
 
-  '@takazudo/zfb-md-wasm@8.1.2':
+  '@takazudo/zfb-md-wasm@9.2.0':
     dependencies:
       '@types/mdast': 4.0.4
-      mdast-util-directive: 3.1.0
+      mdast-util-directive: 3.2.1
       mdast-util-mdx: 3.0.0
     transitivePeerDependencies:
       - supports-color
 
-  '@takazudo/zfb-runtime@8.1.2(@takazudo/zfb@8.1.2)':
+  '@takazudo/zfb-runtime@9.2.0(@takazudo/zfb@9.2.0)':
     dependencies:
-      '@takazudo/zfb': 8.1.2
+      '@takazudo/zfb': 9.2.0
       hono: 4.13.8
 
-  '@takazudo/zfb-slugify@8.1.2': {}
+  '@takazudo/zfb-slugify@9.2.0': {}
 
-  '@takazudo/zfb-win32-x64-msvc@8.1.2':
+  '@takazudo/zfb-win32-x64-msvc@9.2.0':
     optional: true
 
-  '@takazudo/zfb@8.1.2':
+  '@takazudo/zfb@9.2.0':
     dependencies:
-      '@takazudo/zfb-slugify': 8.1.2
+      '@takazudo/zfb-slugify': 9.2.0
     optionalDependencies:
-      '@takazudo/zfb-darwin-arm64': 8.1.2
-      '@takazudo/zfb-darwin-x64': 8.1.2
-      '@takazudo/zfb-linux-arm64-gnu': 8.1.2
-      '@takazudo/zfb-linux-x64-gnu': 8.1.2
-      '@takazudo/zfb-win32-x64-msvc': 8.1.2
+      '@takazudo/zfb-darwin-arm64': 9.2.0
+      '@takazudo/zfb-darwin-x64': 9.2.0
+      '@takazudo/zfb-linux-arm64-gnu': 9.2.0
+      '@takazudo/zfb-linux-x64-gnu': 9.2.0
+      '@takazudo/zfb-win32-x64-msvc': 9.2.0
 
-  '@takazudo/zudo-doc@15.0.2(@takazudo/zdtp@0.10.2(@takazudo/zfb@8.1.2))(@takazudo/zfb-md-wasm@8.1.2)(@takazudo/zfb-runtime@8.1.2(@takazudo/zfb@8.1.2))(@takazudo/zfb@8.1.2)(@types/node@22.20.7)(diff@8.0.4)(zod@4.6.7)':
+  '@takazudo/zudo-doc@17.1.1(@takazudo/zdtp@0.11.3(@takazudo/zfb@9.2.0))(@takazudo/zfb-md-wasm@9.2.0)(@takazudo/zfb-runtime@9.2.0(@takazudo/zfb@9.2.0))(@takazudo/zfb@9.2.0)(@types/node@22.20.7)(diff@8.0.4)(zod@4.6.7)':
     dependencies:
+      '@babel/parser': 7.29.20
       '@inquirer/prompts': 8.8.1(@types/node@22.20.7)
-      '@takazudo/zfb': 8.1.2
-      '@takazudo/zfb-runtime': 8.1.2(@takazudo/zfb@8.1.2)
+      '@takazudo/zfb': 9.2.0
+      '@takazudo/zfb-runtime': 9.2.0(@takazudo/zfb@9.2.0)
+      '@takazudo/zudo-icons': 0.1.0
       esbuild: 0.28.2
       fs-extra: 11.4.1
       minimist: 1.2.8
@@ -1771,25 +2073,42 @@ snapshots:
       yaml: 2.9.1
       zod: 4.6.7
     optionalDependencies:
-      '@takazudo/zdtp': 0.10.2(@takazudo/zfb@8.1.2)
-      '@takazudo/zfb-md-wasm': 8.1.2
+      '@takazudo/zdtp': 0.11.3(@takazudo/zfb@9.2.0)
+      '@takazudo/zfb-md-wasm': 9.2.0
       diff: 8.0.4
     transitivePeerDependencies:
       - '@types/node'
 
-  '@takazudo/zudo-sg@0.13.2(@takazudo/zdtp@0.10.2(@takazudo/zfb@8.1.2))(@takazudo/zfb@8.1.2)(@takazudo/zudo-doc@15.0.2(@takazudo/zdtp@0.10.2(@takazudo/zfb@8.1.2))(@takazudo/zfb-md-wasm@8.1.2)(@takazudo/zfb-runtime@8.1.2(@takazudo/zfb@8.1.2))(@takazudo/zfb@8.1.2)(@types/node@22.20.7)(diff@8.0.4)(zod@4.6.7))':
+  '@takazudo/zudo-editor@0.1.5(@codemirror/commands@6.11.2)(@codemirror/lang-markdown@6.5.3)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)':
     dependencies:
       '@codemirror/commands': 6.11.2
       '@codemirror/lang-css': 6.3.1
       '@codemirror/lang-javascript': 6.2.5
+      '@codemirror/lang-markdown': 6.5.3
       '@codemirror/language': 6.13.1
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.44.2
       '@lezer/highlight': 1.2.5
-      '@takazudo/zdtp': 0.10.2(@takazudo/zfb@8.1.2)
-      '@takazudo/zfb': 8.1.2
-      '@takazudo/zudo-doc': 15.0.2(@takazudo/zdtp@0.10.2(@takazudo/zfb@8.1.2))(@takazudo/zfb-md-wasm@8.1.2)(@takazudo/zfb-runtime@8.1.2(@takazudo/zfb@8.1.2))(@takazudo/zfb@8.1.2)(@types/node@22.20.7)(diff@8.0.4)(zod@4.6.7)
+
+  '@takazudo/zudo-icons@0.1.0': {}
+
+  '@takazudo/zudo-sg@0.16.0(@codemirror/commands@6.11.2)(@codemirror/lang-markdown@6.5.3)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(@takazudo/zdtp@0.11.3(@takazudo/zfb@9.2.0))(@takazudo/zfb@9.2.0)(@takazudo/zudo-doc@17.1.1(@takazudo/zdtp@0.11.3(@takazudo/zfb@9.2.0))(@takazudo/zfb-md-wasm@9.2.0)(@takazudo/zfb-runtime@9.2.0(@takazudo/zfb@9.2.0))(@takazudo/zfb@9.2.0)(@types/node@22.20.7)(diff@8.0.4)(zod@4.6.7))':
+    dependencies:
+      '@codemirror/commands': 6.11.2
+      '@codemirror/lang-markdown': 6.5.3
+      '@codemirror/language': 6.13.1
+      '@codemirror/state': 6.7.6
+      '@codemirror/view': 6.44.2
+      '@takazudo/zdtp': 0.11.3(@takazudo/zfb@9.2.0)
+      '@takazudo/zfb': 9.2.0
+      '@takazudo/zudo-doc': 17.1.1(@takazudo/zdtp@0.11.3(@takazudo/zfb@9.2.0))(@takazudo/zfb-md-wasm@9.2.0)(@takazudo/zfb-runtime@9.2.0(@takazudo/zfb@9.2.0))(@takazudo/zfb@9.2.0)(@types/node@22.20.7)(diff@8.0.4)(zod@4.6.7)
+      '@takazudo/zudo-editor': 0.1.5(@codemirror/commands@6.11.2)(@codemirror/lang-markdown@6.5.3)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)
       postcss: 8.5.34
+    transitivePeerDependencies:
+      - '@codemirror/autocomplete'
+      - '@codemirror/language-data'
+      - '@codemirror/search'
+      - '@replit/codemirror-vim'
 
   '@types/debug@4.1.13':
     dependencies:
@@ -1998,17 +2317,17 @@ snapshots:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  mdast-util-directive@3.1.0:
+  mdast-util-directive@3.2.1:
     dependencies:
       '@types/mdast': 4.0.4
       '@types/unist': 3.0.3
       ccount: 2.0.1
       devlop: 1.1.0
       mdast-util-from-markdown: 2.0.3
-      mdast-util-to-markdown: 2.1.2
+      mdast-util-to-markdown: 2.2.6
+      micromark-util-character: 2.1.1
       parse-entities: 4.0.2
       stringify-entities: 4.0.4
-      unist-util-visit-parents: 6.0.2
     transitivePeerDependencies:
       - supports-color
 
@@ -2092,6 +2411,20 @@ snapshots:
       mdast-util-to-string: 4.0.0
       micromark-util-classify-character: 2.0.1
       micromark-util-decode-string: 2.0.1
+      unist-util-visit: 5.1.0
+      zwitch: 2.0.4
+
+  mdast-util-to-markdown@2.2.6:
+    dependencies:
+      '@types/mdast': 4.0.4
+      '@types/unist': 3.0.3
+      longest-streak: 3.1.0
+      mdast-util-phrasing: 4.1.0
+      mdast-util-to-string: 4.0.0
+      micromark-util-character: 2.1.1
+      micromark-util-classify-character: 2.0.1
+      micromark-util-decode-string: 2.0.1
+      micromark-util-html-tag-name: 2.0.1
       unist-util-visit: 5.1.0
       zwitch: 2.0.4
 
@@ -2319,7 +2652,7 @@ snapshots:
 
   style-mod@4.1.4: {}
 
-  tailwind-merge@3.6.0: {}
+  tailwind-merge@3.7.3: {}
 
   tailwindcss@4.3.5: {}
 

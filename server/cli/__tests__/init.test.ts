@@ -51,7 +51,9 @@ describe("creator templates and written-version parity", () => {
     const metadata = await readCreatorMetadata();
     const packed = { ...metadata, tool: { ...metadata.tool } };
     delete packed.tool.packageManager;
-    expect(createHostManifest("creator-example", packed).packageManager).toBe(metadata.tool.packageManager);
+    expect(createHostManifest("creator-example", packed).packageManager).toBe(`pnpm@${metadata.tool.engines.pnpm}`);
+    expect(metadata.tool.packageManager).toMatch(new RegExp(`^pnpm@${metadata.tool.engines.pnpm.replaceAll(".", "\\.")}\\+sha512\\.[0-9a-f]{128}$`));
+    expect(creatorPackageManager(metadata.tool)).toBe(`pnpm@${metadata.tool.engines.pnpm}`);
     expect(() => creatorPackageManager({ ...metadata.tool, engines: { ...metadata.tool.engines, pnpm: "99.0.0" } })).toThrow("versions disagree");
     const manifest = createHostManifest("creator-example", packed);
     manifest.packageManager = "pnpm@99.0.0";
@@ -148,8 +150,8 @@ describe("isolated creation failures", () => {
     const target = join(await temporary(), "new-host");
     let staged = "";
     const command: InitCommand = async (binary, args, options) => {
-      expect(binary).toBe("corepack");
-      expect(args).toEqual(["pnpm", "install", "--no-frozen-lockfile"]);
+      expect(binary).toBe("pnpm");
+      expect(args).toEqual(["install", "--no-frozen-lockfile"]);
       staged = options.cwd;
       expect(staged).not.toContain(resolve(import.meta.dirname, "../../.."));
       const workspace = await readFile(join(staged, "pnpm-workspace.yaml"), "utf8");

@@ -104,7 +104,7 @@ export async function initHostProject(options, dependencies = {}) {
       await writeFile(workspacePath, `${workspace}\noverrides:\n  zudo-composer: ${JSON.stringify(`file:${join(stage, "tool.tgz")}`)}\n  '@zudo-composer/component-contract': ${JSON.stringify(`file:${join(stage, "contract.tgz")}`)}\n`);
     }
     log("Installing matching dependencies in an isolated temporary project…");
-    await run("corepack", ["pnpm", "install", "--no-frozen-lockfile"], { cwd: root, env, timeout: 300_000 });
+    await run("pnpm", ["install", "--no-frozen-lockfile"], { cwd: root, env, timeout: 300_000 });
     // Require host-local physical resolution. An accidental parent workspace
     // install or a root node_modules symlink must fail before any producer runs.
     for (const [packageName, expected] of [["zudo-composer", metadata.tool.version], ["@zudo-composer/component-contract", metadata.contractVersion]]) {

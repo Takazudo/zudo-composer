@@ -28,7 +28,7 @@ describe("reachable validation commands cannot deploy", () => {
   it("audits the actual repository without executing a build, browser or mutation", () => {
     const result = checkNoDeploy({ root: repositoryRoot });
     expect(result.scripts).toBeGreaterThan(30);
-    expect(result.workflows).toBe(2); // CI and the manual npm release.
+    expect(result.workflows).toBe(3); // CI, the manual npm release and their shared mise setup action.
     expect(result.sources).toBeGreaterThan(30);
   });
 
@@ -295,10 +295,10 @@ describe("CI and aggregate packed-host coverage", () => {
     expect(upload.uses).toBe(workflow.jobs["demo-sites-build"].steps.find((step: { uses?: string }) => step.uses?.startsWith("actions/upload-artifact@")).uses);
     expect(upload.with).toEqual({ name: "doc-site-${{ github.sha }}", path: "doc/dist", "if-no-files-found": "error", "retention-days": 7 });
     const sampleStyleguide = workflow.jobs["sample-sg-site-build"];
-    expect(sampleStyleguide.steps.some((step: { run?: string }) => step.run === "corepack pnpm sg:pins")).toBe(true);
-    expect(sampleStyleguide.steps.some((step: { run?: string }) => step.run === "corepack pnpm sg:build-site")).toBe(true);
+    expect(sampleStyleguide.steps.some((step: { run?: string }) => step.run === "pnpm sg:pins")).toBe(true);
+    expect(sampleStyleguide.steps.some((step: { run?: string }) => step.run === "pnpm sg:build-site")).toBe(true);
     expect(sampleStyleguide.steps.some((step: { run?: string }) => step.run === "pnpm -C styleguide/sample check")).toBe(true);
-    const sampleCache = sampleStyleguide.steps.find((step: { uses?: string }) => step.uses?.startsWith("actions/setup-node@"));
+    const sampleCache = sampleStyleguide.steps.find((step: { uses?: string }) => step.uses === "./.github/actions/setup-node-pnpm");
     expect(sampleCache.with["cache-dependency-path"]).toContain("styleguide/sample/pnpm-lock.yaml");
     const sampleVerify = sampleStyleguide.steps.find((step: { run?: string }) => step.run?.includes("styleguide/sample/dist"));
     expect(sampleVerify.run).toBe('pnpm hosted-demo:verify styleguide/sample/dist "${{ github.sha }}"');
@@ -311,9 +311,9 @@ describe("CI and aggregate packed-host coverage", () => {
       const styleguide = workflow.jobs[`${target}-site-build`];
       expect(styleguide.steps.some((step: { run?: string }) => step.run === `pnpm -C styleguide/${slug} install --frozen-lockfile`)).toBe(true);
       expect(styleguide.steps.some((step: { run?: string }) => step.run === `pnpm -C styleguide/${slug} check`)).toBe(true);
-      expect(styleguide.steps.some((step: { run?: string }) => step.run === `corepack pnpm sg:build-styleguide ${target} --skip-install`)).toBe(true);
-      expect(styleguide.steps.some((step: { run?: string }) => step.run === `corepack pnpm sg:computed-styles ${target}`)).toBe(true);
-      const setup = styleguide.steps.find((step: { uses?: string }) => step.uses?.startsWith("actions/setup-node@"));
+      expect(styleguide.steps.some((step: { run?: string }) => step.run === `pnpm sg:build-styleguide ${target} --skip-install`)).toBe(true);
+      expect(styleguide.steps.some((step: { run?: string }) => step.run === `pnpm sg:computed-styles ${target}`)).toBe(true);
+      const setup = styleguide.steps.find((step: { uses?: string }) => step.uses === "./.github/actions/setup-node-pnpm");
       expect(setup.with["cache-dependency-path"]).toContain(`styleguide/${slug}/pnpm-lock.yaml`);
       const verify = styleguide.steps.find((step: { run?: string }) => step.run?.includes(`styleguide/${slug}/dist`));
       expect(verify.run).toBe(`pnpm hosted-demo:verify styleguide/${slug}/dist "${shaExpression}"`);

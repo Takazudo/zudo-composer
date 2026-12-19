@@ -123,8 +123,8 @@ async function main() {
   const raw = readFileSync("archives/manifest.json");
   const manifest = JSON.parse(raw);
   validate(env, manifest);
-  assert.equal(process.version, "v24.22.3");
-  assert.equal(execFileSync("npm", ["--version"], { env: clean, encoding: "utf8" }).trim(), "11.19.1");
+  assert.equal(process.version, "v26.15.0");
+  assert.equal(execFileSync("npm", ["--version"], { env: clean, encoding: "utf8" }).trim(), "11.21.3");
   const digest = hash(raw);
   console.log("Manifest SHA256", digest);
   const publish = process.argv[2] === "publish";

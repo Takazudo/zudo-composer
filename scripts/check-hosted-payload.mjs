@@ -24,7 +24,7 @@ function ordered(value) {
 /** @param {string | Buffer} bytes */
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 try {
-  execFileSync("corepack", ["pnpm", "pack", "--pack-destination", temporary], { cwd: root, stdio: "pipe", maxBuffer: 16 * 1024 * 1024 });
+  execFileSync("pnpm", ["pack", "--pack-destination", temporary], { cwd: root, stdio: "pipe", maxBuffer: 16 * 1024 * 1024 });
   const tarballs = (await readdir(temporary)).filter(name => name.endsWith(".tgz"));
   assert.equal(tarballs.length, 1, "Expected exactly one tool package tarball");
   // Attest archive permissions, not permissions reduced by the caller's umask.
