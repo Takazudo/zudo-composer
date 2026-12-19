@@ -7,7 +7,7 @@ description: The checks that protect package boundaries, generated artifacts, an
 ## The aggregate check
 
 The root `check` script is an ordered chain. Run it from the repository root
-with `corepack pnpm check` when the full source, artifact, and installed-host
+with `pnpm check` when the full source, artifact, and installed-host
 proof is required. Each step fails closed; a later gate must not be made green
 by weakening an earlier boundary.
 
@@ -48,9 +48,9 @@ chain:
 | `contract:conformance` | The `@zudo-composer/component-contract` package version, exports, built declarations/runtime, pack contents, and consumer-facing boundary. | A package manifest/export/build/pack invariant or published-file allowlist is wrong. |
 | `contract:negative-scan` | The generic contract package's independence from `workspace:`, `file:`, `link:`, sibling paths, root-workspace preparation, and application dependencies. | A contract source or handoff document introduces a forbidden protocol, preparation command, or application coupling. |
 | `contract:external-install -- --exact` | The exact package-only Git handoff: advertised branch and package tree, full commit SHA in the lockfile, frozen install, and imports of the package and `./fixtures`. | The handoff branch is unavailable/stale, the tree differs, a path/protocol appears in the external install, or the installed contract cannot load. `--exact` makes an unavailable public branch an error rather than using the local fallback proof. |
-| `ui:external-install -- --exact` | The exact package-only Git handoff for `@zudo-composer/ui`: advertised branch and package tree, full commit SHA in the lockfile, frozen install, installed file list and `package.json` bytes matching `packages/ui`, `@takazudo/zfb-md-wasm` resolving at `8.1.2`, and the pack declaring its twelve sidecars. | The handoff branch is unavailable/stale, the tree differs, a path/protocol appears in the external install, a file/manifest mismatch is found, or a dependency/sidecar check fails. `--exact` makes an unavailable public branch an error rather than using the local fallback proof. |
+| `ui:external-install -- --exact` | The exact package-only Git handoff for `@zudo-composer/ui`: advertised branch and package tree, full commit SHA in the lockfile, frozen install, installed file list and `package.json` bytes matching `packages/ui`, `@takazudo/zfb-md-wasm` resolving at `9.2.0`, and the pack declaring its twelve sidecars. | The handoff branch is unavailable/stale, the tree differs, a path/protocol appears in the external install, a file/manifest mismatch is found, or a dependency/sidecar check fails. `--exact` makes an unavailable public branch an error rather than using the local fallback proof. |
 
-`corepack pnpm packed-host:matrix` runs `scripts/packed-host-matrix.mjs` and
+`pnpm packed-host:matrix` runs `scripts/packed-host-matrix.mjs` and
 prints the disk-discovered host matrix (or writes it to `GITHUB_OUTPUT` with
 `--github-output`). CI uses that output to create one fail-fast-disabled
 `packed-host-install` job per host. Discovery includes the four demo hosts,
@@ -65,9 +65,9 @@ guide](https://github.com/Takazudo/zudo-composer/blob/main/docs/workspace-accept
 explains the browser evidence those gates complement.
 
 The hosted demo/editor checks are deliberately focused around their artifact
-contracts. `corepack pnpm demo:build-sites` prepares all four static host
-artifacts, while `corepack pnpm demo:build-editors` prepares each per-host
+contracts. `pnpm demo:build-sites` prepares all four static host
+artifacts, while `pnpm demo:build-editors` prepares each per-host
 `demo-editor` artifact. Their browser lanes are
-`corepack pnpm test:browser:demos` (port 4176) and
-`corepack pnpm test:browser:demo-editor` (port 4175); neither lane rebuilds an
+`pnpm test:browser:demos` (port 4176) and
+`pnpm test:browser:demo-editor` (port 4175); neither lane rebuilds an
 artifact or writes to a committed host CMS tree.

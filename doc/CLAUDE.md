@@ -2,10 +2,10 @@
 
 The `doc/` directory is the English developer documentation site for
 `zudo-composer`, built with [zudo-doc](https://github.com/zudolab/zudo-doc)
-15.0.2 on the aligned zfb 8.1.2 family, using zudo-react and Wind. The Drift theme, layout, chrome, routes, and interactive islands
+18.0.0 on the aligned zfb 9.2.0 family, using zudo-react and Wind. The Drift theme, layout, chrome, routes, and interactive islands
 come from the package; this workspace owns the config and MDX content.
-zudo-doc 15 requires Node 24 or later, so `doc/package.json` declares
-`engines.node: ">=24"`; CI builds the site on Node 24.
+zudo-doc 18 requires Node 26.15.0 or later, so `doc/package.json` declares
+`engines.node: ">=26.15.0 <27"`; CI builds the site on the root `mise.toml` Node 26.15.0.
 
 ## Structure
 
@@ -43,7 +43,7 @@ host-install proof; those checks must stay behind the no-deploy audit.
 
 The package base tsconfig owns the zudo-react JSX settings. Keep project aliases,
 but do not restore React-to-Preact aliases or override the base declaration files.
-The docs route follows the published ZFB 8 content-view pattern: a module-scope
+The docs route follows the published ZFB 8+ content-view pattern: a module-scope
 `createChromeLoader(payload, bindings)` builds route context and chrome for each
 content revision of the request's `ctx.content`, `paths()` and the page are
 async, and `getStaticProps` delegates to `getDocPageStaticProps`. Its bindings
@@ -122,16 +122,16 @@ captured version ID and the replacement Worker's config; do not infer an older
 version from a list:
 
 ```sh
-corepack pnpm exec wrangler rollback <version-id> --name zudo-composer --config wrangler.doc.jsonc --yes
-corepack pnpm exec wrangler rollback <version-id> --name zc-sg-sample --config wrangler.sample-sg.jsonc --yes
-corepack pnpm exec wrangler rollback <version-id> --name zc-demo-sample --config wrangler.demo-sample.jsonc --yes
-corepack pnpm exec wrangler rollback <version-id> --name zc-demo-sample-editor --config wrangler.demo-sample-editor.jsonc --yes
-corepack pnpm exec wrangler rollback <version-id> --name zc-demo-shop --config wrangler.demo-shop.jsonc --yes
-corepack pnpm exec wrangler rollback <version-id> --name zc-demo-shop-editor --config wrangler.demo-shop-editor.jsonc --yes
-corepack pnpm exec wrangler rollback <version-id> --name zc-demo-landing --config wrangler.demo-landing.jsonc --yes
-corepack pnpm exec wrangler rollback <version-id> --name zc-demo-landing-editor --config wrangler.demo-landing-editor.jsonc --yes
-corepack pnpm exec wrangler rollback <version-id> --name zc-demo-blog --config wrangler.demo-blog.jsonc --yes
-corepack pnpm exec wrangler rollback <version-id> --name zc-demo-blog-editor --config wrangler.demo-blog-editor.jsonc --yes
+pnpm exec wrangler rollback <version-id> --name zudo-composer --config wrangler.doc.jsonc --yes
+pnpm exec wrangler rollback <version-id> --name zc-sg-sample --config wrangler.sample-sg.jsonc --yes
+pnpm exec wrangler rollback <version-id> --name zc-demo-sample --config wrangler.demo-sample.jsonc --yes
+pnpm exec wrangler rollback <version-id> --name zc-demo-sample-editor --config wrangler.demo-sample-editor.jsonc --yes
+pnpm exec wrangler rollback <version-id> --name zc-demo-shop --config wrangler.demo-shop.jsonc --yes
+pnpm exec wrangler rollback <version-id> --name zc-demo-shop-editor --config wrangler.demo-shop-editor.jsonc --yes
+pnpm exec wrangler rollback <version-id> --name zc-demo-landing --config wrangler.demo-landing.jsonc --yes
+pnpm exec wrangler rollback <version-id> --name zc-demo-landing-editor --config wrangler.demo-landing-editor.jsonc --yes
+pnpm exec wrangler rollback <version-id> --name zc-demo-blog --config wrangler.demo-blog.jsonc --yes
+pnpm exec wrangler rollback <version-id> --name zc-demo-blog-editor --config wrangler.demo-blog-editor.jsonc --yes
 ```
 
 For a manual `workflow_dispatch`, provide the successful main CI `run_id`, the

@@ -4,11 +4,11 @@ Standalone `zudo-sg` catalog for `packages/demo-webshop`. Run from a clean
 checkout, at the repository root:
 
 ```sh
-corepack pnpm install --frozen-lockfile
-corepack pnpm -C styleguide/shop install --frozen-lockfile
-corepack pnpm -C styleguide/shop check
-corepack pnpm -C styleguide/shop build
-corepack pnpm -C styleguide/shop dev
+pnpm install --frozen-lockfile
+pnpm -C styleguide/shop install --frozen-lockfile
+pnpm -C styleguide/shop check
+pnpm -C styleguide/shop build
+pnpm -C styleguide/shop dev
 ```
 
 The dev port is **4398**. The standalone host is excluded from the root pnpm
@@ -33,7 +33,7 @@ sidebar and responsive navigation. Component previews load the Shop base CSS;
 the rest of the site uses zudo-doc styles.
 
 The hosted catalog is <https://zc-sg-shop.zudolab.dev> (`shop-sg`). From the
-repository root, `corepack pnpm sg:build-styleguide shop-sg` builds and verifies
+repository root, `pnpm sg:build-styleguide shop-sg` builds and verifies
 `styleguide/shop/dist`; the command performs this host's frozen install. This
 host pins `@zudo-composer/component-contract` to the exact root handoff and does
 not install Sample's `@zudo-composer/ui` package.

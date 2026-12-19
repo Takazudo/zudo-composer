@@ -329,8 +329,8 @@ measured SHA:
 2. `scripts/check-dist-artifact.mjs:140-143` — asserts exactly one `.wasm`
    file in the built dist artifact (the existing focused Markdown-render
    WASM).
-3. `corepack pnpm install --frozen-lockfile`.
-4. `corepack pnpm smoke:host-install` — the only proof that packs the
+3. `pnpm install --frozen-lockfile`.
+4. `pnpm smoke:host-install` — the only proof that packs the
    package and installs it into a project outside this repository.
 
 Swin2SR's bundled ORT WASM is 21,596,019 bytes and would conflict directly

@@ -39,7 +39,7 @@ Generation, asset import, and release commands are provided directly by the
 installed `zudo-composer` tool in each host.
 
 Each demo can also be opened in the AI Assistant as an editable local copy:
-`corepack pnpm assistant:local -- --host <sample|landing|blog|webshop>` (Sample
+`pnpm assistant:local -- --host <sample|landing|blog|webshop>` (Sample
 Studio, Orrery, Margin Notes, Nightjar Supply). The copy lives under
 `.zudo-local/assistant/<host>/`; the demo package itself is never written. See
 [AI editing host](../local-operation.md#ai-editing-host).
@@ -89,9 +89,9 @@ Rules that fall out of the tool's contract, and that the package tests assert:
 
 ```sh
 cd packages/demo-webshop
-corepack pnpm generate
-corepack pnpm seed
-corepack pnpm dev --port 4181
+pnpm generate
+pnpm seed
+pnpm dev --port 4181
 ```
 
 1. **generate** (`zudo-composer generate`) imports `site-project.ts`, builds the
@@ -213,7 +213,7 @@ export default site;
   `tsconfig.host-config.json`, the one program that resolves
   `zudo-composer/config` the way a host does.
 - **Vitest.** Each demo owns a `vitest.config.ts` and declares the test
-  dependencies it imports, so `corepack pnpm test` runs from that host's own
+  dependencies it imports, so `pnpm test` runs from that host's own
   directory. The root `demos` project remains an aggregate Node lane with the
   same zudo-react JSX runtime and none of the `app` project's `virtual:*` aliases;
   the `app` project excludes `packages/demo-*/**`.
@@ -223,7 +223,7 @@ export default site;
 - **Packaging.** The root `files` allowlist already keeps `packages/demo-*` out
   of the tarball; `scripts/check-package-conformance.mjs` now asserts it.
 - **Install.** The lockfile was regenerated once for the new workspace members;
-  `corepack pnpm install --frozen-lockfile` must pass afterwards.
+  `pnpm install --frozen-lockfile` must pass afterwards.
 - **Browser lanes.** `test:browser:demos` (port 4176, `tests/browser-demos`)
   visits all four hosts one at a time. The prepared editor artifacts have a
   separate `test:browser:demo-editor [sample|shop|landing|blog]` lane on port
@@ -258,11 +258,11 @@ Before either the SiteProject or demos browser lane, prepare all discovered
 host artifacts from the repository root:
 
 ```sh
-corepack pnpm demo:build-sites
-corepack pnpm test:browser:site-project
-corepack pnpm test:browser:demos
-corepack pnpm demo:build-editors
-corepack pnpm test:browser:demo-editor
+pnpm demo:build-sites
+pnpm test:browser:site-project
+pnpm test:browser:demos
+pnpm demo:build-editors
+pnpm test:browser:demo-editor
 ```
 
 The lanes read `manifest.routes` only after verifying every artifact file and
@@ -278,9 +278,9 @@ site at `/`, with no authoring routes and no tool chrome. The editor domain
 serves the corresponding disposable `dist-editor` artifact instead.
 
 ```sh
-corepack pnpm demo:build-site sample             # or webshop / landing / blog / a host directory
-cd packages/demo-webshop && corepack pnpm build:site   # the same, from the package
-corepack pnpm site-static:verify packages/demo-webshop/dist-site [expected-host-revision]
+pnpm demo:build-site sample             # or webshop / landing / blog / a host directory
+cd packages/demo-webshop && pnpm build:site   # the same, from the package
+pnpm site-static:verify packages/demo-webshop/dist-site [expected-host-revision]
 zudo-composer build-site --root /absolute/path/to/host
 zudo-composer build-site --root /absolute/path/to/host --source-revision <host-revision>
 zudo-composer build-site --root /absolute/path/to/host --print-routes

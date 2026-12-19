@@ -241,11 +241,11 @@ dashboard when a custom-domain binding needs separate cleanup):
 ```sh
 # Wrangler 4.149.0 has no --yes flag; a non-interactive run accepts the
 # confirmation prompt. Set CLOUDFLARE_ACCOUNT_ID when the login has several accounts.
-corepack pnpm exec wrangler delete zudo-composer < /dev/null
-corepack pnpm exec wrangler delete zudo-composer-doc < /dev/null
-corepack pnpm exec wrangler delete zudo-composer-demo-shop < /dev/null
-corepack pnpm exec wrangler delete zudo-composer-demo-landing < /dev/null
-corepack pnpm exec wrangler delete zudo-composer-demo-blog < /dev/null
+pnpm exec wrangler delete zudo-composer < /dev/null
+pnpm exec wrangler delete zudo-composer-doc < /dev/null
+pnpm exec wrangler delete zudo-composer-demo-shop < /dev/null
+pnpm exec wrangler delete zudo-composer-demo-landing < /dev/null
+pnpm exec wrangler delete zudo-composer-demo-blog < /dev/null
 ```
 
 If a first deploy is interrupted and only one of `deployments list` or
@@ -354,43 +354,43 @@ ID with Wrangler and that target's own Worker name and config file, for
 example:
 
 ```sh
-corepack pnpm exec wrangler rollback <captured-version-id> \
+pnpm exec wrangler rollback <captured-version-id> \
   --name zudo-composer --config wrangler.doc.jsonc --yes
 
-corepack pnpm exec wrangler rollback <captured-version-id> \
+pnpm exec wrangler rollback <captured-version-id> \
   --name zc-sg-sample --config wrangler.sample-sg.jsonc --yes
 
-corepack pnpm exec wrangler rollback <captured-version-id> \
+pnpm exec wrangler rollback <captured-version-id> \
   --name zc-sg-shop --config wrangler.shop-sg.jsonc --yes
 
-corepack pnpm exec wrangler rollback <captured-version-id> \
+pnpm exec wrangler rollback <captured-version-id> \
   --name zc-sg-landing --config wrangler.landing-sg.jsonc --yes
 
-corepack pnpm exec wrangler rollback <captured-version-id> \
+pnpm exec wrangler rollback <captured-version-id> \
   --name zc-sg-blog --config wrangler.blog-sg.jsonc --yes
 
-corepack pnpm exec wrangler rollback <captured-version-id> \
+pnpm exec wrangler rollback <captured-version-id> \
   --name zc-demo-sample --config wrangler.demo-sample.jsonc --yes
 
-corepack pnpm exec wrangler rollback <captured-version-id> \
+pnpm exec wrangler rollback <captured-version-id> \
   --name zc-demo-sample-editor --config wrangler.demo-sample-editor.jsonc --yes
 
-corepack pnpm exec wrangler rollback <captured-version-id> \
+pnpm exec wrangler rollback <captured-version-id> \
   --name zc-demo-shop --config wrangler.demo-shop.jsonc --yes
 
-corepack pnpm exec wrangler rollback <captured-version-id> \
+pnpm exec wrangler rollback <captured-version-id> \
   --name zc-demo-shop-editor --config wrangler.demo-shop-editor.jsonc --yes
 
-corepack pnpm exec wrangler rollback <captured-version-id> \
+pnpm exec wrangler rollback <captured-version-id> \
   --name zc-demo-landing --config wrangler.demo-landing.jsonc --yes
 
-corepack pnpm exec wrangler rollback <captured-version-id> \
+pnpm exec wrangler rollback <captured-version-id> \
   --name zc-demo-landing-editor --config wrangler.demo-landing-editor.jsonc --yes
 
-corepack pnpm exec wrangler rollback <captured-version-id> \
+pnpm exec wrangler rollback <captured-version-id> \
   --name zc-demo-blog --config wrangler.demo-blog.jsonc --yes
 
-corepack pnpm exec wrangler rollback <captured-version-id> \
+pnpm exec wrangler rollback <captured-version-id> \
   --name zc-demo-blog-editor --config wrangler.demo-blog-editor.jsonc --yes
 ```
 

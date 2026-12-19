@@ -34,15 +34,15 @@ One command opens any of the four demos in the AI Assistant, with that demo's
 own components, styles, images and pages:
 
 ```sh
-corepack pnpm assistant:local -- --host <sample|landing|blog|webshop> --provider <fake|claude-cli|codex-cli>
+pnpm assistant:local -- --host <sample|landing|blog|webshop> --provider <fake|claude-cli|codex-cli>
 ```
 
 | Demo | `--host` | Start it | Try this (fake provider) |
 | --- | --- | --- | --- |
-| Sample Studio | `sample` | `corepack pnpm assistant:local -- --host sample` | `replace "Clear ideas, carefully shaped" with "Clear ideas, shaped together"` |
-| Orrery | `landing` | `corepack pnpm assistant:local` (the default) | `replace "Plan next week in ten minutes" with "Plan next week in five minutes"` |
-| Margin Notes | `blog` | `corepack pnpm assistant:local -- --host blog` | `replace "The Sunday note" with "The Saturday note"` |
-| Nightjar Supply | `webshop` | `corepack pnpm assistant:local -- --host webshop` | `replace "Letters from the shelf" with "Letters from the workbench"` |
+| Sample Studio | `sample` | `pnpm assistant:local -- --host sample` | `replace "Clear ideas, carefully shaped" with "Clear ideas, shaped together"` |
+| Orrery | `landing` | `pnpm assistant:local` (the default) | `replace "Plan next week in ten minutes" with "Plan next week in five minutes"` |
+| Margin Notes | `blog` | `pnpm assistant:local -- --host blog` | `replace "The Sunday note" with "The Saturday note"` |
+| Nightjar Supply | `webshop` | `pnpm assistant:local -- --host webshop` | `replace "Letters from the shelf" with "Letters from the workbench"` |
 
 `--host edit-host` opens the small native-edit fixture instead. Run one host
 at a time on the default port, or give each its own `--port`.
@@ -109,9 +109,9 @@ described in [AI Assistant](./assistant.md).
 ## Hosted Content host
 
 ```sh
-corepack pnpm hosted:local:prepare   # once, needs network: installs the real renderer host
-corepack pnpm hosted:local           # every time; never installs anything
-corepack pnpm hosted:local -- --dir <path> --port <n>   # default 127.0.0.1:4179
+pnpm hosted:local:prepare   # once, needs network: installs the real renderer host
+pnpm hosted:local           # every time; never installs anything
+pnpm hosted:local -- --dir <path> --port <n>   # default 127.0.0.1:4179
 ```
 
 - It uses the public Hosted Content service with a real SQLite file over
@@ -139,7 +139,7 @@ corepack pnpm hosted:local -- --dir <path> --port <n>   # default 127.0.0.1:4179
   restart, lost acknowledgement, failed build or stale notification resumes
   from the persisted facts without duplicating the operation. `--reset` is
   the only way to delete local data and refuses folders it did not create.
-- Proofs: `corepack pnpm hosted:local:proof` (after preparation; needs
+- Proofs: `pnpm hosted:local:proof` (after preparation; needs
   Chromium).
 
 ## Article CMS consumer
@@ -160,7 +160,7 @@ Install a pushed commit of this checkout once (it needs network), then start
 the admin from that directory:
 
 ```sh
-corepack pnpm hosted:install <full pushed sha> <consumer dir>   # = node scripts/install-hosted-consumer.mjs
+pnpm hosted:install <full pushed sha> <consumer dir>   # = node scripts/install-hosted-consumer.mjs
 cd <consumer dir>
 node article-cms/server.mjs --data .zudo-local/article-cms --ai fake        # offline fake provider, port 4180
 node article-cms/server.mjs --data .zudo-local/article-cms --ai claude-cli  # your signed-in Claude Code CLI

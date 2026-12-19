@@ -6,15 +6,17 @@ description: The local workflow for running zudo-composer, fixtures, and demo ho
 
 ## Prerequisites
 
-The repository is tested with Node.js **24.x**, and pnpm **11.5.2**. The root `package.json` pins both the
-supported engine range and `packageManager`; use Corepack so the command-line
-client matches the lockfile.
+The repository is tested with Node.js **26.15.0** and pnpm **12.29.0**. The root
+`mise.toml` is the single source of truth for both, matching zudolab/zudo-doc;
+`engines.node` and `packageManager` stay aligned with it. Run `mise install` (or
+otherwise put those exact versions on `PATH`) so the command-line client matches
+the lockfile. Node.js 26 no longer bundles Corepack.
 
 From a fresh checkout:
 
 ```sh
-corepack pnpm install --frozen-lockfile
-corepack pnpm dev
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
 The frozen install is part of the handoff contract. It must not be replaced by
@@ -46,9 +48,9 @@ hide behind the repository's own workspace:
 
 | Fixture | What it proves | Local entry point |
 | --- | --- | --- |
-| `fixtures/host` | The smallest installed-host shape: Vite is rooted at the fixture and CMS writes stay under that host. | `corepack pnpm dev` |
+| `fixtures/host` | The smallest installed-host shape: Vite is rooted at the fixture and CMS writes stay under that host. | `pnpm dev` |
 | `fixtures/self-host` | A host-owned component pack reached through the package's `exports` self-reference; the pack is a package specifier, not a path. | `zudo-composer.config.ts` with `pack: "self-host/components"` |
-| `fixtures/themeset-host` | The same host can swap to an installed themeset by changing its `pack` and stylesheet import. | `corepack pnpm dev` |
+| `fixtures/themeset-host` | The same host can swap to an installed themeset by changing its `pack` and stylesheet import. | `pnpm dev` |
 
 The minimal host keeps empty CMS and public directories with `.gitkeep` files.
 The fixture `.gitignore` files ignore authored JSON/TSX and uploaded bytes while
@@ -66,25 +68,25 @@ one server is active:
 
 | Host | Local port | Typical commands |
 | --- | ---: | --- |
-| `packages/demo-webshop` | 4181 | `corepack pnpm seed`, then `corepack pnpm dev --port 4181` |
-| `packages/demo-landing` | 4182 | `corepack pnpm seed`, then `corepack pnpm dev --port 4182` |
-| `packages/demo-blog` | 4183 | `corepack pnpm seed`, then `corepack pnpm dev --port 4183` |
-| `packages/demo-sample` | 4184 | `corepack pnpm seed`, then `corepack pnpm dev --port 4184` |
+| `packages/demo-webshop` | 4181 | `pnpm seed`, then `pnpm dev --port 4181` |
+| `packages/demo-landing` | 4182 | `pnpm seed`, then `pnpm dev --port 4182` |
+| `packages/demo-blog` | 4183 | `pnpm seed`, then `pnpm dev --port 4183` |
+| `packages/demo-sample` | 4184 | `pnpm seed`, then `pnpm dev --port 4184` |
 
 `seed` imports the host's image manifest and activates a local release; it is
 not needed merely to start authoring libraries. The browser lanes use their
 own machine-global ports and isolated roots: 4173 (host), 4174 (SiteProject),
 4175 (demo-editor or packed smoke), and 4176 (demos). The
 ordinary repository server remains on 5173. To inspect a hosted editor locally,
-prepare all four artifacts with `corepack pnpm demo:build-editors`, then run
-`corepack pnpm test:browser:demo-editor [sample|shop|landing|blog]`. See
+prepare all four artifacts with `pnpm demo:build-editors`, then run
+`pnpm test:browser:demo-editor [sample|shop|landing|blog]`. See
 [Browser lanes](./browser-lanes.mdx) before starting a lane alongside a
 development server.
 
 ## AI editing a demo
 
 To try the AI Assistant on a demo without touching its tracked sources, run
-`corepack pnpm assistant:local -- --host <sample|landing|blog|webshop>` from
+`pnpm assistant:local -- --host <sample|landing|blog|webshop>` from
 the repository root. It seeds an editable copy of that demo once under
 `.zudo-local/assistant/<host>/`, reuses it on every later start, and only
 `--reset` starts over. The demo table, requests to try, providers and the
@@ -101,6 +103,6 @@ and workspace records are disposable local state. The root ignore also excludes
 
 Do not hand-edit generated host records. Demo hosts own their authored
 `site-project.ts`; `site-project.json` and ready CMS trees are regenerated
-together by `corepack pnpm cms:regenerate`. For the ownership and preservation
+together by `pnpm cms:regenerate`. For the ownership and preservation
 rules, see [CMS regeneration](./cms-regeneration.mdx) and the
 [SiteProject operator guide](https://github.com/Takazudo/zudo-composer/blob/main/docs/site-project.md).

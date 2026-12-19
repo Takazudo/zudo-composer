@@ -36,7 +36,7 @@ This repository also owns its dogfood component set in `packages/ui`
 (`@zudo-composer/ui`): typed component sidecars, the runtime pack, and
 canonical Composer CSS. Its package metadata is `@zudo-composer/ui@0.1.0`
 and its component-pack protocol identity is `@zudo-composer/ui@1.0.0`. The
-pack's focused `@takazudo/zfb-md-wasm` dependency, exactly `8.1.2`, is allowed
+pack's focused `@takazudo/zfb-md-wasm` dependency, exactly `9.2.0`, is allowed
 for `ProseMd` as a dependency of `packages/ui`, never of the tool; no zudo-doc,
 zfb application runtime/config, virtual-zfb, or styleguide registry may enter
 this tool. The tool never lists the pack under `dependencies` or
@@ -94,8 +94,8 @@ The demo hosts' `site-project.ts` files are authored source. Their tracked
 reader compatibility fixtures; never edit them by hand. A storage format,
 workspace layout, compiler, component pack, or authored source change must
 regenerate **every host atomically in the same PR** with
-`corepack pnpm cms:regenerate`, then pass `corepack pnpm cms:check` (also part
-of `corepack pnpm check`). The command discovers hosts on disk, including new
+`pnpm cms:regenerate`, then pass `pnpm cms:check` (also part
+of `pnpm check`). The command discovers hosts on disk, including new
 demo hosts, and uses the installed `generate` and `seed --ready-workspace`
 commands. A changed build identity requires regeneration, even when the
 SiteProject JSON did not change; do not exempt a baseline or relax readers.
@@ -122,12 +122,12 @@ fast-forward branch whose root tree equals the package directory:
 | Package | Source | Handoff file | Branch | Package commit |
 | --- | --- | --- | --- | --- |
 | `@zudo-composer/component-contract@1.0.0` | `packages/component-contract` | `contract-handoff.json` | `package/component-contract-v1` | `c0b452da075b66757c60bd0d721a47062d4354d0` |
-| `@zudo-composer/ui@0.1.0` (pack `@zudo-composer/ui@1.0.0`) | `packages/ui` | `ui-handoff.json` | `package/ui-v1` | `3dafb24d9de4cb7f847176883de6afa7c712df12` |
+| `@zudo-composer/ui@0.1.0` (pack `@zudo-composer/ui@1.0.0`) | `packages/ui` | `ui-handoff.json` | `package/ui-v1` | `a6eeee9f7eaf9009c7aeec1dc5aeb3a2310ad35a` |
 
 External hosts install each through its exact root Git spec,
 `git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0`
 for the contract and
-`git+https://github.com/Takazudo/zudo-composer.git#3dafb24d9de4cb7f847176883de6afa7c712df12`
+`git+https://github.com/Takazudo/zudo-composer.git#a6eeee9f7eaf9009c7aeec1dc5aeb3a2310ad35a`
 for the UI pack — never through a branch/tag, sibling checkout, `workspace:`,
 `file:`, `link:`, `path:`, copied source, or a pnpm Git subdirectory selector.
 Inside this monorepo both relationships are `workspace:*` development
@@ -141,7 +141,7 @@ previous one so `package/ui-v1` fast-forwards, recorded in `ui-handoff.json`,
 README and here. Then run a clean frozen install and the full
 unit/artifact/browser gates, which still prove the 12-component
 runtime/CSS/WASM set. A byte change under `packages/ui` also requires bumping
-the styleguide pin in `styleguide/sample/package.json`; `corepack pnpm sg:pins`
+the styleguide pin in `styleguide/sample/package.json`; `pnpm sg:pins`
 enforces that it matches the handoff.
 
 ## Sample styleguide
@@ -156,22 +156,22 @@ The host installs the UI pack and component contract by their exact root Git
 specs, so its dependencies show the pinned package commits recorded by the
 handoff files:
 
-- `@zudo-composer/ui`: `git+https://github.com/Takazudo/zudo-composer.git#3dafb24d9de4cb7f847176883de6afa7c712df12`
+- `@zudo-composer/ui`: `git+https://github.com/Takazudo/zudo-composer.git#a6eeee9f7eaf9009c7aeec1dc5aeb3a2310ad35a`
 - `@zudo-composer/component-contract`: `git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0`
 
 This is the proven Git-spec state from the scaffold; it does not fall back to
 a `link:` spec. A handoff bump must update
-`styleguide/sample/package.json`, and `corepack pnpm sg:pins` enforces both
+`styleguide/sample/package.json`, and `pnpm sg:pins` enforces both
 pins against `ui-handoff.json` and `contract-handoff.json`.
 
 From the repository root, use:
 
 ```sh
-corepack pnpm -C styleguide/sample install --frozen-lockfile
-corepack pnpm -C styleguide/sample dev
-corepack pnpm -C styleguide/sample build
-corepack pnpm -C styleguide/sample check
-corepack pnpm sg:build-site
+pnpm -C styleguide/sample install --frozen-lockfile
+pnpm -C styleguide/sample dev
+pnpm -C styleguide/sample build
+pnpm -C styleguide/sample check
+pnpm sg:build-site
 ```
 
 ## Demo styleguides
@@ -192,33 +192,33 @@ existing `pnpm sg:build-site` entry point remains unchanged.
 
 ## Commands and completion gates
 
-- Install: `corepack pnpm install --frozen-lockfile`.
-- Develop: `corepack pnpm dev`.
-- Aggregate gate: `corepack pnpm check`, including the complete packed-install
+- Install: `pnpm install --frozen-lockfile`.
+- Develop: `pnpm dev`.
+- Aggregate gate: `pnpm check`, including the complete packed-install
   proof. It needs network access, Playwright Chromium and exclusive browser
   port 4175; run it with the other browser lanes stopped. It also builds the
   four standalone styleguides and writes their verified doc-site manifests.
-- Package handoffs: `corepack pnpm contract:conformance`, `corepack pnpm
-  contract:negative-scan`, `corepack pnpm contract:external-install --
-  --exact`, and `corepack pnpm ui:external-install -- --exact`.
-- Browser preparation: `corepack pnpm demo:build-sites` discovers and builds
+- Package handoffs: `pnpm contract:conformance`, `pnpm
+  contract:negative-scan`, `pnpm contract:external-install --
+  --exact`, and `pnpm ui:external-install -- --exact`.
+- Browser preparation: `pnpm demo:build-sites` discovers and builds
   all host artifacts before the SiteProject and demos browser lanes; stale
   artifacts fail their read-only verification.
-- Browser lanes: `corepack pnpm test:browser:host`, `corepack pnpm
-  test:browser:dev`, `corepack pnpm test:browser:site-project`, `corepack pnpm
+- Browser lanes: `pnpm test:browser:host`, `pnpm
+  test:browser:dev`, `pnpm test:browser:site-project`, `pnpm
   test:browser:demos` (port 4176, the four `packages/demo-*` hosts), and
-  `corepack pnpm test:browser:demo-editor [sample|shop|landing|blog]` (port
-  4175, the prepared per-host editor artifacts), and `corepack pnpm
+  `pnpm test:browser:demo-editor [sample|shop|landing|blog]` (port
+  4175, the prepared per-host editor artifacts), and `pnpm
   test:browser:assistant` (port 4177, disposable demo-derived Assistant hosts
   against a scripted loopback Messages API; see `docs/assistant.md`). Each owns
   one machine-global port, so none may run concurrently, and no lane may rebuild.
-- Live Assistant lane: `corepack pnpm test:browser:assistant:live` (port 4177)
+- Live Assistant lane: `pnpm test:browser:assistant:live` (port 4177)
   is opt-in and never part of CI or `check`. It sends real Messages API
   requests only with a dedicated `ZUDO_ASSISTANT_LIVE_API_KEY` and an approved
   `ZUDO_ASSISTANT_LIVE_MAX_USD`; otherwise it records `blocked` and exits 3.
   `--plan` lists every input first. Never substitute a Claude Code login or
   inject replies. See `verification/assistant/README.md`.
-- Content-AI real-CLI lane: `corepack pnpm test:browser:content-ai:real-cli
+- Content-AI real-CLI lane: `pnpm test:browser:content-ai:real-cli
   -- --provider claude-cli|codex-cli --consumer <installed consumer>` is opt-in
   and never part of CI or `check`. It drives the independently installed
   Article CMS with the person's normal CLI sign-in, makes exactly one model
@@ -227,10 +227,10 @@ existing `pnpm sg:build-site` entry point remains unchanged.
   `docs/local-operation.md`.
 - Consumer boundary: the ledger must contain zero entries. Scan actual creator
   templates and complete generated output before packed dependency rewriting.
-- Host install: `corepack pnpm smoke:host-install` packs the tool and contract,
+- Host install: `pnpm smoke:host-install` packs the tool and contract,
   then proves all disk-discovered package hosts, freshly generated creator
   output and the synthesized fixture outside this repository. CI uses one
-  matrix job per host. `corepack pnpm no-deploy:check` guards these validation
+  matrix job per host. `pnpm no-deploy:check` guards these validation
   commands, including aliases and local wrappers; Cloudflare dry-runs only.
 
 Do not weaken frozen install, negative dependency scans, the exact package

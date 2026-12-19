@@ -106,10 +106,10 @@ activation or owner-data cutover.
 ## Focused verification
 
 ```sh
-corepack pnpm exec vitest run server/authoring-workspace/__tests__/capture.test.ts
-corepack pnpm exec vitest run server/edit/__tests__/service.test.ts
-corepack pnpm public:check
-corepack pnpm typecheck:public
+pnpm exec vitest run server/authoring-workspace/__tests__/capture.test.ts
+pnpm exec vitest run server/edit/__tests__/service.test.ts
+pnpm public:check
+pnpm typecheck:public
 ```
 
 Tests cover restarting from serialized capture without live storage, referenced

@@ -88,23 +88,23 @@ The host installs the UI pack and component contract by their exact root Git
 specs, so its dependencies show the pinned package commits recorded by the
 handoff files:
 
-- `@zudo-composer/ui`: `git+https://github.com/Takazudo/zudo-composer.git#3dafb24d9de4cb7f847176883de6afa7c712df12`
+- `@zudo-composer/ui`: `git+https://github.com/Takazudo/zudo-composer.git#a6eeee9f7eaf9009c7aeec1dc5aeb3a2310ad35a`
 - `@zudo-composer/component-contract`: `git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0`
 
 This is the proven Git-spec state from the scaffold; it does not fall back to
 a `link:` spec. A handoff bump must update
-`styleguide/sample/package.json`, and `corepack pnpm sg:pins` enforces both
+`styleguide/sample/package.json`, and `pnpm sg:pins` enforces both
 pins against `ui-handoff.json` and `contract-handoff.json`.
 
 From the repository root, use:
 
 ```sh
-corepack pnpm -C styleguide/sample install --frozen-lockfile
-corepack pnpm -C styleguide/sample exec playwright install chromium
-corepack pnpm -C styleguide/sample dev
-corepack pnpm -C styleguide/sample build
-corepack pnpm -C styleguide/sample check
-corepack pnpm sg:build-site
+pnpm -C styleguide/sample install --frozen-lockfile
+pnpm -C styleguide/sample exec playwright install chromium
+pnpm -C styleguide/sample dev
+pnpm -C styleguide/sample build
+pnpm -C styleguide/sample check
+pnpm sg:build-site
 ```
 
 ## Demo styleguides
@@ -121,18 +121,18 @@ default, write a verified `doc-site-manifest.json`, and use the target key to
 select the right output directory:
 
 ```sh
-corepack pnpm install --frozen-lockfile
-corepack pnpm -C styleguide/shop install --frozen-lockfile
-corepack pnpm -C styleguide/shop exec playwright install chromium
-corepack pnpm -C styleguide/shop check
-corepack pnpm -C styleguide/shop dev
-corepack pnpm sg:build-styleguide shop-sg
-corepack pnpm sg:build-styleguides
+pnpm install --frozen-lockfile
+pnpm -C styleguide/shop install --frozen-lockfile
+pnpm -C styleguide/shop exec playwright install chromium
+pnpm -C styleguide/shop check
+pnpm -C styleguide/shop dev
+pnpm sg:build-styleguide shop-sg
+pnpm sg:build-styleguides
 ```
 
 The equivalent target/build pairs are `landing-sg` with
 `styleguide/landing/` and `blog-sg` with `styleguide/blog/`. Sample keeps its
-existing `corepack pnpm sg:build-site` command. `corepack pnpm sg:pins` checks
+existing `pnpm sg:build-site` command. `pnpm sg:pins` checks
 Sample's UI and contract pins plus the contract-only pins and UI-pack boundary
 for all three demo styleguides.
 
@@ -206,7 +206,7 @@ checksums, including trashed assets and historical versions, and preserves
 existing records. The demo store is not included in the installed package or
 published by a static build.
 
-From a fresh checkout, run `corepack pnpm install --frozen-lockfile`, then
+From a fresh checkout, run `pnpm install --frozen-lockfile`, then
 `pnpm dev` and open the local URL it prints. On **Open workspace**, click
 **Create project**, enter a **Project name**, and click **Create project** in
 the dialog. Open **Assets** in the navigation (`/assets`), select **Grid** if
@@ -234,15 +234,15 @@ Run one locally:
 
 ```sh
 cd packages/demo-webshop
-corepack pnpm seed   # idempotent: assets, then an activated release
-corepack pnpm dev --port 4181
+pnpm seed   # idempotent: assets, then an activated release
+pnpm dev --port 4181
 ```
 
 `/site` serves the activated release; `/composer` and the rest of the
 authoring routes edit that package's own CMS data under its `cms/`. The
 `test:browser:demos` lane above crawls all four hosts the same way, on port
 4176, one at a time. The disposable editor artifact lane is
-`corepack pnpm test:browser:demo-editor [sample|shop|landing|blog]` on port
+`pnpm test:browser:demo-editor [sample|shop|landing|blog]` on port
 4175; it serves the matching `dist-editor` artifact and runs the editor proof.
 
 ## Installing into a host project
@@ -256,7 +256,7 @@ contract, which the package declares as a **peer dependency** so the host's own
 pnpm add -D \
   "zudo-composer@git+https://github.com/Takazudo/zudo-composer.git#<commit>" \
   "@zudo-composer/component-contract@git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0" \
-  "@zudo-composer/ui@git+https://github.com/Takazudo/zudo-composer.git#3dafb24d9de4cb7f847176883de6afa7c712df12"
+  "@zudo-composer/ui@git+https://github.com/Takazudo/zudo-composer.git#a6eeee9f7eaf9009c7aeec1dc5aeb3a2310ad35a"
 ```
 
 Replace `<commit>` with a full 40-character tool commit. This consumer install
@@ -493,19 +493,21 @@ toolchain reads to compute release identity; those sources are named one file at
 a time in `files`, because the nested `package.json` under `packages/` stops the
 root allowlist's exclusions from applying to that subtree.
 
-With pnpm 11.5.2, install these Git-hosted packages as ordinary direct
+With pnpm 12.29.0, install these Git-hosted packages as ordinary direct
 dependencies, pinned to full commit SHAs. None declares a Git-hosted
 first-party dependency of its own, so a host needs no transitive-source
-exception. Use the following in the **host project's** `pnpm-workspace.yaml` to
-keep build permission limited to the named packages:
+exception. pnpm 12 never approves a Git dependency's build by its bare name;
+use the repository-URL key (no `#<ref>`, so it survives a handoff bump) in the
+**host project's** `pnpm-workspace.yaml` to keep build permission limited to the
+named packages:
 
 ```yaml
 allowBuilds:
-  "@zudo-composer/component-contract": true
+  "@zudo-composer/component-contract@git+https://github.com/Takazudo/zudo-composer.git": true
   esbuild: true
 ```
 
-Pin the host's `packageManager` to `pnpm@11.5.2` as well, so installs inside and
+Pin the host's `packageManager` to `pnpm@12.29.0` as well, so installs inside and
 outside this repository use the same package-manager behavior.
 
 `fixtures/host/` is the in-repo dogfood host: the smallest project that installs
@@ -533,18 +535,20 @@ you choose **Apply to Composer** (not publish). The host selects one provider:
 your signed-in Claude Code or Codex CLI, an offline deterministic fake, or the
 Anthropic Messages API; there is no fallback between them. Site Memory, modes,
 provider configuration and data flow are described in
-[docs/assistant.md](docs/assistant.md). `corepack pnpm assistant:local -- --host <sample|landing|blog|webshop>`
+[docs/assistant.md](docs/assistant.md). `pnpm assistant:local -- --host <sample|landing|blog|webshop>`
 opens any of the four demos in a persistent local AI editing host; the demo
 table, things to try, providers and reset are in
 [docs/local-operation.md](docs/local-operation.md#ai-editing-host).
 
 ## Development and validation
 
-Use Node.js 24.x and pnpm 11.5.2 through Corepack:
+Use Node.js 26.15.0 and pnpm 12.29.0. The root `mise.toml` is the single source
+of truth for both, matching zudolab/zudo-doc (`mise install`); Node.js 26 no
+longer bundles Corepack:
 
 ```sh
-corepack pnpm install --frozen-lockfile
-corepack pnpm dev
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
 `pnpm check` runs the source, CMS, lint, type, boundary, unit and build gates,
@@ -553,7 +557,7 @@ installs and Playwright Chromium, and owns browser port 4175 during that proof.
 Run it with the other browser lanes stopped.
 
 ```sh
-corepack pnpm check
+pnpm check
 ```
 
 `consumer:boundary` scans all discovered repository hosts and the creator's
@@ -576,20 +580,20 @@ CI additionally verifies the component-contract and UI-pack handoffs and runs
 the browser lanes:
 
 ```sh
-corepack pnpm contract:conformance
-corepack pnpm contract:negative-scan
-corepack pnpm contract:external-install -- --exact
-corepack pnpm ui:external-install -- --exact
-corepack pnpm test:browser:host
-corepack pnpm test:browser:dev
-corepack pnpm demo:build-sites
-corepack pnpm test:browser:site-project
-corepack pnpm test:browser:demos
-corepack pnpm demo:build-editors
-corepack pnpm test:browser:demo-editor
+pnpm contract:conformance
+pnpm contract:negative-scan
+pnpm contract:external-install -- --exact
+pnpm ui:external-install -- --exact
+pnpm test:browser:host
+pnpm test:browser:dev
+pnpm demo:build-sites
+pnpm test:browser:site-project
+pnpm test:browser:demos
+pnpm demo:build-editors
+pnpm test:browser:demo-editor
 ```
 
-`corepack pnpm demo:build-sites` discovers and builds all host artifacts before
+`pnpm demo:build-sites` discovers and builds all host artifacts before
 the SiteProject and demos browser lanes. Each lane verifies artifact checksums,
 the current project and tool identity, and sitemap route parity before crawling
 `manifest.routes`; stale artifacts fail with a preparation instruction. Browser
@@ -630,7 +634,7 @@ are discovered automatically. See the [packed-install guide](docs/packed-host-in
 for focused runs and deliberate negative proofs.
 
 ```sh
-corepack pnpm smoke:host-install
+pnpm smoke:host-install
 ```
 
 `pnpm no-deploy:check` audits validation workflows, package aliases and local
@@ -655,8 +659,8 @@ it through a package-only commit recorded by [`ui-handoff.json`](./ui-handoff.js
 | Package | `@zudo-composer/ui` |
 | Source path | `packages/ui` |
 | Branch | `package/ui-v1` |
-| Package commit | `3dafb24d9de4cb7f847176883de6afa7c712df12` |
-| Exact external Git spec | `git+https://github.com/Takazudo/zudo-composer.git#3dafb24d9de4cb7f847176883de6afa7c712df12` |
+| Package commit | `a6eeee9f7eaf9009c7aeec1dc5aeb3a2310ad35a` |
+| Exact external Git spec | `git+https://github.com/Takazudo/zudo-composer.git#a6eeee9f7eaf9009c7aeec1dc5aeb3a2310ad35a` |
 | Package metadata | `@zudo-composer/ui@0.1.0` |
 | Component-pack protocol identity | `@zudo-composer/ui@1.0.0` |
 
@@ -667,7 +671,7 @@ or peer dependency of the tool, and the tool archive never contains it.
 
 To update the pack:
 
-1. Change `packages/ui` and regenerate its pack with `corepack pnpm ui:pack`.
+1. Change `packages/ui` and regenerate its pack with `pnpm ui:pack`.
 2. Cut a package-only commit whose tree equals `HEAD:packages/ui`, parented on
    the previous package commit so `package/ui-v1` fast-forwards, push that ref,
    and record the full SHA in `scripts/ui-pack-identity.mjs` — the source of
@@ -676,13 +680,13 @@ To update the pack:
    nothing. `styleguide/sample/pnpm-lock.yaml` is one of those places and is the
    one that is never hand-edited: its entry carries a tarball `integrity` hash
    that changes with the SHA, so update `styleguide/sample/package.json` and let
-   `corepack pnpm -C styleguide/sample install` rewrite the lockfile.
+   `pnpm -C styleguide/sample install` rewrite the lockfile.
    Never publish it through a branch name, moving tag, sibling checkout,
    `workspace:`, `file:`, `link:`, `path:`, copied source, or a pnpm Git
    subdirectory selector.
-3. Prove a clean `corepack pnpm install --frozen-lockfile`, then
-   `corepack pnpm ui:external-install -- --exact`.
-4. Run `corepack pnpm check` and `corepack pnpm test:browser:host`. The
+3. Prove a clean `pnpm install --frozen-lockfile`, then
+   `pnpm ui:external-install -- --exact`.
+4. Run `pnpm check` and `pnpm test:browser:host`. The
    provider and dist boundaries must still prove the exact 12 IDs/runtime
    exports, canonical CSS, and one focused WASM/glue.
 
@@ -763,10 +767,10 @@ contract and takes the missing-Worker path on its first rollout. Run
 Prove the exact local artifact with:
 
 ```sh
-corepack pnpm install --frozen-lockfile
-corepack pnpm check
-corepack pnpm smoke:host-install
-corepack pnpm demo:build-editors
+pnpm install --frozen-lockfile
+pnpm check
+pnpm smoke:host-install
+pnpm demo:build-editors
 ```
 
 ## Destructive current-only policy

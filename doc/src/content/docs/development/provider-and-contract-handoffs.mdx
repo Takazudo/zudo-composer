@@ -22,8 +22,8 @@ records the package-only external handoff:
 | Package | `@zudo-composer/ui` |
 | Source path | `packages/ui` |
 | Package branch | `package/ui-v1` |
-| Package commit | `3dafb24d9de4cb7f847176883de6afa7c712df12` |
-| External Git spec | `git+https://github.com/Takazudo/zudo-composer.git#3dafb24d9de4cb7f847176883de6afa7c712df12` |
+| Package commit | `a6eeee9f7eaf9009c7aeec1dc5aeb3a2310ad35a` |
+| External Git spec | `git+https://github.com/Takazudo/zudo-composer.git#a6eeee9f7eaf9009c7aeec1dc5aeb3a2310ad35a` |
 | Package metadata | `@zudo-composer/ui@0.1.0` |
 | Component-pack protocol identity | `@zudo-composer/ui@1.0.0` |
 
@@ -36,16 +36,16 @@ tool never lists it as a runtime or peer dependency and never bundles it.
 
 An update is a new package-only commit:
 
-1. Change `packages/ui` and regenerate the pack with `corepack pnpm ui:pack`.
+1. Change `packages/ui` and regenerate the pack with `pnpm ui:pack`.
 2. Create a commit whose tree equals `HEAD:packages/ui`, parented on the
    previous package commit so `package/ui-v1` fast-forwards, and push that ref.
 3. Record the full SHA in `scripts/ui-pack-identity.mjs` and everywhere else
    `git grep <previous SHA>` finds it, so that grep then returns nothing, and
-   run `corepack pnpm ui:external-install -- --exact`.
+   run `pnpm ui:external-install -- --exact`.
    `styleguide/sample/pnpm-lock.yaml` is one of those places and the one that is
    never hand-edited: its entry carries a tarball `integrity` hash that changes
    with the SHA, so update `styleguide/sample/package.json` and let
-   `corepack pnpm -C styleguide/sample install` rewrite the lockfile.
+   `pnpm -C styleguide/sample install` rewrite the lockfile.
 4. Run the full unit, artifact, and browser gates, including the 12-component
    runtime/CSS/focused-WASM proof.
 
@@ -80,10 +80,10 @@ into a consumer's package-only install.
 Run the focused gates when changing either package:
 
 ```sh
-corepack pnpm contract:conformance
-corepack pnpm contract:negative-scan
-corepack pnpm contract:external-install -- --exact
-corepack pnpm ui:external-install -- --exact
+pnpm contract:conformance
+pnpm contract:negative-scan
+pnpm contract:external-install -- --exact
+pnpm ui:external-install -- --exact
 ```
 
 `contract:conformance` checks the versioned package's exports, built runtime
@@ -95,7 +95,7 @@ package tree, creates a package-only temporary consumer with the full Git SHA,
 performs a frozen install, and imports both the contract and `./fixtures`.
 `ui:external-install` does the same for `@zudo-composer/ui`, then checks that the
 installed files and `package.json` bytes match `packages/ui`, that
-`@takazudo/zfb-md-wasm` resolves at `8.1.2`, and that the pack declares its
+`@takazudo/zfb-md-wasm` resolves at `9.2.0`, and that the pack declares its
 twelve sidecars.
 
 `provider:boundary` performs the corresponding pack identity, workspace link,
