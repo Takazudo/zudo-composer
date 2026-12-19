@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "3f2b82d27a2acc6ec902539ad5791f5d367889e2",
-  "payloadSha256": "b44e81aa546f5b14bbe97579955f64fe5fa1a56861244825e1bdbc0c03e42884",
+  "packageOutputSha": "8d9852de5bd49a66424a7664b70866115f595f96",
+  "payloadSha256": "24011405f9f94c4a3177e49d1c87ea59a49d95c5332d011c9338a90a54d169f6",
   "rawPackageJsonSha256": "fa60f32e487c10dfd5722ce00e57e3326cf37cea54717b41828db7e775187664",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -282,9 +282,9 @@
     },
     {
       "path": "plugins/composer-file-provider-plugin.mjs",
-      "bytes": 41229,
+      "bytes": 41582,
       "mode": 420,
-      "sha256": "e4183d776072908dfba6af07114e5eb71e0075489fc2f06654bca4e64ea334f5"
+      "sha256": "a0ed672932810ea9bf170de7cbedc4bffbf90fec866b2428f6561031351f106e"
     },
     {
       "path": "plugins/content-domain-provider.d.mts",
