@@ -12,7 +12,7 @@ import { createContentEntryRecord } from "../content";
 import { formatIntent, type RouteIntent } from "./route-intents";
 import { attachedGroups, compositionPages, detailPages, pageContent } from "./page-content";
 import { SavedHostContentPreview } from "../features/content/saved-host-preview";
-import { hostDocumentPreviewConfigured } from "../features/delivery/host-preview-policy";
+import { hostComponentPresentation, hostDocumentPreviewConfigured } from "../features/delivery/host-preview-policy";
 import "../features/content/styles.css";
 import { metadataDraft } from "./metadata-draft";
 import { MetadataPreview, pageMetadata, PageSections, readMetadataHead, SourceBanner } from "./page-metadata";
@@ -220,7 +220,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
           const metadata = pageMetadata(site, ref, content.preview, declarations);
           const draft = metadata && content.preview ? metadataDraft(graph, content.preview.providerId, content.preview.entry, metadata, setDirty, reload) : undefined;
           const route = buildSitemapOutline(map.document).routes.get(page.id) ?? "/";
-          return { page: ref, node: original, title: page.title, route, structure: pageStructure(site, original, route), groups, ...content,
+          return { page: ref, node: original, title: page.title, route, structure: pageStructure(site, original, route, hostComponentPresentation), groups, ...content,
             metadata, draft, isDraft: signal(false),
             showMetadata: signal(false), inspectPage: signal(false), head: signal<ReturnType<typeof readMetadataHead> | null>(null),
             tags: signal("Waiting for the saved host preview.") };

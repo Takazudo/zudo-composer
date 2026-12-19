@@ -233,6 +233,8 @@ test("the Content type list keeps one line per type with its kind counts", async
     return { height: row.getBoundingClientRect().height, positionHidden: getComputedStyle(position).opacity === "0" };
   }));
   expect(rows.length).toBeGreaterThan(1);
+  const tops = await list.locator(".personal-model").evaluateAll((items) => items.map((row) => row.getBoundingClientRect()));
+  for (let index = 1; index < tops.length; index++) expect(tops[index]!.top - tops[index - 1]!.bottom).toBeLessThanOrEqual(4);
   for (const row of rows) {
     expect(row.height).toBeLessThan(44);
     expect(row.positionHidden).toBe(true);
@@ -261,6 +263,9 @@ test("Assets lists the host's committed site files in a read-only folder", async
   await expect(details.getByRole("heading", { name: "site-photo.png" })).toBeVisible();
   await expect(details.getByText("/images/site-photo.png", { exact: true })).toBeVisible();
   await expect(details.getByRole("link", { name: "Download" })).toHaveAttribute("href", "/images/site-photo.png");
+  // Page uses come from rendering every saved page; no fixture page shows this file.
+  await expect(details.getByText("No saved page shows this file.")).toBeVisible({ timeout: 30_000 });
+  await expect(library.getByText("Unused", { exact: true })).toBeVisible();
   const image = await library.locator("img").evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth);
   expect(image).toBe(1);
 });

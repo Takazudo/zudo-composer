@@ -2,6 +2,7 @@
 .personal-models__head { display: flex; align-items: center; gap: var(--sp-b2); }
 .personal-models__head h2 { margin: 0; font-size: .9375rem; font-weight: 650; }
 .personal-models__search { inline-size: 100%; }
+.personal-models__rows { display: grid; gap: 2px; min-width: 0; }
 .personal-models .cms-seg { inline-size: 100%; }
 .personal-models .cms-seg__option { flex: 1; justify-content: center; gap: 6px; }
 .personal-model { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; border-radius: 6px; }

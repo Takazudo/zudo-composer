@@ -176,7 +176,7 @@ export async function assistantEvents(workspaceId: string, runId: string, afterS
 export const hostDocumentAvailable = nativeEditingAvailable && config?.hostDocument === true;
 
 /** Saved-only host Content reads never challenge/flush browser drafts. */
-export async function nativeContentRead<T>(operation: "content-preview-context" | "content-document-preview", input: unknown): Promise<T> {
+export async function nativeContentRead<T>(operation: "content-preview-context" | "content-document-preview" | "site-file-uses", input: unknown): Promise<T> {
   if (!hostDocumentAvailable) throw new Error("Saved host Content preview is unavailable.");
   await ready();
   const requestEpoch = epoch;

@@ -19,7 +19,8 @@ import { AssetUploadPanel, createAssetUpload } from "./assets-upload";
 import { AssetUsePicker } from "./assets-use-picker";
 import { ImageEditorDialog } from "./image-editor-dialog";
 import { AssetView } from "./live";
-import { SiteFileInspector, SiteFilesPane, siteFileCount, type SiteFilesState } from "./site-files";
+import { SiteFileInspector, SiteFilesPane, siteFileCount, siteFileUsesFromRoutes, type SiteFilesState, type SiteFileUsesState } from "./site-files";
+import { hostDocumentAvailable, nativeContentRead } from "../native-editing/session";
 
 export interface AssetRouteContentProps {
   /** The shell's route services; absent when the route is rendered on its own (tests, embeds). */
@@ -88,6 +89,19 @@ function ConnectedAsset({ services, provider, controller: supplied, controllerOp
     );
   };
   const inSite = computed(() => scope.value === "site");
+  const siteUses = signal<SiteFileUsesState>({ status: "unavailable" });
+  let usesEpoch = 0;
+  // Rendering every saved page is costly, so page uses load only while Site files is open.
+  const loadSiteUses = () => {
+    if (!hostDocumentAvailable || !integration) return;
+    const epoch = ++usesEpoch;
+    siteUses.value = { status: "loading" };
+    void nativeContentRead<{ workspaceId: string; routes: { pathname: string; title: string; references: string[] }[] }>("site-file-uses", { workspaceId: integration.workspace.id }).then(
+      (value) => { if (epoch === usesEpoch && !scopeHandle.abortSignal.aborted) siteUses.value = { status: "ready", byPath: siteFileUsesFromRoutes(value.routes) }; },
+      (error) => { if (epoch === usesEpoch && !scopeHandle.abortSignal.aborted) siteUses.value = { status: "error", message: error instanceof Error ? error.message : "Page uses could not be found." }; },
+    );
+  };
+  scopeHandle.effect(() => { if (inSite.value) loadSiteUses(); });
   const siteFile = computed(() => (siteFiles.value.status === "ready" ? siteFiles.value.list.files.find((file) => file.path === siteActive.value) ?? null : null));
   const editorRecord = signal<AssetSummary | null>(null);
   const dialogError = signal<string | null>(null);
@@ -255,7 +269,7 @@ function ConnectedAsset({ services, provider, controller: supplied, controllerOp
       <Show when={inSite}>{() => <section class="sg-assets-content" aria-label="Site files">
         <header class="sg-assets-content-header"><strong>Site files</strong></header>
         <div class="sg-assets-tools"><Input type="search" aria-label="Search site files" placeholder="Search site files…" modelValue={search} /></div>
-        <SiteFilesPane state={siteFiles} search={search} active={siteActive} onInspect={(path) => { siteActive.value = path; }} onReload={loadSiteFiles} />
+        <SiteFilesPane state={siteFiles} uses={siteUses} search={search} active={siteActive} onInspect={(path) => { siteActive.value = path; }} onReload={() => { loadSiteFiles(); loadSiteUses(); }} />
       </section>}</Show>
       <section class="sg-assets-content" aria-label="Assets library" hidden={inSite}>
         <header class="sg-assets-content-header"><strong>{scopeName}</strong><SegmentedControl label="Assets view" value={view} options={[{ value: "grid", label: "Grid" }, { value: "list", label: "List" }]} onChange={(value) => { view.value = value; try { localStorage.setItem("zudo-composer.assets.view", value); } catch { /* Optional preference. */ } }} /></header>
@@ -280,7 +294,7 @@ function ConnectedAsset({ services, provider, controller: supplied, controllerOp
           )}>{() => <p role="status">Loading assets…</p>}</Show>
         </div><footer class="sg-assets-library-footer">{computed(() => `${rows.value.length} visible · ${state.value.records.length} in library `)}<Button size="sm" disabled={busy} on:click={() => { loadSiteFiles(); run(() => controller.reload()); }}>Refresh</Button></footer>
       </section>
-      <Keyed value={activeKey} by={(key) => key}>{() => inSite.value ? (siteFile.value ? <SiteFileInspector file={siteFile.value} onClose={() => { siteActive.value = null; }} /> : <aside class="sg-assets-inspector" aria-label="Asset details"><header><strong>File details</strong></header><p class="sg-assets-empty">Select a site file to see where the site serves it.</p></aside>) : <AssetInspector previewUrl={provider.previewUrl} record={active} state={state} controller={controller} dimensions={dimensions} usageHref={usageHref} onClose={() => { activeId.value = null; }} onPreview={(record) => open({ kind: "preview", record })} onUse={(record) => open({ kind: "use", record })} onMove={(record) => open({ kind: "move", records: [record] })} onReplace={replace} onEdit={openEditor} onTrash={(record) => open({ kind: "trash", records: [record] })} run={run} />}</Keyed>
+      <Keyed value={activeKey} by={(key) => key}>{() => inSite.value ? (siteFile.value ? <SiteFileInspector file={siteFile.value} uses={siteUses} onClose={() => { siteActive.value = null; }} /> : <aside class="sg-assets-inspector" aria-label="Asset details"><header><strong>File details</strong></header><p class="sg-assets-empty">Select a site file to see where the site serves it.</p></aside>) : <AssetInspector previewUrl={provider.previewUrl} record={active} state={state} controller={controller} dimensions={dimensions} usageHref={usageHref} onClose={() => { activeId.value = null; }} onPreview={(record) => open({ kind: "preview", record })} onUse={(record) => open({ kind: "use", record })} onMove={(record) => open({ kind: "move", records: [record] })} onReplace={replace} onEdit={openEditor} onTrash={(record) => open({ kind: "trash", records: [record] })} run={run} />}</Keyed>
     </div>
     <input ref={replaceInput} class="sg-assets-upload__input" aria-label="Replacement file" type="file" accept={ASSET_ACCEPT} on:change={(event) => { const input = event.currentTarget; const file = input.files?.[0]; input.value = ""; const target = replaceTarget; if (file && target) run(() => controller.replace(target, file)); }} />
     <Keyed value={action} by={actionKey}>{(current) => current.value ? <AssetActionDialog previewUrl={provider.previewUrl} action={current.value} state={state} controller={controller} folders={folders} error={dialogError} close={close} run={run} usageHref={usageHref} /> : null}</Keyed>

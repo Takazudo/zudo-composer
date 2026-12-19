@@ -48,7 +48,7 @@ export function PersonalModelList({ state, project, fixed, open }: {
       options={[{value:"all",label:<><span>All</span> <CountBadge count={tally("all")} /></>},
         {value:"collection",label:<><span>Lists</span> <CountBadge count={tally("collection")} /></>},
         {value:"single",label:<><span>Singles</span> <CountBadge count={tally("single")} /></>}]} />
-    <For each={visible} by={id => id}>{item => {
+    <div class="personal-models__rows"><For each={visible} by={id => id}>{item => {
       const id = item.value;
       const model = computed(() => models.value.get(id));
       const label = computed(() => model.value?.name ?? id);
@@ -83,7 +83,7 @@ export function PersonalModelList({ state, project, fixed, open }: {
           </Select>
         }</Rebuild>
       </div>;
-    }}</For>
+    }}</For></div>
     <p role="status">{computed(() => visible.value.length ? message.value : "No matching models")}</p>
     <Button variant="ghost" size="sm" on:click={() => persist(null, "Model order reset")}>Reset order</Button>
   </section>;
