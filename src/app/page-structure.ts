@@ -2,7 +2,10 @@ import type { OutlineNode } from "../components/outline-tree";
 import type { CompositionNode } from "../composer/model/types";
 import { activeSiteProjectComponentManifest } from "./site-project-manifest";
 import type { SitemapDocument, SitemapNode } from "../sitemapper/model/types";
-import type { SiteProject } from "../site-project/model/types";
+import type { SiteProject, SiteProjectCollectionAttachment } from "../site-project/model/types";
+import type { ContentEntryRecord } from "../content/model";
+import type { MappingDocument } from "../mapping/model";
+import { evaluateCollectionQuery } from "../mapping/resolver/collection";
 import type { PageSourceLabel } from "../features/sitemapper/ui/canvas/page-source";
 
 const key = (...parts: string[]) => JSON.stringify(parts);
@@ -15,16 +18,25 @@ function compositionOwner(project: SiteProject, page: SitemapNode) {
     ?.records.find(row => row.id === source.ref.recordId)?.document.composition;
 }
 
-function attachmentLabels(project: SiteProject, owner: { providerId: string; recordId: string }) {
-  const labels = new Map<string, string[]>();
-  for (const item of project.collectionAttachments) {
+function attachmentsOf(project: SiteProject, owner: { providerId: string; recordId: string }) {
+  const lists = new Map<string, SiteProjectCollectionAttachment[]>();
+  for (const item of [...project.collectionAttachments].sort((a, b) => a.order - b.order)) {
     if (item.composition.providerId !== owner.providerId || item.composition.recordId !== owner.recordId) continue;
-    const mapping = project.providers.mappings.find(row => row.id === item.mapping.providerId)
-      ?.records.find(row => row.id === item.mapping.recordId)?.document;
     const at = key(item.target.nodeId, item.target.slotId);
-    labels.set(at, [...labels.get(at) ?? [], mapping?.name ?? item.mapping.recordId]);
+    lists.set(at, [...lists.get(at) ?? [], item]);
   }
-  return labels;
+  return lists;
+}
+
+const MAX_LIST_ENTRIES = 50;
+/** Entries a collection attachment shows, in rendered order; an unresolvable list shows none. */
+function attachedEntries(project: SiteProject, mapping: MappingDocument): readonly ContentEntryRecord[] {
+  if (mapping.mode.kind !== "collection") return [];
+  const provider = project.providers.content.find(row => row.id === mapping.contentModel.providerId);
+  const model = provider?.models.find(row => row.id === mapping.contentModel.recordId);
+  if (!provider || !model) return [];
+  const result = evaluateCollectionQuery({ model, providerId: provider.id, entries: provider.entries, query: mapping.mode.query });
+  return result.status === "ready" ? result.entries.slice(0, MAX_LIST_ENTRIES) : [];
 }
 
 /**
@@ -34,30 +46,58 @@ function attachmentLabels(project: SiteProject, owner: { providerId: string; rec
  * template shows that template's frame, with the page's own nodes placed in
  * the template's outlet slot.
  */
-export function pageStructure(project: SiteProject, page: SitemapNode, route: string): OutlineNode[] {
+export type ComponentPresentation = Readonly<Record<string, { readonly labelProp?: string; readonly transparent?: boolean }>>;
+
+export function pageStructure(project: SiteProject, page: SitemapNode, route: string, presentation: ComponentPresentation = {}): OutlineNode[] {
   const owner = compositionOwner(project, page);
   const records = owner && project.providers.compositions.find(row => row.id === owner.providerId)?.records;
   const record = owner && records?.find(row => row.id === owner.recordId);
   if (!owner || !record) return [];
   const manifest = new Map(activeSiteProjectComponentManifest.components.map(item => [item.id, item]));
   type Outlet = { parentId: string; slotId: string; nodes: () => OutlineNode[] };
-  const tree = (nodes: readonly CompositionNode[], at: { providerId: string; recordId: string }, scope: string, outlet?: Outlet): OutlineNode[] => {
-    const attached = attachmentLabels(project, at);
-    const visit = (node: CompositionNode): OutlineNode => {
+  type Bound = { mapping: MappingDocument; entry: ContentEntryRecord };
+  const compositionRecord = (ref: { providerId: string; recordId: string }) =>
+    project.providers.compositions.find(row => row.id === ref.providerId)?.records.find(row => row.id === ref.recordId);
+  const boundValue = (bound: Bound | undefined, nodeId: string, prop: string) => {
+    const binding = bound?.mapping.bindings.find(item => item.target.nodeId === nodeId && item.target.prop === prop);
+    return binding && "sourceFieldId" in binding && binding.sourceFieldId && binding.projection.kind === "value" ? bound!.entry.values[binding.sourceFieldId] : undefined;
+  };
+  const tree = (nodes: readonly CompositionNode[], at: { providerId: string; recordId: string }, scope: string, outlet?: Outlet, bound?: Bound, depth = 0): OutlineNode[] => {
+    const attached = attachmentsOf(project, at);
+    // Each attached list repeats its item composition once per resolved Entry, as the site renders it.
+    const expand = (item: SiteProjectCollectionAttachment): OutlineNode[] => {
+      const mapping = project.providers.mappings.find(row => row.id === item.mapping.providerId)?.records.find(row => row.id === item.mapping.recordId)?.document;
+      const itemRecord = mapping && compositionRecord(mapping.composition);
+      if (!mapping || !itemRecord || depth >= 8) return [];
+      return attachedEntries(project, mapping).flatMap(entry => tree(itemRecord.document.root, mapping.composition, key(scope, item.id, entry.id), undefined, { mapping, entry }, depth + 1));
+    };
+    const visit = (node: CompositionNode): OutlineNode[] => {
       const component = manifest.get(node.componentId);
+      const display = presentation[node.componentId];
       const slots = Object.entries(node.slots);
-      if (outlet && node.id === outlet.parentId && !slots.some(([slot]) => slot === outlet.slotId)) slots.push([outlet.slotId, []]);
+      const extraSlots = [...attached.values()].flat().filter(item => item.target.nodeId === node.id).map(item => item.target.slotId);
+      if (outlet && node.id === outlet.parentId) extraSlots.push(outlet.slotId);
+      for (const slot of extraSlots) if (!slots.some(([id]) => id === slot)) slots.push([slot, []]);
+      const lists = (slot: string) => attached.get(key(node.id, slot)) ?? [];
+      const contents = (slot: string, nested: readonly CompositionNode[]) => [...nested.flatMap(visit),
+        ...(outlet && node.id === outlet.parentId && slot === outlet.slotId ? outlet.nodes() : []), ...lists(slot).flatMap(expand)];
+      // A transparent wrapper adds no outline row; its slot contents take its place.
+      if (display?.transparent) return slots.flatMap(([slot, nested]) => contents(slot, nested));
       const children = slots.map(([slot, nested]): OutlineNode => {
-        const lists = attached.get(key(node.id, slot)) ?? [];
-        const inner = [...nested.map(visit), ...(outlet && node.id === outlet.parentId && slot === outlet.slotId ? outlet.nodes() : [])];
+        const inner = contents(slot, nested);
+        const named = lists(slot).map(item => project.providers.mappings.find(row => row.id === item.mapping.providerId)
+          ?.records.find(row => row.id === item.mapping.recordId)?.document.name ?? item.mapping.recordId);
         return { id: key(scope, node.id, slot), variant: "slot", kind: inner.length ? "group" : "leaf",
           title: component?.slots.find(item => item.id === slot)?.label ?? slot,
-          ...(lists.length ? { hint: lists.join(" · ") } : {}), children: inner };
+          ...(named.length ? { hint: named.join(" · ") } : {}), children: inner };
       });
-      return { id: key(scope, node.id), kind: children.length ? "group" : "leaf", title: component?.title ?? node.componentId,
-        slug: node.componentId, children };
+      const kindTitle = component?.title ?? node.componentId;
+      const raw = display?.labelProp ? boundValue(bound, node.id, display.labelProp) ?? node.props[display.labelProp] : undefined;
+      const label = typeof raw === "string" && raw.trim() ? raw.trim().slice(0, 160) : undefined;
+      return [{ id: key(scope, node.id), kind: children.length ? "group" : "leaf", title: label ?? kindTitle,
+        slug: node.componentId, children }];
     };
-    return nodes.map(visit);
+    return nodes.flatMap(visit);
   };
   const own = () => tree(record.document.root, owner, "page");
   const binding = record.document.binding;
