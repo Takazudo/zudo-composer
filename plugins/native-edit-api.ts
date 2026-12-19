@@ -21,7 +21,7 @@ import { editDigest, createEditingService, type EditPlan, type EditReceipt } fro
 import type { createHostReviewService } from "../server/host-document/review-service";
 import type { HostReviewService } from "../src/shared/host-review-types";
 
-const command = z.object({ operation: z.enum(["inspect", "resolve", "plan", "review", "apply", "receipt", "discard", "supersede", "undo", "document-preview", "document-edit", "content-preview-context", "content-document-preview"]), input: z.unknown(), expected: z.object({ revision: z.string().regex(/^[a-f0-9]{64}$/), identity: z.object({ workspaceId: z.string(), sitemapId: z.string(), pageId: z.string(), providerId: z.literal("files"), recordId: z.string() }).strict() }).strict().optional() }).strict();
+const command = z.object({ operation: z.enum(["inspect", "resolve", "plan", "review", "apply", "receipt", "discard", "supersede", "undo", "document-preview", "document-edit", "content-preview-context", "content-document-preview", "site-file-uses"]), input: z.unknown(), expected: z.object({ revision: z.string().regex(/^[a-f0-9]{64}$/), identity: z.object({ workspaceId: z.string(), sitemapId: z.string(), pageId: z.string(), providerId: z.literal("files"), recordId: z.string() }).strict() }).strict().optional() }).strict();
 const bindSchema = z.object({ clientId: z.uuid(), capability: z.string(), epoch: z.number().int().nonnegative().nullable() }).strict();
 const answerSchema = z.object({ clientId: z.uuid(), challenge: z.uuid(), epoch: z.number().int().nonnegative(), clean: z.boolean() }).strict();
 const unbindSchema = z.object({ clientId: z.uuid(), capability: z.string() }).strict();
@@ -37,6 +37,20 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
   const approvalCapability = randomBytes(32).toString("hex");
   const coordinator = createBrowserCoordinator();
   const documentCache = createHostDocumentCache();
+  // A Content preview asks for context, then the page; page switches repeat both. Reuse the last
+  // saved capture while every durable token and public file still matches it.
+  let previewCapture: { key: string; snapshot: import("../server/authoring-workspace/capture").AuthoringWorkspaceSnapshot; compiled: Awaited<ReturnType<typeof import("../server/authoring-workspace/capture").compileAuthoringWorkspaceSnapshot>> } | undefined;
+  const savedCapture = async (captureModule: typeof import("../server/authoring-workspace/capture"), options: import("../server/authoring-workspace/capture").CaptureAuthoringWorkspaceOptions, workspaceId: string) => {
+    const key = editDigest({ renderer: options.renderer, packIdentity: options.packIdentity });
+    const reused = previewCapture?.key === key && previewCapture.snapshot.workspaceId === workspaceId
+      && await captureModule.isAuthoringWorkspaceSnapshotCurrent(options, previewCapture.snapshot) ? previewCapture : undefined;
+    if (!reused) previewCapture = undefined;
+    const snapshot = reused?.snapshot ?? await captureModule.captureAuthoringWorkspace(options);
+    if (snapshot.workspaceId !== workspaceId) throw Object.assign(new Error("Workspace changed."), { code: "wrong-workspace" });
+    const compiled = reused?.compiled ?? await captureModule.compileAuthoringWorkspaceSnapshot({ ...options, snapshot });
+    previewCapture = { key, snapshot, compiled };
+    return { snapshot, compiled, reused: !!reused };
+  };
   const context = await loadHostContext({ workspaceRoot });
   const watchDrafts = () => {
     if (watching) return;
@@ -155,7 +169,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
     const timer = setTimeout(() => req.destroy(), 5000);
     try {
       const request = command.parse(JSON.parse(await readBody(req, 256 * 1024) as string)); clearTimeout(timer);
-      if (context.composerConfig.authoringAuthority === "source" && !["content-preview-context", "content-document-preview"].includes(request.operation))
+      if (context.composerConfig.authoringAuthority === "source" && !["content-preview-context", "content-document-preview", "site-file-uses"].includes(request.operation))
         return respond(403, { ok: false, error: { code: "unsupported-scope", message: "Source hosts allow Content previews only." } });
       if (["apply", "undo", "document-edit"].includes(request.operation) && req.headers["x-zudo-native-approval"] !== approvalCapability) return respond(403, { ok: false, error: { code: "approval-required", message: "Explicit operator approval required." } });
       const execute = async () => {
@@ -185,13 +199,14 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
             if (typeof renderer?.renderDocument !== "function") throw new Error("Host document module has no renderDocument export.");
             const rendererIdentity = await checkedDocumentRendererIdentity(captureModule);
             const options = { composerConfig: context.composerConfig, pack: context.pack, renderer: rendererIdentity, packIdentity: await captureModule.resolveAuthoringPackIdentity({ composerConfig: context.composerConfig, pack: context.pack, packIdentity: context.packIdentity }) };
-            const snapshot = await captureModule.captureAuthoringWorkspace(options);
-            if (snapshot.workspaceId !== input.workspaceId) throw Object.assign(new Error("Workspace changed."), { code: "wrong-workspace" });
-            let compiled: Awaited<ReturnType<typeof import("../server/authoring-workspace/capture").compileAuthoringWorkspaceSnapshot>> = await captureModule.compileAuthoringWorkspaceSnapshot({ ...options, snapshot });
+            const saved = await savedCapture(captureModule as typeof import("../server/authoring-workspace/capture"), options, input.workspaceId);
+            const { snapshot, reused } = saved;
+            let compiled = saved.compiled;
             const content = request.operation === "document-preview" ? undefined : describeHostContent(snapshot, compiled, context.pack.manifest, hostContentContextInput.parse({ workspaceId: input.workspaceId, entry: (input as { entry?: unknown }).entry }), previewPolicy);
             if (content) watchDrafts();
             if (request.operation === "content-preview-context") {
-              if (!await captureModule.isAuthoringWorkspaceSnapshotCurrent(options, snapshot)) throw Object.assign(new Error("Saved workspace changed during Content discovery."), { code: "stale-plan" });
+              // A reused capture was proven current just before this in-memory discovery.
+              if (!reused && !await captureModule.isAuthoringWorkspaceSnapshotCurrent(options, snapshot)) throw Object.assign(new Error("Saved workspace changed during Content discovery."), { code: "stale-plan" });
               return content;
             }
             let display = snapshot;
@@ -225,6 +240,27 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
                 .find(use => use.pathname === route.pathname && use.pageId === route.sitemapNode.id)?.targets ?? [],
             } : {}), ...(editAuthority ? { editAuthority } : {}), targets: describeHostDocumentTargets(preview.targets, display.project, context.pack.manifest, host.componentPresentation, uses).map(target => ({ ...target, fieldSources: fieldSources(route, target) })), documentUrl: documentCache.put(preview.html, preview.navigation.url), routes };
           }
+          case "site-file-uses": {
+            const host = context.composerConfig.hostDocument;
+            if (!host) throw Object.assign(new Error("Host document renderer is not configured."), { code: "unsupported-capability" });
+            const input = z.object({ workspaceId: z.string().min(1) }).strict().parse(request.input);
+            const captureModule = await server.ssrLoadModule(appModuleId("server/authoring-workspace/capture.ts"));
+            const renderModule = await server.ssrLoadModule(appModuleId("server/host-document/render.ts"));
+            const { documentReferences } = await server.ssrLoadModule(appModuleId("server/host-document/site-file-uses.ts"));
+            const renderer = hostRenderer;
+            if (typeof renderer?.renderDocument !== "function") throw new Error("Host document module has no renderDocument export.");
+            const rendererIdentity = await checkedDocumentRendererIdentity(captureModule);
+            const options = { composerConfig: context.composerConfig, pack: context.pack, renderer: rendererIdentity, packIdentity: await captureModule.resolveAuthoringPackIdentity({ composerConfig: context.composerConfig, pack: context.pack, packIdentity: context.packIdentity }) };
+            const { snapshot, compiled, reused } = await savedCapture(captureModule as typeof import("../server/authoring-workspace/capture"), options, input.workspaceId);
+            const pathnames = compiled.build.routes.map((route: { pathname: string }) => route.pathname);
+            const routes: { pathname: string; title: string; pageId: string; references: string[] }[] = [];
+            for (const route of compiled.build.routes as import("../src/site-project/compiler/types").SiteCompiledRoute[]) {
+              const rendered = await renderModule.renderHostDocument(renderer, route, { workspaceId: snapshot.workspaceId, revision: snapshot.digest, pathname: route.pathname, packId: context.pack.manifest.packId, packVersion: context.pack.manifest.packVersion, rendererId: host.rendererId, rendererVersion: host.rendererVersion, rendererDigest: snapshot.renderer.digest }, snapshot.project, { url: route.pathname, pathnames }, snapshot.assets.lock.pins);
+              routes.push({ pathname: route.pathname, title: route.displayTitle, pageId: route.sitemapNode.id, references: documentReferences(rendered.html, route.pathname) });
+            }
+            if (!reused && !await captureModule.isAuthoringWorkspaceSnapshotCurrent(options, snapshot)) throw Object.assign(new Error("Saved workspace changed while finding site file uses."), { code: "stale-plan" });
+            return { workspaceId: snapshot.workspaceId, revision: snapshot.digest, routes };
+          }
           case "plan": {
             const plan = await service.plan(request.input);
             const { page } = await service.inspectBrowserReview({ planId: plan.id });
@@ -253,7 +289,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
           case "supersede": return service.supersede(request.input);
         }
       };
-      const result = ["content-preview-context", "content-document-preview"].includes(request.operation)
+      const result = ["content-preview-context", "content-document-preview", "site-file-uses"].includes(request.operation)
         ? await coordinator.provider(clientId, Number(req.headers["x-zudo-native-epoch"]), () => lease.execute(execute))
         : ["inspect", "review", "receipt"].includes(request.operation)
         ? await execute()
@@ -269,7 +305,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
     } finally { clearTimeout(timer); activeRequests--; }
   });
   return {
-    config: { endpoint: "/__zudo-native-edit", capability, approvalCapability, pack: { packId: context.pack.manifest.packId, packVersion: context.pack.manifest.packVersion }, ...(assistant ? { assistant } : {}), ...(context.composerConfig.hostDocument ? { hostDocument: true } : {}) },
+    config: { endpoint: "/__zudo-native-edit", capability, approvalCapability, pack: { packId: context.pack.manifest.packId, packVersion: context.pack.manifest.packVersion }, ...(assistant ? { assistant } : {}), ...(context.composerConfig.hostDocument ? { hostDocument: true, ...(context.composerConfig.hostDocument.componentPresentation ? { componentPresentation: context.composerConfig.hostDocument.componentPresentation } : {}) } : {}) },
     isProvider: (req: { url?: string }) => /^\/__zudo_composer_[a-z_]*provider$/.test(req.url ?? "") || req.url === "/__zudo-release",
     provider: (req: { headers: Record<string, unknown> }, action: () => unknown) => coordinator.provider(String(req.headers["x-zudo-native-client"] ?? ""), Number(req.headers["x-zudo-native-epoch"]), action),
     // Awaited on shutdown so no CLI process tree outlives the authoring server.

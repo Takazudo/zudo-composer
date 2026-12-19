@@ -83,9 +83,14 @@ it("captures with the verified renderer identity and checks it anew on the next 
  expect(f.capture.captureAuthoringWorkspace).toHaveBeenCalledTimes(1);
  expect(mocks.renderer.renderDocument).not.toHaveBeenCalled();
 });
-it('actual native endpoint discovers and renders with one capture/compile per read, no dirty-tab prepare or mutation',async()=>{
+it('actual native endpoint discovers, then renders from the same still-current capture, with no dirty-tab prepare or mutation',async()=>{
  const f=await fixture(),first=await f.call('content-preview-context',input);expect(first.status).toBe(200);expect(first.body.result.uses).toHaveLength(1);expect(f.capture.captureAuthoringWorkspace).toHaveBeenCalledTimes(1);expect(f.capture.compileAuthoringWorkspaceSnapshot).toHaveBeenCalledTimes(1);expect(mocks.renderer.renderDocument).not.toHaveBeenCalled();
- const use=first.body.result.uses[0];const second=await f.call('content-document-preview',{...input,revision:first.body.result.revision,sitemapProviderId:use.sitemapProviderId,sitemapId:use.sitemapId,pageId:use.pageId,pathname:use.pathname});expect(second.status).toBe(200);expect(second.body.result.identity.revision).toBe(first.body.result.revision);expect(second.body.result.content.entry).toEqual(input.entry);expect(mocks.renderer.renderDocument).toHaveBeenCalledTimes(1);expect(f.capture.captureAuthoringWorkspace).toHaveBeenCalledTimes(2);expect(f.capture.compileAuthoringWorkspaceSnapshot).toHaveBeenCalledTimes(2);expect(f.lease.execute).toHaveBeenCalledTimes(2);expect(f.peer.send).not.toHaveBeenCalled();
+ const use=first.body.result.uses[0];const second=await f.call('content-document-preview',{...input,revision:first.body.result.revision,sitemapProviderId:use.sitemapProviderId,sitemapId:use.sitemapId,pageId:use.pageId,pathname:use.pathname});expect(second.status).toBe(200);expect(second.body.result.identity.revision).toBe(first.body.result.revision);expect(second.body.result.content.entry).toEqual(input.entry);expect(mocks.renderer.renderDocument).toHaveBeenCalledTimes(1);expect(f.capture.captureAuthoringWorkspace).toHaveBeenCalledTimes(1);expect(f.capture.compileAuthoringWorkspaceSnapshot).toHaveBeenCalledTimes(1);expect(f.capture.isAuthoringWorkspaceSnapshotCurrent).toHaveBeenCalledWith(expect.anything(),f.snapshot);expect(f.lease.execute).toHaveBeenCalledTimes(2);expect(f.peer.send).not.toHaveBeenCalled();
+});
+it('recaptures instead of reusing a saved capture that is no longer current',async()=>{
+ const f=await fixture();expect((await f.call('content-preview-context',input)).status).toBe(200);
+ f.capture.isAuthoringWorkspaceSnapshotCurrent.mockResolvedValueOnce(false);expect((await f.call('content-preview-context',input)).status).toBe(200);
+ expect(f.capture.captureAuthoringWorkspace).toHaveBeenCalledTimes(2);expect(f.capture.compileAuthoringWorkspaceSnapshot).toHaveBeenCalledTimes(2);
 });
 it('actual native endpoint refuses stale browser, changed captured state and stale context before returning a frame',async()=>{
  const f=await fixture();expect((await f.call('content-preview-context',input,9)).body.error.code).toBe('stale-browser');expect(f.capture.captureAuthoringWorkspace).not.toHaveBeenCalled();
