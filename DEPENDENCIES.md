@@ -428,3 +428,32 @@ from `3dafb24d` whose root tree equals `packages/ui`. All five install scopes
 report no unmet peers (`pnpm peers check`). Exact `minimumReleaseAgeExclude`
 entries cover only Doc/history 18.0.0 (root) and zdtp 0.11.3 / Doc 17.1.1
 (styleguides); the 8.1.2 / 15.0.2 / 0.13.2 / 0.10.2 entries are pruned.
+
+## ZFB 10 family, zudo-doc 19.0.1 and zudo-sg 0.16.2
+
+The two holds above are released. zudo-doc 19.0.0 peers the ZFB family at
+`^10.0.0`, zudo-doc 19.0.1 drops the false `container` candidate from its Wind
+manifest (zudolab/zudo-doc#4968), and zudo-sg 0.16.1/0.16.2 peer ZFB `^10.0.0`
+and Doc `^19.0.0`/`^19.0.1`. Applied, by peer coupling:
+
+- **UPDATE** `@takazudo/zfb`, `zfb-runtime`, `zfb-md-wasm` 9.2.0 -> 10.0.0
+  everywhere (root peer, packages, fixtures, `doc`, the UI pack, all four
+  styleguide hosts and the strict-peer hosted consumer).
+- **UPDATE** `@takazudo/zudo-doc` / history server `^18.0.0` -> `^19.0.1` in
+  `doc`, and 17.1.1 -> 19.0.1 in the styleguide hosts and the hosted consumer.
+- **UPDATE** `@takazudo/zudo-sg` `^0.16.0` -> `^0.16.2` (hosted consumer exact
+  0.16.0 -> 0.16.2). zdtp stays 0.11.3.
+
+The zfb and zfb-runtime 10.0.0 JavaScript packages differ from 9.2.0 only in
+version fields, so the `zudo-react` runtime and the inlined-runtime markers are
+unchanged; md-wasm 10.0.0 changes only its WASM binaries, manifest and version.
+ZFB 10 writes static output under decoded UTF-8 paths and rejects page
+filenames containing `?`, a leading `:` or `*`; no page here uses them. The UI
+pack moves through package commit `6a9be1b2be28d100206a0897c833fdf9335dd77b`
+on `package/ui-v1`, a fast-forward from `a6eeee9f` whose root tree equals
+`packages/ui`. All five install scopes report no unmet peers
+(`pnpm peers check`). Exact `minimumReleaseAgeExclude` entries cover the nine
+ZFB 10.0.0 family packages, Doc/history 19.0.1 (root) and SG 0.16.2 / Doc
+19.0.1 / zdtp 0.11.3 / the ZFB family (styleguides); the 18.0.0 and 17.1.1
+entries are pruned. The four demo hosts are regenerated for the new build
+identity.

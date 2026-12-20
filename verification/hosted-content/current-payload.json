@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "8d9852de5bd49a66424a7664b70866115f595f96",
-  "payloadSha256": "24011405f9f94c4a3177e49d1c87ea59a49d95c5332d011c9338a90a54d169f6",
-  "rawPackageJsonSha256": "fa60f32e487c10dfd5722ce00e57e3326cf37cea54717b41828db7e775187664",
+  "packageOutputSha": "eccd3a073ce94928194a1f5be24cf17f6a59d099",
+  "payloadSha256": "d07f4314c57512cb3507454d5cb938da175d53082a188fa7ca177bad64a609d3",
+  "rawPackageJsonSha256": "33749265f94f9f6f569b5a71333b182ce952d8f5afea97effa71daedecec47d9",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -14,7 +14,7 @@
       "path": "README.md",
       "bytes": 42996,
       "mode": 420,
-      "sha256": "c2d93daac41dfd0410428a008a900648abb3186a1817fc3040d3c3c097d180d5"
+      "sha256": "4ef81da08785ee9c508f09fa5ecef8c0a7edb744d42b2f8a22dc37120d21ccb9"
     },
     {
       "path": "bin/zudo-composer.mjs",
@@ -54,9 +54,9 @@
     },
     {
       "path": "docs/hosted-content.md",
-      "bytes": 50202,
+      "bytes": 50203,
       "mode": 420,
-      "sha256": "39dfcd71f237c0dd34ed9d1e19a1c962d4ebc2471f7484c6546caf73b8787560"
+      "sha256": "7a5317c7b428cb34006b49dc198fdeca247a542b74f7c4e95b8f4a84f09aa909"
     },
     {
       "path": "docs/mapping-entry-identity.md",
@@ -96,9 +96,9 @@
     },
     {
       "path": "package.json",
-      "bytes": 10184,
+      "bytes": 10186,
       "mode": 420,
-      "sha256": "16448696e840a3e5230c4558f4a2116e8f5b848530fd757f0380ccca595f8aea"
+      "sha256": "33e514cfef79eadffae6f0bcca8bcb83160cb04eea123dd06be99d3bfb573392"
     },
     {
       "path": "packages/image-editor/src/core/encode.ts",
@@ -5114,7 +5114,7 @@
       "path": "ui-handoff.json",
       "bytes": 282,
       "mode": 420,
-      "sha256": "aabbdfdbe2346a3d1c5a3a9439a527242a752dce62db70e2a53fa7ac2dbbe098"
+      "sha256": "9c5755b95f17ee661fda2325d7c57e3963868f0148638e2121f0bb9ae685a1c6"
     }
   ]
 }

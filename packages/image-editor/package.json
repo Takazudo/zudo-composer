@@ -9,9 +9,9 @@
     "./ui": "./src/ui/index.ts"
   },
   "peerDependencies": {
-    "@takazudo/zfb": "9.2.0"
+    "@takazudo/zfb": "10.0.0"
   },
   "devDependencies": {
-    "@takazudo/zfb": "9.2.0"
+    "@takazudo/zfb": "10.0.0"
   }
 }

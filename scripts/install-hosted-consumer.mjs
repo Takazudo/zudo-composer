@@ -18,11 +18,11 @@ const manifest = {
     "zudo-composer": `git+https://github.com/Takazudo/zudo-composer.git#${sha}`,
     "@zudo-composer/component-contract": "git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0",
     // The tool and its editor peer on exactly this zudo-react runtime. The renderer's engine
-    // stack is the ZFB 9.2.0 family: zudo-sg 0.16.0 peers ZFB ^9.1.0, zdtp ^0.11.2, Doc ^17.0.2
-    // and five CodeMirror packages; Doc 17.1.1 requires ZFB/runtime ^9.2.0 and zod, so strict
+    // stack is the ZFB 10.0.0 family: zudo-sg 0.16.2 peers ZFB ^10.0.0, zdtp ^0.11.3, Doc ^19.0.1
+    // and five CodeMirror packages; Doc 19.0.1 requires ZFB/runtime ^10.0.0 and zod, so strict
     // peers pin each exactly.
-    "@takazudo/zfb": "9.2.0", "@takazudo/zfb-runtime": "9.2.0",
-    "@takazudo/zudo-sg": "0.16.0", "@takazudo/zdtp": "0.11.3", "@takazudo/zudo-doc": "17.1.1", zod: "4.6.7",
+    "@takazudo/zfb": "10.0.0", "@takazudo/zfb-runtime": "10.0.0",
+    "@takazudo/zudo-sg": "0.16.2", "@takazudo/zdtp": "0.11.3", "@takazudo/zudo-doc": "19.0.1", zod: "4.6.7",
     "@codemirror/commands": "6.11.2", "@codemirror/lang-markdown": "6.5.3", "@codemirror/language": "6.13.1",
     "@codemirror/state": "6.7.6", "@codemirror/view": "6.44.2",
     marked: "16.3.0", // host-only Markdown renderer; never a tool runtime dependency
@@ -33,7 +33,8 @@ await writeFile(join(destination, "package.json"), JSON.stringify(manifest, null
 // Exact release-age exclusions this install needs; prune each once it is older than pnpm's default minimum release age.
 /** @type {string[]} */
 const releaseAgeExclude = [
-  "@takazudo/zdtp@0.11.3", "@takazudo/zudo-doc@17.1.1",
+  "@takazudo/zdtp@0.11.3", "@takazudo/zudo-doc@19.0.1", "@takazudo/zudo-sg@0.16.2",
+  ...["zfb", "zfb-darwin-arm64", "zfb-darwin-x64", "zfb-linux-arm64-gnu", "zfb-linux-x64-gnu", "zfb-md-wasm", "zfb-runtime", "zfb-slugify", "zfb-win32-x64-msvc"].map(name => `@takazudo/${name}@10.0.0`),
 ];
 await writeFile(join(destination, "pnpm-workspace.yaml"), `packages: []\nautoInstallPeers: false\nstrictPeerDependencies: true\nallowBuilds:\n  '@zudo-composer/component-contract@git+https://github.com/Takazudo/zudo-composer.git': true\n  esbuild: true\n  workerd: true\n${releaseAgeExclude.length ? `minimumReleaseAgeExclude:\n${releaseAgeExclude.map(item => `  - '${item}'\n`).join("")}` : ""}`);
 execFileSync("pnpm", ["install"], { cwd: destination, stdio: "inherit" });
