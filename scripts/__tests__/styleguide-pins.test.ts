@@ -28,7 +28,7 @@ describe("standalone styleguide dependency contracts", () => {
   it("matches Sample's two pins and each demo host's contract pin to the root handoffs", () => {
     expect(checkStyleguidePins({ root: repositoryRoot })).toEqual({
       pins: [
-        "@zudo-composer/ui=git+https://github.com/Takazudo/zudo-composer.git#a6eeee9f7eaf9009c7aeec1dc5aeb3a2310ad35a",
+        "@zudo-composer/ui=git+https://github.com/Takazudo/zudo-composer.git#6a9be1b2be28d100206a0897c833fdf9335dd77b",
         "@zudo-composer/component-contract=git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0",
         "shop:@zudo-composer/component-contract=git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0",
         "landing:@zudo-composer/component-contract=git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0",
