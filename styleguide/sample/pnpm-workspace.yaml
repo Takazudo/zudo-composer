@@ -4,7 +4,7 @@ allowBuilds:
   "@zudo-composer/component-contract@git+https://github.com/Takazudo/zudo-composer.git": true
 minimumReleaseAgeExclude:
   - '@takazudo/zdtp@0.11.3'
-  - '@takazudo/zudo-doc@19.0.0'
+  - '@takazudo/zudo-doc@19.0.1'
   - '@takazudo/zudo-sg@0.16.1'
   - '@takazudo/zfb@10.0.0'
   - '@takazudo/zfb-darwin-arm64@10.0.0'
