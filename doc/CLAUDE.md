@@ -15,7 +15,8 @@ zudo-doc 19 requires Node 26.15.0 or later, so `doc/package.json` declares
 - `src/styles/global.css` — the public package CSS and Wind layer setup
 - `pages/index.tsx` — the package home route re-export
 - `pages/docs/[[...slug]].tsx` — the host-owned documentation route seam
-- `public/` — static site assets
+- `brand/` — social-card source SVG and optional renderer
+- `public/` — static site assets, including the social-card PNG and favicons
 - `../.claude/skills/zudo-doc-writing/SKILL.md` — the writing and navigation
   rules to consult before editing pages
 
