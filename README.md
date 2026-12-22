@@ -88,7 +88,7 @@ The host installs the UI pack and component contract by their exact root Git
 specs, so its dependencies show the pinned package commits recorded by the
 handoff files:
 
-- `@zudo-composer/ui`: `git+https://github.com/Takazudo/zudo-composer.git#6a9be1b2be28d100206a0897c833fdf9335dd77b`
+- `@zudo-composer/ui`: `git+https://github.com/Takazudo/zudo-composer.git#5b713f77d811dd405db35c2d9cbb6d228ce56de4`
 - `@zudo-composer/component-contract`: `git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0`
 
 This is the proven Git-spec state from the scaffold; it does not fall back to
@@ -256,7 +256,7 @@ contract, which the package declares as a **peer dependency** so the host's own
 pnpm add -D \
   "zudo-composer@git+https://github.com/Takazudo/zudo-composer.git#<commit>" \
   "@zudo-composer/component-contract@git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0" \
-  "@zudo-composer/ui@git+https://github.com/Takazudo/zudo-composer.git#6a9be1b2be28d100206a0897c833fdf9335dd77b"
+  "@zudo-composer/ui@git+https://github.com/Takazudo/zudo-composer.git#5b713f77d811dd405db35c2d9cbb6d228ce56de4"
 ```
 
 Replace `<commit>` with a full 40-character tool commit. This consumer install
@@ -659,8 +659,8 @@ it through a package-only commit recorded by [`ui-handoff.json`](./ui-handoff.js
 | Package | `@zudo-composer/ui` |
 | Source path | `packages/ui` |
 | Branch | `package/ui-v1` |
-| Package commit | `6a9be1b2be28d100206a0897c833fdf9335dd77b` |
-| Exact external Git spec | `git+https://github.com/Takazudo/zudo-composer.git#6a9be1b2be28d100206a0897c833fdf9335dd77b` |
+| Package commit | `5b713f77d811dd405db35c2d9cbb6d228ce56de4` |
+| Exact external Git spec | `git+https://github.com/Takazudo/zudo-composer.git#5b713f77d811dd405db35c2d9cbb6d228ce56de4` |
 | Package metadata | `@zudo-composer/ui@0.1.0` |
 | Component-pack protocol identity | `@zudo-composer/ui@1.0.0` |
 

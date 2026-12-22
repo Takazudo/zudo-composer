@@ -41,20 +41,20 @@ for (const story of storyDescriptors) {
 const ui = JSON.parse(
   await readFile("node_modules/@zudo-composer/ui/package.json", "utf8"),
 );
-assert.equal(ui.dependencies["@takazudo/zfb-md-wasm"], "10.0.0");
+assert.equal(ui.dependencies["@takazudo/zfb-md-wasm"], "10.0.1");
 const mdWasm = JSON.parse(
   await readFile("node_modules/@takazudo/zfb-md-wasm/package.json", "utf8"),
 );
-assert.equal(mdWasm.version, "10.0.0");
+assert.equal(mdWasm.version, "10.0.1");
 assert.deepEqual(
   await readFile("dist/_sample-preview/zfb_md_wasm_render_bg.wasm"),
   await readFile(
     "node_modules/@takazudo/zfb-md-wasm/dist/wasm-render/zfb_md_wasm_render_bg.wasm",
   ),
-  "The emitted preview renderer WASM must be exactly the installed 10.0.0 binary",
+  "The emitted preview renderer WASM must be exactly the installed 10.0.1 binary",
 );
 const tokens = await readFile("dist/tokens/index.html", "utf8");
 assert(tokens.includes("color-bg"), "Token dashboard is not populated");
 console.log(
-  "Artifact boundary passed: 12 components, 71 variants, source/workbench, real thumbnails, tokens, isolated zudo-react preview document, Git UI md-wasm10.0.0.",
+  "Artifact boundary passed: 12 components, 71 variants, source/workbench, real thumbnails, tokens, isolated zudo-react preview document, Git UI md-wasm10.0.1.",
 );

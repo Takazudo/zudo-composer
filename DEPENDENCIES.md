@@ -457,3 +457,27 @@ ZFB 10.0.0 family packages, Doc/history 19.0.1 (root) and SG 0.16.2 / Doc
 19.0.1 / zdtp 0.11.3 / the ZFB family (styleguides); the 18.0.0 and 17.1.1
 entries are pruned. The four demo hosts are regenerated for the new build
 identity.
+
+## ZFB 10.0.1, zudo-doc 19.1.3 and zudo-sg 0.16.4
+
+zudo-doc 19.1.0 raises its ZFB family peers to `^10.0.1`, and zudo-sg 0.16.3
+raises its peers to ZFB `^10.0.1` and Doc `^19.1.1`. Applied, by peer coupling:
+
+- **UPDATE** `@takazudo/zfb`, `zfb-runtime`, `zfb-md-wasm` 10.0.0 -> 10.0.1
+  everywhere (root peer, packages, fixtures, `doc`, the UI pack, all four
+  styleguide hosts and the strict-peer hosted consumer).
+- **UPDATE** `@takazudo/zudo-doc` / history server `^19.0.1` -> `^19.1.3` in
+  `doc`, and 19.0.1 -> 19.1.3 in the styleguide hosts and the hosted consumer.
+- **UPDATE** `@takazudo/zudo-sg` `^0.16.2` -> `^0.16.4` (hosted consumer exact
+  0.16.2 -> 0.16.4) and `@takazudo/zdtp` 0.11.3 -> 0.11.4.
+
+The zfb and zfb-runtime 10.0.1 JavaScript packages differ from 10.0.0 only in
+version fields, so the `zudo-react` runtime and the inlined-runtime markers are
+unchanged; md-wasm 10.0.1 changes only its WASM binaries, manifest and version.
+Doc 19.1.0 adds optional `HtmlPreview` manual loading; 19.1.1-19.1.3 are
+toolchain and zdtp pin updates. SG 0.16.4 changes only the engine's native
+TypeScript compiler alias. The UI pack moves through package commit
+`5b713f77d811dd405db35c2d9cbb6d228ce56de4` on `package/ui-v1`, a fast-forward
+from `6a9be1b2` whose root tree equals `packages/ui`. Adopted versions are
+older than pnpm's default one-day minimum release age, so the 10.0.0 / 19.0.1 /
+0.16.2 / 0.11.3 exclusions are pruned after install.
