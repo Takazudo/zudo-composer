@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "eccd3a073ce94928194a1f5be24cf17f6a59d099",
-  "payloadSha256": "d07f4314c57512cb3507454d5cb938da175d53082a188fa7ca177bad64a609d3",
-  "rawPackageJsonSha256": "33749265f94f9f6f569b5a71333b182ce952d8f5afea97effa71daedecec47d9",
+  "packageOutputSha": "073afd6a0fa0c27b4f45179804606ad56e1bf4c4",
+  "payloadSha256": "95603ce101551622bfd994875a6e5769828f762374e2a7e7295f129eb47508b6",
+  "rawPackageJsonSha256": "79fed698e3b56734290d1d149cdcd88e6a8768a7569ad1d2ea449111880b23d0",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -14,7 +14,7 @@
       "path": "README.md",
       "bytes": 42996,
       "mode": 420,
-      "sha256": "4ef81da08785ee9c508f09fa5ecef8c0a7edb744d42b2f8a22dc37120d21ccb9"
+      "sha256": "0381fd0e8fc967981f371d6a46a5dbc5a2622e30ef8a4c525e1edce035bdac1a"
     },
     {
       "path": "bin/zudo-composer.mjs",
@@ -56,7 +56,7 @@
       "path": "docs/hosted-content.md",
       "bytes": 50203,
       "mode": 420,
-      "sha256": "7a5317c7b428cb34006b49dc198fdeca247a542b74f7c4e95b8f4a84f09aa909"
+      "sha256": "b9dd72d285bb9b3574b7faf21378f4bb24269359d1b7ad129c20285945ccd35b"
     },
     {
       "path": "docs/mapping-entry-identity.md",
@@ -98,7 +98,7 @@
       "path": "package.json",
       "bytes": 10186,
       "mode": 420,
-      "sha256": "33e514cfef79eadffae6f0bcca8bcb83160cb04eea123dd06be99d3bfb573392"
+      "sha256": "5ae380ee1e3f033ad9a00d0e8464f231652abfb8054ca8fc45a6f31c919f8994"
     },
     {
       "path": "packages/image-editor/src/core/encode.ts",
@@ -5114,7 +5114,7 @@
       "path": "ui-handoff.json",
       "bytes": 282,
       "mode": 420,
-      "sha256": "9c5755b95f17ee661fda2325d7c57e3963868f0148638e2121f0bb9ae685a1c6"
+      "sha256": "da1f3d0d409c100f85d9f962abd038eaf6f20b3775b6132d105fa0c146892fe2"
     }
   ]
 }
