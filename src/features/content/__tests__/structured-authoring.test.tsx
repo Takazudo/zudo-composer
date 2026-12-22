@@ -29,6 +29,7 @@ const imageAsset: AssetSummary = {
   createdAt: "2026-09-12T00:00:00.000Z", updatedAt: "2026-09-12T00:00:00.000Z", state: "active", folderId: null, note: "",
 };
 const imageUse = { kind: "image", asset: { providerId: "asset-files", assetId: imageAsset.id }, alt: "A descriptive hero", decorative: false, caption: "An existing caption" } satisfies ContentAssetUse;
+const uploadedDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date(imageAsset.createdAt));
 
 async function createAssetController(value: ContentAssetUse | null = imageUse, options: { assets?: readonly AssetSummary[]; kind?: ContentAssetUse["kind"]; nested?: boolean } = {}) {
   const hero: ContentFieldDefinition = { id: "hero", key: "hero", label: "Hero", required: false, kind: "asset-use", use: options.kind ?? value?.kind ?? "image" };
@@ -140,10 +141,10 @@ describe("Content asset-use cards", () => {
     expect(await screen.findByText("hero.webp")).toBeVisible();
     const thumbnail = screen.getByAltText("");
     expect(thumbnail).toHaveAttribute("src", imageAsset.url);
-    expect(screen.getByText("WebP · 4.2 KB · uploaded Sep 12, 2026")).toBeVisible();
+    expect(screen.getByText(`WebP · 4.2 KB · uploaded ${uploadedDate}`)).toBeVisible();
     Object.defineProperties(thumbnail, { naturalWidth: { value: 400 }, naturalHeight: { value: 400 } });
     fireEvent.load(thumbnail); await settle();
-    expect(screen.getByText("WebP · 4.2 KB · 400 × 400 · uploaded Sep 12, 2026")).toBeVisible();
+    expect(screen.getByText(`WebP · 4.2 KB · 400 × 400 · uploaded ${uploadedDate}`)).toBeVisible();
     expect(screen.getByRole("button", { name: "Replace…" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Remove" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Open in Assets" })).toHaveAttribute("href", "/assets?provider=asset-files&asset=hero-image");
