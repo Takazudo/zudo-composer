@@ -9,7 +9,7 @@
     "./components": "./components/pack.mjs"
   },
   "devDependencies": {
-    "@takazudo/zfb": "10.0.0",
+    "@takazudo/zfb": "10.0.1",
     "@zudo-composer/component-contract": "^1.0.0",
     "zudo-composer": "0.0.0"
   },
