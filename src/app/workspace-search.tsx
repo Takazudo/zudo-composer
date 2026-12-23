@@ -7,6 +7,7 @@ import { RAIL_ITEMS } from "./rail";
 import { formatIntent } from "./route-intents";
 import type { NavigationModel } from "./navigation-preferences";
 import type { WorkspaceRecent, WorkspaceSummary } from "./workspace-summary";
+import { commandMatches, paletteCommands } from "./command-registry";
 
 export const sourceDestinations = ["sitemapper", "content", "assets", "composer"].map(id => {
   const item = RAIL_ITEMS.find(item => item.id === id)!;
@@ -57,7 +58,10 @@ export function WorkspaceSearch({ open, summary, models, close, navigate }: Prop
       return true;
     });
   });
+  const actions = computed(() => paletteCommands.value.filter((command) => commandMatches(command, query.value))
+    .map((command) => ({ command, reason: command.disabledReason?.() ?? null })));
   const choose = (href: string) => { close(); navigate(href); };
+  const runAction = (run: () => void) => { close(); run(); };
   return (
     <Dialog open={open} title="Go to" initialFocusRef={input} onClose={close}>
       <Input elementRef={input} type="search" modelValue={query} aria-label="Search destinations"
@@ -65,11 +69,23 @@ export function WorkspaceSearch({ open, summary, models, close, navigate }: Prop
         on:keydown={(event) => {
           if (event.isComposing || event.keyCode === 229 || event.key !== "Enter") return;
           const first = matches.value[0];
+          const action = actions.value.find((item) => item.reason === null);
           if (first) { event.preventDefault(); choose(first.href); }
+          else if (action) { event.preventDefault(); runAction(action.command.run); }
         }} />
       <p role="status">{computed(() => failed.value || recent.value?.unavailable.length
         ? "Some recent work is unavailable."
-        : !recent.value ? "Loading recent work…" : matches.value.length ? "" : "No matching destinations.")}</p>
+        : !recent.value ? "Loading recent work…" : matches.value.length || actions.value.length ? "" : "No matching destinations.")}</p>
+      <Show when={computed(() => actions.value.length > 0)}>{() =>
+        <ul class="cms-destinations" aria-label="Actions">
+          <For each={actions} by={(item) => item.command.id + "\u0000" + (item.reason ?? "")}>{(entry) => { const { command, reason } = entry.value; return (
+            <li><button type="button" disabled={reason !== null}
+              on:click={() => { if (reason === null) runAction(command.run); }}>
+              <span>{command.label}</span><small>{reason ?? command.group}</small>
+            </button></li>); }}
+          </For>
+        </ul>}
+      </Show>
       <Show when={computed(() => matches.value.length > 0)}>{() =>
         <ul class="cms-destinations">
           <For each={matches} by={(item) => JSON.stringify(item)}>{(entry) => { const item = entry.value; return (

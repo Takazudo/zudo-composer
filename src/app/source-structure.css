@@ -256,11 +256,6 @@
   font-size: .8125rem;
 }
 .cms-source-map__body { display: grid; min-block-size: 0; padding: 0; }
-.cms-source-map .sg-sitemapper-canvas {
-  background-color: var(--color-bg);
-  background-image: radial-gradient(circle, var(--color-border) 1px, transparent 1px);
-  background-size: 16px 16px;
-}
 .cms-source-banner {
   display: flex;
   align-items: flex-start;

@@ -18,12 +18,15 @@ const delay = milliseconds => new Promise(done => setTimeout(done, milliseconds)
 // Worker runtime inputs must stay portable; anything matching these never enters the Worker bundle.
 const FORBIDDEN_WORKER_INPUT = /(^|\/)(node:|sqlite-storage\.mjs|sqlite-worker\.mjs|server\.mjs|content-ai\.mjs|article-data\.mjs|worker-host\.mjs|d1-runtime\.mjs)|hosted-content\/node|node_modules\/zudo-composer\/src\/|child_process|node:sqlite/;
 
-let prepared;
+const prepared = new Map();
+// The Worker entries this launcher can start: the Article CMS, or the headless reference host that wraps it.
+export const WORKER_ENTRIES = Object.freeze({ article: join(here, "worker.mjs"), headless: join(here, "../headless/worker.mjs") });
 /** Bundles the admin and the Worker once per process; the Worker serves these bytes and compiles nothing per request. */
-export async function buildArticleWorker() {
-  prepared ??= (async () => {
+export async function buildArticleWorker({ entry = "article" } = {}) {
+  if (!Object.hasOwn(WORKER_ENTRIES, entry)) throw new Error(`Unknown Worker entry ${entry}`);
+  if (!prepared.has(entry)) prepared.set(entry, (async () => {
     const { files } = await buildArticleUi();
-    const result = await build({ entryPoints: [join(here, "worker.mjs")], bundle: true, platform: "neutral", format: "esm", target: "es2022", write: false, metafile: true,
+    const result = await build({ entryPoints: [WORKER_ENTRIES[entry]], bundle: true, platform: "neutral", format: "esm", target: "es2022", write: false, metafile: true,
       mainFields: ["module", "main"], conditions: ["worker", "browser"], logLevel: "silent",
       plugins: [{ name: "article-ui-files", setup(builder) {
         builder.onResolve({ filter: /^article-cms:ui-files$/ }, () => ({ path: "ui-files", namespace: "article-ui" }));
@@ -32,8 +35,8 @@ export async function buildArticleWorker() {
     const inputs = Object.keys(result.metafile.inputs);
     for (const input of inputs) if (FORBIDDEN_WORKER_INPUT.test(input)) throw new Error(`Worker runtime graph leak: ${input}`);
     return { script: result.outputFiles[0].text, metafile: result.metafile, inputs };
-  })();
-  return prepared;
+  })());
+  return prepared.get(entry);
 }
 
 /**
@@ -42,11 +45,11 @@ export async function buildArticleWorker() {
  * live in this launcher (dropping a response, halting as a crash would) or in the proof binding (stopAfterVerified);
  * none is reachable over HTTP.
  */
-export async function startWorkerArticleCms({ directory, port = 0, ai = "fake", sessions = {}, faults = {}, localEditor = { actorId: articleActor.id, role: "write" } } = {}) {
+export async function startWorkerArticleCms({ directory, port = 0, ai = "fake", sessions = {}, faults = {}, localEditor = { actorId: articleActor.id, role: "write" }, entry = "article", headless = null } = {}) {
   if (!["fake", "off"].includes(ai)) throw new Error("The Worker host supports --ai fake or off; real CLIs stay on the Node host.");
   directory = resolve(directory);
   const persist = join(directory, "d1-state");
-  const { script } = await buildArticleWorker();
+  const { script } = await buildArticleWorker({ entry });
   const requestLog = [];
   let runtime = null, halted = false, hosts = new Set();
   const server = createServer(async (request, response) => {
@@ -85,6 +88,8 @@ export async function startWorkerArticleCms({ directory, port = 0, ai = "fake", 
   runtime = await startD1Runtime({ persist, script, name: "article-cms-local", bindings: {
     ARTICLE_HOST: { type: "json", value: config },
     ARTICLE_PROOF_FAULTS: { type: "json", value: { stopAfterVerified: Boolean(faults.stopAfterVerified) } },
+    // The headless host's trusted binding: token digests, grants and its review origin (never bearer tokens).
+    ...(headless ? { HEADLESS_HOST: { type: "json", value: { siteId: config.siteId, reviewOrigin: `http://127.0.0.1:${actual}`, ...headless } } } : {}),
   } });
   // Explicit initialization: classifies the database read-only first, creates and seeds only an empty one, reopens a
   // current store unchanged and refuses anything else unchanged; a restart never resets it.

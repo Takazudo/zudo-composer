@@ -71,6 +71,8 @@ run(process.execPath, ["article-cms/ai-http-proof.mjs", join(consumer, "work/ins
 // Local Worker/D1 binding behavior: the shared runner and D1-specific faults against workerd's local D1, with runtime restarts.
 run(process.execPath, ["d1-proof.mjs", join(consumer, "work/install-d1")]);
 run(process.execPath, ["article-cms/worker-host-proof.mjs", join(consumer, "work/install-worker-host")]);
+// Headless reference host: published read API and remote MCP (read/propose) on the local Worker runtime and D1.
+run(process.execPath, ["headless/proof.mjs", join(consumer, "work/install-headless")]);
 await rm(join(consumer, "node_modules"), { recursive: true, force: true });
 await rm(join(consumer, "renderer/node_modules"), { recursive: true, force: true });
 run("pnpm", ["install", "--frozen-lockfile"]);
@@ -92,6 +94,7 @@ run(process.execPath, ["article-cms/ai-http-proof.mjs", join(consumer, "work/fro
 // Local Worker/D1 binding behavior: the shared runner and D1-specific faults against workerd's local D1, with runtime restarts.
 run(process.execPath, ["d1-proof.mjs", join(consumer, "work/frozen-d1")]);
 run(process.execPath, ["article-cms/worker-host-proof.mjs", join(consumer, "work/frozen-worker-host")]);
+run(process.execPath, ["headless/proof.mjs", join(consumer, "work/frozen-headless")]);
 if (!noBrowser) {
   run("pnpm", ["exec", "playwright", "install", "--with-deps", "chromium"]);
   run(process.execPath, ["browser-proof.mjs", join(consumer, "work/browser.sqlite")]);
@@ -104,6 +107,8 @@ if (!noBrowser) {
   run(process.execPath, ["article-cms/ai-launcher-proof.mjs", join(consumer, "work/article-cms-ai-launcher"), join(consumer, "work/article-cms-ai-artifacts")]);
   // The same Article journey against Node/SQLite and Worker/local D1, each on its own persistent directory.
   run(process.execPath, ["article-cms/journey-proof.mjs", join(consumer, "work/article-journey"), join(consumer, "work/article-journey-artifacts")]);
+  // MCP proposal reviewed and applied by a person in the authenticated editor, in Chromium.
+  run(process.execPath, ["headless/browser-proof.mjs", join(consumer, "work/headless-browser"), join(consumer, "work/headless-browser-artifacts")]);
 }
 const d1Report = JSON.parse(await readFile(join(consumer, "work/frozen-d1/d1-proof-report.json"), "utf8"));
 /** @type {Record<string, string>} */
@@ -117,6 +122,7 @@ await writeFile(join(consumer, "verification.json"), JSON.stringify({ installedT
   independentInstall: "passed", frozenReinstall: "passed", worker: "passed", browserBundle: "passed", nodeBoundary: "passed", sqlite: "passed", httpTransport: "passed", staticRenderer: "passed",
   contentAiEntries: "passed (types and runtime: hosted-content, /editor, /editor.css, /preview, /testing, /node; /browser not exported)",
   articleContentAiHttp: "passed (offline fake provider over loopback HTTP and SQLite)",
+  headlessHost: noBrowser ? "passed (published read API and remote MCP over local workerd/D1; browser review not run)" : "passed (published read API, remote MCP and editor review over local workerd/D1)",
   browser: noBrowser ? "not run (--no-browser); real browser acceptance remains unverified" : "passed",
   articleContentAiBrowser: noBrowser ? "not run (--no-browser)" : "passed (offline fake provider; not model evidence)",
   articleContentAiLauncher: noBrowser ? "not run (--no-browser)" : "passed (server.mjs subprocesses: --ai fake, off, fake on one data directory; not model evidence)",
