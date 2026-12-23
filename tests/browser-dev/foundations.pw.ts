@@ -12,10 +12,6 @@
  * narrow layout under a real coarse pointer) lives in
  * `foundations.coarse.pw.ts`, because `@media (pointer: coarse)` is switched
  * off here and every one of those assertions would pass vacuously.
- *
- * #166's two library proofs are not here at all: the dev lane activates no
- * SiteProject, so no library on it can list. They live on the host lane, in
- * `tests/browser/library-chrome.pw.ts`, which explains why.
  */
 
 import { expect, test } from "@playwright/test";

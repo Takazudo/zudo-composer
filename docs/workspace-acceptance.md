@@ -1,5 +1,12 @@
 # Final workspace acceptance — #245
 
+> **Retiring with workspace authority (#1141).** The installed-host browser lane
+> now runs only on a source-authority host (`fixtures/source-host/README.md`).
+> The workspace host specs this map names (`workspace.responsive`, `content`,
+> `composer-undo-redo`, `provider-proof`, `mapping`, `library-chrome` and
+> `library-table.coarse`) were removed with that switch, and this document goes
+> with the workspace authoring UI it describes.
+
 This is the durable acceptance map for the completed data-first CMS graph.
 **Browser execution and visual acceptance are pending manager execution.** Source
 audit, TypeScript and unit/static checks are not screenshots, browser passes,

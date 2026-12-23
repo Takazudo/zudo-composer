@@ -2,17 +2,12 @@
 
 // The canonical entry for the installed-host browser lane.
 //
-// Builds one disposable host project under the OS temporary directory, activates
-// the sample SiteProject into it through the package's own `zudo-composer
-// seed` CLI, runs the lane against `zudo-composer dev`, and removes the whole
-// tree. Nothing the lane authors touches this repository, and nothing survives
-// the run.
-//
-// The activation step is what the retired `dist` lane got for free from the
-// bundled sample: without an activated project every library initializes into
-// "No development SiteProject is activated" and renders no table, so a listing
-// proof would have nothing to look at. Booting with NO activation is a separate
-// claim, and `smoke-host-install.mjs` is where it is made.
+// Builds one disposable source-authority host project under the OS temporary
+// directory (`fixtures/source-host/README.md`), produces its ready CMS through
+// the package's own `zudo-composer seed --ready-workspace` CLI, runs the lane
+// against `zudo-composer dev`, and removes the whole tree. Nothing the lane
+// authors touches this repository, and nothing survives the run. Booting with
+// NO workspace is a separate claim, and `smoke-host-install.mjs` makes it.
 
 import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
@@ -101,21 +96,15 @@ function createHostFixture(parent) {
 }
 
 /** @param {string} hostRoot */
-async function activateSampleProject(hostRoot) {
-  const result = await run(process.execPath, [join(root, "bin/zudo-composer.mjs"), "seed"], { cwd: hostRoot });
-  if (result.status !== 0) throw new Error(`seed exited ${result.status}: ${result.stderr || result.stdout}`);
-}
-
-/** @param {string} hostRoot */
 async function seedReadyWorkspace(hostRoot) {
   const result = await run(process.execPath, [join(root, "bin/zudo-composer.mjs"), "seed", "--ready-workspace"], { cwd: hostRoot });
   if (result.status !== 0) throw new Error(`seed --ready-workspace exited ${result.status}: ${result.stderr || result.stdout}`);
 }
 
 /**
- * The source-authority variant (`fixtures/source-host/README.md`): the same
- * host, made read-only source authority with a host document renderer and a
- * `styles` entry that ships no preflight, holding a ready CMS workspace.
+ * Make the host read-only source authority (`fixtures/source-host/README.md`)
+ * with a host document renderer and a `styles` entry that ships no preflight,
+ * holding a ready CMS workspace.
  * @param {string} hostRoot
  */
 async function convertToSourceHost(hostRoot) {
@@ -181,13 +170,7 @@ for (const target of specTargets) {
   const temporaryRoot = await realpath(await mkdtemp(join(tmpdir(), "zudo-composer-host-browser-")));
   try {
     const hostRoot = createHostFixture(temporaryRoot);
-    // A named spec run is one target and one host, so it may not mix the
-    // source-authority specs with the others. `file.pw.ts:27` names a spec too.
-    const specs = target.filter((argument) => /\.pw\.ts(?::\d+)*$/.test(argument));
-    const source = specs.filter((spec) => /(^|\/)source-[^/:]*\.pw\.ts(?::\d+)*$/.test(spec));
-    if (source.length && source.length !== specs.length) throw new Error("Run source-*.pw.ts specs separately: they need the source-authority host.");
-    if (source.length) await convertToSourceHost(hostRoot);
-    else await activateSampleProject(hostRoot);
+    await convertToSourceHost(hostRoot);
     const playwright = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
     const result = await run(playwright, ["exec", "playwright", "test", "--config", "playwright.host.config.ts", ...target], {
       env: { ...process.env, ZUDO_COMPOSER_HOST_ROOT: hostRoot },

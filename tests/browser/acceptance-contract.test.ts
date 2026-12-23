@@ -9,7 +9,6 @@ import ts from "typescript";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const sources = [
-  "tests/browser/workspace.responsive.pw.ts",
   "tests/browser-dev/workspace-bootstrap.ts",
   "tests/browser-dev/workspace-states.pw.ts",
   "tests/browser-dev/outline-tree.responsive.pw.ts",
@@ -88,7 +87,8 @@ describe("final browser acceptance source contract", () => {
       expect(runner).toContain('cpSync(join(root, "packages/demo-sample/site-project.json"), join(hostRoot, "site-project.json"))');
       expect(runner).toContain('cpSync(join(root, SAMPLE_ASSETS_DIR), join(hostRoot, "cms/assets"), { recursive: true })');
       expect(runner).toContain('import { SAMPLE_ASSETS_DIR } from "./sample-assets-path.mjs"');
-      expect(runner).toContain('[join(root, "bin/zudo-composer.mjs"), "seed"], { cwd: hostRoot }');
+      expect(runner).toContain('[join(root, "bin/zudo-composer.mjs"), "seed", "--ready-workspace"], { cwd: hostRoot }');
+      expect(runner).toContain('authoringAuthority: "source"');
       for (const operation of ["plan", "apply", "build", "activate"]) expect(runner).not.toContain(`operation: "${operation}"`);
     } finally { rmSync(parent, { recursive: true, force: true }); }
   });
@@ -143,24 +143,13 @@ describe("final browser acceptance source contract", () => {
     expect(source).not.toMatch(/\btest\.(?:only|fixme)\s*\(/);
     expect(source).not.toMatch(/has not adopted OutlineTree/);
   });
-  it("retains all five breakpoint cases, both themes and the responsive desktop/coarse routing convention", () => {
-    const source = read(sources[0]!);
-    expect(source).toContain("[1440, 1100, 761, 760, 390]");
-    expect(source).toContain('["light", "dark"]');
-    for (const path of ["/content", "/composer", "/mapping", "/sitemapper", "/assets", "/review"]) expect(source).toContain(`"${path}"`);
-    expect(source).toContain('reducedMotion: "reduce"');
-    expect(source).toContain('getByRole("dialog", { name: "Navigation"');
-    const config = read("playwright.host.config.ts");
-    expect(config).toContain('"**/*.responsive.pw.ts"'); expect(config).toContain("hasTouch: true");
-  });
   it("has explicit degraded-state and keyboard/IME/index assertions, not screenshots alone", () => {
-    const states = read(sources[2]!);
+    const states = read(sources[1]!);
     // The degraded workspace state is reached by refusing the workspace domain
     // provider — the host's filesystem is the only workspace source there is.
     for (const text of ["__zudo_composer_workspace_provider", "Loading assets…", "Retry loading",
       "No assets match these filters."]) expect(states).toContain(text);
-    const outline = read(sources[3]!);
+    const outline = read(sources[2]!);
     for (const text of ["compositionstart", "compositionend", 'press("Escape")', "Exact first sibling", "Layout probe alpha", "toBeFocused"]) expect(outline).toContain(text);
-    expect(read("tests/browser/content.pw.ts")).not.toContain('toHaveCSS("height", "56px")');
   });
 });
