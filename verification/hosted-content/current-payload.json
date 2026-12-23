@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "21b0f94db4bf623b79e08efd4fd9abb0da636c9e",
-  "payloadSha256": "2f87ff648effba89db331c652fc6f22659b8acf5f35a890d13dba31eb119a746",
+  "packageOutputSha": "a6fae27cb716c4e31b250bf6e1488c97d4bdd7ab",
+  "payloadSha256": "0ac7b16a8db199dd209f1d6ae1e34a5e846106b15fbda37552c2d8d88a3a7ed4",
   "rawPackageJsonSha256": "79fed698e3b56734290d1d149cdcd88e6a8768a7569ad1d2ea449111880b23d0",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -12,9 +12,9 @@
     },
     {
       "path": "README.md",
-      "bytes": 42996,
+      "bytes": 44421,
       "mode": 420,
-      "sha256": "0381fd0e8fc967981f371d6a46a5dbc5a2622e30ef8a4c525e1edce035bdac1a"
+      "sha256": "d55e163ab7e48478c28fc139e93ca421bd2122ac665b6f6d10ffab207679a356"
     },
     {
       "path": "bin/zudo-composer.mjs",
@@ -84,9 +84,9 @@
     },
     {
       "path": "docs/structural-authoring.md",
-      "bytes": 27956,
+      "bytes": 28745,
       "mode": 420,
-      "sha256": "c6bc7a59210f2ca8c0b68166f99d2be1af41c5da5c8c384cb7f5ddd920f732fe"
+      "sha256": "0687030ed2765fd3511ca1aeffd7007526e6b35c64aad0fbc8dc75bba7975de8"
     },
     {
       "path": "index.html",
@@ -1674,15 +1674,15 @@
     },
     {
       "path": "src/app/source-structure.css",
-      "bytes": 9993,
+      "bytes": 10189,
       "mode": 420,
-      "sha256": "7f276587cb8e1d59731521f17c26079ed8a55d14ab37694f95930688338caaba"
+      "sha256": "11b5a6474e384b966a2bbd672ae6fd6b47b6c034e57b1254fd99739fe2d6e35b"
     },
     {
       "path": "src/app/source-structure.tsx",
-      "bytes": 34590,
+      "bytes": 28158,
       "mode": 420,
-      "sha256": "1792d629f2383c71ba069d5b5f33dd497d2c0cce416767446f0f1c0f8c7f06ce"
+      "sha256": "5cca1c53ad8fbc6faece9efd08e451cc640fd80e7bf838bec4ab2e645bd15810"
     },
     {
       "path": "src/app/topbar.tsx",
@@ -4083,54 +4083,6 @@
       "bytes": 627,
       "mode": 420,
       "sha256": "45c414fe5c71e14260e65bc72f890b7a8ad275b16a03ea0789af5b2f30caebdd"
-    },
-    {
-      "path": "src/features/sitemapper/source/change-set.ts",
-      "bytes": 7559,
-      "mode": 420,
-      "sha256": "27ac77e128eecba4567fdf4ae4cc680052498867802e0e0404cb4a217c89247c"
-    },
-    {
-      "path": "src/features/sitemapper/source/map-layout.ts",
-      "bytes": 4084,
-      "mode": 420,
-      "sha256": "ebb8462eb190132545fd09ef71c61af32529b08e58c4c8eadffc9795c7a3f60b"
-    },
-    {
-      "path": "src/features/sitemapper/source/page-details-panel.tsx",
-      "bytes": 3843,
-      "mode": 420,
-      "sha256": "fa69b0eae4b396a423c258c952fcbe34b25791dafba260e9b46ecce3053edc3a"
-    },
-    {
-      "path": "src/features/sitemapper/source/page-details.ts",
-      "bytes": 6197,
-      "mode": 420,
-      "sha256": "10a468bbf6caf563fa4a75440c7ab27ad3d0eb75b1d4b8d0a6b24eeb0f9339de"
-    },
-    {
-      "path": "src/features/sitemapper/source/source-map.tsx",
-      "bytes": 12611,
-      "mode": 420,
-      "sha256": "d206ceab7ed88df389080e3e9024160cd0629140ecafe1074c6fcdb7a2edfe4d"
-    },
-    {
-      "path": "src/features/sitemapper/source/source.css",
-      "bytes": 8346,
-      "mode": 420,
-      "sha256": "4cb7641f8c96d97a997710e726eb420d76073fbe52fb694e8aabf01968e6815b"
-    },
-    {
-      "path": "src/features/sitemapper/source/structure-changes.tsx",
-      "bytes": 6607,
-      "mode": 420,
-      "sha256": "1eb43d359fbea992f4b6b634e7233ceda813dc836d42043ef31e721077d0d48a"
-    },
-    {
-      "path": "src/features/sitemapper/source/structure-tools.ts",
-      "bytes": 5704,
-      "mode": 420,
-      "sha256": "50b217faa5b3727df73eb3d495e6b2b06ae98da40a0820cb317f327fe7997d71"
     },
     {
       "path": "src/features/sitemapper/styles.css",
