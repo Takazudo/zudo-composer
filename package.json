@@ -220,6 +220,7 @@
     "@lezer/highlight": "^1.2.5",
     "@lezer/markdown": "^1.8.3",
     "@tailwindcss/vite": "^4.3.5",
+    "@takazudo/zudo-artifacts-store": "0.1.1",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.0",
     "zod": "^4.6.7"
