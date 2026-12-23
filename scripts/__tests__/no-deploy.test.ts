@@ -78,7 +78,8 @@ describe("reachable validation commands cannot deploy", () => {
     "corepack pnpm exec cf deploy doc/dist --mode doc --dry-run",
     "cf deploy \"${{ matrix.dist_dir }}\" --mode \"${{ matrix.target }}\" --dry-run",
     "node node_modules/cf/bin/cf deploy dist --mode doc --dry-run",
-  ])("accepts the one cf dry-run shape: %s", async (command) => {
+    "pnpm exec cf deploy --prebuilt --dry-run",
+  ])("accepts the two cf dry-run shapes: %s", async (command) => {
     const root = await fixture(command);
     expect(() => audit(root)).not.toThrow();
   });
@@ -87,6 +88,12 @@ describe("reachable validation commands cannot deploy", () => {
     "cf deploy",
     "pnpm exec cf deploy dist --mode doc",
     "cf deploy dist --mode doc --dry-run --force",
+    "cf deploy --prebuilt",
+    "pnpm exec cf deploy --prebuilt",
+    "cf deploy --prebuilt --dry-run --force",
+    "cf deploy --dry-run --prebuilt",
+    "cf deploy --prebuilt --dry-run=false",
+    "cf deploy --prebuilt --mode doc --dry-run",
     "cf deploy dist --mode doc --dry-run=false",
     "cf deploy dist --mode doc --no-dry-run",
     "cf deploy --dry-run",
@@ -121,6 +128,53 @@ describe("reachable validation commands cannot deploy", () => {
     const sdk = await fixture("node scripts/validate.mjs");
     await put(sdk, "scripts/validate.mjs", "import { defineConfig } from 'cf/config';\nexport default defineConfig({});\n");
     expect(() => audit(sdk)).toThrow(/Cloudflare SDK import cf\/config/u);
+  });
+
+  describe("an installed fixture's proofs", () => {
+    async function installed(proof: string, extra: Record<string, string> = {}) {
+      const root = await fixture("node scripts/verify-hosted-consumer.mjs");
+      await put(root, "scripts/verify-hosted-consumer.mjs", [
+        "import { execFileSync } from 'node:child_process';",
+        "const consumer = process.argv[2];",
+        "function run(command, args, cwd = consumer) { return execFileSync(command, args, { cwd }); }",
+        "run(process.execPath, ['headless/proof.mjs']);",
+        "",
+      ].join("\n"));
+      await put(root, "fixtures/hosted-content-consumer/headless/proof.mjs", proof);
+      for (const [path, text] of Object.entries(extra)) await put(root, `fixtures/hosted-content-consumer/${path}`, text);
+      return root;
+    }
+    const spawn = (args: string) => `import { spawnSync } from 'node:child_process';\nspawnSync('pnpm', ['exec', 'cf', ${args}], { cwd: import.meta.dirname });\n`;
+
+    it("are read from the fixture source and may run the prebuilt dry run", async () => {
+      const root = await installed(spawn("'deploy', '--prebuilt', '--dry-run'"));
+      expect(() => audit(root)).not.toThrow();
+    });
+
+    it.each([
+      "'deploy', '--prebuilt'",
+      "'deploy', '--prebuilt', '--dry-run', '--force'",
+      "'workers', 'versions', 'create', '.', '--mode', 'doc'",
+    ])("refuse a cf call without the exact dry run: %s", async (args) => {
+      const root = await installed(spawn(args));
+      expect(() => audit(root)).toThrow(/No-deploy assertion: Cloudflare command is not an explicit cf deploy/u);
+    });
+
+    it("follow a proof's own Node entry that sets its own cwd", async () => {
+      const root = await installed(
+        "import { execFileSync } from 'node:child_process';\nexecFileSync(process.execPath, ['scripts/build.mjs'], { cwd: 'renderer' });\n",
+        { "renderer/scripts/build.mjs": spawn("'deploy', '--prebuilt'") },
+      );
+      expect(() => audit(root)).toThrow(/cf deploy --prebuilt/u);
+    });
+
+    it("refuse an opaque cf executable and a missing proof", async () => {
+      const opaque = await installed("import { spawnSync } from 'node:child_process';\nimport { join } from 'node:path';\nspawnSync(join(import.meta.dirname, '../node_modules/.bin/cf'), ['deploy', '--prebuilt', '--dry-run']);\n");
+      expect(() => audit(opaque)).toThrow(/No-deploy assertion: dynamic shell executable/u);
+      const missing = await installed("export {};\n");
+      await rm(join(missing, "fixtures/hosted-content-consumer/headless/proof.mjs"));
+      expect(() => audit(missing)).toThrow(/installed-fixture Node entry headless\/proof\.mjs matches 0 fixture files/u);
+    });
   });
 
   it.each([

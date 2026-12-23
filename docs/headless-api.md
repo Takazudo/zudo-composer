@@ -146,15 +146,17 @@ node headless/proof.mjs <dir>                    # Build Output + cf dry run, re
 node headless/browser-proof.mjs <dir> <shots>   # Chromium: review link → candidate render → Apply
 ```
 
+`pnpm no-deploy:check` traces these proofs from the fixture source
+([#1155](https://github.com/Takazudo/zudo-composer/issues/1155)). It accepts
+the proof's cf call only as the literal `cf deploy --prebuilt --dry-run`, and
+refuses any other cf call there.
+
 The journey is: read, propose, refused cases, review in the editor, Apply,
 `applied` seen over MCP, an unchanged published API, publish in the editor,
 and then the new baseline and ETag from the read API.
 
 ## Not done yet
 
-- **No-deploy guard coverage.** `pnpm no-deploy:check` does not trace the
-  installed-consumer proofs. The fixture's one cf call, `cf deploy --prebuilt
-  --dry-run`, is a fixed literal that is not checked there yet.
 - **A portable MCP core.** The hosted profiles are host code. Making them a
   public portable entry that also replaces the Node-only local adapter is a
   packed tool change for a later issue.

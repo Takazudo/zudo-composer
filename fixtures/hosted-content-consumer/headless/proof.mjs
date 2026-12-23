@@ -32,7 +32,7 @@ export async function runHeadlessProof({ directory } = {}) {
   check("Build Output carries the cloudflare.config.ts Worker: name, compatibility date and one local D1 binding",
     name === "composer-headless-reference" && compatibilityDate === "2026-10-01" && databaseId === "composer-headless-reference" && output.version === "v1");
   // Dry run only: cf builds nothing, sends no API request and needs no credentials.
-  const run = spawnSync(join(HEADLESS_ROOT, "../node_modules/.bin/cf"), ["deploy", "--prebuilt", "--dry-run"], { cwd: HEADLESS_ROOT, encoding: "utf8", env: { ...process.env, CI: "1" } });
+  const run = spawnSync("pnpm", ["exec", "cf", "deploy", "--prebuilt", "--dry-run"], { cwd: HEADLESS_ROOT, encoding: "utf8", env: { ...process.env, CI: "1" } });
   assert.equal(run.status, 0, `cf dry run failed:\n${run.stdout}${run.stderr}`);
   const dryRun = run.stdout + run.stderr;
   check("cf accepts the Build Output in a prebuilt dry run and lists only the D1 binding", /env\.DB \(composer-headless-reference\)\s+D1 Database/.test(dryRun) && dryRun.includes("--dry-run: exiting now."));
