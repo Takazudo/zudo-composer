@@ -32,11 +32,12 @@ editor. [Pinsel](https://github.com/zudolab/pinsel) is the reference consumer of
 this model; the decision and its follow-up work are tracked in
 [#1139](https://github.com/Takazudo/zudo-composer/issues/1139).
 
-The default `workspace` authority, where templates and compositions are
-editable CMS data, remains supported for existing hosts and the current demo
-hosts while they move to source authority. It is secondary: new product work
-targets the source model, and whether workspace authority is removed is an open
-owner decision.
+The `workspace` authority, where templates and compositions are editable CMS
+data, is being retired: the owner decided it is not needed, and it will be
+removed once the demo hosts are source-owned
+([#1141](https://github.com/Takazudo/zudo-composer/issues/1141)). Until then it
+still backs the demo hosts and the starter. The demo hosts are mock, test and
+demo hosts; the production Content API is used by Pinsel only.
 
 All five persist to the host's own project files — the four JSON domains plus
 assets, under paths the host's `zudo-composer.config.ts` controls (see

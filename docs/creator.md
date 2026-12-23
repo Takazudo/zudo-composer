@@ -28,7 +28,8 @@ page are Composition records. The primary model for new work is source
 authority (code templates, data-only CMS — see the
 [README](../README.md#primary-model-code-templates-data-only-cms)), which needs
 a host-owned document renderer. The starter moves to source authority once the
-demo hosts share a reusable renderer pattern
+demo hosts share a reusable renderer pattern, before workspace authority is
+removed ([#1141](https://github.com/Takazudo/zudo-composer/issues/1141))
 ([#1135](https://github.com/Takazudo/zudo-composer/issues/1135),
 [#1134](https://github.com/Takazudo/zudo-composer/issues/1134)).
 
