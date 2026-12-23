@@ -49,6 +49,26 @@ const artifactVerifier = async ({ directory }: { directory: string }) => ({
   files: [],
 });
 
+/** Name a cf invocation independently of its flags. */
+function cfCommand(args: string[]): string {
+  if (args[0] === "auth" && args[1] === "whoami") return "whoami";
+  if (args[0] === "deploy") return args.includes("--dry-run") ? "dry-run" : "deploy";
+  if (args[0] === "workers") return `${args[1]} ${args[2]}`;
+  return args.join(" ");
+}
+
+/** The single version a `cf workers deployments create` call sends traffic to. */
+function deployedVersion(args: string[]): string {
+  const versions = JSON.parse(args[args.indexOf("--versions") + 1]!) as Array<{ version_id: string; percentage: number }>;
+  expect(versions).toHaveLength(1);
+  expect(versions[0]!.percentage).toBe(100);
+  return versions[0]!.version_id;
+}
+
+const isActivation = (args: string[]) => cfCommand(args) === "deployments create" && deployedVersion(args) === NEW_VERSION;
+const isRollback = (args: string[]) => cfCommand(args) === "deployments create" && deployedVersion(args) !== NEW_VERSION;
+const isUpload = (args: string[]) => cfCommand(args) === "versions create";
+
 function deployment(versionId: string, id: string, createdOn: string) {
   return { id, created_on: createdOn, versions: [{ version_id: versionId, percentage: 100 }] };
 }
@@ -58,29 +78,31 @@ function fakeRunner(options: { uploadOutput?: string; failAfterAccept?: boolean;
   const calls: string[][] = [];
   const runner = async (_file: string, args: string[]) => {
     calls.push(args);
-    if (args[0] === "whoami") return { stdout: "", stderr: "" };
-    if (args[0] === "deploy" && args.includes("--dry-run")) return { stdout: "", stderr: "" };
-    if (args[0] === "deployments" && args[1] === "list") {
+    const command = cfCommand(args);
+    if (command === "whoami" || command === "dry-run") return { stdout: "", stderr: "" };
+    if (command === "deployments list") {
       const id = activeVersion === OLD_VERSION ? OLD_DEPLOYMENT : NEW_DEPLOYMENT;
-      return { stdout: JSON.stringify([deployment(activeVersion, id, activeVersion === OLD_VERSION ? "2026-09-07T08:00:00Z" : "2026-09-09T08:00:00Z")]), stderr: "" };
+      // cf prints the API result object, which wraps the list.
+      return { stdout: JSON.stringify({ deployments: [deployment(activeVersion, id, activeVersion === OLD_VERSION ? "2026-09-07T08:00:00Z" : "2026-09-09T08:00:00Z")] }), stderr: "" };
     }
-    if (args[0] === "versions" && args[1] === "list") {
+    if (command === "versions list") {
       return { stdout: JSON.stringify([{ id: OLD_VERSION }, { id: NEW_VERSION }]), stderr: "" };
     }
-    if (args[0] === "versions" && args[1] === "upload") {
-      return { stdout: options.uploadOutput ?? `Worker Version ID: ${NEW_VERSION}\n`, stderr: "" };
+    if (command === "versions create") {
+      // cf reports progress, including the version ID, on stderr.
+      return { stdout: "", stderr: options.uploadOutput ?? `Uploaded zc-demo\nWorker Version ID: ${NEW_VERSION}\n` };
     }
-    if (args[0] === "versions" && args[1] === "deploy") {
+    if (isActivation(args)) {
       activeVersion = NEW_VERSION;
       if (options.failAfterAccept) throw new Error("CLI disconnected after accepted replacement");
-      return { stdout: "", stderr: "" };
+      return { stdout: "{}", stderr: "" };
     }
-    if (args[0] === "rollback") {
+    if (isRollback(args)) {
       if (options.failRollback) throw new Error("rollback rejected by Cloudflare");
-      activeVersion = args[1]!;
-      return { stdout: "", stderr: "" };
+      activeVersion = deployedVersion(args);
+      return { stdout: "{}", stderr: "" };
     }
-    throw new Error(`Unexpected Wrangler command: ${args.join(" ")}`);
+    throw new Error(`Unexpected cf command: ${args.join(" ")}`);
   };
   return { calls, runner, get activeVersion() { return activeVersion; }, set activeVersion(value: string) { activeVersion = value; } };
 }
@@ -93,28 +115,28 @@ const siteArtifactVerifier = async ({ directory }: { directory: string }) => ({
 
 /** A Worker Cloudflare has never seen: both listings fail until `deploy` creates it. */
 function firstDeployRunner(options: { versionsListExists?: boolean; partial?: boolean } = {}) {
-  const notFound = () => new Error("wrangler deployments list failed with exit 1:\nA request to the Cloudflare API failed. Worker not found. [code: 10007]");
+  const notFound = () => new Error(`cf workers deployments list failed with exit 1:\n${JSON.stringify({ error: { kind: "api", message: "This Worker does not exist on your account.", status: 404, errors: [{ code: 10007, message: "This Worker does not exist on your account." }] } })}`);
   let exists = false;
   const calls: string[][] = [];
   const runner = async (_file: string, args: string[]) => {
     calls.push(args);
-    if (args[0] === "whoami") return { stdout: "", stderr: "" };
-    if (args[0] === "deploy" && args.includes("--dry-run")) return { stdout: "", stderr: "" };
-    if (args[0] === "deploy") {
+    const command = cfCommand(args);
+    if (command === "whoami" || command === "dry-run") return { stdout: "", stderr: "" };
+    if (command === "deploy") {
       exists = true;
-      return { stdout: `Current Version ID: ${NEW_VERSION}\n`, stderr: "" };
+      return { stdout: "", stderr: `Current Version ID: ${NEW_VERSION}\n` };
     }
-    if (args[0] === "deployments" && args[1] === "list") {
+    if (command === "deployments list") {
       if (!exists && options.partial) return { stdout: JSON.stringify([]), stderr: "" };
       if (!exists) throw notFound();
       return { stdout: JSON.stringify([deployment(NEW_VERSION, NEW_DEPLOYMENT, "2026-09-12T08:00:00Z")]), stderr: "" };
     }
-    if (args[0] === "versions" && args[1] === "list") {
+    if (command === "versions list") {
       if (!exists && options.partial) return { stdout: JSON.stringify([{ id: NEW_VERSION }]), stderr: "" };
       if (!exists && !options.versionsListExists) throw notFound();
       return { stdout: JSON.stringify([{ id: NEW_VERSION }]), stderr: "" };
     }
-    throw new Error(`Unexpected Wrangler command: ${args.join(" ")}`);
+    throw new Error(`Unexpected cf command: ${args.join(" ")}`);
   };
   return { calls, runner };
 }
@@ -131,7 +153,7 @@ describe("hosted demo deployment guard", () => {
     expect(() => requireDeploymentCredentials({ CLOUDFLARE_API_TOKEN: "token" })).toThrow(/Partial Cloudflare/);
   });
 
-  it("sorts Wrangler's ascending deployments and captures the active version as rollback target", () => {
+  it("sorts ascending deployments and captures the active version as rollback target", () => {
     const state = captureDeploymentState({
       deployments: [
         deployment("old-old", "old-deployment", "2026-09-06T08:00:00Z"),
@@ -173,7 +195,7 @@ describe("hosted demo deployment guard", () => {
     });
   });
 
-  it("rejects an artifact directory that differs from the Wrangler config", async () => {
+  it("rejects an artifact directory that differs from its target", async () => {
     await expect(preflightDeployment({
       target: EDITOR_TARGET,
       artifactDirectory: join(ARTIFACT_DIRECTORY, "other"),
@@ -202,10 +224,12 @@ describe("hosted demo deployment guard", () => {
       artifactDirectory: ARTIFACT_DIRECTORY,
       expectedSourceRevision: SOURCE_REVISION,
     });
-    const upload = fake.calls.find((args) => args[0] === "versions" && args[1] === "upload");
-    const activate = fake.calls.find((args) => args[0] === "versions" && args[1] === "deploy");
-    expect(upload).toEqual(expect.arrayContaining(["--assets", ARTIFACT_DIRECTORY, "--tag", `hosted-demo-12345-${SOURCE_REVISION.slice(0, 12)}`]));
-    expect(activate).toEqual(expect.arrayContaining([`${NEW_VERSION}@100`, "--yes"]));
+    const upload = fake.calls.find(isUpload);
+    const activate = fake.calls.find(isActivation);
+    expect(upload).toEqual(["workers", "versions", "create", ARTIFACT_DIRECTORY, "--mode", "sample-editor", "--tag", `hosted-demo-12345-${SOURCE_REVISION.slice(0, 12)}`, "--message", `hosted demo ${SOURCE_REVISION} (hosted-demo-12345-${SOURCE_REVISION.slice(0, 12)})`]);
+    expect(activate).toEqual(expect.arrayContaining(["--worker", EDITOR_TARGET.workerName, "--mode", "sample-editor", "--strategy", "percentage"]));
+    expect(fake.calls.map(cfCommand)).toEqual(["whoami", "deployments list", "versions list", "dry-run", "versions create", "deployments list", "deployments list", "deployments create", "deployments list"]);
+    expect(fake.calls.find((args) => cfCommand(args) === "dry-run")).toEqual(["deploy", ARTIFACT_DIRECTORY, "--mode", "sample-editor", "--dry-run"]);
   });
 
   it("fails safely without activation when upload output has no known version ID", async () => {
@@ -219,8 +243,8 @@ describe("hosted demo deployment guard", () => {
       artifactVerifier,
       retryDelaysMs: [],
     })).rejects.toThrow(/did not return a version ID/);
-    expect(fake.calls.some((args) => args[0] === "versions" && args[1] === "deploy")).toBe(false);
-    expect(fake.calls.some((args) => args[0] === "rollback")).toBe(false);
+    expect(fake.calls.some(isActivation)).toBe(false);
+    expect(fake.calls.some(isRollback)).toBe(false);
   });
 
   it("refuses activation when another deployment appears during upload", async () => {
@@ -228,7 +252,7 @@ describe("hosted demo deployment guard", () => {
     const originalRunner = fake.runner;
     const runner = async (file: string, args: string[], options: unknown) => {
       const result = await originalRunner(file, args, options);
-      if (args[0] === "versions" && args[1] === "upload") fake.activeVersion = EXTERNAL_VERSION;
+      if (isUpload(args)) fake.activeVersion = EXTERNAL_VERSION;
       return result;
     };
     await expect(deployHostedDemo({
@@ -240,8 +264,8 @@ describe("hosted demo deployment guard", () => {
       artifactVerifier,
       retryDelaysMs: [],
     })).rejects.toThrow(/active deployment changed/);
-    expect(fake.calls.some((args) => args[0] === "versions" && args[1] === "deploy")).toBe(false);
-    expect(fake.calls.some((args) => args[0] === "rollback")).toBe(false);
+    expect(fake.calls.some(isActivation)).toBe(false);
+    expect(fake.calls.some(isRollback)).toBe(false);
   });
 
   it("rolls back the captured active version after a live failure", async () => {
@@ -256,8 +280,9 @@ describe("hosted demo deployment guard", () => {
       liveVerifier: async () => { throw new Error("live asset mismatch"); },
       retryDelaysMs: [],
     })).rejects.toThrow(new RegExp(`live asset mismatch; automatic rollback to ${OLD_VERSION} completed and was verified`));
-    const rollback = fake.calls.find((args) => args[0] === "rollback");
-    expect(rollback).toEqual(expect.arrayContaining([OLD_VERSION, "--yes"]));
+    const rollback = fake.calls.find(isRollback);
+    expect(rollback).toEqual(expect.arrayContaining(["--worker", EDITOR_TARGET.workerName, "--mode", "sample-editor"]));
+    expect(deployedVersion(rollback!)).toBe(OLD_VERSION);
     expect(fake.activeVersion).toBe(OLD_VERSION);
   });
 
@@ -272,7 +297,7 @@ describe("hosted demo deployment guard", () => {
       artifactVerifier,
       retryDelaysMs: [],
     })).rejects.toThrow(/CLI disconnected after accepted replacement; automatic rollback/);
-    expect(fake.calls.filter((args) => args[0] === "rollback")).toHaveLength(1);
+    expect(fake.calls.filter(isRollback)).toHaveLength(1);
     expect(fake.activeVersion).toBe(OLD_VERSION);
   });
 
@@ -291,10 +316,10 @@ describe("hosted demo deployment guard", () => {
       },
       retryDelaysMs: [],
     })).rejects.toThrow(/Refusing automatic rollback/);
-    expect(fake.calls.some((args) => args[0] === "rollback")).toBe(false);
+    expect(fake.calls.some(isRollback)).toBe(false);
   });
 
-  it("deploys the shop target against its own Worker, config and domain", async () => {
+  it("deploys the shop target against its own Worker, cf mode and domain", async () => {
     const target = TARGETS.shop;
     const fake = fakeRunner();
     const liveVerifier = vi.fn(async () => ({ manifest: {}, routes: [], assets: [] }));
@@ -313,15 +338,15 @@ describe("hosted demo deployment guard", () => {
       artifactDirectory: target.artifactDirectory,
       expectedSourceRevision: SOURCE_REVISION,
     });
-    const upload = fake.calls.find((args) => args[0] === "versions" && args[1] === "upload");
-    const activate = fake.calls.find((args) => args[0] === "versions" && args[1] === "deploy");
-    const rollback = fake.calls.find((args) => args[0] === "deployments" && args[1] === "list");
-    expect(upload).toEqual(expect.arrayContaining(["--config", "wrangler.demo-shop.jsonc", "--name", "zc-demo-shop"]));
-    expect(activate).toEqual(expect.arrayContaining(["--name", "zc-demo-shop", "--config", "wrangler.demo-shop.jsonc"]));
-    expect(rollback).toEqual(expect.arrayContaining(["--name", "zc-demo-shop", "--config", "wrangler.demo-shop.jsonc"]));
+    const upload = fake.calls.find(isUpload);
+    const activate = fake.calls.find(isActivation);
+    const listing = fake.calls.find((args) => cfCommand(args) === "deployments list");
+    expect(upload).toEqual(expect.arrayContaining([target.artifactDirectory, "--mode", "shop"]));
+    expect(activate).toEqual(expect.arrayContaining(["--worker", "zc-demo-shop", "--mode", "shop"]));
+    expect(listing).toEqual(expect.arrayContaining(["--worker", "zc-demo-shop", "--mode", "shop"]));
   });
 
-  it.each(TARGET_KEYS)("deploys %s against its own Worker, config and domain", async (key) => {
+  it.each(TARGET_KEYS)("deploys %s against its own Worker, cf mode and domain", async (key) => {
     const target = TARGETS[key];
     const fake = fakeRunner();
     const liveVerifier = vi.fn(async () => ({ manifest: {}, routes: [], assets: [] }));
@@ -341,13 +366,13 @@ describe("hosted demo deployment guard", () => {
       artifactDirectory: target.artifactDirectory,
       expectedSourceRevision: SOURCE_REVISION,
     });
-    const upload = fake.calls.find((args) => args[0] === "versions" && args[1] === "upload");
-    const activate = fake.calls.find((args) => args[0] === "versions" && args[1] === "deploy");
-    expect(upload).toEqual(expect.arrayContaining(["--config", target.configPath, "--name", target.workerName]));
-    expect(activate).toEqual(expect.arrayContaining(["--name", target.workerName, "--config", target.configPath]));
+    const upload = fake.calls.find(isUpload);
+    const activate = fake.calls.find(isActivation);
+    expect(upload).toEqual(expect.arrayContaining([target.artifactDirectory, "--mode", key]));
+    expect(activate).toEqual(expect.arrayContaining(["--worker", target.workerName, "--mode", key]));
   });
 
-  it.each([undefined, "short", `${SOURCE_REVISION}\n`])("requires the doc site's full expected source SHA before any Wrangler call: %j", async (expectedSourceRevision) => {
+  it.each([undefined, "short", `${SOURCE_REVISION}\n`])("requires the doc site's full expected source SHA before any cf call: %j", async (expectedSourceRevision) => {
     const fake = fakeRunner();
     await expect(deployHostedDemo({
       target: TARGETS.doc,
@@ -359,7 +384,7 @@ describe("hosted demo deployment guard", () => {
     expect(fake.calls).toEqual([]);
   });
 
-  it.each([undefined, "b".repeat(40)])("refuses an unpinned or mismatched doc artifact before any Wrangler call: %j", async (sourceRevision) => {
+  it.each([undefined, "b".repeat(40)])("refuses an unpinned or mismatched doc artifact before any cf call: %j", async (sourceRevision) => {
     const fake = fakeRunner();
     await expect(preflightDeployment({
       target: TARGETS.doc,
@@ -412,7 +437,7 @@ describe("hosted demo deployment guard", () => {
     }
   });
 
-  it.each(TARGET_KEYS)("creates a never-deployed %s target with wrangler deploy, binding its custom domain", async (key) => {
+  it.each(TARGET_KEYS)("creates a never-deployed %s target with cf deploy, binding its custom domain", async (key) => {
     const target = TARGETS[key];
     const fake = firstDeployRunner();
     const liveVerifier = vi.fn(async () => ({ manifest: {}, routes: ["/"], assets: [] }));
@@ -437,12 +462,13 @@ describe("hosted demo deployment guard", () => {
       retryDelaysMs: FIRST_DEPLOY_LIVE_RETRY_DELAYS_MS,
       overallTimeoutMs: FIRST_DEPLOY_LIVE_TIMEOUT_MS,
     });
-    // `versions upload` never applies a config's routes, so the bootstrap must be
-    // a plain `deploy` — and there is nothing to roll back from "no Worker".
-    const create = fake.calls.find((args) => args[0] === "deploy" && !args.includes("--dry-run"));
-    expect(create).toEqual(expect.arrayContaining(["--config", target.configPath, "--name", target.workerName, "--assets", target.artifactDirectory]));
-    expect(fake.calls.some((args) => args[0] === "versions" && args[1] === "upload")).toBe(false);
-    expect(fake.calls.some((args) => args[0] === "rollback")).toBe(false);
+    // `cf workers versions create` never applies the config's domains, so the
+    // bootstrap must be a plain `cf deploy` — and there is nothing to roll back
+    // from "no Worker".
+    const create = fake.calls.find((args) => cfCommand(args) === "deploy");
+    expect(create).toEqual(["deploy", target.artifactDirectory, "--mode", key, "--tag", `hosted-demo-12345-${SOURCE_REVISION.slice(0, 12)}`, "--message", `hosted demo ${SOURCE_REVISION} (hosted-demo-12345-${SOURCE_REVISION.slice(0, 12)})`]);
+    expect(fake.calls.some(isUpload)).toBe(false);
+    expect(fake.calls.some(isRollback)).toBe(false);
   });
 
   it.each(TARGET_KEYS)("leaves a failed first %s deployment in place and says why no rollback happened", async (key) => {
@@ -457,7 +483,7 @@ describe("hosted demo deployment guard", () => {
       liveVerifier: async () => { throw new Error("live route mismatch"); },
       retryDelaysMs: [],
     })).rejects.toThrow(new RegExp(`live route mismatch; first ${target.workerName} deployment ${NEW_VERSION} stays active`));
-    expect(fake.calls.some((args) => args[0] === "rollback")).toBe(false);
+    expect(fake.calls.some(isRollback)).toBe(false);
   });
 
   it("refuses to treat a half-missing Worker as a first deployment", async () => {
@@ -468,8 +494,8 @@ describe("hosted demo deployment guard", () => {
       runner: fake.runner,
       artifactVerifier: siteArtifactVerifier,
       retryDelaysMs: [],
-    })).rejects.toThrow(/code: 10007/);
-    expect(fake.calls.some((args) => args[0] === "deploy" && !args.includes("--dry-run"))).toBe(false);
+    })).rejects.toThrow(/"code":10007/);
+    expect(fake.calls.some((args) => cfCommand(args) === "deploy")).toBe(false);
   });
 
   it("routes a partial first-deploy Worker to the cleanup runbook", async () => {
@@ -481,7 +507,7 @@ describe("hosted demo deployment guard", () => {
       artifactVerifier: siteArtifactVerifier,
       retryDelaysMs: [],
     })).rejects.toThrow(/delete the partial Worker, then rerun target shop/i);
-    expect(fake.calls.some((args) => args[0] === "deploy" && !args.includes("--dry-run"))).toBe(false);
+    expect(fake.calls.some((args) => cfCommand(args) === "deploy")).toBe(false);
   });
 
   // An ordinary rollout proved a prior active deployment in preflight, so it
@@ -500,8 +526,8 @@ describe("hosted demo deployment guard", () => {
     expect(failure).toBeInstanceOf(Error);
     expect(failure.message).toMatch(new RegExp(`custom domain is unbound; automatic rollback to ${OLD_VERSION} completed and was verified$`));
     expect(failure.message).not.toMatch(/partial Worker/);
-    expect(fake.calls.some((args) => args[0] === "versions" && args[1] === "upload")).toBe(true);
-    expect(fake.calls.some((args) => args[0] === "deploy" && !args.includes("--dry-run"))).toBe(false);
+    expect(fake.calls.some(isUpload)).toBe(true);
+    expect(fake.calls.some((args) => cfCommand(args) === "deploy")).toBe(false);
   });
 
   it("names the manual version restore, not Worker deletion, when the rollback itself fails", async () => {
@@ -520,7 +546,7 @@ describe("hosted demo deployment guard", () => {
     expect(failure.message).not.toMatch(/partial Worker/);
   });
 
-  it("rejects a shop artifact directory that differs from its Wrangler config", async () => {
+  it("rejects a shop artifact directory that differs from its target", async () => {
     await expect(preflightDeployment({
       target: TARGETS.shop,
       artifactDirectory: join(TARGETS.shop.artifactDirectory, "other"),

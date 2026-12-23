@@ -97,16 +97,16 @@ upgrade the theme or runtime while editing prose.
 The hosted pipeline's documentation job is `doc-site-build`. It runs
 `doc:build-site`, verifies `doc/dist`, and uploads the CI artifact
 `doc-site-<sha>`. The trusted-run target is `doc` on Worker `zudo-composer`
-using `wrangler.doc.jsonc` at `zudo-composer.zudolab.dev`; its artifact
+using cf mode `doc` (root `cloudflare.config.ts`) at `zudo-composer.zudolab.dev`; its artifact
 manifest is `doc-site-manifest.json`. The same registry publishes four static
 demo sites and four per-host `demo-editor` artifacts; those targets use their
-own Wrangler configs and manifests and do not share the documentation output.
+own cf modes and manifests and do not share the documentation output.
 
 The target's `verifyArtifact` hook uses `verifyDocSiteArtifact`, while
 `liveRoutes` reads that manifest's routes. Its `routeFile` and `assetUrl` hooks
 map each route to its own HTML and fetch canonical asset URLs, matching
-Wrangler's default `auto-trailing-slash` handling and explicit `404-page`
+Cloudflare's default `auto-trailing-slash` handling and explicit `404-page`
 fallback. The [pipeline's live delivery contract](../architecture/hosted-demo-pipeline.mdx#live-delivery-contract)
 describes those mappings. Local builds may omit `sourceRevision`; CI records
 the full source SHA, and production preflight requires it to match the trusted
-run before any Wrangler call.
+run before any cf call.

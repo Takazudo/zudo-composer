@@ -9,6 +9,7 @@ export default tseslint.config(
     ignores: [
       '.zudo-local/**',
       'dist',
+      '.cloudflare/**',
       '**/dist-editor',
       '**/dist-site',
       '**/.zudo-site-project',
