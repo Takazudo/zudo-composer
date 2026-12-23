@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "31616a61ce59908ee2b39bffe286ddd59fb0a23b",
-  "payloadSha256": "ac95dcbcf8d4c4a27b2b609d7e83a39a8a51027ed4ca0bc16e077e6425a8bce3",
+  "packageOutputSha": "665f0dbb3318949aa688d8b11c20f8bee6770ba9",
+  "payloadSha256": "925cf628f36e600c3ecdfe72622fb2b2493f100abb17c09b002db698dff2ba3a",
   "rawPackageJsonSha256": "79fed698e3b56734290d1d149cdcd88e6a8768a7569ad1d2ea449111880b23d0",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1500,9 +1500,9 @@
     },
     {
       "path": "src/App.tsx",
-      "bytes": 30693,
+      "bytes": 30620,
       "mode": 420,
-      "sha256": "a504502ad8cbc08751ce8dacfd245d3eeb99764b2b5fc9de09645ab15a709bc6"
+      "sha256": "e3cc3ad3f8486cfa29d87e19dadf9ad36c4c0da4b5a372c49778249d9a2d6062"
     },
     {
       "path": "src/app/bulk-record-cache.ts",
@@ -3791,6 +3791,18 @@
       "sha256": "f12a8a9428dcb571e20d6442f55c6d59ba5643152bd2114560794eb0f4e78ba0"
     },
     {
+      "path": "src/features/mapping/impact-preview-pane.tsx",
+      "bytes": 7855,
+      "mode": 420,
+      "sha256": "90906be05975b1d775d506a2e8b0e3b0d8e19724e99e37b58460f7f58f244a2b"
+    },
+    {
+      "path": "src/features/mapping/impact-preview.ts",
+      "bytes": 7513,
+      "mode": 420,
+      "sha256": "e5e35501fe2b8c9c79ad2ec2380b1d23f8ef34693c81ff519a948da02139663d"
+    },
+    {
       "path": "src/features/mapping/index.ts",
       "bytes": 214,
       "mode": 420,
@@ -3852,9 +3864,9 @@
     },
     {
       "path": "src/features/mapping/query-pane.tsx",
-      "bytes": 22142,
+      "bytes": 22249,
       "mode": 420,
-      "sha256": "bb7a3ceb30f0cf9b9ab2bdfd7cc97c5c00bc2d13b2a25ebf523c466664b11319"
+      "sha256": "1ad49fb6ad101d4217d9016b9b528fac9920adf712d6238a2f6a4cad91b7d511"
     },
     {
       "path": "src/features/mapping/record-picker-dialog.tsx",
@@ -3888,9 +3900,9 @@
     },
     {
       "path": "src/features/mapping/styles.css",
-      "bytes": 13543,
+      "bytes": 15010,
       "mode": 420,
-      "sha256": "1d008e92a09abf6b8f413b489fc4ca147bb57ae018dfdbdeb980582002bc9b63"
+      "sha256": "400229ce1c17296b4052e7a2045bd5783a246b4e0784b326b552ff313841d978"
     },
     {
       "path": "src/features/native-editing/frame-input-guard.ts",
@@ -3966,9 +3978,9 @@
     },
     {
       "path": "src/features/release/controller.ts",
-      "bytes": 19122,
+      "bytes": 18645,
       "mode": 420,
-      "sha256": "b38d4163c58309056230f926ec8db9cad0f6fb163f1c5197989105061e718efe"
+      "sha256": "67c92e2a290e5708b6f7beaf6f3ffedb5c4851bdd98e7231a4c9f06c2db88561"
     },
     {
       "path": "src/features/release/index.ts",
@@ -3978,15 +3990,9 @@
     },
     {
       "path": "src/features/release/release-route.tsx",
-      "bytes": 19857,
+      "bytes": 17649,
       "mode": 420,
-      "sha256": "669dd8af05b6f5ebf447eb240e430100a7a41177c5295d474037d18ab4eb00e5"
-    },
-    {
-      "path": "src/features/release/review-groups.ts",
-      "bytes": 11298,
-      "mode": 420,
-      "sha256": "2a3bb8311045eb385018d0e8741788884fe69d161b202128ad87809e8b322ab4"
+      "sha256": "8cf7ccfdfaa37efb0c2ce481e9958afc8008ca10ff19eb79bde4f843bbe6d5f0"
     },
     {
       "path": "src/features/release/staged-preview.ts",
@@ -3996,9 +4002,9 @@
     },
     {
       "path": "src/features/release/styles.css",
-      "bytes": 4989,
+      "bytes": 2714,
       "mode": 420,
-      "sha256": "a5e3fc64568bcfb17817254838cdc560f9903061652f49a3076aa6c0d81419b0"
+      "sha256": "d1d714a82dacfec7dd95ef3beaa0d71e313204d16b39a9a77b7738156d866ca8"
     },
     {
       "path": "src/features/release/transport.ts",

@@ -283,3 +283,17 @@
   /* The row trigger is 44px wide here, so its column has to be wider than it. */
   .cms-mapping-table .cms-table .cms-table__actions { width: 3.5rem; }
 }
+
+/* --------------------------------------------------------------------------
+ * Read-only query impact preview
+ * -------------------------------------------------------------------------- */
+.cms-mapping-impact__inputs { display: grid; gap: var(--sp-2); grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+.cms-mapping-impact__result { display: grid; gap: var(--sp-2); }
+.cms-mapping-impact__summary { margin: 0; color: var(--color-fg); font-size: .8125rem; }
+.cms-mapping-impact__columns { display: grid; gap: var(--sp-2); grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+.cms-mapping-impact__list { display: grid; gap: var(--sp-1); align-content: start; min-width: 0; padding: var(--sp-2); border: 1px solid var(--color-border); border-radius: var(--radius); }
+.cms-mapping-impact__list ol { display: grid; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
+.cms-mapping-impact__list li { display: flex; gap: var(--sp-1); align-items: center; justify-content: space-between; min-width: 0; }
+.cms-mapping-impact__list li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cms-mapping-impact__list code { overflow: hidden; color: var(--color-faint); font-family: var(--font-mono); font-size: .6875rem; text-overflow: ellipsis; white-space: nowrap; }
+.cms-mapping-impact__list li[data-impact-change="displaced"] > span:first-child { color: var(--color-muted); text-decoration: line-through; }
