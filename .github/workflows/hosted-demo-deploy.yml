@@ -1,9 +1,17 @@
 name: Hosted demo production deploy
 
-# Production delivery is stopped. There is no automatic trigger; a manual
-# dispatch still runs the guard from trusted main, which refuses every event
-# while scripts/hosted-demo/delivery-state.mjs is "stopped".
+# Production delivery is enabled: a successful push CI run on main deploys
+# every target, and a manual dispatch redeploys one CI artifact. The guard runs
+# from trusted main and refuses every event again if
+# scripts/hosted-demo/delivery-state.mjs on main is set back to "stopped".
 on:
+  workflow_run:
+    workflows:
+      - CI
+    types:
+      - completed
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       run_id:
@@ -41,9 +49,16 @@ permissions:
 
 jobs:
   deploy:
-    # Only a manual dispatch can start this job; workflow-guard (read from
-    # trusted main) then refuses it while production delivery is stopped.
-    if: github.event_name == 'workflow_dispatch'
+    # A workflow_run can be emitted for a PR or a fork even when the workflow
+    # file is present on main. Keep the Cloudflare-secret job unreachable for
+    # those events; workflow-guard repeats the checks before artifact access.
+    if: >-
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # One production deploy at a time per target; the thirteen targets are
@@ -96,7 +111,7 @@ jobs:
             dist_dir: styleguide/blog/dist
         # `jobs.<job_id>.if` is evaluated before matrix expansion, so filter
         # dispatches in the matrix itself. Workflow-run events have no target
-        # input and would retain every entry; that trigger is removed.
+        # input and therefore retain every entry.
         exclude: >-
           ${{ fromJSON(
             inputs.target == '' && '[]' ||

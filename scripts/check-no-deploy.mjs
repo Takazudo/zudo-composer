@@ -21,7 +21,7 @@ const REVIEWED_EXACT_ACTIONS = new Set([
 ]);
 
 const self = fileURLToPath(import.meta.url);
-const localEntries = ["check", "sg:pins", "sg:build-site", "sg:build-styleguide", "sg:build-styleguides", "sg:computed-styles", "smoke:host-install", "packed-host:matrix", "consumer:boundary", "creator:check", "cms:check", "cms:regenerate", "public:check", "public:installed", "sample:check", "demo:build-sites", "demo:build-site", "demo:build-editor", "demo:build-editors", "test:browser:demo-editor", "site-static:verify", "doc:build-site", "doc:build", "doc:check"];
+const localEntries = ["check", "hosted:installed", "sg:pins", "sg:build-site", "sg:build-styleguide", "sg:build-styleguides", "sg:computed-styles", "smoke:host-install", "packed-host:matrix", "consumer:boundary", "creator:check", "cms:check", "cms:regenerate", "public:check", "public:installed", "sample:check", "demo:build-sites", "demo:build-site", "demo:build-editor", "demo:build-editors", "test:browser:demo-editor", "site-static:verify", "doc:build-site", "doc:build", "doc:check"];
 const packageOperations = new Set(["install", "pack", "add", "remove", "rebuild"]);
 // zfb is a static site generator; it never talks to Cloudflare.
 const localBinaries = new Set(["vite", "vitest", "tsc", "eslint", "playwright", "rollup", "zudo-composer", "zfb", "zudo-sg"]);
@@ -31,6 +31,10 @@ const ordinaryBinaries = new Set(["git", "tar", "find", "grep", "echo", "printf"
 const processNames = new Set(["spawn", "spawnSync", "exec", "execSync", "execFile", "execFileSync", "run", "runCommand", "runInitCommand"]);
 const nativeProcessNames = new Set(["spawn", "spawnSync", "exec", "execSync", "execFile", "execFileSync"]);
 const unknown = "<dynamic>";
+// Installers that copy a fixture into a disposable consumer and run its proofs
+// there with the consumer as cwd. Node entries those proofs start are read from
+// the fixture source; an entry that resolves to no single fixture file fails closed.
+const installedFixtures = new Map([["scripts/verify-hosted-consumer.mjs", "fixtures/hosted-content-consumer"]]);
 
 /**
  * Read pnpm's workspace package globs and return every matching package
@@ -183,10 +187,13 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
       // Output locally and sends no API request. The directory and mode may be
       // dynamic single arguments; every flag is a fixed word, so no value can
       // add --force, drop the trailing --dry-run or pick another verb.
+      // The only other shape is the literal `cf deploy --prebuilt --dry-run`,
+      // which validates an existing Build Output tree without an API request.
+      if (words.join(" ") === "deploy --prebuilt --dry-run") return;
       const [verb, directory, modeFlag, mode, dryRun, ...rest] = words;
       const value = (/** @type {string | undefined} */ word) => typeof word === "string" && word.length > 0 && !word.startsWith("-");
       if (verb !== "deploy" || !value(directory) || modeFlag !== "--mode" || !value(mode) || dryRun !== "--dry-run" || rest.length) {
-        fail(`Cloudflare command is not an explicit cf deploy <directory> --mode <target> --dry-run: ${[binary, ...words].join(" ")}`, origin);
+        fail(`Cloudflare command is not an explicit cf deploy <directory> --mode <target> --dry-run (or cf deploy --prebuilt --dry-run): ${[binary, ...words].join(" ")}`, origin);
       }
       return;
     }
@@ -240,8 +247,14 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
       if (/(?:^|\/)cf\/(?:bin|dist)\//u.test(candidate)) return invocation(["cf", ...words.slice(words.indexOf(candidate) + 1)], cwd, origin, fromSource);
       assertAllowedPath(/** @type {string} */ (candidate), origin);
       const file = sourcePath(resolve(cwd, candidate ?? ""));
-      if (file) source(file, cwd, origin);
-      else if (!fromSource) fail(`unresolved Node wrapper ${candidate}`, origin);
+      if (file) return source(file, cwd, origin);
+      const fixture = [...installedFixtures].find(([installer]) => origin.includes(installer))?.[1];
+      if (fixture) {
+        const fixtureRoot = resolve(root, fixture);
+        const copied = installedFixtureEntry(fixtureRoot, /** @type {string} */ (candidate), origin);
+        return source(copied, fixtureRoot, `${origin} -> ${relative(root, copied)}`);
+      }
+      if (!fromSource) fail(`unresolved Node wrapper ${candidate}`, origin);
       return;
     }
     if (binary === "create-zudo-composer") {
@@ -514,6 +527,21 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
     }
     visit(data.tree);
   }
+  /** Resolve a Node entry started inside a copied fixture: relative to its
+   * root, else the one fixture file with that relative path (a proof may set
+   * its own cwd). The consumer prefix of a computed path stays dynamic.
+   * @param {string} fixtureRoot @param {string} candidate @param {string} origin @returns {string} */
+  function installedFixtureEntry(fixtureRoot, candidate, origin) {
+    const relativeEntry = candidate.replace(new RegExp(`^${unknown}/`, "u"), "");
+    if (relativeEntry.includes(unknown) || relativeEntry.startsWith("/") || relativeEntry.split("/").includes("..")) fail(`opaque installed-fixture Node entry ${candidate}`, origin);
+    const direct = sourcePath(resolve(fixtureRoot, relativeEntry));
+    if (direct) return direct;
+    const matches = globSync(`**/${relativeEntry}`, {
+      cwd: fixtureRoot, exclude: (path) => path.split(/[/\\]/u).includes("node_modules"),
+    });
+    if (matches.length !== 1) fail(`installed-fixture Node entry ${candidate} matches ${matches.length} fixture files`, origin);
+    return resolve(fixtureRoot, /** @type {string} */ (matches[0]));
+  }
   /** @param {string} file @param {string} cwd @param {string} origin */
   function source(file, cwd, origin) {
     assertAllowedPath(file, origin);
@@ -572,26 +600,59 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
   return { scripts: visitedScripts.size, sources: visitedSources.size, workflows: visitedWorkflows.size, commands: commands.size };
 }
 
+const DELIVERY_WORKFLOW_RUN_IF = [
+  "(github.event_name == 'workflow_dispatch' ||",
+  "(github.event_name == 'workflow_run' &&",
+  "github.event.workflow_run.event == 'push' &&",
+  "github.event.workflow_run.head_branch == 'main' &&",
+  "github.event.workflow_run.head_repository.full_name == github.repository &&",
+  "github.event.workflow_run.conclusion == 'success'))",
+].join(" ");
+
 /**
- * Prove that production delivery is stopped: the workflow has no automatic
- * trigger, its guard runs from trusted main before any secret-bearing step,
- * the switch on disk is "stopped", and both executable entry points refuse a
- * fully valid event before any lookup, credential use or Wrangler call.
+ * Prove that the hosted-demo production workflow matches the delivery switch in
+ * scripts/hosted-demo/delivery-state.mjs.
+ *
+ * Both states: the guard runs from a trusted `main` checkout before any
+ * Cloudflare-secret step, and each target deploys one run at a time.
+ * - "stopped": the only trigger is workflow_dispatch, and the guard and
+ *   deploy.mjs refuse a fully valid event before any lookup, credential use or
+ *   cf call.
+ * - "enabled": the triggers are a completed main CI workflow_run plus
+ *   workflow_dispatch, the job condition admits only a successful same-repository
+ *   push run, the guard refuses every untrusted event (other events, PR or fork
+ *   runs, failed runs, a stale main head) while accepting a trusted one, and
+ *   deploy.mjs refuses to start without Cloudflare credentials.
  *
  * @param {{ root?: string }} [options]
  */
-export async function checkProductionDeliveryStopped({ root = resolve(import.meta.dirname, "..") } = {}) {
+export async function checkProductionDelivery({ root = resolve(import.meta.dirname, "..") } = {}) {
   /** @type {(message: string) => never} */
-  const fail = (message) => { throw new Error(`Production-delivery stop assertion: ${message}`); };
+  const fail = (message) => { throw new Error(`Production-delivery assertion: ${message}`); };
+  const stateModule = await import(pathToFileURL(join(root, "scripts/hosted-demo/delivery-state.mjs")).href);
+  const state = stateModule.PRODUCTION_DELIVERY_STATE;
+  if (state !== "stopped" && state !== "enabled") fail(`delivery-state.mjs is ${JSON.stringify(state)}, not "stopped" or "enabled"`);
+
   const workflowFile = join(root, ".github/workflows/hosted-demo-deploy.yml");
   const document = object(parse(readFileSync(workflowFile, "utf8"), { uniqueKeys: true }));
   const triggers = document.on;
   const triggerNames = typeof triggers === "string" ? [triggers] : Array.isArray(triggers) ? triggers.map(String) : Object.keys(object(triggers));
-  if (triggerNames.length !== 1 || triggerNames[0] !== "workflow_dispatch") fail(`hosted-demo-deploy.yml must be triggered only by workflow_dispatch, found ${JSON.stringify(triggerNames)}`);
   const jobs = Object.entries(object(document.jobs));
   if (jobs.length !== 1) fail("hosted-demo-deploy.yml must contain exactly one job");
   const job = object(jobs[0][1]);
-  if (String(job.if ?? "").trim() !== "github.event_name == 'workflow_dispatch'") fail("deploy job must be reachable only from workflow_dispatch");
+  const condition = String(job.if ?? "").replace(/\s+/gu, " ").trim();
+  if (state === "stopped") {
+    if (triggerNames.length !== 1 || triggerNames[0] !== "workflow_dispatch") fail(`while stopped, hosted-demo-deploy.yml must be triggered only by workflow_dispatch, found ${JSON.stringify(triggerNames)}`);
+    if (condition !== "github.event_name == 'workflow_dispatch'") fail("while stopped, the deploy job must be reachable only from workflow_dispatch");
+  } else {
+    if (JSON.stringify(triggerNames) !== JSON.stringify(["workflow_run", "workflow_dispatch"])) fail(`while enabled, hosted-demo-deploy.yml must be triggered by workflow_run and workflow_dispatch, found ${JSON.stringify(triggerNames)}`);
+    const run = object(object(triggers).workflow_run);
+    const list = (/** @type {unknown} */ value) => JSON.stringify(Array.isArray(value) ? value : [value]);
+    if (list(run.workflows) !== '["CI"]' || list(run.types) !== '["completed"]' || list(run.branches) !== '["main"]') fail("while enabled, workflow_run must follow only completed CI runs on main");
+    if (condition !== DELIVERY_WORKFLOW_RUN_IF) fail("while enabled, the deploy job condition must admit only workflow_dispatch or a successful same-repository main push CI run");
+  }
+  const concurrency = object(job.concurrency);
+  if (concurrency.group !== "hosted-demo-production-${{ matrix.target }}" || concurrency["cancel-in-progress"] !== false) fail("each target must deploy one run at a time without cancelling a rollout in progress");
   const steps = Array.isArray(job.steps) ? job.steps.map(object) : [];
   const guardIndex = steps.findIndex((step) => typeof step.run === "string" && /\bscripts\/hosted-demo\/workflow-guard\.mjs\b/u.test(step.run));
   if (guardIndex < 0) fail("deploy job has no workflow-guard step");
@@ -600,41 +661,79 @@ export async function checkProductionDeliveryStopped({ root = resolve(import.met
   if (!trustedCheckout || object(trustedCheckout.with).ref !== "main") fail("trusted-main must be checked out from ref main before the guard");
   const firstSecretStep = steps.findIndex((step) => /secrets\.CLOUDFLARE/u.test(JSON.stringify(step)));
   if (firstSecretStep >= 0 && firstSecretStep < guardIndex) fail("a Cloudflare-secret step precedes the guard");
-
-  const stateModule = await import(pathToFileURL(join(root, "scripts/hosted-demo/delivery-state.mjs")).href);
-  if (stateModule.PRODUCTION_DELIVERY_STATE !== "stopped") fail(`delivery-state.mjs is ${JSON.stringify(stateModule.PRODUCTION_DELIVERY_STATE)}, not "stopped"`);
+  const verifyIndex = steps.findIndex((step) => typeof step.run === "string" && /\bhosted-demo:verify\b/u.test(step.run));
+  const deployIndex = steps.findIndex((step) => typeof step.run === "string" && /\bhosted-demo:deploy\b/u.test(step.run));
+  if (verifyIndex < 0 || deployIndex < 0 || !(guardIndex < verifyIndex && verifyIndex < deployIndex)) fail("the deploy step must follow the guard and the artifact verification");
 
   const sha = "a".repeat(40);
   const repository = "Takazudo/zudo-composer";
-  const events = {
-    workflow_run: { GITHUB_EVENT_NAME: "workflow_run", HOSTED_DEMO_WORKFLOW_EVENT: "push", HOSTED_DEMO_HEAD_BRANCH: "main", HOSTED_DEMO_HEAD_REPOSITORY: repository, HOSTED_DEMO_CONCLUSION: "success", HOSTED_DEMO_HEAD_SHA: sha, HOSTED_DEMO_RUN_ID: "1" },
-    workflow_dispatch: { GITHUB_EVENT_NAME: "workflow_dispatch", HOSTED_DEMO_DISPATCH_SHA: sha, HOSTED_DEMO_DISPATCH_RUN_ID: "1" },
-  };
+  const trustedRun = { GITHUB_EVENT_NAME: "workflow_run", HOSTED_DEMO_WORKFLOW_EVENT: "push", HOSTED_DEMO_HEAD_BRANCH: "main", HOSTED_DEMO_HEAD_REPOSITORY: repository, HOSTED_DEMO_CONCLUSION: "success", HOSTED_DEMO_HEAD_SHA: sha, HOSTED_DEMO_RUN_ID: "1" };
+  const trustedDispatch = { GITHUB_EVENT_NAME: "workflow_dispatch", HOSTED_DEMO_DISPATCH_SHA: sha, HOSTED_DEMO_DISPATCH_RUN_ID: "1" };
   const { guardWorkflow } = await import(pathToFileURL(join(root, "scripts/hosted-demo/workflow-guard.mjs")).href);
-  for (const [name, fields] of Object.entries(events)) {
-    let reached = false;
-    const touch = async () => { reached = true; throw new Error("reached"); };
-    const error = await guardWorkflow({ GITHUB_REPOSITORY: repository, GITHUB_TOKEN: "token", ...fields }, { fetchImpl: touch, runCommand: touch }).then(() => undefined, (/** @type {unknown} */ caught) => caught);
-    if (reached) fail(`workflow-guard reached GitHub or git for a ${name} event`);
-    if (!(error instanceof Error) || error.message !== stateModule.PRODUCTION_DELIVERY_STOPPED_MESSAGE) fail(`workflow-guard accepted or misreported a ${name} event`);
+  /** @param {Record<string, unknown>} [overrides] */
+  const apiRun = (overrides = {}) => ({ id: 1, name: "CI", event: "push", head_branch: "main", repository: { full_name: repository }, conclusion: "success", head_sha: sha, ...overrides });
+  /**
+   * @param {Record<string, string>} fields
+   * @param {{ run?: Record<string, unknown>, mainSha?: string }} [mocks]
+   */
+  const guard = async (fields, mocks = {}) => {
+    const reached = { github: false, git: false };
+    const fetchImpl = async () => { reached.github = true; return new globalThis.Response(JSON.stringify(mocks.run ?? apiRun()), { status: 200 }); };
+    const runCommand = async () => { reached.git = true; return { stdout: `${mocks.mainSha ?? sha}\trefs/heads/main\n` }; };
+    const error = await guardWorkflow({ GITHUB_REPOSITORY: repository, GITHUB_TOKEN: "token", ...fields }, { fetchImpl, runCommand }).then(() => undefined, (/** @type {unknown} */ caught) => caught);
+    return { error, reached };
+  };
+
+  if (state === "stopped") {
+    const events = { workflow_run: trustedRun, workflow_dispatch: trustedDispatch };
+    for (const [name, fields] of Object.entries(events)) {
+      const { error, reached } = await guard(fields);
+      if (reached.github || reached.git) fail(`workflow-guard reached GitHub or git for a ${name} event`);
+      if (!(error instanceof Error) || error.message !== stateModule.PRODUCTION_DELIVERY_STOPPED_MESSAGE) fail(`workflow-guard accepted or misreported a ${name} event`);
+    }
+  } else {
+    for (const [name, fields] of Object.entries({ workflow_run: trustedRun, workflow_dispatch: trustedDispatch })) {
+      const { error } = await guard(fields);
+      if (error) fail(`workflow-guard refused a trusted ${name} event: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  /** @type {Record<string, { fields: Record<string, string>, run?: Record<string, unknown>, mainSha?: string, offline?: boolean }>} */
+  const untrusted = {
+    "pull_request event": { fields: { ...trustedRun, GITHUB_EVENT_NAME: "pull_request" }, offline: true },
+    "push event": { fields: { ...trustedRun, GITHUB_EVENT_NAME: "push" }, offline: true },
+    "pull-request CI run": { fields: { ...trustedRun, HOSTED_DEMO_WORKFLOW_EVENT: "pull_request" }, offline: true },
+    "fork CI run": { fields: { ...trustedRun, HOSTED_DEMO_HEAD_REPOSITORY: "someone/zudo-composer" }, offline: true },
+    "CI run on another branch": { fields: { ...trustedRun, HOSTED_DEMO_HEAD_BRANCH: "feature" }, offline: true },
+    "failed CI run": { fields: { ...trustedRun, HOSTED_DEMO_CONCLUSION: "failure" }, offline: true },
+    "dispatch without a full SHA": { fields: { ...trustedDispatch, HOSTED_DEMO_DISPATCH_SHA: "abc123" }, offline: true },
+    "dispatch of a pull-request run": { fields: trustedDispatch, run: apiRun({ event: "pull_request" }) },
+    "dispatch of a failed run": { fields: trustedDispatch, run: apiRun({ conclusion: "failure" }) },
+    "dispatch of another workflow": { fields: trustedDispatch, run: apiRun({ name: "Publish" }) },
+    "stale main head": { fields: trustedRun, mainSha: "b".repeat(40) },
+  };
+  for (const [name, { fields, run, mainSha, offline }] of Object.entries(untrusted)) {
+    const { error, reached } = await guard(fields, { run, mainSha });
+    if (!(error instanceof Error)) fail(`workflow-guard accepted a ${name}`);
+    if (state === "enabled" && offline && (reached.github || reached.git)) fail(`workflow-guard reached GitHub or git before refusing a ${name}`);
   }
 
-  // No credentials or PATH: even if the stop were missing, nothing could deploy.
+  // No credentials or PATH: deploy.mjs must refuse before any cf call.
+  const expected = state === "stopped" ? stateModule.PRODUCTION_DELIVERY_STOPPED_MESSAGE : "Missing Cloudflare deployment credentials";
   let output = "";
   try {
     execFileSync(process.execPath, [join(root, "scripts/hosted-demo/deploy.mjs"), "--target", "doc"], { cwd: root, env: { HOSTED_DEMO_TARGET: "doc" }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30_000 });
-    fail("deploy.mjs exited successfully while production delivery is stopped");
+    fail("deploy.mjs exited successfully without credentials");
   } catch (error) {
-    if (error instanceof Error && error.message.startsWith("Production-delivery stop assertion")) throw error;
+    if (error instanceof Error && error.message.startsWith("Production-delivery assertion")) throw error;
     const failure = /** @type {{ stderr?: string, stdout?: string }} */ (error);
     output = `${failure.stdout ?? ""}${failure.stderr ?? ""}`;
   }
-  if (!output.includes(stateModule.PRODUCTION_DELIVERY_STOPPED_MESSAGE)) fail("deploy.mjs did not refuse with the stopped-delivery message before deployment");
-  return { state: stateModule.PRODUCTION_DELIVERY_STATE, triggers: triggerNames, refusedEvents: Object.keys(events) };
+  if (!output.includes(expected)) fail(`deploy.mjs did not refuse with "${expected}" before deployment`);
+  return { state, triggers: triggerNames, refusedEvents: Object.keys(untrusted) };
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   if (process.argv.length !== 2) throw new Error("Usage: check-no-deploy.mjs");
   console.log(`No-deploy assertion passed: ${JSON.stringify(checkNoDeploy())}`);
-  console.log(`Production delivery stop assertion passed: ${JSON.stringify(await checkProductionDeliveryStopped())}`);
+  console.log(`Production delivery assertion passed: ${JSON.stringify(await checkProductionDelivery())}`);
 }

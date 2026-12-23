@@ -303,10 +303,11 @@ test("same-context Content to Mapping to Composer preview to Sitemapper journey"
     settle: "shell",
   });
   await expect(page.getByRole("heading", { name: "Mappings" })).toBeVisible();
-  // The card's composite name became a row: three bindings and Ready are two
-  // columns now, and opening the record is a real navigation to its own URL.
+  // The card's composite name became a row: five bindings (heading, intro,
+  // body, and the callout title and copy Sample moved into Content) and Ready
+  // are two columns now, and opening the record is a real navigation to its own URL.
   const aboutMapping = mappingRow(page, "About page mapping");
-  await expect(aboutMapping.getByRole("cell").filter({ hasText: /^3$/ })).toHaveCount(1);
+  await expect(aboutMapping.getByRole("cell").filter({ hasText: /^5$/ })).toHaveCount(1);
   await expect(aboutMapping.getByText("Ready", { exact: true })).toBeVisible();
   await documentReady({
     id: "content-282",

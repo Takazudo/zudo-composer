@@ -1,0 +1,19 @@
+{
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "generation": 1,
+  "id": "home-entry",
+  "lifecycle": "published",
+  "modelId": "home-content",
+  "schemaVersion": 1,
+  "updatedAt": "2026-08-31T00:00:00.000Z",
+  "values": {
+    "home-callout-field": "Most engagements begin with a one-hour call about the decision you are facing.",
+    "home-callout-title-field": "Working with us",
+    "home-heading-field": "Clear ideas, carefully shaped",
+    "home-intro-field": "We turn open questions into useful systems. Most of our work is for teams of five to fifty people who need a clear next step.",
+    "home-journal-heading-field": "From the journal",
+    "home-journal-intro-field": "Short essays on the habits that keep our projects calm.",
+    "home-lead-field": "We are a four-person studio that helps small teams shape websites, tools and content. We work in short, visible cycles so every decision is easy to follow.",
+    "home-method-field": "Every project runs in weekly cycles with something concrete to review. You see drafts early, and nothing ships without a shared decision."
+  }
+}

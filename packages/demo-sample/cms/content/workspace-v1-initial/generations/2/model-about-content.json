@@ -23,6 +23,20 @@
         "kind": "markdown",
         "label": "Body",
         "required": true
+      },
+      {
+        "id": "about-callout-title-field",
+        "key": "calloutTitle",
+        "kind": "text",
+        "label": "Callout title",
+        "required": true
+      },
+      {
+        "id": "about-callout-field",
+        "key": "callout",
+        "kind": "long-text",
+        "label": "Callout",
+        "required": true
       }
     ],
     "id": "about-content",

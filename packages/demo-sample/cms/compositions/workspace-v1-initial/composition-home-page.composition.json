@@ -28,8 +28,8 @@
             }
           ],
           "eyebrow": "Sample Studio",
-          "heading": "Clear ideas, carefully shaped",
-          "lead": "We are a four-person studio that helps small teams shape websites, tools and content. We work in short, visible cycles so every decision is easy to follow.",
+          "heading": "Static home heading",
+          "lead": "Static home lead",
           "variant": "primary"
         },
         "slots": {}
@@ -72,7 +72,7 @@
                     "componentVersion": 1,
                     "id": "home-intro",
                     "props": {
-                      "children": "We turn open questions into useful systems. Most of our work is for teams of five to fifty people who need a clear next step."
+                      "children": "Static home introduction"
                     },
                     "slots": {}
                   },
@@ -81,7 +81,7 @@
                     "componentVersion": 1,
                     "id": "home-method",
                     "props": {
-                      "children": "Every project runs in weekly cycles with something concrete to review. You see drafts early, and nothing ships without a shared decision."
+                      "children": "Static home method"
                     },
                     "slots": {}
                   },
@@ -110,8 +110,8 @@
         "props": {
           "as": "h2",
           "eyebrow": "Recent notes",
-          "heading": "From the journal",
-          "intro": "Short essays on the habits that keep our projects calm."
+          "heading": "Static journal teaser heading",
+          "intro": "Static journal teaser introduction"
         },
         "slots": {}
       },
@@ -239,7 +239,7 @@
         "componentVersion": 1,
         "id": "home-callout",
         "props": {
-          "title": "Working with us",
+          "title": "Static home callout title",
           "tone": "muted"
         },
         "slots": {
@@ -249,7 +249,7 @@
               "componentVersion": 1,
               "id": "home-callout-copy",
               "props": {
-                "children": "Most engagements begin with a one-hour call about the decision you are facing."
+                "children": "Static home callout"
               },
               "slots": {}
             },

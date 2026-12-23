@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generation": 2,
-  "mutationToken": "627220cd50655bd9eb4c8e62a5099c5e91726bce0c769d09cc38805d92c8d337",
+  "mutationToken": "2198b535f86a08b1b28638dd58ac1f8b4bcdecf242cfdea5d7607a9e8a2379df",
   "entries": [
     {
       "id": "meta",
@@ -9,7 +9,7 @@
     },
     {
       "id": "sample-studio-sitemap",
-      "digest": "2888c17547cd3e5d4fce6d11a292c186ad53b7ed22477c45f7cdc8a59fe2bff3"
+      "digest": "bdaa6c3f3795156794a82d1ae1ab1f20b1f3c79799ce98c0805a992c7fdfffae"
     }
   ]
 }

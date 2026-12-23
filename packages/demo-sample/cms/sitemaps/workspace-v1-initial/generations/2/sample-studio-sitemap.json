@@ -105,10 +105,13 @@
             "id": "services-node",
             "slug": "services",
             "source": {
-              "kind": "composition",
+              "kind": "mapping",
               "ref": {
-                "providerId": "files",
-                "recordId": "services-page"
+                "providerId": "mapping-filesystem",
+                "recordId": "services-page-mapping"
+              },
+              "route": {
+                "kind": "single"
               }
             },
             "title": "Services"
@@ -147,10 +150,13 @@
         ],
         "id": "home-node",
         "source": {
-          "kind": "composition",
+          "kind": "mapping",
           "ref": {
-            "providerId": "files",
-            "recordId": "home-page"
+            "providerId": "mapping-filesystem",
+            "recordId": "home-page-mapping"
+          },
+          "route": {
+            "kind": "single"
           }
         },
         "title": "Home"

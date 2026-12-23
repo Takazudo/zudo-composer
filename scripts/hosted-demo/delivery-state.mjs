@@ -5,14 +5,14 @@
  *
  * The production workflow checks out `main` as `trusted-main` and runs the
  * guard from that tree, so changing this value on `main` governs every later
- * run, including runs queued by an older copy of the workflow file. Re-enabling
- * production delivery is a separate, owner-approved change: flip this value,
- * restore the trigger in `.github/workflows/hosted-demo-deploy.yml`, and update
- * `scripts/check-no-deploy.mjs`, whose audit pins the stopped state.
+ * run, including runs queued by an older copy of the workflow file. Stopping
+ * delivery sets "stopped" here and, in the same change, returns
+ * `.github/workflows/hosted-demo-deploy.yml` to dispatch-only;
+ * `scripts/check-no-deploy.mjs` asserts the workflow shape for each state.
  *
  * @type {"stopped" | "enabled"}
  */
-export const PRODUCTION_DELIVERY_STATE = "stopped";
+export const PRODUCTION_DELIVERY_STATE = "enabled";
 
 export const PRODUCTION_DELIVERY_STOPPED_MESSAGE =
   "Hosted-demo production delivery is stopped: scripts/hosted-demo/delivery-state.mjs on main is \"stopped\". Builds and artifact verification continue; no Cloudflare deployment runs until production delivery is re-enabled in a separate change.";

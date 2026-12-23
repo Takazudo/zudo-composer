@@ -22,6 +22,16 @@ directories, or browser databases. Content, Mapping,
 Sitemap and Composition records live in this tab's memory. Reloading resets them;
 new independent tabs start from the selected host's project. Export working JSON
 to retain edits.
+
+Every demo host sets `authoringAuthority: "source"`, so the build emits the
+source-owned domain configuration (`sourceOwned` plus the host's blank-draft
+limits from `sourceCreationLimits`) and the editor opens the source shell:
+Sitemap, Compositions and Mapping are read-only, and Content and Assets are
+editable. Content saves go through the same editorial boundary as the local
+editor, backed by this tab's in-memory store, so each save is a revision with
+history, compare and restore. With no host renderer to ask, the Sitemap and
+Compositions previews mount a same-origin `/website-preview` frame for the
+selected page through the `#demoPreview` handoff.
 Review inspection/export works; local staging, build and activation remain disabled.
 
 The test fixture helper and isolated browser seed lanes use the sample host's JSON.
@@ -173,18 +183,24 @@ same form for any of the thirteen keys in the table above.
 
 ## Production rollout
 
-**Production delivery is currently stopped.** `scripts/hosted-demo/delivery-state.mjs`
-is `"stopped"`, the workflow below has no automatic trigger, and both
-`workflow-guard.mjs` (read from trusted `main`) and the `deploy.mjs` entry
-refuse every event before any run lookup, artifact access, credential use or
-cf call. A run queued by an older copy of the workflow still reads the
-guard from current `main` and is refused. CI keeps building and verifying all
-thirteen artifacts. `pnpm no-deploy:check` asserts the stopped state: a
-dispatch-only trigger, the trusted-main guard ordering, the switch value, and
-a refusal from both entry points for a fully valid `workflow_run` and
-`workflow_dispatch` event. Re-enabling delivery is a separate owner-approved
-change that flips the switch, restores the trigger and updates that audit.
-The rest of this section describes the workflow as it runs once re-enabled.
+**Production delivery is enabled** (owner decision D1, epic #1139):
+`scripts/hosted-demo/delivery-state.mjs` is `"enabled"`. `pnpm no-deploy:check`
+asserts the matching workflow shape: the `workflow_run` trigger follows only
+completed `CI` runs on `main`, the job condition admits only a successful
+same-repository push run or a manual dispatch, each target has its own
+non-cancelling concurrency group, the guard runs from trusted `main` before any
+Cloudflare secret, and the deploy step follows artifact verification. It also
+feeds the guard eleven untrusted events (other event types, pull-request, fork,
+other-branch and failed runs, a short SHA, a dispatch of a pull-request,
+failed or non-CI run, and a stale `main` head) and requires a refusal for
+each, and requires `deploy.mjs` to refuse before any cf call without
+credentials.
+
+To stop delivery, set the switch to `"stopped"` and return this workflow to a
+dispatch-only trigger and condition in the same change; the audit then
+requires both, and the guard and `deploy.mjs` refuse every event before any run
+lookup, artifact access, credential use or cf call. A run queued by an older
+copy of the workflow reads the guard from current `main`, so it is refused too.
 
 The production workflow is `.github/workflows/hosted-demo-deploy.yml`, run as
 a matrix of the thirteen targets above. A successful `main` run of `CI` is its

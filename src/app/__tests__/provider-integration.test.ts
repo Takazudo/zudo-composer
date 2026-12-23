@@ -86,9 +86,9 @@ describe("SiteProject provider integration", () => {
     expect(snapshot.status).toBe("ready");
     if (snapshot.status !== "ready") return;
     expect(snapshot.project.providers.compositions[0]!.records).toHaveLength(6);
-    expect(snapshot.project.providers.content[0]!.models).toHaveLength(2);
-    expect(snapshot.project.providers.content[0]!.entries).toHaveLength(4);
-    expect(snapshot.project.providers.mappings[0]!.records).toHaveLength(2);
+    expect(snapshot.project.providers.content[0]!.models).toHaveLength(4);
+    expect(snapshot.project.providers.content[0]!.entries).toHaveLength(6);
+    expect(snapshot.project.providers.mappings[0]!.records).toHaveLength(4);
     expect(snapshot.project.providers.sitemaps[0]!.records).toHaveLength(1);
     // Sample Studio's own project pins its real seeded images (#695); the
     // default "release" compile policy requires a captured exact-version
@@ -306,6 +306,8 @@ describe("SiteProject provider integration", () => {
     const root = project.providers.sitemaps[0]!.records[0]!.document.root[0]!;
     const about = root.children.find(({ id }) => id === "about-node")!;
     about.source = { kind: "composition", ref: { providerId: "files", recordId: "about-page" } };
+    root.source = { kind: "composition", ref: { providerId: "files", recordId: "home-page" } };
+    root.children.find(({ id }) => id === "services-node")!.source = { kind: "composition", ref: { providerId: "files", recordId: "services-page" } };
     root.children.find(({ id }) => id === "journal-node")!.children = [];
     project.providers.content = [];
     project.providers.mappings = [];
@@ -346,8 +348,8 @@ describe("SiteProject provider integration", () => {
     const recovered = await summary.counts();
 
     expect(recovered.compositions).toMatchObject({ status: "ok", value: { compositions: 6 } });
-    expect(recovered.content).toMatchObject({ status: "ok", value: { models: 2, entries: 4 } });
-    expect(recovered.mappings).toMatchObject({ status: "ok", value: { mappings: 2 } });
+    expect(recovered.content).toMatchObject({ status: "ok", value: { models: 4, entries: 6 } });
+    expect(recovered.mappings).toMatchObject({ status: "ok", value: { mappings: 4 } });
     expect(recovered.sitemaps).toMatchObject({ status: "ok", value: { sitemaps: 1 } });
     expect(retry).toHaveBeenCalledTimes(1);
   });
@@ -451,8 +453,8 @@ describe("SiteProject provider integration", () => {
 it("wires native Mapping inventory and Content summary batching through real provider integration",async()=>{
  const current=await integration();expect((await current.initialization.initialize()).status).toBe("ready");
  const mappingSnapshot=vi.spyOn(current.mappingProvider.store,"snapshot"),mappingGet=vi.spyOn(current.mappingProvider.store,"get"),mappingList=vi.spyOn(current.mappingProvider.store,"list");
- const inventory=await current.mappingCatalog.readInventory!();expect(inventory.failures).toEqual([]);expect(inventory.snapshots).toHaveLength(1);expect(inventory.entries).toHaveLength(2);expect(mappingSnapshot).toHaveBeenCalledTimes(1);expect(mappingGet).not.toHaveBeenCalled();expect(mappingList).not.toHaveBeenCalled();
- const readAll=vi.spyOn(current.contentProvider.store,"readAll"),scanEntries=vi.spyOn(current.contentProvider.store,"scanEntries");const counts=await createWorkspaceSummary(current).counts();expect(counts.content).toMatchObject({status:"ok",value:{models:2,entries:4}});expect(readAll).toHaveBeenCalledTimes(1);expect(scanEntries).not.toHaveBeenCalled();
+ const inventory=await current.mappingCatalog.readInventory!();expect(inventory.failures).toEqual([]);expect(inventory.snapshots).toHaveLength(1);expect(inventory.entries).toHaveLength(4);expect(mappingSnapshot).toHaveBeenCalledTimes(1);expect(mappingGet).not.toHaveBeenCalled();expect(mappingList).not.toHaveBeenCalled();
+ const readAll=vi.spyOn(current.contentProvider.store,"readAll"),scanEntries=vi.spyOn(current.contentProvider.store,"scanEntries");const counts=await createWorkspaceSummary(current).counts();expect(counts.content).toMatchObject({status:"ok",value:{models:4,entries:6}});expect(readAll).toHaveBeenCalledTimes(1);expect(scanEntries).not.toHaveBeenCalled();
 });
 
 
