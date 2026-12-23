@@ -69,7 +69,6 @@ export const RAIL_GROUPS: readonly RailGroup[] = [
       { id: "composer", label: "Compositions", href: "/composer", icon: ComposerIcon },
       { id: "mapping", label: "Mappings", href: "/mapping", icon: MappingIcon },
       { id: "sitemapper", label: "Sitemaps", href: "/sitemapper", icon: SitemapperIcon },
-      { id: "review", label: "Review & release", href: "/review", icon: PageIcon },
       {
         id: "site",
         label: hostDocumentPreviewConfigured ? "Saved host page preview" : "Website preview",

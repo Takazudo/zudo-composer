@@ -76,7 +76,6 @@ presence does not make its function a public package export.
 | `module-resolution.mjs` | Share Preact deduplication and image-editor aliases between the host development graph and server evaluation. |
 | `roots.mjs` | Distinguish package and host roots; derive `/@fs` module IDs, public directories, filesystem allowlists, warmup files, and watch exclusions. |
 | `image-editor-aliases.mjs` | Resolve image-editor core, worker-client, and UI entries to source shipped inside the tool package. |
-| `release-api-plugin.ts` | Provide the serve-only, direct-loopback release endpoint and its browser operator handshake. |
 | `site-project-source-plugin.mjs` | Expose the verified active local release, watch delivery dependencies, and serve its pinned Assets. |
 | `composer-file-provider-plugin.mjs` | Register Composer and Assets authoring transports and verified development asset delivery. |
 | `domain-file-provider-plugin.mjs` | Register shared domain transports and publish their browser configurations. |
@@ -97,7 +96,6 @@ These files are in the
 | --- | --- |
 | `virtual:zudo-composer-pack` | Named `componentPack` re-export from the resolved pack entry. |
 | `virtual:zudo-composer-host-styles` | The real host CSS entry, so relative imports and Tailwind sources keep their original base. |
-| `virtual:release-config` | Default export containing the development release endpoint/capability, or `null` in build mode. |
 | `virtual:site-project-source` | `deliverySource`, `siteProject`, `siteProjectRevision`, and the default project export; unavailable release state is represented explicitly. |
 | `virtual:composer-file-provider-config` | `fileProviderConfig` for Composer and Assets, or `undefined` in build mode. |
 | `virtual:composer-domain-providers` | `domainProviderConfig` containing the shared domain configurations, or `undefined` in build mode. |

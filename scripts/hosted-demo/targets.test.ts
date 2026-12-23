@@ -78,7 +78,7 @@ describe("hosted-demo deploy targets", () => {
     const routes = demoEditorRoutes(["/", "/host-specific"]);
     expect(TARGETS["sample-editor"].liveRoutes({ routes })).toEqual(routes);
     expect(routes).toContain("/composer");
-    expect(routes).toContain("/review");
+    expect(routes).not.toContain("/review");
     expect(routes).toContain("/site/host-specific");
     expect(() => TARGETS["sample-editor"].liveRoutes({})).toThrow("routes must be an array");
   });

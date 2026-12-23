@@ -4,7 +4,6 @@ import { defineConfig } from 'vite';
 import tailwindPlugin from './plugins/tailwind-plugin.mjs';
 import composerFileProviderPlugin from './plugins/composer-file-provider-plugin.mjs';
 import siteProjectSourcePlugin from './plugins/site-project-source-plugin.mjs';
-import releaseApiPlugin from './plugins/release-api-plugin';
 import domainFileProviderPlugin from './plugins/domain-file-provider-plugin.mjs';
 import contentDomainProvider from './plugins/content-domain-provider.mjs';
 import mappingDomainProvider from './plugins/mapping-domain-provider.mjs';
@@ -108,11 +107,6 @@ export default defineConfig({
       styles: composerConfig.settings.styles,
       configPath: composerConfig.configPath,
     }),
-    // The same three the installed-host server passes. Without the pack the
-    // release toolchain cannot resolve — it never falls back to a bundled pack —
-    // and every release request answers `unavailable`, which is how this
-    // repository's own dev server had no working Review route at all.
-    releaseApiPlugin({ assetsStoreRoot, workspaceRoot: composerConfig.workspaceRoot, packIdentity: componentPack.identity, stylesPath: composerConfig.paths.styles }),
     // The release reader re-derives the current toolchain to compare it with
     // the activated release's, so it needs the same pack the service stamped
     // with. `dev-server.mjs` passes both; without them here the reader throws

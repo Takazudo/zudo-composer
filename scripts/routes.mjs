@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 /** @type {string[]} */
 export const AUTHORING_ROUTES = ["/", "/composer", "/composer/preview", "/content", "/mapping", "/sitemapper", "/assets"];
-export const DEMO_EDITOR_AUTHORING_ROUTES = [...AUTHORING_ROUTES, "/review", "/website-preview"];
+export const DEMO_EDITOR_AUTHORING_ROUTES = [...AUTHORING_ROUTES, "/website-preview"];
 
 /** @param {readonly string[]} routes */
 export function demoEditorRoutes(routes) {

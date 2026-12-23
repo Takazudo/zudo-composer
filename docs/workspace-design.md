@@ -318,7 +318,7 @@ is not storage and is unaffected.
 ## Generic workspace shell
 
 The shell owns Overview, Content, Assets, Compositions, Mappings, Sitemaps,
-Review & release and Website preview. Content navigation reads the complete
+Website preview. Content navigation reads the complete
 provider-qualified catalog, resolves each model's declarative views and renders
 collections and singletons in the same dashed nested list. Failed sources remain
 explicitly unavailable. Model actions pin a model or view; pin actions rename,
@@ -383,8 +383,7 @@ checks. Missing views remain explicit errors with the original query available
 for repair. A model/entry/view intent must finish successfully before selection
 updates rewrite the address bar.
 
-Review & release explicitly reports its unavailable release services until the
-release integration lands. Website preview and `/site` open a separate visitor
+Website preview and `/site` open a separate visitor
 document in a new tab, fed by the working draft or the activated release; the
 tool draws only a preview strip in a Shadow DOM (source label, route picker) —
 the site's own global-template chrome, rendered with the host's own tokens, is

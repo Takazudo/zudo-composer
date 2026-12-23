@@ -26,7 +26,6 @@ import componentPackPlugin from "../plugins/component-pack-plugin.mjs";
 import { devPrebundleIncludes } from "../plugins/dev-prebundle.mjs";
 import hostStylesPlugin from "../plugins/host-styles-plugin.mjs";
 import { APP_ROOT, resolveAppWarmupFiles, resolveFsAllow, resolvePublicDir, resolveSiteProjectLocalRoot, resolveWatchIgnored, resolveWorkspaceRoot } from "../plugins/roots.mjs";
-import { createModuleEvaluator } from "./module-evaluator.mjs";
 import { loadHostConfig, loadHostContext } from "./host-context.mjs";
 
 import { resolveComposerModules, zudoReactOxc } from "../plugins/module-resolution.mjs";
@@ -114,9 +113,6 @@ export async function resolveComposerDevConfig(options = {}) {
     const apply = create ? authoring.createSourceEntry : restore ? authoring.restoreSourceRevision : authoring.saveSourceContent;
     return withSource(source => apply(source, request));
   }
-  const { default: releaseApiPlugin } = /** @type {{default: (options: unknown) => any}} */ (
-    await createModuleEvaluator(APP_ROOT)(resolve(APP_ROOT, "plugins/release-api-plugin.ts"))
-  );
   // Resolving the pack is the first thing that can fail, and it fails loudly:
   // a host whose pack cannot be resolved has no pack, and never the bundled one.
   const componentPack = componentPackPlugin({ workspaceRoot, pack: settings.pack });
@@ -167,7 +163,6 @@ export async function resolveComposerDevConfig(options = {}) {
         zudoReactIdentityPlugin(),
         componentPack,
         hostStylesPlugin({ stylesPath: paths.styles, styles: settings.styles, configPath: composerConfig.configPath }),
-        releaseApiPlugin({ assetsStoreRoot: paths.assets, workspaceRoot, packIdentity: componentPack.identity, stylesPath: paths.styles }),
         siteProjectSourcePlugin({ workspaceRoot, packIdentity: componentPack.identity, stylesPath: paths.styles }),
         composerFileProviderPlugin({
           sourceTrash: binding && options.authorizeTrash ? async (assetId, revision) => {

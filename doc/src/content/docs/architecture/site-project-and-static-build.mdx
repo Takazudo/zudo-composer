@@ -59,7 +59,7 @@ local release. Both require referenced Assets to be available.
 
 `zudo-composer release` accepts one protocol-2 JSON request on stdin and emits
 one JSON response. Its `plan`, `apply`, `build`, and `activate` operations are
-also the service sequence behind local release review.
+the local release sequence; `seed` runs it for committed hosts.
 `zudo-composer build-site` is a separate static builder over committed JSON;
 it does not consume the current browser workspace or require an active local
 release. See [CLI](../setup/cli.mdx) for command options and

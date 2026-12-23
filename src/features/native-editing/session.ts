@@ -9,7 +9,7 @@ import { nativeBrowserOwner, type NativeBrowserOwner } from "./session-owner";
 const config = fileProviderConfig?.nativeEditing;
 const hot = import.meta.hot;
 const coordinated = !!(import.meta.env.DEV && config && hot && typeof window !== "undefined");
-export const nativeEditingAvailable = coordinated && ["/", "/composer", "/content", "/mapping", "/sitemapper", "/assets", "/review"].includes(window.location.pathname) && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+export const nativeEditingAvailable = coordinated && ["/", "/composer", "/content", "/mapping", "/sitemapper", "/assets"].includes(window.location.pathname) && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
 const ownership = coordinated ? nativeBrowserOwner(globalThis as typeof globalThis & { [key: symbol]: NativeBrowserOwner | undefined }, config!.capability, () => "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (value) =>
   (Number(value) ^ (crypto.getRandomValues(new Uint8Array(1))[0]! & (15 >> (Number(value) / 4)))).toString(16))) : null;
 const clientId = ownership?.owner.clientId ?? "";

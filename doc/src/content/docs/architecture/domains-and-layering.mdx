@@ -84,8 +84,7 @@ over the active integration, not a separate CMS store.
 
 The exact core authoring route list lives in
 [file: scripts/routes.mjs](https://github.com/Takazudo/zudo-composer/blob/main/scripts/routes.mjs).
-There are additional application surfaces: `/review` mounts the release UI,
-`/website-preview` renders the current working project, and `/site` renders an
+There are additional application surfaces: `/website-preview` renders the current working project, and `/site` renders an
 activated local release. `/composer/preview` is special: `src/main.tsx` selects
 its [iframe entry](./composer-preview-protocol.mdx) before importing `App`, so it
 does not mount the shell or initialize workspace persistence.

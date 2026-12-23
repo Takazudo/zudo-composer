@@ -29,7 +29,6 @@ import { ContentRouteContent } from "./features/content";
 import { MappingRouteContent } from "./features/mapping";
 import { AssetFieldPicker, AssetRouteContent, createAssetContentServices, versionedAssetStore } from "./features/assets";
 import { SitemapperRouteContent } from "./features/sitemapper";
-import { ReleaseRoute, createReleaseController, createReleaseTransport } from "./features/release";
 import { createApplicationOperationGate } from "./app/operation-gate";
 import { HostedDemoNotice } from "./features/delivery/hosted-demo-notice";
 import { Keyed, storeSignal } from "./runtime";
@@ -63,11 +62,10 @@ type RouteView =
  * The read models and services one provider graph owns. They are created with
  * the graph and disposed when it is replaced or the App unmounts.
  */
-function createWorkspaceResources(providers: ProductionProviderIntegration, operationGate: ReturnType<typeof createApplicationOperationGate>) {
+function createWorkspaceResources(providers: ProductionProviderIntegration) {
   // One read model for the whole chrome; the rail's counts come from it, and
   // the Dashboard route reuses this instance rather than initializing a second.
   const summary: WorkspaceSummary = createWorkspaceSummary(providers);
-  const release = createReleaseController(providers, createReleaseTransport(), operationGate);
   const assetContentServices = createAssetContentServices(
     providers.contentProviders,
     () => providers.sessions.flush(),
@@ -88,12 +86,10 @@ function createWorkspaceResources(providers: ProductionProviderIntegration, oper
   const assetPickerCapabilities = { upload: assetStore?.capabilities.replace === true && typeof assetStore.upload === "function" };
   return {
     summary,
-    release,
     assetContentServices,
     assetPickerCapabilities,
     mappingAttachmentService: providers.mappingAttachmentService,
     dispose() {
-      release.dispose();
       summary.dispose?.();
     },
   };
@@ -115,7 +111,7 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
   scope.onCleanup(() => ownedThemeController?.dispose());
 
   const providers = signal(integration ?? createProductionProviderIntegration());
-  const resources = signal(createWorkspaceResources(providers.value, operationGate));
+  const resources = signal(createWorkspaceResources(providers.value));
   const location = signal(window.location.pathname + window.location.search + window.location.hash);
   const routeEpoch = signal(0);
   const busy = signal(false);
@@ -212,7 +208,7 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
       const previous = resources.value;
       batch(() => {
         providers.value = replacement;
-        resources.value = createWorkspaceResources(replacement, operationGate);
+        resources.value = createWorkspaceResources(replacement);
         ready.value = true;
       });
       previous.dispose();
@@ -306,10 +302,10 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
       // Only authoring routes. `/site*` and `/website-preview*` are separate
       // visitor documents now, so taking one over here could only push it into a
       // shell that no longer renders it.
-      if (url.origin !== window.location.origin || !["/", "/content", "/composer", "/mapping", "/sitemapper", "/assets", "/review"].includes(url.pathname)) return;
+      if (url.origin !== window.location.origin || !["/", "/content", "/composer", "/mapping", "/sitemapper", "/assets"].includes(url.pathname)) return;
       event.preventDefault(); void navigate(url.href, false, anchor);
     };
-    const warn = (event: BeforeUnloadEvent) => { if (providers.value.sessions.hasPending || resources.value.release.getSnapshot().busy || operationGate.kind === "replacement") { event.preventDefault(); event.returnValue = ""; } };
+    const warn = (event: BeforeUnloadEvent) => { if (providers.value.sessions.hasPending || operationGate.kind === "replacement") { event.preventDefault(); event.returnValue = ""; } };
     const stale = () => { nativeStale.value = true; };
     window.addEventListener("popstate", pop, true);
     window.addEventListener("workspace-route-selection", selection);
@@ -326,8 +322,7 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
   });
   scope.effect(() => {
     const current = providers.value;
-    const { release } = resources.value;
-    return attachNativeAuthoringState(() => current.sessions.hasPending || operationGate.busy || release.getSnapshot().busy, async () => !operationGate.busy && !release.getSnapshot().busy && (await current.sessions.flush()).status === "ready");
+    return attachNativeAuthoringState(() => current.sessions.hasPending || operationGate.busy, async () => !operationGate.busy && (await current.sessions.flush()).status === "ready");
   });
   // Hint other tabs (the working preview) whether this editor has unflushed
   // writes. Editor documents only — the visitor documents mounted by
@@ -439,16 +434,6 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
         return <AssetRouteContent services={services} provider={graph.assetProvider} contentServices={owned.assetContentServices} usageHref={({ valuePath, ...location }) => formatIntent({ route: "content", ...location, ...(valuePath.length ? { valuePath } : {}) })} />;
       case "/":
         return <Dashboard services={services} summary={owned.summary} hostedDemo={hostedDemo} />;
-      case "/review": {
-        const release = owned.release;
-        return <ReleaseRoute services={services} hostedDemo={hostedDemo} controller={release} onBeforeNewTab={flushOnPreviewActivation} href={(item) => {
-          if (!("domain" in item)) return item.path.includes("assets") ? "/assets" : item.path.includes("sitemap") ? "/sitemapper" : item.path.includes("mapping") ? "/mapping" : item.path.includes("content") ? "/content" : null;
-          if (item.domain === "content-entry") { const entry = release.getSnapshot().working?.providers.content.find(({ id }) => id === item.providerId)?.entries.find(({ id }) => id === item.recordId); return entry ? formatIntent({ route: "content", providerId: item.providerId, modelId: entry.modelId, entryId: entry.id, ...("fieldId" in item && item.fieldId ? { fieldId: item.fieldId } : {}) }) : "/content"; }
-          if (item.domain === "content-model") return formatIntent({ route: "content", providerId: item.providerId, modelId: item.recordId });
-          if (item.domain === "compositions") return formatIntent({ route: "composer", providerId: item.providerId, compositionId: item.recordId });
-          return item.domain === "assets" ? "/assets" : item.domain === "mappings" ? "/mapping" : item.domain === "sitemaps" ? "/sitemapper" : null;
-        }} />;
-      }
       default:
         return <NotFound />;
     }
