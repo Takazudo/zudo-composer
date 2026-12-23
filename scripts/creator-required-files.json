@@ -22,6 +22,7 @@
     "cms/workspaces/generations/3/selection.json",
     "components/pack.ts",
     "components/page.tsx",
+    "host-document.ts",
     "package.json",
     "public/uploaded-assets/sha256-c62b425177a0c01dba4bd49fec9b57efe0bce6632eeb5963d3cf1a66c60a62c6.png",
     "styles/base.css",

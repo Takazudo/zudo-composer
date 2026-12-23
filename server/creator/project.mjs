@@ -84,7 +84,7 @@ export function createHostManifest(name, metadata) {
     name, version: "0.0.0", private: true, type: "module",
     packageManager: creatorPackageManager(metadata.tool),
     engines: metadata.tool.engines,
-    exports: { "./components": "./components/pack.ts" },
+    exports: { "./components": "./components/pack.ts", "./host-document": "./host-document.ts" },
     scripts: {
       dev: "zudo-composer dev",
       generate: "zudo-composer generate",
@@ -143,6 +143,26 @@ cms/assets/.mutation.lock
 *.zudo-sync/
 `;
 
+/** Source authority: `site-project.ts` owns structure and templates; the editor saves Content values and previews through `host-document.ts`.
+ * @param {string} name */
+export function hostConfigSource(name) {
+  return `import { defineComposerConfig } from "zudo-composer/config";
+
+// Source authority: page structure and templates are this host's code
+// (\`site-project.ts\`, generated to \`site-project.json\`); the editor saves
+// Content values only and previews saved pages through \`host-document.ts\`.
+export default defineComposerConfig({
+  pack: ${JSON.stringify(`${name}/components`)},
+  authoringAuthority: "source",
+  nativeEditing: { source: "workspace" },
+  hostDocument: {
+    module: ${JSON.stringify(`${name}/host-document`)}, rendererId: "starter-pack", rendererVersion: "1",
+    capabilities: { version: 1, preview: "overlay", occurrences: true, metadata: false },
+  },
+});
+`;
+}
+
 /** These files are generated as code, so template copies cannot drift from policy.
  * @param {string} name @param {CreatorMetadata} metadata */
 export function createHostConfigFiles(name, metadata) {
@@ -150,14 +170,14 @@ export function createHostConfigFiles(name, metadata) {
   assertCreatorVersionParity(manifest, metadata);
   return {
     "package.json": json(manifest),
-    "zudo-composer.config.ts": `import { defineComposerConfig } from "zudo-composer/config";\n\nexport default defineComposerConfig({\n  pack: ${JSON.stringify(`${name}/components`)},\n});\n`,
+    "zudo-composer.config.ts": hostConfigSource(name),
     "tsconfig.json": json({
       compilerOptions: {
         target: "ES2023", lib: ["ES2023", "DOM", "DOM.Iterable"], module: "ESNext", moduleResolution: "Bundler",
         resolveJsonModule: true, verbatimModuleSyntax: true, moduleDetection: "force", noEmit: true,
         strict: true, skipLibCheck: true, jsx: "react-jsx", jsxImportSource: "@takazudo/zfb/zudo-react", types: ["node"],
       },
-      include: ["components", "site-project.ts", "zudo-composer.config.ts", "vitest.config.ts", "tests"],
+      include: ["components", "host-document.ts", "site-project.ts", "zudo-composer.config.ts", "vitest.config.ts", "tests"],
     }),
     "vitest.config.ts": `import { defineConfig } from "vitest/config";\n\nexport default defineConfig({\n  oxc: { jsx: { runtime: "automatic", importSource: "@takazudo/zfb/zudo-react" } },\n  resolve: { dedupe: ["@takazudo/zfb"] },\n  test: {\n    include: ["tests/**/*.spec.tsx"],\n    environment: "node",\n    testTimeout: 60_000,\n  },\n});\n`,
     ".gitignore": HOST_GITIGNORE,

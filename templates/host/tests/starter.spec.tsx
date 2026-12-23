@@ -2,10 +2,12 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { renderToString } from "@takazudo/zfb/zudo-react/server";
 import { describe, expect, it } from "vitest";
+import { renderHostDocument } from "zudo-composer/authoring";
 import type { SiteProject } from "zudo-composer/site-project";
 import { compileStaticSite } from "zudo-composer/site-build";
 import { name } from "../package.json";
 import { componentPack, Welcome } from "../components/pack";
+import { renderDocument } from "../host-document";
 
 const root = resolve(import.meta.dirname, "..");
 
@@ -33,5 +35,17 @@ describe("starter site", () => {
     expect(compiled.assetFiles).toHaveLength(1);
     const asset = compiled.assetFiles[0];
     expect(Buffer.from(asset.source)).toEqual(await readFile(resolve(root, "public", asset.fileName)));
+  });
+
+  it("previews the saved home page through the host document renderer", async () => {
+    const compiled = await compileStaticSite({ projectPath: resolve(root, "site-project.json"), pack: componentPack, assetsStoreRoot: resolve(root, "cms/assets") });
+    const route = compiled.build.routes[0];
+    const identity = { workspaceId: "initial", revision: "r", pathname: route.pathname, packId: name, packVersion: "1.0.0", rendererId: "starter-pack", rendererVersion: "1", rendererDigest: "a".repeat(64) };
+    const preview = await renderHostDocument({ renderDocument }, route, identity, compiled.project);
+    expect(preview.html).toContain("Welcome to your site");
+    expect(preview.html).toContain('<link rel="stylesheet" href="/styles/base.css">');
+    const marked = [...preview.html.matchAll(/data-composer-target="([^"]+)"/g)].map(match => match[1]);
+    expect(marked.length).toBeGreaterThan(0);
+    for (const id of marked) expect(preview.targets.some(target => target.renderedNodeId === id), id).toBe(true);
   });
 });

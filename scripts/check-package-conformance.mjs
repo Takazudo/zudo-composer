@@ -232,6 +232,7 @@ for (const required of [
   'templates/host/components/page.tsx',
   'templates/host/styles/base.css',
   'templates/host/site-project.ts',
+  'templates/host/host-document.ts',
   'templates/host/images-src/manifest.json',
   'templates/host/images-src/starter.png',
   'templates/host/tests/starter.spec.tsx',

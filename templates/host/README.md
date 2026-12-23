@@ -29,8 +29,11 @@ pnpm build:site
 `./components` export. `@takazudo/zfb` (its zudo-react runtime) is a direct dependency; Tailwind comes from the
 tool. `styles/base.css` scans your component sources.
 
-`site-project.ts` is the authored build source. After editing it, run
-`pnpm generate` and commit the updated `site-project.json`.
+`site-project.ts` is the authored build source and owns the page structure and
+templates: the studio shows them read only and saves Content values. After
+editing it, run `pnpm generate` and commit the updated `site-project.json`.
+`host-document.ts` renders saved pages for the studio's preview with the same
+pack and stylesheet as the built site.
 `pnpm assets:import` imports additions to `images-src/manifest.json`.
 `pnpm seed` explicitly activates a release from that aggregate when you
 want one; it is separate from opening the ready editor. `build:site` compiles the

@@ -23,17 +23,18 @@ destination and does not initialize Git, upgrade a project or migrate data.
 
 ## Authority of the starter
 
-The starter still uses the default `workspace` authority: its frame and home
-page are Composition records. The primary model for new work is source
-authority (code templates, data-only CMS — see the
-[README](../README.md#primary-model-code-templates-data-only-cms)), which needs
-a host-owned document renderer. The demo hosts now share one reusable pattern
-(`createPackDocumentRenderer` from `zudo-composer/host-document` plus the
-generic SiteProject source binding, see
+The starter uses source authority, the primary model (code templates,
+data-only CMS — see the
+[README](../README.md#primary-model-code-templates-data-only-cms)). Its frame,
+home page, mapping and sitemap are code in `site-project.ts`, generated to
+`site-project.json`; the editor saves Content values only. The generated
+`zudo-composer.config.ts` sets `authoringAuthority: "source"`, keeps the
+default native editing source, and points `hostDocument` at the starter's own
+`host-document.ts`. That file is the shared pack renderer
+(`createPackDocumentRenderer` from `zudo-composer/host-document`, see
 [docs/host-document-renderer.md](host-document-renderer.md#pack-rendered-hosts)),
-and the starter moves to it before workspace authority is removed ([#1141](https://github.com/Takazudo/zudo-composer/issues/1141))
-([#1135](https://github.com/Takazudo/zudo-composer/issues/1135),
-[#1134](https://github.com/Takazudo/zudo-composer/issues/1134)).
+rendering saved pages with the same pack and stylesheet as the static site
+([#1134](https://github.com/Takazudo/zudo-composer/issues/1134)).
 
 ## First activation and retained files
 
@@ -58,7 +59,8 @@ committed aggregate; it is separate from opening the populated editor.
 The starter contains three zudo-react components, a global frame and home page,
 a content model and entry, a mapping, a sitemap, and one imported PNG. The base
 files are copied verbatim, including the host's own test source. The pack reads
-the host package name for its `./components` self-reference. No provider
+the host package name for its `./components` self-reference, and the
+config names the `./host-document` self-reference. No provider
 components or tool internals are copied into the host.
 
 Commit every retained file together. The exact starter inventory in
@@ -68,7 +70,7 @@ to the starter's records:
 
 | Contract category | Starter files |
 | --- | --- |
-| Ready runtime | Owned pack/styles/config; canonical Compositions, Content, Mapping and Sitemapper records; current pointers and completed workspace registry; Assets catalog/version and public image bytes |
+| Ready runtime | Owned pack/styles/config and host document renderer; canonical Compositions, Content, Mapping and Sitemapper records; current pointers and completed workspace registry; Assets catalog/version and public image bytes |
 | Authoring, regeneration and build | `site-project.ts`, canonical `site-project.json`, image manifest and source PNG |
 | Tests, types, docs and hygiene | Own zudo-react/Vitest tests, TypeScript and Vitest configs, README, scratch-only `.gitignore` and `pnpm-workspace.yaml` |
 
