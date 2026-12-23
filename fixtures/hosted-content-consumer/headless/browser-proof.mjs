@@ -46,6 +46,7 @@ export async function runHeadlessBrowserProof({ directory, artifacts } = {}) {
       const candidate = page.frameLocator('iframe[title="AI candidate preview"]');
       if (colorScheme === "light" && width === 1280) {
         check("the review link selects the Article and loads the MCP proposal", (await page.getByRole("textbox", { name: "Title" }).inputValue()) === current.data.values.title);
+        check("the panel names the remote MCP agent as the proposer", (await panel.locator("[data-ai-provider]").textContent()) === "Proposed by Remote MCP (browser proof agent).");
         check("the candidate is rendered by the site renderer", await candidate.locator('article[data-article="welcome"] h2').textContent() === title);
       }
       const file = join(shots, `headless-review-${colorScheme}-${width}.png`);
