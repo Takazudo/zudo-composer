@@ -603,7 +603,6 @@ pnpm contract:negative-scan
 pnpm contract:external-install -- --exact
 pnpm ui:external-install -- --exact
 pnpm test:browser:host
-pnpm test:browser:dev
 pnpm demo:build-sites
 pnpm test:browser:site-project
 pnpm test:browser:demos
@@ -621,8 +620,7 @@ Each lane owns one port and one server, so none of them may run concurrently:
 
 | Lane | Server | Port | Specs |
 | --- | --- | --- | --- |
-| `test:browser:host` | `zudo-composer dev`, rooted at a disposable host project | 4173 | `tests/browser`, minus the SiteProject spec |
-| `test:browser:dev` | this repository's own `pnpm dev` | 5173 | `tests/browser-dev` |
+| `test:browser:host` | `zudo-composer dev`, rooted at a disposable source-authority host project | 4173 | `tests/browser`, minus the SiteProject spec |
 | `test:browser:site-project` | this repository's own Vite, with a CLI-activated release | 4174 | `tests/browser/site-project-acceptance.pw.ts` |
 | `test:browser:demos` | Static server for each prepared `packages/demo-*/dist-site` in turn | 4176 | `tests/browser-demos` |
 | `test:browser:demo-editor` | Static server for each prepared `dist-editor` artifact in turn | 4175 | `tests/browser-hosted` |
@@ -635,9 +633,9 @@ next demo. `test:browser:demo-editor` consumes the four corresponding
 `dist-editor` artifacts one at a time on port 4175; it does not rebuild them.
 
 The host lane is the one that runs the package the way a host does — through its
-`bin`, against a project it has never seen. It activates the sample SiteProject
-into that project first, because a library with no activated project has no rows
-to look at.
+`bin`, against a project it has never seen. It makes that project a
+source-authority host with the Sample SiteProject and a ready CMS first
+(`fixtures/source-host/README.md`).
 
 `smoke:host-install` packs the tool and contract and independently installs
 every host discovered under `packages/`, including Studio, plus freshly
@@ -661,8 +659,7 @@ entry points and equivalent mutations fail the check. The same check asserts
 that the separate production workflow matches the delivery switch and refuses
 untrusted events.
 
-Both `test:browser:host` and `test:browser:dev` route specs to a viewport by
-filename: `*.coarse.pw.ts` runs only on a 390x844 touch project, and
+`test:browser:host` routes specs to a viewport by filename: `*.coarse.pw.ts` runs only on a 390x844 touch project, and
 `*.responsive.pw.ts` runs on both. The rules those specs check are switched off
 on a fine pointer, so a coarse spec that reaches the desktop project passes
 while proving nothing — the suffix is part of the proof, not a label.

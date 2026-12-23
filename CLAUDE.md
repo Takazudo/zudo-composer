@@ -206,7 +206,7 @@ existing `pnpm sg:build-site` entry point remains unchanged.
   all host artifacts before the SiteProject and demos browser lanes; stale
   artifacts fail their read-only verification.
 - Browser lanes: `pnpm test:browser:host`, `pnpm
-  test:browser:dev`, `pnpm test:browser:site-project`, `pnpm
+  test:browser:site-project`, `pnpm
   test:browser:demos` (port 4176, the four `packages/demo-*` hosts), and
   `pnpm test:browser:demo-editor [sample|shop|landing|blog]` (port
   4175, the prepared per-host editor artifacts). Each owns one machine-global

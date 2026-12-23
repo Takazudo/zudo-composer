@@ -29,8 +29,7 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
   },
   projects: [
-    // Routed by filename, the same convention `playwright.dev.config.ts` uses,
-    // so a spec does not change viewport by moving between lanes:
+    // Routed by filename:
     //   *.coarse.pw.ts      -> coarse only
     //   *.responsive.pw.ts  -> BOTH desktop and coarse
     //   everything else     -> desktop only

@@ -51,9 +51,6 @@ jobs:
       - name: Verify installed native editing and Composer reopen
         run: pnpm edit:installed
       - run: pnpm test:browser:host
-      - run: pnpm test:browser:dev
-        env:
-          CI: true
       # The site-project and demo browser lanes verify artifacts prepared here
       # and never rebuild them.
       - run: pnpm demo:build-sites

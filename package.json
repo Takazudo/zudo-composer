@@ -172,7 +172,6 @@
     "no-deploy:check": "node scripts/check-no-deploy.mjs",
     "sg:pins": "node scripts/check-styleguide-pins.mjs",
     "test:browser:host": "node scripts/run-host-browser.mjs",
-    "test:browser:dev": "node scripts/run-dev-browser.mjs",
     "test:browser:content-history": "node verification/content-editorial/blog-history-proof.mjs",
     "assistant:claude-harness": "tsx scripts/assistant/claude-cli-harness.mjs",
     "assistant:codex-harness": "tsx scripts/assistant/codex-cli-harness.mjs",

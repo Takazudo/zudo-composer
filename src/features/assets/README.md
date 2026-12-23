@@ -39,5 +39,5 @@ provider/model/entry/field identities and a field-relative typed `valuePath`.
 App owns URL formatting and omits an empty path for top-level fields. Content
 owns deep selection, focus, and stale-target feedback.
 
-The browser-dev Asset test uses synthetic real bytes and actual providers;
-cleanup soft-trashes its own records and does not purge retained versions.
+The installed-host Assets spec (`tests/browser/source-assets.pw.ts`) uses
+synthetic real bytes and actual providers in a disposable host project.

@@ -122,7 +122,7 @@ Safe worker commands (no browser/server/build):
 
 ```sh
 pnpm exec tsc -p tests/browser/tsconfig.json --pretty false
-pnpm exec eslint tests/browser tests/browser-dev
+pnpm exec eslint tests/browser
 pnpm exec vitest run tests/browser/acceptance-contract.test.ts
 ```
 
@@ -132,7 +132,7 @@ Manager must run the full integrated CI-equivalent gates without omissions:
 | --- | --- |
 | Source and contracts | `lint`, `typecheck`, `headless:negative-scan`, `runtime:negative-scan`, `site-project:boundary`, `handoff:boundary`, `contract:negative-scan`, `contract:conformance`, `contract:external-install`, `styles:class-names` |
 | Unit and artifact | `provider:boundary` (no build); full `test`; one production `build`; `dist:boundary` |
-| All three browser lanes | `test:browser:host`, `test:browser:dev`, `test:browser:site-project` through their configured guarded runners |
+| Both browser lanes | `test:browser:host`, `test:browser:site-project` through their configured guarded runners |
 | Host install | `smoke:host-install`: the packed package installed into a bare project outside this repository, booted, authored, restarted and then removed |
 | Boundaries | No provider runtime in host/headless graph; no source-repository access/assets or current-schema aliases; direct-loopback authoring capability only in development; production static/release inspection is read-only |
 | Finish graph | Independent foreground review/fixes; root PR ready and green CI; merge into captured main; exact post-merge CI watch; touched issue/branch/worktree resource audit and cleanup |
