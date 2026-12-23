@@ -240,7 +240,7 @@ describe('App', () => {
   it.each([
     ['/composer', 'heading', 'Compositions', 'Compositions'],
     ['/content', 'tree', 'Content', 'Content'],
-    ['/mapping', 'heading', 'Mappings', 'Mappings'],
+    ['/mapping', 'heading', 'Mapping rules', 'Mappings'],
     ['/sitemapper', 'heading', 'Sitemaps', 'Sitemaps'],
     ['/assets', 'heading', 'Assets', 'Assets'],
   ])('mounts the real product on direct refresh at %s', async (route, role, name, railLabel) => {
@@ -248,7 +248,7 @@ describe('App', () => {
     await renderApp();
     expect(await screen.findByRole(role, { name })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(nav.querySelectorAll('a[data-route]')).toHaveLength(8);
+    expect(nav.querySelectorAll('a[data-route]')).toHaveLength(7);
     const current = nav.querySelectorAll('a[aria-current="page"]');
     expect(current).toHaveLength(1);
     expect(current[0]).toHaveTextContent(railLabel);
@@ -258,12 +258,12 @@ describe('App', () => {
     await renderApp();
 
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(nav.querySelectorAll('a[data-route]')).toHaveLength(8);
+    expect(nav.querySelectorAll('a[data-route]')).toHaveLength(7);
     expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
     expect(await screen.findByRole('heading', { name: GREETING })).toBeInTheDocument();
     // The explainer stays available after the real workspace finishes opening.
     expect(screen.getByRole('region', { name: 'How the pieces connect' })).toBeInTheDocument();
-    expect(document.querySelectorAll('.cms-rail__item svg')).toHaveLength(8);
+    expect(document.querySelectorAll('.cms-rail__item svg')).toHaveLength(7);
   });
 
   it('keeps the production Assets state truthful without probing a provider', async () => {

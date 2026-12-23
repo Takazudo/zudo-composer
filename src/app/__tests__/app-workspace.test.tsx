@@ -5,14 +5,13 @@ import { notifyRouteSelection } from "../route-intents";
 import type { ProductionProviderIntegration } from "../provider-integration";
 import type { AppServices } from "../services";
 import { createWorkspaceSaveRegistry } from "../workspace-sessions";
-import { harness, mappingRecord } from "../../features/mapping/__tests__/harness";
+import { harness } from "../../features/mapping/__tests__/harness";
 import { activeComponentProvider } from "../../features/composer/active-pack";
 import { createAssetContentServices } from "../../features/assets";
 import { AssetFieldPicker, AssetRouteContent } from "../../features/assets";
 import { ContentRouteContent } from "../../features/content";
 import { notifyPersistenceChange } from "../../shared/persistence-generation";
 import { AUTHORING_PERSISTENCE_CHANNELS } from "../persistence-channels";
-import * as releaseFeature from "../../features/release";
 import { authoringFetch, installAuthoringFetch } from "../../shared/authoring-fetch";
 
 vi.mock("../provider-integration", async (importOriginal) => ({
@@ -79,23 +78,6 @@ describe("application workspace lifetime", () => {
     await screen.findByRole("heading", { name: "Workspace replacement" });
     expect(warns()).toBe(false);
   });
-  it("holds the shared replacement gate throughout save, open and committed workspace swap", async () => {
-    const actual = releaseFeature.createReleaseController; let controller!: ReturnType<typeof actual>;
-    const spy = vi.spyOn(releaseFeature, "createReleaseController").mockImplementation((...args) => { controller = actual(...args); return controller; });
-    let finishSave!: () => void, finishOpen!: (value: unknown) => void;
-    const integration = { ...workspace(), captureWorkspace: vi.fn() };
-    integration.sessions.register({ feature: "Pending editor", providerId: "db" }, { flush: () => new Promise<void>((resolve) => { finishSave = resolve; }) });
-    integration.workspace.reset.mockImplementation(() => new Promise((resolve) => { finishOpen = resolve; }));
-    try {
-      render(<App integration={integration as unknown as ProductionProviderIntegration} />); await screen.findByRole("heading", { name: "Workspace one" });
-      fireEvent.click(screen.getByRole("button", { name: "Reset workspace" }));
-      expect(controller.getSnapshot().gateBlocked).toBe(true); await controller.review(); expect(integration.captureWorkspace).not.toHaveBeenCalled();
-      finishSave(); await settleTasks(); await waitFor(() => expect(integration.workspace.reset).toHaveBeenCalledTimes(1));
-      await controller.review(); expect(integration.captureWorkspace).not.toHaveBeenCalled(); expect(controller.getSnapshot().gateBlocked).toBe(true);
-      finishOpen(workspace("two")); await settleTasks(); await screen.findByRole("heading", { name: "Workspace two" });
-      expect(controller.getSnapshot().gateBlocked).toBe(false);
-    } finally { spy.mockRestore(); }
-  });
   it("adapts Content field picking and exact Asset usage locations without feature globals", async () => {
     const assetProvider = { descriptor: { id: "asset-files" }, store: { capabilities: { replace: true, snapshot: true }, snapshot: vi.fn(), upload: vi.fn() } };
     const integration = { ...workspace(), assetProvider };
@@ -139,34 +121,6 @@ describe("application workspace lifetime", () => {
     notifyPersistenceChange(AUTHORING_PERSISTENCE_CHANNELS[0]!);
     expect(listener).toHaveBeenCalledTimes(AUTHORING_PERSISTENCE_CHANNELS.length);
   });
-  it.each(["rail", "portal"])("flushes real Mapping edits before %s navigation and retains failed edits", async (kind) => {
-    const record = mappingRecord([]), h = harness([record]);
-    const integration = { ...workspace(), mappingProvider: h.provider, mappingProviders: [h.provider], contentCatalog: h.content, mappingCompositionCatalog: h.compositions, mappingContentEntries: h.contentEntries, componentProvider: activeComponentProvider };
-    window.history.replaceState(null, "", `/mapping?provider=${h.provider.descriptor.id}&mapping=${record.id}`);
-    render(<App integration={integration as unknown as ProductionProviderIntegration} />);
-    const name = await screen.findByRole("textbox", { name: "Mapping name" });
-    await settleTasks();
-    fireEvent.input(name, { target: { value: "Accepted real draft" } }); fireEvent.keyDown(name, { key: "Enter" });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
-    const put = vi.spyOn(h.provider.store, "put").mockRejectedValueOnce(new Error("save denied"));
-    const follow = async () => {
-      if (kind === "rail") fireEvent.click(screen.getByRole("link", { name: "Content" }));
-      else {
-        fireEvent.click(screen.getByRole("button", { name: "More Mapping actions" }));
-        const link = await screen.findByRole("menuitem", { name: "Open in Content" });
-        expect(link.closest(".cms-overlay-portal")?.parentElement).toBe(document.body);
-        fireEvent.click(link);
-      }
-    };
-    await follow();
-    expect(await screen.findByRole("alert")).toHaveTextContent("save denied");
-    expect(window.location.pathname).toBe("/mapping"); expect(screen.getByRole("textbox", { name: "Mapping name" })).toBe(name);
-    expect(name).toHaveValue("Accepted real draft"); expect(h.records.get(record.id)?.document.name).toBe(record.document.name);
-    await follow();
-    await screen.findByRole("heading", { name: "Content editor" });
-    expect(put).toHaveBeenCalledTimes(2); expect(h.records.get(record.id)?.document.name).toBe("Accepted real draft");
-  });
-
   it("preserves Back/Forward destinations when a save rejects browser traversal", async () => {
     const integration = workspace();
     render(<App integration={integration as unknown as ProductionProviderIntegration} />); await screen.findByRole("heading", { name: "Workspace one" });
@@ -192,11 +146,11 @@ describe("application workspace lifetime", () => {
     finish(); await settleTasks();
     await screen.findByRole("heading", { name: "Content editor" }); expect(window.location.pathname).toBe("/content");
   });
-  it("keeps navigation/review on the current route and surfaces provider/record save failure", async () => {
+  it("keeps navigation on the current route and surfaces provider/record save failure", async () => {
     const integration = workspace();
     integration.sessions.register({ feature: "Content", providerId: "content-filesystem", recordId: "draft" }, { flush: async () => { throw new Error("disk full"); } });
     render(<App integration={integration as unknown as ProductionProviderIntegration} />); await screen.findByRole("heading", { name: "Workspace one" });
-    fireEvent.click(screen.getByRole("link", { name: "Review & release" }));
+    fireEvent.click(screen.getByRole("link", { name: "Mappings" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Content (content-filesystem / draft): disk full");
     expect(window.location.pathname).toBe("/"); expect(screen.getByRole("textbox")).toHaveValue("draft");
   });
@@ -256,7 +210,7 @@ describe("application workspace lifetime", () => {
     fireEvent.click(screen.getByRole("link", { name: "Assets" })); await screen.findByRole("heading", { name: "Asset editor" });
     integration.sessions.register({ feature: "Asset", providerId: "asset-files" }, { flush: async () => { if (fail) throw new Error("pending upload failed"); } });
     fail = true;
-    const link = screen.getByRole("link", { name: "Review & release" });
+    const link = screen.getByRole("link", { name: "Mappings" });
     fireEvent.click(link);
     expect(await screen.findByRole("alert")).toHaveTextContent("pending upload failed");
     await waitFor(() => expect(screen.getByTestId("page-loading-overlay")).not.toHaveAttribute("data-visible")); expect(link).not.toHaveAttribute("data-cms-nav-pending");

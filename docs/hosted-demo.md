@@ -86,7 +86,7 @@ Verification for the deployment/acceptance lane:
 - `pnpm test:browser:demo-editor`
 - Serve the selected host's `dist-editor` with SPA fallback and correct asset MIME types on HTTPS
   (or loopback for testing), then verify all manifest hashes including `index.html`.
-- Check `/review`, `/composer`, `/assets`, `/website-preview`, `/site` and nested site
+- Check `/composer`, `/assets`, `/website-preview`, `/site` and nested site
   routes at desktop/narrow widths and light/dark themes. Confirm four images, image
   inspector/preview, upload/replace, snapshots, new-window changed project/assets,
   unrelated-tab isolation and reload reset. The browser runner must use the

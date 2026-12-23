@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { watchRuntimeFailures } from "../runtime-failures";
 import { loadDemoEditorContext } from "./editor-context";
@@ -16,7 +15,6 @@ const AUTHORING_ROUTES = [
   ["/mapping", "Mapping rules"],
   ["/sitemapper", "Pages"],
   ["/assets", "Assets"],
-  ["/review", "Review & release"],
 ] as const;
 
 const PNG_BYTES = Buffer.from(
@@ -63,10 +61,10 @@ async function waitForDeliveryRoute(page: Page): Promise<void> {
   await expect(page.locator(".zc-preview-strip")).toBeAttached();
 }
 
-/** The source shell has no Review link, so the release page is a direct load. */
-async function openReview(page: Page): Promise<void> {
-  await page.goto("/review", { waitUntil: "domcontentloaded" });
-  await waitForAuthoringRoute(page, "Review & release");
+/** The authoring document every new-tab preview is opened from. */
+async function openSitemap(page: Page): Promise<void> {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForAuthoringRoute(page, "Pages");
 }
 
 /** The selected page's in-tab working preview on the Sitemap route. */
@@ -119,19 +117,27 @@ async function screenshotWithGeometry(page: Page, testInfo: TestInfo, name: stri
 }
 
 /**
- * A plain click is the real path now that the delivery links carry
- * `target="_blank"`: the hosted demo's capturing handler prevents the default
- * and re-opens the URL itself so the preview keeps a `window.opener` to read
- * its one-use snapshot from.
+ * The hosted demo's capturing handler takes over every same-origin
+ * `target="_blank"` anchor to a delivery path: it prevents the default and
+ * re-opens the URL itself so the preview keeps a `window.opener` to read its
+ * one-use snapshot from. The source shell has no such link of its own, so the
+ * spec places one in the authoring document and clicks it.
  */
-async function openDeliveryPopup(page: Page, name: string): Promise<Page> {
+async function openDeliveryPopup(page: Page, href: string): Promise<Page> {
   const popupPromise = page.waitForEvent("popup");
-  await page.getByRole("link", { name, exact: true }).click();
+  await page.evaluate((target) => {
+    document.querySelector("a[data-spec-delivery-link]")?.remove();
+    const anchor = document.createElement("a");
+    anchor.href = target; anchor.target = "_blank"; anchor.textContent = "Open delivery preview";
+    anchor.dataset.specDeliveryLink = "";
+    document.body.append(anchor);
+  }, href);
+  await page.getByRole("link", { name: "Open delivery preview", exact: true }).click();
   return popupPromise;
 }
 
 async function openWorkingPreview(page: Page): Promise<Page> {
-  return openDeliveryPopup(page, "Live working preview");
+  return openDeliveryPopup(page, "/website-preview");
 }
 
 /** A compiled site route below the root, used for the nested-reload checks. */
@@ -161,11 +167,11 @@ test.describe(`demo editor: ${context.name}`, () => {
     expect(failures, failures.join("\n")).toEqual([]);
   });
 
-  test("opens the working preview in a new tab from Review & release", async ({ page }) => {
+  test("opens the working and site previews in a new tab through the snapshot handoff", async ({ page }) => {
     const failures = watchRuntimeFailures(page);
-    await openReview(page);
-    for (const link of ["Live working preview", "Demo website preview"]) {
-      const popup = await openDeliveryPopup(page, link);
+    await openSitemap(page);
+    for (const href of ["/website-preview", "/site"]) {
+      const popup = await openDeliveryPopup(page, href);
       await waitForDeliveryRoute(popup);
       await expectDeliveryDemoNotice(popup);
       await popup.close();
@@ -189,16 +195,21 @@ test.describe(`demo editor: ${context.name}`, () => {
 
   test("reports a blocked preview pop-up in the authoring document", async ({ page }) => {
     const failures = watchRuntimeFailures(page);
-    await openReview(page);
-    await page.evaluate(() => { window.open = () => null; });
-    await page.getByRole("link", { name: "Live working preview", exact: true }).click();
+    await openSitemap(page);
+    await page.evaluate(() => {
+      window.open = () => null;
+      const anchor = document.createElement("a");
+      anchor.href = "/website-preview"; anchor.target = "_blank"; anchor.textContent = "Open delivery preview";
+      document.body.append(anchor);
+    });
+    await page.getByRole("link", { name: "Open delivery preview", exact: true }).click();
     await expect(page.locator('#hosted-demo-error[role="alert"]')).toContainText("blocked");
     expect(failures, failures.join("\n")).toEqual([]);
   });
 
   test("falls back to the bundled sample when the preview reloads without its token", async ({ page }) => {
     const failures = watchRuntimeFailures(page);
-    await openReview(page);
+    await openSitemap(page);
     const popup = await openWorkingPreview(page);
     await waitForDeliveryRoute(popup);
     // The preview strips `#demoPreview` before the exchange, so the reload
@@ -212,7 +223,7 @@ test.describe(`demo editor: ${context.name}`, () => {
   });
 
   test("reports a handoff that never answers and survives a preview closed mid-handoff", async ({ page }) => {
-    await openReview(page);
+    await openSitemap(page);
     // An unknown token is never in the owner's ticket map, so no response ever
     // comes and the preview document reports the 10s handoff timeout.
     const orphanPromise = page.waitForEvent("popup");
@@ -270,40 +281,23 @@ test.describe(`demo editor: ${context.name}`, () => {
     expect(failures, failures.join("\n")).toEqual([]);
   });
 
-  test("keeps Sample Studio's review, export, upload and layout checks", async ({ page, context: browserContext }, testInfo) => {
-    test.skip(context.name !== "sample", "The deeper review/upload/layout contract belongs to Sample Studio.");
+  test("keeps Sample Studio's upload and layout checks", async ({ page, context: browserContext }, testInfo) => {
+    test.skip(context.name !== "sample", "The deeper upload/layout contract belongs to Sample Studio.");
     const failures = watchRuntimeFailures(page);
     const localEndpointRequests = watchLocalEndpointRequests(page);
     await page.setViewportSize({ width: 1_440, height: 900 });
-    await page.goto("/review", { waitUntil: "domcontentloaded" });
-    await waitForAuthoringRoute(page, "Review & release");
-    await expect(page.locator(".cms-release__card")).toHaveCount(3);
-    const inspect = page.getByRole("button", { name: "Inspect current state", exact: true });
-    await expect(inspect).toBeEnabled();
-    await inspect.click();
-    const exportButton = page.getByRole("button", { name: "Export working JSON", exact: true });
-    await expect(exportButton).toBeEnabled();
-    const downloadPromise = page.waitForEvent("download");
-    await exportButton.click();
-    const download = await downloadPromise;
-    expect(download.suggestedFilename()).toBe("working-site-project.json");
-    const downloadPath = await download.path();
-    expect(downloadPath).toBeTruthy();
-    const exported = JSON.parse(await readFile(downloadPath!, "utf8")) as { schemaVersion?: number; id?: string; name?: string; providers?: Record<string, unknown> };
-    expect(exported.schemaVersion).toBe(2);
-    expect(exported.id).toBe(context.project.id);
-    expect(exported.name).toBe(context.project.name);
-    expect(exported.providers).toEqual(expect.objectContaining({ compositions: expect.any(Array), content: expect.any(Array), mappings: expect.any(Array), sitemaps: expect.any(Array) }));
+    await page.goto("/assets", { waitUntil: "domcontentloaded" });
+    await waitForAuthoringRoute(page, "Assets");
     await expectNoHorizontalOverflow(page);
     await expect.poll(() => page.locator(".cms-library").evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("16px");
-    await screenshotWithGeometry(page, testInfo, "review-1440-light");
+    await screenshotWithGeometry(page, testInfo, "assets-1440-light");
 
     await page.setViewportSize({ width: 1_000, height: 900 });
     await page.reload({ waitUntil: "domcontentloaded" });
-    await waitForAuthoringRoute(page, "Review & release");
+    await waitForAuthoringRoute(page, "Assets");
     await expectNoHorizontalOverflow(page);
     await expect.poll(() => page.locator(".cms-library").evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("8px");
-    await screenshotWithGeometry(page, testInfo, "review-1000-light");
+    await screenshotWithGeometry(page, testInfo, "assets-1000-light");
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/assets", { waitUntil: "domcontentloaded" });

@@ -15,7 +15,7 @@ import { collectStaticSiteAssets } from "./assets";
 import { resolveSiteSourceRevision } from "./source-revision.mjs";
 import type { BuildSiteOptions } from "./run.mjs";
 
-const STUBBED = ["virtual:composer-file-provider-config", "virtual:composer-domain-providers", "virtual:release-config", "virtual:site-project-source"];
+const STUBBED = ["virtual:composer-file-provider-config", "virtual:composer-domain-providers", "virtual:site-project-source"];
 
 /** The shipped static builder owns its shell and visitor; the host owns the Vite root. */
 export async function resolveStaticSiteConfig(options: Pick<BuildSiteOptions, "workspaceRoot" | "sourceRevision" | "env"> = {}): Promise<InlineConfig> {
@@ -48,7 +48,6 @@ export async function resolveStaticSiteConfig(options: Pick<BuildSiteOptions, "w
       if (id === "\0virtual:site-static-project") return `export const project = ${JSON.stringify(compiled.project)};\nexport const build = ${JSON.stringify(compiled.build)};\n`;
       if (id === "\0virtual:composer-file-provider-config") return "export const fileProviderConfig = undefined;";
       if (id === "\0virtual:composer-domain-providers") return "export const domainProviderConfig = undefined;";
-      if (id === "\0virtual:release-config") return "export default null;";
       if (id === "\0virtual:site-project-source") return 'export const siteProject = null; export const siteProjectRevision = null; export const deliverySource = {status:"no-active",message:"A static site has no local release server."}; export default siteProject;';
     },
     async generateBundle() {

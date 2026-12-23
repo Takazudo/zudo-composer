@@ -8,13 +8,12 @@ export type RouteIntent =
   | (ProviderTarget & { readonly route: "content"; readonly modelId: RecordId; readonly entryId?: RecordId; readonly viewId?: string; readonly fieldId?: RecordId; readonly valuePath?: readonly (RecordId | number)[] })
   | (ProviderTarget & { readonly route: "mapping"; readonly mappingId: RecordId })
   | (ProviderTarget & { readonly route: "sitemapper"; readonly sitemapId: RecordId; readonly pageId?: RecordId })
-  | (ProviderTarget & { readonly route: "assets"; readonly assetId: RecordId })
-  | { readonly route: "review" };
+  | (ProviderTarget & { readonly route: "assets"; readonly assetId: RecordId });
 export type RouteIntentRoute = RouteIntent["route"];
 export type RouteIntentParseOutcome = { readonly status: "none" } | { readonly status: "matched"; readonly intent: RouteIntent } | { readonly status: "invalid"; readonly message: string };
 export interface RouteIntentLocation { readonly pathname: string; readonly search: string; readonly hash?: string }
-const PATHS: Record<string, RouteIntentRoute> = { "/composer": "composer", "/content": "content", "/mapping": "mapping", "/sitemapper": "sitemapper", "/assets": "assets", "/review": "review" };
-const PARAMS: Record<RouteIntentRoute, readonly string[]> = { composer: ["provider", "composition", "new", "native", "sitemap", "page", "visitor", "sitemapProvider"], content: ["provider", "model", "entry", "view", "field", "path"], mapping: ["provider", "mapping"], sitemapper: ["provider", "sitemap", "page"], assets: ["provider", "asset"], review: [] };
+const PATHS: Record<string, RouteIntentRoute> = { "/composer": "composer", "/content": "content", "/mapping": "mapping", "/sitemapper": "sitemapper", "/assets": "assets" };
+const PARAMS: Record<RouteIntentRoute, readonly string[]> = { composer: ["provider", "composition", "new", "native", "sitemap", "page", "visitor", "sitemapProvider"], content: ["provider", "model", "entry", "view", "field", "path"], mapping: ["provider", "mapping"], sitemapper: ["provider", "sitemap", "page"], assets: ["provider", "asset"] };
 export const isIntentProviderId = (value: unknown): value is string => typeof value === "string" && /^[a-z0-9](?:[a-z0-9_-]{0,126}[a-z0-9])?$/.test(value);
 
 /** Keep visitor URL bytes intact; route membership is checked against the captured Sitemap. */
@@ -65,7 +64,6 @@ export function parseIntent(input?: RouteIntentLocation | URL | string): RouteIn
     if ("hash" in location && location.hash) throw new Error("Workspace links cannot contain a hash route.");
     const params = new URLSearchParams(location.search);
     if ([...params.keys()].some((key) => !PARAMS[route].includes(key))) throw new Error("This workspace link contains an unsupported parameter.");
-    if (route === "review") return { status: "matched", intent: { route } };
     if (!params.size) return { status: "none" };
     const read = (key: string, optional = false): string | undefined => {
       if (optional && !params.has(key)) return undefined;
@@ -122,7 +120,6 @@ export function formatIntent(intent: RouteIntent): string {
   const params = new URLSearchParams();
   if ("providerId" in intent) params.set("provider", intent.providerId);
   switch (intent.route) {
-    case "review": break;
     case "composer": if ("mode" in intent) { params.set("native", "1"); if (intent.sitemapProviderId) params.set("sitemapProvider", intent.sitemapProviderId); if (intent.sitemapId) params.set("sitemap", intent.sitemapId); if (intent.pageId) params.set("page", intent.pageId); if (intent.visitorUrl !== undefined) params.set("visitor", intent.visitorUrl); } else if ("action" in intent) params.set("new", "1"); else params.set("composition", intent.compositionId); break;
     case "mapping": params.set("mapping", intent.mappingId); break;
     case "assets": params.set("asset", intent.assetId); break;

@@ -57,10 +57,10 @@ older installed Composer versions do not understand the new metadata branch and
 must not be used to open newly authored identity bindings. Pin the verified
 Composer revision with the consumer's workspace compatibility record.
 
-The Mapping editor exposes **Entry identity** under read-only metadata and in
-compatible text-target menus. It displays the source as record metadata, never as
-a Content field. Rebinding to a field removes the metadata source entirely. Content
-preview shows the qualified source. The generated grammar includes the same
+Identity bindings are authored in the host's source. The read-only Mapping rules
+view lists them like any other binding; the source is record metadata, never a
+Content field, and rebinding to a field removes the metadata source entirely.
+Content preview shows the qualified source. The generated grammar includes the same
 source, transform, target-kind, and ownership rules. This does not add an AI
 mutation operation: providers must still declare their supported operations, and
 neither human nor AI editing may shadow bound metadata in Composition props.
@@ -84,7 +84,7 @@ Removing a pin is an explicit authoring decision, not automatic repair.
 Run focused source checks:
 
 ```sh
-pnpm exec vitest run src/mapping/__tests__/mapping.test.ts src/features/mapping/__tests__ src/composer/grammar/__tests__ src/site-project/compiler/__tests__/compiler.test.ts
+pnpm exec vitest run src/mapping/__tests__/mapping.test.ts src/composer/grammar/__tests__ src/site-project/compiler/__tests__/compiler.test.ts
 ```
 
 After public façade regeneration, `server/__tests__/authoring-dsl.test.ts` compiles

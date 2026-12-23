@@ -12,7 +12,6 @@ describe("strict workspace intents", () => {
       { route: "mapping", providerId: "mapping-filesystem", mappingId: "card" },
       { route: "sitemapper", providerId: "sitemap-filesystem", sitemapId: "site", pageId: "home" },
       { route: "assets", providerId: "asset-files", assetId: "portrait" },
-      { route: "review" },
     ];
     for (const intent of intents) expect(parseIntent(formatIntent(intent))).toEqual({ status: "matched", intent });
   });
@@ -33,7 +32,7 @@ describe("strict workspace intents", () => {
       "/content?provider=one&model=people&entry=person&field=title&path=title", "/content?provider=one&model=people&entry=person&field=title&path=%2Fi%3A-1",
       "/content?provider=one&model=people&entry=person&field=title&path=%2Ff%3Atitle&path=%2Ff%3Aother",
       "/composer?provider=files", "/composer#/composition/files/page", "/mapping?provider=one&mapping=x&mapping=y", "/assets?provider=one&asset=",
-      "/sitemapper?provider=one&page=home", "/review?provider=one",
+      "/sitemapper?provider=one&page=home",
     ]) expect(parseIntent(href), href).toMatchObject({ status: "invalid" });
   });
   it("accepts locations and URLs, and refuses invalid typed builders at runtime", () => {

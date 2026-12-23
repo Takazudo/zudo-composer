@@ -2,22 +2,27 @@ import { signal } from "@takazudo/zfb/zudo-react";
 import { expect, it } from "vitest";
 import raw from "../../../../packages/demo-webshop/site-project.json";
 import type { SiteProject } from "../../../site-project/model/types";
-import { evaluateCollectionQuery, type MappingRecord } from "../../../mapping";
-import type { MappingEditorState } from "../controller";
-import { defaultImpactDraft, previewCollectionImpact } from "../impact-preview";
+import { defaultImpactDraft, previewCollectionImpact, savedImpactInput, type ImpactInput } from "../impact-preview";
 import { ImpactPreviewPane } from "../impact-preview-pane";
 import { fireEvent, render, settle, within } from "../../../test/render";
 
-function webshopState(): MappingEditorState {
+function webshopState(): ImpactInput {
   const project = structuredClone(raw) as unknown as SiteProject;
-  const provider = project.providers.content[0]!;
-  const model = provider.models.find((record) => record.id === "products")!;
-  const mapping = project.providers.mappings[0]!.records.find((record) => record.id === "featured-product-cards")! as unknown as MappingRecord;
-  if (mapping.document.mode.kind !== "collection") throw new Error("Expected a collection query");
-  const entries = provider.entries;
-  const collectionEvaluation = evaluateCollectionQuery({ model, providerId: mapping.document.contentModel.providerId, entries, query: mapping.document.mode.query });
-  return { mapping, definition: { contentModel: model }, entries, entryFailure: null, collectionEvaluation } as unknown as MappingEditorState;
+  const input = savedImpactInput(project, project.providers.mappings[0]!.id, "featured-product-cards");
+  if (!input) throw new Error("Expected a collection query");
+  return input;
 }
+
+it("reads a saved collection Mapping with its model and Entries, and nothing else", () => {
+  const project = structuredClone(raw) as unknown as SiteProject;
+  const input = webshopState();
+  expect(input.model?.id).toBe("products");
+  expect(input.entries.length).toBeGreaterThan(4);
+  expect(input.entryFailure).toBeNull();
+  const single = project.providers.mappings[0]!.records.find((record) => record.document.mode.kind !== "collection");
+  if (single) expect(savedImpactInput(project, project.providers.mappings[0]!.id, single.id)).toBeNull();
+  expect(savedImpactInput(project, project.providers.mappings[0]!.id, "missing")).toBeNull();
+});
 
 it("defaults to a fifth eligible product and shows who the four-record limit displaces", () => {
   const state = webshopState();
@@ -30,7 +35,7 @@ it("defaults to a fifth eligible product and shows who the four-record limit dis
   expect(preview.before.map((row) => [row.id, row.change])).toEqual([["field-pen", "kept"], ["ledger-notebook", "kept"], ["sling-pouch", "kept"], ["wick-lamp", "displaced"]]);
   expect(preview.after.map((row) => [row.id, row.change])).toEqual([["brass-rule", "entered"], ["field-pen", "kept"], ["ledger-notebook", "kept"], ["sling-pouch", "kept"]]);
   expect(preview.summary).toMatch(/would enter; .* would be displaced\./);
-  // Simulation is in memory only: the editor state, query and entries are untouched.
+  // Simulation is in memory only: the saved query and entries are untouched.
   expect(JSON.stringify(state)).toBe(snapshot);
 });
 
@@ -56,7 +61,7 @@ it("blocks with an actionable reason and no list for partial coverage, invalid c
 it("renders before and after membership, lets the author change the value and never edits the query", async () => {
   const state = signal(webshopState());
   const original = JSON.stringify(state.value);
-  const view = render(<ImpactPreviewPane state={state} />);
+  const view = render(<ImpactPreviewPane input={state} />);
   const after = view.getByRole("region", { name: "After membership" });
   expect(within(after).getByText("Enters")).toBeTruthy();
   expect(within(view.getByRole("region", { name: "Before membership" })).getByText("Displaced")).toBeTruthy();

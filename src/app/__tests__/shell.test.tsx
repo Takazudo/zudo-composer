@@ -159,7 +159,7 @@ describe("Shell chrome", () => {
     const browse = screen.getByRole("button", { name: "Browse navigation" });
     browse.focus(); fireEvent.click(browse); await settle();
     const peek = screen.getByRole("dialog", { name: "Browse navigation" });
-    expect(within(peek).getByRole("link", { name: "Review & release" })).toBeInTheDocument();
+    expect(within(peek).getByRole("link", { name: "Sitemaps" })).toBeInTheDocument();
     expect(container.querySelector(".app-shell")).toHaveAttribute("data-rail", "collapsed");
     expect(screen.getByRole("textbox", { name: "Draft" })).toBe(input);
     expect(input).toHaveValue("unsaved draft");

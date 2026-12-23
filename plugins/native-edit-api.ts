@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { ViteDevServer, WebSocketClient } from "vite";
 import { z } from "zod";
-import { trustedReleaseRequest } from "./release-api-plugin";
+import { trustedLoopbackRequest } from "./loopback-request";
 import { appModuleId } from "./roots.mjs";
 import { readBody, isSameOriginDevRequest } from "./file-provider-http.mjs";
 import { createBrowserCoordinator } from "../server/edit/browser-coordinator.mjs";
@@ -115,7 +115,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
     }
     if (req.url !== "/__zudo-native-edit") return next();
     const respond = (status: number, value: unknown) => { if (res.destroyed || res.writableEnded) return; res.statusCode = status; res.setHeader("Content-Type", "application/json"); res.setHeader("Cache-Control", "no-store"); res.end(JSON.stringify(value)); };
-    if (!trustedReleaseRequest(req, !!server.config.server.https) || req.method !== "POST" || req.headers["x-zudo-native-capability"] !== capability || req.headers["content-type"] !== "application/json") return respond(403, { ok: false, error: { code: "operator-required", message: "Direct loopback operator channel required." } });
+    if (!trustedLoopbackRequest(req, !!server.config.server.https) || req.method !== "POST" || req.headers["x-zudo-native-capability"] !== capability || req.headers["content-type"] !== "application/json") return respond(403, { ok: false, error: { code: "operator-required", message: "Direct loopback operator channel required." } });
     const clientId = req.headers["x-zudo-native-client"];
     if (typeof clientId !== "string" || !peers.has(clientId)) return respond(403, { ok: false, error: { code: "operator-required", message: "Connected authoring session required." } });
     if (activeRequests >= 4) return respond(429, { ok: false, error: { code: "authoring-busy", message: "Native request capacity exhausted." } });

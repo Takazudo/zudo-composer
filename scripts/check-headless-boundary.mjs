@@ -68,7 +68,7 @@ for (const file of files) {
 const BROWSER_STORAGE = /\b(?:localStorage|sessionStorage|indexedDB|IDBDatabase|IDBFactory|IDBOpenDBRequest|IDBTransaction)\b/;
 const persistenceRoots = [
   'src/composer/storage', 'src/content/storage', 'src/mapping/storage', 'src/sitemapper/storage', 'src/assets/storage',
-  'src/site-project', 'src/features/release', 'src/shared', 'server', 'plugins',
+  'src/site-project', 'src/shared', 'server', 'plugins',
 ];
 const persistenceFiles = [
   'src/app/workspace-storage.ts', 'src/app/workspace-seeding.ts', 'src/app/workspace-snapshot.ts', 'src/app/provider-integration.ts',

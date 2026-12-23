@@ -4,10 +4,6 @@ vi.mock("virtual:composer-file-provider-config", () => ({ fileProviderConfig: { 
 import { hostDocumentPreviewConfigured, hostPreviewBoundary } from "../host-preview-policy";
 import { HostPreviewBoundary } from "../host-preview-unavailable";
 import { Rail } from "../../../app/rail";
-import { ReleaseRoute } from "../../release/release-route";
-import { createReleaseController } from "../../release/controller";
-import type { ProductionProviderIntegration } from "../../../app/provider-integration";
-import { project } from "../../../site-project/compiler/__tests__/fixtures";
 it("detects trusted host configuration on legacy visitor paths without an authoring-route whitelist", () => {
   expect(hostDocumentPreviewConfigured).toBe(true);
   for (const path of ["/site", "/site/", "/site/notes/example"]) expect(hostPreviewBoundary(path, true)).toBe("activated");
@@ -25,22 +21,10 @@ it("uses the saved host page destination while preserving the rail's flush head 
   expect(flush).toHaveBeenCalledTimes(2);
   expect(flush).toHaveBeenLastCalledWith(expect.objectContaining({ id: "site", href: "/composer?native=1" }));
 });
-it("keeps immutable release preview explicitly unavailable instead of relabeling working state", () => {
-  const base = createReleaseController({ workspace: { id: "proof" }, subscribeChanges: () => () => {} } as unknown as ProductionProviderIntegration, { available: false, request: vi.fn(), subscribe: () => () => {}, dispose: () => {} });
-  const state = { ...base.getSnapshot(), working: project() }, flush = vi.fn();
-  render(<ReleaseRoute controller={{ ...base, getSnapshot: () => state }} href={() => null} onBeforeNewTab={flush} />);
-  const link = screen.getByRole("link", { name: "Saved host page preview" });
-  expect(link.getAttribute("href")).toBe("/composer?native=1");
-  fireEvent.pointerDown(link); expect(flush).toHaveBeenCalledOnce();
-  expect(screen.queryByRole("link", { name: /Activated local website/ })).toBeNull();
-  expect(screen.getByText(/Activated release preview unavailable:/)).toBeTruthy();
-  base.dispose();
-});
 it("does not offer current workspace as the activated-release boundary's output", () => {
   const view = render(<HostPreviewBoundary kind="activated" />);
   expect(screen.getByRole("heading").textContent).toBe("Activated release preview unavailable");
-  expect(screen.getByRole("link").getAttribute("href")).toBe("/review");
-  expect(view.container.querySelector('a[href="/composer?native=1"]')).toBeNull();
+  expect(view.container.querySelector("a")).toBeNull();
   view.unmount(); render(<HostPreviewBoundary kind="working" />);
   expect(screen.getByRole("link", { name: "Open saved host page preview" }).getAttribute("href")).toBe("/composer?native=1");
 });

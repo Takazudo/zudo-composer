@@ -42,7 +42,6 @@ describe("rail navigation model", () => {
       "composer",
       "mapping",
       "sitemapper",
-      "review",
       "site",
     ]);
   });
