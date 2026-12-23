@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { lstat, readFile, readdir } from "node:fs/promises";
 import { basename, join, normalize, resolve, sep } from "node:path";
-import { E as validateSiteProject, F as serializeSiteProject, I as createFilesystemAssetStore, M as createComponentCatalog, h as compileSiteProject, i as rendererAssetPins, n as hostRoute, o as compileAuthoringWorkspaceSnapshot, p as captureSiteProjectAssetLock } from "./generated/render-BGHdk_eh.mjs";
+import { E as validateSiteProject, M as serializeSiteProject, N as createFilesystemAssetStore, h as compileSiteProject, i as rendererAssetPins, k as createComponentCatalog, n as hostRoute, o as compileAuthoringWorkspaceSnapshot, p as captureSiteProjectAssetLock } from "./generated/render-Cgp861NV.mjs";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { C as ASSET_IMMUTABLE_CACHE_CONTROL, D as hostedAssetHeaders, S as ASSET_CHECKSUM_URL_PATTERN } from "./generated/model-DEzl0ss_.mjs";

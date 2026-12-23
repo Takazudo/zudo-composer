@@ -74,6 +74,56 @@ describe("reachable validation commands cannot deploy", () => {
   });
 
   it.each([
+    "pnpm exec cf deploy dist --mode doc --dry-run",
+    "corepack pnpm exec cf deploy doc/dist --mode doc --dry-run",
+    "cf deploy \"${{ matrix.dist_dir }}\" --mode \"${{ matrix.target }}\" --dry-run",
+    "node node_modules/cf/bin/cf deploy dist --mode doc --dry-run",
+  ])("accepts the one cf dry-run shape: %s", async (command) => {
+    const root = await fixture(command);
+    expect(() => audit(root)).not.toThrow();
+  });
+
+  it.each([
+    "cf deploy",
+    "pnpm exec cf deploy dist --mode doc",
+    "cf deploy dist --mode doc --dry-run --force",
+    "cf deploy dist --mode doc --dry-run=false",
+    "cf deploy dist --mode doc --no-dry-run",
+    "cf deploy --dry-run",
+    "cf deploy dist --dry-run",
+    "cf deploy --dry-run dist --mode doc",
+    "cf deploy dist --mode --dry-run --dry-run",
+    "cf deploy dist --mode doc --dry-run && cf deploy dist --mode doc",
+    "cf workers versions create dist --mode doc",
+    "cf workers versions create dist --mode doc --dry-run",
+    "cf workers deployments create --worker zudo-composer --strategy percentage --versions []",
+    "cf workers triggers deploy --mode doc",
+    "cf previews deploy dist --mode doc",
+    "cf workers delete zudo-composer",
+    "cf d1 execute database --command DROP",
+    "cf@1.3.0 deploy dist --mode doc",
+    "cloudflare deploy dist --mode doc",
+    "npx cf deploy dist --mode doc",
+    "pnpm dlx cf deploy dist --mode doc",
+    "node node_modules/cf/bin/cf deploy dist --mode doc",
+  ])("rejects a planted cf mutation: %s", async (command) => {
+    const root = await fixture(command);
+    expect(() => audit(root)).toThrow(/No-deploy assertion/u);
+  });
+
+  it("rejects cf reached through a JS process wrapper or an SDK import", async () => {
+    const wrapper = await fixture("node scripts/validate.mjs");
+    await put(wrapper, "scripts/validate.mjs", "import { execFileSync } from 'node:child_process'; execFileSync('cf', ['workers', 'versions', 'create', 'dist', '--mode', 'doc']);\n");
+    expect(() => audit(wrapper)).toThrow(/explicit cf deploy <directory> --mode <target> --dry-run/u);
+    const allowed = await fixture("node scripts/validate.mjs");
+    await put(allowed, "scripts/validate.mjs", "import { execFileSync } from 'node:child_process'; const directory = process.argv[2]; execFileSync('cf', ['deploy', directory, '--mode', 'doc', '--dry-run']);\n");
+    expect(() => audit(allowed)).not.toThrow();
+    const sdk = await fixture("node scripts/validate.mjs");
+    await put(sdk, "scripts/validate.mjs", "import { defineConfig } from 'cf/config';\nexport default defineConfig({});\n");
+    expect(() => audit(sdk)).toThrow(/Cloudflare SDK import cf\/config/u);
+  });
+
+  it.each([
     "vp dev",
     "vp test run",
     "vp build",

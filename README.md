@@ -34,9 +34,11 @@ this model; the decision and its follow-up work are tracked in
 
 The `workspace` authority, where templates and compositions are editable CMS
 data, is being retired: the owner decided it is not needed, and it will be
-removed once the demo hosts are source-owned
+removed now that the demo hosts are source-owned
 ([#1141](https://github.com/Takazudo/zudo-composer/issues/1141)). Until then it
-still backs the demo hosts and the starter. The demo hosts are mock, test and
+still backs the starter. The demo hosts render their saved pages with the
+shared `zudo-composer/host-document` renderer (see
+[docs/host-document-renderer.md](docs/host-document-renderer.md#pack-rendered-hosts)). The demo hosts are mock, test and
 demo hosts; the production Content API is used by Pinsel only.
 
 All five persist to the host's own project files — the four JSON domains plus
@@ -74,21 +76,21 @@ earlier deployment, not from current `main`. Re-enabling delivery is a
 separate owner-approved change; see the operator runbook,
 [`docs/hosted-demo.md`](./docs/hosted-demo.md).
 
-| Site | URL | Worker config |
+| Site | URL | cf mode in [`cloudflare.config.ts`](./cloudflare.config.ts) |
 | --- | --- | --- |
-| Developer documentation (`doc`) | <https://zudo-composer.zudolab.dev> | [`wrangler.doc.jsonc`](./wrangler.doc.jsonc) |
-| Sample styleguide (`sample-sg`) | <https://zc-sg-sample.zudolab.dev> | [`wrangler.sample-sg.jsonc`](./wrangler.sample-sg.jsonc) |
-| Shop styleguide (`shop-sg`) | <https://zc-sg-shop.zudolab.dev> | [`wrangler.shop-sg.jsonc`](./wrangler.shop-sg.jsonc) |
-| Landing styleguide (`landing-sg`) | <https://zc-sg-landing.zudolab.dev> | [`wrangler.landing-sg.jsonc`](./wrangler.landing-sg.jsonc) |
-| Blog styleguide (`blog-sg`) | <https://zc-sg-blog.zudolab.dev> | [`wrangler.blog-sg.jsonc`](./wrangler.blog-sg.jsonc) |
-| Sample Studio site (`sample`) | <https://zc-demo-sample.zudolab.dev> | [`wrangler.demo-sample.jsonc`](./wrangler.demo-sample.jsonc) |
-| Nightjar Supply site (`shop`) | <https://zc-demo-shop.zudolab.dev> | [`wrangler.demo-shop.jsonc`](./wrangler.demo-shop.jsonc) |
-| Orrery site (`landing`) | <https://zc-demo-landing.zudolab.dev> | [`wrangler.demo-landing.jsonc`](./wrangler.demo-landing.jsonc) |
-| Margin Notes site (`blog`) | <https://zc-demo-blog.zudolab.dev> | [`wrangler.demo-blog.jsonc`](./wrangler.demo-blog.jsonc) |
-| Sample Studio editor (`sample-editor`) | <https://zc-demo-sample-editor.zudolab.dev> | [`wrangler.demo-sample-editor.jsonc`](./wrangler.demo-sample-editor.jsonc) |
-| Nightjar Supply editor (`shop-editor`) | <https://zc-demo-shop-editor.zudolab.dev> | [`wrangler.demo-shop-editor.jsonc`](./wrangler.demo-shop-editor.jsonc) |
-| Orrery editor (`landing-editor`) | <https://zc-demo-landing-editor.zudolab.dev> | [`wrangler.demo-landing-editor.jsonc`](./wrangler.demo-landing-editor.jsonc) |
-| Margin Notes editor (`blog-editor`) | <https://zc-demo-blog-editor.zudolab.dev> | [`wrangler.demo-blog-editor.jsonc`](./wrangler.demo-blog-editor.jsonc) |
+| Developer documentation (`doc`) | <https://zudo-composer.zudolab.dev> | `--mode doc` |
+| Sample styleguide (`sample-sg`) | <https://zc-sg-sample.zudolab.dev> | `--mode sample-sg` |
+| Shop styleguide (`shop-sg`) | <https://zc-sg-shop.zudolab.dev> | `--mode shop-sg` |
+| Landing styleguide (`landing-sg`) | <https://zc-sg-landing.zudolab.dev> | `--mode landing-sg` |
+| Blog styleguide (`blog-sg`) | <https://zc-sg-blog.zudolab.dev> | `--mode blog-sg` |
+| Sample Studio site (`sample`) | <https://zc-demo-sample.zudolab.dev> | `--mode sample` |
+| Nightjar Supply site (`shop`) | <https://zc-demo-shop.zudolab.dev> | `--mode shop` |
+| Orrery site (`landing`) | <https://zc-demo-landing.zudolab.dev> | `--mode landing` |
+| Margin Notes site (`blog`) | <https://zc-demo-blog.zudolab.dev> | `--mode blog` |
+| Sample Studio editor (`sample-editor`) | <https://zc-demo-sample-editor.zudolab.dev> | `--mode sample-editor` |
+| Nightjar Supply editor (`shop-editor`) | <https://zc-demo-shop-editor.zudolab.dev> | `--mode shop-editor` |
+| Orrery editor (`landing-editor`) | <https://zc-demo-landing-editor.zudolab.dev> | `--mode landing-editor` |
+| Margin Notes editor (`blog-editor`) | <https://zc-demo-blog-editor.zudolab.dev> | `--mode blog-editor` |
 
 ## Sample styleguide
 
@@ -261,10 +263,12 @@ pnpm seed   # idempotent: assets, then an activated release
 pnpm dev --port 4181
 ```
 
-`/site` serves the activated release; `/composer` and the rest of the
-authoring routes edit that package's own CMS data under its `cms/`. The
-`test:browser:demos` lane above crawls all four hosts the same way, on port
-4176, one at a time. The disposable editor artifact lane is
+The demos are source-owned: the authoring routes show the host's structure
+read-only and edit only its Content and Assets under `cms/`, and the saved page
+preview comes from the host's own document renderer. Their delivered site is
+the static `dist-site` build (`pnpm demo:build-site`); the dev server serves no
+activated `/site` for a host-rendered project. The `test:browser:demos` lane
+above crawls all four static builds, on port 4176, one at a time. The disposable editor artifact lane is
 `pnpm test:browser:demo-editor [sample|shop|landing|blog]` on port
 4175; it serves the matching `dist-editor` artifact and runs the editor proof.
 
@@ -629,14 +633,12 @@ Each lane owns one port and one server, so none of them may run concurrently:
 | `test:browser:host` | `zudo-composer dev`, rooted at a disposable host project | 4173 | `tests/browser`, minus the SiteProject spec |
 | `test:browser:dev` | this repository's own `pnpm dev` | 5173 | `tests/browser-dev` |
 | `test:browser:site-project` | this repository's own Vite, with a CLI-activated release | 4174 | `tests/browser/site-project-acceptance.pw.ts` |
-| `test:browser:demos` | `zudo-composer dev`, rooted at each `packages/demo-*` in turn | 4176 | `tests/browser-demos` |
+| `test:browser:demos` | Static server for each prepared `packages/demo-*/dist-site` in turn | 4176 | `tests/browser-demos` |
 | `test:browser:demo-editor` | Static server for each prepared `dist-editor` artifact in turn | 4175 | `tests/browser-hosted` |
 
-`test:browser:demos` copies each of the four demo host packages' committed
-`cms/` tree to a disposable host-local root and seeds its release under a
-separate temporary root, so the lane never dirties committed CMS data or a
-developer's own release. It boots `zudo-composer dev` for that one package,
-crawls every route its verified artifact declares, and runs its one mock
+`test:browser:demos` serves each of the four demo host packages' verified
+`dist-site` artifact (prepared by `pnpm demo:build-sites`, read-only), crawls
+every route that artifact declares, and runs its one mock
 interaction (see [Demo host projects](#demo-host-projects)) before moving to the
 next demo. `test:browser:demo-editor` consumes the four corresponding
 `dist-editor` artifacts one at a time on port 4175; it does not rebuild them.
@@ -661,8 +663,9 @@ pnpm smoke:host-install
 ```
 
 `pnpm no-deploy:check` audits validation workflows, package aliases and local
-command wrappers before the aggregate or packed lane runs. Only explicit
-Wrangler `deploy --dry-run` may reach Cloudflare tooling; production deployment
+command wrappers before the aggregate or packed lane runs. Only the exact
+`cf deploy <directory> --mode <target> --dry-run` shape (or an explicit Wrangler
+`deploy --dry-run`) may reach Cloudflare tooling; production deployment
 entry points and equivalent mutations fail the check. The same check asserts
 that the separate production workflow stays stopped and dispatch-only.
 
@@ -738,23 +741,24 @@ the developer documentation site, and four standalone styleguides. Their
 production delivery is currently stopped (see [Hosted sites](#hosted-sites));
 none adds hosted persistence, an API,
 authentication, arbitrary host-project access or a deployment target for
-installed applications. The registry and Wrangler contracts are:
+installed applications. The registry and its cf modes (root
+[`cloudflare.config.ts`](./cloudflare.config.ts)) are:
 
-| Target key | Kind | Worker | Wrangler config | Domain |
+| Target key | Kind | Worker | cf mode | Domain |
 | --- | --- | --- | --- | --- |
-| `doc` | `doc-site` | `zudo-composer` | `wrangler.doc.jsonc` | `zudo-composer.zudolab.dev` |
-| `sample-sg` | `doc-site` | `zc-sg-sample` | `wrangler.sample-sg.jsonc` | `zc-sg-sample.zudolab.dev` |
-| `shop-sg` | `doc-site` | `zc-sg-shop` | `wrangler.shop-sg.jsonc` | `zc-sg-shop.zudolab.dev` |
-| `landing-sg` | `doc-site` | `zc-sg-landing` | `wrangler.landing-sg.jsonc` | `zc-sg-landing.zudolab.dev` |
-| `blog-sg` | `doc-site` | `zc-sg-blog` | `wrangler.blog-sg.jsonc` | `zc-sg-blog.zudolab.dev` |
-| `sample` | `site-static` | `zc-demo-sample` | `wrangler.demo-sample.jsonc` | `zc-demo-sample.zudolab.dev` |
-| `shop` | `site-static` | `zc-demo-shop` | `wrangler.demo-shop.jsonc` | `zc-demo-shop.zudolab.dev` |
-| `landing` | `site-static` | `zc-demo-landing` | `wrangler.demo-landing.jsonc` | `zc-demo-landing.zudolab.dev` |
-| `blog` | `site-static` | `zc-demo-blog` | `wrangler.demo-blog.jsonc` | `zc-demo-blog.zudolab.dev` |
-| `sample-editor` | `demo-editor` | `zc-demo-sample-editor` | `wrangler.demo-sample-editor.jsonc` | `zc-demo-sample-editor.zudolab.dev` |
-| `shop-editor` | `demo-editor` | `zc-demo-shop-editor` | `wrangler.demo-shop-editor.jsonc` | `zc-demo-shop-editor.zudolab.dev` |
-| `landing-editor` | `demo-editor` | `zc-demo-landing-editor` | `wrangler.demo-landing-editor.jsonc` | `zc-demo-landing-editor.zudolab.dev` |
-| `blog-editor` | `demo-editor` | `zc-demo-blog-editor` | `wrangler.demo-blog-editor.jsonc` | `zc-demo-blog-editor.zudolab.dev` |
+| `doc` | `doc-site` | `zudo-composer` | `--mode doc` | `zudo-composer.zudolab.dev` |
+| `sample-sg` | `doc-site` | `zc-sg-sample` | `--mode sample-sg` | `zc-sg-sample.zudolab.dev` |
+| `shop-sg` | `doc-site` | `zc-sg-shop` | `--mode shop-sg` | `zc-sg-shop.zudolab.dev` |
+| `landing-sg` | `doc-site` | `zc-sg-landing` | `--mode landing-sg` | `zc-sg-landing.zudolab.dev` |
+| `blog-sg` | `doc-site` | `zc-sg-blog` | `--mode blog-sg` | `zc-sg-blog.zudolab.dev` |
+| `sample` | `site-static` | `zc-demo-sample` | `--mode sample` | `zc-demo-sample.zudolab.dev` |
+| `shop` | `site-static` | `zc-demo-shop` | `--mode shop` | `zc-demo-shop.zudolab.dev` |
+| `landing` | `site-static` | `zc-demo-landing` | `--mode landing` | `zc-demo-landing.zudolab.dev` |
+| `blog` | `site-static` | `zc-demo-blog` | `--mode blog` | `zc-demo-blog.zudolab.dev` |
+| `sample-editor` | `demo-editor` | `zc-demo-sample-editor` | `--mode sample-editor` | `zc-demo-sample-editor.zudolab.dev` |
+| `shop-editor` | `demo-editor` | `zc-demo-shop-editor` | `--mode shop-editor` | `zc-demo-shop-editor.zudolab.dev` |
+| `landing-editor` | `demo-editor` | `zc-demo-landing-editor` | `--mode landing-editor` | `zc-demo-landing-editor.zudolab.dev` |
+| `blog-editor` | `demo-editor` | `zc-demo-blog-editor` | `--mode blog-editor` | `zc-demo-blog-editor.zudolab.dev` |
 
 `pnpm demo:build-site <sample|webshop|landing|blog|dir>` builds a static host
 artifact. `pnpm demo:build-editor <sample|shop|landing|blog|dir>` emits the
@@ -770,12 +774,12 @@ the default `auto-trailing-slash` handling and explicit `404-page` behavior.
 Production delivery is currently stopped (see [Hosted sites](#hosted-sites)).
 Once re-enabled, production consumes only successful `main` CI artifacts named
 for the exact 40-character commit SHA, verifies each target again, captures the
-current single-version deployment, runs a Wrangler dry run, and activates only
+current single-version deployment, runs a cf dry run, and activates only
 the version ID returned by the upload. The workflow is serialized per target and
 fails closed on stale `main`, partial credentials, a missing rollback target,
 split traffic or an artifact/source mismatch.
 
-The first rollout of a never-created Worker uses plain `wrangler deploy` to
+The first rollout of a never-created Worker uses plain `cf deploy` to
 bind its custom domain and has no rollback target. The owner runbook covers
 the pre-rollout cleanup of retired Workers, partial-first-deploy recovery,
 targeted `workflow_dispatch` runs, token scopes and captured-version rollback:
