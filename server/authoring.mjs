@@ -677,7 +677,7 @@ function compareSourceStructure(options) {
 		changed
 	};
 }
-// server/authoring-workspace/source-host.ts
+// server/authoring-workspace/source-limits.ts
 /**
 * Blank-draft capacity per collection model: only collections every Mapping
 * lists without conditions or pins, sorted and limited, can grow, up to the
@@ -701,6 +701,7 @@ function sourceCreationLimits(project) {
 	}
 	return limits;
 }
+// server/authoring-workspace/source-host.ts
 /**
 * Open a source-authority host whose structure is its generated SiteProject:
 * the committed `site-project.json` is the reviewed structure, and only Content
