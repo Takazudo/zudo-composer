@@ -7,6 +7,10 @@ component id prefix `land.`. Lists follow
 `src/styles/README.md`; the `@theme` mechanism is the one in
 `src/styles/app-tokens.css` under a different namespace.
 
+The host uses source authority: structure lives in `site-project.ts`, and the
+local editor (`pnpm dev`) edits Content and Assets only, previewing saved pages
+through `host-document.ts`. See [README § Source authority](./README.md#source-authority).
+
 ## 1. Brand
 
 **Orrery** is a fictional team-scheduling app: "see every moving part of your

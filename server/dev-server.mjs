@@ -10,6 +10,7 @@
 
 import { editorReview, nativeEditorReview } from "./mcp/editor-review.mjs";
 import { inspectApplicationResources } from "./installation.mjs";
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { createServer } from "vite";
 import tailwindPlugin from "../plugins/tailwind-plugin.mjs";
@@ -51,6 +52,21 @@ export function inspectComposerInstallation() {
 export const OPTIMIZE_DEPS_EXCLUDE = Object.freeze(["@takazudo/zfb-md-wasm"]);
 
 /**
+ * A source-authority host whose structure is its generated root
+ * `site-project.json` gets the generic Content binding; a host with its own
+ * structure source passes `sourceContent` explicitly instead.
+ * @param {string} workspaceRoot
+ * @param {Awaited<ReturnType<typeof loadHostConfig>>} composerConfig
+ * @param {Record<string, string | undefined> | undefined} env
+ */
+async function openDefaultSource(workspaceRoot, composerConfig, env) {
+  if (composerConfig.authoringAuthority !== "source" || !composerConfig.hostDocument || !existsSync(resolve(workspaceRoot, "site-project.json"))) return undefined;
+  const authoring = await import("./authoring.mjs");
+  const host = await loadHostContext({ workspaceRoot, env });
+  return authoring.openSiteProjectSource({ composerConfig: host.composerConfig, pack: host.pack, packIdentity: host.packIdentity });
+}
+
+/**
  * The complete inline Vite config for a host-rooted dev server.
  * @param {import("./dev-server.mjs").ComposerDevServerOptions} [options]
  */
@@ -62,7 +78,7 @@ export async function resolveComposerDevConfig(options = {}) {
   const workspaceRoot = resolveWorkspaceRoot(options.workspaceRoot);
   const composerConfig = await loadHostConfig(workspaceRoot, options.env);
   const { paths, settings } = composerConfig;
-  const binding = options.sourceContent;
+  const binding = options.sourceContent ?? await openDefaultSource(workspaceRoot, composerConfig, options.env);
   if (binding !== undefined && (composerConfig.authoringAuthority !== "source" || !composerConfig.hostDocument
     || binding?.policy?.version !== 1 || typeof binding.recovery !== "function" || !/^[a-f0-9]{64}$/.test(binding.approvedFingerprint))) {
     throw new Error("Source Content requires explicit source authority, a renderer and a reviewed version 1 policy.");
