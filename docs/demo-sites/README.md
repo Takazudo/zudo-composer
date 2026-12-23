@@ -256,12 +256,11 @@ export default site;
 
 ## Browser lane
 
-`pnpm test:browser:demos` (`scripts/run-demos-browser.mjs`) copies each of the
-four demo packages' committed `cms/` tree to a disposable host-local data root
-and seeds its release under a separate temporary root. It boots that package's
-own `zudo-composer dev` on port 4176, so the lane never dirties the committed
-CMS or a developer's own release, and crawls every route from its verified
-`dist-site/site-manifest.json`. The read-only check also compiles the current
+`pnpm test:browser:demos` (`scripts/run-demos-browser.mjs`) serves each of the
+four demo packages' prepared `dist-site` on port 4176 — the static output
+visitors get, since a source-owned host with a document renderer has no dev
+`/site` — and crawls every route from its verified
+`dist-site/site-manifest.json`. It never writes a host's CMS or release. The read-only check also compiles the current
 project and requires matching source identity, routes and pinned asset bytes.
 For each route it checks: 200 on direct navigation and after a reload, an `h1`, and zero
 console errors or failed requests across the whole crawl

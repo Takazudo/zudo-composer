@@ -263,10 +263,12 @@ pnpm seed   # idempotent: assets, then an activated release
 pnpm dev --port 4181
 ```
 
-`/site` serves the activated release; `/composer` and the rest of the
-authoring routes edit that package's own CMS data under its `cms/`. The
-`test:browser:demos` lane above crawls all four hosts the same way, on port
-4176, one at a time. The disposable editor artifact lane is
+The demos are source-owned: the authoring routes show the host's structure
+read-only and edit only its Content and Assets under `cms/`, and the saved page
+preview comes from the host's own document renderer. Their delivered site is
+the static `dist-site` build (`pnpm demo:build-site`); the dev server serves no
+activated `/site` for a host-rendered project. The `test:browser:demos` lane
+above crawls all four static builds, on port 4176, one at a time. The disposable editor artifact lane is
 `pnpm test:browser:demo-editor [sample|shop|landing|blog]` on port
 4175; it serves the matching `dist-editor` artifact and runs the editor proof.
 
@@ -631,14 +633,12 @@ Each lane owns one port and one server, so none of them may run concurrently:
 | `test:browser:host` | `zudo-composer dev`, rooted at a disposable host project | 4173 | `tests/browser`, minus the SiteProject spec |
 | `test:browser:dev` | this repository's own `pnpm dev` | 5173 | `tests/browser-dev` |
 | `test:browser:site-project` | this repository's own Vite, with a CLI-activated release | 4174 | `tests/browser/site-project-acceptance.pw.ts` |
-| `test:browser:demos` | `zudo-composer dev`, rooted at each `packages/demo-*` in turn | 4176 | `tests/browser-demos` |
+| `test:browser:demos` | Static server for each prepared `packages/demo-*/dist-site` in turn | 4176 | `tests/browser-demos` |
 | `test:browser:demo-editor` | Static server for each prepared `dist-editor` artifact in turn | 4175 | `tests/browser-hosted` |
 
-`test:browser:demos` copies each of the four demo host packages' committed
-`cms/` tree to a disposable host-local root and seeds its release under a
-separate temporary root, so the lane never dirties committed CMS data or a
-developer's own release. It boots `zudo-composer dev` for that one package,
-crawls every route its verified artifact declares, and runs its one mock
+`test:browser:demos` serves each of the four demo host packages' verified
+`dist-site` artifact (prepared by `pnpm demo:build-sites`, read-only), crawls
+every route that artifact declares, and runs its one mock
 interaction (see [Demo host projects](#demo-host-projects)) before moving to the
 next demo. `test:browser:demo-editor` consumes the four corresponding
 `dist-editor` artifacts one at a time on port 4175; it does not rebuild them.

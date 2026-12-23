@@ -1,5 +1,4 @@
 import { expect, type Page } from "@playwright/test";
-import { toSiteHref } from "../../src/features/delivery/routing";
 import { watchRuntimeFailures } from "../runtime-failures";
 
 /**
@@ -10,7 +9,7 @@ import { watchRuntimeFailures } from "../runtime-failures";
 export async function crawlDemoRoutes(page: Page, routes: readonly string[]): Promise<void> {
   const failures = watchRuntimeFailures(page);
   for (const route of routes) {
-    const path = toSiteHref(route);
+    const path = route;
     const response = await page.goto(path, { waitUntil: "domcontentloaded" });
     expect(response?.status(), `${path} should respond 200`).toBe(200);
     await expectRenderedPage(page, path);
@@ -26,7 +25,7 @@ export async function crawlDemoRoutes(page: Page, routes: readonly string[]): Pr
  * loading, provider error, "Page not found" — renders its own `h1` inside
  * `main[data-site-delivery-state]`, so waiting for `main#main-content` first is
  * what makes the heading assertion mean anything. It also absorbs the wait
- * while this document's entry loads and the activated release is read, which a
+ * while this document's entry loads and the static page hydrates, which a
  * bare `h1` assertion raced against on the larger hosts.
  */
 async function expectRenderedPage(page: Page, path: string): Promise<void> {
@@ -37,7 +36,7 @@ async function expectRenderedPage(page: Page, path: string): Promise<void> {
 /** No horizontal scroll at the narrowest phone size the chrome supports. */
 export async function expectNoMobileOverflow(page: Page, route: string): Promise<void> {
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto(toSiteHref(route), { waitUntil: "domcontentloaded" });
+  await page.goto(route, { waitUntil: "domcontentloaded" });
   await expect.poll(() => page.evaluate(() => {
     const scrollingElement = document.scrollingElement ?? document.documentElement;
     return scrollingElement.scrollWidth <= document.documentElement.clientWidth;
