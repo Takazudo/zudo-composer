@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "68fe1267046333f6df2cdbee395c269d87a0c1e4",
-  "payloadSha256": "1de3fb4efcc0124e7d367f92aaa60c07088eb76dd3697a2b97f382ede070fc15",
+  "packageOutputSha": "489baa482b280a743cbe80cfd2720e00cc04313f",
+  "payloadSha256": "b7ef58308d71b23faa3886da6a6ba5610af61f6d25dfd103bd286085c8507487",
   "rawPackageJsonSha256": "aaf50fb6416f1bbd0964207648ee9731f82b0025f66e7143e456ea959e7dc071",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1494,9 +1494,9 @@
     },
     {
       "path": "server/site-project-local/pack-source-graph.ts",
-      "bytes": 20200,
+      "bytes": 21351,
       "mode": 420,
-      "sha256": "ca363541ebd18bc606aab753dda7d9c1816e9b392244a47c2b7c1711a2a2721c"
+      "sha256": "e5e94f738bdc0a1e5c5578323301725a1a58624df64cdbb54a975d6be3c250d0"
     },
     {
       "path": "server/site-project-local/seed.ts",
