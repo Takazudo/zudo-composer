@@ -65,8 +65,12 @@ host's own pack through `zudo-composer/host-document`; see
 [Trusted host document renderer](../host-document-renderer.md#pack-rendered-hosts).
 
 The static site output is unchanged: `zudo-composer build-site` still renders
-the committed `site-project.json`. The disposable hosted editors still bundle
-that JSON into the browser and do not yet use the source-owned shell.
+the committed `site-project.json`. The disposable hosted editors bundle that
+JSON into the browser and open the same source-owned shell, with no server:
+Content history, compare and restore run against this tab's memory, and the
+Sitemap and Compositions previews show each page through `/website-preview`
+from the tab's working values (Reload preview picks up later edits). See
+[Disposable hosted demo](../hosted-demo.md).
 
 ## What a demo package is
 

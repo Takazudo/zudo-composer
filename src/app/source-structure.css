@@ -275,3 +275,17 @@
 .cms-composition-page .cms-pane__title { display: inline-flex; align-items: center; gap: var(--sp-b2); }
 .cms-composition-page a { color: var(--color-accent); font-size: .8125rem; }
 .cms-source-structure__site { color: var(--color-text); font-weight: 600; }
+.cms-working-page-preview {
+  display: grid;
+  grid-template-rows: auto minmax(28rem, 1fr);
+  gap: var(--sp-b2);
+}
+.cms-working-page-preview__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-b2);
+  margin: 0;
+  color: var(--color-muted);
+  font-size: .8125rem;
+}
