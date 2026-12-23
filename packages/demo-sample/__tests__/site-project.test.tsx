@@ -16,7 +16,7 @@ const projectPath = resolve(packageRoot, "site-project.json");
 // SHA-256 of the committed Sample Studio fixture. This exact-byte assertion
 // keeps the host self-contained, without a second JSON input or a dependency
 // on the tool repository's test files.
-const projectDigest = "81442f21be3213cdfcd794aa7684c61481cc9c561906495d15624f07b13a5861";
+const projectDigest = "59bd3d29b5308512fea47987c8f35746878b799f6eb634f10a31cbf79ae88ee0";
 const headings: Record<string, string> = {
   "/": "Clear ideas, carefully shaped",
   "/about": "A studio built around useful clarity",
@@ -68,17 +68,17 @@ describe("Sample Studio host", () => {
     expect(compiled.project.name).toBe("Sample Studio");
   });
 
-  it("keeps the six compositions, two models, two mappings and five sitemap rows", () => {
+  it("keeps the six compositions, four models, four mappings and five sitemap rows", () => {
     const { providers } = compiled.project;
     expect(providers.compositions[0]!.records.map(({ document }) => document.name)).toEqual([
       "About page", "Home page", "Journal entry page", "Journal index page", "Services page", "Site frame",
     ]);
     expect(providers.content[0]!.models.map(({ document }) => [document.name, document.kind])).toEqual([
-      ["About content", "single"], ["Journal articles", "collection"],
+      ["About content", "single"], ["Home content", "single"], ["Journal articles", "collection"], ["Services content", "single"],
     ]);
-    expect(providers.content[0]!.entries).toHaveLength(4);
+    expect(providers.content[0]!.entries).toHaveLength(6);
     expect(providers.content[0]!.entries.every((entry) => entry.lifecycle === "published")).toBe(true);
-    expect(providers.mappings[0]!.records.map(({ document }) => document.name)).toEqual(["About page mapping", "Journal entry mapping"]);
+    expect(providers.mappings[0]!.records.map(({ document }) => document.name)).toEqual(["About page mapping", "Home page mapping", "Journal entry mapping", "Services page mapping"]);
     const sitemap = providers.sitemaps[0]!.records[0]!.document;
     expect(sitemap.name).toBe("Sample Studio sitemap");
     expect(countPages(sitemap.root)).toBe(5);
