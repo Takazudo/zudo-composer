@@ -72,7 +72,7 @@ async function catalogMediaTypes(dataRoot: string, layout: DataDomainLayout): Pr
 }
 
 function requireLogicalPath(path: string): void {
-  if (!path.isWellFormed() || path.normalize("NFC") !== path) {
+  if (path.normalize("NFC") !== path || (path as string & { isWellFormed(): boolean }).isWellFormed() === false) {
     throw new ArtifactsSyncError("unsupported-layout", `Artifacts sync needs NFC file names; rename ${JSON.stringify(path)} or save it again from the editor.`);
   }
 }
@@ -129,7 +129,7 @@ export async function captureData(options: { dataRoot: string; layout: DataDomai
     if (committed !== `${DATA_PREFIX}/${logical}`) paths.push([committed, logical]);
   }
   const kept = inventory.files.filter(file => file.kind === "state" || file.kind === "asset-bytes").map(file => file.path);
-  const directories = inventory.directories.filter(directory => !kept.some(file => file.startsWith(`${directory}/`)));
+  const directories = inventory.directories.filter(directory => classifyDataPath(`${directory}/.`, layout) !== "local" && !kept.some(file => file.startsWith(`${directory}/`)));
   const mediaTypes = await catalogMediaTypes(dataRoot, layout);
   const assets: AssetEntry[] = [];
   const assetSources = new Map<string, string>();

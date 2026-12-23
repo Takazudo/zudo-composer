@@ -24,6 +24,7 @@ export const SEED_ENTRY_PATH = resolve(APP_ROOT, "server/cli/seed-entry.mjs");
 export const GENERATE_ENTRY_PATH = resolve(APP_ROOT, "server/cli/generate-entry.mjs");
 export const GRAMMAR_ENTRY_PATH = resolve(APP_ROOT, "server/cli/grammar-entry.mjs");
 export const INIT_ENTRY_PATH = resolve(APP_ROOT, "server/cli/init-entry.mjs");
+export const SYNC_ENTRY_PATH = resolve(APP_ROOT, "server/cli/sync-entry.mjs");
 
 export const USAGE = `Usage: zudo-composer <command> [options]
 
@@ -46,6 +47,9 @@ Commands:
               Global templates.
   seed        Publish and activate a committed SiteProject; print its release
               identity and status (activated or unchanged) as JSON.
+  sync <verb> Artifacts sync of the saved data root: status, push, pull, clone.
+              Run \`zudo-composer sync --help\` for options; see
+              docs/artifacts-sync.md.
 
 init options:
   --name <name>   Lowercase npm package name (default: directory basename).
@@ -106,6 +110,7 @@ export function parseArguments(argv) {
   const [command, ...rest] = argv;
   if (command === undefined || command === "--help" || command === "-h" || command === "help") return { command: "help" };
   if (command === "edit") return { command: "edit", rest };
+  if (command === "sync") return { command: "sync", rest };
   if (command === "release") return { command: "release", rest };
   if (command === "init") return parseInit(rest);
   if (command === "assets") return parseAssetsImport(rest);
@@ -284,6 +289,11 @@ export async function runComposerCli(argv, deps = {}) {
   }
   if (parsed.command === "edit") {
     spawnSupervised({ command: proc.execPath, args: [EDIT_ENTRY_PATH, ...parsed.rest], label: "the deterministic editor", entryPath: EDIT_ENTRY_PATH,
+      ...(deps.spawn ? { spawn: deps.spawn } : {}), ...(deps.exists ? { exists: deps.exists } : {}), proc });
+    return;
+  }
+  if (parsed.command === "sync") {
+    spawnSupervised({ command: proc.execPath, args: [SYNC_ENTRY_PATH, ...parsed.rest], label: "Artifacts sync", entryPath: SYNC_ENTRY_PATH,
       ...(deps.spawn ? { spawn: deps.spawn } : {}), ...(deps.exists ? { exists: deps.exists } : {}), proc });
     return;
   }

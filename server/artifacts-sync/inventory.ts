@@ -10,6 +10,8 @@ export type DataFileKind =
   | "asset-bytes"
   /** Locks, temporary and staging files: never synced. */
   | "transient"
+  /** This machine's review, agent and capability stores: never synced, kept across pulls. */
+  | "local"
   /** A prepared reviewed-edit journal: a write is still being recovered. Sync refuses. */
   | "recovery-pending"
   /** Anything else. Sync refuses until the inventory classifies it. */
@@ -39,6 +41,8 @@ export type ArtifactsSyncErrorCode =
   | "integrity" | "invalid-remote" | "invalid-request" | "target-exists" | "credential" | "delivery-failed"
   | "swap-recovery";
 
+/** Top-level data-root directories that belong to this machine only. */
+export const LOCAL_DIRECTORIES = Object.freeze(["assistant", "assistant-host-reviews", "content-ai", "edit-plans", "host-owner-capabilities"]);
 const TRANSIENT_NAMES = new Set([".mutation.lock", ".transaction-lock", ".recovery-lock", ".zudo-authoring.lock"]);
 const ASSET_VERSION = /^sha256-[a-f0-9]{64}\.[a-z0-9]+$/;
 const RECEIPT = /^\.reviewed-edit-[^/]+\.receipt\.json$/;
@@ -66,6 +70,8 @@ const under = (path: string, root: string) => path === root || path.startsWith(`
 
 /** Classifies one data-root-relative path ("/"-separated). */
 export function classifyDataPath(path: string, layout: DataDomainLayout): DataFileKind {
+  const top = path.slice(0, path.includes("/") ? path.indexOf("/") : path.length);
+  if (LOCAL_DIRECTORIES.includes(top) && !Object.values(layout).some(root => under(path, root))) return "local";
   const name = path.slice(path.lastIndexOf("/") + 1);
   if (TRANSIENT_NAMES.has(name)) return "transient";
   if (name.startsWith(".") && (name.endsWith(".tmp") || /^\.upload-[a-f0-9]+\.stage$/.test(name) || name.startsWith(".release-tmp-"))) return "transient";

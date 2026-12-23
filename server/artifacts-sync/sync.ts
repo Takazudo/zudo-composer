@@ -13,7 +13,7 @@ import {
   captureData, captureTree, createDirectoryAssetByteStore, decodeTree, readVerifiedAssets, writeDecodedData,
   type AssetByteStore, type AssetProblem, type CapturedData,
 } from "./codec";
-import { ArtifactsSyncError, dataDomainLayout } from "./inventory";
+import { ArtifactsSyncError, dataDomainLayout, LOCAL_DIRECTORIES } from "./inventory";
 import { nativeGitSource, readRemoteCheckpoint, type RemoteSourceFactory } from "./remote";
 import { FileSyncStore, outstanding, type SyncRemote, type SyncStateV1 } from "./store";
 
@@ -67,6 +67,8 @@ export interface PushResult {
   commit?: GitObjectId;
   jobs: SyncJobSummary[];
   reports: DeliverySliceReport[];
+  /** Why delivery could not proceed, when known (never contains a token). */
+  problem?: string;
 }
 export interface PullResult { action: "pulled" | "up-to-date" | "cloned"; commit: GitObjectId; digest: string; backup?: string }
 
@@ -132,6 +134,13 @@ function underLease<T>(config: ResolvedComposerConfig, action: () => Promise<T>)
 
 interface SwapJournal { dataRoot: string; staging: string; backup: string }
 
+/** Moves this machine's local-only stores from the previous root into the new one. */
+async function carryLocalDirectories(journal: SwapJournal): Promise<void> {
+  for (const name of LOCAL_DIRECTORIES) {
+    if (await exists(join(journal.backup, name)) && !(await exists(join(journal.dataRoot, name)))) await rename(join(journal.backup, name), join(journal.dataRoot, name));
+  }
+}
+
 /** Finishes or undoes an interrupted swap so the data root is either the old or the new tree. */
 export async function recoverSwap(syncDirectory: string): Promise<"none" | "completed" | "rolled-forward" | "rolled-back"> {
   const path = join(syncDirectory, SWAP_FILE);
@@ -142,8 +151,8 @@ export async function recoverSwap(syncDirectory: string): Promise<"none" | "comp
   }
   const [data, staging, backup] = await Promise.all([exists(journal.dataRoot), exists(journal.staging), exists(journal.backup)]);
   let outcome: "completed" | "rolled-forward" | "rolled-back";
-  if (data && !staging) outcome = "completed";
-  else if (!data && staging && backup) { await rename(journal.staging, journal.dataRoot); outcome = "rolled-forward"; }
+  if (data && !staging) { if (backup) await carryLocalDirectories(journal); outcome = "completed"; }
+  else if (!data && staging && backup) { await rename(journal.staging, journal.dataRoot); await carryLocalDirectories(journal); outcome = "rolled-forward"; }
   else if (data && staging && !backup) { await rm(journal.staging, { recursive: true, force: true }); outcome = "rolled-back"; }
   else throw new ArtifactsSyncError("swap-recovery", `An interrupted swap needs manual recovery; see ${path}.`, journal);
   await unlink(path);
@@ -157,6 +166,7 @@ async function swapIn(options: ArtifactsSyncOptions, syncDirectory: string, jour
   await options.onSwapStep?.("renamed-old");
   await rename(journal.staging, journal.dataRoot);
   await options.onSwapStep?.("renamed-new");
+  await carryLocalDirectories(journal);
   await unlink(join(syncDirectory, SWAP_FILE));
 }
 
@@ -214,25 +224,32 @@ function snapshotLoader(ctx: Context) {
   };
 }
 
-async function deliver(ctx: Context, options: ArtifactsSyncOptions, remote: SyncRemote): Promise<DeliverySliceReport[]> {
+async function deliver(ctx: Context, options: ArtifactsSyncOptions, remote: SyncRemote): Promise<{ reports: DeliverySliceReport[]; problem?: string }> {
   const credentials = requireCredentials(options);
   const reports: DeliverySliceReport[] = [];
+  let problem: string | undefined;
   const repository = repositoryIdentity(remote);
   for (let slice = 0; slice < 8; slice += 1) {
     const report = await runDeliverySlice({
       store: ctx.store, transport: ctx.transport, snapshots: snapshotLoader(ctx), now: ctx.now, maxMs: 120_000, maxRepositories: 1, leaseMs: 120_000,
-      destinations: { resolve: async (key) => key === REPOSITORY_KEY ? { repository, credential: await credentials.issue(repository, "write") } : null },
+      destinations: { resolve: async (key) => {
+        if (key !== REPOSITORY_KEY) return null;
+        try { return { repository, credential: await credentials.issue(repository, "write") }; } catch (error) {
+          problem = `Could not get a write token: ${(error as Error).message}`;
+          throw error;
+        }
+      } },
     });
     reports.push(report);
     if (report.outcome === "idle" || report.outcome === "disabled") break;
     const front = outstanding(await ctx.store.read(), REPOSITORY_KEY)[0];
     if (!front || !["queued", "unknown"].includes(front.state)) break;
   }
-  return reports;
+  return { reports, ...(problem ? { problem } : {}) };
 }
 
 /** Moves the base to the newest delivered commit and returns the push outcome. */
-async function settle(ctx: Context, digest: string, reports: DeliverySliceReport[]): Promise<PushResult> {
+async function settle(ctx: Context, digest: string, { reports, problem }: { reports: DeliverySliceReport[]; problem?: string }): Promise<PushResult> {
   const state = await ctx.store.mutate(state => {
     const delivered = state.jobs.filter(job => job.state === "delivered" && job.receipt && !job.abandoned).sort((a, b) => a.intent.sequence - b.intent.sequence).at(-1);
     if (delivered && (!state.base || state.repos[REPOSITORY_KEY]?.head === delivered.receipt!.commit)) state.base = { commit: delivered.receipt!.commit, digest: delivered.intent.snapshotDigest };
@@ -240,7 +257,7 @@ async function settle(ctx: Context, digest: string, reports: DeliverySliceReport
   });
   const front = outstanding(state, REPOSITORY_KEY)[0];
   const action: PushResult["action"] = !front ? "delivered" : front.state === "conflict" ? "conflict" : ["failed", "repository-capacity", "account-capacity"].includes(front.state) ? "failed" : "pending";
-  return { action, digest, ...(state.base ? { commit: state.base.commit } : {}), jobs: summarize(state), reports };
+  return { action, digest, ...(state.base ? { commit: state.base.commit } : {}), jobs: summarize(state), reports, ...(problem && action !== "delivered" ? { problem } : {}) };
 }
 
 export async function syncStatus(options: ArtifactsSyncOptions & { remote?: boolean }): Promise<SyncStatus> {
@@ -333,8 +350,7 @@ export async function syncPush(options: ArtifactsSyncOptions & { onTop?: boolean
       });
     }
     if (options.onTop) await ctx.store.mutate(state => { state.base = null; });
-    const reports = await deliver(ctx, options, remote);
-    return settle(ctx, captured.digest, reports);
+    return settle(ctx, captured.digest, await deliver(ctx, options, remote));
   });
 }
 

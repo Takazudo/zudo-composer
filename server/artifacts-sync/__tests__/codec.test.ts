@@ -59,6 +59,9 @@ describe("Artifacts sync inventory", () => {
     expect(classifyDataPath("assets/versions/other.webp", layout)).toBe("unclassified");
     expect(classifyDataPath("content/.unknown", layout)).toBe("unclassified");
     expect(classifyDataPath("stray.json", layout)).toBe("unclassified");
+    expect(classifyDataPath("edit-plans/plan-1.json", layout)).toBe("local");
+    expect(classifyDataPath("host-owner-capabilities/.x.tmp", layout)).toBe("local");
+    expect(classifyDataPath("assistant/runs/a.json", layout)).toBe("local");
     expect(() => dataDomainLayout({ ...hostConfig("/h").paths, assets: "/elsewhere/assets" })).toThrow(ArtifactsSyncError);
   });
 
