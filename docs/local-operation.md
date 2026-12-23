@@ -430,13 +430,12 @@ Three different claims, recorded separately:
 and the **Physical device** row. Neither is claimed by the fake lanes or a
 dry run.
 
-## Production delivery is stopped
+## Production delivery runs from main CI
 
-Hosted-demo production delivery is stopped
-(`scripts/hosted-demo/delivery-state.mjs` is `"stopped"`): the deploy
-workflow has no automatic trigger, and its guard and deploy entry refuse
-every event. CI still builds and verifies every artifact. Re-enabling is a
-separate, owner-approved change; see [hosted demo](./hosted-demo.md).
+Hosted-demo production delivery is enabled
+(`scripts/hosted-demo/delivery-state.mjs` is `"enabled"`): a successful `main`
+push CI run deploys its verified artifacts. Local work never deploys; see
+[hosted demo](./hosted-demo.md).
 
 ## Changes from the earlier plan
 

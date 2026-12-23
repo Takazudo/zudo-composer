@@ -3,7 +3,8 @@
 Load `docs/structural-authoring.md` for ownership, host rendering, capture, AI and
 consumer acceptance rules. Pinsel integration is tracked at
 https://github.com/zudolab/pinsel/issues/51. Demo clean-break authority does not
-apply to consumer drafts or recovery stores. Production delivery stays stopped.
+apply to consumer drafts or recovery stores. Hosted-demo production delivery
+is enabled by owner decision D1 (epic #1139); never dispatch it from an agent session.
 
 # Repository guidance
 
@@ -279,11 +280,12 @@ handling with an explicit `404-page` fallback. The target registry owns each
 Worker, cf mode, artifact directory, domain and verifier shape;
 `deploy.mjs`, `live-check.mjs` and `check-hosted-demo.mjs` are generic over
 that target, while `workflow-guard.mjs` validates the trusted run before
-artifact access. Production delivery is currently **stopped**:
-`scripts/hosted-demo/delivery-state.mjs` is `"stopped"`, the workflow has only
-a `workflow_dispatch` trigger, the trusted-main guard and the `deploy.mjs`
-entry refuse every event, and `pnpm no-deploy:check` asserts all of it.
-Re-enabling is a separate owner-approved change. Once re-enabled, the
+artifact access. Production delivery is **enabled**:
+`scripts/hosted-demo/delivery-state.mjs` is `"enabled"`, the workflow runs on a
+completed `main` CI run or a manual dispatch, and `pnpm no-deploy:check`
+asserts that its job condition and guard refuse pull-request, fork, failed and
+stale runs. Stopping it again sets `"stopped"` and returns the workflow to
+dispatch-only in one change. The
 production workflow is serialized per target and accepts
 only a successful same-repository `main` CI run, its exact SHA-named artifact,
 and the current `main` head. It captures the active single-version
