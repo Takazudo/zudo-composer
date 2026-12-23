@@ -664,6 +664,13 @@ export async function checkProductionDelivery({ root = resolve(import.meta.dirna
   const verifyIndex = steps.findIndex((step) => typeof step.run === "string" && /\bhosted-demo:verify\b/u.test(step.run));
   const deployIndex = steps.findIndex((step) => typeof step.run === "string" && /\bhosted-demo:deploy\b/u.test(step.run));
   if (verifyIndex < 0 || deployIndex < 0 || !(guardIndex < verifyIndex && verifyIndex < deployIndex)) fail("the deploy step must follow the guard and the artifact verification");
+  // The release tree needs its own path: a checkout at the workspace root
+  // deletes trusted-main/, and the trusted setup action's post step then fails
+  // a rollout that succeeded.
+  const releaseCheckouts = steps.slice(guardIndex + 1).filter((step) => typeof step.uses === "string" && step.uses.startsWith("actions/checkout@"));
+  const releasePath = releaseCheckouts.length === 1 ? object(releaseCheckouts[0].with).path : undefined;
+  if (typeof releasePath !== "string" || !/^[A-Za-z0-9_-]+$/u.test(releasePath) || releasePath === "trusted-main") fail("the release tree must be one checkout after the guard into its own directory, never the workspace root or trusted-main");
+  if (steps[verifyIndex]["working-directory"] !== releasePath || steps[deployIndex]["working-directory"] !== releasePath) fail(`artifact verification and deployment must run in the ${releasePath} checkout`);
 
   const sha = "a".repeat(40);
   const repository = "Takazudo/zudo-composer";

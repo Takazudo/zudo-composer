@@ -166,25 +166,33 @@ jobs:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         with:
           # This checkout is reached only after the guard has verified the
-          # selected successful main CI run and exact current main SHA.
+          # selected successful main CI run and exact current main SHA. It has
+          # its own path: a checkout at the workspace root would wipe
+          # trusted-main/, whose setup action still runs a post step.
           ref: ${{ steps.trust.outputs.sha }}
+          path: release
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-node-pnpm
+      - uses: ./release/.github/actions/setup-node-pnpm
+        with:
+          cache-dependency-path: release/pnpm-lock.yaml
+          working-directory: ./release
 
       - run: pnpm install --frozen-lockfile
+        working-directory: release
 
       - name: Download exact ${{ matrix.target }} artifact from trusted CI run
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: ${{ matrix.artifact_name }}-${{ steps.trust.outputs.sha }}
-          path: ${{ matrix.dist_dir }}
+          path: release/${{ matrix.dist_dir }}
           repository: ${{ github.repository }}
           run-id: ${{ steps.trust.outputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Verify downloaded artifact bytes and source identity
+        working-directory: release
         run: pnpm hosted-demo:verify "${DIST_DIR}" "${EXPECTED_SHA}"
         env:
           HOSTED_DEMO_TARGET: ${{ matrix.target }}
@@ -192,6 +200,7 @@ jobs:
           EXPECTED_SHA: ${{ steps.trust.outputs.sha }}
 
       - name: Deploy and verify ${{ matrix.target }}
+        working-directory: release
         run: pnpm hosted-demo:deploy
         env:
           HOSTED_DEMO_TARGET: ${{ matrix.target }}
