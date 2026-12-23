@@ -244,23 +244,24 @@ static demo websites and four disposable per-host editors. None adds
 hosted persistence, a hosted API,
 authentication, arbitrary host project access or deployment support for
 installed applications. `scripts/hosted-demo/targets.mjs` is the source of
-truth for this thirteen-target registry:
+truth for this thirteen-target registry; the root `cloudflare.config.ts`
+derives each target's cf Worker settings from it, selected by `cf --mode <key>`:
 
-| Target key | Kind | Worker | Wrangler config | Domain |
+| Target key | Kind | Worker | cf mode | Domain |
 | --- | --- | --- | --- | --- |
-| `doc` | `doc-site` | `zudo-composer` | `wrangler.doc.jsonc` | `zudo-composer.zudolab.dev` |
-| `sample-sg` | `doc-site` | `zc-sg-sample` | `wrangler.sample-sg.jsonc` | `zc-sg-sample.zudolab.dev` |
-| `shop-sg` | `doc-site` | `zc-sg-shop` | `wrangler.shop-sg.jsonc` | `zc-sg-shop.zudolab.dev` |
-| `landing-sg` | `doc-site` | `zc-sg-landing` | `wrangler.landing-sg.jsonc` | `zc-sg-landing.zudolab.dev` |
-| `blog-sg` | `doc-site` | `zc-sg-blog` | `wrangler.blog-sg.jsonc` | `zc-sg-blog.zudolab.dev` |
-| `sample` | `site-static` | `zc-demo-sample` | `wrangler.demo-sample.jsonc` | `zc-demo-sample.zudolab.dev` |
-| `shop` | `site-static` | `zc-demo-shop` | `wrangler.demo-shop.jsonc` | `zc-demo-shop.zudolab.dev` |
-| `landing` | `site-static` | `zc-demo-landing` | `wrangler.demo-landing.jsonc` | `zc-demo-landing.zudolab.dev` |
-| `blog` | `site-static` | `zc-demo-blog` | `wrangler.demo-blog.jsonc` | `zc-demo-blog.zudolab.dev` |
-| `sample-editor` | `demo-editor` | `zc-demo-sample-editor` | `wrangler.demo-sample-editor.jsonc` | `zc-demo-sample-editor.zudolab.dev` |
-| `shop-editor` | `demo-editor` | `zc-demo-shop-editor` | `wrangler.demo-shop-editor.jsonc` | `zc-demo-shop-editor.zudolab.dev` |
-| `landing-editor` | `demo-editor` | `zc-demo-landing-editor` | `wrangler.demo-landing-editor.jsonc` | `zc-demo-landing-editor.zudolab.dev` |
-| `blog-editor` | `demo-editor` | `zc-demo-blog-editor` | `wrangler.demo-blog-editor.jsonc` | `zc-demo-blog-editor.zudolab.dev` |
+| `doc` | `doc-site` | `zudo-composer` | `--mode doc` | `zudo-composer.zudolab.dev` |
+| `sample-sg` | `doc-site` | `zc-sg-sample` | `--mode sample-sg` | `zc-sg-sample.zudolab.dev` |
+| `shop-sg` | `doc-site` | `zc-sg-shop` | `--mode shop-sg` | `zc-sg-shop.zudolab.dev` |
+| `landing-sg` | `doc-site` | `zc-sg-landing` | `--mode landing-sg` | `zc-sg-landing.zudolab.dev` |
+| `blog-sg` | `doc-site` | `zc-sg-blog` | `--mode blog-sg` | `zc-sg-blog.zudolab.dev` |
+| `sample` | `site-static` | `zc-demo-sample` | `--mode sample` | `zc-demo-sample.zudolab.dev` |
+| `shop` | `site-static` | `zc-demo-shop` | `--mode shop` | `zc-demo-shop.zudolab.dev` |
+| `landing` | `site-static` | `zc-demo-landing` | `--mode landing` | `zc-demo-landing.zudolab.dev` |
+| `blog` | `site-static` | `zc-demo-blog` | `--mode blog` | `zc-demo-blog.zudolab.dev` |
+| `sample-editor` | `demo-editor` | `zc-demo-sample-editor` | `--mode sample-editor` | `zc-demo-sample-editor.zudolab.dev` |
+| `shop-editor` | `demo-editor` | `zc-demo-shop-editor` | `--mode shop-editor` | `zc-demo-shop-editor.zudolab.dev` |
+| `landing-editor` | `demo-editor` | `zc-demo-landing-editor` | `--mode landing-editor` | `zc-demo-landing-editor.zudolab.dev` |
+| `blog-editor` | `demo-editor` | `zc-demo-blog-editor` | `--mode blog-editor` | `zc-demo-blog-editor.zudolab.dev` |
 
 The four static sites build to each host's `dist-site` with
 `pnpm demo:build-site <sample|webshop|landing|blog|dir>` or the discovering
@@ -275,7 +276,7 @@ prepared artifacts on port 4175 and never rebuilds them.
 The `doc` target runs `pnpm doc:build-site`, verifies `doc/dist` with
 `doc-site-manifest.json`, and uses the default `auto-trailing-slash` HTML
 handling with an explicit `404-page` fallback. The target registry owns each
-Worker, config file, artifact directory, domain and verifier shape;
+Worker, cf mode, artifact directory, domain and verifier shape;
 `deploy.mjs`, `live-check.mjs` and `check-hosted-demo.mjs` are generic over
 that target, while `workflow-guard.mjs` validates the trusted run before
 artifact access. Production delivery is currently **stopped**:
@@ -286,9 +287,12 @@ Re-enabling is a separate owner-approved change. Once re-enabled, the
 production workflow is serialized per target and accepts
 only a successful same-repository `main` CI run, its exact SHA-named artifact,
 and the current `main` head. It captures the active single-version
-deployment, performs a Wrangler dry run, uploads the verified directory with
-Wrangler 4.149.0, and activates only the version returned by that upload.
-Pull-request validation has no Cloudflare secrets.
+deployment, performs a cf dry run, uploads the verified directory with
+`cf workers versions create` (cf 1.3.0), and activates only the version
+returned by that upload through `cf workers deployments create`. CI runs the
+same `cf deploy <artifact> --mode <target> --dry-run` for every target;
+`pnpm no-deploy:check` accepts no other cf command. Pull-request validation has
+no Cloudflare secrets.
 
 The `sample-sg` target runs `pnpm sg:build-site`; `shop-sg`, `landing-sg` and
 `blog-sg` run `pnpm sg:build-styleguide <target>`. These four standalone
@@ -300,9 +304,9 @@ contract-only pins and no-UI dependency boundary for the three demo hosts.
 
 Missing credentials, stale `main`, missing rollback state, split traffic or an
 artifact/source mismatch fail before mutation. A target whose Worker does not
-exist yet is the one exception: when both `deployments list` and `versions
-list` report it missing, the first rollout uses plain `wrangler deploy`, which
-binds the custom domain and has no rollback target. Any other missing-state
+exist yet is the one exception: when both `cf workers deployments list` and
+`cf workers versions list` report it missing, the first rollout uses plain
+`cf deploy`, which binds the custom domain and has no rollback target. Any other missing-state
 combination fails closed. Live checks cover every manifest, emitted asset and
 route with bounded HTTPS requests; automatic rollback is allowed only while
 the exact uploaded version remains active, and a successful rollback still

@@ -3,11 +3,11 @@
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, relative, resolve, sep } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createSiteManifest, SITE_HEADERS, SITE_MANIFEST, siteHeaders, verifySiteStaticArtifact } from "../../server/site-build/artifact.mjs";
 import { createDocSiteManifest, DOC_SITE_MANIFEST, verifyDocSiteArtifact } from "./doc-site-artifact.mjs";
-import { TARGET_KEYS, TARGETS, resolveTarget } from "./targets.mjs";
+import { CLOUDFLARE_COMPATIBILITY_DATE, cloudflareConfigForMode, TARGET_KEYS, TARGETS, resolveTarget } from "./targets.mjs";
 
 import { demoEditorRoutes } from "../routes.mjs";
 
@@ -17,13 +17,13 @@ afterEach(async () => { await Promise.all(directories.splice(0).map((directory) 
 describe("hosted-demo deploy targets", () => {
   it("names all thirteen Workers, configs, domains, host directories and artifact directories", () => {
     expect(TARGET_KEYS).toEqual(["doc", "sample", "shop", "landing", "blog", "sample-editor", "shop-editor", "landing-editor", "blog-editor", "sample-sg", "shop-sg", "landing-sg", "blog-sg"]);
-    expect(TARGETS.doc).toMatchObject({ workerName: "zudo-composer", configPath: "wrangler.doc.jsonc", domain: "zudo-composer.zudolab.dev", kind: "doc-site" });
-    expect(TARGETS["sample-sg"]).toMatchObject({ workerName: "zc-sg-sample", configPath: "wrangler.sample-sg.jsonc", domain: "zc-sg-sample.zudolab.dev", kind: "doc-site", artifactDirectory: resolve(import.meta.dirname, "../..", "styleguide/sample/dist"), manifestFileName: DOC_SITE_MANIFEST, ciArtifactName: expect.any(Function) });
+    expect(TARGETS.doc).toMatchObject({ workerName: "zudo-composer", cloudflareMode: "doc", domain: "zudo-composer.zudolab.dev", kind: "doc-site" });
+    expect(TARGETS["sample-sg"]).toMatchObject({ workerName: "zc-sg-sample", cloudflareMode: "sample-sg", domain: "zc-sg-sample.zudolab.dev", kind: "doc-site", artifactDirectory: resolve(import.meta.dirname, "../..", "styleguide/sample/dist"), manifestFileName: DOC_SITE_MANIFEST, ciArtifactName: expect.any(Function) });
     for (const [key, slug] of [["shop-sg", "shop"], ["landing-sg", "landing"], ["blog-sg", "blog"]]) {
       const target = TARGETS[key];
       expect(target).toMatchObject({
         workerName: `zc-sg-${slug}`,
-        configPath: `wrangler.${slug}-sg.jsonc`,
+        cloudflareMode: `${slug}-sg`,
         domain: `zc-sg-${slug}.zudolab.dev`,
         hostDirectory: resolve(import.meta.dirname, "../..", `styleguide/${slug}`),
         artifactDirectory: resolve(import.meta.dirname, "../..", `styleguide/${slug}/dist`),
@@ -33,10 +33,10 @@ describe("hosted-demo deploy targets", () => {
       expect(target.ciArtifactName("a".repeat(40))).toBe(`${slug}-sg-site-${"a".repeat(40)}`);
       expect(target.verifyArtifact).toBe(verifyDocSiteArtifact);
     }
-    expect(TARGETS.sample).toMatchObject({ workerName: "zc-demo-sample", configPath: "wrangler.demo-sample.jsonc", domain: "zc-demo-sample.zudolab.dev", kind: "site-static" });
-    expect(TARGETS.shop).toMatchObject({ workerName: "zc-demo-shop", configPath: "wrangler.demo-shop.jsonc", domain: "zc-demo-shop.zudolab.dev", kind: "site-static" });
-    expect(TARGETS.landing).toMatchObject({ workerName: "zc-demo-landing", configPath: "wrangler.demo-landing.jsonc", domain: "zc-demo-landing.zudolab.dev", kind: "site-static" });
-    expect(TARGETS.blog).toMatchObject({ workerName: "zc-demo-blog", configPath: "wrangler.demo-blog.jsonc", domain: "zc-demo-blog.zudolab.dev", kind: "site-static" });
+    expect(TARGETS.sample).toMatchObject({ workerName: "zc-demo-sample", cloudflareMode: "sample", domain: "zc-demo-sample.zudolab.dev", kind: "site-static" });
+    expect(TARGETS.shop).toMatchObject({ workerName: "zc-demo-shop", cloudflareMode: "shop", domain: "zc-demo-shop.zudolab.dev", kind: "site-static" });
+    expect(TARGETS.landing).toMatchObject({ workerName: "zc-demo-landing", cloudflareMode: "landing", domain: "zc-demo-landing.zudolab.dev", kind: "site-static" });
+    expect(TARGETS.blog).toMatchObject({ workerName: "zc-demo-blog", cloudflareMode: "blog", domain: "zc-demo-blog.zudolab.dev", kind: "site-static" });
     for (const [key, hostDirectory] of Object.entries({
       sample: "packages/demo-sample",
       shop: "packages/demo-webshop",
@@ -56,7 +56,7 @@ describe("hosted-demo deploy targets", () => {
       expect(TARGETS[`${name}-editor`]).toMatchObject({
         kind: "demo-editor",
         workerName: `zc-demo-${name}-editor`,
-        configPath: `wrangler.demo-${name}-editor.jsonc`,
+        cloudflareMode: `${name}-editor`,
         domain: `zc-demo-${name}-editor.zudolab.dev`,
         manifestFileName: "demo-editor-manifest.json",
         ciArtifactName: expect.any(Function),
@@ -98,25 +98,29 @@ describe("hosted-demo deploy targets", () => {
     expect(target.verifyArtifact).toBe(verifyDocSiteArtifact);
   });
 
-  it("keeps every Wrangler config in parity with exactly one registered target", async () => {
+  it("derives one cf Worker config per target and leaves no Wrangler config behind", async () => {
     const root = resolve(import.meta.dirname, "../..");
-    const configFiles = (await readdir(root)).filter((file) => /^wrangler.*\.jsonc$/u.test(file)).sort();
-    expect(new Set(configFiles)).toEqual(new Set(TARGET_KEYS.map((key) => TARGETS[key].configPath).sort()));
+    expect((await readdir(root)).filter((file) => /^wrangler/u.test(file))).toEqual([]);
+    expect(await readFile(join(root, "cloudflare.config.ts"), "utf8")).toMatch(/defineConfig\(\(\{ mode \}\) => cloudflareConfigForMode\(mode\)\)/u);
+    const names = new Set<string>();
     for (const key of TARGET_KEYS) {
       const target = TARGETS[key];
-      const config = JSON.parse(await readFile(join(root, target.configPath), "utf8")) as {
-        name: string;
-        workers_dev: boolean;
-        preview_urls: boolean;
-        assets: { directory: string; not_found_handling: string };
-        routes: Array<{ pattern: string; custom_domain?: boolean }>;
-      };
-      expect(config.name).toBe(target.workerName);
-      expect(config.workers_dev).toBe(false);
-      expect(config.preview_urls).toBe(false);
-      expect(config.routes).toEqual([{ pattern: target.domain, custom_domain: true }]);
-      expect(config.assets.directory.replace(/^\.\//u, "").split("/").join(sep)).toBe(relative(root, target.artifactDirectory));
-      expect(config.assets.not_found_handling).toBe(target.kind === "doc-site" ? "404-page" : "single-page-application");
+      expect(target.cloudflareMode).toBe(key);
+      expect(cloudflareConfigForMode(key)).toEqual({
+        worker: {
+          name: target.workerName,
+          compatibilityDate: CLOUDFLARE_COMPATIBILITY_DATE,
+          workersDev: false,
+          previewUrls: false,
+          assets: { notFoundHandling: target.kind === "doc-site" ? "404-page" : "single-page-application" },
+          domains: [target.domain],
+        },
+      });
+      names.add(target.workerName);
+    }
+    expect(names.size).toBe(TARGET_KEYS.length);
+    for (const mode of [undefined, "", "production", "toString", "__proto__"]) {
+      expect(() => cloudflareConfigForMode(mode)).toThrow(/needs --mode set to a hosted-demo target key/u);
     }
   });
 

@@ -27,3 +27,6 @@ dist-site/
 
 # Persistent local hosts (scripts/assistant/local-host.mjs, hosted-content local host)
 /.zudo-local/
+
+# cf stages Build Output here for cf deploy and cf workers versions create
+/.cloudflare/
