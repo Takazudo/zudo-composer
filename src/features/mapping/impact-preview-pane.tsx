@@ -48,8 +48,8 @@ export function ImpactPreviewPane({ state }: { state: ReadonlySignal<MappingEdit
             update({ fieldId: event.currentTarget.value, value: entry?.values[event.currentTarget.value] });
           }}>{fields.value.map((candidate) => <option key={candidate.id} value={candidate.id}>{`${candidate.label} · ${fieldKindLabel(candidate.kind)}`}</option>)}</Select>
         )}</Keyed>}</Field>
-        <Field label="Hypothetical value">{() => <Keyed value={valueShape} by={(key) => key}>{() => field.value
-          ? <ImpactValue field={field.value} value={computed(() => draft.value?.value)} onChange={(value) => update({ value })} />
+        <Field label="Hypothetical value">{(fieldProps) => <Keyed value={valueShape} by={(key) => key}>{() => field.value
+          ? <ImpactValue wiring={fieldProps} field={field.value} value={computed(() => draft.value?.value)} onChange={(value) => update({ value })} />
           : null}</Keyed>}</Field>
       </div> : null}</Rebuild>
       <div class="cms-mapping-impact__result" aria-live="polite">
@@ -79,13 +79,13 @@ function ImpactList({ title, rows }: { title: string; rows: readonly ImpactRow[]
   </section>;
 }
 
-function ImpactValue({ field, value, onChange }: { field: ContentFieldDefinition; value: ReadonlySignal<JsonValue | undefined>; onChange: (value: JsonValue | undefined) => void }): Child {
+function ImpactValue({ wiring, field, value, onChange }: { wiring: Parameters<typeof Input>[0]["field"]; field: ContentFieldDefinition; value: ReadonlySignal<JsonValue | undefined>; onChange: (value: JsonValue | undefined) => void }): Child {
   const label = "Impact preview value";
   if (field.kind === "boolean") {
-    return <Select size="sm" aria-label={label} modelValue={followModel(() => (value.value === true ? "true" : "false"))} on:change={(event) => onChange(event.currentTarget.value === "true")}><option value="true">True</option><option value="false">False</option></Select>;
+    return <Select size="sm" field={wiring} aria-label={label} modelValue={followModel(() => (value.value === true ? "true" : "false"))} on:change={(event) => onChange(event.currentTarget.value === "true")}><option value="true">True</option><option value="false">False</option></Select>;
   }
   if (field.kind === "choice") {
-    return <Select size="sm" aria-label={label} modelValue={followModel(() => (typeof value.value === "string" ? value.value : ""))} on:change={(event) => onChange(event.currentTarget.value)}>
+    return <Select size="sm" field={wiring} aria-label={label} modelValue={followModel(() => (typeof value.value === "string" ? value.value : ""))} on:change={(event) => onChange(event.currentTarget.value)}>
       {typeof value.value === "string" && field.options.some((option) => option.value === value.value) ? null : <option value="">Choose…</option>}
       {field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
     </Select>;
@@ -93,8 +93,8 @@ function ImpactValue({ field, value, onChange }: { field: ContentFieldDefinition
   const type = field.kind === "number" || field.kind === "date" || field.kind === "color" || field.kind === "url" ? field.kind : "text";
   const text = () => (value.value === undefined || value.value === null ? "" : String(value.value));
   const parse = (raw: string): JsonValue | undefined => field.kind === "number" ? (raw.trim() === "" ? undefined : Number(raw)) : raw;
-  if (type === "text" || type === "url") return <Input size="sm" type={type} aria-label={label} modelValue={followModel(text)} on:input={(event) => onChange(parse(event.currentTarget.value))} />;
+  if (type === "text" || type === "url") return <Input size="sm" type={type} field={wiring} aria-label={label} modelValue={followModel(text)} on:input={(event) => onChange(parse(event.currentTarget.value))} />;
   const ref: Ref<HTMLInputElement> = { current: null };
   writeDomValue(ref, text);
-  return <Input size="sm" type={type} elementRef={ref} aria-label={label} value={text()} on:input={(event) => onChange(parse(event.currentTarget.value))} />;
+  return <Input size="sm" type={type} field={wiring} elementRef={ref} aria-label={label} value={text()} on:input={(event) => onChange(parse(event.currentTarget.value))} />;
 }
