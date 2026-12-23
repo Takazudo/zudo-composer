@@ -181,6 +181,7 @@
     "assistant:codex-harness": "tsx scripts/assistant/codex-cli-harness.mjs",
     "hosted-demo:verify": "node scripts/check-hosted-demo.mjs",
     "hosted-demo:live-check": "node scripts/hosted-demo/live-check.mjs",
+    "hosted-demo:preview": "node scripts/hosted-demo/preview.mjs",
     "hosted-demo:workflow-guard": "node scripts/hosted-demo/workflow-guard.mjs",
     "hosted-demo:deploy": "node scripts/hosted-demo/deploy.mjs",
     "demo:build-sites": "node scripts/build-demo-sites.mjs",
@@ -231,8 +232,10 @@
     "@zudo-composer/fixture-themeset": "workspace:*",
     "@zudo-composer/image-editor": "workspace:*",
     "@zudo-composer/ui": "workspace:*",
+    "cf": "1.3.0",
     "eslint": "^10.16.0",
     "jsdom": "^29.1.1",
+    "miniflare": "5.20261217.1",
     "rollup": "4.69.1",
     "rollup-plugin-dts": "6.5.1",
     "sharp": "^0.35.6",
@@ -240,7 +243,6 @@
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^4.1.12",
-    "wrangler": "4.149.0",
     "yaml": "2.9.1"
   }
 }

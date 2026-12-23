@@ -75,23 +75,23 @@ untracked `doc/dist/`, `doc/.zfb/`, or `doc/.zfb-build/` files.
 
 The documentation site is the `doc` target in the thirteen-target trusted-run
 pipeline, served at [zudo-composer.zudolab.dev](https://zudo-composer.zudolab.dev/).
-The target registry and Wrangler contracts are:
+The target registry and its cf modes (root `cloudflare.config.ts`) are:
 
-| Target key | Kind | Worker | Wrangler config | Domain | Artifact directory | Manifest | CI artifact |
+| Target key | Kind | Worker | cf mode | Domain | Artifact directory | Manifest | CI artifact |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `doc` | `doc-site` | `zudo-composer` | `wrangler.doc.jsonc` | `zudo-composer.zudolab.dev` | `doc/dist` | `doc-site-manifest.json` | `doc-site-<sha>` |
-| `sample-sg` | `doc-site` | `zc-sg-sample` | `wrangler.sample-sg.jsonc` | `zc-sg-sample.zudolab.dev` | `styleguide/sample/dist` | `doc-site-manifest.json` | `sample-sg-site-<sha>` |
-| `shop-sg` | `doc-site` | `zc-sg-shop` | `wrangler.shop-sg.jsonc` | `zc-sg-shop.zudolab.dev` | `styleguide/shop/dist` | `doc-site-manifest.json` | `shop-sg-site-<sha>` |
-| `landing-sg` | `doc-site` | `zc-sg-landing` | `wrangler.landing-sg.jsonc` | `zc-sg-landing.zudolab.dev` | `styleguide/landing/dist` | `doc-site-manifest.json` | `landing-sg-site-<sha>` |
-| `blog-sg` | `doc-site` | `zc-sg-blog` | `wrangler.blog-sg.jsonc` | `zc-sg-blog.zudolab.dev` | `styleguide/blog/dist` | `doc-site-manifest.json` | `blog-sg-site-<sha>` |
-| `sample` | `site-static` | `zc-demo-sample` | `wrangler.demo-sample.jsonc` | `zc-demo-sample.zudolab.dev` | `packages/demo-sample/dist-site` | `site-manifest.json` | `demo-site-sample-<sha>` |
-| `shop` | `site-static` | `zc-demo-shop` | `wrangler.demo-shop.jsonc` | `zc-demo-shop.zudolab.dev` | `packages/demo-webshop/dist-site` | `site-manifest.json` | `demo-site-shop-<sha>` |
-| `landing` | `site-static` | `zc-demo-landing` | `wrangler.demo-landing.jsonc` | `zc-demo-landing.zudolab.dev` | `packages/demo-landing/dist-site` | `site-manifest.json` | `demo-site-landing-<sha>` |
-| `blog` | `site-static` | `zc-demo-blog` | `wrangler.demo-blog.jsonc` | `zc-demo-blog.zudolab.dev` | `packages/demo-blog/dist-site` | `site-manifest.json` | `demo-site-blog-<sha>` |
-| `sample-editor` | `demo-editor` | `zc-demo-sample-editor` | `wrangler.demo-sample-editor.jsonc` | `zc-demo-sample-editor.zudolab.dev` | `packages/demo-sample/dist-editor` | `demo-editor-manifest.json` | `demo-editor-sample-<sha>` |
-| `shop-editor` | `demo-editor` | `zc-demo-shop-editor` | `wrangler.demo-shop-editor.jsonc` | `zc-demo-shop-editor.zudolab.dev` | `packages/demo-webshop/dist-editor` | `demo-editor-manifest.json` | `demo-editor-shop-<sha>` |
-| `landing-editor` | `demo-editor` | `zc-demo-landing-editor` | `wrangler.demo-landing-editor.jsonc` | `zc-demo-landing-editor.zudolab.dev` | `packages/demo-landing/dist-editor` | `demo-editor-manifest.json` | `demo-editor-landing-<sha>` |
-| `blog-editor` | `demo-editor` | `zc-demo-blog-editor` | `wrangler.demo-blog-editor.jsonc` | `zc-demo-blog-editor.zudolab.dev` | `packages/demo-blog/dist-editor` | `demo-editor-manifest.json` | `demo-editor-blog-<sha>` |
+| `doc` | `doc-site` | `zudo-composer` | `--mode doc` | `zudo-composer.zudolab.dev` | `doc/dist` | `doc-site-manifest.json` | `doc-site-<sha>` |
+| `sample-sg` | `doc-site` | `zc-sg-sample` | `--mode sample-sg` | `zc-sg-sample.zudolab.dev` | `styleguide/sample/dist` | `doc-site-manifest.json` | `sample-sg-site-<sha>` |
+| `shop-sg` | `doc-site` | `zc-sg-shop` | `--mode shop-sg` | `zc-sg-shop.zudolab.dev` | `styleguide/shop/dist` | `doc-site-manifest.json` | `shop-sg-site-<sha>` |
+| `landing-sg` | `doc-site` | `zc-sg-landing` | `--mode landing-sg` | `zc-sg-landing.zudolab.dev` | `styleguide/landing/dist` | `doc-site-manifest.json` | `landing-sg-site-<sha>` |
+| `blog-sg` | `doc-site` | `zc-sg-blog` | `--mode blog-sg` | `zc-sg-blog.zudolab.dev` | `styleguide/blog/dist` | `doc-site-manifest.json` | `blog-sg-site-<sha>` |
+| `sample` | `site-static` | `zc-demo-sample` | `--mode sample` | `zc-demo-sample.zudolab.dev` | `packages/demo-sample/dist-site` | `site-manifest.json` | `demo-site-sample-<sha>` |
+| `shop` | `site-static` | `zc-demo-shop` | `--mode shop` | `zc-demo-shop.zudolab.dev` | `packages/demo-webshop/dist-site` | `site-manifest.json` | `demo-site-shop-<sha>` |
+| `landing` | `site-static` | `zc-demo-landing` | `--mode landing` | `zc-demo-landing.zudolab.dev` | `packages/demo-landing/dist-site` | `site-manifest.json` | `demo-site-landing-<sha>` |
+| `blog` | `site-static` | `zc-demo-blog` | `--mode blog` | `zc-demo-blog.zudolab.dev` | `packages/demo-blog/dist-site` | `site-manifest.json` | `demo-site-blog-<sha>` |
+| `sample-editor` | `demo-editor` | `zc-demo-sample-editor` | `--mode sample-editor` | `zc-demo-sample-editor.zudolab.dev` | `packages/demo-sample/dist-editor` | `demo-editor-manifest.json` | `demo-editor-sample-<sha>` |
+| `shop-editor` | `demo-editor` | `zc-demo-shop-editor` | `--mode shop-editor` | `zc-demo-shop-editor.zudolab.dev` | `packages/demo-webshop/dist-editor` | `demo-editor-manifest.json` | `demo-editor-shop-<sha>` |
+| `landing-editor` | `demo-editor` | `zc-demo-landing-editor` | `--mode landing-editor` | `zc-demo-landing-editor.zudolab.dev` | `packages/demo-landing/dist-editor` | `demo-editor-manifest.json` | `demo-editor-landing-<sha>` |
+| `blog-editor` | `demo-editor` | `zc-demo-blog-editor` | `--mode blog-editor` | `zc-demo-blog-editor.zudolab.dev` | `packages/demo-blog/dist-editor` | `demo-editor-manifest.json` | `demo-editor-blog-<sha>` |
 
 The `doc-site-build` job uploads `doc-site-<sha>` from `doc/dist`; the
 `sample-sg-site-build` job uploads `sample-sg-site-<sha>` from
@@ -100,14 +100,14 @@ The `doc-site-build` job uploads `doc-site-<sha>` from `doc/dist`; the
 doc-site targets use `doc-site-manifest.json`;
 static targets use `site-manifest.json` and editor targets use
 `demo-editor-manifest.json`. Keep this table aligned with
-`scripts/hosted-demo/targets.mjs` and the thirteen checked-in Wrangler files.
+`scripts/hosted-demo/targets.mjs`, which the root `cloudflare.config.ts` reads.
 
 Before the first rollout, an owner must delete the retired Workers
 `zudo-composer`, `zudo-composer-doc`, `zudo-composer-demo-shop`,
 `zudo-composer-demo-landing` and `zudo-composer-demo-blog`; the replacement
 targets then create the current Worker names and bindings. The new `doc` target
 intentionally reuses the `zudo-composer` name after that clean break. If only one of
-`deployments list` or `versions list` reports a new Worker as missing, treat it
+`cf workers deployments list` or `cf workers versions list` reports a new Worker as missing, treat it
 as a partial first deploy: delete that target's Worker, confirm both listings
 report it missing, and rerun the same target. Never bootstrap a partial state
 with a plain deploy.
@@ -119,20 +119,20 @@ uses the missing-Worker path.
 The deployment token needs Account › Workers Scripts › Edit and Account ›
 Account Settings › Read, plus Zone › Workers Routes › Edit, Zone › DNS › Edit
 and Zone › Zone › Read for `zudolab.dev`. For a manual rollback, use the
-captured version ID and the replacement Worker's config; do not infer an older
-version from a list:
+captured version ID and that target's Worker name and cf mode; do not infer an
+older version from a list:
 
 ```sh
-pnpm exec wrangler rollback <version-id> --name zudo-composer --config wrangler.doc.jsonc --yes
-pnpm exec wrangler rollback <version-id> --name zc-sg-sample --config wrangler.sample-sg.jsonc --yes
-pnpm exec wrangler rollback <version-id> --name zc-demo-sample --config wrangler.demo-sample.jsonc --yes
-pnpm exec wrangler rollback <version-id> --name zc-demo-sample-editor --config wrangler.demo-sample-editor.jsonc --yes
-pnpm exec wrangler rollback <version-id> --name zc-demo-shop --config wrangler.demo-shop.jsonc --yes
-pnpm exec wrangler rollback <version-id> --name zc-demo-shop-editor --config wrangler.demo-shop-editor.jsonc --yes
-pnpm exec wrangler rollback <version-id> --name zc-demo-landing --config wrangler.demo-landing.jsonc --yes
-pnpm exec wrangler rollback <version-id> --name zc-demo-landing-editor --config wrangler.demo-landing-editor.jsonc --yes
-pnpm exec wrangler rollback <version-id> --name zc-demo-blog --config wrangler.demo-blog.jsonc --yes
-pnpm exec wrangler rollback <version-id> --name zc-demo-blog-editor --config wrangler.demo-blog-editor.jsonc --yes
+pnpm exec cf workers deployments create --worker zudo-composer --mode doc --strategy percentage --versions '[{"version_id":"<version-id>","percentage":100}]'
+pnpm exec cf workers deployments create --worker zc-sg-sample --mode sample-sg --strategy percentage --versions '[{"version_id":"<version-id>","percentage":100}]'
+pnpm exec cf workers deployments create --worker zc-demo-sample --mode sample --strategy percentage --versions '[{"version_id":"<version-id>","percentage":100}]'
+pnpm exec cf workers deployments create --worker zc-demo-sample-editor --mode sample-editor --strategy percentage --versions '[{"version_id":"<version-id>","percentage":100}]'
+pnpm exec cf workers deployments create --worker zc-demo-shop --mode shop --strategy percentage --versions '[{"version_id":"<version-id>","percentage":100}]'
+pnpm exec cf workers deployments create --worker zc-demo-shop-editor --mode shop-editor --strategy percentage --versions '[{"version_id":"<version-id>","percentage":100}]'
+pnpm exec cf workers deployments create --worker zc-demo-landing --mode landing --strategy percentage --versions '[{"version_id":"<version-id>","percentage":100}]'
+pnpm exec cf workers deployments create --worker zc-demo-landing-editor --mode landing-editor --strategy percentage --versions '[{"version_id":"<version-id>","percentage":100}]'
+pnpm exec cf workers deployments create --worker zc-demo-blog --mode blog --strategy percentage --versions '[{"version_id":"<version-id>","percentage":100}]'
+pnpm exec cf workers deployments create --worker zc-demo-blog-editor --mode blog-editor --strategy percentage --versions '[{"version_id":"<version-id>","percentage":100}]'
 ```
 
 For a manual `workflow_dispatch`, provide the successful main CI `run_id`, the

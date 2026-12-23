@@ -481,3 +481,20 @@ TypeScript compiler alias. The UI pack moves through package commit
 from `6a9be1b2` whose root tree equals `packages/ui`. Adopted versions are
 older than pnpm's default one-day minimum release age, so the 10.0.0 / 19.0.1 /
 0.16.2 / 0.11.3 exclusions are pruned after install.
+
+## Wrangler to cf (2026-12-23, #1136)
+
+- **REMOVE** root `wrangler` 4.149.0. It was used only by the hosted-demo
+  deploy pipeline, which now runs the cf CLI.
+- **ADD** root `cf` 1.3.0, the same exact pin as zudolab/zudo-doc. Its
+  `miniflare` 5.20261217.1 and `workerd` 1.20261217.1 children replace the
+  Wrangler-owned 5.20261006.1-alpha / 1.20261006.1 tuple; `allowBuilds.workerd`
+  stays for the new workerd. The hosted consumer keeps its own exact miniflare
+  pin and is unchanged.
+
+The thirteen `wrangler.*.jsonc` files are replaced by one root
+`cloudflare.config.ts` that reads `scripts/hosted-demo/targets.mjs`. cf 1.3.0
+was published 2026-12-21, older than pnpm's default one-day minimum release
+age, so the eight Wrangler-era exclusions are pruned with no replacement.
+Root `pnpm dedupe --check` reports the same tsx 4.23.15 -> 4.23.16 delta on
+`main` before this change; it is not introduced here.

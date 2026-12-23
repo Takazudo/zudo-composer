@@ -19,7 +19,7 @@ export const PRODUCTION_DELIVERY_STOPPED_MESSAGE =
 
 /**
  * Throw before any trusted-run lookup, artifact access, credential use or
- * Wrangler call unless production delivery is explicitly enabled.
+ * cf call unless production delivery is explicitly enabled.
  *
  * @param {string} [state]
  */

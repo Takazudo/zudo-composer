@@ -171,7 +171,8 @@ hooks. It follows package aliases, local shell/Node wrappers, static imports,
 CLI dispatch paths, generated script maps and literal subprocess arguments,
 including imported aliases and local forwarding functions. ESM imports and
 CommonJS `require`/`createRequire` are checked. Only reviewed,
-pinned setup/artifact actions are allowed. A Wrangler invocation must be an
+pinned setup/artifact actions are allowed. A cf invocation must be exactly
+`cf deploy <directory> --mode <target> --dry-run`, and a Wrangler invocation an
 explicit `wrangler deploy --dry-run`; other verbs, disabling flags, API/SDK
 calls and `hosted-demo:deploy` are rejected. Shell substitutions and unknown
 external actions/commands require a directly auditable command definition.

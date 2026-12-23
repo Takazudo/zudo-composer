@@ -50,21 +50,21 @@ The production matrix contains thirteen current hosted targets. Dispatching with
 `target: all` (the default) selects every target once; selecting a registry key
 runs only that target.
 
-| Target key | Worker | Wrangler config | Domain | Artifact directory | Manifest | CI artifact |
+| Target key | Worker | cf mode | Domain | Artifact directory | Manifest | CI artifact |
 | --- | --- | --- | --- | --- | --- | --- |
-| `doc` | `zudo-composer` | `wrangler.doc.jsonc` | `zudo-composer.zudolab.dev` | `doc/dist` | `doc-site-manifest.json` | `doc-site-<sha>` |
-| `sample-sg` | `zc-sg-sample` | `wrangler.sample-sg.jsonc` | `zc-sg-sample.zudolab.dev` | `styleguide/sample/dist` | `doc-site-manifest.json` | `sample-sg-site-<sha>` |
-| `shop-sg` | `zc-sg-shop` | `wrangler.shop-sg.jsonc` | `zc-sg-shop.zudolab.dev` | `styleguide/shop/dist` | `doc-site-manifest.json` | `shop-sg-site-<sha>` |
-| `landing-sg` | `zc-sg-landing` | `wrangler.landing-sg.jsonc` | `zc-sg-landing.zudolab.dev` | `styleguide/landing/dist` | `doc-site-manifest.json` | `landing-sg-site-<sha>` |
-| `blog-sg` | `zc-sg-blog` | `wrangler.blog-sg.jsonc` | `zc-sg-blog.zudolab.dev` | `styleguide/blog/dist` | `doc-site-manifest.json` | `blog-sg-site-<sha>` |
-| `sample` | `zc-demo-sample` | `wrangler.demo-sample.jsonc` | `zc-demo-sample.zudolab.dev` | `packages/demo-sample/dist-site` | `site-manifest.json` | `demo-site-sample-<sha>` |
-| `shop` | `zc-demo-shop` | `wrangler.demo-shop.jsonc` | `zc-demo-shop.zudolab.dev` | `packages/demo-webshop/dist-site` | `site-manifest.json` | `demo-site-shop-<sha>` |
-| `landing` | `zc-demo-landing` | `wrangler.demo-landing.jsonc` | `zc-demo-landing.zudolab.dev` | `packages/demo-landing/dist-site` | `site-manifest.json` | `demo-site-landing-<sha>` |
-| `blog` | `zc-demo-blog` | `wrangler.demo-blog.jsonc` | `zc-demo-blog.zudolab.dev` | `packages/demo-blog/dist-site` | `site-manifest.json` | `demo-site-blog-<sha>` |
-| `sample-editor` | `zc-demo-sample-editor` | `wrangler.demo-sample-editor.jsonc` | `zc-demo-sample-editor.zudolab.dev` | `packages/demo-sample/dist-editor` | `demo-editor-manifest.json` | `demo-editor-sample-<sha>` |
-| `shop-editor` | `zc-demo-shop-editor` | `wrangler.demo-shop-editor.jsonc` | `zc-demo-shop-editor.zudolab.dev` | `packages/demo-webshop/dist-editor` | `demo-editor-manifest.json` | `demo-editor-shop-<sha>` |
-| `landing-editor` | `zc-demo-landing-editor` | `wrangler.demo-landing-editor.jsonc` | `zc-demo-landing-editor.zudolab.dev` | `packages/demo-landing/dist-editor` | `demo-editor-manifest.json` | `demo-editor-landing-<sha>` |
-| `blog-editor` | `zc-demo-blog-editor` | `wrangler.demo-blog-editor.jsonc` | `zc-demo-blog-editor.zudolab.dev` | `packages/demo-blog/dist-editor` | `demo-editor-manifest.json` | `demo-editor-blog-<sha>` |
+| `doc` | `zudo-composer` | `--mode doc` | `zudo-composer.zudolab.dev` | `doc/dist` | `doc-site-manifest.json` | `doc-site-<sha>` |
+| `sample-sg` | `zc-sg-sample` | `--mode sample-sg` | `zc-sg-sample.zudolab.dev` | `styleguide/sample/dist` | `doc-site-manifest.json` | `sample-sg-site-<sha>` |
+| `shop-sg` | `zc-sg-shop` | `--mode shop-sg` | `zc-sg-shop.zudolab.dev` | `styleguide/shop/dist` | `doc-site-manifest.json` | `shop-sg-site-<sha>` |
+| `landing-sg` | `zc-sg-landing` | `--mode landing-sg` | `zc-sg-landing.zudolab.dev` | `styleguide/landing/dist` | `doc-site-manifest.json` | `landing-sg-site-<sha>` |
+| `blog-sg` | `zc-sg-blog` | `--mode blog-sg` | `zc-sg-blog.zudolab.dev` | `styleguide/blog/dist` | `doc-site-manifest.json` | `blog-sg-site-<sha>` |
+| `sample` | `zc-demo-sample` | `--mode sample` | `zc-demo-sample.zudolab.dev` | `packages/demo-sample/dist-site` | `site-manifest.json` | `demo-site-sample-<sha>` |
+| `shop` | `zc-demo-shop` | `--mode shop` | `zc-demo-shop.zudolab.dev` | `packages/demo-webshop/dist-site` | `site-manifest.json` | `demo-site-shop-<sha>` |
+| `landing` | `zc-demo-landing` | `--mode landing` | `zc-demo-landing.zudolab.dev` | `packages/demo-landing/dist-site` | `site-manifest.json` | `demo-site-landing-<sha>` |
+| `blog` | `zc-demo-blog` | `--mode blog` | `zc-demo-blog.zudolab.dev` | `packages/demo-blog/dist-site` | `site-manifest.json` | `demo-site-blog-<sha>` |
+| `sample-editor` | `zc-demo-sample-editor` | `--mode sample-editor` | `zc-demo-sample-editor.zudolab.dev` | `packages/demo-sample/dist-editor` | `demo-editor-manifest.json` | `demo-editor-sample-<sha>` |
+| `shop-editor` | `zc-demo-shop-editor` | `--mode shop-editor` | `zc-demo-shop-editor.zudolab.dev` | `packages/demo-webshop/dist-editor` | `demo-editor-manifest.json` | `demo-editor-shop-<sha>` |
+| `landing-editor` | `zc-demo-landing-editor` | `--mode landing-editor` | `zc-demo-landing-editor.zudolab.dev` | `packages/demo-landing/dist-editor` | `demo-editor-manifest.json` | `demo-editor-landing-<sha>` |
+| `blog-editor` | `zc-demo-blog-editor` | `--mode blog-editor` | `zc-demo-blog-editor.zudolab.dev` | `packages/demo-blog/dist-editor` | `demo-editor-manifest.json` | `demo-editor-blog-<sha>` |
 
 The `doc` and all four `*-sg` targets are multi-page static sites. Keep each
 target key, Worker, config, domain, artifact directory, manifest, and CI
@@ -78,7 +78,7 @@ Static demo builds and disposable editor builds retain their own manifest
 contracts and artifact directories; the editor build is per-host and uses the
 `demo-editor` kind rather than a shared sample. Local doc builds may omit
 `sourceRevision`, but production preflight requires the full expected SHA and
-the same recorded artifact revision before Wrangler.
+the same recorded artifact revision before cf.
 
 Sample's doc-site artifact keeps the root `pnpm sg:build-site` command. Shop,
 Landing and Blog use `pnpm sg:build-styleguide <shop-sg|landing-sg|blog-sg>`;
@@ -90,7 +90,7 @@ domains after main CI.
 ## Rollout sequence
 
 Each matrix leg follows the same guarded sequence. The deployment script's
-preflight captures remote state before it runs the non-mutating Wrangler dry
+preflight captures remote state before it runs the non-mutating cf dry
 run, so the rollback precondition is known before any upload:
 
 1. **Guard.** Load the guard from a fresh trusted `main` checkout. Require a
@@ -100,17 +100,18 @@ run, so the rollback precondition is known before any upload:
    selected CI run.
 3. **Verify.** Verify every artifact byte, manifest, source identity, route
    list, and target-specific contract before Cloudflare access.
-4. **Preflight.** Require deployment credentials, run `wrangler whoami`, and
-   resolve the target config before any mutation.
+4. **Preflight.** Require deployment credentials, run `cf auth whoami`, and
+   resolve the target's cf mode before any mutation.
 5. **Capture.** Inspect the target's current state. Require the current
    deployment to be one 100% version and save that exact active version as the
    rollback target. Split traffic, missing rollback state, or partial
    Cloudflare state fails closed.
-6. **Dry run.** Run `wrangler deploy --dry-run --no-bundle` with the verified
-   directory and target config.
-7. **Upload.** Use `wrangler versions upload` for the verified directory and
-   retain the version ID returned by that upload.
-8. **Activate.** Activate only that returned version ID at 100%; never infer an
+6. **Dry run.** Run `cf deploy <artifact> --mode <target> --dry-run` with the
+   verified directory. CI runs the same dry run for every target.
+7. **Upload.** Use `cf workers versions create <artifact> --mode <target>` for
+   the verified directory and retain the version ID returned by that upload.
+8. **Activate.** Activate only that returned version ID at 100% with
+   `cf workers deployments create`; never infer an
    ID from an older versions list entry.
 9. **Live check.** Fetch the manifest, every emitted asset, and every target
    route over bounded HTTPS requests, checking bytes, checksums, MIME types,
@@ -119,8 +120,9 @@ run, so the rollback precondition is known before any upload:
    uploaded version remains active. A successful rollback still leaves the job
    failed so the incident remains visible.
 
-There is one first-Worker exception. When both `deployments list` and `versions
-list` report that a target Worker does not exist, a plain `wrangler deploy`
+There is one first-Worker exception. When both `cf workers deployments list` and
+`cf workers versions list` report that a target Worker does not exist, a plain
+`cf deploy`
 creates the Worker, uploads its verified artifact, and binds its custom domain.
 It has no prior rollback target. Any other missing-state combination fails
 before mutation; a first-deploy live failure is reported red because there is
@@ -132,7 +134,7 @@ Pull-request validation has no Cloudflare secrets. The production step receives
 only the existing deployment credentials after the trusted-run guard and
 artifact checks: a Cloudflare API token (`CLOUDFLARE_API_TOKEN` or
 `CLOUDFLARE_TOKEN`) and `CLOUDFLARE_ACCOUNT_ID`. Missing or partial credentials
-fail visibly. Local Wrangler OAuth sessions may be useful for read-only checks,
+fail visibly. Local `cf auth login` sessions may be useful for read-only checks,
 but must never be copied into repository or workflow secrets.
 
 For the target contracts, live-check details, and manual recovery rules, use
