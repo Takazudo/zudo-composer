@@ -94,6 +94,10 @@ describe("hosted demo trusted workflow guard", () => {
     expect(trusted).toMatchObject({ runId: "34267634566", sha: SHA });
   });
 
+  it("runs enabled on main", () => {
+    expect(PRODUCTION_DELIVERY_STATE).toBe("enabled");
+  });
+
   describe("while production delivery is stopped", () => {
     const dispatchEnvironment = {
       GITHUB_EVENT_NAME: "workflow_dispatch",
@@ -103,10 +107,6 @@ describe("hosted demo trusted workflow guard", () => {
       GITHUB_TOKEN: "github-token",
     };
 
-    it("is the state committed on main", () => {
-      expect(PRODUCTION_DELIVERY_STATE).toBe("stopped");
-    });
-
     it.each([
       ["an old automatic workflow_run event", baseEnvironment],
       ["a manual dispatch", dispatchEnvironment],
@@ -114,7 +114,7 @@ describe("hosted demo trusted workflow guard", () => {
     ])("refuses %s before any GitHub or git lookup", async (_name, environment) => {
       const fetchImpl = vi.fn(async () => new Response(JSON.stringify(successfulRun())));
       const runCommand = vi.fn(async () => ({ stdout: `${SHA}\trefs/heads/main\n` }));
-      await expect(guardWorkflow(environment, { fetchImpl, runCommand })).rejects.toThrow(PRODUCTION_DELIVERY_STOPPED_MESSAGE);
+      await expect(guardWorkflow(environment, { fetchImpl, runCommand, deliveryState: "stopped" })).rejects.toThrow(PRODUCTION_DELIVERY_STOPPED_MESSAGE);
       expect(fetchImpl).not.toHaveBeenCalled();
       expect(runCommand).not.toHaveBeenCalled();
     });

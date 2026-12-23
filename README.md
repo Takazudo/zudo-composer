@@ -66,14 +66,12 @@ unpublished-package preview, and which generated files to commit.
 
 The hosted-demo registry in `scripts/hosted-demo/targets.mjs` defines thirteen
 targets, each its own Worker and custom domain. **Production delivery is
-currently stopped:** `scripts/hosted-demo/delivery-state.mjs` is `"stopped"`,
-the deploy workflow has only a `workflow_dispatch` trigger, the trusted-main
-guard and the `deploy.mjs` entry refuse every event, and
-`pnpm no-deploy:check` asserts all of it. CI still builds and verifies every
-artifact, but nothing from `main` is deployed. This repository does not record
-what each domain currently serves; any content there would come from an
-earlier deployment, not from current `main`. Re-enabling delivery is a
-separate owner-approved change; see the operator runbook,
+enabled:** `scripts/hosted-demo/delivery-state.mjs` is `"enabled"`, so each
+successful `main` push CI run deploys its verified artifacts through the
+trusted-main guard, and `pnpm no-deploy:check` asserts that the workflow still
+refuses pull-request, fork, failed and stale runs. Setting the switch back to
+`"stopped"` (with a dispatch-only workflow) makes the guard and `deploy.mjs`
+refuse every event again. See the operator runbook,
 [`docs/hosted-demo.md`](./docs/hosted-demo.md).
 
 | Site | URL | cf mode in [`cloudflare.config.ts`](./cloudflare.config.ts) |
@@ -676,7 +674,8 @@ command wrappers before the aggregate or packed lane runs. Only the exact
 `cf deploy <directory> --mode <target> --dry-run` shape (or an explicit Wrangler
 `deploy --dry-run`) may reach Cloudflare tooling; production deployment
 entry points and equivalent mutations fail the check. The same check asserts
-that the separate production workflow stays stopped and dispatch-only.
+that the separate production workflow matches the delivery switch and refuses
+untrusted events.
 
 Both `test:browser:host` and `test:browser:dev` route specs to a viewport by
 filename: `*.coarse.pw.ts` runs only on a 390x844 touch project, and
@@ -747,7 +746,7 @@ or used in place of, the immutable external UI-pack Git spec.
 The installed tool and ordinary local workflow remain local-first. The scoped
 exception covers four static demo sites, four disposable per-host editors,
 the developer documentation site, and four standalone styleguides. Their
-production delivery is currently stopped (see [Hosted sites](#hosted-sites));
+production delivery runs from `main` CI (see [Hosted sites](#hosted-sites));
 none adds hosted persistence, an API,
 authentication, arbitrary host-project access or a deployment target for
 installed applications. The registry and its cf modes (root
@@ -780,8 +779,7 @@ described in [`docs/hosted-demo.md`](./docs/hosted-demo.md).
 The `doc` target runs `pnpm doc:build-site`, verifies `doc/dist` with
 `doc-site-manifest.json`, and serves extensionless documentation routes with
 the default `auto-trailing-slash` handling and explicit `404-page` behavior.
-Production delivery is currently stopped (see [Hosted sites](#hosted-sites)).
-Once re-enabled, production consumes only successful `main` CI artifacts named
+Production consumes only successful `main` CI artifacts named
 for the exact 40-character commit SHA, verifies each target again, captures the
 current single-version deployment, runs a cf dry run, and activates only
 the version ID returned by the upload. The workflow is serialized per target and
