@@ -11,7 +11,7 @@ import { resolveTarget } from "./targets.mjs";
 
 const execFileAsync = promisify(execFile);
 const root = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-export const WRANGLER_BIN = resolve(root, "node_modules/.bin/wrangler");
+export const CF_BIN = resolve(root, "node_modules/.bin/cf");
 export const DEPLOYMENT_RETRY_DELAYS_MS = [1_000, 2_000, 4_000];
 // A first rollout is also waiting on a hostname that did not exist a moment
 // ago: the same call creates the custom domain's DNS records, and a resolver
@@ -82,23 +82,41 @@ export async function runCommand(file, args, options = {}) {
 }
 
 /** @param {string} output @returns {unknown} */
-export function parseWranglerJson(output) {
+export function parseCloudflareJson(output) {
   const ansiEscapePattern = new RegExp(`${String.fromCharCode(0x1b)}\\[[0-?]*[ -/]*[@-~]`, "g");
   const clean = output.replaceAll(ansiEscapePattern, "").trim();
   try {
     return JSON.parse(clean);
   } catch (error) {
-    throw new Error(`Wrangler JSON output was not valid JSON: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    throw new Error(`cf JSON output was not valid JSON: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   }
 }
 
-/** @param {string[]} args @param {{ environment?: Record<string, string | undefined>, runner?: typeof runCommand }} [options] */
-export async function runWrangler(args, options = {}) {
-  const environment = { ...process.env, ...(options.environment ?? {}) };
+/**
+ * Run the pinned cf CLI from the repository root, where cloudflare.config.ts
+ * lives. cf reads only CLOUDFLARE_API_TOKEN, so a CLOUDFLARE_TOKEN secret is
+ * copied into it. NO_COLOR keeps its stderr parseable.
+ * @param {string[]} args @param {{ environment?: Record<string, string | undefined>, runner?: typeof runCommand }} [options]
+ */
+export async function runCf(args, options = {}) {
+  /** @type {Record<string, string | undefined>} */
+  const environment = { ...process.env, ...(options.environment ?? {}), NO_COLOR: "1" };
   const credentials = deploymentCredentialState(environment) === "complete" ? requireDeploymentCredentials(environment) : undefined;
   if (credentials && !environment.CLOUDFLARE_API_TOKEN?.trim()) environment.CLOUDFLARE_API_TOKEN = credentials.token;
   const runner = options.runner ?? runCommand;
-  return runner(WRANGLER_BIN, args, { cwd: root, environment });
+  return runner(CF_BIN, args, { cwd: root, environment });
+}
+
+/**
+ * cf prints the API `result`. Accept the bare list or the object that wraps it
+ * (`deployments` for deployments, `items` for paged listings).
+ * @param {unknown} value @param {string} key @param {string} label @returns {Array<Record<string, unknown>>}
+ */
+function listResult(value, key, label) {
+  if (Array.isArray(value)) return records(value, label);
+  const wrapper = record(value, label);
+  for (const candidate of [key, "items", "result"]) if (Array.isArray(wrapper[candidate])) return records(wrapper[candidate], label);
+  throw new Error(`${label} must be an array or an object with a ${key} array`);
 }
 
 /** @param {unknown} value @param {string} label @returns {Record<string, unknown>} */
@@ -133,9 +151,9 @@ export function sortDeploymentsNewestFirst(deployments) {
 }
 
 /**
- * Capture the active deployment and a single-version rollback target. Wrangler
- * currently prints deployments oldest-first, so this sorts independently before
- * selecting either deployment.
+ * Capture the active deployment and a single-version rollback target. cf lists
+ * the active deployment first, but this sorts independently before selecting
+ * either deployment rather than trusting the listing order.
  *
  * @param {{ deployments: unknown, versions: unknown }} input
  */
@@ -151,7 +169,7 @@ export function captureDeploymentState({ deployments, versions }) {
   assert.ok(activeVersionId, "Active Cloudflare deployment is not a single version at 100%; refusing automatic rollback setup");
 
   const activeVersion = versionList.find((version) => version.id === activeVersionId);
-  assert.ok(activeVersion, `Active version ${activeVersionId} was not present in Wrangler versions list`);
+  assert.ok(activeVersion, `Active version ${activeVersionId} was not present in the cf versions list`);
 
   // The rollback target is the exact single-version deployment that was active
   // before this run. Never infer an arbitrary older version: an uploaded but
@@ -184,10 +202,10 @@ export function parseUploadedVersionId(output) {
 // code uses the upload-specific name and never infers an active version.
 export const parseDeployedVersionId = parseUploadedVersionId;
 
-// Cloudflare's API error for a script that was never uploaded. Wrangler prints
-// the numeric code alongside its own message, and the wording has changed
-// between versions, so match the code and both message spellings.
-const WORKER_NOT_FOUND_PATTERN = /\[code:\s*10007\]|script_not_found|Worker not found|workers\.api\.error\.not_found/i;
+// Cloudflare's API error for a script that was never uploaded. cf prints the
+// numeric code in its JSON error record (non-interactive runs) or as `[10007]`,
+// and the message wording varies by endpoint, so match the code and spellings.
+const WORKER_NOT_FOUND_PATTERN = /"code"\s*:\s*10007\b|\[(?:code:\s*)?10007\]|script_not_found|Worker not found|workers\.api\.error\.not_found/i;
 
 /** @param {unknown} error @returns {boolean} */
 export function isWorkerNotFound(error) {
@@ -205,14 +223,14 @@ async function settle(work) {
 
 /** @param {DeployTarget} target @param {{ environment?: Record<string, string | undefined>, runner?: typeof runCommand }} [options] */
 async function listDeployments(target, options = {}) {
-  const result = await runWrangler(["deployments", "list", "--name", target.workerName, "--config", target.configPath, "--json"], options);
-  return records(parseWranglerJson(result.stdout), "Cloudflare deployments");
+  const result = await runCf(["workers", "deployments", "list", "--worker", target.workerName, "--mode", target.cloudflareMode], options);
+  return listResult(parseCloudflareJson(result.stdout), "deployments", "Cloudflare deployments");
 }
 
 /** @param {DeployTarget} target @param {{ environment?: Record<string, string | undefined>, runner?: typeof runCommand }} [options] */
 async function listVersions(target, options = {}) {
-  const result = await runWrangler(["versions", "list", "--name", target.workerName, "--config", target.configPath, "--json"], options);
-  return records(parseWranglerJson(result.stdout), "Cloudflare versions");
+  const result = await runCf(["workers", "versions", "list", "--worker", target.workerName, "--mode", target.cloudflareMode], options);
+  return listResult(parseCloudflareJson(result.stdout), "items", "Cloudflare versions");
 }
 
 /** @param {DeployTarget} target @param {{ environment?: Record<string, string | undefined>, runner?: typeof runCommand }} [options] */
@@ -335,18 +353,10 @@ export async function preflightDeployment(options = {}) {
   }
   const sourceRevision = artifact.manifest.sourceRevision;
   assert.ok(typeof sourceRevision === "string" && sourceRevision.length === 40 && /^[a-f0-9]{40}$/u.test(sourceRevision), `${target.workerName} deployment requires a full source Git SHA`);
-  await runWrangler(["whoami", "--config", target.configPath], { environment, runner });
+  await runCf(["auth", "whoami", "--mode", target.cloudflareMode], { environment, runner });
   const state = await captureRolloutState(target, { environment, runner });
   try {
-    await runWrangler([
-      "deploy",
-      "--dry-run",
-      "--no-bundle",
-      "--config",
-      target.configPath,
-      "--assets",
-      resolvedArtifactDirectory,
-    ], { environment, runner });
+    await runCf(["deploy", resolvedArtifactDirectory, "--mode", target.cloudflareMode, "--dry-run"], { environment, runner });
   } catch (error) {
     if (state.firstDeploy) throw error;
     throw new Error(`${error instanceof Error ? error.message : String(error)}; ${partialFirstDeploymentRunbook(target)}`, { cause: error });
@@ -379,6 +389,29 @@ export async function waitForVersion(options) {
   throw lastError ?? new Error(`Cloudflare did not restore version ${expectedVersionId}`);
 }
 
+/**
+ * Send 100% of traffic to one known version. Cloudflare's deployments API has
+ * no message field, so the rollout tag and message live on the version only.
+ * @param {DeployTarget} target @param {string} versionId
+ * @param {{ environment?: Record<string, string | undefined>, runner?: typeof runCommand }} options
+ */
+async function activateSingleVersion(target, versionId, options) {
+  assert.match(versionId, VERSION_ID_PATTERN, `Refusing to deploy a malformed ${target.workerName} version ID`);
+  await runCf([
+    "workers",
+    "deployments",
+    "create",
+    "--worker",
+    target.workerName,
+    "--mode",
+    target.cloudflareMode,
+    "--strategy",
+    "percentage",
+    "--versions",
+    JSON.stringify([{ version_id: versionId, percentage: 100 }]),
+  ], options);
+}
+
 /** @param {string} sourceRevision @param {Record<string, string | undefined>} environment @returns {{ tag: string, message: string }} */
 export function rolloutIdentity(sourceRevision, environment) {
   const runId = environment.HOSTED_DEMO_RUN_ID?.trim() || `local-${process.pid}`;
@@ -396,12 +429,11 @@ function asError(value) {
  * Create a target's very first deployment.
  *
  * This path exists because the ordinary rollout cannot bootstrap a Worker:
- * `versions upload` + `versions deploy` never applies a config's triggers, so a
- * Worker first created that way would serve nothing on its custom domain, and
- * there is no active deployment to capture as a rollback target either. Plain
- * `wrangler deploy` creates the script, uploads the assets and binds the
- * `routes` entry (the custom domain) in one call — and takes neither `--tag`
- * nor `--message`, so the first version carries no rollout tag. The active
+ * `cf workers versions create` + `cf workers deployments create` never apply
+ * the config's custom domain, so a Worker first created that way would serve
+ * nothing on its domain, and there is no active deployment to capture as a
+ * rollback target either. Plain `cf deploy` creates the script, uploads the
+ * assets, deploys the version and binds `domains` in one call. The active
  * version ID is then read back from Cloudflare rather than parsed out of the
  * command's output.
  *
@@ -414,15 +446,16 @@ function asError(value) {
  */
 async function createFirstDeployment({ preflight, target, baseUrl, environment, runner, liveVerifier }) {
   console.log(`${target.workerName} has no deployments on Cloudflare; creating its first one and binding ${target.domain}.`);
-  await runWrangler([
+  const rollout = rolloutIdentity(preflight.artifact.manifest.sourceRevision, environment);
+  await runCf([
     "deploy",
-    "--no-bundle",
-    "--config",
-    target.configPath,
-    "--name",
-    target.workerName,
-    "--assets",
     preflight.artifactDirectory,
+    "--mode",
+    target.cloudflareMode,
+    "--tag",
+    rollout.tag,
+    "--message",
+    rollout.message,
   ], { environment, runner });
   const created = await currentDeployment(target, { environment, runner });
   const deployedVersionId = created.activeVersionId;
@@ -476,44 +509,30 @@ export async function deployHostedDemo(options = {}) {
   const rollout = rolloutIdentity(preflight.artifact.manifest.sourceRevision, environment);
   try {
     // Upload creates a known, inactive Version. Do not request activation until
-    // Wrangler has returned that exact ID; a lost response therefore fails
-    // safely before production traffic can change.
-    const uploadResult = await runWrangler([
+    // cf has returned that exact ID; a lost response therefore fails safely
+    // before production traffic can change.
+    const uploadResult = await runCf([
+      "workers",
       "versions",
-      "upload",
-      "--no-bundle",
-      "--config",
-      target.configPath,
-      "--name",
-      target.workerName,
+      "create",
+      preflight.artifactDirectory,
+      "--mode",
+      target.cloudflareMode,
       "--tag",
       rollout.tag,
       "--message",
       rollout.message,
-      "--assets",
-      preflight.artifactDirectory,
     ], { environment, runner });
     deployedVersionId = parseUploadedVersionId(`${uploadResult.stdout}\n${uploadResult.stderr}`);
-    assert.ok(deployedVersionId, "Wrangler versions upload did not return a version ID; refusing to activate an unknown upload");
+    assert.ok(deployedVersionId, "cf workers versions create did not return a version ID; refusing to activate an unknown upload");
     assertCapturedActive(await currentDeployment(target, { environment, runner }), preflight.state);
 
-    // Set ownership before invoking the command. Wrangler can return a
+    // Set ownership before invoking the command. cf can return a
     // non-zero exit after Cloudflare accepted the replacement, so the catch
     // path must still be able to prove and recover this exact version.
     assertCapturedActive(await currentDeployment(target, { environment, runner }), preflight.state);
     activationAttempted = true;
-    await runWrangler([
-      "versions",
-      "deploy",
-      `${deployedVersionId}@100`,
-      "--name",
-      target.workerName,
-      "--config",
-      target.configPath,
-      "--message",
-      rollout.message,
-      "--yes",
-    ], { environment, runner });
+    await activateSingleVersion(target, deployedVersionId, { environment, runner });
     await waitForVersion({ target, expectedVersionId: deployedVersionId, environment, runner, retryDelaysMs, delayImpl });
     console.log(`Uploaded ${target.workerName} version ${deployedVersionId}; beginning bounded live verification at ${baseUrl}.`);
     const proof = await liveVerifier({ baseUrl, artifactDirectory: preflight.artifactDirectory, expectedSourceRevision: preflight.artifact.manifest.sourceRevision });
@@ -526,17 +545,10 @@ export async function deployHostedDemo(options = {}) {
     try {
       const current = await currentDeployment(target, { environment, runner });
       assert.equal(current.activeVersionId, deployedVersionId, `Refusing automatic rollback: production now serves ${current.activeVersionId}, not this rollout ${deployedVersionId}`);
-      await runWrangler([
-        "rollback",
-        preflight.state.rollbackVersionId,
-        "--config",
-        target.configPath,
-        "--name",
-        target.workerName,
-        "--message",
-        `automatic hosted demo rollback after failed ${deployedVersionId}`,
-        "--yes",
-      ], { environment, runner });
+      // The rollback is a deployment of the captured version. cf does not pass
+      // --bypass-deployment-checks, so a rollback Cloudflare would block (for
+      // example across a secret change) fails closed into the runbook below.
+      await activateSingleVersion(target, preflight.state.rollbackVersionId, { environment, runner });
       await waitForVersion({ target, expectedVersionId: preflight.state.rollbackVersionId, environment, runner, retryDelaysMs, delayImpl });
       throw new Error(`${failure.message}; automatic rollback to ${preflight.state.rollbackVersionId} completed and was verified`, { cause: error });
     } catch (rollbackError) {

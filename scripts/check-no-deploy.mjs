@@ -1,7 +1,8 @@
 // @ts-check
 // Audit validation entry points without running them. Follow package aliases,
 // local workflow/actions, shell wrappers and JS/TS imports/command arguments.
-// Cloudflare commands must have statically provable dry-run arguments; opaque
+// Cloudflare (cf, Wrangler) commands must have statically provable dry-run
+// arguments; opaque
 // Cloudflare wrappers and SDK/API calls are deliberately rejected.
 import { execFileSync } from "node:child_process";
 import { existsSync, globSync, readFileSync, readdirSync, realpathSync } from "node:fs";
@@ -176,6 +177,19 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
       if (words[dry + 1] && !words[dry + 1].startsWith("--")) fail("--dry-run must be a standalone boolean flag", origin);
       return;
     }
+    if (/^(?:cf|cloudflare)(?:@|$)/u.test(binary)) {
+      // The cf CLI (bin names `cf` and `cloudflare`) gets exactly one shape:
+      // `cf deploy <directory> --mode <target> --dry-run`, which builds Build
+      // Output locally and sends no API request. The directory and mode may be
+      // dynamic single arguments; every flag is a fixed word, so no value can
+      // add --force, drop the trailing --dry-run or pick another verb.
+      const [verb, directory, modeFlag, mode, dryRun, ...rest] = words;
+      const value = (/** @type {string | undefined} */ word) => typeof word === "string" && word.length > 0 && !word.startsWith("-");
+      if (verb !== "deploy" || !value(directory) || modeFlag !== "--mode" || !value(mode) || dryRun !== "--dry-run" || rest.length) {
+        fail(`Cloudflare command is not an explicit cf deploy <directory> --mode <target> --dry-run: ${[binary, ...words].join(" ")}`, origin);
+      }
+      return;
+    }
     if ([binary, ...words].some((word) => /api\.cloudflare\.com|(?:^|\/)cloudflare(?:$|@)/iu.test(word))) fail("direct Cloudflare API/SDK invocation is outside build/verify/dry-run", origin);
     if (binary === "pnpm" || binary === "npm" || binary === "npx") {
       // CI prints the mise.toml package manager and locates its store for the
@@ -223,6 +237,7 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
       const candidate = words.find((word, index) => !word.startsWith("-") && !valueOptions.includes(words[index - 1]));
       if (!candidate) fail("unresolved Node entry", origin);
       if (/(?:^|\/)wrangler\/(?:bin|wrangler-dist)\//u.test(candidate)) return invocation(["wrangler", ...words.slice(words.indexOf(candidate) + 1)], cwd, origin, fromSource);
+      if (/(?:^|\/)cf\/(?:bin|dist)\//u.test(candidate)) return invocation(["cf", ...words.slice(words.indexOf(candidate) + 1)], cwd, origin, fromSource);
       assertAllowedPath(/** @type {string} */ (candidate), origin);
       const file = sourcePath(resolve(cwd, candidate ?? ""));
       if (file) source(file, cwd, origin);
@@ -424,7 +439,7 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
       if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
         if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
           const specifier = node.moduleSpecifier.text;
-          if (/^(?:cloudflare|wrangler)(?:\/|$)/u.test(specifier)) fail(`Cloudflare SDK import ${specifier}`, origin);
+          if (/^(?:cloudflare|wrangler|cf)(?:\/|$)/u.test(specifier)) fail(`Cloudflare SDK import ${specifier}`, origin);
           if (specifier.startsWith(".")) {
             const imported = sourcePath(resolve(dirname(file), specifier));
             if (imported) source(imported, cwd, origin);
@@ -444,7 +459,7 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
       if (ts.isCallExpression(node)) {
         if (requireNames.has(node.expression.getText()) || ts.isCallExpression(node.expression) && createRequireNames.has(node.expression.expression.getText())) {
           for (const specifier of values(node.arguments[0], file)) {
-            if (/^(?:cloudflare|wrangler)(?:\/|$)/u.test(specifier)) fail(`Cloudflare SDK require ${specifier}`, origin);
+            if (/^(?:cloudflare|wrangler|cf)(?:\/|$)/u.test(specifier)) fail(`Cloudflare SDK require ${specifier}`, origin);
             if (specifier.startsWith(".")) {
               const imported = sourcePath(resolve(dirname(file), specifier));
               if (imported) source(imported, cwd, origin);
@@ -459,7 +474,7 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
           }
         }
         if (node.expression.kind === ts.SyntaxKind.ImportKeyword && ts.isStringLiteralLike(node.arguments[0])) {
-          if (/^(?:cloudflare|wrangler)(?:\/|$)/u.test(node.arguments[0].text)) fail(`Cloudflare SDK import ${node.arguments[0].text}`, origin);
+          if (/^(?:cloudflare|wrangler|cf)(?:\/|$)/u.test(node.arguments[0].text)) fail(`Cloudflare SDK import ${node.arguments[0].text}`, origin);
           const imported = sourcePath(resolve(dirname(file), node.arguments[0].text));
           if (imported) source(imported, cwd, origin);
         }
@@ -479,7 +494,7 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
         if (commandLike) for (const words of commandVariants(node)) {
           const command = words[0];
           if (!command || command === unknown) continue;
-          if (/^(?:corepack|pnpm|npm|npx|wrangler|node|bash|sh|zsh|tar|git)$/u.test(basename(command).replace(/\.cmd$/u, ""))) {
+          if (/^(?:corepack|pnpm|npm|npx|wrangler|cf|cloudflare|node|bash|sh|zsh|tar|git)$/u.test(basename(command).replace(/\.cmd$/u, ""))) {
             // Pure forwarding sites are evaluated with their caller's literal
             // arguments. A Cloudflare executable never gets this exemption.
             if (["corepack", "pnpm", "npm"].includes(command) && words.includes(unknown) && words.findIndex((word) => word === unknown) <= (command === "corepack" ? 2 : 1)) continue;
@@ -489,11 +504,11 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
             else invocation(words, cwd, origin, true);
           }
         }
-        // Any Wrangler expression outside a statically readable command array
-        // fails closed, including calls through renamed wrapper functions.
+        // Any Wrangler or cf expression outside a statically readable command
+        // array fails closed, including calls through renamed wrapper functions.
         const all = node.arguments.flatMap((item) => values(item, file));
         if (all.some((value) => /api\.cloudflare\.com/iu.test(value))) fail("direct Cloudflare API access", origin);
-        if (all.some((value) => /(?:^|\/)wrangler(?:\.cmd)?$/u.test(value)) && !commandLike) invocation(all, cwd, origin, true);
+        if (all.some((value) => /(?:^|\/)(?:wrangler|cf|cloudflare)(?:\.cmd)?$/u.test(value)) && !commandLike) invocation(all, cwd, origin, true);
       }
       ts.forEachChild(node, visit);
     }

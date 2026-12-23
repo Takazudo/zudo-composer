@@ -92,21 +92,21 @@ The trusted-run deploy pipeline (`scripts/hosted-demo/deploy.mjs`,
 `live-check.mjs` and `scripts/check-hosted-demo.mjs`) deploys thirteen independent
 Cloudflare Workers, each on its own custom domain:
 
-| Target key | Worker | Config file | Domain | Artifact directory | Manifest | CI artifact |
+| Target key | Worker | cf mode | Domain | Artifact directory | Manifest | CI artifact |
 | --- | --- | --- | --- | --- | --- | --- |
-| `doc` | `zudo-composer` | `wrangler.doc.jsonc` | `zudo-composer.zudolab.dev` | `doc/dist` | `doc-site-manifest.json` | `doc-site-<sha>` |
-| `sample-sg` | `zc-sg-sample` | `wrangler.sample-sg.jsonc` | `zc-sg-sample.zudolab.dev` | `styleguide/sample/dist` | `doc-site-manifest.json` | `sample-sg-site-<sha>` |
-| `shop-sg` | `zc-sg-shop` | `wrangler.shop-sg.jsonc` | `zc-sg-shop.zudolab.dev` | `styleguide/shop/dist` | `doc-site-manifest.json` | `shop-sg-site-<sha>` |
-| `landing-sg` | `zc-sg-landing` | `wrangler.landing-sg.jsonc` | `zc-sg-landing.zudolab.dev` | `styleguide/landing/dist` | `doc-site-manifest.json` | `landing-sg-site-<sha>` |
-| `blog-sg` | `zc-sg-blog` | `wrangler.blog-sg.jsonc` | `zc-sg-blog.zudolab.dev` | `styleguide/blog/dist` | `doc-site-manifest.json` | `blog-sg-site-<sha>` |
-| `sample` | `zc-demo-sample` | `wrangler.demo-sample.jsonc` | `zc-demo-sample.zudolab.dev` | `packages/demo-sample/dist-site` | `site-manifest.json` | `demo-site-sample-<sha>` |
-| `shop` | `zc-demo-shop` | `wrangler.demo-shop.jsonc` | `zc-demo-shop.zudolab.dev` | `packages/demo-webshop/dist-site` | `site-manifest.json` | `demo-site-shop-<sha>` |
-| `landing` | `zc-demo-landing` | `wrangler.demo-landing.jsonc` | `zc-demo-landing.zudolab.dev` | `packages/demo-landing/dist-site` | `site-manifest.json` | `demo-site-landing-<sha>` |
-| `blog` | `zc-demo-blog` | `wrangler.demo-blog.jsonc` | `zc-demo-blog.zudolab.dev` | `packages/demo-blog/dist-site` | `site-manifest.json` | `demo-site-blog-<sha>` |
-| `sample-editor` | `zc-demo-sample-editor` | `wrangler.demo-sample-editor.jsonc` | `zc-demo-sample-editor.zudolab.dev` | `packages/demo-sample/dist-editor` | `demo-editor-manifest.json` | `demo-editor-sample-<sha>` |
-| `shop-editor` | `zc-demo-shop-editor` | `wrangler.demo-shop-editor.jsonc` | `zc-demo-shop-editor.zudolab.dev` | `packages/demo-webshop/dist-editor` | `demo-editor-manifest.json` | `demo-editor-shop-<sha>` |
-| `landing-editor` | `zc-demo-landing-editor` | `wrangler.demo-landing-editor.jsonc` | `zc-demo-landing-editor.zudolab.dev` | `packages/demo-landing/dist-editor` | `demo-editor-manifest.json` | `demo-editor-landing-<sha>` |
-| `blog-editor` | `zc-demo-blog-editor` | `wrangler.demo-blog-editor.jsonc` | `zc-demo-blog-editor.zudolab.dev` | `packages/demo-blog/dist-editor` | `demo-editor-manifest.json` | `demo-editor-blog-<sha>` |
+| `doc` | `zudo-composer` | `--mode doc` | `zudo-composer.zudolab.dev` | `doc/dist` | `doc-site-manifest.json` | `doc-site-<sha>` |
+| `sample-sg` | `zc-sg-sample` | `--mode sample-sg` | `zc-sg-sample.zudolab.dev` | `styleguide/sample/dist` | `doc-site-manifest.json` | `sample-sg-site-<sha>` |
+| `shop-sg` | `zc-sg-shop` | `--mode shop-sg` | `zc-sg-shop.zudolab.dev` | `styleguide/shop/dist` | `doc-site-manifest.json` | `shop-sg-site-<sha>` |
+| `landing-sg` | `zc-sg-landing` | `--mode landing-sg` | `zc-sg-landing.zudolab.dev` | `styleguide/landing/dist` | `doc-site-manifest.json` | `landing-sg-site-<sha>` |
+| `blog-sg` | `zc-sg-blog` | `--mode blog-sg` | `zc-sg-blog.zudolab.dev` | `styleguide/blog/dist` | `doc-site-manifest.json` | `blog-sg-site-<sha>` |
+| `sample` | `zc-demo-sample` | `--mode sample` | `zc-demo-sample.zudolab.dev` | `packages/demo-sample/dist-site` | `site-manifest.json` | `demo-site-sample-<sha>` |
+| `shop` | `zc-demo-shop` | `--mode shop` | `zc-demo-shop.zudolab.dev` | `packages/demo-webshop/dist-site` | `site-manifest.json` | `demo-site-shop-<sha>` |
+| `landing` | `zc-demo-landing` | `--mode landing` | `zc-demo-landing.zudolab.dev` | `packages/demo-landing/dist-site` | `site-manifest.json` | `demo-site-landing-<sha>` |
+| `blog` | `zc-demo-blog` | `--mode blog` | `zc-demo-blog.zudolab.dev` | `packages/demo-blog/dist-site` | `site-manifest.json` | `demo-site-blog-<sha>` |
+| `sample-editor` | `zc-demo-sample-editor` | `--mode sample-editor` | `zc-demo-sample-editor.zudolab.dev` | `packages/demo-sample/dist-editor` | `demo-editor-manifest.json` | `demo-editor-sample-<sha>` |
+| `shop-editor` | `zc-demo-shop-editor` | `--mode shop-editor` | `zc-demo-shop-editor.zudolab.dev` | `packages/demo-webshop/dist-editor` | `demo-editor-manifest.json` | `demo-editor-shop-<sha>` |
+| `landing-editor` | `zc-demo-landing-editor` | `--mode landing-editor` | `zc-demo-landing-editor.zudolab.dev` | `packages/demo-landing/dist-editor` | `demo-editor-manifest.json` | `demo-editor-landing-<sha>` |
+| `blog-editor` | `zc-demo-blog-editor` | `--mode blog-editor` | `zc-demo-blog-editor.zudolab.dev` | `packages/demo-blog/dist-editor` | `demo-editor-manifest.json` | `demo-editor-blog-<sha>` |
 
 `scripts/hosted-demo/targets.mjs` is the single place naming these thirteen rows
 and each target's artifact-verification shape. The `doc` target verifies
@@ -168,7 +168,7 @@ Target selection for the CLIs is the `HOSTED_DEMO_TARGET` environment variable
 or the deploy script's `--target` option. For example,
 `HOSTED_DEMO_TARGET=shop-editor pnpm hosted-demo:verify` and
 `HOSTED_DEMO_TARGET=shop-editor pnpm hosted-demo:deploy` operate on the
-shop editor's Worker, config and `packages/demo-webshop/dist-editor`; use the
+shop editor's Worker, cf mode and `packages/demo-webshop/dist-editor`; use the
 same form for any of the thirteen keys in the table above.
 
 ## Production rollout
@@ -177,7 +177,7 @@ same form for any of the thirteen keys in the table above.
 is `"stopped"`, the workflow below has no automatic trigger, and both
 `workflow-guard.mjs` (read from trusted `main`) and the `deploy.mjs` entry
 refuse every event before any run lookup, artifact access, credential use or
-Wrangler call. A run queued by an older copy of the workflow still reads the
+cf call. A run queued by an older copy of the workflow still reads the
 guard from current `main` and is refused. CI keeps building and verifying all
 thirteen artifacts. `pnpm no-deploy:check` asserts the stopped state: a
 dispatch-only trigger, the trusted-main guard ordering, the switch value, and
@@ -192,7 +192,7 @@ only automatic trigger. Each matrix leg downloads the artifact whose name
 contains that target's prefix (`doc-site-`, `<name>-sg-site-`,
 `demo-site-<name>-` or `demo-editor-<name>-`) and that
 run's full commit SHA, verifies the artifact again, and passes the matching
-directory to Wrangler. Each target has its own concurrency group
+directory to cf. Each target has its own concurrency group
 (`hosted-demo-production-<target>`), so two rollouts of the *same* target
 cannot overlap, but the thirteen targets can roll out concurrently with each
 other. A manual `workflow_dispatch` requires `target`, `run_id` and `sha`:
@@ -201,22 +201,60 @@ a successful same-repository `main` CI run. The guard is loaded from a fresh
 trusted `main` checkout before the selected artifact checkout is used.
 
 The deploy step requires both `CLOUDFLARE_ACCOUNT_ID` and a Cloudflare API
-token. It fails visibly when either is absent or partial. Local Wrangler OAuth
-sessions are useful for read-only checks and must never be copied into GitHub
-secrets. The checked-in `wrangler.doc.jsonc` and four `wrangler.*-sg.jsonc` styleguide
-configs, plus the four `wrangler.demo-*.jsonc` site configs and the four
-`wrangler.demo-*-editor.jsonc` configs each keep
-`workers_dev: false`, `preview_urls: false`, and that target's own
-custom-domain binding. The compatibility date is pinned in each file; no
-account ID or credential is committed to any of them.
+token. It fails visibly when either is absent or partial. `deploy.mjs` copies
+`CLOUDFLARE_TOKEN` into `CLOUDFLARE_API_TOKEN`, the only token variable cf reads.
+Local `cf auth login` sessions are useful for read-only checks and must never
+be copied into GitHub secrets.
+
+All thirteen Workers are configured by the one root `cloudflare.config.ts`
+(the pinned `cf` 1.3.0 CLI), which selects a target by `cf --mode <target key>`
+and takes every value from `scripts/hosted-demo/targets.mjs`. Each target keeps
+`workersDev: false`, `previewUrls: false`, its own `domains` entry and its asset
+`notFoundHandling` (`404-page` for the doc and styleguide sites,
+`single-page-application` otherwise). A missing or unknown mode fails, so no
+cf command can fall back to a default Worker. The compatibility date is pinned
+once in `targets.mjs`; no account ID or credential is committed. The config has
+no assets directory field: every command passes the verified artifact directory
+as cf's positional argument, and cf stages a copy of it as Build Output in the
+ignored `.cloudflare/output/` before it uploads.
 
 Before any upload, the workflow checks the active deployment and its single
 100% version, records that exact version as the rollback target, and runs
-`wrangler deploy --dry-run`. It then runs `wrangler versions upload` against the
-verified artifact with a unique run tag. Activation is requested only for the
-version ID returned by that upload (`versions deploy <id>@100 --yes`). A missing
-upload ID stops before activation. A command failure after Cloudflare accepts
-the replacement still has the known ID available for the ownership check.
+`cf deploy <artifact> --mode <target> --dry-run`, which builds Build Output
+locally and sends no API request. It then runs `cf workers versions create
+<artifact> --mode <target>` with a unique run tag and message. Activation is
+requested only for the version ID returned by that upload, as `cf workers
+deployments create --strategy percentage --versions '[{"version_id":"<id>",
+"percentage":100}]'`. A missing upload ID stops before activation. A command
+failure after Cloudflare accepts the replacement still has the known ID
+available for the ownership check. cf is run without `--force`, so it fails
+closed instead of overwriting remote Worker changes it reports as conflicting.
+
+CI runs the same dry run for every target after verifying its artifact
+(`pnpm exec cf deploy <artifact> --mode <target> --dry-run`), so a config or
+artifact that cf would reject fails the pull request rather than the rollout.
+
+Every step that used Wrangler has a cf equivalent: version capture
+(`cf workers deployments list` and `cf workers versions list`), upload,
+activation, rollback and the first rollout's custom-domain binding. No step
+stays on Wrangler, and Wrangler is no longer a dependency. The one difference is
+that Cloudflare's deployments API takes no message, so an activation or rollback
+deployment no longer carries one; the version's tag and message identify the
+rollout instead.
+
+### Local preview with cf
+
+`pnpm hosted-demo:preview --target <key>` previews one built target locally:
+it verifies the artifact, stages it with `cf deploy <artifact> --mode <key>
+--dry-run`, checks that cf staged exactly the Worker settings in
+`targets.mjs`, and serves the staged assets with Miniflare (cf's own local
+runtime, pinned to the same version as cf's child) using the target's asset
+routing and `_headers`. Add `--check` to run the production live checker
+against the loopback URL and exit; `--port <n>` fixes the port. It never
+contacts Cloudflare. cf's own `cf dev` needs a Vite plugin or Wrangler
+delegate, which assets-only targets do not have. Local builds record a source
+revision only when `GITHUB_SHA` is set, for example
+`GITHUB_SHA=$(git rev-parse HEAD) pnpm demo:build-site sample`.
 
 ### First-rollout owner runbook
 
@@ -225,11 +263,11 @@ delete the retired Workers `zudo-composer`, `zudo-composer-doc`,
 `zudo-composer-demo-shop`, `zudo-composer-demo-landing` and
 `zudo-composer-demo-blog` from the `zudolab.dev` account. Confirm that their
 old custom-domain bindings and DNS records are gone, then let the current
-target's plain `wrangler deploy` create the replacement Worker and binding. The
+target's plain `cf deploy` create the replacement Worker and binding. The
 new `doc` target intentionally reuses the `zudo-composer` name after this clean
 break. The four styleguide Workers (`zc-sg-sample`, `zc-sg-shop`, `zc-sg-landing`
 and `zc-sg-blog`) have no retired workers and follow the missing-Worker
-first-rollout path. Bind only the domain declared by each target's config; if
+first-rollout path. Bind only the domain declared by each target's `domains` entry; if
 Cloudflare reports a collision, stop and resolve that exact target with the
 owner. Never delete or unbind a different Worker or domain.
 Delete only those exact retired names; never delete a current `zc-demo-*` or
@@ -239,22 +277,22 @@ The owner can delete the retired scripts explicitly (or use the Cloudflare
 dashboard when a custom-domain binding needs separate cleanup):
 
 ```sh
-# Wrangler 4.149.0 has no --yes flag; a non-interactive run accepts the
-# confirmation prompt. Set CLOUDFLARE_ACCOUNT_ID when the login has several accounts.
-pnpm exec wrangler delete zudo-composer < /dev/null
-pnpm exec wrangler delete zudo-composer-doc < /dev/null
-pnpm exec wrangler delete zudo-composer-demo-shop < /dev/null
-pnpm exec wrangler delete zudo-composer-demo-landing < /dev/null
-pnpm exec wrangler delete zudo-composer-demo-blog < /dev/null
+# Preview each deletion with --dry-run first. Set CLOUDFLARE_ACCOUNT_ID when
+# the login has several accounts.
+pnpm exec cf workers delete zudo-composer --force
+pnpm exec cf workers delete zudo-composer-doc --force
+pnpm exec cf workers delete zudo-composer-demo-shop --force
+pnpm exec cf workers delete zudo-composer-demo-landing --force
+pnpm exec cf workers delete zudo-composer-demo-blog --force
 ```
 
-If a first deploy is interrupted and only one of `deployments list` or
-`versions list` reports the Worker missing, the pipeline refuses to continue.
+If a first deploy is interrupted and only one of `cf workers deployments list`
+or `cf workers versions list` reports the Worker missing, the pipeline refuses to continue.
 That is a partial-first-deploy state: stop the workflow, delete the named
-target Worker after confirming the target key/config, verify both listings now
+target Worker after confirming the target key and Worker name, verify both listings now
 report the Worker missing, and rerun the same target. Do not use a versioned
 upload or a guessed rollback to repair a partial Worker. A genuinely new
-Worker is created by plain `wrangler deploy`, has no rollback target, and gets
+Worker is created by plain `cf deploy`, has no rollback target, and gets
 the longer first-hostname live-check budget; a failed first live check remains
 red and is recovered by a later run after the operator has inspected it.
 
@@ -274,20 +312,21 @@ a `main` push, and matches the current `main` head.
 ### First rollout of a new target
 
 A target whose Worker has never been uploaded has no deployments and no
-rollback target, so the versioned path above cannot bootstrap it: `wrangler
-deployments list` fails with Cloudflare error `10007`, and `wrangler versions
-upload` would not bind the config's `routes` entry even if it succeeded —
-triggers are applied by `wrangler deploy`, not by a version upload.
+rollback target, so the versioned path above cannot bootstrap it: `cf workers
+deployments list` fails with Cloudflare error `10007`, and `cf workers versions
+create` would not bind the config's `domains` entry even if it succeeded —
+custom domains are applied by `cf deploy` (or `cf workers triggers deploy`), not
+by a version upload.
 
 `deploy.mjs` therefore detects that exact state and creates the first
-deployment with a plain `wrangler deploy` against the verified artifact, which
-creates the script, uploads the assets and binds the custom domain in one call.
+deployment with a plain `cf deploy <artifact> --mode <target>`, which creates
+the script, uploads the assets, deploys the version and binds the custom domain
+in one call.
 Detection is narrow: *both* `deployments list` and `versions list` must report
 the script missing. A Worker that answers one and not the other is an
 unexplained state and still fails before any mutation. The first version
-carries no rollout tag (`wrangler deploy` takes neither `--tag` nor
-`--message`), and its active version ID is read back from Cloudflare rather
-than parsed from command output.
+carries the same rollout tag and message as a versioned upload, and its active
+version ID is read back from Cloudflare rather than parsed from command output.
 
 A first deployment's live check also gets a longer budget (about two minutes of
 retries instead of seven seconds): it is waiting on a hostname this very call
@@ -308,13 +347,13 @@ static assets, and bind a custom domain in the `zudolab.dev` zone:
 | Scope                                  | Why                                                        |
 | --------------------------------------- | ----------------------------------------------------------- |
 | Account › Workers Scripts › Edit        | create/update all thirteen Workers and upload their assets      |
-| Account › Account Settings › Read       | `wrangler whoami`, the preflight's first call               |
+| Account › Account Settings › Read       | `cf auth whoami`, the preflight's first call                |
 | Zone › Workers Routes › Edit            | attach each `*.zudolab.dev` custom domain to its Worker     |
 | Zone › DNS › Edit                       | the CNAME record a custom domain creates                    |
 | Zone › Zone › Read                      | resolve the zone behind each domain                         |
 
 Zone scopes are needed only on `zudolab.dev`. A custom domain cannot be bound
-while a conflicting DNS record for the same hostname already exists — Wrangler
+while a conflicting DNS record for the same hostname already exists — cf
 creates the record itself.
 
 After activation, the live checker fetches the manifest, every emitted asset,
@@ -349,49 +388,51 @@ it was never a partial-first-deploy state and its Worker must not be deleted.
 When the rollback itself fails or is refused, the failure names the captured
 version to restore manually with the commands below.
 
-For manual recovery, inspect the deployment notes and use the captured version
-ID with Wrangler and that target's own Worker name and config file, for
-example:
+For manual recovery, inspect the version tags and messages
+(`cf workers versions list --worker <worker> --mode <target>`) and deploy the
+captured version ID to 100% of that target's own Worker. A rollback is an
+ordinary deployment of an earlier version; Cloudflare's deployments API takes no
+message, so the rollout tag on each version is the record. For example:
 
 ```sh
-pnpm exec wrangler rollback <captured-version-id> \
-  --name zudo-composer --config wrangler.doc.jsonc --yes
+pnpm exec cf workers deployments create --worker zudo-composer --mode doc \
+  --strategy percentage --versions '[{"version_id":"<captured-version-id>","percentage":100}]'
 
-pnpm exec wrangler rollback <captured-version-id> \
-  --name zc-sg-sample --config wrangler.sample-sg.jsonc --yes
+pnpm exec cf workers deployments create --worker zc-sg-sample --mode sample-sg \
+  --strategy percentage --versions '[{"version_id":"<captured-version-id>","percentage":100}]'
 
-pnpm exec wrangler rollback <captured-version-id> \
-  --name zc-sg-shop --config wrangler.shop-sg.jsonc --yes
+pnpm exec cf workers deployments create --worker zc-sg-shop --mode shop-sg \
+  --strategy percentage --versions '[{"version_id":"<captured-version-id>","percentage":100}]'
 
-pnpm exec wrangler rollback <captured-version-id> \
-  --name zc-sg-landing --config wrangler.landing-sg.jsonc --yes
+pnpm exec cf workers deployments create --worker zc-sg-landing --mode landing-sg \
+  --strategy percentage --versions '[{"version_id":"<captured-version-id>","percentage":100}]'
 
-pnpm exec wrangler rollback <captured-version-id> \
-  --name zc-sg-blog --config wrangler.blog-sg.jsonc --yes
+pnpm exec cf workers deployments create --worker zc-sg-blog --mode blog-sg \
+  --strategy percentage --versions '[{"version_id":"<captured-version-id>","percentage":100}]'
 
-pnpm exec wrangler rollback <captured-version-id> \
-  --name zc-demo-sample --config wrangler.demo-sample.jsonc --yes
+pnpm exec cf workers deployments create --worker zc-demo-sample --mode sample \
+  --strategy percentage --versions '[{"version_id":"<captured-version-id>","percentage":100}]'
 
-pnpm exec wrangler rollback <captured-version-id> \
-  --name zc-demo-sample-editor --config wrangler.demo-sample-editor.jsonc --yes
+pnpm exec cf workers deployments create --worker zc-demo-sample-editor --mode sample-editor \
+  --strategy percentage --versions '[{"version_id":"<captured-version-id>","percentage":100}]'
 
-pnpm exec wrangler rollback <captured-version-id> \
-  --name zc-demo-shop --config wrangler.demo-shop.jsonc --yes
+pnpm exec cf workers deployments create --worker zc-demo-shop --mode shop \
+  --strategy percentage --versions '[{"version_id":"<captured-version-id>","percentage":100}]'
 
-pnpm exec wrangler rollback <captured-version-id> \
-  --name zc-demo-shop-editor --config wrangler.demo-shop-editor.jsonc --yes
+pnpm exec cf workers deployments create --worker zc-demo-shop-editor --mode shop-editor \
+  --strategy percentage --versions '[{"version_id":"<captured-version-id>","percentage":100}]'
 
-pnpm exec wrangler rollback <captured-version-id> \
-  --name zc-demo-landing --config wrangler.demo-landing.jsonc --yes
+pnpm exec cf workers deployments create --worker zc-demo-landing --mode landing \
+  --strategy percentage --versions '[{"version_id":"<captured-version-id>","percentage":100}]'
 
-pnpm exec wrangler rollback <captured-version-id> \
-  --name zc-demo-landing-editor --config wrangler.demo-landing-editor.jsonc --yes
+pnpm exec cf workers deployments create --worker zc-demo-landing-editor --mode landing-editor \
+  --strategy percentage --versions '[{"version_id":"<captured-version-id>","percentage":100}]'
 
-pnpm exec wrangler rollback <captured-version-id> \
-  --name zc-demo-blog --config wrangler.demo-blog.jsonc --yes
+pnpm exec cf workers deployments create --worker zc-demo-blog --mode blog \
+  --strategy percentage --versions '[{"version_id":"<captured-version-id>","percentage":100}]'
 
-pnpm exec wrangler rollback <captured-version-id> \
-  --name zc-demo-blog-editor --config wrangler.demo-blog-editor.jsonc --yes
+pnpm exec cf workers deployments create --worker zc-demo-blog-editor --mode blog-editor \
+  --strategy percentage --versions '[{"version_id":"<captured-version-id>","percentage":100}]'
 ```
 
 Never use an older list entry as an inferred rollback target and never deploy

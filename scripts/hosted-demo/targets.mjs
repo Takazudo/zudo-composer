@@ -3,9 +3,10 @@
 // check-hosted-demo.mjs) is shared by thirteen Cloudflare Workers: four static
 // demo websites, four per-host editors, the documentation site and four
 // standalone styleguide sites.
-// This module is the single place that names each target's Worker, config file,
-// host/artifact directories, domain and artifact-verification shape so those
-// scripts stay generic. workflow-guard.mjs needs none of this: its trusted-run
+// This module is the single place that names each target's Worker, cf mode,
+// host/artifact directories, domain, asset routing and artifact-verification
+// shape so those scripts stay generic. The root cloudflare.config.ts derives
+// every target's cf Worker settings from it, selected by `cf --mode <key>`. workflow-guard.mjs needs none of this: its trusted-run
 // checks are identical for every target.
 
 import { fileURLToPath } from "node:url";
@@ -20,7 +21,7 @@ const root = resolve(fileURLToPath(new URL("../../", import.meta.url)));
 
 /** @typedef {{ path: string, sha256: string, mime: string, acceptedMimes?: string[] }} TargetFile */
 // Local doc artifacts may omit sourceRevision. Production preflight requires
-// a full SHA before calling Wrangler; other fields depend on the target kind.
+// a full SHA before calling cf; other fields depend on the target kind.
 /** @typedef {{ root: string, manifest: Record<string, unknown> & { sourceRevision?: string }, files: TargetFile[] }} TargetArtifact */
 /**
  * Every target's artifact verifier is widened to this shared, loosely typed
@@ -58,7 +59,8 @@ async function verifySiteStaticTargetArtifact({ directory, expectedSourceRevisio
  *   key: string,
  *   kind: "demo-editor" | "site-static" | "doc-site",
  *   workerName: string,
- *   configPath: string,
+ *   cloudflareMode: string,
+ *   notFoundHandling: "single-page-application" | "404-page",
  *   domain: string,
  *   hostDirectory: string,
  *   artifactDirectory: string,
@@ -83,7 +85,8 @@ function createDemoEditorTarget(key, hostDirectory) {
     key,
     kind: "demo-editor",
     workerName: `zc-demo-${name}-editor`,
-    configPath: `wrangler.demo-${name}-editor.jsonc`,
+    cloudflareMode: key,
+    notFoundHandling: "single-page-application",
     domain,
     hostDirectory: resolve(root, hostDirectory),
     artifactDirectory: hostArtifactDirectory(hostDirectory, key),
@@ -94,13 +97,14 @@ function createDemoEditorTarget(key, hostDirectory) {
   };
 }
 
-/** @param {string} key @param {string} hostDirectory @param {string} workerName @param {string} configPath @param {string} domain @returns {DeployTarget} */
-function createStaticTarget(key, hostDirectory, workerName, configPath, domain) {
+/** @param {string} key @param {string} hostDirectory @param {string} workerName @param {string} domain @returns {DeployTarget} */
+function createStaticTarget(key, hostDirectory, workerName, domain) {
   return {
     key,
     kind: "site-static",
     workerName,
-    configPath,
+    cloudflareMode: key,
+    notFoundHandling: "single-page-application",
     domain,
     hostDirectory: resolve(root, hostDirectory),
     artifactDirectory: hostArtifactDirectory(hostDirectory, key),
@@ -111,13 +115,14 @@ function createStaticTarget(key, hostDirectory, workerName, configPath, domain) 
   };
 }
 
-/** @param {string} key @param {string} workerName @param {string} configPath @param {string} domain @param {string} artifactDirectory @param {string} artifactPrefix @param {string} hostDirectory @returns {DeployTarget} */
-function createDocSiteTarget(key, workerName, configPath, domain, artifactDirectory, artifactPrefix, hostDirectory) {
+/** @param {string} key @param {string} workerName @param {string} domain @param {string} artifactDirectory @param {string} artifactPrefix @param {string} hostDirectory @returns {DeployTarget} */
+function createDocSiteTarget(key, workerName, domain, artifactDirectory, artifactPrefix, hostDirectory) {
   return {
     key,
     kind: "doc-site",
     workerName,
-    configPath,
+    cloudflareMode: key,
+    notFoundHandling: "404-page",
     domain,
     hostDirectory: resolve(root, hostDirectory),
     artifactDirectory: resolve(root, artifactDirectory),
@@ -140,19 +145,19 @@ function createDocSiteTarget(key, workerName, configPath, domain, artifactDirect
 
 /** @type {Record<string, DeployTarget>} */
 export const TARGETS = {
-  doc: createDocSiteTarget("doc", "zudo-composer", "wrangler.doc.jsonc", "zudo-composer.zudolab.dev", "doc/dist", "doc-site", "doc"),
-  sample: createStaticTarget("sample", "packages/demo-sample", "zc-demo-sample", "wrangler.demo-sample.jsonc", "zc-demo-sample.zudolab.dev"),
-  shop: createStaticTarget("shop", "packages/demo-webshop", "zc-demo-shop", "wrangler.demo-shop.jsonc", "zc-demo-shop.zudolab.dev"),
-  landing: createStaticTarget("landing", "packages/demo-landing", "zc-demo-landing", "wrangler.demo-landing.jsonc", "zc-demo-landing.zudolab.dev"),
-  blog: createStaticTarget("blog", "packages/demo-blog", "zc-demo-blog", "wrangler.demo-blog.jsonc", "zc-demo-blog.zudolab.dev"),
+  doc: createDocSiteTarget("doc", "zudo-composer", "zudo-composer.zudolab.dev", "doc/dist", "doc-site", "doc"),
+  sample: createStaticTarget("sample", "packages/demo-sample", "zc-demo-sample", "zc-demo-sample.zudolab.dev"),
+  shop: createStaticTarget("shop", "packages/demo-webshop", "zc-demo-shop", "zc-demo-shop.zudolab.dev"),
+  landing: createStaticTarget("landing", "packages/demo-landing", "zc-demo-landing", "zc-demo-landing.zudolab.dev"),
+  blog: createStaticTarget("blog", "packages/demo-blog", "zc-demo-blog", "zc-demo-blog.zudolab.dev"),
   "sample-editor": createDemoEditorTarget("sample-editor", "packages/demo-sample"),
   "shop-editor": createDemoEditorTarget("shop-editor", "packages/demo-webshop"),
   "landing-editor": createDemoEditorTarget("landing-editor", "packages/demo-landing"),
   "blog-editor": createDemoEditorTarget("blog-editor", "packages/demo-blog"),
-  "sample-sg": createDocSiteTarget("sample-sg", "zc-sg-sample", "wrangler.sample-sg.jsonc", "zc-sg-sample.zudolab.dev", "styleguide/sample/dist", "sample-sg-site", "styleguide/sample"),
-  "shop-sg": createDocSiteTarget("shop-sg", "zc-sg-shop", "wrangler.shop-sg.jsonc", "zc-sg-shop.zudolab.dev", "styleguide/shop/dist", "shop-sg-site", "styleguide/shop"),
-  "landing-sg": createDocSiteTarget("landing-sg", "zc-sg-landing", "wrangler.landing-sg.jsonc", "zc-sg-landing.zudolab.dev", "styleguide/landing/dist", "landing-sg-site", "styleguide/landing"),
-  "blog-sg": createDocSiteTarget("blog-sg", "zc-sg-blog", "wrangler.blog-sg.jsonc", "zc-sg-blog.zudolab.dev", "styleguide/blog/dist", "blog-sg-site", "styleguide/blog"),
+  "sample-sg": createDocSiteTarget("sample-sg", "zc-sg-sample", "zc-sg-sample.zudolab.dev", "styleguide/sample/dist", "sample-sg-site", "styleguide/sample"),
+  "shop-sg": createDocSiteTarget("shop-sg", "zc-sg-shop", "zc-sg-shop.zudolab.dev", "styleguide/shop/dist", "shop-sg-site", "styleguide/shop"),
+  "landing-sg": createDocSiteTarget("landing-sg", "zc-sg-landing", "zc-sg-landing.zudolab.dev", "styleguide/landing/dist", "landing-sg-site", "styleguide/landing"),
+  "blog-sg": createDocSiteTarget("blog-sg", "zc-sg-blog", "zc-sg-blog.zudolab.dev", "styleguide/blog/dist", "blog-sg-site", "styleguide/blog"),
 };
 
 export const STYLEGUIDE_TARGET_KEYS = /** @type {const} */ (["sample-sg", "shop-sg", "landing-sg", "blog-sg"]);
@@ -164,4 +169,36 @@ export function resolveTarget(key) {
   const target = TARGETS[key];
   if (!target) throw new Error(`Unknown hosted-demo deploy target: ${key}. Known targets: ${TARGET_KEYS.join(", ")}`);
   return target;
+}
+
+// Carried over unchanged from the retired wrangler.*.jsonc files.
+export const CLOUDFLARE_COMPATIBILITY_DATE = "2026-09-08";
+
+/**
+ * The cf Worker settings for one target. Every target is an assets-only Worker
+ * whose assets directory is passed to cf on the command line, because
+ * cloudflare.config.ts has no assets directory field.
+ * @param {DeployTarget} target
+ */
+export function cloudflareWorkerConfig(target) {
+  return {
+    name: target.workerName,
+    compatibilityDate: CLOUDFLARE_COMPATIBILITY_DATE,
+    workersDev: false,
+    previewUrls: false,
+    assets: { notFoundHandling: target.notFoundHandling },
+    domains: [target.domain],
+  };
+}
+
+/**
+ * Resolve the `cf --mode` value to a target's Worker settings. A missing or
+ * unknown mode fails, so no cf command can fall back to a default Worker.
+ * @param {string | undefined} mode
+ */
+export function cloudflareConfigForMode(mode) {
+  if (typeof mode !== "string" || !Object.hasOwn(TARGETS, mode)) {
+    throw new Error(`cloudflare.config.ts needs --mode set to a hosted-demo target key (${TARGET_KEYS.join(", ")}); received ${mode === undefined ? "no mode" : JSON.stringify(mode)}.`);
+  }
+  return { worker: cloudflareWorkerConfig(TARGETS[mode]) };
 }
