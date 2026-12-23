@@ -370,6 +370,8 @@ test.describe(`demo editor: ${context.name}`, () => {
     await secondTab.close();
 
     // The Sitemap page preview captures this tab's working assets, uploads included.
+    // At the desktop width the preview pane sits beside the page content.
+    await page.setViewportSize({ width: 1_440, height: 900 });
     await page.getByRole("link", { name: "Sitemap", exact: true }).click();
     const previewFrame = page.getByTitle(/^Working preview of /);
     await expect(sitemapPreview(page).getByText("Live working preview — not activated", { exact: true })).toBeVisible({ timeout: 20_000 });
