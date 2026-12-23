@@ -11,6 +11,7 @@ import { SITEMAP_PROVIDERS, SitemapPersistenceError } from "../sitemapper/librar
 import { memoryTransactions } from "./transactions";
 import { memoryCompositions } from "./compositions";
 import { notifyPersistenceChange } from "../shared/persistence-generation";
+import { createNativeContentEditorial } from "../content/editorial/native";
 
 export function createDemoWorkspaceProviders(): (workspace: () => string) => WorkspaceProviderSet {
   const records = new Map<string, WorkspaceRecord>();
@@ -21,7 +22,10 @@ export function createDemoWorkspaceProviders(): (workspace: () => string) => Wor
   const fail = (message: string): never => { throw new WorkspaceRegistryError("update", "conflict", message, true); };
   const required = (id: string) => records.get(id) ?? fail("Demo workspace does not exist.");
   async function createDomains() {
-    return { compositions: memoryCompositions(), content: await TransactionalContentStore.fromRecords(memoryTransactions("content")), mappings: await TransactionalMappingStore.fromRecords(memoryTransactions("mapping", () => new MappingPersistenceError("transact", "conflict", "Mapping changed. Refresh and retry.", true))), sitemaps: await TransactionalSitemapStore.fromRecords(memoryTransactions("sitemapper", () => new SitemapPersistenceError("transact", "conflict", "Sitemap changed. Refresh and retry.", true))) };
+    const content = await TransactionalContentStore.fromRecords(memoryTransactions("content"));
+    // Revision history, compare, restore and source-owned field saves, all in this tab's memory.
+    const editorial = createNativeContentEditorial({ store: content, readPublished: async () => null, provenance: { actor: { id: "demo-visitor" }, source: "content-editor" } });
+    return { compositions: memoryCompositions(), content, editorial, mappings: await TransactionalMappingStore.fromRecords(memoryTransactions("mapping", () => new MappingPersistenceError("transact", "conflict", "Mapping changed. Refresh and retry.", true))), sitemaps: await TransactionalSitemapStore.fromRecords(memoryTransactions("sitemapper", () => new SitemapPersistenceError("transact", "conflict", "Sitemap changed. Refresh and retry.", true))) };
   }
   const storage: WorkspaceStorage = {
     async list() { return structuredClone([...records.values()]); },
@@ -42,11 +46,18 @@ export function createDemoWorkspaceProviders(): (workspace: () => string) => Wor
     async deleteDirectories(id) { domains.delete(id); },
     async missingDirectories(id) { return domains.has(id) ? [] : ["compositions", "content", "mappings", "sitemaps"]; },
   };
+  const editorialFor = (workspace: () => string) => new Proxy({}, {
+    get(_target, property) {
+      if (property === "then") return undefined;
+      return async (...args: unknown[]) => { const pending = domains.get(workspace()); if (!pending) fail("Demo workspace storage is missing."); const editorial = (await pending!).editorial; return Reflect.apply(Reflect.get(editorial, property) as (...values: unknown[]) => unknown, editorial, args); };
+    },
+  });
   return (workspace) => {
     const domain = <K extends keyof Awaited<ReturnType<typeof createDomains>>>(key: K): Awaited<ReturnType<typeof createDomains>>[K] => new Proxy({}, {
       get(_target, property) {
         if (property === "then") return undefined;
         if (property === "transactionScope") return "provider";
+        if (property === "editorial" && key === "content") return editorialFor(workspace);
         if (property === "provider") return key === "compositions" ? { id: "files", label: "Disposable demo", storageLabel: "This tab's memory" } : { id: key === "content" ? "content-filesystem" : key === "mappings" ? "mapping-filesystem" : "sitemap-filesystem", label: "Disposable demo" };
         return async (...args: unknown[]) => { const pending = domains.get(workspace()); if (!pending) fail("Demo workspace storage is missing."); const store = (await pending!)[key]; const method = Reflect.get(store, property); if (typeof method !== "function") throw new Error(`Unsupported demo operation: ${String(property)}`); return Reflect.apply(method, store, args); };
       },

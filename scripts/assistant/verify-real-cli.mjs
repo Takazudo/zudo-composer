@@ -23,8 +23,8 @@ import { freePort, launchLocalHost } from "./launch-local-host.mjs";
 import { LOCAL_DEMOS } from "./local-demo-journeys.mjs";
 import { DRY_LABEL, REAL_LABEL, ciRefusal, createScrubber, repo, selectCliExecutable, writeNumberedResult, writesUnderVerification } from "./real-cli-shared.mjs";
 
-const USAGE = `Usage: node scripts/assistant/verify-real-cli.mjs --provider claude-cli|codex-cli [--executable <name|/abs/path>] [--model <id>] [--demo sample|landing|blog|webshop] [--keep] [--yes]
-  --demo                   the real demo for the bounded smoke journey (default sample)
+const USAGE = `Usage: node scripts/assistant/verify-real-cli.mjs --provider claude-cli|codex-cli [--executable <name|/abs/path>] [--model <id>] [--demo landing|blog|webshop] [--keep] [--yes]
+  --demo                   the real demo for the bounded smoke journey (default landing)
   --yes                    required to start (real CLI calls spend your normal CLI plan/quota)
   --keep                   keep the disposable host directory afterwards
   --out-dir <dir>          where the JSON result goes (default verification/assistant/real-cli)
@@ -35,7 +35,7 @@ const { values: options } = parseArgs({
   strict: true,
   options: {
     provider: { type: "string" }, executable: { type: "string" }, model: { type: "string" },
-    demo: { type: "string", default: "sample" }, keep: { type: "boolean", default: false }, yes: { type: "boolean", default: false },
+    demo: { type: "string", default: "landing" }, keep: { type: "boolean", default: false }, yes: { type: "boolean", default: false },
     "out-dir": { type: "string" }, "allow-fake-executable": { type: "boolean", default: false }, help: { type: "boolean", default: false },
   },
 });

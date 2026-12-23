@@ -1,0 +1,135 @@
+{
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "home-heading-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-heading-field",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-lead-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-lead-field",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "lead"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-intro-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-intro-field",
+        "target": {
+          "nodeId": "home-intro",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-method-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-method-field",
+        "target": {
+          "nodeId": "home-method",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-journal-heading-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-journal-heading-field",
+        "target": {
+          "nodeId": "home-journal-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-journal-intro-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-journal-intro-field",
+        "target": {
+          "nodeId": "home-journal-heading",
+          "prop": "intro"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-callout-title-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-callout-title-field",
+        "target": {
+          "nodeId": "home-callout",
+          "prop": "title"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-callout-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-callout-field",
+        "target": {
+          "nodeId": "home-callout-copy",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "home-page"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "home-content"
+    },
+    "id": "home-page-mapping",
+    "mode": {
+      "kind": "single"
+    },
+    "name": "Home page mapping",
+    "schemaVersion": 2
+  },
+  "id": "home-page-mapping",
+  "updatedAt": "2026-08-31T00:00:00.000Z"
+}

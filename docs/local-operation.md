@@ -39,7 +39,7 @@ pnpm assistant:local -- --host <sample|landing|blog|webshop> --provider <fake|cl
 
 | Demo | `--host` | Start it | Try this (fake provider) |
 | --- | --- | --- | --- |
-| Sample Studio | `sample` | `pnpm assistant:local -- --host sample` | `replace "Clear ideas, carefully shaped" with "Clear ideas, shaped together"` |
+| Sample Studio | `sample` | `pnpm assistant:local -- --host sample` | Nothing: every page is a Mapping page, which the Assistant refuses. Edit its copy in Content. |
 | Orrery | `landing` | `pnpm assistant:local` (the default) | `replace "Plan next week in ten minutes" with "Plan next week in five minutes"` |
 | Margin Notes | `blog` | `pnpm assistant:local -- --host blog` | `replace "The Sunday note" with "The Saturday note"` |
 | Nightjar Supply | `webshop` | `pnpm assistant:local -- --host webshop` | `replace "Letters from the shelf" with "Letters from the workbench"` |
