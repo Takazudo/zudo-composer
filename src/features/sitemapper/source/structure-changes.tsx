@@ -1,4 +1,4 @@
-import { computed, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
+import { computed, getScope, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import { CopyIcon, TrashIcon } from "../../../components/icons";
 import { Dialog } from "../../../components/overlay";
 import { derive } from "../../../components/reactive";
@@ -83,10 +83,12 @@ export interface ChangesDialogProps {
   onRemove: (index: number) => void;
   onClear: () => void;
   onClose: () => void;
+  /** Copies as soon as the dialog opens, for the palette's copy action. */
+  copyOnOpen?: boolean;
 }
 
 /** The drafted changes and the text copied for an agent. */
-export function ChangesDialog({ document, changes, exportText, onRemove, onClear, onClose }: ChangesDialogProps): Child {
+export function ChangesDialog({ document, changes, exportText, onRemove, onClear, onClose, copyOnOpen = false }: ChangesDialogProps): Child {
   const status = signal("");
   const copy = async () => {
     try {
@@ -96,6 +98,7 @@ export function ChangesDialog({ document, changes, exportText, onRemove, onClear
       status.value = "Copy was blocked. Select the text below and copy it.";
     }
   };
+  if (copyOnOpen) getScope().onActivate(() => { if (changes.value.length) void copy(); });
   return <Dialog open size="wide" title="Changes for an agent" onClose={onClose} footer={<>
     <Button disabled={computed(() => !changes.value.length)} on:click={onClear}>Clear all</Button>
     <Button variant="primary" disabled={computed(() => !changes.value.length)} on:click={() => { void copy(); }}><CopyIcon size="sm" />Copy changes for an agent</Button>

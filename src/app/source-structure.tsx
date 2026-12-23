@@ -21,7 +21,8 @@ import type { SitemapDocument } from "../sitemapper/model/types";
 import { buildSitemapOutline } from "../features/sitemapper/ui/tree/outline-model";
 import type { PageSourceLabel } from "../features/sitemapper/ui/canvas/page-source";
 import { pageSources, pageStructure } from "./page-structure";
-import { SourceMap } from "../features/sitemapper/source/source-map";
+import { SourceMap, type MapControls } from "../features/sitemapper/source/source-map";
+import { registerCommands } from "./command-registry";
 import { PageDetailsPanel } from "../features/sitemapper/source/page-details-panel";
 import { collectionCounts, sourcePageDetails } from "../features/sitemapper/source/page-details";
 import { branchOptions, filterOutline, scopeDocument, scopeOutline, withPageCounts } from "../features/sitemapper/source/structure-tools";
@@ -165,7 +166,8 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
   const branch = signal("");
   const drafts = signal<readonly StructureChange[]>([]);
   const drafting = signal<{ op: StructureChangeOp; pageId: string } | null>(null);
-  const changesOpen = signal(false);
+  const changesOpen = signal<false | "view" | "copy">(false);
+  let mapControls: MapControls | null = null;
   const storage = () => { try { return globalThis.localStorage; } catch { return undefined; } };
   const setDrafts = (next: readonly StructureChange[]) => {
     drafts.value = next;
@@ -303,7 +305,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
         {path === "/sitemapper" ? <>
           {filterControls()}
           <Rebuild value={draftCount}>{count => count ? <p class="cms-source-filter__drafts">
-            <Button size="sm" on:click={() => { changesOpen.value = true; drawer.value = false; }}>Changes for an agent ({count})</Button>
+            <Button size="sm" on:click={() => { changesOpen.value = "view"; drawer.value = false; }}>Changes for an agent ({count})</Button>
           </p> : null}</Rebuild>
         </> : null}
         <Rebuild value={treeRows}>{({ items, searching }) => {
@@ -325,6 +327,24 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
     const parts = JSON.parse(id) as string[];
     return parts.length === 2 && parts[0] === map.prefix ? parts[1]! : null;
   });
+  if (path === "/sitemapper") scope.onActivate(() => {
+    const noSitemap = () => sitemap.value ? null : "No single sitemap is open.";
+    const onMap = () => noSitemap() ?? (view.value === "map" ? null : "Switch to the map first.");
+    return registerCommands([
+      { id: "sitemap.toggle-view", group: "Sitemap", label: "Switch between map and page view", keywords: ["map", "tree", "page", "visual"],
+        disabledReason: noSitemap, run: () => { view.value = view.value === "map" ? "page" : "map"; } },
+      { id: "sitemap.fit", group: "Sitemap", label: "Fit map to view", keywords: ["zoom", "fit", "map"],
+        disabledReason: onMap, run: () => { mapControls?.fit(); } },
+      { id: "sitemap.show-selected", group: "Sitemap", label: "Show selected page on map", keywords: ["reveal", "center", "scroll", "map"],
+        disabledReason: () => onMap() ?? (selectedPage.value ? null : "Select a page first."),
+        run: () => { if (selectedPage.value) mapControls?.reveal(selectedPage.value); } },
+      { id: "sitemap.open-changes", group: "Sitemap", label: "Open drafted structure changes", keywords: ["changes", "drafts", "agent"],
+        disabledReason: noSitemap, run: () => { changesOpen.value = "view"; } },
+      { id: "sitemap.copy-changes", group: "Sitemap", label: "Copy changes for an agent", keywords: ["copy", "export", "json", "agent", "changes"],
+        disabledReason: () => noSitemap() ?? (drafts.value.length ? null : "Draft a structure change first."),
+        run: () => { changesOpen.value = "copy"; } },
+    ]);
+  });
   const details = derive(() => [sitemap.value, project.value, selectedPage.value] as const,
     (map, site, id) => map && site && id ? sourcePageDetails(site, map.document, id, map.routes, map) : null);
   const exportText = computed(() => {
@@ -335,12 +355,13 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
   const visualSitemap = () => <Rebuild value={sitemap}>{map => map ? <Pane class="cms-source-map" label="Visual sitemap">
     <PaneHeader title={<><SitemapperIcon size="sm" /> Visual sitemap</>} actions={<>
       <span class="cms-source-map__lock"><LockIcon size="xs" />Read only</span>
-      <Button size="sm" on:click={() => { changesOpen.value = true; }}>{computed(() => "Changes (" + drafts.value.length + ")")}</Button>
+      <Button size="sm" on:click={() => { changesOpen.value = "view"; }}>{computed(() => "Changes (" + drafts.value.length + ")")}</Button>
       <Button size="sm" on:click={() => { view.value = "page"; }}>Page view</Button>
     </>} />
     <PaneBody class="cms-source-map__body">
       <Rebuild value={mapDocument}>{document => document ? <SourceMap document={signal(document)} routes={signal(map.routes)} sources={signal(map.sources)}
         collections={signal(map.collections)} selectedId={selectedPage} matches={mapMatches}
+        onControls={controls => { mapControls = controls; }}
         onSelect={id => {
           if (dirty) { warning.value = "Save or cancel your metadata draft first."; return; }
           warning.value = ""; selected.value = key(map.prefix, id);
@@ -356,7 +377,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
       op={draft.op} document={map.document} pageId={draft.pageId}
       onClose={() => { drafting.value = null; }}
       onSubmit={change => { setDrafts([...drafts.value, change]); drafting.value = null; }} /> : null}</Rebuild>
-    <Rebuild value={changesOpen}>{open => open ? <ChangesDialog document={computed(() => sitemap.value?.document ?? null)}
+    <Rebuild value={changesOpen}>{open => open ? <ChangesDialog copyOnOpen={open === "copy"} document={computed(() => sitemap.value?.document ?? null)}
       changes={drafts} exportText={exportText}
       onRemove={index => { setDrafts(drafts.value.filter((_, at) => at !== index)); }}
       onClear={() => { setDrafts([]); }}
