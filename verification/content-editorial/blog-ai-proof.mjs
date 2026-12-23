@@ -59,11 +59,13 @@ let settling = false;
 page.on("pageerror", (error) => { if (!settling) failures.push(`after check ${checks.length}: ${error.message}`); });
 try {
   const open = async (name) => {
-    const tree = page.getByRole("tree", { name: "Content" });
-    await tree.waitFor({ timeout: 120_000 });
-    const article = page.getByRole("treeitem", { name });
-    if (!(await article.isVisible())) await tree.getByRole("treeitem", { name: /^Articles/ }).click();
-    await article.dblclick();
+    const types = page.getByRole("region", { name: "Content types" });
+    await types.waitFor({ timeout: 120_000 });
+    const article = page.getByRole("table", { name: /^Entries in / }).getByRole("button", { name });
+    const back = page.getByRole("link", { name: "Back to Content" });
+    if (await back.isVisible()) await back.click();
+    if (!(await article.isVisible())) await types.getByRole("button", { name: /^Articles/ }).click();
+    await article.click();
   };
   // A freshly started dev server may still be discovering the preview frame's dependencies; let it settle first.
   const restart = async () => { settling = true; await host.restart(); };
