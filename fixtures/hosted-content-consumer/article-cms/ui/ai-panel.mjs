@@ -76,6 +76,8 @@ export function mountArticleAiPanel(container, { h, entry, handle, frame, fieldL
       const recovered = ui.recovered ? " (recovered the committed operation)" : "";
       children.push(h("div", { class: "article-ai-proposal", "data-proposal-id": proposal.id, "data-ai-phase": current },
         h("p", { role: "status", "aria-label": "AI proposal status" }, `${phaseText[current]}${["applied", "undone"].includes(current) ? recovered : ""} ${proposal.summary}`),
+        // Who prepared it: the host's model provider or, for a remote MCP proposal, the agent's grant label.
+        h("p", { class: "article-ai-note", "data-ai-provider": proposal.provider }, `Proposed by ${proposal.provider}.`),
         h("table", { class: "article-diff", "aria-label": "Proposed changes" }, h("tr", {}, h("th", {}, "Field"), h("th", {}, "Current"), h("th", {}, "Proposed")),
           proposal.differences.map(item => h("tr", { "data-field": item.fieldId }, h("td", {}, fieldLabel(item.fieldId)), h("td", {}, display(item.before)), h("td", {}, display(item.after))))),
         h("div", { class: "article-ai-actions" },
