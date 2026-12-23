@@ -1,8 +1,17 @@
 // The host self-reference shape: `pack` is this package's own exported subpath,
 // so the components live in this tree and still satisfy the contract's
-// public-bare-import rule. Every other setting keeps its default.
+// public-bare-import rule.
+// Source authority: page structure and templates are this host's code
+// (`site-project.ts`, generated to `site-project.json`); the editor saves
+// Content values only and previews saved pages through `host-document.ts`.
 import { defineComposerConfig } from "zudo-composer/config";
 
 export default defineComposerConfig({
   pack: "demo-blog/components",
+  authoringAuthority: "source",
+  nativeEditing: { source: "workspace" },
+  hostDocument: {
+    module: "demo-blog/host-document", rendererId: "demo-blog-pack", rendererVersion: "1",
+    capabilities: { version: 1, preview: "overlay", occurrences: true, metadata: false },
+  },
 });

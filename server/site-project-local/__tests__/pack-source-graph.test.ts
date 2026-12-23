@@ -269,6 +269,28 @@ describe("collectPackSourceGraph", () => {
     await expect(collectPackSourceGraph({ hostRoot: unresolved, entryPath: join(unresolved, "pack.ts"), sourceModules: [], attestExternalFiles: true })).rejects.toThrow(/"not-installed" in ".*internal\/lazy\.js" does not resolve/);
   });
 
+  it("finds a widened dependency's own dependencies beside its real path in an isolated pnpm layout", async () => {
+    const loader = "node_modules/.pnpm/loader@1.0.0/node_modules/loader";
+    const typesA = "node_modules/.pnpm/types-a@1.0.0/node_modules/types-a";
+    const root = await host({
+      "pack.ts": 'import { load } from "loader";\nexport { load };\n',
+      [`${loader}/package.json`]: JSON.stringify({ name: "loader", version: "1.0.0", exports: "./index.js", dependencies: { "types-a": "1.0.0" } }),
+      [`${loader}/index.js`]: "export const load = (specifier) => import(specifier);\n",
+      [`${typesA}/package.json`]: JSON.stringify({ name: "types-a", version: "1.0.0", dependencies: { "types-b": "1.0.0" } }),
+      "node_modules/.pnpm/types-a@1.0.0/node_modules/types-b/package.json": JSON.stringify({ name: "types-b", version: "1.0.0" }),
+    });
+    await symlink(join(root, loader), join(root, "node_modules/loader"), "dir");
+    await symlink(join(root, typesA), join(root, "node_modules/.pnpm/loader@1.0.0/node_modules/types-a"), "dir");
+    const graph = await collectPackSourceGraph({ hostRoot: root, entryPath: join(root, "pack.ts"), sourceModules: [], attestExternalFiles: true });
+    expect(installedUnder(graph, "/types-b/")).toEqual(["package.json"]);
+  });
+
+  it("skips an attested package's unresolvable optional probe inside a try block", async () => {
+    const root = await host({ ...computedLoader, "node_modules/@scope/wasm/internal/lazy.js": 'try { require("optional-color"); } catch {}\nexport {};\n' });
+    const graph = await collectPackSourceGraph({ hostRoot: root, entryPath: join(root, "pack.ts"), sourceModules: [], attestExternalFiles: true });
+    expect(installedUnder(graph, "/@scope/wasm/")).toContain("internal/lazy.js");
+  });
+
   it("still fails closed on an unprovable load in host-owned source while attesting installed files", async () => {
     const root = await host({ "pack.ts": "const name = './x'; export const load = () => import(name);" });
     await expect(collectPackSourceGraph({ hostRoot: root, entryPath: join(root, "pack.ts"), sourceModules: [], attestExternalFiles: true })).rejects.toThrow(/dynamic import\(\)/);

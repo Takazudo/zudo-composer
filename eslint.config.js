@@ -27,6 +27,8 @@ export default tseslint.config(
       'server/editing.d.mts',
       'server/site-build.mjs',
       'server/site-build.d.mts',
+      'server/host-document.mjs',
+      'server/host-document.d.mts',
       'server/site-project.d.mts',
       'server/vite.d.mts',
       'server/config-public.d.mts',
