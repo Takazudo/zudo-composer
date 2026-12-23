@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "../../../test/render";
+import { cleanup, fireEvent, render, screen, settleTasks, waitFor } from "../../../test/render";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createContentEntryRecord, createContentModelRecord } from "../../../content";
 import { ContentApp } from "../content-app";
@@ -28,16 +28,19 @@ describe("Content field/path navigation", () => {
     expect(screen.getByRole("textbox", { name: "Caption" })).toHaveValue("Focused");
   });
 
-  it("clears a prior field/path target when the navigator accepts another Entry or model", async () => {
+  it("clears a prior field/path target when the author opens another Entry or model", async () => {
     const second = createContentEntryRecord("cards", { title: "Second", details: { caption: "Other" } }, { id: "second", timestamp: stamp });
     const other = createContentModelRecord({ name: "Other model", kind: "collection", fields: [] }, { id: "other", timestamp: stamp });
     window.history.replaceState(null, "", "/content?provider=content-filesystem&model=cards&entry=card&field=details&path=%2Ff%3Acaption");
     render(<ContentApp provider={createMemoryContentProvider({ models: [model, other], entries: [entry, second] })} />);
     await screen.findByRole("textbox", { name: "Caption" });
-    fireEvent.click(screen.getByRole("treeitem", { name: /^Second/ }));
-    await waitFor(() => { expect(window.location.search).toContain("entry=second"); expect(window.location.search).not.toContain("field="); expect(window.location.search).not.toContain("path="); });
-    fireEvent.click(screen.getByRole("treeitem", { name: /^Other model/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Other model/ }));
     await waitFor(() => { expect(window.location.search).toContain("model=other"); expect(window.location.search).not.toContain("entry="); expect(window.location.search).not.toContain("field="); });
+    fireEvent.click(screen.getByRole("button", { name: /^Cards/ }));
+    await screen.findByRole("table", { name: "Entries in Cards" });
+    await settleTasks();
+    fireEvent.click(screen.getByRole("button", { name: /^Second/ }));
+    await waitFor(() => { expect(window.location.search).toContain("entry=second"); expect(window.location.search).not.toContain("field="); expect(window.location.search).not.toContain("path="); });
   });
 
   it("focuses the exact nested reference-list row named by an incoming graph location", async () => {

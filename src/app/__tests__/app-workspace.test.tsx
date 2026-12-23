@@ -149,7 +149,7 @@ describe("application workspace lifetime", () => {
     const integration = workspace();
     integration.sessions.register({ feature: "Content", providerId: "content-filesystem", recordId: "draft" }, { flush: async () => { throw new Error("disk full"); } });
     render(<App integration={integration as unknown as ProductionProviderIntegration} />); await screen.findByRole("heading", { name: "Workspace one" });
-    fireEvent.click(screen.getByRole("link", { name: "Mappings" }));
+    fireEvent.click(screen.getByRole("link", { name: "Compositions" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Content (content-filesystem / draft): disk full");
     expect(window.location.pathname).toBe("/"); expect(screen.getByRole("textbox")).toHaveValue("draft");
   });
@@ -199,7 +199,7 @@ describe("application workspace lifetime", () => {
       await vi.advanceTimersByTimeAsync(1100); await settle();
       await screen.findByRole("heading", { name: "Workspace one" });
       expect(integration.initialization.retry).toHaveBeenCalledTimes(2);
-      expect(await screen.findByRole("link", { name: "Articles" })).toBeInTheDocument();
+      expect(await screen.findByRole("link", { name: "Content" })).toBeInTheDocument();
       expect(screen.queryByText(busy.error.message)).toBeNull();
     } finally { vi.useRealTimers(); }
   });
@@ -209,7 +209,7 @@ describe("application workspace lifetime", () => {
     fireEvent.click(screen.getByRole("link", { name: "Assets" })); await screen.findByRole("heading", { name: "Asset editor" });
     integration.sessions.register({ feature: "Asset", providerId: "asset-files" }, { flush: async () => { if (fail) throw new Error("pending upload failed"); } });
     fail = true;
-    const link = screen.getByRole("link", { name: "Mappings" });
+    const link = screen.getByRole("link", { name: "Compositions" });
     fireEvent.click(link);
     expect(await screen.findByRole("alert")).toHaveTextContent("pending upload failed");
     await waitFor(() => expect(screen.getByTestId("page-loading-overlay")).not.toHaveAttribute("data-visible")); expect(link).not.toHaveAttribute("data-cms-nav-pending");

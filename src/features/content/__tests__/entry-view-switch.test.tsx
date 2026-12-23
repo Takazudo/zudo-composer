@@ -36,7 +36,7 @@ describe("Content main pane view switch", () => {
     await settleTasks();
     expect(await screen.findByRole("table", { name: "Entries in Articles" })).toBeInTheDocument();
 
-    fireEvent.click(await screen.findByRole("treeitem", { name: /The quiet hour/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /The quiet hour/ }));
     expect(await screen.findByRole("textbox", { name: "Title" })).toHaveValue("The quiet hour");
     expect(screen.queryByRole("table", { name: "Entries in Articles" })).toBeNull();
     expect(screen.getByRole("option", { name: "Missing Entry · author-missing" })).toBeInTheDocument();

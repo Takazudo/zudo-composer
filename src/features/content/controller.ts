@@ -1,39 +1,11 @@
 import { sourceFieldWriter } from "./source-save";
-import {
-  CONTENT_FIELD_KINDS,
-  createContentEntryRecord,
-  createContentModelRecord,
-  createContentValueSchema,
-  diagnoseContentEntryCompleteness,
-  applyContentInverseMutation,
-  contentEntryDigest,
-  getContentDeletionBlockers,
-  readContentGraph,
-  summarizeContentModel,
-  compareContentModelsNewestFirst,
-  contentEntrySemanticIssue,
-  type ContentEntryRecord,
-  type ContentFieldDefinition,
-  type ContentFieldKind,
-  type ContentInitializationOutcome,
-  type ContentModelKind,
-  type ContentModelRecord,
-  type ContentModelSummary,
-  type ContentMutation,
-  type ContentEntryRef,
-  type ContentGraphLocation,
-  type ContentRecordRef,
-  type ContentSnapshot,
-  type ContentProvider,
-  type ContentStore,
-} from "../../content";
+import { createContentEntryRecord, diagnoseContentEntryCompleteness, applyContentInverseMutation, contentEntryDigest, readContentGraph, summarizeContentModel, compareContentModelsNewestFirst, contentEntrySemanticIssue, type ContentEntryRecord, type ContentInitializationOutcome, type ContentModelRecord, type ContentModelSummary, type ContentEntryRef, type ContentGraphLocation, type ContentRecordRef, type ContentSnapshot, type ContentProvider, type ContentStore } from "../../content";
 import { EditorialError, sameEditorialValue, type ContentAiPrepareResult, type ContentAiProposal, type ContentEditorialBoundary, type EditorialReceipt, type RemoteContentAi } from "../../content/editorial";
 import { createUuidIdFactory, type IdFactory } from "../../shared";
 import { createSaveQueue, type SaveQueue } from "../../shared/persistence";
 import { assetAuthoringUrl, type AssetSummary, type AssetProvider } from "../../assets";
 
 export const CONTENT_ENTRY_PAGE_SIZE = 25;
-export type ContentWorkMode = "entries" | "model-fields" | "relationships";
 export type ContentSaveStatus = "pristine" | "saved" | "dirty" | "saving" | "error";
 type ContentAssetSummary = Partial<Pick<AssetSummary, "versionId">> & Pick<AssetSummary, "id" | "fileName" | "mimeType" | "byteLength" | "url" | "authoringUrl" | "createdAt" | "state">;
 export type ContentAssetCatalogItem = Omit<ContentAssetSummary, "id"> & { providerId: string; assetId: string; label: string };
@@ -61,7 +33,6 @@ export interface ContentAuthoringState {
   usedFieldIds: readonly string[];
   entry: ContentEntryRecord | null;
   nextCursor?: string;
-  workMode: ContentWorkMode;
   saveStatus: ContentSaveStatus;
   message: string;
   recoveryMessage: string | null;
@@ -70,7 +41,6 @@ export interface ContentAuthoringState {
   snapshots: readonly ContentSnapshot[];
   incoming: readonly { owner: ContentGraphLocation; ordered: boolean }[];
   publicationState: "draft" | "published" | "published-pending" | "published-baseline-unavailable";
-  conflictRecovery: { message: string; canReapply: boolean; authoritativeReady: boolean } | null;
   /** The outcome of the last history action, kept across the Entry reload it causes. */
   historyNotice: { entryId: string; text: string } | null;
   /** The open Entry's latest AI proposal and what became of it. */
@@ -100,7 +70,7 @@ export interface ContentAiSession {
 const initialState: ContentAuthoringState = {
   viewId: null,
   phase: "idle", modelSelectionPending: false, entryCreationPending: false, models: [], providerId: "", providerLabel: "", modelDescriptions: {}, entryCounts: {}, incompleteCounts: {}, model: null, entries: [], usedFieldIds: [], entry: null,
-  workMode: "entries", saveStatus: "pristine", message: "", recoveryMessage: null, graphStatus: "idle", graphMessage: "", snapshots: [], incoming: [], publicationState: "draft", conflictRecovery: null, historyNotice: null, aiSession: null,
+  saveStatus: "pristine", message: "", recoveryMessage: null, graphStatus: "idle", graphMessage: "", snapshots: [], incoming: [], publicationState: "draft", historyNotice: null, aiSession: null,
 };
 
 function queueStatus(state: { status: Exclude<ContentSaveStatus, "pristine"> }): Exclude<ContentSaveStatus, "pristine"> {
@@ -117,18 +87,15 @@ export class ContentAuthoringController {
   private readonly loadActivatedBaseline?: () => Promise<readonly ContentSnapshot[]>;
   private baselineEntry: ContentEntryRecord | null = null;
   private baselineAvailable = false;
-  private modelQueue: SaveQueue<ContentModelRecord> | null = null;
   private entryQueue: SaveQueue<ContentEntryRecord> | null = null;
-  private unsubscribeModel: (() => void) | null = null;
   private unsubscribeEntry: (() => void) | null = null;
-  private readonly queueStates: Record<"model" | "entry", { active: boolean; status: Exclude<ContentSaveStatus, "pristine">; error: Error | null }> = {
-    model: { active: false, status: "saved", error: null }, entry: { active: false, status: "saved", error: null },
+  private readonly queueStates: Record<"entry", { active: boolean; status: Exclude<ContentSaveStatus, "pristine">; error: Error | null }> = {
+    entry: { active: false, status: "saved", error: null },
   };
   private entryCreation: Promise<void> | null = null;
   private modelRequestId = 0;
   private entryRequestId = 0;
   private listRequestId = 0;
-  private conflictDraft: { baseModel: ContentModelRecord | null; baseEntry: ContentEntryRecord | null; localModel: ContentModelRecord | null; localEntry: ContentEntryRecord | null; authoritativeModel: ContentModelRecord | null; authoritativeEntry: ContentEntryRecord | null; unreconcilablePaths: readonly string[] } | null = null;
   /** Invalidates an in-flight library initialization when it is superseded. */
   private initializationGeneration = 0;
   /** Identifies the candidate render whose acknowledgement may still approve Apply. */
@@ -154,29 +121,6 @@ export class ContentAuthoringController {
   async retryInitialization(): Promise<void> { await this.runInitialization(() => this.provider.initialization.retry()); }
   async startFresh(): Promise<void> { await this.runInitialization(() => this.provider.initialization.startFresh()); }
 
-  async createModel(name: string, kind: ContentModelKind): Promise<void> {
-    const trimmed = name.trim();
-    if (!trimmed) throw new Error("Model name is required.");
-    const requestId = ++this.modelRequestId;
-    this.entryRequestId++;
-    this.set({ ...this.current, modelSelectionPending: true });
-    try {
-      await this.flushEditSessions();
-      if (requestId !== this.modelRequestId) throw new Error("Model selection changed. Model creation was not started.");
-      const record = createContentModelRecord({ name: trimmed, kind }, { idFactory: this.idFactory, now: this.now });
-      await this.provider.store.putModel(record);
-      if (requestId !== this.modelRequestId) {
-        await this.refreshModels();
-        throw new Error(`Model "${trimmed}" was created. Open it from Content; your newer selection was kept.`);
-      }
-      // Publish its navigator row only after the selected model is ready.
-      await this.openModel(record.id);
-      await this.refreshModels();
-    } finally {
-      if (requestId === this.modelRequestId) this.set({ ...this.current, modelSelectionPending: false });
-    }
-  }
-
   async openModel(id: string): Promise<void> {
     const requestId = ++this.modelRequestId;
     const listRequestId = ++this.listRequestId;
@@ -196,9 +140,8 @@ export class ContentAuthoringController {
       if (requestId !== this.modelRequestId || listRequestId !== this.listRequestId) return;
       await this.closeQueues();
       if (requestId !== this.modelRequestId) return;
-      this.installModelQueue(outcome.record);
       this.set({ ...this.current, phase: "ready", viewId: null, model: outcome.record, entries: page.entries, entry: null,
-        usedFieldIds: usedFields(snapshot.entries), nextCursor: page.nextCursor, workMode: "entries", saveStatus: "pristine", message: "Model loaded.",
+        usedFieldIds: usedFields(snapshot.entries), nextCursor: page.nextCursor, saveStatus: "pristine", message: "Model loaded.",
         entryCounts: { ...this.current.entryCounts, [id]: snapshot.count },
         incompleteCounts: { ...this.current.incompleteCounts, [id]: incompleteEntryCount(outcome.record, snapshot.entries) } });
       if (outcome.record.document.kind === "single" && page.entries[0]) await this.openEntry(page.entries[0].id);
@@ -240,71 +183,13 @@ export class ContentAuthoringController {
     if (selectedId && page.entries.some((entry) => entry.id === selectedId)) await this.openEntry(selectedId);
   }
 
-  updateModel(patch: (record: ContentModelRecord) => ContentModelRecord): void {
-    const model = this.requireModel();
-    const updated = { ...patch(model), updatedAt: this.now() };
-    this.modelQueue!.edit(this.modelQueue!.ref, updated);
-    this.set({ ...this.current, model: updated, models: this.current.models.map((summary) => summary.id === updated.id ? { ...summary, name: updated.document.name, fieldCount: updated.document.fields.length, updatedAt: updated.updatedAt } : summary) });
-  }
-
-  renameModel(name: string): void {
-    if (!name.trim()) return;
-    this.updateModel((record) => ({ ...record, document: { ...record.document, name } }));
-  }
-
-  addField(kind: ContentFieldKind = "text"): void {
-    if (!CONTENT_FIELD_KINDS.includes(kind)) throw new Error("Unsupported field kind.");
-    const field: ContentFieldDefinition = { id: this.idFactory("content-field"), key: this.uniqueFieldKey("field"), label: "New field", required: false, ...createContentValueSchema(kind, { providerId: this.provider.descriptor.id, recordId: this.requireModel().id }) };
-    this.updateModel((record) => ({ ...record, document: { ...record.document, fields: [...record.document.fields, field] } }));
-  }
-
-  updateField(fieldId: string, patch: Partial<Pick<ContentFieldDefinition, "key" | "label" | "required" | "kind">>): void {
-    const model = this.requireModel();
-    const old = model.document.fields.find((field) => field.id === fieldId);
-    if (!old) throw new Error("Content field was not found.");
-    if (patch.kind && patch.kind !== old.kind && this.current.usedFieldIds.includes(fieldId)) {
-      throw new Error("Field kind cannot change while stored Entries use this field.");
-    }
-    const { kind, ...metadata } = patch;
-    const next: ContentFieldDefinition = kind && kind !== old.kind
-      ? { id: old.id, key: old.key, label: old.label, required: old.required, ...metadata, ...createContentValueSchema(kind, { providerId: this.provider.descriptor.id, recordId: model.id }) }
-      : { ...old, ...metadata };
-    this.updateModel((record) => ({ ...record, document: { ...record.document, fields: record.document.fields.map((field) => field.id === fieldId ? next : field) } }));
-  }
-
-  moveField(fieldId: string, direction: -1 | 1): void {
-    const model = this.requireModel(); const index = model.document.fields.findIndex((field) => field.id === fieldId);
-    const target = index + direction; if (index < 0 || target < 0 || target >= model.document.fields.length) return;
-    const fields = [...model.document.fields]; [fields[index], fields[target]] = [fields[target]!, fields[index]!];
-    this.updateModel((record) => ({ ...record, document: { ...record.document, fields } }));
-  }
-
-  async removeField(fieldId: string): Promise<void> {
-    const model = this.requireModel();
-    await this.flushEditSessions();
-    const deletionSnapshot = await this.assertDeletionAllowed({ kind: "field", ref: { providerId: this.provider.descriptor.id, recordId: model.id }, fieldId });
-    await this.commitDeletion(deletionSnapshot, [{ kind: "remove-field", modelId: model.id, fieldId }]);
-    try {
-      const outcome = await this.provider.store.getModel(model.id);
-      if (outcome.status !== "loaded") throw new Error("The updated model could not be reloaded.");
-      this.installModelQueue(outcome.record);
-      const [page, snapshot] = await Promise.all([this.provider.store.pageEntries(model.id, { limit: CONTENT_ENTRY_PAGE_SIZE }), this.provider.store.scanEntries(model.id)]);
-      this.set({ ...this.current, model: outcome.record, entries: page.entries, usedFieldIds: usedFields(snapshot.entries), entry: null, nextCursor: page.nextCursor, incompleteCounts: { ...this.current.incompleteCounts, [model.id]: incompleteEntryCount(outcome.record, snapshot.entries) }, message: "Field removed and stored values scrubbed." });
-    } catch (cause) { await this.markCommittedStale("Field removal", cause); throw cause; }
-  }
-
   async createEntry(): Promise<void> {
     return this.startEntryCreation();
   }
 
-  /** A Collection Entry copied whole, minus its identity. */
-  async duplicateEntry(id: string): Promise<void> {
-    return this.startEntryCreation(id);
-  }
-
-  private startEntryCreation(sourceId?: string): Promise<void> {
+  private startEntryCreation(): Promise<void> {
     if (this.entryCreation) return Promise.reject(new Error("Wait for the pending Entry creation to finish."));
-    const operation = this.createOrDuplicateEntry(sourceId);
+    const operation = this.createNewEntry();
     this.entryCreation = operation;
     void operation.finally(() => {
       if (this.entryCreation !== operation) return;
@@ -314,24 +199,17 @@ export class ContentAuthoringController {
     return operation;
   }
 
-  private async createOrDuplicateEntry(sourceId?: string): Promise<void> {
+  private async createNewEntry(): Promise<void> {
     if (this.current.modelSelectionPending) throw new Error("Wait for Content model selection to finish before adding an Entry.");
     const model = this.requireModel();
     const modelRequestId = this.modelRequestId;
     const entryRequestId = this.entryRequestId;
     const selectionMatches = () => modelRequestId === this.modelRequestId && entryRequestId === this.entryRequestId && this.current.model?.id === model.id;
-    if (model.document.kind === "single" && (sourceId || this.current.entries.length > 0)) throw new Error("A Single model has exactly one Entry workspace.");
+    if (model.document.kind === "single" && this.current.entries.length > 0) throw new Error("A Single model has exactly one Entry workspace.");
     this.set({ ...this.current, entryCreationPending: true });
     await this.flushEditSessions();
-    let values: ContentEntryRecord["values"] = {};
-    if (sourceId) {
-      const outcome = await this.provider.store.getEntry(sourceId);
-      if (outcome.status !== "loaded") throw new Error(outcome.status === "not-found" ? "Entry was not found." : "This Entry is unreadable and has been preserved.");
-      if (outcome.record.modelId !== model.id) throw new Error("Entry does not belong to the open Content model.");
-      values = structuredClone(outcome.record.values);
-    }
     if (!selectionMatches()) throw new Error("Content selection changed. Entry creation was not started.");
-    const entry = createContentEntryRecord(model.id, values, { idFactory: this.idFactory, now: this.now });
+    const entry = createContentEntryRecord(model.id, {}, { idFactory: this.idFactory, now: this.now });
     await this.provider.store.putEntry(entry);
     const savedElsewhere = () => new Error(`Entry "${entry.id}" was saved in model "${model.document.name}". Open that model to find it; your newer selection was kept.`);
     if (!selectionMatches()) {
@@ -371,34 +249,13 @@ export class ContentAuthoringController {
     // that only says the persisted record was loaded, not that this route has
     // authored a change during this session.
     this.baselineEntry = null; this.baselineAvailable = false;
-    this.set({ ...this.current, entry: outcome.record, workMode: "entries", saveStatus: this.aggregateSaveStatus(), message: "Entry loaded.", graphStatus: "idle", graphMessage: "", snapshots: [], incoming: [], publicationState: outcome.record.lifecycle === "draft" ? "draft" : "published-baseline-unavailable" });
+    this.set({ ...this.current, entry: outcome.record, saveStatus: this.aggregateSaveStatus(), message: "Entry loaded.", graphStatus: "idle", graphMessage: "", snapshots: [], incoming: [], publicationState: outcome.record.lifecycle === "draft" ? "draft" : "published-baseline-unavailable" });
     void this.refreshGraph(outcome.record, requestId);
     void this.refreshPublication(outcome.record, requestId);
   }
 
-  async inspectSchema(): Promise<void> {
-    this.entryRequestId++;
-    if (this.entryQueue) {
-      const queue = this.entryQueue;
-      await queue.flush();
-      this.unsubscribeEntry?.(); this.unsubscribeEntry = null;
-      this.entryQueue = null;
-      await queue.close();
-      this.resetQueueState("entry");
-    }
-    this.set({ ...this.current, entry: null, workMode: "model-fields", saveStatus: this.aggregateSaveStatus(), message: "Model fields ready." });
-  }
-
   browseEntries(): void {
-    this.set({ ...this.current, workMode: "entries", message: "Entries ready." });
-  }
-
-  async inspectRelationships(): Promise<void> {
-    const entryRequestId = this.entryRequestId, modelRequestId = this.modelRequestId, modelId = this.current.model?.id;
-    await this.flushEditSessions();
-    if (this.current.entry) await this.refreshGraph(this.current.entry, this.entryRequestId);
-    if (entryRequestId !== this.entryRequestId || modelRequestId !== this.modelRequestId || modelId !== this.current.model?.id) return;
-    this.set({ ...this.current, workMode: "relationships", message: "Relationships ready." });
+    this.set({ ...this.current, message: "Entries ready." });
   }
 
   selectView(viewId: string | null): void {
@@ -440,18 +297,6 @@ export class ContentAuthoringController {
       else delete cursor[last];
     } else cursor[last] = value;
     this.updateEntryValue(fieldId, root as ContentEntryRecord["values"][string]);
-  }
-
-  updateModelDescription(description: string): void {
-    this.updateModel((record) => ({ ...record, document: { ...record.document, description } }));
-    const model = this.requireModel();
-    this.set({ ...this.current, modelDescriptions: { ...this.current.modelDescriptions, [model.id]: description } });
-  }
-
-  replaceField(fieldId: string, next: ContentFieldDefinition): void {
-    this.requireModel();
-    if (next.id !== fieldId) throw new Error("Field identity cannot change.");
-    this.updateModel((record) => ({ ...record, document: { ...record.document, fields: record.document.fields.map((field) => field.id === fieldId ? structuredClone(next) : field) } }));
   }
 
   async referenceEntries(target: ContentRecordRef): Promise<{ ref: ContentEntryRef; label: string; lifecycle: ContentEntryRecord["lifecycle"] }[]> {
@@ -671,53 +516,8 @@ export class ContentAuthoringController {
     if (next !== session) this.set({ ...this.current, aiSession: next });
   }
 
-  async requestUnpublish(): Promise<void> {
-    const entry = this.current.entry;
-    if (!entry) throw new Error("No Entry is open.");
-    if (entry.lifecycle === "draft") return;
-    await this.flushEditSessions();
-    const snapshot = await this.provider.store.readAll();
-    await this.provider.store.transact({ expectedMutationToken: snapshot.mutationToken, operations: [{ kind: "unpublish-entry", id: entry.id }] });
-    await this.reloadEntries();
-    if (this.current.entry?.id !== entry.id) await this.openEntry(entry.id);
-  }
-
-  async deleteEntry(id: string): Promise<void> {
-    await this.flushEditSessions();
-    const stored = this.current.entry?.id === id ? { status: "loaded" as const, record: this.current.entry } : await this.provider.store.getEntry(id);
-    const modelId = stored.status === "loaded" ? stored.record.modelId : this.requireModel().id;
-    const deletionSnapshot = await this.assertDeletionAllowed({ kind: "entry", ref: { providerId: this.provider.descriptor.id, modelId, recordId: id } });
-    await this.commitDeletion(deletionSnapshot, [{ kind: "delete-entry", id }]);
-    try {
-      const model = this.current.model;
-      const snapshot = model ? await this.provider.store.scanEntries(model.id) : null;
-      this.set({ ...this.current, entries: this.current.entries.filter((entry) => entry.id !== id), entry: this.current.entry?.id === id ? null : this.current.entry,
-        usedFieldIds: snapshot ? usedFields(snapshot.entries) : this.current.usedFieldIds,
-        entryCounts: model ? { ...this.current.entryCounts, [model.id]: Math.max(0, (this.current.entryCounts[model.id] ?? 1) - 1) } : this.current.entryCounts,
-        incompleteCounts: model && snapshot ? { ...this.current.incompleteCounts, [model.id]: incompleteEntryCount(model, snapshot.entries) } : this.current.incompleteCounts,
-        message: "Entry deleted." });
-      this.ensureCurrentQueues();
-    } catch (cause) { await this.markCommittedStale("Entry deletion", cause); throw cause; }
-  }
-
-  async deleteModel(id: string): Promise<void> {
-    await this.flushEditSessions();
-    const snapshot = await this.assertDeletionAllowed({ kind: "model", ref: { providerId: this.provider.descriptor.id, recordId: id } });
-    await this.commitDeletion(snapshot, [{ kind: "delete-model", id }]);
-    try {
-      await this.refreshModels();
-      const entryCounts = { ...this.current.entryCounts }; delete entryCounts[id];
-      const incompleteCounts = { ...this.current.incompleteCounts }; delete incompleteCounts[id];
-      const deletingCurrentModel = this.current.model?.id === id;
-      this.set({ ...this.current, entryCounts, incompleteCounts, model: deletingCurrentModel ? null : this.current.model, entries: deletingCurrentModel ? [] : this.current.entries, usedFieldIds: deletingCurrentModel ? [] : this.current.usedFieldIds, entry: deletingCurrentModel ? null : this.current.entry, workMode: "entries", message: "Model and its Entries deleted." });
-      this.ensureCurrentQueues();
-    } catch (cause) { await this.markCommittedStale("Model deletion", cause); throw cause; }
-  }
-
   retrySave(): void {
-    if (this.conflictDraft) { void this.reloadConflictAuthoritative(); return; }
     if (this.queueStates.entry.status === "error") this.entryQueue?.retry();
-    if (this.queueStates.model.status === "error") this.modelQueue?.retry();
   }
   /** Workspace navigation waits for new records as well as queued edits. */
   async flushSessions(): Promise<void> {
@@ -727,78 +527,16 @@ export class ContentAuthoringController {
     } while (this.entryCreation);
   }
   private async flushEditSessions(): Promise<void> {
-    if (this.conflictDraft) throw new Error(this.current.conflictRecovery?.message ?? "Resolve the Content conflict before leaving this workspace.");
-    const outcomes = await Promise.allSettled([this.entryQueue?.flush(), this.modelQueue?.flush()].filter((value): value is Promise<void> => value !== undefined));
+    const outcomes = await Promise.allSettled([this.entryQueue?.flush()].filter((value): value is Promise<void> => value !== undefined));
     const failures = outcomes.flatMap((outcome) => outcome.status === "rejected" ? [outcome.reason instanceof Error ? outcome.reason.message : "Save failed."] : []);
     if (failures.length) throw new Error(failures.join("; "));
   }
 
   completeness(entry = this.current.entry) { return entry && this.current.model ? diagnoseContentEntryCompleteness(this.current.model, entry) : []; }
 
-  discardConflictDraft(): void {
-    if (!this.conflictDraft) return;
-    if (!this.current.conflictRecovery?.authoritativeReady) throw new Error("Load the latest provider records before discarding your draft.");
-    this.conflictDraft = null;
-    this.set({ ...this.current, conflictRecovery: null, saveStatus: "pristine", message: "Loaded the latest provider records." });
-    this.ensureCurrentQueues();
-  }
-
-  reconcileConflictDraft(): void {
-    const recovery = this.conflictDraft;
-    if (!recovery) return;
-    if (!this.current.conflictRecovery?.authoritativeReady) throw new Error("Load the latest provider records before reapplying your draft.");
-    if ((recovery.localModel && !recovery.authoritativeModel) || (recovery.localEntry && !recovery.authoritativeEntry)) throw new Error("The provider deleted this record. Use latest, then recreate it explicitly if needed.");
-    const modelMerge = recovery.baseModel && recovery.localModel && recovery.authoritativeModel ? mergeConflictRecord(recovery.baseModel, recovery.localModel, recovery.authoritativeModel, "/model") : { status: "merged" as const, value: recovery.authoritativeModel };
-    const entryMerge = recovery.baseEntry && recovery.localEntry && recovery.authoritativeEntry ? mergeConflictRecord(recovery.baseEntry, recovery.localEntry, recovery.authoritativeEntry, "/entry") : { status: "merged" as const, value: recovery.authoritativeEntry };
-    const conflicts = [...(modelMerge.status === "conflict" ? modelMerge.paths : []), ...(entryMerge.status === "conflict" ? entryMerge.paths : [])];
-    if (conflicts.length) throw new Error(`Your draft and the provider both changed ${conflicts.join(", ")}. Use latest, then re-edit those values manually.`);
-    if (modelMerge.status === "conflict" || entryMerge.status === "conflict") throw new Error("Your draft cannot be reconciled safely. Use latest, then re-edit manually.");
-    const model = modelMerge.value, entry = entryMerge.value;
-    this.listRequestId++;
-    this.conflictDraft = null;
-    this.set({ ...this.current, model, entry, entries: this.current.entries.map((item) => entry && item.id === entry.id ? entry : item), conflictRecovery: null, saveStatus: "pristine", message: "Reapplying your draft over the latest provider records…" });
-    if (model) { this.installModelQueue(recovery.authoritativeModel!); if (JSON.stringify(model) !== JSON.stringify(recovery.authoritativeModel)) this.modelQueue!.edit(this.modelQueue!.ref, model); }
-    if (entry) { this.installEntryQueue(recovery.authoritativeEntry!); if (JSON.stringify(entry) !== JSON.stringify(recovery.authoritativeEntry)) this.entryQueue!.edit(this.entryQueue!.ref, entry); }
-  }
-
-  async reloadConflictAuthoritative(): Promise<void> {
-    const recovery = this.conflictDraft;
-    if (!recovery) return;
-    const listRequestId = ++this.listRequestId;
-    try {
-      const before = await this.provider.store.readAll();
-      const selectedModelId = recovery.localModel?.id ?? this.current.model?.id;
-      const selectedEntryId = recovery.localEntry?.id ?? this.current.entry?.id;
-      const page = selectedModelId ? await this.provider.store.pageEntries(selectedModelId, { limit: CONTENT_ENTRY_PAGE_SIZE }) : { entries: [] };
-      const snapshot = await this.provider.store.readAll();
-      if (listRequestId !== this.listRequestId || recovery !== this.conflictDraft) return;
-      if (before.providerId !== snapshot.providerId || before.mutationToken !== snapshot.mutationToken) throw new Error("Content changed again while the authoritative page was loading.");
-      const authoritativeModel = snapshot.models.find((record) => record.id === selectedModelId) ?? null;
-      const authoritativeEntry = snapshot.entries.find((record) => record.id === selectedEntryId && record.modelId === selectedModelId) ?? null;
-      const allEntries = authoritativeModel ? snapshot.entries.filter((record) => record.modelId === authoritativeModel.id) : [];
-      const entries = authoritativeModel ? page.entries : [];
-      const modelMerge = recovery.baseModel && recovery.localModel && authoritativeModel ? mergeConflictRecord(recovery.baseModel, recovery.localModel, authoritativeModel, "/model") : null;
-      const entryMerge = recovery.baseEntry && recovery.localEntry && authoritativeEntry ? mergeConflictRecord(recovery.baseEntry, recovery.localEntry, authoritativeEntry, "/entry") : null;
-      const unreconcilablePaths = [...(modelMerge?.status === "conflict" ? modelMerge.paths : []), ...(entryMerge?.status === "conflict" ? entryMerge.paths : [])];
-      this.conflictDraft = { ...recovery, authoritativeModel, authoritativeEntry, unreconcilablePaths };
-      const canReapply = (!recovery.localModel || authoritativeModel !== null) && (!recovery.localEntry || authoritativeEntry !== null) && unreconcilablePaths.length === 0;
-      this.set({ ...this.current, phase: "ready", models: snapshot.models.map(summarizeContentModel), modelDescriptions: Object.fromEntries(snapshot.models.map((record) => [record.id, record.document.description])),
-        entryCounts: Object.fromEntries(snapshot.models.map((record) => [record.id, snapshot.entries.filter((entry) => entry.modelId === record.id).length])),
-        incompleteCounts: Object.fromEntries(snapshot.models.map((record) => [record.id, incompleteEntryCount(record, snapshot.entries.filter((entry) => entry.modelId === record.id))])),
-        model: authoritativeModel, entry: authoritativeEntry, entries,
-        usedFieldIds: usedFields(allEntries), nextCursor: authoritativeModel ? page.nextCursor : undefined,
-        conflictRecovery: { message: unreconcilablePaths.length ? `Content changed in the provider. Array changes at ${unreconcilablePaths.join(", ")} cannot be reconciled safely; use latest and re-edit manually.` : "Content changed in the provider. The latest records are loaded; choose whether to use them or explicitly reapply your preserved draft.", canReapply, authoritativeReady: true },
-        saveStatus: "error", message: "Content conflict requires an explicit choice." });
-    } catch (cause) {
-      if (listRequestId !== this.listRequestId || recovery !== this.conflictDraft) return;
-      this.set({ ...this.current, saveStatus: "error", conflictRecovery: { message: `Content changed, but the latest provider records could not be loaded: ${errorMessage(cause)}`, canReapply: false, authoritativeReady: false }, message: "Retry loading the latest Content before resolving the conflict." });
-    }
-  }
-
   private async runInitialization(load: () => Promise<ContentInitializationOutcome>): Promise<void> {
     const modelRequestId = ++this.modelRequestId, listRequestId = ++this.listRequestId;
     this.entryRequestId++;
-    this.conflictDraft = null;
     const generation = ++this.initializationGeneration;
     const current = () => generation === this.initializationGeneration && modelRequestId === this.modelRequestId && listRequestId === this.listRequestId;
     this.set({ ...this.current, phase: "loading", message: "Loading Content library…" });
@@ -818,12 +556,6 @@ export class ContentAuthoringController {
       this.set({ ...initialState, entryCreationPending: this.entryCreation !== null, providerId: this.provider.descriptor.id, providerLabel: this.provider.descriptor.label, phase: "error", message: reason instanceof Error ? reason.message : "Content library initialization failed." });
     }
   }
-  private installModelQueue(record: ContentModelRecord): void {
-    this.unsubscribeModel?.(); void this.modelQueue?.close();
-    this.modelQueue = createSaveQueue({ ref: { providerId: this.provider.descriptor.id, recordId: record.id }, initialRecord: record,
-      write: ({ record: draft }) => this.provider.store.putModel(draft) });
-    this.unsubscribeModel = this.subscribeQueue(this.modelQueue, "model");
-  }
   private installEntryQueue(record: ContentEntryRecord): void {
     const write = this.sourceOwned
       ? sourceFieldWriter(record, this.provider.descriptor.id, () => this.provider.store.readAll(), this.editorial, () => this.idFactory("source-edit"))
@@ -833,18 +565,14 @@ export class ContentAuthoringController {
     this.unsubscribeEntry = this.subscribeQueue(this.entryQueue, "entry");
   }
   private ensureCurrentQueues(): void {
-    if (this.current.model && !this.modelQueue) this.installModelQueue(this.current.model);
     if (this.current.entry && !this.entryQueue) this.installEntryQueue(this.current.entry);
   }
   private async closeQueues(): Promise<void> {
     const entryQueue = this.entryQueue;
-    const modelQueue = this.modelQueue;
     this.unsubscribeEntry?.(); this.unsubscribeEntry = null;
-    this.unsubscribeModel?.(); this.unsubscribeModel = null;
     this.entryQueue = null;
-    this.modelQueue = null;
-    this.resetQueueState("entry"); this.resetQueueState("model");
-    await entryQueue?.close(); await modelQueue?.close();
+    this.resetQueueState("entry");
+    await entryQueue?.close();
   }
 
   /**
@@ -853,7 +581,7 @@ export class ContentAuthoringController {
    * Content route exposes it as pristine. Every later queue transition keeps
    * the normal saved/dirty/saving/error vocabulary.
    */
-  private subscribeQueue<TRecord extends ContentModelRecord | ContentEntryRecord>(queue: SaveQueue<TRecord>, slot: "model" | "entry"): () => void {
+  private subscribeQueue(queue: SaveQueue<ContentEntryRecord>, slot: "entry"): () => void {
     let initial = true;
     return queue.subscribe((state) => {
       if (initial) {
@@ -869,7 +597,7 @@ export class ContentAuthoringController {
         message: saveStatus === "error" ? errors.join("; ") : saveStatus === "saved" ? "All changes saved." : saveStatus === "saving" ? "Saving changes…" : "Unsaved changes." });
     });
   }
-  private resetQueueState(slot: "model" | "entry"): void { this.queueStates[slot] = { active: false, status: "saved", error: null }; }
+  private resetQueueState(slot: "entry"): void { this.queueStates[slot] = { active: false, status: "saved", error: null }; }
   private aggregateSaveStatus(): ContentSaveStatus {
     const states = Object.values(this.queueStates).filter((state) => state.active);
     if (!states.length) return "pristine";
@@ -892,7 +620,6 @@ export class ContentAuthoringController {
   }
 
   private requireModel(): ContentModelRecord { if (!this.current.model) throw new Error("No Content model is open."); return this.current.model; }
-  private uniqueFieldKey(base: string): string { const keys = new Set(this.requireModel().document.fields.map((field) => field.key)); let key = base; let i = 2; while (keys.has(key)) key = `${base}${i++}`; return key; }
   private async refreshModels(): Promise<void> { const models = await this.provider.store.listModels(); const counts = await Promise.all(models.map(async (model) => [model.id, await this.provider.store.countEntries(model.id)] as const)); this.set({ ...this.current, models, modelDescriptions: await this.loadModelDescriptions(models), entryCounts: Object.fromEntries(counts) }); }
   private async loadModelDescriptions(models: readonly ContentModelSummary[]): Promise<Record<string, string>> {
     const pairs = await Promise.all(models.map(async (summary) => { const result = await this.provider.store.getModel(summary.id); return [summary.id, result.status === "loaded" ? result.record.document.description : ""] as const; }));
@@ -920,144 +647,10 @@ export class ContentAuthoringController {
     if (!this.baselineAvailable) return "published-baseline-unavailable";
     return !this.baselineEntry || contentEntryDigest(this.baselineEntry) !== contentEntryDigest(entry) ? "published-pending" : "published";
   }
-  private async assertDeletionAllowed(target: Parameters<typeof getContentDeletionBlockers>[1]): Promise<ContentSnapshot> {
-    if (this.providers.length !== 1) throw new Error("Deletion was not attempted because registered Content providers cannot share an atomic transaction.");
-    if (this.provider.store.transactionScope !== "provider") throw new Error("This Content provider cannot bind deletion to an atomic mutation token. No destructive mutation was attempted.");
-    const graph = await readContentGraph(this.providers.map((provider) => provider.store));
-    if (graph.status !== "ready") throw new Error(`${graph.message} Deletion was not attempted.`);
-    if (!graph.index.complete) throw new Error("The complete Content graph has unresolved providers or records. Deletion was not attempted.");
-    const blockers = getContentDeletionBlockers(graph.index, target);
-    if (blockers.length) throw new Error(`${blockers.map((blocker) => blocker.message).join(" ")} Deletion was not attempted.`);
-    const snapshot = graph.snapshots[0];
-    if (!snapshot || snapshot.providerId !== this.provider.store.provider.id) throw new Error("The owning Content provider was absent from the verified graph. Deletion was not attempted.");
-    return snapshot;
-  }
-  private async commitDeletion(snapshot: ContentSnapshot, operations: ContentMutation["operations"]): Promise<void> {
-    const draft = { baseModel: snapshot.models.find((record) => record.id === this.current.model?.id) ?? null, baseEntry: snapshot.entries.find((record) => record.id === this.current.entry?.id) ?? null,
-      localModel: this.current.model, localEntry: this.current.entry, authoritativeModel: null, authoritativeEntry: null, unreconcilablePaths: [] };
-    try {
-      await this.closeQueues();
-      await this.provider.store.transact({ expectedMutationToken: snapshot.mutationToken, operations });
-      this.listRequestId++;
-    } catch (cause) {
-      this.conflictDraft = draft;
-      await this.reloadConflictAuthoritative();
-      throw new Error(`Content deletion was not committed: ${errorMessage(cause)} Your draft was preserved for explicit conflict resolution.`, { cause });
-    }
-  }
-  private async markCommittedStale(action: string, cause: unknown): Promise<void> {
-    await this.closeQueues().catch(() => undefined);
-    this.conflictDraft = null;
-    this.modelRequestId++; this.entryRequestId++; this.listRequestId++; this.initializationGeneration++;
-    this.set({ ...this.current, phase: "error", conflictRecovery: null, saveStatus: "error", message: `${action} committed, but the authoritative Content view could not be reloaded: ${errorMessage(cause)} Retry to reload it. No stale edit session was restored.` });
-  }
   private set(state: ContentAuthoringState): void { this.current = state; for (const listener of [...this.listeners]) listener(state); }
 }
 
 function errorMessage(cause: unknown): string { return cause instanceof Error ? cause.message : "Unknown provider error."; }
-
-type MergeResult<T> = { status: "merged"; value: T } | { status: "conflict"; paths: string[] };
-
-function mergeConflictRecord<T>(base: T, local: T, authoritative: T, path: string): MergeResult<T> {
-  if (sameValue(local, authoritative)) return { status: "merged", value: structuredClone(local) };
-  if (sameValue(local, base)) return { status: "merged", value: structuredClone(authoritative) };
-  if (sameValue(authoritative, base)) return { status: "merged", value: structuredClone(local) };
-  if (Array.isArray(base) && Array.isArray(local) && Array.isArray(authoritative)) return mergeStableArray(base, local, authoritative, path) as MergeResult<T>;
-  if (!isPlainObject(base) || !isPlainObject(local) || !isPlainObject(authoritative)) return { status: "conflict", paths: [path || "/"] };
-  const merged: Record<string, unknown> = {};
-  const conflicts: string[] = [];
-  for (const key of new Set([...Object.keys(authoritative), ...Object.keys(local), ...Object.keys(base)])) {
-    const childPath = `${path}/${escapePointerSegment(key)}`;
-    const baseHas = key in base, localHas = key in local, authoritativeHas = key in authoritative;
-    const providerMetadata = (path === "/model" && key === "updatedAt") || (path === "/entry" && (key === "updatedAt" || key === "generation"));
-    if (providerMetadata) { if (authoritativeHas) merged[key] = structuredClone(authoritative[key]); continue; }
-    if (!baseHas) {
-      if (localHas && authoritativeHas && !sameValue(local[key], authoritative[key])) conflicts.push(childPath);
-      else if (localHas || authoritativeHas) merged[key] = structuredClone(localHas ? local[key] : authoritative[key]);
-      continue;
-    }
-    if (!localHas && !authoritativeHas) continue;
-    if (!localHas) { if (!sameValue(authoritative[key], base[key])) conflicts.push(childPath); continue; }
-    if (!authoritativeHas) { if (!sameValue(local[key], base[key])) conflicts.push(childPath); continue; }
-    const child = mergeConflictRecord(base[key], local[key], authoritative[key], childPath);
-    if (child.status === "conflict") conflicts.push(...child.paths); else merged[key] = child.value;
-  }
-  return conflicts.length ? { status: "conflict", paths: [...new Set(conflicts)] } : { status: "merged", value: merged as T };
-}
-
-function mergeStableArray(base: unknown[], local: unknown[], authoritative: unknown[], path: string): MergeResult<unknown[]> {
-  const keyed = [base, local, authoritative].map((values) => keyArray(values, path));
-  if (keyed.some((value) => value === null)) return { status: "conflict", paths: [path || "/"] };
-  const [baseKeyed, localKeyed, authoritativeKeyed] = keyed as [KeyedArray, KeyedArray, KeyedArray];
-  const merged = new Map<string, unknown>(), conflicts: string[] = [];
-  for (const key of new Set([...baseKeyed.order, ...localKeyed.order, ...authoritativeKeyed.order])) {
-    const baseHas = baseKeyed.items.has(key), localHas = localKeyed.items.has(key), authoritativeHas = authoritativeKeyed.items.has(key);
-    const childPath = `${path}/${escapePointerSegment(key)}`;
-    if (!baseHas) {
-      if (localHas && authoritativeHas && !sameValue(localKeyed.items.get(key), authoritativeKeyed.items.get(key))) conflicts.push(childPath);
-      else merged.set(key, structuredClone(localHas ? localKeyed.items.get(key) : authoritativeKeyed.items.get(key)));
-      continue;
-    }
-    if (!localHas && !authoritativeHas) continue;
-    if (!localHas) { if (!sameValue(authoritativeKeyed.items.get(key), baseKeyed.items.get(key))) conflicts.push(childPath); continue; }
-    if (!authoritativeHas) { if (!sameValue(localKeyed.items.get(key), baseKeyed.items.get(key))) conflicts.push(childPath); continue; }
-    const child = mergeConflictRecord(baseKeyed.items.get(key), localKeyed.items.get(key), authoritativeKeyed.items.get(key), childPath);
-    if (child.status === "conflict") conflicts.push(...child.paths); else merged.set(key, child.value);
-  }
-  if (conflicts.length) return { status: "conflict", paths: [...new Set(conflicts)] };
-  const order = mergeArrayOrder(baseKeyed.order, localKeyed.order, authoritativeKeyed.order, new Set(merged.keys()));
-  return order ? { status: "merged", value: order.map((key) => merged.get(key)) } : { status: "conflict", paths: [path || "/"] };
-}
-
-interface KeyedArray { order: string[]; items: Map<string, unknown> }
-function keyArray(values: unknown[], path: string): KeyedArray | null {
-  const order: string[] = [], items = new Map<string, unknown>();
-  for (const value of values) {
-    const key = stableArrayKey(value, path);
-    if (!key || items.has(key)) return null;
-    order.push(key); items.set(key, value);
-  }
-  return { order, items };
-}
-function stableArrayKey(value: unknown, path: string): string | null {
-  if (!isPlainObject(value)) return null;
-  if (path.startsWith("/model/") && typeof value.id === "string" && value.id) return `id:${JSON.stringify(value.id)}`;
-  if (path.startsWith("/entry/values/") && typeof value.providerId === "string" && typeof value.modelId === "string" && typeof value.recordId === "string") return `ref:${JSON.stringify([value.providerId, value.modelId, value.recordId])}`;
-  return null;
-}
-function mergeArrayOrder(base: string[], local: string[], authoritative: string[], retained: Set<string>): string[] | null {
-  const edges = new Map<string, Set<string>>([...retained].map((key) => [key, new Set()]));
-  const baseKeys = new Set(base);
-  const reordered = (order: string[]) => {
-    const common = new Set(order.filter((key) => baseKeys.has(key) && retained.has(key)));
-    return !sameValue(base.filter((key) => common.has(key)), order.filter((key) => common.has(key)));
-  };
-  const localReordered = reordered(local), authoritativeReordered = reordered(authoritative);
-  const addEdges = (order: string[], additionsOnly: boolean) => {
-    const present = order.filter((key) => retained.has(key));
-    for (let index = 1; index < present.length; index++) {
-      const from = present[index - 1]!, to = present[index]!;
-      if (!additionsOnly || !baseKeys.has(from) || !baseKeys.has(to)) edges.get(from)!.add(to);
-    }
-  };
-  if (!localReordered && !authoritativeReordered) addEdges(base, false);
-  if (localReordered) addEdges(local, false);
-  if (authoritativeReordered) addEdges(authoritative, false);
-  addEdges(local, true); addEdges(authoritative, true);
-  const priority = [...new Set([...local, ...authoritative, ...base])].filter((key) => retained.has(key));
-  const result: string[] = [];
-  while (result.length < retained.size) {
-    const next = priority.find((key) => !result.includes(key) && [...edges].every(([from, targets]) => result.includes(from) || !targets.has(key)));
-    if (!next) return null;
-    result.push(next);
-  }
-  return result;
-}
-
-function sameValue(left: unknown, right: unknown): boolean { return JSON.stringify(left) === JSON.stringify(right); }
-function escapePointerSegment(value: string): string { return value.replaceAll("~", "~0").replaceAll("/", "~1"); }
-
-function isPlainObject(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null && !Array.isArray(value); }
 
 function usedFields(entries: readonly ContentEntryRecord[]): string[] {
   return [...new Set(entries.flatMap((entry) => Object.keys(entry.values)))].sort();

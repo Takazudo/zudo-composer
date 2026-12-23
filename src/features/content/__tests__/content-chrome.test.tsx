@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, settle, settleTasks, waitFor, within } from "../../../test/render";
+import { cleanup, fireEvent, render, screen, settleTasks, waitFor } from "../../../test/render";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ContentApp } from "../content-app";
 import { createContentAuthoringController } from "../controller";
@@ -26,10 +26,23 @@ beforeEach(() => visit("/content"));
 
 async function openArticles() {
   render(<ContentApp provider={createMemoryContentProvider()} />);
-  const tree = await screen.findByRole("tree", { name: "Content" });
-  fireEvent.click(within(tree).getByRole("treeitem", { name: /^Articles/ }));
-  await within(tree).findByRole("treeitem", { name: /^Hello/ });
-  return tree;
+  await openModel();
+  return entryLink();
+}
+
+async function openModel(): Promise<void> {
+  fireEvent.click(await screen.findByRole("button", { name: /^Articles/ }));
+  await modelReady();
+}
+
+async function modelReady(): Promise<void> {
+  await waitFor(() => expect(screen.getByRole("button", { name: /^Articles/ })).toHaveAttribute("aria-pressed", "true"));
+  await screen.findByRole("button", { name: /^Hello/ });
+  await settleTasks();
+}
+
+function entryLink(): HTMLElement {
+  return screen.getByRole("button", { name: /^Hello/ });
 }
 
 function unload(): boolean {
@@ -57,16 +70,15 @@ describe("Content route intents", () => {
 
     const title = await screen.findByRole("textbox", { name: "Entry title" });
     await waitFor(() => expect(title).toHaveValue("Hello"));
-    const tree = screen.getByRole("tree", { name: "Content" });
-    expect(within(tree).getByRole("treeitem", { name: /^Hello/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: /^Articles/ })).toHaveAttribute("aria-pressed", "true");
   });
   it("keeps an unavailable view explicit instead of rewriting it to the model route", async () => {
     visit("/content?provider=content-filesystem&model=articles&view=missing");
     render(<ContentApp provider={createMemoryContentProvider()} />);
     expect(await screen.findByText('Content view "missing" is unavailable for this model.')).toBeInTheDocument();
     expect(new URLSearchParams(window.location.search).get("view")).toBe("missing");
-    const tree = screen.getByRole("tree", { name: "Content" });
-    fireEvent.click(within(tree).getByRole("treeitem", { name: /^Hello/ }));
+    await modelReady();
+    fireEvent.click(entryLink());
     await settleTasks();
     expect(await screen.findByRole("textbox", { name: "Entry title" })).toHaveValue("Hello");
     await waitFor(() => expect(window.location.search).toBe("?provider=content-filesystem&model=articles&entry=entry-1"));
@@ -78,7 +90,7 @@ describe("Content route intents", () => {
     render(<ContentApp provider={createMemoryContentProvider()} />);
 
     expect(await screen.findByText("This link must include one model id.")).toBeInTheDocument();
-    expect(screen.getByText("No model selected")).toBeInTheDocument();
+    expect(screen.getByText("Select a content type to browse entries.")).toBeInTheDocument();
   });
 
   it("shows a failed recovery load alongside the route error until a successful retry", async () => {
@@ -87,13 +99,12 @@ describe("Content route intents", () => {
     render(<ContentApp provider={provider} />);
     await screen.findByText('Content view "missing" is unavailable for this model.');
     const load = vi.spyOn(provider.store, "getEntry").mockRejectedValueOnce(new Error("Entry provider temporarily unavailable."));
-    const tree = screen.getByRole("tree", { name: "Content" });
-    const entry = within(tree).getByRole("treeitem", { name: /^Hello/ });
-    fireEvent.click(entry);
+    await modelReady();
+    fireEvent.click(entryLink());
     const failure = await screen.findByText(/Entry provider temporarily unavailable\./);
     expect(failure).toHaveTextContent('Content view "missing" is unavailable for this model.');
     expect(window.location.search).toBe("?provider=content-filesystem&model=articles&view=missing");
-    fireEvent.click(entry);
+    fireEvent.click(entryLink());
     await settleTasks();
     expect(await screen.findByRole("textbox", { name: "Entry title" })).toHaveValue("Hello");
     await waitFor(() => expect(window.location.search).toBe("?provider=content-filesystem&model=articles&entry=entry-1"));
@@ -103,49 +114,20 @@ describe("Content route intents", () => {
   });
 
   it("follows the selection in the address bar, so a copied URL reopens it", async () => {
-    const tree = await openArticles();
+    const entry = await openArticles();
     await waitFor(() => expect(window.location.search).toBe("?provider=content-filesystem&model=articles"));
 
-    fireEvent.click(within(tree).getByRole("treeitem", { name: /^Hello/ }));
+    fireEvent.click(entry);
     await waitFor(() => expect(window.location.search).toBe("?provider=content-filesystem&model=articles&entry=entry-1"));
   });
 });
 
 describe("Content navigator and toolbar", () => {
-  it("adds a model through one dialog rather than two New buttons", async () => {
-    const tree = await openArticles();
-    expect(screen.queryByRole("button", { name: "New Collection" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "New Single" })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Add model" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add Content model" });
-    fireEvent.input(within(dialog).getByRole("textbox", { name: "Model name" }), { target: { value: "Site settings" } });
-    fireEvent.click(within(dialog).getByRole("radio", { name: "Single" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add model" }));
-
-    const created = await within(tree).findByRole("treeitem", { name: /^Site settings/ });
-    // The `single` tag rides in the row's own metadata, not in a second column.
-    expect(created).toHaveTextContent("single");
-    expect(screen.queryByRole("treeitem", { name: /Untitled/ })).toBeNull();
-  });
-
-  it("offers no insert point between Entries, only the terminal Add entry row", async () => {
-    const tree = await openArticles();
-    expect(within(tree).queryAllByRole("button", { name: /^Insert before/ })).toEqual([]);
-
-    fireEvent.click(screen.getByRole("button", { name: "Add entry" }));
-    // Creation prepends, so the new Entry is the first leaf and it opens.
-    await waitFor(() => expect(within(tree).getAllByRole("treeitem", { name: /Untitled Entry/ })).toHaveLength(1));
-    await waitFor(() => expect(screen.getByRole("textbox", { name: "Entry title" })).toHaveValue(""));
-  });
-
-  it("dots an Entry that is missing a required value, and its model with it", async () => {
-    const tree = await openArticles();
-    fireEvent.click(screen.getByRole("button", { name: "Add entry" }));
-
-    const incomplete = await within(tree).findByRole("treeitem", { name: /Untitled Entry.*Incomplete/ });
-    expect(incomplete).toBeInTheDocument();
-    await waitFor(() => expect(within(tree).getByRole("treeitem", { name: /^Articles/ })).toHaveTextContent("1 incomplete"));
+  it("withholds Add entry when the project source sets no creation limit", async () => {
+    await openArticles();
+    expect(screen.queryByRole("button", { name: "Add entry" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add model" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More Content actions" })).toBeNull();
   });
 
   it("keeps Save disabled before the first edit, with no false Saved state", async () => {
@@ -153,27 +135,16 @@ describe("Content navigator and toolbar", () => {
     const save = screen.getByRole("button", { name: "Save" });
     expect(save).toBeDisabled();
     expect(save).toHaveAttribute("title", "No changes to save");
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryAllByRole("status").filter((status) => /sav/i.test(status.textContent ?? ""))).toEqual([]);
     expect(unload()).toBe(false);
-  });
-
-  it("offers the other authoring mode from the overflow menu", async () => {
-    await openArticles();
-    fireEvent.click(screen.getByRole("button", { name: "More Content actions" }));
-    await settle();
-    fireEvent.click(within(screen.getByRole("menu", { name: "Content actions" })).getByRole("menuitem", { name: "Edit schema" }));
-
-    await waitFor(() => expect(within(screen.getByRole("region", { name: "Editor" })).getByText("Schema", { exact: true })).toBeVisible());
   });
 
   it("arms the unload guard and Save after a real edit", async () => {
     const provider = createMemoryContentProvider({ failWrites: true });
     const controller = createContentAuthoringController(provider);
     render(<ContentApp provider={provider} controller={controller} />);
-    const tree = await screen.findByRole("tree", { name: "Content" });
-    fireEvent.click(within(tree).getByRole("treeitem", { name: /^Articles/ }));
-    const entry = await within(tree).findByRole("treeitem", { name: /^Hello/ });
-    fireEvent.click(entry);
+    await openModel();
+    fireEvent.click(entryLink());
     const title = await screen.findByRole("textbox", { name: "Title" });
     fireEvent.input(title, { target: { value: "Failed edit" } });
 
@@ -182,15 +153,18 @@ describe("Content navigator and toolbar", () => {
     expect(screen.getByRole("button", { name: "Save" })).not.toBeDisabled();
   });
 
-  it("renames the open Entry from the toolbar title, and the navigator follows", async () => {
-    const tree = await openArticles();
-    fireEvent.click(within(tree).getByRole("treeitem", { name: /^Hello/ }));
+  it("renames the open Entry from the toolbar title, and the Entry list follows", async () => {
+    const provider = createMemoryContentProvider();
+    const controller = createContentAuthoringController(provider);
+    render(<ContentApp provider={provider} controller={controller} />);
+    await openModel();
+    fireEvent.click(entryLink());
     const title = await screen.findByRole("textbox", { name: "Entry title" });
     await waitFor(() => expect(title).toHaveValue("Hello"));
 
     fireEvent.input(title, { target: { value: "Renamed from the toolbar" } });
     fireEvent.blur(title);
 
-    await within(tree).findByRole("treeitem", { name: /^Renamed from the toolbar/ });
+    await waitFor(() => expect(controller.state.entries.find((entry) => entry.id === "entry-1")?.values.title).toBe("Renamed from the toolbar"));
   });
 });

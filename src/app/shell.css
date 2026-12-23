@@ -1,13 +1,12 @@
 /* ==========================================================================
- * Application shell (issue #161): dark rail + breadcrumb topbar.
+ * Application shell: one topbar with the primary destinations.
  *
  * Imported by `shell.tsx`, not by `src/style.css`, so the chrome travels with
  * the module that renders it — and so none of it can reach the isolated
  * `/composer/preview` document, whose entry graph never touches the Shell.
  *
  * Rules this file keeps:
- * - Every colour is a token from `src/styles/app-tokens.css`; the rail reads
- *   the `--color-rail-*` set so it stays graphite in both themes.
+ * - Every colour is a token from `src/styles/app-tokens.css`.
  * - New classes carry the `cms-` prefix. `src/base.css` scans this source tree
  *   with `@source "./"`, so a bare name would collide with a Tailwind utility.
  * - The type ladder is written as literal rem values because `--text-*` is the
@@ -17,48 +16,15 @@
 
 .app-shell {
   display: grid;
-  grid-template-columns: var(--zc-rail-w) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   min-width: 0;
-  /* The shell owns the viewport: the rail and topbar stay put and the route
+  /* The shell owns the viewport: the topbar stays put and the route
    * workspace scrolls inside `.cms-shell-main`. */
   height: 100dvh;
   overflow-x: clip;
   color: var(--color-fg);
   background: var(--color-bg);
-}
-
-.app-shell[data-rail="collapsed"] { --zc-rail-w: var(--zc-rail-w-collapsed); }
-
-/* --------------------------------------------------------------------------
- * Rail
- * -------------------------------------------------------------------------- */
-
-.cms-rail {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  z-index: var(--z-index-sidebar);
-  color: var(--color-rail-fg);
-  background: var(--color-rail-bg);
-  border-inline-end: 1px solid var(--color-rail-border);
-}
-
-.cms-rail__brand {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: var(--sp-2);
-  height: var(--zc-topbar-h);
-  padding-inline: var(--sp-3);
-  border-block-end: 1px solid var(--color-rail-border);
-  color: var(--color-rail-fg);
-  font-size: .8125rem;
-  font-weight: 700;
-  letter-spacing: -.02em;
-  white-space: nowrap;
-  text-decoration: none;
 }
 
 .cms-rail__logo {
@@ -73,102 +39,6 @@
   font-size: .6875rem;
   font-weight: 800;
 }
-
-.cms-rail__nav {
-  display: grid;
-  align-content: start;
-  gap: 2px;
-  min-width: 0;
-  padding: var(--sp-2);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.cms-rail__group { display: grid; gap: 2px; min-width: 0; }
-
-.cms-rail__section {
-  padding: var(--sp-3) var(--sp-3) var(--sp-1);
-  color: var(--color-rail-muted);
-  font-size: .6875rem;
-  font-weight: 700;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
-
-.cms-rail__items {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.cms-rail__item {
-  display: grid;
-  grid-template-columns: 1rem minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--sp-2);
-  min-width: 0;
-  height: var(--row-chrome);
-  padding-inline: var(--sp-2);
-  border-radius: var(--radius);
-  color: var(--color-rail-muted);
-  font-size: .8125rem;
-  font-weight: 500;
-  white-space: nowrap;
-  text-decoration: none;
-}
-
-.cms-rail__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.cms-rail__count { color: var(--color-rail-muted); font-size: .6875rem; font-variant-numeric: tabular-nums; }
-.cms-rail__external { color: var(--color-rail-muted); }
-
-.cms-rail__item[aria-current="page"] {
-  color: var(--color-rail-fg);
-  /* One step above hover, tinted by the accent that also draws the edge bar —
-   * the rail token set names no separate active rung. */
-  background: color-mix(in oklch, var(--color-accent) 16%, var(--color-rail-hover-bg));
-  box-shadow: inset 2px 0 0 var(--color-accent);
-}
-
-.cms-rail__foot {
-  display: grid;
-  gap: var(--sp-1);
-  margin-block-start: auto;
-  padding: var(--sp-2);
-  border-block-start: 1px solid var(--color-rail-border);
-}
-
-.cms-rail__status {
-  display: grid;
-  gap: 1px;
-  padding: var(--sp-2);
-  border-radius: var(--radius);
-  color: var(--color-rail-muted);
-  font-size: .75rem;
-}
-
-.cms-rail__status strong { color: var(--color-rail-fg); font-weight: 600; }
-/* Outranks the shared ghost button, which paints in the app palette rather
- * than the rail's. */
-.cms-rail .cms-rail__collapse { justify-self: end; color: var(--color-rail-muted); }
-
-/* Collapsed rail: a 56px icon column. Names stay in the accessibility tree —
- * hidden, not removed — so no rail item becomes an unlabelled icon. */
-.cms-rail[data-compact="true"] :is(.cms-rail__label, .cms-rail__brand-name) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.cms-rail[data-compact="true"] .cms-rail__brand { justify-content: center; padding-inline: 0; }
-.cms-rail[data-compact="true"] .cms-rail__item { grid-template-columns: 1rem; justify-content: center; padding-inline: 0; }
-.cms-rail[data-compact="true"] :is(.cms-rail__section, .cms-rail__count, .cms-rail__external, .cms-rail__status) { display: none; }
-.cms-rail[data-compact="true"] .cms-rail__collapse { justify-self: center; }
 
 /* --------------------------------------------------------------------------
  * Frame and topbar
@@ -225,7 +95,7 @@
 .cms-topbar__control-label { font-size: .75rem; }
 .cms-topbar__control[aria-expanded="true"] { color: var(--color-fg); border-color: var(--color-border); background: var(--color-surface-2); }
 
-/* The route workspace scrolls inside the shell, so the rail and topbar stay put. */
+/* The route workspace scrolls inside the shell, so the topbar stays put. */
 .cms-shell-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; }
 .cms-shell-main > :not(.cms-route-content) { flex: 0 0 auto; }
 
@@ -285,7 +155,6 @@
   cursor: pointer;
 }
 
-
 /* --------------------------------------------------------------------------
  * Focus, hover, and narrow screens
  * -------------------------------------------------------------------------- */
@@ -293,22 +162,14 @@
 .cms-topbar :is(a, button):focus-visible,
 .app-popover :is(a, button, input):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
-/* The rail is graphite in both themes, so the accent-hued focus ring the rest
- * of the app uses would sit on a background it was never contrast-checked for. */
-.cms-rail :is(a, button):focus-visible { outline: 2px solid var(--color-rail-fg); outline-offset: 2px; }
-
 @media (hover: hover) {
-  .cms-rail__item:hover,
-  .cms-rail__brand:hover,
-  .cms-rail__collapse:hover { color: var(--color-rail-fg); background: var(--color-rail-hover-bg); }
-  .cms-rail__item[aria-current="page"]:hover { background: color-mix(in oklch, var(--color-accent) 22%, var(--color-rail-hover-bg)); }
+
   .cms-crumbs__link:hover { color: var(--color-fg); }
   .cms-topbar__control:hover,
   .app-icon-button:hover { color: var(--color-fg); background: var(--color-surface-2); }
 }
 
 @media (max-width: 760px) {
-  .app-shell, .app-shell[data-rail="collapsed"] { grid-template-columns: minmax(0, 1fr); }
   .cms-topbar { padding-inline: var(--sp-2); gap: var(--sp-1); }
   .cms-crumbs { flex: 1 1 auto; overflow: hidden; }
   .cms-topbar__control-label { display: none; }
@@ -325,37 +186,13 @@
   }
 }
 
-@media (min-width: 761px) and (max-width: 1100px) {
-  .app-shell { --zc-rail-w: 218px; }
-}
-
 /* The definite flex remainder accounts for hosted and workspace notices while
  * long routes can still overflow into the scrollable shell. */
 .cms-route-content { flex: 1 1 0; min-width: 0; min-height: 0; }
 .cms-shell-notice { margin: 0; padding: var(--sp-2); background: var(--color-surface-2); }
-.cms-rail__toolbar { display: grid; justify-items: end; gap: var(--sp-1); padding: var(--sp-2); }
-.cms-rail[data-compact="true"] .cms-rail__toolbar { justify-items: center; padding-inline: 0; }
-.cms-rail__row { display: flex; align-items: center; min-width: 0; }
-.cms-rail__row > .cms-rail__item { flex: 1; }
-.cms-rail__row > .cms-disclosure { flex: 0 0 auto; color: var(--color-rail-muted); }
-.cms-rail__tree { margin: var(--sp-1) 0 var(--sp-2) var(--sp-3); padding-inline-start: var(--sp-2); list-style: none; border-inline-start: 1px dashed var(--color-rail-border); }
-.cms-rail__tree > li { min-width: 0; }
-.cms-rail__model { flex: 1; min-width: 0; padding: var(--sp-2); color: var(--color-rail-muted); overflow: hidden; text-overflow: ellipsis; text-decoration: none; font-size: .75rem; }
-.cms-rail__model[aria-current="page"] { color: var(--color-rail-fg); background: var(--color-rail-hover-bg); }
-.cms-rail .cms-rail__actions { flex: 0 0 auto; color: var(--color-rail-muted); }
-.cms-navigation-peek { position: fixed; inset-block: 0; inset-inline-start: 56px; width: 320px; max-width: calc(100vw - 56px); display: flex; flex-direction: column; background: var(--color-rail-bg); box-shadow: var(--shadow-overlay); z-index: var(--z-index-popover); }
-.cms-navigation-peek > .cms-rail { flex: 1; }
-.cms-navigation-toolbar { position: sticky; top: 0; z-index: var(--z-index-local-2); display: flex; align-items: center; justify-content: space-between; flex: 0 0 auto; gap: var(--sp-1); padding: var(--sp-2); background: var(--color-surface); border-block-end: 1px solid var(--color-border); }
-.cms-navigation-drawer.cms-dialog { inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--color-overlay); box-shadow: none; }
-.cms-navigation-drawer > .cms-dialog__panel { margin: 0; width: min(320px, calc(100vw - 48px)); height: 100dvh; max-height: 100dvh; border-radius: 0; display: flex; flex-direction: column; overflow: hidden; }
-.cms-navigation-drawer .cms-dialog__body { padding: 0; flex: 1; min-height: 0; display: flex; overflow: hidden; }
-.cms-navigation-drawer .cms-dialog__body > .cms-rail { flex: 1; }
-.cms-navigation-drawer :is(button, .cms-rail__item, .cms-rail__model) { min-height: 44px; }
-.cms-navigation-drawer :is(.cms-rail__actions, .cms-disclosure) { min-width: 44px; }
-.cms-navigation-drawer .cms-dialog__body .cms-dialog__body { display: block; overflow: auto; padding: var(--sp-3); }
 
 @media (pointer: coarse) {
-  .cms-rail__item,
+
   .cms-topbar :is(a, button) { min-height: 44px; }
   /* A breadcrumb link is an inline box until it is told not to be, and
    * `min-height` does nothing to one — so the rule above passes it by. */
@@ -366,10 +203,7 @@
   .app-shell * { scroll-behavior: auto; transition-duration: .01ms; animation-duration: .01ms; animation-iteration-count: 1; }
 }
 
-.app-shell.cms-source-shell {
-  grid-template-columns: minmax(0, 1fr);
-  --zc-topbar-h: 60px;
-}
+.app-shell.cms-source-shell { --zc-topbar-h: 60px; }
 .cms-source-shell .cms-topbar {
   padding-inline: 23px 20px;
   gap: 6px;

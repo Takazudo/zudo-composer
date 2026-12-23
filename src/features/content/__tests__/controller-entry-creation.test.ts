@@ -13,7 +13,7 @@ async function fixture() {
 }
 
 describe("Content entry creation across selection", () => {
-  it("holds entry insertion until a created model is selected and its row is published", async () => {
+  it("holds entry insertion until a newly selected model has loaded", async () => {
     const { provider, controller } = await fixture();
     const started = deferred<void>(), release = deferred<void>();
     const page = provider.store.pageEntries.bind(provider.store);
@@ -22,20 +22,16 @@ describe("Content entry creation across selection", () => {
       return page(id, options);
     });
     const put = vi.spyOn(provider.store, "putEntry");
-    const creating = controller.createModel("Single", "single");
+    const opening = controller.openModel("other");
     await started.promise;
     expect(controller.state.modelSelectionPending).toBe(true);
-    expect(controller.state.models.some((model) => model.name === "Single")).toBe(false);
     await expect(controller.createEntry()).rejects.toThrow("selection to finish");
-    await expect(controller.duplicateEntry("entry-1")).rejects.toThrow("selection to finish");
     expect(put).not.toHaveBeenCalled();
-    release.resolve(); await creating;
+    release.resolve(); await opening;
     expect(controller.state.modelSelectionPending).toBe(false);
-    expect(controller.state.model?.document.name).toBe("Single");
-    expect(controller.state.models.some((model) => model.name === "Single")).toBe(true);
     await controller.createEntry();
-    expect(controller.state.entry?.modelId).toBe(controller.state.model?.id);
-    expect(controller.state.entryCounts[controller.state.model!.id]).toBe(1);
+    expect(controller.state.entry?.modelId).toBe("other");
+    expect(controller.state.entryCounts.other).toBe(1);
     expect(await provider.store.countEntries("articles")).toBe(1);
   });
 
@@ -57,7 +53,7 @@ describe("Content entry creation across selection", () => {
     expect(controller.state.modelSelectionPending).toBe(false);
   });
 
-  it.each([false, true])("keeps a late write in its original model and explicitly reports its location (duplicate: %s)", async (duplicate) => {
+  it("keeps a late write in its original model and explicitly reports its location", async () => {
     const { provider, controller } = await fixture();
     const started = deferred<void>(), release = deferred<void>();
     const put = provider.store.putEntry.bind(provider.store);
@@ -65,7 +61,7 @@ describe("Content entry creation across selection", () => {
     vi.spyOn(provider.store, "putEntry").mockImplementationOnce(async (entry) => {
       await put(entry); saved = entry; started.resolve(); await release.promise;
     });
-    const creating = duplicate ? controller.duplicateEntry("entry-1") : controller.createEntry();
+    const creating = controller.createEntry();
     const rejected = expect(creating).rejects.toThrow(/was saved in model "Articles".*newer selection was kept/);
     await started.promise;
     await controller.openModel("other");

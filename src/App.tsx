@@ -133,27 +133,6 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
     if (outcome.status === "failed") throw new Error(outcome.failures.map((failure) => `${failure.feature} (${failure.providerId}${failure.recordId ? ` / ${failure.recordId}` : ""}): ${failure.error.message}`).join("; "));
     if (outcome.status === "changed") throw new Error("Edits changed while saving. Finish the edit and try navigation again.");
   };
-  // A best-effort head start for the working-preview tab's own session flush
-  // (issue #795): fired on pointerdown/Enter of the anchor, before the browser
-  // opens it. Fire-and-forget only — a synchronous flush is impossible, and
-  // awaiting it before `window.open` loses the user gesture and gets
-  // pop-up-blocked (ruled out in #731). The registry keeps its own failure
-  // state, so a rejection here has nothing useful to do but stop.
-  //
-  // Deliberately NOT gated on `sessions.hasPending`, though #795 specified that
-  // guard. `hasPending` only turns true once an editor has accepted a draft
-  // (`registered.changed()` fires on a `draftRevision` change), while a value
-  // still being typed lives in the detail session's *pending props*, which
-  // `WorkspaceSaveHandle.flush` pushes via `flushPendingProps` before draining
-  // the queue. So the guard read false in exactly the case this feature exists
-  // for — edit a field, click "Website preview" without blurring first — and
-  // skipped the flush that would have committed the edit. Confirmed on the dev
-  // browser lane (#798): the preview sat on the pending indicator indefinitely.
-  // An unguarded flush with nothing outstanding just settles every session once
-  // and returns, so the guard bought nothing.
-  const flushOnPreviewActivation = () => {
-    void providers.value.sessions.flush().catch(() => undefined);
-  };
   const focusDestination = () => requestAnimationFrame(() => document.getElementById("workspace-destination")?.focus());
   const navigate = async (href: string, replace = false, source?: Element | null): Promise<boolean> => {
     if (replacing || traversal) return false;
@@ -409,7 +388,7 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
   }
 
   return <>
-    <Shell sourceOwned={domainProviderConfig?.sourceOwned} hostedDemo={hostedDemo} path={location} themeController={activeThemeController} themeSnapshot={themeSnapshot} summary={computed(() => resources.value.summary)} workspace={workspace} workspaceReady={ready} chrome={chrome} onBeforeNewTab={flushOnPreviewActivation}>
+    <Shell path={location} themeController={activeThemeController} themeSnapshot={themeSnapshot} summary={computed(() => resources.value.summary)} workspace={workspace} workspaceReady={ready} chrome={chrome}>
       <>
         <Show when={nativeStale}>{() => <p role="alert">This tab retains edits from an older draft revision. Keep and copy/export pending values before reopening current records. Old writes are blocked; reconnecting cannot overwrite the newer draft.</p>}</Show>
         {hostedDemo && <HostedDemoNotice includeExport />}

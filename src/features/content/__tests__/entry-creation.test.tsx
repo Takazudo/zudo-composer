@@ -5,6 +5,8 @@ import { ContentApp } from "../content-app";
 import { createContentAuthoringController } from "../controller";
 import { createMemoryContentProvider } from "../fixtures";
 
+vi.mock("virtual:composer-domain-providers", () => ({ domainProviderConfig: { sourceOwned: true, createLimits: { articles: 5, other: 5 }, domains: {} } }));
+
 afterEach(cleanup);
 function deferred() { let resolve!: () => void; const promise = new Promise<void>((done) => { resolve = done; }); return { promise, resolve }; }
 async function fixture() {
@@ -18,7 +20,7 @@ async function fixture() {
 }
 
 describe("Content entry action boundary", () => {
-  it("withdraws Add entry while new model selection is waiting for its reads", async () => {
+  it("disables Add entry while new model selection is waiting for its reads", async () => {
     const { provider, controller } = await fixture();
     expect(screen.getByRole("button", { name: "Add entry" })).toBeInTheDocument();
     const started = deferred(), release = deferred();
@@ -26,12 +28,12 @@ describe("Content entry action boundary", () => {
     vi.spyOn(provider.store, "pageEntries").mockImplementation(async (id, options) => {
       started.resolve(); await release.promise; return page(id, options);
     });
-    const creating = controller.createModel("Single", "single");
+    const opening = controller.openModel("other");
     await started.promise;
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Add entry" })).toBeNull());
-    release.resolve(); await creating;
-    await screen.findByRole("button", { name: "Add entry" });
-    expect(controller.state.model?.document.name).toBe("Single");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add entry" })).toBeDisabled());
+    release.resolve(); await opening;
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add entry" })).toBeEnabled());
+    expect(controller.state.model?.document.name).toBe("Other");
   });
 
   it("visibly reports the durable location of a creation completed after navigation", async () => {

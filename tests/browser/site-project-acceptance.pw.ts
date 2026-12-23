@@ -70,14 +70,12 @@ test("the activated graph appears in every authoring library", async ({ page }) 
   await expect(compositions.getByRole("treeitem", { name: "Site frame Global template" })).toBeVisible();
 
   await page.goto("/content");
-  // Content's library is its navigator since issue #169: one `»` category per
-  // model, carrying its id, Entry count and `single` tag.
-  const contentTree = page.getByRole("tree", { name: "Content" });
-  await expect(contentTree).toBeVisible();
-  const aboutModel = contentTree.getByRole("treeitem", { name: /^About content/ });
-  await expect(aboutModel).toBeVisible();
-  await expect(aboutModel).toContainText("single");
-  await expect(contentTree.getByRole("treeitem", { name: /^Journal articles/ })).toBeVisible();
+  // Content models live in code (#1141): the navigator lists them without schema controls.
+  const contentTypes = page.getByRole("region", { name: "Content types" });
+  await expect(contentTypes).toBeVisible();
+  await expect(contentTypes.getByRole("button", { name: /^About content/ })).toBeVisible();
+  await expect(contentTypes.getByRole("button", { name: /^Journal articles/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add model" })).toHaveCount(0);
 
   await page.goto("/mapping");
   // Bindings live in code (#1141): the route is the read-only rules view.
