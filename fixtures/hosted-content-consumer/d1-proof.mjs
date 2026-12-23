@@ -283,7 +283,7 @@ export async function runD1InitializationProof({ directory, initialize = initial
   const cases = [];
   let assertions = 0;
   const check = (actual, expected, message) => { assertions++; assert.deepEqual(actual, expected, message); };
-  const run = async (name, proves, work) => {
+  const scenario = async (name, proves, work) => {
     const persist = join(root, name);
     let runtime = await startD1Runtime({ persist });
     const context = { persist, db: () => runtime.database(), async restart() { await runtime.dispose(); runtime = await startD1Runtime({ persist }); } };
@@ -298,16 +298,16 @@ export async function runD1InitializationProof({ directory, initialize = initial
     check(await snapshotD1Database(db), before, `${label}: schema objects, definitions and every row are unchanged`);
     return { refusal: outcome.message, objects: before.schema.map(object => `${object.type} ${object.name}`) };
   };
-  const exec = async (db, ...sql) => db.batch(sql.map(text => db.prepare(text)));
+  const execSql = async (db, ...sql) => db.batch(sql.map(text => db.prepare(text)));
   const definitions = D1_TABLE_DEFINITIONS;
 
-  await run("empty", "a database with no application objects is created and seeded in one batch", async ({ db }) => {
+  await scenario("empty", "a database with no application objects is created and seeded in one batch", async ({ db }) => {
     check((await snapshotD1Database(await db())).schema.filter(object => object.name !== "_cf_METADATA"), [], "the database starts empty");
     check((await initialize(await db(), createHostedContentConformanceSeed())).seeded, true, "an empty database is seeded");
     check((await classifyD1Database(await db())).kind, "current", "the result is a complete current store");
     check((await dumpD1Database(await db())).state, createHostedContentConformanceSeed().state, "the store holds exactly the seed");
   });
-  await run("populated-reopen-and-restart", "a valid populated store reopens without any write, before and after a workerd restart", async (context) => {
+  await scenario("populated-reopen-and-restart", "a valid populated store reopens without any write, before and after a workerd restart", async (context) => {
     await initialize(await context.db(), createHostedContentConformanceSeed());
     const service = conformanceService(createD1HostedStorage(await context.db()), "init");
     await service.execute(actor, edit(await service.readState(actor), "init-save", "Populated"));
@@ -320,54 +320,54 @@ export async function runD1InitializationProof({ directory, initialize = initial
     check(await snapshotD1Database(await context.db()), populated, "after a workerd restart every row, receipt and proposal is unchanged");
     return { rows: Object.fromEntries(Object.entries(populated.tables).map(([name, list]) => [name, list.length])) };
   });
-  await run("older-marker-only", "an older marker table with no other tables is refused; no table is created", async ({ db }) => {
-    await exec(await db(), definitions.hosted_schema, "INSERT INTO hosted_schema (id, version) VALUES (1, 'hosted-d1-v0')");
+  await scenario("older-marker-only", "an older marker table with no other tables is refused; no table is created", async ({ db }) => {
+    await execSql(await db(), definitions.hosted_schema, "INSERT INTO hosted_schema (id, version) VALUES (1, 'hosted-d1-v0')");
     return refusedUnchanged(await db(), "older marker only");
   });
-  await run("older-marker-with-data", "an older store with its own tables and records is refused; nothing is added or rewritten", async ({ db }) => {
-    await exec(await db(), definitions.hosted_schema, "INSERT INTO hosted_schema (id, version) VALUES (1, 'hosted-d1-v0')",
+  await scenario("older-marker-with-data", "an older store with its own tables and records is refused; nothing is added or rewritten", async ({ db }) => {
+    await execSql(await db(), definitions.hosted_schema, "INSERT INTO hosted_schema (id, version) VALUES (1, 'hosted-d1-v0')",
       "CREATE TABLE hosted_head (id INTEGER PRIMARY KEY, version TEXT, state TEXT)", "INSERT INTO hosted_head VALUES (1, 'old', '{\"title\":\"old\"}')",
       "CREATE TABLE hosted_receipt (actor_id TEXT, operation_key TEXT, result TEXT)", "INSERT INTO hosted_receipt VALUES ('editor', 'old-key', '{}')");
     return refusedUnchanged(await db(), "older marker with data");
   });
-  await run("unrelated-user-tables", "unrelated tables, an index and records without any marker are refused; no marker is stamped", async ({ db }) => {
-    await exec(await db(), "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)", "CREATE INDEX notes_body ON notes (body)",
+  await scenario("unrelated-user-tables", "unrelated tables, an index and records without any marker are refused; no marker is stamped", async ({ db }) => {
+    await execSql(await db(), "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)", "CREATE INDEX notes_body ON notes (body)",
       "INSERT INTO notes (body) VALUES ('keep me'), ('and me')");
     return refusedUnchanged(await db(), "unrelated user tables");
   });
-  await run("malformed-marker", "a marker table with the current version string but the wrong structure is refused", async ({ db }) => {
-    await exec(await db(), "CREATE TABLE hosted_schema (version TEXT)", `INSERT INTO hosted_schema (version) VALUES ('${D1_SCHEMA_VERSION}')`);
+  await scenario("malformed-marker", "a marker table with the current version string but the wrong structure is refused", async ({ db }) => {
+    await execSql(await db(), "CREATE TABLE hosted_schema (version TEXT)", `INSERT INTO hosted_schema (version) VALUES ('${D1_SCHEMA_VERSION}')`);
     return refusedUnchanged(await db(), "malformed marker");
   });
-  await run("current-marker-incompatible-constraints", "every table and the current marker, but hosted_revision without its unique sequence constraint, is refused", async ({ db }) => {
+  await scenario("current-marker-incompatible-constraints", "every table and the current marker, but hosted_revision without its unique sequence constraint, is refused", async ({ db }) => {
     const weakened = definitions.hosted_revision.replace(",\n    UNIQUE (provider_id, model_id, record_id, sequence)", "");
     assert.notEqual(weakened, definitions.hosted_revision, "the fixture really drops the constraint");
-    await exec(await db(), ...Object.entries(definitions).map(([name, sql]) => name === "hosted_revision" ? weakened : sql),
+    await execSql(await db(), ...Object.entries(definitions).map(([name, sql]) => name === "hosted_revision" ? weakened : sql),
       `INSERT INTO hosted_schema (id, version) VALUES (1, '${D1_SCHEMA_VERSION}')`,
       "INSERT INTO hosted_head (id, version, state, baseline_providers) VALUES (1, 'seed', '{}', '[]')");
     return refusedUnchanged(await db(), "current marker with incompatible constraints");
   });
-  await run("current-structure-without-head", "a complete current structure whose head row is missing (an incomplete store) is refused, never reset or completed", async ({ db }) => {
-    await exec(await db(), ...Object.values(definitions), `INSERT INTO hosted_schema (id, version) VALUES (1, '${D1_SCHEMA_VERSION}')`,
+  await scenario("current-structure-without-head", "a complete current structure whose head row is missing (an incomplete store) is refused, never reset or completed", async ({ db }) => {
+    await execSql(await db(), ...Object.values(definitions), `INSERT INTO hosted_schema (id, version) VALUES (1, '${D1_SCHEMA_VERSION}')`,
       "INSERT INTO hosted_receipt (actor_id, operation_key, fingerprint, result) VALUES ('editor', 'left-behind', 'f', '{}')");
     return refusedUnchanged(await db(), "current structure without a head");
   });
-  await run("host-table-required", "a core-only store is refused by a host that declares its own table; nothing is added", async ({ db }) => {
+  await scenario("host-table-required", "a core-only store is refused by a host that declares its own table; nothing is added", async ({ db }) => {
     await initialize(await db(), createHostedContentConformanceSeed());
     return refusedUnchanged(await db(), "core store opened by the Article host", { hostTables: ARTICLE_HOST_TABLES });
   });
-  await run("host-table-preserved", "a current Article store with an artifact row reopens with the artifact preserved", async ({ db }) => {
+  await scenario("host-table-preserved", "a current Article store with an artifact row reopens with the artifact preserved", async ({ db }) => {
     check((await initialize(await db(), createHostedContentConformanceSeed(), { hostTables: ARTICLE_HOST_TABLES })).seeded, true, "the Article store is created with its host table");
     await (await db()).prepare("INSERT INTO article_artifact VALUES ('p1', 's1', 'd1', 'h1', '<p>kept</p>')").run();
     const before = await snapshotD1Database(await db());
     check((await initializeArticleD1(await db(), createHostedContentConformanceSeed())).seeded, false, "the Article host reopens it without seeding");
     check(await snapshotD1Database(await db()), before, "the artifact row and every other row are unchanged");
   });
-  await run("concurrent-first-start", "two initializers racing on one empty database: one seeds, the other reopens; the store holds exactly one seed", async ({ db }) => {
+  await scenario("concurrent-first-start", "two initializers racing on one empty database: one seeds, the other reopens; the store holds exactly one seed", async ({ db }) => {
     const observed = [];
     for (let round = 0; round < 5; round++) {
       const [left, right] = [await db(), await db()];
-      if (round > 0) await exec(left, ...[...Object.keys(definitions)].map(name => `DROP TABLE IF EXISTS ${name}`));
+      if (round > 0) await execSql(left, ...[...Object.keys(definitions)].map(name => `DROP TABLE IF EXISTS ${name}`));
       const seeds = [conformanceSeedWithTitle(`Seed L${round}`), conformanceSeedWithTitle(`Seed R${round}`)];
       const outcomes = await Promise.all([initialize(left, seeds[0]), initialize(right, seeds[1])]);
       check(outcomes.filter(item => item.seeded).length, 1, `round ${round}: exactly one initializer seeds`);
@@ -380,7 +380,7 @@ export async function runD1InitializationProof({ directory, initialize = initial
     // is held until the other initializer has finished; the held batch must fail whole and reopen the winner's store.
     const held = (db, until) => { let first = true; return { prepare: (...args) => db.prepare(...args),
       batch: async statements => { if (first) { first = false; await until; } return db.batch(statements); } }; };
-    await exec(await db(), ...[...Object.keys(definitions)].map(name => `DROP TABLE IF EXISTS ${name}`));
+    await execSql(await db(), ...[...Object.keys(definitions)].map(name => `DROP TABLE IF EXISTS ${name}`));
     let finishWinner; const winnerDone = new Promise(done => { finishWinner = done; });
     const late = initialize(held(await db(), winnerDone), conformanceSeedWithTitle("Late seed"));
     const early = await initialize(await db(), conformanceSeedWithTitle("Early seed"));
@@ -388,11 +388,11 @@ export async function runD1InitializationProof({ directory, initialize = initial
     check([early.seeded, (await late).seeded], [true, false], "held initializer: the early one seeds and the late one, which saw an empty database, reopens");
     check((await dumpD1Database(await db())).state, conformanceSeedWithTitle("Early seed").state, "held initializer: no row of the late seed was written");
     // An unrelated table created between classification and the creation batch makes the in-batch emptiness guard abort it.
-    await exec(await db(), ...[...Object.keys(definitions)].map(name => `DROP TABLE IF EXISTS ${name}`));
+    await execSql(await db(), ...[...Object.keys(definitions)].map(name => `DROP TABLE IF EXISTS ${name}`));
     let createdForeign; const foreignDone = new Promise(done => { createdForeign = done; });
     const intruded = initialize(held(await db(), foreignDone), createHostedContentConformanceSeed()).then(result => result, error => error);
     await new Promise(done => setTimeout(done, 50));
-    await exec(await db(), "CREATE TABLE intruder (id INTEGER PRIMARY KEY, note TEXT)", "INSERT INTO intruder (note) VALUES ('arrived first')");
+    await execSql(await db(), "CREATE TABLE intruder (id INTEGER PRIMARY KEY, note TEXT)", "INSERT INTO intruder (note) VALUES ('arrived first')");
     const intrudedBefore = await snapshotD1Database(await db());
     createdForeign();
     const intrusion = await intruded;

@@ -1,0 +1,121 @@
+{
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "services-heading-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "services-heading-field",
+        "target": {
+          "nodeId": "services-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "services-intro-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "services-intro-field",
+        "target": {
+          "nodeId": "services-heading",
+          "prop": "intro"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "services-engagement-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "services-engagement-field",
+        "target": {
+          "nodeId": "services-engagement",
+          "prop": "markdown"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "services-team-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "services-team-field",
+        "target": {
+          "nodeId": "services-fact-team",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "services-length-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "services-length-field",
+        "target": {
+          "nodeId": "services-fact-length",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "services-billing-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "services-billing-field",
+        "target": {
+          "nodeId": "services-fact-billing",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "services-callout-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "services-callout-field",
+        "target": {
+          "nodeId": "services-callout-copy",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "services-page"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "services-content"
+    },
+    "id": "services-page-mapping",
+    "mode": {
+      "kind": "single"
+    },
+    "name": "Services page mapping",
+    "schemaVersion": 2
+  },
+  "id": "services-page-mapping",
+  "updatedAt": "2026-08-31T00:00:00.000Z"
+}

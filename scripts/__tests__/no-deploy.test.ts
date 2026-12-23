@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { checkNoDeploy, checkProductionDeliveryStopped, shellCommands } from "../check-no-deploy.mjs";
+import { checkNoDeploy, checkProductionDelivery, shellCommands } from "../check-no-deploy.mjs";
 import { discoverPackedHosts, packedHostMatrix } from "../packed-host-helpers.mjs";
 import { TARGET_KEYS, TARGETS } from "../hosted-demo/targets.mjs";
 
@@ -78,7 +78,8 @@ describe("reachable validation commands cannot deploy", () => {
     "corepack pnpm exec cf deploy doc/dist --mode doc --dry-run",
     "cf deploy \"${{ matrix.dist_dir }}\" --mode \"${{ matrix.target }}\" --dry-run",
     "node node_modules/cf/bin/cf deploy dist --mode doc --dry-run",
-  ])("accepts the one cf dry-run shape: %s", async (command) => {
+    "pnpm exec cf deploy --prebuilt --dry-run",
+  ])("accepts the two cf dry-run shapes: %s", async (command) => {
     const root = await fixture(command);
     expect(() => audit(root)).not.toThrow();
   });
@@ -87,6 +88,12 @@ describe("reachable validation commands cannot deploy", () => {
     "cf deploy",
     "pnpm exec cf deploy dist --mode doc",
     "cf deploy dist --mode doc --dry-run --force",
+    "cf deploy --prebuilt",
+    "pnpm exec cf deploy --prebuilt",
+    "cf deploy --prebuilt --dry-run --force",
+    "cf deploy --dry-run --prebuilt",
+    "cf deploy --prebuilt --dry-run=false",
+    "cf deploy --prebuilt --mode doc --dry-run",
     "cf deploy dist --mode doc --dry-run=false",
     "cf deploy dist --mode doc --no-dry-run",
     "cf deploy --dry-run",
@@ -121,6 +128,53 @@ describe("reachable validation commands cannot deploy", () => {
     const sdk = await fixture("node scripts/validate.mjs");
     await put(sdk, "scripts/validate.mjs", "import { defineConfig } from 'cf/config';\nexport default defineConfig({});\n");
     expect(() => audit(sdk)).toThrow(/Cloudflare SDK import cf\/config/u);
+  });
+
+  describe("an installed fixture's proofs", () => {
+    async function installed(proof: string, extra: Record<string, string> = {}) {
+      const root = await fixture("node scripts/verify-hosted-consumer.mjs");
+      await put(root, "scripts/verify-hosted-consumer.mjs", [
+        "import { execFileSync } from 'node:child_process';",
+        "const consumer = process.argv[2];",
+        "function run(command, args, cwd = consumer) { return execFileSync(command, args, { cwd }); }",
+        "run(process.execPath, ['headless/proof.mjs']);",
+        "",
+      ].join("\n"));
+      await put(root, "fixtures/hosted-content-consumer/headless/proof.mjs", proof);
+      for (const [path, text] of Object.entries(extra)) await put(root, `fixtures/hosted-content-consumer/${path}`, text);
+      return root;
+    }
+    const spawn = (args: string) => `import { spawnSync } from 'node:child_process';\nspawnSync('pnpm', ['exec', 'cf', ${args}], { cwd: import.meta.dirname });\n`;
+
+    it("are read from the fixture source and may run the prebuilt dry run", async () => {
+      const root = await installed(spawn("'deploy', '--prebuilt', '--dry-run'"));
+      expect(() => audit(root)).not.toThrow();
+    });
+
+    it.each([
+      "'deploy', '--prebuilt'",
+      "'deploy', '--prebuilt', '--dry-run', '--force'",
+      "'workers', 'versions', 'create', '.', '--mode', 'doc'",
+    ])("refuse a cf call without the exact dry run: %s", async (args) => {
+      const root = await installed(spawn(args));
+      expect(() => audit(root)).toThrow(/No-deploy assertion: Cloudflare command is not an explicit cf deploy/u);
+    });
+
+    it("follow a proof's own Node entry that sets its own cwd", async () => {
+      const root = await installed(
+        "import { execFileSync } from 'node:child_process';\nexecFileSync(process.execPath, ['scripts/build.mjs'], { cwd: 'renderer' });\n",
+        { "renderer/scripts/build.mjs": spawn("'deploy', '--prebuilt'") },
+      );
+      expect(() => audit(root)).toThrow(/cf deploy --prebuilt/u);
+    });
+
+    it("refuse an opaque cf executable and a missing proof", async () => {
+      const opaque = await installed("import { spawnSync } from 'node:child_process';\nimport { join } from 'node:path';\nspawnSync(join(import.meta.dirname, '../node_modules/.bin/cf'), ['deploy', '--prebuilt', '--dry-run']);\n");
+      expect(() => audit(opaque)).toThrow(/No-deploy assertion: dynamic shell executable/u);
+      const missing = await installed("export {};\n");
+      await rm(join(missing, "fixtures/hosted-content-consumer/headless/proof.mjs"));
+      expect(() => audit(missing)).toThrow(/installed-fixture Node entry headless\/proof\.mjs matches 0 fixture files/u);
+    });
   });
 
   it.each([
@@ -477,46 +531,93 @@ describe("CI and aggregate packed-host coverage", () => {
   });
 });
 
-describe("production delivery stays stopped", () => {
-  async function stoppedFixture(workflow?: (text: string) => string, state?: string) {
-    const root = await mkdtemp(join(tmpdir(), "delivery-stop-test-"));
+describe("production delivery matches the delivery switch", () => {
+  const stoppedWorkflow = (text: string) => text
+    .replace("  workflow_run:\n    workflows:\n      - CI\n    types:\n      - completed\n    branches:\n      - main\n", "")
+    .replace(/ {4}if: >-\n(?: {6}.*\n)+?(?= {4}runs-on:)/u, "    if: github.event_name == 'workflow_dispatch'\n");
+
+  async function deliveryFixture(workflow?: (text: string) => string, state?: string) {
+    const root = await mkdtemp(join(tmpdir(), "delivery-state-test-"));
     temporaries.push(root);
     for (const path of [".github/workflows/hosted-demo-deploy.yml", "scripts/hosted-demo/delivery-state.mjs", "scripts/hosted-demo/workflow-guard.mjs"]) {
       let text = await readFile(join(repositoryRoot, path), "utf8");
       if (path.endsWith(".yml") && workflow) text = workflow(text);
-      if (path.endsWith("delivery-state.mjs") && state) text = text.replace('export const PRODUCTION_DELIVERY_STATE = "stopped";', `export const PRODUCTION_DELIVERY_STATE = "${state}";`);
+      if (path.endsWith("delivery-state.mjs") && state) text = text.replace('export const PRODUCTION_DELIVERY_STATE = "enabled";', `export const PRODUCTION_DELIVERY_STATE = "${state}";`);
       await put(root, path, text);
     }
-    // A stand-in deploy entry that would "deploy" if it were reached.
-    await put(root, "scripts/hosted-demo/deploy.mjs", 'import { assertProductionDeliveryEnabled } from "./delivery-state.mjs";\nassertProductionDeliveryEnabled();\nconsole.log("deployed");\n');
+    // A stand-in deploy entry: it checks the switch and credentials the way
+    // deploy.mjs does, and would "deploy" if both were satisfied.
+    await put(root, "scripts/hosted-demo/deploy.mjs", 'import { assertProductionDeliveryEnabled } from "./delivery-state.mjs";\nassertProductionDeliveryEnabled();\nif (!process.env.CLOUDFLARE_API_TOKEN) throw new Error("Missing Cloudflare deployment credentials");\nconsole.log("deployed");\n');
     return root;
   }
 
-  it("holds for the actual repository: dispatch-only trigger, trusted guard and refusing entry points", async () => {
-    await expect(checkProductionDeliveryStopped({ root: repositoryRoot })).resolves.toEqual({
-      state: "stopped",
-      triggers: ["workflow_dispatch"],
-      refusedEvents: ["workflow_run", "workflow_dispatch"],
+  const refusedEvents = [
+    "pull_request event",
+    "push event",
+    "pull-request CI run",
+    "fork CI run",
+    "CI run on another branch",
+    "failed CI run",
+    "dispatch without a full SHA",
+    "dispatch of a pull-request run",
+    "dispatch of a failed run",
+    "dispatch of another workflow",
+    "stale main head",
+  ];
+
+  it("holds for the actual repository: enabled main CI trigger, trusted guard and refusals", async () => {
+    await expect(checkProductionDelivery({ root: repositoryRoot })).resolves.toEqual({
+      state: "enabled",
+      triggers: ["workflow_run", "workflow_dispatch"],
+      refusedEvents,
     });
   });
 
-  it("rejects a restored automatic workflow_run trigger", async () => {
-    const root = await stoppedFixture((text) => text.replace("on:\n  workflow_dispatch:", "on:\n  workflow_run:\n    workflows: [CI]\n    types: [completed]\n  workflow_dispatch:"));
-    await expect(checkProductionDeliveryStopped({ root })).rejects.toThrow(/only by workflow_dispatch/);
+  it("still accepts the stopped shape: dispatch-only workflow with a refusing switch", async () => {
+    const root = await deliveryFixture(stoppedWorkflow, "stopped");
+    await expect(checkProductionDelivery({ root })).resolves.toEqual({ state: "stopped", triggers: ["workflow_dispatch"], refusedEvents });
+  });
+
+  it("rejects a stopped switch that keeps the automatic workflow_run trigger", async () => {
+    const root = await deliveryFixture(undefined, "stopped");
+    await expect(checkProductionDelivery({ root })).rejects.toThrow(/only by workflow_dispatch/);
+  });
+
+  it("rejects an enabled switch whose job condition admits pull-request or fork runs", async () => {
+    const root = await deliveryFixture((text) => text.replace("        github.event.workflow_run.head_repository.full_name == github.repository &&\n", ""));
+    await expect(checkProductionDelivery({ root })).rejects.toThrow(/successful same-repository main push CI run/);
+  });
+
+  it("rejects an enabled workflow_run that follows other branches", async () => {
+    const root = await deliveryFixture((text) => text.replace("    branches:\n      - main\n", ""));
+    await expect(checkProductionDelivery({ root })).rejects.toThrow(/completed CI runs on main/);
+  });
+
+  it("rejects cancelling a rollout in progress", async () => {
+    const root = await deliveryFixture((text) => text.replace("cancel-in-progress: false", "cancel-in-progress: true"));
+    await expect(checkProductionDelivery({ root })).rejects.toThrow(/one run at a time/);
   });
 
   it("rejects a guard that no longer runs from trusted main", async () => {
-    const root = await stoppedFixture((text) => text.replace("working-directory: trusted-main", "working-directory: ."));
-    await expect(checkProductionDeliveryStopped({ root })).rejects.toThrow(/trusted-main/);
+    const root = await deliveryFixture((text) => text.replace("working-directory: trusted-main", "working-directory: ."));
+    await expect(checkProductionDelivery({ root })).rejects.toThrow(/trusted-main/);
   });
 
-  it("rejects an enabled delivery switch", async () => {
-    const root = await stoppedFixture(undefined, "enabled");
-    await expect(checkProductionDeliveryStopped({ root })).rejects.toThrow(/not "stopped"/);
+  it("rejects a guard that accepts a fork CI run", async () => {
+    const root = await deliveryFixture();
+    const guardPath = join(root, "scripts/hosted-demo/workflow-guard.mjs");
+    const text = await readFile(guardPath, "utf8");
+    await put(root, "scripts/hosted-demo/workflow-guard.mjs", text.replace('assert.equal(environment.HOSTED_DEMO_HEAD_REPOSITORY, repository, "Hosted deployment refuses a workflow run from another repository");', ""));
+    await expect(checkProductionDelivery({ root })).rejects.toThrow(/accepted a fork CI run/);
   });
 
-  it("keeps the stopped workflow itself parseable with a single manual trigger", async () => {
+  it("rejects an unknown delivery switch value", async () => {
+    const root = await deliveryFixture(undefined, "paused");
+    await expect(checkProductionDelivery({ root })).rejects.toThrow(/not "stopped" or "enabled"/);
+  });
+
+  it("keeps the workflow parseable with the main CI and manual triggers", async () => {
     const document = parse(await readFile(join(repositoryRoot, ".github/workflows/hosted-demo-deploy.yml"), "utf8"));
-    expect(Object.keys(document.on)).toEqual(["workflow_dispatch"]);
+    expect(Object.keys(document.on)).toEqual(["workflow_run", "workflow_dispatch"]);
   });
 });

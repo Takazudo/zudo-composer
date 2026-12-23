@@ -1688,6 +1688,13 @@ declare function compareSourceStructure(options: CompileAuthoringWorkspaceSnapsh
     recovery: "clear" | "pending" | "unknown";
 }): SourceComparison;
 
+/**
+ * Blank-draft capacity per collection model: only collections every Mapping
+ * lists without conditions or pins, sorted and limited, can grow, up to the
+ * smallest such limit. Source code owns every other page.
+ */
+declare function sourceCreationLimits(project: SiteProject): Record<string, number>;
+
 interface SiteProjectSourceOptions {
     composerConfig: ResolvedComposerConfig;
     pack: TrustedComponentPack;
@@ -1702,12 +1709,6 @@ interface SiteProjectSourceBinding {
     recovery: () => Promise<"clear" | "unknown">;
     createLimits: Readonly<Record<string, number>>;
 }
-/**
- * Blank-draft capacity per collection model: only collections every Mapping
- * lists without conditions or pins, sorted and limited, can grow, up to the
- * smallest such limit. Source code owns every other page.
- */
-declare function sourceCreationLimits(project: SiteProject): Record<string, number>;
 /**
  * Open a source-authority host whose structure is its generated SiteProject:
  * the committed `site-project.json` is the reviewed structure, and only Content

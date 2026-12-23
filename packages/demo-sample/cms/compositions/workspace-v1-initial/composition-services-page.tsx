@@ -5,21 +5,21 @@ import { AutoGrid, Callout, Card, CtaButton, PlaceholderBox, ProseMd, ProseP, Se
 function LocalCompositionContent() {
   return (
     <>
-      <SectionHeading eyebrow="Services" heading="Ways to work together" intro="Three fixed-shape offers, from a two-week framing sprint to a steady delivery rhythm." as="h1" />
+      <SectionHeading eyebrow="Services" heading="Static services heading" intro="Static services introduction" as="h1" />
       <SplitLayout
         ratio="60/40"
         gap="lg"
         left={
           <Stack direction="vertical" gap="md" align="start" justify="start">
             <PlaceholderBox label="Interface review sketches" aspect="16/9" size="lg" />
-            <ProseMd markdown={"## What an engagement looks like\n\nEvery engagement starts with a short call and a written note about the decision you are facing. We reply with a proposal that names one outcome, one team and one first cycle.\n\nFrom there we work in weekly loops. Each week ends with something you can open, read or click, and a short list of open questions. You decide what moves forward.\n\nWe keep all drafts, notes and decisions in one shared place. When the engagement ends, your team keeps everything, and nobody needs us to find their way around it."} />
+            <ProseMd markdown="Static services engagement" />
           </Stack>
         }
         right={
           <Stack direction="vertical" gap="md" align="start" justify="start">
-            <ProseP>{"Four people: a strategist, a designer, a writer and a developer."}</ProseP>
-            <ProseP>{"Most engagements last between two and twelve weeks."}</ProseP>
-            <ProseP>{"We bill a fixed fee per cycle, agreed before each cycle starts."}</ProseP>
+            <ProseP>{"Static team fact"}</ProseP>
+            <ProseP>{"Static length fact"}</ProseP>
+            <ProseP>{"Static billing fact"}</ProseP>
           </Stack>
         }
       />
@@ -41,7 +41,7 @@ function LocalCompositionContent() {
         </Card>
       </AutoGrid>
       <Callout tone="note" title="A flexible starting point">
-        <ProseP>{"Not sure which offer fits? Start with a single Direction sprint. It stands on its own, and nothing after it is assumed."}</ProseP>
+        <ProseP>{"Static services callout"}</ProseP>
       </Callout>
     </>
   );

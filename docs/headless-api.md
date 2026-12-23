@@ -112,15 +112,44 @@ cannot use MCP.
 - **Policy.** Which models and fields are visible and proposable. MCP never
   applies or publishes.
 
+## Cloudflare configuration
+
+`headless/cloudflare.config.ts` is the Worker's cf configuration (the pinned
+`cf` 1.3.0). It sets the name, the compatibility date, the bundled entrypoint
+and one D1 binding, `DB`. `headless/package.mjs` bundles the Worker and writes
+it as Build Output (`headless/.cloudflare/output/v1/`). It parses the config
+with `@cloudflare/config` and writes the tree with
+`@cloudflare/build-output-utils`. cf cannot build this Worker itself, because
+cf hands builds to Vite or Wrangler, and the bundle needs the admin files as
+a virtual module.
+
+One tree feeds two consumers:
+
+- `cf deploy --prebuilt --dry-run` validates the tree and lists its bindings.
+  It sends no API request and needs no credentials.
+- The local launcher (`headless/host.mjs`) runs the same bundle on workerd
+  with the configured name, compatibility date and D1 database.
+
+The trusted `ARTICLE_HOST` / `HEADLESS_HOST` JSON bindings are deliberately
+not in the config. A Worker built from the config alone answers `503
+configuration-required` on every route, and the proof checks that. The
+launcher adds the local-fixture values at start. A real host would declare its
+own trusted settings and secrets.
+
 ## Local verification
 
 These run inside the independently installed consumer in `pnpm
 hosted:installed` and in the `hosted-content-consumer` CI job:
 
 ```sh
-node headless/proof.mjs <dir>                    # read API, MCP transport, profiles, full journey
+node headless/proof.mjs <dir>                    # Build Output + cf dry run, read API, MCP, full journey
 node headless/browser-proof.mjs <dir> <shots>   # Chromium: review link → candidate render → Apply
 ```
+
+`pnpm no-deploy:check` traces these proofs from the fixture source
+([#1155](https://github.com/Takazudo/zudo-composer/issues/1155)). It accepts
+the proof's cf call only as the literal `cf deploy --prebuilt --dry-run`, and
+refuses any other cf call there.
 
 The journey is: read, propose, refused cases, review in the editor, Apply,
 `applied` seen over MCP, an unchanged published API, publish in the editor,
@@ -128,9 +157,6 @@ and then the new baseline and ETag from the read API.
 
 ## Not done yet
 
-- **`cloudflare.config.ts` / `cf`.** The fixture runs on Miniflare with
-  inline bindings. It moves to `cf` configuration after the Wrangler-to-`cf`
-  migration (#1136) lands.
 - **A portable MCP core.** The hosted profiles are host code. Making them a
   public portable entry that also replaces the Node-only local adapter is a
   packed tool change for a later issue.

@@ -138,10 +138,10 @@ describe("durable mutable workspace", () => {
     const opts = options(await host()); const first = createProductionProviderIntegration(opts); const other = createProductionProviderIntegration(opts);
     await first.initialization.initialize(); await other.initialization.initialize();
     const summary = createWorkspaceSummary(first);
-    expect(await summary.counts()).toMatchObject({ content: { value: { entries: 4 } } });
+    expect(await summary.counts()).toMatchObject({ content: { value: { entries: 6 } } });
     const listCompositions = vi.spyOn(first.compositionProviders[0]!.store, "list");
     await other.contentProvider.store.deleteEntry("about-entry");
-    expect(await summary.counts()).toMatchObject({ content: { value: { entries: 3 } } });
+    expect(await summary.counts()).toMatchObject({ content: { value: { entries: 5 } } });
     expect(listCompositions).not.toHaveBeenCalled();
     const changed = vi.fn(); const stop = first.subscribeChanges(changed);
     await expect(other.mappingProvider.store.put({} as never)).rejects.toThrow();
