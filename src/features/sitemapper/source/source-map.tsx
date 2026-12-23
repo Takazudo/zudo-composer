@@ -6,6 +6,7 @@ import { Button } from "../../../components/ui";
 import type { SitemapDocument } from "../../../sitemapper/model/types";
 import { clampMapZoom, fitMapZoom, layoutSourceMap, type MapNodeKind } from "./map-layout";
 import { findPage } from "./structure-tools";
+import { markLabel, type MarkState } from "./marks";
 
 export interface SourceMapSource {
   readonly kind: "composition" | "mapping";
@@ -24,6 +25,10 @@ export interface SourceMapProps {
   onSelect: (id: string) => void;
   /** Receives the view actions while the map is mounted, and null when it leaves. */
   onControls?: (controls: MapControls | null) => void;
+  /** Review marks drawn as dots on each node. */
+  marks?: ReadonlySignal<MarkState>;
+  /** Extra controls at the end of the map toolbar. */
+  toolbarEnd?: Child;
 }
 
 export interface MapControls {
@@ -47,7 +52,7 @@ const MINIMAP_HEIGHT = 112;
  * minimap. Selection is reported to the host; nothing here edits the sitemap.
  */
 export function SourceMap(props: SourceMapProps): Child {
-  const { document, routes, sources, collections, selectedId, matches, onSelect, onControls } = props;
+  const { document, routes, sources, collections, selectedId, matches, onSelect, onControls, marks, toolbarEnd } = props;
   const scope = getScope();
   const scrollRef: Ref<HTMLDivElement> = { current: null };
   const zoom = signal(1);
@@ -178,6 +183,7 @@ export function SourceMap(props: SourceMapProps): Child {
       <Button size="sm" variant="ghost" iconOnly aria-label="Zoom in" title="Zoom in (+)" on:click={() => setZoom(zoom.value * 1.2)}><PlusIcon size="sm" /></Button>
       <Button size="sm" on:click={fit}>Fit</Button>
       <Button size="sm" disabled={computed(() => !selectedId.value)} on:click={() => { if (selectedId.value) reveal(selectedId.value); }}>Show selected</Button>
+      {toolbarEnd ?? null}
     </div>
     <div ref={scrollRef} class="cms-source-map-view__scroll" tabindex={0} aria-label="Map canvas" on:keydown={keys}>
       <div class="cms-source-map-view__viewport" style={computed(() => ({
@@ -197,6 +203,8 @@ export function SourceMap(props: SourceMapProps): Child {
               const entries = computed(() => collections.value.get(id) ?? 0);
               const source = computed(() => sources.value.get(id));
               const Icon = computed(() => MAP_NODE_ICONS[box.value.kind]);
+              const pageMarks = computed(() => marks?.value.pages[id] ?? []);
+              const markNames = computed(() => pageMarks.value.length && marks ? ", marked " + pageMarks.value.map((color) => markLabel(marks.value, color)).join(", ") : "");
               return <li class="cms-source-map-node" data-kind={computed(() => box.value.kind)}
                 data-dimmed={computed(() => matches?.value && !matches.value.has(id) ? "true" : null)}
                 style={computed(() => ({
@@ -204,7 +212,7 @@ export function SourceMap(props: SourceMapProps): Child {
                 }))}>
                 <button type="button" class="cms-source-map-node__button"
                   aria-pressed={computed(() => String(selectedId.value === id))}
-                  aria-label={computed(() => `${page.value?.title ?? id}, ${KIND_LABELS[box.value.kind]}, ${routes.value.get(id) ?? "/"}${entries.value ? `, ${entries.value} entries` : ""}`)}
+                  aria-label={computed(() => `${page.value?.title ?? id}, ${KIND_LABELS[box.value.kind]}, ${routes.value.get(id) ?? "/"}${entries.value ? `, ${entries.value} entries` : ""}${markNames.value}`)}
                   on:click={() => onSelect(id)}>
                   <span class="cms-source-map-node__title">
                     <Rebuild value={Icon}>{(Glyph) => <Glyph size="xs" />}</Rebuild>
@@ -218,6 +226,8 @@ export function SourceMap(props: SourceMapProps): Child {
                       return <span class="cms-source-map-node__source"><Glyph size="xs" /><span>{current.name}</span></span>;
                     }}</Rebuild>
                     <Rebuild value={entries}>{(count) => count ? <span class="cms-source-map-node__count">{count} entries</span> : null}</Rebuild>
+                    <Rebuild value={pageMarks}>{(list) => list.length ? <span class="cms-source-map-node__marks" aria-hidden="true">
+                      {list.map((color) => <span class="cms-source-mark-dot" data-color={color} />)}</span> : null}</Rebuild>
                   </span>
                 </button>
               </li>;

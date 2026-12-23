@@ -1,4 +1,7 @@
-import type { Child } from "@takazudo/zfb/zudo-react";
+import type { Child, ReadonlySignal } from "@takazudo/zfb/zudo-react";
+import { Rebuild } from "../../../components/rebuild";
+import { MarkdownView } from "./markdown-view";
+import type { MarkColor, MarkState } from "./marks";
 import { EntryIcon, FileIcon, LockIcon } from "../../../components/icons";
 import { Button } from "../../../components/ui";
 import type { StructureChangeOp } from "./change-set";
@@ -22,10 +25,12 @@ export interface PageDetailsPanelProps {
   details: SourcePageDetails;
   onOpenPage: () => void;
   onDraft: (op: StructureChangeOp) => void;
+  marks?: ReadonlySignal<MarkState>;
+  onToggleMark?: (color: MarkColor) => void;
 }
 
 /** Read-only facts about one page, with the ways to draft a structure change for it. */
-export function PageDetailsPanel({ details, onOpenPage, onDraft }: PageDetailsPanelProps): Child {
+export function PageDetailsPanel({ details, onOpenPage, onDraft, marks, onToggleMark }: PageDetailsPanelProps): Child {
   const Icon = MAP_NODE_ICONS[details.kind];
   return <aside class="cms-source-details" aria-label="Page details">
     <header class="cms-source-details__header">
@@ -56,7 +61,18 @@ export function PageDetailsPanel({ details, onOpenPage, onDraft }: PageDetailsPa
         <FileIcon size="xs" /><a href={asset.href}>{asset.assetId}</a><small>{asset.providerId}</small>
       </li>)}</ul> : <p class="cms-source-details__empty">The bound content uses no assets.</p>}
     </section>
-    {details.notes ? <section aria-label="Notes" class="cms-source-details__section"><h4>Notes</h4><p>{details.notes}</p></section> : null}
+    {marks && onToggleMark ? <section aria-label="Marks" class="cms-source-details__section">
+      <h4>Marks</h4>
+      <div class="cms-source-details__marks" role="group" aria-label="Marks on this page">
+        <Rebuild value={marks}>{(state) => state.legend.map((mark) => {
+          const on = (state.pages[details.id] ?? []).includes(mark.color);
+          return <button type="button" class="cms-source-mark-chip" data-color={mark.color} aria-pressed={String(on)}
+            on:click={() => onToggleMark(mark.color)}><span class="cms-source-mark-dot" data-color={mark.color} />{mark.label}</button>;
+        })}</Rebuild>
+      </div>
+      <p class="cms-source-details__empty">Marks stay in this browser and go to an agent as context.</p>
+    </section> : null}
+    {details.notes ? <section aria-label="Notes" class="cms-source-details__section"><h4>Notes</h4><MarkdownView text={details.notes} /></section> : null}
     <div class="cms-source-details__actions">
       <Button size="sm" variant="primary" on:click={onOpenPage}>Open page</Button>
     </div>

@@ -7,6 +7,7 @@ import { Banner, Button, Field, Input, Select, Textarea } from "../../../compone
 import type { SitemapDocument, SitemapNode } from "../../../sitemapper/model/types";
 import { describeChange, validateChange, type StructureChange, type StructureChangeOp } from "./change-set";
 import { findPage } from "./structure-tools";
+import { MarkdownView } from "./markdown-view";
 
 const TITLES: Record<StructureChangeOp, string> = {
   "add-page": "Draft a child page", "rename-page": "Draft a rename", "move-page": "Draft a move", note: "Draft a note",
@@ -70,7 +71,10 @@ export function DraftChangeDialog({ op, document, pageId, onSubmit, onClose }: D
       </Field> : null}
       {op === "add-page" || op === "rename-page" ? <Field label="Title">{(control) => <Input field={control} modelValue={title} autocomplete="off" />}</Field> : null}
       {op === "add-page" || op === "rename-page" ? <Field label="Slug" kind="Slug" help="Lowercase letters, numbers and hyphens.">{(control) => <Input field={control} modelValue={slug} autocomplete="off" />}</Field> : null}
-      {op === "add-page" || op === "note" ? <Field label={op === "note" ? "Note" : "Note for the agent"}>{(control) => <Textarea field={control} modelValue={text} rows={3} />}</Field> : null}
+      {op === "add-page" || op === "note" ? <Field label={op === "note" ? "Note" : "Note for the agent"} kind="Markdown">{(control) => <Textarea field={control} modelValue={text} rows={4} />}</Field> : null}
+      {op === "add-page" || op === "note" ? <Rebuild value={text}>{(value) => value.trim() ? <section class="cms-source-changes__preview" aria-label="Note preview">
+        <MarkdownView text={value} />
+      </section> : null}</Rebuild> : null}
     </div>
   </Dialog>;
 }
