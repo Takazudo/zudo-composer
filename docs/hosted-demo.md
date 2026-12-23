@@ -22,6 +22,16 @@ directories, or browser databases. Content, Mapping,
 Sitemap and Composition records live in this tab's memory. Reloading resets them;
 new independent tabs start from the selected host's project. Export working JSON
 to retain edits.
+
+Every demo host sets `authoringAuthority: "source"`, so the build emits the
+source-owned domain configuration (`sourceOwned` plus the host's blank-draft
+limits from `sourceCreationLimits`) and the editor opens the source shell:
+Sitemap, Compositions and Mapping are read-only, and Content and Assets are
+editable. Content saves go through the same editorial boundary as the local
+editor, backed by this tab's in-memory store, so each save is a revision with
+history, compare and restore. With no host renderer to ask, the Sitemap and
+Compositions previews mount a same-origin `/website-preview` frame for the
+selected page through the `#demoPreview` handoff.
 Review inspection/export works; local staging, build and activation remain disabled.
 
 The test fixture helper and isolated browser seed lanes use the sample host's JSON.
