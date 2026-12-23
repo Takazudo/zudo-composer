@@ -169,6 +169,45 @@ test("review stages A while newer working B survives local activation and reload
   expect(failures).toEqual([]);
 });
 
+test("review groups changes by owner with field diffs and invalidates a stale approval", async ({ page }, info) => {
+  const failures = watchRuntimeFailures(page);
+  await page.goto("/content");
+  const contentTree = page.getByRole("tree", { name: "Content" });
+  await contentTree.getByRole("treeitem", { name: /^About content/ }).click();
+  await contentTree.getByRole("treeitem", { name: /^Newer working B/ }).click();
+  const heading = page.getByRole("textbox", { name: "Heading", exact: true });
+  await heading.fill("Grouped review C"); await heading.blur();
+  await expect(page.locator(".cms-topbar__status")).toContainText("Saved");
+  await page.getByRole("link", { name: "Review & release", exact: true }).click();
+  await page.getByRole("checkbox", { name: /changed:.*about/ }).check();
+  await page.getByRole("button", { name: "Run release checks", exact: true }).click();
+  const owner = page.locator(".cms-release__owner[data-owner-domain=content-entry]").filter({ hasText: "about-entry" });
+  await expect(owner).toBeVisible();
+  const row = owner.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "Heading" }) });
+  // Activated A on the left, the reviewed candidate on the right; private B never activated.
+  await expect(row.locator("[data-diff=before]")).toHaveText("A browser-edited studio");
+  await expect(row.locator("[data-diff=after]")).toHaveText("Grouped review C");
+  await expect(row.getByRole("link", { name: "Heading" })).toHaveAttribute("href", /field=/);
+  await expect(owner.getByRole("link", { name: "Open source" })).toHaveAttribute("href", /entry=about-entry/);
+  for (const [width, scheme] of [[1280, "light"], [1280, "dark"], [390, "light"], [390, "dark"]] as const) {
+    await page.setViewportSize({ width, height: 900 }); await page.emulateMedia({ colorScheme: scheme });
+    await owner.scrollIntoViewIfNeeded();
+    await owner.screenshot({ path: info.outputPath(`owner-${scheme}-${width}.png`) });
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole("button", { name: "Approve reviewed candidate", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Apply / stage exact candidate", exact: true })).toBeEnabled();
+  await page.getByRole("link", { name: "Content", exact: true }).click();
+  await contentTree.getByRole("treeitem", { name: /^About content/ }).click();
+  await contentTree.getByRole("treeitem", { name: /^Grouped review C/ }).click();
+  await heading.fill("After approval D"); await heading.blur();
+  await expect(page.locator(".cms-topbar__status")).toContainText("Saved");
+  await page.getByRole("link", { name: "Review & release", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Apply / stage exact candidate", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Approve reviewed candidate", exact: true })).toBeDisabled();
+  expect(failures).toEqual([]);
+});
+
 test("missing SiteProject routes show an accessible not-found state", async ({ page }) => {
   const failures = watchRuntimeFailures(page);
   const response = await page.goto("/site/does-not-exist");

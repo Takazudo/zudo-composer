@@ -443,7 +443,7 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
         const release = owned.release;
         return <ReleaseRoute services={services} hostedDemo={hostedDemo} controller={release} onBeforeNewTab={flushOnPreviewActivation} href={(item) => {
           if (!("domain" in item)) return item.path.includes("assets") ? "/assets" : item.path.includes("sitemap") ? "/sitemapper" : item.path.includes("mapping") ? "/mapping" : item.path.includes("content") ? "/content" : null;
-          if (item.domain === "content-entry") { const entry = release.getSnapshot().working?.providers.content.find(({ id }) => id === item.providerId)?.entries.find(({ id }) => id === item.recordId); return entry ? formatIntent({ route: "content", providerId: item.providerId, modelId: entry.modelId, entryId: entry.id }) : "/content"; }
+          if (item.domain === "content-entry") { const entry = release.getSnapshot().working?.providers.content.find(({ id }) => id === item.providerId)?.entries.find(({ id }) => id === item.recordId); return entry ? formatIntent({ route: "content", providerId: item.providerId, modelId: entry.modelId, entryId: entry.id, ...("fieldId" in item && item.fieldId ? { fieldId: item.fieldId } : {}) }) : "/content"; }
           if (item.domain === "content-model") return formatIntent({ route: "content", providerId: item.providerId, modelId: item.recordId });
           if (item.domain === "compositions") return formatIntent({ route: "composer", providerId: item.providerId, compositionId: item.recordId });
           return item.domain === "assets" ? "/assets" : item.domain === "mappings" ? "/mapping" : item.domain === "sitemaps" ? "/sitemapper" : null;

@@ -30,12 +30,14 @@ export interface ReleaseState {
   retainedStages: RetainedStage[];
   stagedProject: SiteProject | null;
   stagedPreview: SiteBuildPlan | null;
+  /** The activated project the reviewed plan was compared against, for field diffs; null when nothing of this project is active. */
+  reviewBaseline: SiteProject | null;
   gateBlocked: boolean;
 }
 /** Application-lifetime release session: unmount never cancels a staged mutation. */
 export function createReleaseController(integration: ProductionProviderIntegration, transport: ReleaseTransport, gate: ApplicationOperationGate = createApplicationOperationGate()) {
   let disposed = false;
-  let state: ReleaseState = { busy: false, phase: "inspect", message: "Inspect the working workspace before review.", error: null, changed: false, plan: null, working: null, choices: [], selection: [], active: null, staged: null, stageGeneration: null, completed: null, retainedStages: [], stagedProject: null, stagedPreview: null, gateBlocked: gate.busy };
+  let state: ReleaseState = { busy: false, phase: "inspect", message: "Inspect the working workspace before review.", error: null, changed: false, plan: null, working: null, choices: [], selection: [], active: null, staged: null, stageGeneration: null, completed: null, retainedStages: [], stagedProject: null, stagedPreview: null, reviewBaseline: null, gateBlocked: gate.busy };
   let captured: Captured | null = null, catalog: Catalog | null = null, epoch = 0;
   const reconciliations = new Set<Promise<unknown>>();
   const listeners = new Set<() => void>();
@@ -138,8 +140,10 @@ export function createReleaseController(integration: ProductionProviderIntegrati
       if (!transport.available || state.staged) throw new Error("Review requires local capability and no unfinished stage.");
       captured = await capture(); catalog = await call<Catalog>({ protocolVersion: 2, operation: "list" }); const before = epoch;
       const plan = await call<ReleasePlan>({ protocolVersion: 2, operation: "plan", project: captured.project, workingPrecondition: precondition(captured), selection: state.selection, expectedRevision: catalog.projects.find(({ projectId }) => projectId === captured!.project.id)?.head ?? null, expectedActive: catalog.active });
+      const active = plan.expectedActive;
+      const reviewBaseline = active && active.projectId === plan.candidate.id ? (await call<StoredSiteProject>({ protocolVersion: 2, operation: "get", projectId: active.projectId, revision: active.revision })).project : null;
       if (before !== epoch || !await integration.isCaptureCurrent(captured.capture)) throw new Error("Workspace changed during review; run checks again.");
-      emit({ plan, phase: "reviewed", active: catalog.active, changed: false, message: "Review Changes, Checks and Affected before approving." });
+      emit({ plan, reviewBaseline, phase: "reviewed", active: catalog.active, changed: false, message: "Review Changes, Checks and Affected before approving." });
     }),
     approve() { if (!disposed && !gate.busy && !state.busy && state.phase === "reviewed" && !state.changed && state.plan && !state.plan.checks.some(({ severity }) => severity === "blocking")) emit({ phase: "approved" }); },
     apply: () => run(async () => {

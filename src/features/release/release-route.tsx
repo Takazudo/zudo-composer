@@ -12,7 +12,8 @@ import { PageIcon } from "../../components/icons";
 import { Rebuild } from "../../components/rebuild";
 import { storeSignal } from "../../runtime";
 import type { ReleaseController, ReleaseState } from "./controller";
-import type { ReleaseChange, ReleaseCheck, StagedRelease } from "../../site-project/api/types";
+import type { ReleaseCheck, StagedRelease } from "../../site-project/api/types";
+import { groupReleaseReview, type ReleaseOwnerGroup, type ReleaseSourceTarget } from "./review-groups";
 import "./styles.css";
 
 /** Break opportunities preserve copied identity bytes; ordinary prose is untouched. */
@@ -39,7 +40,8 @@ export interface ReleaseRouteProps {
   services?: AppServices;
   hostedDemo?: boolean;
   controller: ReleaseController;
-  href(change: ReleaseChange | ReleaseCheck): string | null;
+  /** A route to the record that owns a change or check; `fieldId` narrows a Content Entry link to one field. */
+  href(target: ReleaseSourceTarget | ReleaseCheck): string | null;
   /** Called on `pointerdown` and Enter activation of the live working-preview link, before the browser opens it — a head start for a session flush, never a gate. */
   onBeforeNewTab?: () => void;
 }
@@ -102,6 +104,41 @@ function StagePages({ build, services }: { build: SiteBuildPlan; services: AppSe
             sourceRecordId: linkedSource.ref.recordId, sourceDocument: linkedSource.document, outlet: linkedSource.outlet,
           } } : {}) }} onError={reason => { failure.value = reason; }} />}</Rebuild>;
     }}</Rebuild>
+  </section>;
+}
+
+const CHANGE_LABELS: Record<ReleaseOwnerGroup["change"] & string, string> = { added: "Added", changed: "Changed", removed: "Removed" };
+
+function OwnerGroup({ group, href, hasBaseline }: { group: ReleaseOwnerGroup; href: ReleaseRouteProps["href"]; hasBaseline: boolean }) {
+  const link = href(group.source) ?? (group.checks[0] ? href(group.checks[0]) : null);
+  const { owner } = group;
+  return <section class="cms-release__owner" aria-label={`${group.kindLabel}: ${group.label}`} data-owner-domain={owner.domain}>
+    <header class="cms-release__owner-head">
+      <div class="cms-release__owner-title">
+        <span class="cms-release__owner-kind">{group.kindLabel}</span>
+        <strong>{group.label}</strong>
+        {owner.recordId && owner.domain !== "toolchain" ? <Identity value={`${owner.providerId} / ${owner.recordId}`} /> : null}
+      </div>
+      <div class="cms-release__owner-meta">
+        {group.change ? <Chip tone="neutral">{CHANGE_LABELS[group.change]}</Chip> : null}
+        {link ? <a href={link}>Open source</a> : null}
+      </div>
+    </header>
+    {group.checks.length ? <ul class="cms-release__checks">{group.checks.map((check, index) => <li key={index}>
+      <Chip tone={check.severity === "blocking" ? "err" : "neutral"}>{check.severity}</Chip> <span>{check.code}: {check.message}</span> <Identity value={check.path} />
+    </li>)}</ul> : null}
+    {group.fields.length ? <table class="cms-release__diff">
+      <caption>Field differences</caption>
+      <thead><tr><th scope="col">Field</th><th scope="col">Activated</th><th scope="col">Candidate</th></tr></thead>
+      <tbody>{group.fields.map((field) => {
+        const fieldLink = field.fieldId && group.change !== "removed" ? href({ ...group.source, fieldId: field.fieldId }) : link;
+        return <tr key={field.key}>
+          <th scope="row">{fieldLink ? <a href={fieldLink}>{field.label}</a> : field.label}</th>
+          <td data-diff="before">{field.before ?? <em>none</em>}</td>
+          <td data-diff="after">{field.after ?? <em>none</em>}</td>
+        </tr>;
+      })}</tbody>
+    </table> : group.change === "changed" && !hasBaseline ? <p class="cms-release__owner-note">No activated release of this project to compare values against.</p> : null}
   </section>;
 }
 
@@ -171,8 +208,10 @@ export function ReleaseRoute({ services, controller, href, hostedDemo = false, o
       <Show when={computed(() => state.value.choices.length === 0)}>{() => <p>No selectable Content changes in the inspected snapshot.</p>}</Show>
     </ReleaseCard>
     <Rebuild value={plan}>{(current) => current ? <>
-      <ReleaseCard title="Changes"><ul>{current.changes.map((change) => { const link = href(change); return <li key={JSON.stringify(change)}>{change.kind} · {change.domain} · {link ? <a href={link}>{change.providerId} / {change.recordId}</a> : `${change.providerId} / ${change.recordId}`}</li>; })}</ul></ReleaseCard>
-      <ReleaseCard title="Checks"><ul>{current.checks.map((check, index) => { const link = href(check); return <li key={index}><Chip tone={check.severity === "blocking" ? "err" : "neutral"}>{check.severity}</Chip> · {check.code}: {check.message} <Identity value={check.path} />{link ? <> <a href={link}>Inspect source</a></> : null}</li>; })}</ul></ReleaseCard>
+      <ReleaseCard title="Changes and checks by owner">
+        <p>Each resource lists its blocking checks first, then the values that differ from the activated release.</p>
+        <div class="cms-release__owners">{groupReleaseReview(current, state.value.reviewBaseline).map((group) => <OwnerGroup key={group.key} group={group} href={href} hasBaseline={!!state.value.reviewBaseline} />)}</div>
+      </ReleaseCard>
       <ReleaseCard title="Affected"><ul>{current.affected.map((item, index) => <li key={index}>{item.kind} · <Identity value={item.identity} /> · {item.reason}</li>)}</ul></ReleaseCard>
       <p class="cms-release__digest">Approval digest: <Identity value={current.planDigest} /></p>
     </> : null}</Rebuild>
