@@ -32,7 +32,7 @@ export async function localRuntimeVersions() {
  * One local runtime. `persist` is the directory whose `d1/` subtree holds the D1 state; disposing the runtime
  * stops the workerd process and starting another on the same directory reopens the same database.
  */
-export async function startD1Runtime({ persist, script, name = "article-d1-local", databaseId = "article-cms-local", bindings = {}, log } = {}) {
+export async function startD1Runtime({ persist, script, name = "article-d1-local", databaseId = "article-cms-local", compatibilityDate = COMPATIBILITY_DATE, bindings = {}, log } = {}) {
   if (!persist) throw new Error("A local D1 runtime needs an explicit persistence directory");
   persist = resolve(persist);
   await mkdir(persist, { recursive: true });
@@ -40,7 +40,7 @@ export async function startD1Runtime({ persist, script, name = "article-d1-local
   assertLocalOnly(env);
   const contents = script ?? "export default { fetch() { return new Response('d1 proof runtime'); } };";
   const options = { resourcePersistencePath: persist, ...(log ? { log } : {}), workers: [{ config: {
-    name, compatibilityDate: COMPATIBILITY_DATE,
+    name, compatibilityDate,
     manifest: { mainModule: "worker.mjs", modules: { "worker.mjs": { type: "esm", contents } } },
     env,
   } }] };
