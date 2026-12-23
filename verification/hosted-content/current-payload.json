@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "073afd6a0fa0c27b4f45179804606ad56e1bf4c4",
-  "payloadSha256": "95603ce101551622bfd994875a6e5769828f762374e2a7e7295f129eb47508b6",
+  "packageOutputSha": "31616a61ce59908ee2b39bffe286ddd59fb0a23b",
+  "payloadSha256": "ac95dcbcf8d4c4a27b2b609d7e83a39a8a51027ed4ca0bc16e077e6425a8bce3",
   "rawPackageJsonSha256": "79fed698e3b56734290d1d149cdcd88e6a8768a7569ad1d2ea449111880b23d0",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1500,9 +1500,9 @@
     },
     {
       "path": "src/App.tsx",
-      "bytes": 30620,
+      "bytes": 30693,
       "mode": 420,
-      "sha256": "e3cc3ad3f8486cfa29d87e19dadf9ad36c4c0da4b5a372c49778249d9a2d6062"
+      "sha256": "a504502ad8cbc08751ce8dacfd245d3eeb99764b2b5fc9de09645ab15a709bc6"
     },
     {
       "path": "src/app/bulk-record-cache.ts",
@@ -3966,9 +3966,9 @@
     },
     {
       "path": "src/features/release/controller.ts",
-      "bytes": 18645,
+      "bytes": 19122,
       "mode": 420,
-      "sha256": "67c92e2a290e5708b6f7beaf6f3ffedb5c4851bdd98e7231a4c9f06c2db88561"
+      "sha256": "b38d4163c58309056230f926ec8db9cad0f6fb163f1c5197989105061e718efe"
     },
     {
       "path": "src/features/release/index.ts",
@@ -3978,9 +3978,15 @@
     },
     {
       "path": "src/features/release/release-route.tsx",
-      "bytes": 17649,
+      "bytes": 19857,
       "mode": 420,
-      "sha256": "8cf7ccfdfaa37efb0c2ce481e9958afc8008ca10ff19eb79bde4f843bbe6d5f0"
+      "sha256": "669dd8af05b6f5ebf447eb240e430100a7a41177c5295d474037d18ab4eb00e5"
+    },
+    {
+      "path": "src/features/release/review-groups.ts",
+      "bytes": 11298,
+      "mode": 420,
+      "sha256": "2a3bb8311045eb385018d0e8741788884fe69d161b202128ad87809e8b322ab4"
     },
     {
       "path": "src/features/release/staged-preview.ts",
@@ -3990,9 +3996,9 @@
     },
     {
       "path": "src/features/release/styles.css",
-      "bytes": 2714,
+      "bytes": 4989,
       "mode": 420,
-      "sha256": "d1d714a82dacfec7dd95ef3beaa0d71e313204d16b39a9a77b7738156d866ca8"
+      "sha256": "a5e3fc64568bcfb17817254838cdc560f9903061652f49a3076aa6c0d81419b0"
     },
     {
       "path": "src/features/release/transport.ts",
