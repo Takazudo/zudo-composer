@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "7d7027ef87d39a18f6ce1c3000c71b3af0cf5b78",
-  "payloadSha256": "0821913adfd72cfa4dbb03fa0fff6a60b28e1f64424aaa34c51d4963a9a3e679",
+  "packageOutputSha": "538cff7dc85b1cc810507070280a63df8c01d101",
+  "payloadSha256": "69d28e39db98a99dc102402ab74d8e3fec99f09c562580c7fbf6f6794e4041af",
   "rawPackageJsonSha256": "79fed698e3b56734290d1d149cdcd88e6a8768a7569ad1d2ea449111880b23d0",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -12,9 +12,9 @@
     },
     {
       "path": "README.md",
-      "bytes": 42996,
+      "bytes": 44325,
       "mode": 420,
-      "sha256": "0381fd0e8fc967981f371d6a46a5dbc5a2622e30ef8a4c525e1edce035bdac1a"
+      "sha256": "99e669b4663b6ad7047b3304a00fb69d7b34334983ae13c7ea567bf96b6623da"
     },
     {
       "path": "bin/zudo-composer.mjs",
@@ -84,9 +84,9 @@
     },
     {
       "path": "docs/structural-authoring.md",
-      "bytes": 27956,
+      "bytes": 28655,
       "mode": 420,
-      "sha256": "c6bc7a59210f2ca8c0b68166f99d2be1af41c5da5c8c384cb7f5ddd920f732fe"
+      "sha256": "4d588c324ca416374329ff358d745a18cf1f6c0754861979014dc3d701a35972"
     },
     {
       "path": "index.html",
