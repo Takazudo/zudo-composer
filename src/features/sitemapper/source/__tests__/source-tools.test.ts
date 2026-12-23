@@ -158,3 +158,13 @@ describe("page details", () => {
     expect(collectionCounts(project, map.document).size).toBe(0);
   });
 });
+
+describe("details copy", () => {
+  it("pluralises the pages below a page", async () => {
+    const { pagesBelow } = await import("../page-details-panel");
+    expect(pagesBelow(0, 0)).toBe("None");
+    expect(pagesBelow(1, 1)).toBe("1 child page");
+    expect(pagesBelow(2, 2)).toBe("2 child pages");
+    expect(pagesBelow(2, 5)).toBe("2 child pages · 5 in total");
+  });
+});

@@ -422,7 +422,8 @@
   overflow-wrap: anywhere;
 }
 .cms-destinations small { color: var(--color-muted); }
-.cms-destinations button:hover { background: var(--color-accent-soft); }
+.cms-destinations button:hover:not(:disabled) { background: var(--color-accent-soft); }
+.cms-destinations button:disabled { color: var(--color-muted); cursor: not-allowed; }
 @media (max-height: 850px) {
   .app-shell.cms-source-shell { --zc-topbar-h: 54px; }
 }
