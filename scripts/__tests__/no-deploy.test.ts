@@ -598,6 +598,16 @@ describe("production delivery matches the delivery switch", () => {
     await expect(checkProductionDelivery({ root })).rejects.toThrow(/one run at a time/);
   });
 
+  it("rejects a release checkout at the workspace root, which would delete trusted-main", async () => {
+    const root = await deliveryFixture((text) => text.replace("          path: release\n", ""));
+    await expect(checkProductionDelivery({ root })).rejects.toThrow(/its own directory/);
+  });
+
+  it("rejects deploying outside the release checkout", async () => {
+    const root = await deliveryFixture((text) => text.replace("      - name: Deploy and verify ${{ matrix.target }}\n        working-directory: release\n", "      - name: Deploy and verify ${{ matrix.target }}\n"));
+    await expect(checkProductionDelivery({ root })).rejects.toThrow(/must run in the release checkout/);
+  });
+
   it("rejects a guard that no longer runs from trusted main", async () => {
     const root = await deliveryFixture((text) => text.replace("working-directory: trusted-main", "working-directory: ."));
     await expect(checkProductionDelivery({ root })).rejects.toThrow(/trusted-main/);
