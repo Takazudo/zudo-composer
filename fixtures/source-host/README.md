@@ -12,5 +12,8 @@ every `tests/browser/source-*.pw.ts` spec. It starts from `fixtures/host`, then
 - produces the CMS with `seed --ready-workspace` instead of activating a
   release.
 
-No Composer host in this repository uses source authority otherwise, so this is
-the only browser coverage of that shell (#1107).
+Because the host keeps its root `site-project.json`, `zudo-composer dev` opens
+the generic SiteProject source binding, so Content saves go through the
+reviewed source path. The four `packages/demo-*` hosts use the same source
+authority with real pack-rendered previews (`docs/demo-sites/README.md`); this
+fixture stays the minimal shell for the `source-*` browser specs.

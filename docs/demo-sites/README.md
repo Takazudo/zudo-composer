@@ -44,6 +44,30 @@ Studio, Orrery, Margin Notes, Nightjar Supply). The copy lives under
 `.zudo-local/assistant/<host>/`; the demo package itself is never written. See
 [AI editing host](../local-operation.md#ai-editing-host).
 
+## Source authority
+
+The demos are mock, test and demo hosts for the product's primary model: page
+templates and site structure are host code, and Composer manages data. Each
+host sets `authoringAuthority: "source"`, so `site-project.ts` (generated to
+`site-project.json`) is the only owner of compositions, Mapping rules and the
+sitemap. Changing structure means changing that source, running
+`zudo-composer generate`, and regenerating the committed CMS with
+`pnpm cms:regenerate`; the editor never writes structure.
+
+`pnpm dev` in a demo opens the generic SiteProject source binding: the
+committed `site-project.json` is the reviewed structure, and the editor refuses
+to start when the saved workspace differs from it in anything but Content
+values. Sitemap, Compositions and Mapping are read-only source views. Content
+values (including blank drafts for collections that a sorted, unconditioned
+Mapping lists) and Assets stay editable. The saved page preview is rendered
+by `host-document.ts`, which server-renders each captured route with the
+host's own pack through `zudo-composer/host-document`; see
+[Trusted host document renderer](../host-document-renderer.md#pack-rendered-hosts).
+
+The static site output is unchanged: `zudo-composer build-site` still renders
+the committed `site-project.json`. The disposable hosted editors still bundle
+that JSON into the browser and do not yet use the source-owned shell.
+
 ## What a demo package is
 
 Webshop, Landing and Blog are complete hosts in the **self-reference** pack shape
@@ -52,8 +76,9 @@ themesets" explains the rule):
 
 ```text
 packages/demo-<name>/
-├── package.json               name "demo-<name>", exports {"./components": "./components/pack.ts"}
-├── zudo-composer.config.ts    pack: "demo-<name>/components" via `zudo-composer/config`
+├── package.json               name "demo-<name>", exports "./components" and "./host-document"
+├── zudo-composer.config.ts    pack: "demo-<name>/components", authoringAuthority: "source", hostDocument
+├── host-document.ts           the trusted saved-page renderer (createPackDocumentRenderer)
 ├── components/
 │   ├── pack.ts                defineComponentPack({ packId: "demo-<name>", ... })
 │   └── *.tsx                  the host's own zudo-react components

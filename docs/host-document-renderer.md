@@ -78,6 +78,44 @@ Captured previews are served at their actual route paths with short-lived opaque
 
 In Browse mode, same-origin links to captured routes request a fresh exact route capture through the guarded bridge. Same-page fragments scroll normally. The native-page editor URL retains the visited path/query/fragment in its validated `visitor` parameter so an authoring reload reopens that route. Assistant and ordinary Composition links reject this parameter. The source, origin, frame, full capture identity and current visitor URL are checked; destinations must belong to the captured route inventory. A single trailing slash may identify the same captured directory route (for example, `/lessons/` resolves to `/lessons`); explicit exact matches win and file outputs such as `/404.html` do not gain directory aliases. The visitor URL itself retains its slash, query and fragment. Unexpected loads, external navigation and programmatic departures revoke the old selection. Only the issued document marker, expected full URL and exact ready acknowledgement can restore editing. Refresh the saved page after leaving the captured preview. External delivery and form submission are not authorized by this navigation feature.
 
+## Pack-rendered hosts
+
+A host whose pages are rendered by its own zudo-react component pack does not
+need to write a renderer. `zudo-composer/host-document` server-renders the
+compiled route with that pack, the way static delivery renders it, and marks
+the first element of every target in preview output. It adds no wrapper
+elements, and visitor output has no marks.
+
+```ts
+// host-document.ts, exported as "my-site/host-document"
+import { createPackDocumentRenderer } from "zudo-composer/host-document";
+import { componentPack } from "my-site/components";
+
+export const { renderDocument } = createPackDocumentRenderer({
+  pack: componentPack,
+  stylesheets: ["/styles/base.css"],
+});
+```
+
+`stylesheets` are root-relative URLs. The editor serves the host's `styles`
+entry from its root, so naming that entry is enough for the saved page
+preview. `siteName` defaults to the captured project's name and `lang` to `en`.
+Client-only behaviour (for example a cart store) is not hydrated in the preview.
+
+### Source binding for a generated SiteProject
+
+When a source-authority host with a `hostDocument` keeps a generated root
+`site-project.json`, `zudo-composer dev` opens a Content binding for it with no
+start script. That JSON is the reviewed structure policy, and the selected saved
+workspace is its workspace. The editor starts only when the workspace differs
+from the policy in Content values alone. Otherwise it stops with the drifted
+records; regenerate the workspace from source. Blank drafts are offered only for
+collection models that every Mapping lists without conditions or pins, sorted and
+limited, up to the smallest limit. A host with its own structure source (Pinsel)
+passes `sourceContent` to `startComposerDevServer` instead. Custom start scripts
+can reuse the same binding through `openSiteProjectSource` from
+`zudo-composer/authoring`.
+
 ## Offline rendering of an approved capture
 
 Use one trusted host renderer for preview and visitor output. Its input carries

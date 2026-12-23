@@ -37,6 +37,10 @@
       "types": "./server/site-build.d.mts",
       "default": "./server/site-build.mjs"
     },
+    "./host-document": {
+      "types": "./server/host-document.d.mts",
+      "default": "./server/host-document.mjs"
+    },
     "./site-project": {
       "types": "./server/site-project.d.mts"
     },
