@@ -2,7 +2,6 @@ import { readFileSync, readdirSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { boundarySource } from "../../../scripts/boundary-source.mjs";
-import { SitemapperRouteContent } from "../../features/sitemapper";
 
 const repositoryRoot = resolve(process.cwd());
 const roots = [resolve(repositoryRoot, "src/sitemapper"), resolve(repositoryRoot, "src/features/sitemapper")];
@@ -46,13 +45,4 @@ describe("standalone Sitemapper boundary", () => {
     expect(composerDomainImport.test('const store = import("../../composer/storage/filesystem")')).toBe(true);
   });
 
-  it("requires host catalog and provider injection", () => {
-    const app = boundarySource(readFileSync(resolve(repositoryRoot, "src/features/sitemapper/app/production-sitemapper-app.tsx"), "utf8"), { strings: false });
-    expect(app).toContain("catalog: CompositionCatalog");
-    expect(app).not.toContain("createCompositionCatalog(");
-    // The Sitemap provider is owned by the host integration; the route may not build a second one.
-    expect(app).toContain("provider: SitemapProvider");
-    expect(app).not.toContain("createFilesystemSitemapStore");
-    expect(SitemapperRouteContent).toBeTypeOf("function");
-  });
 });

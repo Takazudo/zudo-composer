@@ -1,11 +1,9 @@
 @import "./base.css";
-@import "./features/composer/styles.css";
 
 /* --------------------------------------------------------------------------
  * Route-level leftovers
  *
- * The shell moved to `src/app/shell.css` and Home became the Dashboard, whose
- * CSS travels with `src/app/dashboard/`. All that remains here is the
+ * The shell lives in `src/app/shell.css`. All that remains here is the
  * not-found placeholder `App` renders for an unknown route.
  * -------------------------------------------------------------------------- */
 

@@ -229,11 +229,12 @@ checksums, including trashed assets and historical versions, and preserves
 existing records. The demo store is not included in the installed package or
 published by a static build.
 
-From a fresh checkout, run `pnpm install --frozen-lockfile`, then
-`pnpm dev` and open the local URL it prints. On **Open workspace**, click
-**Create project**, enter a **Project name**, and click **Create project** in
-the dialog. Open **Assets** in the navigation (`/assets`), select **Grid** if
-needed, click a demo thumbnail to inspect it, then click **Preview**.
+The root host has no SiteProject source, and Composer does not create
+structure in the browser (#1141), so open Assets through a demo host instead:
+from a fresh checkout, run `pnpm install --frozen-lockfile`, then
+`pnpm -C packages/demo-sample dev` and open the local URL it prints. Open
+**Assets** in the navigation (`/assets`), select **Grid** if needed, click a
+thumbnail to inspect it, then click **Preview**.
 
 ## Demo host projects
 

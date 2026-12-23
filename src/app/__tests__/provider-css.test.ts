@@ -116,23 +116,6 @@ describe("host and tool CSS ownership", () => {
     const tailwind = readFileSync(resolve("plugins/tailwind-plugin.mjs"), "utf8");
     expect(tailwind).toContain('import tailwindcss from "@tailwindcss/vite"');
     expect(tailwind).toContain("...tailwindcss()");
-    const sitemapperTokens = readFileSync(resolve("src/features/sitemapper/styles/tokens.css"), "utf8");
-    expect(sitemapperTokens).not.toContain("color-scheme:");
-    for (const providerToken of [
-      "--color-bg", "--color-surface", "--color-surface-2", "--color-fg", "--color-muted",
-      "--color-border", "--color-accent", "--color-accent-hover", "--color-on-accent",
-      "--color-focus", "--color-danger", "--color-warning",
-      "--text-micro", "--text-caption", "--text-small", "--font-weight-semibold",
-      "--radius-sm", "--radius-md", "--radius-full", "--shadow-overlay",
-    ]) {
-      expect(sitemapperTokens).not.toContain(`${providerToken}:`);
-    }
-    expect(sitemapperTokens).not.toMatch(/--spacing-(?:hsp|vsp)-[^:]+:/);
-    // Since issue #165 the Sitemapper takes its height from the shell's grid
-    // instead of re-deriving one, so it neither redefines nor reads the
-    // header-height token the other route editors still subtract.
-    expect(sitemapperTokens).not.toContain("--sg-header-h");
-    expect(sitemapperTokens).not.toContain("100vh");
   });
 
   it("keeps the configured pack and WASM resources out of Vite's dev dependency optimizer", () => {

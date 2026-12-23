@@ -302,8 +302,6 @@ The complete permitted inventory:
 | Content navigation pins | `src/app/navigation-preferences.ts` |
 | Rail widths and collapse | `src/app/rail.tsx`, `src/components/editor-chrome/resizer-contract.ts` |
 | Outline slug/count preferences | `src/components/outline-tree/prefs.ts` |
-| Composer canvas viewport | `src/features/composer/app/viewport.ts` |
-| Composer provider preference | `src/features/composer/routing/provider-preference.ts` (adapter in `src/features/composer/app/production-composer-app.tsx`; the coordinator guards both read and write) |
 | Assets grid/list view | `src/features/assets/assets-app.tsx` |
 
 Anything not listed here is a violation. `scripts/check-headless-boundary.mjs`

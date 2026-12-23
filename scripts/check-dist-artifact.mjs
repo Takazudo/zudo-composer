@@ -131,15 +131,12 @@ for (const entry of previewJs) collectJsGraph(entry);
 const previewText = [...previewGraph].map((path) => readFileSync(path, "utf8")).join("\n");
 // Each marker is a string the HOST renders and the preview graph must not.
 // A marker whose host string is deleted stops proving anything, so repoint it
-// at a live one rather than dropping it: "Structure" is the Composer editor's
-// own rail, "Add component…" its insert menu.
+// at a live one rather than dropping it.
 for (const forbidden of [
-  "How the pieces connect",
-  "Composition library",
+  "Change bindings and queries in the project source",
+  "Generate the project from its source",
   "Stored Content needs recovery",
   "Mapping rules",
-  "Add component…",
-  "Back to Compositions",
   "file-provider",
 ]) {
   assert.ok(!previewText.includes(forbidden), `preview graph leaked host marker: ${forbidden}`);
@@ -183,18 +180,13 @@ assert.ok(/--sg-header-h:\s*var\(\s*--zc-topbar-h\s*\)/.test(combinedCss), "edit
 // Proof that Tailwind scans THIS app's source, not just the installed
 // provider's: one utility that appears in a local file and in no provider
 // component. It is a pair — the source half guards the class from drifting out
-// of the file, the CSS half proves the scan reached it. If the New-composition
-// dialog stops using this class, REPOINT both halves at another local-only
+// of the file, the CSS half proves the scan reached it. If the source structure
+// view stops using this class, REPOINT both halves at another local-only
 // utility rather than deleting them, or the proof silently becomes vacuous.
-// (`pr-[3.5rem]` held this role until epic #156 moved the dialog onto the
-// shared `cms-` controls.)
-// `min-w-48` cannot hold this role: it generates no CSS at all under this
-// project's Tailwind theme, so the emission half could never pass. `min-h-0`
-// is verified local-only — no file under node_modules/@zudo-composer/ui/src uses it,
-// unlike flex-1 / w-full / min-w-0, whose emission would prove nothing about
-// whether local source is scanned.
-assert.ok(readFileSync(join(root, "src/features/composer/library/new-composition-dialog.tsx"), "utf8").includes("min-h-0"), "local Tailwind source proof drifted");
-assert.ok(css.some((source) => source.includes(".min-h-0{")), "local-source Tailwind utility was not emitted");
+// `sr-only` is verified local-only: no file under node_modules/@zudo-composer/ui/src
+// uses it and no app stylesheet declares it.
+assert.ok(readFileSync(join(root, "src/app/source-structure.tsx"), "utf8").includes('class="sr-only"'), "local Tailwind source proof drifted");
+assert.ok(css.some((source) => source.includes(".sr-only{")), "local-source Tailwind utility was not emitted");
 assert.ok(readFileSync(join(root, `node_modules/${UI_PACK.packageName}/src/cards/callout/callout.tsx`), "utf8").includes("border-l-4"), "provider Tailwind source proof drifted");
 assert.ok(css.some((source) => source.includes(".border-l-4{")), "installed-provider Tailwind utility was not emitted");
 for (const [size, value] of Object.entries({ xs: ".75rem", sm: "1rem", md: "1.25rem", lg: "1.5rem" })) {

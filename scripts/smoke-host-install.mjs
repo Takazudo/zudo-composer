@@ -34,7 +34,6 @@ import { basename, join, resolve } from "node:path";
 import { chromium } from "@playwright/test";
 import { AUTHORING_ROUTES } from "./routes.mjs";
 import { authoringSiteRoutes } from "./host-site-routes.mjs";
-import { verifyReleasePortability } from "./verify-release-portability.mjs";
 import {
   FIRST_PARTY, WRITABLE, assertConfinedWrites, assertInstalledHost,
   configurePackedHost, copyPackedHost, createPackedWorkspace, discoverPackedHosts,
@@ -55,7 +54,6 @@ const roots = await repositoryRoots(root);
 const environment = isolatedEnvironment(roots);
 const ORIGIN = "http://127.0.0.1:4175";
 const HOST_NAME = "zudo-composer-install-smoke-host";
-const SITEMAP_NAME = "Install smoke sitemap";
 
 /** @param {string} message */
 function step(message) {
@@ -318,64 +316,18 @@ async function fetchAuthoringRoutes(server, routes = AUTHORING_ROUTES) {
 }
 
 /**
- * Open a workspace and create one sitemap through the real authoring UI.
- *
- * A failure here reports what the page was actually showing: this runs against
- * a host nobody can open afterwards, so a bare locator timeout would leave
- * nothing to diagnose from.
+ * A bare host has no SiteProject source. Structure lives in code (#1141), so
+ * the editor must explain how to generate it and must never offer to create one.
  * @param {Page} page
  */
-async function authorOneSitemap(page) {
+async function proveAbsentProject(page) {
   try {
     await page.goto(`${ORIGIN}/sitemapper`);
-    // This host is fresh: require the first-project path rather than accepting
-    // an already-open workspace that would skip the bootstrap proof.
-    const create = page.getByRole("button", { name: "Create project", exact: true });
-    await create.click({ timeout: 90_000 });
-    const projectDialog = page.getByRole("dialog", { name: "Create project", exact: true });
-    await projectDialog.getByRole("textbox", { name: "Project name", exact: true }).fill("Install smoke project");
-    await projectDialog.getByRole("button", { name: "Create project", exact: true }).click();
-    await projectDialog.waitFor({ state: "hidden", timeout: 90_000 });
-
-    // An empty project's default Sitemap already carries one "Home" page with
-    // an unassigned source (`src/app/empty-site-project.ts:12-46`) and no
-    // asset references at all, so this is the earliest point the working
-    // preview can prove it never blocks on a missing asset (epic #823
-    // decision 1, which the generated-ready-host check further below proves
-    // the other side of).
-    //
-    // A blocked compilation marks the impact index incomplete
-    // (`src/site-project/assets/capture.ts`), and `compileWithCapturedAsset`
-    // carries the originating compile diagnostics as leading `causes` ahead of
-    // its own `asset-capture-blocked` wrapper (`src/site-project/assets/compile.ts`),
-    // so `src/features/delivery/site-delivery.tsx` renders the root cause
-    // first. For this empty project that root cause is `unassigned-page`:
-    // "The Sitemap page has no assigned source." (`compiler.ts`) — the same
-    // text the authoring-preview surfaces show. Measured on the real
-    // installed host, not read off the compiler.
-    step("checking the empty project's working preview blocks on its root cause, and never on a missing asset");
-    await page.goto(`${ORIGIN}/website-preview`);
-    await page.getByRole("heading", { name: "Site build blocked", exact: true }).waitFor({ timeout: 90_000 });
-    // Read before waiting on the expected message: a blocked build renders one
-    // joined diagnostic string, so checking the missing-asset wording afterwards
-    // could never fail — the wrong reason would surface as a bare 90s timeout.
-    assert.equal(await page.getByText("Required Assets asset is missing.").count(), 0, "Empty project's working preview unexpectedly blocked on a missing asset");
-    await page.getByText("The Sitemap page has no assigned source.").first().waitFor({ timeout: 90_000 });
-    await page.goto(`${ORIGIN}/sitemapper`);
-
-    await page.getByRole("heading", { name: "Sitemaps", exact: true }).waitFor({ timeout: 90_000 });
-    const newSitemap = page.getByRole("button", { name: "New sitemap", exact: true });
-    await newSitemap.click({ timeout: 90_000 });
-    const dialog = page.getByRole("dialog", { name: "Create sitemap" });
-    await dialog.getByRole("textbox", { name: "Sitemap name" }).fill(SITEMAP_NAME);
-    await dialog.getByRole("button", { name: "Create sitemap" }).click();
-    // The dialog closes only after store.put resolves. Its textbox has the same
-    // name as the editor field, so waiting on that field alone can race the save.
-    await dialog.waitFor({ state: "hidden", timeout: 60_000 });
-    await page.getByRole("textbox", { name: "Sitemap name", exact: true }).waitFor({ timeout: 60_000 });
+    await page.getByText("No SiteProject is activated. Generate the project from its source, then retry opening.", { exact: true }).waitFor({ timeout: 90_000 });
+    assert.equal(await page.getByRole("button", { name: "Create project", exact: true }).count(), 0, "A bare host offered browser project creation");
   } catch (cause) {
     const text = await page.locator("body").innerText().catch(() => "<no body>");
-    throw new Error(`Authoring failed on the installed host. The page was showing:\n${text}`, { cause });
+    throw new Error(`The bare installed host did not show its absent-project state. The page was showing:\n${text}`, { cause });
   }
 }
 
@@ -456,7 +408,7 @@ async function proveSynthesizedHost(workspace, tarballs, toolPackage) {
       if (!response.ok || !(await response.text()).includes("export")) throw new Error(`Installed editor transform failed: ${entry}`);
     }
 
-    step("authoring one record through the browser");
+    step("running the installed image editor worker and opening a bare host in the browser");
     browser = await chromium.launch();
     const editorPage = await browser.newPage();
     await editorPage.goto(ORIGIN);
@@ -477,70 +429,28 @@ async function proveSynthesizedHost(workspace, tarballs, toolPackage) {
     const workerFile = await realpath(workerPath.startsWith('/@fs/') ? workerPath.slice('/@fs'.length) : resolve(hostRoot, `.${workerPath}`));
     if (!servedWorker.ok() || workerFile !== join(editor.toolRoot, 'packages/image-editor/src/worker/worker.ts')) throw new Error(`Worker escaped installed tool graph: ${servedWorker.url()}`);
     await editorPage.close();
-    const authoring = await browser.newContext();
-    await authorOneSitemap(await authoring.newPage());
-    await authoring.close();
-
-    const sitemapsDirectory = join(hostRoot, "cms/sitemaps");
-    const authored = (await tree(sitemapsDirectory)).filter((path) => path.endsWith(".json"));
-    if (authored.length === 0) throw new Error(`Authoring wrote no JSON under ${sitemapsDirectory}.`);
-    const authoredJson = await Promise.all(authored.map((path) => readFile(join(sitemapsDirectory, path), "utf8")));
-    if (!authoredJson.some((text) => text.includes(SITEMAP_NAME))) {
-      throw new Error(`No file under ${sitemapsDirectory} carries the authored name.`);
-    }
-
-    step("restarting the server and reopening in a fresh browser context");
-    await server.stop();
-    server = await startHostServer(hostRoot);
-    const reopened = await browser.newContext();
-    const page = await reopened.newPage();
-    const reopenErrors = /** @type {string[]} */ ([]);
-    page.on("pageerror", error => reopenErrors.push(`pageerror: ${error.message}`));
-    page.on("console", message => {
-      if (message.type() === "error" || message.type() === "warning") reopenErrors.push(`${message.type()}: ${message.text()}`);
-    });
-    try {
-      await page.goto(`${ORIGIN}/sitemapper`);
-      await page.getByRole("link", { name: SITEMAP_NAME, exact: true }).waitFor({ timeout: 60_000 });
-    } catch (cause) {
-      const body = await page.locator("body").innerText().catch(() => "<no body>");
-      throw new Error(`Reopening the authored sitemap after restart failed.
-URL: ${page.url()}
-Page body:
-${body}
-Browser errors:
-${reopenErrors.join("\n") || "<none>"}
-Server output:
-${server.output()}`, { cause });
-    }
-    await reopened.close();
+    const opening = await browser.newContext();
+    await proveAbsentProject(await opening.newPage());
+    await opening.close();
     await browser.close();
     browser = undefined;
-
     await server.stop();
     server = undefined;
-    step("releasing and validating activation across checkout and packed runtimes in both directions");
-    await verifyReleasePortability({ checkoutRoot: root, hostRoot });
 
     step("checking that every write landed inside the host's own directories");
     await assertConfinedWrites(hostRoot, installedTree);
 
-    step("removing the tool and confirming the host keeps its data");
+    step("removing the tool and confirming the host keeps its files");
     const manifest = /** @type {HostManifest} */ (JSON.parse(await readFile(join(hostRoot, "package.json"), "utf8")));
     delete manifest.devDependencies?.["zudo-composer"];
     if (manifest.pnpm) delete /** @type {Record<string, string>} */ (manifest.pnpm.overrides)["zudo-composer"];
     await writeFile(join(hostRoot, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
     await rm(join(hostRoot, "node_modules"), { recursive: true, force: true });
-    for (const [path, text] of authored.map((path, index) => [path, authoredJson[index]])) {
-      const survived = await readFile(join(sitemapsDirectory, path), "utf8");
-      if (survived !== text) throw new Error(`${path} changed when the tool was removed.`);
-      JSON.parse(survived);
-    }
     for (const file of ["components/pack.ts", "styles/base.css", "zudo-composer.config.ts"]) {
       await readFile(join(hostRoot, file), "utf8");
     }
 
-    step(`passed: ${AUTHORING_ROUTES.length} routes, ${authored.length} authored record file(s), all writes confined to ${WRITABLE.join("/")}, data survived removal.`);
+    step(`passed: ${AUTHORING_ROUTES.length} routes, the absent-project state, all writes confined to ${WRITABLE.join("/")}, host files survived removal.`);
   } finally {
     await browser?.close();
     await server?.stop();

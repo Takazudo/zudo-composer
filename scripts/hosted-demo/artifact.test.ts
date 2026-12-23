@@ -192,7 +192,7 @@ describe("forbidden-marker regressions", () => {
 
   it("retains the preview graph's authoring-UI boundary", async () => {
     const value = await fixture();
-    for (const [path, source] of [["assets/preview-entry-test.js", 'import "./shared-preview.js";'], ["assets/shared-preview.js", 'export const title = "Composition library";']]) {
+    for (const [path, source] of [["assets/preview-entry-test.js", 'import "./shared-preview.js";'], ["assets/shared-preview.js", 'export const title = "Mapping rules";']]) {
       await value.saveFile(path!, source!);
       value.manifest.files[path!] = sha256(source!);
     }

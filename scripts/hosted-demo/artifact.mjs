@@ -319,12 +319,10 @@ export async function verifyDemoEditorArtifact({ directory, expectedSourceRevisi
   for (const entry of previewEntries) collectPreviewGraph(entry);
   const previewText = [...previewGraph].map((path) => contents.get(path)?.toString("utf8")).join("\n");
   for (const forbidden of [
-    "How the pieces connect",
-    "Composition library",
+    "Change bindings and queries in the project source",
+    "Generate the project from its source",
     "Stored Content needs recovery",
     "Mapping rules",
-    "Add component…",
-    "Back to Compositions",
     "file-provider",
   ]) assert.ok(!previewText.includes(forbidden), `Hosted preview graph leaked host marker: ${forbidden}`);
 

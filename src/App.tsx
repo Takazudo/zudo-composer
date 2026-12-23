@@ -1,16 +1,9 @@
 import { domainProviderConfig } from "virtual:composer-domain-providers";
 import { isStructurePath, SourceStructure } from "./app/source-structure";
 import { sourceRecoveryBlocked } from "./features/host-document/recovery";
-import { HostDocumentPage } from "./features/host-document/page";
-import { hostDocumentAvailable } from "./features/native-editing/session";
-import { NativePageRoute } from "./features/native-editing/page-route";
-import { nativeEditingAvailable } from "./features/native-editing/session";
 import { attachNativeAuthoringState } from "./features/native-editing/session";
 import { batch, computed, flush as flushUpdates, getScope, Show, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
-import { Dashboard } from "./app/dashboard";
 import { createProductionProviderIntegration, ProviderIntegrationError, type ProductionProviderIntegration } from "./app/provider-integration";
-import { NewProjectDialog } from "./app/new-project-dialog";
-import { createEmptySiteProject, computeSiteProjectRevision } from "./app/empty-site-project";
 import type { AppServices, WorkspaceServices } from "./app/services";
 import { createChromeStore } from "./app/chrome-context";
 import { parseIntent, formatIntent } from "./app/route-intents";
@@ -24,10 +17,8 @@ import { authoringRequestsInFlight, subscribeAuthoringActivity } from "./shared/
 import { isCoordinationBusy } from "./shared/coordination-error";
 import { PageLoadingOverlay } from "./app/page-loading/page-loading-overlay";
 import { createWorkspaceSummary, type WorkspaceSummary } from "./app/workspace-summary";
-import ComposerApp from "./features/composer/chrome/composer-app";
 import { ContentRouteContent } from "./features/content";
 import { AssetFieldPicker, AssetRouteContent, createAssetContentServices, versionedAssetStore } from "./features/assets";
-import { SitemapperRouteContent } from "./features/sitemapper";
 import { createApplicationOperationGate } from "./app/operation-gate";
 import { HostedDemoNotice } from "./features/delivery/hosted-demo-notice";
 import { Keyed, storeSignal } from "./runtime";
@@ -116,7 +107,6 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
   const error = signal<string | null>(null);
   const ready = signal(false);
   const openingReason = signal<OpeningReason | null>(null);
-  const creatingProject = signal(false);
   const nativeStale = signal(false);
   const chrome = createChromeStore();
   const openingFailed = (cause: unknown) => {
@@ -384,18 +374,11 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
   function OpeningFailed() {
     const reason = openingReason;
     return <main class="cms-opening"><h1 class="cms-opening__title">Open workspace</h1>
-      <p class="cms-opening__text">{computed(() => reason.value === "absent" ? "No SiteProject is activated. Create a project to start your first workspace, or activate a source and retry opening." : reason.value === "invalid" ? "The activated SiteProject is invalid. Fix the configured source, then retry opening." : "The workspace could not be read or opened. Retry opening after resolving the storage error. Existing drafts remain stored.")}</p>
+      <p class="cms-opening__text">{computed(() => reason.value === "absent" ? "No SiteProject is activated. Generate the project from its source, then retry opening." : reason.value === "invalid" ? "The activated SiteProject is invalid. Fix the configured source, then retry opening." : "The workspace could not be read or opened. Retry opening after resolving the storage error. Existing drafts remain stored.")}</p>
       <div class="cms-opening__actions">
         <Button disabled={busy} on:click={() => void retry()}>Retry opening</Button>
         <Button disabled={computed(() => busy.value || reason.value === "absent" || reason.value === "invalid")} on:click={() => void replaceWorkspace(() => providers.value.workspace.reset())}>Create fresh workspace</Button>
-        <Show when={computed(() => reason.value === "absent")}>{() => <Button disabled={busy} on:click={() => { batch(() => { error.value = null; creatingProject.value = true; }); }}>Create project</Button>}</Show>
       </div>
-      <Show when={creatingProject}>{() => <NewProjectDialog busy={busy} error={error} onClose={() => { creatingProject.value = false; }} onSubmit={(name) => {
-        void replaceWorkspace(async () => {
-          const project = createEmptySiteProject(name);
-          return providers.value.workspace.create(project, await computeSiteProjectRevision(project));
-        }).then((created) => { if (created) creatingProject.value = false; });
-      }} />}</Show>
     </main>;
   }
 
@@ -412,26 +395,14 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
     const services: AppServices = { workspace: workspace.value, chrome, pageLoading };
     const intent = parseIntent(current.location);
     const target = intent.status === "matched" ? intent.intent : null;
-    if (domainProviderConfig?.sourceOwned && current.path === "/") return <SourceStructure graph={graph} creation={{ limits: domainProviderConfig.createLimits, navigate }} path="/sitemapper" target={null} workingPreview={mountPreviewFrame} />;
-    if (domainProviderConfig?.sourceOwned && isStructurePath(current.path)) {
-      return <SourceStructure graph={graph} creation={{ limits: domainProviderConfig.createLimits, navigate }} path={current.path} target={target} workingPreview={mountPreviewFrame} />;
-    }
+    const creation = domainProviderConfig?.sourceOwned ? { limits: domainProviderConfig.createLimits, navigate } : undefined;
+    if (current.path === "/") return <SourceStructure graph={graph} creation={creation} path="/sitemapper" target={null} workingPreview={mountPreviewFrame} />;
+    if (isStructurePath(current.path)) return <SourceStructure graph={graph} creation={creation} path={current.path} target={target} workingPreview={mountPreviewFrame} />;
     switch (current.path) {
-      case "/composer":
-        if (target?.route === "composer" && "mode" in target) {
-          return hostDocumentAvailable ? <HostDocumentPage services={services} /> : <NativePageRoute services={services} />;
-        }
-        return <>{nativeEditingAvailable && <nav class="cms-composer-entries" aria-label="Page editing entrances"><a href="/composer?native=1">Edit page</a></nav>}<ComposerApp services={services} componentProvider={graph.componentProvider} providers={graph.compositionProviders} /></>;
       case "/content":
         return <ContentRouteContent services={services} provider={target?.route === "content" ? graph.contentProviders.find((provider) => provider.descriptor.id === target.providerId)! : graph.contentProvider} componentProvider={graph.componentProvider} createPreviewSource={graph.createContentPreviewSource} renderAssetPicker={(request) => <AssetFieldPicker services={services} provider={graph.assetProvider} {...request} />} assetPickerCapabilities={owned.assetPickerCapabilities} />;
-      case "/mapping":
-        return <SourceStructure graph={graph} path="/mapping" target={target} workingPreview={mountPreviewFrame} />;
-      case "/sitemapper":
-        return <SitemapperRouteContent services={services} provider={graph.sitemapProvider} catalog={graph.compositionCatalog} mappingCatalog={graph.sitemapperMappingCatalog} />;
       case "/assets":
         return <AssetRouteContent services={services} provider={graph.assetProvider} contentServices={owned.assetContentServices} usageHref={({ valuePath, ...location }) => formatIntent({ route: "content", ...location, ...(valuePath.length ? { valuePath } : {}) })} />;
-      case "/":
-        return <Dashboard services={services} summary={owned.summary} hostedDemo={hostedDemo} />;
       default:
         return <NotFound />;
     }

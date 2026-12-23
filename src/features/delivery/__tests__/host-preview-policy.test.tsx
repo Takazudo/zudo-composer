@@ -28,18 +28,3 @@ it("does not offer current workspace as the activated-release boundary's output"
   view.unmount(); render(<HostPreviewBoundary kind="working" />);
   expect(screen.getByRole("link", { name: "Open saved host page preview" }).getAttribute("href")).toBe("/composer?native=1");
 });
-it("links the exact active Sitemap page and refuses to guess a route family", async () => {
-  const { HostPageAuthoringLink } = await import("../../sitemapper/ui/inspector/host-page-authoring-link");
-  const { parseIntent } = await import("../../../app/route-intents");
-  const flush = vi.fn(), sitemap = { providerId: "sitemaps-filesystem", recordId: "main", active: true };
-  const routeInfo = { status: "ready" as const, derivedRouteCount: 1, samplePath: "/lessons", diagnostics: [] };
-  const view = render(<HostPageAuthoringLink sitemap={sitemap} pageId="lessons" routeInfo={routeInfo} flush={flush} />);
-  const link = screen.getByRole("link", { name: "Open page authoring" });
-  const url = new URL(link.getAttribute("href")!, window.location.origin);
-  expect(parseIntent(url)).toEqual({ status: "matched", intent: { route: "composer", mode: "page", sitemapProviderId: "sitemaps-filesystem", sitemapId: "main", pageId: "lessons", visitorUrl: "/lessons" } });
-  fireEvent.click(link); expect(flush).toHaveBeenCalledOnce();
-  view.unmount(); const notes = render(<HostPageAuthoringLink sitemap={sitemap} pageId="notes" routeInfo={{ ...routeInfo, derivedRouteCount: 2 }} />);
-  expect(screen.queryByRole("link")).toBeNull(); expect(screen.getByText(/does not guess a Mapping entry/)).toBeTruthy();
-  notes.unmount(); render(<HostPageAuthoringLink sitemap={{ ...sitemap, active: false }} pageId="lessons" routeInfo={routeInfo} />);
-  expect(screen.queryByRole("link")).toBeNull(); expect(screen.getByText(/requires the active Sitemap/)).toBeTruthy();
-});
