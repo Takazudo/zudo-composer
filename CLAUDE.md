@@ -291,8 +291,9 @@ deployment, performs a cf dry run, uploads the verified directory with
 `cf workers versions create` (cf 1.3.0), and activates only the version
 returned by that upload through `cf workers deployments create`. CI runs the
 same `cf deploy <artifact> --mode <target> --dry-run` for every target;
-`pnpm no-deploy:check` accepts no other cf command. Pull-request validation has
-no Cloudflare secrets.
+`pnpm no-deploy:check` accepts no other cf command, except the literal
+`cf deploy --prebuilt --dry-run` that validates the installed headless fixture's
+Build Output. Pull-request validation has no Cloudflare secrets.
 
 The `sample-sg` target runs `pnpm sg:build-site`; `shop-sg`, `landing-sg` and
 `blog-sg` run `pnpm sg:build-styleguide <target>`. These four standalone

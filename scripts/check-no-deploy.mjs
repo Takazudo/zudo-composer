@@ -21,7 +21,7 @@ const REVIEWED_EXACT_ACTIONS = new Set([
 ]);
 
 const self = fileURLToPath(import.meta.url);
-const localEntries = ["check", "sg:pins", "sg:build-site", "sg:build-styleguide", "sg:build-styleguides", "sg:computed-styles", "smoke:host-install", "packed-host:matrix", "consumer:boundary", "creator:check", "cms:check", "cms:regenerate", "public:check", "public:installed", "sample:check", "demo:build-sites", "demo:build-site", "demo:build-editor", "demo:build-editors", "test:browser:demo-editor", "site-static:verify", "doc:build-site", "doc:build", "doc:check"];
+const localEntries = ["check", "hosted:installed", "sg:pins", "sg:build-site", "sg:build-styleguide", "sg:build-styleguides", "sg:computed-styles", "smoke:host-install", "packed-host:matrix", "consumer:boundary", "creator:check", "cms:check", "cms:regenerate", "public:check", "public:installed", "sample:check", "demo:build-sites", "demo:build-site", "demo:build-editor", "demo:build-editors", "test:browser:demo-editor", "site-static:verify", "doc:build-site", "doc:build", "doc:check"];
 const packageOperations = new Set(["install", "pack", "add", "remove", "rebuild"]);
 // zfb is a static site generator; it never talks to Cloudflare.
 const localBinaries = new Set(["vite", "vitest", "tsc", "eslint", "playwright", "rollup", "zudo-composer", "zfb", "zudo-sg"]);
@@ -31,6 +31,10 @@ const ordinaryBinaries = new Set(["git", "tar", "find", "grep", "echo", "printf"
 const processNames = new Set(["spawn", "spawnSync", "exec", "execSync", "execFile", "execFileSync", "run", "runCommand", "runInitCommand"]);
 const nativeProcessNames = new Set(["spawn", "spawnSync", "exec", "execSync", "execFile", "execFileSync"]);
 const unknown = "<dynamic>";
+// Installers that copy a fixture into a disposable consumer and run its proofs
+// there with the consumer as cwd. Node entries those proofs start are read from
+// the fixture source; an entry that resolves to no single fixture file fails closed.
+const installedFixtures = new Map([["scripts/verify-hosted-consumer.mjs", "fixtures/hosted-content-consumer"]]);
 
 /**
  * Read pnpm's workspace package globs and return every matching package
@@ -183,10 +187,13 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
       // Output locally and sends no API request. The directory and mode may be
       // dynamic single arguments; every flag is a fixed word, so no value can
       // add --force, drop the trailing --dry-run or pick another verb.
+      // The only other shape is the literal `cf deploy --prebuilt --dry-run`,
+      // which validates an existing Build Output tree without an API request.
+      if (words.join(" ") === "deploy --prebuilt --dry-run") return;
       const [verb, directory, modeFlag, mode, dryRun, ...rest] = words;
       const value = (/** @type {string | undefined} */ word) => typeof word === "string" && word.length > 0 && !word.startsWith("-");
       if (verb !== "deploy" || !value(directory) || modeFlag !== "--mode" || !value(mode) || dryRun !== "--dry-run" || rest.length) {
-        fail(`Cloudflare command is not an explicit cf deploy <directory> --mode <target> --dry-run: ${[binary, ...words].join(" ")}`, origin);
+        fail(`Cloudflare command is not an explicit cf deploy <directory> --mode <target> --dry-run (or cf deploy --prebuilt --dry-run): ${[binary, ...words].join(" ")}`, origin);
       }
       return;
     }
@@ -240,8 +247,14 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
       if (/(?:^|\/)cf\/(?:bin|dist)\//u.test(candidate)) return invocation(["cf", ...words.slice(words.indexOf(candidate) + 1)], cwd, origin, fromSource);
       assertAllowedPath(/** @type {string} */ (candidate), origin);
       const file = sourcePath(resolve(cwd, candidate ?? ""));
-      if (file) source(file, cwd, origin);
-      else if (!fromSource) fail(`unresolved Node wrapper ${candidate}`, origin);
+      if (file) return source(file, cwd, origin);
+      const fixture = [...installedFixtures].find(([installer]) => origin.includes(installer))?.[1];
+      if (fixture) {
+        const fixtureRoot = resolve(root, fixture);
+        const copied = installedFixtureEntry(fixtureRoot, /** @type {string} */ (candidate), origin);
+        return source(copied, fixtureRoot, `${origin} -> ${relative(root, copied)}`);
+      }
+      if (!fromSource) fail(`unresolved Node wrapper ${candidate}`, origin);
       return;
     }
     if (binary === "create-zudo-composer") {
@@ -513,6 +526,21 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
       ts.forEachChild(node, visit);
     }
     visit(data.tree);
+  }
+  /** Resolve a Node entry started inside a copied fixture: relative to its
+   * root, else the one fixture file with that relative path (a proof may set
+   * its own cwd). The consumer prefix of a computed path stays dynamic.
+   * @param {string} fixtureRoot @param {string} candidate @param {string} origin @returns {string} */
+  function installedFixtureEntry(fixtureRoot, candidate, origin) {
+    const relativeEntry = candidate.replace(new RegExp(`^${unknown}/`, "u"), "");
+    if (relativeEntry.includes(unknown) || relativeEntry.startsWith("/") || relativeEntry.split("/").includes("..")) fail(`opaque installed-fixture Node entry ${candidate}`, origin);
+    const direct = sourcePath(resolve(fixtureRoot, relativeEntry));
+    if (direct) return direct;
+    const matches = globSync(`**/${relativeEntry}`, {
+      cwd: fixtureRoot, exclude: (path) => path.split(/[/\\]/u).includes("node_modules"),
+    });
+    if (matches.length !== 1) fail(`installed-fixture Node entry ${candidate} matches ${matches.length} fixture files`, origin);
+    return resolve(fixtureRoot, /** @type {string} */ (matches[0]));
   }
   /** @param {string} file @param {string} cwd @param {string} origin */
   function source(file, cwd, origin) {
