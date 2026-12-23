@@ -143,3 +143,33 @@ for (const width of [1280, 768]) {
     expect(boxes.details.right).toBeLessThanOrEqual(boxes.width + 1);
   });
 }
+
+test("the Ctrl+K palette runs Sitemap actions and says why one cannot run", async ({ page, documentReady }) => {
+  await openSitemap(page, documentReady);
+  const palette = page.getByRole("dialog", { name: "Go to" });
+  const search = palette.getByRole("searchbox", { name: "Search destinations" });
+  const actions = palette.getByRole("list", { name: "Actions" });
+
+  await page.keyboard.press("Control+k");
+  await search.fill("fit map");
+  await expect(actions.getByRole("button", { name: /Fit map to view/ })).toBeDisabled();
+  await expect(actions.getByRole("button", { name: /Fit map to view/ })).toContainText("Switch to the map first.");
+  await search.fill("map and page");
+  await actions.getByRole("button", { name: /Switch between map and page view/ }).click();
+  await expect(palette).toBeHidden();
+  await expect(view(page).locator(".cms-source-map")).toBeVisible();
+
+  await page.keyboard.press("Control+k");
+  await search.fill("copy changes");
+  await expect(actions.getByRole("button", { name: /Copy changes for an agent/ })).toContainText("Draft a structure change first.");
+  await search.fill("fit map");
+  await expect(actions.getByRole("button", { name: /Fit map to view/ })).toBeEnabled();
+  await search.press("Enter");
+  await expect(palette).toBeHidden();
+  await expect(view(page).locator(".cms-source-map").getByRole("toolbar", { name: "Map view" }).getByRole("status")).toHaveText(/%$/);
+
+  await page.keyboard.press("Control+k");
+  await search.fill("drafted structure");
+  await actions.getByRole("button", { name: /Open drafted structure changes/ }).click();
+  await expect(page.getByRole("dialog", { name: "Changes for an agent" })).toBeVisible();
+});

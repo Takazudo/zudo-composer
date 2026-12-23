@@ -22,6 +22,13 @@ export interface SourceMapProps {
   /** Pages that match the current search; others are dimmed while it is non-empty. */
   matches?: ReadonlySignal<ReadonlySet<string> | null>;
   onSelect: (id: string) => void;
+  /** Receives the view actions while the map is mounted, and null when it leaves. */
+  onControls?: (controls: MapControls | null) => void;
+}
+
+export interface MapControls {
+  fit(): void;
+  reveal(id: string): void;
 }
 
 export const MAP_NODE_ICONS: Record<MapNodeKind, IconComponent> = {
@@ -40,7 +47,7 @@ const MINIMAP_HEIGHT = 112;
  * minimap. Selection is reported to the host; nothing here edits the sitemap.
  */
 export function SourceMap(props: SourceMapProps): Child {
-  const { document, routes, sources, collections, selectedId, matches, onSelect } = props;
+  const { document, routes, sources, collections, selectedId, matches, onSelect, onControls } = props;
   const scope = getScope();
   const scrollRef: Ref<HTMLDivElement> = { current: null };
   const zoom = signal(1);
@@ -113,6 +120,7 @@ export function SourceMap(props: SourceMapProps): Child {
       setZoom(zoom.value * (event.deltaY < 0 ? 1.1 : 1 / 1.1), { x: event.clientX - rect.left, y: event.clientY - rect.top });
     };
     scroller.addEventListener("wheel", wheel, { passive: false });
+    onControls?.({ fit, reveal });
     // A large site opens fitted; a small one opens at full size.
     const frame = requestAnimationFrame(() => {
       readView();
@@ -122,6 +130,7 @@ export function SourceMap(props: SourceMapProps): Child {
       if (selected) requestAnimationFrame(() => reveal(selected));
     });
     return () => {
+      onControls?.(null);
       cancelAnimationFrame(frame);
       observer?.disconnect();
       scroller.removeEventListener("scroll", readView);

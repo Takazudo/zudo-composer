@@ -9,6 +9,15 @@ const KIND_LABELS: Record<SourcePageDetails["kind"], string> = {
   home: "Home page", branch: "Section", page: "Page", collection: "Collection", unassigned: "Unassigned page",
 };
 
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+/** "None", "2 child pages", or "2 child pages · 5 in total" once grandchildren exist. */
+export function pagesBelow(children: number, descendants: number): string {
+  if (!children) return "None";
+  const own = plural(children, "child page", "child pages");
+  return descendants > children ? `${own} · ${descendants} in total` : own;
+}
+
 export interface PageDetailsPanelProps {
   details: SourcePageDetails;
   onOpenPage: () => void;
@@ -32,7 +41,7 @@ export function PageDetailsPanel({ details, onOpenPage, onDraft }: PageDetailsPa
       <dd><code>{details.source}</code></dd>
       {details.parent ? <><dt>Parent</dt><dd><a href={details.parent.href}>{details.parent.label}</a>{details.parent.detail ? <small>{details.parent.detail}</small> : null}</dd></> : null}
       <dt>Pages below</dt>
-      <dd>{details.childPages} child · {details.descendantPages} total</dd>
+      <dd>{pagesBelow(details.childPages, details.descendantPages)}</dd>
       {details.properties.map((property) => <><dt>{property.label}</dt><dd>{property.value}</dd></>)}
     </dl>
     <section aria-label="Bound content" class="cms-source-details__section">
