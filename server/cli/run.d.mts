@@ -11,6 +11,7 @@ export const SEED_ENTRY_PATH: string;
 export const GENERATE_ENTRY_PATH: string;
 export const GRAMMAR_ENTRY_PATH: string;
 export const INIT_ENTRY_PATH: string;
+export const SYNC_ENTRY_PATH: string;
 export const CLOSE_GRACE_MS: number;
 export const USAGE: string;
 
@@ -46,6 +47,7 @@ export type ParsedComposerCommand =
   | { command: "dev"; options: Record<string, unknown> }
   | { command: "release"; rest: string[] }
   | { command: "edit"; rest: string[] }
+  | { command: "sync"; rest: string[] }
   | { command: "build-site"; options: BuildSiteOptions }
   | { command: "assets-import"; options: { workspaceRoot?: string; manifest?: string } }
   | { command: "generate"; options: GenerateOptions }

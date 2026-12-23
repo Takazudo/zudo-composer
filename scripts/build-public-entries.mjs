@@ -14,7 +14,7 @@ import { assertNoInlinedRuntime } from "./zudo-react-boundary.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const check = process.argv.includes("--check");
-const entries = { metadata: "server/public/metadata.mts", authoring: "server/public/authoring.mts", "site-build": "server/public/site-build.mts", "host-document": "server/public/host-document.mts" };
+const entries = { metadata: "server/public/metadata.mts", authoring: "server/public/authoring.mts", "site-build": "server/public/site-build.mts", "host-document": "server/public/host-document.mts", "artifacts-sync": "server/public/artifacts-sync.mts" };
 // Declaration-only inputs serve type-only subpaths or existing runtime entries;
 // neither needs a generated JavaScript stub.
 const declarationEntries = {

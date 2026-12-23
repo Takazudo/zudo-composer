@@ -549,6 +549,15 @@ review Original/Proposed, explicitly Apply to draft, recover its durable receipt
 and use guarded Undo. The existing structural editor remains available through
 **Structure**.
 
+## Artifacts sync
+
+`zudo-composer sync push|pull|clone|status` keeps a host's Composer data in a
+Cloudflare Artifacts Git repository, so another checkout can clone it, pull new
+checkpoints or push its own. Pull is fast-forward only and backs up the data it
+replaces. See [docs/artifacts-sync.md](docs/artifacts-sync.md) for the synced
+data, credentials, conflict rules and the local simulator proof
+(`pnpm artifacts-sync:proof`).
+
 ## Development and validation
 
 Use Node.js 26.15.0 and pnpm 12.29.0. The root `mise.toml` is the single source

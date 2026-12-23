@@ -33,6 +33,10 @@
       "types": "./server/authoring.d.mts",
       "default": "./server/authoring.mjs"
     },
+    "./artifacts-sync": {
+      "types": "./server/artifacts-sync.d.mts",
+      "default": "./server/artifacts-sync.mjs"
+    },
     "./site-build": {
       "types": "./server/site-build.d.mts",
       "default": "./server/site-build.mjs"
@@ -116,7 +120,8 @@
     "docs/mapping-entry-identity.md",
     "docs/mapping-reference-queries.md",
     "docs/host-document-renderer.md",
-    "docs/native-workspace-capture.md"
+    "docs/native-workspace-capture.md",
+    "docs/artifacts-sync.md"
   ],
   "engines": {
     "node": ">=26.15.0 <27",
@@ -189,6 +194,7 @@
     "build:public": "node scripts/build-public-entries.mjs && node scripts/build-hosted-entries.mjs",
     "public:check": "node scripts/build-public-entries.mjs --check && node scripts/build-hosted-entries.mjs --check",
     "public:installed": "node scripts/verify-public-install.mjs",
+    "artifacts-sync:proof": "node scripts/artifacts-sync/two-checkout-proof.mjs",
     "edit:installed": "node scripts/verify-edit-install.mjs",
     "build:hosted": "node scripts/build-hosted-entries.mjs",
     "hosted:check": "node scripts/build-hosted-entries.mjs --check && pnpm exec vitest run src/hosted-content && node scripts/check-hosted-boundary.mjs",
@@ -213,6 +219,7 @@
     "@lezer/highlight": "^1.2.5",
     "@lezer/markdown": "^1.8.3",
     "@tailwindcss/vite": "^4.3.5",
+    "@takazudo/zudo-artifacts-store": "0.1.1",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.0",
     "zod": "^4.6.7"

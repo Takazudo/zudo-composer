@@ -1856,7 +1856,7 @@ declare function projectSavedRead(options: CompileAuthoringWorkspaceSnapshotOpti
         fields: {
             fieldId: string;
             label: string;
-            kind: "number" | "boolean" | "object" | "list" | "text" | "url" | "long-text" | "markdown" | "date" | "slug" | "color" | "choice" | "reference" | "reference-list" | "asset-use";
+            kind: "number" | "boolean" | "object" | "list" | "text" | "color" | "url" | "long-text" | "markdown" | "date" | "slug" | "choice" | "reference" | "reference-list" | "asset-use";
             required: boolean;
             editable: boolean;
             schema: {
@@ -1912,7 +1912,7 @@ declare function projectSavedRead(options: CompileAuthoringWorkspaceSnapshotOpti
         fields: {
             fieldId: string;
             label: string;
-            kind: "number" | "boolean" | "object" | "list" | "text" | "url" | "long-text" | "markdown" | "date" | "slug" | "color" | "choice" | "reference" | "reference-list" | "asset-use";
+            kind: "number" | "boolean" | "object" | "list" | "text" | "color" | "url" | "long-text" | "markdown" | "date" | "slug" | "choice" | "reference" | "reference-list" | "asset-use";
             required: boolean;
             editable: boolean;
             schema: {
