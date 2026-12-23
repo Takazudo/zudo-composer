@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "f52a2e2f9c881ee91d7124e7fe8ca61e6b6c995b",
-  "payloadSha256": "81cc1042d69eb1711935535fe765d97379d9b5437b06e2550c89db5bd538465b",
+  "packageOutputSha": "0c8ec7feea1b5741559b755d9d5c191913422456",
+  "payloadSha256": "bf9ad08c71dcd80197b6785bef5c249d043ff1d891d3a28b30f58a7fa9fbd870",
   "rawPackageJsonSha256": "85815660355f96473cfef4e94e749cceb1f1901df407a0336dd1bafb7ca3e0f9",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -12,9 +12,9 @@
     },
     {
       "path": "README.md",
-      "bytes": 43890,
+      "bytes": 43909,
       "mode": 420,
-      "sha256": "db57c0ff11526cec27d9857c464aac89d5d30f8297202b7d43d17e36af70cbeb"
+      "sha256": "7f00f6b67e7b9516c7a9cd550e05a1e14456824f5fcd72e00e90f6e01da208b8"
     },
     {
       "path": "bin/zudo-composer.mjs",
@@ -876,9 +876,9 @@
     },
     {
       "path": "server/creator/project.mjs",
-      "bytes": 9741,
+      "bytes": 10565,
       "mode": 420,
-      "sha256": "ddc0860aa17c43c9e674df14081215f8fb4e99fd90e779e3c3b59d0e49a04bd2"
+      "sha256": "1c959cc511cc797c1df387c3424413b7fbe581cbc4e8492fa39241a193445c73"
     },
     {
       "path": "server/dev-server.d.mts",
@@ -5208,9 +5208,9 @@
     },
     {
       "path": "templates/host/README.md",
-      "bytes": 1994,
+      "bytes": 2211,
       "mode": 420,
-      "sha256": "38b2ccb09ee6b08c3d44aae9384133b6b840a36e3291261a12c91c3fdee92dd6"
+      "sha256": "caec7c684ed5ef196f76b93a4a8815f7c96cdf76d6e05edacbd576bfae6274a2"
     },
     {
       "path": "templates/host/components/pack.ts",
@@ -5223,6 +5223,12 @@
       "bytes": 1078,
       "mode": 420,
       "sha256": "998db91006aaaa0e28a1ba5af44d7444dfd19a89b3ee76740f2c055bb89004e4"
+    },
+    {
+      "path": "templates/host/host-document.ts",
+      "bytes": 392,
+      "mode": 420,
+      "sha256": "4dca14c6749bb599c9982baabc1b454a61f7c517d2f258a1c8ebdf03b3f451e1"
     },
     {
       "path": "templates/host/images-src/manifest.json",
@@ -5250,9 +5256,9 @@
     },
     {
       "path": "templates/host/tests/starter.spec.tsx",
-      "bytes": 2147,
+      "bytes": 3284,
       "mode": 420,
-      "sha256": "8c6b96b96433a39b0c3309e9b4134ec2d05769c02327d151a64a8b6f089679e5"
+      "sha256": "cb0f8e6860f64e55e73ba5f7542a616b8496e94e962b50ce9afd4ef8a9ed8a7b"
     },
     {
       "path": "ui-handoff.json",
