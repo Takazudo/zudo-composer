@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { toSiteHref } from "../../src/features/delivery/routing";
 import { requireDemosLaneContext } from "./isolated-context";
 import { crawlDemoRoutes, expectNoMobileOverflow, expectPrimaryNavTappable } from "./route-crawl";
 
@@ -13,7 +12,7 @@ test("crawls every Orrery route and keeps the mobile chrome usable", async ({ pa
 });
 
 test("toggling yearly billing changes a tier price", async ({ page }) => {
-  await page.goto(toSiteHref("/pricing"), { waitUntil: "domcontentloaded" });
+  await page.goto("/pricing", { waitUntil: "domcontentloaded" });
   // The "Solo" tier is authored free at both cadences (site-project.ts); pick
   // "Studio" (12 monthly / 10 yearly), which actually changes. Match by its
   // own heading, not `hasText`: the "Org" tier's feature list also mentions

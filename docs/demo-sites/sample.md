@@ -7,6 +7,10 @@ site/editor targets consume this same JSON for the sample served at `/site/*`,
 document says what to improve and within
 which walls; task #497 implements it.
 
+The host uses source authority: structure lives in `site-project.ts`, and the
+local editor (`pnpm dev`) edits Content and Assets only, previewing saved pages
+through `host-document.ts`. See [README § Source authority](./README.md#source-authority).
+
 ## Hard walls (unchanged by this spec)
 
 - Components: only the provider's 12 — `ui.callout`, `ui.card`,
@@ -26,8 +30,15 @@ which walls; task #497 implements it.
 - Headings may change; the h1 map in the acceptance spec is updated in the
   same PR.
 - Content models keep their ids and field ids (`about-content`,
-  `journal-articles`, `about-*-field`, `article-*-field`) so the existing
+  `home-content`, `services-content`, `journal-articles`, and their
+  `about-*`, `home-*`, `services-*` and `article-*` fields) so the
   Mappings stay valid; adding fields is allowed, renaming is not.
+- Every page's visitor copy lives in Content. Home, About and Services each
+  bind a single model through their own Mapping (`home-page-mapping`,
+  `about-page-mapping`, `services-page-mapping`); the journal pages bind
+  `journal-articles`. The Compositions hold only "Static …" stand-ins that the
+  Mapping replaces, so the editor's Content tab can change any sentence on
+  the site. Copy rules below apply to the Content values.
 
 ## Non-negotiables for the rewrite
 

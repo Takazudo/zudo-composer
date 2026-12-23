@@ -6,12 +6,14 @@ import { join, relative } from "node:path";
 import { spawnSync } from "node:child_process";
 import { TextEncoder } from "node:util";
 import * as authoring from "zudo-composer/authoring";
+import * as hostDocument from "zudo-composer/host-document";
 import * as editing from "zudo-composer/editing";
 import * as siteBuild from "zudo-composer/site-build";
 import { loadHostContext } from "zudo-composer/vite";
 
-assert.deepEqual(Object.keys(authoring).sort(), ["ASSET_PROVIDER_ID", "COMPOSITION_PROVIDER_ID", "CONTENT_PROVIDER_ID", "DEFAULT_TIMESTAMP", "MAPPING_PROVIDER_ID", "SITEMAP_PROVIDER_ID", "assetAuthoringUrl", "assetMimeTypeForExtension", "canonicalStringifyJson", "captureAuthoringWorkspace", "compareSourceStructure", "createFilesystemAssetStore", "createSourceEntry", "defineSite", "entryRef", "hostDocumentTargets", "imageUse", "initializeAuthoringWorkspace", "isAuthoringWorkspaceSnapshotCurrent", "isAuthoringWorkspaceSourceCurrent", "node", "projectSavedRead", "readSourceReceipt", "renderHostDocument", "resolveAuthoringPackIdentity", "resolveAuthoringRendererIdentity", "restoreSourceRevision", "reviewSourceFields", "saveSourceContent", "slugify", "trashSourceAsset", "validateSiteProject"]);
+assert.deepEqual(Object.keys(authoring).sort(), ["ASSET_PROVIDER_ID", "COMPOSITION_PROVIDER_ID", "CONTENT_PROVIDER_ID", "DEFAULT_TIMESTAMP", "MAPPING_PROVIDER_ID", "SITEMAP_PROVIDER_ID", "assetAuthoringUrl", "assetMimeTypeForExtension", "canonicalStringifyJson", "captureAuthoringWorkspace", "compareSourceStructure", "createFilesystemAssetStore", "createSourceEntry", "defineSite", "entryRef", "hostDocumentTargets", "imageUse", "initializeAuthoringWorkspace", "isAuthoringWorkspaceSnapshotCurrent", "isAuthoringWorkspaceSourceCurrent", "node", "openSiteProjectSource", "projectSavedRead", "readSourceReceipt", "renderHostDocument", "resolveAuthoringPackIdentity", "resolveAuthoringRendererIdentity", "restoreSourceRevision", "reviewSourceFields", "saveSourceContent", "slugify", "sourceCreationLimits", "trashSourceAsset", "validateSiteProject"]);
 assert.deepEqual(Object.keys(editing), ["createEditingService"]);
+assert.deepEqual(Object.keys(hostDocument).sort(), ["createPackDocumentRenderer", "renderPackDocument"]);
 assert.equal(typeof editing.createEditingService, "function");
 assert.equal(typeof authoring.initializeAuthoringWorkspace, "function");
 assert.deepEqual(Object.keys(siteBuild).sort(), ["SITE_HEADERS", "SITE_MANIFEST", "compileAuthoringWorkspaceSnapshot", "compileStaticSite", "createSiteManifest", "renderReviewedHostSite", "siteHeaders", "verifySiteStaticArtifact"]);

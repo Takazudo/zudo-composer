@@ -18,8 +18,8 @@ function LocalCompositionContent() {
           <ProseP>{"We build on a fixed rhythm and hand over everything."}</ProseP>
         </Card>
       </AutoGrid>
-      <Callout tone="muted" title="Office hours">
-        <ProseP>{"We keep Thursday afternoons open for short calls with teams who are not yet sure what they need."}</ProseP>
+      <Callout tone="muted" title="Static about callout title">
+        <ProseP>{"Static about callout"}</ProseP>
       </Callout>
     </>
   );

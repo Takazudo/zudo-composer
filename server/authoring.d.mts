@@ -1688,6 +1688,34 @@ declare function compareSourceStructure(options: CompileAuthoringWorkspaceSnapsh
     recovery: "clear" | "pending" | "unknown";
 }): SourceComparison;
 
+/**
+ * Blank-draft capacity per collection model: only collections every Mapping
+ * lists without conditions or pins, sorted and limited, can grow, up to the
+ * smallest such limit. Source code owns every other page.
+ */
+declare function sourceCreationLimits(project: SiteProject): Record<string, number>;
+
+interface SiteProjectSourceOptions {
+    composerConfig: ResolvedComposerConfig;
+    pack: TrustedComponentPack;
+    packIdentity: ResolvedComponentPack;
+    /** The code-owned structure. Defaults to the host's generated root `site-project.json`. */
+    project?: SiteProject;
+    publicFiles?: readonly AuthoringPublicFile[];
+}
+interface SiteProjectSourceBinding {
+    policy: SourceStructurePolicy;
+    approvedFingerprint: string;
+    recovery: () => Promise<"clear" | "unknown">;
+    createLimits: Readonly<Record<string, number>>;
+}
+/**
+ * Open a source-authority host whose structure is its generated SiteProject:
+ * the committed `site-project.json` is the reviewed structure, and only Content
+ * values may differ in the saved workspace. Never seeds or rewrites a workspace.
+ */
+declare function openSiteProjectSource(options: SiteProjectSourceOptions): Promise<SiteProjectSourceBinding>;
+
 interface EditorialFieldsRequest {
     entry: ContentEntryRef;
     /** The `expected` of the view the change was prepared against. */
@@ -1976,5 +2004,5 @@ interface SourceTrashHost extends SourceContentHost {
 /** The server owns both the usage scan and the catalog precondition. No permanent removal. */
 declare function trashSourceAsset(host: SourceTrashHost, assetId: string, expectedRevision: number): Promise<AssetRecord>;
 
-export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, createSourceEntry, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, node, projectSavedRead, readSourceReceipt, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, restoreSourceRevision, reviewSourceFields, saveSourceContent, slugify, trashSourceAsset, validateSiteProject };
-export type { AuthoringPackIdentity, AuthoringPublicFile, AuthoringRendererIdentity, AuthoringWorkspaceSnapshot, CaptureAuthoringWorkspaceOptions, CapturedPublicFile, ContentFieldValidationInput, ContentPolicyIssue, ContentValidationModule, HostDocumentIdentity, HostDocumentPreview, HostDocumentRenderInput, HostDocumentRenderer, HostDocumentTarget, ReviewedSourceHost, SavedReadPolicy, SourceComparison, SourceContentHost, SourceStructurePolicy, SourceTrashHost };
+export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, createSourceEntry, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, node, openSiteProjectSource, projectSavedRead, readSourceReceipt, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, restoreSourceRevision, reviewSourceFields, saveSourceContent, slugify, sourceCreationLimits, trashSourceAsset, validateSiteProject };
+export type { AuthoringPackIdentity, AuthoringPublicFile, AuthoringRendererIdentity, AuthoringWorkspaceSnapshot, CaptureAuthoringWorkspaceOptions, CapturedPublicFile, ContentFieldValidationInput, ContentPolicyIssue, ContentValidationModule, HostDocumentIdentity, HostDocumentPreview, HostDocumentRenderInput, HostDocumentRenderer, HostDocumentTarget, ReviewedSourceHost, SavedReadPolicy, SiteProjectSourceBinding, SiteProjectSourceOptions, SourceComparison, SourceContentHost, SourceStructurePolicy, SourceTrashHost };

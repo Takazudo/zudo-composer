@@ -1,0 +1,70 @@
+{
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "document": {
+    "description": "",
+    "fields": [
+      {
+        "id": "home-heading-field",
+        "key": "heading",
+        "kind": "text",
+        "label": "Heading",
+        "required": true
+      },
+      {
+        "id": "home-lead-field",
+        "key": "lead",
+        "kind": "long-text",
+        "label": "Lead",
+        "required": true
+      },
+      {
+        "id": "home-intro-field",
+        "key": "intro",
+        "kind": "long-text",
+        "label": "Introduction",
+        "required": true
+      },
+      {
+        "id": "home-method-field",
+        "key": "method",
+        "kind": "long-text",
+        "label": "How we work",
+        "required": true
+      },
+      {
+        "id": "home-journal-heading-field",
+        "key": "journalHeading",
+        "kind": "text",
+        "label": "Journal heading",
+        "required": true
+      },
+      {
+        "id": "home-journal-intro-field",
+        "key": "journalIntro",
+        "kind": "long-text",
+        "label": "Journal introduction",
+        "required": true
+      },
+      {
+        "id": "home-callout-title-field",
+        "key": "calloutTitle",
+        "kind": "text",
+        "label": "Callout title",
+        "required": true
+      },
+      {
+        "id": "home-callout-field",
+        "key": "callout",
+        "kind": "long-text",
+        "label": "Callout",
+        "required": true
+      }
+    ],
+    "id": "home-content",
+    "kind": "single",
+    "name": "Home content",
+    "schemaVersion": 1
+  },
+  "id": "home-content",
+  "updatedAt": "2026-08-31T00:00:00.000Z"
+}

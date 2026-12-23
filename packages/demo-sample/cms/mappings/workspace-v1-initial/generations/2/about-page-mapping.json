@@ -43,6 +43,34 @@
         "transform": {
           "kind": "identity"
         }
+      },
+      {
+        "id": "about-callout-title-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "about-callout-title-field",
+        "target": {
+          "nodeId": "about-callout",
+          "prop": "title"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "about-callout-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "about-callout-field",
+        "target": {
+          "nodeId": "about-callout-copy",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "identity"
+        }
       }
     ],
     "composition": {

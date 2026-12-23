@@ -1,11 +1,15 @@
 {
   "schemaVersion": 1,
   "generation": 2,
-  "mutationToken": "1c4324c2263291533e3c19d5fdeced5313b2c41c3a162b55403fe22addedf858",
+  "mutationToken": "c8fd02cbe5b89ce4771afd285f89accfe5bb7774e21c4026e52e0d0c0cff688f",
   "entries": [
     {
       "id": "about-page-mapping",
-      "digest": "d81a9f7a413a6a40a980a9d928549cc3262abb87bdaa9c8002a8f413dcbf9357"
+      "digest": "beaed1e4219ea9aa241a09fd5314e9282def4526a58011620daf0b76760c9e21"
+    },
+    {
+      "id": "home-page-mapping",
+      "digest": "4030d343a0320b44e925e40b032ee841bbaa55c330887af745de9c7551d6e0ea"
     },
     {
       "id": "journal-entry-mapping",
@@ -14,6 +18,10 @@
     {
       "id": "meta",
       "digest": "8ab7fe6c10be0c98598a53b71315bd15bb7e50a9d71bfa2247ee4fd7efa966c8"
+    },
+    {
+      "id": "services-page-mapping",
+      "digest": "d43a15d9efa887d753fac2de2f3c87a9c75f0165898e06e4b2504bd0cd43fafe"
     }
   ]
 }

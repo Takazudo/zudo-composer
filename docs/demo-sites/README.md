@@ -44,6 +44,34 @@ Studio, Orrery, Margin Notes, Nightjar Supply). The copy lives under
 `.zudo-local/assistant/<host>/`; the demo package itself is never written. See
 [AI editing host](../local-operation.md#ai-editing-host).
 
+## Source authority
+
+The demos are mock, test and demo hosts for the product's primary model: page
+templates and site structure are host code, and Composer manages data. Each
+host sets `authoringAuthority: "source"`, so `site-project.ts` (generated to
+`site-project.json`) is the only owner of compositions, Mapping rules and the
+sitemap. Changing structure means changing that source, running
+`zudo-composer generate`, and regenerating the committed CMS with
+`pnpm cms:regenerate`; the editor never writes structure.
+
+`pnpm dev` in a demo opens the generic SiteProject source binding: the
+committed `site-project.json` is the reviewed structure, and the editor refuses
+to start when the saved workspace differs from it in anything but Content
+values. Sitemap, Compositions and Mapping are read-only source views. Content
+values (including blank drafts for collections that a sorted, unconditioned
+Mapping lists) and Assets stay editable. The saved page preview is rendered
+by `host-document.ts`, which server-renders each captured route with the
+host's own pack through `zudo-composer/host-document`; see
+[Trusted host document renderer](../host-document-renderer.md#pack-rendered-hosts).
+
+The static site output is unchanged: `zudo-composer build-site` still renders
+the committed `site-project.json`. The disposable hosted editors bundle that
+JSON into the browser and open the same source-owned shell, with no server:
+Content history, compare and restore run against this tab's memory, and the
+Sitemap and Compositions previews show each page through `/website-preview`
+from the tab's working values (Reload preview picks up later edits). See
+[Disposable hosted demo](../hosted-demo.md).
+
 ## What a demo package is
 
 Webshop, Landing and Blog are complete hosts in the **self-reference** pack shape
@@ -52,8 +80,9 @@ themesets" explains the rule):
 
 ```text
 packages/demo-<name>/
-├── package.json               name "demo-<name>", exports {"./components": "./components/pack.ts"}
-├── zudo-composer.config.ts    pack: "demo-<name>/components" via `zudo-composer/config`
+├── package.json               name "demo-<name>", exports "./components" and "./host-document"
+├── zudo-composer.config.ts    pack: "demo-<name>/components", authoringAuthority: "source", hostDocument
+├── host-document.ts           the trusted saved-page renderer (createPackDocumentRenderer)
 ├── components/
 │   ├── pack.ts                defineComponentPack({ packId: "demo-<name>", ... })
 │   └── *.tsx                  the host's own zudo-react components
@@ -231,12 +260,11 @@ export default site;
 
 ## Browser lane
 
-`pnpm test:browser:demos` (`scripts/run-demos-browser.mjs`) copies each of the
-four demo packages' committed `cms/` tree to a disposable host-local data root
-and seeds its release under a separate temporary root. It boots that package's
-own `zudo-composer dev` on port 4176, so the lane never dirties the committed
-CMS or a developer's own release, and crawls every route from its verified
-`dist-site/site-manifest.json`. The read-only check also compiles the current
+`pnpm test:browser:demos` (`scripts/run-demos-browser.mjs`) serves each of the
+four demo packages' prepared `dist-site` on port 4176 — the static output
+visitors get, since a source-owned host with a document renderer has no dev
+`/site` — and crawls every route from its verified
+`dist-site/site-manifest.json`. It never writes a host's CMS or release. The read-only check also compiles the current
 project and requires matching source identity, routes and pinned asset bytes.
 For each route it checks: 200 on direct navigation and after a reload, an `h1`, and zero
 console errors or failed requests across the whole crawl

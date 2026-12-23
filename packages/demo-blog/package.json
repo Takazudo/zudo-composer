@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Demo Blog: a host project authored with zudo-composer and its own component pack.",
   "exports": {
-    "./components": "./components/pack.ts"
+    "./components": "./components/pack.ts",
+    "./host-document": "./host-document.ts"
   },
   "scripts": {
     "dev": "zudo-composer dev",

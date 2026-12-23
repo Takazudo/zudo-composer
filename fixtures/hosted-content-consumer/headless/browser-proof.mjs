@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "@playwright/test";
 import { articleRef } from "../article-cms/article-data.mjs";
-import { startWorkerArticleCms } from "../article-cms/worker-host.mjs";
+import { startHeadlessHost } from "./host.mjs";
 
 const token = "mcp-propose-browser-0001";
 const welcome = articleRef("welcome");
@@ -19,7 +19,7 @@ export async function runHeadlessBrowserProof({ directory, artifacts } = {}) {
   await mkdir(shots, { recursive: true });
   const evidence = { checks: [], screenshots: [] };
   const check = (name, condition) => { assert.ok(condition, name); evidence.checks.push(name); };
-  const host = await startWorkerArticleCms({ directory: join(root, "data"), entry: "headless", ai: "off", headless: {
+  const host = await startHeadlessHost({ directory: join(root, "data"), ai: "off", headless: {
     publicRead: true, readTokens: {},
     mcpGrants: { [createHash("sha256").update(token).digest("hex")]: { actorId: "article-editor", siteId: "article-cms", profile: "propose", clientLabel: "browser proof agent", expiresAt: null } },
   } });
@@ -46,6 +46,7 @@ export async function runHeadlessBrowserProof({ directory, artifacts } = {}) {
       const candidate = page.frameLocator('iframe[title="AI candidate preview"]');
       if (colorScheme === "light" && width === 1280) {
         check("the review link selects the Article and loads the MCP proposal", (await page.getByRole("textbox", { name: "Title" }).inputValue()) === current.data.values.title);
+        check("the panel names the remote MCP agent as the proposer", (await panel.locator("[data-ai-provider]").textContent()) === "Proposed by Remote MCP (browser proof agent).");
         check("the candidate is rendered by the site renderer", await candidate.locator('article[data-article="welcome"] h2').textContent() === title);
       }
       const file = join(shots, `headless-review-${colorScheme}-${width}.png`);

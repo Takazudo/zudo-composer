@@ -19,6 +19,7 @@ import { prepareDemoAsset } from "./scripts/hosted-demo/prepare";
 import { ASSET_AUTHORING_URL_PATTERN, ASSET_CHECKSUM_URL_SOURCE, ASSET_CONTENT_TYPE_BY_EXTENSION, ASSET_IMMUTABLE_CACHE_CONTROL, ASSET_KINDS, ASSET_NOSNIFF, hostedAssetHeaders } from "./src/assets/model/asset-kinds.mjs";
 import { HOSTED_DEMO_HEADERS, DEMO_EDITOR_MANIFEST, DEMO_EDITOR_SEED, createDemoEditorManifest } from "./scripts/hosted-demo/artifact.mjs";
 import type { DemoEditorSeed } from "./scripts/hosted-demo/seed";
+import { sourceCreationLimits } from "./server/authoring-workspace/source-limits";
 
 export const DEMO_EDITOR_ENTRY = "src/hosted-demo/main.tsx";
 const VIRTUAL_MODULES = ["virtual:demo-editor-project", "virtual:hosted-demo-seed", "virtual:composer-file-provider-config", "virtual:composer-domain-providers", "virtual:release-config", "virtual:site-project-source"];
@@ -29,13 +30,18 @@ export async function resolveDemoEditorConfig(hostDir: string): Promise<InlineCo
   const hostRoot = resolveWorkspaceRoot(hostDir);
   // Build only the selected host's committed configuration. Local dev-server
   // environment overrides must not redirect its assets or stylesheet elsewhere.
-  const { paths, settings, configPath } = await loadHostConfig(hostRoot, {});
+  const { paths, settings, configPath, authoringAuthority } = await loadHostConfig(hostRoot, {});
   const componentPack = componentPackPlugin({ workspaceRoot: hostRoot, pack: settings.pack });
   const { pack } = await loadComponentPack(hostRoot, settings.pack, createModuleEvaluator(hostRoot));
   const projectPath = resolve(hostRoot, "site-project.json");
   const validated = validateSiteProject(JSON.parse(await readFile(projectPath, "utf8")), { componentPack: pack.manifest });
   if (!validated.ok) throw new Error(`Demo editor project ${projectPath} is incompatible with ${settings.pack}:\n${validated.diagnostics.map((diagnostic) => `${diagnostic.path}: ${diagnostic.message}`).join("\n")}`);
   const project = validated.project;
+  // A source-authority host's editor shows the same read-only structure and
+  // Content-only editing as its local editor; its saves stay in this tab.
+  const domainProviderConfig = authoringAuthority === "source"
+    ? { sourceOwned: true, createLimits: sourceCreationLimits(project), domains: {} }
+    : undefined;
   const sourceRevision = execFileSync("git", ["rev-parse", "HEAD"], { cwd: APP_ROOT, encoding: "utf8" }).trim();
   if (!/^[a-f0-9]{40}$/.test(sourceRevision)) throw new Error("A full source Git revision is required.");
   const seed = await prepareDemoAsset(paths.assets);
@@ -67,7 +73,7 @@ export async function resolveDemoEditorConfig(hostDir: string): Promise<InlineCo
       if (id === "\0virtual:demo-editor-project") return `export const project = ${JSON.stringify(project)};`;
       if (id === "\0virtual:hosted-demo-seed") return `export const assets = ${JSON.stringify(seed.snapshot)};`;
       if (id === "\0virtual:composer-file-provider-config") return "export const fileProviderConfig = undefined;";
-      if (id === "\0virtual:composer-domain-providers") return "export const domainProviderConfig = undefined;";
+      if (id === "\0virtual:composer-domain-providers") return `export const domainProviderConfig = ${JSON.stringify(domainProviderConfig)};`;
       if (id === "\0virtual:release-config") return "export default null;";
       if (id === "\0virtual:site-project-source") return 'export const siteProject = null; export const siteProjectRevision = null; export const deliverySource = {status:"no-active",message:"Disposable hosted demo has no local release server."}; export default siteProject;';
     },

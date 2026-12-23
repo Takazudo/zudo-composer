@@ -1,5 +1,6 @@
-// Sample Studio is authored here through the public DSL. The fixed identities
-// and timestamp preserve its existing portable SiteProject byte for byte.
+// Sample Studio is authored here through the public DSL. Page layout lives in
+// the compositions below; every page's copy is Content, bound through Mapping,
+// so the source-owned editor can edit it.
 // Run `pnpm generate` after editing; the JSON and ready CMS are generated.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -73,9 +74,9 @@ const aboutPage = site.page({
         }, "about-card-delivery"),
       ],
     }, "about-grid"),
-    node("ui.callout", { title: "Office hours", tone: "muted" }, {
+    node("ui.callout", { title: "Static about callout title", tone: "muted" }, {
       body: [
-        node("ui.prose-p", { children: "We keep Thursday afternoons open for short calls with teams who are not yet sure what they need." }, {}, "about-callout-copy"),
+        node("ui.prose-p", { children: "Static about callout" }, {}, "about-callout-copy"),
       ],
     }, "about-callout"),
   ],
@@ -85,7 +86,7 @@ const homePage = site.page({
   name: "Home page",
   template: siteFrame,
   root: [
-    node("ui.hero", { actions: [{ href: "/services", label: "See our services", variant: "primary" }, { href: "/journal", label: "Read the journal", variant: "secondary" }], eyebrow: "Sample Studio", heading: "Clear ideas, carefully shaped", lead: "We are a four-person studio that helps small teams shape websites, tools and content. We work in short, visible cycles so every decision is easy to follow.", variant: "primary" }, {}, "home-hero"),
+    node("ui.hero", { actions: [{ href: "/services", label: "See our services", variant: "primary" }, { href: "/journal", label: "Read the journal", variant: "secondary" }], eyebrow: "Sample Studio", heading: "Static home heading", lead: "Static home lead", variant: "primary" }, {}, "home-hero"),
     node("ui.split-layout", { gap: "lg", ratio: "40/60" }, {
       left: [
         node("ui.prose-md", { markdown: imageMarkdown("A bright studio worktable with paper sketches, a closed laptop and a pot of pencils", "workbench") }, {}, "home-studio-image"),
@@ -93,14 +94,14 @@ const homePage = site.page({
       right: [
         node("ui.stack", { align: "start", direction: "vertical", gap: "sm", justify: "start" }, {
           content: [
-            node("ui.prose-p", { children: "We turn open questions into useful systems. Most of our work is for teams of five to fifty people who need a clear next step." }, {}, "home-intro"),
-            node("ui.prose-p", { children: "Every project runs in weekly cycles with something concrete to review. You see drafts early, and nothing ships without a shared decision." }, {}, "home-method"),
+            node("ui.prose-p", { children: "Static home introduction" }, {}, "home-intro"),
+            node("ui.prose-p", { children: "Static home method" }, {}, "home-method"),
             node("ui.cta-button", { arrow: true, children: "How we work", href: "/about", variant: "secondary" }, {}, "home-cta"),
           ],
         }, "home-copy-stack"),
       ],
     }, "home-split"),
-    node("ui.section-heading", { as: "h2", eyebrow: "Recent notes", heading: "From the journal", intro: "Short essays on the habits that keep our projects calm." }, {}, "home-journal-heading"),
+    node("ui.section-heading", { as: "h2", eyebrow: "Recent notes", heading: "Static journal teaser heading", intro: "Static journal teaser introduction" }, {}, "home-journal-heading"),
     node("ui.auto-grid", { fill: false, gap: "md", min: "18rem" }, {
       items: [
         node("ui.card", { padding: "md", title: "Start with the question", variant: "accent" }, {
@@ -123,9 +124,9 @@ const homePage = site.page({
         }, "home-journal-card-loops"),
       ],
     }, "home-journal-grid"),
-    node("ui.callout", { title: "Working with us", tone: "muted" }, {
+    node("ui.callout", { title: "Static home callout title", tone: "muted" }, {
       body: [
-        node("ui.prose-p", { children: "Most engagements begin with a one-hour call about the decision you are facing." }, {}, "home-callout-copy"),
+        node("ui.prose-p", { children: "Static home callout" }, {}, "home-callout-copy"),
         node("ui.cta-button", { arrow: false, children: "Start a conversation", href: "/about", variant: "secondary" }, {}, "home-callout-link"),
       ],
     }, "home-callout"),
@@ -186,7 +187,7 @@ const servicesPage = site.page({
   name: "Services page",
   template: siteFrame,
   root: [
-    node("ui.section-heading", { as: "h1", eyebrow: "Services", heading: "Ways to work together", intro: "Three fixed-shape offers, from a two-week framing sprint to a steady delivery rhythm." }, {}, "services-heading"),
+    node("ui.section-heading", { as: "h1", eyebrow: "Services", heading: "Static services heading", intro: "Static services introduction" }, {}, "services-heading"),
     node("ui.split-layout", { gap: "lg", ratio: "60/40" }, {
       left: [
         node("ui.stack", { align: "start", direction: "vertical", gap: "md", justify: "start" }, {
@@ -194,16 +195,16 @@ const servicesPage = site.page({
             // studio-review.webp is reserved for this spot (see docs/demo-sites/sample.md)
             // but out of scope; ui.placeholder-box keeps it a real demonstrated component.
             node("ui.placeholder-box", { aspect: "16/9", label: "Interface review sketches", size: "lg" }, {}, "services-lead-placeholder"),
-            node("ui.prose-md", { markdown: readContent("services-engagement.md") }, {}, "services-engagement"),
+            node("ui.prose-md", { markdown: "Static services engagement" }, {}, "services-engagement"),
           ],
         }, "services-engagement-stack"),
       ],
       right: [
         node("ui.stack", { align: "start", direction: "vertical", gap: "md", justify: "start" }, {
           content: [
-            node("ui.prose-p", { children: "Four people: a strategist, a designer, a writer and a developer." }, {}, "services-fact-team"),
-            node("ui.prose-p", { children: "Most engagements last between two and twelve weeks." }, {}, "services-fact-length"),
-            node("ui.prose-p", { children: "We bill a fixed fee per cycle, agreed before each cycle starts." }, {}, "services-fact-billing"),
+            node("ui.prose-p", { children: "Static team fact" }, {}, "services-fact-team"),
+            node("ui.prose-p", { children: "Static length fact" }, {}, "services-fact-length"),
+            node("ui.prose-p", { children: "Static billing fact" }, {}, "services-fact-billing"),
           ],
         }, "services-facts"),
       ],
@@ -235,7 +236,7 @@ const servicesPage = site.page({
     }, "services-grid"),
     node("ui.callout", { title: "A flexible starting point", tone: "note" }, {
       body: [
-        node("ui.prose-p", { children: "Not sure which offer fits? Start with a single Direction sprint. It stands on its own, and nothing after it is assumed." }, {}, "services-callout-copy"),
+        node("ui.prose-p", { children: "Static services callout" }, {}, "services-callout-copy"),
       ],
     }, "services-callout"),
   ],
@@ -250,6 +251,23 @@ const aboutContent = site.model({
     { id: "about-heading-field", key: "heading", kind: "text", label: "Heading" },
     { id: "about-intro-field", key: "intro", kind: "long-text", label: "Introduction" },
     { id: "about-markdown-field", key: "markdown", kind: "markdown", label: "Body" },
+    { id: "about-callout-title-field", key: "calloutTitle", kind: "text", label: "Callout title" },
+    { id: "about-callout-field", key: "callout", kind: "long-text", label: "Callout" },
+  ],
+});
+
+const homeContent = site.model({
+  name: "Home content",
+  kind: "single",
+  fields: [
+    { id: "home-heading-field", key: "heading", kind: "text", label: "Heading" },
+    { id: "home-lead-field", key: "lead", kind: "long-text", label: "Lead" },
+    { id: "home-intro-field", key: "intro", kind: "long-text", label: "Introduction" },
+    { id: "home-method-field", key: "method", kind: "long-text", label: "How we work" },
+    { id: "home-journal-heading-field", key: "journalHeading", kind: "text", label: "Journal heading" },
+    { id: "home-journal-intro-field", key: "journalIntro", kind: "long-text", label: "Journal introduction" },
+    { id: "home-callout-title-field", key: "calloutTitle", kind: "text", label: "Callout title" },
+    { id: "home-callout-field", key: "callout", kind: "long-text", label: "Callout" },
   ],
 });
 
@@ -265,12 +283,28 @@ const journalArticles = site.model({
   ],
 });
 
+const servicesContent = site.model({
+  name: "Services content",
+  kind: "single",
+  fields: [
+    { id: "services-heading-field", key: "heading", kind: "text", label: "Heading" },
+    { id: "services-intro-field", key: "intro", kind: "long-text", label: "Introduction" },
+    { id: "services-engagement-field", key: "engagement", kind: "markdown", label: "How an engagement runs" },
+    { id: "services-team-field", key: "team", kind: "long-text", label: "Team" },
+    { id: "services-length-field", key: "length", kind: "long-text", label: "Engagement length" },
+    { id: "services-billing-field", key: "billing", kind: "long-text", label: "Billing" },
+    { id: "services-callout-field", key: "callout", kind: "long-text", label: "Callout" },
+  ],
+});
+
 site.entry(aboutContent, {
   id: "about-entry",
   values: {
     heading: "A studio built around useful clarity",
     intro: "Sample Studio helps small teams make steady progress when the shape of the work is still emerging.",
     markdown: withImageAfterFirstSection(readContent("about.md"), imageMarkdown("A white wall covered in index cards connected by pencil lines", "wall")),
+    calloutTitle: "Office hours",
+    callout: "We keep Thursday afternoons open for short calls with teams who are not yet sure what they need.",
   },
 });
 
@@ -311,6 +345,33 @@ site.entry(journalArticles, {
   },
 });
 
+site.entry(homeContent, {
+  id: "home-entry",
+  values: {
+    heading: "Clear ideas, carefully shaped",
+    lead: "We are a four-person studio that helps small teams shape websites, tools and content. We work in short, visible cycles so every decision is easy to follow.",
+    intro: "We turn open questions into useful systems. Most of our work is for teams of five to fifty people who need a clear next step.",
+    method: "Every project runs in weekly cycles with something concrete to review. You see drafts early, and nothing ships without a shared decision.",
+    journalHeading: "From the journal",
+    journalIntro: "Short essays on the habits that keep our projects calm.",
+    calloutTitle: "Working with us",
+    callout: "Most engagements begin with a one-hour call about the decision you are facing.",
+  },
+});
+
+site.entry(servicesContent, {
+  id: "services-entry",
+  values: {
+    heading: "Ways to work together",
+    intro: "Three fixed-shape offers, from a two-week framing sprint to a steady delivery rhythm.",
+    engagement: readContent("services-engagement.md"),
+    team: "Four people: a strategist, a designer, a writer and a developer.",
+    length: "Most engagements last between two and twelve weeks.",
+    billing: "We bill a fixed fee per cycle, agreed before each cycle starts.",
+    callout: "Not sure which offer fits? Start with a single Direction sprint. It stands on its own, and nothing after it is assumed.",
+  },
+});
+
 const aboutPageMapping = site.mapping({
   id: "about-page-mapping",
   name: "About page mapping",
@@ -320,6 +381,25 @@ const aboutPageMapping = site.mapping({
     { id: "about-heading-binding", field: "heading", nodeId: "about-heading", prop: "heading" },
     { id: "about-intro-binding", field: "intro", nodeId: "about-heading", prop: "intro", transform: { kind: "truncate-160" } },
     { id: "about-body-binding", field: "markdown", nodeId: "about-body", prop: "markdown" },
+    { id: "about-callout-title-binding", field: "calloutTitle", nodeId: "about-callout", prop: "title" },
+    { id: "about-callout-binding", field: "callout", nodeId: "about-callout-copy", prop: "children" },
+  ],
+});
+
+const homePageMapping = site.mapping({
+  id: "home-page-mapping",
+  name: "Home page mapping",
+  model: homeContent,
+  composition: homePage,
+  bindings: [
+    { id: "home-heading-binding", field: "heading", nodeId: "home-hero", prop: "heading" },
+    { id: "home-lead-binding", field: "lead", nodeId: "home-hero", prop: "lead" },
+    { id: "home-intro-binding", field: "intro", nodeId: "home-intro", prop: "children" },
+    { id: "home-method-binding", field: "method", nodeId: "home-method", prop: "children" },
+    { id: "home-journal-heading-binding", field: "journalHeading", nodeId: "home-journal-heading", prop: "heading" },
+    { id: "home-journal-intro-binding", field: "journalIntro", nodeId: "home-journal-heading", prop: "intro" },
+    { id: "home-callout-title-binding", field: "calloutTitle", nodeId: "home-callout", prop: "title" },
+    { id: "home-callout-binding", field: "callout", nodeId: "home-callout-copy", prop: "children" },
   ],
 });
 
@@ -337,17 +417,33 @@ const journalEntryMapping = site.mapping({
   ],
 });
 
+const servicesPageMapping = site.mapping({
+  id: "services-page-mapping",
+  name: "Services page mapping",
+  model: servicesContent,
+  composition: servicesPage,
+  bindings: [
+    { id: "services-heading-binding", field: "heading", nodeId: "services-heading", prop: "heading" },
+    { id: "services-intro-binding", field: "intro", nodeId: "services-heading", prop: "intro" },
+    { id: "services-engagement-binding", field: "engagement", nodeId: "services-engagement", prop: "markdown" },
+    { id: "services-team-binding", field: "team", nodeId: "services-fact-team", prop: "children" },
+    { id: "services-length-binding", field: "length", nodeId: "services-fact-length", prop: "children" },
+    { id: "services-billing-binding", field: "billing", nodeId: "services-fact-billing", prop: "children" },
+    { id: "services-callout-binding", field: "callout", nodeId: "services-callout-copy", prop: "children" },
+  ],
+});
+
 // Five authored sitemap rows expand to seven delivery routes.
 
 const aboutNode: RouteInput = { id: "about-node", title: "About", slug: "about", mapping: aboutPageMapping, route: "single" };
 
-const servicesNode: RouteInput = { id: "services-node", title: "Services", slug: "services", page: servicesPage };
+const servicesNode: RouteInput = { id: "services-node", title: "Services", slug: "services", mapping: servicesPageMapping, route: "single" };
 
 const journalEntryNode: RouteInput = { id: "journal-entry-node", title: "Journal entry", mapping: journalEntryMapping, route: "entry-field", field: "slug", titleField: "heading" };
 
 const journalNode: RouteInput = { id: "journal-node", title: "Journal", slug: "journal", page: journalIndexPage, children: [journalEntryNode] };
 
-const homeNode: RouteInput = { id: "home-node", title: "Home", page: homePage, children: [aboutNode, servicesNode, journalNode] };
+const homeNode: RouteInput = { id: "home-node", title: "Home", mapping: homePageMapping, route: "single", children: [aboutNode, servicesNode, journalNode] };
 
 const navigation = [homeNode, aboutNode, servicesNode, journalNode].map((route) => ({ route }));
 site.sitemap({

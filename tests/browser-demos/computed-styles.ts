@@ -1,5 +1,4 @@
 import { expect, type Page } from "@playwright/test";
-import { toSiteHref } from "../../src/features/delivery/routing";
 import { readBodyBackgroundProbe } from "../../scripts/computed-body-background.mjs";
 
 const TRANSPARENT = "rgba(0, 0, 0, 0)";
@@ -52,7 +51,7 @@ async function expectBodyTracksToken(page: Page, route: string, colorScheme: "li
  * those specs would assert a token they deliberately do not use.
  */
 export async function expectBodyBackgroundTracksColorScheme(page: Page, route: string): Promise<void> {
-  await page.goto(toSiteHref(route), { waitUntil: "domcontentloaded" });
+  await page.goto(route, { waitUntil: "domcontentloaded" });
   await expect(page.locator("main#main-content"), `${route} should render the site page`).toBeVisible({ timeout: 30_000 });
   const light = await expectBodyTracksToken(page, route, "light");
   const dark = await expectBodyTracksToken(page, route, "dark");

@@ -299,8 +299,10 @@ test("a fresh edit in the editor reaches a newly opened working preview", async 
   await expect(page.getByRole("textbox", { name: "Composition name", exact: true })).toHaveValue("Home page");
   const structure = page.locator(".cms-editor__region--nav");
   await structure.getByRole("treeitem", { name: /^Hero(?:\s|$)/ }).click();
-  const heading = page.getByRole("textbox", { name: "Heading" });
-  await expect(heading).toHaveValue("Clear ideas, carefully shaped");
+  // Sample's hero heading and lead are Content bound through the Home Mapping,
+  // which overrides them in the working preview; the eyebrow is Composition-owned.
+  const heading = page.getByRole("textbox", { name: "Eyebrow" });
+  await expect(heading).toHaveValue("Sample Studio");
   const edited = `Preview flush check ${Date.now()}`;
   await heading.fill(edited);
   await expect(heading).toHaveValue(edited);

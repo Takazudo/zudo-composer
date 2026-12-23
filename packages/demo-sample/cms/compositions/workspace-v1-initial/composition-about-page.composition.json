@@ -119,7 +119,7 @@
         "componentVersion": 1,
         "id": "about-callout",
         "props": {
-          "title": "Office hours",
+          "title": "Static about callout title",
           "tone": "muted"
         },
         "slots": {
@@ -129,7 +129,7 @@
               "componentVersion": 1,
               "id": "about-callout-copy",
               "props": {
-                "children": "We keep Thursday afternoons open for short calls with teams who are not yet sure what they need."
+                "children": "Static about callout"
               },
               "slots": {}
             }

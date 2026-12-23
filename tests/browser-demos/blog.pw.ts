@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { toSiteHref } from "../../src/features/delivery/routing";
 import { requireDemosLaneContext } from "./isolated-context";
 import { crawlDemoRoutes, expectNoMobileOverflow, expectPrimaryNavTappable } from "./route-crawl";
 
@@ -13,7 +12,7 @@ test("crawls every Margin Notes route and keeps the mobile chrome usable", async
 });
 
 test("submitting a comment adds it to the list", async ({ page }) => {
-  await page.goto(toSiteHref("/articles/the-quiet-hour"), { waitUntil: "domcontentloaded" });
+  await page.goto("/articles/the-quiet-hour", { waitUntil: "domcontentloaded" });
   await page.getByLabel("Name", { exact: true }).fill("Casey Demo");
   await page.getByLabel("Email", { exact: true }).fill("casey@example.com");
   // Not `exact: true` alone: the comment list carries `aria-label="Comments"`,

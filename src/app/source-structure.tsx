@@ -12,6 +12,7 @@ import { createContentEntryRecord } from "../content";
 import { formatIntent, type RouteIntent } from "./route-intents";
 import { attachedGroups, compositionPages, detailPages, pageContent } from "./page-content";
 import { SavedHostContentPreview } from "../features/content/saved-host-preview";
+import { WorkingPagePreview, type MountWorkingPreviewFrame } from "./working-page-preview";
 import { hostComponentPresentation, hostDocumentPreviewConfigured } from "../features/delivery/host-preview-policy";
 import "../features/content/styles.css";
 import { metadataDraft } from "./metadata-draft";
@@ -122,7 +123,7 @@ interface Creation {
   navigate(href: string): Promise<boolean>;
 }
 
-export function SourceStructure({ graph, path, target, creation }: { creation?: Creation; graph: ProductionProviderIntegration; path: Path; target: RouteIntent | null }) {
+export function SourceStructure({ graph, path, target, creation, workingPreview }: { creation?: Creation; graph: ProductionProviderIntegration; path: Path; target: RouteIntent | null; workingPreview?: MountWorkingPreviewFrame }) {
   let dirty = false;
   let reload = () => {};
   let registration: ReturnType<typeof graph.sessions.register> | undefined;
@@ -265,6 +266,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
     }
     return null;
   });
+  const previewRoute = computed(() => group.value?.route ?? null);
   const branchRow = computed(() => {
     const map = sitemap.value;
     return map && branch.value ? key(map.prefix, branch.value) : null;
@@ -413,7 +415,10 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
     </Pane> : <Pane class="cms-composition-empty"><PaneBody padded>
       <p class="cms-source-structure__note">Select a page to see its composition.</p>
     </PaneBody></Pane>}</Rebuild>}
-    {path === "/composer" && <Rebuild value={group}>{item => item ? <Pane class="cms-composition-preview"><PaneHeader title="Live preview" /><PaneBody padded>
+    {path === "/composer" && workingPreview && <Pane class="cms-composition-preview"><PaneHeader title="Live preview" /><PaneBody padded>
+      <WorkingPagePreview route={previewRoute} mount={workingPreview} />
+    </PaneBody></Pane>}
+    {path === "/composer" && !workingPreview && <Rebuild value={group}>{item => item ? <Pane class="cms-composition-preview"><PaneHeader title="Live preview" /><PaneBody padded>
       {item.preview && hostDocumentPreviewConfigured
         ? <SavedHostContentPreview page={item.page} providerId={item.preview.providerId} entry={item.preview.entry}
           saveStatus="saved" integration={graph} />
@@ -466,6 +471,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
       </PaneBody></Pane>
       <PreviewDivider />
       <Pane class="cms-source-structure__preview"><PaneHeader title="Preview" /><PaneBody padded>
+        {workingPreview ? <WorkingPagePreview route={previewRoute} mount={workingPreview} /> :
         <Rebuild value={group}>{item => item?.preview && hostDocumentPreviewConfigured
           ? <>
             <div hidden={computed(() => !item.showMetadata.value)}>
@@ -481,7 +487,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
               item.head.value = head && tags ? readMetadataHead(head) : null;
             }} /></div></>
           : <p class="cms-source-structure__note">{item?.preview ? "This project has no saved host renderer." : "Select a page with a bound entry to preview its saved content."}</p>}
-        </Rebuild>
+        </Rebuild>}
       </PaneBody></Pane>
     </div>}
   </main>;
