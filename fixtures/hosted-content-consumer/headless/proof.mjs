@@ -3,12 +3,16 @@
 // profiles) and the journey read → propose → human review → Apply in the authenticated editor → publish → the
 // read API serves the new content. Local only: no Cloudflare account, remote binding or deployment.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { articleRef } from "../article-cms/article-data.mjs";
-import { buildArticleWorker, startWorkerArticleCms } from "../article-cms/worker-host.mjs";
+import { buildArticleWorker } from "../article-cms/worker-host.mjs";
+import { startD1Runtime } from "../d1-runtime.mjs";
+import { HEADLESS_ROOT } from "./package.mjs";
+import { readPackagedHeadlessWorker, startHeadlessHost } from "./host.mjs";
 
 const digest = token => createHash("sha256").update(token).digest("hex");
 const tokens = {
@@ -23,13 +27,28 @@ export async function runHeadlessProof({ directory } = {}) {
   const evidence = { checks: [] };
   const check = (name, condition) => { assert.ok(condition, name); evidence.checks.push(name); };
 
-  const { script, inputs } = await buildArticleWorker({ entry: "headless" });
+  // One configuration: cloudflare.config.ts → Build Output → cf's own validation and the local runtime.
+  const { script, name, compatibilityDate, databaseId, output } = await readPackagedHeadlessWorker();
+  check("Build Output carries the cloudflare.config.ts Worker: name, compatibility date and one local D1 binding",
+    name === "composer-headless-reference" && compatibilityDate === "2026-10-01" && databaseId === "composer-headless-reference" && output.version === "v1");
+  // Dry run only: cf builds nothing, sends no API request and needs no credentials.
+  const run = spawnSync(join(HEADLESS_ROOT, "../node_modules/.bin/cf"), ["deploy", "--prebuilt", "--dry-run"], { cwd: HEADLESS_ROOT, encoding: "utf8", env: { ...process.env, CI: "1" } });
+  assert.equal(run.status, 0, `cf dry run failed:\n${run.stdout}${run.stderr}`);
+  const dryRun = run.stdout + run.stderr;
+  check("cf accepts the Build Output in a prebuilt dry run and lists only the D1 binding", /env\.DB \(composer-headless-reference\)\s+D1 Database/.test(dryRun) && dryRun.includes("--dry-run: exiting now."));
+  const bare = await startD1Runtime({ persist: join(root, "config-only"), script, name, compatibilityDate, databaseId });
+  try {
+    const answers = await Promise.all(["/mcp", "/api/content/v1/site", "/api/state"].map(path => bare.fetch(`http://127.0.0.1${path}`, { method: path === "/mcp" ? "POST" : "GET" }).then(response => response.status)));
+    check("the Worker built from cloudflare.config.ts alone refuses every route until the host supplies trusted settings", answers.every(status => status === 503));
+  } finally { await bare.dispose(); }
+  // buildArticleWorker caches per entry, so this is the same bundle Build Output carries.
+  const { inputs } = await buildArticleWorker({ entry: "headless" });
   check("the headless Worker bundle holds no node:, SQLite, filesystem, child process, hosted-content/node or private Composer module",
     inputs.some(input => input.includes("headless/remote-mcp.mjs")) && !inputs.some(input => /node:|sqlite|child_process|hosted-content\/node|zudo-composer\/src\//.test(input)) && !/from\s*["']node:/.test(script));
 
   const future = new Date(Date.now() + 3_600_000).toISOString();
-  const host = await startWorkerArticleCms({
-    directory: join(root, "data"), entry: "headless", ai: "off",
+  const host = await startHeadlessHost({
+    directory: join(root, "data"), ai: "off",
     // An editor bearer session exists only to show that an MCP token is not one, and the reverse.
     sessions: { [tokens.editorAsMcp]: { actorId: "article-editor", role: "write", siteId: "article-cms" } },
     headless: {

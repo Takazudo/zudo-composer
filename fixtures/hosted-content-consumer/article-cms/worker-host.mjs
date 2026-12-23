@@ -45,11 +45,12 @@ export async function buildArticleWorker({ entry = "article" } = {}) {
  * live in this launcher (dropping a response, halting as a crash would) or in the proof binding (stopAfterVerified);
  * none is reachable over HTTP.
  */
-export async function startWorkerArticleCms({ directory, port = 0, ai = "fake", sessions = {}, faults = {}, localEditor = { actorId: articleActor.id, role: "write" }, entry = "article", headless = null } = {}) {
+export async function startWorkerArticleCms({ directory, port = 0, ai = "fake", sessions = {}, faults = {}, localEditor = { actorId: articleActor.id, role: "write" }, entry = "article", headless = null, worker = null } = {}) {
   if (!["fake", "off"].includes(ai)) throw new Error("The Worker host supports --ai fake or off; real CLIs stay on the Node host.");
   directory = resolve(directory);
   const persist = join(directory, "d1-state");
-  const { script } = await buildArticleWorker({ entry });
+  // `worker` is a prepared Worker (script, name, compatibility date, D1 id), e.g. read from Build Output; else bundle `entry`.
+  const { script } = worker ?? await buildArticleWorker({ entry });
   const requestLog = [];
   let runtime = null, halted = false, hosts = new Set();
   const server = createServer(async (request, response) => {
@@ -85,7 +86,7 @@ export async function startWorkerArticleCms({ directory, port = 0, ai = "fake", 
   hosts = new Set([`127.0.0.1:${actual}`, `localhost:${actual}`]);
   const config = { siteId: "article-cms", sessionMode: "local-fixture", ai, localEditor, sessions, allowedHosts: [...hosts] };
   assertLocalOnly(config);
-  runtime = await startD1Runtime({ persist, script, name: "article-cms-local", bindings: {
+  runtime = await startD1Runtime({ persist, script, name: worker?.name ?? "article-cms-local", ...(worker ? { databaseId: worker.databaseId, compatibilityDate: worker.compatibilityDate } : {}), bindings: {
     ARTICLE_HOST: { type: "json", value: config },
     ARTICLE_PROOF_FAULTS: { type: "json", value: { stopAfterVerified: Boolean(faults.stopAfterVerified) } },
     // The headless host's trusted binding: token digests, grants and its review origin (never bearer tokens).
