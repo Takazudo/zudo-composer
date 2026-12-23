@@ -26,7 +26,6 @@ import { PageLoadingOverlay } from "./app/page-loading/page-loading-overlay";
 import { createWorkspaceSummary, type WorkspaceSummary } from "./app/workspace-summary";
 import ComposerApp from "./features/composer/chrome/composer-app";
 import { ContentRouteContent } from "./features/content";
-import { MappingRouteContent } from "./features/mapping";
 import { AssetFieldPicker, AssetRouteContent, createAssetContentServices, versionedAssetStore } from "./features/assets";
 import { SitemapperRouteContent } from "./features/sitemapper";
 import { createApplicationOperationGate } from "./app/operation-gate";
@@ -88,7 +87,6 @@ function createWorkspaceResources(providers: ProductionProviderIntegration) {
     summary,
     assetContentServices,
     assetPickerCapabilities,
-    mappingAttachmentService: providers.mappingAttachmentService,
     dispose() {
       summary.dispose?.();
     },
@@ -427,7 +425,7 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
       case "/content":
         return <ContentRouteContent services={services} provider={target?.route === "content" ? graph.contentProviders.find((provider) => provider.descriptor.id === target.providerId)! : graph.contentProvider} componentProvider={graph.componentProvider} createPreviewSource={graph.createContentPreviewSource} renderAssetPicker={(request) => <AssetFieldPicker services={services} provider={graph.assetProvider} {...request} />} assetPickerCapabilities={owned.assetPickerCapabilities} />;
       case "/mapping":
-        return <MappingRouteContent services={services} provider={target?.route === "mapping" ? graph.mappingProviders.find((provider) => provider.descriptor.id === target.providerId)! : graph.mappingProvider} contentCatalog={graph.contentCatalog} compositionCatalog={graph.mappingCompositionCatalog} contentEntries={graph.mappingContentEntries} componentProvider={graph.componentProvider} attachmentCallbacks={owned.mappingAttachmentService} />;
+        return <SourceStructure graph={graph} path="/mapping" target={target} workingPreview={mountPreviewFrame} />;
       case "/sitemapper":
         return <SitemapperRouteContent services={services} provider={graph.sitemapProvider} catalog={graph.compositionCatalog} mappingCatalog={graph.sitemapperMappingCatalog} />;
       case "/assets":

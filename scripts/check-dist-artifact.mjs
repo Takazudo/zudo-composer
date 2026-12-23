@@ -137,7 +137,7 @@ for (const forbidden of [
   "How the pieces connect",
   "Composition library",
   "Stored Content needs recovery",
-  "Mapping library",
+  "Mapping rules",
   "Add component…",
   "Back to Compositions",
   "file-provider",

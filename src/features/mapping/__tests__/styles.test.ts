@@ -9,7 +9,7 @@ const sources = readdirSync(featureDir)
   .map((name) => readFileSync(resolve(featureDir, name), "utf8"))
   .join("\n");
 
-describe("Mapping route styling contract", () => {
+describe("Mapping impact preview styling contract", () => {
   it("scopes every rule to the route, so no foundation is restyled from here", () => {
     // The chrome, controls, table, panes, menus and dialogs bring their own CSS
     // with them; this sheet is a thin layer over them, and `src/base.css` scans
@@ -22,7 +22,7 @@ describe("Mapping route styling contract", () => {
 
     expect(selectors.length).toBeGreaterThan(0);
     expect(selectors.filter((selector) => !selector.startsWith(".cms-mapping-"))).toEqual([]);
-    for (const owned of ["cms-mapping-root", "cms-mapping-cell", "cms-mapping-unbound__chip", "cms-mapping-bind-menu__detail"]) {
+    for (const owned of ["cms-mapping-impact__inputs", "cms-mapping-impact__list", "cms-mapping-query__nested", "cms-mapping-query__empty"]) {
       expect(css).toContain(`.${owned}`);
     }
   });
@@ -40,11 +40,5 @@ describe("Mapping route styling contract", () => {
     for (const token of ["--color-fg", "--color-muted", "--color-faint", "--color-border", "--sp-2", "--radius"]) {
       expect(css).toContain(token);
     }
-  });
-
-  it("keeps the touch and hover guards the epic requires", () => {
-    expect(css).toContain("@media (hover: hover)");
-    expect(css).toContain("@media (pointer: coarse)");
-    expect(css).toContain("min-height: 44px");
   });
 });

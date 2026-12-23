@@ -240,7 +240,7 @@ describe('App', () => {
   it.each([
     ['/composer', 'heading', 'Compositions', 'Compositions'],
     ['/content', 'tree', 'Content', 'Content'],
-    ['/mapping', 'heading', 'Mappings', 'Mappings'],
+    ['/mapping', 'heading', 'Mapping rules', 'Mappings'],
     ['/sitemapper', 'heading', 'Sitemaps', 'Sitemaps'],
     ['/assets', 'heading', 'Assets', 'Assets'],
   ])('mounts the real product on direct refresh at %s', async (route, role, name, railLabel) => {

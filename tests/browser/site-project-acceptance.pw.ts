@@ -77,12 +77,11 @@ test("the activated graph appears in every authoring library", async ({ page }) 
   await expect(contentTree.getByRole("treeitem", { name: /^Journal articles/ })).toBeVisible();
 
   await page.goto("/mapping");
-  await expect(page.getByRole("heading", { name: "Mappings" })).toBeVisible();
-  // Issue #171 put the Mapping library on `LibraryPage`: the name is a link and
-  // readiness is a column, so each row is found by its link and then read.
+  // Bindings live in code (#1141): the route is the read-only rules view.
+  const rules = page.getByRole("main", { name: "Source structure" });
+  await expect(rules.getByRole("heading", { name: "Mapping rules" })).toBeVisible();
   for (const name of ["About page mapping", "Journal entry mapping"]) {
-    const row = page.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) });
-    await expect(row.getByText("Ready", { exact: true })).toBeVisible();
+    await expect(rules.getByRole("treeitem", { name: new RegExp(`^${name}`) })).toBeVisible();
   }
 
   await page.goto("/sitemapper");

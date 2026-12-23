@@ -1,5 +1,5 @@
-// One provider-backed Mapping workspace, shared by the controller, library,
-// editor and presentation specs.
+// One provider-backed Mapping workspace for App specs that need a Content
+// catalog and a Mapping provider.
 //
 // The fixture is chosen so both sides of compatibility are provable: the
 // Content model carries a text, a boolean, a date and a slug field, and the
@@ -19,10 +19,8 @@ import {
   type MappingProvider,
   type MappingRecord,
 } from "../../../mapping";
-import { createSequentialIdFactory } from "../../../shared";
 import { activeComponentProvider } from "../../composer/active-pack";
-import { MappingEditorController, type MappingContentEntryCatalog, type MappingEditorControllerOptions } from "../controller";
-import type { MappingAttachmentCallbacks } from "../attachments";
+import type { MappingContentEntryCatalog } from "../content-entries";
 
 export const NOW = "2026-01-02T03:04:05.000Z";
 
@@ -129,7 +127,6 @@ export const RESOLVED_ENTRIES: MappingContentEntryCatalog = {
 };
 
 export interface MappingHarness {
-  controller: MappingEditorController;
   provider: MappingProvider;
   records: Map<string, MappingRecord>;
   content: ContentCatalog;
@@ -140,7 +137,6 @@ export interface MappingHarness {
 export function harness(
   seed: readonly MappingRecord[] = [],
   contentEntries: MappingContentEntryCatalog = RESOLVED_ENTRIES,
-  options: MappingEditorControllerOptions = {},
 ): MappingHarness {
   const records = new Map(seed.map((record) => [record.id, structuredClone(record)]));
   const provider: MappingProvider = {
@@ -206,29 +202,5 @@ export function harness(
     },
   };
 
-  const attachments: MappingAttachmentCallbacks = {
-    async list() { return { targets: [], attachments: [] }; },
-    async attach() {},
-    async detach() {},
-    async preview() { return { status: "unavailable", effectiveEntries: [], diagnostics: [] }; },
-    async assertMappingDeletable() {},
-    async withMappingMutation(_mapping, action) { return action(); },
-  };
-  const controller = new MappingEditorController(
-    provider,
-    { content, compositions },
-    contentEntries,
-    activeComponentProvider.catalog,
-    { idFactory: createSequentialIdFactory("test"), now: () => NOW, attachments, ...options },
-  );
-
-  return { controller, provider, records, content, compositions, contentEntries };
-}
-
-/** An initialized controller with `record` open — the editor specs' entry point. */
-export async function openedHarness(record: MappingRecord): Promise<MappingHarness> {
-  const workspace = harness([record]);
-  await workspace.controller.initialize();
-  await workspace.controller.open(record.id);
-  return workspace;
+  return { provider, records, content, compositions, contentEntries };
 }

@@ -5,7 +5,7 @@ import { notifyRouteSelection } from "../route-intents";
 import type { ProductionProviderIntegration } from "../provider-integration";
 import type { AppServices } from "../services";
 import { createWorkspaceSaveRegistry } from "../workspace-sessions";
-import { harness, mappingRecord } from "../../features/mapping/__tests__/harness";
+import { harness } from "../../features/mapping/__tests__/harness";
 import { activeComponentProvider } from "../../features/composer/active-pack";
 import { createAssetContentServices } from "../../features/assets";
 import { AssetFieldPicker, AssetRouteContent } from "../../features/assets";
@@ -121,34 +121,6 @@ describe("application workspace lifetime", () => {
     notifyPersistenceChange(AUTHORING_PERSISTENCE_CHANNELS[0]!);
     expect(listener).toHaveBeenCalledTimes(AUTHORING_PERSISTENCE_CHANNELS.length);
   });
-  it.each(["rail", "portal"])("flushes real Mapping edits before %s navigation and retains failed edits", async (kind) => {
-    const record = mappingRecord([]), h = harness([record]);
-    const integration = { ...workspace(), mappingProvider: h.provider, mappingProviders: [h.provider], contentCatalog: h.content, mappingCompositionCatalog: h.compositions, mappingContentEntries: h.contentEntries, componentProvider: activeComponentProvider };
-    window.history.replaceState(null, "", `/mapping?provider=${h.provider.descriptor.id}&mapping=${record.id}`);
-    render(<App integration={integration as unknown as ProductionProviderIntegration} />);
-    const name = await screen.findByRole("textbox", { name: "Mapping name" });
-    await settleTasks();
-    fireEvent.input(name, { target: { value: "Accepted real draft" } }); fireEvent.keyDown(name, { key: "Enter" });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
-    const put = vi.spyOn(h.provider.store, "put").mockRejectedValueOnce(new Error("save denied"));
-    const follow = async () => {
-      if (kind === "rail") fireEvent.click(screen.getByRole("link", { name: "Content" }));
-      else {
-        fireEvent.click(screen.getByRole("button", { name: "More Mapping actions" }));
-        const link = await screen.findByRole("menuitem", { name: "Open in Content" });
-        expect(link.closest(".cms-overlay-portal")?.parentElement).toBe(document.body);
-        fireEvent.click(link);
-      }
-    };
-    await follow();
-    expect(await screen.findByRole("alert")).toHaveTextContent("save denied");
-    expect(window.location.pathname).toBe("/mapping"); expect(screen.getByRole("textbox", { name: "Mapping name" })).toBe(name);
-    expect(name).toHaveValue("Accepted real draft"); expect(h.records.get(record.id)?.document.name).toBe(record.document.name);
-    await follow();
-    await screen.findByRole("heading", { name: "Content editor" });
-    expect(put).toHaveBeenCalledTimes(2); expect(h.records.get(record.id)?.document.name).toBe("Accepted real draft");
-  });
-
   it("preserves Back/Forward destinations when a save rejects browser traversal", async () => {
     const integration = workspace();
     render(<App integration={integration as unknown as ProductionProviderIntegration} />); await screen.findByRole("heading", { name: "Workspace one" });

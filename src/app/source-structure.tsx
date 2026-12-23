@@ -34,6 +34,9 @@ import { ChangesDialog, DraftChangeDialog } from "../features/sitemapper/source/
 import { FilterIcon, SearchIcon } from "../components/icons";
 import { Input, Select } from "../components/ui";
 import { derive } from "../components/reactive";
+import { savedImpactInput } from "../features/mapping/impact-preview";
+import { ImpactPreviewPane } from "../features/mapping/impact-preview-pane";
+import "../features/mapping/styles.css";
 import "../features/sitemapper/source/source.css";
 import "./source-structure.css";
 
@@ -359,6 +362,12 @@ export function SourceStructure({ graph, path, target, creation, workingPreview 
         run: () => { changesOpen.value = "copy"; } },
     ]);
   });
+  const mappingRule = derive(() => [project.value, selected.value] as const, (site, id) => {
+    if (path !== "/mapping" || !site || !id) return null;
+    const [providerId, mappingId] = JSON.parse(id) as string[];
+    const record = site.providers.mappings.find(provider => provider.id === providerId)?.records.find(item => item.id === mappingId);
+    return record ? { record, impact: providerId && mappingId ? savedImpactInput(site, providerId, mappingId) : null } : null;
+  });
   const details = derive(() => [sitemap.value, project.value, selectedPage.value] as const,
     (map, site, id) => map && site && id ? sourcePageDetails(site, map.document, id, map.routes, map) : null);
   const exportText = computed(() => {
@@ -400,8 +409,18 @@ export function SourceStructure({ graph, path, target, creation, workingPreview 
       onClear={() => { setDrafts([]); }}
       onClose={() => { changesOpen.value = false; }} /> : null}</Rebuild>
   </>;
-  return <main class="cms-source-structure" data-view={view} data-compositions={String(path === "/composer")} data-preview={computed(() => String(mobilePreview.value))} data-sitemap={String(path === "/sitemapper")} aria-label="Source structure">
+  return <main class="cms-source-structure" data-view={view} data-mapping={String(path === "/mapping")} data-compositions={String(path === "/composer")} data-preview={computed(() => String(mobilePreview.value))} data-sitemap={String(path === "/sitemapper")} aria-label="Source structure">
     {navigation()}
+    {path === "/mapping" && <Rebuild value={mappingRule}>{rule => rule ? <Pane class="cms-mapping-rule" label="Mapping rule">
+      <PaneHeader title={rule.record.document.name} actions={<span class="cms-source-map__lock"><LockIcon size="xs" />Read only</span>} />
+      <PaneBody padded>
+        <p class="cms-source-structure__note">{rule.record.document.mode.kind === "collection" ? "Collection query" : "Single Entry"} of <code>{rule.record.document.contentModel.recordId}</code>. Change bindings and queries in the project source.</p>
+        {rule.impact ? <ImpactPreviewPane input={signal(rule.impact)} />
+          : <p class="cms-source-structure__note">Impact preview applies to collection queries.</p>}
+      </PaneBody>
+    </Pane> : <Pane class="cms-mapping-rule"><PaneBody padded>
+      <p class="cms-source-structure__note">Select a Mapping rule to see its query and impact preview.</p>
+    </PaneBody></Pane>}</Rebuild>}
     {path === "/composer" && <Rebuild value={group}>{item => item ? <Pane class="cms-composition-page" label="Page composition">
       <PaneHeader title={<><ComposerIcon size="sm" /> Page composition</>} actions={<span class="cms-source-map__lock"><LockIcon size="xs" />Read only</span>} />
       <PaneBody padded>
