@@ -1,0 +1,63 @@
+{
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "document": {
+    "description": "",
+    "fields": [
+      {
+        "id": "services-heading-field",
+        "key": "heading",
+        "kind": "text",
+        "label": "Heading",
+        "required": true
+      },
+      {
+        "id": "services-intro-field",
+        "key": "intro",
+        "kind": "long-text",
+        "label": "Introduction",
+        "required": true
+      },
+      {
+        "id": "services-engagement-field",
+        "key": "engagement",
+        "kind": "markdown",
+        "label": "How an engagement runs",
+        "required": true
+      },
+      {
+        "id": "services-team-field",
+        "key": "team",
+        "kind": "long-text",
+        "label": "Team",
+        "required": true
+      },
+      {
+        "id": "services-length-field",
+        "key": "length",
+        "kind": "long-text",
+        "label": "Engagement length",
+        "required": true
+      },
+      {
+        "id": "services-billing-field",
+        "key": "billing",
+        "kind": "long-text",
+        "label": "Billing",
+        "required": true
+      },
+      {
+        "id": "services-callout-field",
+        "key": "callout",
+        "kind": "long-text",
+        "label": "Callout",
+        "required": true
+      }
+    ],
+    "id": "services-content",
+    "kind": "single",
+    "name": "Services content",
+    "schemaVersion": 1
+  },
+  "id": "services-content",
+  "updatedAt": "2026-08-31T00:00:00.000Z"
+}
