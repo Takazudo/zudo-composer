@@ -1,0 +1,143 @@
+# Headless Content API and remote MCP
+
+Composer manages data, and a site's templates stay in code. That is the
+headless direction. This page records what exists, the target and the
+local reference host that proves it. Nothing here is deployed. A real
+Cloudflare deployment is owner decision D3 in epic #1139.
+
+## Who uses it
+
+**Pinsel is the only production consumer.** Pinsel uses source authority:
+its routes, layouts and components are code, and Composer owns only its
+shared Content values. The demo hosts (`packages/demo-*`) are mock, test and
+demo hosts. They do not consume this API. Workspace authority is being
+removed (D2), so the target covers source-authority hosts only.
+
+Pinsel would use three surfaces:
+
+| Who | Surface | What they do |
+| --- | --- | --- |
+| Pinsel's static build and code templates | Published Content read API | Fetch the activated baseline (models, Entries, the projected routes and approved assets) at build time, pinned by its identity |
+| Pinsel's editors | The authenticated restricted editor and its editing API | Edit, review, Apply agent proposals and publish |
+| Agents working on Pinsel | Remote MCP, `read` or `propose` profile | Read Content and propose text changes. They never apply or publish |
+
+## What exists
+
+| Piece | Where | Runs in | Status |
+| --- | --- | --- | --- |
+| Hosted Content service, editor, preview, conformance runner and Content-AI | `zudo-composer/hosted-content` and its sub-entries ([hosted-content.md](./hosted-content.md)) | Worker or Node (the editor runs in the browser) | Shipped public entries |
+| Article CMS reference host on Node/SQLite and on Worker/local D1 | `fixtures/hosted-content-consumer/article-cms/` | Local workerd via Miniflare | Proven in `pnpm hosted:installed` |
+| Local saved-state MCP, `read` and `draft` profiles | `server/mcp/` ([mcp.md](./mcp.md)) | Node stdio only | Shipped (`zudo-composer mcp`). It depends on `node:sqlite`, a private directory and a loopback review origin, so it cannot run in a Worker |
+| **Published Content read API** | `fixtures/hosted-content-consumer/headless/content-api.mjs` | Worker | New reference (this page) |
+| **Remote MCP over Streamable HTTP, `read` and `propose` profiles** | `fixtures/hosted-content-consumer/headless/{remote-mcp,tools}.mjs` | Worker | New reference (this page) |
+
+The reference host is a fixture, not tool code. It installs Composer from an
+exact package-output SHA and imports only public entries. Composer gains no
+runtime dependency and no new export from it.
+
+## The reference Worker host
+
+`fixtures/hosted-content-consumer/headless/worker.mjs` wraps the Article CMS
+Worker on the same local D1 database. The Article CMS is the cheapest
+conformance subject. It stands in for Pinsel's Content until Pinsel's models
+run on Hosted Content. It serves:
+
+| Route | Credential | Purpose |
+| --- | --- | --- |
+| `/`, `/api/*` | Editor session (the Article CMS rules, unchanged) | Restricted editor, editing API, Content-AI review and Apply, publication |
+| `GET /api/content/v1/site` | Read credential, or none when `publicRead` | Baseline identity, definition, projected routes and render data |
+| `GET /api/content/v1/models` | Read | Published model definitions |
+| `GET /api/content/v1/entries?providerId=&modelId=` | Read | Published Entries of one model |
+| `GET /api/content/v1/entries/<provider>/<model>/<id>` | Read | One published Entry |
+| `GET /api/content/v1/assets` | Read | Approved asset versions (none in the Article policy) |
+| `POST /mcp` | MCP grant | Remote MCP |
+
+The read API serves only the activated baseline, never working drafts. Each
+response carries `siteId`, `baseline` and `integrationFence`, plus an ETag
+that changes with every activation. A build can pin and revalidate it. A
+human Apply is not visible there until a human publishes.
+
+### Remote MCP
+
+The transport is MCP Streamable HTTP (protocol versions `2025-11-25`,
+`2025-06-18` and `2025-03-26`) and stateless:
+
+- Each POST carries one JSON-RPC message and is answered as
+  `application/json`. Notifications get `202`. Batches are refused.
+- No `Mcp-Session-Id` is issued and no server stream is offered. `GET` and
+  `DELETE` answer `405`.
+- Every request is authenticated again. A missing or invalid credential gets
+  `401` with a `Bearer` challenge, so a revoked or expired grant stops at once.
+- A request with a foreign `Origin` gets `403`. An unsupported
+  `MCP-Protocol-Version` gets `400`. `Accept` must list both
+  `application/json` and `text/event-stream`. Bodies over 256 KiB are refused.
+
+The tools follow the local profiles' conventions: the same names where the
+meaning matches, the `{ ok, data }` / `{ ok: false, error: { code, recovery } }`
+envelope, scope taken only from the grant, and no approval or publication tool.
+
+| Tool | Profile | Result |
+| --- | --- | --- |
+| `composer_guide` | read | Access, capabilities, working and published identities, review policy `human` |
+| `composer_models_list` | read | Models, fields, and which fields a proposal may change |
+| `composer_entries_list` | read | Entries of one model, working or published, paged |
+| `composer_entry_get` | read | Values and the opaque `expected` precondition |
+| `composer_routes_list` | read | The same published projection as the read API |
+| `composer_proposal_create` | propose | Records a proposal for proposable fields. It writes no Content and returns a `reviewUrl` |
+| `composer_proposal_get` | propose | `open`, `stale`, `expired`, `applied` or `undone` |
+
+A proposal is a Content-AI proposal whose candidate comes from the MCP client
+instead of a model. The host still scopes fields, validates the values against
+its policy and stores the record create-only. The record is bound to the
+grant's actor and the site. A person opens `reviewUrl` in the authenticated
+editor under their own session. The link carries no authority, and another
+account's proposal answers as missing. The editor renders the exact candidate
+with the site's renderer. Apply is enabled only after that render, and Undo
+stays available. MCP grants cannot use the editing API, and editor sessions
+cannot use MCP.
+
+## What the host owns
+
+- **Authentication.** `authenticateMcp` and `authorizeRead` in `worker.mjs`
+  are the hooks. The fixture resolves bearer tokens against SHA-256 digests in
+  its trusted `HEADLESS_HOST` binding, which never holds a token. Pinsel would
+  replace these hooks with its identity provider, for example Cloudflare
+  Access, or OAuth with protected-resource metadata. Grants carry the actor,
+  site, profile and expiry.
+- **Persistence.** D1 holds Content, history, publications and proposals,
+  through the host's adapters (`d1-storage.mjs`). Migrations, backups and the
+  real database binding belong to the host.
+- **Providers.** The renderer, Git integration, the build and delivery belong
+  to the host. Composer never provisions or calls them.
+- **Policy.** Which models and fields are visible and proposable. MCP never
+  applies or publishes.
+
+## Local verification
+
+These run inside the independently installed consumer in `pnpm
+hosted:installed` and in the `hosted-content-consumer` CI job:
+
+```sh
+node headless/proof.mjs <dir>                    # read API, MCP transport, profiles, full journey
+node headless/browser-proof.mjs <dir> <shots>   # Chromium: review link → candidate render → Apply
+```
+
+The journey is: read, propose, refused cases, review in the editor, Apply,
+`applied` seen over MCP, an unchanged published API, publish in the editor,
+and then the new baseline and ETag from the read API.
+
+## Not done yet
+
+- **`cloudflare.config.ts` / `cf`.** The fixture runs on Miniflare with
+  inline bindings. It moves to `cf` configuration after the Wrangler-to-`cf`
+  migration (#1136) lands.
+- **A portable MCP core.** The hosted profiles are host code. Making them a
+  public portable entry that also replaces the Node-only local adapter is a
+  packed tool change for a later issue.
+- **Pinsel's own Content on Hosted Content.** Pinsel's models, assets and
+  validation module run in its native workspace today. Pointing its build at
+  this API needs those models served by a hosted site, with managed assets in
+  the read API.
+- **Real deployment** (D3), production authentication, OAuth discovery, and
+  conformance against a third-party MCP client. The proof uses a minimal
+  JSON-RPC client over `fetch`.

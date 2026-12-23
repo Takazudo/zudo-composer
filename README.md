@@ -16,6 +16,29 @@ over a shared filesystem storage engine:
   integration that resolves saved Composer records.
 - Assets owns its metadata model, library route, and upload/delivery boundaries.
 
+## Primary model: code templates, data-only CMS
+
+The primary way to use Composer is as a **headless-CMS-style data layer**. A
+host selects `authoringAuthority: "source"`: page templates, page structure and
+components are host **code**, written and changed by developers or coding
+agents, and rendered in preview by the host's own trusted
+[host-document renderer](./docs/host-document-renderer.md). Composer manages
+the **data** those templates read — Content entries, Mapping bindings that feed
+code templates, Assets, sitemap visibility, preview, review and validation, and
+the API/MCP surfaces over that data. Under source authority the `/`,
+`/composer`, `/sitemapper` and `/mapping` structure views are read-only
+("Managed in source code"); structural changes go through code review, not the
+editor. [Pinsel](https://github.com/zudolab/pinsel) is the reference consumer of
+this model; the decision and its follow-up work are tracked in
+[#1139](https://github.com/Takazudo/zudo-composer/issues/1139).
+
+The `workspace` authority, where templates and compositions are editable CMS
+data, is being retired: the owner decided it is not needed, and it will be
+removed once the demo hosts are source-owned
+([#1141](https://github.com/Takazudo/zudo-composer/issues/1141)). Until then it
+still backs the demo hosts and the starter. The demo hosts are mock, test and
+demo hosts; the production Content API is used by Pinsel only.
+
 All five persist to the host's own project files — the four JSON domains plus
 assets, under paths the host's `zudo-composer.config.ts` controls (see
 [Settings and host directory layout](#settings-and-host-directory-layout)

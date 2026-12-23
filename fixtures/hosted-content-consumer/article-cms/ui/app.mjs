@@ -1,4 +1,4 @@
-/* global document, window, crypto, setInterval, URLSearchParams */
+/* global document, window, crypto, setInterval, URLSearchParams, localStorage */
 // Host-owned Article admin. Navigation, list, perspectives, history and publication panel are host code;
 // editing is the public restricted editor with one host field control. Public imports only.
 import { HostedContentError } from "zudo-composer/hosted-content";
@@ -270,6 +270,19 @@ async function main() {
     await renderList();
     if (ui.selected) await select(ui.selected);
     else { if (ui.perspective === "published") await showPublished(null); await refreshSide(); }
+  }
+  // A review link (`?review=<proposalId>&entry=<recordId>`, e.g. from a remote MCP proposal) only selects the Article and
+  // points its AI panel at that proposal. It carries no authority: the proposal is read under this editor's own session,
+  // and one recorded for another account or site answers as missing. An unsettled Apply/Undo pointer is never replaced.
+  const review = new URLSearchParams(window.location.search);
+  const reviewId = review.get("review"), reviewEntry = review.get("entry");
+  if (reviewId && /^[A-Za-z0-9-]{8,80}$/.test(reviewId) && reviewEntry && /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/.test(reviewEntry)) {
+    const key = `article-cms:content-ai:${provider}/${modelId}/${reviewEntry}`;
+    try {
+      const pointer = JSON.parse(localStorage.getItem(key) ?? "null");
+      if (!pointer?.pending) localStorage.setItem(key, JSON.stringify({ proposalId: reviewId, pending: null }));
+    } catch { /* the editor still opens the Article */ }
+    ui.selected = { providerId: provider, modelId, recordId: reviewEntry };
   }
   await render();
   setInterval(() => { void renderPublication().catch(() => undefined); }, 1000);

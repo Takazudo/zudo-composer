@@ -21,6 +21,18 @@ lowercase npm package name. The destination must not exist, even as an empty
 directory. Its parent must already exist. The command preserves an existing
 destination and does not initialize Git, upgrade a project or migrate data.
 
+## Authority of the starter
+
+The starter still uses the default `workspace` authority: its frame and home
+page are Composition records. The primary model for new work is source
+authority (code templates, data-only CMS — see the
+[README](../README.md#primary-model-code-templates-data-only-cms)), which needs
+a host-owned document renderer. The starter moves to source authority once the
+demo hosts share a reusable renderer pattern, before workspace authority is
+removed ([#1141](https://github.com/Takazudo/zudo-composer/issues/1141))
+([#1135](https://github.com/Takazudo/zudo-composer/issues/1135),
+[#1134](https://github.com/Takazudo/zudo-composer/issues/1134)).
+
 ## First activation and retained files
 
 Creation runs the canonical producer sequence in a fresh temporary project:
