@@ -34,3 +34,18 @@ describe("collectPackSourceGraph on the Sample host", () => {
     await expect(stray.init()).rejects.toThrow(/did not attest/);
   }, 60_000);
 });
+
+describe("collectPackSourceGraph and NODE_ENV", () => {
+  it("leaves an unset NODE_ENV unset, so a later static build stays in production mode", async () => {
+    const root = resolve("packages/demo-sample");
+    const host = await loadHostContext({ workspaceRoot: root });
+    const previous = process.env.NODE_ENV;
+    delete process.env.NODE_ENV;
+    try {
+      await collectPackSourceGraph({ hostRoot: root, entryPath: host.packIdentity.entryPath, sourceModules: [], extraRoots: [], attestExternalFiles: true });
+      expect(process.env.NODE_ENV).toBeUndefined();
+    } finally {
+      process.env.NODE_ENV = previous;
+    }
+  });
+});

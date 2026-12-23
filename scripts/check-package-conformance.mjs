@@ -152,6 +152,7 @@ const expectedRootExports = {
   './metadata': { types: './server/metadata.d.mts', default: './server/metadata.mjs' },
   './authoring': { types: './server/authoring.d.mts', default: './server/authoring.mjs' },
   './site-build': { types: './server/site-build.d.mts', default: './server/site-build.mjs' },
+  './host-document': { types: './server/host-document.d.mts', default: './server/host-document.mjs' },
   './site-project': { types: './server/site-project.d.mts' },
   './styles': './src/style.css',
   './package.json': './package.json',

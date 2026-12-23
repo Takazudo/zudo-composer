@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Sample Studio: a host project authored with zudo-composer and the repository-owned @zudo-composer/ui themeset.",
+  "exports": {
+    "./host-document": "./host-document.ts"
+  },
   "scripts": {
     "dev": "zudo-composer dev",
     "generate": "zudo-composer generate",

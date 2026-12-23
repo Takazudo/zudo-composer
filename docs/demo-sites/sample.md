@@ -7,6 +7,10 @@ site/editor targets consume this same JSON for the sample served at `/site/*`,
 document says what to improve and within
 which walls; task #497 implements it.
 
+The host uses source authority: structure lives in `site-project.ts`, and the
+local editor (`pnpm dev`) edits Content and Assets only, previewing saved pages
+through `host-document.ts`. See [README § Source authority](./README.md#source-authority).
+
 ## Hard walls (unchanged by this spec)
 
 - Components: only the provider's 12 — `ui.callout`, `ui.card`,

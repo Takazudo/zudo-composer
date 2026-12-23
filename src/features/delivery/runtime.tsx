@@ -12,6 +12,8 @@ export interface DeliveryRuntimeProps {
   pack: TrustedComponentPack;
   onComponentError?: (detail: DeliveryComponentError) => void;
   basePath?: DeliveryBasePath;
+  /** Trusted server renderers wrap a node's output, e.g. to mark preview targets. */
+  decorateNode?: (rendered: Child, node: CompositionNode) => Child;
 }
 
 type Schema = { type?: string; schema?: Schema; fields?: readonly { key: string; schema: Schema }[]; items?: Schema | readonly Schema[] };
@@ -82,6 +84,7 @@ interface RuntimeNodeProps {
   outlet?: { parentId: string; slotId: string; children: readonly CompositionNode[] };
   report?: (detail: DeliveryComponentError) => void;
   basePath: DeliveryBasePath;
+  decorate?: DeliveryRuntimeProps["decorateNode"];
 }
 
 function RuntimeInvocation({ runtime, props }: { runtime: ReturnType<typeof resolveComponentNode> extends infer T ? T : never; props: Record<string, unknown> }): Child {
@@ -89,7 +92,7 @@ function RuntimeInvocation({ runtime, props }: { runtime: ReturnType<typeof reso
   return renderAssetDownloadMarkdown(runtime.definition, props, (chunk) => runtime.runtime.adapters?.render ? runtime.runtime.adapters.render(chunk) as Child : h(runtime.runtime.component as Component<Record<string, unknown>>, chunk));
 }
 
-function RuntimeNode({ node, pack, outlet, report, basePath }: RuntimeNodeProps): Child {
+function RuntimeNode({ node, pack, outlet, report, basePath, decorate }: RuntimeNodeProps): Child {
   const resolved = resolveComponentNode(node, pack);
   if (resolved.status !== "resolved") return <BlockedNode message="An unavailable page component was blocked." />;
   const props = projectTrustedProps(node, resolved.definition, basePath);
@@ -104,10 +107,11 @@ function RuntimeNode({ node, pack, outlet, report, basePath }: RuntimeNodeProps)
     const projected = outlet?.parentId === node.id && outlet.slotId === slot.id;
     const source = projected ? outlet.children : node.slots[slot.id] ?? [];
     if ((slot.cardinality === "single" && source.length > 1) || (slot.accepts && source.some((child) => !slot.accepts!.includes(child.componentId)))) return <BlockedNode message="An invalid page component was blocked." />;
-    const children = source.map((child) => <RuntimeNode node={child} pack={pack} outlet={projected ? undefined : outlet} report={report} basePath={basePath} />);
+    const children = source.map((child) => <RuntimeNode node={child} pack={pack} outlet={projected ? undefined : outlet} report={report} basePath={basePath} decorate={decorate} />);
     props[slot.prop] = slot.cardinality === "single" ? children[0] : children;
   }
-  return <NodeErrorBoundary detail={{ nodeId: node.id, componentId: node.componentId }} report={report}>{() => <RuntimeInvocation runtime={resolved} props={props} />}</NodeErrorBoundary>;
+  const rendered = <NodeErrorBoundary detail={{ nodeId: node.id, componentId: node.componentId }} report={report}>{() => <RuntimeInvocation runtime={resolved} props={props} />}</NodeErrorBoundary>;
+  return decorate ? decorate(rendered, node) : rendered;
 }
 
 function verifiedLinkedView(composition: SiteCompiledRouteComposition, pack: TrustedComponentPack): { document: CompositionDocument; outlet?: RuntimeNodeProps["outlet"] } | null {
@@ -133,8 +137,8 @@ function verifiedLinkedView(composition: SiteCompiledRouteComposition, pack: Tru
   return { document: linked.document, outlet: { ...linked.outlet.target, children: composition.document.root } };
 }
 
-export function DeliveryRuntime({ composition, pack, onComponentError, basePath = "/site" }: DeliveryRuntimeProps): Child {
+export function DeliveryRuntime({ composition, pack, onComponentError, basePath = "/site", decorateNode }: DeliveryRuntimeProps): Child {
   const view = verifiedLinkedView(composition, pack);
   if (!view) return <BlockedNode message="This page template could not be verified." />;
-  return <>{view.document.root.map((node) => <RuntimeNode node={node} pack={pack} outlet={view.outlet} report={onComponentError} basePath={basePath} />)}</>;
+  return <>{view.document.root.map((node) => <RuntimeNode node={node} pack={pack} outlet={view.outlet} report={onComponentError} basePath={basePath} decorate={decorateNode} />)}</>;
 }
