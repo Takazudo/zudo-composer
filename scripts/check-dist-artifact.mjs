@@ -174,7 +174,7 @@ for (const source of jsFiles.map((path) => readFileSync(path, "utf8"))) {
 const cssFiles = assetFiles.filter((path) => extname(path) === ".css");
 const css = cssFiles.map((path) => readFileSync(path, "utf8"));
 const combinedCss = css.join("\n");
-assert.ok(css.some((source) => source.includes(".cms-rail{")), "local app shell CSS was not emitted");
+assert.ok(css.some((source) => source.includes(".cms-primary")), "local app shell CSS was not emitted");
 assert.ok(/--zc-topbar-h:\s*48px/.test(combinedCss), "shell topbar height contract was not emitted");
 assert.ok(/--sg-header-h:\s*var\(\s*--zc-topbar-h\s*\)/.test(combinedCss), "editor height alias was not emitted");
 // Proof that Tailwind scans THIS app's source, not just the installed

@@ -2,26 +2,23 @@ import { fixedEntries } from "./fixed-entry";
 import { OccurrenceEditor, type FieldSelection } from "./occurrence-editor";
 import { domainProviderConfig } from "virtual:composer-domain-providers";
 import { PersonalModelList } from "./personal-model-list";
-import { computed, getScope, Show, signal, type Ref } from "@takazudo/zfb/zudo-react";
+import { computed, getScope, Show, signal } from "@takazudo/zfb/zudo-react";
 import { bindBreadcrumb, type BreadcrumbItem, type EditorStatus } from "../../app/chrome-context";
 import { encodeContentValuePath, formatIntent, notifyRouteSelection, parseIntent } from "../../app/route-intents";
 import type { AppServices } from "../../app/services";
 import { createEditorChrome, createEditorRails, EditorBody, EditorChrome, RecordTitle, readEditorCollapsed, writeEditorCollapsed } from "../../components/editor-chrome";
-import { CheckCircleIcon, CheckIcon, CopyIcon, DuplicateIcon, EllipsisIcon, EyeIcon, FileIcon, SettingsIcon, TrashIcon, WarningIcon } from "../../components/icons";
+import { CheckCircleIcon, CheckIcon, EyeIcon, WarningIcon } from "../../components/icons";
 import { createLibraryConfirm } from "../../components/library-page";
-import { ConfirmDialog, createMenu, Menu, MenuItem, MenuSeparator } from "../../components/overlay";
+import { ConfirmDialog } from "../../components/overlay";
 import { Rebuild } from "../../components/rebuild";
-import { Banner, Button, Chip, EmptyState, Pane, PaneBody, PaneHeader, PaneTabs, SegmentedControl, StatusChip } from "../../components/ui";
+import { Banner, Button, Chip, EmptyState, Pane, PaneBody, PaneHeader, PaneTabs, StatusChip } from "../../components/ui";
 import type { ContentProvider, ContentSnapshot } from "../../content";
 import { Keyed } from "../../runtime";
 import type { ComposerComponentProvider } from "../composer/component-provider";
-import { ContentAddModelDialog } from "./add-model-dialog";
-import { ContentEntryAuthor, ContentSchemaAuthor } from "./content-author";
-import { ContentNavigator } from "./content-library";
-import { ContentModelDirectory } from "./content-directory";
-import { ContentEntriesWorkspace, ContentRawView, ContentRelationshipsView, ContentUsedByView } from "./content-workspace";
+import { ContentEntryAuthor } from "./content-author";
+import { ContentEntriesWorkspace, ContentRawView, ContentUsedByView } from "./content-workspace";
 import { ContentPreviewPane } from "./content-preview-pane";
-import { createContentAuthoringController, type ContentAuthoringController, type ContentSaveStatus, type ContentWorkMode } from "./controller";
+import { createContentAuthoringController, type ContentAuthoringController, type ContentSaveStatus } from "./controller";
 import { contentEntryLabel, contentEntryTitleField } from "./presentation";
 import type { ContentPreviewSource } from "./preview-source";
 import { controllerState } from "./reactive-draft";
@@ -44,20 +41,6 @@ export interface ContentRouteContentProps {
 const CONTENT_EDITOR_KEY = "content";
 const CONTENT_ROUTE = "/content";
 
-const MODE_OPTIONS = [
-  { value: "entries" as const, label: "Entry", icon: FileIcon },
-  { value: "model-fields" as const, label: "Schema", icon: SettingsIcon },
-  { value: "relationships" as const, label: "Relationships", icon: CopyIcon },
-];
-
-/**
- * Every mode acts on the OPEN model, and opening one is a provider read now
- * rather than an in-memory lookup. Left live during that read, a mode the
- * author picks is silently reverted the moment the load commits its own
- * default — so the control refuses the choice until there is a model to apply
- * it to, instead of taking it and dropping it.
- */
-const NO_MODEL_MODE_OPTIONS = MODE_OPTIONS.map((option) => ({ ...option, disabled: true }));
 
 /** The save queue's vocabulary, translated into the chrome's four states. */
 function statusOf(status: ContentSaveStatus, detail: string, onRetry: () => void): EditorStatus | null {
@@ -86,15 +69,13 @@ function contentHref(providerId: string, modelId: string, entryId?: string, view
 export function ContentApp({ provider, controller: supplied, componentProvider, createPreviewSource, renderAssetPicker, assetPickerCapabilities, loadActivatedBaseline, services }: ContentRouteContentProps) {
   const scope = getScope();
   const integration = services?.workspace.integration;
-  const sourceOwned = domainProviderConfig?.sourceOwned === true;
-  const controller = supplied ?? createContentAuthoringController(provider, { sourceOwned, providers: integration?.contentProviders, assetProvider: integration?.assetProvider, loadActivatedBaseline });
+  const controller = supplied ?? createContentAuthoringController(provider, { sourceOwned: domainProviderConfig?.sourceOwned === true, providers: integration?.contentProviders, assetProvider: integration?.assetProvider, loadActivatedBaseline });
   const state = controllerState(scope, controller);
   const fixed = signal<ReadonlyMap<string, string>>(new Map());
   const actionError = signal<string | null>(null);
   const intentError = signal<string | null>(null);
   const error = computed(() => [actionError.value, intentError.value].filter(Boolean).join(" ") || null);
   const notice = signal<string | null>(null);
-  const addModelOpen = signal(false);
   const occurrence = signal<FieldSelection | null>(null);
   const owner = computed(() => JSON.stringify([provider.descriptor.id, state.value.model?.id, state.value.entry?.id]));
   scope.effect(() => {
@@ -104,19 +85,15 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
   const deepSelection = signal<{ fieldId: string; valuePath?: readonly (string | number)[] } | null>(null);
   const inspectorCollapsed = signal(readEditorCollapsed(CONTENT_EDITOR_KEY).insp);
   const confirm = createLibraryConfirm();
-  const overflowRef: Ref<HTMLButtonElement> = { current: null };
-  const overflow = createMenu(overflowRef, { align: "end" });
 
   scope.onActivate(() => {
     if (controller.state.phase === "idle") void controller.initialize();
     if (!integration) return undefined;
-    if (sourceOwned) {
-      void integration.getCurrentSiteProject({ flushSessions: false }).then(result => {
-        if (!scope.abortSignal.aborted && result.status === "ready") {
-          fixed.value = fixedEntries(result.project, provider.descriptor.id, domainProviderConfig?.createLimits);
-        }
-      }).catch(() => { /* Without a verified projection, keep ordinary list navigation. */ });
-    }
+    void integration.getCurrentSiteProject({ flushSessions: false }).then(result => {
+      if (!scope.abortSignal.aborted && result.status === "ready") {
+        fixed.value = fixedEntries(result.project, provider.descriptor.id, domainProviderConfig?.createLimits);
+      }
+    }).catch(() => { /* Without a verified projection, keep ordinary list navigation. */ });
     const session = integration.sessions.register({ feature: "Content", providerId: provider.descriptor.id, workspaceId: integration.workspace.id }, { flush: () => controller.flushSessions(), retry: () => controller.retrySave() });
     let model = controller.state.model, entry = controller.state.entry;
     const unsubscribe = controller.subscribe((next) => {
@@ -200,7 +177,6 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
   const fields = computed(() => state.value.model?.document.fields ?? []);
   const entryName = computed(() => state.value.entry ? contentEntryLabel(state.value.entry, fields.value) : "");
   const titleField = computed(() => contentEntryTitleField(fields.value));
-  const schemaMode = computed(() => state.value.workMode === "model-fields");
   // Completeness is a claim about the open Entry, so it belongs beside the
   // record's own chips in the pane header rather than being re-drawn as a panel
   // at the top of the form the author is filling in.
@@ -218,36 +194,6 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
   function collapseInspector(collapsed: boolean): void {
     inspectorCollapsed.value = collapsed;
     writeEditorCollapsed(CONTENT_EDITOR_KEY, "insp", collapsed);
-  }
-
-  function copyEntryId(id: string): void {
-    actionError.value = null;
-    const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
-    if (!clipboard) { notice.value = `Entry ID: ${id}`; return; }
-    void clipboard.writeText(id).then(
-      () => { notice.value = "Entry ID copied."; },
-      () => { notice.value = `Entry ID: ${id}`; },
-    );
-  }
-
-  function confirmDeleteModel(id: string, label: string): void {
-    confirm.request({
-      title: "Delete model?",
-      message: `${label} and every Entry it holds are permanently removed. This cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
-      onConfirm: () => run(() => controller.deleteModel(id)),
-    });
-  }
-
-  function confirmDeleteEntry(id: string, label: string): void {
-    confirm.request({
-      title: "Delete entry?",
-      message: `${label} is permanently removed. This cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
-      onConfirm: () => run(() => controller.deleteEntry(id)),
-    });
   }
 
   function confirmStartFresh(): void {
@@ -302,7 +248,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
     const status = computed(() => statusOf(saveStatus.value, state.value.message, () => controller.retrySave()));
     const dirty = computed(() => saveStatus.value === "dirty" || saveStatus.value === "saving" || saveStatus.value === "error");
     const entryTitle = computed(() => { const field = titleField.value, entry = state.value.entry; const value = field && entry ? entry.values[field.id] : undefined; return typeof value === "string" ? value : ""; });
-    const view = computed(() => { const { model, entry, workMode } = state.value; return !model ? "directory" : workMode === "model-fields" ? "schema" : workMode === "relationships" ? "relationships" : entry ? "entry" : "entries"; });
+    const view = computed(() => { const { model, entry } = state.value; return !model ? "directory" : entry ? "entry" : "entries"; });
     const hasEntry = computed(() => state.value.entry !== null);
 
     return (
@@ -312,15 +258,6 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
         class="sg-content-app"
         back={{ href: CONTENT_ROUTE, label: "Back to Content" }}
         title={
-          <Keyed value={schemaMode} by={(mode) => String(mode)}>{(mode) => mode.value ? (
-            <RecordTitle
-              value={computed(() => state.value.model?.document.name ?? "")}
-              label="Model name"
-              placeholder="Model name"
-              disabled={computed(() => sourceOwned || state.value.model === null)}
-              onCommit={(next) => run(() => controller.renameModel(next))}
-            />
-          ) : (
             <Rebuild value={hasEntry}>{(open) => open ? (
               <RecordTitle
                 value={entryTitle}
@@ -337,23 +274,10 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
                   : null}</Rebuild>
               </span>
             )}</Rebuild>
-          )}</Keyed>
         }
         status={status}
         dirty={dirty}
-        // The switch renders each label as live text.
-        paneLabels={{ nav: "Content", main: computed(() => (schemaMode.value ? "Schema" : "Entry")) as unknown as string, insp: "Preview" }}
-        center={sourceOwned ? null :
-          <Rebuild value={computed(() => state.value.model === null)}>{(noModel) => (
-            <SegmentedControl<ContentWorkMode>
-              label="Editor mode"
-              size="sm"
-              value={computed(() => state.value.workMode)}
-              options={noModel ? NO_MODEL_MODE_OPTIONS : MODE_OPTIONS}
-              onChange={(mode) => run(async () => { if (mode === "model-fields") await controller.inspectSchema(); else if (mode === "relationships") await controller.inspectRelationships(); else controller.browseEntries(); deepSelection.value = null; acceptVisibleSelection(); })}
-            />
-          )}</Rebuild>
-        }
+        paneLabels={{ nav: "Content", main: "Entry", insp: "Preview" }}
         right={
           <>
             <Button
@@ -375,44 +299,6 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
               <CheckIcon size="sm" />
               Save
             </Button>
-            {!sourceOwned && <>
-            <Button variant="ghost" iconOnly elementRef={overflowRef} aria-label="More Content actions" {...overflow.triggerProps}>
-              <EllipsisIcon size="sm" />
-            </Button>
-            <Menu controller={overflow} label="Content actions">
-              <Show
-                when={schemaMode}
-                fallback={() => <MenuItem icon={SettingsIcon} onSelect={() => run(async () => { await controller.inspectSchema(); acceptVisibleSelection(); })}>Edit schema</MenuItem>}
-              >{() => <MenuItem icon={FileIcon} onSelect={() => { controller.browseEntries(); acceptVisibleSelection(); }}>Edit entry</MenuItem>}</Show>
-              <MenuSeparator />
-              <MenuItem
-                icon={DuplicateIcon}
-                disabled={computed(() => { const current = state.value; return current.entryCreationPending || current.modelSelectionPending || current.entry === null || current.model?.document.kind === "single"; })}
-                onSelect={() => { const entry = state.value.entry; if (entry) run(() => controller.duplicateEntry(entry.id)); }}
-              >
-                Duplicate entry
-              </MenuItem>
-              <MenuItem icon={CopyIcon} disabled={computed(() => !hasEntry.value)} onSelect={() => { const entry = state.value.entry; if (entry) copyEntryId(entry.id); }}>
-                Copy entry ID
-              </MenuItem>
-              <MenuItem icon={WarningIcon} disabled={computed(() => state.value.entry?.lifecycle !== "published")} onSelect={() => run(() => controller.requestUnpublish())}>
-                Request unpublish
-              </MenuItem>
-              <MenuSeparator />
-              <MenuItem
-                icon={TrashIcon}
-                tone="danger"
-                disabled={computed(() => state.value.model === null)}
-                onSelect={() => {
-                  const { entry, model } = state.value;
-                  if (entry) confirmDeleteEntry(entry.id, entryName.value);
-                  else if (model) confirmDeleteModel(model.id, model.document.name);
-                }}
-              >
-                {computed(() => `Delete ${hasEntry.value ? "entry" : "model"}…`)}
-              </MenuItem>
-            </Menu>
-            </>}
           </>
         }
       >
@@ -420,7 +306,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
           chrome={chrome}
           rails={rails}
           nav={
-            sourceOwned && integration?.workspace.id ? <PersonalModelList project={integration.workspace.id} state={state} fixed={fixed} open={id => run(async () => {
+            <PersonalModelList project={integration?.workspace.id ?? provider.descriptor.id} state={state} fixed={fixed} open={id => run(async () => {
               await controller.openModel(id);
               const current = controller.state;
               if (current.model?.id !== id || current.modelSelectionPending) return;
@@ -428,23 +314,13 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
               if (owner && current.entryCounts[id] === 1 && current.entries[0]?.id === owner) {
                 await controller.openEntry(owner);
               } else controller.browseEntries();
-            })} /> : <ContentNavigator
-              state={state}
-              controller={controller}
-              chrome={chrome}
-              rails={rails}
-              run={run}
-              onAddModel={() => { addModelOpen.value = true; }}
-              onDeleteModel={confirmDeleteModel}
-              onDeleteEntry={confirmDeleteEntry}
-              onCopyEntryId={copyEntryId}
-              onSelectionAccepted={acceptVisibleSelection}
-            />
+              acceptVisibleSelection();
+            })} />
           }
           main={
             <Pane variant="main" label="Editor">
               <PaneHeader
-                title={computed(() => ({ directory: "All models", schema: "Schema", relationships: "Relationships", entry: "Entry", entries: "Entries" })[view.value])}
+                title={computed(() => ({ directory: "All models", entry: "Entry", entries: "Entries" })[view.value])}
                 actions={
                   <Rebuild value={computed(() => state.value.entry ? `${state.value.publicationState}\u0000${missing.value}` : null)}>{(key) => {
                     if (key === null) return null;
@@ -468,39 +344,16 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
                 <Show when={computed(() => state.value.model !== null)}>{() => <Chip tone="plain">{computed(() => { const model = state.value.model; return model ? `${model.document.name} · ${model.document.kind}` : ""; })}</Chip>}</Show>
               </PaneHeader>
               <PaneBody padded>
-                <Rebuild value={keyedBy(() => { const current = state.value; return error.value || current.saveStatus === "error" ? { error: error.value, saveStatus: current.saveStatus, conflict: current.conflictRecovery, message: current.message } : null; }, (banner) => JSON.stringify(banner))}>{(banner) => banner ? (
-                  <Banner
-                    tone="err"
-                    action={banner.conflict ? (
-                      banner.conflict.authoritativeReady ? <>
-                        <Button size="sm" on:click={() => run(() => controller.discardConflictDraft())}>Use latest</Button>
-                        <Button size="sm" disabled={!banner.conflict.canReapply} on:click={() => run(() => controller.reconcileConflictDraft())}>Reapply my draft</Button>
-                      </> : <Button size="sm" on:click={() => run(() => controller.reloadConflictAuthoritative())}>Retry latest</Button>
-                    ) : banner.saveStatus === "error" ? <Button size="sm" on:click={() => controller.retrySave()}>Retry save</Button> : undefined}
-                  >
-                    {banner.error ?? banner.conflict?.message ?? banner.message}
+                <Rebuild value={keyedBy(() => { const current = state.value; return error.value || current.saveStatus === "error" ? { error: error.value, saveStatus: current.saveStatus, message: current.message } : null; }, (banner) => JSON.stringify(banner))}>{(banner) => banner ? (
+                  <Banner tone="err" action={banner.saveStatus === "error" ? <Button size="sm" on:click={() => controller.retrySave()}>Retry save</Button> : undefined}>
+                    {banner.error ?? banner.message}
                   </Banner>
                 ) : null}</Rebuild>
                 <Show when={computed(() => notice.value !== null)}>{() => <Banner tone="info">{computed(() => notice.value ?? "")}</Banner>}</Show>
                 <Keyed value={view} by={(kind) => kind}>{(kind) => {
                   switch (kind.value) {
-                    case "directory": return sourceOwned ? <p class="sg-content-hint">Select a content type to browse entries.</p> : <><p class="sg-content-hint">No model selected</p><ContentModelDirectory state={state} controller={controller} run={run} onAddModel={() => { addModelOpen.value = true; }} /></>;
-                    case "schema": return sourceOwned ? <p class="sg-content-hint">The project source defines these fields.</p> : (
-                      <ContentSchemaAuthor
-                        state={state}
-                        controller={controller}
-                        run={run}
-                        onRemove={(field) => confirm.request({
-                          title: "Remove field?",
-                          message: `${field.label} is removed from the model and its stored values are scrubbed from every Entry.`,
-                          confirmLabel: "Remove",
-                          tone: "danger",
-                          onConfirm: () => run(() => controller.removeField(field.id)),
-                        })}
-                      />
-                    );
-                    case "relationships": return <ContentRelationshipsView state={state} />;
-                    case "entries": return <ContentEntriesWorkspace sourceLimits={sourceOwned ? domainProviderConfig?.createLimits ?? {} : undefined} state={state} controller={controller} run={run} />;
+                    case "directory": return <p class="sg-content-hint">Select a content type to browse entries.</p>;
+                    case "entries": return <ContentEntriesWorkspace sourceLimits={domainProviderConfig?.createLimits ?? {}} state={state} controller={controller} run={run} open={(id) => run(async () => { await controller.openEntry(id); acceptVisibleSelection(); })} />;
                     case "entry": return <EntryWorkspace />;
                   }
                 }}</Keyed>
@@ -529,14 +382,6 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
               assetStore={integration?.assetProvider?.store}
             />
           }
-        />
-        <ContentAddModelDialog
-          open={addModelOpen}
-          onSubmit={(name, kind) => {
-            addModelOpen.value = false;
-            run(async () => { await controller.createModel(name, kind); acceptVisibleSelection(); });
-          }}
-          onClose={() => { addModelOpen.value = false; }}
         />
         <ConfirmDialog {...confirm.dialogProps} />
       </EditorChrome>

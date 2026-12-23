@@ -4,7 +4,7 @@ import { isSitePath, isWorkingPreviewPath } from "./routing";
 /** How the host asks for its components to be named in outlines: a prop to read as the label, or transparent wrappers to skip. */
 export const hostComponentPresentation = fileProviderConfig?.nativeEditing?.componentPresentation ?? {};
 export const hostDocumentPreviewConfigured = fileProviderConfig?.nativeEditing?.hostDocument === true;
-export const savedHostPreviewHref = "/composer?native=1";
+export const savedHostPreviewHref = "/sitemapper";
 export function hostPreviewBoundary(pathname: string, configured: boolean): "working" | "activated" | null {
   if (!configured) return null;
   return isSitePath(pathname) ? "activated" : isWorkingPreviewPath(pathname) ? "working" : null;

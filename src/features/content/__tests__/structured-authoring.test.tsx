@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, settle, waitFor, within } from "../
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssetSummary } from "../../../assets";
 import { createContentEntryRecord, createContentModelRecord, type ContentAssetUse, type ContentEntryRecord, type ContentFieldDefinition } from "../../../content";
-import { ContentEntryAuthor, ContentSchemaAuthor } from "../content-author";
+import { ContentEntryAuthor } from "../content-author";
 import { ContentRawView } from "../content-workspace";
 import { createContentAuthoringController, type ContentAuthoringController } from "../controller";
 import { createMemoryContentProvider } from "../fixtures";
@@ -16,10 +16,6 @@ const run = (action: () => void | Promise<void>) => void Promise.resolve(action(
 function Harness({ controller, renderAssetPicker, assetPickerCapabilities }: { controller: ContentAuthoringController; renderAssetPicker?: ContentAssetPickerRenderer; assetPickerCapabilities?: { upload: boolean } }) {
   const state = controllerState(getScope(), controller);
   return <ContentEntryAuthor state={state} controller={controller} run={run} renderAssetPicker={renderAssetPicker} assetPickerCapabilities={assetPickerCapabilities} />;
-}
-function SchemaHarness({ controller }: { controller: ContentAuthoringController }) {
-  const state = controllerState(getScope(), controller);
-  return <ContentSchemaAuthor state={state} controller={controller} run={run} onRemove={() => undefined} />;
 }
 
 const imageAsset: AssetSummary = {
@@ -111,16 +107,6 @@ describe("generic structured Content authoring", () => {
     expect(controller.state.entry?.values.hero).toEqual({ kind: "image", asset: { providerId: "asset-files", assetId: "hero" }, alt: "Existing hero", decorative: false, caption: "Existing caption" });
   });
 
-  it("edits ordered choice options structurally without a delimiter codec", async () => {
-    const model = createContentModelRecord({ name: "Cards", kind: "collection", fields: [{ id: "tone", key: "tone", label: "Tone", required: false, kind: "choice", options: [{ value: "warm|muted", label: "Warm\nand muted" }, { value: "cool", label: "Cool" }] }] }, { id: "cards", timestamp: stamp });
-    const provider = createMemoryContentProvider({ models: [model], entries: [] }); const controller = createContentAuthoringController(provider);
-    await controller.initialize(); await controller.openModel("cards"); render(<SchemaHarness controller={controller} />);
-    expect(screen.getByRole("textbox", { name: "Value for option 1 in Tone" })).toHaveValue("warm|muted");
-    expect(screen.getByRole("textbox", { name: "Label for option 1 in Tone" })).toHaveValue("Warm\nand muted");
-    fireEvent.input(screen.getByRole("textbox", { name: "Label for option 1 in Tone" }), { target: { value: "Warm | quiet\nline two" } }); await settle();
-    fireEvent.click(screen.getByRole("button", { name: "Move option 1 down" })); await settle();
-    await waitFor(() => expect((controller.state.model!.document.fields[0] as Extract<ContentFieldDefinition, { kind: "choice" }>).options).toEqual([{ value: "cool", label: "Cool" }, { value: "warm|muted", label: "Warm | quiet\nline two" }]));
-  });
 });
 
 describe("Content asset-use cards", () => {

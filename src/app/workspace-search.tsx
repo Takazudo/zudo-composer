@@ -3,16 +3,11 @@ import { computed, For, getScope, Show, signal, type Ref } from "@takazudo/zfb/z
 import { Dialog } from "../components/overlay";
 import { Input } from "../components/ui";
 import { type MaybeSignal, read } from "../components/reactive";
-import { RAIL_ITEMS } from "./rail";
+import { DESTINATIONS } from "./destinations";
 import { formatIntent } from "./route-intents";
 import type { NavigationModel } from "./navigation-preferences";
 import type { WorkspaceRecent, WorkspaceSummary } from "./workspace-summary";
 import { commandMatches, paletteCommands } from "./command-registry";
-
-export const sourceDestinations = ["sitemapper", "content", "assets", "composer"].map(id => {
-  const item = RAIL_ITEMS.find(item => item.id === id)!;
-  return { ...item, label: id === "sitemapper" ? "Sitemap" : item.label };
-});
 
 interface Props {
   open: MaybeSignal<boolean>;
@@ -41,7 +36,7 @@ export function WorkspaceSearch({ open, summary, models, close, navigate }: Prop
   const matches = computed(() => {
     const search = query.value.trim().toLocaleLowerCase();
     const destinations = [
-      ...[...sourceDestinations, ...RAIL_ITEMS.filter(item => item.id === "mapping" || item.id === "review")].map(({ label, href }) => ({ label, href, kind: "Workspace" })),
+      ...DESTINATIONS.map(({ label, href }) => ({ label, href, kind: "Workspace" })),
       ...read(models).flatMap(({ label, providerId, modelId, views }) => {
         const target = { route: "content", providerId, modelId } as const;
         return [

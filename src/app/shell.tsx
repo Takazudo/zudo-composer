@@ -1,145 +1,54 @@
-import { WorkspaceSearch, sourceDestinations } from "./workspace-search";
+import { WorkspaceSearch } from "./workspace-search";
+import { currentDestination, sourceDestinations } from "./destinations";
 import { CONTENT_FILE_PROVIDER_DOMAIN } from "../content/storage/file-provider";
-import { computed, getScope, Show, signal, type Child, type Ref } from "@takazudo/zfb/zudo-react";
-import { Dialog } from "../components/overlay";
-import { Button, DisclosureButton } from "../components/ui";
-import { readPins, writePins, type NavigationModel, type NavigationPin } from "./navigation-preferences";
+import { computed, getScope, Show, signal, type Child } from "@takazudo/zfb/zudo-react";
+import { Button } from "../components/ui";
+import type { NavigationModel } from "./navigation-preferences";
 import type { WorkspaceServices } from "./services";
 import { read, toSignal, type MaybeSignal } from "../components/reactive";
-import {
-  ComposerIcon,
-  ContentIcon,
-  FolderIcon,
-  HomeIcon,
-  MappingIcon,
-  SitemapperIcon,
-  SearchIcon,
-  type IconComponent,
-} from "../components/icons";
+import { SearchIcon } from "../components/icons";
 import type { ThemeController, ThemeSnapshot } from "../theme/theme";
 import { chromeSnapshot, createChromeStore, type BreadcrumbItem, type ChromeStore } from "./chrome-context";
-import {
-  currentRailItem,
-  persistRailState,
-  Rail,
-  railCounts,
-  readRailState,
-  type RailItem,
-  type RailState,
-} from "./rail";
 import { Topbar } from "./topbar";
-import type { WorkspaceCounts, WorkspaceSummary } from "./workspace-summary";
+import type { WorkspaceSummary } from "./workspace-summary";
 import "./shell.css";
 
-export interface AppRoute {
-  readonly label: string;
-  readonly href: string;
-  readonly description: string;
-  readonly icon: IconComponent;
-}
-
-/**
- * The card vocabulary the provisional Home route still renders. The rail owns
- * navigation now (`rail.tsx`); this list survives only until the Dashboard task
- * replaces Home, and nothing else should grow a dependency on it.
- */
-export const APP_ROUTES: readonly AppRoute[] = [
-  {
-    label: "Home",
-    href: "/",
-    description: "See the authoring workspaces and choose where to start.",
-    icon: HomeIcon,
-  },
-  {
-    label: "Composer",
-    href: "/composer",
-    description: "Build reusable page structures from components.",
-    icon: ComposerIcon,
-  },
-  {
-    label: "Content",
-    href: "/content",
-    description: "Define content models and author the Entries they hold.",
-    icon: ContentIcon,
-  },
-  {
-    label: "Mapping",
-    href: "/mapping",
-    description: "Connect Content fields to Composition slots.",
-    icon: MappingIcon,
-  },
-  {
-    label: "Sitemapper",
-    href: "/sitemapper",
-    description: "Organize Compositions into navigable site routes.",
-    icon: SitemapperIcon,
-  },
-  {
-    label: "Assets",
-    href: "/assets",
-    description: "Browse project assets and prepare references for authored content.",
-    icon: FolderIcon,
-  },
-] as const;
-
 export interface ShellProps {
-  sourceOwned?: boolean;
-  hostedDemo?: boolean;
   children: Child;
   path: MaybeSignal<string>;
   themeController: ThemeController;
   themeSnapshot: MaybeSignal<ThemeSnapshot>;
-  /** Feeds the rail's count slots. Omitted where no provider graph is mounted. */
+  /** Feeds workspace search. Omitted where no provider graph is mounted. */
   summary?: MaybeSignal<WorkspaceSummary | undefined>;
-  /** Forwarded to the rail's `newTab` items; see `Rail`'s prop of the same name. */
-  onBeforeNewTab?: (item: RailItem) => void;
   /**
-   * The mounted workspace: its integration feeds the rail's model tree, its
-   * `navigate` takes rail clicks, and its `busy`/`error` show as notices.
-   * Omit for a shell without a provider graph (rail links then stay native).
+   * The mounted workspace: its integration feeds search's model list, its
+   * `navigate` takes search choices, and its `busy`/`error` show as notices.
    */
   workspace?: MaybeSignal<WorkspaceServices | null>;
-  /** Start the navigation catalog and counts once the selected workspace has opened. */
+  /** Start the navigation catalog once the selected workspace has opened. */
   workspaceReady?: MaybeSignal<boolean>;
   /** The store routes publish breadcrumb and save state into; the Shell renders it. */
   chrome?: ChromeStore;
 }
 
 /**
- * The application chrome: dark rail, breadcrumb topbar, route content.
+ * The application chrome: topbar with the primary navigation, then the route.
  *
  * The Shell is the only reader of the chrome store a route publishes into;
  * `App` creates that store and hands the same instance to routes as
- * `services.chrome`. `/site*` never reaches here — it is a separate visitor
- * document — which is why the rail's Site entry opens its own tab and can never
- * be the current route.
+ * `services.chrome`. `/site*` never reaches here: it is a separate visitor document.
  */
-export function Shell({ sourceOwned = false, children, path, themeController, themeSnapshot, summary, hostedDemo = false, onBeforeNewTab, workspace, workspaceReady = true, chrome }: ShellProps): Child {
+export function Shell({ children, path, themeController, themeSnapshot, summary, workspace, workspaceReady = true, chrome }: ShellProps): Child {
   const scope = getScope();
   const searching = signal(false);
   const workspaceValue = toSignal(workspace ?? null);
   const integration = computed(() => read(workspaceReady) ? workspaceValue.value?.integration : undefined);
   const summaryValue = computed(() => read(workspaceReady) ? read(summary) : undefined);
   const store = chrome ?? createChromeStore();
-  const railState = signal<RailState>(readRailState());
-  const counts = signal<WorkspaceCounts | null>(null);
   const models = signal<NavigationModel[]>([]);
   let modelLoading = false;
   const modelError = signal<string | null>(null);
-  const pins = signal(readPins());
-  const mobile = signal(typeof window.matchMedia === "function" && window.matchMedia("(max-width: 760px)").matches);
-  const temporary = signal(false);
-  const generation = signal(0);
   const modelGeneration = signal(0);
-  const frameRef: Ref<HTMLDivElement> = { current: null };
-  const temporaryRef: Ref<HTMLDivElement> = { current: null };
-  const toggleRef: Ref<HTMLButtonElement> = { current: null };
-  let trigger: HTMLElement | null = null;
-  let restoreFocus = false;
-  const closeRef: Ref<HTMLButtonElement> = { current: null };
-  const close = (restore = true) => { restoreFocus = restore; temporary.value = false; };
-  const open = () => { restoreFocus = false; trigger = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null; temporary.value = true; };
-  const collapsed = computed(() => railState.value === "collapsed");
 
   scope.effect(() => {
     const source = integration.value;
@@ -147,74 +56,18 @@ export function Shell({ sourceOwned = false, children, path, themeController, th
     modelError.value = null;
     return source?.subscribeChanges(() => { modelGeneration.value += 1; }, [CONTENT_FILE_PROVIDER_DOMAIN]);
   });
-  scope.effect(() => {
-    const source = summaryValue.value;
-    counts.value = null;
-    return source?.subscribe?.(() => { generation.value += 1; });
-  });
-  scope.onActivate(() => {
-    if (typeof window.matchMedia !== "function") return undefined;
-    const query = window.matchMedia("(max-width: 760px)");
-    const change = () => {
-      const active = document.activeElement;
-      const restore = temporary.value || (active instanceof Element && !!active.closest(".cms-rail"));
-      temporary.value = false; mobile.value = query.matches;
-      if (restore) requestAnimationFrame(() => toggleRef.current?.focus());
-    };
-    query.addEventListener("change", change);
-    return () => query.removeEventListener("change", change);
-  });
-  // Frame inertness, then focus restore, in one effect: the previous run's
-  // cleanup lifts inertness before this run hands focus back, and the drawer's
-  // native modal has already closed in the commit that removed its panel. The
-  // browser ignores a focus call on an opener that is still inert.
-  scope.effect(() => {
-    const isTemporary = temporary.value;
-    const isMobile = mobile.value;
-    if (isTemporary && isMobile) {
-      const frame = frameRef.current;
-      const overflow = document.body.style.overflow;
-      frame?.setAttribute("inert", "");
-      document.body.style.overflow = "hidden";
-      return () => { frame?.removeAttribute("inert"); document.body.style.overflow = overflow; };
-    }
-    if (!isTemporary && restoreFocus) {
-      restoreFocus = false;
-      (trigger?.isConnected ? trigger : toggleRef.current)?.focus();
-    }
-    return undefined;
-  });
-  scope.effect(() => {
-    if (!temporary.value || mobile.value) return undefined;
-    closeRef.current?.focus();
-    const outside = (event: PointerEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element) || temporaryRef.current?.contains(target) || target.closest(".cms-overlay-portal, dialog[open]")) return;
-      close(false);
-    };
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  });
   scope.onActivate(() => {
     const keyboard = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
-      if (document.querySelector('[role="menu"], dialog[open], [role="dialog"]:not(dialog):not(.cms-navigation-peek)')) return;
-      if (sourceOwned) {
-        if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
-          event.preventDefault();
-          searching.value = true;
-        }
-        return;
-      }
-      if (event.key === "Escape" && temporary.value) { event.preventDefault(); close(); return; }
-      if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.code === "Backslash" || event.key === "\\")) {
-        event.preventDefault(); if (mobile.value) { if (temporary.value) close(); else open(); } else if (temporary.value) close(); else toggleRail();
+      if (document.querySelector('[role="menu"], dialog[open], [role="dialog"]:not(dialog)')) return;
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searching.value = true;
       }
     };
     document.addEventListener("keydown", keyboard);
     return () => document.removeEventListener("keydown", keyboard);
   });
-
   scope.onActivate(() => {
     const resumed = () => { if (modelError.value && !modelLoading) modelGeneration.value += 1; };
     window.addEventListener("native-authoring-resumed", resumed);
@@ -254,73 +107,37 @@ export function Shell({ sourceOwned = false, children, path, themeController, th
     return () => { live = false; };
   });
 
-  scope.effect(() => {
-    const source = summaryValue.value;
-    void generation.value;
-    if (!source) return undefined;
-    let live = true;
-    // `counts()` degrades per source and only rejects when provider
-    // initialization itself failed; the rail then shows no counts at all,
-    // which is the same "omit rather than invent a zero" answer.
-    void source.counts()
-      .then((value) => { if (live) counts.value = value; })
-      .catch(() => undefined);
-    return () => { live = false; };
-  });
-
-  const toggleRail = (): void => {
-    const next: RailState = collapsed.value ? "expanded" : "collapsed";
-    railState.value = next;
-    persistRailState(next);
+  const navigate = (href: string) => {
+    const services = read(workspace);
+    if (!services) { window.location.assign(href); return; }
+    void services.navigate(href).then((ok) => { if (ok) requestAnimationFrame(() => document.getElementById("workspace-destination")?.focus()); });
   };
-
-  const rail = computed(() => railCounts(counts.value));
-  const railProps = { hostedDemo,
-    path, counts: rail, models, modelError, pins,
-    onPinsChange: (value: NavigationPin[]) => { pins.value = value; writePins(value); },
-    onToggleCollapsed: toggleRail,
-    onBeforeNewTab,
-    ...(workspace !== undefined ? { onNavigate: (href: string, source?: Element | null) => {
-      const services = read(workspace);
-      if (!services) return;
-      void services.navigate(href, source).then((ok) => { if (ok) { close(false); requestAnimationFrame(() => document.getElementById("workspace-destination")?.focus()); } });
-    } } : {}),
-  };
-  const temporaryRail = () => <Rail {...railProps} collapsed={false} hideToggle />;
-  const desktop = computed(() => !sourceOwned && !mobile.value);
-  const peekOpen = computed(() => !mobile.value && temporary.value);
   const busy = computed(() => workspaceValue.value?.busy.value ?? false);
   const error = computed(() => workspaceValue.value?.error.value ?? null);
 
   return (
-    <div class={sourceOwned ? "app-shell cms-source-shell" : "app-shell"} data-rail={railState} data-mobile={computed(() => String(mobile.value))}>
-      <Show when={desktop}>{() => <Rail {...railProps} collapsed={collapsed} onBrowse={open} />}</Show>
-      <div class="cms-frame" ref={frameRef}>
-        <ShellTopbar path={path} store={store} themeController={themeController} themeSnapshot={themeSnapshot} navigationControl={sourceOwned ? <>
+    <div class="app-shell cms-source-shell">
+      <div class="cms-frame">
+        <ShellTopbar path={path} store={store} themeController={themeController} themeSnapshot={themeSnapshot} navigationControl={<>
           <div class="cms-source-brand"><span class="cms-rail__logo" aria-hidden="true">Z</span><b>zudo-composer</b></div>
           <nav class="cms-primary" aria-label="Workspace">
             {sourceDestinations.map(({ href, label, icon: Icon }) => {
-              const active = computed(() => {
-                const current = read(path).split(/[?#]/)[0];
-                return (current === "/" ? "/sitemapper" : current) === href ? "page" as const : undefined;
-              });
+              const active = computed(() => currentDestination(read(path))?.href === href ? "page" as const : undefined);
               return <a key={href} href={href} aria-label={label} aria-current={active} title={label}>
                 <Icon size="sm" /><span>{label}</span>
               </a>;
             })}
           </nav>
           <Button variant="ghost" aria-label="Search workspace" on:click={() => { searching.value = true; }}><SearchIcon size="sm" /></Button>
-        </> : <DisclosureButton elementRef={toggleRef} expanded={computed(() => (mobile.value ? temporary.value : !collapsed.value))} aria-label={computed(() => (mobile.value ? "Expand navigation" : collapsed.value ? "Expand sidebar" : "Collapse sidebar"))} on:click={() => { if (mobile.value) open(); else toggleRail(); }} variant="ghost" />} />
+        </>} />
         <div class="cms-shell-main" id="workspace-destination" tabindex={-1}>
           <Show when={busy}>{() => <p role="status" class="cms-shell-notice">Waiting for workspace saves…</p>}</Show>
           <Show when={computed(() => error.value !== null && error.value !== "")}>{() => <p role="alert" class="cms-shell-notice">{error}</p>}</Show>
           {children}
         </div>
       </div>
-      {sourceOwned && <WorkspaceSearch open={searching} summary={summaryValue} models={models}
-        close={() => { searching.value = false; }} navigate={href => railProps.onNavigate?.(href)} />}
-      <Show when={peekOpen}>{() => <div ref={temporaryRef} class="cms-navigation-peek" role="dialog" aria-label="Browse navigation"><div class="cms-navigation-toolbar"><Button elementRef={closeRef} on:click={() => close()}>Close navigation</Button><Button on:click={() => { railState.value = "expanded"; persistRailState("expanded"); close(false); requestAnimationFrame(() => toggleRef.current?.focus()); }}>Keep expanded</Button></div>{temporaryRail()}</div>}</Show>
-      <Dialog open={computed(() => mobile.value && temporary.value)} label="Navigation" class="cms-navigation-drawer" initialFocusRef={closeRef} onClose={() => close()} header={<div class="cms-navigation-toolbar"><Button elementRef={closeRef} on:click={() => close()}>Close navigation</Button></div>}>{temporaryRail()}</Dialog>
+      <WorkspaceSearch open={searching} summary={summaryValue} models={models}
+        close={() => { searching.value = false; }} navigate={navigate} />
     </div>
   );
 }
@@ -344,7 +161,7 @@ function ShellTopbar({
   const breadcrumb = computed<readonly BreadcrumbItem[]>(() => {
     const published = chrome.value.breadcrumb;
     if (published.length > 0) return published;
-    const item = currentRailItem(read(path));
+    const item = currentDestination(read(path));
     return item ? [{ label: item.label }] : [{ label: "Not found" }];
   });
   return (
