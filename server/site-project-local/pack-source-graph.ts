@@ -64,15 +64,26 @@ export async function collectPackSourceGraph(options: CollectPackSourceGraphOpti
   // the site build and dev server do: an isolated host install has no
   // `tailwindcss` of its own.
   const composerModules = resolveComposerModules();
-  const config = await resolveConfig(
-    {
-      configFile: false,
-      root: hostRoot,
-      logLevel: "silent",
-      resolve: { ...composerModules, alias: [...composerModules.alias, tailwindResolverAlias()], preserveSymlinks: true },
-    },
-    "serve",
-  );
+  // resolveConfig("serve") assigns NODE_ENV="development" when it is unset,
+  // which would make a later build in this process ship dev-mode JSX. Hold a
+  // definite value across the call and restore the caller's, as
+  // createModuleEvaluator does.
+  const nodeEnv = process.env.NODE_ENV;
+  if (!nodeEnv) process.env.NODE_ENV = "production";
+  let config: Awaited<ReturnType<typeof resolveConfig>>;
+  try {
+    config = await resolveConfig(
+      {
+        configFile: false,
+        root: hostRoot,
+        logLevel: "silent",
+        resolve: { ...composerModules, alias: [...composerModules.alias, tailwindResolverAlias()], preserveSymlinks: true },
+      },
+      "serve",
+    );
+  } finally {
+    if (!nodeEnv && process.env.NODE_ENV === "production") delete process.env.NODE_ENV;
+  }
   const environment = new BuildEnvironment("ssr", config);
   const scriptResolver = createIdResolver(config);
   // Mirrors Vite's CSS `@import` resolver.
