@@ -223,3 +223,75 @@
   .cms-source-details { max-block-size: 45vh; border-inline-start: 0; border-block-start: 1px solid var(--color-border); }
   .cms-source-map-view__minimap { display: none; }
 }
+
+/* Review marks. Color is never the only signal: every mark carries its label. */
+.cms-source-mark-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 999px;
+  background: var(--mark-color, var(--color-muted));
+}
+[data-color="red"] { --mark-color: var(--color-danger); }
+[data-color="yellow"] { --mark-color: var(--color-warning); }
+[data-color="green"] { --mark-color: var(--color-success); }
+[data-color="blue"] { --mark-color: var(--color-info); }
+[data-color="gray"] { --mark-color: var(--color-muted); }
+.cms-source-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+.cms-source-mark-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font: inherit;
+  font-size: .75rem;
+  cursor: pointer;
+}
+.cms-source-mark-chip:hover { border-color: var(--color-border-strong); }
+.cms-source-mark-chip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.cms-source-mark-chip[aria-pressed="true"] {
+  border-color: var(--mark-color);
+  background: color-mix(in srgb, var(--mark-color) 14%, var(--color-surface));
+}
+.cms-source-mark-chip__count { color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.cms-source-details__marks { display: flex; flex-wrap: wrap; gap: 6px; margin-block-end: 6px; }
+.cms-source-map-node__marks { display: inline-flex; gap: 3px; flex-shrink: 0; }
+.cms-source-map-node__count + .cms-source-map-node__marks { margin-inline-start: 0; }
+.cms-source-map-node__meta > .cms-source-map-node__marks:last-child { margin-inline-start: auto; }
+
+/* Markdown notes, read-only. */
+.cms-source-markdown { display: grid; gap: 6px; }
+.cms-source-markdown :is(p, ul, ol, blockquote, pre, h5, h6) { margin: 0; }
+.cms-source-markdown :is(h5, h6) { font-size: .8125rem; font-weight: 650; }
+.cms-source-markdown :is(ul, ol) { display: block; padding-inline-start: 1.25em; }
+.cms-source-markdown ul { list-style: disc; }
+.cms-source-markdown ol { list-style: decimal; }
+.cms-source-markdown li { display: list-item; }
+.cms-source-markdown li[data-task] { list-style: none; margin-inline-start: -1.25em; }
+.cms-source-markdown__task { margin-inline-end: 4px; }
+.cms-source-markdown blockquote { padding-inline-start: 8px; border-inline-start: 3px solid var(--color-border); color: var(--color-muted); }
+.cms-source-markdown code { font-family: var(--font-mono); font-size: .75rem; }
+.cms-source-markdown pre {
+  overflow: auto;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+.cms-source-changes__preview {
+  padding: 8px 10px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+  font-size: .8125rem;
+}

@@ -23,6 +23,8 @@ import type { PageSourceLabel } from "../features/sitemapper/ui/canvas/page-sour
 import { pageSources, pageStructure } from "./page-structure";
 import { SourceMap, type MapControls } from "../features/sitemapper/source/source-map";
 import { registerCommands } from "./command-registry";
+import { EMPTY_MARKS, marksForExport, readMarks, renameMark, toggleMark, writeMarks, type MarkColor, type MarkState } from "../features/sitemapper/source/marks";
+import { MarkLegend } from "../features/sitemapper/source/mark-legend";
 import { PageDetailsPanel } from "../features/sitemapper/source/page-details-panel";
 import { collectionCounts, sourcePageDetails } from "../features/sitemapper/source/page-details";
 import { branchOptions, filterOutline, scopeDocument, scopeOutline, withPageCounts } from "../features/sitemapper/source/structure-tools";
@@ -165,6 +167,13 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
   const query = signal("");
   const branch = signal("");
   const drafts = signal<readonly StructureChange[]>([]);
+  const marks = signal<MarkState>(EMPTY_MARKS);
+  const markFilter = signal<MarkColor | null>(null);
+  const setMarks = (next: MarkState) => {
+    marks.value = next;
+    const map = sitemap.value;
+    if (map) writeMarks(storage(), map.prefix, next);
+  };
   const drafting = signal<{ op: StructureChangeOp; pageId: string } | null>(null);
   const changesOpen = signal<false | "view" | "copy">(false);
   let mapControls: MapControls | null = null;
@@ -209,6 +218,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
             routes: buildSitemapOutline(map.document).routes, sources: pageSources(result.project, map.document),
             collections: collectionCounts(result.project, map.document) };
           drafts.value = readDrafts(storage(), roots[0]!.id);
+          marks.value = readMarks(storage(), roots[0]!.id);
         }
         const visible = path !== "/mapping" && roots.length === 1 ? [...(roots[0]!.children ?? [])] : roots;
         if (path === "/composer") pageCount.value = collectNodeIds(visible).length;
@@ -270,6 +280,8 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
   const mapMatches = computed<ReadonlySet<string> | null>(() => {
     const map = sitemap.value;
     const q = query.value.trim().toLowerCase();
+    const color = markFilter.value;
+    if (map && color) return new Set(Object.entries(marks.value.pages).filter(([, list]) => list.includes(color)).map(([id]) => id));
     if (!map || !q) return null;
     const found = new Set<string>();
     const visit = (page: SitemapDocument["root"][number]) => {
@@ -350,7 +362,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
   const exportText = computed(() => {
     const map = sitemap.value;
     return map ? changeSetInstructions(buildChangeSet({ providerId: map.providerId, sitemapId: map.sitemapId, name: map.document.name },
-      map.document, map.routes, drafts.value)) : "";
+      map.document, map.routes, drafts.value, marksForExport(marks.value, map.routes))) : "";
   });
   const visualSitemap = () => <Rebuild value={sitemap}>{map => map ? <Pane class="cms-source-map" label="Visual sitemap">
     <PaneHeader title={<><SitemapperIcon size="sm" /> Visual sitemap</>} actions={<>
@@ -361,12 +373,15 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
     <PaneBody class="cms-source-map__body">
       <Rebuild value={mapDocument}>{document => document ? <SourceMap document={signal(document)} routes={signal(map.routes)} sources={signal(map.sources)}
         collections={signal(map.collections)} selectedId={selectedPage} matches={mapMatches}
-        onControls={controls => { mapControls = controls; }}
+        onControls={controls => { mapControls = controls; }} marks={marks}
+        toolbarEnd={<MarkLegend marks={marks} filter={markFilter} onFilter={color => { markFilter.value = color; }}
+          onRename={(color, label) => { setMarks(renameMark(marks.value, color, label)); }} />}
         onSelect={id => {
           if (dirty) { warning.value = "Save or cancel your metadata draft first."; return; }
           warning.value = ""; selected.value = key(map.prefix, id);
         }} /> : null}</Rebuild>
-      <Rebuild value={details}>{item => item ? <PageDetailsPanel details={item}
+      <Rebuild value={details}>{item => item ? <PageDetailsPanel details={item} marks={marks}
+        onToggleMark={color => { setMarks(toggleMark(marks.value, item.id, color)); }}
         onOpenPage={() => { view.value = "page"; }}
         onDraft={op => { drafting.value = { op, pageId: item.id }; }} /> : <aside class="cms-source-details" aria-label="Page details">
           <p class="cms-source-details__empty">Select a page on the map to see its details.</p></aside>}</Rebuild>

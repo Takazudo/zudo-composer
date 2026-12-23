@@ -173,3 +173,34 @@ test("the Ctrl+K palette runs Sitemap actions and says why one cannot run", asyn
   await actions.getByRole("button", { name: /Open drafted structure changes/ }).click();
   await expect(page.getByRole("dialog", { name: "Changes for an agent" })).toBeVisible();
 });
+
+test("color marks highlight pages, survive a reload and notes preview as Markdown", async ({ page, documentReady }) => {
+  await openSitemap(page, documentReady);
+  await view(page).getByRole("button", { name: /^Map$/ }).click();
+  const map = view(page).locator(".cms-source-map");
+  await map.getByRole("button", { name: /^About, / }).click();
+  const details = map.getByRole("complementary", { name: "Page details" });
+  await details.getByRole("group", { name: "Marks on this page" }).getByRole("button", { name: "Content missing" }).click();
+  await expect(details.getByRole("group", { name: "Marks on this page" }).getByRole("button", { name: "Content missing" })).toHaveAttribute("aria-pressed", "true");
+  await expect(map.getByRole("button", { name: /^About, .*marked Content missing$/ })).toBeVisible();
+  const legend = map.getByRole("group", { name: "Marks", exact: true });
+  await legend.getByRole("button", { name: "Content missing, 1 page" }).click();
+  await expect(map.locator(".cms-source-map-node[data-dimmed='true']")).toHaveCount(await map.locator(".cms-source-map-node").count() - 1);
+  await legend.getByRole("button", { name: "Content missing, 1 page" }).click();
+  await expect(map.locator(".cms-source-map-node[data-dimmed='true']")).toHaveCount(0);
+
+  await details.getByRole("button", { name: "Add note…" }).click();
+  const note = page.getByRole("dialog", { name: "Draft a note" });
+  await note.getByRole("textbox", { name: /^Note/ }).fill("## Todo\n- [ ] add **team** photo\n- see [guide](https://example.com)");
+  const preview = note.getByRole("region", { name: "Note preview" });
+  await expect(preview.getByRole("listitem")).toHaveCount(2);
+  await expect(preview.locator("strong")).toHaveText("team");
+  await expect(preview.getByRole("link", { name: "guide" })).toHaveAttribute("rel", "noopener noreferrer");
+  await note.getByRole("button", { name: "Add to changes" }).click();
+
+  await openSitemap(page, documentReady);
+  await view(page).getByRole("button", { name: /^Map$/ }).click();
+  await expect(map.getByRole("button", { name: /^About, .*marked Content missing$/ })).toBeVisible();
+  await map.getByRole("button", { name: /^Changes \(/ }).click();
+  await expect(page.getByRole("dialog", { name: "Changes for an agent" }).getByRole("textbox", { name: "Text for the agent" })).toHaveValue(/"marks": \[\s*"Content missing"/);
+});
