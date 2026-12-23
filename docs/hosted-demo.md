@@ -214,7 +214,9 @@ cannot overlap, but the thirteen targets can roll out concurrently with each
 other. A manual `workflow_dispatch` requires `target`, `run_id` and `sha`:
 `target` is one registry key from the table, while `run_id` and `sha` identify
 a successful same-repository `main` CI run. The guard is loaded from a fresh
-trusted `main` checkout before the selected artifact checkout is used.
+trusted `main` checkout (`trusted-main/`) before the selected release tree is
+checked out into its own `release/` directory, so the trusted checkout and its
+setup action's post step survive a successful rollout.
 
 The deploy step requires both `CLOUDFLARE_ACCOUNT_ID` and a Cloudflare API
 token. It fails visibly when either is absent or partial. `deploy.mjs` copies
