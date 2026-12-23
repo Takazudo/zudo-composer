@@ -19,10 +19,18 @@ import { MetadataPreview, pageMetadata, PageSections, readMetadataHead, SourceBa
 import { domainProviderConfig } from "virtual:composer-domain-providers";
 import type { SitemapDocument } from "../sitemapper/model/types";
 import { buildSitemapOutline } from "../features/sitemapper/ui/tree/outline-model";
-import { SitemapCanvas, clampCanvasZoom } from "../features/sitemapper/ui/canvas/sitemap-canvas";
 import type { PageSourceLabel } from "../features/sitemapper/ui/canvas/page-source";
 import { pageSources, pageStructure } from "./page-structure";
-import "../features/sitemapper/styles/canvas.css";
+import { SourceMap } from "../features/sitemapper/source/source-map";
+import { PageDetailsPanel } from "../features/sitemapper/source/page-details-panel";
+import { collectionCounts, sourcePageDetails } from "../features/sitemapper/source/page-details";
+import { branchOptions, filterOutline, scopeDocument, scopeOutline, withPageCounts } from "../features/sitemapper/source/structure-tools";
+import { buildChangeSet, changeSetInstructions, readDrafts, writeDrafts, type StructureChange, type StructureChangeOp } from "../features/sitemapper/source/change-set";
+import { ChangesDialog, DraftChangeDialog } from "../features/sitemapper/source/structure-changes";
+import { FilterIcon, SearchIcon } from "../components/icons";
+import { Input, Select } from "../components/ui";
+import { derive } from "../components/reactive";
+import "../features/sitemapper/source/source.css";
 import "./source-structure.css";
 
 type Path = "/composer" | "/sitemapper" | "/mapping";
@@ -146,11 +154,24 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
   const scope = getScope();
   const project = signal<SiteProject | null>(null);
   const mapName = signal("");
-  interface SitemapView { prefix: string; document: SitemapDocument; routes: ReadonlyMap<string, string>; sources: ReadonlyMap<string, PageSourceLabel> }
+  interface SitemapView {
+    prefix: string; providerId: string; sitemapId: string; document: SitemapDocument; routes: ReadonlyMap<string, string>;
+    sources: ReadonlyMap<string, PageSourceLabel>; collections: ReadonlyMap<string, number>;
+  }
   const sitemap = signal<SitemapView | null>(null);
   const pageCount = signal(0);
   const view = signal<"page" | "map">("page");
-  const zoom = signal(1);
+  const query = signal("");
+  const branch = signal("");
+  const drafts = signal<readonly StructureChange[]>([]);
+  const drafting = signal<{ op: StructureChangeOp; pageId: string } | null>(null);
+  const changesOpen = signal(false);
+  const storage = () => { try { return globalThis.localStorage; } catch { return undefined; } };
+  const setDrafts = (next: readonly StructureChange[]) => {
+    drafts.value = next;
+    const map = sitemap.value;
+    if (map) writeDrafts(storage(), map.prefix, next);
+  };
   const drawer = signal(false);
   const mobilePreview = signal(false);
   const expanded = signal<string[]>([]);
@@ -182,14 +203,16 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
           const tally = (items: readonly SitemapDocument["root"][number][]) => { for (const item of items) { count++; tally(item.children); } };
           tally(map.document.root);
           pageCount.value = count;
-          sitemap.value = { prefix: roots[0]!.id, document: map.document, routes: buildSitemapOutline(map.document).routes,
-            sources: pageSources(result.project, map.document) };
+          sitemap.value = { prefix: roots[0]!.id, providerId: provider.id, sitemapId: map.id, document: map.document,
+            routes: buildSitemapOutline(map.document).routes, sources: pageSources(result.project, map.document),
+            collections: collectionCounts(result.project, map.document) };
+          drafts.value = readDrafts(storage(), roots[0]!.id);
         }
         const visible = path !== "/mapping" && roots.length === 1 ? [...(roots[0]!.children ?? [])] : roots;
         if (path === "/composer") pageCount.value = collectNodeIds(visible).length;
         if (path !== "/mapping" && !selected.value) selected.value = visible[0]?.id;
         expanded.value = collectExpandableIds(visible);
-        nodes.value = visible;
+        nodes.value = path === "/sitemapper" ? withPageCounts(visible) : visible;
       } catch { if (epoch === current) nodes.value = "error"; }
     };
     reload = () => { void refresh(); };
@@ -230,6 +253,42 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
     }
     return null;
   });
+  const branchRow = computed(() => {
+    const map = sitemap.value;
+    return map && branch.value ? key(map.prefix, branch.value) : null;
+  });
+  // derive, not computed: a Rebuild remounts on every new identity, and computed has no equality cutoff.
+  const filtered = derive(() => [nodes.value, branchRow.value, query.value] as const, (items, row, text) =>
+    Array.isArray(items) && path === "/sitemapper" ? filterOutline(scopeOutline(items, row), text) : null);
+  const treeRows = derive(() => [filtered.value, nodes.value, query.value.trim() !== ""] as const,
+    (result, items, searching) => ({ items: result?.nodes ?? items, searching }));
+  const treeExpanded = computed(() => query.value.trim() && filtered.value ? collectExpandableIds(filtered.value.nodes) : expanded.value);
+  const branches = derive(() => [sitemap.value] as const, map => map ? branchOptions(map.document) : []);
+  const mapDocument = derive(() => [sitemap.value, branch.value] as const, (map, id) => map ? scopeDocument(map.document, id || null) : null);
+  const mapMatches = computed<ReadonlySet<string> | null>(() => {
+    const map = sitemap.value;
+    const q = query.value.trim().toLowerCase();
+    if (!map || !q) return null;
+    const found = new Set<string>();
+    const visit = (page: SitemapDocument["root"][number]) => {
+      if ([page.title, page.slug, map.routes.get(page.id)].some(text => text?.toLowerCase().includes(q))) found.add(page.id);
+      page.children.forEach(visit);
+    };
+    map.document.root.forEach(visit);
+    return found;
+  });
+  const filterControls = () => <div class="cms-source-filter">
+    <Input size="sm" type="search" icon={SearchIcon} modelValue={query} aria-label="Search pages" placeholder="Search title, slug or route" />
+    <Rebuild value={branches}>{options => options.length ? <div class="cms-source-filter__branch">
+      <FilterIcon size="xs" />
+      <Select size="sm" aria-label="Show branch" modelValue={branch}>
+        {[{ id: "", title: "All branches", pages: 0 }, ...options].map(option => <option value={option.id}>{option.id ? `${option.title} (${option.pages})` : option.title}</option>)}
+      </Select>
+    </div> : null}</Rebuild>
+    <Rebuild value={computed(() => query.value.trim() ? filtered.value?.matches ?? 0 : null)}>{count => count === null ? null
+      : <p class="cms-source-filter__status" role="status">{count === 1 ? "1 matching page" : count + " matching pages"}</p>}</Rebuild>
+  </div>;
+  const draftCount = computed(() => drafts.value.length);
   const navigation = () => <Pane class="cms-source-navigation">
       {path === "/sitemapper"
         ? <PaneHeader as="h1" title="Pages" count={pageCount} actions={<Rebuild value={sitemap}>{map => map ? <Button size="sm"
@@ -241,13 +300,20 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
           : <PaneHeader as="h1" title={titles[path]} actions={<span class="cms-source-map-name">{mapName}</span>} />}
       <PaneBody padded>
         <p class="cms-source-structure__note">{path === "/sitemapper" ? <Rebuild value={mapName}>{name => name ? <><strong class="cms-source-structure__site">{name}</strong><br /></> : null}</Rebuild> : null}Read only. Change structure in the project source.</p>
-        <Rebuild value={nodes}>{items => {
+        {path === "/sitemapper" ? <>
+          {filterControls()}
+          <Rebuild value={draftCount}>{count => count ? <p class="cms-source-filter__drafts">
+            <Button size="sm" on:click={() => { changesOpen.value = true; drawer.value = false; }}>Changes for an agent ({count})</Button>
+          </p> : null}</Rebuild>
+        </> : null}
+        <Rebuild value={treeRows}>{({ items, searching }) => {
           if (items === null) return <p role="status">Loading structure…</p>;
           if (items === "error") return <p role="alert">The saved structure is unavailable. Reopen the workspace to retry.</p>;
+          if (!items.length && searching) return <p class="cms-source-structure__note">No page matches this search.</p>;
           if (!items.length) return target ? <p role="alert">This target is unavailable in the source view.</p> : <p>No records yet.</p>;
 
           return <OutlineTree label={titles[path]} nodes={items} selectedId={computed(() => selected.value)}
-            onSelect={id => { if (dirty) { warning.value = "Save or cancel your metadata draft first."; drawer.value = false; return; } warning.value = ""; selected.value = id; drawer.value = false; view.value = "page"; }} expandedIds={expanded} onExpandedChange={ids => { expanded.value = ids; }}
+            onSelect={id => { if (dirty) { warning.value = "Save or cancel your metadata draft first."; drawer.value = false; return; } warning.value = ""; selected.value = id; drawer.value = false; }} expandedIds={path === "/sitemapper" ? treeExpanded : expanded} onExpandedChange={ids => { expanded.value = ids; }}
             canInsert={() => false} canRename={() => false} showToolbar={false} />;
         }}</Rebuild>
       </PaneBody>
@@ -259,20 +325,43 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
     const parts = JSON.parse(id) as string[];
     return parts.length === 2 && parts[0] === map.prefix ? parts[1]! : null;
   });
+  const details = derive(() => [sitemap.value, project.value, selectedPage.value] as const,
+    (map, site, id) => map && site && id ? sourcePageDetails(site, map.document, id, map.routes, map) : null);
+  const exportText = computed(() => {
+    const map = sitemap.value;
+    return map ? changeSetInstructions(buildChangeSet({ providerId: map.providerId, sitemapId: map.sitemapId, name: map.document.name },
+      map.document, map.routes, drafts.value)) : "";
+  });
   const visualSitemap = () => <Rebuild value={sitemap}>{map => map ? <Pane class="cms-source-map" label="Visual sitemap">
     <PaneHeader title={<><SitemapperIcon size="sm" /> Visual sitemap</>} actions={<>
       <span class="cms-source-map__lock"><LockIcon size="xs" />Read only</span>
+      <Button size="sm" on:click={() => { changesOpen.value = true; }}>{computed(() => "Changes (" + drafts.value.length + ")")}</Button>
       <Button size="sm" on:click={() => { view.value = "page"; }}>Page view</Button>
     </>} />
     <PaneBody class="cms-source-map__body">
-      <SitemapCanvas readOnly document={map.document} routes={map.routes} sources={map.sources}
-        selectedId={selectedPage} zoom={zoom} onZoomChange={next => { zoom.value = clampCanvasZoom(next); }}
+      <Rebuild value={mapDocument}>{document => document ? <SourceMap document={signal(document)} routes={signal(map.routes)} sources={signal(map.sources)}
+        collections={signal(map.collections)} selectedId={selectedPage} matches={mapMatches}
         onSelect={id => {
           if (dirty) { warning.value = "Save or cancel your metadata draft first."; return; }
-          warning.value = ""; selected.value = key(map.prefix, id); view.value = "page";
-        }} />
+          warning.value = ""; selected.value = key(map.prefix, id);
+        }} /> : null}</Rebuild>
+      <Rebuild value={details}>{item => item ? <PageDetailsPanel details={item}
+        onOpenPage={() => { view.value = "page"; }}
+        onDraft={op => { drafting.value = { op, pageId: item.id }; }} /> : <aside class="cms-source-details" aria-label="Page details">
+          <p class="cms-source-details__empty">Select a page on the map to see its details.</p></aside>}</Rebuild>
     </PaneBody>
   </Pane> : null}</Rebuild>;
+  const changeDialogs = () => <>
+    <Rebuild value={derive(() => [drafting.value, sitemap.value] as const, (draft, map) => ({ draft, map }))}>{({ draft, map }) => draft && map ? <DraftChangeDialog
+      op={draft.op} document={map.document} pageId={draft.pageId}
+      onClose={() => { drafting.value = null; }}
+      onSubmit={change => { setDrafts([...drafts.value, change]); drafting.value = null; }} /> : null}</Rebuild>
+    <Rebuild value={changesOpen}>{open => open ? <ChangesDialog document={computed(() => sitemap.value?.document ?? null)}
+      changes={drafts} exportText={exportText}
+      onRemove={index => { setDrafts(drafts.value.filter((_, at) => at !== index)); }}
+      onClear={() => { setDrafts([]); }}
+      onClose={() => { changesOpen.value = false; }} /> : null}</Rebuild>
+  </>;
   return <main class="cms-source-structure" data-view={view} data-compositions={String(path === "/composer")} data-preview={computed(() => String(mobilePreview.value))} data-sitemap={String(path === "/sitemapper")} aria-label="Source structure">
     {navigation()}
     {path === "/composer" && <Rebuild value={group}>{item => item ? <Pane class="cms-composition-page" label="Page composition">
@@ -294,6 +383,7 @@ export function SourceStructure({ graph, path, target, creation }: { creation?: 
           saveStatus="saved" integration={graph} />
         : <p class="cms-source-structure__note">No saved host preview is available for this selection.</p>}
     </PaneBody></Pane> : null}</Rebuild>}
+    {path === "/sitemapper" && changeDialogs()}
     {path === "/sitemapper" && <Dialog open={drawer} title="Page navigation" onClose={() => { drawer.value = false; }}>
       {navigation()}
     </Dialog>}

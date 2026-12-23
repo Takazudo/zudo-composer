@@ -172,7 +172,9 @@ async function verifyRuntimeUpgrade(hostRoot, tarballs, packageManager) {
         await first.focus();
         await page.keyboard.press("F2");
         await page.keyboard.press("Insert");
-        assert.equal(await view.locator("input,textarea,[contenteditable=true]").count(), 0);
+        // The Sitemap's page search (#1137) is the one input the read-only structure owns; nothing may edit it.
+        assert.equal(await view.locator("input:not([type=search][aria-label='Search pages']),textarea,[contenteditable=true]").count(), 0);
+        assert.ok(await view.locator("input[type=search]").count() <= (route === "/sitemapper" ? 1 : 0));
         for (const width of [1440, 1280, 1050, 1049, 1024, 1023, 860, 859, 761, 760, 390, 320]) {
           await page.setViewportSize({ width, height: width < 400 ? 844 : width === 1440 ? 900 : 720 });
           if (route === "/sitemapper" && width <= 1049) {
