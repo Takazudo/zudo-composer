@@ -662,9 +662,8 @@ pnpm smoke:host-install
 
 `pnpm no-deploy:check` audits validation workflows, package aliases and local
 command wrappers before the aggregate or packed lane runs. Only the exact
-`cf deploy <directory> --mode <target> --dry-run` shape, the literal
-`cf deploy --prebuilt --dry-run`, or an explicit Wrangler `deploy --dry-run`
-may reach Cloudflare tooling; production deployment
+`cf deploy <directory> --mode <target> --dry-run` shape (or an explicit Wrangler
+`deploy --dry-run`) may reach Cloudflare tooling; production deployment
 entry points and equivalent mutations fail the check. The same check asserts
 that the separate production workflow stays stopped and dispatch-only.
 
