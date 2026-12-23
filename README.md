@@ -549,22 +549,6 @@ review Original/Proposed, explicitly Apply to draft, recover its durable receipt
 and use guarded Undo. The existing structural editor remains available through
 **Structure**.
 
-## AI Assistant
-
-Hosts that opt in with an `assistant` config block get **Composer → AI
-Assistant** (`/composer?assistant=1`): a compact conversation beside the real
-page preview. The Assistant edits only within the installed components, fields
-and slots; its proposals accumulate in one reviewable shared draft with yellow
-changed words and outlined, labelled changed blocks, and nothing is saved until
-you choose **Apply to Composer** (not publish). The host selects one provider:
-your signed-in Claude Code or Codex CLI, an offline deterministic fake, or the
-Anthropic Messages API; there is no fallback between them. Site Memory, modes,
-provider configuration and data flow are described in
-[docs/assistant.md](docs/assistant.md). `pnpm assistant:local -- --host <sample|landing|blog|webshop>`
-opens any of the four demos in a persistent local AI editing host; the demo
-table, things to try, providers and reset are in
-[docs/local-operation.md](docs/local-operation.md#ai-editing-host).
-
 ## Development and validation
 
 Use Node.js 26.15.0 and pnpm 12.29.0. The root `mise.toml` is the single source

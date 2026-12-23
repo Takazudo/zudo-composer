@@ -37,7 +37,7 @@ it("keeps every occurrence distinguishable and refuses creation, native and assi
     expect(ids.length).toBeGreaterThan(0);
     expect(new Set(ids).size).toBe(ids.length);
   }
-  for (const target of [{ action: "new" }, { mode: "page" }, { mode: "assistant" }] as const) {
+  for (const target of [{ action: "new" }, { mode: "page" }] as const) {
     expect(structureNodes(project, "/composer", { route: "composer", ...target })).toEqual([]);
   }
   expect(project).toEqual(original);

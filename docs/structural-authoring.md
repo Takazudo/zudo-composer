@@ -143,7 +143,7 @@ across the captured active Sitemap. For example, a shared course price can affec
 Home and Lessons even when the selected presentation occurs only on Lessons.
 Discovery follows the actual Mapping/attachment provenance; an unused Mapping
 cannot add a source or affected use. These informational details are independent
-of Assistant allowlists and do not grant editing capabilities. Transformed values,
+of Content-AI field policy and do not grant editing capabilities. Transformed values,
 entry identity and unavailable sources have explicit explanations. Source links
 are withheld when the preview is stale or editing is otherwise blocked; retained
 source details describe the saved capture. Shared bound fields are
@@ -158,7 +158,7 @@ from a flattened display parent.
 
 ## AI uses the same ownership and validation
 
-The in-product Assistant must receive the current selection, owners, references,
+In-product AI (Content-AI) must receive the current selection, owners, references,
 architectural constraints and supported capabilities through its actual provider
 context/tool path. This Markdown is development guidance, not proof that a
 restricted model receives it. Proposals do not mutate canonical data before
@@ -228,7 +228,7 @@ builds retain their existing visitor routes.
 ## Host Content value policy
 
 A host can configure `contentValidation: { module: "my-site/content-policy",
-id: "my-site-content", version: "1" }` independently of Assistant availability.
+id: "my-site-content", version: "1" }` independently of Content-AI availability.
 The public package module exports a synchronous `validateContentField` function.
 Import `ContentFieldValidationInput`, `ContentPolicyIssue`, or
 `ContentValidationModule` as types from `zudo-composer/authoring`.
@@ -372,8 +372,7 @@ navigation away clears that state. Pending or different Content input is labelle
 as excluded from the saved snapshot; refresh never substitutes an unsaved candidate.
 Standalone host fragment and unsaved host Content preview are explicitly unsupported
 by this capability. Saved authoring state is also distinct from an activated release
-or deployed site. The Assistant's proposal/apply/undo validation and permissions do
-not change, and these reads grant no Content or Composition mutation authority.
+or deployed site. These reads grant no Content or Composition mutation authority.
 
 Installed acceptance must use a real host renderer and an actual bound Content use,
 check the qualified context and original frame acknowledgement, preserve the entire

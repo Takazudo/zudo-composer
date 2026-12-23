@@ -27,7 +27,6 @@ import {
   matchesUndoRedoShortcut,
 } from "../keyboard-shortcuts";
 import { createPreviewClient, type PreviewClient } from "./client";
-import { createReviewAnnotator } from "./review-annotations";
 import { INLINE_EDITING_ATTR } from "./inline-edit-dom";
 import type { GuardFailure, MessagePoster, MessageTarget, SerializedRect } from "./protocol";
 import { activeFocusToken, CompositionCanvas, focusByToken } from "./renderer";
@@ -68,7 +67,6 @@ export default function ComposerPreviewApp({ provider }: ComposerPreviewAppProps
   const framed = isFramed();
   let failedRevision: number | null = null;
   let client: PreviewClient | null = null;
-  let annotator: ReturnType<typeof createReviewAnnotator> | null = null;
   // A valid parent snapshot may replace the selected node's DOM ancestry (the
   // linked consumer/source view can revalidate while history is applying), so
   // keyed chrome alone cannot guarantee that the focused control survives.
@@ -111,7 +109,6 @@ export default function ComposerPreviewApp({ provider }: ComposerPreviewAppProps
       // closed (issue Takazudo/zudo-sg#256) — restore focus to the exact control that opened
       // it. Not a state transition, so it never touches `state`.
       onRestoreFocus: (focusToken) => focusByToken(focusToken),
-      onFocusAnnotation: (_key, id) => annotator?.focus(id),
       isAuthoringClean: () => !document.querySelector('[data-zc-inline-editing], [data-zc-prose-editing], [data-zc-prose-chrome], [contenteditable]:not([contenteditable="false"])'),
       onRejected: (reason: GuardFailure, detail) => {
         // A wrong-source / wrong-origin message is just noise: ANY page in ANY
@@ -132,15 +129,12 @@ export default function ComposerPreviewApp({ provider }: ComposerPreviewAppProps
       },
     });
     client = created;
-    annotator = createReviewAnnotator(window, () => document.querySelector("[data-composer-preview-root]"), (key, results) => created.emitReviewAnnotated(key, results));
 
     created.emitReady();
 
     return () => {
       created.dispose();
       client = null;
-      annotator?.dispose();
-      annotator = null;
     };
   });
 
@@ -229,17 +223,6 @@ export default function ComposerPreviewApp({ provider }: ComposerPreviewAppProps
       if (run.active && !scope.abortSignal.aborted && failedRevision !== revision && client?.state.revision === revision) client.emitRendered();
     };
     void check().catch(cause => { if (run.active && !scope.abortSignal.aborted) { failedRevision = revision; client?.emitError(cause instanceof Error ? cause.message : "Candidate render failed."); } });
-  });
-
-  // Review annotations follow the committed DOM of exactly this revision; stale marks are cleared first.
-  let annotationInputs: readonly unknown[] | null = null;
-  scope.effect(() => {
-    const { revision, review } = state.value;
-    if (annotationInputs && Object.is(annotationInputs[0], revision) && Object.is(annotationInputs[1], review)) return undefined;
-    annotationInputs = [revision, review];
-    let active = true;
-    requestAnimationFrame(() => requestAnimationFrame(() => { if (active && !scope.abortSignal.aborted) annotator?.apply(review); }));
-    return () => { active = false; };
   });
 
   // Mirror the host's active theme onto THIS document. `colors.css` keys

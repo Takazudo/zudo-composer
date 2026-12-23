@@ -13,7 +13,6 @@ import { createHostEditRecovery, type PendingHostEdit } from "./recovery";
 import { HostComponentTree, componentTitle } from "./component-tree";
 import { HostInspector } from "./inspector";
 import type { WorkspaceSaveRegistry } from "../../app/workspace-sessions";
-import { writeHostSelection } from "../assistant/host-selection";
 import "./page.css";
 
 const refusalNotice = "The saved workspace changed before this page edit was accepted. Review the saved page before making a new edit.";
@@ -196,14 +195,8 @@ export function HostDocumentPage({ services }: RouteServicesProps) {
     <aside aria-label="Selected component inspector"><h2>Inspector</h2><Show when={when(() => selected.value)} fallback={() => <p>Select a component in the page or tree.</p>}>{() => <For each={selection} by={targetKey}>{item => {
       const target = item.value;
       const component = integration.componentProvider?.manifest.components.find(entry => entry.id === target.componentId);
-      const assistantProp = signal("");
       return <>
         <h3>{componentTitle(target, titles)}</h3>
-        <section aria-label="Assistant selection"><label>Selected property <select modelValue={assistantProp}><option value="">Component arrangement</option>{component?.fields.map(field => <option value={field.prop}>{field.label}</option>)}</select></label><a class="cms-btn" href={formatIntent({ route: "composer", mode: "assistant" })} on:click={event => {
-          const shown = preview.value;
-          if (!integration.workspace.id || !current.value || dirty || busy.value || pending.value || !shown || !matchesHostDocumentFrame(frame.current, shown, window.location.origin, true)) { event.preventDefault(); error.value = "Save or discard local edits and refresh the selected page before asking the Assistant."; return; }
-          try { writeHostSelection(sessionStorage, integration.workspace.id, { revision: shown.identity.revision, pathname: shown.identity.pathname, target: { renderedNodeId: target.renderedNodeId, providerId: target.providerId, recordId: target.recordId, nodeId: target.nodeId }, ...(assistantProp.value ? { prop: assistantProp.value } : {}) }); } catch (cause) { event.preventDefault(); error.value = cause instanceof Error ? cause.message : "Selection handoff unavailable."; }
-        }}>Ask Assistant</a></section>
         <details><summary>Component and owner</summary><p>Component: <code>{target.componentId}</code></p><p>Owner: <code>{target.providerId}/{target.recordId}/{target.nodeId}</code></p></details>
         <Keyed value={computed(() => targetKey(target))} by={key => key}>{() => <HostInspector target={target} component={component} disabled={editLocked} saving={busy} onDirty={markDirty} onSave={apply} />}</Keyed>
         {target.capabilities && <section aria-label="Arrangement owner uses"><h3>Arrangement owner uses</h3>{target.capabilities.uses.length ? <ul>{target.capabilities.uses.map(path => <li>{path}</li>)}</ul> : <p>No route uses were resolved in this capture.</p>}</section>}

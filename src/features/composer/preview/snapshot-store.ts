@@ -34,7 +34,6 @@ export interface PreviewState {
   nativePage?: import("./protocol").NativePageIdentity;
   nativeReview?: import("./protocol").NativeReviewIdentity;
   selectNative?: boolean;
-  review?: import("./protocol").ReviewAnnotations;
 }
 
 /**
@@ -83,7 +82,6 @@ export function applyInbound(
         visitor: message.visitor,
         nativePage: message.nativePage,
         selectNative: message.selectNative,
-        review: message.review,
       };
     case "mode":
       if (state.nativeReview || state.nativePage || state.visitor) return null;

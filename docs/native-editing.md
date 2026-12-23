@@ -87,8 +87,7 @@ move, drag/drop or history mutation lane.
 A pending plan retains its original page and target when navigation or selection
 changes. Return to that page and render Proposed again before approval. Minimal
 per-page input and server plan references survive reload in this tab; this is
-not a conversation platform. This page-first form has no model; conversational
-requests use the separate [AI Assistant](./assistant.md).
+not a conversation platform. This page-first form has no model.
 
 After Apply, the server invalidates old browser write revisions and clean tabs
 reopen actual records. The retained plan recovers the durable receipt after a
@@ -278,9 +277,7 @@ Phase 2a uses this shared boundary and the existing preview protocol while
 preserving conservative external-CLI exclusion. This does not complete all
 Phase 2 or Phase 3 roadmap work. Phase 3 may produce strict
 proposals but must keep conversation/run state, plans, approvals and receipts
-separate. The [AI Assistant](./assistant.md) builds on this boundary: its model
-runner only proposes into a shared draft, and Apply/Undo stay explicit operator
-actions through the same writer, journal and browser coordination.
+separate.
 
 The installed browser proof additionally exercises the page-first UI, all three
 exact insertions, identical JSON/JSX before approval, Original/Proposed,

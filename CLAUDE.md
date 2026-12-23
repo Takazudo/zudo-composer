@@ -209,22 +209,13 @@ existing `pnpm sg:build-site` entry point remains unchanged.
   test:browser:dev`, `pnpm test:browser:site-project`, `pnpm
   test:browser:demos` (port 4176, the four `packages/demo-*` hosts), and
   `pnpm test:browser:demo-editor [sample|shop|landing|blog]` (port
-  4175, the prepared per-host editor artifacts), and `pnpm
-  test:browser:assistant` (port 4177, disposable demo-derived Assistant hosts
-  against a scripted loopback Messages API; see `docs/assistant.md`). Each owns
-  one machine-global port, so none may run concurrently, and no lane may rebuild.
-- Live Assistant lane: `pnpm test:browser:assistant:live` (port 4177)
-  is opt-in and never part of CI or `check`. It sends real Messages API
-  requests only with a dedicated `ZUDO_ASSISTANT_LIVE_API_KEY` and an approved
-  `ZUDO_ASSISTANT_LIVE_MAX_USD`; otherwise it records `blocked` and exits 3.
-  `--plan` lists every input first. Never substitute a Claude Code login or
-  inject replies. See `verification/assistant/README.md`.
+  4175, the prepared per-host editor artifacts). Each owns one machine-global
+  port, so none may run concurrently, and no lane may rebuild.
 - Content-AI real-CLI lane: `pnpm test:browser:content-ai:real-cli
   -- --provider claude-cli|codex-cli --consumer <installed consumer>` is opt-in
   and never part of CI or `check`. It drives the independently installed
   Article CMS with the person's normal CLI sign-in, makes exactly one model
-  call, and needs `--yes`; `--plan` lists every input first. The composition
-  Assistant's real-CLI lane is not Content-AI evidence. See
+  call, and needs `--yes`; `--plan` lists every input first. See
   `docs/local-operation.md`.
 - Consumer boundary: the ledger must contain zero entries. Scan actual creator
   templates and complete generated output before packed dependency rewriting.

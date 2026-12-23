@@ -290,7 +290,7 @@ export function createInitialControllerState(options: {
   rootPolicy?: RootPolicy;
   saveStatus: ComposerSaveStatus;
   derivedOutput?: CompositionDerivedOutputOutcome | null;
-  /** A requested initial selection (e.g. returning from the Assistant); repaired if absent. */
+  /** A requested initial selection; repaired if absent. */
   selectedId?: string | null;
 }): ComposerControllerState {
   const { document, manifest, rootPolicy, saveStatus, derivedOutput = null, selectedId = null } = options;

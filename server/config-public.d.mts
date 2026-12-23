@@ -189,7 +189,7 @@ interface ComposerConfigOverrides {
     hostDocument?: HostDocumentConfig;
     contentValidation?: ContentValidationConfig;
     nativeEditing?: NativeEditingConfig;
-    /** Explicit AI Assistant opt-in; requires `nativeEditing` for writable pages. */
+    /** Explicit Content-AI model provider opt-in (field policy in `contentFields`). */
     assistant?: Partial<AssistantConfig>;
     /** Absolute host project root. Defaults to `process.cwd()`. */
     workspaceRoot?: string;

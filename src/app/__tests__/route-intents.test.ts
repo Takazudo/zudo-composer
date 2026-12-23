@@ -64,10 +64,9 @@ describe("native visitor URLs across reload", () => {
     expect(parseIntent(`/composer?native=1&visitor=${encodeURIComponent(visitorUrl)}`).status).toBe("invalid");
     expect(() => formatIntent({ route: "composer", mode: "page", visitorUrl })).toThrow();
   });
-  it("does not admit visitor state to Assistant, ordinary compositions or duplicated query fields", () => {
+  it("does not admit visitor state to the retired Assistant flag, ordinary compositions or duplicated query fields", () => {
     for (const query of ["assistant=1", "provider=files&composition=home", "new=1"]) expect(parseIntent(`/composer?${query}&visitor=%2Flessons%2F`).status).toBe("invalid");
     expect(parseIntent("/composer?native=1&visitor=%2Flessons&visitor=%2Fcontact").status).toBe("invalid");
-    expect(() => formatIntent({ route: "composer", mode: "assistant", visitorUrl: "/lessons/" } as unknown as RouteIntent)).toThrow();
   });
 });
 it("round trips native page Sitemap provider qualification without expanding other modes", () => {
