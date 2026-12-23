@@ -176,17 +176,19 @@ test("the Map button swaps the page view for a read-only visual sitemap", async 
   await expect(map).toBeVisible();
   await expect(view.locator(".cms-source-structure__page")).toBeHidden();
   await expect(map).toContainText("Read only");
-  const nodes = map.locator(".sg-sitemapper-node");
+  const nodes = map.locator(".cms-source-map-node");
   await expect(nodes.first()).toBeVisible();
   expect(await nodes.count()).toBeGreaterThan(2);
-  await expect(map.locator(".sg-sitemapper-node__menu-trigger")).toHaveCount(0);
   const geometry = await map.evaluate((pane) => {
-    const scroll = pane.querySelector(".sg-sitemapper-canvas__scroll")!.getBoundingClientRect();
+    const scroll = pane.querySelector(".cms-source-map-view__scroll")!.getBoundingClientRect();
     return { width: scroll.width, height: scroll.height };
   });
   expect(geometry.width).toBeGreaterThan(400);
   expect(geometry.height).toBeGreaterThan(300);
-  await map.locator(".sg-sitemapper-node", { hasText: "About" }).first().click();
+  await map.getByRole("button", { name: /^About, / }).click();
+  const details = map.getByRole("complementary", { name: "Page details" });
+  await expect(details.getByRole("heading", { name: "About" })).toBeVisible();
+  await details.getByRole("button", { name: "Open page" }).click();
   await expect(view.locator(".cms-source-structure__page")).toBeVisible();
   await expect(view.locator(".cms-source-structure__page h2")).toHaveText(/About/);
 });

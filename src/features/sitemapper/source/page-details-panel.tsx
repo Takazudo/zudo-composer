@@ -1,0 +1,65 @@
+import type { Child } from "@takazudo/zfb/zudo-react";
+import { EntryIcon, FileIcon, LockIcon } from "../../../components/icons";
+import { Button } from "../../../components/ui";
+import type { StructureChangeOp } from "./change-set";
+import type { SourcePageDetails } from "./page-details";
+import { MAP_NODE_ICONS } from "./source-map";
+
+const KIND_LABELS: Record<SourcePageDetails["kind"], string> = {
+  home: "Home page", branch: "Section", page: "Page", collection: "Collection", unassigned: "Unassigned page",
+};
+
+export interface PageDetailsPanelProps {
+  details: SourcePageDetails;
+  onOpenPage: () => void;
+  onDraft: (op: StructureChangeOp) => void;
+}
+
+/** Read-only facts about one page, with the ways to draft a structure change for it. */
+export function PageDetailsPanel({ details, onOpenPage, onDraft }: PageDetailsPanelProps): Child {
+  const Icon = MAP_NODE_ICONS[details.kind];
+  return <aside class="cms-source-details" aria-label="Page details">
+    <header class="cms-source-details__header">
+      <span class="cms-source-details__kind"><Icon size="sm" />{KIND_LABELS[details.kind]}</span>
+      <h3>{details.title}</h3>
+      <code>{details.route}</code>
+    </header>
+    <dl class="cms-source-details__facts">
+      <dt>Template</dt>
+      <dd>{details.template.href ? <a href={details.template.href}>{details.template.label}</a> : details.template.label}
+        {details.template.detail ? <small>{details.template.detail}</small> : null}</dd>
+      <dt>Source</dt>
+      <dd><code>{details.source}</code></dd>
+      {details.parent ? <><dt>Parent</dt><dd><a href={details.parent.href}>{details.parent.label}</a>{details.parent.detail ? <small>{details.parent.detail}</small> : null}</dd></> : null}
+      <dt>Pages below</dt>
+      <dd>{details.childPages} child · {details.descendantPages} total</dd>
+      {details.properties.map((property) => <><dt>{property.label}</dt><dd>{property.value}</dd></>)}
+    </dl>
+    <section aria-label="Bound content" class="cms-source-details__section">
+      <h4>Bound content</h4>
+      {details.content.length ? <ul>{details.content.map((link) => <li>
+        <EntryIcon size="xs" />{link.href ? <a href={link.href}>{link.label}</a> : link.label}{link.detail ? <small>{link.detail}</small> : null}
+      </li>)}</ul> : <p class="cms-source-details__empty">No Content entry is bound to this page.</p>}
+    </section>
+    <section aria-label="Assets" class="cms-source-details__section">
+      <h4>Assets</h4>
+      {details.assets.length ? <ul>{details.assets.map((asset) => <li>
+        <FileIcon size="xs" /><a href={asset.href}>{asset.assetId}</a><small>{asset.providerId}</small>
+      </li>)}</ul> : <p class="cms-source-details__empty">The bound content uses no assets.</p>}
+    </section>
+    {details.notes ? <section aria-label="Notes" class="cms-source-details__section"><h4>Notes</h4><p>{details.notes}</p></section> : null}
+    <div class="cms-source-details__actions">
+      <Button size="sm" variant="primary" on:click={onOpenPage}>Open page</Button>
+    </div>
+    <section aria-label="Draft a structure change" class="cms-source-details__section cms-source-details__drafts">
+      <h4><LockIcon size="xs" /> Draft a structure change</h4>
+      <p class="cms-source-details__empty">Structure lives in source code. Drafts are copied for an agent to apply.</p>
+      <div class="cms-source-details__draft-buttons">
+        <Button size="sm" on:click={() => onDraft("add-page")}>Add child page…</Button>
+        {details.kind === "home" ? null : <Button size="sm" on:click={() => onDraft("rename-page")}>Rename…</Button>}
+        {details.kind === "home" ? null : <Button size="sm" on:click={() => onDraft("move-page")}>Move…</Button>}
+        <Button size="sm" on:click={() => onDraft("note")}>Add note…</Button>
+      </div>
+    </section>
+  </aside>;
+}
