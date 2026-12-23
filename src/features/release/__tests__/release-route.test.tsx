@@ -59,7 +59,7 @@ function stubController(overrides: Partial<ReleaseState> = {}): ReleaseControlle
   const state: ReleaseState = {
     busy: false, phase: "inspect", message: "Inspect the working workspace before review.",
     error: null, changed: false, plan: null, working: null, choices: [], selection: [],
-    active: null, staged: null, stageGeneration: null, completed: null, retainedStages: [], stagedProject: null, stagedPreview: null, gateBlocked: false,
+    active: null, staged: null, stageGeneration: null, completed: null, retainedStages: [], stagedProject: null, stagedPreview: null, reviewBaseline: null, gateBlocked: false,
     ...overrides,
   };
   return {

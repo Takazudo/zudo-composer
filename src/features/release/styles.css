@@ -35,3 +35,29 @@
 .cms-release__preview .cms-release__snapshot { grid-template-rows: auto auto minmax(0, 1fr); }
 .cms-release__preview .sg-composition-preview__stage,
 .cms-release__preview .sg-composition-preview__frame { height: 100%; min-height: 12rem; }
+
+/* Review grouped by owning resource */
+.cms-release__owners { display: grid; gap: var(--sp-b2); min-inline-size: 0; }
+.cms-release__owner { display: grid; gap: var(--sp-2); min-inline-size: 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--color-border); border-radius: var(--radius); }
+.cms-release__owner-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--sp-2); }
+.cms-release__owner-title { display: grid; gap: var(--sp-1); min-inline-size: 0; }
+.cms-release__owner-title code { color: var(--color-faint); font-size: .75rem; }
+.cms-release__owner-kind { color: var(--color-muted); font-size: .6875rem; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
+.cms-release__owner-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.cms-release__card .cms-release__checks { list-style: none; padding: 0; }
+.cms-release__checks code { color: var(--color-faint); font-size: .75rem; }
+.cms-release__owner-note { color: var(--color-muted); font-size: .8125rem; }
+.cms-release__diff { inline-size: 100%; border-collapse: collapse; table-layout: fixed; font-size: .8125rem; }
+.cms-release__diff caption { color: var(--color-muted); font-size: .75rem; text-align: start; padding-block-end: var(--sp-1); }
+.cms-release__diff th, .cms-release__diff td { padding: var(--sp-1) var(--sp-2); border-block-start: 1px solid var(--color-border); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+.cms-release__diff thead th { color: var(--color-muted); font-weight: 600; }
+.cms-release__diff tbody th { font-weight: 600; }
+.cms-release__diff td { font-family: var(--font-mono); font-size: .75rem; }
+.cms-release__diff td em { color: var(--color-faint); font-family: inherit; }
+@media (max-width: 40rem) {
+  .cms-release__diff thead { display: none; }
+  .cms-release__diff tr { display: grid; grid-template-columns: minmax(0, 1fr); border-block-start: 1px solid var(--color-border); }
+  .cms-release__diff th, .cms-release__diff td { border: 0; }
+  .cms-release__diff td[data-diff="before"]::before { content: "Activated: "; color: var(--color-muted); }
+  .cms-release__diff td[data-diff="after"]::before { content: "Candidate: "; color: var(--color-muted); }
+}
