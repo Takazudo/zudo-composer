@@ -102,6 +102,8 @@ export async function collectPackSourceGraph(options: CollectPackSourceGraphOpti
   const dependencies = new Map<string, PackSourceDependency>();
   const followed = new Set<string>();
   const widened = new Set<string>();
+  // Real directories of every package whose whole contents are attested.
+  const widenedReal = new Set<string>();
   const confined = new Set<string>();
   const queue: string[] = [];
 
@@ -152,7 +154,7 @@ export async function collectPackSourceGraph(options: CollectPackSourceGraphOpti
     dependencies.set(`${manifest.name}\0${manifest.version}`, { name: manifest.name, version: manifest.version });
   }
 
-  async function admitSpecifier(specifier: string, importer: string, resolver: Resolver): Promise<void> {
+  async function admitSpecifier(specifier: string, importer: string, resolver: Resolver, guarded = false): Promise<void> {
     if (isBuiltin(specifier)) return;
     const from = `${specifier}" in "${relative(hostRoot, importer).split(sep).join("/")}`;
     const [bare, query] = splitQuery(specifier);
@@ -162,7 +164,13 @@ export async function collectPackSourceGraph(options: CollectPackSourceGraphOpti
       else if (!FOLLOW_QUERIES.has(query)) fail(`"${from}" uses the unsupported import query "?${query}".`);
     }
     const resolvedId = await resolver(bare, importer);
-    if (resolvedId === undefined) fail(`"${from}" does not resolve.`);
+    if (resolvedId === undefined) {
+      // A widened installed package may probe an optional bare dependency in a
+      // try block (debug's `supports-color`). Unresolvable, it loads no file,
+      // so nothing escapes attestation; host source still fails closed.
+      if (guarded && !specifier.startsWith(".") && !isAbsolute(specifier) && [...widenedReal].some(directory => importer.startsWith(directory + sep))) return;
+      fail(`"${from}" does not resolve.`);
+    }
     await admit(splitQuery(resolvedId)[0], from, follow);
   }
 
@@ -202,6 +210,7 @@ export async function collectPackSourceGraph(options: CollectPackSourceGraphOpti
   async function widenPackageDir(packageDir: string, reason: string): Promise<void> {
     if (widened.has(packageDir)) return;
     widened.add(packageDir);
+    widenedReal.add(await realpath(packageDir));
     const segments = packageDir.split(sep);
     await admitDependency(segments, segments.lastIndexOf("node_modules"), reason);
     const walk = async (directory: string): Promise<void> => {
@@ -231,7 +240,9 @@ export async function collectPackSourceGraph(options: CollectPackSourceGraphOpti
     const names = (value: unknown) => value !== null && typeof value === "object" ? Object.keys(value) : [];
     const optional = new Set([...names(manifest.optionalDependencies), ...names(manifest.peerDependencies)]);
     for (const name of [...new Set([...names(manifest.dependencies), ...optional])].sort(byCodePoint)) {
-      const found = await findInstalledPackage(packageDir, name);
+      // Node resolves a package's own dependencies from its real directory: in
+      // an isolated pnpm store they sit beside the real path, not the link.
+      const found = await findInstalledPackage(packageDir, name) ?? await findInstalledPackage(await realpath(packageDir), name);
       if (found === undefined) {
         if (optional.has(name)) continue;
         fail(`${packageDir} declares "${name}", which is not installed where it can be reached; ${reason}`);
@@ -247,7 +258,7 @@ export async function collectPackSourceGraph(options: CollectPackSourceGraphOpti
       const { specifiers, unprovable } = await scriptSpecifiers(file, hostRoot);
       if (unprovable !== undefined) await widenToPackage(file, unprovable);
       for (const specifier of specifiers) {
-        await admitSpecifier(specifier.value, file, specifier.relativeToFile ? relativeFileResolver(file) : resolveScript);
+        await admitSpecifier(specifier.value, file, specifier.relativeToFile ? relativeFileResolver(file) : resolveScript, specifier.guarded === true);
       }
     } else if (extension === ".css") {
       const { imports, urls, plugins } = cssSpecifiers(await readFile(file, "utf8"));
@@ -292,7 +303,7 @@ function relativeFileResolver(importer: string): Resolver {
   return async (specifier) => resolve(dirname(importer), specifier);
 }
 
-async function scriptSpecifiers(file: string, hostRoot: string): Promise<{ specifiers: { value: string; relativeToFile: boolean }[]; unprovable?: string }> {
+async function scriptSpecifiers(file: string, hostRoot: string): Promise<{ specifiers: { value: string; relativeToFile: boolean; guarded?: boolean }[]; unprovable?: string }> {
   const source = await readFile(file, "utf8");
   const extension = extname(file);
   const where = relative(hostRoot, file).split(sep).join("/");
@@ -305,11 +316,11 @@ async function scriptSpecifiers(file: string, hostRoot: string): Promise<{ speci
   } catch (error) {
     fail(`${where} cannot be parsed: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const found: { value: string; relativeToFile: boolean }[] = [];
+  const found: { value: string; relativeToFile: boolean; guarded?: boolean }[] = [];
   // The caller decides whether an unprovable load fails or widens the attestation.
   let unprovable: string | undefined;
   const refuse = (reason: string) => { unprovable ??= reason; };
-  visit(program, (node) => {
+  visit(program, (node, guarded) => {
     switch (node.type) {
       case "ImportDeclaration":
       case "ExportAllDeclaration":
@@ -321,7 +332,7 @@ async function scriptSpecifiers(file: string, hostRoot: string): Promise<{ speci
       case "ImportExpression": {
         const value = literalString(node.source);
         if (value === undefined) { refuse(`${where} has a dynamic import() whose specifier is not a string literal.`); break; }
-        found.push({ value, relativeToFile: false });
+        found.push({ value, relativeToFile: false, ...(guarded ? { guarded } : {}) });
         break;
       }
       case "CallExpression": {
@@ -329,7 +340,7 @@ async function scriptSpecifiers(file: string, hostRoot: string): Promise<{ speci
         if (callee.type === "Identifier" && callee.name === "require") {
           const value = literalString((node.arguments as Node[])[0]);
           if (value === undefined) { refuse(`${where} has a require() whose specifier is not a string literal.`); break; }
-          found.push({ value, relativeToFile: false });
+          found.push({ value, relativeToFile: false, ...(guarded ? { guarded } : {}) });
         }
         break;
       }
@@ -353,15 +364,16 @@ async function scriptSpecifiers(file: string, hostRoot: string): Promise<{ speci
   return { specifiers: found, unprovable };
 }
 
-function visit(node: unknown, onNode: (node: Node) => void): void {
+/** `guarded` is true inside a `try` block, where a failed load is caught. */
+function visit(node: unknown, onNode: (node: Node, guarded: boolean) => void, guarded = false): void {
   if (Array.isArray(node)) {
-    for (const child of node) visit(child, onNode);
+    for (const child of node) visit(child, onNode, guarded);
     return;
   }
   if (node === null || typeof node !== "object" || typeof (node as Node).type !== "string") return;
-  onNode(node as Node);
+  onNode(node as Node, guarded);
   for (const [key, child] of Object.entries(node)) {
-    if (key !== "type" && child !== null && typeof child === "object") visit(child, onNode);
+    if (key !== "type" && child !== null && typeof child === "object") visit(child, onNode, guarded || ((node as Node).type === "TryStatement" && key === "block"));
   }
 }
 
