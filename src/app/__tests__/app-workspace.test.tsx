@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../App";
 import { notifyRouteSelection } from "../route-intents";
 import type { ProductionProviderIntegration } from "../provider-integration";
-import type { AppServices } from "../services";
 import { createWorkspaceSaveRegistry } from "../workspace-sessions";
 import { harness } from "../../features/mapping/__tests__/harness";
 import { activeComponentProvider } from "../../features/composer/active-pack";
@@ -18,11 +17,11 @@ vi.mock("../provider-integration", async (importOriginal) => ({
   ...await importOriginal<typeof import("../provider-integration")>(),
   createProductionProviderIntegration: () => { throw new Error("Inject the test workspace."); },
 }));
-vi.mock("../dashboard", () => ({
-  Dashboard: ({ services }: { services: AppServices }) => <main><h1>Workspace {services.workspace.integration.workspace.id}</h1><input aria-label="Draft" value="draft" /><button type="button" on:click={() => void services.workspace.reset()}>Reset workspace</button></main>,
+vi.mock("../source-structure", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../source-structure")>(),
+  SourceStructure: ({ graph }: { graph: ProductionProviderIntegration }) => <main><h1>Workspace {graph.workspace.id}</h1><input aria-label="Draft" value="draft" /></main>,
 }));
 vi.mock("../workspace-summary", () => ({ createWorkspaceSummary: () => ({ counts: async () => ({ content: { status: "unavailable" }, compositions: { status: "unavailable" }, mappings: { status: "unavailable" }, sitemaps: { status: "unavailable" }, assets: { status: "absent" } }), dispose: () => undefined }) }));
-vi.mock("../../features/composer/chrome/composer-app", () => ({ default: () => <h1>Composition editor</h1> }));
 vi.mock("../../features/content", () => ({ ContentRouteContent: vi.fn(() => <h1>Content editor</h1>) }));
 vi.mock("../../features/assets", async () => {
   const { createAssetContentServices } = await import("../../assets/integration/content");
@@ -33,7 +32,6 @@ vi.mock("../../features/assets", async () => {
     createAssetContentServices: vi.fn(createAssetContentServices),
   };
 });
-vi.mock("../../features/sitemapper", () => ({ SitemapperRouteContent: () => <h1>Sitemap editor</h1> }));
 function workspace(id = "one") {
   const contentProvider = { descriptor: { id: "content-filesystem" }, store: {} };
   return {
@@ -69,10 +67,11 @@ describe("application workspace lifetime", () => {
     let finish!: (value: ProductionProviderIntegration) => void;
     const integration = { ...workspace(), assetProvider: { descriptor: { id: "asset-files" } } };
     integration.workspace.reset.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    integration.initialization.initialize.mockResolvedValue({ status: "error", error: new Error("Reset required") } as never);
     const warns = () => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; };
     render(<App integration={integration as unknown as ProductionProviderIntegration} />);
-    await screen.findByRole("heading", { name: "Workspace one" }); expect(warns()).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Reset workspace" }));
+    await screen.findByRole("alert"); expect(warns()).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Create fresh workspace" }));
     await waitFor(() => expect(integration.workspace.reset).toHaveBeenCalledTimes(1)); expect(warns()).toBe(true);
     finish(workspace("replacement") as unknown as ProductionProviderIntegration); await settleTasks();
     await screen.findByRole("heading", { name: "Workspace replacement" });
@@ -219,13 +218,14 @@ describe("application workspace lifetime", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("pending upload failed"));
     await waitFor(() => expect(screen.getByTestId("page-loading-overlay")).not.toHaveAttribute("data-visible"));
   });
-  it("swaps only a successfully initialized reset replacement and retains the old integration after failure", async () => {
+  it("swaps only a successfully initialized reset replacement and keeps recovery open after failure", async () => {
     const original = workspace(), replacement = workspace("two");
     original.workspace.reset.mockRejectedValueOnce(new Error("reset unavailable")).mockResolvedValueOnce(replacement);
-    render(<App integration={original as unknown as ProductionProviderIntegration} />); await screen.findByRole("heading", { name: "Workspace one" });
-    fireEvent.click(screen.getByRole("button", { name: "Reset workspace" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("reset unavailable"); expect(screen.getByRole("heading", { name: "Workspace one" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Reset workspace" }));
+    original.initialization.initialize.mockResolvedValue({ status: "error", error: new Error("Reset required") } as never);
+    render(<App integration={original as unknown as ProductionProviderIntegration} />); expect(await screen.findByRole("alert")).toHaveTextContent("Reset required");
+    fireEvent.click(screen.getByRole("button", { name: "Create fresh workspace" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("reset unavailable")); expect(screen.getByRole("button", { name: "Create fresh workspace" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Create fresh workspace" }));
     await screen.findByRole("heading", { name: "Workspace two" }); expect(original.workspace.reset).toHaveBeenCalledTimes(2);
     expect(original.initialization.retry).not.toHaveBeenCalled();
   });

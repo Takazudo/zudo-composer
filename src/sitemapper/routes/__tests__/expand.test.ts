@@ -5,7 +5,6 @@ import { SITEMAP_SCHEMA_VERSION, type SitemapDocument, type SitemapNode } from "
 import { authoredPath, expandSitemapRoutes } from "../expand";
 import type { MappingRouteCatalog } from "../types";
 import { resolveSitemapNavigation } from "../navigation";
-import { editSitemapNavigation } from "../../commands/navigation";
 
 const stamp = "2026-08-29T00:00:00.000Z";
 const defaultQuery: MappingCollectionQuery = { publication: "include-drafts", conditions: [], sort: [], pins: [], limit: 100 };
@@ -72,9 +71,6 @@ describe("Sitemapper route expansion", () => {
     const resolved = resolveSitemapNavigation(doc.navigation, expansion.routes);
     expect(resolved.diagnostics[0]?.code).toBe("navigation-ambiguous");
     expect(resolved.footer.map(({ href }) => href)).toEqual(["/parent/second/child", "https://example.com/shop"]);
-    const removed = editSitemapNavigation(doc, "primary", { kind: "remove", id: "ambiguous" });
-    expect(removed.ok).toBe(true); if (!removed.ok) return;
-    expect(removed.document.root).toEqual(doc.root); expect(removed.document.navigation.footer).toEqual(doc.navigation.footer);
     doc.navigation.primary = [{ id: "stale", label: "Stale", visible: true, destination: { kind: "route", nodeId: "gone" } }, { id: "unsafe", label: "Unsafe", visible: true, destination: { kind: "external", url: "javascript:alert(1)" } }];
     expect(resolveSitemapNavigation(doc.navigation, expansion.routes).diagnostics.map(({ code }) => code)).toEqual(["navigation-stale", "navigation-unsafe"]);
   });

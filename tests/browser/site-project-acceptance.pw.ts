@@ -61,10 +61,13 @@ test("the activated graph appears in every authoring library", async ({ page }) 
   // The first unbundled Composer route loads the full provider module graph.
   // Match the established dev-route readiness contract without inflating the
   // warm library assertions that follow.
-  await expect(page.getByRole("heading", { name: "Compositions" })).toBeVisible({ timeout: 60_000 });
-  for (const name of ["About page", "Home page", "Journal entry page", "Journal index page", "Services page", "Site frame"]) {
-    await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
+  // Compositions are structure and live in code (#1141): the route is the read-only source view.
+  const compositions = page.getByRole("main", { name: "Source structure" });
+  await expect(compositions.getByRole("heading", { name: /^Compositions/ })).toBeVisible({ timeout: 60_000 });
+  for (const [page, source] of [["Home", "home-page-mapping"], ["About", "about-page-mapping"], ["Services", "services-page-mapping"], ["Journal", "journal-index-page"], ["Review in small loops", "journal-entry-mapping"]]) {
+    await expect(compositions.getByRole("treeitem", { name: new RegExp(`^${page} ${source}\\b`) })).toBeVisible();
   }
+  await expect(compositions.getByRole("treeitem", { name: "Site frame Global template" })).toBeVisible();
 
   await page.goto("/content");
   // Content's library is its navigator since issue #169: one `»` category per
@@ -85,15 +88,13 @@ test("the activated graph appears in every authoring library", async ({ page }) 
   }
 
   await page.goto("/sitemapper");
-  await expect(page.getByRole("heading", { name: "Sitemaps", exact: true })).toBeVisible();
-  // The Sitemap library became a `DataTable` in issue #165: the record is
-  // reached through the name link, and its page count is a column of its own
-  // rather than part of one button's accessible name.
-  const sitemapRow = page
-    .getByRole("row")
-    .filter({ has: page.getByRole("link", { name: "Sample Studio sitemap", exact: true }) });
-  await expect(sitemapRow).toHaveCount(1);
-  await expect(sitemapRow.getByRole("cell").filter({ hasText: /^5$/ })).toHaveCount(1);
+  // Pages are structure and live in code (#1141): the route is the read-only source view.
+  const structure = page.getByRole("main", { name: "Source structure" });
+  const pages = structure.locator(".cms-source-navigation");
+  await expect(pages.getByRole("heading", { name: "Pages", exact: true })).toBeVisible();
+  await expect(pages.getByText("5", { exact: true }).first()).toBeVisible();
+  await expect(structure.getByText("Sample Studio sitemap", { exact: true })).toBeVisible();
+  await expect(structure.getByRole("tree", { name: "Sitemap" }).getByRole("treeitem", { name: /^Home home-page-mapping/ })).toBeVisible();
   expect(failures).toEqual([]);
 });
 

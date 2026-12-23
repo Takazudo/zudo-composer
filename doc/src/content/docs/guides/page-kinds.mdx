@@ -72,34 +72,14 @@ Region "Main content" = shop.category-body › content
 "children: shop.product-card only" — a region's accepted kinds can be rule
 containers of their own.
 
-## What each Composer surface shows
+## Where the rule is enforced
 
-Every authoring surface derives its display from the same pure function,
-`describeSlotRule` (`src/features/composer/ui/slot-rules.ts`), so none of them
-can promise an insertion the model would then reject:
-
-- **Chooser** — inserting into a restricted region opens with a rule header
-  ("This region accepts N kind(s)", one chip per accepted component, and
-  "rule from Category body › Content"). Components the rule excludes are
-  collapsed under a "N hidden by this region's rule" disclosure; selecting one
-  explains which kinds are allowed instead and where to widen the rule. A full
-  or blocked region shows a banner instead of the catalog.
-- **Structure tree** — a restricted slot's row carries a `"N kinds"` tag with
-  a hover detail listing the accepted titles and the rule's origin; a node
-  sitting somewhere a rule no longer accepts is tagged "Not accepted here".
-- **Inspector → Slots** — each slot shows its child count, a warning when it
-  is below `min`, and a read-only "Rule" section: the accepted components (a
-  badge marks one that is itself a rule container), the cardinality in words
-  ("at least 1", "exactly one", …), and a note that changing the rule means
-  editing the component's source and republishing the pack.
-- **New composition dialog** — "Start from" lists "Blank" (no rule, whole pack
-  at root) alongside every eligible Global template, each showing a
-  🔒 N kind(s) chip for a page kind or an "Open" chip for an unrestricted
-  template, plus a side panel describing exactly what that choice accepts.
-- **Canvas quick insert** — clicking an empty restricted region shows the
-  region's accepted kinds directly as clickable chips (when there are few
-  enough to fit), with "More… (search, N hidden)" opening the full chooser for
-  the same target.
+Compositions are structure, and structure lives in the host's source
+(#1141), so Composer has no structural editor that could offer an insertion.
+The rule is enforced where structure is written and read: the composition
+model rejects a child a slot does not accept, the generated grammar lists each
+region's accepted kinds, and the read-only Compositions view shows the saved
+tree as it is.
 
 ## Changing a rule
 
@@ -116,6 +96,6 @@ accepts:
    [CMS regeneration](../development/cms-regeneration.mdx) — a rule change is
    a component-pack change, which is one of the triggers that requires it.
 
-There is no separate "rule" record to edit in the Composer UI; every surface
-above is read-only with respect to the rule itself, by design — see
+There is no separate "rule" record to edit in the Composer UI; it is read-only
+with respect to the rule itself, by design — see
 [Component packs and contract](../architecture/component-packs-and-contract.mdx#slots-accepts-and-bounds).

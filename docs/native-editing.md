@@ -52,54 +52,12 @@ in-memory `defineSite` project to create a ready workspace and managed image.
 It has no generated SiteProject source file, release or activation. The packed
 proof installs it outside the repository and imports only public package paths.
 
-## Page-first browser editing
+## No browser page editing
 
-Start the configured host with `zudo-composer dev`, open its direct loopback
-URL, then open **Composer → Edit page** (`/composer?native=1`). Choose an actual
-sitemap page in the compact top bar. The page fills most of the desktop and the
-right pane contains the exact insertion and review controls. On narrow screens,
-use **Page / Edit** tabs. **Structure** opens the existing structural editor.
-`/site` and `/website-preview` remain visitor documents.
-
-**Select targets** captures clicks and keyboard Enter/Space without following
-links. **Browse page** permits ordinary page navigation. Only a supported
-standalone native node can become the qualified workspace/sitemap/page/provider/
-composition/node target chip. Markdown sub-blocks and mapped/shared ownership
-never acquire native write authority.
-
-Choose one exact insertion:
-
-- **Exact text:** supply the complete text, including Japanese and line breaks.
-- **Managed image:** choose an existing active image and supply alternative text;
-  select **Intentionally empty alternative text** for an intentional empty alt.
-- **Supplied table:** provide JSON containing only `columns` and rectangular
-  `rows`, for example `{"columns":["項目","値"],"rows":[["数量","3"]]}`.
-
-**Review insertion** creates a detached server plan. **Original / Proposed**
-shows the retained before/candidate records through the actual installed pack,
-checked template context and assets. Neither planning, preview nor **Discard**
-changes canonical draft JSON/JSX. **Apply to draft** is enabled only for the
-current successful Proposed rendering with the matching plan/digest, qualified
-page, render revision, frame session and dependency identity. Iframe boot
-readiness alone cannot authorize Apply. Reviewed candidates have no inline,
-move, drag/drop or history mutation lane.
-
-A pending plan retains its original page and target when navigation or selection
-changes. Return to that page and render Proposed again before approval. Minimal
-per-page input and server plan references survive reload in this tab; this is
-not a conversation platform. This page-first form has no model.
-
-After Apply, the server invalidates old browser write revisions and clean tabs
-reopen actual records. The retained plan recovers the durable receipt after a
-lost response, reload or server restart. Success is displayed only from that
-receipt. **Guarded Undo** uses the existing journal and refuses to overwrite a
-later structural/browser/CLI edit. When the receipt reopens, Undo waits while
-the tab inspects its current page and renders the matching preview. An inspection
-or render error leaves the receipt available for guarded recovery. If the preview
-cannot open, choose **Close preview for receipt recovery**, then **Guarded Undo**.
-Closing the read-only preview keeps the journal and leaves the other tabs in
-the normal save and freeze checks. **Discard** applies only to pending plans;
-it never undoes a committed operation.
+Composition structure lives in the host's source (#1141), so Composer has no
+browser page editor. Native insertions run only through the `zudo-composer edit`
+CLI and the `zudo-composer/editing` service described above. The dev server
+holds the authoring lease, so CLI writes are refused while it runs.
 
 ## Browser coordination and recovery
 
@@ -266,7 +224,8 @@ the journal or blindly retry writes. Never remove a live writer's lock.
 
 `pnpm edit:installed` packs and installs the tool/contract, applies all three
 insertions through the installed CLI, verifies exact content and receipts, then
-opens and restarts real Composer to verify persisted text/table/image rendering.
+starts and restarts the installed dev server to prove CLI writes are refused
+while it owns the host.
 It owns port 4175 and belongs to the serial heavy lane; it is also in `pnpm check`.
 Focused suites cover config/ownership, strict operations, stale/tampered/inactive
 plans, real writer contention, interrupted JSON/JSX/receipt publication and undo.

@@ -41,7 +41,7 @@ describe("evaluateEntry", () => {
     ["src/styles/app-tokens.css", "src/styles/app-tokens.css"],
     ["src/app/shell.css", "src/app/**/*.css"],
     ["src/components/ui/ui.css", "src/components/**/*.css"],
-    ["src/features/composer/styles.css", "src/features/*/styles.css"],
+    ["src/features/content/styles.css", "src/features/*/styles.css"],
   ])("flags a reached %s", (id, label) => {
     const offenders = evaluateEntry({
       ...base,
