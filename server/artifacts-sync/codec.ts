@@ -3,7 +3,7 @@ import { constants } from "node:fs";
 import { mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
-  allocatePortablePaths, canonicalJson, checkPortablePath, DEFAULT_ASSET_MANIFEST_PATH, encodeAssetManifest, materializeTree,
+  allocatePortablePaths, canonicalJson, DEFAULT_ASSET_MANIFEST_PATH, encodeAssetManifest, materializeTree,
   normalizeAssetManifest, snapshotManifestDigest,
   type AssetEntry, type CommittedPathAssignment, type JsonValue, type MaterializedTree, type PathAssignments, type SnapshotFile, type SnapshotManifestV1,
 } from "@takazudo/zudo-artifacts-store";
@@ -295,4 +295,3 @@ export async function removeTree(path: string): Promise<void> {
   await rm(path, { recursive: true, force: true });
 }
 
-export { checkPortablePath };

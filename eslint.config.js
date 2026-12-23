@@ -32,6 +32,8 @@ export default tseslint.config(
       'server/site-project.d.mts',
       'server/vite.d.mts',
       'server/config-public.d.mts',
+      'server/artifacts-sync.mjs',
+      'server/artifacts-sync.d.mts',
       '.vite/**',
       '.artifacts/**',
       'test-results/**',
@@ -62,6 +64,10 @@ export default tseslint.config(
         patterns: [{ group: ['preact', 'preact/*', 'preact-*', '@preact/*', '@testing-library/preact'], message: 'The tool runs on zudo-react (@takazudo/zfb/zudo-react); there is no Preact runtime.' }],
       }],
     },
+  },
+  {
+    files: ['verification/artifacts-sync/*.mjs'],
+    languageOptions: { globals: { Response: 'readonly', URL: 'readonly' } },
   },
   {
     files: ['fixtures/hosted-content-consumer/**/*.mjs'],

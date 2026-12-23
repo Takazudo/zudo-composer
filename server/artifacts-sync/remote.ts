@@ -76,11 +76,11 @@ export async function readRemoteCheckpoint(source: RemoteSnapshotSource, commit:
   return { commit, tree, parents, files };
 }
 
-export interface NativeGitSourceOptions { gitPath?: string; caFile?: string; scratchDir?: string; timeoutMs?: number }
+export interface NativeGitSourceOptions { caFile?: string; scratchDir?: string; timeoutMs?: number }
 
 /**
  * Fetches `refs/heads/main` with the real `git` into a disposable bare
- * repository. The credential travels in the environment (`GIT_CONFIG_*`),
+ * repository with `git` from PATH. The credential travels in the environment (`GIT_CONFIG_*`),
  * never on the command line or in any file, and no user Git config is read.
  */
 export function nativeGitSource(options: NativeGitSourceOptions = {}): RemoteSourceFactory {
@@ -93,8 +93,8 @@ export function nativeGitSource(options: NativeGitSourceOptions = {}): RemoteSou
     if (options.caFile) config.push(["http.sslCAInfo", options.caFile]);
     const env: Record<string, string> = { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: home, XDG_CONFIG_HOME: join(home, ".config"), GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0", LANG: "C", GIT_CONFIG_COUNT: String(config.length) };
     config.forEach(([key, value], index) => { env[`GIT_CONFIG_KEY_${index}`] = key; env[`GIT_CONFIG_VALUE_${index}`] = value; });
-    const run = (args: string[], input?: string) => new Promise<{ code: number | null; stdout: Buffer; stderr: string }>((resolve, reject) => {
-      const child = spawn(options.gitPath ?? "git", args, { cwd: scratch, env, stdio: ["pipe", "pipe", "pipe"], timeout: options.timeoutMs ?? 120_000, killSignal: "SIGKILL" });
+    const invokeGit = (args: string[], input?: string) => new Promise<{ code: number | null; stdout: Buffer; stderr: string }>((resolve, reject) => {
+      const child = spawn("git", args, { cwd: scratch, env, stdio: ["pipe", "pipe", "pipe"], timeout: options.timeoutMs ?? 120_000, killSignal: "SIGKILL" });
       const out: Buffer[] = []; const err: Buffer[] = [];
       child.stdout.on("data", chunk => out.push(chunk));
       child.stderr.on("data", chunk => err.push(chunk));
@@ -104,20 +104,20 @@ export function nativeGitSource(options: NativeGitSourceOptions = {}): RemoteSou
     });
     const close = () => rm(scratch, { recursive: true, force: true });
     try {
-      if ((await run(["init", "--bare", "--quiet", bare])).code !== 0) throw new ArtifactsSyncError("invalid-remote", "Could not create a scratch repository.");
-      const fetched = await run(["--git-dir", bare, "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", repository.remote, "+refs/heads/main:refs/remotes/origin/main"]);
+      if ((await invokeGit(["init", "--bare", "--quiet", bare])).code !== 0) throw new ArtifactsSyncError("invalid-remote", "Could not create a scratch repository.");
+      const fetched = await invokeGit(["--git-dir", bare, "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", repository.remote, "+refs/heads/main:refs/remotes/origin/main"]);
       let head: GitObjectId | null = null;
       if (fetched.code !== 0) {
         if (!/couldn't find remote ref|could not find remote ref/i.test(fetched.stderr)) {
           throw new ArtifactsSyncError(/401|403|auth/i.test(fetched.stderr) ? "credential" : "invalid-remote", `git fetch failed: ${fetched.stderr.trim().split("\n").at(-1) ?? "unknown error"}`);
         }
       } else {
-        const resolved = await run(["--git-dir", bare, "rev-parse", "--verify", "refs/remotes/origin/main^{commit}"]);
+        const resolved = await invokeGit(["--git-dir", bare, "rev-parse", "--verify", "refs/remotes/origin/main^{commit}"]);
         head = resolved.code === 0 ? resolved.stdout.toString("utf8").trim() : null;
       }
       const objects = new Map<string, RemoteObject>();
       if (head) {
-        const all = await run(["--git-dir", bare, "cat-file", "--batch-all-objects", "--batch"]);
+        const all = await invokeGit(["--git-dir", bare, "cat-file", "--batch-all-objects", "--batch"]);
         if (all.code !== 0) throw new ArtifactsSyncError("invalid-remote", "Could not read fetched objects.");
         const bytes = all.stdout;
         let offset = 0;

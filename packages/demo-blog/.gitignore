@@ -4,3 +4,4 @@ dist-site/
 cms/assets/.mutation.lock
 .upload-*.stage
 .*.tmp
+*.zudo-sync/

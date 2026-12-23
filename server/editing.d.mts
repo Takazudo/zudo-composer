@@ -2580,9 +2580,9 @@ declare const editRequestSchema: z.ZodObject<{
         nodeId: z.ZodString;
     }, z.core.$strict>, z.ZodObject<{
         kind: z.ZodEnum<{
+            paragraph: "paragraph";
             list: "list";
             image: "image";
-            paragraph: "paragraph";
             table: "table";
         }>;
         ordinal: z.ZodNumber;

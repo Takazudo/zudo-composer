@@ -140,6 +140,7 @@ playwright-report/
 cms/assets/.mutation.lock
 .upload-*.stage
 .*.tmp
+*.zudo-sync/
 `;
 
 /** These files are generated as code, so template copies cannot drift from policy.

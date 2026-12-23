@@ -26,9 +26,9 @@ const fail = (/** @type {string} */ message) => { throw new Error(`Artifacts syn
 // The simulator's Git server runs in this process: children must be awaited
 // asynchronously, never with a synchronous spawn that blocks its event loop.
 /** @param {string[]} args @param {Record<string, string>} env */
-function run(args, env) {
+function composerSync(args, env) {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn(process.execPath, args, { cwd: host, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"], timeout: 300_000 });
+    const child = spawn(process.execPath, [resolve(APP_ROOT, "bin/zudo-composer.mjs"), "sync", ...args], { cwd: host, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"], timeout: 300_000 });
     let stdout = ""; let stderr = "";
     child.stdout.on("data", chunk => { stdout += chunk; });
     child.stderr.on("data", chunk => { stderr += chunk; });
@@ -39,7 +39,7 @@ function run(args, env) {
 
 /** @param {"a" | "b"} side @param {string[]} args */
 async function sync(side, args, expectOk = true) {
-  const result = /** @type {{ stdout: string, stderr: string }} */ (await run([resolve(APP_ROOT, "bin/zudo-composer.mjs"), "sync", ...args, "--root", host], {
+  const result = /** @type {{ stdout: string, stderr: string }} */ (await composerSync([...args, "--root", host], {
     ZUDO_COMPOSER_DATA_DIR: `.artifacts/sync-proof/${side}/cms`, ZUDO_COMPOSER_SYNC_TOKEN_URL: simulator.tokenUrl, ZUDO_COMPOSER_SYNC_ASSET_STORE: join(scratch, "asset-bytes"),
   }));
   let parsed;
@@ -81,6 +81,7 @@ try {
   await deleteEntry("b", "article-moving-parts");
   await deleteEntry("a", "article-first-question");
   const theirs = await sync("b", ["push"]);
+  if (theirs.action !== "delivered") fail("B's push before the conflict was not delivered");
   const conflict = await sync("a", ["push"]);
   if (conflict.action !== "conflict") fail("A's push over a moved remote was not a conflict");
   const kept = await sync("a", ["push", "--on-top"]);

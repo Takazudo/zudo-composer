@@ -551,6 +551,15 @@ review Original/Proposed, explicitly Apply to draft, recover its durable receipt
 and use guarded Undo. The existing structural editor remains available through
 **Structure**.
 
+## Artifacts sync
+
+`zudo-composer sync push|pull|clone|status` keeps a host's Composer data in a
+Cloudflare Artifacts Git repository, so another checkout can clone it, pull new
+checkpoints or push its own. Pull is fast-forward only and backs up the data it
+replaces. See [docs/artifacts-sync.md](docs/artifacts-sync.md) for the synced
+data, credentials, conflict rules and the local simulator proof
+(`pnpm artifacts-sync:proof`).
+
 ## AI Assistant
 
 Hosts that opt in with an `assistant` config block get **Composer → AI

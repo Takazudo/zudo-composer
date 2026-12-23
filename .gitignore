@@ -21,6 +21,8 @@ coverage/
 /cms/assets/.mutation.lock
 /cms/assets/.upload-*.stage
 /cms/assets/.*.tmp
+# Artifacts sync state, snapshots, backups and asset bytes (docs/artifacts-sync.md)
+*.zudo-sync/
 
 dist-editor/
 dist-site/
