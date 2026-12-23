@@ -6,7 +6,6 @@
   "include": [
     "./**/*.ts",
     "../browser-hosted/**/*.ts",
-    "../browser-dev/**/*.ts",
     "../browser-demos/**/*.ts",
     "../*.ts",
     "../../src/features/composer/pack-config.d.ts"

@@ -34,7 +34,7 @@ assert.ok(runtimeFailures.includes('message.type() !== "error"'), "the shared wa
 assert.ok(browserRunner.includes("mkdtemp"), "browser runner must create an isolated local-project root");
 assert.ok(browserRunner.includes("ZUDO_SITE_PROJECT_ROOT"), "browser runner must pass the isolated root to CLI and Vite");
 assert.match(browserRunner, /\[join\(root, "bin\/zudo-composer\.mjs"\), "seed", "--from", /, "browser runner must activate its committed fixture through the installed seed command");
-assert.match(read("scripts/run-host-browser.mjs"), /\[join\(root, "bin\/zudo-composer\.mjs"\), "seed"\]/, "host browser runner must use the installed seed command");
+assert.match(read("scripts/run-host-browser.mjs"), /\[join\(root, "bin\/zudo-composer\.mjs"\), "seed", "--ready-workspace"\]/, "host browser runner must use the installed seed command");
 const demoSeedCommand = "zudo-composer assets import images-src/manifest.json && zudo-composer seed";
 const demoHosts = readdirSync(join(root, "packages"), { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && entry.name.startsWith("demo-"))

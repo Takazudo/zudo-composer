@@ -47,7 +47,6 @@
     "scripts/ui-pack-identity.mjs",
     "scripts/package-host-boundary.mjs",
     "scripts/seed-demo-assets.ts",
-    "scripts/run-dev-browser.mjs",
     "scripts/run-host-browser.mjs",
     "scripts/run-site-project-browser.mjs",
     "scripts/run-demo-editor-browser.mjs",

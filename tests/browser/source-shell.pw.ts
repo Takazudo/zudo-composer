@@ -2,14 +2,14 @@
  * The read-only source-authority shell on a host whose `styles` entry ships no
  * preflight (`fixtures/source-host/README.md`, #1106, #1107).
  *
- * `scripts/run-host-browser.mjs` gives every `source-*.pw.ts` spec that host
- * variant. No other host in this repository uses source authority, and every
- * other host's pack brings Tailwind preflight, so this is the only lane where
- * the chrome has to stand on its own reset.
+ * `scripts/run-host-browser.mjs` builds that host for every spec in this lane.
+ * Every other host's pack brings Tailwind preflight, so this is the only lane
+ * where the chrome has to stand on its own reset.
  */
 
 import { expect, type Page } from "@playwright/test";
 import { test, type DocumentReady } from "./host-test";
+import { watchRuntimeFailures } from "../runtime-failures";
 
 async function openSitemap(page: Page, documentReady: DocumentReady, width = 1280): Promise<void> {
   await page.setViewportSize({ width, height: 800 });
@@ -270,4 +270,29 @@ test("Assets lists the host's committed site files in a read-only folder", async
   await expect(library.getByText("Unused", { exact: true })).toBeVisible();
   const image = await library.locator("img").evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth);
   expect(image).toBe(1);
+});
+
+test("direct preview route is isolated and refreshable", async ({ page, documentReady }) => {
+  const failures = watchRuntimeFailures(page);
+  await documentReady({
+    id: "provider-217", kind: "goto",
+    transition: ({ remainingMs }) => page.goto("/composer/preview", { timeout: remainingMs() }),
+    ready: async ({ remainingMs }) => {
+      await expect(page.getByText("This is the Composer's preview canvas. It only renders inside the Composer.", { exact: true })).toBeVisible({ timeout: remainingMs() });
+    },
+    settle: "none",
+  });
+  await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCount(0);
+  await expect(page.locator("#app")).toBeAttached();
+  await documentReady({
+    id: "provider-220", kind: "reload",
+    transition: ({ remainingMs }) => page.reload({ timeout: remainingMs() }),
+    ready: async ({ remainingMs }) => {
+      await expect(page.getByText("This is the Composer's preview canvas. It only renders inside the Composer.", { exact: true })).toBeVisible({ timeout: remainingMs() });
+    },
+    settle: "none",
+  });
+  await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCount(0);
+  await expect(page.locator("#app")).toBeAttached();
+  expect(failures).toEqual([]);
 });

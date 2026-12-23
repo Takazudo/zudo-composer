@@ -124,9 +124,9 @@ explicitly, without compat or a replacement portal implementation.
 ## Validation and remaining browser proof
 
 The shared suites cover APIs, ARIA, keyboard/IME, identity-anchored insertion,
-focus, nested menu pointer dismissal and pure side-menu placement. The manager
-runs `tests/browser-dev/outline-tree.responsive.pw.ts` in desktop/coarse lanes;
-its updated source asserts the reserved touch row and target bounds. Visually
+focus, nested menu pointer dismissal and pure side-menu placement. The editing
+browser spec retired with workspace authority (#1141); the read-only source tree
+is covered by `tests/browser/source-shell.pw.ts`. Visually
 check first/last/named-slot insertion, square disclosures, branch rename,
 three-level Arrange menus near viewport edges, and light/dark focus styling.
 Use the CSS guidance from `accessibility/touch-target-sizing.mdx` and

@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "3217f1ccd1c0b624a2b59a1635be69452ae85e40",
-  "payloadSha256": "348a8372052f29f3df7ca6439dded2ad4ee9d72cca815fcd504775d0d74bf5cb",
-  "rawPackageJsonSha256": "6bde098e4f0b76f126bf3e914ecf42a42495b3147798d1a3eb0253aede8c19ce",
+  "packageOutputSha": "bdfd915e4c2eacb2e1f582b4c5aafbe79da79df3",
+  "payloadSha256": "f7c6391ff8be5f8ca1409043f8a6bde9e8995fe3b9560430f7f2e42a9e2844a4",
+  "rawPackageJsonSha256": "8d6d6fbe9d25fd710f61ca202bd4b7c98e67288562ebd1fd14ef0469fae682ed",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -12,9 +12,9 @@
     },
     {
       "path": "README.md",
-      "bytes": 43346,
+      "bytes": 43230,
       "mode": 420,
-      "sha256": "631d886a29a9101639643691a84a56d6f5b414be58b93055a3d367f3c29c9051"
+      "sha256": "03d7a42dba6f149c4da0044f5043f96bf7e4865c5700bc0178b866d15d509c3f"
     },
     {
       "path": "bin/zudo-composer.mjs",
@@ -90,9 +90,9 @@
     },
     {
       "path": "package.json",
-      "bytes": 10192,
+      "bytes": 10138,
       "mode": 420,
-      "sha256": "037aec5822e5269d8901a7d094955778641cc73d1ae86e701930b33d377fdfe6"
+      "sha256": "445644bfe37b1f9cfa5edabda894c590be45e5822719a038f4d979c74cb0ab11"
     },
     {
       "path": "packages/image-editor/src/core/encode.ts",
@@ -2826,9 +2826,9 @@
     },
     {
       "path": "src/features/assets/README.md",
-      "bytes": 2797,
+      "bytes": 2793,
       "mode": 420,
-      "sha256": "9c2dc4b1b8d177cc7dd38e4164c63e846d259af4ff5716d2dc863ebf37c2607f"
+      "sha256": "518628f21135bcccce06012aa1f94be9a078b6167fc0495355d9a709b357e793"
     },
     {
       "path": "src/features/assets/asset-picker-dialog.tsx",
