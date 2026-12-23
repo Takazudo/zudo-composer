@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "c4bcf7c507f6e140c12ce82badc017a2f8d9069a",
-  "payloadSha256": "56c833002cf678dacbe28ae99f8ce7a339beac03ec0ca46e01f2500da6d383c4",
+  "packageOutputSha": "665f0dbb3318949aa688d8b11c20f8bee6770ba9",
+  "payloadSha256": "925cf628f36e600c3ecdfe72622fb2b2493f100abb17c09b002db698dff2ba3a",
   "rawPackageJsonSha256": "79fed698e3b56734290d1d149cdcd88e6a8768a7569ad1d2ea449111880b23d0",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -3792,9 +3792,9 @@
     },
     {
       "path": "src/features/mapping/impact-preview-pane.tsx",
-      "bytes": 7711,
+      "bytes": 7855,
       "mode": 420,
-      "sha256": "93ad7e76764994c43b9de2348dd749949ad9927676c0b6fd5ab6c3edfee42a2b"
+      "sha256": "90906be05975b1d775d506a2e8b0e3b0d8e19724e99e37b58460f7f58f244a2b"
     },
     {
       "path": "src/features/mapping/impact-preview.ts",
