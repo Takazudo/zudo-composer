@@ -21,7 +21,7 @@ const REVIEWED_EXACT_ACTIONS = new Set([
 ]);
 
 const self = fileURLToPath(import.meta.url);
-const localEntries = ["check", "hosted:installed", "sg:pins", "sg:build-site", "sg:build-styleguide", "sg:build-styleguides", "sg:computed-styles", "smoke:host-install", "packed-host:matrix", "consumer:boundary", "creator:check", "cms:check", "cms:regenerate", "public:check", "public:installed", "sample:check", "demo:build-sites", "demo:build-site", "demo:build-editor", "demo:build-editors", "test:browser:demo-editor", "site-static:verify", "doc:build-site", "doc:build", "doc:check"];
+const localEntries = ["check", "hosted:installed", "sg:pins", "sg:build-site", "sg:build-styleguide", "sg:build-styleguides", "sg:computed-styles", "smoke:host-install", "packed-host:matrix", "consumer:boundary", "creator:check", "cms:check", "cms:regenerate", "public:check", "public:installed", "artifacts-sync:proof", "sample:check", "demo:build-sites", "demo:build-site", "demo:build-editor", "demo:build-editors", "test:browser:demo-editor", "site-static:verify", "doc:build-site", "doc:build", "doc:check"];
 const packageOperations = new Set(["install", "pack", "add", "remove", "rebuild"]);
 // zfb is a static site generator; it never talks to Cloudflare.
 const localBinaries = new Set(["vite", "vitest", "tsc", "eslint", "playwright", "rollup", "zudo-composer", "zfb", "zudo-sg"]);

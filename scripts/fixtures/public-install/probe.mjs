@@ -9,6 +9,7 @@ import * as authoring from "zudo-composer/authoring";
 import * as hostDocument from "zudo-composer/host-document";
 import * as editing from "zudo-composer/editing";
 import * as siteBuild from "zudo-composer/site-build";
+import * as artifactsSync from "zudo-composer/artifacts-sync";
 import { loadHostContext } from "zudo-composer/vite";
 
 assert.deepEqual(Object.keys(authoring).sort(), ["ASSET_PROVIDER_ID", "COMPOSITION_PROVIDER_ID", "CONTENT_PROVIDER_ID", "DEFAULT_TIMESTAMP", "MAPPING_PROVIDER_ID", "SITEMAP_PROVIDER_ID", "assetAuthoringUrl", "assetMimeTypeForExtension", "canonicalStringifyJson", "captureAuthoringWorkspace", "compareSourceStructure", "createFilesystemAssetStore", "createSourceEntry", "defineSite", "entryRef", "hostDocumentTargets", "imageUse", "initializeAuthoringWorkspace", "isAuthoringWorkspaceSnapshotCurrent", "isAuthoringWorkspaceSourceCurrent", "node", "openSiteProjectSource", "projectSavedRead", "readSourceReceipt", "renderHostDocument", "resolveAuthoringPackIdentity", "resolveAuthoringRendererIdentity", "restoreSourceRevision", "reviewSourceFields", "saveSourceContent", "slugify", "sourceCreationLimits", "trashSourceAsset", "validateSiteProject"]);
@@ -472,4 +473,11 @@ await writeFile(join(directory, siteBuild.SITE_MANIFEST), JSON.stringify(without
 assert.deepEqual(await siteBuild.verifySiteStaticArtifact({ directory }), withoutRevision);
 await assert.rejects(siteBuild.verifySiteStaticArtifact({ directory, expectedSourceRevision: "a".repeat(40) }), /sourceRevision does not match/);
 assert.ok((await readFile(join(assetsStoreRoot, "catalog.json"), "utf8")).includes(record.id));
-console.log("Packed public entries passed: authoring, filesystem persistence, host context, static compilation, installed tool identity and optional/exact host revision verification.");
+assert.deepEqual(Object.keys(artifactsSync).sort(), ["ArtifactsSyncError", "composerReaderValidator", "createDirectoryAssetByteStore", "environmentCredentials", "nativeGitSource", "parseRemoteUrl", "setSyncRemote", "staticCredentials", "syncClone", "syncDirectoryFor", "syncPull", "syncPush", "syncStatus", "tokenEndpointCredentials"]);
+const syncStatus = await artifactsSync.syncStatus({ composerConfig });
+assert.equal(syncStatus.local, "no-base");
+assert.match(syncStatus.localDigest, /^[0-9a-f]{64}$/);
+const syncCli = spawnSync(process.execPath, [join(workspaceRoot, "node_modules/zudo-composer/bin/zudo-composer.mjs"), "sync", "status", "--root", workspaceRoot], { cwd: workspaceRoot, encoding: "utf8", timeout: 120_000 });
+assert.equal(syncCli.status, 0, syncCli.stdout + syncCli.stderr);
+assert.equal(JSON.parse(syncCli.stdout).result.localDigest, syncStatus.localDigest);
+console.log("Packed public entries passed: authoring, filesystem persistence, host context, static compilation, installed tool identity, optional/exact host revision verification and the Artifacts sync entry and CLI.");

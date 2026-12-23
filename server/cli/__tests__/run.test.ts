@@ -188,6 +188,9 @@ Commands:
               Global templates.
   seed        Publish and activate a committed SiteProject; print its release
               identity and status (activated or unchanged) as JSON.
+  sync <verb> Artifacts sync of the saved data root: status, push, pull, clone.
+              Run \`zudo-composer sync --help\` for options; see
+              docs/artifacts-sync.md.
 
 init options:
   --name <name>   Lowercase npm package name (default: directory basename).

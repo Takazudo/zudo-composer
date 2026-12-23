@@ -25,4 +25,4 @@ allowBuilds:
 # before install makes the audit reject the still-committed old entry;
 # `pnpm clean --lockfile` clears that error but re-resolves every `^` range in
 # the repo, which is a much wider change than the bump itself.
-minimumReleaseAgeExclude: []
+minimumReleaseAgeExclude: [ '@takazudo/zudo-artifacts-store@0.1.1' ]

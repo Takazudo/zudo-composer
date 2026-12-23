@@ -140,6 +140,7 @@ playwright-report/
 cms/assets/.mutation.lock
 .upload-*.stage
 .*.tmp
+*.zudo-sync/
 `;
 
 /** Source authority: `site-project.ts` owns structure and templates; the editor saves Content values and previews through `host-document.ts`.
