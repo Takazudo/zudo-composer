@@ -6,7 +6,6 @@ import { defineComposerConfig } from "zudo-composer/config";
 
 export default defineComposerConfig({
   pack: "@zudo-composer/ui/composer-pack",
-  authoringAuthority: "source",
   nativeEditing: { source: "workspace" },
   hostDocument: {
     module: "demo-sample/host-document", rendererId: "demo-sample-pack", rendererVersion: "1",

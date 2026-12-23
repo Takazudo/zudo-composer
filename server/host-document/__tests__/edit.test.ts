@@ -22,7 +22,7 @@ afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, {
 async function fixture(shared = false, consultation = false, localSlot = false) {
   const workspaceRoot = await mkdtemp(join(tmpdir(), "host-edit-")); roots.push(workspaceRoot);
   const pack = defineComponentPack({ packId: "proof", packVersion: "1.0.0", components: [defineComponent<{ items: unknown[] }>()((props: { items: unknown[] }) => props.items, { id: "group", schemaVersion: 1, title: "Group", description: "Placement", category: "Proof", source: { module: "proof/components", exportKind: "named", exportName: "Group" }, defaults: {}, fields: [], slots: [{ id: "items", prop: "items", label: "Items", cardinality: "many", accepts: ["paragraph", "group"] }] }), defineComponent<{ text: string }>()((props: { text: string }) => props.text, { id: "paragraph", schemaVersion: 1, title: "Paragraph", description: "Proof", category: "Proof", source: { module: "proof/components", exportKind: "named", exportName: "Paragraph" }, defaults: { text: "" }, fields: [{ kind: "text", prop: "text", label: "Text" }] })] });
-  const composerConfig = composer({ workspaceRoot, pack: "proof/components", authoringAuthority: "workspace", nativeEditing: { source: "workspace" } }, { env: {} });
+  const composerConfig = composer({ workspaceRoot, pack: "proof/components", nativeEditing: { source: "workspace" } }, { env: {} });
   await createFilesystemAssetStore({ assetsStoreRoot: composerConfig.paths.assets });
   const site = defineSite({ id: "proof", name: "Proof", componentPack: pack });
   const page = site.page({ id: "home", name: "Home", root: [node("paragraph", { text: "First" }, {}, "first"), node("paragraph", { text: "Second" }, {}, "second")] });

@@ -192,7 +192,6 @@ interface ComposerPaths {
     styles: string;
 }
 interface ResolvedComposerConfig {
-    authoringAuthority: "source" | "workspace" | undefined;
     hostDocument: HostDocumentConfig | undefined;
     contentValidation: ContentValidationConfig | undefined;
     nativeEditing: NativeEditingConfig | undefined;

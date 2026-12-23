@@ -123,8 +123,8 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
     const timer = setTimeout(() => req.destroy(), 5000);
     try {
       const request = command.parse(JSON.parse(await readBody(req, 256 * 1024) as string)); clearTimeout(timer);
-      if (context.composerConfig.authoringAuthority === "source" && !["content-preview-context", "content-document-preview", "site-file-uses"].includes(request.operation))
-        return respond(403, { ok: false, error: { code: "unsupported-scope", message: "Source hosts allow Content previews only." } });
+      if (!["content-preview-context", "content-document-preview", "site-file-uses"].includes(request.operation))
+        return respond(403, { ok: false, error: { code: "unsupported-scope", message: "The dev server allows Content previews only." } });
       if (["apply", "undo", "document-edit"].includes(request.operation) && req.headers["x-zudo-native-approval"] !== approvalCapability) return respond(403, { ok: false, error: { code: "approval-required", message: "Explicit operator approval required." } });
       const execute = async () => {
         if (["plan", "resolve"].includes(request.operation)) {

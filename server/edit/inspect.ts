@@ -19,9 +19,6 @@ import type { SitemapNode } from "../../src/sitemapper/model/types";
 import { authoredPath } from "../../src/sitemapper/routes/expand";
 
 export interface CaptureHostOptions { config: ResolvedComposerConfig; pack: TrustedComponentPack; packIdentity: ResolvedComponentPack }
-async function present(path: string): Promise<boolean> {
-  try { await lstat(path); return true; } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return false; throw error; }
-}
 async function requireExisting(path: string, directory = false): Promise<void> {
   const stat = await lstat(path).catch(() => { throw new Error(`Native inspection requires existing canonical storage: ${path}. Open a ready workspace first.`); });
   if (stat.isSymbolicLink() || (directory ? !stat.isDirectory() : !stat.isFile())) throw new Error(`Native inspection refuses noncanonical storage: ${path}.`);
@@ -63,7 +60,6 @@ export async function captureHost<T extends Pick<CaptureHostOptions, "config" | 
   if (generation !== await registry.generation() || workspaceId !== await registry.selection()) throw new Error("Workspace selection changed during inspection. Retry.");
   return {
     ...options, manifest: createComponentCatalog(options.pack.manifest), workspaceId, workspace,
-    sourceAuthored: config.authoringAuthority === "source" || (config.authoringAuthority !== "workspace" && (await present(join(config.workspaceRoot, "site-project.ts")) || await present(join(config.workspaceRoot, "site-project.json")))),
     stores: { registry, compositions, sitemaps, mappings, assets, content },
     tokens: { registry: generation, compositions: compositionSnapshot.mutationToken, sitemaps: sitemapSnapshot.mutationToken, mappings: mappingSnapshot.mutationToken, assets: assetSnapshot.mutationToken, content: contentSnapshot.mutationToken },
     records: { compositions: compositionSnapshot.records, sitemaps: sitemapSnapshot.records, mappings: mappingSnapshot.records },
@@ -129,7 +125,6 @@ export function resolvePage(capture: HostCapture, request: InspectPageRequest) {
   const attachedSlots = capture.workspace.metadata.collectionAttachments.filter((attachment) => attachment.composition.providerId === "files" && attachment.composition.recordId === record.id).map((attachment) => ({ nodeId: attachment.target.nodeId, slotId: attachment.target.slotId }));
   const writeBlockers: string[] = [];
   if (!capture.config.nativeEditing) writeBlockers.push("Host must explicitly declare nativeEditing with source: workspace.");
-  if (capture.sourceAuthored) writeBlockers.push("Source-authored/generated host: edit site-project.ts or site-project.json and regenerate instead.");
   if (consumers.length !== 1 || linkedConsumers.length || mappedConsumers.length || mappedDescendants.length || record.document.publication) writeBlockers.push("Composition is shared, mapped, or published; edit its owning source instead.");
   let linked: { sourceRecordId: string; sourceDocument: typeof record.document; outlet: import("../../src/composer/model/types").GlobalTemplateOutlet } | undefined;
   let rootPolicy: RootPolicy = { kind: "unrestricted" };

@@ -59,7 +59,7 @@ export const OPTIMIZE_DEPS_EXCLUDE = Object.freeze(["@takazudo/zfb-md-wasm"]);
  * @param {Record<string, string | undefined> | undefined} env
  */
 async function openDefaultSource(workspaceRoot, composerConfig, env) {
-  if (composerConfig.authoringAuthority !== "source" || !composerConfig.hostDocument || !existsSync(resolve(workspaceRoot, "site-project.json"))) return undefined;
+  if (!composerConfig.hostDocument || !existsSync(resolve(workspaceRoot, "site-project.json"))) return undefined;
   const authoring = await import("./authoring.mjs");
   const host = await loadHostContext({ workspaceRoot, env });
   return authoring.openSiteProjectSource({ composerConfig: host.composerConfig, pack: host.pack, packIdentity: host.packIdentity });
@@ -78,9 +78,9 @@ export async function resolveComposerDevConfig(options = {}) {
   const composerConfig = await loadHostConfig(workspaceRoot, options.env);
   const { paths, settings } = composerConfig;
   const binding = options.sourceContent ?? await openDefaultSource(workspaceRoot, composerConfig, options.env);
-  if (binding !== undefined && (composerConfig.authoringAuthority !== "source" || !composerConfig.hostDocument
+  if (binding !== undefined && (!composerConfig.hostDocument
     || binding?.policy?.version !== 1 || typeof binding.recovery !== "function" || !/^[a-f0-9]{64}$/.test(binding.approvedFingerprint))) {
-    throw new Error("Source Content requires explicit source authority, a renderer and a reviewed version 1 policy.");
+    throw new Error("Source Content requires a renderer and a reviewed version 1 policy.");
   }
   /** @type {Awaited<ReturnType<typeof import("./edit/authoring-lease.mjs").acquireAuthoringLease>> | undefined} */
   let activeLease;
@@ -171,9 +171,9 @@ export async function resolveComposerDevConfig(options = {}) {
             const authoring = await import("./authoring.mjs");
             return withSource(source => authoring.trashSourceAsset({ ...source, authorizeTrash }, assetId, revision));
           } : undefined,
-          onLease: lease => { activeLease = lease; }, publicAssetsRoot: paths.publicAssets, sourceOwned: composerConfig.authoringAuthority === "source", workspaceRoot, compositionsRoot: paths.compositions, assetsStoreRoot: paths.assets, nativeEditing: !!composerConfig.nativeEditing, sourcePreview: binding !== undefined, previewPolicy: binding && { workspaceId: binding.policy.workspaceId, templatePolicy: binding.policy.templatePolicy } }),
+          onLease: lease => { activeLease = lease; }, publicAssetsRoot: paths.publicAssets, sourceOwned: binding !== undefined, workspaceRoot, compositionsRoot: paths.compositions, assetsStoreRoot: paths.assets, nativeEditing: !!composerConfig.nativeEditing, sourcePreview: binding !== undefined, previewPolicy: binding && { workspaceId: binding.policy.workspaceId, templatePolicy: binding.policy.templatePolicy } }),
         domainFileProviderPlugin({
-          sourceOwned: composerConfig.authoringAuthority === "source",
+          sourceOwned: binding !== undefined,
           workspaceRoot,
           restoreSourceRevision: binding ? (workspaceId, request) => saveSourceFields(workspaceId, request, true) : undefined,
           sourceWorkspaceId: binding?.policy.workspaceId,

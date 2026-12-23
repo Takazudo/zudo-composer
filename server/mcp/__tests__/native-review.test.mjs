@@ -17,7 +17,7 @@ it("applies only the reviewed generation through the native history owner", asyn
       source: { module: "review-proof/components", exportKind: "named", exportName: "Paragraph" },
       defaults: { text: "" }, fields: [{ kind: "text", prop: "text", label: "Text" }],
     })] });
-    const composerConfig = composer({ workspaceRoot, pack: "review-proof/components", authoringAuthority: "workspace",
+    const composerConfig = composer({ workspaceRoot, pack: "review-proof/components",
       nativeEditing: { source: "workspace" } }, { env: {} });
     await createFilesystemAssetStore({ assetsStoreRoot: composerConfig.paths.assets });
     const site = defineSite({ id: "proof", name: "Proof", componentPack: pack });
@@ -26,7 +26,6 @@ it("applies only the reviewed generation through the native history owner", asyn
     site.entry(model, { id: "intro", values: { title: "Original" } });
     site.sitemap({ id: "main", name: "Main", root: { id: "home", title: "Home", page } });
     await initializeAuthoringWorkspace({ composerConfig, pack, project: site.toSiteProject(), workspaceId: "proof" });
-    composerConfig.authoringAuthority = "source";
     const options = { composerConfig, pack, packIdentity: { specifier: "review-proof/components", source: "self", digest: "a".repeat(64),
       compiler: "compiler-proof", contractDigest: "c".repeat(64) }, renderer: { id: "review-renderer", version: "1", module: "review-proof/renderer", digest: "d".repeat(64) } };
     const snapshot = await captureAuthoringWorkspace(options);

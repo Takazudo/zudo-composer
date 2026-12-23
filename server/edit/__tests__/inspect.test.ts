@@ -11,7 +11,7 @@ function capture(): HostCapture {
   const site = project({ compositions: [record], root: page("home", undefined, { kind: "composition", ref: { providerId: "files", recordId: "landing" } }) });
   return {
     config: composer({ pack: "host/components", nativeEditing: { source: "workspace", paragraph: { componentId: "leaf", textProp: "title" } } }),
-    workspaceId: "chosen", workspace: { metadata: site }, sourceAuthored: false,
+    workspaceId: "chosen", workspace: { metadata: site },
     manifest: componentCatalog,
     records: { compositions: [record], sitemaps: site.providers.sitemaps.flatMap((provider) => provider.records), mappings: [] },
   } as unknown as HostCapture;
@@ -36,13 +36,13 @@ describe("canonical native inspection", () => {
     expect(() => resolvePage(capture(), { workspaceId: "other", page: "home" })).toThrow(/selected workspace/);
     expect(() => resolvePage(capture(), { workspaceId: "chosen", page: "Home" })).toThrow(/exactly one/);
   });
-  it("reports source authority and shared consumers before any write", () => {
-    const value = capture(); value.sourceAuthored = true;
+  it("reports shared consumers before any write", () => {
+    const value = capture();
     const sitemap = value.records.sitemaps[0]!;
     sitemap.document.root[0]!.children.push({ ...sitemap.document.root[0]!, id: "other", children: [] });
     const result = resolvePage(value, { workspaceId: "chosen", page: "home" });
     expect(result.consumers).toHaveLength(2);
-    expect(result.writeBlockers.join(" ")).toMatch(/Source-authored.*shared/);
+    expect(result.writeBlockers.join(" ")).toMatch(/shared/);
   });
   it("refuses a direct composition under a collection mapping even by node ID", () => {
     const value = capture();

@@ -12,7 +12,7 @@ import { createFilesystemAssetStore } from "../../../src/assets/storage/filesyst
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
-async function fixture(prose = false, variant?: "bound" | "defaults" | "wrapper" | "metadata" | "external-metadata" | "computed-dependency" | "no-optin" | "missing" | "source") {
+async function fixture(prose = false, variant?: "bound" | "defaults" | "wrapper" | "metadata" | "external-metadata" | "computed-dependency" | "no-optin" | "missing") {
   const root = await mkdtemp(join(tmpdir(), "native-service-")); roots.push(root);
   await cp(resolve("fixtures/edit-host"), root, { recursive: true });
   await writeFile(join(root, "package.json"), JSON.stringify({ name: "native-edit-host", version: "1.0.0", type: "module", exports: { "./components": "./components/pack.mjs", "./metadata": "./components/metadata.mjs" }, dependencies: { "@takazudo/zfb": "10.0.1", "@zudo-composer/component-contract": "workspace:*" } }));
@@ -55,7 +55,6 @@ async function fixture(prose = false, variant?: "bound" | "defaults" | "wrapper"
       const configPath = join(root, "zudo-composer.config.ts");
       await writeFile(configPath, (await readFile(configPath, "utf8")).replace('componentId: "native.table"', 'componentId: "missing.table"'));
     }
-    if (variant === "source") await writeFile(join(root, "site-project.ts"), "export default {};\n");
     if (variant === "bound") source = source.replace('export const Paragraph', 'export const Shell = ({ children }) => h("main", {}, children);\nexport const Paragraph').replace('components: [', 'components: [defineComponent()(Shell, { id: "native.shell", schemaVersion: 1, title: "Shell", category: "Test", description: "Restricted page root", source: { module: "native-edit-host/components", exportKind: "named", exportName: "Shell" }, defaults: {}, fields: [], slots: [{ id: "body", prop: "children", label: "Body", cardinality: "many", accepts: ["native.paragraph", "native.list", "native.table"] }] }),');
     if (variant === "defaults") {
       // Other fixture components also have a text field. Mutate the declared
@@ -271,11 +270,6 @@ const approval = (plan: { id: string; digest: string }) => ({ planId: plan.id, a
     const { service, options } = await fixture();
     const state = await captureHost(options);
     await state.stores.mappings.put({ id: "mapping", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", document: { schemaVersion: 2, id: "mapping", name: "Mapping", contentModel: { providerId: "content-filesystem", recordId: "model" }, composition: { providerId: "files", recordId: "home" }, mode: { kind: "single" }, bindings: [] } });
-    await expect(service.plan(request)).rejects.toMatchObject({ code: "unsupported-scope" });
-  });
-  it("refuses source-authored owners with actionable inspection", async () => {
-    const { service } = await fixture(false, "source");
-    expect((await service.inspect({ workspaceId: "proof", page: "/" })).writeBlockers.join(" ")).toMatch(/Source-authored/);
     await expect(service.plan(request)).rejects.toMatchObject({ code: "unsupported-scope" });
   });
   it("refuses shared owners", async () => {

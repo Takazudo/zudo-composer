@@ -116,8 +116,7 @@ async function convertToSourceHost(hostRoot) {
   cpSync(join(root, "fixtures/source-host/base.css"), join(hostRoot, "styles/base.css"));
   const configFile = join(hostRoot, "zudo-composer.config.ts");
   const config = readFileSync(configFile, "utf8");
-  const source = config.replace("  pack:", `  authoringAuthority: "source",
-  nativeEditing: { source: "workspace" },
+  const source = config.replace("  pack:", `  nativeEditing: { source: "workspace" },
   hostDocument: { module: "${HOST_PACKAGE}/renderer", rendererId: "source-host", rendererVersion: "1",
     capabilities: { version: 1, preview: "overlay", metadata: true, occurrences: true } },
   pack:`);

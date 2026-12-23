@@ -20,26 +20,22 @@ pnpm dev
 ```
 
 The frozen install is part of the handoff contract. It must not be replaced by
-an unlocked install to work around a dependency or provider problem. The
-ordinary root `dev` script starts Vite on its default development port,
-`http://localhost:5173`.
+an unlocked install to work around a dependency or provider problem. The root
+`dev` script runs `zudo-composer dev` in `packages/demo-sample`, so the editor
+opens the Sample demo host: a source-authored project with ready CMS data. Use
+the authoring routes (`/`, `/composer`, `/composer/preview`, `/content`,
+`/mapping`, `/sitemapper`, and `/assets`) at the URL it prints. The `/site`
+route requires a local activated release; use a host's `seed` command when you
+need that delivery surface.
 
-## The repository is a host
+## The repository root is a build host
 
-The repository root is its own dogfood host. [`zudo-composer.config.ts`](https://github.com/Takazudo/zudo-composer/blob/main/zudo-composer.config.ts)
-selects `@zudo-composer/ui/composer-pack`, while `styles/base.css` is the host-owned
-stylesheet entry that imports the provider CSS. The same host-rooted resolution
-is exercised by `pnpm dev`, `pnpm build`, and the artifact gates; there is no
-second private application configuration to keep in sync.
-
-With the default config, authoring data is written beneath `cms/` and committed
-delivery files are served from `public/uploaded-assets/`. The root
-`zudo-composer.config.ts` and `styles/base.css` are code/configuration, not
-generated CMS output. Open the URL printed by Vite and use the authoring routes
-(`/`, `/composer`, `/composer/preview`, `/content`, `/mapping`, `/sitemapper`,
-and `/assets`) to inspect the host. The `/site` route requires a local
-activated release; use a host's `seed` command when you need that delivery
-surface.
+The repository root keeps its own [`zudo-composer.config.ts`](https://github.com/Takazudo/zudo-composer/blob/main/zudo-composer.config.ts),
+which selects `@zudo-composer/ui/composer-pack`, and `styles/base.css`, the
+host-owned stylesheet entry that imports the provider CSS. `pnpm build`, the
+artifact gates and the SiteProject browser lane resolve through it; there is no
+second private application configuration to keep in sync. The root config and
+stylesheet are code/configuration, not generated CMS output.
 
 ## Minimal fixtures
 

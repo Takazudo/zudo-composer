@@ -42,7 +42,7 @@ export type ArtifactsSyncErrorCode =
   | "swap-recovery";
 
 /** Top-level data-root directories that belong to this machine only. */
-export const LOCAL_DIRECTORIES = Object.freeze(["assistant", "assistant-host-reviews", "content-ai", "edit-plans", "host-owner-capabilities"]);
+export const LOCAL_DIRECTORIES = Object.freeze(["content-ai", "edit-plans", "host-owner-capabilities"]);
 const TRANSIENT_NAMES = new Set([".mutation.lock", ".transaction-lock", ".recovery-lock", ".zudo-authoring.lock"]);
 const ASSET_VERSION = /^sha256-[a-f0-9]{64}\.[a-z0-9]+$/;
 const RECEIPT = /^\.reviewed-edit-[^/]+\.receipt\.json$/;

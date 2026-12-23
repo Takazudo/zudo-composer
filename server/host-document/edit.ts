@@ -34,7 +34,8 @@ export async function editHostDocument(options: CaptureAuthoringWorkspaceOptions
 async function editHostDocumentLeased(options: CaptureAuthoringWorkspaceOptions, input: unknown) {
   const request = documentEditSchema.parse(input);
   const initial = await captureHost({ config: options.composerConfig, pack: options.pack });
-  if (initial.workspaceId !== request.workspaceId || options.composerConfig.authoringAuthority !== "workspace") throw new EditError("wrong-workspace", "Explicit native workspace authority is required.");
+  if (!options.composerConfig.nativeEditing) throw new EditError("unsupported-capability", "Declare nativeEditing in zudo-composer.config.ts to edit the host document.");
+  if (initial.workspaceId !== request.workspaceId) throw new EditError("wrong-workspace", "Open the workspace this edit names.");
   const operationId = `host-${request.operationId}`;
   const planDigest = editDigest(request);
   const store = initial.stores.compositions;

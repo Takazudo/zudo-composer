@@ -183,8 +183,8 @@ type ComposerSettingDefaults = Omit<ComposerSettings, "pack">;
  * paths, so they are peeled off before the merge and never reach `settings`.
  */
 interface ComposerConfigOverrides {
-    /** Explicit authority; workspace permits native editing even alongside generated source artifacts. */
-    authoringAuthority?: "source" | "workspace";
+    /** Composer authors data from the project source; `"source"` is the only value and may be omitted. */
+    authoringAuthority?: "source";
     /** Trusted host-owned whole-document renderer, isolated from the editor framework. */
     hostDocument?: HostDocumentConfig;
     contentValidation?: ContentValidationConfig;
@@ -220,7 +220,6 @@ interface ComposerPaths {
     styles: string;
 }
 interface ResolvedComposerConfig {
-    authoringAuthority: "source" | "workspace" | undefined;
     hostDocument: HostDocumentConfig | undefined;
     contentValidation: ContentValidationConfig | undefined;
     nativeEditing: NativeEditingConfig | undefined;

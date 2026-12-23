@@ -12,9 +12,9 @@ describe("host document and authority configuration", () => {
   });
   it("preserves explicit host declarations outside browser settings", () => {
     const hostDocument = { module: "host/document", rendererId: "host", rendererVersion: "1", jsxImportSource: "@host/framework/jsx" };
-    const config = composer({ pack: "host/pack", hostDocument, authoringAuthority: "workspace" });
+    const config = composer({ pack: "host/pack", hostDocument, authoringAuthority: "source" });
     expect(config.hostDocument).toEqual(hostDocument);
-    expect(config.authoringAuthority).toBe("workspace");
+    expect(config).not.toHaveProperty("authoringAuthority");
     expect(config.settings).not.toHaveProperty("hostDocument");
     expect(config.settings).not.toHaveProperty("authoringAuthority");
   });
@@ -23,6 +23,9 @@ describe("host document and authority configuration", () => {
   });
   it.each(["./runtime", "/runtime", "https://example.org/runtime", "runtime "])("rejects unsafe JSX runtime %s", jsxImportSource => {
     expect(() => composer({ pack: "host/pack", hostDocument: { module: "host/document", rendererId: "host", rendererVersion: "1", jsxImportSource } })).toThrow();
+  });
+  it("names the fix for a stale workspace authority key", () => {
+    expect(() => composer({ pack: "host/pack", authoringAuthority: "workspace" } as never)).toThrow(/`authoringAuthority: "workspace"` was removed.*Delete the key/);
   });
   it("rejects unknown authority and renderer fields", () => {
     expect(() => composer({ pack: "host/pack", authoringAuthority: "generated" } as never)).toThrow();

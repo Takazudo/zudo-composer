@@ -137,7 +137,7 @@ export async function createSourceEntry(host: SourceContentHost, input: { record
 async function guardedEdit<T>(host: SourceContentHost,
   apply: (editor: ContentEditorialBoundary, snapshot: AuthoringWorkspaceSnapshot, store: Awaited<ReturnType<typeof createFilesystemContentStore>>) => Promise<T>, actor = "local-owner") {
   const { composerConfig: config, policy, approvedFingerprint } = host;
-  if (config.authoringAuthority !== "source" || policy.version !== 1 || !/^[a-f0-9]{64}$/.test(approvedFingerprint)) {
+  if (policy.version !== 1 || !/^[a-f0-9]{64}$/.test(approvedFingerprint)) {
     throw new Error("A reviewed source policy is required.");
   }
   return executeAuthoringOperation(config.workspaceRoot, async () => {

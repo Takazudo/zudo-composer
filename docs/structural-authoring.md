@@ -8,15 +8,14 @@ it does not establish rendering compatibility between zudo-react and another run
 
 ## Primary model
 
-Page templates, structure and components are host code. The primary host shape
-is `authoringAuthority: "source"`: Composer renders the host's code-owned
-structure read-only and edits only data — Content values, Mapping bindings,
-Assets, sitemap visibility — with preview through the trusted host-document
-renderer. Native structural editing (Composition insert, move and remove)
-described below applies to `workspace` authority hosts, which are being
-retired ([#1141](https://github.com/Takazudo/zudo-composer/issues/1141)). It is not an acceptance
-requirement for source-owned hosts, whose structural changes are reviewed code
-changes ([#1139](https://github.com/Takazudo/zudo-composer/issues/1139),
+Page templates, structure and components are host code. Composer renders the
+host's code-owned structure read-only and edits only data — Content values,
+Mapping bindings, Assets, sitemap visibility — with preview through the trusted
+host-document renderer. The `workspace` authority was removed
+([#1141](https://github.com/Takazudo/zudo-composer/issues/1141)). Native
+structural editing (Composition insert, move and remove) described below is
+available only to a host that declares `nativeEditing`; it is not an acceptance
+requirement, because structural changes are reviewed code changes ([#1139](https://github.com/Takazudo/zudo-composer/issues/1139),
 [#1127](https://github.com/Takazudo/zudo-composer/issues/1127)).
 
 ## Ownership before editing

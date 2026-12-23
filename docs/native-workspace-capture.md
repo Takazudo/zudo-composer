@@ -1,9 +1,8 @@
 # Native workspace capture and exact static input
 
-A host opting into `authoringAuthority: "workspace"` owns one selected native
-workspace. Root `site-project.ts` and `site-project.json` may remain historical
-import inputs; they are not the build authority for this mode. The ordinary
-source generation and seeding commands refuse this authority. Initialize a new
+A host that declares `nativeEditing` owns one selected native workspace for
+native edits. Its structure still comes from the host's code; the workspace is
+the captured state those edits and their review apply to. Initialize a new
 staged workspace explicitly with `initializeAuthoringWorkspace` and verify it
 before selecting it as the owner's active workspace.
 

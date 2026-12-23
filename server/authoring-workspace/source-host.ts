@@ -34,8 +34,8 @@ export interface SiteProjectSourceBinding {
  */
 export async function openSiteProjectSource(options: SiteProjectSourceOptions): Promise<SiteProjectSourceBinding> {
   const { composerConfig, pack } = options;
-  if (composerConfig.authoringAuthority !== "source" || !composerConfig.hostDocument) {
-    throw new Error("A SiteProject source needs `authoringAuthority: \"source\"` and a hostDocument renderer.");
+  if (!composerConfig.hostDocument) {
+    throw new Error("A SiteProject source needs a hostDocument renderer.");
   }
   const sourcePath = join(composerConfig.workspaceRoot, "site-project.json");
   const validated = validateSiteProject(options.project ?? JSON.parse(await readFile(sourcePath, "utf8")), { componentPack: pack.manifest });

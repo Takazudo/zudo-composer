@@ -8,7 +8,6 @@ import { defineComposerConfig } from "zudo-composer/config";
 
 export default defineComposerConfig({
   pack: "demo-landing/components",
-  authoringAuthority: "source",
   nativeEditing: { source: "workspace" },
   hostDocument: {
     module: "demo-landing/host-document", rendererId: "demo-landing-pack", rendererVersion: "1",

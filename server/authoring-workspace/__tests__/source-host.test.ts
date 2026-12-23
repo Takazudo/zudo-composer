@@ -22,8 +22,8 @@ describe("SiteProject source binding", () => {
     expect(sourceCreationLimits({ ...webshop, providers: { ...webshop.providers, content: [] } })).toEqual({});
   });
 
-  it("refuses a host without source authority and a renderer", async () => {
-    await expect(openSiteProjectSource({ composerConfig: { authoringAuthority: undefined } as never, pack: {} as never, packIdentity: {} as never }))
-      .rejects.toThrow(/authoringAuthority: "source"/);
+  it("refuses a host without a renderer", async () => {
+    await expect(openSiteProjectSource({ composerConfig: {} as never, pack: {} as never, packIdentity: {} as never }))
+      .rejects.toThrow(/hostDocument renderer/);
   });
 });
