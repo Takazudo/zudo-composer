@@ -151,6 +151,7 @@ const expectedRootExports = {
   './vite': { types: './server/vite.d.mts', default: './plugins/index.mjs' },
   './metadata': { types: './server/metadata.d.mts', default: './server/metadata.mjs' },
   './authoring': { types: './server/authoring.d.mts', default: './server/authoring.mjs' },
+  './artifacts-sync': { types: './server/artifacts-sync.d.mts', default: './server/artifacts-sync.mjs' },
   './site-build': { types: './server/site-build.d.mts', default: './server/site-build.mjs' },
   './host-document': { types: './server/host-document.d.mts', default: './server/host-document.mjs' },
   './site-project': { types: './server/site-project.d.mts' },
