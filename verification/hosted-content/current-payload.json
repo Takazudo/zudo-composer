@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "073afd6a0fa0c27b4f45179804606ad56e1bf4c4",
-  "payloadSha256": "95603ce101551622bfd994875a6e5769828f762374e2a7e7295f129eb47508b6",
+  "packageOutputSha": "665f0dbb3318949aa688d8b11c20f8bee6770ba9",
+  "payloadSha256": "925cf628f36e600c3ecdfe72622fb2b2493f100abb17c09b002db698dff2ba3a",
   "rawPackageJsonSha256": "79fed698e3b56734290d1d149cdcd88e6a8768a7569ad1d2ea449111880b23d0",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -3791,6 +3791,18 @@
       "sha256": "f12a8a9428dcb571e20d6442f55c6d59ba5643152bd2114560794eb0f4e78ba0"
     },
     {
+      "path": "src/features/mapping/impact-preview-pane.tsx",
+      "bytes": 7855,
+      "mode": 420,
+      "sha256": "90906be05975b1d775d506a2e8b0e3b0d8e19724e99e37b58460f7f58f244a2b"
+    },
+    {
+      "path": "src/features/mapping/impact-preview.ts",
+      "bytes": 7513,
+      "mode": 420,
+      "sha256": "e5e35501fe2b8c9c79ad2ec2380b1d23f8ef34693c81ff519a948da02139663d"
+    },
+    {
       "path": "src/features/mapping/index.ts",
       "bytes": 214,
       "mode": 420,
@@ -3852,9 +3864,9 @@
     },
     {
       "path": "src/features/mapping/query-pane.tsx",
-      "bytes": 22142,
+      "bytes": 22249,
       "mode": 420,
-      "sha256": "bb7a3ceb30f0cf9b9ab2bdfd7cc97c5c00bc2d13b2a25ebf523c466664b11319"
+      "sha256": "1ad49fb6ad101d4217d9016b9b528fac9920adf712d6238a2f6a4cad91b7d511"
     },
     {
       "path": "src/features/mapping/record-picker-dialog.tsx",
@@ -3888,9 +3900,9 @@
     },
     {
       "path": "src/features/mapping/styles.css",
-      "bytes": 13543,
+      "bytes": 15010,
       "mode": 420,
-      "sha256": "1d008e92a09abf6b8f413b489fc4ca147bb57ae018dfdbdeb980582002bc9b63"
+      "sha256": "400229ce1c17296b4052e7a2045bd5783a246b4e0784b326b552ff313841d978"
     },
     {
       "path": "src/features/native-editing/frame-input-guard.ts",

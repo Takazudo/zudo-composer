@@ -9,6 +9,7 @@ import { isScalarQueryField } from "../../mapping";
 import type { MappingCollectionCondition, MappingCollectionConditionOperator, MappingCollectionQuery, MappingCollectionSort } from "../../mapping";
 import type { MappingEditorState } from "./controller";
 import { ReferenceQueryValue } from "./reference-query-value";
+import { ImpactPreviewPane } from "./impact-preview-pane";
 import { entryLabel, fieldKindLabel } from "./presentation";
 import { writeDomValue } from "./signals";
 
@@ -107,6 +108,7 @@ export function CollectionQueryPane({ state: given, onModeChange, onQueryChange,
                 {result?.entries.length ? <ol>{result.entries.map((entry) => <li key={entry.id}><span>{entryLabel(entry, source)}</span><code>{entry.id}</code></li>)}</ol> : <EmptyState inline icon={CollectionIcon} title="No records match" description="Adjust filters, publication policy, pins or limit." />}
               </>}</Rebuild>
             </div>
+            <ImpactPreviewPane state={state} />
             <Rebuild value={evaluation}>{(result) => result?.diagnostics.length ? <div class="cms-mapping-query__diagnostics">{result.diagnostics.map((diagnostic) => <Banner key={`${diagnostic.code}:${diagnostic.entryId ?? diagnostic.fieldId ?? ""}`} tone={diagnostic.severity === "blocking" ? "err" : "warn"} title={`${diagnostic.code}${diagnostic.fieldId ? ` · ${diagnostic.fieldId}` : ""}`}>{diagnostic.message}</Banner>)}</div> : null}</Rebuild>
           </div>
         ) : current.value === "unavailable" ? <EmptyState inline icon={CollectionIcon} title="Collection source unavailable" description="Resolve the Content model to author its query." /> : null}</Keyed>
