@@ -3,8 +3,9 @@
 
 import { attachedGroups, detailPages, pageContent } from "../../../app/page-content";
 import { formatIntent } from "../../../app/route-intents";
-import type { ContentAssetRef } from "../../../content/model";
+import type { ContentAssetRef, ContentEntryRecord } from "../../../content/model";
 import type { SiteProject } from "../../../site-project/model/types";
+import { isSitemapDisplayTitleFieldKind } from "../../../sitemapper/model";
 import type { SitemapDocument, SitemapNode } from "../../../sitemapper/model/types";
 import { collectAssetRefs, countPages, pageTrail } from "./structure-tools";
 
@@ -88,7 +89,7 @@ export function sourcePageDetails(
   };
   const values: unknown[] = [];
   if (preview) {
-    add(preview.providerId, preview.entry.modelId, preview.entry.id, preview.entry.id, preview.entry.lifecycle === "published" ? "Published" : "Draft");
+    add(preview.providerId, preview.entry.modelId, preview.entry.id, entryTitle(project, preview.providerId, preview.entry), preview.entry.lifecycle === "published" ? "Published" : "Draft");
     values.push(preview.entry.values);
   }
   for (const row of expanded) add(row.ref.providerId, row.ref.modelId, row.ref.recordId, row.node.title, "Collection entry");
@@ -123,4 +124,15 @@ export function sourcePageDetails(
     properties,
     notes: page.notes,
   };
+}
+
+/** The entry's first non-empty title-kind field, so a bound entry reads like the attached lists around it. */
+export function entryTitle(project: SiteProject, providerId: string, entry: ContentEntryRecord): string {
+  const fields = project.providers.content.find(row => row.id === providerId)?.models
+    .find(record => record.id === entry.modelId)?.document.fields ?? [];
+  for (const field of fields) {
+    const value = entry.values[field.id];
+    if (isSitemapDisplayTitleFieldKind(field.kind) && typeof value === "string" && value.trim()) return value.trim();
+  }
+  return entry.id;
 }
