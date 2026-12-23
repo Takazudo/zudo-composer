@@ -77,7 +77,10 @@ describe("creator templates and written-version parity", () => {
       expect(await readFile(join(host, name), "utf8")).toBe(bytes);
     }
     const manifest = JSON.parse(await readFile(join(host, "package.json"), "utf8"));
-    expect(manifest.exports).toEqual({ "./components": "./components/pack.ts" });
+    expect(manifest.exports).toEqual({ "./components": "./components/pack.ts", "./host-document": "./host-document.ts" });
+    const config = await readFile(join(host, "zudo-composer.config.ts"), "utf8");
+    expect(config).toContain('authoringAuthority: "source"');
+    expect(config).toContain(`module: ${JSON.stringify(`${manifest.name}/host-document`)}`);
     expect(manifest.dependencies["@takazudo/zfb"]).toBe(metadata.tool.peerDependencies["@takazudo/zfb"]);
     expect(manifest.dependencies).not.toHaveProperty("preact");
     expect(manifest.dependencies).not.toHaveProperty("tailwindcss");

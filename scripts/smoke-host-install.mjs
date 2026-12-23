@@ -108,11 +108,7 @@ async function verifyRuntimeUpgrade(hostRoot, tarballs, packageManager) {
     assert.deepEqual(await projectFiles(), before);
   }
   step("generated: dependency-only editor upgrade preserved source and ready workspace");
-  const config = join(hostRoot, "zudo-composer.config.ts");
-  const original = await readFile(config, "utf8");
-  const guarded = original.replace("  pack:", '  authoringAuthority: "source",\n  pack:');
-  assert.notEqual(guarded, original);
-  await writeFile(config, guarded);
+  assert.match(await readFile(join(hostRoot, "zudo-composer.config.ts"), "utf8"), /authoringAuthority: "source"/u, "The starter must default to source authority");
   const sourceFiles = await projectFiles();
   const server = await startHostServer(hostRoot);
   try {
@@ -199,7 +195,7 @@ async function verifyRuntimeUpgrade(hostRoot, tarballs, packageManager) {
     } finally { await browser.close(); }
   } finally { await server.stop(); }
   assert.deepEqual(await projectFiles(), sourceFiles);
-  step("generated: explicit source authority opened populated routes without project changes");
+  step("generated: default source authority opened populated routes without project changes");
 }
 
 /** @param {string} directory @param {boolean} locked */
@@ -256,16 +252,14 @@ async function verifySharedInstallation(hostRoot) {
       const browser = await chromium.launch();
       try {
         const page = await browser.newPage();
-        await page.goto(ORIGIN + "/content");
-        const tree = page.getByRole("tree", { name: "Content" });
-        await tree.getByRole("treeitem", { name: /^Welcome/ }).first().click();
-        await tree.getByRole("treeitem", { name: /^Second studio welcome/ }).click();
+        await page.goto(ORIGIN + "/");
+        await page.getByRole("region", { name: "Page content" }).getByRole("link").click();
         const field = page.getByRole("textbox", { name: "Heading", exact: true });
+        await page.waitForFunction(() => Array.from(globalThis.document.querySelectorAll("input")).some(input => input.value === "Second studio welcome"), undefined, { timeout: 15000 });
         await field.fill(saved);
         await field.blur();
         await page.locator(".cms-topbar__status").filter({ hasText: "Saved" }).waitFor();
-        await page.goto(ORIGIN + "/website-preview");
-        await page.getByRole("heading", { name: saved, exact: true }).waitFor();
+        await expectSavedHostPreview(page, saved);
       } finally { await browser.close(); }
     } finally { await editor.stop(); }
     const reopened = await spawnHostServer(second, { env: environment, command: process.execPath, args: [cli, "dev", "--host", "127.0.0.1", "--port", "4175", "--strict-port"] });
@@ -601,6 +595,17 @@ async function verifyInstalledSiteRoutes(routes) {
   } finally { await browser.close(); }
 }
 
+/** The source-owned starter previews its saved home page through its own host document renderer.
+ * @param {Page} page @param {string} heading */
+async function expectSavedHostPreview(page, heading) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${ORIGIN}/sitemapper`);
+  const frame = page.frameLocator('iframe[title="Saved Content affected page"]');
+  await frame.getByRole("heading", { name: heading, exact: true }).waitFor({ timeout: 90_000 });
+  await frame.getByText("Your first page is ready. Edit its content, arrange components, and make it yours.", { exact: true }).waitFor({ timeout: 90_000 });
+  assert.equal(await page.getByText("Required Assets asset is missing.").count(), 0, "Generated ready host's saved preview is missing an asset");
+}
+
 /** Confirm ready state through the actual installed authoring UI before seed.
  * @param {string} hostRoot */
 async function verifyGeneratedReadyHost(hostRoot, heading = "Welcome to your site") {
@@ -620,35 +625,15 @@ async function verifyGeneratedReadyHost(hostRoot, heading = "Welcome to your sit
     }
 
     // Decision 1 (epic #823): a real first-run install ships its asset bytes
-    // (`server/creator/init.mjs:115-121`), so the generated ready host's
-    // working preview must render the starter page rather than block on a
-    // missing asset. The expected text below was not guessed from
-    // `templates/host/site-project.ts` — it was read back from the CMS
-    // records produced by running `generate` + `seed --ready-workspace`
-    // against a scratch copy of that template (entry "welcome", bound
-    // through mapping "home" onto composition "home"'s "starter.welcome"
-    // node, which templates/host/components/page.tsx renders as an <h1> and
-    // a <p>). No activated release exists on this host (asserted below via
-    // the missing `.zudo-site-project` directory), so `/site` is left out of
-    // this check; the gap this block closes (epic #823 decision 4) is
-    // specifically that no gate opened `/website-preview` on a generated host.
-    step("checking the generated host's working preview renders the starter page");
-    await page.goto(`${ORIGIN}/website-preview`);
-    // The blocked state renders `main[data-site-delivery-state]`, never
-    // `main#main-content`, so both blocked-state assertions are read once the
-    // delivery document has settled on either main. Waiting for
-    // `main#main-content` first would turn a blocked build into a bare 90s
-    // locator timeout and leave the two assertions below unreachable.
-    await page.locator("main#main-content, main[data-site-delivery-state]").first().waitFor({ state: "visible", timeout: 90_000 });
-    assert.equal(await page.getByRole("heading", { name: "Site build blocked", exact: true }).count(), 0, "Generated ready host's working preview unexpectedly blocked on a build error");
-    assert.equal(await page.getByText("Required Assets asset is missing.").count(), 0, "Generated ready host's working preview is unexpectedly missing an asset");
-    const generatedPreviewMain = page.locator("main#main-content");
-    await generatedPreviewMain.waitFor({ state: "visible", timeout: 90_000 });
-    await generatedPreviewMain.getByRole("heading", { name: heading, exact: true }).waitFor({ timeout: 90_000 });
-    await generatedPreviewMain.getByText(
-      "Your first page is ready. Edit its content, arrange components, and make it yours.",
-      { exact: true },
-    ).waitFor({ timeout: 90_000 });
+    // (`server/creator/init.mjs`), so the generated ready host's saved page
+    // preview must render the starter page rather than block on a missing
+    // asset. The text is the "welcome" entry bound through mapping "home" onto
+    // the "starter.welcome" node, rendered by templates/host/components/page.tsx.
+    // The starter is source-owned (#1134), so its working preview is the
+    // host document renderer behind the Sitemap's Preview pane, not
+    // `/website-preview`. No activated release exists (asserted below).
+    step("checking the generated host's saved page preview renders the starter page");
+    await expectSavedHostPreview(page, heading);
 
     assert.deepEqual(errors, [], "Generated host reported browser runtime errors");
     await assert.rejects(lstat(join(hostRoot, ".zudo-site-project")), { code: "ENOENT" }, "Opening ready CMS must not create an activated release");

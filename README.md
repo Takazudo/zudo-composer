@@ -35,8 +35,8 @@ this model; the decision and its follow-up work are tracked in
 The `workspace` authority, where templates and compositions are editable CMS
 data, is being retired: the owner decided it is not needed, and it will be
 removed now that the demo hosts are source-owned
-([#1141](https://github.com/Takazudo/zudo-composer/issues/1141)). Until then it
-still backs the starter. The demo hosts render their saved pages with the
+([#1141](https://github.com/Takazudo/zudo-composer/issues/1141)). The demo
+hosts and the `zudo-composer init` starter are source-owned and render their saved pages with the
 shared `zudo-composer/host-document` renderer (see
 [docs/host-document-renderer.md](docs/host-document-renderer.md#pack-rendered-hosts)). The demo hosts are mock, test and
 demo hosts; the production Content API is used by Pinsel only.
