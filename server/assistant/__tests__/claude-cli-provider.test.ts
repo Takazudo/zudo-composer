@@ -2,7 +2,7 @@
 // through the real CLI provider and process runner. They prove Composer's process
 // protocol, restricted argv and error mapping, never model behavior or live inference.
 import { afterEach, describe, expect, it } from "vitest";
-import { access, cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { access, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -11,14 +11,6 @@ import { CLAUDE_CLI_MIN_VERSION, CLAUDE_CLI_REQUIRED_FLAGS, claudeCliArgs, claud
 import { createCliProvider } from "../cli-provider";
 import { ProviderError, type ProviderRequest, type ToolSpec } from "../provider";
 import { structuredTurnJsonSchema } from "../structured-turn";
-import { loadHostContext } from "../../host-context.mjs";
-import { initializeAuthoringWorkspace } from "../../edit/initialize-workspace";
-import { createEditingService } from "../../edit/service";
-import { captureHost } from "../../edit/inspect";
-import { defineSite, node } from "../../../src/site-project/authoring";
-import { createFilesystemAssetStore } from "../../../src/assets/storage/filesystem/store";
-import { openAssistantStore } from "../store";
-import { createAssistantRunner } from "../runner";
 
 const FAKE = resolve("scripts/fixtures/assistant/fake-claude-cli.mjs");
 const roots: string[] = [];
@@ -223,44 +215,4 @@ describe("Claude Code CLI provider: process boundary", () => {
     expect((await failure(pending)).code).toBe("timeout");
     await waitFor(async () => (alive(pid) ? undefined : true), 2_000);
   }, 30_000);
-});
-
-describe("Claude Code CLI provider through the Assistant runner", () => {
-  it('performs replace "A" with "B" through the fake CLI: inspect, propose, and the draft holds the change', async () => {
-    const root = await scratchRoot();
-    await cp(resolve("fixtures/edit-host"), root, { recursive: true });
-    await writeFile(join(root, "package.json"), JSON.stringify({ name: "native-edit-host", version: "1.0.0", type: "module", exports: { "./components": "./components/pack.mjs" }, dependencies: { "@takazudo/zfb": "10.0.1", "@zudo-composer/component-contract": "workspace:*" } }));
-    await mkdir(join(root, "node_modules/@zudo-composer"), { recursive: true });
-  await mkdir(join(root, "node_modules/@takazudo"), { recursive: true });
-    await symlink(resolve("."), join(root, "node_modules/zudo-composer"), "dir");
-    await symlink(resolve("node_modules/@takazudo/zfb"), join(root, "node_modules/@takazudo/zfb"), "dir");
-    await symlink(resolve("node_modules/@zudo-composer/component-contract"), join(root, "node_modules/@zudo-composer/component-contract"), "dir");
-    const host = await loadHostContext({ workspaceRoot: root });
-    const options = { config: host.composerConfig, pack: host.pack, packIdentity: host.packIdentity };
-    const site = defineSite({ id: "cli-proof", name: "CLI Proof", componentPack: host.pack });
-    const home = site.page({ id: "home", name: "Home", root: [node("native.paragraph", { text: "Plan A starts today." }, {}, "paragraph")] });
-    site.sitemap({ id: "main", name: "Main", root: { id: "home", title: "Home", page: home } });
-    await initializeAuthoringWorkspace({ composerConfig: host.composerConfig, pack: host.pack, project: site.toSiteProject(), workspaceId: "proof" });
-    await createFilesystemAssetStore({ assetsStoreRoot: host.composerConfig.paths.assets });
-    const service = createEditingService(options);
-    const store = await openAssistantStore(host.composerConfig.paths.data);
-    const config = cliConfig({ name: "CLI Bot" });
-    const provider = createCliProvider(config, claudeCliProtocol, { ...process.env, FAKE_CLAUDE_MODE: "success" });
-    const runner = createAssistantRunner({ store, service, provider, config, lease: { execute: action => action() }, capture: () => captureHost(options), siteName: capture => capture.workspace.metadata.name });
-    const scope = { host: await realpath(root), workspaceId: "proof" };
-    const homeJson = join(host.composerConfig.paths.compositions, "workspace-v1-proof", "composition-home.composition.json");
-    const before = await readFile(homeJson, "utf8");
-    const conversation = await store.createConversation(scope);
-    const started = await runner.start("proof", { conversationId: conversation.id, clientTurnId: crypto.randomUUID(), text: 'replace "A" with "B"', context: { page: { sitemapId: "main", pageId: "home", title: "Home" }, selection: null, payloadIds: [] } });
-    await runner.settled(started.runId);
-    const run = await runner.run("proof", started.runId);
-    expect(run.status).toBe("completed");
-    const draft = await service.drafts.draft({ workspaceId: "proof" });
-    expect(draft.draft?.operations).toHaveLength(1);
-    expect(JSON.stringify(draft.draft?.changes)).toContain("Plan B starts today.");
-    expect(await readFile(homeJson, "utf8")).toBe(before);
-    const last = (await store.conversation(scope, conversation.id)).messages.at(-1)!;
-    expect(last).toMatchObject({ role: "assistant", outcome: "completed" });
-    expect(last.text).toContain("Proposed replacing");
-  });
 });

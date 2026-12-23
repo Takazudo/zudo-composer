@@ -188,7 +188,7 @@ async function verifyRuntimeUpgrade(hostRoot, tarballs, packageManager) {
           assert.ok(await view.evaluate(node => node.scrollWidth <= node.clientWidth + 1), route + " overflows at " + width);
         }
       }
-      for (const query of ["new=1", "native=1", "assistant=1"]) {
+      for (const query of ["new=1", "native=1"]) {
         await page.goto(ORIGIN + "/composer?" + query);
         await page.getByRole("main", { name: "Source structure" }).getByRole("alert").waitFor({ timeout: 15000 });
       }

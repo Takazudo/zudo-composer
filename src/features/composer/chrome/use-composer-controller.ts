@@ -249,7 +249,6 @@ export function createComposerController(scope: Scope, options: ComposerControll
   const initialState = createInitialControllerState({
     document: initialRecord.document,
     manifest,
-    selectedId: consumeReturnSelection(initialRecord.id),
     rootPolicy: options.rootPolicy,
     saveStatus: saveStatusFromQueue(queue.state),
     derivedOutput: derivedOutputFromQueue(queue.state),
@@ -572,15 +571,4 @@ export function createComposerController(scope: Scope, options: ComposerControll
     setMode: (mode) => void dispatch({ type: "setMode", mode }),
     setViewport: (viewport) => void dispatch({ type: "setViewport", viewport }),
   };
-}
-
-/** One-shot handoff written by the AI Assistant's "← Composer" link; ignored for any other record. */
-function consumeReturnSelection(recordId: string): string | null {
-  try {
-    const raw = globalThis.sessionStorage?.getItem("zudo-composer-return-selection");
-    if (!raw) return null;
-    globalThis.sessionStorage.removeItem("zudo-composer-return-selection");
-    const value = JSON.parse(raw) as { recordId?: unknown; nodeId?: unknown };
-    return value.recordId === recordId && typeof value.nodeId === "string" ? value.nodeId : null;
-  } catch { return null; }
 }

@@ -4,8 +4,7 @@ import { sourceRecoveryBlocked } from "./features/host-document/recovery";
 import { HostDocumentPage } from "./features/host-document/page";
 import { hostDocumentAvailable } from "./features/native-editing/session";
 import { NativePageRoute } from "./features/native-editing/page-route";
-import { assistantConfig, nativeEditingAvailable } from "./features/native-editing/session";
-import { AssistantRoute } from "./features/assistant/assistant-route";
+import { nativeEditingAvailable } from "./features/native-editing/session";
 import { attachNativeAuthoringState } from "./features/native-editing/session";
 import { batch, computed, flush as flushUpdates, getScope, Show, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import { Dashboard } from "./app/dashboard";
@@ -427,10 +426,9 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
     switch (current.path) {
       case "/composer":
         if (target?.route === "composer" && "mode" in target) {
-          if (target.mode === "assistant") return <AssistantRoute services={services} />;
           return hostDocumentAvailable ? <HostDocumentPage services={services} /> : <NativePageRoute services={services} />;
         }
-        return <>{nativeEditingAvailable && <nav class="cms-composer-entries" aria-label="Page editing entrances"><a href="/composer?native=1">Edit page</a>{assistantConfig && <a href="/composer?assistant=1">{assistantConfig.name}</a>}</nav>}<ComposerApp services={services} componentProvider={graph.componentProvider} providers={graph.compositionProviders} /></>;
+        return <>{nativeEditingAvailable && <nav class="cms-composer-entries" aria-label="Page editing entrances"><a href="/composer?native=1">Edit page</a></nav>}<ComposerApp services={services} componentProvider={graph.componentProvider} providers={graph.compositionProviders} /></>;
       case "/content":
         return <ContentRouteContent services={services} provider={target?.route === "content" ? graph.contentProviders.find((provider) => provider.descriptor.id === target.providerId)! : graph.contentProvider} componentProvider={graph.componentProvider} createPreviewSource={graph.createContentPreviewSource} renderAssetPicker={(request) => <AssetFieldPicker services={services} provider={graph.assetProvider} {...request} />} assetPickerCapabilities={owned.assetPickerCapabilities} />;
       case "/mapping":

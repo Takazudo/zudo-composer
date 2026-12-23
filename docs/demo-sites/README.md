@@ -38,12 +38,6 @@ Markdown image/link destinations.
 Generation, asset import, and release commands are provided directly by the
 installed `zudo-composer` tool in each host.
 
-Each demo can also be opened in the AI Assistant as an editable local copy:
-`pnpm assistant:local -- --host <sample|landing|blog|webshop>` (Sample
-Studio, Orrery, Margin Notes, Nightjar Supply). The copy lives under
-`.zudo-local/assistant/<host>/`; the demo package itself is never written. See
-[AI editing host](../local-operation.md#ai-editing-host).
-
 ## Source authority
 
 The demos are mock, test and demo hosts for the product's primary model: page

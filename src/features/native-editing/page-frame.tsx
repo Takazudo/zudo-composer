@@ -1,7 +1,7 @@
 import { getScope, type ReadonlySignal, type Ref } from "@takazudo/zfb/zudo-react";
 import type { ComposerComponentProvider } from "../composer/component-provider";
 import { buildComposerPreviewUrl, composerPreviewFrameProps, createComposerPreviewBridge } from "../composer/preview/bridge";
-import type { ComposerPreviewSnapshot, NativeReviewIdentity, ReviewAnnotatedMessage } from "../composer/preview/protocol";
+import type { ComposerPreviewSnapshot, NativeReviewIdentity } from "../composer/preview/protocol";
 import { resolvedThemeSignal } from "../../theme/use-resolved-theme";
 import { read, type MaybeSignal } from "../../components/reactive";
 import { watch } from "./live";
@@ -12,12 +12,12 @@ export interface NativePageFrameProps {
   review?: ReadonlySignal<Omit<NativeReviewIdentity, "frameSession"> | undefined>; selecting: MaybeSignal<boolean>; identity: ReadonlySignal<NativeIdentity | null>; draftRevision: ReadonlySignal<string>;
   onSelect(id: string, revision: number): void; onEvidence(value: boolean): void; onError(message: string): void;
   onRenderState?(state: "pending" | "ready" | "unavailable"): void;
-  onReviewAnnotated?(message: ReviewAnnotatedMessage): void; focusAnnotation?: ReadonlySignal<{ id: string; nonce: number } | null>; title?: MaybeSignal<string>;
+  title?: MaybeSignal<string>;
 }
 
 /** Live inputs are signals; callbacks are read once and must not read the signals they write. */
 export function NativePageFrame(props: NativePageFrameProps) {
-  const { provider, onSelect, onEvidence, onError, onReviewAnnotated, onRenderState } = props;
+  const { provider, onSelect, onEvidence, onError, onRenderState } = props;
   const scope = getScope();
   const frame: Ref<HTMLIFrameElement> = { current: null };
   let bridge: ReturnType<typeof createComposerPreviewBridge> | null = null;
@@ -61,7 +61,6 @@ export function NativePageFrame(props: NativePageFrameProps) {
         if (revision !== null && revision !== connection.revision) return;
         invalidated = true; onEvidence(false); onRenderState?.("unavailable"); onError(message);
       },
-      onReviewAnnotated: message => onReviewAnnotated?.(message),
       onRejected: reason => { if (reason === "pack-mismatch" || reason === "invalid-payload") { invalidated = true; onEvidence(false); onRenderState?.("unavailable"); onError("Preview identity or schema mismatch."); } },
     });
     bridge = connection; send();
@@ -75,10 +74,6 @@ export function NativePageFrame(props: NativePageFrameProps) {
   });
   // Resend whenever any rendered input changes, as the Preact effect on these dependencies did.
   watch(scope, () => [props.snapshot.value, review(), read(props.selecting), theme.value, props.identity.value, props.draftRevision.value] as const, () => { if (bridge) send(); });
-  if (props.focusAnnotation) {
-    const focus = props.focusAnnotation;
-    watch(scope, () => [focus.value] as const, ([value]) => { if (value) bridge?.focusAnnotation?.(value.id); });
-  }
   const frameProps = composerPreviewFrameProps(location, read(props.title ?? "Native page preview"));
   return <iframe ref={frame} {...frameProps} title={props.title ?? "Native page preview"} on:load={() => { session = crypto.randomUUID(); send(); }} />;
 }

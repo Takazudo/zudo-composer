@@ -18,8 +18,6 @@ import { resolveComponentPack } from "./component-pack.mjs";
 import { createHostDocumentCache } from "../server/host-document/document-cache";
 import { loadHostContext } from "../server/host-context.mjs";
 import { editDigest, createEditingService, type EditPlan, type EditReceipt } from "../server/edit/service";
-import type { createHostReviewService } from "../server/host-document/review-service";
-import type { HostReviewService } from "../src/shared/host-review-types";
 
 const command = z.object({ operation: z.enum(["inspect", "resolve", "plan", "review", "apply", "receipt", "discard", "supersede", "undo", "document-preview", "document-edit", "content-preview-context", "content-document-preview", "site-file-uses"]), input: z.unknown(), expected: z.object({ revision: z.string().regex(/^[a-f0-9]{64}$/), identity: z.object({ workspaceId: z.string(), sitemapId: z.string(), pageId: z.string(), providerId: z.literal("files"), recordId: z.string() }).strict() }).strict().optional() }).strict();
 const bindSchema = z.object({ clientId: z.uuid(), capability: z.string(), epoch: z.number().int().nonnegative().nullable() }).strict();
@@ -78,9 +76,6 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
     return renderer;
   };
   if (hostDocument) await checkedDocumentRendererIdentity();
-  const assistantConfig = context.composerConfig.authoringAuthority === "source" ? undefined : context.composerConfig.assistant;
-  let assistant: { endpoint: string; name: string } | undefined;
-  let assistantRunner: { stopAll(): Promise<void> } | undefined;
   for (const event of ["add", "change", "unlink"] as const) server.watcher.on(event, () => server.ws.send("native:invalidated", {}));
   const peers = new Map<string, { client: WebSocketClient; send(data: unknown): void; resume(data: unknown): void; close(): void }>();
   let activeRequests = 0;
@@ -110,47 +105,6 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
     const peer = peers.get(parsed.data.clientId); if (peer?.client !== client) return;
     coordinator.answer(parsed.data.clientId, peer, parsed.data.challenge, parsed.data.epoch, parsed.data.clean);
   });
-  if (assistantConfig) {
-    const [storeModule, runnerModule, providerModule, apiModule, inspectModule] = await Promise.all([
-      server.ssrLoadModule(appModuleId("server/assistant/store.ts")), server.ssrLoadModule(appModuleId("server/assistant/runner.ts")),
-      server.ssrLoadModule(appModuleId("server/assistant/provider-factory.ts")), server.ssrLoadModule(appModuleId("plugins/assistant-api.ts")),
-      server.ssrLoadModule(appModuleId("server/edit/inspect.ts")),
-    ]);
-    const capture = () => inspectModule.captureHost({ config: context.composerConfig, pack: context.pack, packIdentity: context.packIdentity });
-    const store = await storeModule.openAssistantStore(context.composerConfig.paths.data);
-    let hostReview: HostReviewService | undefined;
-    if (hostDocument) {
-      const [reviewModule, ownershipModule, contentModule, contentFactory, contentStoreModule, releaseReader] = await Promise.all([
-        server.ssrLoadModule(appModuleId("server/host-document/review-service.ts")), server.ssrLoadModule(appModuleId("server/host-document/ownership.ts")),
-        server.ssrLoadModule(appModuleId("src/content/storage/file-provider/dev-server-entry.ts")), server.ssrLoadModule(appModuleId("server/content-ai/proposer-factory.ts")),
-        server.ssrLoadModule(appModuleId("src/content/storage/filesystem/store.ts")), server.ssrLoadModule(appModuleId("server/site-project-local/dev-reader.ts")),
-      ]);
-      const { workspaceDomainRoots } = await import("../src/shared/workspace-scope");
-      const { lstat } = await import("node:fs/promises");
-      const policyModule = await server.ssrLoadModule(appModuleId("server/content-validation/loader.ts"));
-      const contentValidation = await policyModule.loadContentValidation(context.composerConfig);
-      const configured = { provider: await contentFactory.createHostContentAiProvider(assistantConfig), canApply: assistantConfig.permission === "apply", proposalRoot: join(context.composerConfig.paths.data, "content-ai"), contentFields: assistantConfig.contentFields ?? [] };
-      const create = reviewModule.createHostReviewService as typeof createHostReviewService;
-      hostReview = create({
-        config: context.composerConfig, drafts: service.drafts, renderer: hostRenderer as unknown as Parameters<typeof create>[0]["renderer"], documentCache,
-        options: async () => ({ composerConfig: context.composerConfig, pack: context.pack, renderer: await hostCapture!.resolveAuthoringRendererIdentity({ composerConfig: context.composerConfig }), packIdentity: await hostCapture!.resolveAuthoringPackIdentity({ composerConfig: context.composerConfig, pack: context.pack, packIdentity: context.packIdentity }) }),
-        assertSourcesCurrent: async () => { await checkedDocumentRendererIdentity(); },
-        resolveOwnership: ownershipModule.resolveHostOwnership,
-        content: async workspaceId => {
-          const root = workspaceDomainRoots(context.composerConfig.paths, workspaceId).content;
-          const stat = await lstat(join(root, "current.json"));
-          if (!stat.isFile() || stat.isSymbolicLink()) throw new Error("Original Content recovery store is unavailable.");
-          const content = await contentStoreModule.createFilesystemContentStore({ contentRoot: root, validationPolicy: contentValidation });
-          const readActivated = () => releaseReader.readActivatedContentRelease({ workspaceRoot });
-          return { service: await contentModule.createNativeContentAiService(content, readActivated, configured), ...await contentModule.createNativeContentAiStager(content, readActivated, configured) };
-        },
-      });
-    }
-    const runner = runnerModule.createAssistantRunner({ store, service, provider: providerModule.createModelProvider(assistantConfig), config: assistantConfig, lease, capture, hostReview, siteName: (state: { workspace: { metadata: { name: string } } }) => state.workspace.metadata.name });
-    assistantRunner = runner;
-    const installed = apiModule.installAssistantApi(server, { service, store, runner, config: assistantConfig, lease, coordinator, capability, approvalCapability, peers, capture, hostReview });
-    assistant = { endpoint: installed.endpoint, name: assistantConfig.name };
-  }
   server.middlewares.use(async (req, res, next) => {
     if (req.url && new URL(req.url, "http://document.invalid").searchParams.has("__zudo_host_document")) {
       const html = req.method === "GET" ? documentCache.get(req.url) : undefined;
@@ -305,11 +259,11 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
     } finally { clearTimeout(timer); activeRequests--; }
   });
   return {
-    config: { endpoint: "/__zudo-native-edit", capability, approvalCapability, pack: { packId: context.pack.manifest.packId, packVersion: context.pack.manifest.packVersion }, ...(assistant ? { assistant } : {}), ...(context.composerConfig.hostDocument ? { hostDocument: true, ...(context.composerConfig.hostDocument.componentPresentation ? { componentPresentation: context.composerConfig.hostDocument.componentPresentation } : {}) } : {}) },
+    config: { endpoint: "/__zudo-native-edit", capability, approvalCapability, pack: { packId: context.pack.manifest.packId, packVersion: context.pack.manifest.packVersion }, ...(context.composerConfig.hostDocument ? { hostDocument: true, ...(context.composerConfig.hostDocument.componentPresentation ? { componentPresentation: context.composerConfig.hostDocument.componentPresentation } : {}) } : {}) },
     isProvider: (req: { url?: string }) => /^\/__zudo_composer_[a-z_]*provider$/.test(req.url ?? "") || req.url === "/__zudo-release",
     provider: (req: { headers: Record<string, unknown> }, action: () => unknown) => coordinator.provider(String(req.headers["x-zudo-native-client"] ?? ""), Number(req.headers["x-zudo-native-epoch"]), action),
     // Awaited on shutdown so no CLI process tree outlives the authoring server.
-    close: async () => { for (const watcher of watchers) watcher.close(); coordinator.close(); await assistantRunner?.stopAll(); },
+    close: async () => { for (const watcher of watchers) watcher.close(); coordinator.close(); },
     drain: () => coordinator.drain(),
   };
 }

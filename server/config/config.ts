@@ -58,7 +58,7 @@ export interface ComposerConfigOverrides {
   hostDocument?: HostDocumentConfig;
   contentValidation?: ContentValidationConfig;
   nativeEditing?: NativeEditingConfig;
-  /** Explicit AI Assistant opt-in; requires `nativeEditing` for writable pages. */
+  /** Explicit Content-AI model provider opt-in (field policy in `contentFields`). */
   assistant?: Partial<AssistantConfig>;
   /** Absolute host project root. Defaults to `process.cwd()`. */
   workspaceRoot?: string;
@@ -231,7 +231,7 @@ export function composer(user: ComposerConfigInput = {}, runtime: ComposerRuntim
     workspaceRoot,
     configPath,
     nativeEditing: parseNativeEditing(user.nativeEditing),
-    assistant: user.authoringAuthority === "source" ? undefined : assistant,
+    assistant,
     settings,
     paths: {
       workspaceRoot,

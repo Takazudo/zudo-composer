@@ -50,7 +50,6 @@ import {
   readPreviewToParent,
   renderMessage,
   restoreFocusMessage,
-  focusAnnotationMessage,
   type ComposerPreviewSnapshot,
 } from "./protocol";
 
@@ -132,7 +131,6 @@ export interface ComposerPreviewBridgeOptions {
   onNativeSelect?: (message: import("./protocol").NativeSelectMessage) => void;
   onNativePageRendered?: (message: import("./protocol").NativePageRenderedMessage) => void;
   onRendered?: (message: import("./protocol").RenderedMessage) => void;
-  onReviewAnnotated?: (message: import("./protocol").ReviewAnnotatedMessage) => void;
   onSelect?: (nodeId: string | null, revision: number) => void;
   onRequestAdd?: (target: InsertionTarget, revision: number, rect?: SerializedRect) => void;
   /** Linked-source navigation request; source nodes never route through local selection. */
@@ -177,8 +175,6 @@ export interface ComposerPreviewBridge {
    * no-op (silently dropped by the iframe's own guard) if not yet ready.
    */
   restoreFocus(focusToken: string): void;
-  /** Ask the preview to bring one review annotation of the retained snapshot into view. */
-  focusAnnotation?(id: string): void;
   /** True once the iframe has announced `ready` at least once. */
   readonly ready: boolean;
   /** A trusted peer announced a different pack; this bridge can never revive. */
@@ -260,9 +256,6 @@ export function createComposerPreviewBridge(
         options.onReady?.();
         replay();
         return;
-      case "review-annotated":
-        if (message.revision === retained?.revision && retained.snapshot?.review?.key === message.key) options.onReviewAnnotated?.(message);
-        break;
       case "native-page-rendered":
         if (message.revision === retained?.revision && retained.snapshot?.nativePage && JSON.stringify(message.nativePage) === JSON.stringify(retained.snapshot.nativePage)) options.onNativePageRendered?.(message);
         return;
@@ -348,10 +341,6 @@ export function createComposerPreviewBridge(
       // iframe that already announced `ready`, and if it reloads mid-menu the
       // control the token pointed at is gone anyway — nothing to replay.
       if (ready) post(restoreFocusMessage(pack, focusToken));
-    },
-    focusAnnotation(id) {
-      const key = retained?.snapshot?.review?.key;
-      if (ready && key) post(focusAnnotationMessage(pack, key, id));
     },
     get ready() {
       return ready;
