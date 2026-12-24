@@ -7,6 +7,7 @@ import type { HostedProvider } from "../types";
 
 const digest = async (value: string) => createHash("sha256").update(value).digest("hex");
 const ORIGIN = "https://cms.example.test";
+interface Body { ok: boolean; plan: { digest: string; counts: unknown }; receipt: { status: string }; error: { code: string; message: string } }
 
 function fixture(overrides: Partial<ComposerPublishEndpointOptions> = {}) {
   const seed = createHostedContentConformanceSeed();
@@ -32,7 +33,7 @@ function fixture(overrides: Partial<ComposerPublishEndpointOptions> = {}) {
   const post = async (action: string, body: unknown, { token = "member", headers = {} }: { token?: string | null; headers?: Record<string, string> } = {}) => {
     const response = (await endpoint(new Request(`${ORIGIN}/api/publish/${action}`, { method: "POST",
       headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) })))!;
-    return { status: response.status, headers: response.headers, body: await response.json() as Record<string, any> };
+    return { status: response.status, headers: response.headers, body: await response.json() as Body };
   };
   return { memory, endpoint, records, authorized, local, source, post };
 }
@@ -73,7 +74,7 @@ describe("composer publish endpoint", () => {
     expect((await post("plan", "{not json", { token: null })).status).toBe(401);
     const plan = await planComposerPublish(source(), { storage: memory.storage, digest });
     const reader = await post("apply", { source: source(), digest: plan.digest }, { token: "reader" });
-    expect([reader.status, reader.body.error]).toEqual([403, "insufficient_scope"]);
+    expect([reader.status, reader.body.error as unknown]).toEqual([403, "insufficient_scope"]);
     expect((await post("plan", { source: source() }, { token: "reader" })).status).toBe(200);
     expect(authorized).toEqual(["plan", "apply", "plan"]);
   });

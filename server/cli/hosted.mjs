@@ -124,8 +124,7 @@ export async function assertOutsideWorkTree(directory) {
   }
   let current = await realpath(existing);
   for (;;) {
-    let found = false;
-    try { await lstat(join(current, ".git")); found = true; } catch { found = false; }
+    const found = await lstat(join(current, ".git")).then(() => true, () => false);
     if (found) fail(`Refusing to store credentials inside the Git work tree at ${current}. Set XDG_CONFIG_HOME to a private directory outside every repository.`);
     const parent = dirname(current);
     if (parent === current) return;
@@ -187,7 +186,7 @@ async function withCredentialLock(path, work) {
       const age = await stat(lock).then(info => Date.now() - info.mtimeMs, () => 0);
       if (age > LOCK_STALE_MS) { await rm(lock, { force: true }); continue; }
       if (Date.now() > deadline) fail(`Another zudo-composer hosted command holds ${lock}.`);
-      await new Promise(done => setTimeout(done, 100));
+      await new Promise(done => globalThis.setTimeout(done, 100));
     }
   }
   try { return await work(); } finally { await rm(lock, { force: true }); }
@@ -198,7 +197,7 @@ async function withCredentialLock(path, work) {
 
 /** @param {typeof fetch} fetcher @param {string} url @param {RequestInit} [init] */
 async function request(fetcher, url, init = {}) {
-  return fetcher(url, { ...init, redirect: "error", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  return fetcher(url, { ...init, redirect: "error", signal: globalThis.AbortSignal.timeout(FETCH_TIMEOUT_MS) });
 }
 /** @param {Response} response @returns {Promise<any>} */
 async function json(response) {
@@ -206,7 +205,7 @@ async function json(response) {
 }
 /** @param {unknown} value */
 const safeWord = value => typeof value === "string" && /^[a-z0-9_-]{1,64}$/i.test(value) ? value : "unexpected answer";
-const form = (/** @type {Record<string, string>} */ values) => ({ method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }, body: new URLSearchParams(values).toString() });
+const form = (/** @type {Record<string, string>} */ values) => ({ method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }, body: new globalThis.URLSearchParams(values).toString() });
 
 /** @param {typeof fetch} fetcher @param {string} origin @param {string} resource */
 async function discover(fetcher, origin, resource) {
@@ -266,8 +265,8 @@ export async function startLoopbackReceiver({ state, issuer, timeoutMs }) {
   await new Promise((ready, failed) => { server.once("error", failed); server.listen(0, "127.0.0.1", () => ready(undefined)); });
   const address = server.address();
   if (!address || typeof address === "string") fail("The loopback listener has no port.");
-  const timer = setTimeout(() => { if (!finished) { finished = true; close(); reject(new HostedCliError("Timed out waiting for the browser sign-in; nothing was stored.")); } }, timeoutMs);
-  function close() { clearTimeout(timer); server.close(); server.closeAllConnections(); }
+  const timer = globalThis.setTimeout(() => { if (!finished) { finished = true; close(); reject(new HostedCliError("Timed out waiting for the browser sign-in; nothing was stored.")); } }, timeoutMs);
+  function close() { globalThis.clearTimeout(timer); server.close(); server.closeAllConnections(); }
   return { redirectUri: `http://127.0.0.1:${address.port}/callback`, result: /** @type {Promise<{ code: string }>} */ (result),
     cancel() { if (!finished) { finished = true; close(); reject(new HostedCliError("Sign-in was cancelled.")); } } };
 }
