@@ -232,14 +232,10 @@ D1 changes and Gate-1 revalidation are host work.
 
 ## Demo assets in this repository
 
-This repository is its own dogfood host and includes four demo images in the
-tracked `cms/assets/` store. Ordinary Assets edits under `pnpm dev` will dirty
-`cms/assets/catalog.json`; this is intended. Other runtime `cms/` directories
-are ignored. Run `pnpm assets:seed-demo` to seed missing demos from the committed
-source PNGs in `scripts/demo-assets/`; rerunning skips matching filenames and
-checksums, including trashed assets and historical versions, and preserves
-existing records. The demo store is not included in the installed package or
-published by a static build.
+The demo hosts under `packages/demo-*` own the tracked demo Assets stores. The
+root host keeps no tracked `cms/` data; `pnpm assets:seed-demo` seeds the
+committed source images in `scripts/demo-assets/` into an ignored root store,
+skipping matching filenames and checksums.
 
 The root host has no SiteProject source, and Composer does not create
 structure in the browser (#1141), so open Assets through a demo host instead:

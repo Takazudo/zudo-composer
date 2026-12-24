@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "bf9e9a53194de25fdd526ad20ada45995e3efc70",
-  "payloadSha256": "d9c0c75260a2a5e1c802f21c92bdab60076167d458f7a020866b801c954fb4e1",
+  "packageOutputSha": "6ce69743fe32bde06a8a2aaa2b2bce62f1e5d6cc",
+  "payloadSha256": "c19c8cf1b27f07f271db8410e3aa4b9310403d6ea153d702e2ae5f3ff30d3a4c",
   "rawPackageJsonSha256": "cc1a975480745b1fa05987ed960dc8a4bf357751ad5cc8ca91fa666604f4c2af",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -12,9 +12,9 @@
     },
     {
       "path": "README.md",
-      "bytes": 44014,
+      "bytes": 43713,
       "mode": 420,
-      "sha256": "b6239ec86426d4a2cf8453a2d942d1e6af1af5b63308da153458629c1a279736"
+      "sha256": "55847a09d19661a7737fdf8563d4aabe941e98f5d40989b94b653fda32851f42"
     },
     {
       "path": "bin/zudo-composer.mjs",
