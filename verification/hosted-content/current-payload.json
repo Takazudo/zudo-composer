@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "2aaf5aa2849ffcb7e0d003a2b16bd035036a606c",
-  "payloadSha256": "90f11a86d9fdc844335647d6e494dcad7a568991eb097b9cb72c0907f1bb093d",
+  "packageOutputSha": "bcc3b470e709b81890bb7cbe91d285b76f8a0345",
+  "payloadSha256": "14a0e62bf05d33abc46916a06cb1b2f7386bfdf005147b4cbb5bd4aacc86b39e",
   "rawPackageJsonSha256": "7571425035c8f034b138030e70ad8a6e7411aadf6bd1370a2513e31ddf063810",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -2070,9 +2070,9 @@
     },
     {
       "path": "src/components/editor-chrome/editor-chrome.css",
-      "bytes": 7497,
+      "bytes": 7659,
       "mode": 420,
-      "sha256": "eefeabc3ada9ccfbbbd1b236ec01abf62cdab2ae876c58eab1953a0529523d26"
+      "sha256": "e10c98e46878fced1f2ad97d964b6b6f648bd9a1af3b4cd8394399af02d47b09"
     },
     {
       "path": "src/components/editor-chrome/editor-chrome.tsx",
@@ -3126,9 +3126,9 @@
     },
     {
       "path": "src/features/content/content-app.tsx",
-      "bytes": 26092,
+      "bytes": 26136,
       "mode": 420,
-      "sha256": "5ee4a3ff0c66b291fa7ef0ab4db1d8c42b32e739a26d4ed6e20dda988f42c4e7"
+      "sha256": "42ff1c21126a493b18f70ecf55b928a81b9715334d7830c2418b2e7fe84e44bd"
     },
     {
       "path": "src/features/content/content-author.tsx",
