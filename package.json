@@ -58,18 +58,9 @@
       "types": "./server/hosted-content/index.d.mts",
       "default": "./server/hosted-content/index.mjs"
     },
-    "./hosted-content/editor": {
-      "types": "./server/hosted-content/editor.d.mts",
-      "default": "./server/hosted-content/editor.mjs"
-    },
     "./hosted-content/testing": {
       "types": "./server/hosted-content/testing.d.mts",
       "default": "./server/hosted-content/testing.mjs"
-    },
-    "./hosted-content/editor.css": "./server/hosted-content/editor.css",
-    "./hosted-content/preview": {
-      "types": "./server/hosted-content/preview.d.mts",
-      "default": "./server/hosted-content/preview.mjs"
     },
     "./hosted-content/mcp": {
       "types": "./server/hosted-content/mcp.d.mts",
@@ -227,10 +218,7 @@
     "hosted-teams:check": "pnpm exec vitest run src/hosted-teams && node fixtures/hosted-content-consumer/teams-proof.mjs && node fixtures/hosted-content-consumer/oauth-proof.mjs && node fixtures/hosted-content-consumer/publish-proof.mjs",
     "hosted:durable": "node fixtures/hosted-content-consumer/durable-proof.mjs && node fixtures/hosted-content-consumer/publication-proof.mjs",
     "hosted:install": "node scripts/install-hosted-consumer.mjs",
-    "hosted:installed": "node scripts/verify-hosted-consumer.mjs",
-    "hosted:local:prepare": "node fixtures/hosted-content-consumer/local.mjs --prepare",
-    "hosted:local": "node fixtures/hosted-content-consumer/local.mjs",
-    "hosted:local:proof": "node fixtures/hosted-content-consumer/local-proof.mjs && node fixtures/hosted-content-consumer/local-browser-proof.mjs"
+    "hosted:installed": "node scripts/verify-hosted-consumer.mjs"
   },
   "peerDependencies": {
     "@takazudo/zfb": "10.1.0",

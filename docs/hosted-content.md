@@ -5,27 +5,21 @@ It leaves the installed local Composer application and its filesystem providers
 intact. The host owns authentication, storage, policy, renderer, Git integration,
 builds and deployment. Composer does not provision or call production providers.
 
-The restricted editor derives permitted controls from the host's Content models
-and policy. Its portable service, transactional storage and host-renderer boundary
-are separate from the browser presentation.
+The service derives the permitted operations from the host's Content models and
+policy. The host owns its editing UI; the portable service, transactional storage
+and host-renderer boundary carry no presentation.
 
 ## Supported imports
 
 ```ts
 import { createHostedContentService, createHostedSiteProjector } from "zudo-composer/hosted-content";
-import { mountHostedContentEditor, hostedEditorLabelsJa } from "zudo-composer/hosted-content/editor";
-import "zudo-composer/hosted-content/editor.css";
-import { createHostedPreviewHost } from "zudo-composer/hosted-content/preview";
 import { runHostedContentConformance } from "zudo-composer/hosted-content/testing";
 import { createContentAiProvider } from "zudo-composer/hosted-content/node";
 ```
 
 | Entry | Runs in | Contents |
 | --- | --- | --- |
-| `zudo-composer/hosted-content` | Worker or Node (portable, no UI runtime) | `createHostedContentService`, `HostedContentError`, the command/state/storage types, `canonicalSerialize`, the reviewed publish from a local workspace (`planComposerPublish`, `applyComposerPublish`; see [Reviewed publish from a local workspace](#reviewed-publish-from-a-local-workspace)) and its HTTP endpoint (`createComposerPublishEndpoint`; see [Remote publish](./hosted-teams.md#remote-publish)), the preview wire schemas and message builders, the route projection (`projectHostedSite`, `createHostedSiteProjector`), and the published read API (`createPublishedContentReader`, `respondPublishedContent`, `createPublishedContentClient`, `managedAssets`; see [headless-api.md](./headless-api.md)) |
-| `zudo-composer/hosted-content/editor` | Browser (`@takazudo/zfb` zudo-react peer, CodeMirror) | `mountHostedContentEditor`, `HostedContentSession`, `hostedEditorLabels`, `hostedEditorLabelsJa`, `hostedErrorMessages`, `hostedErrorMessagesJa`, and the parent-side preview controller, host receiver and fullscreen helper |
-| `zudo-composer/hosted-content/editor.css` | Browser | Explicit stylesheet; the editor never injects CSS itself |
-| `zudo-composer/hosted-content/preview` | Browser, framework-free | `createHostedPreviewController` (parent), `createHostedPreviewHost` (visitor frame), `createHostedPreviewFullscreen`; no zudo-react, CodeMirror or CSS |
+| `zudo-composer/hosted-content` | Worker or Node (portable, no UI runtime) | `createHostedContentService`, `HostedContentError`, the command/state/storage types, `canonicalSerialize`, the reviewed publish from a local workspace (`planComposerPublish`, `applyComposerPublish`; see [Reviewed publish from a local workspace](#reviewed-publish-from-a-local-workspace)) and its HTTP endpoint (`createComposerPublishEndpoint`; see [Remote publish](./hosted-teams.md#remote-publish)), the route projection (`projectHostedSite`, `createHostedSiteProjector`), and the published read API (`createPublishedContentReader`, `respondPublishedContent`, `createPublishedContentClient`, `managedAssets`; see [headless-api.md](./headless-api.md)) |
 | `zudo-composer/hosted-content/testing` | Node test runner | `runHostedContentConformance`, `createMemoryHostedConformanceFactory`, `createMemoryHostedStorage`, the conformance seed and policy builders |
 | `zudo-composer/hosted-content/d1` | Portable (Worker, or Node through a D1 binding proxy) | `createD1HostedStorage`, `openExistingD1HostedStorage`, `createD1ProposalStore`, `initializeD1Database`, `classifyD1Database`, `dumpD1Database`, `snapshotD1Database`, `HostedD1Error`, `D1_LIMITS`, `D1_TABLE_DEFINITIONS`: Cloudflare D1 adapters for `HostedStorage` and the Content-AI proposal store; see [D1 adapter obligations](#d1-adapter-obligations) |
 | `zudo-composer/hosted-content/mcp` | Portable (Worker or Node) | `createMcpDispatcher`, `createStreamableHttpMcpHandler`, `createHostedMcpSession`, `HOSTED_MCP_TOOLS`, `narrowFieldPolicy`, `mcpToolFailure`: the MCP core; see [Remote MCP](#remote-mcp) |
@@ -35,7 +29,7 @@ The portable entry also carries the Content-AI pieces a host needs:
 `createHostedContentEditorial`, `createContentAiService`,
 `runContentAiOperation`, `contentAiCandidateDigest`, `EditorialError`,
 `createMemoryContentAiProposalStore`, `createFakeContentAiProposer` and their
-types. The editor entry adds the browser client `createRemoteContentAi`.
+types.
 
 Every entry ships `.d.mts` declarations. They use DOM types only, with no Node
 ambient types; the `node` entry runs only in Node but its declarations do not
@@ -69,7 +63,7 @@ render data. `projectHostedSite(plan, providers)` returns `{ status: "ready",
 projectId, navigation, routes }` or, for a type-valid incomplete draft that does
 not compile, `{ status: "blocked", diagnostics }` as data, never an exception.
 Use the same projection and host component in static compilation, styleguide
-stories and the isolated preview. Do not compile source in a Worker request.
+stories and any host preview. Do not compile source in a Worker request.
 
 The definition identity must bind the project/schema/pack/contract versions,
 protected structure, asset catalog and policy revision. A baseline binds an exact
@@ -123,10 +117,8 @@ const result = await service.execute(authenticatedActor, parsedCommand);
 
 Translate `HostedContentError.code` and optional diagnostics across HTTP without
 changing their meaning. Treat a transport timeout as an uncertain outcome, not a
-definite rejection. The browser transport implements `readState`, `execute`,
-`readReceipt` and `getPublication`; map authentication expiry through the editor's
-`isAuthenticationExpired` / `onAuthenticationExpired` callbacks. No server actor
-or privileged publication callback is supplied by the browser.
+definite rejection. No server actor or privileged publication callback is
+supplied by a client request.
 
 ## Finite operations and permissions
 
@@ -176,7 +168,7 @@ baseline discards pending lifecycle changes.
 
 Policy and UI permissions are separate. The `HostedPolicy` (models with
 `entryIds` and a field-permission tree, collections, and the pinned asset
-catalog) is enforced by the service on every command. The editor derives its
+catalog) is enforced by the service on every command. A host UI may derive its
 controls from the same policy, but hiding a control is only a convenience;
 rejecting a forbidden change is the service's job. The service throws
 `HostedContentError` with one of: `invalid-request`, `invalid-value`, `forbidden`,
@@ -198,7 +190,7 @@ of two ways, and neither writes Mapping or Sitemap:
   field points at the owner, for example the FAQ items of one FAQ group. Create
   and reorder renumber the members 1..n. Only those operations write the order
   and parent fields, and adding an existing Entry is refused. `owner` names the
-  Entry whose editor shows the collection.
+  Entry that owns the collection.
 
 Creation assigns server IDs/metadata and commits the Entry and membership together.
 A pure reorder preserves the exact allowed set once. Removal and unpublish take
@@ -216,82 +208,6 @@ site-relative path or a fragment, and top-level MDX `import`/`export` statements
 "Our metadata: refreshed weekly", "Big data: trends" or "Use {name} here" is
 accepted; braces are literal because hosts must render the value as Markdown
 text, not MDX.
-
-## Restricted editor setup
-
-Mount into a host-owned element with the browser `transport`, presentation `policy`,
-an initial permitted `{ entry, fieldId }` selection, a host-owned `routeId` and the
-preview controller. Import the explicit editor CSS alongside the editor entry.
-The default `presentation: "record"` shows the permitted fields for the selected
-record; `presentation: "field"` keeps the one-field checkpoint surface. Optional
-`labels` replace visible labels without changing schema or permissions.
-English is the default. `hostedEditorLabelsJa` is a complete Japanese label set
-(pass it as `labels`), and `hostedErrorMessages` / `hostedErrorMessagesJa` are
-routine messages per service and preview error code (pass either as
-`errorMessages`). `formatError` overrides both for host-specific mapping and
-receives typed diagnostics and transport failures. Pass `submission: false` when
-the host offers no submission: Submit and the preview-before-submitting prompt
-are not shown, and `handle.submit()` rejects.
-
-An empty required field, or an asset use without its accessible text, may still
-be saved as a draft. The editor marks such a text or Markdown control with
-`aria-invalid` and a visible message named by `aria-describedby`; a host field
-renderer receives the same facts as `invalid` and `describedBy`. When a preview
-fails, `state.previewFailure` holds the error and the captured snapshot's
-completeness diagnostics until the next edit or preview; the editor shows the
-localized reason, the diagnostics by field label and the technical code and
-message as detail.
-
-The save state is one of `loading`, `clean`, `dirty`, `saving`, `saved`,
-`recovering`, `conflict`, `blocked` or `failed`. `conflict` means the draft,
-baseline or definition identity moved and the retained values await review;
-`blocked` means the service answered `configuration-required` (the stored
-definition differs from the running one), which keeps the values and waits for
-the host to adopt the new canonical definition. Any other rejection is `failed`.
-Draft, preview and submission are separate facts: the draft is saved or unsaved,
-a preview approval is bound to one exact saved snapshot, and a submission is a
-separate publication status.
-
-Controls reuse the local tool's scalar form controls and CodeMirror Markdown
-source editor; object, list and asset controls are hosted-specific because the
-local ones take the full authoring controller, route intents and upload. Text/long text, numeric zero, boolean false, dates, choices, color
-and safe URL values remain typed. Objects expose only permitted descendants;
-lists respect separate item editing/add/remove/reorder permissions and cardinality
-limits. A container `maxLength` does not restrict each item's text. Slugs and
-fixed reference structure have no editable control. Collection membership changes
-use the declared create/add/reorder commands, not arbitrary reference replacement.
-Approved asset selection and per-use descriptions are separate controls. The
-Markdown source toolbar does not import the host's ProseMd component or evaluate
-MDX/JSX; the full approved site is rendered through the host preview instead.
-
-The handle exposes `ready`, `state`, `subscribe`, `flush`, `navigate`, `refresh`,
-`preview`, `submit`, `refreshPublication` and `dispose`. Navigation flushes the
-active immutable operation before switching record presentation. It cannot open
-the local Composer, Mapping, Sitemap, Assets or schema/developer tools. Create
-assigns no browser identity; the service returns the durable new Entry reference
-and inserts it into the allowed owning collection atomically.
-
-Provide a `createOperationKey` factory and `persistRecovery` callback that finishes
-its durable host checkpoint write before resolving. Restore that checkpoint through
-`recovery` on reopen, scoped to the same authenticated site/editor. A successful
-submission's operation identity survives reopen so the host can refresh its status.
-Preview approval never survives reopen as an acknowledgement of a fresh iframe.
-Conflict UI compares retained and authoritative values before explicit reapply or
-discard, listing only the fields whose values differ and summarizing the
-unchanged ones by label; it cannot discard an unresolved operation that might still commit.
-Authentication recovery and provider errors retain the draft and its operation key.
-Incomplete numeric typing stays in the mounted control and blocks saving,
-preview and navigation until corrected. That transient invalid text is not a
-typed Content value or a durable recovery checkpoint; valid edits, staged new
-Entries and immutable pending operations are checkpointed.
-
-Session state reads return a fresh metadata envelope and reuse one detached,
-deeply frozen content projection until acknowledged content or local field edits
-change. Pending operations and reviewed snapshots are immutable and reused;
-preview eligibility is checked against the adapter's live state on every read.
-Previous projections remain unchanged. Public command results and recovery
-checkpoints are detached from session-owned data. A real edit still projects the
-content and copies a full recovery checkpoint; persistence is not batched.
 
 ## Transaction adapter and recovery
 
@@ -358,9 +274,8 @@ recycle keys without a durable expired-key policy; this initial adapter retains 
 
 A lost response is uncertain. Keep and recover/retry the same original request
 before sending a newer dependent edit. A missing receipt alone cannot prove an
-in-flight request will never commit. The editor keeps newer local values while
-acknowledging older saves and supports host-owned recovery checkpoints. Presentation
-disposal does not cancel a server commit. Local unsaved text is not durable until
+in-flight request will never commit. A client keeps newer local values while
+older saves are acknowledged. Closing a client does not cancel a server commit. Local unsaved text is not durable until
 the host checkpoint or a successful save proves persistence.
 
 Conflicts retain local values. Review authoritative state before explicit reapply
@@ -368,7 +283,7 @@ or discard. A definition or baseline change is recovered by the host, never by a
 silent overwrite or replacement draft:
 
 - When the running definition differs from the stored one, every write answers
-  `configuration-required` (editor phase `blocked`) and the values are retained.
+  `configuration-required` and the values are retained.
 - When canonical Git changed outside a publication (or a new definition was
   deployed), the trusted host calls `service.adoptCanonicalBaseline({ expected:
   { baseline, definition }, baseline, providers, draft: "rebase" | "discard",
@@ -386,7 +301,7 @@ silent overwrite or replacement draft:
   `apply: false` returns the same `{ applied, state, carried, dropped }` report
   and writes nothing, so run a dry run first.
 - An applied adoption issues a new draft revision, advances the integration fence
-  and replaces the baseline providers; editors then `refresh` the state.
+  and replaces the baseline providers; clients then read the state again.
 
 ## Editorial reads, history and restore
 
@@ -451,65 +366,17 @@ integration. `readPublicationStatus` reports the accepted submission, the activa
 baseline, the host-recorded `artifact` fact and `deployed` independently; none
 implies the next, and there is no second published store.
 
-The browser transport may implement the matching optional methods
-(`listModels`, `listEntries`, `readEntry`, `listRevisions`, `readRevision`,
-`compareRevisions`, `readPublicationStatus`). The local host serves them as
+The Article CMS reference host serves them over HTTP as
 `GET /api/models`, `/api/entries?q=`, `/api/entry?q=`, `/api/revisions?q=`,
 `/api/revision?id=`, `/api/compare?q=` and `/api/publication-status`, with each
 query as one JSON parameter.
 
-### Editor extension points
-
-`mountHostedContentEditor` accepts `fieldRenderers`: the first renderer whose
-`matches(field, entry)` returns true replaces that record field's control, while
-the label and clear action stay built in. `mount(element, context)` receives the
-field definition, permission, value, `disabled`, labels, `setValue(next)` and
-`renderDefault(element)`, which mounts the built-in control so a host can wrap it
-(for example with a length counter). It returns `{ update(context), destroy() }`.
-`setValue` stages the same session edit as the built-in control, and the service
-validates it on save; a renderer never receives storage, the transport or the
-session. The handle adds `selection` and `restore(entry, revisionId)`, which saves
-retained edits first and drops a definitely refused restore without leaving an
-operation to review.
-
 ## Review and submit an exact snapshot
 
-The sequence is flush → capture saved snapshot → render → matching rendered
-acknowledgement → submit that snapshot. Connection readiness alone proves no
-render. The protocol checks exact origin/window, protocol, pack/renderer,
-frame/session, request, snapshot, route and content identities. Reload invalidates
-readiness and replays only the latest request. Disposal clears listeners/timers;
-fullscreen retains one iframe and restores focus on close.
-
-The parent owns the iframe element and a `createHostedPreviewController` configured
-with that exact window/origin, pack and renderer identity. The visitor frame imports
-the isolated preview entry and supplies its real renderer:
-
-```ts
-import { createHostedPreviewHost } from "zudo-composer/hosted-content/preview";
-
-const receiver = createHostedPreviewHost({
-  hostWindow: window, parent: window.parent, origin: location.origin,
-  pack: approvedPackIdentity, renderer: approvedRendererIdentity,
-  frameSession: crypto.randomUUID(),
-  async render(request, context) {
-    // Validate the host-owned route/projection, then use the same component and
-    // styles as the real static document and the registered styleguide story.
-    if (!context.isCurrent()) return;
-    await mountApprovedDocument(request.renderData, request.routeId, context.signal);
-    await decodeApprovedImages(context.signal);
-    // Resolve only after the actual document and dependencies have committed.
-    // Throw on failure; a handshake or a scheduled render is insufficient.
-  },
-});
-receiver.ready();
-window.addEventListener("pagehide", () => receiver.dispose(), { once: true });
-```
-
-Here `mountApprovedDocument` and `decodeApprovedImages` are host implementation
-functions. They must stop stale work when aborted and never replace the snapshot
-with a fresh read. The receiver sends the exact bound rendered acknowledgement
-after the callback resolves; the parent rejects an obsolete result.
+The sequence is save → capture the saved snapshot → the host renders exactly
+that snapshot → submit that snapshot. The host's review renders the snapshot's
+`renderData` with its real renderer and never replaces the snapshot with a fresh
+read; only a completed render of that exact snapshot counts as reviewed.
 
 New edits or saves invalidate the old review. A fresh submission checks snapshot
 revision, expected revision and live revision inside the storage transaction.
@@ -545,7 +412,7 @@ original operation's exact commit/content evidence; do not blindly resubmit.
 ## Content-AI for an independent host
 
 Content-AI proposes new text for an Article's `title` and `body` and nothing
-else. A host that installs Composer can offer it from its own admin with the
+else. A host that installs Composer can offer it from its own editing UI with the
 public entries above; no private source, deep import or full Content controller
 is involved. Three choices stay separate and independent:
 
@@ -581,10 +448,8 @@ const service = createContentAiService({
 const answer = await runContentAiOperation({ status, service: async () => service }, body.operation, body.payload);
 ```
 
-In the browser, `createRemoteContentAi(call)` from `zudo-composer/hosted-content/editor`
-sends `{ operation, payload }` to that endpoint and turns refusals back into
-`EditorialError`s. The CLI runs only in the host's Node process, never in a
-browser or a Worker.
+A client sends `{ operation, payload }` to that endpoint; the CLI runs only in
+the host's Node process, never in a browser or a Worker.
 
 ### Preserve the owner's CLI selections explicitly
 
@@ -627,8 +492,8 @@ artifacts, overlaying the proposal's validated candidate on the working Content
 in memory; nothing is saved. Tie the render to the proposal, its candidate
 digest, the route, the renderer and the definition, and pass
 `renderedCandidate` to Apply only when the latest render of exactly that
-candidate completed. A late, failed or superseded render, an Article switch, a
-newer proposal or a page reload never counts as approval.
+candidate completed. A late, failed or superseded render or a newer proposal
+never counts as approval.
 
 A fresh Apply and a fresh Undo each check the account's current write
 permission, the expiry and the precondition. A human edit after the proposal
@@ -652,11 +517,11 @@ credentials or the home directory, and there is no fallback to another provider.
 ### The Article CMS reference host
 
 `fixtures/hosted-content-consumer/article-cms/` is the independently installed
-reference. It adds an AI panel to the existing admin (instruction, field
-differences, the candidate rendered by `renderArticlesHtml` in its own frame,
-Apply and Undo), keeps proposals in its SQLite file
+reference. Its loopback HTTP API serves the editing reads and commands, the
+Content-AI wire (`POST /api/ai`) and the candidate render
+(`GET /api/ai/candidate`), keeps proposals in its SQLite file
 (`article_content_ai_proposal`, create-only, scoped by site and account), and
-recovers an Apply or Undo whose response was lost after a reload or restart.
+recovers an Apply or Undo whose response was lost after a restart.
 Start it with an explicit data directory and provider:
 
 ```sh
@@ -666,8 +531,8 @@ cd <installed consumer> && node article-cms/server.mjs --data .zudo-local/articl
 
 A normal start never reseeds or resets existing data. `article-cms/ai-http-proof.mjs`
 (loopback HTTP: lost responses with restarts, delays, accounts, sites,
-restricted fields, an unavailable provider) and `article-cms/ai-proof.mjs`
-(Chromium) run in `pnpm hosted:installed` with the offline fake provider. The
+restricted fields, an unavailable provider) runs in `pnpm hosted:installed` with
+the offline fake provider. The
 opt-in real-CLI acceptance is `pnpm test:browser:content-ai:real-cli` in the
 Composer repository (described in its `docs/local-operation.md`); it never runs
 in CI.
@@ -690,10 +555,6 @@ These are deliberately absent, not pending:
   fields) and executable URL schemes.
 - Concurrent publications for one site, pruning or recycling operation keys,
   and pruning, editing or deleting revision history.
-- Several preview routes per editor mount (one `routeId` per mount), and a
-  model-grouped record selector (the selector is flat).
-- Conflict resolution actions on the handle: review, reapply and discard are
-  editor UI only.
 - Compiling source in a Worker request. The projection supports the compiler's
   current limits on global-template collections, single-model attachment,
   `list<text>` binding and static conditions.
@@ -706,24 +567,17 @@ These are deliberately absent, not pending:
 `pnpm hosted:check` checks emitted drift, focused scenarios and graph boundaries.
 `pnpm hosted:durable` runs the SQLite and persisted local publication-provider
 proofs. `pnpm hosted:installed <full-sha> <directory>` creates an independent
-consumer, verifies the Worker/Node/durable/shared-renderer boundaries, performs a
-fresh frozen reinstall, and runs the real browser checkpoint. `--no-browser`
-records that the browser checkpoint remains unverified; it is not a full pass.
-The independent fixture lives at `fixtures/hosted-content-consumer` outside the
+consumer, verifies the Worker/Node/durable/shared-renderer boundaries and
+performs a fresh frozen reinstall. The independent fixture lives at `fixtures/hosted-content-consumer` outside the
 root workspace. Its installation runner takes a reachable full package Git SHA,
 installs the contract separately at the recorded exact root SHA, and retains its
 generated manifest/lock for a fresh frozen reinstall. Fixture providers are local
 fakes; no production publication or deployment is authorized by these checks.
 
-The independent HTTP transport proof runs real loopback requests against separate
-SQLite connections and a persisted synthetic host publication provider. It checks
-restart receipts, creation/order, exact saved A while newer B remains editable,
-remote integration recovery and baseline advancement. This proves the transport
-and provider boundaries; it does not prove DOM interaction or iframe execution.
-The non-browser consumer run also bundles the actual public editor/CSS and inspects
-the complete esbuild graph for Node, virtual/private application, host-renderer and
-host-pack leaks. It checks DOM-only public declarations without Node ambient types
-and requires the real CodeMirror Markdown source controls in that bundle.
+The Article CMS HTTP proofs run real loopback requests against separate SQLite
+connections, and the Worker host proofs against local workerd and D1; each
+publication runs through a persisted synthetic host publication provider. The
+consumer run checks the public declarations without Node ambient types.
 
 Record the installed dependency SHA separately from the PR head or merge commit.
 An evidence-only later commit may claim payload equivalence only after comparison
@@ -746,8 +600,6 @@ comment), not in this file.
 | #904 | Current |
 | --- | --- |
 | `zudo-composer/content`, `/host-storage`, `/export` | `zudo-composer/hosted-content` (portable service, types, projection) |
-| `zudo-composer/preview-protocol` | `zudo-composer/hosted-content/preview` (receiver and controller) and the wire schemas from `zudo-composer/hosted-content` |
-| `zudo-composer/content-editor` (TypeScript source, `contentEditorPlugins()` from `zudo-composer/vite`) | `zudo-composer/hosted-content/editor` (prebuilt ESM, `@takazudo/zfb` zudo-react peer); drop the Vite plugin and import `zudo-composer/hosted-content/editor.css` explicitly |
 | `runContentStorageConformance`, `createMemoryContentDraftStorage` | `zudo-composer/hosted-content/testing` |
 
 The #904 content utilities (`validateSiteProject`, entry validation, digests,
@@ -779,8 +631,7 @@ traversal) are no longer public; every check runs inside `service.execute` and t
   call `readState` after a conflict.
 - Policy: rewrite the per-model field list as `HostedPolicy` (`models` with an
   explicit `entryIds` allowlist and a field-permission tree, `collections`, and a
-  `assets` catalog pinning `versionId`, `checksum` and `url`). The browser uses
-  the same type, so the separate editor policy shape goes away.
+  `assets` catalog pinning `versionId`, `checksum` and `url`).
 
 ### Storage transaction contract
 
@@ -798,29 +649,9 @@ Baseline advance moves from `advanceBaseline` to the privileged
 `recordConfirmedIntegration({ publicationId, snapshotId, expectedBaseline,
 gitSha, contentDigest })`; external Git drift uses `adoptCanonicalBaseline`.
 
-### Mount contract
+### Route projection
 
-`mountContentEditor(root, { project, revision, storage, … })` becomes
-`mountHostedContentEditor(container, { transport, createOperationKey,
-persistRecovery, recovery, isAuthenticationExpired, onAuthenticationExpired,
-preview, policy, selection, presentation, routeId, labels, errorMessages,
-formatError, submission, onNavigate })`. The handle gains `ready`, `navigate`, `refresh`,
-`preview`, `submit` and `refreshPublication`. The `transport` implements
-`readState`, `execute`, `readReceipt` and `getPublication`; persist the recovery
-checkpoint durably before `persistRecovery` resolves. Save states are `loading`,
-`clean`, `dirty` (was `unsaved`), `saving`, `saved`, `recovering`, `conflict`,
-`blocked` and `failed`; `load-failed` is not a phase, so surface load errors from
-`ready`. Labels: pass `hostedEditorLabelsJa` and `hostedErrorMessagesJa` in place
-of `CONTENT_EDITOR_LABELS_JA`.
-
-The host now owns the iframe element. Port the preview client to
-`createHostedPreviewController` (parent) and `createHostedPreviewHost` (frame).
-Set `sandbox` on the iframe you create and keep it same-origin, because the exact
-origin guard needs that. For an SSR-navigation design, a navigation yields a new
-`frameSession`: the parent replays the latest request, and the navigated
-document's render callback resolves once its server-rendered snapshot equals
-`request.snapshotId` (`renderData` may be ignored). Never acknowledge from readiness.
-Route projection: replace `compileSiteProjectPlan` / `projectWithContentSnapshot`
+Replace `compileSiteProjectPlan` / `projectWithContentSnapshot`
 with `createHostedSiteProjector(plan)` as the service `project` callback, and
 re-run the host's Worker SSR byte-equality check against it.
 
@@ -929,7 +760,7 @@ built-in, so a Worker and a Node host use the same code.
   write Content, the proposal store (for example D1), the published projection
   and its Content-AI field policy. A grant's own `fields` list can narrow that
   policy but never widen it. Proposals are Content-AI proposals that a person
-  reviews and applies in the authenticated editor. No tool approves, applies or
-  publishes.
+  reviews and applies through the host's authenticated editing API. No tool
+  approves, applies or publishes.
 
 The reference host is `fixtures/hosted-content-consumer/headless/worker.mjs`.

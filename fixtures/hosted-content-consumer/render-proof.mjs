@@ -34,7 +34,7 @@ export async function prepareRenderProof(filename) {
     return snapshot;
   } finally { handle.close(); }
 }
-export function run(command, args, cwd = rendererRoot) {
+function run(command, args, cwd = rendererRoot) {
   return new Promise((resolveRun, reject) => {
     const child = spawn(command, args, { cwd, stdio: "inherit" });
     child.once("error", reject);
@@ -42,7 +42,6 @@ export function run(command, args, cwd = rendererRoot) {
   });
 }
 export async function buildRenderer() {
-  await run(process.execPath, ["scripts/build-preview.mjs"]);
   await run("pnpm", ["exec", "zfb", "build"]);
   await run(process.execPath, ["scripts/verify-static.mjs"]);
   await run(process.execPath, ["scripts/verify-markdown.mjs"]);

@@ -30,7 +30,6 @@ for (const [lane, html] of [["ZFB visitor", visitor], ["SG story", story]]) {
     assert(html.includes(faq.question) && html.includes(faq.answer), `${lane} FAQ text differs`);
     position = next;
   }
-  assert(!html.includes("editor.css") && !html.includes("editor.js"), `${lane} leaked authoring assets`);
 }
 assert(story.includes('data-sg-story="hosted-offer"'), "Not a real registered SG story");
 assert.equal(visitor.match(/<article[\s\S]*?<\/article>/)?.[0], story.match(/<article[\s\S]*?<\/article>/)?.[0], "The actual ZFB and SG component HTML differs");

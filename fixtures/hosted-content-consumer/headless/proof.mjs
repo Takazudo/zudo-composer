@@ -319,7 +319,7 @@ export async function runHeadlessProof({ directory } = {}) {
   } finally {
     await host.close();
   }
-  evidence.workerInputs = inputs.filter(input => !input.startsWith("article-ui:")).map(input => input.replace(/^.*node_modules\//, "node_modules/"));
+  evidence.workerInputs = inputs.map(input => input.replace(/^.*node_modules\//, "node_modules/"));
   await writeFile(join(root, "headless-proof-report.json"), JSON.stringify(evidence, null, 2) + "\n");
   return evidence;
 }

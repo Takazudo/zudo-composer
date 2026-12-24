@@ -1,11 +1,10 @@
 /* global Response */
 // Worker composition root for the Article CMS on local D1. Runtime code: it imports only public portable Composer
-// entries, the host's runtime-neutral modules and the admin bytes bundled during preparation. No node:*, SQLite,
+// entries and the host's runtime-neutral modules, bundled during preparation. No node:*, SQLite,
 // filesystem, child processes, hosted-content/node or private Composer modules; no source compiler per request.
 //
 // Authentication here is an explicitly local fixture mechanism, not production login: the Worker refuses every
 // request unless the trusted host binding declares `sessionMode: "local-fixture"`. There is no anonymous fallback.
-import uiFiles from "article-cms:ui-files";
 import { createFakeContentAiProposer } from "zudo-composer/hosted-content";
 import { createD1HostedStorage, createD1ProposalStore } from "zudo-composer/hosted-content/d1";
 import { articleErrorResponse, createArticleApi, invalidRequest } from "./api.mjs";
@@ -15,7 +14,6 @@ import {
 } from "./article-core.mjs";
 import { advanceArticlePublication, readArticleArtifact, resumeArticlePublication, sha256Hex } from "./d1-article.mjs";
 
-const files = new Map(Object.entries(uiFiles));
 const fail = (code, message) => { throw Object.assign(new Error(message), { code }); };
 let definition;
 
@@ -75,7 +73,6 @@ export default {
       context.waitUntil(resumeArticlePublication({ ...publication, service: hostService() }).catch(() => undefined));
       const aiContext = { storage, session, provider, store, serviceFor: serviceFor(session.role), identityOf: input => sha256Hex(candidateRenderIdentityInput(input)) };
       const api = createArticleApi({
-        files,
         host: { backend: "worker-d1", label: "Worker + local D1", local: true, deployed: false, sessionMode: "local-fixture", ai: provider ? provider.label : "Off" },
         withService: async (resolved, work) => work(serviceFor(resolved.role)("article-admin"), storage),
         contentAi: (_session, operation, payload) => runArticleContentAi({ ...aiContext, operation, payload }),

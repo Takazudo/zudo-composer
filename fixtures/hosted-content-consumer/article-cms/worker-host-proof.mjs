@@ -38,7 +38,7 @@ export async function runWorkerHostProof({ directory } = {}) {
   const { script, inputs } = await buildArticleWorker();
   check("the Worker bundle holds no node:, SQLite, filesystem, child process, hosted-content/node or private Composer module",
     inputs.length > 0 && !inputs.some(input => /node:|sqlite|child_process|hosted-content\/node|zudo-composer\/src\//.test(input)) && !/from\s*["']node:/.test(script));
-  evidence.workerInputs = inputs.filter(input => !input.startsWith("article-ui:")).map(input => input.replace(/^.*node_modules\//, "node_modules/"));
+  evidence.workerInputs = inputs.map(input => input.replace(/^.*node_modules\//, "node_modules/"));
 
   // Without the trusted local-fixture configuration the Worker refuses everything: no anonymous owner fallback.
   const bare = await startD1Runtime({ persist: join(root, "unconfigured"), script, name: "article-unconfigured" });
