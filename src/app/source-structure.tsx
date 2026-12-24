@@ -520,7 +520,7 @@ export function SourceStructure({ graph, path, target, creation, workingPreview,
 
 function MappedEntry({ href, label, note, card }: { href: string; label: string; note: string; card?: { href: string; label: string; heading: string; description: string } }) {
   return <section class="cms-source-structure__group" aria-label={label}>
-    <div class="cms-group-heading"><h3><a href={href}>{label}</a></h3><span>{note}</span></div>
+    <div class="cms-group-heading"><h3>{card ? label : <a href={href}>{label}</a>}</h3><span>{note}</span></div>
     {card ? <ol><li>
       <a class="cms-entry-link" href={card.href} title={card.label} aria-label={card.label}>
         <EntryIcon size="sm" />
