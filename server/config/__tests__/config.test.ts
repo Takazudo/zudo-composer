@@ -227,6 +227,7 @@ describe("loadComposerConfig()", () => {
   it("throws the loud pack error naming the absent config file", async () => {
     await withHostRoot(async (root) => {
       await expect(loadComposerConfig({ workspaceRoot: root, env: {} })).rejects.toThrow(resolve(root, CONFIG_FILE_NAME));
+      await expect(loadComposerConfig({ workspaceRoot: root, env: {} })).rejects.toThrow(/pass --root <host directory>, or create a host with `zudo-composer init <dir>`/u);
     });
   });
 

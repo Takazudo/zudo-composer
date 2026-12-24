@@ -27,7 +27,7 @@ export function WorkingPagePreview({ route, mount }: { route: ReadonlySignal<str
   scope.effect(follow);
   scope.onActivate(follow);
   return <div class="cms-working-page-preview">
-    <p class="cms-working-page-preview__bar"><span>Working values in this tab</span>
+    <p class="cms-working-page-preview__bar"><span>Current edits in this tab</span>
       <Button size="sm" on:click={() => { if (shown !== null) attach(shown); }}>Reload preview</Button></p>
     <iframe ref={frame} class="sg-content-host-preview-frame" title={computed(() => `Working preview of ${route.value ?? "the page"}`)} />
     <p role="alert" hidden={computed(() => error.value === null)}>{error}</p>

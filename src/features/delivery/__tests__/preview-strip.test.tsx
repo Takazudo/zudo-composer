@@ -11,15 +11,15 @@ const ROUTES = [route("/", "Home"), route("/about", "About")];
 
 /** The strip renders into an open shadow root, so Testing Library queries cannot reach it. */
 function mount(props: Partial<PreviewStripProps> = {}): ShadowRoot {
-  render(<PreviewStrip label="Live working preview — not activated" basePath="/website-preview" pathname="/website-preview" hostedDemo={false} {...props} />);
+  render(<PreviewStrip label="Preview of current edits — not released" basePath="/website-preview" pathname="/website-preview" hostedDemo={false} {...props} />);
   return document.querySelector(".zc-preview-strip")!.shadowRoot!;
 }
 const status = (shadow: ShadowRoot): HTMLElement | null => shadow.querySelector<HTMLElement>("[role='status']");
 
 describe("PreviewStrip", () => {
   it("carries its label and offers no picker before a build is ready", () => {
-    const shadow = mount({ label: "Activated local release — not deployed", basePath: "/site", pathname: "/site" });
-    expect(shadow.textContent).toContain("Activated local release — not deployed");
+    const shadow = mount({ label: "Local release — not deployed", basePath: "/site", pathname: "/site" });
+    expect(shadow.textContent).toContain("Local release — not deployed");
     expect(shadow.querySelector("select")).toBeNull();
   });
 
@@ -33,7 +33,7 @@ describe("PreviewStrip", () => {
   });
 
   it("reports nothing about freshness for an activated release", () => {
-    const shadow = mount({ label: "Activated local release — not deployed", basePath: "/site", pathname: "/site", routes: ROUTES });
+    const shadow = mount({ label: "Local release — not deployed", basePath: "/site", pathname: "/site", routes: ROUTES });
     expect(status(shadow)).toBeNull();
     expect(shadow.textContent).not.toContain(PREVIEW_PENDING_COPY);
     expect(shadow.textContent).not.toContain(PREVIEW_REFRESHING_COPY);
@@ -57,8 +57,8 @@ describe("PreviewStrip", () => {
   });
 
   it("reports a failed re-capture ahead of every other freshness message", () => {
-    const shadow = mount({ pending: true, refreshing: true, error: "The live working draft could not be loaded. offline" });
-    expect(status(shadow)!.textContent).toBe("The live working draft could not be loaded. offline");
+    const shadow = mount({ pending: true, refreshing: true, error: "The current edits could not be loaded. offline" });
+    expect(status(shadow)!.textContent).toBe("The current edits could not be loaded. offline");
     expect(shadow.textContent).not.toContain(PREVIEW_REFRESHING_COPY);
   });
 

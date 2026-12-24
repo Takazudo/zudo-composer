@@ -179,6 +179,32 @@ test.describe(`demo editor: ${context.name}`, () => {
     expect(failures, failures.join("\n")).toEqual([]);
   });
 
+  test("shows the public-demo notice once, fills the preview pane and titles the route", async ({ page }) => {
+    const failures = watchRuntimeFailures(page);
+    await page.setViewportSize({ width: 1_280, height: 800 });
+    await page.goto("/composer", { waitUntil: "domcontentloaded" });
+    await waitForAuthoringRoute(page, "Compositions");
+    await expect(page).toHaveTitle(/^Compositions · .+ — zudo-composer$/u);
+    await expect(page.getByText("Public demo of zudo-composer", { exact: true })).toHaveCount(1);
+    const frame = page.getByTitle(/^Working preview of /);
+    const preview = frame.contentFrame();
+    await expect(preview.getByText("Preview of current edits — not released", { exact: true })).toBeVisible({ timeout: 20_000 });
+    // The editor chrome already carries the notice; the framed preview leaves it out.
+    await expect(preview.locator(".zc-preview-strip").getByText("Public demo of zudo-composer", { exact: true })).toHaveCount(0);
+    const body = page.locator(".cms-composition-preview .cms-pane__body");
+    const [frameBox, bodyBox, padding] = await Promise.all([
+      frame.boundingBox(),
+      body.boundingBox(),
+      body.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingBlockEnd)),
+    ]);
+    if (!frameBox || !bodyBox) throw new Error("The preview frame and its pane must both render.");
+    expect(Math.abs(frameBox.y + frameBox.height - (bodyBox.y + bodyBox.height - padding))).toBeLessThanOrEqual(1);
+    await page.getByRole("link", { name: "Assets", exact: true }).click();
+    await waitForAuthoringRoute(page, "Assets");
+    await expect(page).toHaveTitle("Assets — zudo-composer");
+    expect(failures, failures.join("\n")).toEqual([]);
+  });
+
   test("serves a nested delivery route on direct load and on reload", async ({ page }) => {
     test.skip(nestedRoute === undefined, "This host compiles only the site root.");
     const failures = watchRuntimeFailures(page);
@@ -273,7 +299,7 @@ test.describe(`demo editor: ${context.name}`, () => {
     await page.getByRole("link", { name: "Sitemap", exact: true }).click();
     await page.getByRole("main", { name: "Source structure" }).getByRole("treeitem", { name: new RegExp(`^${pageTitle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }).first().click();
     await expect(sitemapPreview(page).getByText(edited, { exact: true }).first()).toBeVisible({ timeout: 20_000 });
-    await expect(sitemapPreview(page).getByText("Live working preview — not activated", { exact: true })).toBeVisible();
+    await expect(sitemapPreview(page).getByText("Preview of current edits — not released", { exact: true })).toBeVisible();
 
     await page.goto(detail, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("textbox", { name: fieldLabel, exact: true })).toHaveValue(originalValue, { timeout: 30_000 });
@@ -368,7 +394,7 @@ test.describe(`demo editor: ${context.name}`, () => {
     await page.setViewportSize({ width: 1_440, height: 900 });
     await page.getByRole("link", { name: "Sitemap", exact: true }).click();
     const previewFrame = page.getByTitle(/^Working preview of /);
-    await expect(sitemapPreview(page).getByText("Live working preview — not activated", { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(sitemapPreview(page).getByText("Preview of current edits — not released", { exact: true })).toBeVisible({ timeout: 20_000 });
     const uploadedPreview = await (await previewFrame.elementHandle())!.contentFrame().then((frame) => frame!.evaluate(async (path) => new Promise<{ width: number; height: number }>((resolve) => {
       const image = new Image();
       image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });

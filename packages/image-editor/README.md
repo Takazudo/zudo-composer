@@ -18,8 +18,11 @@ reduction and normalized Lanczos3 expansion use premultiplied alpha and bounded
 row scratch; mixed-axis jobs use each axis's kernel. Brightness/contrast use a
 256-entry LUT. Hue/saturation rotate/scale YIQ chroma. Neutral tone is byte exact.
 These conventional filters cannot recover missing image detail.
-ML-assisted upscaling was assessed and is not included; see
-[docs/ml-upscaling-assessment.md](../../docs/ml-upscaling-assessment.md).
+ML-assisted upscaling was assessed in
+[#471](https://github.com/Takazudo/zudo-composer/issues/471) and is not included:
+UpscalerJS ESRGAN Slim scored below Lanczos3, and Swin2SR was mixed on quality,
+roughly 200× slower at 2×, and once exceeded the 512 MiB memory budget. The decision is
+"not now", not a permanent exclusion; reopen it only with conclusive measurements.
 
 `createImageEditorClient()` from `./worker` owns one resident source and worker.
 Await `registerSource(rgba, optionalId)`, then request `renderPreview(doc)` or
@@ -50,7 +53,10 @@ GIF remains outside the current editor contract: the Assets gate rejects
 `image/gif` before fetching or decoding. Native canvas has no animated GIF
 encoder (a direct `image/gif` request falls back to PNG), while the core
 `encode` function independently rejects that unsupported MIME before calling
-canvas, so an animated source is never silently flattened. The
-[GIF assessment](../../docs/gif-editing-assessment.md) concludes that GIF
-editing and GIF-to-still conversion are outside the product scope; no
-implementation is planned. Existing GIF assets remain usable without editing.
+canvas, so an animated source is never silently flattened. After the
+[#458](https://github.com/Takazudo/zudo-composer/issues/458) assessment the
+product owner placed GIF editing and GIF-to-still conversion outside the product
+scope: animation needs substantial encoding, memory and lifecycle work, and still
+conversion is not a priority. No implementation is planned. Existing GIF assets
+remain usable without editing; convert externally to PNG, JPEG or WebP for an
+editable still.
