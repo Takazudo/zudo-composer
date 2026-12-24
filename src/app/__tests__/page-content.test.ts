@@ -28,6 +28,8 @@ it("resolves a qualified singleton and refuses missing or cross-provider selecti
   expect(pageContent(project, page).href).toBeUndefined();
   content.entries.push({ ...timestamps, schemaVersion: 1, id: entryId, modelId, lifecycle: "draft", generation: 1, values: {} });
   expect(parseIntent(pageContent(project, page).href!)).toMatchObject({ intent: { route: "content", providerId, modelId, entryId } });
+  expect(pageContent(project, page).card).toMatchObject({ heading: entryId, description: "" });
+  expect(parseIntent(pageContent(project, page).card!.href)).toMatchObject({ intent: { route: "content", providerId, modelId, entryId } });
   page.source.route = { kind: "selected-entry", entry: { providerId: "other", modelId, recordId: entryId } };
   expect(pageContent(project, page).href).toBeUndefined();
   page.source.route.entry.providerId = providerId;

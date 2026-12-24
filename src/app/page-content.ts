@@ -36,9 +36,11 @@ export function pageContent(project: SiteProject, page: SitemapNode, preferred?:
   if (model.kind === "single" && entries.length !== 1) return { note: "A single entry is required." };
   const entryId = selection?.recordId ?? (model.kind === "single" ? entries[0]?.id : undefined);
   const mode = mapping.mode;
+  const entry = entryId ? entries.find(row => row.id === entryId)! : undefined;
   return {
-    preview: entryId ? { providerId, entry: entries.find(row => row.id === entryId)! } : undefined,
+    preview: entry ? { providerId, entry } : undefined,
     href: formatIntent(entryId ? { ...target, entryId } : target),
+    card: entry ? { ...entrySummary(model.fields, mapping.bindings, entry), href: formatIntent({ ...target, entryId: entry.id }) } : undefined,
     label: model.name,
     note: selection ? "Fixed entry" : model.kind === "single" ? "Single entry" : mode.kind === "collection"
       ? "Filtered list · limit " + mode.query.limit + " · " + mode.query.pins.length + " pinned. Content shows the full list."
@@ -87,15 +89,19 @@ export function attachedGroups(project: SiteProject, page: SitemapNode): Attache
       const note = [count ? count + " matching" : "No matching entries", query.publication === "published-only" ? "Published only" : "Includes drafts",
         filters, "Sorted by " + sort, "Limit " + query.limit, query.pins.length + " pinned"].filter(Boolean).join(" · ");
       return { collection: { providerId, modelId, count: provider.entries.filter(row => row.modelId === modelId).length }, label: mapping.name, placement, note, href: formatIntent(target), entries: result.entries.map(entry => {
-        const text = fields.filter(field => field.kind === "text" &&
-          mapping.bindings.some(binding => binding.sourceFieldId === field.id)).map(field => entry.values[field.id])
-          .filter(value => typeof value === "string" && value.trim()).slice(0, 3);
-        return { owner: { providerId, entry }, label: [...text, entry.id].join(" · "),
-          heading: String(text[0] ?? entry.id), description: text.length ? [...text.slice(1), entry.id].join(" · ") : "",
+        return { owner: { providerId, entry }, ...entrySummary(fields, mapping.bindings, entry),
           href: formatIntent({ ...target, entryId: entry.id }),
           pinned: query.pins.some(pin => pin.recordId === entry.id) };
       }) };
     });
+}
+
+/** Heading and description from up to three mapped text fields, so a list row and a mapped page read alike. */
+function entrySummary(fields: readonly { id: string; kind: string }[], bindings: readonly { sourceFieldId?: string }[], entry: ContentEntryRecord) {
+  const text = fields.filter(field => field.kind === "text" && bindings.some(binding => binding.sourceFieldId === field.id))
+    .map(field => entry.values[field.id]).filter(value => typeof value === "string" && value.trim()).slice(0, 3);
+  return { label: [...text, entry.id].join(" · "), heading: String(text[0] ?? entry.id),
+    description: text.length ? [...text.slice(1), entry.id].join(" · ") : "" };
 }
 
 /** Resolve direct and mapped page ownership without matching unqualified record IDs. */
