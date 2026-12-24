@@ -333,3 +333,54 @@ test("direct preview route is isolated and refreshable", async ({ page, document
   await expect(page.locator("#app")).toBeAttached();
   expect(failures).toEqual([]);
 });
+
+test("narrow header keeps the destinations on their own row beside legible controls", async ({ page, documentReady }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await documentReady({
+    id: "source-shell-header-narrow", kind: "goto",
+    transition: ({ remainingMs }) => page.goto("/composer", { timeout: remainingMs() }),
+    ready: async ({ remainingMs }) => {
+      await expect(page.getByRole("main", { name: "Source structure" }).getByRole("treeitem").first()).toBeVisible({ timeout: remainingMs() });
+    },
+    settle: "shell",
+  });
+  const geometry = await page.evaluate(() => {
+    const box = (element: Element) => { const rect = element.getBoundingClientRect(); return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width }; };
+    const links = [...document.querySelectorAll('nav[aria-label="Workspace"] a')].map(box);
+    const controls = ["Search workspace", "Notifications"].map((label) => box(document.querySelector(`.cms-topbar button[aria-label="${label}"]`)!));
+    controls.push(box(document.querySelector('.cms-topbar button[aria-label^="Theme:"]')!));
+    return { links, controls, brand: box(document.querySelector(".cms-source-brand b")!), viewport: window.innerWidth };
+  });
+  expect(geometry.links).toHaveLength(4);
+  expect(geometry.brand.width).toBeGreaterThan(0);
+  for (const control of geometry.controls) {
+    expect(control.width).toBeGreaterThanOrEqual(32);
+    expect(control.right).toBeLessThanOrEqual(geometry.viewport);
+  }
+  const sorted = [...geometry.controls].sort((a, b) => a.left - b.left);
+  for (let index = 1; index < sorted.length; index++) expect(sorted[index]!.left).toBeGreaterThanOrEqual(sorted[index - 1]!.right);
+  for (const [index, link] of geometry.links.entries()) {
+    expect(link.top).toBeGreaterThanOrEqual(Math.max(...geometry.controls.map((control) => control.bottom)) - 1);
+    expect(link.right).toBeLessThanOrEqual(geometry.viewport);
+    if (index > 0) expect(link.left).toBeGreaterThanOrEqual(geometry.links[index - 1]!.right);
+  }
+});
+
+test("a clipped component id in the page composition reads in full while its row has focus", async ({ page, documentReady }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await documentReady({
+    id: "source-shell-composition-ids", kind: "goto",
+    transition: ({ remainingMs }) => page.goto("/composer", { timeout: remainingMs() }),
+    ready: async ({ remainingMs }) => {
+      await expect(page.getByRole("tree", { name: "Page composition" }).getByRole("treeitem").first()).toBeVisible({ timeout: remainingMs() });
+    },
+    settle: "shell",
+  });
+  const tree = page.getByRole("tree", { name: "Page composition" });
+  // Only a slug drawn in the row counts; a row too narrow for any drops it from view (#1107).
+  const clipped = await tree.locator(".cms-tree-slug").evaluateAll((slugs) => slugs.findIndex((slug) => slug.clientWidth >= 16 && slug.scrollWidth > slug.clientWidth + 1));
+  expect(clipped, "the fixture's deepest rows must clip a component id at this width").toBeGreaterThanOrEqual(0);
+  const slug = tree.locator(".cms-tree-slug").nth(clipped);
+  await slug.locator("xpath=ancestor::*[@role='treeitem'][1]").focus();
+  await expect.poll(() => slug.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+});

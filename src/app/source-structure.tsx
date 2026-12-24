@@ -24,6 +24,8 @@ import type { PageSourceLabel } from "../features/sitemapper/ui/canvas/page-sour
 import { pageSources, pageStructure } from "./page-structure";
 import { SourceMap, type MapControls } from "../features/sitemapper/source/source-map";
 import { registerCommands } from "./command-registry";
+import { bindBreadcrumb, type BreadcrumbItem, type ChromeStore } from "./chrome-context";
+import { currentDestination } from "./destinations";
 import { EMPTY_MARKS, marksForExport, readMarks, renameMark, toggleMark, writeMarks, type MarkColor, type MarkState } from "../features/sitemapper/source/marks";
 import { MarkLegend } from "../features/sitemapper/source/mark-legend";
 import { PageDetailsPanel } from "../features/sitemapper/source/page-details-panel";
@@ -126,7 +128,7 @@ interface Creation {
   navigate(href: string): Promise<boolean>;
 }
 
-export function SourceStructure({ graph, path, target, creation, workingPreview }: { creation?: Creation; graph: ProductionProviderIntegration; path: Path; target: RouteIntent | null; workingPreview?: MountWorkingPreviewFrame }) {
+export function SourceStructure({ graph, path, target, creation, workingPreview, chrome }: { creation?: Creation; graph: ProductionProviderIntegration; path: Path; target: RouteIntent | null; workingPreview?: MountWorkingPreviewFrame; chrome?: ChromeStore }) {
   let dirty = false;
   let reload = () => {};
   let registration: ReturnType<typeof graph.sessions.register> | undefined;
@@ -318,7 +320,7 @@ export function SourceStructure({ graph, path, target, creation, workingPreview 
           ? <PaneHeader as="h1" title={titles[path]} count={pageCount} actions={<span class="cms-source-map__lock" title="Compositions are managed in source code"><LockIcon size="xs" /><span class="sr-only">Read only</span></span>} />
           : <PaneHeader as="h1" title={titles[path]} actions={<span class="cms-source-map-name">{mapName}</span>} />}
       <PaneBody padded>
-        <p class="cms-source-structure__note">{path === "/sitemapper" ? <Rebuild value={mapName}>{name => name ? <><strong class="cms-source-structure__site">{name}</strong><br /></> : null}</Rebuild> : null}Read only. Change structure in the project source.</p>
+        <p class="cms-source-structure__note">{path === "/sitemapper" ? <Rebuild value={mapName}>{name => name ? <><strong class="cms-source-structure__site">{name}</strong><br /></> : null}</Rebuild> : null}{path === "/mapping" ? "Read only. Change Mapping rules in the project source." : "Read only. Change structure in the project source."}</p>
         {path === "/sitemapper" ? <>
           {filterControls()}
           <Rebuild value={draftCount}>{count => count ? <p class="cms-source-filter__drafts">
@@ -368,6 +370,10 @@ export function SourceStructure({ graph, path, target, creation, workingPreview 
     const record = site.providers.mappings.find(provider => provider.id === providerId)?.records.find(item => item.id === mappingId);
     return record ? { record, impact: providerId && mappingId ? savedImpactInput(site, providerId, mappingId) : null } : null;
   });
+  bindBreadcrumb(scope, chrome ?? null, computed<readonly BreadcrumbItem[]>(() => {
+    const open = path === "/mapping" ? mappingRule.value?.record.document.name : group.value?.title;
+    return [{ label: currentDestination(path)?.label ?? titles[path], href: path }, ...(open ? [{ label: open }] : [])];
+  }));
   const details = derive(() => [sitemap.value, project.value, selectedPage.value] as const,
     (map, site, id) => map && site && id ? sourcePageDetails(site, map.document, id, map.routes, map) : null);
   const exportText = computed(() => {
@@ -434,10 +440,10 @@ export function SourceStructure({ graph, path, target, creation, workingPreview 
     </Pane> : <Pane class="cms-composition-empty"><PaneBody padded>
       <p class="cms-source-structure__note">Select a page to see its composition.</p>
     </PaneBody></Pane>}</Rebuild>}
-    {path === "/composer" && workingPreview && <Pane class="cms-composition-preview"><PaneHeader title="Live preview" /><PaneBody padded>
+    {path === "/composer" && workingPreview && <Pane class="cms-composition-preview"><PaneHeader title="Preview" /><PaneBody padded>
       <WorkingPagePreview route={previewRoute} mount={workingPreview} />
     </PaneBody></Pane>}
-    {path === "/composer" && !workingPreview && <Rebuild value={group}>{item => item ? <Pane class="cms-composition-preview"><PaneHeader title="Live preview" /><PaneBody padded>
+    {path === "/composer" && !workingPreview && <Rebuild value={group}>{item => item ? <Pane class="cms-composition-preview"><PaneHeader title="Preview" /><PaneBody padded>
       {item.preview && hostDocumentPreviewConfigured
         ? <SavedHostContentPreview page={item.page} providerId={item.preview.providerId} entry={item.preview.entry}
           saveStatus="saved" integration={graph} />

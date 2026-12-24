@@ -188,7 +188,7 @@ describe("SiteDelivery", () => {
     render(<SiteDelivery source={activated()} pathname={pathname} />);
     expect(screen.getByRole("heading", { name: "Loading site" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
-    expect(strip().textContent).toContain("Activated local release — not deployed");
+    expect(strip().textContent).toContain("Local release — not deployed");
     expect(stripPicker()).toHaveValue(pathname);
   });
 
@@ -213,7 +213,7 @@ describe("SiteDelivery", () => {
     cleanup();
     render(<SiteDelivery source={working(await workingIntegration())} pathname="/website-preview/about" />);
     await screen.findByRole("heading", { name: "A studio built around useful clarity" });
-    expect(strip().textContent).toContain("Live working preview — not activated");
+    expect(strip().textContent).toContain("Preview of current edits — not released");
     expect(strip().textContent).not.toContain("Public demo of zudo-composer");
   });
 
@@ -233,7 +233,7 @@ describe("SiteDelivery", () => {
     cleanup(); render(<SiteDelivery source={activated()} pathname="/site/missing" />);
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Return to site home" })).toHaveAttribute("href", "/site");
-    expect(strip().textContent).toContain("Activated local release — not deployed");
+    expect(strip().textContent).toContain("Local release — not deployed");
     expect(stripPicker()).toBeNull();
     await waitFor(() => expect(document.title).toBe("Page not found — Sample Studio"));
   });
@@ -241,7 +241,7 @@ describe("SiteDelivery", () => {
   it("keeps the strip in every non-ready state and the route picker only in ready", async () => {
     render(<SiteDelivery source={activated()} pathname="/site" />);
     expect(screen.getByRole("heading", { name: "Loading site" })).toBeInTheDocument();
-    expect(strip().textContent).toContain("Activated local release — not deployed");
+    expect(strip().textContent).toContain("Local release — not deployed");
     expect(stripPicker()).toBeNull();
     await screen.findByRole("heading", { name: "Clear ideas, carefully shaped" });
     expect(stripPicker()).not.toBeNull();
@@ -252,7 +252,7 @@ describe("SiteDelivery", () => {
     ] as const) {
       cleanup(); render(<SiteDelivery source={source} pathname="/site" />);
       expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
-      expect(strip().textContent).toContain("Activated local release — not deployed");
+      expect(strip().textContent).toContain("Local release — not deployed");
       expect(stripPicker()).toBeNull();
     }
   });
@@ -364,7 +364,7 @@ describe("SiteDelivery", () => {
     await screen.findByRole("heading", { name: "A studio built around useful clarity" }, SLOW);
     fx.failNextCapture("Workspace provider offline");
     fx.emitChange();
-    await waitFor(() => expect(strip().textContent).toContain("The live working draft could not be loaded. Workspace provider offline"), SLOW);
+    await waitFor(() => expect(strip().textContent).toContain("The current edits could not be loaded. Workspace provider offline"), SLOW);
     expect(screen.getByRole("heading", { name: "A studio built around useful clarity" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Site unavailable" })).toBeNull();
     await fx.editAboutHeading("Recovered delivery heading");
@@ -414,7 +414,7 @@ describe("SiteDelivery", () => {
     await providers.initialization.initialize();
     render(<SiteDelivery source={working(providers)} pathname="/website-preview/about" />);
     expect(await screen.findByRole("heading", { name: "A studio built around useful clarity" })).toBeInTheDocument();
-    expect(strip().textContent).toContain("Live working preview — not activated");
+    expect(strip().textContent).toContain("Preview of current edits — not released");
     const loaded = await providers.contentProvider.store.getEntry("about-entry");
     if (loaded.status !== "loaded") throw new Error("seed entry unavailable");
     await providers.contentProvider.store.putEntry({ ...loaded.record, updatedAt: "2026-08-31T01:00:00.000Z", values: { ...loaded.record.values, "about-heading-field": "Persisted delivery heading" } });
