@@ -302,6 +302,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
         right={
           <>
             <Button
+              class="cms-editor__wide-only"
               aria-pressed={computed(() => !inspectorCollapsed.value)}
               title={computed(() => (inspectorCollapsed.value ? "Preview panel is closed" : "Preview panel is open"))}
               on:click={() => collapseInspector(!inspectorCollapsed.value)}
