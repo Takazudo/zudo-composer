@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { spawn } from "node:child_process";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, realpath, symlink, writeFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { createInterface } from "node:readline";
@@ -26,6 +26,24 @@ const projection = {
   assets: [{ asset, fileName: "sky.png", mime: "image/png", byteLength: 100, kind: "managed", selectable: false, folderId: null, sha256: "a".repeat(64) }],
   assetUsage: [{ asset, impact }],
 };
+
+it.each([
+  ["no module", async () => {}, cwd => `no composer.mcp.mjs in ${cwd}. Run this command in the host directory that has one.`],
+  ["a linked module", async cwd => { await writeFile(join(cwd, "real.mjs"), ""); await symlink("real.mjs", join(cwd, "composer.mcp.mjs")); }, cwd => `${join(cwd, "composer.mcp.mjs")} must be a regular file, not a link.`],
+  ["a module that throws", cwd => writeFile(join(cwd, "composer.mcp.mjs"), 'throw new Error("no saved workspace");'), () => "no saved workspace"],
+  ["an inactive grant", cwd => writeFile(join(cwd, "composer.mcp.mjs"), `export const authorize = async () => (${JSON.stringify({ ...grant, active: false })});`),
+    () => "composer.mcp.mjs opened no session (Unavailable). Its authorize() must return an active, unexpired grant."],
+])("says why it cannot start with %s", async (_label, prepare, reason) => {
+  const cwd = await realpath(await mkdtemp(join(tmpdir(), "composer-stdio-")));
+  try {
+    await prepare(cwd);
+    const child = spawn(process.execPath, [resolve("bin/zudo-composer.mjs"), "mcp"], { cwd, stdio: ["ignore", "pipe", "pipe"] });
+    const output = { stdout: "", stderr: "" };
+    for (const name of ["stdout", "stderr"]) child[name].on("data", chunk => { output[name] += chunk; });
+    const code = await new Promise(done => child.once("close", done));
+    expect({ code, ...output }).toEqual({ code: 1, stdout: "", stderr: `[zudo-composer] mcp failed: ${reason(cwd)}\n` });
+  } finally { await rm(cwd, { recursive: true, force: true }); }
+});
 
 it("negotiates stdio through the public bin, applies read schemas and rechecks revocation", async () => {
   const cwd = await mkdtemp(join(tmpdir(), "composer-stdio-"));

@@ -13,7 +13,6 @@ export const GRAMMAR_ENTRY_PATH: string;
 export const INIT_ENTRY_PATH: string;
 export const SYNC_ENTRY_PATH: string;
 export const CLOSE_GRACE_MS: number;
-export const USAGE: string;
 
 export interface SeedOptions {
   /** Absolute resolved host path; defaults to the current working directory. */
@@ -45,6 +44,7 @@ export interface GrammarOptions {
 export type ParsedComposerCommand =
   | { command: "init"; options: import("../creator/init.mjs").InitOptions }
   | { command: "version" }
+  | { command: "mcp" }
   | { command: "dev"; options: Record<string, unknown> }
   | { command: "release"; rest: string[] }
   | { command: "edit"; rest: string[] }

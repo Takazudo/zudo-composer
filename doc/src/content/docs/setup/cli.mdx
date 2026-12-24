@@ -23,7 +23,7 @@ zudo-composer <command> [options]
 Usage: zudo-composer <command> [options]
 
 Global options:
-  -h, --help      Print this help.
+  -h, --help      Print this help; after a command, print that command's help.
   -v, --version   Print the installed zudo-composer version.
 
 Commands:
@@ -32,7 +32,7 @@ Commands:
   dev         Start the authoring dev server, rooted at the current project.
   edit <verb> Run deterministic draft editing with one JSON request on stdin.
               Verbs: inspect, resolve, plan, review, apply, receipt, discard,
-              supersede, undo. Options: --root <dir>, --stdin, --json.
+              supersede, undo.
   release     Run the SiteProject release API (one JSON request on stdin, one
               canonical JSON response on stdout).
   build-site  Build and verify the host's static website in dist-site.
@@ -68,17 +68,10 @@ dev options:
   --host [addr]    Expose the server; bare --host listens on all addresses.
   --strict-port    Fail instead of moving to the next free port.
 
-seed options:
+edit options:
   --root <dir>     Host project root (default: the current directory).
-  --from <file>    Committed project JSON (relative to cwd; default:
-                  site-project.json under the host project root).
-  --ready-workspace
-                  Produce a selected, complete, reproducible CMS workspace.
-                  Uses a disposable release; no host activation is needed.
-                  Identical output is unchanged; different existing state fails.
-  --output <dir>  With --ready-workspace, use this fresh output tree (relative
-                  to cwd), preserving the host's configured relative layout.
-                  Print release identity, status, directories and file digests.
+  --stdin, --json  Optional and without effect: the request is always JSON on
+                   stdin, the response always JSON on stdout.
 
 build-site options:
   --root <dir>     Host project root (default: the current directory).
@@ -103,11 +96,24 @@ grammar options:
   --root <dir>     Host project root (default: the current directory).
   --json           Print the grammar object as JSON instead of Markdown.
   --template <id>  Narrow output to the one named template.
+
+seed options:
+  --root <dir>     Host project root (default: the current directory).
+  --from <file>    Committed project JSON (relative to cwd; default:
+                  site-project.json under the host project root).
+  --ready-workspace
+                  Produce a selected, complete, reproducible CMS workspace.
+                  Uses a disposable release; no host activation is needed.
+                  Identical output is unchanged; different existing state fails.
+  --output <dir>  With --ready-workspace, use this fresh output tree (relative
+                  to cwd), preserving the host's configured relative layout.
+                  Print release identity, status, directories and file digests.
 ```
 
-`zudo-composer --version` (or `-v`) prints the installed package version and
-exits 0. `hosted --help` and `sync --help` print the verb-level help shown in
-their sections below.
+`zudo-composer <command> --help` (or `-h`) prints the usage and options of that
+command alone. `hosted --help` and `sync --help` print the verb-level help shown
+in their sections below. `zudo-composer --version` (or `-v`) prints the installed
+package version. All of them exit 0.
 
 ## Commands at a glance
 
@@ -132,10 +138,11 @@ assets-import` command.
 
 ## Common behavior
 
-With no command, or with `help`, `--help`, or `-h`, the launcher prints its
-usage text and exits successfully; `edit --help` and `release --help` print
-the same text. A parser error writes `[zudo-composer] <reason>` followed by the
-usage text to stderr and exits 1. The launcher resolves command paths to
+With no command, or with `help`, `--help`, or `-h`, the launcher prints the
+overview above and exits 0. A parser error writes `[zudo-composer] <reason>` to
+stderr, points to the matching `--help`, and exits 1. A command that reads its
+JSON request from stdin says so on stderr when stdin is a terminal, because it
+waits until you press Ctrl-D. The launcher resolves command paths to
 absolute paths before passing them to a child, so relative paths are
 interpreted from the caller's current directory unless a command says
 otherwise.
@@ -167,7 +174,8 @@ startup, config, pack, or listener failures exit nonzero.
 
 | Invalid invocation | Error text |
 | --- | --- |
-| `zudo-composer dev --port` or `--port nope` | `--port requires a number.` |
+| `zudo-composer dev --port` | `--port requires a number from 0 to 65535.` |
+| `zudo-composer dev --port nope` or `--port 99999` | `--port requires a number from 0 to 65535, not "nope".` |
 | `zudo-composer dev --root` | `--root requires a directory.` |
 | `zudo-composer dev --open` | `Unknown dev option "--open".` |
 | `zudo-composer dev host-dir` | `Unknown dev option "host-dir".` |
@@ -447,8 +455,7 @@ zudo-composer edit inspect --root . --stdin --json < request.json
 | --- | --- |
 | `inspect`, `resolve`, `plan`, `review`, `apply`, `receipt`, `discard`, `supersede`, `undo` | The editing protocol's verbs, from inspecting a page's native targets to applying a reviewed plan and undoing it. |
 | `--root <dir>` | Use this host project root instead of the current directory. |
-| `--stdin` | Read the one JSON request from stdin. |
-| `--json` | Write one JSON response. |
+| `--stdin`, `--json` | Optional and without effect. The request is always one JSON document on stdin, and the response is always one JSON document on stdout. |
 
 Native editing works only on hosts whose `zudo-composer.config.ts` declares
 `nativeEditing` (see [Configuration](./configuration.mdx#other-configuration-keys)).
@@ -465,12 +472,13 @@ Serve the local saved-state MCP over stdio from the trusted host directory:
 zudo-composer mcp
 ```
 
-The command takes no arguments. Any argument prints
-`mcp takes no arguments; run it from the host directory.` with the usage text
-and exits 1. It loads the host's `composer.mcp.mjs` as trusted local code, and
-stdout is reserved for protocol messages. A configuration or access failure
-prints `MCP unavailable. Check the local host configuration and access.` and
-exits 1. See [MCP](../hosted/mcp.mdx) for the profiles.
+The command takes no arguments except `--help`. Any other argument prints
+`mcp takes no arguments; run it from the host directory.` and exits 1. It loads
+the host's `composer.mcp.mjs` as trusted local code, and stdout is reserved for
+protocol messages. A failure to start prints `mcp failed: <reason>` on stderr
+and exits 1. The reason names a missing or linked `composer.mcp.mjs`, an error
+from the module itself, or a grant that its `authorize()` did not return as
+active and unexpired. See [MCP](../hosted/mcp.mdx) for the profiles.
 
 ## `hosted`
 

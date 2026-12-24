@@ -857,7 +857,7 @@ interface AnthropicAssistantConfig extends AssistantCommonConfig {
     /** Environment variable read by the local authoring server only. */
     apiKeyEnv: string;
     effort: AssistantEffort;
-    /** Messages API origin: HTTPS (e.g. an organization gateway) or loopback HTTP for local proxies and tests. */
+    /** Messages API origin: HTTPS (e.g. an organization gateway) or loopback HTTP for local proxies and tests. It receives the key as `Authorization: Bearer`. */
     baseUrl: string;
 }
 /** Deterministic, offline provider for local trials and automated tests. It never contacts a model. */

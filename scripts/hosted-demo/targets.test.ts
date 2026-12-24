@@ -15,6 +15,11 @@ const directories: string[] = [];
 afterEach(async () => { await Promise.all(directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true }))); });
 
 describe("hosted-demo deploy targets", () => {
+  it("keeps the address of every target in the README", async () => {
+    const readme = await readFile(resolve(import.meta.dirname, "../../README.md"), "utf8");
+    expect(TARGET_KEYS.filter((key) => !readme.includes(`<https://${TARGETS[key].domain}>`))).toEqual([]);
+  });
+
   it("names all thirteen Workers, configs, domains, host directories and artifact directories", () => {
     expect(TARGET_KEYS).toEqual(["doc", "sample", "shop", "landing", "blog", "sample-editor", "shop-editor", "landing-editor", "blog-editor", "sample-sg", "shop-sg", "landing-sg", "blog-sg"]);
     expect(TARGETS.doc).toMatchObject({ workerName: "zudo-composer", cloudflareMode: "doc", domain: "zudo-composer.zudolab.dev", kind: "doc-site" });

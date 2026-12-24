@@ -131,6 +131,7 @@ const ZFB_IGNORED_OPTIONAL = `ignoredOptionalDependencies:\n${ZFB_PLATFORM_PACKA
 
 export const HOST_GITIGNORE = `node_modules/
 .zudo-site-project/
+.zudo-authoring.lock
 dist-site/
 .vite/
 coverage/

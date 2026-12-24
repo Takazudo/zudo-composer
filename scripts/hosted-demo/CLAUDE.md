@@ -8,7 +8,8 @@ host project access or deployment support for installed applications.
 - `targets.mjs` is the only registry of targets (Worker, cf mode, domain,
   artifact directory, verifier). The root `cloudflare.config.ts` reads it;
   `deploy.mjs`, `live-check.mjs` and `../check-hosted-demo.mjs` stay generic
-  over a target. Do not copy the target list into prose.
+  over a target. Do not copy the target list into prose; the README's demo
+  links are the one exception, and `targets.test.ts` checks them.
 - `delivery-state.mjs` is `"enabled"`: the workflow deploys after a successful
   same-repository `main` CI run and on manual dispatch. Stopping delivery sets
   `"stopped"` and returns `.github/workflows/hosted-demo-deploy.yml` to

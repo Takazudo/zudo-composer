@@ -1,5 +1,5 @@
 // Adapter contract against a loopback scripted Messages API (fake-provider evidence, not live inference).
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { startFakeMessagesApi } from "../../../scripts/fixtures/assistant/fake-messages-api.mjs";
 import { createAnthropicProvider } from "../anthropic-provider";
 import { parseAssistant, type AnthropicAssistantConfig } from "../../config/assistant";
@@ -7,8 +7,9 @@ import { parseAssistant, type AnthropicAssistantConfig } from "../../config/assi
 let api: Awaited<ReturnType<typeof startFakeMessagesApi>>;
 beforeAll(async () => { api = await startFakeMessagesApi(); });
 afterAll(async () => { await api.close(); });
+afterEach(() => { vi.unstubAllEnvs(); });
 
-const provider = () => createAnthropicProvider(parseAssistant({ baseUrl: api.url, apiKeyEnv: "ZUDO_ASSISTANT_TEST_KEY", effort: "high" }) as AnthropicAssistantConfig, { ZUDO_ASSISTANT_TEST_KEY: "test-key", ANTHROPIC_BASE_URL: "http://127.0.0.1:9", ANTHROPIC_AUTH_TOKEN: "session-token" });
+const provider = () => createAnthropicProvider(parseAssistant({ baseUrl: api.url, apiKeyEnv: "ZUDO_ASSISTANT_TEST_KEY", effort: "high" }) as AnthropicAssistantConfig, { ZUDO_ASSISTANT_TEST_KEY: "test-key" });
 const request = (onText: (delta: string) => void = () => {}) => ({ system: "system", messages: [{ role: "user" as const, content: [{ type: "text" as const, text: "hi" }] }], tools: [{ name: "inspect_page", description: "d", inputSchema: { type: "object", properties: {} } }], signal: new AbortController().signal, onText });
 
 describe("Anthropic adapter", () => {
@@ -19,6 +20,25 @@ describe("Anthropic adapter", () => {
     expect(sent.body).toMatchObject({ model: "claude-opus-5-6", thinking: { type: "adaptive" }, output_config: { effort: "high" }, fallbacks: "default", tool_choice: { type: "auto" }, stream: true });
     expect(sent.body.tools).toEqual([expect.objectContaining({ name: "inspect_page", eager_input_streaming: true })]);
     expect(sent.beta).toContain("server-side-fallback-2026-07-01");
+    expect(sent.version).toBe("2026-10-21");
+  });
+
+  it("uses only the configured key and origin, whatever the server process has in its environment", async () => {
+    vi.stubEnv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9");
+    vi.stubEnv("ANTHROPIC_API_KEY", "environment-key");
+    vi.stubEnv("ANTHROPIC_AUTH_TOKEN", "session-token");
+    vi.stubEnv("ANTHROPIC_CUSTOM_HEADERS", "authorization: Bearer gateway-session\nX-Api-Key: gateway-key\nX-Gateway-Route: eu");
+    api.script([{ text: "ok" }]);
+    await expect(provider().turn(request())).resolves.toMatchObject({ stopReason: "end_turn" });
+    expect(api.requests().at(-1)!.headers).toMatchObject({ authorization: "Bearer test-key", "x-gateway-route": "eu" });
+    expect(api.requests().at(-1)!.headers).not.toHaveProperty("x-api-key");
+  });
+
+  it("reports a rejected key without echoing it", async () => {
+    const rejected = createAnthropicProvider(parseAssistant({ baseUrl: api.url, apiKeyEnv: "ZUDO_ASSISTANT_TEST_KEY" }) as AnthropicAssistantConfig, { ZUDO_ASSISTANT_TEST_KEY: "wrong-key" });
+    const error = await rejected.turn(request()).catch((cause: unknown) => cause);
+    expect(error).toMatchObject({ code: "auth", retryable: false });
+    expect(String(error)).not.toContain("wrong-key");
   });
 
   it("after a mid-output fallback, neither runs nor echoes the declining model's thinking and tool calls", async () => {
