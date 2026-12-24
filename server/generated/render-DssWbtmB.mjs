@@ -3705,7 +3705,10 @@ var manifestIdentity = (options) => ({
 });
 async function identityRuntime() {
 	const root = dirname(fileURLToPath(import.meta.resolve("zudo-composer/package.json")));
-	return import(pathToFileURL(join(root, "server/authoring-workspace/identity-runtime.mjs")).href);
+	return import(
+		/* @vite-ignore */
+		pathToFileURL(join(root, "server/authoring-workspace/identity-runtime.mjs")).href
+);
 }
 async function resolveAuthoringPackIdentity(options) {
 	return (await identityRuntime()).resolveAuthoringPackIdentity(options);
