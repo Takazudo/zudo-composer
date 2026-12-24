@@ -81,7 +81,7 @@ export type HostedCommand = HostedCommandBase & (
 export interface HostedResult { state: HostedState; createdEntry?: ContentEntryRef; snapshot?: HostedSnapshot; publication?: HostedPublication }
 /** One row per operation, sized like the scoped state. Keys never expire in this version, so none is ever recycled. */
 export interface HostedReceipt { actorId: string; operationKey: string; fingerprint: string; result: HostedResult }
-export type HostedRevisionOperation = "initial" | "set-fields" | "create-entry" | "add-entry" | "reorder" | "restore-revision" | "adopt-canonical-baseline";
+export type HostedRevisionOperation = "initial" | "set-fields" | "create-entry" | "add-entry" | "reorder" | "restore-revision" | "adopt-canonical-baseline" | "composer-publish";
 /**
  * One immutable working revision of one Entry. It is written in the same atomic commit as the Entry change and
  * its receipt, and it is never updated or pruned: history is retained for the life of the storage.

@@ -1,5 +1,5 @@
 import { t as HostedContentError } from "./chunks/types-DFcxnXGb.mjs";
-import { a as validateContentEntryRecord, c as cloneJson, i as isValueValidForField, l as isJsonSafe, n as buildContentGraphIndex, o as validateContentModelRecord, r as isContentAssetUse, s as isSafeRecordId, t as createHostedContentService, u as isPlainObject } from "./chunks/service-B6PsL_fC.mjs";
+import { a as isValueValidForField, c as isSafeRecordId, d as isPlainObject, i as isContentAssetUse, l as cloneJson, n as sameValue, o as validateContentEntryRecord, r as buildContentGraphIndex, s as validateContentModelRecord, t as createHostedContentService, u as isJsonSafe } from "./chunks/service-C35JSWBJ.mjs";
 import { t as canonicalSerialize } from "./chunks/canonical-Aq5NF-G4.mjs";
 import { a as hostedReadyMessage, c as hostedRenderSchema, d as matchesHostedPreviewBinding, f as readHostedPreviewRequest, h as COMPOSER_PREVIEW_PROTOCOL_VERSION, i as hostedPreviewResponseSchema, l as hostedRenderedMessage, m as COMPOSER_PREVIEW_CHANNEL, n as hostedDocumentErrorSchema, o as hostedReadySchema, p as readHostedPreviewResponse, r as hostedPreviewBindingSchema, s as hostedRenderMessage, t as hostedDocumentErrorMessage, u as hostedRenderedSchema } from "./chunks/preview-D84RIKFk.mjs";
 import { ContractValidationError, RESERVED_PERSISTED_KEYS, componentPackManifestSchema, validateFieldValue } from "@zudo-composer/component-contract";
@@ -8,6 +8,230 @@ import "./chunks/helpers-C3MbN6Kb.mjs";
 import { t as createHostedContentEditorial } from "./chunks/editorial-CP3alIS7.mjs";
 import { t as EditorialError } from "./chunks/types-Bc-14jHP.mjs";
 import { a as createMemoryContentAiProposalStore, i as createFakeContentAiProposer, n as contentAiCandidateDigest, r as createContentAiService, t as CONTENT_AI_FIELD_KEYS } from "./chunks/ai-CVNO5gAb.mjs";
+// src/hosted-content/sync.ts
+/** The receipt actor for publishes; the receipt key is the approved plan digest, so a retried apply is recognized. */
+var COMPOSER_PUBLISH_ACTOR = "composer-publish";
+var copy$1 = (value) => structuredClone(value);
+function fail$1(code, message) {
+	throw new HostedContentError(code, message);
+}
+var refKey$1 = (ref) => `${ref.providerId}\u0000${ref.modelId}\u0000${ref.recordId}`;
+var byKey = (left, right) => left < right ? -1 : left > right ? 1 : 0;
+var label$1 = (ref) => `${ref.providerId}/${ref.modelId}/${ref.recordId}`;
+function entryMap(providers) {
+	const map = /* @__PURE__ */ new Map();
+	for (const provider of providers) for (const entry of provider.entries) {
+		const ref = {
+			providerId: provider.providerId,
+			modelId: entry.modelId,
+			recordId: entry.id
+		};
+		if (map.has(refKey$1(ref))) fail$1("invalid-request", `Entry ${label$1(ref)} appears twice.`);
+		map.set(refKey$1(ref), {
+			ref,
+			entry
+		});
+	}
+	return map;
+}
+function modelMap(providers) {
+	return new Map(providers.flatMap((provider) => provider.models.map((model) => [`${provider.providerId}/${model.id}`, model])));
+}
+var changedFields = (before, after) => [.../* @__PURE__ */ new Set([...Object.keys(before), ...Object.keys(after)])].filter((fieldId) => !sameValue(before[fieldId], after[fieldId])).sort(byKey);
+function assertSource(source) {
+	if (!source || typeof source !== "object" || !source.origin || typeof source.origin.kind !== "string" || typeof source.origin.id !== "string" || typeof source.origin.captureDigest !== "string" || typeof source.gitSha !== "string" || !source.gitSha || typeof source.definition !== "string" || !source.definition || !Array.isArray(source.providers)) fail$1("invalid-request", "A publish source needs its origin, gitSha, definition and complete providers.");
+}
+/** The store must hold only published content: no hosted drafts, pending lifecycle changes or running publication. */
+async function assertNotDiverged(storage, head) {
+	if (!sameValue(head.state.providers, head.baselineProviders)) {
+		const working = entryMap(head.state.providers), published = entryMap(head.baselineProviders);
+		const differing = [.../* @__PURE__ */ new Set([...working.keys(), ...published.keys()])].filter((key) => !sameValue(working.get(key)?.entry, published.get(key)?.entry));
+		fail$1("baseline-conflict", `The store has ${differing.length} Entr${differing.length === 1 ? "y" : "ies"} edited there and never published (${differing.slice(0, 5).map((key) => label$1(working.get(key)?.ref ?? published.get(key).ref)).join(", ")}). Publishing from Composer never overwrites them; nothing was written.`);
+	}
+	if (head.state.lifecycleChanges?.length) fail$1("baseline-conflict", "The store has pending unpublish or remove changes made there; nothing was written.");
+	if (head.activePublicationId) {
+		const publication = await storage.readPublication(head.activePublicationId);
+		if (publication && ![
+			"integrated",
+			"deployed",
+			"failed",
+			"conflict"
+		].includes(publication.status)) fail$1("publication-busy", "A hosted publication is still running in the store; nothing was written.");
+	}
+}
+async function plan(source, options, head) {
+	await assertNotDiverged(options.storage, head);
+	if (source.basedOn && !sameValue(source.basedOn, head.state.baseline)) fail$1("baseline-conflict", `The store moved since this workspace last published (store ${head.state.baseline.gitSha.slice(0, 12)}, workspace based on ${source.basedOn.gitSha.slice(0, 12)}); nothing was written.`);
+	const graph = buildContentGraphIndex(source.providers.map((provider) => ({
+		...provider,
+		mutationToken: 0
+	})));
+	if (!graph.complete) fail$1("invalid-value", `The workspace content is not a complete, valid graph; nothing was written. ${graph.diagnostics.filter((issue) => issue.code !== "incomplete").map((issue) => `${issue.recordId}: ${issue.message}`).join(" ")}`.trim());
+	await options.validate?.(copy$1(source.providers));
+	const before = entryMap(head.baselineProviders), after = entryMap(source.providers);
+	const entries = [];
+	let unchanged = 0;
+	for (const key of [.../* @__PURE__ */ new Set([...before.keys(), ...after.keys()])].sort(byKey)) {
+		const previous = before.get(key), next = after.get(key), ref = (next ?? previous).ref;
+		if (previous && next && sameValue(previous.entry, next.entry)) {
+			unchanged++;
+			continue;
+		}
+		const fields = changedFields(previous?.entry.values ?? {}, next?.entry.values ?? {});
+		const lifecycle = previous?.entry.lifecycle !== next?.entry.lifecycle ? { lifecycle: {
+			from: previous?.entry.lifecycle ?? null,
+			to: next?.entry.lifecycle ?? null
+		} } : {};
+		entries.push({
+			entry: copy$1(ref),
+			change: !previous ? "added" : !next ? "removed" : "changed",
+			fields,
+			...lifecycle
+		});
+	}
+	const modelsBefore = modelMap(head.baselineProviders), modelsAfter = modelMap(source.providers);
+	const models = {
+		added: [...modelsAfter.keys()].filter((key) => !modelsBefore.has(key)).sort(byKey),
+		changed: [...modelsAfter.keys()].filter((key) => modelsBefore.has(key) && !sameValue(modelsBefore.get(key), modelsAfter.get(key))).sort(byKey),
+		removed: [...modelsBefore.keys()].filter((key) => !modelsAfter.has(key)).sort(byKey)
+	};
+	const contentDigest = await options.digest(canonicalSerialize(source.providers));
+	const upToDate = contentDigest === head.state.baseline.contentDigest && source.definition === head.state.definition && sameValue(source.providers, head.baselineProviders);
+	const body = {
+		schemaVersion: 1,
+		origin: copy$1(source.origin),
+		target: {
+			headVersion: head.version,
+			baseline: copy$1(head.state.baseline),
+			definition: head.state.definition,
+			integrationFence: head.state.integrationFence
+		},
+		next: upToDate ? {
+			baseline: copy$1(head.state.baseline),
+			definition: head.state.definition
+		} : {
+			baseline: {
+				gitSha: source.gitSha,
+				contentDigest
+			},
+			definition: source.definition
+		},
+		models,
+		entries,
+		counts: {
+			added: entries.filter((item) => item.change === "added").length,
+			changed: entries.filter((item) => item.change === "changed").length,
+			removed: entries.filter((item) => item.change === "removed").length,
+			unchanged
+		},
+		upToDate
+	};
+	return {
+		...body,
+		digest: await options.digest(canonicalSerialize(body))
+	};
+}
+/** Read-only: what publishing `source` would change in the store, with the digest a reviewer approves. */
+async function planComposerPublish(source, options) {
+	assertSource(source);
+	return plan(copy$1(source), options, copy$1(await options.storage.readHead()));
+}
+/**
+* Applies a reviewed plan. The plan is recomputed from the current source and store; a different digest refuses
+* (the workspace or the store changed since review). The commit is conditional on the planned head version and is
+* never retried, so a write that lands in between refuses with nothing written. A retry after an unknown outcome
+* is recognized by its receipt and reports `already-applied`.
+*/
+async function applyComposerPublish(source, approvedDigest, options) {
+	assertSource(source);
+	if (typeof approvedDigest !== "string" || !approvedDigest) fail$1("invalid-request", "Applying needs the digest of the reviewed plan.");
+	const receipt = await options.storage.readReceipt(COMPOSER_PUBLISH_ACTOR, approvedDigest);
+	if (receipt) return {
+		status: "already-applied",
+		digest: approvedDigest,
+		state: copy$1(receipt.result.state)
+	};
+	const head = copy$1(await options.storage.readHead());
+	const current = await plan(copy$1(source), options, head);
+	if (current.digest !== approvedDigest) fail$1("baseline-conflict", `The workspace or the store changed since review (plan ${current.digest.slice(0, 12)}, approved ${approvedDigest.slice(0, 12)}); plan and review again. Nothing was written.`);
+	if (current.upToDate) return {
+		status: "up-to-date",
+		digest: approvedDigest,
+		plan: current,
+		state: copy$1(head.state)
+	};
+	const providers = copy$1(source.providers), createdAt = options.now(), revisionSource = options.source ?? "composer-publish";
+	const before = entryMap(head.state.providers), revisions = [];
+	for (const { entry: ref } of current.entries) {
+		const next = entryMap(providers).get(refKey$1(ref))?.entry, previous = before.get(refKey$1(ref))?.entry;
+		if (!next || previous && sameValue(previous.values, next.values)) continue;
+		let parent = (await options.storage.listRevisions(ref, { limit: 1 }))[0] ?? null;
+		if (!parent && previous) {
+			parent = {
+				id: options.createId(),
+				entry: copy$1(ref),
+				sequence: 1,
+				parentId: null,
+				values: copy$1(previous.values),
+				definition: head.state.definition,
+				createdAt,
+				actor: null,
+				source: revisionSource,
+				operation: {
+					kind: "initial",
+					key: null
+				}
+			};
+			revisions.push(parent);
+		}
+		revisions.push({
+			id: options.createId(),
+			entry: copy$1(ref),
+			sequence: (parent?.sequence ?? 0) + 1,
+			parentId: parent?.id ?? null,
+			values: copy$1(next.values),
+			definition: source.definition,
+			createdAt,
+			actor: options.actorId ? { id: options.actorId } : null,
+			source: revisionSource,
+			operation: {
+				kind: "composer-publish",
+				key: approvedDigest
+			}
+		});
+	}
+	const state = {
+		draftRevision: options.createId(),
+		baseline: copy$1(current.next.baseline),
+		definition: current.next.definition,
+		integrationFence: head.state.integrationFence + 1,
+		providers
+	};
+	const version = options.createId();
+	if (version === head.version) fail$1("configuration-required", "The host ID factory returned the current store version.");
+	if (!await options.storage.commit({
+		expectedVersion: head.version,
+		head: {
+			version,
+			state,
+			baselineProviders: copy$1(providers),
+			activePublicationId: head.activePublicationId
+		},
+		receipt: {
+			actorId: "composer-publish",
+			operationKey: approvedDigest,
+			fingerprint: approvedDigest,
+			result: { state: copy$1(state) }
+		},
+		...revisions.length ? { revisions } : {}
+	})) fail$1("baseline-conflict", "The store changed after planning; nothing was written. Plan and review again.");
+	return {
+		status: "applied",
+		digest: approvedDigest,
+		plan: current,
+		state: copy$1(state)
+	};
+}
 // src/composer/model/types.ts
 /**
 * The stable slot id used when an `InsertionTarget` addresses the virtual
@@ -5586,4 +5810,4 @@ function createPublishedContentClient(options) {
 		assets: () => get("/assets")
 	};
 }
-export { COMPOSER_PREVIEW_CHANNEL, COMPOSER_PREVIEW_PROTOCOL_VERSION, CONTENT_AI_FIELD_KEYS, EditorialError, HostedContentError, PUBLISHED_CONTENT_PREFIX, canonicalSerialize, contentAiCandidateDigest, createContentAiService, createFakeContentAiProposer, createHostedContentEditorial, createHostedContentService, createHostedSiteProjector, createMemoryContentAiProposalStore, createPublishedContentClient, createPublishedContentReader, hostedDocumentErrorMessage, hostedDocumentErrorSchema, hostedPreviewBindingSchema, hostedPreviewResponseSchema, hostedReadyMessage, hostedReadySchema, hostedRenderMessage, hostedRenderSchema, hostedRenderedMessage, hostedRenderedSchema, managedAssets, matchesHostedPreviewBinding, projectHostedSite, readHostedPreviewRequest, readHostedPreviewResponse, respondPublishedContent, runContentAiOperation };
+export { COMPOSER_PREVIEW_CHANNEL, COMPOSER_PREVIEW_PROTOCOL_VERSION, COMPOSER_PUBLISH_ACTOR, CONTENT_AI_FIELD_KEYS, EditorialError, HostedContentError, PUBLISHED_CONTENT_PREFIX, applyComposerPublish, canonicalSerialize, contentAiCandidateDigest, createContentAiService, createFakeContentAiProposer, createHostedContentEditorial, createHostedContentService, createHostedSiteProjector, createMemoryContentAiProposalStore, createPublishedContentClient, createPublishedContentReader, hostedDocumentErrorMessage, hostedDocumentErrorSchema, hostedPreviewBindingSchema, hostedPreviewResponseSchema, hostedReadyMessage, hostedReadySchema, hostedRenderMessage, hostedRenderSchema, hostedRenderedMessage, hostedRenderedSchema, managedAssets, matchesHostedPreviewBinding, planComposerPublish, projectHostedSite, readHostedPreviewRequest, readHostedPreviewResponse, respondPublishedContent, runContentAiOperation };

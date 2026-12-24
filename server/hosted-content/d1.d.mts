@@ -249,7 +249,7 @@ interface HostedReceipt {
     fingerprint: string;
     result: HostedResult;
 }
-type HostedRevisionOperation = "initial" | "set-fields" | "create-entry" | "add-entry" | "reorder" | "restore-revision" | "adopt-canonical-baseline";
+type HostedRevisionOperation = "initial" | "set-fields" | "create-entry" | "add-entry" | "reorder" | "restore-revision" | "adopt-canonical-baseline" | "composer-publish";
 /**
  * One immutable working revision of one Entry. It is written in the same atomic commit as the Entry change and
  * its receipt, and it is never updated or pruned: history is retained for the life of the storage.
@@ -427,6 +427,11 @@ declare function initializeD1Database(db: D1DatabaseLike, seed: HostedDatabase, 
     classification: "empty" | "current";
 }>;
 /**
+ * Opens an existing, current store and never creates one: an empty database is refused because only the host's
+ * reviewed migration seeds a store, and a foreign one is refused unchanged. Use it for incremental publishing.
+ */
+declare function openExistingD1HostedStorage(db: D1DatabaseLike, { hostTables, ...options }?: HostedD1Options & Parameters<typeof createD1HostedStorage>[1]): Promise<HostedStorage>;
+/**
  * Evidence capture for refusal proofs: every schema object (including D1's metadata table) and the full contents
  * of every other table, read in one batch so all of it comes from one state.
  */
@@ -460,5 +465,5 @@ declare function createD1ProposalStore(db: D1DatabaseLike, { owner }: {
     owner: string;
 }): ContentAiProposalStore;
 
-export { D1_INTERNAL_TABLES, D1_LIMITS, D1_SCHEMA_VERSION, D1_TABLE_DEFINITIONS, HostedD1Error, assertD1Limits, classifyD1Database, createD1HostedStorage, createD1ProposalStore, d1CommitStatements, dumpD1Database, initializeD1Database, isD1Refusal, snapshotD1Database };
+export { D1_INTERNAL_TABLES, D1_LIMITS, D1_SCHEMA_VERSION, D1_TABLE_DEFINITIONS, HostedD1Error, assertD1Limits, classifyD1Database, createD1HostedStorage, createD1ProposalStore, d1CommitStatements, dumpD1Database, initializeD1Database, isD1Refusal, openExistingD1HostedStorage, snapshotD1Database };
 export type { D1DatabaseLike, D1PreparedStatementLike, HostedD1Classification, HostedD1Options, HostedD1Outcome, HostedD1ProofHooks };
