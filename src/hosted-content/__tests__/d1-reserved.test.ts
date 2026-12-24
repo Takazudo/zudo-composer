@@ -1,15 +1,37 @@
 import { describe, expect, it } from "vitest";
 import { type D1DatabaseLike, classifyD1Database, dumpD1Database, initializeD1Database, snapshotD1Database } from "../d1";
 import { createHostedContentConformanceSeed } from "../testing";
-import { sqliteD1 } from "../../hosted-teams/__tests__/sqlite-d1";
+import { DatabaseSync } from "node:sqlite";
 
 // Remote D1 has this table from creation (developers.cloudflare.com/d1/reference/sql-statements); local workerd refuses to
 // create a `_cf_` table, so this runs on plain SQLite.
 const REMOTE_KV = "CREATE TABLE _cf_KV (key TEXT PRIMARY KEY, value BLOB) WITHOUT ROWID";
+type Bound = { sql: string; values: unknown[] };
+const run = (raw: DatabaseSync, { sql, values }: Bound) => {
+  const prepared = raw.prepare(sql);
+  const params = values.map(value => value === undefined ? null : value) as never[];
+  return prepared.columns().length ? { results: prepared.all(...params) } : { results: [], meta: { changes: Number(prepared.run(...params).changes) } };
+};
+/** A D1 stand-in over node:sqlite: bound statements and one transaction per batch. */
 const withRemoteKv = () => {
-  const sqlite = sqliteD1();
-  sqlite.raw.exec(REMOTE_KV);
-  return { raw: sqlite.raw, db: sqlite as unknown as D1DatabaseLike };
+  const raw = new DatabaseSync(":memory:");
+  raw.exec(REMOTE_KV);
+  const statement = (sql: string, values: unknown[] = []) => ({
+    sql, values,
+    bind: (...next: unknown[]) => statement(sql, next),
+    first: async () => run(raw, { sql, values }).results[0] ?? null,
+    all: async () => run(raw, { sql, values }),
+    run: async () => run(raw, { sql, values }),
+  });
+  const db = {
+    prepare: (sql: string) => statement(sql),
+    async batch(statements: Bound[]) {
+      raw.exec("BEGIN");
+      try { const results = statements.map(item => run(raw, item)); raw.exec("COMMIT"); return results; }
+      catch (error) { raw.exec("ROLLBACK"); throw error; }
+    },
+  };
+  return { raw, db: db as unknown as D1DatabaseLike };
 };
 
 describe("D1's reserved _cf_ tables", () => {
