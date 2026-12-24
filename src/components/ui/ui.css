@@ -372,7 +372,7 @@
 }
 
 .cms-status__icon { flex: 0 0 auto; }
-.cms-status--ok { color: var(--color-success); }
+.cms-status--ok { color: var(--color-success-fg); }
 .cms-status--warn { color: var(--color-warning-fg); }
 .cms-status--err { color: var(--color-danger); }
 .cms-btn__spinner,

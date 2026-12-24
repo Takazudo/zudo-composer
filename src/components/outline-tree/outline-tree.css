@@ -296,7 +296,7 @@
 .cms-tree-group__header:has(> [aria-selected="true"]) .cms-tree-slug,
 .cms-tree-group__header:has(> [aria-selected="true"]) .cms-tree-count,
 .cms-tree-cat__row:has(> [aria-selected="true"]) .cms-tree-slug,
-.cms-tree-cat__row:has(> [aria-selected="true"]) .cms-tree-count { color: var(--color-accent); opacity: .8; }
+.cms-tree-cat__row:has(> [aria-selected="true"]) .cms-tree-count { color: var(--color-accent); }
 
 /* A slot is a quiet group: it names a hole in a composition rather than a page. */
 .cms-tree-group__row--slot { color: var(--color-muted); font-weight: 500; }
