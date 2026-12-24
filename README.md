@@ -15,6 +15,17 @@ over a shared filesystem storage engine:
 
 **Documentation: <https://zudo-composer.zudolab.dev>**
 
+## Live demos
+
+Changes in the demo editors stay in your browser tab and reset on reload.
+
+| Demo | Site | Editor | Styleguide |
+| --- | --- | --- | --- |
+| Sample Studio | <https://zc-demo-sample.zudolab.dev> | <https://zc-demo-sample-editor.zudolab.dev> | <https://zc-sg-sample.zudolab.dev> |
+| Nightjar Supply (shop) | <https://zc-demo-shop.zudolab.dev> | <https://zc-demo-shop-editor.zudolab.dev> | <https://zc-sg-shop.zudolab.dev> |
+| Orrery (landing page) | <https://zc-demo-landing.zudolab.dev> | <https://zc-demo-landing-editor.zudolab.dev> | <https://zc-sg-landing.zudolab.dev> |
+| Margin Notes (blog) | <https://zc-demo-blog.zudolab.dev> | <https://zc-demo-blog-editor.zudolab.dev> | <https://zc-sg-blog.zudolab.dev> |
+
 ## How it is used
 
 Page structure, templates and components are host code (`site-project.ts` and
