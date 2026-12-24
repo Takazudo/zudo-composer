@@ -79,6 +79,11 @@ export default tseslint.config(
     languageOptions: { globals: { window: 'readonly', localStorage: 'readonly' } },
   },
   {
+    // The browser lane passes callbacks to page.evaluate/addInitScript, which run in the page.
+    files: ['fixtures/hosted-teams-console/*.mjs'],
+    languageOptions: { globals: { URL: 'readonly', console: 'readonly', process: 'readonly', setTimeout: 'readonly', document: 'readonly', window: 'readonly' } },
+  },
+  {
     // These are the only files that import the two virtual modules declared in
     // `src/features/composer/pack-config.d.ts`; each carries an explicit
     // triple-slash reference so every `tsc -b` program that reaches it also

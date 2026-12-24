@@ -225,3 +225,86 @@ refresh tokens past their grace and expired read credentials.
 discovery, PKCE consent with a subset, allowed and refused tools, refresh,
 replay, reuse revocation, Connected apps and member revocation) on local
 workerd and D1.
+
+## Console pages
+
+`zudo-composer/hosted-teams/console` renders the account and team pages on
+top of these services, server-side and without client JavaScript:
+
+```ts
+import { createTeamsConsole } from "zudo-composer/hosted-teams/console";
+import stylesheet from "zudo-composer/hosted-teams/console.css"; // as text (a Wrangler Text rule or `?raw`)
+
+const teamsConsole = createTeamsConsole({
+  stylesheet, locale: "ja", projectCreation: "bootstrap-only",
+  bootstrapProject: { id: "pinsel", name: "Pinsel" },
+});
+export default { fetch: (request, env, ctx) => teamsConsole.fetch(request, env, ctx) };
+```
+
+Without `stylesheet`, serve `console.css` yourself (for example from static
+assets) at `stylesheetHref`. `handle()` answers `null` for paths the console
+does not own so a host can route the rest; `fetch()` answers its 404 page.
+Other options: `basePath` (for example `/account`), `labels` (overrides for
+the `en` or `ja` table), `views` (replace any of the `TeamViews` renderers;
+build markup with the escaping `html` template), `connectedApps` and
+`revokeConnectedApp` (default: the viewer's grants from `listConnections`
+and `revokeConnection` of `zudo-composer/hosted-teams/oauth`) and
+`editorHref`.
+
+### App consent in the console look
+
+`teamsConsole.oauthPages` holds the options that make the authorization
+server's pages part of the console: console-styled `renderConsent`,
+`renderError` and `renderConnections`, the console `stylesheet`, its
+`signInPath` (which carries `back` through the code and Google forms and
+returns there after signing in) and `connectionsPath` `<basePath>/settings/apps`.
+The authorization server keeps its own headers, so the consent page's CSP
+still allows `form-action` to the client's callback origin. Route the
+authorization server before the console:
+
+```ts
+import { createOAuthServer } from "zudo-composer/hosted-teams/oauth";
+
+const oauth = createOAuthServer({ resources: [{ path: "/mcp", projectId: "pinsel", scopes: ["read", "propose"] }], ...teamsConsole.oauthPages });
+export default {
+  fetch: async (request, env, ctx) => await oauth.handle(request, env) ?? teamsConsole.fetch(request, env, ctx),
+};
+```
+
+A host that keeps its own views passes them through `views` (`consent`,
+`oauthMessage`, `connections`) or straight to `createOAuthServer`.
+
+| Method | Path | Who | Result |
+| --- | --- | --- | --- |
+| GET | `/signin` | guest | Email form, code form, Google button when configured; a same-origin `back` is carried in the forms |
+| POST | `/signin/code` | guest | Always 303 to `/signin?sent=1` (400 only for a malformed address); mail goes through `ctx.waitUntil` |
+| POST | `/signin/verify` | guest | 303 to `back`, or to `/`, with the session; or 400 with the error summary |
+| POST | `/signin/google`, `/settings/google` | guest / member | 303 to Google (sign-in / connect) |
+| GET | `/api/auth/callback/google` | — | Fixed path outside `basePath` |
+| GET | `/` | member | Projects with role; create form when the policy allows |
+| POST | `/projects` | creator | 303, or 400 / 403 / 409 |
+| GET, POST | `/settings`, `/settings/profile` | member | Profile, Google, connected apps, sign-out |
+| POST | `/settings/apps/revoke` | member | Disconnect the app grant named by the `grant` field: 303, 400, or 409 when it is gone |
+| POST | `/signout` | member | 303 to `/signin` |
+| GET | `/projects/<id>/members` | admin | Members and invitations; members 403, others 404 |
+| POST | `/projects/<id>/invite`, `/resend`, `/cancel`, `/role` | admin | 303, 400, 409, or 503 for a mail failure |
+| GET, POST | `/projects/<id>/members/<user>/revoke`, `/projects/<id>/revoke` | admin | Confirmation page, then 303 |
+| GET | `/projects/<id>/audit` | admin | Audit rows with names, 50 per page |
+
+Every response carries `Content-Security-Policy: default-src 'none';
+style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors
+'none'; base-uri 'none'`, except that a page showing a Google button adds
+`https://accounts.google.com` to `form-action`, because browsers apply
+`form-action` to the redirect a form post follows. Pages are `private,
+no-store` with `PRIVATE_HEADERS`' `Referrer-Policy: same-origin`. Errors render a summary whose heading takes focus through
+`autofocus` and links to each field.
+
+`pnpm test:browser:hosted-teams` drives these pages in Chromium against the
+reference host in `fixtures/hosted-teams-console/` (local workerd and D1,
+in-memory MAIL, simulated Google, every other request blocked), including an
+app consent for a synthetic registered client: a signed-out start, sign-in
+back to the request, a chosen subset, the redirect to its loopback callback,
+the grant on Settings and its disconnection. It owns port 4177 and the
+callback port 4178 and writes 1280/768 light/dark screenshots (six pages,
+consent included) to `test-results/hosted-teams-console/`.
