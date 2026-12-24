@@ -232,6 +232,151 @@ async function applyComposerPublish(source, approvedDigest, options) {
 		state: copy$1(state)
 	};
 }
+// src/hosted-content/publish-endpoint.ts
+var COMPOSER_PUBLISH_DEFAULT_MAX_BYTES = 8388608;
+var HEADERS = {
+	"content-type": "application/json; charset=utf-8",
+	"cache-control": "no-store",
+	"x-content-type-options": "nosniff"
+};
+var STATUS = {
+	"invalid-request": 400,
+	"invalid-value": 422,
+	incomplete: 422,
+	forbidden: 403,
+	"not-found": 404,
+	"baseline-conflict": 409,
+	"revision-conflict": 409,
+	"definition-conflict": 409,
+	"publication-busy": 409,
+	"operation-key-reuse": 409,
+	"configuration-required": 503,
+	unavailable: 503
+};
+var answer = (status, body, headers = {}) => new Response(JSON.stringify(body), {
+	status,
+	headers: {
+		...HEADERS,
+		...headers
+	}
+});
+var failure$1 = (status, code, message, headers) => answer(status, {
+	ok: false,
+	error: {
+		code,
+		message
+	}
+}, headers);
+var TOO_LARGE = Symbol("too-large");
+async function readCapped(request, limit) {
+	const declared = request.headers.get("content-length");
+	if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > limit)) return TOO_LARGE;
+	if (!request.body) return "";
+	const reader = request.body.getReader();
+	const chunks = [];
+	let length = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		length += value.byteLength;
+		if (length > limit) {
+			await reader.cancel().catch(() => void 0);
+			return TOO_LARGE;
+		}
+		chunks.push(value);
+	}
+	const bytes = new Uint8Array(length);
+	let offset = 0;
+	for (const chunk of chunks) {
+		bytes.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+/** A fetch-style handler for the reviewed publish; answers null for paths outside `<path>/plan` and `<path>/apply`. */
+function createComposerPublishEndpoint(options) {
+	if (!/^\/(?:[A-Za-z0-9._~-]+\/)*[A-Za-z0-9._~-]+$/.test(options.path)) throw new HostedContentError("configuration-required", "The publish endpoint needs an absolute base path without a trailing slash.");
+	const limit = options.maxBytes ?? 8388608;
+	if (!Number.isSafeInteger(limit) || limit <= 0) throw new HostedContentError("configuration-required", "maxBytes must be a positive integer.");
+	const validate = options.validate && (async (providers) => {
+		try {
+			await options.validate(providers);
+		} catch (error) {
+			if (error instanceof HostedContentError) throw error;
+			throw new HostedContentError("invalid-value", error instanceof Error && error.message ? error.message : "The host refused the content.");
+		}
+	});
+	return async (request) => {
+		const pathname = new URL(request.url).pathname;
+		const action = pathname === `${options.path}/plan` ? "plan" : pathname === `${options.path}/apply` ? "apply" : null;
+		if (!action) return null;
+		if (request.method !== "POST") return failure$1(405, "invalid-request", "Use POST.", { allow: "POST" });
+		const principal = await options.authorize(request, action);
+		if (principal instanceof Response) return principal;
+		if (!principal || typeof principal.actorId !== "string" || !principal.actorId) return failure$1(503, "configuration-required", "The host did not identify the publishing member.");
+		if (!/^application\/json\s*(?:;|$)/i.test(request.headers.get("content-type") ?? "")) return failure$1(415, "invalid-request", "Send application/json.");
+		let body;
+		try {
+			const text = await readCapped(request, limit);
+			if (text === TOO_LARGE) return failure$1(413, "invalid-request", `The request exceeds ${limit} bytes.`);
+			body = JSON.parse(text);
+		} catch {
+			return failure$1(400, "invalid-request", "The request body is not valid JSON.");
+		}
+		if (!body || typeof body !== "object" || Array.isArray(body)) return failure$1(400, "invalid-request", "Send a JSON object.");
+		const { source, digest } = body;
+		const allowed = action === "plan" ? ["source"] : ["source", "digest"];
+		if (Object.keys(body).some((key) => !allowed.includes(key))) return failure$1(400, "invalid-request", `The ${action} request accepts only ${allowed.join(" and ")}.`);
+		if (action === "apply" && (typeof digest !== "string" || !/^[A-Za-z0-9_-]{16,200}$/.test(digest))) return failure$1(400, "invalid-request", "Apply needs the approved plan digest.");
+		let stage = "plan";
+		try {
+			const storage = await options.storage();
+			if (action === "plan") return answer(200, {
+				ok: true,
+				plan: await planComposerPublish(source, {
+					storage,
+					digest: options.digest,
+					...validate ? { validate } : {}
+				})
+			});
+			stage = "apply";
+			const result = await applyComposerPublish(source, digest, {
+				storage,
+				digest: options.digest,
+				createId: options.createId,
+				now: options.now,
+				actorId: principal.actorId,
+				...validate ? { validate } : {},
+				...options.source ? { source: options.source } : {}
+			});
+			let publishedBy = principal.actorId;
+			if (result.status !== "up-to-date" && options.record) {
+				stage = "record";
+				const recorded = await options.record({
+					status: result.status,
+					digest: result.digest,
+					actorId: principal.actorId
+				});
+				if (recorded && typeof recorded.publishedBy === "string" && recorded.publishedBy) publishedBy = recorded.publishedBy;
+			}
+			return answer(200, {
+				ok: true,
+				receipt: {
+					status: result.status,
+					digest: result.digest,
+					publishedBy,
+					baseline: result.state.baseline,
+					definition: result.state.definition,
+					...result.status === "already-applied" ? {} : { counts: result.plan.counts }
+				}
+			});
+		} catch (error) {
+			if (error instanceof HostedContentError && stage !== "record") return failure$1(STATUS[error.code] ?? 400, error.code, error.message);
+			if (stage === "record") return failure$1(500, "record-failed", "The publish applied, but recording it failed. Send the same publish again to complete the record.");
+			return failure$1(500, "unavailable", stage === "apply" ? "The publish failed with an unknown outcome. Send the same publish again: it reports already-applied if it was written." : "Planning failed; nothing was written.");
+		}
+	};
+}
 // src/composer/model/types.ts
 /**
 * The stable slot id used when an `InsertionTarget` addresses the virtual
@@ -5810,4 +5955,4 @@ function createPublishedContentClient(options) {
 		assets: () => get("/assets")
 	};
 }
-export { COMPOSER_PREVIEW_CHANNEL, COMPOSER_PREVIEW_PROTOCOL_VERSION, COMPOSER_PUBLISH_ACTOR, CONTENT_AI_FIELD_KEYS, EditorialError, HostedContentError, PUBLISHED_CONTENT_PREFIX, applyComposerPublish, canonicalSerialize, contentAiCandidateDigest, createContentAiService, createFakeContentAiProposer, createHostedContentEditorial, createHostedContentService, createHostedSiteProjector, createMemoryContentAiProposalStore, createPublishedContentClient, createPublishedContentReader, hostedDocumentErrorMessage, hostedDocumentErrorSchema, hostedPreviewBindingSchema, hostedPreviewResponseSchema, hostedReadyMessage, hostedReadySchema, hostedRenderMessage, hostedRenderSchema, hostedRenderedMessage, hostedRenderedSchema, managedAssets, matchesHostedPreviewBinding, planComposerPublish, projectHostedSite, readHostedPreviewRequest, readHostedPreviewResponse, respondPublishedContent, runContentAiOperation };
+export { COMPOSER_PREVIEW_CHANNEL, COMPOSER_PREVIEW_PROTOCOL_VERSION, COMPOSER_PUBLISH_ACTOR, COMPOSER_PUBLISH_DEFAULT_MAX_BYTES, CONTENT_AI_FIELD_KEYS, EditorialError, HostedContentError, PUBLISHED_CONTENT_PREFIX, applyComposerPublish, canonicalSerialize, contentAiCandidateDigest, createComposerPublishEndpoint, createContentAiService, createFakeContentAiProposer, createHostedContentEditorial, createHostedContentService, createHostedSiteProjector, createMemoryContentAiProposalStore, createPublishedContentClient, createPublishedContentReader, hostedDocumentErrorMessage, hostedDocumentErrorSchema, hostedPreviewBindingSchema, hostedPreviewResponseSchema, hostedReadyMessage, hostedReadySchema, hostedRenderMessage, hostedRenderSchema, hostedRenderedMessage, hostedRenderedSchema, managedAssets, matchesHostedPreviewBinding, planComposerPublish, projectHostedSite, readHostedPreviewRequest, readHostedPreviewResponse, respondPublishedContent, runContentAiOperation };

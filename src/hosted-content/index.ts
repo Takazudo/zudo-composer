@@ -5,6 +5,10 @@ export {
   COMPOSER_PUBLISH_ACTOR, applyComposerPublish, planComposerPublish,
   type ComposerPublishApplyOptions, type ComposerPublishEntryChange, type ComposerPublishOptions, type ComposerPublishPlan, type ComposerPublishResult, type ComposerPublishSource,
 } from "./sync";
+export {
+  COMPOSER_PUBLISH_DEFAULT_MAX_BYTES, createComposerPublishEndpoint,
+  type ComposerPublishAction, type ComposerPublishEndpointOptions, type ComposerPublishPrincipal, type ComposerPublishReceipt, type ComposerPublishRecord,
+} from "./publish-endpoint";
 export * from "./preview";
 export { createHostedSiteProjector, projectHostedSite } from "./projection";
 export type { HostedProjectedRoute, HostedProjectionDiagnostic, HostedSitePlan, HostedSiteProjection } from "./projection";

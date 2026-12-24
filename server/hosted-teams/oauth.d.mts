@@ -246,5 +246,32 @@ declare function revokeReadCredential(env: Pick<HostedTeamsEnv, "DB">, actorId: 
 /** Remove expired codes, connections, access tokens, spent refresh tokens past their grace and read credentials. */
 declare function pruneOAuth(db: TeamsD1Database): Promise<void>;
 
-export { OAUTH_ACCESS_LIFETIME_SECONDS, OAUTH_AUTHORIZE_PATH, OAUTH_CODE_LIFETIME_SECONDS, OAUTH_CONNECTION_LIFETIME_SECONDS, OAUTH_REPLAY_GRACE_SECONDS, OAUTH_RESOURCE_METADATA_PATH, OAUTH_REVOKE_PATH, OAUTH_SCOPE_DESCRIPTIONS, OAUTH_SERVER_METADATA_PATH, OAUTH_TOKEN_PATH, READ_CREDENTIAL_PREFIX, bearerChallenge, createOAuthServer, escapeHtml, issueReadCredential, listConnections, listReadCredentials, oauthAuthorizationServerMetadata, oauthProtectedResourceMetadata, pruneOAuth, renderConnectionsPage, renderConsentPage, renderErrorPage, resolveBearer, revokeConnection, revokeReadCredential, withBearer };
-export type { BearerPrincipal, BearerRequirement, BearerResolution, OAuthConnectionsView, OAuthConsentView, OAuthErrorView, OAuthResource, OAuthServer, OAuthServerOptions, TeamsConnection, TeamsReadCredential };
+declare const CONTENT_PUBLISHED_EVENT = "content-published";
+interface PublishResource {
+    projectId: string;
+    resource: string;
+}
+interface PublishPrincipal {
+    actorId: string;
+    email: string;
+    clientId: string;
+}
+/**
+ * Authorize one publish-endpoint request by its bearer token alone (cookies are never read): planning needs `read` or
+ * `publish`, applying needs `publish`, and the token's member must still be an admin or member of the project, which
+ * `resolveBearer` rechecks on every call. Answers the principal, or the 401/403 refusal to send as is. Read credentials
+ * for build machines are never accepted here.
+ */
+declare function authorizePublish(request: Request, env: HostedTeamsEnv, { projectId, resource }: PublishResource, action: "plan" | "apply"): Promise<PublishPrincipal | Response>;
+/**
+ * Record a published digest once in `team_audit` (event `content-published`, actor = the member, subject = the plan
+ * digest) and answer who is recorded as its publisher. A repeat for the same digest (a retry after an unknown outcome)
+ * writes nothing and answers the original publisher. The row is written even if the member left after the apply
+ * was authorized: the publish happened.
+ */
+declare function recordContentPublished(env: Pick<HostedTeamsEnv, "DB">, projectId: string, actorId: string, digest: string): Promise<{
+    publishedBy: string;
+}>;
+
+export { CONTENT_PUBLISHED_EVENT, OAUTH_ACCESS_LIFETIME_SECONDS, OAUTH_AUTHORIZE_PATH, OAUTH_CODE_LIFETIME_SECONDS, OAUTH_CONNECTION_LIFETIME_SECONDS, OAUTH_REPLAY_GRACE_SECONDS, OAUTH_RESOURCE_METADATA_PATH, OAUTH_REVOKE_PATH, OAUTH_SCOPE_DESCRIPTIONS, OAUTH_SERVER_METADATA_PATH, OAUTH_TOKEN_PATH, READ_CREDENTIAL_PREFIX, authorizePublish, bearerChallenge, createOAuthServer, escapeHtml, issueReadCredential, listConnections, listReadCredentials, oauthAuthorizationServerMetadata, oauthProtectedResourceMetadata, pruneOAuth, recordContentPublished, renderConnectionsPage, renderConsentPage, renderErrorPage, resolveBearer, revokeConnection, revokeReadCredential, withBearer };
+export type { BearerPrincipal, BearerRequirement, BearerResolution, OAuthConnectionsView, OAuthConsentView, OAuthErrorView, OAuthResource, OAuthServer, OAuthServerOptions, PublishPrincipal, PublishResource, TeamsConnection, TeamsReadCredential };
