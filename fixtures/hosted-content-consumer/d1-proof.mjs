@@ -303,7 +303,7 @@ export async function runD1InitializationProof({ directory, initialize = initial
   const definitions = D1_TABLE_DEFINITIONS;
 
   await scenario("empty", "a database with no application objects is created and seeded in one batch", async ({ db }) => {
-    check((await snapshotD1Database(await db())).schema.filter(object => object.name !== "_cf_METADATA"), [], "the database starts empty");
+    check((await snapshotD1Database(await db())).schema.filter(object => !object.tbl_name.startsWith("_cf_")), [], "the database starts empty");
     check((await initialize(await db(), createHostedContentConformanceSeed())).seeded, true, "an empty database is seeded");
     check((await classifyD1Database(await db())).kind, "current", "the result is a complete current store");
     check((await dumpD1Database(await db())).state, createHostedContentConformanceSeed().state, "the store holds exactly the seed");
@@ -431,7 +431,7 @@ export async function runD1PublishProof({ directory }) {
   const observed = {};
   try {
     observed.empty = await refused(async () => openExistingD1HostedStorage(await db()), /empty\. Publishing never creates or seeds/, "an empty database is refused, never seeded");
-    check((await snapshotD1Database(await db())).schema.filter(object => object.name !== "_cf_METADATA"), [], "the empty database still has no schema object");
+    check((await snapshotD1Database(await db())).schema.filter(object => !object.tbl_name.startsWith("_cf_")), [], "the empty database still has no schema object");
     await initializeD1Database(await db(), seed);
     local[0].entries[0].values.title = "Published from Composer";
     local[0].entries.push({ ...structuredClone(local[0].entries[1]), id: "faq-local", values: { question: "Local Q", answer: "Local A" } });

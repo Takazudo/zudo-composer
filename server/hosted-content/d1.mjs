@@ -53,7 +53,7 @@ var CORE_TABLES = [
 	["content_ai_proposal", `CREATE TABLE content_ai_proposal (
     id TEXT PRIMARY KEY, owner TEXT NOT NULL, actor_id TEXT, created_at TEXT NOT NULL, body TEXT NOT NULL CHECK (json_valid(body)))`]
 ];
-var D1_INTERNAL_TABLES = Object.freeze(["_cf_METADATA"]);
+var D1_INTERNAL_PREFIX = "_cf_";
 /** The store's exact table definitions, for documentation and refusal proofs. */
 var D1_TABLE_DEFINITIONS = Object.freeze(Object.fromEntries(CORE_TABLES));
 var REFUSALS = [
@@ -117,7 +117,7 @@ var readReceiptRow = (row) => row ? {
 	result: JSON.parse(String(row.result))
 } : null;
 var quoteName = (name) => `"${String(name).replaceAll("\"", "\"\"")}"`;
-var isInternal = (object) => object.type === "table" && D1_INTERNAL_TABLES.includes(String(object.name));
+var isInternal = (object) => String(object.tbl_name).startsWith(D1_INTERNAL_PREFIX);
 var readSchema = async (db) => rows(await db.prepare("SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name").all());
 /**
 * Read-only classification of an existing database; it never creates, alters or writes anything.
@@ -172,10 +172,9 @@ var refuse = (classification) => new HostedD1Error("incompatible", `This D1 data
 async function initializeD1Database(db, seed, { hostTables = [] } = {}) {
 	assertSeed(seed);
 	const tables = [...CORE_TABLES, ...hostTables];
-	const internal = [...D1_INTERNAL_TABLES, "hosted_commit_guard"].map((name) => `'${name.replaceAll("'", "''")}'`).join(", ");
 	const statements = [
 		statement(CORE_TABLES.find(([name]) => name === "hosted_commit_guard")[1]),
-		statement(`INSERT INTO hosted_commit_guard (ok) SELECT NULL WHERE EXISTS (SELECT 1 FROM sqlite_schema WHERE name NOT IN (${internal}))`),
+		statement(`INSERT INTO hosted_commit_guard (ok) SELECT NULL WHERE EXISTS (SELECT 1 FROM sqlite_schema WHERE name <> 'hosted_commit_guard' AND substr(tbl_name, 1, 4) <> '${D1_INTERNAL_PREFIX}')`),
 		...tables.filter(([name]) => name !== "hosted_commit_guard").map(([, sql]) => statement(sql)),
 		statement("INSERT INTO hosted_schema (id, version) VALUES (1, ?)", D1_SCHEMA_VERSION)
 	];
@@ -358,4 +357,4 @@ function createD1ProposalStore(db, { owner }) {
 		}
 	};
 }
-export { D1_INTERNAL_TABLES, D1_LIMITS, D1_SCHEMA_VERSION, D1_TABLE_DEFINITIONS, HostedD1Error, assertD1Limits, classifyD1Database, createD1HostedStorage, createD1ProposalStore, d1CommitStatements, dumpD1Database, initializeD1Database, isD1Refusal, openExistingD1HostedStorage, snapshotD1Database };
+export { D1_INTERNAL_PREFIX, D1_LIMITS, D1_SCHEMA_VERSION, D1_TABLE_DEFINITIONS, HostedD1Error, assertD1Limits, classifyD1Database, createD1HostedStorage, createD1ProposalStore, d1CommitStatements, dumpD1Database, initializeD1Database, isD1Refusal, openExistingD1HostedStorage, snapshotD1Database };

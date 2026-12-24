@@ -78,9 +78,10 @@ const CORE_TABLES: [string, string][] = [
   ["content_ai_proposal", `CREATE TABLE content_ai_proposal (
     id TEXT PRIMARY KEY, owner TEXT NOT NULL, actor_id TEXT, created_at TEXT NOT NULL, body TEXT NOT NULL CHECK (json_valid(body)))`],
 ];
-// Local D1 creates this metadata table itself on the first write (observed with workerd 1.20261006.1). It is the only
-// object initialization ignores, by exact name; every other table, index, view or trigger must be one this store owns.
-export const D1_INTERNAL_TABLES = Object.freeze(["_cf_METADATA"]);
+// D1 reserves the `_cf_` table prefix for its own storage: local D1 creates `_cf_METADATA` on the first write (workerd
+// 1.20261006.1) and remote D1 has `_cf_KV` from creation (developers.cloudflare.com/d1/reference/sql-statements). Objects
+// on such a table are the only ones classification and initialization ignore; everything else must be one this store owns.
+export const D1_INTERNAL_PREFIX = "_cf_";
 /** The store's exact table definitions, for documentation and refusal proofs. */
 export const D1_TABLE_DEFINITIONS = Object.freeze(Object.fromEntries(CORE_TABLES));
 
@@ -146,7 +147,7 @@ const readHeadRow = (row: Row | null | undefined): HostedHead => {
 const readReceiptRow = (row: Row | null | undefined): HostedReceipt | null => row ? { actorId: String(row.actor_id), operationKey: String(row.operation_key), fingerprint: String(row.fingerprint), result: JSON.parse(String(row.result)) } : null;
 
 const quoteName = (name: string) => `"${String(name).replaceAll('"', '""')}"`;
-const isInternal = (object: Row) => object.type === "table" && D1_INTERNAL_TABLES.includes(String(object.name));
+const isInternal = (object: Row) => String(object.tbl_name).startsWith(D1_INTERNAL_PREFIX);
 const readSchema = async (db: D1DatabaseLike): Promise<Row[]> => rows(await db.prepare("SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name").all());
 
 /**
@@ -201,10 +202,9 @@ const refuse = (classification: HostedD1Classification) => new HostedD1Error("in
 export async function initializeD1Database(db: D1DatabaseLike, seed: HostedDatabase, { hostTables = [] }: HostedD1Options = {}): Promise<{ seeded: boolean; classification: "empty" | "current" }> {
   assertSeed(seed);
   const tables = [...CORE_TABLES, ...hostTables];
-  const internal = [...D1_INTERNAL_TABLES, "hosted_commit_guard"].map(name => `'${name.replaceAll("'", "''")}'`).join(", ");
   const statements = [
     statement(CORE_TABLES.find(([name]) => name === "hosted_commit_guard")![1]),
-    statement(`INSERT INTO hosted_commit_guard (ok) SELECT NULL WHERE EXISTS (SELECT 1 FROM sqlite_schema WHERE name NOT IN (${internal}))`),
+    statement(`INSERT INTO hosted_commit_guard (ok) SELECT NULL WHERE EXISTS (SELECT 1 FROM sqlite_schema WHERE name <> 'hosted_commit_guard' AND substr(tbl_name, 1, ${D1_INTERNAL_PREFIX.length}) <> '${D1_INTERNAL_PREFIX}')`),
     ...tables.filter(([name]) => name !== "hosted_commit_guard").map(([, sql]) => statement(sql)),
     statement("INSERT INTO hosted_schema (id, version) VALUES (1, ?)", D1_SCHEMA_VERSION),
   ];

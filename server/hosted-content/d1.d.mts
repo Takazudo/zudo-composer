@@ -397,7 +397,7 @@ declare class HostedD1Error extends Error {
     readonly code: string;
     constructor(outcome: HostedD1Outcome, message: string, cause?: unknown);
 }
-declare const D1_INTERNAL_TABLES: readonly string[];
+declare const D1_INTERNAL_PREFIX = "_cf_";
 /** The store's exact table definitions, for documentation and refusal proofs. */
 declare const D1_TABLE_DEFINITIONS: Readonly<{
     [k: string]: string;
@@ -467,5 +467,5 @@ declare function createD1ProposalStore(db: D1DatabaseLike, { owner }: {
     owner: string;
 }): ContentAiProposalStore;
 
-export { D1_INTERNAL_TABLES, D1_LIMITS, D1_SCHEMA_VERSION, D1_TABLE_DEFINITIONS, HostedD1Error, assertD1Limits, classifyD1Database, createD1HostedStorage, createD1ProposalStore, d1CommitStatements, dumpD1Database, initializeD1Database, isD1Refusal, openExistingD1HostedStorage, snapshotD1Database };
+export { D1_INTERNAL_PREFIX, D1_LIMITS, D1_SCHEMA_VERSION, D1_TABLE_DEFINITIONS, HostedD1Error, assertD1Limits, classifyD1Database, createD1HostedStorage, createD1ProposalStore, d1CommitStatements, dumpD1Database, initializeD1Database, isD1Refusal, openExistingD1HostedStorage, snapshotD1Database };
 export type { D1DatabaseLike, D1PreparedStatementLike, HostedD1Classification, HostedD1Options, HostedD1Outcome, HostedD1ProofHooks };
