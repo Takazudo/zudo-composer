@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "35169d111bb535b7510535a5c34464ed9fca0a65",
-  "payloadSha256": "a48e3f22988f4b8c527e810354a1db4f794c4bfe23d2184997805e21741633ee",
-  "rawPackageJsonSha256": "cc1a975480745b1fa05987ed960dc8a4bf357751ad5cc8ca91fa666604f4c2af",
+  "packageOutputSha": "f7e3372efedcf833403d8e68c0456eae9722f1eb",
+  "payloadSha256": "16b112e83cfff2eef536b9f0b17fa85775cacc035156fe3175b2eec5c7f05c51",
+  "rawPackageJsonSha256": "0cfc005da6b99f656c32f9fc034b80b656500fd49854d129d40eabfbbdd9f709",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -14,7 +14,7 @@
       "path": "README.md",
       "bytes": 43713,
       "mode": 420,
-      "sha256": "55847a09d19661a7737fdf8563d4aabe941e98f5d40989b94b653fda32851f42"
+      "sha256": "95c86db0c440c0cb745f5df30e0934ecbef4941662eb9f77af7e1ef6fcc5f6ff"
     },
     {
       "path": "bin/zudo-composer.mjs",
@@ -50,7 +50,7 @@
       "path": "docs/hosted-content.md",
       "bytes": 59097,
       "mode": 420,
-      "sha256": "01126bdf8c00c26e0f390fde5ed8066d3fd0f64888e50ad57226210417a3e267"
+      "sha256": "a82a2e5f2021a4471f6575f30ef145fed8a043524c45a9a4f555472a601b1f84"
     },
     {
       "path": "docs/hosted-teams.md",
@@ -98,7 +98,7 @@
       "path": "package.json",
       "bytes": 11279,
       "mode": 420,
-      "sha256": "a42dee99f3dd96c05a663c958612478b1a482143bff1f178bb2ffca70d17e5ea"
+      "sha256": "bc5b3c9f22cbe46b1149806d51c3702799f6125e0ee52d91a05b8cabba0e7e98"
     },
     {
       "path": "packages/image-editor/src/core/encode.ts",
@@ -624,9 +624,9 @@
     },
     {
       "path": "server/authoring-workspace/capture.ts",
-      "bytes": 21009,
+      "bytes": 21028,
       "mode": 420,
-      "sha256": "d6221eb2e2a8d9b1cebb98478b1caf82bea247ac0841f7ac8615044ba845c17b"
+      "sha256": "d8e74f2f3c502a58f4a802bdc1bf0c3692efaccad3c4d83ce1e5d3f1a0cec238"
     },
     {
       "path": "server/authoring-workspace/identity-runtime.mjs",
@@ -692,7 +692,7 @@
       "path": "server/authoring.mjs",
       "bytes": 80576,
       "mode": 420,
-      "sha256": "2f90957eefcc8dfa11a765a67b2531e40654caea6fea3cc0e8acb5aaec046be1"
+      "sha256": "3e4cc9b7ea6409a55c49149b4c35faed78b6dfa07ba03fdb7acb8d2cc2ddc2b2"
     },
     {
       "path": "server/cli/assets-import-entry.mjs",
@@ -792,15 +792,15 @@
     },
     {
       "path": "server/cli/run.d.mts",
-      "bytes": 2760,
+      "bytes": 2787,
       "mode": 420,
-      "sha256": "833a2bc5ff1cc2e79ee6a90298120416bf91297e1f57cc08056e5f0ba45bfb71"
+      "sha256": "efd63666be8fb4e32c60b4a63cfdc18bc81b434746f25cf7fd449d25c0a4e4e7"
     },
     {
       "path": "server/cli/run.mjs",
-      "bytes": 20866,
+      "bytes": 21810,
       "mode": 420,
-      "sha256": "e303a8c4032284669fd90872bb4b96a3a9cb38d19f75646e3af6f5235c2d704c"
+      "sha256": "d9d9cad3381f83879b6051e970ef98d9a5d3e4bd83174fe6353b7e4768a3ff98"
     },
     {
       "path": "server/cli/seed-entry.mjs",
@@ -876,9 +876,9 @@
     },
     {
       "path": "server/config/load.ts",
-      "bytes": 3249,
+      "bytes": 3562,
       "mode": 420,
-      "sha256": "8b98cc532889b3fc1ce06d6dd7f5fc762f07bb041d0b74b25abf895b78e8f549"
+      "sha256": "5ae55d808889b217ff022b0a24c8082ea070bdfd37750e88b78d864368fb6117"
     },
     {
       "path": "server/config/native-editing.ts",
@@ -1043,10 +1043,10 @@
       "sha256": "70faf91436a6fdf66025515cdd3f4b9d91ea0a0dd50b6144f6ec1a3cfe2b41a4"
     },
     {
-      "path": "server/generated/render-GhXWa33n.mjs",
-      "bytes": 165177,
+      "path": "server/generated/render-DssWbtmB.mjs",
+      "bytes": 165202,
       "mode": 420,
-      "sha256": "5d553e7ebfa3fcd6dda1127a4111256554feff4d335ea2809b2372b1988798a0"
+      "sha256": "35c0573e04ebdf9a0a63679bca7bfa7fb98da6e419a571c76cb91e4bb5a7bab1"
     },
     {
       "path": "server/generated/validate-C6jqYfjv.mjs",
@@ -1574,7 +1574,7 @@
       "path": "server/site-build.mjs",
       "bytes": 13919,
       "mode": 420,
-      "sha256": "2fcf750ada1bde8e6e4bdfeec8fee1d71a8c449f08dda9cd2ae78eddf09f88d3"
+      "sha256": "e20ee9bb6df039acbffe0553e70ea7326c0d524cc04129c255820115e7ea262d"
     },
     {
       "path": "server/site-build/artifact.mjs",
@@ -1620,9 +1620,9 @@
     },
     {
       "path": "server/site-build/run.mjs",
-      "bytes": 1919,
+      "bytes": 2197,
       "mode": 420,
-      "sha256": "d1d52b2f2e525d6b52d7950f12b12690855c22011626eee9c973eca3fce4d3d2"
+      "sha256": "240617c51173670870c98645392bdb599256164aede5958994c7aa5d8e0a1e63"
     },
     {
       "path": "server/site-build/source-revision.d.mts",
@@ -4724,7 +4724,7 @@
       "path": "ui-handoff.json",
       "bytes": 282,
       "mode": 420,
-      "sha256": "da1f3d0d409c100f85d9f962abd038eaf6f20b3775b6132d105fa0c146892fe2"
+      "sha256": "ca401ed5b429382ee66b6745a939e69092d87df6bad7989d388ede597893e9ee"
     }
   ]
 }
