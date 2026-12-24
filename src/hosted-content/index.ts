@@ -19,3 +19,8 @@ export {
   type ContentAiProposalStore, type ContentAiProposer, type ContentAiProposerInput, type ContentAiProposerOutput, type ContentAiService, type ContentAiServiceOptions,
 } from "../content/editorial/ai";
 export { runContentAiOperation, type ContentAiInference, type ContentAiOperationHost, type ContentAiStatus, type ContentAiWireOperation, type ContentAiWireResult } from "../content/editorial/ai-operations";
+export {
+  PUBLISHED_CONTENT_PREFIX, createPublishedContentReader, createPublishedContentClient, managedAssets, respondPublishedContent,
+  type PublishedAsset, type PublishedAssetUse, type PublishedContentClientOptions, type PublishedContentReader, type PublishedContentReaderOptions,
+  type PublishedContentRequest, type PublishedContentResult, type PublishedEntryRow, type PublishedIdentity, type PublishedRoute, type PublishedSite,
+} from "./read";

@@ -28,7 +28,7 @@ Pinsel would use three surfaces:
 | Hosted Content service, editor, preview, conformance runner and Content-AI | `zudo-composer/hosted-content` and its sub-entries ([hosted-content.md](./hosted-content.md)) | Worker or Node (the editor runs in the browser) | Shipped public entries |
 | Article CMS reference host on Node/SQLite and on Worker/local D1 | `fixtures/hosted-content-consumer/article-cms/` | Local workerd via Miniflare | Proven in `pnpm hosted:installed` |
 | Local saved-state MCP, `read` and `draft` profiles | `server/mcp/` ([mcp.md](./mcp.md)) | Node stdio only | Shipped (`zudo-composer mcp`). It depends on `node:sqlite`, a private directory and a loopback review origin, so it cannot run in a Worker |
-| **Published Content read API** | `fixtures/hosted-content-consumer/headless/content-api.mjs` | Worker | New reference (this page) |
+| **Published Content read API and build client** | `zudo-composer/hosted-content` (`createPublishedContentReader`, `respondPublishedContent`, `createPublishedContentClient`), wired in `fixtures/hosted-content-consumer/headless/worker.mjs` | Worker (reader), Node or Worker (client) | Public portable entry |
 | **Remote MCP over Streamable HTTP, `read` and `propose` profiles** | `zudo-composer/hosted-content/mcp`, wired in `fixtures/hosted-content-consumer/headless/worker.mjs` | Worker | Public portable entry |
 
 The reference host is a fixture, not tool code. It installs Composer from an
@@ -49,13 +49,39 @@ run on Hosted Content. It serves:
 | `GET /api/content/v1/models` | Read | Published model definitions |
 | `GET /api/content/v1/entries?providerId=&modelId=` | Read | Published Entries of one model |
 | `GET /api/content/v1/entries/<provider>/<model>/<id>` | Read | One published Entry |
-| `GET /api/content/v1/assets` | Read | Approved asset versions (none in the Article policy) |
+| `GET /api/content/v1/assets` | Read | Managed assets: the approved version of every asset published Content uses, with its uses (none in the Article policy) |
 | `POST /mcp` | MCP grant | Remote MCP |
 
 The read API serves only the activated baseline, never working drafts. Each
-response carries `siteId`, `baseline` and `integrationFence`, plus an ETag
-that changes with every activation. A build can pin and revalidate it. A
-human Apply is not visible there until a human publishes.
+response carries `siteId`, `baseline`, `integrationFence` and `assetsDigest`,
+plus an ETag that changes with every activation and with every change to the
+approved asset versions. A human Apply is not visible there until a human
+publishes.
+
+Managed assets come from the published Entries' `asset-use` values. The reader
+lists only assets that published Content uses, each with its one approved
+version, checksum and delivery URL from the host's `policy.assets`. Published
+Content that uses an asset with no approved version answers 503
+`configuration-required` instead of serving a page with a missing image. The
+host's projection receives the same managed list, so templates render the
+exact approved URL.
+
+A static build reads through `createPublishedContentClient`. It pins the
+baseline and approved-asset identity of its first answer, or the identity
+passed as `expect`, and refuses any later answer from another baseline with
+`baseline-conflict`. One build never mixes two publications.
+
+```ts
+import { createPublishedContentClient } from "zudo-composer/hosted-content";
+
+const content = createPublishedContentClient({
+  baseUrl: process.env.CONTENT_API_ORIGIN,
+  headers: { authorization: `Bearer ${process.env.CONTENT_READ_TOKEN}` },
+  expect: { baseline: { gitSha, contentDigest } }, // optional; otherwise the first answer is pinned
+});
+const site = await content.site();
+const assets = await content.assets();
+```
 
 ### Remote MCP
 
@@ -177,9 +203,9 @@ and then the new baseline and ETag from the read API.
 ## Not done yet
 
 - **Pinsel's own Content on Hosted Content.** Pinsel's models, assets and
-  validation module run in its native workspace today. Pointing its build at
-  this API needs those models served by a hosted site, with managed assets in
-  the read API.
+  validation module run in its native workspace today. The read API and build
+  client are ready for it; serving Pinsel's models from a hosted site is
+  tracked in [#1147](https://github.com/Takazudo/zudo-composer/issues/1147).
 - **Real deployment** (D3), production authentication, OAuth discovery, and
   conformance against a third-party MCP client. The proof uses a minimal
   JSON-RPC client over `fetch`.

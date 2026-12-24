@@ -5355,4 +5355,234 @@ async function runContentAiOperation(host, operation, payload) {
 		throw error;
 	}
 }
-export { COMPOSER_PREVIEW_CHANNEL, COMPOSER_PREVIEW_PROTOCOL_VERSION, CONTENT_AI_FIELD_KEYS, EditorialError, HostedContentError, canonicalSerialize, contentAiCandidateDigest, createContentAiService, createFakeContentAiProposer, createHostedContentEditorial, createHostedContentService, createHostedSiteProjector, createMemoryContentAiProposalStore, hostedDocumentErrorMessage, hostedDocumentErrorSchema, hostedPreviewBindingSchema, hostedPreviewResponseSchema, hostedReadyMessage, hostedReadySchema, hostedRenderMessage, hostedRenderSchema, hostedRenderedMessage, hostedRenderedSchema, matchesHostedPreviewBinding, projectHostedSite, readHostedPreviewRequest, readHostedPreviewResponse, runContentAiOperation };
+// src/hosted-content/read.ts
+var PUBLISHED_CONTENT_PREFIX = "/api/content/v1";
+var SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/;
+var copy = (value) => structuredClone(value);
+var assetKey = (asset) => `${asset.providerId}\u0000${asset.assetId}`;
+/** Published Entries only: drafts and anything not yet published never reach the read API. */
+function publishedProviders(providers) {
+	return copy(providers.map((provider) => ({
+		...provider,
+		entries: provider.entries.filter((entry) => entry.lifecycle === "published")
+	})));
+}
+/** The approved versions that published Content uses. A use without an approved version is a host misconfiguration. */
+function managedAssets(providers, approved) {
+	const byKey = /* @__PURE__ */ new Map();
+	for (const asset of approved) {
+		if (byKey.has(assetKey(asset))) throw new HostedContentError("configuration-required", `Asset ${asset.assetId} has more than one approved version.`);
+		byKey.set(assetKey(asset), asset);
+	}
+	const graph = buildContentGraphIndex(providers.map((provider) => ({
+		...provider,
+		mutationToken: 0
+	})));
+	const used = /* @__PURE__ */ new Map();
+	for (const { location, use } of graph.assetUses) {
+		const asset = byKey.get(assetKey(use.asset));
+		if (!asset) throw new HostedContentError("configuration-required", `Published Content uses asset ${use.asset.assetId}, which has no approved version.`);
+		const row = used.get(assetKey(asset)) ?? {
+			...copy(asset),
+			uses: []
+		};
+		row.uses.push({
+			entry: copy(location.entry),
+			fieldId: location.fieldId,
+			path: [...location.path],
+			use: use.kind
+		});
+		used.set(assetKey(asset), row);
+	}
+	return [...used.values()].sort((a, b) => assetKey(a) < assetKey(b) ? -1 : 1);
+}
+function createPublishedContentReader(options) {
+	const approved = copy([...options.assets]);
+	let assetsDigest;
+	async function published() {
+		const current = await options.head();
+		const { baseline, integrationFence, definition } = current.state;
+		const providers = publishedProviders(current.baselineProviders);
+		const assets = managedAssets(providers, approved);
+		const renderData = copy(await options.project(copy(providers), copy(assets)));
+		assetsDigest ??= options.digest(canonicalSerialize(approved));
+		return {
+			siteId: options.siteId,
+			baseline: copy(baseline),
+			integrationFence,
+			assetsDigest: await assetsDigest,
+			definition,
+			providers,
+			assets,
+			renderData,
+			routes: copy(options.routes(renderData))
+		};
+	}
+	const tag = (site) => `"${site.baseline.contentDigest}.${site.baseline.gitSha.slice(0, 12)}.${site.integrationFence}.${site.assetsDigest.slice(0, 12)}"`;
+	const entryRow = (providerId, entry) => ({
+		entry: {
+			providerId,
+			modelId: entry.modelId,
+			recordId: entry.id
+		},
+		lifecycle: entry.lifecycle,
+		updatedAt: entry.updatedAt,
+		values: entry.values
+	});
+	async function handle({ method, path, searchParams, ifNoneMatch }) {
+		if (method !== "GET" && method !== "HEAD") return {
+			status: 405,
+			body: {
+				code: "invalid-request",
+				message: "Read only"
+			}
+		};
+		if (path !== "/api/content/v1" && !path.startsWith(`/api/content/v1/`)) return {
+			status: 404,
+			body: {
+				code: "not-found",
+				message: "Not found"
+			}
+		};
+		let site;
+		try {
+			site = await published();
+		} catch (error) {
+			if (error instanceof HostedContentError) return {
+				status: 503,
+				body: {
+					code: error.code,
+					message: error.message
+				}
+			};
+			throw error;
+		}
+		const etag = tag(site);
+		const identity = {
+			siteId: site.siteId,
+			baseline: site.baseline,
+			integrationFence: site.integrationFence,
+			assetsDigest: site.assetsDigest
+		};
+		const ok = (body) => ifNoneMatch === etag ? {
+			status: 304,
+			body: null,
+			etag
+		} : {
+			status: 200,
+			body: {
+				...identity,
+				...body
+			},
+			etag
+		};
+		const rest = path.slice(15);
+		if (rest === "/site") return ok({
+			definition: site.definition,
+			routes: site.routes,
+			renderData: site.renderData
+		});
+		if (rest === "/models") return ok({ items: site.providers.flatMap((provider) => provider.models.map((model) => ({
+			providerId: provider.providerId,
+			modelId: model.id,
+			document: model.document
+		}))) });
+		if (rest === "/assets") return ok({ items: site.assets });
+		if (rest === "/entries") {
+			const providerId = searchParams.get("providerId") ?? "", modelId = searchParams.get("modelId") ?? "";
+			if (!SEGMENT.test(providerId) || !SEGMENT.test(modelId)) return {
+				status: 400,
+				body: {
+					code: "invalid-request",
+					message: "providerId and modelId are required"
+				}
+			};
+			return ok({ items: (site.providers.find((item) => item.providerId === providerId)?.entries ?? []).filter((entry) => entry.modelId === modelId).map((entry) => entryRow(providerId, entry)) });
+		}
+		const parts = rest.split("/").slice(1);
+		if (parts[0] === "entries" && parts.length === 4 && parts.slice(1).every((part) => SEGMENT.test(part))) {
+			const [, providerId, modelId, recordId] = parts;
+			const entry = site.providers.find((item) => item.providerId === providerId)?.entries.find((item) => item.modelId === modelId && item.id === recordId);
+			if (!entry) return {
+				status: 404,
+				body: {
+					code: "not-found",
+					message: "No published Entry"
+				}
+			};
+			return ok(entryRow(providerId, entry));
+		}
+		return {
+			status: 404,
+			body: {
+				code: "not-found",
+				message: "Not found"
+			}
+		};
+	}
+	return {
+		published,
+		handle
+	};
+}
+/** Web `Request` → `Response` for a host route. Authorization is the caller's job and comes first. */
+async function respondPublishedContent(reader, request) {
+	const url = new URL(request.url);
+	const result = await reader.handle({
+		method: request.method,
+		path: url.pathname,
+		searchParams: url.searchParams,
+		ifNoneMatch: request.headers.get("if-none-match")
+	});
+	const headers = {
+		"x-content-type-options": "nosniff",
+		"cache-control": "private, max-age=0, must-revalidate"
+	};
+	if (result.etag) headers.etag = result.etag;
+	if (result.body !== null) headers["content-type"] = "application/json; charset=utf-8";
+	return new Response(result.body === null || request.method === "HEAD" ? null : JSON.stringify(result.body), {
+		status: result.status,
+		headers
+	});
+}
+/** A build-time client. It refuses any response from another baseline with `baseline-conflict`. */
+function createPublishedContentClient(options) {
+	const request = options.fetch ?? fetch;
+	let pinned = options.expect ? copy(options.expect) : void 0;
+	async function get(path) {
+		const response = await request(`${options.baseUrl.replace(/\/+$/, "")}${PUBLISHED_CONTENT_PREFIX}${path}`, { headers: {
+			accept: "application/json",
+			...options.headers
+		} });
+		const body = await response.json().catch(() => null);
+		if (!response.ok || !body) throw new HostedContentError(response.status === 404 ? "not-found" : "unavailable", body?.message ?? `Read API answered ${response.status}.`);
+		const seen = {
+			baseline: {
+				gitSha: body.baseline?.gitSha,
+				contentDigest: body.baseline?.contentDigest
+			},
+			assetsDigest: body.assetsDigest
+		};
+		if (!pinned) pinned = seen;
+		if (seen.baseline.gitSha !== pinned.baseline.gitSha || seen.baseline.contentDigest !== pinned.baseline.contentDigest) throw new HostedContentError("baseline-conflict", `The read API serves baseline ${seen.baseline.gitSha?.slice(0, 12)}, not the pinned ${pinned.baseline.gitSha.slice(0, 12)}.`);
+		if (pinned.assetsDigest !== void 0 && seen.assetsDigest !== pinned.assetsDigest) throw new HostedContentError("baseline-conflict", "The approved asset versions changed during the build.");
+		pinned.assetsDigest ??= seen.assetsDigest;
+		return body;
+	}
+	const segment = (value) => {
+		if (!SEGMENT.test(value)) throw new HostedContentError("invalid-request", `Malformed segment ${value}.`);
+		return value;
+	};
+	return {
+		pinned: () => pinned && copy(pinned),
+		site: () => get("/site"),
+		models: () => get("/models"),
+		entries: (providerId, modelId) => get(`/entries?${new URLSearchParams({
+			providerId: segment(providerId),
+			modelId: segment(modelId)
+		})}`),
+		entry: (ref) => get(`/entries/${segment(ref.providerId)}/${segment(ref.modelId)}/${segment(ref.recordId)}`),
+		assets: () => get("/assets")
+	};
+}
+export { COMPOSER_PREVIEW_CHANNEL, COMPOSER_PREVIEW_PROTOCOL_VERSION, CONTENT_AI_FIELD_KEYS, EditorialError, HostedContentError, PUBLISHED_CONTENT_PREFIX, canonicalSerialize, contentAiCandidateDigest, createContentAiService, createFakeContentAiProposer, createHostedContentEditorial, createHostedContentService, createHostedSiteProjector, createMemoryContentAiProposalStore, createPublishedContentClient, createPublishedContentReader, hostedDocumentErrorMessage, hostedDocumentErrorSchema, hostedPreviewBindingSchema, hostedPreviewResponseSchema, hostedReadyMessage, hostedReadySchema, hostedRenderMessage, hostedRenderSchema, hostedRenderedMessage, hostedRenderedSchema, managedAssets, matchesHostedPreviewBinding, projectHostedSite, readHostedPreviewRequest, readHostedPreviewResponse, respondPublishedContent, runContentAiOperation };

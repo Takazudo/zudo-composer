@@ -1814,5 +1814,114 @@ interface ContentAiOperationHost {
 /** One Content-AI request. Editorial refusals become wire errors; anything else is a host fault and is rethrown. */
 declare function runContentAiOperation(host: ContentAiOperationHost, operation: string, payload: unknown): Promise<ContentAiWireResult>;
 
-export { COMPOSER_PREVIEW_CHANNEL, COMPOSER_PREVIEW_PROTOCOL_VERSION, CONTENT_AI_FIELD_KEYS, EditorialError, HostedContentError, canonicalSerialize, contentAiCandidateDigest, createContentAiService, createFakeContentAiProposer, createHostedContentEditorial, createHostedContentService, createHostedSiteProjector, createMemoryContentAiProposalStore, hostedDocumentErrorMessage, hostedDocumentErrorSchema, hostedPreviewBindingSchema, hostedPreviewResponseSchema, hostedReadyMessage, hostedReadySchema, hostedRenderMessage, hostedRenderSchema, hostedRenderedMessage, hostedRenderedSchema, matchesHostedPreviewBinding, projectHostedSite, readHostedPreviewRequest, readHostedPreviewResponse, runContentAiOperation };
-export type { ContentAiInference, ContentAiOperation, ContentAiOperationHost, ContentAiOutcome, ContentAiPrepareResult, ContentAiProposal, ContentAiProposalRecord, ContentAiProposalStore, ContentAiProposer, ContentAiProposerInput, ContentAiProposerOutput, ContentAiService, ContentAiServiceOptions, ContentAiStatus, ContentAiWireOperation, ContentAiWireResult, ContentEditorialBoundary, ContentEntryRecord, ContentEntryRef, ContentFieldDefinition, ContentModelRecord, EditorialEntryView, EditorialErrorCode, EditorialField, EditorialFieldDiagnostic, EditorialFieldDifference, EditorialPerspective, EditorialProvenance, EditorialReceipt, EditorialRevision, HostedActor, HostedAdoptionResult, HostedAsset, HostedCanonicalAdoption, HostedCollectionPermission, HostedCommand, HostedCommit, HostedComparison, HostedDatabase, HostedDocumentError, HostedDocumentRender, HostedDocumentRendered, HostedEditorialOptions, HostedEditorialStatus, HostedEntryPage, HostedEntryView, HostedErrorCode, HostedFieldDifference, HostedFieldPermission, HostedFieldPreview, HostedHead, HostedIdentities, HostedModelPermission, HostedModelSummary, HostedPage, HostedPerspective, HostedPolicy, HostedPreviewBinding, HostedPreviewGuardFailure, HostedPreviewResponse, HostedProjectedRoute, HostedProjectionDiagnostic, HostedProvider, HostedPublication, HostedPublicationOverview, HostedPublicationStage, HostedRebaseChange, HostedRebaseDropReason, HostedReceipt, HostedRendererIdentity, HostedRestoreDiagnostic, HostedRestoreDiagnosticCode, HostedResult, HostedRevision, HostedRevisionOperation, HostedRevisionPage, HostedRevisionTarget, HostedService, HostedServiceOptions, HostedSitePlan, HostedSiteProjection, HostedSnapshot, HostedState, HostedStorage, HostedTransport, HostedValuesIdentity, MessageEventLike, MessagePoster, MessageTarget, PreviewPackIdentity };
+declare const PUBLISHED_CONTENT_PREFIX = "/api/content/v1";
+interface PublishedRoute {
+    routeId: string;
+    path: string;
+    entries: string[];
+}
+interface PublishedAssetUse {
+    entry: ContentEntryRef;
+    fieldId: string;
+    path: (string | number)[];
+    use: string;
+}
+/** One approved asset version and every place published Content uses it. */
+interface PublishedAsset extends HostedAsset {
+    uses: PublishedAssetUse[];
+}
+interface PublishedIdentity {
+    siteId: string;
+    baseline: HostedIdentities["baseline"];
+    integrationFence: number;
+    /** Digest of the approved asset versions; it changes when the host approves another version. */
+    assetsDigest: string;
+}
+interface PublishedSite extends PublishedIdentity {
+    definition: string;
+    providers: HostedProvider[];
+    assets: PublishedAsset[];
+    renderData: JsonValue;
+    routes: PublishedRoute[];
+}
+interface PublishedContentReaderOptions {
+    siteId: string;
+    head(): Promise<HostedHead>;
+    /** The approved asset versions, the same list as the service's `policy.assets`. */
+    assets: readonly HostedAsset[];
+    /** The host's projection, the same one its static build and preview use. It sees only the managed assets. */
+    project(providers: HostedProvider[], assets: PublishedAsset[]): JsonValue | Promise<JsonValue>;
+    /** The pages the host renders from that projection. */
+    routes(renderData: JsonValue): PublishedRoute[];
+    /** Hex digest, e.g. SHA-256 through Web Crypto. */
+    digest(text: string): Promise<string>;
+}
+interface PublishedContentRequest {
+    method: string;
+    path: string;
+    searchParams: URLSearchParams;
+    ifNoneMatch?: string | null;
+}
+interface PublishedContentResult {
+    status: number;
+    body: JsonValue | null;
+    etag?: string;
+}
+interface PublishedContentReader {
+    published(): Promise<PublishedSite>;
+    handle(request: PublishedContentRequest): Promise<PublishedContentResult>;
+}
+/** The approved versions that published Content uses. A use without an approved version is a host misconfiguration. */
+declare function managedAssets(providers: HostedProvider[], approved: readonly HostedAsset[]): PublishedAsset[];
+declare function createPublishedContentReader(options: PublishedContentReaderOptions): PublishedContentReader;
+/** Web `Request` → `Response` for a host route. Authorization is the caller's job and comes first. */
+declare function respondPublishedContent(reader: PublishedContentReader, request: Request): Promise<Response>;
+interface PublishedContentClientOptions {
+    /** Origin of the read API, e.g. `https://content.example`; the prefix is added here. */
+    baseUrl: string;
+    fetch?: typeof fetch;
+    headers?: Record<string, string>;
+    /**
+     * The baseline the build is pinned to. Every response must carry exactly this identity; without it the client pins
+     * the first response it sees, so one build never mixes two baselines.
+     */
+    expect?: {
+        baseline: HostedIdentities["baseline"];
+        assetsDigest?: string;
+    };
+}
+interface PublishedEntryRow {
+    entry: ContentEntryRef;
+    lifecycle: string;
+    updatedAt: string;
+    values: Record<string, JsonValue>;
+}
+/** A build-time client. It refuses any response from another baseline with `baseline-conflict`. */
+declare function createPublishedContentClient(options: PublishedContentClientOptions): {
+    pinned: () => {
+        baseline: HostedIdentities["baseline"];
+        assetsDigest?: string;
+    } | undefined;
+    site: () => Promise<{
+        definition: string;
+        routes: PublishedRoute[];
+        renderData: JsonValue;
+    } & PublishedIdentity>;
+    models: () => Promise<{
+        items: {
+            providerId: string;
+            modelId: string;
+            document: unknown;
+        }[];
+    } & PublishedIdentity>;
+    entries: (providerId: string, modelId: string) => Promise<{
+        items: PublishedEntryRow[];
+    } & PublishedIdentity>;
+    entry: (ref: ContentEntryRef) => Promise<PublishedEntryRow & PublishedIdentity>;
+    assets: () => Promise<{
+        items: PublishedAsset[];
+    } & PublishedIdentity>;
+};
+
+export { COMPOSER_PREVIEW_CHANNEL, COMPOSER_PREVIEW_PROTOCOL_VERSION, CONTENT_AI_FIELD_KEYS, EditorialError, HostedContentError, PUBLISHED_CONTENT_PREFIX, canonicalSerialize, contentAiCandidateDigest, createContentAiService, createFakeContentAiProposer, createHostedContentEditorial, createHostedContentService, createHostedSiteProjector, createMemoryContentAiProposalStore, createPublishedContentClient, createPublishedContentReader, hostedDocumentErrorMessage, hostedDocumentErrorSchema, hostedPreviewBindingSchema, hostedPreviewResponseSchema, hostedReadyMessage, hostedReadySchema, hostedRenderMessage, hostedRenderSchema, hostedRenderedMessage, hostedRenderedSchema, managedAssets, matchesHostedPreviewBinding, projectHostedSite, readHostedPreviewRequest, readHostedPreviewResponse, respondPublishedContent, runContentAiOperation };
+export type { ContentAiInference, ContentAiOperation, ContentAiOperationHost, ContentAiOutcome, ContentAiPrepareResult, ContentAiProposal, ContentAiProposalRecord, ContentAiProposalStore, ContentAiProposer, ContentAiProposerInput, ContentAiProposerOutput, ContentAiService, ContentAiServiceOptions, ContentAiStatus, ContentAiWireOperation, ContentAiWireResult, ContentEditorialBoundary, ContentEntryRecord, ContentEntryRef, ContentFieldDefinition, ContentModelRecord, EditorialEntryView, EditorialErrorCode, EditorialField, EditorialFieldDiagnostic, EditorialFieldDifference, EditorialPerspective, EditorialProvenance, EditorialReceipt, EditorialRevision, HostedActor, HostedAdoptionResult, HostedAsset, HostedCanonicalAdoption, HostedCollectionPermission, HostedCommand, HostedCommit, HostedComparison, HostedDatabase, HostedDocumentError, HostedDocumentRender, HostedDocumentRendered, HostedEditorialOptions, HostedEditorialStatus, HostedEntryPage, HostedEntryView, HostedErrorCode, HostedFieldDifference, HostedFieldPermission, HostedFieldPreview, HostedHead, HostedIdentities, HostedModelPermission, HostedModelSummary, HostedPage, HostedPerspective, HostedPolicy, HostedPreviewBinding, HostedPreviewGuardFailure, HostedPreviewResponse, HostedProjectedRoute, HostedProjectionDiagnostic, HostedProvider, HostedPublication, HostedPublicationOverview, HostedPublicationStage, HostedRebaseChange, HostedRebaseDropReason, HostedReceipt, HostedRendererIdentity, HostedRestoreDiagnostic, HostedRestoreDiagnosticCode, HostedResult, HostedRevision, HostedRevisionOperation, HostedRevisionPage, HostedRevisionTarget, HostedService, HostedServiceOptions, HostedSitePlan, HostedSiteProjection, HostedSnapshot, HostedState, HostedStorage, HostedTransport, HostedValuesIdentity, MessageEventLike, MessagePoster, MessageTarget, PreviewPackIdentity, PublishedAsset, PublishedAssetUse, PublishedContentClientOptions, PublishedContentReader, PublishedContentReaderOptions, PublishedContentRequest, PublishedContentResult, PublishedEntryRow, PublishedIdentity, PublishedRoute, PublishedSite };

@@ -22,7 +22,7 @@ import { createContentAiProvider } from "zudo-composer/hosted-content/node";
 
 | Entry | Runs in | Contents |
 | --- | --- | --- |
-| `zudo-composer/hosted-content` | Worker or Node (portable, no UI runtime) | `createHostedContentService`, `HostedContentError`, the command/state/storage types, `canonicalSerialize`, the preview wire schemas and message builders, and the route projection (`projectHostedSite`, `createHostedSiteProjector`) |
+| `zudo-composer/hosted-content` | Worker or Node (portable, no UI runtime) | `createHostedContentService`, `HostedContentError`, the command/state/storage types, `canonicalSerialize`, the preview wire schemas and message builders, the route projection (`projectHostedSite`, `createHostedSiteProjector`), and the published read API (`createPublishedContentReader`, `respondPublishedContent`, `createPublishedContentClient`, `managedAssets`; see [headless-api.md](./headless-api.md)) |
 | `zudo-composer/hosted-content/editor` | Browser (`@takazudo/zfb` zudo-react peer, CodeMirror) | `mountHostedContentEditor`, `HostedContentSession`, `hostedEditorLabels`, `hostedEditorLabelsJa`, `hostedErrorMessages`, `hostedErrorMessagesJa`, and the parent-side preview controller, host receiver and fullscreen helper |
 | `zudo-composer/hosted-content/editor.css` | Browser | Explicit stylesheet; the editor never injects CSS itself |
 | `zudo-composer/hosted-content/preview` | Browser, framework-free | `createHostedPreviewController` (parent), `createHostedPreviewHost` (visitor frame), `createHostedPreviewFullscreen`; no zudo-react, CodeMirror or CSS |
