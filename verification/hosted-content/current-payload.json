@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "31b3651b7394a3d3bc7a6d17d6eca4787d036b71",
-  "payloadSha256": "88d7ae7f050f80d4140be05fb26dc6970bedb6e03a96d5103e06ed64a6e9b3eb",
+  "packageOutputSha": "0fb541fca26f99c5b09c1b1ba5fa53ebb35c6fc9",
+  "payloadSha256": "16313e97ce8739102ce7175cff295f2251117229da7a2aef89b908034b1786cb",
   "rawPackageJsonSha256": "9f4f3b179b0e04d0d91e26f5ece655aef2f1121be35ba0cf9ae02a23f333d8d9",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -48,9 +48,9 @@
     },
     {
       "path": "docs/hosted-content.md",
-      "bytes": 51866,
+      "bytes": 52041,
       "mode": 420,
-      "sha256": "65b56263145f0f1d64a37b190d9671ddb73c0077063c3b99c29354e6624a76cd"
+      "sha256": "12e6748da9f4e8eeabb2da1c11a60044822c6222206d325bbfb84a1780842ccb"
     },
     {
       "path": "docs/mapping-entry-identity.md",
@@ -1218,15 +1218,15 @@
     },
     {
       "path": "server/hosted-content/index.d.mts",
-      "bytes": 63825,
+      "bytes": 68307,
       "mode": 420,
-      "sha256": "f931cf154c4da22277a4b484d6d7d3d24ec5bf3ffa88e9756a253310e75a1973"
+      "sha256": "b54814778c84ebf10bacca91c6300a7e4ad8740054ca5743c920627d97cf7f53"
     },
     {
       "path": "server/hosted-content/index.mjs",
-      "bytes": 218934,
+      "bytes": 227249,
       "mode": 420,
-      "sha256": "62221e2768e2bfcc9c07cd281f5bed596f9e7a59ddeb6516b0da2df78e0f08ae"
+      "sha256": "293a6749e2df432b6e291b035c0810abf41f765f13a690287439315f35d8c9a8"
     },
     {
       "path": "server/hosted-content/mcp.d.mts",
@@ -3570,9 +3570,9 @@
     },
     {
       "path": "src/hosted-content/index.ts",
-      "bytes": 1727,
+      "bytes": 2179,
       "mode": 420,
-      "sha256": "74406dcccc2e4a3c7dad0f494be7522c8c7823dc9a0ffa74a410cd2eb3b0d5a1"
+      "sha256": "3e7fd71bc58156920baa5d86adf98e1f0595d906a86aac4bd5ccba3232bcb8fe"
     },
     {
       "path": "src/hosted-content/labels.ts",
@@ -3603,6 +3603,12 @@
       "bytes": 4165,
       "mode": 420,
       "sha256": "4cd7c1058b98667ecc390c2cb0830af6ab165236d27cab986a6ae639407f5195"
+    },
+    {
+      "path": "src/hosted-content/read.ts",
+      "bytes": 12796,
+      "mode": 420,
+      "sha256": "4551d80abe666ef4c8b11391ae72680b223d9152c000f52fd545d2010f604858"
     },
     {
       "path": "src/hosted-content/service.ts",
