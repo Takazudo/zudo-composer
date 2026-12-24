@@ -156,8 +156,18 @@ exact request may be retried). Conflicts carry no current identities; call
 
 Permissions use provider/model/Entry/field identities. Object children,
 replacement, clearing, list actions and asset selection/descriptions are explicit
-permissions. A title edit does not derive a slug. Collection order belongs to a
-declared ordered Content reference-list, without Mapping or Sitemap writes.
+permissions. A title edit does not derive a slug. A collection is ordered in one
+of two ways, and neither writes Mapping or Sitemap:
+
+- **Owner list** (default): the owner Entry's declared ordered reference list.
+- **Number field** (`ordering: { kind: "field", orderFieldId, parentFieldId? }`):
+  every target Entry, ordered by a required number field, ties by record ID.
+  With `parentFieldId`, membership is limited to target Entries whose reference
+  field points at the owner, for example the FAQ items of one FAQ group. Create
+  and reorder renumber the members 1..n. Only those operations write the order
+  and parent fields, and adding an existing Entry is refused. `owner` names the
+  Entry whose editor shows the collection.
+
 Creation assigns server IDs/metadata and commits the Entry and membership together.
 A pure reorder preserves the exact allowed set once. Model/schema editing,
 record deletion, unpublish, upload, raw source and arbitrary JSON Patch are absent.
@@ -641,7 +651,8 @@ These are deliberately absent, not pending:
 - Authentication, sessions, CSRF, a hosted HTTP API, a production D1 or other
   database adapter, and production Git, build or deploy providers. The host
   owns all of them; fixtures use loopback fakes and SQLite only.
-- Mapping or Sitemap writes. Collection order is a Content reference-list only.
+- Mapping or Sitemap writes. Collection order is a Content reference list or a
+  number field of the target model.
 - Evaluating Markdown as MDX/JSX, raw HTML, images in prose (use approved asset
   fields) and executable URL schemes.
 - Concurrent publications for one site, pruning or recycling operation keys,

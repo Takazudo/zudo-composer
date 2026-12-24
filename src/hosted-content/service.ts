@@ -6,7 +6,7 @@ import { isValueValidForField } from "../content/model/validate";
 import { assertFieldChange, assertSafeUrl, parseHostedCommand, parseHostedQuery, sameValue } from "./validation";
 import { HostedContentError } from "./types";
 import type {
-  ContentEntryRecord, ContentEntryRef, HostedActor, HostedAdoptionResult, HostedCollectionPermission, HostedCommand,
+  ContentEntryRecord, ContentEntryRef, HostedActor, HostedAdoptionResult, HostedCollectionPermission, HostedCommand, HostedFieldOrderedCollectionPermission,
   HostedCommit, HostedEditorialStatus, HostedEntryView, HostedValuesIdentity, HostedFieldDifference, HostedHead, HostedIdentities, HostedModelPermission, HostedPerspective, HostedProvider, HostedPublication,
   HostedPublicationStage, HostedRebaseChange, HostedRebaseDropReason, HostedReceipt, HostedRestoreDiagnostic, HostedResult, HostedRevision, HostedRevisionOperation, HostedRevisionTarget,
   HostedService, HostedServiceOptions, HostedSnapshot, HostedState, JsonValue,
@@ -35,6 +35,9 @@ function editorialStatus(head: HostedHead, target: ContentEntryRef): HostedEdito
   if (!published) return "new";
   return working && !sameValue(working.values, published.values) ? "changed" : "published";
 }
+function isPlainRef(value: unknown): boolean {
+  return !!value && typeof value === "object" && !Array.isArray(value) && typeof (value as ContentEntryRef).providerId === "string" && typeof (value as ContentEntryRef).modelId === "string" && typeof (value as ContentEntryRef).recordId === "string";
+}
 function parseCursor(cursor: string | undefined): number | undefined {
   if (cursor === undefined) return undefined;
   if (!/^[1-9]\d{0,15}$/.test(cursor)) fail("invalid-request", "Malformed cursor.");
@@ -49,6 +52,9 @@ export function createHostedContentService(supplied: HostedServiceOptions): Host
     assertSafeUrl(asset.url);
     if (!asset.versionId || !asset.checksum) fail("configuration-required", "Approved assets require exact versions and checksums.");
   }
+  for (const collection of options.policy.collections) {
+    if (collection.ordering && (collection.ordering.kind !== "field" || (collection as { add?: boolean }).add || collection.ordering.orderFieldId === collection.ordering.parentFieldId)) fail("configuration-required", "A field-ordered collection names distinct order and parent fields and cannot add existing Entries.");
+  }
   const authorize = async (actor: HostedActor): Promise<void> => {
     if (!actor || typeof actor.id !== "string" || !actor.id.trim()) fail("forbidden", "An authenticated actor is required.");
     await options.authorize(copy(actor));
@@ -59,7 +65,26 @@ export function createHostedContentService(supplied: HostedServiceOptions): Host
   function modelPermission(ref: Pick<ContentEntryRef, "providerId" | "modelId">): HostedModelPermission {
     return options.policy.models.find(model => model.providerId === ref.providerId && model.modelId === ref.modelId) ?? fail("forbidden", "Model is outside the hosted policy.");
   }
+  function orderedMembers(providers: HostedProvider[], collection: HostedFieldOrderedCollectionPermission): ContentEntryRecord[] {
+    const { orderFieldId, parentFieldId } = collection.ordering;
+    const provider = providers.find(item => item.providerId === collection.target.providerId);
+    const fields = provider?.models.find(model => model.id === collection.target.modelId)?.document.fields ?? [];
+    const order = fields.find(field => field.id === orderFieldId), parent = parentFieldId === undefined ? undefined : fields.find(field => field.id === parentFieldId);
+    if (!order || order.kind !== "number" || !order.required) fail("configuration-required", "A field-ordered collection must name a required number field of its target model.");
+    if (parentFieldId !== undefined && (!parent || parent.kind !== "reference" || parent.target.providerId !== collection.owner.providerId || parent.target.recordId !== collection.owner.modelId)) fail("configuration-required", "A field-ordered collection's parent field must reference the owner's model.");
+    const owner = contentEntryRefKey(collection.owner);
+    const members = (provider?.entries ?? []).filter(entry => entry.modelId === collection.target.modelId && (parentFieldId === undefined || (isPlainRef(entry.values[parentFieldId]) && contentEntryRefKey(entry.values[parentFieldId] as unknown as ContentEntryRef) === owner)));
+    for (const entry of members) if (typeof entry.values[orderFieldId] !== "number") fail("invalid-value", "Collection order is malformed.");
+    return members.sort((a, b) => (a.values[orderFieldId] as number) - (b.values[orderFieldId] as number) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  }
+  /** Whether a collection operation, never set-fields, owns this field of this Entry. */
+  function collectionOwnsField(ref: ContentEntryRef, fieldId: string): boolean {
+    return options.policy.collections.some(collection => collection.ordering
+      ? collection.target.providerId === ref.providerId && collection.target.modelId === ref.modelId && (fieldId === collection.ordering.orderFieldId || fieldId === collection.ordering.parentFieldId)
+      : contentEntryRefKey(collection.owner) === contentEntryRefKey(ref) && collection.fieldId === fieldId);
+  }
   function membership(providers: HostedProvider[], collection: HostedCollectionPermission): ContentEntryRef[] {
+    if (collection.ordering) return orderedMembers(providers, collection).map(entry => ({ ...collection.target, recordId: entry.id }));
     const owner = findEntry(providers, collection.owner);
     const field = providers.find(provider => provider.providerId === collection.owner.providerId)?.models.find(model => model.id === owner.modelId)?.document.fields.find(field => field.id === collection.fieldId);
     if (!field || field.kind !== "reference-list" || !field.ordered || field.target.providerId !== collection.target.providerId || field.target.recordId !== collection.target.modelId) fail("configuration-required", "Collection must name a Content-owned ordered reference list.");
@@ -124,7 +149,7 @@ export function createHostedContentService(supplied: HostedServiceOptions): Host
       const field = model.document.fields.find(item => item.id === fieldId);
       if (!field) fail("forbidden", `Unknown field ${fieldId}.`);
       // Collection ownership has one dedicated operation, never an alternate set-fields path.
-      if (options.policy.collections.some(collection => contentEntryRefKey(collection.owner) === contentEntryRefKey(ref) && collection.fieldId === fieldId)) fail("forbidden", "Use the declared collection operation to change ordering.");
+      if (collectionOwnsField(ref, fieldId)) fail("forbidden", "Use the declared collection operation to change ordering.");
       const next = Object.hasOwn(values, fieldId) ? values[fieldId] : undefined;
       const fieldPermission = permission.fields.find(item => item.fieldId === fieldId) ?? fail("forbidden", `Field ${fieldId} is outside the hosted policy.`);
       assertFieldChange(field, fieldPermission, entry.values[fieldId], next, options.policy, fieldId, options.validateMarkdown);
@@ -143,7 +168,7 @@ export function createHostedContentService(supplied: HostedServiceOptions): Host
       if (!sameValue(before, after) || new Set(after).size !== after.length) fail("invalid-value", "Reorder must preserve exact collection membership.");
       refs.splice(0, refs.length, ...copy(command.entries));
     } else {
-      if (command.kind === "create-entry" ? !collection.create : !collection.add) fail("forbidden", "Collection does not permit this operation.");
+      if (command.kind === "create-entry" ? !collection.create : collection.ordering || !collection.add) fail("forbidden", "Collection does not permit this operation.");
       if (refs.length >= collection.maxItems) fail("invalid-value", "Collection has reached its limit.");
       let ref: ContentEntryRef;
       if (command.kind === "create-entry") {
@@ -153,7 +178,9 @@ export function createHostedContentService(supplied: HostedServiceOptions): Host
         const id = options.createId();
         if (provider.entries.some(entry => entry.id === id)) fail("configuration-required", "Host ID factory returned an existing entry identity.");
         ref = { ...collection.target, recordId: id };
-        provider.entries.push(createContentEntryRecord(ref.modelId, collection.initialValues, { id, timestamp: options.now() }));
+        // A field-ordered member starts under its owner with a provisional order; renumbering below places it.
+        const anchor = collection.ordering ? { [collection.ordering.orderFieldId]: Number.MAX_SAFE_INTEGER, ...(collection.ordering.parentFieldId ? { [collection.ordering.parentFieldId]: copy(collection.owner) as unknown as JsonValue } : {}) } : {};
+        provider.entries.push(createContentEntryRecord(ref.modelId, { ...collection.initialValues, ...anchor }, { id, timestamp: options.now() }));
         setFields(providers, ref, command.values, [], true);
         created = ref;
       } else {
@@ -165,6 +192,17 @@ export function createHostedContentService(supplied: HostedServiceOptions): Host
       const index = command.before === null ? refs.length : refs.findIndex(item => contentEntryRefKey(item) === contentEntryRefKey(command.before!));
       if (index < 0) fail("invalid-value", "Placement must name an existing collection member.");
       refs.splice(index, 0, copy(ref));
+    }
+    if (collection.ordering) {
+      const { orderFieldId } = collection.ordering;
+      refs.forEach((ref, index) => {
+        const entry = findEntry(providers, ref);
+        if (entry.values[orderFieldId] === index + 1) return;
+        entry.values[orderFieldId] = index + 1;
+        entry.generation += 1;
+        entry.updatedAt = options.now();
+      });
+      return created;
     }
     const owner = findEntry(providers, collection.owner);
     owner.values[collection.fieldId] = refs as unknown as JsonValue;
@@ -228,7 +266,7 @@ export function createHostedContentService(supplied: HostedServiceOptions): Host
       let applied = false;
       for (const fieldId of fieldIds) {
         const field = model.document.fields.find(item => item.id === fieldId), next = entry.values[fieldId];
-        const owned = options.policy.collections.some(collection => contentEntryRefKey(collection.owner) === contentEntryRefKey(ref) && collection.fieldId === fieldId);
+        const owned = collectionOwnsField(ref, fieldId);
         if (!field) drop("field-removed", [fieldId]);
         // Never overwrite a value canonical Git changed too; an Entry canonical already holds keeps its value.
         else if (base ? !sameValue(target.values[fieldId], base.values[fieldId]) : !created && !sameValue(target.values[fieldId], next)) drop("canonical-changed", [fieldId]);
@@ -285,7 +323,7 @@ export function createHostedContentService(supplied: HostedServiceOptions): Host
       if (sameValue(previous, next)) continue;
       const field = model.document.fields.find(item => item.id === fieldId);
       if (!field) { diagnose(fieldId, "field-removed", "The current definition no longer has this field."); continue; }
-      if (options.policy.collections.some(collection => contentEntryRefKey(collection.owner) === contentEntryRefKey(target) && collection.fieldId === fieldId)) { diagnose(fieldId, "collection-owned", "Collection membership changes only through its collection operation."); continue; }
+      if (collectionOwnsField(target, fieldId)) { diagnose(fieldId, "collection-owned", "Collection membership changes only through its collection operation."); continue; }
       try { assertFieldChange(field, permission.fields.find(item => item.fieldId === fieldId), previous, next, options.policy, fieldId, options.validateMarkdown); }
       catch (error) {
         if (!(error instanceof HostedContentError)) throw error;
