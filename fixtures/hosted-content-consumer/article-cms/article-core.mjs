@@ -19,6 +19,9 @@ export const articleSiteId = "article-cms";
 export const articleRoute = "journal";
 export const articleRenderer = "article-site-v1";
 export const articleProposalOwner = siteId => `article-cms:site:${siteId}`;
+// The host's one Content-AI field policy, shared by the editor's AI panel, its Apply and remote MCP proposals:
+// these Article text fields may be proposed. The byline and every non-text field (references, assets) stay editor-only.
+export const articleContentAiFields = Object.freeze([Object.freeze({ providerId: articleProvider, modelId: "article", fieldIds: Object.freeze(["title", "summary", "body"]) })]);
 
 const field = (id, label, kind, required, options = {}) => ({ id, key: id, label, required, kind, ...options });
 const model = (id, name, kind, fields, presentation) => ({ id, createdAt: timestamp, updatedAt: timestamp,
@@ -84,6 +87,7 @@ export function createArticleContentAiWith({ session, provider, store, serviceFo
     actor: { id: session.actorId },
     owner: articleProposalOwner(articleSiteId),
     proposer: provider?.proposer ?? null,
+    contentFields: articleContentAiFields,
     store,
     createId: () => globalThis.crypto.randomUUID(),
     canApply: session.role === "write",

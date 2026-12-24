@@ -71,6 +71,10 @@
       "types": "./server/hosted-content/preview.d.mts",
       "default": "./server/hosted-content/preview.mjs"
     },
+    "./hosted-content/mcp": {
+      "types": "./server/hosted-content/mcp.d.mts",
+      "default": "./server/hosted-content/mcp.mjs"
+    },
     "./hosted-content/node": {
       "types": "./server/hosted-content/node.d.mts",
       "default": "./server/hosted-content/node.mjs"

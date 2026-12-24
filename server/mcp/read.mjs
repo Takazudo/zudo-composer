@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from "node:crypto";
+/* global TextEncoder */
 import { z } from "zod";
 import catalog from "./read-tools.json" with { type: "json" };
 
@@ -23,7 +23,9 @@ export async function readSession(host) {
   const binding = bind(initial);
   const available = initial.preset === "project-authoring" && !host.preview
     ? { tools: catalog.tools.filter(tool => tool.name !== "composer_preview") } : catalog;
-  const secret = randomBytes(32);
+  // Web Crypto, so the read profile needs no Node built-in: a per-session HMAC key signs pagination cursors.
+  const secret = await globalThis.crypto.subtle.importKey("raw", globalThis.crypto.getRandomValues(new Uint8Array(32)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const hmac = async text => [...new Uint8Array(await globalThis.crypto.subtle.sign("HMAC", secret, new TextEncoder().encode(text)))].map(byte => byte.toString(16).padStart(2, "0")).join("");
   async function access() {
     const grant = await host.authorize();
     return valid(initial) && valid(grant) && bind(grant) === binding ? grant : null;
@@ -40,10 +42,11 @@ export async function readSession(host) {
     const draftPreview = name === "composer_preview" && grant.preset === "project-authoring" && args.source.draftId && host.draftPreview;
     if (!draftPreview && name !== "composer_guide" && args.source.revision !== data.revision) return stale();
     const { cursor, limit = 20, ...filter } = args;
-    const sign = offset => offset + "." + createHmac("sha256", secret).update(JSON.stringify([name, filter, limit, offset])).digest("hex");
+    const sign = async offset => offset + "." + await hmac(JSON.stringify([name, filter, limit, offset]));
     const start = cursor === undefined ? 0 : Number(cursor.split(".")[0]);
-    if (cursor !== undefined && (!Number.isSafeInteger(start) || start < 1 || sign(start) !== cursor)) return stale();
-    const batch = items => ({ items: items.slice(start, start + limit), nextCursor: start + limit < items.length ? sign(start + limit) : null });
+    if (cursor !== undefined && (!Number.isSafeInteger(start) || start < 1 || await sign(start) !== cursor)) return stale();
+    const next = await sign(start + limit);
+    const batch = items => ({ items: items.slice(start, start + limit), nextCursor: start + limit < items.length ? next : null });
     const page = data.pages.find(row => row.page.path === args.path);
     const scoped = ref => data.entries.find(row => key(row.record.entry) === key(ref));
     let result;
@@ -130,7 +133,7 @@ export async function readSession(host) {
     }
     const envelope = { ok: true, data: result };
     if (!tool.output.safeParse(envelope).success) return failure("unsupported");
-    if (Buffer.byteLength(JSON.stringify(envelope)) > 256 * 1024) return failure("too_large", "correct_input");
+    if (new TextEncoder().encode(JSON.stringify(envelope)).length > 256 * 1024) return failure("too_large", "correct_input");
     return envelope;
   }
   return { call, list: async () => await access() ? available : null };

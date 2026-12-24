@@ -70,7 +70,7 @@ export async function runArticleAiBrowserProof({ directory, artifacts } = {}) {
     await proposalIn("ready").waitFor();
     await page.evaluate(() => { window.articleCms.candidateFrame.delayMs = 0; });
     check("the candidate is rendered with the article renderer", await candidateFrame.locator('article[data-article="welcome"] h2', { hasText: "Article B — tighter" }).count() === 1);
-    check("the proposal shows title and body differences", (await page.locator('.article-ai-proposal tr[data-field]').evaluateAll(rows => rows.map(row => row.dataset.field))).join() === "title,body");
+    check("the proposal shows the policy's title, summary and body differences", (await page.locator('.article-ai-proposal tr[data-field]').evaluateAll(rows => rows.map(row => row.dataset.field))).join() === "title,summary,body");
     check("4. working B, published A and history are unchanged while reviewing", (await working()).title === "Article B" && (await published()).title === "Article A"
       && JSON.stringify(await history()) === JSON.stringify(before));
 
