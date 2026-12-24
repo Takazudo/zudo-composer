@@ -59,7 +59,7 @@ const digest = (value: unknown) => hash(canonicalStringifyJson(value as JsonValu
 const manifestIdentity = (options: Pick<CaptureAuthoringWorkspaceOptions, "pack" | "packIdentity">) => ({ ...options.packIdentity, manifestDigest: digest(options.pack.manifest) });
 export async function identityRuntime(): Promise<typeof import("./identity-runtime.mjs")> {
   const root = dirname(fileURLToPath(import.meta.resolve("zudo-composer/package.json")));
-  return import(pathToFileURL(join(root, "server/authoring-workspace/identity-runtime.mjs")).href);
+  return import(/* @vite-ignore */ pathToFileURL(join(root, "server/authoring-workspace/identity-runtime.mjs")).href);
 }
 export async function resolveAuthoringPackIdentity(options: { composerConfig: ResolvedComposerConfig; pack: TrustedComponentPack; packIdentity: ResolvedComponentPack }): Promise<AuthoringPackIdentity> {
   return (await identityRuntime()).resolveAuthoringPackIdentity(options);

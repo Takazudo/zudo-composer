@@ -166,8 +166,22 @@ describe("runComposerCli", () => {
     expect(spawn).not.toHaveBeenCalled();
   });
 
+  it("runs hosted in-process without spawning, printing its own usage and refusals", async () => {
+    const proc = { ...fakeProcess(), env: {} };
+    const spawn = vi.fn();
+    await runComposerCli(["hosted", "--help"], { proc, spawn: spawn as never });
+    expect(proc.out.join("")).toMatch(/^Usage: zudo-composer hosted <verb>/);
+    await runComposerCli(["hosted", "login", "--origin", "http://evil.test", "--client", "c"], { proc, spawn: spawn as never });
+    expect(proc.exitCode).toBe(1);
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
   it("documents seed and the build-site artifact modes in the exact usage text", () => {
     expect(USAGE).toBe(`Usage: zudo-composer <command> [options]
+
+Global options:
+  -h, --help      Print this help.
+  -v, --version   Print the installed zudo-composer version.
 
 Commands:
   mcp         Serve read-only MCP over stdio from the trusted host directory.
@@ -188,9 +202,14 @@ Commands:
               Global templates.
   seed        Publish and activate a committed SiteProject; print its release
               identity and status (activated or unchanged) as JSON.
+  hosted <verb>
+              Sign in to a hosted installation (login, logout) and send a
+              reviewed publish plan to it (plan, publish). Run
+              \`zudo-composer hosted --help\`; guide shipped at
+              node_modules/zudo-composer/docs/hosted-teams.md.
   sync <verb> Artifacts sync of the saved data root: status, push, pull, clone.
-              Run \`zudo-composer sync --help\` for options; see
-              docs/artifacts-sync.md.
+              Run \`zudo-composer sync --help\` for options; guide shipped at
+              node_modules/zudo-composer/docs/artifacts-sync.md.
 
 init options:
   --name <name>   Lowercase npm package name (default: directory basename).
@@ -255,6 +274,30 @@ grammar options:
     expect(bad.err.join("")).toContain('Unknown command "build".');
     expect(bad.err.join("")).toContain(USAGE);
     expect(bad.exitCode).toBe(1);
+  });
+
+  it("prints the version, verb help for the stdin protocols, and causes for expected user errors without a stack", async () => {
+    const version = fakeProcess();
+    for (const flag of ["--version", "-v"]) await runComposerCli([flag], { proc: version });
+    expect(version.out).toEqual(["0.0.0\n", "0.0.0\n"]);
+    for (const argv of [["edit", "--help"], ["edit", "-h"], ["release", "--help"], ["release", "-h"]]) {
+      const proc = fakeProcess();
+      const spawn = vi.fn();
+      await runComposerCli(argv, { proc, spawn: spawn as never, exists: () => true });
+      expect(proc.out.join(""), argv.join(" ")).toBe(USAGE);
+      expect(spawn).not.toHaveBeenCalled();
+    }
+    expect(parseArguments(["edit", "inspect", "--help"])).toEqual({ command: "edit", rest: ["inspect", "--help"] });
+
+    const mcp = fakeProcess();
+    await runComposerCli(["mcp", "--root", "host"], { proc: mcp });
+    expect(mcp.err.join("")).toContain("mcp takes no arguments");
+    expect(mcp.exitCode).toBe(1);
+
+    const dev = fakeProcess();
+    await runComposerCli(["dev"], { proc: dev, start: async () => { throw new Error("zudo-composer config: no host config at /missing/zudo-composer.config.ts, and `pack` is required."); } });
+    expect(dev.err).toEqual(["[zudo-composer] dev failed: zudo-composer config: no host config at /missing/zudo-composer.config.ts, and `pack` is required.\n"]);
+    expect(dev.exitCode).toBe(1);
   });
 
   it("spawns the release entry with this Node binary and forwards the remaining arguments", async () => {

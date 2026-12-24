@@ -10,7 +10,9 @@ Cloudflare deployment is owner decision D3 in epic #1139.
 **Pinsel is the only production consumer.** Pinsel uses source authority:
 its routes, layouts and components are code, and Composer owns only its
 shared Content values. The demo hosts (`packages/demo-*`) are mock, test and
-demo hosts. They do not consume this API. Workspace authority is being
+demo hosts. They do not consume this API, and they and the hosted demo editors
+keep mock sign-in only: real team sign-in ([hosted teams](./hosted-teams.md))
+is wired only in a real consumer such as Pinsel. Workspace authority is being
 removed (D2), so the target covers source-authority hosts only.
 
 Pinsel would use three surfaces:
@@ -38,19 +40,26 @@ runtime dependency and no new export from it.
 ## The reference Worker host
 
 `fixtures/hosted-content-consumer/headless/worker.mjs` wraps the Article CMS
-Worker on the same local D1 database. The Article CMS is the cheapest
-conformance subject. It stands in for Pinsel's Content until Pinsel's models
-run on Hosted Content. It serves:
+Worker. The Article CMS is the cheapest conformance subject. It stands in for
+Pinsel's Content until Pinsel's models run on Hosted Content. Access runs on
+[hosted teams](./hosted-teams.md): the Article site is one project, members
+sign in with email codes and connect synthetic registered clients through the
+OAuth 2.1 authorization server. Two D1 bindings keep the stores apart: `DB`
+for hosted teams and `CONTENT_DB` for Hosted Content, whose storage refuses
+foreign tables. It serves:
 
 | Route | Credential | Purpose |
 | --- | --- | --- |
 | `/`, `/api/*` | Editor session (the Article CMS rules, unchanged) | Restricted editor, editing API, Content-AI review and Apply, publication |
-| `GET /api/content/v1/site` | Read credential, or none when `publicRead` | Baseline identity, definition, projected routes and render data |
+| `GET /api/content/v1/site` | Bearer token with `read` for this resource, or an admin-issued read credential; none when `publicRead` | Baseline identity, definition, projected routes and render data |
 | `GET /api/content/v1/models` | Read | Published model definitions |
 | `GET /api/content/v1/entries?providerId=&modelId=` | Read | Published Entries of one model |
 | `GET /api/content/v1/entries/<provider>/<model>/<id>` | Read | One published Entry |
 | `GET /api/content/v1/assets` | Read | Managed assets: the approved version of every asset published Content uses, with its uses (none in the Article policy) |
-| `POST /mcp` | MCP grant | Remote MCP |
+| `POST /mcp` | Bearer token for `/mcp`: `read` tools need `read`, proposal tools `propose` | Remote MCP |
+| `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource/{mcp,api/content/v1}` | None | Discovery |
+| `/oauth/authorize`, `/oauth/token`, `/oauth/revoke`, `/account/connections` | Member session (authorize, Connected apps); none (token, revoke) | Authorization server and Connected apps |
+| `/auth/*`, `/team/*`, `/ready` | Member session; admin for `/team/*` | Fixture sign-in, invitations, roles and read credentials |
 
 The read API serves only the activated baseline, never working drafts. Each
 response carries `siteId`, `baseline`, `integrationFence` and `assetsDigest`,
@@ -112,6 +121,13 @@ envelope, scope taken only from the grant, and no approval or publication tool.
 | `composer_proposal_create` | propose | Records a proposal for proposable fields. It writes no Content and returns a `reviewUrl` |
 | `composer_proposal_get` | propose | `open`, `stale`, `expired`, `applied` or `undone` |
 
+A grant may carry `scopes` (for example an OAuth token's): then each tool
+needs the scope named by its profile on every list and call, so a `read`-only
+grant sees no proposal tool and a `propose`-only grant sees only the proposal
+tools. Without `scopes`, `profile` decides as before. The transport's
+`challenge` may be a function of the refused request, for an RFC 9728
+`resource_metadata` challenge.
+
 A proposal is a Content-AI proposal whose candidate comes from the MCP client
 instead of a model. The host still scopes fields, validates the values against
 its policy and stores the record create-only. The record is bound to the
@@ -143,12 +159,15 @@ Article's title, summary and body. It leaves out the author byline.
 
 ## What the host owns
 
-- **Authentication.** `authenticateMcp` and `authorizeRead` in `worker.mjs`
-  are the hooks. The fixture resolves bearer tokens against SHA-256 digests in
-  its trusted `HEADLESS_HOST` binding, which never holds a token. Pinsel would
-  replace these hooks with its identity provider, for example Cloudflare
-  Access, or OAuth with protected-resource metadata. Grants carry the actor,
-  site, profile and expiry.
+- **Authentication.** The host wires `zudo-composer/hosted-teams/oauth`:
+  `resolveBearer` in the MCP transport's `authenticate` and `withBearer` on
+  the read API, both rechecking token, grant, client, scope and membership on
+  every call. Each 401 carries an RFC 9728 `resource_metadata` challenge.
+  The fixture's Article editor keeps its local-fixture session, so its trusted
+  `HEADLESS_HOST.members` maps a member's address to the Article account their
+  proposals are reviewed under, and `clientFields` lets the host narrow a
+  client's field policy. A real host signs its editor in through hosted teams
+  too and uses the member's user id everywhere.
 - **Persistence.** D1 holds Content, history, publications and proposals,
   through Composer's public D1 adapters (`zudo-composer/hosted-content/d1`).
   The host owns the real database binding, its initial seed or migration,
@@ -162,7 +181,7 @@ Article's title, summary and body. It leaves out the author byline.
 
 `headless/cloudflare.config.ts` is the Worker's cf configuration (the pinned
 `cf` 1.3.0). It sets the name, the compatibility date, the bundled entrypoint
-and one D1 binding, `DB`. `headless/package.mjs` bundles the Worker and writes
+and two D1 bindings, `DB` (hosted teams) and `CONTENT_DB` (Hosted Content). `headless/package.mjs` bundles the Worker and writes
 it as Build Output (`headless/.cloudflare/output/v1/`). It parses the config
 with `@cloudflare/config` and writes the tree with
 `@cloudflare/build-output-utils`. cf cannot build this Worker itself, because
@@ -176,8 +195,9 @@ One tree feeds two consumers:
 - The local launcher (`headless/host.mjs`) runs the same bundle on workerd
   with the configured name, compatibility date and D1 database.
 
-The trusted `ARTICLE_HOST` / `HEADLESS_HOST` JSON bindings are deliberately
-not in the config. A Worker built from the config alone answers `503
+The trusted `ARTICLE_HOST` / `HEADLESS_HOST` JSON bindings and the
+hosted-teams `MAIL`, `AUTH_ORIGIN`, `AUTH_SECRET`, `BOOTSTRAP_EMAIL` and
+`APP_CLIENTS` bindings are deliberately not in the config. A Worker built from the config alone answers `503
 configuration-required` on every route, and the proof checks that. The
 launcher adds the local-fixture values at start. A real host would declare its
 own trusted settings and secrets.
@@ -197,9 +217,13 @@ node headless/browser-proof.mjs <dir> <shots>   # Chromium: review link → cand
 the proof's cf call only as the literal `cf deploy --prebuilt --dry-run`, and
 refuses any other cf call there.
 
-The journey is: read, propose, refused cases, review in the editor, Apply,
-`applied` seen over MCP, an unchanged published API, publish in the editor,
-and then the new baseline and ETag from the read API.
+The journey is: bootstrap and invitation, OAuth connections (a read-only
+consent subset, then read and propose), an admin-issued read credential, read,
+propose, refused cases, review in the editor, Apply, `applied` seen over MCP,
+an unchanged published API, publish in the editor, and then the new baseline
+and ETag from the read API. It ends with refresh rotation, replay within the
+grace window, reuse revocation, Connected apps revocation, member revocation
+and read-credential revocation.
 
 ## Not done yet
 
@@ -207,6 +231,5 @@ and then the new baseline and ETag from the read API.
   validation module run in its native workspace today. The read API and build
   client are ready for it; serving Pinsel's models from a hosted site is
   tracked in [#1147](https://github.com/Takazudo/zudo-composer/issues/1147).
-- **Real deployment** (D3), production authentication, OAuth discovery, and
-  conformance against a third-party MCP client. The proof uses a minimal
-  JSON-RPC client over `fetch`.
+- **Real deployment** (D3) and conformance against a third-party MCP client.
+  The proofs use a minimal JSON-RPC and OAuth client over `fetch`.

@@ -24,8 +24,8 @@ for (const name of Object.keys(packageData.dependencies)) if (name.startsWith("@
 const groups = [
   { name: "Hosted content", destination: "server/hosted-content", nodeEntries: new Set(["node"]), allowed: contentAllowed, copies: { "editor.css": "src/hosted-content/editor.css" },
     entries: { index: "src/hosted-content/index.ts", editor: "src/hosted-content/browser.ts", preview: "src/hosted-content/preview-browser.ts", testing: "src/hosted-content/testing.ts", mcp: "src/hosted-content/mcp.ts", d1: "src/hosted-content/d1.ts", node: "server/content-ai/hosted-node.ts" } },
-  { name: "Hosted teams", destination: "server/hosted-teams", nodeEntries: new Set(), allowed: new Set(), copies: {},
-    entries: { index: "src/hosted-teams/index.ts", testing: "src/hosted-teams/testing.ts" } },
+  { name: "Hosted teams", destination: "server/hosted-teams", nodeEntries: new Set(), allowed: new Set(), copies: { "console.css": "src/hosted-teams/console/console.css" },
+    entries: { index: "src/hosted-teams/index.ts", testing: "src/hosted-teams/testing.ts", oauth: "src/hosted-teams/oauth-entry.ts", console: "src/hosted-teams/console/index.ts" } },
 ];
 
 /** @param {string} directory @returns {Promise<string[]>} */

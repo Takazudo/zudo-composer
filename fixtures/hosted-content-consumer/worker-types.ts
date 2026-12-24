@@ -7,3 +7,10 @@ export const acceptsCloudflareD1 = (db: D1Database): D1DatabaseLike => db;
 import type { HostedTeamsEnv } from "zudo-composer/hosted-teams";
 // The hosted-teams bindings accept Cloudflare's real D1 and service-binding types without a cast.
 export const acceptsCloudflareTeamsEnv = (env: { DB: D1Database; MAIL: Fetcher; AUTH_ORIGIN: string; AUTH_SECRET: string; BOOTSTRAP_EMAIL?: string; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; APP_CLIENTS?: string }): HostedTeamsEnv => env;
+import type { BearerPrincipal, OAuthServer } from "zudo-composer/hosted-teams/oauth";
+import { createOAuthServer, withBearer } from "zudo-composer/hosted-teams/oauth";
+// The authorization server and bearer guard run on the same Cloudflare-typed bindings.
+export const oauthOnCloudflare = (env: { DB: D1Database; MAIL: Fetcher; AUTH_ORIGIN: string; AUTH_SECRET: string; APP_CLIENTS?: string }, request: Request): { server: OAuthServer; guarded: Promise<Response> } => ({
+  server: createOAuthServer({ resources: [{ path: "/mcp", projectId: "pinsel", scopes: ["read", "propose"] }] }),
+  guarded: withBearer(request, env, { projectId: "pinsel", scope: "read", resource: "/mcp" }, (principal: BearerPrincipal) => new Response(principal.kind)),
+});

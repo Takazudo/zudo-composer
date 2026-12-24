@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { isContentAssetUse, projectContentAssetUse } from "../../../content/model";
 import { assetVersionUrl } from "../../model";

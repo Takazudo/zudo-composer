@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";

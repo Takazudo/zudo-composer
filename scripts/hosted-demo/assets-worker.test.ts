@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { it, expect, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";

@@ -90,7 +90,16 @@
     "./hosted-teams/testing": {
       "types": "./server/hosted-teams/testing.d.mts",
       "default": "./server/hosted-teams/testing.mjs"
-    }
+    },
+    "./hosted-teams/oauth": {
+      "types": "./server/hosted-teams/oauth.d.mts",
+      "default": "./server/hosted-teams/oauth.mjs"
+    },
+    "./hosted-teams/console": {
+      "types": "./server/hosted-teams/console.d.mts",
+      "default": "./server/hosted-teams/console.mjs"
+    },
+    "./hosted-teams/console.css": "./server/hosted-teams/console.css"
   },
   "files": [
     "bin",
@@ -197,6 +206,7 @@
     "test:browser:site-project": "node scripts/run-site-project-browser.mjs",
     "test:browser:demo-editor": "node scripts/run-demo-editor-browser.mjs",
     "test:browser:demos": "node scripts/run-demos-browser.mjs",
+    "test:browser:hosted-teams": "node fixtures/hosted-teams-console/browser-proof.mjs",
     "hosted-demo:verify": "node scripts/check-hosted-demo.mjs",
     "hosted-demo:live-check": "node scripts/hosted-demo/live-check.mjs",
     "hosted-demo:preview": "node scripts/hosted-demo/preview.mjs",
@@ -214,7 +224,7 @@
     "edit:installed": "node scripts/verify-edit-install.mjs",
     "build:hosted": "node scripts/build-hosted-entries.mjs",
     "hosted:check": "node scripts/build-hosted-entries.mjs --check && pnpm exec vitest run src/hosted-content && node scripts/check-hosted-boundary.mjs",
-    "hosted-teams:check": "pnpm exec vitest run src/hosted-teams && node fixtures/hosted-content-consumer/teams-proof.mjs",
+    "hosted-teams:check": "pnpm exec vitest run src/hosted-teams && node fixtures/hosted-content-consumer/teams-proof.mjs && node fixtures/hosted-content-consumer/oauth-proof.mjs && node fixtures/hosted-content-consumer/publish-proof.mjs",
     "hosted:durable": "node fixtures/hosted-content-consumer/durable-proof.mjs && node fixtures/hosted-content-consumer/publication-proof.mjs",
     "hosted:install": "node scripts/install-hosted-consumer.mjs",
     "hosted:installed": "node scripts/verify-hosted-consumer.mjs",
@@ -223,7 +233,7 @@
     "hosted:local:proof": "node fixtures/hosted-content-consumer/local-proof.mjs && node fixtures/hosted-content-consumer/local-browser-proof.mjs"
   },
   "peerDependencies": {
-    "@takazudo/zfb": "10.0.1",
+    "@takazudo/zfb": "10.1.0",
     "@zudo-composer/component-contract": "^1.0.0"
   },
   "dependencies": {
@@ -244,7 +254,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.1",
-    "@takazudo/zfb": "10.0.1",
+    "@takazudo/zfb": "10.1.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",
     "@types/jsdom": "28.0.3",

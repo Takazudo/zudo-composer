@@ -15,12 +15,8 @@ coverage/
 /fixtures/hosted-content-consumer/renderer/public/review.js
 /fixtures/hosted-content-consumer/renderer/preview-metafile.json
 
-# Dogfood host runtime data; the demo Assets store is intentionally tracked.
-/cms/*
-!/cms/assets/
-/cms/assets/.mutation.lock
-/cms/assets/.upload-*.stage
-/cms/assets/.*.tmp
+# Root host runtime data (pnpm assets:seed-demo, plain vite); demo hosts own tracked stores.
+/cms/
 # Artifacts sync state, snapshots, backups and asset bytes (docs/artifacts-sync.md)
 *.zudo-sync/
 
@@ -32,3 +28,6 @@ dist-site/
 
 # cf stages Build Output here for cf deploy and cf workers versions create
 /.cloudflare/
+
+# Miniflare/wrangler runtime caches written by local fixture runs
+.wrangler/

@@ -89,6 +89,18 @@ refuse every event again. See the operator runbook,
 | Orrery editor (`landing-editor`) | <https://zc-demo-landing-editor.zudolab.dev> | `--mode landing-editor` |
 | Margin Notes editor (`blog-editor`) | <https://zc-demo-blog-editor.zudolab.dev> | `--mode blog-editor` |
 
+### Hosted teams and sign-in
+
+A hosted installation can add project teams and sign-in with
+`zudo-composer/hosted-teams`: one-time email codes and optional Google,
+project = team with `admin` / `member` roles, invitations, an audit log,
+server-rendered account and team pages (`hosted-teams/console`), an OAuth 2.1
+authorization server for the remote MCP and published read API
+(`hosted-teams/oauth`), and remote reviewed publish from the local editor
+through `zudo-composer hosted login` and `hosted publish`. The demo hosts and
+hosted demo editors keep mock sign-in only. See
+[`docs/hosted-teams.md`](./docs/hosted-teams.md).
+
 ## Sample styleguide
 
 `styleguide/sample/` is a catalog of the 12 `@zudo-composer/ui` components used
@@ -110,7 +122,7 @@ The host installs the UI pack and component contract by their exact root Git
 specs, so its dependencies show the pinned package commits recorded by the
 handoff files:
 
-- `@zudo-composer/ui`: `git+https://github.com/Takazudo/zudo-composer.git#5b713f77d811dd405db35c2d9cbb6d228ce56de4`
+- `@zudo-composer/ui`: `git+https://github.com/Takazudo/zudo-composer.git#373f46d7968144dffa2fa0cc9213d77a7b8ee679`
 - `@zudo-composer/component-contract`: `git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0`
 
 This is the proven Git-spec state from the scaffold; it does not fall back to
@@ -220,14 +232,10 @@ D1 changes and Gate-1 revalidation are host work.
 
 ## Demo assets in this repository
 
-This repository is its own dogfood host and includes four demo images in the
-tracked `cms/assets/` store. Ordinary Assets edits under `pnpm dev` will dirty
-`cms/assets/catalog.json`; this is intended. Other runtime `cms/` directories
-are ignored. Run `pnpm assets:seed-demo` to seed missing demos from the committed
-source PNGs in `scripts/demo-assets/`; rerunning skips matching filenames and
-checksums, including trashed assets and historical versions, and preserves
-existing records. The demo store is not included in the installed package or
-published by a static build.
+The demo hosts under `packages/demo-*` own the tracked demo Assets stores. The
+root host keeps no tracked `cms/` data; `pnpm assets:seed-demo` seeds the
+committed source images in `scripts/demo-assets/` into an ignored root store,
+skipping matching filenames and checksums.
 
 The root host has no SiteProject source, and Composer does not create
 structure in the browser (#1141), so open Assets through a demo host instead:
@@ -282,7 +290,7 @@ contract, which the package declares as a **peer dependency** so the host's own
 pnpm add -D \
   "zudo-composer@git+https://github.com/Takazudo/zudo-composer.git#<commit>" \
   "@zudo-composer/component-contract@git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0" \
-  "@zudo-composer/ui@git+https://github.com/Takazudo/zudo-composer.git#5b713f77d811dd405db35c2d9cbb6d228ce56de4"
+  "@zudo-composer/ui@git+https://github.com/Takazudo/zudo-composer.git#373f46d7968144dffa2fa0cc9213d77a7b8ee679"
 ```
 
 Replace `<commit>` with a full 40-character tool commit. This consumer install
@@ -675,8 +683,8 @@ it through a package-only commit recorded by [`ui-handoff.json`](./ui-handoff.js
 | Package | `@zudo-composer/ui` |
 | Source path | `packages/ui` |
 | Branch | `package/ui-v1` |
-| Package commit | `5b713f77d811dd405db35c2d9cbb6d228ce56de4` |
-| Exact external Git spec | `git+https://github.com/Takazudo/zudo-composer.git#5b713f77d811dd405db35c2d9cbb6d228ce56de4` |
+| Package commit | `373f46d7968144dffa2fa0cc9213d77a7b8ee679` |
+| Exact external Git spec | `git+https://github.com/Takazudo/zudo-composer.git#373f46d7968144dffa2fa0cc9213d77a7b8ee679` |
 | Package metadata | `@zudo-composer/ui@0.1.0` |
 | Component-pack protocol identity | `@zudo-composer/ui@1.0.0` |
 

@@ -45,7 +45,7 @@ export async function buildArticleWorker({ entry = "article" } = {}) {
  * live in this launcher (dropping a response, halting as a crash would) or in the proof binding (stopAfterVerified);
  * none is reachable over HTTP.
  */
-export async function startWorkerArticleCms({ directory, port = 0, ai = "fake", sessions = {}, faults = {}, localEditor = { actorId: articleActor.id, role: "write" }, entry = "article", headless = null, worker = null } = {}) {
+export async function startWorkerArticleCms({ directory, port = 0, ai = "fake", sessions = {}, faults = {}, localEditor = { actorId: articleActor.id, role: "write" }, entry = "article", headless = null, worker = null, contentBinding = "DB", extraBindings = null } = {}) {
   if (!["fake", "off"].includes(ai)) throw new Error("The Worker host supports --ai fake or off; real CLIs stay on the Node host.");
   directory = resolve(directory);
   const persist = join(directory, "d1-state");
@@ -65,7 +65,8 @@ export async function startWorkerArticleCms({ directory, port = 0, ai = "fake", 
       if (faults.aiDelayMs && path.startsWith("/api/ai")) await delay(faults.aiDelayMs);
       const headers = new Headers();
       for (const [name, value] of Object.entries(request.headers)) if (typeof value === "string" && name !== "connection" && name !== "content-length") headers.set(name, value);
-      const answer = await runtime.fetch(`http://${request.headers.host}${request.url}`, { method: request.method, headers, body: request.method === "GET" || request.method === "HEAD" ? undefined : body });
+      // The browser follows redirects itself (sign-in and OAuth answer 303), so the proxy passes them through unfollowed.
+      const answer = await runtime.fetch(`http://${request.headers.host}${request.url}`, { method: request.method, headers, redirect: "manual", body: request.method === "GET" || request.method === "HEAD" ? undefined : body });
       const bytes = Buffer.from(await answer.arrayBuffer());
       let operation = null;
       if (request.method === "POST" && path === "/api/ai" && body) { try { operation = JSON.parse(body.toString("utf8")).operation; } catch { operation = null; } }
@@ -86,7 +87,9 @@ export async function startWorkerArticleCms({ directory, port = 0, ai = "fake", 
   hosts = new Set([`127.0.0.1:${actual}`, `localhost:${actual}`]);
   const config = { siteId: "article-cms", sessionMode: "local-fixture", ai, localEditor, sessions, allowedHosts: [...hosts] };
   assertLocalOnly(config);
-  runtime = await startD1Runtime({ persist, script, name: worker?.name ?? "article-cms-local", ...(worker ? { databaseId: worker.databaseId, compatibilityDate: worker.compatibilityDate } : {}), bindings: {
+  runtime = await startD1Runtime({ persist, script, name: worker?.name ?? "article-cms-local", binding: contentBinding, ...(worker ? { databaseId: worker.databaseId, compatibilityDate: worker.compatibilityDate } : {}), bindings: {
+    // Host-supplied bindings that depend on the listening origin (the headless host's hosted-teams bindings).
+    ...(extraBindings ? extraBindings(`http://127.0.0.1:${actual}`) : {}),
     ARTICLE_HOST: { type: "json", value: config },
     ARTICLE_PROOF_FAULTS: { type: "json", value: { stopAfterVerified: Boolean(faults.stopAfterVerified) } },
     // The headless host's trusted binding: token digests, grants and its review origin (never bearer tokens).
@@ -108,7 +111,8 @@ export async function startWorkerArticleCms({ directory, port = 0, ai = "fake", 
   await status().catch(() => undefined);
   return {
     url, persist, faults, seeded: initialized.seeded, backend: "worker-d1",
-    database: () => runtime?.database(),
+    /** The Content database, or another D1 binding by name. */
+    database: name => runtime?.database(name),
     output: () => requestLog.join("\n"),
     /** Waits until the newest submission is no longer submitted/verified; each poll is an ordinary read that also resumes it. */
     async settled({ timeoutMs = 20_000 } = {}) {

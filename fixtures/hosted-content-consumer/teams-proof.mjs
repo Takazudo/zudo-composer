@@ -193,7 +193,7 @@ export async function runTeamsProof({ directory } = {}) {
     const db = await a.db();
     // Migrations from Node through the D1 binding proxy: up, full down, up again; then a tampered ledger is refused.
     await applyTeamsMigrations(db);
-    check("all migrations apply in one batch with ledger checksums", (await readTeamsMigrationStatus(db)).applied.join() === "0001,0002,0003");
+    check("all migrations apply in one batch with ledger checksums", (await readTeamsMigrationStatus(db)).applied.join() === "0001,0002,0003,0004");
     await applyTeamsMigrations(db, { down: true });
     const remaining = (await db.prepare(`SELECT name FROM sqlite_schema WHERE name IN (${TEAMS_TABLES.map(() => "?").join(",")})`).bind(...TEAMS_TABLES).all()).results;
     check("down migrations remove every table and the ledger rows", remaining.length === 0 && (await readTeamsMigrationStatus(db)).applied.length === 0);

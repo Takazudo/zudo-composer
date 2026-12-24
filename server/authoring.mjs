@@ -3,7 +3,7 @@ import { D as canonicalStringifyJson, E as createComponentCatalog, M as withMuta
 import { E as assetMimeTypeForExtension, _ as isJsonSafe, b as assetAuthoringUrl, i as assetPinKey, m as validateAssetVersionRef, p as validateAssetVersionPin, v as isPlainObject } from "./generated/model-DEzl0ss_.mjs";
 import { createHash } from "node:crypto";
 import { join, resolve, sep } from "node:path";
-import { a as captureAuthoringWorkspace, c as isAuthoringWorkspaceSnapshotCurrent, d as resolveAuthoringRendererIdentity, f as validateSnapshot, g as planLinkedJsxModules, l as isAuthoringWorkspaceSourceCurrent, m as inspectSiteProjectAsset, o as compileAuthoringWorkspaceSnapshot, r as renderHostDocument, s as identityRuntime, t as hostDocumentTargets, u as resolveAuthoringPackIdentity } from "./generated/render-GhXWa33n.mjs";
+import { a as captureAuthoringWorkspace, c as isAuthoringWorkspaceSnapshotCurrent, d as resolveAuthoringRendererIdentity, f as validateSnapshot, g as planLinkedJsxModules, l as isAuthoringWorkspaceSourceCurrent, m as inspectSiteProjectAsset, o as compileAuthoringWorkspaceSnapshot, r as renderHostDocument, s as identityRuntime, t as hostDocumentTargets, u as resolveAuthoringPackIdentity } from "./generated/render-DssWbtmB.mjs";
 import { lstat, opendir, readFile } from "node:fs/promises";
 import { i as validateContentEntryRecord, n as isContentAssetUse, r as isValueValidForField } from "./generated/validate-C6jqYfjv.mjs";
 // src/site-project/authoring.ts

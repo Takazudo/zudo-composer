@@ -1,3 +1,4 @@
+// @vitest-environment node
 import {
   COMPONENT_PACK_KIND,
   CONTRACT_VERSION,

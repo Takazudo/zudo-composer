@@ -108,8 +108,8 @@ export interface StreamableHttpMcpOptions<Grant> {
   session(grant: Grant, context: { protocolVersion: string }): McpToolSession | Promise<McpToolSession>;
   /** Exact origins a browser-based client may use. Requests without an Origin header (non-browser clients) pass. */
   allowedOrigins: readonly string[];
-  /** WWW-Authenticate value sent with 401. */
-  challenge?: string;
+  /** WWW-Authenticate value sent with 401, or a function of the refused request (e.g. an RFC 9728 `resource_metadata` challenge). */
+  challenge?: string | ((request: Request) => string);
   serverInfo?: McpServerInfo;
   instructions?: string;
   maxBodyBytes?: number;
@@ -123,6 +123,7 @@ export interface StreamableHttpMcpOptions<Grant> {
 export function createStreamableHttpMcpHandler<Grant>(options: StreamableHttpMcpOptions<Grant>): (request: Request) => Promise<Response> {
   const maxBody = options.maxBodyBytes ?? 256 * 1024;
   const challenge = options.challenge ?? 'Bearer realm="composer-mcp"';
+  const challengeFor = (request: Request) => typeof challenge === "function" ? challenge(request) : challenge;
   const serverInfo = options.serverInfo ?? { name: "zudo-composer-hosted", version: "1.0.0" };
   const json = (status: number, body: unknown, headers: Record<string, string> = {}) => new Response(body === null ? null : JSON.stringify(body),
     { status, headers: { ...(body === null ? {} : { "content-type": "application/json; charset=utf-8" }), "cache-control": "no-store", "x-content-type-options": "nosniff", ...headers } });
@@ -138,7 +139,7 @@ export function createStreamableHttpMcpHandler<Grant>(options: StreamableHttpMcp
     const version = request.headers.get("mcp-protocol-version");
     if (version !== null && !(MCP_PROTOCOL_VERSIONS as readonly string[]).includes(version)) return json(400, { error: "unsupported-protocol-version", supported: MCP_PROTOCOL_VERSIONS });
     const grant = await options.authenticate(request);
-    if (!grant) return json(401, { error: "unauthorized", message: "A valid bearer credential is required" }, { "www-authenticate": challenge });
+    if (!grant) return json(401, { error: "unauthorized", message: "A valid bearer credential is required" }, { "www-authenticate": challengeFor(request) });
     const text = await request.text();
     if (new TextEncoder().encode(text).length > maxBody) return rpcError(-32600, "Request exceeds size limit", 413);
     let message: unknown;
@@ -209,6 +210,12 @@ const MAX_ENVELOPE_BYTES = 256 * 1024;
 export interface HostedMcpGrant {
   actorId: string;
   profile: HostedMcpProfile;
+  /**
+   * The scopes this grant holds right now, for example from an OAuth access token. When present, each tool needs the
+   * scope named by its profile (`read` tools need `read`, proposal tools need `propose`) on every list and call;
+   * when absent, `profile` decides (`propose` includes the read tools).
+   */
+  scopes?: readonly HostedMcpProfile[];
   clientLabel?: string;
   /** Narrows the host's field policy per model; never widens it. */
   fields?: readonly ContentAiFieldPolicy[];
@@ -252,7 +259,9 @@ export function createHostedMcpSession(options: HostedMcpSessionOptions): McpToo
   const createId = options.createId ?? (() => globalThis.crypto.randomUUID());
   const actor = { id: grant.actorId };
   const policy = narrowFieldPolicy(options.contentFields, grant.fields);
-  const available = HOSTED_MCP_TOOLS.filter(tool => tool.profile === "read" || grant.profile === "propose");
+  const scopes: readonly HostedMcpProfile[] = grant.scopes ?? (grant.profile === "propose" ? ["read", "propose"] : ["read"]);
+  const proposing = scopes.includes("propose");
+  const available = HOSTED_MCP_TOOLS.filter(tool => scopes.includes(tool.profile));
   const editorial = createHostedContentEditorial({ service: serviceFor, provenance: { actor, source } });
   const contentAi = (proposer: ContentAiProposer | null): ContentAiService => createContentAiService({
     boundary: provenance => createHostedContentEditorial({ service: serviceFor, provenance: { ...provenance, source } }),
@@ -281,7 +290,7 @@ export function createHostedMcpSession(options: HostedMcpSessionOptions): McpToo
         const site = await published();
         return { site: site.siteId, access: grant.profile, capabilities: available.map(tool => tool.name),
           working: { draftRevision: state.draftRevision }, published: { baseline: site.baseline },
-          limits: { proposableFields: grant.profile === "propose" ? policy : [], proposableKinds: [...HOSTED_MCP_PROPOSABLE_KINDS], maxValueLength: 50000 },
+          limits: { proposableFields: proposing ? policy : [], proposableKinds: [...HOSTED_MCP_PROPOSABLE_KINDS], maxValueLength: 50000 },
           reviewPolicy: "human", reviewOrigin };
       }
       case "composer_models_list": {
@@ -289,7 +298,7 @@ export function createHostedMcpSession(options: HostedMcpSessionOptions): McpToo
         return { items: models.map(row => ({ model: { providerId: row.providerId, modelId: row.model.id }, name: row.model.document.name, kind: row.model.document.kind,
           workingEntries: row.workingEntries, publishedEntries: row.publishedEntries,
           fields: row.model.document.fields.map(field => ({ fieldId: field.id, key: field.key, label: field.label, kind: field.kind, required: field.required,
-            proposable: grant.profile === "propose" && HOSTED_MCP_PROPOSABLE_KINDS.includes(field.kind) && proposableIds(row.providerId, row.model.id).includes(field.id) })) })) };
+            proposable: proposing && HOSTED_MCP_PROPOSABLE_KINDS.includes(field.kind) && proposableIds(row.providerId, row.model.id).includes(field.id) })) })) };
       }
       case "composer_entries_list": {
         const model = args.model as { providerId: string; modelId: string };

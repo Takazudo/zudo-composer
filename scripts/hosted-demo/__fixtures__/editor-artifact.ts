@@ -41,7 +41,7 @@ export async function writeEditorArtifact(options: { minimalAssets?: boolean; so
   // and Content-Disposition/attachment behavior that Sample Studio's own
   // images alone don't exercise.
   const required = await prepareDemoAsset(host.composerConfig.paths.assets);
-  const assets = options.minimalAssets ? required : mergeDemoAssets(required, await prepareDemoAsset(join(repository, "cms/assets")));
+  const assets = options.minimalAssets ? required : mergeDemoAssets(required, await prepareDemoAsset(join(repository, "scripts/hosted-demo/__fixtures__/mime-assets")));
   const seed: DemoEditorSeed = {
     hostId: "artifact-fixture",
     project: JSON.parse(await readFile(join(host.workspaceRoot, "site-project.json"), "utf8")),

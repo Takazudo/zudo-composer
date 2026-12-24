@@ -32,11 +32,12 @@ export async function localRuntimeVersions() {
  * One local runtime. `persist` is the directory whose `d1/` subtree holds the D1 state; disposing the runtime
  * stops the workerd process and starting another on the same directory reopens the same database.
  */
-export async function startD1Runtime({ persist, script, name = "article-d1-local", databaseId = "article-cms-local", compatibilityDate = COMPATIBILITY_DATE, bindings = {}, log } = {}) {
+export async function startD1Runtime({ persist, script, name = "article-d1-local", databaseId = "article-cms-local", compatibilityDate = COMPATIBILITY_DATE, bindings = {}, binding = D1_BINDING, log } = {}) {
   if (!persist) throw new Error("A local D1 runtime needs an explicit persistence directory");
   persist = resolve(persist);
   await mkdir(persist, { recursive: true });
-  const env = { ...bindings, [D1_BINDING]: { type: "d1", id: databaseId } };
+  // `binding` names the Content database; `bindings` may add others (for example a second D1 database for hosted teams).
+  const env = { ...bindings, [binding]: { type: "d1", id: databaseId } };
   assertLocalOnly(env);
   const contents = script ?? "export default { fetch() { return new Response('d1 proof runtime'); } };";
   const options = { resourcePersistencePath: persist, ...(log ? { log } : {}), workers: [{ config: {
@@ -48,7 +49,7 @@ export async function startD1Runtime({ persist, script, name = "article-d1-local
   await runtime.ready;
   return {
     persist, runtime,
-    database: () => runtime.getD1Database(D1_BINDING),
+    database: (name = binding) => runtime.getD1Database(name),
     fetch: (input, init) => runtime.dispatchFetch(input, init),
     dispose: () => runtime.dispose(),
   };

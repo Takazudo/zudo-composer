@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, expect, it, vi } from "vitest";
 import { waitForAuthoringSessionReady } from "../session-readiness";
 const busy = () => Object.assign(new Error("frozen"), { code: "authoring-busy" });

@@ -6,7 +6,7 @@
 // Cloudflare wrappers and SDK/API calls are deliberately rejected.
 import { execFileSync } from "node:child_process";
 import { existsSync, globSync, readFileSync, readdirSync, realpathSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 import { parse } from "yaml";
@@ -35,6 +35,9 @@ const unknown = "<dynamic>";
 // there with the consumer as cwd. Node entries those proofs start are read from
 // the fixture source; an entry that resolves to no single fixture file fails closed.
 const installedFixtures = new Map([["scripts/verify-hosted-consumer.mjs", "fixtures/hosted-content-consumer"]]);
+// A path computed from `import.meta.resolve("zudo-composer/<export>")`: provably inside the installed package root,
+// which is this repository. Any other dynamic prefix stays `unknown`.
+const installedPackage = "<installed:zudo-composer>";
 
 /**
  * Read pnpm's workspace package globs and return every matching package
@@ -110,6 +113,24 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
     }
   }
   for (const host of hostRoots) manifests.set(resolve(host), JSON.parse(readFileSync(join(host, "package.json"), "utf8")));
+  const toolManifest = /** @type {Record<string, any>} */ (manifests.get(root));
+  const toolBins = new Set(Object.values(typeof toolManifest.bin === "string" ? { [toolManifest.name]: toolManifest.bin } : object(toolManifest.bin))
+    .filter((value) => typeof value === "string").map((value) => resolve(root, value)));
+  /** The installed tool's own entry points, which keep the repository's rules when a fixture proof runs them: its
+   * package `bin` and the CLI under `server/cli/` (whatever those spawn is then reached with the tool's origin).
+   * @param {string} file */
+  const isToolEntry = (file) => toolBins.has(file) || file.startsWith(join(root, "server/cli") + sep);
+  /** The exports target of `zudo-composer` / `zudo-composer/<subpath>` in this package, as `<installed>/<path>`.
+   * @param {string} specifier @returns {string} */
+  function installedExport(specifier) {
+    const match = /^zudo-composer(\/[^\0]+)?$/u.exec(specifier);
+    if (!match || toolManifest.name !== "zudo-composer") return unknown;
+    const exported = object(toolManifest.exports)[match[1] ? `.${match[1]}` : "."];
+    const target = typeof exported === "string" ? exported : [object(exported).import, object(exported).node, object(exported).default].find((value) => typeof value === "string");
+    if (typeof target !== "string" || !target.startsWith("./")) return unknown;
+    const path = posix.normalize(target.slice(2));
+    return path.startsWith("../") || path === ".." ? unknown : `${installedPackage}/${path}`;
+  }
   // Standalone styleguide hosts are deliberately outside the root pnpm
   // workspace, but their validation/build scripts run on CI and must receive
   // the same no-deploy audit as discovered consumer hosts.
@@ -246,9 +267,20 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
       if (/(?:^|\/)wrangler\/(?:bin|wrangler-dist)\//u.test(candidate)) return invocation(["wrangler", ...words.slice(words.indexOf(candidate) + 1)], cwd, origin, fromSource);
       if (/(?:^|\/)cf\/(?:bin|dist)\//u.test(candidate)) return invocation(["cf", ...words.slice(words.indexOf(candidate) + 1)], cwd, origin, fromSource);
       assertAllowedPath(/** @type {string} */ (candidate), origin);
-      const file = sourcePath(resolve(cwd, candidate ?? ""));
-      if (file) return source(file, cwd, origin);
       const fixture = [...installedFixtures].find(([installer]) => origin.includes(installer))?.[1];
+      // The installed tool's own files (e.g. its bin, run by a creator or a fixture proof) are this repository's source,
+      // but only where the path provably names the installed package: `node_modules/zudo-composer/...`, or a path
+      // computed from the package's own exports (`import.meta.resolve("zudo-composer/...")`). Any other dynamic prefix
+      // is looked up in the fixture below and fails closed there.
+      const installedTool = /(?:^|\/)node_modules\/zudo-composer\/(.+)$/u.exec(/** @type {string} */ (candidate))?.[1];
+      let toolFile;
+      if (/** @type {string} */ (candidate).startsWith(`${installedPackage}/`)) {
+        const path = posix.normalize(/** @type {string} */ (candidate).slice(installedPackage.length + 1));
+        toolFile = path.includes(unknown) || path.startsWith("../") || path === ".." ? undefined : sourcePath(resolve(root, path));
+        if (!toolFile) fail(`unresolved installed-package Node entry ${candidate}`, origin);
+      } else if (installedTool && !installedTool.includes(unknown) && !installedTool.split("/").includes("..")) toolFile = sourcePath(resolve(root, installedTool));
+      const file = toolFile ?? sourcePath(resolve(cwd, candidate ?? ""));
+      if (file) return source(file, cwd, origin);
       if (fixture) {
         const fixtureRoot = resolve(root, fixture);
         const copied = installedFixtureEntry(fixtureRoot, /** @type {string} */ (candidate), origin);
@@ -345,6 +377,15 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
     if (ts.isConditionalExpression(node)) return [...values(node.whenTrue, file, seen, parameters), ...values(node.whenFalse, file, seen, parameters)];
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) return [values(node.left, file, seen, parameters).join("") + values(node.right, file, seen, parameters).join("")];
     if (ts.isTemplateExpression(node)) return [node.head.text + node.templateSpans.map((span) => values(span.expression, file, seen, parameters).join("") + span.literal.text).join("")];
+    if (ts.isCallExpression(node) && ["import.meta.resolve", "require.resolve"].includes(node.expression.getText())) {
+      const specifier = values(node.arguments[0], file, seen, parameters);
+      return [specifier.length === 1 ? installedExport(/** @type {string} */ (specifier[0])) : unknown];
+    }
+    if (ts.isCallExpression(node) && ["fileURLToPath", "dirname"].includes(node.expression.getText())) {
+      const value = values(node.arguments[0], file, seen, parameters);
+      if (value.length !== 1 || !value[0]?.startsWith(`${installedPackage}/`) || value[0].includes(unknown)) return [unknown];
+      return [node.expression.getText() === "dirname" ? posix.dirname(value[0]) : value[0]];
+    }
     if (ts.isCallExpression(node) && /(?:^|\.)(?:join|resolve)$/u.test(node.expression.getText())) return [node.arguments.map((item) => values(item, file, seen, parameters).join("")).join("/")];
     return [unknown];
   }
@@ -527,6 +568,12 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
     }
     visit(data.tree);
   }
+  /** The installed tool is this repository's own source wherever it runs: a proof inside a copied fixture that runs
+   * it does not turn the tool into fixture files, so its own dynamic entries keep the repository's rules.
+   * @param {string} file @param {string} origin */
+  function toolOrigin(file, origin) {
+    return [...installedFixtures.keys()].some((installer) => origin.includes(installer)) ? `zudo-composer tool source ${relative(root, file)}, run from an installed-host proof` : origin;
+  }
   /** Resolve a Node entry started inside a copied fixture: relative to its
    * root, else the one fixture file with that relative path (a proof may set
    * its own cwd). The consumer prefix of a computed path stays dynamic.
@@ -545,6 +592,10 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
   /** @param {string} file @param {string} cwd @param {string} origin */
   function source(file, cwd, origin) {
     assertAllowedPath(file, origin);
+    // The installed tool's own entry (its bin or CLI, run by a proof) keeps the repository's rules. Every other file
+    // reached from an installed-fixture origin keeps that origin, so its dynamic entries still resolve in the fixture.
+    const fixture = [...installedFixtures].find(([installer]) => origin.includes(installer))?.[1];
+    if (fixture && !file.startsWith(resolve(root, fixture) + sep) && isToolEntry(file)) { origin = toolOrigin(file, origin); cwd = root; }
     const key = `${file}:${cwd}`;
     if (file === self || visitedSources.has(key)) return;
     visitedSources.add(key);

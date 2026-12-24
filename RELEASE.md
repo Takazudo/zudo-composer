@@ -1,22 +1,19 @@
 # Composer stable npm release
 
-This procedure covers public npm only. Leave hosted delivery stopped. A source PR,
-its merge and a dry run grant no release authority. Keep Git consumers on their
-existing commits until separate adoption approval.
+This procedure covers public npm only. Hosted-demo delivery is separate: it is
+enabled (`scripts/hosted-demo/delivery-state.mjs`), so every successful `main` CI
+run redeploys the hosted targets; a release neither needs nor changes it. A
+source PR, its merge and a dry run grant no release authority. Keep Git
+consumers on their existing commits until separate adoption approval.
 
 ## Reviewed release PR
 
 On Linux change scripts/npm/policy.json by reviewed PR. Its version sets
 both runtime and creator. Its contract must match the contract source manifest
 and remain compatible with the Git peer range. Only stable versions are allowed.
-The first release uses the following versions. The source manifests retain
-the Git and workspace identities. The archives publish in this order.
-
-| Registry identity | Stable version | Archive |
-| --- | --- | --- |
-| @takazudo/zudo-composer-component-contract | 1.0.0 | takazudo-zudo-composer-component-contract-1.0.0.tgz |
-| @takazudo/zudo-composer | 0.1.0 | takazudo-zudo-composer-0.1.0.tgz |
-| @takazudo/create-zudo-composer | 0.1.0 | takazudo-create-zudo-composer-0.1.0.tgz |
+The source manifests retain the Git and workspace identities. The archives
+publish in this order: `@takazudo/zudo-composer-component-contract`,
+`@takazudo/zudo-composer`, `@takazudo/create-zudo-composer`.
 
 The runtime installs the contract directly through an exact npm alias. Hosts
 use matching aliases to preserve import keys and the CLI bin. The creator
@@ -38,8 +35,8 @@ main with required CI, restricted dispatch, and npm-production restricted to
 main. Keep existing repository and environment rules in force. This workflow
 does not require an additional per-release reviewer. Check maintainers, scope
 access and each registry version. Set maintainers to the exact sorted npm account
-names verified for all three records. The empty list intentionally blocks
-publication until the owner supplies that evidence. A 404 cannot prove ownership.
+names verified for all three records; an empty list blocks publication. A 404
+cannot prove ownership.
 
 ## Rehearsal and evidence
 
@@ -72,43 +69,23 @@ reviewers. Download and verify the artifact against those values. Retain evidenc
 externally before artifact expiry. Rehearse again after any change to main.
 A skipped job, missing evidence or mismatch is a stop.
 
-## First package creation by the account owner or delegate
+## Package records and trusted publishing
 
-Check [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/).
-If a package record does not exist, stop before direct publication. Only the
-owner or assigned account delegate may perform a separately approved bootstrap.
-No CI step stages packages, manages trust, or creates placeholders.
+All three package records already exist as owner-approved `0.0.0-stage`
+placeholders, recorded as `kind: "placeholder"` entries in policy.json
+`previous`. Only the sole placeholder version is allowed there, and any tags
+must point to it. No CI step stages packages, manages trust, or creates
+placeholders. If a package record is ever missing, stop: only the owner or an
+assigned delegate may bootstrap it with separate approval.
 
-**Preferred path for OIDC on all stable versions.** The
-[npm staging documentation](https://docs.npmjs.com/staged-publishing/) describes
-a public 0.0.0-stage placeholder for a new name. It does not guarantee a
-particular tag map or trust configuration. Only with explicit approval for
-that public side effect, the delegate may use the interactive first-name
-procedure outside CI. Do not approve a staged stable release. Verify the
-pending queue, package settings, ability to configure direct trust and
-placeholder persistence after resolving the staged request. Stop if uncertain.
-Record the full metadata and downloaded tarball digest. For each package add
-a reviewed previous entry with kind `placeholder`, version `0.0.0-stage`,
-integrity, exact observed tags ({} if absent), and approval linking to an
-owner approval comment on this repository's issue or PR. Check the author
-and scope of that comment during source review. Only the sole placeholder
-version is allowed. Any tags must point to that version. Confirm all three
-baselines and rerun integrated rehearsal after this policy PR.
-
-**Separate manual exception.** If placeholder bootstrap is unavailable, obtain
-specific owner authorization for the loss of Actions provenance before any
-interactive stable publication. Use only the three verified rehearsal tarballs
-in order, with browser authentication and 2FA on a trusted machine. Check each
-download before continuing and sign out afterwards. For offline verification
-place the reviewed manifest.json and registry-downloaded tarballs in a new
-directory. Beside each archive save its full record as <filename>.record.json
-and an approval file <filename>.approval.json containing kind `manual`, approval
-comment URL, and archive equal to that entry in the approved manifest.
-Run `node scripts/npm/verify-bootstrap.mjs DIRECTORY MANIFEST_SHA256`.
-Verify comment authorship and scope separately. This offline check makes no
-provenance claim and cannot authorize an OIDC skip. Never mix a manual prefix
-with automatic resume. Before transitioning from a manual history, require
-a separately reviewed trust transition and new version plan.
+An interactive stable publication without Actions provenance needs specific
+owner authorization. It uses only the three verified rehearsal tarballs, in
+order, with 2FA on a trusted machine, and is checked offline with
+`node scripts/npm/verify-bootstrap.mjs DIRECTORY MANIFEST_SHA256` (each archive
+beside its `<filename>.record.json` and a `kind: "manual"`
+`<filename>.approval.json`). That check makes no provenance claim and cannot
+authorize an OIDC skip. Never mix a manual prefix with automatic resume; moving
+from a manual history needs a separately reviewed trust transition.
 
 In each package's settings add GitHub Actions with owner Takazudo, repository
 zudo-composer, workflow filename publish-composer.yml and environment

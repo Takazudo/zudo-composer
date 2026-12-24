@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { hmacSign, hmacVerify, pkceChallenge } from "../crypto";
 import { deliverCode } from "../mail";
-import { normalizeEmail, safeReturnPath, sameOrigin, validAuthOrigin, validProjectId } from "../http";
+import { PRIVATE_HEADERS, normalizeEmail, safeReturnPath, sameOrigin, validAuthOrigin, validProjectId } from "../http";
 import { TEAMS_MIGRATIONS, teamsMigrationChecksum, teamsMigrationStatements } from "../migrations";
 import { clientFor, parseClientRegistry, validClientRegistry, type TeamsAppClient } from "../registry";
 import { APP_SCOPES, ROLE_CAPABILITIES, grantableScopes, roleCan, roleSatisfies } from "../roles";
@@ -167,11 +167,14 @@ describe("Google ID tokens", () => {
 
 describe("migrations", () => {
   it("are numbered, split into statements and checksummed deterministically", async () => {
-    expect(TEAMS_MIGRATIONS.map(migration => migration.id)).toEqual(["0001", "0002", "0003"]);
+    expect(TEAMS_MIGRATIONS.map(migration => migration.id)).toEqual(["0001", "0002", "0003", "0004"]);
     for (const migration of TEAMS_MIGRATIONS) {
       expect(teamsMigrationStatements(migration.up).every(statement => statement.trim().length > 0)).toBe(true);
       expect(teamsMigrationStatements(migration.down).every(statement => /^DROP (TABLE|INDEX|TRIGGER) /.test(statement))).toBe(true);
       expect(await teamsMigrationChecksum(migration)).toMatch(/^[a-f0-9]{64}$/);
     }
+  });
+  it("keeps a referrer policy under which browsers send a real Origin on same-origin form posts", () => {
+    expect(PRIVATE_HEADERS["Referrer-Policy"]).toBe("same-origin");
   });
 });
