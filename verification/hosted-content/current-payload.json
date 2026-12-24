@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "f7e3372efedcf833403d8e68c0456eae9722f1eb",
-  "payloadSha256": "16b112e83cfff2eef536b9f0b17fa85775cacc035156fe3175b2eec5c7f05c51",
+  "packageOutputSha": "42518d121924fe37b72c5442aa0429cf3d00d513",
+  "payloadSha256": "8ed488441186a1e9f7cabfd6038f15a93d4bcb6e3dacb08e8699f6e34fdde22c",
   "rawPackageJsonSha256": "0cfc005da6b99f656c32f9fc034b80b656500fd49854d129d40eabfbbdd9f709",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -564,9 +564,9 @@
     },
     {
       "path": "server/assistant/anthropic-provider.ts",
-      "bytes": 6276,
+      "bytes": 6471,
       "mode": 420,
-      "sha256": "03edf6c33602022e4a9bc31ea582a8d29ce6df0986e87b3575dcab02c0968f43"
+      "sha256": "5a95f10360f7df7de4961c758708418a68d121ee4a027f0ab537847660a388db"
     },
     {
       "path": "server/assistant/claude-cli-provider.ts",
@@ -836,7 +836,7 @@
       "path": "server/config/assistant.ts",
       "bytes": 10689,
       "mode": 420,
-      "sha256": "3833c75796a2a38fb96e9be29adfb2a3cabcfdfd018c3a90177567e7ca878f5e"
+      "sha256": "49f83925561ff220c9392c4caac65f4a00b76d2d0deeccc03baae71b934da8c0"
     },
     {
       "path": "server/config/config.ts",
@@ -1292,7 +1292,7 @@
       "path": "server/hosted-content/node.mjs",
       "bytes": 54901,
       "mode": 420,
-      "sha256": "1e2f6ed0718bdad34fabb4e516712d4bbceaacdfb00be64fc3d5124e0b54174a"
+      "sha256": "69132ecc5be5d8e0b38b867a0e397bafc6d0872694ed6431688b60d303c989da"
     },
     {
       "path": "server/hosted-content/preview.d.mts",

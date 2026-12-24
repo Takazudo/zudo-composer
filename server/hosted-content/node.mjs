@@ -7,7 +7,7 @@ import { z } from "zod";
 import { i as createFakeContentAiProposer } from "./chunks/ai-CVNO5gAb.mjs";
 import { t as EditorialError } from "./chunks/types-Bc-14jHP.mjs";
 // server/config/assistant.ts
-var DEFAULT_ASSISTANT_MODEL = "claude-opus-5-5";
+var DEFAULT_ASSISTANT_MODEL = "claude-opus-5-6";
 var DEFAULT_EXECUTABLES = {
 	"claude-cli": "claude",
 	"codex-cli": "codex"
