@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "5953895a15bb383a059dc96cab8739c5f6fd33de",
-  "payloadSha256": "b444f6743b58deab19f8b5bf6eece92e5b3968783ac025f7d7e12a7fb7820c70",
-  "rawPackageJsonSha256": "7579047499cbde771807bbd3ff7c6529f4f2516779278e6be163553645630b8d",
+  "packageOutputSha": "0b9b97003ffef3afa68a326a3758379bd73a3ea6",
+  "payloadSha256": "256052ac7b3ab5922954b21befd14e40a0eae96a0c91e6d495bfc9ac58c9e33a",
+  "rawPackageJsonSha256": "9f4f3b179b0e04d0d91e26f5ece655aef2f1121be35ba0cf9ae02a23f333d8d9",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -12,9 +12,9 @@
     },
     {
       "path": "README.md",
-      "bytes": 43231,
+      "bytes": 43386,
       "mode": 420,
-      "sha256": "964f4ebfeb29ffdf0e4418e51fad70aac9ed5dffb0e06325d848759f8ad7aa5e"
+      "sha256": "978a4a128afeba5261133acf11b264b788b75c6355be4f41cdf0b63317ccd2ed"
     },
     {
       "path": "bin/zudo-composer.mjs",
@@ -48,9 +48,9 @@
     },
     {
       "path": "docs/hosted-content.md",
-      "bytes": 50203,
+      "bytes": 51866,
       "mode": 420,
-      "sha256": "b9dd72d285bb9b3574b7faf21378f4bb24269359d1b7ad129c20285945ccd35b"
+      "sha256": "65b56263145f0f1d64a37b190d9671ddb73c0077063c3b99c29354e6624a76cd"
     },
     {
       "path": "docs/mapping-entry-identity.md",
@@ -90,9 +90,9 @@
     },
     {
       "path": "package.json",
-      "bytes": 10166,
+      "bytes": 10279,
       "mode": 420,
-      "sha256": "08bb4c81fd395d550c0ff5e6b833996f1be72a0dd87696e571be4789e66b8917"
+      "sha256": "26fc2257aea3066778ddd16077164053bdd54c8720b81473ecaf6bed48aef585"
     },
     {
       "path": "packages/image-editor/src/core/encode.ts",
@@ -1151,10 +1151,22 @@
       "sha256": "4c2aa47e28250e7880d99144846ed38a358a2f9d3c99d6843af3a10ba7b4c74d"
     },
     {
-      "path": "server/hosted-content/chunks/canonical-Cxo3Z9VY.mjs",
-      "bytes": 4260,
+      "path": "server/hosted-content/chunks/canonical-Aq5NF-G4.mjs",
+      "bytes": 1180,
       "mode": 420,
-      "sha256": "748b2fb291ea891899d25bf00787dee4e4ccd4845f356988e87c8e1aff23c970"
+      "sha256": "28b1936754c3e039b5bd3a58f7efbf44d4977943a9b440069ac7c0aed8c8ffb4"
+    },
+    {
+      "path": "server/hosted-content/chunks/editorial-CP3alIS7.mjs",
+      "bytes": 7339,
+      "mode": 420,
+      "sha256": "86873dbd07ccc4300420beff96143b2065825d99a3741e2bace201560eba620b"
+    },
+    {
+      "path": "server/hosted-content/chunks/helpers-C3MbN6Kb.mjs",
+      "bytes": 3091,
+      "mode": 420,
+      "sha256": "8fb83feb6bff19944aa2b3eacb7bf991bce87ca15f664a0bc9c532dc2431a542"
     },
     {
       "path": "server/hosted-content/chunks/markdown-source-MPNzLTO_.mjs",
@@ -1169,16 +1181,22 @@
       "sha256": "b4046e0331c457e0298acffe31daa50a0c1ca0599f950fc2ffcf3ca1271fbfca"
     },
     {
-      "path": "server/hosted-content/chunks/service-DB4DPWWL.mjs",
-      "bytes": 74853,
+      "path": "server/hosted-content/chunks/service-m1AwM4a3.mjs",
+      "bytes": 74588,
       "mode": 420,
-      "sha256": "c281acedbbc68a336dae87b055e24de0d6bae4b48b8d49b07ca5c2f538517aa3"
+      "sha256": "0aa3aa6417934b8026b16ea37985e1d3a0c6300b8a879d095991de3d6a717f37"
     },
     {
       "path": "server/hosted-content/chunks/types-Bc-14jHP.mjs",
       "bytes": 282,
       "mode": 420,
       "sha256": "ef0a611bcae0b67e18c8a9b32f49d910a06c1881c0b656cac17d4d12d1c875c7"
+    },
+    {
+      "path": "server/hosted-content/chunks/types-DFcxnXGb.mjs",
+      "bytes": 381,
+      "mode": 420,
+      "sha256": "4aece6bfc9c46350d1e2a18f127cb42449caafb8a0c5ddb54c78ba4ee162525e"
     },
     {
       "path": "server/hosted-content/editor.css",
@@ -1194,9 +1212,9 @@
     },
     {
       "path": "server/hosted-content/editor.mjs",
-      "bytes": 119179,
+      "bytes": 119227,
       "mode": 420,
-      "sha256": "8bfa285022be9fd1341977cee7551b6ac04507e4b89cea507e543f3d4d6128ba"
+      "sha256": "fc0a3ee15f97c827274480f2d8555f11c1973e7e7bb99f59a16024403ca954f3"
     },
     {
       "path": "server/hosted-content/index.d.mts",
@@ -1206,9 +1224,21 @@
     },
     {
       "path": "server/hosted-content/index.mjs",
-      "bytes": 225864,
+      "bytes": 218934,
       "mode": 420,
-      "sha256": "bd64efd85b9ecb97e10b57e4c7d71ecb4729f673c7a2f5086019a87afb5bdb96"
+      "sha256": "62221e2768e2bfcc9c07cd281f5bed596f9e7a59ddeb6516b0da2df78e0f08ae"
+    },
+    {
+      "path": "server/hosted-content/mcp.d.mts",
+      "bytes": 21704,
+      "mode": 420,
+      "sha256": "9ab572b2b3045e3dad25cfa1c9853389feeb8684cd0523c247825b9179019ab3"
+    },
+    {
+      "path": "server/hosted-content/mcp.mjs",
+      "bytes": 18353,
+      "mode": 420,
+      "sha256": "34d2812219ab5c872c3a8f2ff3fbbfdb9a4c6f28a5c2e77c4c1569852e2daac4"
     },
     {
       "path": "server/hosted-content/node.d.mts",
@@ -1244,7 +1274,7 @@
       "path": "server/hosted-content/testing.mjs",
       "bytes": 50937,
       "mode": 420,
-      "sha256": "e6ca85cd7b850f08cf388ca6872a001fdfc5a82c30be268bc0e49b0182573829"
+      "sha256": "9ff0fb3a6c727d356c8eac93122458ebe663888366155fe875a9391b9b940a56"
     },
     {
       "path": "server/installation.d.mts",
@@ -1308,9 +1338,9 @@
     },
     {
       "path": "server/mcp/read.mjs",
-      "bytes": 8868,
+      "bytes": 9295,
       "mode": 420,
-      "sha256": "7539d875a91bd9470fac5199d36a09425d20be65aa570ce9bd0a8adb5b4e0e8b"
+      "sha256": "6c6477ceda7e84ef8ea9c620683ed65ff93f985bcf79037a3b82a49b5831fe9b"
     },
     {
       "path": "server/mcp/review.mjs",
@@ -1332,9 +1362,9 @@
     },
     {
       "path": "server/mcp/stdio.mjs",
-      "bytes": 3725,
+      "bytes": 2221,
       "mode": 420,
-      "sha256": "7193de1b018987348610e951b0c5c93dc0061a52d4613360f3dc39e2872155f3"
+      "sha256": "a2dcbeb0bac439d88bb7265eeeac9bb3e12104e95311927ff99b51aac62b4d0e"
     },
     {
       "path": "server/metadata.d.mts",
@@ -3549,6 +3579,12 @@
       "bytes": 10409,
       "mode": 420,
       "sha256": "8d1df23a8cbc8b1616c3c33fb3330961d212499a0bd4766d4b339edaaae63813"
+    },
+    {
+      "path": "src/hosted-content/mcp.ts",
+      "bytes": 24573,
+      "mode": 420,
+      "sha256": "d8174cd1eb5befec4ed1578d5d663f0519d96e2a92151a679ecdb1c47853fb2c"
     },
     {
       "path": "src/hosted-content/preview-browser.ts",
