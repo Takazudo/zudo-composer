@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The host's base stylesheet is the only importer of pack CSS, so a host that
 // has not written one is a configuration error, not a silently empty cascade.
 

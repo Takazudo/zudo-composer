@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import domainFileProviderPlugin, { DOMAIN_PROVIDERS_MODULE_ID } from "../domain-file-provider-plugin.mjs";

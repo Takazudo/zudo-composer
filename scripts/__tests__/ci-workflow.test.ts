@@ -1,10 +1,12 @@
+// @vitest-environment node
+import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { parse } from "yaml";
 
 const root = join(import.meta.dirname, "../..");
-type Job = { "runs-on"?: string; "timeout-minutes"?: number; env?: Record<string, string>; steps: { run?: string; name?: string; uses?: string; if?: string; with?: Record<string, unknown> }[] };
+type Job = { "runs-on"?: string; "timeout-minutes"?: number; env?: Record<string, string>; steps: { run?: string; name?: string; uses?: string; if?: string; with?: Record<string, unknown>; env?: Record<string, string> }[] };
 const runs = (job: Job) => job.steps.map(step => step.run?.trim()).filter((run): run is string => run !== undefined);
 
 it("keeps every validation command, each after its own preparation, within validate's 45-minute budget", async () => {
@@ -18,6 +20,31 @@ it("keeps every validation command, each after its own preparation, within valid
   expect(handoffs.indexOf("pnpm install --frozen-lockfile")).toBeLessThan(handoffs.indexOf("pnpm contract:external-install"));
   expect(workflow.jobs["assistant-browser"]).toBeUndefined();
   expect(workflow.jobs.validate!["timeout-minutes"]).toBe(45);
+  // Branch protection requires `validate`, so it must aggregate every validation job and fail unless all succeed.
+  const validate = workflow.jobs.validate as Job & { needs: string[]; if?: string };
+  expect(validate.if).toBe("always()");
+  const validation = validate.needs.flatMap(name => runs(workflow.jobs[name]!));
+  const required = ["pnpm no-deploy:check", "node scripts/npm/verify-policy.mjs", "pnpm public:check", "pnpm hosted:check", "pnpm hosted-teams:check",
+    "pnpm hosted:durable", "pnpm sample:check", "pnpm cms:check", "pnpm consumer:boundary", "pnpm lint", "pnpm typecheck", "pnpm headless:negative-scan",
+    "pnpm runtime:negative-scan", "pnpm site-project:boundary", "pnpm contract:conformance", "pnpm contract:negative-scan", "pnpm handoff:boundary",
+    "pnpm styles:class-names", "pnpm provider:boundary", "pnpm ui:pack-check", "pnpm build", "pnpm dist:boundary", "pnpm edit:installed",
+    "pnpm test:browser:host", "pnpm demo:build-sites", "pnpm styles:isolation", "pnpm test:browser:site-project", "pnpm test:browser:demos",
+    "pnpm test:browser:hosted-teams"];
+  for (const command of required) expect(validation.filter(run => run === command), command).toHaveLength(1);
+  const unit = workflow.jobs.unit as Job & { strategy: { matrix: { shard: number[] } } };
+  expect(validate.needs).toContain("unit");
+  const shards = unit.strategy.matrix.shard;
+  expect(shards).toEqual(Array.from({ length: shards.length }, (_, index) => index + 1));
+  expect(runs(unit)).toContain(`pnpm test --shard=\${{ matrix.shard }}/${shards.length}`);
+  const build = runs(workflow.jobs["build-lanes"]!);
+  for (const [before, after] of [["pnpm build", "pnpm dist:boundary"], ["pnpm build", "pnpm styles:isolation"], ["pnpm demo:build-sites", "pnpm styles:isolation"]]) {
+    expect(build.indexOf(before!)).toBeLessThan(build.indexOf(after!));
+  }
+  expect(runs(validate)).toEqual(["node scripts/check-ci-results.mjs"]);
+  expect(validate.steps.find(step => step.run === "node scripts/check-ci-results.mjs")?.env).toEqual({ RESULTS: "${{ join(needs.*.result, ' ') }}" });
+  const check = (RESULTS: string) => spawnSync(process.execPath, [join(root, "scripts/check-ci-results.mjs")], { env: { ...process.env, RESULTS } }).status;
+  expect(check("success success")).toBe(0);
+  for (const failing of ["", "success failure", "success skipped", "cancelled success"]) expect(check(failing), failing).toBe(1);
 });
 
 it("runs both Content browser journeys serially in their own job, prepared, on the mise.toml Node 26.15.0 and pnpm 12.29.0, with failure artifacts", async () => {

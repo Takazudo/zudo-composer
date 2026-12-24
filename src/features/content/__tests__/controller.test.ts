@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { createContentEntryRecord, createContentModelRecord, type ContentSnapshot } from "../../../content";
 import { describe, expect, it, vi } from "vitest";
 import { createContentAuthoringController, CONTENT_ENTRY_PAGE_SIZE } from "../controller";

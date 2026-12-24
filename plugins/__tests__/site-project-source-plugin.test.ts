@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { hookHandler, strictFixture } from "./test-helpers";
 import { loadSampleSiteProject } from "../../src/test/site-project-fixture";
 import { activeSiteProjectValidationContext } from "../../src/app/site-project-manifest";
