@@ -253,17 +253,3 @@ export type HostedErrorCode = "invalid-request" | "invalid-value" | "forbidden" 
 export class HostedContentError extends Error {
   constructor(readonly code: HostedErrorCode, message: string, readonly diagnostics?: ContentCompletenessDiagnostic[], readonly restoreDiagnostics?: HostedRestoreDiagnostic[]) { super(message); this.name = "HostedContentError"; }
 }
-export interface HostedTransport {
-  readState(): Promise<HostedState>;
-  execute(request: HostedCommand): Promise<HostedResult>;
-  readReceipt(operationKey: string): Promise<HostedReceipt | null>;
-  getPublication(publicationId: string): Promise<HostedPublication>;
-  /** Editorial reads; a transport without them supports only the single-entry editor. */
-  listModels?(): Promise<HostedModelSummary[]>;
-  listEntries?(query: { perspective: HostedPerspective; providerId: string; modelId: string } & HostedPage): Promise<HostedEntryPage>;
-  readEntry?(query: { perspective: HostedPerspective; entry: ContentEntryRef }): Promise<HostedEntryView>;
-  listRevisions?(query: { entry: ContentEntryRef } & HostedPage): Promise<HostedRevisionPage>;
-  readRevision?(revisionId: string): Promise<HostedRevision>;
-  compareRevisions?(query: { entry: ContentEntryRef; from: HostedRevisionTarget; to: HostedRevisionTarget }): Promise<HostedComparison>;
-  readPublicationStatus?(): Promise<HostedPublicationOverview>;
-}

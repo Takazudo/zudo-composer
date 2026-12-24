@@ -1,5 +1,5 @@
-// Host-owned projection and page renderer, shared by the browser preview and the local artifact.
-// Browser-safe: no Node imports. Body Markdown is shown as escaped prose paragraphs.
+// Host-owned projection and page renderer, shared by the candidate render and the local artifact.
+// Runtime-neutral: no Node imports. Body Markdown is shown as escaped prose paragraphs.
 const escape = value => String(value ?? "").replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`);
 
 export function projectArticles(providers) {

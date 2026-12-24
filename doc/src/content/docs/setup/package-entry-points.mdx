@@ -32,9 +32,7 @@ shipped, and a host never imports TypeScript implementation paths from
 
 | Specifier | Runs in | What it is |
 | --- | --- | --- |
-| `zudo-composer/hosted-content` | Worker or Node | The restricted Content service, route projection, [reviewed publish](../hosted/reviewed-publish.mdx), and the [published read API](../hosted/content-read-api.mdx). |
-| `zudo-composer/hosted-content/editor` and `/editor.css` | Browser | The restricted editor (zudo-react peer) with English and Japanese labels, and its explicit stylesheet. |
-| `zudo-composer/hosted-content/preview` | Browser | Framework-free iframe preview controller and receiver. |
+| `zudo-composer/hosted-content` | Worker or Node | The policy-restricted Content service, route projection, [reviewed publish](../hosted/reviewed-publish.mdx), and the [published read API](../hosted/content-read-api.mdx). |
 | `zudo-composer/hosted-content/d1` | Worker or Node | Cloudflare D1 adapters for Hosted Content storage and the Content-AI proposal store. |
 | `zudo-composer/hosted-content/mcp` | Worker or Node | The portable [remote MCP](../hosted/mcp.mdx) core. |
 | `zudo-composer/hosted-content/node` | Node | Content-AI provider selection (`fake`, `claude-cli`, `codex-cli`) for a host's own server. |

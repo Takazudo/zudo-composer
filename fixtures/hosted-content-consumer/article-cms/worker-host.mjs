@@ -1,6 +1,6 @@
 /* global Headers */
-// Local launcher for the Worker/D1 Article CMS. Node code outside the Worker runtime: it bundles the admin and the
-// Worker once during preparation, starts the pinned local workerd with one local D1 binding persisted under
+// Local launcher for the Worker/D1 Article CMS. Node code outside the Worker runtime: it bundles the Worker once
+// during preparation, starts the pinned local workerd with one local D1 binding persisted under
 // `--data`, initializes that database explicitly (seeding only when absent) and serves it on loopback.
 // No Cloudflare login, remote binding or deployment is involved; remote flags are refused.
 import { createServer } from "node:http";
@@ -11,7 +11,6 @@ import { build } from "esbuild";
 import { assertLocalOnly, localRuntimeVersions, startD1Runtime } from "../d1-runtime.mjs";
 import { articleActor, createArticleSeed } from "./article-data.mjs";
 import { initializeArticleD1 } from "./d1-article.mjs";
-import { buildArticleUi } from "./server.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const delay = milliseconds => new Promise(done => setTimeout(done, milliseconds));
@@ -21,17 +20,12 @@ const FORBIDDEN_WORKER_INPUT = /(^|\/)(node:|sqlite-storage\.mjs|sqlite-worker\.
 const prepared = new Map();
 // The Worker entries this launcher can start: the Article CMS, or the headless reference host that wraps it.
 export const WORKER_ENTRIES = Object.freeze({ article: join(here, "worker.mjs"), headless: join(here, "../headless/worker.mjs") });
-/** Bundles the admin and the Worker once per process; the Worker serves these bytes and compiles nothing per request. */
+/** Bundles the Worker once per process; it compiles nothing per request. */
 export async function buildArticleWorker({ entry = "article" } = {}) {
   if (!Object.hasOwn(WORKER_ENTRIES, entry)) throw new Error(`Unknown Worker entry ${entry}`);
   if (!prepared.has(entry)) prepared.set(entry, (async () => {
-    const { files } = await buildArticleUi();
     const result = await build({ entryPoints: [WORKER_ENTRIES[entry]], bundle: true, platform: "neutral", format: "esm", target: "es2022", write: false, metafile: true,
-      mainFields: ["module", "main"], conditions: ["worker", "browser"], logLevel: "silent",
-      plugins: [{ name: "article-ui-files", setup(builder) {
-        builder.onResolve({ filter: /^article-cms:ui-files$/ }, () => ({ path: "ui-files", namespace: "article-ui" }));
-        builder.onLoad({ filter: /.*/, namespace: "article-ui" }, () => ({ contents: `export default ${JSON.stringify(Object.fromEntries(files))};`, loader: "js" }));
-      } }] });
+      mainFields: ["module", "main"], conditions: ["worker", "browser"], logLevel: "silent" });
     const inputs = Object.keys(result.metafile.inputs);
     for (const input of inputs) if (FORBIDDEN_WORKER_INPUT.test(input)) throw new Error(`Worker runtime graph leak: ${input}`);
     return { script: result.outputFiles[0].text, metafile: result.metafile, inputs };

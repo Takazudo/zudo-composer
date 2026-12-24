@@ -6,9 +6,6 @@ import { EditorialError } from "zudo-composer/hosted-content";
 import { createArticlePolicy } from "./article-core.mjs";
 import { projectArticles } from "./render.mjs";
 
-export const articleShell = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Article CMS</title><link rel="stylesheet" href="/app.css"></head><body><div id="app"></div><script type="module" src="/app.js"></script></body></html>`;
-
 const conflicts = new Set(["revision-conflict", "baseline-conflict", "definition-conflict", "operation-key-reuse", "publication-busy"]);
 const editorialStatus = { "invalid-request": 400, "invalid-value": 400, forbidden: 403, "not-found": 404, "revision-conflict": 409, "operation-key-reuse": 409,
   "restore-incompatible": 422, "configuration-required": 503, unavailable: 503 };
@@ -26,9 +23,9 @@ export function articleErrorResponse(error) {
 /**
  * `withService(session, work)` runs `work(service, storage)` on a fresh storage handle; `contentAi` and `candidate`
  * run one Content-AI operation; `artifact(id)` returns local artifact HTML or null; `submitted(publicationId)` starts
- * (or resumes) the host's local publication. `host` is the public status shown in the admin header.
+ * (or resumes) the host's local publication. `host` is the public host status.
  */
-export function createArticleApi({ files, host, withService, contentAi, candidate, artifact, submitted }) {
+export function createArticleApi({ host, withService, contentAi, candidate, artifact, submitted }) {
   return async function handle({ method, path, searchParams, session, readJson }) {
     const actor = { id: session.actorId };
     const json = (body, status = 200) => ({ status, body, type: "application/json; charset=utf-8" });
@@ -40,8 +37,6 @@ export function createArticleApi({ files, host, withService, contentAi, candidat
       return { ...json(await contentAi(session, body.operation, body.payload ?? {})), aiOperation: body.operation };
     }
     const q = () => { try { return JSON.parse(searchParams.get("q") ?? "null"); } catch { throw invalidRequest("Query is not JSON"); } };
-    if (method === "GET" && path === "/") return { status: 200, body: articleShell, type: "text/html; charset=utf-8" };
-    if (method === "GET" && files.has(path)) return { status: 200, body: files.get(path), type: path.endsWith(".css") ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8" };
     if (method === "GET" && path.startsWith("/artifacts/")) {
       const id = path.split("/")[2] ?? "";
       const html = /^[A-Za-z0-9-]{1,80}$/.test(id) ? await artifact(id) : null;

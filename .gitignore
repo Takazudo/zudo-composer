@@ -12,9 +12,6 @@ coverage/
 .DS_Store
 /work/
 /fixtures/hosted-content-consumer/renderer/src/snapshot.json
-/fixtures/hosted-content-consumer/renderer/public/preview.js
-/fixtures/hosted-content-consumer/renderer/public/review.js
-/fixtures/hosted-content-consumer/renderer/preview-metafile.json
 
 # Root host runtime data (pnpm assets:seed-demo, plain vite); demo hosts own tracked stores.
 /cms/
@@ -24,7 +21,7 @@ coverage/
 dist-editor/
 dist-site/
 
-# Persistent local hosts (scripts/assistant/local-host.mjs, hosted-content local host)
+# Persistent local hosts (scripts/assistant/local-host.mjs, the Article CMS fixture hosts)
 /.zudo-local/
 
 # cf stages Build Output here for cf deploy and cf workers versions create

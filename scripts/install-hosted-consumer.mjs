@@ -17,7 +17,7 @@ const manifest = {
   dependencies: {
     "zudo-composer": `git+https://github.com/Takazudo/zudo-composer.git#${sha}`,
     "@zudo-composer/component-contract": "git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0",
-    // The tool and its editor peer on exactly this zudo-react runtime. The renderer's engine
+    // The tool's ZFB peer on exactly this zudo-react runtime. The renderer's engine
     // stack is the ZFB 10.1.0 family: zudo-sg 0.16.5 peers ZFB ^10.1.0, zdtp ^0.11.5, Doc ^19.2.0
     // and five CodeMirror packages; Doc 19.2.0 requires ZFB/runtime ^10.1.0 and zod, so strict
     // peers pin each exactly.
@@ -27,7 +27,7 @@ const manifest = {
     "@codemirror/state": "6.7.6", "@codemirror/view": "6.44.2",
     marked: "16.3.0", // host-only Markdown renderer; never a tool runtime dependency
   },
-  devDependencies: { esbuild: "0.28.2", "@playwright/test": "1.65.1", "@cloudflare/workers-types": "5.20261012.1", tsx: "4.23.15", typescript: "6.0.3", miniflare: "5.20261006.1-alpha",
+  devDependencies: { esbuild: "0.28.2", "@cloudflare/workers-types": "5.20261012.1", tsx: "4.23.15", typescript: "6.0.3", miniflare: "5.20261006.1-alpha",
     // The headless reference host's cf configuration: Build Output writing and `cf deploy --prebuilt --dry-run` only.
     cf: "1.3.0", "@cloudflare/config": "1.3.1", "@cloudflare/build-output-utils": "1.0.5" },
 };

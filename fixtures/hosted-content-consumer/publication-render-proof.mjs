@@ -27,7 +27,7 @@ export async function provePublicationRendering(artifactDirectory) {
   const toolSpec = rendererManifest.dependencies["zudo-composer"];
   assert.match(toolSpec, /^git\+https:\/\/github\.com\/Takazudo\/zudo-composer\.git#[a-f0-9]{40}$/);
   const evidence = { installedToolSpec: toolSpec, installedToolSha: toolSpec.split("#")[1], node: process.version,
-    publication: result.evidence, cycles: [], browser: "not executed by this Node/static proof; separate real browser acceptance required",
+    publication: result.evidence, cycles: [],
     system: "persisted local synthetic publication sink; no live Git/API publication or deployment" };
   for (const trace of result.snapshots) {
     assert.notEqual(trace.A.id, trace.B.id, "Each publication names its own immutable saved snapshot");
@@ -45,20 +45,17 @@ export async function provePublicationRendering(artifactDirectory) {
       const output = join(artifacts, `${trace.scenario}-${cycle}`);
       await mkdir(output, { recursive: true });
       await cp(join(rendererRoot, "dist"), join(output, "dist"), { recursive: true });
-      await cp(join(rendererRoot, "preview-metafile.json"), join(output, "preview-metafile.json"));
       await writeFile(join(output, "snapshot.json"), JSON.stringify(snapshot, null, 2));
       const visitor = await readFile(join(output, "dist/index.html"), "utf8");
       const styleguide = await readFile(join(output, "dist/styleguide/index.html"), "utf8");
       assert(visitor.includes(mappedValue) && styleguide.includes(mappedValue), "Real static visitor and registered SG story both render this publication's exact target value");
-      const graph = JSON.parse(await readFile(join(output, "preview-metafile.json"), "utf8"));
-      assert(!Object.keys(graph.inputs).some(input => /preact|codemirror|src\/hosted-content\/editor|node:|virtual:/.test(input)), "Same neutral browser bundle retains no editor/Node graph");
       const staticFiles = await inventory(join(output, "dist"));
       const deliveredImage = staticFiles.find(file => file.path === snapshot.renderData.image.url.slice(1));
       assert.equal(deliveredImage?.sha256, snapshot.renderData.image.checksum, "Actual emitted image bytes match the exact publication pin");
       evidence.cycles.push({ scenario: trace.scenario, cycle, snapshotId: snapshot.id, digest: snapshot.digest,
         draftRevision: snapshot.draftRevision, targetEntryId: trace.target.recordId, targetField, exactMappedValue: mappedValue,
         faqIds: snapshot.renderData.questions.map(question => question.id), image: snapshot.renderData.image,
-        checks: { realZfbStatic: "PASS", registeredSgStory: "PASS", exactCandidateMapping: "PASS", formattedMarkdownHeadingBoldSafeLink: "PASS", hostMarkdownUnsafeSourceRejection: "PASS", completeFaqMembershipAndOrder: "PASS", exactAssetPin: "PASS", exactEmittedAssetBytes: "PASS", sharedNeutralPreviewByteGraph: "PASS", browserRuntime: "NOT RUN" },
+        checks: { realZfbStatic: "PASS", registeredSgStory: "PASS", exactCandidateMapping: "PASS", formattedMarkdownHeadingBoldSafeLink: "PASS", hostMarkdownUnsafeSourceRejection: "PASS", completeFaqMembershipAndOrder: "PASS", exactAssetPin: "PASS", exactEmittedAssetBytes: "PASS" },
         artifactDirectory: output, staticFiles });
       console.log(JSON.stringify({ proof: "publication-static-cycle", scenario: trace.scenario, cycle, snapshotId: snapshot.id, digest: snapshot.digest, exactMappedValue: mappedValue }));
     }
@@ -72,5 +69,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (!output) throw Error("Supply a new local artifact directory for the persisted publication/render proof");
   const evidence = await provePublicationRendering(output);
   console.log(JSON.stringify({ proof: "two-publications-real-static", installedToolSha: evidence.installedToolSha, cycles: evidence.cycles.length,
-    publicationAssertions: evidence.publication.assertions, artifactDirectory: resolve(output), browser: evidence.browser }));
+    publicationAssertions: evidence.publication.assertions, artifactDirectory: resolve(output) }));
 }

@@ -1,13 +1,12 @@
 // Local Article CMS host: SQLite storage, the public Hosted Content service, a loopback HTTP transport and a
 // local publisher that writes an artifact and activates it as the local baseline. Nothing is deployed.
-// Content-AI runs here, in this Node process: the browser only sends instructions and proposal ids.
+// Content-AI runs here, in this Node process: a client only sends instructions and proposal ids.
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { build } from "esbuild";
 import { createContentAiProvider } from "zudo-composer/hosted-content/node";
 import { initializeSqliteDatabase, openSqliteHandle } from "../sqlite-storage.mjs";
 import { articleErrorResponse, createArticleApi, invalidRequest } from "./api.mjs";
@@ -15,17 +14,6 @@ import { readArticleCandidate, runArticleContentAi } from "./article-core.mjs";
 import { articleAccounts, articleActor, createArticleSeed, createArticleService } from "./article-data.mjs";
 import { candidateRenderIdentity, openArticleProposalStore } from "./content-ai.mjs";
 import { renderArticlesHtml } from "./render.mjs";
-
-const here = fileURLToPath(new URL(".", import.meta.url));
-
-/** Bundles the host admin from its public imports only; the bytes are what the browser receives. */
-export async function buildArticleUi() {
-  const result = await build({ entryPoints: { app: join(here, "ui/app.mjs") }, bundle: true, format: "esm", platform: "browser", write: false,
-    outdir: "/out", jsx: "automatic", jsxImportSource: "@takazudo/zfb/zudo-react", logLevel: "silent", metafile: true });
-  const files = new Map(result.outputFiles.map(file => [file.path.replace(/^\/out/, ""), file.text]));
-  if (!files.has("/app.js") || !files.has("/app.css")) throw new Error("Article admin bundle is incomplete");
-  return { files, metafile: result.metafile };
-}
 
 const delay = milliseconds => new Promise(done => setTimeout(done, milliseconds));
 
@@ -56,7 +44,6 @@ export async function startArticleCms({ directory, port = 0, faults = {}, ai = n
     try { return await work(createArticleService(handle.storage, { role: session.role }), handle.storage); } finally { handle.close(); }
   };
   const requestLog = [];
-  const { files } = await buildArticleUi();
   const publishing = new Map();
 
   const readManifest = id => readFile(join(artifacts, id, "artifact.json"), "utf8").then(JSON.parse, () => null);
@@ -110,7 +97,6 @@ export async function startArticleCms({ directory, port = 0, faults = {}, ai = n
     identityOf: async input => candidateRenderIdentity(input) });
   const withHandle = async work => { const handle = openSqliteHandle(database); try { return await work(handle.storage); } finally { handle.close(); } };
   const api = createArticleApi({
-    files,
     host: { backend: "node-sqlite", label: "Node + SQLite", local: true, deployed: false, ai: provider ? provider.label : "Off" },
     withService: (session, work) => withService(work, session),
     contentAi: (session, operation, payload) => withHandle(storage => runArticleContentAi({ ...aiContext(session, storage), operation, payload })),
