@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "8857b688fab979c42b53eea1c115e8ea5999e233",
-  "payloadSha256": "dd3f45dad15c3d7d11f6096acc577e21f28b8fa813a3b82d4a33670fa82af28f",
-  "rawPackageJsonSha256": "63900e11ccb9941e0669764e2f0d76ad502152a16df1fbb137d252f98f6be3b6",
+  "packageOutputSha": "db6a3eca0df5070baa638693a800b83b540b913b",
+  "payloadSha256": "43dd5539ee6f9c2f605a461fa851f7c351444b430ddbe2288c3a3dac826f6fcb",
+  "rawPackageJsonSha256": "21ecc2fcddd28222ab09844b05a82056c1671eb025f45ab2ec0596e622ef6579",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -45,6 +45,12 @@
       "bytes": 10064,
       "mode": 420,
       "sha256": "2de40af7c36326bf65df660585dbcd3f6719a7e1aebe08c8a7d682b7fa5ee60f"
+    },
+    {
+      "path": "docs/hosted-authoring.md",
+      "bytes": 5233,
+      "mode": 420,
+      "sha256": "0d62c4baded26b462fba1f6fb9b72b352a797bd7aa1bd14a0eeb63f9cc16d3c3"
     },
     {
       "path": "docs/hosted-content.md",
@@ -96,9 +102,9 @@
     },
     {
       "path": "package.json",
-      "bytes": 10675,
+      "bytes": 10970,
       "mode": 420,
-      "sha256": "dbf8197fcadc0b784f7f5a44d3616cd3c571a261f56a228660f089ccf9360cc7"
+      "sha256": "f76f968f7b9a83894462727ba8ab50dfd66e3b27fda41165ae6a2612a39da507"
     },
     {
       "path": "packages/image-editor/src/core/encode.ts",
@@ -518,7 +524,7 @@
       "path": "server/artifacts-sync.mjs",
       "bytes": 59827,
       "mode": 420,
-      "sha256": "4dbf505529ce3bb02abf120ee01b350477cc771c69775f3f31e57793c4a8432e"
+      "sha256": "d19877045047433e4a1405c6de98bb9ee22641a17a218db50c04680989ea8e31"
     },
     {
       "path": "server/artifacts-sync/cli.ts",
@@ -692,7 +698,7 @@
       "path": "server/authoring.mjs",
       "bytes": 80576,
       "mode": 420,
-      "sha256": "3e4cc9b7ea6409a55c49149b4c35faed78b6dfa07ba03fdb7acb8d2cc2ddc2b2"
+      "sha256": "2e30a52af70740f8fab7851819bcd013835283d49fe08a7a642a80a3283fb7a6"
     },
     {
       "path": "server/cli/assets-import-entry.mjs",
@@ -1031,10 +1037,10 @@
       "sha256": "615478701b262d459e2ec27b36ea99fa92f0ad2658911c27950dc0f076abccae"
     },
     {
-      "path": "server/generated/inspect-DEyjN6XI.mjs",
-      "bytes": 311453,
+      "path": "server/generated/inspect-DwlB56Jd.mjs",
+      "bytes": 311604,
       "mode": 420,
-      "sha256": "ed4513f59e2742a9396ab35a5e5264ce00a891ac97638755d69e8b15bd44ce26"
+      "sha256": "094d0e9519a0af325879d32ef6930faa801f4dee2c3aec4c656a8051191cf97d"
     },
     {
       "path": "server/generated/model-DEzl0ss_.mjs",
@@ -1043,10 +1049,10 @@
       "sha256": "70faf91436a6fdf66025515cdd3f4b9d91ea0a0dd50b6144f6ec1a3cfe2b41a4"
     },
     {
-      "path": "server/generated/render-DssWbtmB.mjs",
+      "path": "server/generated/render-DHYxNVDz.mjs",
       "bytes": 165202,
       "mode": 420,
-      "sha256": "35c0573e04ebdf9a0a63679bca7bfa7fb98da6e419a571c76cb91e4bb5a7bab1"
+      "sha256": "1957858ec49a7ecac8891677757661312b79047a9faca6d3fd75b060528ba2c2"
     },
     {
       "path": "server/generated/validate-C6jqYfjv.mjs",
@@ -1173,6 +1179,30 @@
       "bytes": 2765,
       "mode": 420,
       "sha256": "cbdee3b5a4b960a9ade69fa0444a74c448d1fc87cea9b568cbc400fb35dc1d6f"
+    },
+    {
+      "path": "server/hosted-authoring/index.d.mts",
+      "bytes": 2506,
+      "mode": 420,
+      "sha256": "c04be4a78939ab8b81de38f9a8c9df4a94ccc8fba6b80e929256ce46efb73037"
+    },
+    {
+      "path": "server/hosted-authoring/index.mjs",
+      "bytes": 4388,
+      "mode": 420,
+      "sha256": "e06a55b85c79f90131fdfa6ca7b4e01870a2003595f9043b2ab853fb53d9a07b"
+    },
+    {
+      "path": "server/hosted-authoring/server.d.mts",
+      "bytes": 16837,
+      "mode": 420,
+      "sha256": "936c0e65359ee04b23cf011009d00a92a3f0bf0d9296f3b925dc3a542ccabcac"
+    },
+    {
+      "path": "server/hosted-authoring/server.mjs",
+      "bytes": 120099,
+      "mode": 420,
+      "sha256": "17045fae73c09187f0db2a7f6a0c4b7937dedd0d65f1aea4b4cdf06dd4e91bcc"
     },
     {
       "path": "server/hosted-content/chunks/ai-CVNO5gAb.mjs",
@@ -1520,7 +1550,7 @@
       "path": "server/site-build.mjs",
       "bytes": 13919,
       "mode": 420,
-      "sha256": "e20ee9bb6df039acbffe0553e70ea7326c0d524cc04129c255820115e7ea262d"
+      "sha256": "1ebf5dec96691a06dbb2e87b5dea3277c08800b8039f4a1c4b50454e6851e34b"
     },
     {
       "path": "server/site-build/artifact.mjs",
@@ -2874,9 +2904,9 @@
     },
     {
       "path": "src/content/storage/filesystem/transactional-store.ts",
-      "bytes": 62260,
+      "bytes": 62655,
       "mode": 420,
-      "sha256": "0deecf76b0c430ad7dc8dddf0825b910e68facb9d27d646103a43cfc3a4631bb"
+      "sha256": "50f3ea9fda11b42f6d688d5fa1e4ad4542b4343b08a63867edc0d1cae6cbe29d"
     },
     {
       "path": "src/content/storage/filesystem/types.ts",
@@ -3603,6 +3633,36 @@
       "bytes": 565,
       "mode": 420,
       "sha256": "cb0828c110d8a906727b475e7cf8ede48059845c0d650e5fb9fd54c602d9f497"
+    },
+    {
+      "path": "src/hosted-authoring/content-records.ts",
+      "bytes": 4031,
+      "mode": 420,
+      "sha256": "6146ce85ef779ee47237beeb0b2122d5d0813d4f738dd781611134a4411c29aa"
+    },
+    {
+      "path": "src/hosted-authoring/index.ts",
+      "bytes": 254,
+      "mode": 420,
+      "sha256": "4da5dccf4be19528b164930c2c97ba5c7a14afc9950402659363c404932907b6"
+    },
+    {
+      "path": "src/hosted-authoring/remote.ts",
+      "bytes": 6122,
+      "mode": 420,
+      "sha256": "fd04e8cf984c185d647da62fe26c912b69b50c0b3758889c9eaf4010c3344351"
+    },
+    {
+      "path": "src/hosted-authoring/server.ts",
+      "bytes": 11025,
+      "mode": 420,
+      "sha256": "46732a56dd4768a1908017698a1c60423626a33a649931ed938486b2c75e2503"
+    },
+    {
+      "path": "src/hosted-authoring/store.ts",
+      "bytes": 11471,
+      "mode": 420,
+      "sha256": "83d47ea6153d08709700c0c7a3539d6b1a7280318f698c6535c208600e45b859"
     },
     {
       "path": "src/hosted-content/canonical.ts",
