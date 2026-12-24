@@ -1,0 +1,73 @@
+---
+title: Reviewed Publish
+sidebar_position: 5
+description: How content edited in a local workspace is planned, reviewed and published to a hosted Content store.
+---
+
+## Overview
+
+When people edit in the local Composer editor and the hosted store holds only
+the published copy, the host publishes with a reviewed plan. A person reviews
+exactly what will change, approves the plan's digest, and only that plan can be
+applied. Publishing never creates or seeds a store; the first copy into an
+empty database is the host's own one-way migration.
+
+## Plan and apply
+
+Both functions come from `zudo-composer/hosted-content`:
+
+```ts
+import { applyComposerPublish, planComposerPublish } from "zudo-composer/hosted-content";
+import { openExistingD1HostedStorage } from "zudo-composer/hosted-content/d1";
+
+const storage = await openExistingD1HostedStorage(env.DB);
+const plan = await planComposerPublish(source, { storage, digest, validate });
+// A person reviews plan.entries, plan.models and plan.next, then approves plan.digest.
+await applyComposerPublish(source, plan.digest, { storage, digest, validate, createId, now, actorId });
+```
+
+- **Plan** is read-only. It names the store head it applies on top of, the
+  next baseline, every added, changed and removed Entry with its changed
+  fields, model changes, and a digest over all of it. `upToDate` means nothing
+  would change.
+- **Apply** recomputes the plan. A different digest, or a write that landed in
+  between, answers `baseline-conflict` and writes nothing; plan and review
+  again. The commit is conditional and never retried.
+- **Divergence** refuses at plan and apply: Entries edited in the store and
+  never published, pending lifecycle changes, or a running hosted publication.
+- A retry after an unknown outcome answers `already-applied` with the original
+  publisher.
+- The complete content must pass the store's structural graph check and the
+  host's own `validate`, or it answers `invalid-value`.
+
+## Publish from a member's machine
+
+A hosted installation mounts `createComposerPublishEndpoint` (same entry)
+behind the [teams](./teams-and-sign-in.mdx) publish guard. A member then
+publishes with the CLI:
+
+```sh
+zudo-composer hosted login --origin https://cms.example --client composer-cli
+zudo-composer hosted plan --remote https://cms.example --source source.json --output reviewed.json
+zudo-composer hosted publish --remote https://cms.example --plan reviewed.json --approve <plan digest>
+zudo-composer hosted logout --origin https://cms.example
+```
+
+- `login` signs in through the browser with PKCE and a one-shot loopback
+  listener, and stores the credential in a private file outside any Git work
+  tree. Tokens are never printed.
+- `plan` writes the reviewed plan file and refuses to overwrite one.
+- `publish` refuses a digest other than the file's, then checks that the
+  receipt names the approved digest. Otherwise it exits non-zero because the
+  outcome is unknown.
+- Planning needs the `read` or `publish` scope; applying needs `publish`.
+  Each publish is recorded in the project's audit log.
+
+The source file is the host's `ComposerPublishSource` written as JSON. Option
+details are in the [CLI reference](../setup/cli.mdx#hosted).
+
+## Further reading
+
+- [Reviewed publish from a local workspace](https://github.com/Takazudo/zudo-composer/blob/main/docs/hosted-content.md#reviewed-publish-from-a-local-workspace)
+- [Remote publish](https://github.com/Takazudo/zudo-composer/blob/main/docs/hosted-teams.md#remote-publish): the endpoint, request
+  shapes, errors and credential handling.

@@ -6,28 +6,35 @@ description: The continuous-integration and deployment workflows that verify and
 
 ## CI jobs and artifacts
 
-`.github/workflows/ci.yml` runs on pull requests and pushes to `main`. Its
-current job names are `validate`, `package-handoffs`, `assistant-browser`,
-`hosted-content-consumer`, `packed-host-matrix`, `packed-host-install`,
-`demo-sites-build`, `demo-editors-build`, `demo-editors-batch`,
-`doc-site-build`, and four styleguide artifact jobs.
+`.github/workflows/ci.yml` runs on pull requests and pushes to `main`.
+Validation runs as five parallel jobs, and an aggregate job named exactly `validate` (the check branch protection requires)
+passes only when all five succeed. The remaining jobs are
+`package-handoffs`, `content-browser`, `hosted-content-consumer`,
+`packed-host-matrix`, `packed-host-install`, `demo-sites-build`,
+`demo-editors-build`, `demo-editors-batch`, `doc-site-build`, and four
+styleguide artifact jobs.
 
 | Job | Shape | Main responsibility and artifact |
 | --- | --- | --- |
-| `validate` | One Ubuntu job, 45-minute budget | Frozen install, repository gates, contract gates, unit/build checks, host/dev/SiteProject/browser lanes, static-site/editor artifact verification, and demo browser proof. On failure it may upload `playwright-results`. |
-| `package-handoffs` | One Ubuntu job, 25-minute budget | Exposes the action's pnpm to isolated hosts, frozen installs, then runs `contract:external-install` and `ui:external-install`. These network-bound exact Git installs left `validate` so a slow remote cannot exhaust its budget. |
-| `assistant-browser` | One Ubuntu job, 30-minute budget | Frozen installs, installs Chromium, then runs `test:browser:assistant` followed by `test:browser:assistant:local-host` serially. Both use only the dev server, never build output. On failure it may upload `assistant-playwright-results`. |
-| `hosted-content-consumer` | One Ubuntu job | Checks the public entries, compares the packed payload with the recorded package-output commit, and runs the retained exact-SHA consumer proof. |
+| `validate-static` | One Ubuntu job, 30-minute budget | Frozen install, then the static gates: `no-deploy:check`, npm policy, `public:check`, `hosted:check`, `hosted-teams:check`, `hosted:durable`, `sample:check`, `cms:check`, `consumer:boundary`, `lint`, `typecheck`, the headless and runtime negative scans, `site-project:boundary`, the contract gates, `handoff:boundary`, `styles:class-names`, `provider:boundary` and `ui:pack-check`. |
+| `unit` | Fail-fast-disabled matrix, shards 1 to 3, 30-minute budget each | `pnpm test --shard=<n>/3`; the three shards together run every spec once. |
+| `browser-host` | One Ubuntu 24.04 job, 30-minute budget | Installs Chromium and runs `test:browser:host`. On failure it uploads `playwright-results-host`. |
+| `edit-installed` | One Ubuntu 24.04 job, 30-minute budget | Runs `edit:installed`, which proves installed native editing and Composer reopen. On failure it uploads `playwright-results-edit-installed`. |
+| `build-lanes` | One Ubuntu 24.04 job, 30-minute budget | `build`, `dist:boundary`, `demo:build-sites`, `styles:isolation`, then `test:browser:site-project`, `test:browser:demos` and `test:browser:hosted-teams`. On failure it uploads `playwright-results-build-lanes`. |
+| `validate` | Aggregate, `if: always()` | Needs the five jobs above and fails unless every one succeeded. |
+| `package-handoffs` | One Ubuntu job, 25-minute budget | Exposes the action's pnpm to isolated hosts, frozen installs, then runs `contract:external-install` and `ui:external-install`. These network-bound exact Git installs stay out of the validation jobs so a slow remote cannot exhaust their budget. |
+| `content-browser` | One Ubuntu 24.04 job, 30-minute budget | Runs `test:browser:content-history` and `test:browser:content-ai` serially against a disposable Blog host with the deterministic fake provider. On failure it uploads `content-browser-results`. |
+| `hosted-content-consumer` | One Ubuntu job, 45-minute budget | Checks the public entries, compares the packed payload with `verification/hosted-content/current-payload.json`, runs the retained exact-SHA consumer proof and the real-CLI deadline check with a fake CLI, and uploads `hosted-consumer-evidence-<sha>`. |
 | `packed-host-matrix` | One Ubuntu discovery job | Runs `packed-host-matrix --github-output` and exposes the disk-discovered host matrix. It does not run the host proof itself. |
 | `packed-host-install` | Fail-fast-disabled matrix from the previous job | Gives every discovered host its own isolated packed-install job and runs `smoke:host-install -- --host <name>`. |
 | `demo-sites-build` | Fail-fast-disabled `sample`, `shop`, `landing`, `blog` matrix | Builds and verifies each static `dist-site`, then uploads `demo-site-<site>-<sha>`. |
 | `demo-editors-build` | Fail-fast-disabled `sample`, `shop`, `landing`, `blog` matrix | Builds each editor host in its own job/process with `demo:build-editor <name>`, verifies its `dist-editor`, uploads `demo-editor-<name>-<sha>`, then runs that host's `test:browser:demo-editor` lane. |
 | `demo-editors-batch` | One Ubuntu job, no matrix, no `needs` | Runs `pnpm demo:build-editors` — the same serial, single-parent-process batch a developer runs locally to build all four editors at once — timing the step, then verifies all four editor targets and greps the JS, CSS and HTML under `packages/demo-*/dist-editor/assets` for leaked `/home/` paths or `columnNumber` dev sourcemap markers. `demo-editors-build`'s one-process-per-host matrix cannot exercise a leak that only appears from the second host onward in one parent process (Epic [#827](https://github.com/Takazudo/zudo-composer/issues/827)); this job exists to make that bug class visible to CI. |
-| `doc-site-build` | One Ubuntu documentation artifact job | Runs `pnpm doc:build-site` from the default shallow checkout, verifies `doc/dist` with the `doc-site` contract, and uploads `doc-site-<sha>` from `doc/dist`. |
-| `sample-sg-site-build` | One standalone styleguide artifact job | Frozen installs, runs Sample checks and computed styles, verifies the exact two pins, then uploads `sample-sg-site-<sha>`. The `validate` job retains the twelve-component pack proof. |
+| `doc-site-build` | One Ubuntu documentation artifact job | Runs `pnpm doc:check` and `pnpm doc:build-site` from the default shallow checkout, verifies `doc/dist` with the `doc-site` contract, and uploads `doc-site-<sha>` from `doc/dist`. |
+| `sample-sg-site-build` | One standalone styleguide artifact job | Frozen installs, runs Sample checks and computed styles, verifies the exact two pins, then uploads `sample-sg-site-<sha>`. The validation jobs retain the twelve-component pack proof. |
 | `shop-sg-site-build`, `landing-sg-site-build`, `blog-sg-site-build` | One isolated Ubuntu job per standalone demo styleguide | Frozen installs root and host, checks the host dependency contract and computed styles, verifies the target manifest, and uploads its `<name>-sg-site-<sha>` artifact. |
 
-The validation job's browser steps consume prepared artifacts and never rebuild
+The `build-lanes` browser steps consume prepared artifacts and never rebuild
 them. `demo:build-sites` runs before the SiteProject and demos lanes, while
 `demo:build-editors` and the `test:browser:demo-editor` lane cover the four
 per-host editor artifacts.

@@ -1,0 +1,60 @@
+---
+title: Artifacts Sync
+sidebar_position: 6
+description: How zudo-composer sync shares a host's saved Composer data between checkouts through a Cloudflare Artifacts Git repository.
+---
+
+## Overview
+
+`zudo-composer sync` keeps a host's Composer data in a Git repository served
+by Cloudflare Artifacts. A checkout pushes explicit checkpoints as linear
+commits, and another checkout clones or pulls them. The local data directory
+stays the authority while you work; Git is the shared history between
+checkouts, not a live database. Nothing here creates or changes a Cloudflare
+account or Worker.
+
+## Commands
+
+```sh
+zudo-composer sync status [--remote]
+zudo-composer sync push [--remote <url>] [--on-top] [--message <text>]
+zudo-composer sync pull [--discard-local]
+zudo-composer sync clone <url>
+```
+
+The remote URL is `https://<host>/git/<namespace>/<name>.git`; the first push
+records it. Every command prints one JSON object and exits 2 on error. The same
+operations are exported from `zudo-composer/artifacts-sync`. All options are in
+the [CLI reference](../setup/cli.mdx#sync).
+
+## Credentials
+
+Set `ZUDO_COMPOSER_SYNC_TOKEN_URL` to a token endpoint that answers
+`{ token, expiresAt }` for `{ namespace, name, scope }`, or set one static
+`ZUDO_COMPOSER_SYNC_TOKEN`. Tokens are requested per operation and never
+written to disk, Git, logs or output.
+
+## Rules
+
+- **Push** captures the data under the authoring lease, skips an unchanged
+  checkpoint, and queues an offline push for the next attempt.
+- **Conflict.** Delivery never force-pushes or merges. If the remote moved, the
+  push ends with `conflict`; `push --on-top` commits the current local data on
+  top of the remote head.
+- **Pull** is fast-forward only. It refuses with undelivered checkpoints or
+  local changes since the base; `pull --discard-local` backs up the local data
+  and takes the remote.
+- **Clone** needs a missing data directory.
+- Local-only data (Content-AI proposals, edit plans and owner capabilities) is
+  never pushed. Uploaded asset bytes stay out of Git: the tree carries a
+  manifest, and the bytes go to an asset store shared with `--asset-store`.
+  Pull and clone verify every byte against the manifest.
+
+New hosts ignore `*.zudo-sync/`, the directory beside the data root that holds
+sync state and backups.
+
+## Further reading
+
+The [Artifacts sync guide](https://github.com/Takazudo/zudo-composer/blob/main/docs/artifacts-sync.md) covers the synced data
+classes, tree layout, sync directory, recovery and the local simulator proof.
+It ships with the package at `node_modules/zudo-composer/docs/artifacts-sync.md`.

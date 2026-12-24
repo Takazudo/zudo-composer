@@ -1,0 +1,72 @@
+---
+title: Content Read API
+sidebar_position: 3
+description: How a static build reads published Content, routes and approved assets from a hosted installation.
+---
+
+## Overview
+
+The published Content read API lets a site's build and code templates fetch the
+activated Content baseline from a hosted installation: model definitions,
+published Entries, the projected routes and the approved assets. It serves only
+published Content, never working drafts. Everything comes from the portable
+entry `zudo-composer/hosted-content`:
+
+| Export | Runs in | Role |
+| --- | --- | --- |
+| `createPublishedContentReader` | Worker | Reads the activated baseline from Hosted Content storage. |
+| `respondPublishedContent` | Worker | Answers the read routes over Web `Request`/`Response`. |
+| `createPublishedContentClient` | Node or Worker | Build-time client that pins one baseline. |
+| `managedAssets` | Worker | Lists the approved version of every asset published Content uses. |
+
+## Routes
+
+A host mounts the reader under a base path such as `/api/content/v1`:
+
+| Route | Returns |
+| --- | --- |
+| `GET /site` | Baseline identity, definition, projected routes and render data. |
+| `GET /models` | Published model definitions. |
+| `GET /entries?providerId=&modelId=` | Published Entries of one model. |
+| `GET /entries/<provider>/<model>/<id>` | One published Entry. |
+| `GET /assets` | Managed assets: each approved version with its checksum, delivery URL and uses. |
+
+Each response carries `siteId`, `baseline`, `integrationFence` and
+`assetsDigest`, plus an ETag that changes with every activation and every
+change to the approved asset versions. An edit applied in the editor is not
+visible here until someone publishes it. Published Content that uses an asset
+with no approved version answers 503 `configuration-required` instead of a page
+with a missing image.
+
+## Authentication
+
+The host decides who may read. With [hosted teams](./teams-and-sign-in.mdx),
+wrap the routes in `withBearer` from `zudo-composer/hosted-teams/oauth` with
+the `read` scope; a member's app token or an admin-issued read credential is
+accepted, and a 401 carries an RFC 9728 `resource_metadata` challenge. A read
+API that should stay public skips the guard.
+
+## Reading from a build
+
+```ts
+import { createPublishedContentClient } from "zudo-composer/hosted-content";
+
+const content = createPublishedContentClient({
+  baseUrl: process.env.CONTENT_API_ORIGIN,
+  headers: { authorization: `Bearer ${process.env.CONTENT_READ_TOKEN}` },
+  expect: { baseline: { gitSha, contentDigest } }, // optional
+});
+const site = await content.site();
+const assets = await content.assets();
+```
+
+The client pins the baseline and approved-asset identity of its first answer,
+or the identity passed as `expect`, and refuses a later answer from another
+baseline with `baseline-conflict`. One build never mixes two publications.
+
+## Further reading
+
+- [Headless Content API and remote MCP](https://github.com/Takazudo/zudo-composer/blob/main/docs/headless-api.md): the reference
+  Worker host, its route table and local proofs.
+- [Hosted Content adapters](https://github.com/Takazudo/zudo-composer/blob/main/docs/hosted-content.md): the service, storage
+  adapters (including D1), the restricted editor and preview.

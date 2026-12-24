@@ -99,7 +99,7 @@ an untrusted component pack. The host deliberately selects executable pack code.
 
 [file: src/composer/source/generate-jsx.ts](https://github.com/Takazudo/zudo-composer/blob/main/src/composer/source/generate-jsx.ts)
 exports `generateJsx(document, manifest, options)`. It emits deterministic
-Preact JSX using the manifest's public imports, stable import ordering,
+zudo-react JSX using the manifest's public imports, stable import ordering,
 collision-safe aliases, escaped values, and named-slot expressions. The virtual
 document root becomes a Fragment. Opaque or invalid nodes block export with
 diagnostics; unresolved managed download references must be captured first.

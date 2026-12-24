@@ -1,0 +1,72 @@
+---
+title: MCP
+sidebar_position: 4
+description: The local stdio MCP server and the remote MCP with its read and propose profiles.
+---
+
+## Overview
+
+Composer offers MCP in two places. Both let an agent read Content and, where
+allowed, propose changes for a person to review; neither can approve, apply or
+publish.
+
+| Surface | Transport | Where it runs | Entry |
+| --- | --- | --- | --- |
+| Local saved-state MCP | stdio | Node, in a trusted host directory | `zudo-composer mcp` |
+| Remote MCP | Streamable HTTP | Worker or Node | `zudo-composer/hosted-content/mcp` |
+
+## Local stdio MCP
+
+Run `zudo-composer mcp` in the host directory. It takes no arguments, loads
+the host's `composer.mcp.mjs` as trusted local code, and reserves stdout for
+protocol messages. The host module exports `authorize()` and `read(grant)`,
+which return an already authorized, immutable saved projection; an optional
+`preview` service renders a permitted saved page behind a short-lived private
+link. A tool cannot change the directory or select another module.
+
+By default the server is read-only. A host can opt into experimental local
+proposals with a draft-profile grant and an authenticated local review route;
+only the local editor accepts or rejects a proposal. The
+[local MCP guide](https://github.com/Takazudo/zudo-composer/blob/main/docs/mcp.md) describes the host module, the
+`projectSavedRead` helper from `zudo-composer/authoring`, and the proposal
+opt-in.
+
+## Remote MCP
+
+`zudo-composer/hosted-content/mcp` is the portable MCP core. It imports no
+Node built-in, so a Worker and a Node host use the same code.
+
+| Export | Role |
+| --- | --- |
+| `createMcpDispatcher` | Transport-neutral JSON-RPC dispatcher for `initialize`, `ping`, `tools/list` and `tools/call`. |
+| `createStreamableHttpMcpHandler` | Stateless MCP Streamable HTTP over Web `Request`/`Response`; every request is authenticated again. |
+| `createHostedMcpSession` | Gives one grant the `read` or `propose` tools over the host's trusted service, published projection and proposal store. |
+
+The transport issues no session id and offers no server stream. Each POST
+carries one JSON-RPC message; batches are refused, a foreign `Origin` gets 403,
+and bodies over 256 KiB are refused.
+
+## Profiles
+
+| Tool | Profile | Result |
+| --- | --- | --- |
+| `composer_guide` | read | Access, capabilities, working and published identities, and the review policy. |
+| `composer_models_list` | read | Models, fields, and which fields a proposal may change. |
+| `composer_entries_list` | read | Entries of one model, working or published, paged. |
+| `composer_entry_get` | read | Values and the opaque `expected` precondition. |
+| `composer_routes_list` | read | The same published projection as the [Content read API](./content-read-api.mdx). |
+| `composer_proposal_create` | propose | Records a proposal for proposable fields and returns a `reviewUrl`; it writes no Content. |
+| `composer_proposal_get` | propose | `open`, `stale`, `expired`, `applied` or `undone`. |
+
+With [OAuth tokens](./teams-and-sign-in.mdx#app-access-with-oauth-2-1), each tool
+needs its profile's scope on every call: a `read`-only grant sees no proposal
+tool. Only text fields (`text`, `long-text`, `markdown`) named in the host's
+Content-AI field policy are proposable, and a grant can narrow that policy but
+never widen it. A person opens `reviewUrl` in the authenticated editor, sees
+the candidate rendered with the site's renderer, and applies it there.
+
+## Further reading
+
+- [Headless Content API and remote MCP](https://github.com/Takazudo/zudo-composer/blob/main/docs/headless-api.md): transport rules,
+  the reference Worker host and its proofs.
+- [Hosted Content adapters: Remote MCP](https://github.com/Takazudo/zudo-composer/blob/main/docs/hosted-content.md#remote-mcp).

@@ -34,18 +34,17 @@ my-site/
     └── assets/
 ```
 
-The tree above is copied verbatim from the repository's README. The
-`public/uploaded-assets/` and `cms/` directories are commonly retained with a
+The `public/uploaded-assets/` and `cms/` directories are commonly retained with a
 `.gitkeep` file when they are empty.
 
 ## What each directory contains
 
 | Path | Ownership and contents |
 | --- | --- |
-| `package.json` | The host package name, `exports` map, package-manager pin, scripts, and installed tool, contract, Preact, and pack dependencies. |
+| `package.json` | The host package name, `exports` map, package-manager pin, scripts, and installed tool, contract, `@takazudo/zfb` (zudo-react), and pack dependencies. |
 | `pnpm-workspace.yaml` | The host's workspace membership and its restricted `allowBuilds` list. |
 | `zudo-composer.config.ts` | The `pack` module specifier and any non-default data, public-asset, or style paths. |
-| `components/` | Host-owned Preact components and the `componentPack` registry when `pack` uses a self-reference. |
+| `components/` | Host-owned zudo-react components and the `componentPack` registry when `pack` uses a self-reference. |
 | `styles/` | The host's CSS entry. `styles/base.css` is the sole importer of pack CSS and the Tailwind `@source` declaration point. |
 | `public/uploaded-assets/` | Published asset bytes. The host commits these files and serves them as `/uploaded-assets/`; `publicAssetsDir` is independent of `dataDir`. |
 | `cms/compositions/` | Composition JSON, including global templates. There is no separate templates directory or template file format. |
@@ -105,6 +104,17 @@ setting. `@zudo-composer/ui/styles/colors.css` declares
 `color-scheme: light dark` on `:root`, so a host that imports the pack sheet
 inherits it; that declaration is load-bearing for any themeset that wants
 these surfaces to follow the OS.
+
+The `styles` entry also reaches the editor document, because the Content route
+renders the pack's components inline: the editor loads the entry before its own
+chrome sheet. The chrome brings its own reset in its lowest cascade layer
+(`zc-chrome-preflight`), so the entry needs none, but every rule in the entry
+also applies to the editor chrome wherever the chrome sets nothing. Keep the
+entry a component-pack sheet: leave site-global element rules (`html`, `body`,
+headings, paragraphs and lists, `button`, `input`) out of it, or scope them to
+the pack's root class. A site that needs such rules can keep them in its own
+site stylesheet and point `styles` at a pack-level entry that imports only
+tokens and component CSS.
 
 ## Worked fixtures
 
