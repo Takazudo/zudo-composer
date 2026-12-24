@@ -69,19 +69,8 @@ handles, fault injection, commit gates and restart hooks. The process proof
 additionally pauses **after** the batch statements, inside the open
 transaction, to test actual process-crash rollback before `COMMIT`.
 
-## Local HTTP checkpoint
-
-`startHostedFixtureServer({ filename, port, fixture })` provides local-only
-`/api/state`, `/api/policy`, `/api/fixture`, `/api/execute`,
-`/api/receipt?key=`, and `/api/publication?id=` endpoints. It binds loopback
-and uses a fixed fixture actor; production authentication belongs to the host.
-`fixture` may contain `database`, `policy`, `project`,
-`validateSubmission`, `validateMarkdown`, and `presentation`.
-The browser checkpoint closes and recreates this backend, then opens an
-independent browser context against the same SQLite file.
-
-The storage module, HTTP server and process runner are fixture code. They
-must never enter the tool's portable, browser/editor or testing runtime graph.
+The storage module and process runner are fixture code. They must never enter
+the tool's portable or testing runtime graph.
 
 ## Local publication provider
 
@@ -98,7 +87,7 @@ operations or evidence of deployment. Submission fields cannot supply a
 destination or path.
 
 The provider reads complete immutable snapshots directly from its trusted
-SQLite adapter, rather than reusing a scoped browser DTO. Integration checks
+SQLite adapter, rather than reusing a scoped client DTO. Integration checks
 the sink's own exact baseline and definition. The proof persists remote
 integration A, discards and reopens database and sink handles before database
 reconciliation, then confirms that newer draft B survives and a second

@@ -4,7 +4,7 @@ import type { Child } from "@takazudo/zfb/zudo-react";
 import type { OfferProjection } from "./project";
 import { renderHostMarkdown } from "./markdown";
 
-/** The same real host module is consumed by ZFB, the SG story and the preview iframe. */
+/** The same real host module is consumed by ZFB and the SG story. */
 export function OfferPage({ data }: { data: OfferProjection }) {
   return <article data-host-component="host:OfferPage">
     <h1>{data.title}</h1>

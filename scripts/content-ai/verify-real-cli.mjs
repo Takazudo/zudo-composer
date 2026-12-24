@@ -2,7 +2,7 @@
 /* global AbortController */
 // Opt-in real-CLI acceptance for Content-AI, ONE provider at a time, through the
 // independently installed Article CMS: the host's Node process runs the CLI with
-// the person's normal sign-in, and a real browser drives the host admin. A real
+// the person's normal sign-in, and the runner drives the host's HTTP API. A real
 // run is refused in CI and makes no model call until --yes. The steps run in
 // real-cli-runner.mjs as one process group under the --max-minutes deadline.
 //
@@ -123,7 +123,7 @@ const scrubPaths = [temporary, consumer, repo];
 const scrub = createScrubber(scrubPaths);
 const log = (/** @type {string} */ line) => console.log(`content-ai-real-cli: ${line}`);
 
-// The run is its own process group (host, browser, provider); its CLI inherits the run marker. The group is
+// The run is its own process group (host, provider); its CLI inherits the run marker. The group is
 // detached from this terminal, so Ctrl+C here stops it the same way the deadline does.
 const interrupted = new AbortController();
 for (const signal of /** @type {const} */ (["SIGINT", "SIGTERM"])) process.once(signal, () => interrupted.abort());

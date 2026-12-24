@@ -2,7 +2,7 @@
 /* global clearTimeout */
 // Deterministic checks of the real-CLI acceptance's run deadline, with the repository fake
 // CLI and proof-only stalls: no model is called. Each case runs the real command (supervisor,
-// runner process group, host, browser) and must end within its deadline plus grace, write an
+// runner process group, host) and must end within its deadline plus grace, write an
 // accurate result, and leave none of its own processes running.
 // Usage: node scripts/content-ai/verify-real-cli-deadline.mjs --consumer <installed consumer>
 import assert from "node:assert/strict";

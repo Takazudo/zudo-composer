@@ -2,7 +2,7 @@
 /* global clearTimeout */
 // One test-owned child process under an overall deadline. The child leads its own
 // process group and carries a run marker in its environment, which every process it
-// starts inherits (the browser, and a CLI even in the CLI's own group). At the
+// starts inherits (the host, and a CLI even in the CLI's own group). At the
 // deadline the group is asked to stop (SIGTERM), given a bounded grace period, then
 // killed; finally any process still carrying the marker is killed. Nothing without
 // the marker is ever signalled, so the person's other CLI sessions are untouched.
@@ -72,7 +72,7 @@ export function runBoundedChild({ command, args, cwd, env = process.env, message
 
   return exited.then(async (/** @type {any} */ exit) => {
     for (const timer of timers) clearTimeout(timer);
-    // The leader is gone; its group gets a moment to finish exiting (a closed browser's helpers), then
+    // The leader is gone; its group gets a moment to finish exiting (a stopping helper process), then
     // anything left in it or carrying the marker is this run's and is killed.
     for (let waited = 0; signalGroup(pid, 0) && waited < 2_000; waited += 100) await new Promise(resolve => setTimeout(resolve, 100));
     if (signalGroup(pid, 0)) { signalGroup(pid, "SIGKILL"); cleanup = "forced"; }

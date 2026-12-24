@@ -19,7 +19,7 @@ export const articleSiteId = "article-cms";
 export const articleRoute = "journal";
 export const articleRenderer = "article-site-v1";
 export const articleProposalOwner = siteId => `article-cms:site:${siteId}`;
-// The host's one Content-AI field policy, shared by the editor's AI panel, its Apply and remote MCP proposals:
+// The host's one Content-AI field policy, shared by its Content-AI wire, its Apply and remote MCP proposals:
 // these Article text fields may be proposed. The byline and every non-text field (references, assets) stay editor-only.
 export const articleContentAiFields = Object.freeze([Object.freeze({ providerId: articleProvider, modelId: "article", fieldIds: Object.freeze(["title", "summary", "body"]) })]);
 

@@ -75,10 +75,6 @@ export default tseslint.config(
     languageOptions: { globals: { URL: 'readonly', console: 'readonly', process: 'readonly', Buffer: 'readonly', fetch: 'readonly', setTimeout: 'readonly', clearTimeout: 'readonly', structuredClone: 'readonly' } },
   },
   {
-    files: ['fixtures/hosted-content-consumer/browser-proof.mjs'],
-    languageOptions: { globals: { window: 'readonly', localStorage: 'readonly' } },
-  },
-  {
     // The browser lane passes callbacks to page.evaluate/addInitScript, which run in the page.
     files: ['fixtures/hosted-teams-console/*.mjs'],
     languageOptions: { globals: { URL: 'readonly', console: 'readonly', process: 'readonly', setTimeout: 'readonly', document: 'readonly', window: 'readonly' } },
