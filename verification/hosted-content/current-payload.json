@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "5417fae3a7088669f74df8b1d810b9040c70ead4",
-  "payloadSha256": "d59f322982965605b894562177d963a2faab1cb817f7a0031ee50ebe4d7210e6",
+  "packageOutputSha": "856daa79ab5346352668b14d1079039dd6049ac6",
+  "payloadSha256": "c63d849eb385b438d320cd36869e1aec89aa6154cef108b2fd3e07a9fe2d663f",
   "rawPackageJsonSha256": "0cfc005da6b99f656c32f9fc034b80b656500fd49854d129d40eabfbbdd9f709",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -300,9 +300,9 @@
     },
     {
       "path": "plugins/dev-prebundle.mjs",
-      "bytes": 4192,
+      "bytes": 4234,
       "mode": 420,
-      "sha256": "1cba7f501a12f31fa8ac5040da58398f6f7b06cb8654eb9b87445bd32ce25e70"
+      "sha256": "fb9af6496fd3a2237a0e9abe9dc9489311ee68624bec1a9b291d94f0acd9d1a7"
     },
     {
       "path": "plugins/domain-file-provider-plugin.d.mts",
