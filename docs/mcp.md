@@ -6,6 +6,16 @@ The host module executes as trusted local code. Inspect it before starting the
 process. Reserve stdout for protocol messages. Do not log credentials or site
 data. A tool cannot change the directory or select another module.
 
+## Remote MCP behind team sign-in
+
+This page covers the local stdio MCP. The remote MCP
+(`zudo-composer/hosted-content/mcp`) can be protected with OAuth 2.1 bearer
+tokens from [hosted teams](./hosted-teams.md#app-access-oauth-21): a member
+consents to a registered client for one project, `read` unlocks the read tools
+and `propose` the proposal tools, and every call rechecks the token, its scope
+and the member's current role. Cookies are ignored on `/mcp`. See
+[headless-api.md](./headless-api.md) for the reference host.
+
 ## Read profile
 
 The host exports two functions and an optional preview service.
