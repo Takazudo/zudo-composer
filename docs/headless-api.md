@@ -20,14 +20,14 @@ Pinsel would use three surfaces:
 | Who | Surface | What they do |
 | --- | --- | --- |
 | Pinsel's static build and code templates | Published Content read API | Fetch the activated baseline (models, Entries, the projected routes and approved assets) at build time, pinned by its identity |
-| Pinsel's editors | The authenticated restricted editor and its editing API | Edit, review, Apply agent proposals and publish |
+| Pinsel's editors | The host's authenticated editing API | Edit, review, Apply agent proposals and publish |
 | Agents working on Pinsel | Remote MCP, `read` or `propose` profile | Read Content and propose text changes. They never apply or publish |
 
 ## What exists
 
 | Piece | Where | Runs in | Status |
 | --- | --- | --- | --- |
-| Hosted Content service, editor, preview, conformance runner and Content-AI | `zudo-composer/hosted-content` and its sub-entries ([hosted-content.md](./hosted-content.md)) | Worker or Node (the editor runs in the browser) | Shipped public entries |
+| Hosted Content service, conformance runner and Content-AI | `zudo-composer/hosted-content` and its sub-entries ([hosted-content.md](./hosted-content.md)) | Worker or Node | Shipped public entries |
 | Article CMS reference host on Node/SQLite and on Worker/local D1 | `fixtures/hosted-content-consumer/article-cms/` | Local workerd via Miniflare | Proven in `pnpm hosted:installed` |
 | Local saved-state MCP, `read` and `draft` profiles | `server/mcp/` ([mcp.md](./mcp.md)) | Node stdio only | Shipped (`zudo-composer mcp`). It depends on `node:sqlite`, a private directory and a loopback review origin, so it cannot run in a Worker |
 | **Published Content read API and build client** | `zudo-composer/hosted-content` (`createPublishedContentReader`, `respondPublishedContent`, `createPublishedContentClient`), wired in `fixtures/hosted-content-consumer/headless/worker.mjs` | Worker (reader), Node or Worker (client) | Public portable entry |
@@ -50,7 +50,7 @@ foreign tables. It serves:
 
 | Route | Credential | Purpose |
 | --- | --- | --- |
-| `/`, `/api/*` | Editor session (the Article CMS rules, unchanged) | Restricted editor, editing API, Content-AI review and Apply, publication |
+| `/api/*` | Editor session (the Article CMS rules, unchanged) | Editing API, Content-AI review and Apply, publication |
 | `GET /api/content/v1/site` | Bearer token with `read` for this resource, or an admin-issued read credential; none when `publicRead` | Baseline identity, definition, projected routes and render data |
 | `GET /api/content/v1/models` | Read | Published model definitions |
 | `GET /api/content/v1/entries?providerId=&modelId=` | Read | Published Entries of one model |
@@ -131,19 +131,20 @@ tools. Without `scopes`, `profile` decides as before. The transport's
 A proposal is a Content-AI proposal whose candidate comes from the MCP client
 instead of a model. The host still scopes fields, validates the values against
 its policy and stores the record create-only. The record is bound to the
-grant's actor and the site. A person opens `reviewUrl` in the authenticated
-editor under their own session. The link carries no authority, and another
-account's proposal answers as missing. The editor renders the exact candidate
-with the site's renderer. Apply is enabled only after that render, and Undo
-stays available. MCP grants cannot use the editing API, and editor sessions
-cannot use MCP.
+grant's actor and the site. A person reviews it through the host's
+authenticated editing API under their own session; `reviewUrl` points at the
+host's review origin and carries no authority, and another account's proposal
+answers as missing. The host renders the exact candidate with the site's
+renderer (`GET /api/ai/candidate`). Apply needs the identity of that render, and
+Undo stays available. MCP grants cannot use the editing API, and editor
+sessions cannot use MCP.
 
 ### Which fields an agent may propose
 
 The host has one Content-AI field policy, a list of `{ providerId, modelId,
 fieldIds }`
 ([#1146](https://github.com/Takazudo/zudo-composer/issues/1146)). The
-editor's AI panel, its Apply and remote MCP all use the same policy. So
+editing API's Content-AI, its Apply and remote MCP all use the same policy. So
 anything an agent may propose, a person can review and Apply. The fixture's
 policy (`articleContentAiFields` in `article-cms/article-core.mjs`) allows an
 Article's title, summary and body. It leaves out the author byline.
@@ -154,8 +155,8 @@ Article's title, summary and body. It leaves out the author byline.
   `limits.proposableFields`, and `composer_models_list` marks each proposable
   field. Proposal values are keyed by field key.
 - Only text fields (`text`, `long-text`, `markdown`) are proposable. References,
-  reference lists and asset uses stay editor-only, because their values are
-  structured choices that need the editor's pickers and validation, not free text.
+  reference lists and asset uses are not proposable, because their values are
+  structured choices, not free text.
 
 ## What the host owns
 
@@ -163,10 +164,10 @@ Article's title, summary and body. It leaves out the author byline.
   `resolveBearer` in the MCP transport's `authenticate` and `withBearer` on
   the read API, both rechecking token, grant, client, scope and membership on
   every call. Each 401 carries an RFC 9728 `resource_metadata` challenge.
-  The fixture's Article editor keeps its local-fixture session, so its trusted
+  The fixture's Article editing API keeps its local-fixture session, so its trusted
   `HEADLESS_HOST.members` maps a member's address to the Article account their
   proposals are reviewed under, and `clientFields` lets the host narrow a
-  client's field policy. A real host signs its editor in through hosted teams
+  client's field policy. A real host signs its editors in through hosted teams
   too and uses the member's user id everywhere.
 - **Persistence.** D1 holds Content, history, publications and proposals,
   through Composer's public D1 adapters (`zudo-composer/hosted-content/d1`).
@@ -185,8 +186,7 @@ and two D1 bindings, `DB` (hosted teams) and `CONTENT_DB` (Hosted Content). `hea
 it as Build Output (`headless/.cloudflare/output/v1/`). It parses the config
 with `@cloudflare/config` and writes the tree with
 `@cloudflare/build-output-utils`. cf cannot build this Worker itself, because
-cf hands builds to Vite or Wrangler, and the bundle needs the admin files as
-a virtual module.
+cf hands builds to Vite or Wrangler.
 
 One tree feeds two consumers:
 
@@ -209,7 +209,6 @@ hosted:installed` and in the `hosted-content-consumer` CI job:
 
 ```sh
 node headless/proof.mjs <dir>                    # Build Output + cf dry run, read API, MCP, full journey
-node headless/browser-proof.mjs <dir> <shots>   # Chromium: review link → candidate render → Apply
 ```
 
 `pnpm no-deploy:check` traces these proofs from the fixture source
@@ -219,8 +218,9 @@ refuses any other cf call there.
 
 The journey is: bootstrap and invitation, OAuth connections (a read-only
 consent subset, then read and propose), an admin-issued read credential, read,
-propose, refused cases, review in the editor, Apply, `applied` seen over MCP,
-an unchanged published API, publish in the editor, and then the new baseline
+propose, refused cases, candidate render and Apply through the editing API,
+`applied` seen over MCP, an unchanged published API, publish through the
+editing API, and then the new baseline
 and ETag from the read API. It ends with refresh rotation, replay within the
 grace window, reuse revocation, Connected apps revocation, member revocation
 and read-credential revocation.

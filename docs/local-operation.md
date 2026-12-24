@@ -2,16 +2,16 @@
 
 Composer runs completely on your machine: Content-AI can answer through the
 Claude Code or Codex CLI you are already signed in to, or through an offline
-deterministic fake, and Hosted Content can be edited, previewed and published
-to a local artifact. None of this needs an API key, Cloudflare,
-Access, D1, a Git publisher or a deployment.
+deterministic fake, and Hosted Content can be edited and published to a local
+artifact through a local host's HTTP API. None of this needs an API key,
+Cloudflare, Access, D1, a Git publisher or a deployment.
 
 ## Four modes, three independent choices
 
 | Mode | Content storage | What runs | Where it is described |
 | --- | --- | --- | --- |
 | **Browser demos** | Browser tab memory; a reload starts over | The hosted demo editors and static sites | [hosted demo](./hosted-demo.md) |
-| **Local Hosted Content** | SQLite, served over loopback HTTP, with local artifacts | The public Hosted Content service, editor and renderer | [Hosted Content host](#hosted-content-host), [Article CMS](#article-cms-consumer) |
+| **Local Hosted Content** | SQLite, served over loopback HTTP, with local artifacts | The public Hosted Content service behind the Article CMS HTTP API | [Article CMS](#article-cms-consumer) |
 | **Local Worker/D1 Hosted Content** | A local D1 database inside the pinned local workerd, persisted in a host-owned directory | The same Article CMS composed as a Worker | [Article CMS on a local Worker and D1](#article-cms-on-a-local-worker-and-d1) |
 | **Production Hosted Content** | The host's own store, for example D1 | Contracts only here: the host owns auth, storage and delivery | [Hosted Content adapters](./hosted-content.md) |
 
@@ -27,58 +27,21 @@ Three choices are independent of each other and of the mode:
   `anthropic`). The provider never changes where content is stored, and
   direct Anthropic API inference is not required for any local mode.
 
-## Hosted Content host
-
-```sh
-pnpm hosted:local:prepare   # once, needs network: installs the real renderer host
-pnpm hosted:local           # every time; never installs anything
-pnpm hosted:local -- --dir <path> --port <n>   # default 127.0.0.1:4179
-```
-
-- It uses the public Hosted Content service with a real SQLite file over
-  loopback HTTP, the published editor, and the **real renderer**
-  (`fixtures/hosted-content-consumer/renderer/`, ZFB + zudo-sg) installed by
-  the existing `scripts/install-hosted-consumer.mjs`. Preparation installs it
-  into `.zudo-local/renderer-host/<sha12>/` at the merge-base commit and
-  refuses one whose hosted-content code differs from your checkout; a normal
-  start refuses a missing or stale installation and prints the prepare
-  command.
-- In the browser: edit and **Save**, review the **exact saved snapshot** in
-  the real renderer's preview, **Generate local artifact**, then open it.
-  Each artifact is a real ZFB build of that immutable snapshot, stored under
-  `.zudo-local/hosted-content/artifacts/<publication>/` with a manifest that
-  links publication, snapshot, digest, operation and renderer, and opened at
-  `/local-artifacts/<publication>/` (each artifact is served on its own
-  loopback origin). It is labelled a local artifact and is never live,
-  production or deployed.
-- **Data:** `.zudo-local/hosted-content/` holds `content.sqlite`, the local
-  publication sink (`publication/remote.json`) and the artifacts. Identity
-  (a fixed local actor), storage, renderer and publisher are chosen in one
-  composition root (`local/host.mjs`); core and UI have no local/production
-  branches.
-- Saving while a publication builds does not change that publication; a
-  restart, lost acknowledgement, failed build or stale notification resumes
-  from the persisted facts without duplicating the operation. `--reset` is
-  the only way to delete local data and refuses folders it did not create.
-- Proofs: `pnpm hosted:local:proof` (after preparation; needs
-  Chromium).
-
 ## Article CMS consumer
 
-`fixtures/hosted-content-consumer/article-cms/` is a host-customized Article
-admin built only from public imports (`zudo-composer/hosted-content`,
-`/hosted-content/editor`, `/hosted-content/editor.css` and, for its Node server,
-`/hosted-content/node`). The host owns the
-Article model and its presentation metadata, the policy, the projection, the
-navigation, the article list with editorial status, the working and published
-views, the history panel (compare and restore), the publication panel and one
-field control: a title length counter that wraps the built-in control through
-`fieldRenderers`. A "Standard form" switch mounts the same editor without it;
-both write the same records through the same commands.
+`fixtures/hosted-content-consumer/article-cms/` is a reference Hosted Content
+host built only from public imports (`zudo-composer/hosted-content` and, for
+its Node server, `/hosted-content/node`). The host owns the Article model and
+its presentation metadata, the policy, the projection, the renderer and the
+loopback HTTP contract (`article-cms/api.mjs`): the editorial reads
+(`/api/state`, `/api/entries`, `/api/entry`, `/api/revisions`, `/api/compare`,
+`/api/publication-status`, …), commands (`POST /api/execute`), the Content-AI
+wire (`POST /api/ai`), the candidate render (`GET /api/ai/candidate`) and
+local artifacts (`/artifacts/<publication>`).
 
 It runs from an independently installed consumer, never from this checkout.
 Install a pushed commit of this checkout once (it needs network), then start
-the admin from that directory:
+the host from that directory:
 
 ```sh
 pnpm hosted:install <full pushed sha> <consumer dir>   # = node scripts/install-hosted-consumer.mjs
@@ -91,11 +54,11 @@ node article-cms/server.mjs --data .zudo-local/article-cms --ai off         # no
 
 `--data` and `--ai` are required, so the storage location and the Content-AI
 provider are always explicit. A CLI provider runs in this Node process, never in
-the browser; add `--executable`, `--model` or `--timeout-ms` as needed. The
-start banner prints the data file and the provider's current status. The admin's
-AI panel prepares a title/body proposal, shows its field differences and the
-candidate rendered as the real article, and applies or undoes it as one revision
-in the same history as manual edits. See
+a client; add `--executable`, `--model` or `--timeout-ms` as needed. The start
+banner prints the data file and the provider's current status. Content-AI
+prepares a title/body proposal, returns its field differences and the candidate
+render data, and applies or undoes it as one revision in the same history as
+manual edits. See
 [Content-AI for an independent host](./hosted-content.md#content-ai-for-an-independent-host).
 
 The same data directory can be started with any provider, in any order, and is
@@ -107,39 +70,28 @@ SIGTERM) before starting it again with another `--ai`.
 | New proposal (Prepare) | Yes, through that provider only | Refused (`unavailable`); no CLI is started, probed or asked |
 | Saved proposals, their field differences and candidate render | Yes | Yes |
 | Apply or Undo of an existing proposal (write accounts, fresh render for Apply, current content) | Yes | Yes |
-| Recovery of a committed Apply or Undo after a lost answer, reload or restart | Yes; no render, model call or write permission needed | Yes, the same |
+| Recovery of a committed Apply or Undo after a lost answer or restart | Yes; no render, model call or write permission needed | Yes, the same |
 | Manual editing, history, compare, restore, publication | Yes | Yes |
 
-A fresh Apply still needs the proposal to be unexpired, its candidate rendered
-again in this page and the content unchanged since it was prepared; a fresh Undo
-still needs the account's current write permission and no later edit. Recovery
-only reads what the host already committed. When an Apply or Undo answer is
-lost and the read finds no committed result yet, the panel keeps it pending and
-offers **Check again** instead of reporting it failed or resending it; the same
-operation can only commit once. `node article-cms/ai-launcher-proof.mjs` proves
-this table with separate `server.mjs` processes on one data directory (fake →
-off → fake) in Chromium.
+A fresh Apply still needs the proposal to be unexpired, the identity of a
+completed candidate render and the content unchanged since it was prepared; a
+fresh Undo still needs the account's current write permission and no later
+edit. Recovery only reads what the host already committed, and the same
+operation can only commit once. `node article-cms/ai-http-proof.mjs` proves
+this over loopback HTTP, including lost responses followed by restarts.
 
-Data is one SQLite file plus local artifacts under the data directory. Submit
-writes a local artifact and activates it as the local baseline; nothing is
-deployed, and the publication panel says so. Each step resumes from the
-persisted publication status, so a publication stopped after its artifact was
-verified and before activation is activated exactly once at the next start.
-
-The list, history, comparison and restore always follow one selection, whether
-it changes from the list or from the editor's own navigation. The preview names
-the exact working snapshot or published baseline it shows, waits for the frame to
-render that identity, and is cleared or replaced when the perspective, the
-selection or the content changes; Submit stays disabled until the current saved
-content is previewed again. The list and history load further pages on request. `node article-cms/proof.mjs`
-drives the whole journey in Chromium and is part of `pnpm hosted:installed`.
+Data is one SQLite file plus local artifacts under the data directory. A
+submitted publication writes a local artifact and activates it as the local
+baseline; nothing is deployed. Each step resumes from the persisted
+publication status, so a publication stopped after its artifact was verified
+and before activation is activated exactly once at the next start.
 
 ### Article CMS on a local Worker and D1
 
 The same Article CMS also runs as a Worker against a local D1 database, from the
-same installed consumer. It serves the same admin bytes and the same HTTP
-contract (`article-cms/api.mjs`) as the Node host; only the composition root
-differs. The header names the active backend.
+same installed consumer. It serves the same HTTP contract
+(`article-cms/api.mjs`) as the Node host; only the composition root differs.
+`GET /api/host` names the active backend.
 
 ```sh
 cd <consumer dir>
@@ -147,7 +99,7 @@ node article-cms/worker-host.mjs --data .zudo-local/article-cms-d1 --ai fake   #
 node article-cms/worker-host.mjs --data .zudo-local/article-cms-d1 --ai off
 ```
 
-- **Local only.** The launcher bundles the admin and the Worker once, starts
+- **Local only.** The launcher bundles the Worker once, starts
   the consumer's pinned workerd through Miniflare, and keeps the D1 state in
   `<data>/d1-state`. It needs no Cloudflare login, refuses remote bindings
   (`remote: true`) and remote flags, and is not in any deploy target registry.
@@ -309,9 +261,9 @@ pnpm test:browser:content-ai:real-cli -- --provider claude-cli --consumer <consu
   (default 180000).
 - `--max-minutes` (default 10, at most 30) is a deadline for the whole run,
   set before the scratch host is created. The steps run as one process group
-  (host, browser, CLI). At the deadline their HTTP requests and the provider
-  call are cancelled (the CLI's own process group is killed) and the browser and
-  host are closed; whatever is still running after a 15 s grace period is
+  (host, CLI). At the deadline their HTTP requests and the provider
+  call are cancelled (the CLI's own process group is killed) and the host is
+  closed; whatever is still running after a 15 s grace period is
   killed, and on Linux so is any process carrying the run's environment marker.
   Nothing outside the run is signalled, and Ctrl+C stops the run the same way
   (recorded as `interruptedIn`). The result is then written as `fail`
@@ -322,8 +274,8 @@ pnpm test:browser:content-ai:real-cli -- --provider claude-cli --consumer <consu
   render that never finishes, a provider that never replies, a stuck cleanup, Ctrl+C)
   and runs in CI; a fake dry run may run in CI, a real run never does.
 - Steps: provider status → publish A, save B → prepare → rendered candidate →
-  Apply → restart, reload and recover the Apply → Undo → restart and recover
-  the Undo. They are judged by the changed field (title only), the saved
+  Apply → restart and recover the Apply → Undo → restart and recover the
+  Undo, each through the host's HTTP API. They are judged by the changed field (title only), the saved
   values, the unchanged body, summary, author and published values, AI
   provenance, and receipt/history invariants — never by the wording, and the
   model call count must stay 1 through every recovery.
@@ -361,8 +313,7 @@ push CI run deploys its verified artifacts. Local work never deploys; see
   `anthropic`) without fallback; the Claude Code and Codex CLI providers with
   fixed restricted profiles; a deterministic fake provider and fake CLI
   executables on the same structured reply contract; real-binary harnesses;
-  the persistent local AI host; the persistent local Hosted Content host;
-  the Hosted Content editorial API with durable revision history; the
+  the persistent local AI host; the Hosted Content editorial API with durable revision history; the
   installed Article CMS consumer; native Content history behind the shared
   editorial boundary; Content-AI for the Article text fields the host's
   field policy allows (title, summary and body).
