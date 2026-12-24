@@ -9,7 +9,6 @@ export {
   COMPOSER_PUBLISH_DEFAULT_MAX_BYTES, createComposerPublishEndpoint,
   type ComposerPublishAction, type ComposerPublishEndpointOptions, type ComposerPublishPrincipal, type ComposerPublishReceipt, type ComposerPublishRecord,
 } from "./publish-endpoint";
-export * from "./preview";
 export { createHostedSiteProjector, projectHostedSite } from "./projection";
 export type { HostedProjectedRoute, HostedProjectionDiagnostic, HostedSitePlan, HostedSiteProjection } from "./projection";
 // Content-AI for hosts: the shared editorial boundary over this site's service,

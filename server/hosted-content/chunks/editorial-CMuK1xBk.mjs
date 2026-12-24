@@ -1,6 +1,5 @@
 import { t as EditorialError } from "./types-Bc-14jHP.mjs";
-import { t as canonicalSerialize } from "./canonical-Aq5NF-G4.mjs";
-import { t as HostedContentError } from "./types-DFcxnXGb.mjs";
+import { n as HostedContentError, t as canonicalSerialize } from "./canonical-n5bJqeLh.mjs";
 // src/hosted-content/editorial.ts
 function createHostedContentEditorial(options) {
 	const actor = options.provenance.actor;

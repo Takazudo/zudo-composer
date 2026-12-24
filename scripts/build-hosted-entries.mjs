@@ -8,13 +8,11 @@ import { rollup } from "rollup";
 import { dts } from "rollup-plugin-dts";
 import ts from "typescript";
 import { ZUDO_REACT_JSX_IMPORT_SOURCE, zudoReactOxc } from "../plugins/module-resolution.mjs";
-import { ZUDO_REACT_EXTERNAL_ENTRIES, assertNoInlinedRuntime } from "./zudo-react-boundary.mjs";
+import { assertNoInlinedRuntime } from "./zudo-react-boundary.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const check = process.argv.includes("--check");
-const contentAllowed = new Set(["zod", "@lezer/markdown", ...ZUDO_REACT_EXTERNAL_ENTRIES, "@zudo-composer/component-contract"]);
-const packageData = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
-for (const name of Object.keys(packageData.dependencies)) if (name.startsWith("@codemirror/") || name === "@lezer/highlight") contentAllowed.add(name);
+const contentAllowed = new Set(["zod", "@lezer/markdown", "@zudo-composer/component-contract"]);
 /**
  * Each group is one independent emitted graph. Only a Node entry may reach Node built-ins; check-hosted-boundary.mjs
  * proves the other graphs never do. Hosted teams is dependency-free: its graph may import no package at all.
@@ -22,8 +20,8 @@ for (const name of Object.keys(packageData.dependencies)) if (name.startsWith("@
  * @type {HostedGroup[]}
  */
 const groups = [
-  { name: "Hosted content", destination: "server/hosted-content", nodeEntries: new Set(["node"]), allowed: contentAllowed, copies: { "editor.css": "src/hosted-content/editor.css" },
-    entries: { index: "src/hosted-content/index.ts", editor: "src/hosted-content/browser.ts", preview: "src/hosted-content/preview-browser.ts", testing: "src/hosted-content/testing.ts", mcp: "src/hosted-content/mcp.ts", d1: "src/hosted-content/d1.ts", node: "server/content-ai/hosted-node.ts" } },
+  { name: "Hosted content", destination: "server/hosted-content", nodeEntries: new Set(["node"]), allowed: contentAllowed, copies: {},
+    entries: { index: "src/hosted-content/index.ts", testing: "src/hosted-content/testing.ts", mcp: "src/hosted-content/mcp.ts", d1: "src/hosted-content/d1.ts", node: "server/content-ai/hosted-node.ts" } },
   { name: "Hosted teams", destination: "server/hosted-teams", nodeEntries: new Set(), allowed: new Set(), copies: { "console.css": "src/hosted-teams/console/console.css" },
     entries: { index: "src/hosted-teams/index.ts", testing: "src/hosted-teams/testing.ts", oauth: "src/hosted-teams/oauth-entry.ts", console: "src/hosted-teams/console/index.ts" } },
 ];

@@ -1,3 +1,16 @@
+// src/hosted-content/types.ts
+var HostedContentError = class extends Error {
+	code;
+	diagnostics;
+	restoreDiagnostics;
+	constructor(code, message, diagnostics, restoreDiagnostics) {
+		super(message);
+		this.code = code;
+		this.diagnostics = diagnostics;
+		this.restoreDiagnostics = restoreDiagnostics;
+		this.name = "HostedContentError";
+	}
+};
 // src/hosted-content/canonical.ts
 /** JSON canonicalization used for identities. Rejects values JSON would silently lose. */
 function canonicalSerialize(value) {
@@ -20,4 +33,4 @@ function canonicalSerialize(value) {
 	}
 	return encode(value);
 }
-export { canonicalSerialize as t };
+export { HostedContentError as n, canonicalSerialize as t };
