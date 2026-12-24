@@ -112,16 +112,14 @@ export async function collectPackSourceGraph(options: CollectPackSourceGraphOpti
     const path = resolve(resolvedId);
     const segments = path.split(sep);
     const modulesIndex = segments.lastIndexOf("node_modules");
-    if (modulesIndex !== -1) {
-      await admitDependency(segments, modulesIndex, from);
-      if (!options.attestExternalFiles) return;
-    }
+    if (modulesIndex !== -1) await admitDependency(segments, modulesIndex, from);
     let real: string;
     try {
       real = await realpath(path);
     } catch (error) {
       fail(`"${from}" resolved to "${path}", which cannot be read: ${error instanceof Error ? error.message : String(error)}`);
     }
+    if (modulesIndex !== -1 && !options.attestExternalFiles) return;
     if (options.attestExternalFiles) {
       attestedFiles.add(real);
       if (follow && !followed.has(real)) { followed.add(real); queue.push(real); }
