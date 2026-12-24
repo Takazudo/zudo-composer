@@ -1,11 +1,11 @@
 import { afterEach, expect, it } from "vitest";
 import { ErrorBoundary, flush, getScope } from "@takazudo/zfb/zudo-react";
-import { mountOwned, type OwnedRoot } from "../../src/runtime/root";
+import { mountOwned, type OwnedRoot } from "../root";
 
 const roots: OwnedRoot[] = [];
 afterEach(() => { for (const root of roots.splice(0)) root.stop(); });
 
-it("(h) a local fallback with Retry resets only the failing subtree", async () => {
+it("resets only the failing subtree on Retry; a sibling keeps its node, value and focus", async () => {
   const events: string[] = [];
   let failing = true;
   function Preview() {
