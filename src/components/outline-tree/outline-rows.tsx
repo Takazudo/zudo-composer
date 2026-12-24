@@ -133,8 +133,11 @@ function RowRename({ tree, node }: Pick<RowProps, "tree" | "node">): Child {
 function RowToggle({ tree, node, expanded }: Pick<RowProps, "tree" | "node"> & { expanded: ReadonlySignal<boolean> }): Child {
   const id = node.value.id;
   return (
+    // The treeitem already carries aria-expanded and opens with the arrow keys, so this pointer affordance stays out of the tree's accessibility children and its tab order.
     <DisclosureButton
       class="cms-tree-toggle"
+      tabindex={-1}
+      aria-hidden="true"
       expanded={expanded}
       aria-label={computed(() => `${expanded.value ? "Collapse" : "Expand"} ${node.value.title}`)}
       on:click={() => tree.setExpanded(id, !expanded.value)}

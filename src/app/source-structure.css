@@ -164,9 +164,13 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 859px) {
+  /* The rule list keeps a bounded scroll box so the chosen rule's query and impact preview stay in reach below it. */
+  .cms-source-structure[data-mapping="true"] { grid-template-rows: max-content max-content; }
+  .cms-source-structure[data-mapping="true"] > .cms-source-navigation { max-block-size: 60dvh; }
   .cms-source-structure[data-compositions="true"] {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(12rem, 35%) minmax(15rem, auto) minmax(30rem, auto);
+    /* Stacked panes take their own height and the route scrolls; fixed shares left a 196px window onto the page tree. */
+    grid-template-rows: max-content max-content minmax(30rem, auto);
   }
 }
 
