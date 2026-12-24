@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "e85b740c1f7d57b813a7cc835c06e17ec4037020",
-  "payloadSha256": "f658d1e86ac4e5fc637cf2941f0f2d49c5e4ae0644f3c3397552741ce5e6b08f",
+  "packageOutputSha": "79b49040506458c25f76fa8261e752e1b085d548",
+  "payloadSha256": "cd89834f19ad9b562666cd78f5f7cf30a35e553337c28cf8ba7cecd9095dbd1a",
   "rawPackageJsonSha256": "bd017a01276a819176337b67bd4f8394bdb7eee9c9f7f4b4dd60bb26b98b9cee",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -54,9 +54,9 @@
     },
     {
       "path": "docs/hosted-teams.md",
-      "bytes": 4883,
+      "bytes": 5087,
       "mode": 420,
-      "sha256": "697dd5f720401ed77dfa08c1d84ac4cc0ccd0040977d0e8c0a5c6da380cab6f8"
+      "sha256": "f1a52d75bb6747b6b75025acdd197b51fa62ad002c01f29c5dbd7ed7ec670c23"
     },
     {
       "path": "docs/mapping-entry-identity.md",
@@ -1307,22 +1307,22 @@
       "sha256": "a68b144fc36f57b891624418517cf523c8d45edfd1322672552a3d2a7b91939f"
     },
     {
-      "path": "server/hosted-teams/chunks/google-DF_Wfvoa.mjs",
-      "bytes": 25807,
+      "path": "server/hosted-teams/chunks/google-uJu-tVaV.mjs",
+      "bytes": 25968,
       "mode": 420,
-      "sha256": "a95fee92faa78c645b0ac394d0270875fd605c1b2f8b260815c28669869f03a2"
+      "sha256": "86107135a67a735b6358ff9d3edeb97517e3248de8ccba18dd285bdd5901aca5"
     },
     {
       "path": "server/hosted-teams/index.d.mts",
-      "bytes": 21191,
+      "bytes": 21467,
       "mode": 420,
-      "sha256": "1e504801a02032b66f1b5ebc767165d0649f07b19d8c8f1edb1edba9f554cf92"
+      "sha256": "9ea8682926bd0c615b897c98f51a03db9c29f6f6cd739a728e59b3d0a6eb1ec3"
     },
     {
       "path": "server/hosted-teams/index.mjs",
       "bytes": 35177,
       "mode": 420,
-      "sha256": "fade4603884ff03e35ed57156c280374f8632fb9e654b9d59054163a8fac6b9d"
+      "sha256": "a9f36db0cf98eb9488eca633e80cb8af6d8b0785b4753355d218fd274546a5a9"
     },
     {
       "path": "server/hosted-teams/testing.d.mts",
@@ -1334,7 +1334,7 @@
       "path": "server/hosted-teams/testing.mjs",
       "bytes": 5768,
       "mode": 420,
-      "sha256": "61fff4a05c315cd4eff32f8d99f605ffe849b776bcaca5e8fb66754823598113"
+      "sha256": "6afa369d4e841c418e6790860da472788f098e010b4f19b4c1f63609802ad42b"
     },
     {
       "path": "server/installation.d.mts",
@@ -3714,9 +3714,9 @@
     },
     {
       "path": "src/hosted-teams/codes.ts",
-      "bytes": 6339,
+      "bytes": 6742,
       "mode": 420,
-      "sha256": "7e67d10810b278415329db5c465107f1defad1dcda5329438355811070ae8c46"
+      "sha256": "fbfb67b18aed49f735dc5131ba7998ad7b5ee3d37de6739964fd52e83bc0caa1"
     },
     {
       "path": "src/hosted-teams/crypto.ts",
@@ -3726,9 +3726,9 @@
     },
     {
       "path": "src/hosted-teams/google.ts",
-      "bytes": 12607,
+      "bytes": 12725,
       "mode": 420,
-      "sha256": "a9afd021d56a8e20a84216b0e788ca5f787d2babe2ae76c9b39692cf7c6459ad"
+      "sha256": "1d2841baf0c37a8de34abcf2904927b333b6a44aea331a07bfa0388060d93592"
     },
     {
       "path": "src/hosted-teams/guard.ts",
@@ -3738,15 +3738,15 @@
     },
     {
       "path": "src/hosted-teams/http.ts",
-      "bytes": 3382,
+      "bytes": 3550,
       "mode": 420,
-      "sha256": "76aebfd23916e3b65da15530f769df0e5140ae1651628fd2041c42bf0be2ea28"
+      "sha256": "c17b90db39cb8d0b634dbc97d349d96d7c870746b041980f569485e3fa84ba55"
     },
     {
       "path": "src/hosted-teams/index.ts",
-      "bytes": 2345,
+      "bytes": 2371,
       "mode": 420,
-      "sha256": "8db86fb8f028418e465778955b0b2ce40c74206be254bf9d4ad48fc9d8c56470"
+      "sha256": "70251b2c06132ba01b96e1aed9e744824f654d2707ad1a4bbf210ef9031205de"
     },
     {
       "path": "src/hosted-teams/mail.ts",
@@ -3786,9 +3786,9 @@
     },
     {
       "path": "src/hosted-teams/session.ts",
-      "bytes": 5005,
+      "bytes": 5344,
       "mode": 420,
-      "sha256": "cb05f8919fa71bd86d467d179223a178ea7b93934e60e5797fb0288600ad6d2e"
+      "sha256": "6080044f149469e0d793061fdeb2f15b3762b0c0fa66b34c6ec81844a3abf6fb"
     },
     {
       "path": "src/hosted-teams/testing.ts",
@@ -3798,9 +3798,9 @@
     },
     {
       "path": "src/hosted-teams/types.ts",
-      "bytes": 3380,
+      "bytes": 3391,
       "mode": 420,
-      "sha256": "d8190205437a5fe2d9fda9136e4ed9b866277ba6938c5f7c18ad6fd4aa9ac929"
+      "sha256": "045b710fea08fcb725e992788b1f089c15d01dde648b0cd18bd7aeeafd965788"
     },
     {
       "path": "src/main.tsx",
