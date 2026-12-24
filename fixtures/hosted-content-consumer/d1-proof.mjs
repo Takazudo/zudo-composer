@@ -303,9 +303,17 @@ export async function runD1InitializationProof({ directory, initialize = initial
   const definitions = D1_TABLE_DEFINITIONS;
 
   await scenario("empty", "a database with no application objects is created and seeded in one batch", async ({ db }) => {
-    check((await snapshotD1Database(await db())).schema.filter(object => object.name !== "_cf_METADATA"), [], "the database starts empty");
+    check((await snapshotD1Database(await db())).schema.filter(object => !object.tbl_name.startsWith("_cf_")), [], "the database starts empty");
     check((await initialize(await db(), createHostedContentConformanceSeed())).seeded, true, "an empty database is seeded");
     check((await classifyD1Database(await db())).kind, "current", "the result is a complete current store");
+    check((await dumpD1Database(await db())).state, createHostedContentConformanceSeed().state, "the store holds exactly the seed");
+  });
+  await scenario("remote-reserved-table", "a database holding only remote D1's reserved _cf_KV table is empty and is created", async ({ db }) => {
+    // Remote D1 has this table from creation (developers.cloudflare.com/d1/reference/sql-statements); local D1 does not.
+    await execSql(await db(), "CREATE TABLE _cf_KV (key TEXT PRIMARY KEY, value BLOB) WITHOUT ROWID");
+    check((await classifyD1Database(await db())).kind, "empty", "the reserved table alone classifies as empty");
+    check((await initialize(await db(), createHostedContentConformanceSeed())).seeded, true, "the database is seeded");
+    check((await classifyD1Database(await db())).kind, "current", "the result is a complete current store beside the reserved table");
     check((await dumpD1Database(await db())).state, createHostedContentConformanceSeed().state, "the store holds exactly the seed");
   });
   await scenario("populated-reopen-and-restart", "a valid populated store reopens without any write, before and after a workerd restart", async (context) => {
@@ -431,7 +439,7 @@ export async function runD1PublishProof({ directory }) {
   const observed = {};
   try {
     observed.empty = await refused(async () => openExistingD1HostedStorage(await db()), /empty\. Publishing never creates or seeds/, "an empty database is refused, never seeded");
-    check((await snapshotD1Database(await db())).schema.filter(object => object.name !== "_cf_METADATA"), [], "the empty database still has no schema object");
+    check((await snapshotD1Database(await db())).schema.filter(object => !object.tbl_name.startsWith("_cf_")), [], "the empty database still has no schema object");
     await initializeD1Database(await db(), seed);
     local[0].entries[0].values.title = "Published from Composer";
     local[0].entries.push({ ...structuredClone(local[0].entries[1]), id: "faq-local", values: { question: "Local Q", answer: "Local A" } });
