@@ -48,7 +48,7 @@ helper, but it compiles no source and reads no files.
 Use a reachable full Composer package-root Git SHA and install the independent
 contract peer separately. The reproducibility fixture uses Node 26.15.0, pnpm 12.29.0,
 contract root SHA `c0b452da075b66757c60bd0d721a47062d4354d0` (package 1.0.0,
-protocol 2) and `@takazudo/zfb` 10.0.1. ZFB/zudo-sg belong to the host's own independently
+protocol 2) and `@takazudo/zfb` 10.1.0. ZFB/zudo-sg belong to the host's own independently
 locked projects, never the tool's runtime dependency list. Keep the generated
 consumer manifests and locks; a workspace link or copied private source is not
 an installed-consumer proof.
