@@ -32,3 +32,6 @@ dist-site/
 
 # cf stages Build Output here for cf deploy and cf workers versions create
 /.cloudflare/
+
+# Miniflare/wrangler runtime caches written by local fixture runs
+.wrangler/
