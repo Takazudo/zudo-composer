@@ -152,6 +152,11 @@ both the originating grant and the editor's current permissions.
 `permitsImage` is separately reserved for inspecting staged uploads.
 A stale revision or generation requires a fresh proposal. Recover a
 lost acknowledgement with `composer_receipt_get` and the original key.
+Only `commit_uncertain` (recovery `check_receipt`) means a write may have
+happened. When the host's `read()` or another step fails before the
+proposal store is touched, the call returns `unsupported` with recovery
+`stop`, and the adapter writes one line to stderr naming the tool and the
+error (local paths replaced with `<path>`). Stdout stays protocol-only.
 
 A host offering `composer_preview` renders saved pages or accepts a
 third argument containing authorized draft differences. Render on a
