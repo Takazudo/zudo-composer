@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "5953895a15bb383a059dc96cab8739c5f6fd33de",
-  "payloadSha256": "b444f6743b58deab19f8b5bf6eece92e5b3968783ac025f7d7e12a7fb7820c70",
+  "packageOutputSha": "ec9dfe853be25cc967e75606178a44a4f485fc95",
+  "payloadSha256": "94378f6be9f92243d306427677649017d5f5915a6113c0bc338a169955a8bb2a",
   "rawPackageJsonSha256": "7579047499cbde771807bbd3ff7c6529f4f2516779278e6be163553645630b8d",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -588,9 +588,9 @@
     },
     {
       "path": "server/assistant/fake-decide.mjs",
-      "bytes": 12648,
+      "bytes": 13020,
       "mode": 420,
-      "sha256": "8d28e965c97782e375983babe5ab7720be753e557ee38b5a763174a1141463c2"
+      "sha256": "281183e6eb1635179d75779205312279b83062833337e1180287f69d0d01ea62"
     },
     {
       "path": "server/assistant/fake-provider.ts",
