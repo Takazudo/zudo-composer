@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "adb5d9b75946c5d63e39cbf678abfff3e82e53e0",
-  "payloadSha256": "00bea3ddf52b399a271176721d429b7cc07f310681e91083aa64afbe9afbaede",
+  "packageOutputSha": "2d39f43fe9eb28197d9dfe7cb64544fa59cd0647",
+  "payloadSha256": "ea7d4084371702f69ab42d0cc589ef1ec30956ac2211d6c62a676fecb45a340c",
   "rawPackageJsonSha256": "7571425035c8f034b138030e70ad8a6e7411aadf6bd1370a2513e31ddf063810",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1776,9 +1776,9 @@
     },
     {
       "path": "src/app/source-structure.css",
-      "bytes": 10547,
+      "bytes": 10964,
       "mode": 420,
-      "sha256": "8c9b2e0befc6e4293cfe000cf4bfbeee89df15c0a3bc9aec7e53f1a701f9b0e6"
+      "sha256": "eb361ced99548ca9ea95c8d50c588092b70732b55da20002820dfea5a50d16cd"
     },
     {
       "path": "src/app/source-structure.tsx",
