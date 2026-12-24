@@ -1,5 +1,5 @@
-import { A as hmacSign, C as sameOrigin, D as validSecret, E as validProjectId, F as sha256Bytes, I as sha256Hex, M as pkceChallenge, N as randomHex, P as randomToken, T as validAuthOrigin, f as resolveIdentity, j as hmacVerify, v as PRIVATE_HEADERS, w as seeOther, x as normalizeName, y as emptyResponse } from "./chunks/codes-D045jq28.mjs";
-import { S as grantableScopes, f as projectRole, n as parseClientRegistry, t as clientFor, y as APP_SCOPES } from "./chunks/registry-Cr7HDj6x.mjs";
+import { A as hmacSign, C as sameOrigin, D as validSecret, E as validProjectId, F as sha256Bytes, I as sha256Hex, M as pkceChallenge, N as randomHex, P as randomToken, T as validAuthOrigin, f as resolveIdentity, j as hmacVerify, v as PRIVATE_HEADERS, w as seeOther, x as normalizeName, y as emptyResponse } from "./chunks/codes-B4SNil7B.mjs";
+import { S as grantableScopes, f as projectRole, n as parseClientRegistry, t as clientFor, y as APP_SCOPES } from "./chunks/registry-BwPTfFbO.mjs";
 // src/hosted-teams/oauth-views.ts
 /** Shown next to each scope on the consent page and in Connected apps. */
 var OAUTH_SCOPE_DESCRIPTIONS = Object.freeze({

@@ -1,4 +1,4 @@
-import { A as hmacSign, C as sameOrigin, I as sha256Hex, M as pkceChallenge, N as randomHex, P as randomToken, S as safeReturnPath, b as normalizeEmail, f as resolveIdentity, j as hmacVerify, k as fromBase64url, s as ACTIVE_USER_SQL, u as prepareSession, w as seeOther, y as emptyResponse } from "./codes-D045jq28.mjs";
+import { A as hmacSign, C as sameOrigin, I as sha256Hex, M as pkceChallenge, N as randomHex, P as randomToken, S as safeReturnPath, b as normalizeEmail, f as resolveIdentity, j as hmacVerify, k as fromBase64url, s as ACTIVE_USER_SQL, u as prepareSession, w as seeOther, y as emptyResponse } from "./codes-B4SNil7B.mjs";
 // src/hosted-teams/google.ts
 var GOOGLE_AUTHORIZATION_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
 var GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";

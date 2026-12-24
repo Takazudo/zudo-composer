@@ -55,7 +55,7 @@ async function hmacVerify(secret, purpose, value, signature) {
 /** Headers for every protected or redirect response. */
 var PRIVATE_HEADERS = Object.freeze({
 	"Cache-Control": "private, no-store",
-	"Referrer-Policy": "no-referrer",
+	"Referrer-Policy": "same-origin",
 	"X-Content-Type-Options": "nosniff"
 });
 function emptyResponse(status, extra) {

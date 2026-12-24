@@ -1,4 +1,4 @@
-import { E as validProjectId, I as sha256Hex, N as randomHex, _ as deliverCode, b as normalizeEmail, s as ACTIVE_USER_SQL, x as normalizeName } from "./codes-D045jq28.mjs";
+import { E as validProjectId, I as sha256Hex, N as randomHex, _ as deliverCode, b as normalizeEmail, s as ACTIVE_USER_SQL, x as normalizeName } from "./codes-B4SNil7B.mjs";
 // src/hosted-teams/roles.ts
 var TEAM_ROLES = Object.freeze([
 	"admin",

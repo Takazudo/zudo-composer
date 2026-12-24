@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { hmacSign, hmacVerify, pkceChallenge } from "../crypto";
 import { deliverCode } from "../mail";
-import { normalizeEmail, safeReturnPath, sameOrigin, validAuthOrigin, validProjectId } from "../http";
+import { PRIVATE_HEADERS, normalizeEmail, safeReturnPath, sameOrigin, validAuthOrigin, validProjectId } from "../http";
 import { TEAMS_MIGRATIONS, teamsMigrationChecksum, teamsMigrationStatements } from "../migrations";
 import { clientFor, parseClientRegistry, validClientRegistry, type TeamsAppClient } from "../registry";
 import { APP_SCOPES, ROLE_CAPABILITIES, grantableScopes, roleCan, roleSatisfies } from "../roles";
@@ -173,5 +173,8 @@ describe("migrations", () => {
       expect(teamsMigrationStatements(migration.down).every(statement => /^DROP (TABLE|INDEX|TRIGGER) /.test(statement))).toBe(true);
       expect(await teamsMigrationChecksum(migration)).toMatch(/^[a-f0-9]{64}$/);
     }
+  });
+  it("keeps a referrer policy under which browsers send a real Origin on same-origin form posts", () => {
+    expect(PRIVATE_HEADERS["Referrer-Policy"]).toBe("same-origin");
   });
 });
