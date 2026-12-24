@@ -2660,7 +2660,7 @@ function createHostedAuthoringServer(options) {
 			const publish = options.publish;
 			const source = await publish.source(read);
 			const common = {
-				storage: publish.storage,
+				storage: typeof publish.storage === "function" ? await publish.storage() : publish.storage,
 				digest: publish.digest,
 				...publish.validate ? { validate: publish.validate } : {}
 			};

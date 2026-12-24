@@ -390,7 +390,8 @@ interface R2BucketLike {
     }): Promise<unknown>;
 }
 interface HostedAuthoringPublishOptions {
-    storage: HostedStorage;
+    /** The hosted Content store, or a function that opens it when a publish request arrives. */
+    storage: HostedStorage | (() => Promise<HostedStorage>);
     /** Builds what to publish from the workspace's current records, e.g. with `hostedProvidersFromContentRecords`. */
     source(read: (domain: string) => Promise<readonly RecordEnvelope[]>): Promise<ComposerPublishSource>;
     digest(value: string): Promise<string>;

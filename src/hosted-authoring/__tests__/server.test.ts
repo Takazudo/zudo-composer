@@ -60,7 +60,7 @@ async function fixture(overrides: Partial<HostedAuthoringServerOptions> = {}) {
     },
     async preview({ route, read }) { return new Response(`${route}:${(await read("content")).length}`); },
     publish: {
-      storage: hosted.storage, digest, createId: () => `id-${++id}`, now: () => "2026-02-01T00:00:00.000Z",
+      storage: async () => hosted.storage, digest, createId: () => `id-${++id}`, now: () => "2026-02-01T00:00:00.000Z",
       async source(read) {
         return { origin: { kind: "hosted-authoring", id: "demo", captureDigest: "-" }, gitSha: "1".repeat(40), definition: "definition-v1", basedOn: (await hosted.storage.readHead()).state.baseline,
           providers: [await hostedProviderFromContentRecords(await read("content"), published.providerId)] };

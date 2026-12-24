@@ -25,7 +25,7 @@ const authoring = createHostedAuthoringServer({
   seed: async () => ({ content: await contentRecordsFromHostedProvider(published) }),
   authorize: async (request, action) => /* member check; return { actorId } or a 401/403 Response */,
   preview: async ({ route, read }) => /* render `route` from read("content") etc. with the host renderer */,
-  publish: { storage: hostedStore, digest, createId, now, source: async read => ({ ...,
+  publish: { storage: () => openHostedStore(), digest, createId, now, source: async read => ({ ...,
     providers: [await hostedProviderFromContentRecords(await read("content"), providerId)] }) },
 });
 const response = await authoring.handle(request); // null for paths outside basePath

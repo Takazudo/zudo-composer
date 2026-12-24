@@ -18,7 +18,8 @@ export interface R2BucketLike {
   put(key: string, value: ArrayBuffer | Uint8Array, options?: { httpMetadata?: { contentType?: string }; sha256?: string }): Promise<unknown>;
 }
 export interface HostedAuthoringPublishOptions {
-  storage: HostedStorage;
+  /** The hosted Content store, or a function that opens it when a publish request arrives. */
+  storage: HostedStorage | (() => Promise<HostedStorage>);
   /** Builds what to publish from the workspace's current records, e.g. with `hostedProvidersFromContentRecords`. */
   source(read: (domain: string) => Promise<readonly RecordEnvelope[]>): Promise<ComposerPublishSource>;
   digest(value: string): Promise<string>;
@@ -111,7 +112,8 @@ export function createHostedAuthoringServer(options: HostedAuthoringServerOption
     if (area === "publish" && options.publish && method === "POST" && !verb) {
       const publish = options.publish;
       const source = await publish.source(read);
-      const common = { storage: publish.storage, digest: publish.digest, ...(publish.validate ? { validate: publish.validate } : {}) };
+      const storage = typeof publish.storage === "function" ? await publish.storage() : publish.storage;
+      const common = { storage, digest: publish.digest, ...(publish.validate ? { validate: publish.validate } : {}) };
       if (name === "plan") return json(200, await planComposerPublish(source, common));
       if (name === "apply") {
         const { digest } = await jsonBody<{ digest?: unknown }>(request);
