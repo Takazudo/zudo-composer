@@ -479,8 +479,8 @@ export function SourceStructure({ graph, path, target, creation, workingPreview,
       <Pane class="cms-source-structure__content"><PaneBody padded>
         <Rebuild value={group}>{item => item ? <section aria-label="Page content">
           <PageSections draft={item.draft} node={item.node} structure={item.structure} inputs={item.metadata} tags={item.tags} onMetadata={show => { item.showMetadata.value = show; item.inspectPage.value = false; }}>
-          {"href" in item && item.href ? <a href={item.href}>{item.label}</a> : null}
-          {item.groups.length && !("href" in item) ? null : <p>{item.note}</p>}
+          {"href" in item && item.href ? <MappedEntry href={item.href} label={item.label} note={item.note} card={item.card} />
+            : item.groups.length ? null : <p class="cms-source-structure__note">{item.note}</p>}
           {item.groups.map(list => {
             const model = list.collection;
             const limits = creation?.limits;
@@ -516,6 +516,22 @@ export function SourceStructure({ graph, path, target, creation, workingPreview,
       </PaneBody></Pane>
     </div>}
   </main>;
+}
+
+function MappedEntry({ href, label, note, card }: { href: string; label: string; note: string; card?: { href: string; label: string; heading: string; description: string } }) {
+  return <section class="cms-source-structure__group" aria-label={label}>
+    <div class="cms-group-heading"><h3>{card ? label : <a href={href}>{label}</a>}</h3><span>{note}</span></div>
+    {card ? <ol><li>
+      <a class="cms-entry-link" href={card.href} title={card.label} aria-label={card.label}>
+        <EntryIcon size="sm" />
+        <span class="cms-entry-copy">
+          <strong>{card.heading}</strong>
+          {card.description ? <small>{card.description}</small> : null}
+        </span>
+        <EditIcon size="sm" />
+      </a>
+    </li></ol> : null}
+  </section>;
 }
 
 function AttachedList({ list, action }: { action: import("@takazudo/zfb/zudo-react").Child; list: ReturnType<typeof attachedGroups>[number] }) {
