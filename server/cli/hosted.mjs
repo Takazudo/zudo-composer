@@ -444,7 +444,8 @@ async function callEndpoint(context, origin, action, payload) {
     if (response.status === 403) fail(`${origin} refused the request (403 ${safeWord(answer?.error?.code ?? answer?.error)}): this connection lacks the scope for ${action}.`);
     if (!response.ok || !answer || answer.ok !== true) {
       const error = answer?.error && typeof answer.error === "object" ? answer.error : null;
-      const message = typeof error?.message === "string" ? ` ${error.message.slice(0, 2000)}` : "";
+      // The server's reviewer-facing message, without control characters (no terminal escape sequences).
+      const message = typeof error?.message === "string" ? ` ${Array.from(error.message.slice(0, 2000), character => /\p{Cc}/u.test(character) ? " " : character).join("")}` : "";
       fail(`${action === "plan" ? "Planning" : "Publishing"} was refused (${response.status} ${safeWord(error?.code ?? answer?.error)}).${message}`);
     }
     return answer;

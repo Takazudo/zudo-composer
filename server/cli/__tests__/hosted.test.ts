@@ -54,6 +54,7 @@ function fakeServer() {
       const token = headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
       if (!live.has(token)) return json(401, { error: "invalid_token" }, { "www-authenticate": 'Bearer error="invalid_token"' });
       const request = JSON.parse(body);
+      if (request.source?.gitSha === "refuse") return json(422, { ok: false, error: { code: "invalid-value", message: "Title \u001b[31mrepeats\u0007 the suffix" } });
       if (url.pathname.endsWith("/plan")) return json(200, { ok: true, plan: { digest: "a".repeat(64), counts: { added: 0, changed: 1, removed: 0, unchanged: 1 }, source: request.source.gitSha } });
       state.applyDigest = request.digest;
       return json(200, { ok: true, receipt: { status: "applied", digest: request.digest, publishedBy: "member-a" } });
@@ -219,6 +220,16 @@ describe("hosted commands", () => {
     await runHostedCli(["plan", "--remote", ORIGIN, "--source", join(directory, "source.json"), "--output", join(directory, "r2.json")], { proc: dead, fetch: server.fetcher, credentialFile: file });
     expect(dead.err.join("")).toMatch(/connection to https:\/\/cms\.example\.test has ended/);
     expect((await readCredentialFile(file, "linux")).credentials).toEqual({});
+  });
+
+  it("shows the server's refusal message without control characters", async () => {
+    const { server } = await loggedIn();
+    await writeFile(join(directory, "source.json"), JSON.stringify({ gitSha: "refuse" }));
+    const proc = fakeProcess();
+    await runHostedCli(["plan", "--remote", ORIGIN, "--source", join(directory, "source.json"), "--output", join(directory, "r.json")], { proc, fetch: server.fetcher, credentialFile: file });
+    expect(proc.exitCode).toBe(2);
+    expect(proc.err.join("")).toContain("(422 invalid-value). Title  [31mrepeats  the suffix");
+    expect(proc.err.join("")).not.toMatch(/\p{Cc}(?!$)/u);
   });
 
   it("logs out by revoking the refresh token and deleting the credential", async () => {
