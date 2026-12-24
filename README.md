@@ -89,6 +89,18 @@ refuse every event again. See the operator runbook,
 | Orrery editor (`landing-editor`) | <https://zc-demo-landing-editor.zudolab.dev> | `--mode landing-editor` |
 | Margin Notes editor (`blog-editor`) | <https://zc-demo-blog-editor.zudolab.dev> | `--mode blog-editor` |
 
+### Hosted teams and sign-in
+
+A hosted installation can add project teams and sign-in with
+`zudo-composer/hosted-teams`: one-time email codes and optional Google,
+project = team with `admin` / `member` roles, invitations, an audit log,
+server-rendered account and team pages (`hosted-teams/console`), an OAuth 2.1
+authorization server for the remote MCP and published read API
+(`hosted-teams/oauth`), and remote reviewed publish from the local editor
+through `zudo-composer hosted login` and `hosted publish`. The demo hosts and
+hosted demo editors keep mock sign-in only. See
+[`docs/hosted-teams.md`](./docs/hosted-teams.md).
+
 ## Sample styleguide
 
 `styleguide/sample/` is a catalog of the 12 `@zudo-composer/ui` components used

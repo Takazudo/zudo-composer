@@ -1,4 +1,4 @@
-# Hosted teams (core)
+# Hosted teams
 
 `zudo-composer/hosted-teams` is the portable sign-in and team core for a hosted
 Composer installation, the way a headless CMS service works: people are global
@@ -13,6 +13,29 @@ The demo hosts and hosted demo editors keep mock sign-in only.
 `zudo-composer/hosted-teams/testing` holds the test doubles: an in-memory MAIL
 sink, a simulated Google provider and an outbound recorder that blocks
 everything else.
+
+## Product model
+
+| Concept | Rule |
+| --- | --- |
+| Person | Global to the installation. Signs in with a one-time email code, or with Google after connecting it. |
+| Project | The unit of content: one Site Project / Hosted Content site. Creating a project creates its team in the same D1 batch; the creator becomes admin. There is no team without a project. |
+| Roles | `admin`, `member`, `revoked`, per project. One person can hold a different role in each project. The last admin of a project cannot be demoted or revoked (database trigger). |
+| Invitation | An admin invites an email address to one project; the person joins as `member` by redeeming the emailed code. |
+| Revocation | Ends access to that project at once and deletes the person's app grants and tokens for it; sessions stay valid for their other projects. |
+| Bootstrap | `BOOTSTRAP_EMAIL` enrolls the installation's founder once; with `bootstrap-only` the fixed `bootstrapProject` is created with the founder as admin. |
+| Project creation | Installation option `projectCreation`: `bootstrap-only` (only the fixed project), `founders` (the founder may create more), `any-verified-user`. |
+
+Capabilities come from one exported table, `ROLE_CAPABILITIES`:
+
+| Capability | member | admin |
+| --- | --- | --- |
+| Sign in, read drafts and published Content, prepare and review changes, publish reviewed changes, connect own apps | yes | yes |
+| Manage the team (invite, resend, cancel, change roles, revoke) | | yes |
+| Manage registered app clients and read credentials | | yes |
+| Change project settings, read the audit log | | yes |
+
+Every protected request rechecks membership and role for the addressed project.
 
 ## Bindings
 
@@ -418,3 +441,45 @@ back to the request, a chosen subset, the redirect to its loopback callback,
 the grant on Settings and its disconnection. It owns port 4177 and the
 callback port 4178 and writes 1280/768 light/dark screenshots (six pages,
 consent included) to `test-results/hosted-teams-console/`.
+
+## Google sign-in setup
+
+1. In Google Auth Platform, create an OAuth consent screen (External; Testing
+   is enough for `openid email`, which needs no listed test users) and a
+   **Web application** client.
+2. Add exactly one authorized redirect URI: `<AUTH_ORIGIN>/api/auth/callback/google`.
+   No trailing slash, no wildcard, no JavaScript origin.
+3. Request only `openid` and `email`.
+4. Store the client id and secret as the Worker secrets `GOOGLE_CLIENT_ID` and
+   `GOOGLE_CLIENT_SECRET`. Until both exist the Google controls are hidden and
+   the endpoints answer 404; email codes keep working.
+
+Google never creates a person, changes a role or grants API access: a signed-in
+member connects Google from settings, and later sign-ins need both the Google
+subject and the verified email to match an active member. No provider token is
+stored.
+
+## Operator checklist
+
+Done outside the code by the installation's operator, never by a development
+session:
+
+1. Create the D1 database for `DB`, and a separate one for Hosted Content
+   storage (for example `CONTENT_DB`). Migrations are applied by the deploy
+   through `applyTeamsMigrations`, never by hand or by reseeding.
+2. Set up Cloudflare Email Sending for the sender domain and deploy the private
+   mail Worker behind the `MAIL` service binding (no public route). It accepts
+   only `POST https://mail.internal/code` with `{ email, code, origin }`.
+3. Set `AUTH_ORIGIN` (canonical HTTPS origin, no trailing slash) and
+   `APP_CLIENTS` (each client: one exact callback, its project, maximum scopes;
+   loopback CLI clients as `http://127.0.0.1/callback`).
+4. Set the secrets `AUTH_SECRET` (at least 32 random characters, kept stable)
+   and `BOOTSTRAP_EMAIL`. Add the Google secrets when the client exists.
+5. Disable `workers.dev` and preview URLs; bind only the canonical custom domain.
+6. Check `<AUTH_ORIGIN>/ready`: 204 with no body means ready; 503 names no
+   reason, so compare bindings with this list.
+7. The founder signs in with the code sent to `BOOTSTRAP_EMAIL`, then the
+   operator deletes the `BOOTSTRAP_EMAIL` secret.
+
+Never copy a local `cf` or OAuth login into a secret, and never paste a secret
+value into an issue, chat, commit or log.
