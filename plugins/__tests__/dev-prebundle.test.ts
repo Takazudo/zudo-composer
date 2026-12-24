@@ -54,7 +54,7 @@ describe("devPrebundleIncludes", () => {
           name: "generated-host",
           type: "module",
           exports: { "./components": "./components/pack.ts" },
-          dependencies: { "zudo-composer": "0.0.0", "@zudo-composer/component-contract": "1.0.0", "@takazudo/zfb": "10.0.1", "left-pad": "1.3.0" },
+          dependencies: { "zudo-composer": "0.0.0", "@zudo-composer/component-contract": "1.0.0", "@takazudo/zfb": "10.1.0", "left-pad": "1.3.0" },
         }),
       );
       expect(componentPackNestedIncludes({ workspaceRoot: host, pack: "generated-host/components" })).toEqual(["generated-host > left-pad"]);

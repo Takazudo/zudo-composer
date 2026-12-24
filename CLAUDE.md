@@ -81,7 +81,7 @@ by exact root Git spec:
   `package/component-contract-v1`):
   `git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0`
 - `@zudo-composer/ui` (`ui-handoff.json`, `package/ui-v1`):
-  `git+https://github.com/Takazudo/zudo-composer.git#5b713f77d811dd405db35c2d9cbb6d228ce56de4`
+  `git+https://github.com/Takazudo/zudo-composer.git#373f46d7968144dffa2fa0cc9213d77a7b8ee679`
 
 Never use a branch/tag, sibling checkout, `workspace:`, `file:`, `link:`,
 `path:`, copied source or a pnpm Git subdirectory selector for an external host.
