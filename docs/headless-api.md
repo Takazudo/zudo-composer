@@ -96,6 +96,25 @@ with the site's renderer. Apply is enabled only after that render, and Undo
 stays available. MCP grants cannot use the editing API, and editor sessions
 cannot use MCP.
 
+### Which fields an agent may propose
+
+The host has one Content-AI field policy, a list of `{ providerId, modelId,
+fieldIds }`
+([#1146](https://github.com/Takazudo/zudo-composer/issues/1146)). The
+editor's AI panel, its Apply and remote MCP all use the same policy. So
+anything an agent may propose, a person can review and Apply. The fixture's
+policy (`articleContentAiFields` in `article-cms/article-core.mjs`) allows an
+Article's title, summary and body. It leaves out the author byline.
+
+- A grant may carry its own `fields` list in the same shape. It narrows the
+  policy for each model and can never add a field.
+- `composer_guide` reports the grant's policy under
+  `limits.proposableFields`, and `composer_models_list` marks each proposable
+  field. Proposal values are keyed by field key.
+- Only text fields (`text`, `long-text`, `markdown`) are proposable. References,
+  reference lists and asset uses stay editor-only, because their values are
+  structured choices that need the editor's pickers and validation, not free text.
+
 ## What the host owns
 
 - **Authentication.** `authenticateMcp` and `authorizeRead` in `worker.mjs`
@@ -109,8 +128,8 @@ cannot use MCP.
   real database binding belong to the host.
 - **Providers.** The renderer, Git integration, the build and delivery belong
   to the host. Composer never provisions or calls them.
-- **Policy.** Which models and fields are visible and proposable. MCP never
-  applies or publishes.
+- **Policy.** Which models and fields are visible and proposable, and which
+  narrower field lists its grants carry. MCP never applies or publishes.
 
 ## Cloudflare configuration
 

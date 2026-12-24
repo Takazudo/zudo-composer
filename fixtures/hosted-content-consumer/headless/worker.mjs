@@ -7,7 +7,7 @@
 // stores only SHA-256 digests of bearer tokens; a production host replaces `authenticateMcp` / `authorizeRead` with
 // its own identity provider (for example Cloudflare Access or OAuth) and keeps the rest unchanged.
 import articleWorker from "../article-cms/worker.mjs";
-import { articleAccounts, articleDefinitionInput, articleProposalOwner, articleRoute, articleSiteId, createArticleServiceWith } from "../article-cms/article-core.mjs";
+import { articleAccounts, articleContentAiFields, articleDefinitionInput, articleProposalOwner, articleRoute, articleSiteId, createArticleServiceWith } from "../article-cms/article-core.mjs";
 import { sha256Hex } from "../article-cms/d1-article.mjs";
 import { projectArticles } from "../article-cms/render.mjs";
 import { createD1HostedStorage, createD1ProposalStore } from "../d1-storage.mjs";
@@ -26,8 +26,10 @@ function readHeadlessConfig(env) {
   const article = env.ARTICLE_HOST;
   if (!config || !article || article.sessionMode !== "local-fixture" || config.siteId !== articleSiteId || article.siteId !== articleSiteId) return null;
   const grants = Object.entries(config.mcpGrants ?? {});
+  const validFields = fields => fields === undefined || (Array.isArray(fields) && fields.every(item => item && typeof item.providerId === "string" &&
+    typeof item.modelId === "string" && Array.isArray(item.fieldIds) && item.fieldIds.every(id => typeof id === "string")));
   const validGrant = ([digest, grant]) => DIGEST.test(digest) && grant && Object.hasOwn(articleAccounts, grant.actorId) && ["read", "propose"].includes(grant.profile) &&
-    typeof grant.siteId === "string" && (grant.expiresAt === null || typeof grant.expiresAt === "string");
+    typeof grant.siteId === "string" && (grant.expiresAt === null || typeof grant.expiresAt === "string") && validFields(grant.fields);
   if (!grants.every(validGrant) || !Object.keys(config.readTokens ?? {}).every(digest => DIGEST.test(digest)) || typeof config.publicRead !== "boolean") return null;
   return { ...config, allowedHosts: article.allowedHosts };
 }
@@ -80,6 +82,8 @@ export default {
           store: createD1ProposalStore(db, { owner: articleProposalOwner(config.siteId) }),
           owner: articleProposalOwner(config.siteId),
           reviewOrigin: config.reviewOrigin,
+          // The editor applies under this same policy, so whatever MCP may propose a person can review and Apply.
+          contentFields: articleContentAiFields,
         }),
       });
       return handler(request);

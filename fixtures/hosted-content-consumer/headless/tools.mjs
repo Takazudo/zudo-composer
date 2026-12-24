@@ -27,7 +27,7 @@ export const HOSTED_MCP_TOOLS = [
     inputSchema: object({ entry: ref, perspective }, ["entry"]) },
   { name: "composer_routes_list", profile: "read", description: "The published site's projected routes: what code templates and the static build render.",
     inputSchema: object() },
-  { name: "composer_proposal_create", profile: "propose", description: "Propose new text for proposable fields of one Entry. Nothing is saved to Content; a human reviews it at reviewUrl.",
+  { name: "composer_proposal_create", profile: "propose", description: "Propose new text for the proposable fields of one Entry, keyed by field key. Nothing is saved to Content; a human reviews it at reviewUrl.",
     inputSchema: object({ entry: ref, expected: { type: "string", minLength: 1, maxLength: 2000 },
       values: { type: "object", minProperties: 1, maxProperties: 20, additionalProperties: { type: "string", maxLength: 50000 } },
       summary: { type: "string", minLength: 1, maxLength: 2000 } }, ["entry", "expected", "values", "summary"]) },
@@ -48,19 +48,37 @@ const codeOf = error => {
   return null;
 };
 
+// The Content-AI service writes only these kinds; the list answers clients before they try another.
+const PROPOSABLE_KINDS = new Set(["text", "long-text", "markdown"]);
+
+/** The host policy, narrowed per model by a grant's own field list when it has one. A grant never adds a field. */
+export function narrowFieldPolicy(contentFields, grantFields) {
+  if (!Array.isArray(contentFields)) throw new Error("The host must pass its Content-AI field policy");
+  if (grantFields === undefined) return contentFields.map(item => ({ ...item, fieldIds: [...item.fieldIds] }));
+  return contentFields.map(item => {
+    const allowed = grantFields.find(entry => entry.providerId === item.providerId && entry.modelId === item.modelId)?.fieldIds ?? [];
+    return { ...item, fieldIds: item.fieldIds.filter(id => allowed.includes(id)) };
+  });
+}
+
 /**
  * One request's tool session. Everything trusted comes from the host: `grant` (resolved by the host's own
  * authentication), `serviceFor(source)` (the site's Hosted Content service for the grant's actor, read-only for
  * MCP), `published()` (the activated baseline's projection), the proposal `store` and `owner`, and the editor's
  * `reviewOrigin`. Nothing in the request names an actor, site, role, store or origin.
+ *
+ * `contentFields` is the host's Content-AI field policy (`{ providerId, modelId, fieldIds }[]`), the same one its
+ * editor applies with. A grant may narrow it with its own `fields` list of the same shape, never widen it. Only text
+ * fields (`text`, `long-text`, `markdown`) are proposable; references and assets stay editor-only.
  */
-export function createHostedMcpSession({ grant, serviceFor, published, store, owner, reviewOrigin, proposableFields = ["title", "body"] }) {
+export function createHostedMcpSession({ grant, serviceFor, published, store, owner, reviewOrigin, contentFields }) {
   const actor = { id: grant.actorId };
+  const policy = narrowFieldPolicy(contentFields, grant.fields);
   const available = HOSTED_MCP_TOOLS.filter(tool => tool.profile === "read" || grant.profile === "propose");
   const editorial = createHostedContentEditorial({ service: serviceFor, provenance: { actor, source: "remote-mcp" } });
   const contentAi = proposer => createContentAiService({
     boundary: provenance => createHostedContentEditorial({ service: serviceFor, provenance: { ...provenance, source: "remote-mcp" } }),
-    actor, owner, proposer, store, createId: () => globalThis.crypto.randomUUID(),
+    actor, owner, proposer, store, contentFields: policy, createId: () => globalThis.crypto.randomUUID(),
     // MCP never applies. Apply and Undo happen only in the authenticated editor under the person's own session.
     canApply: false,
   });
@@ -75,6 +93,8 @@ export function createHostedMcpSession({ grant, serviceFor, published, store, ow
       candidateDigest: proposal.candidateDigest, createdAt: proposal.createdAt, expiresAt: proposal.expiresAt }, state, reviewUrl: reviewUrl(proposal) };
   };
 
+  const proposableIds = (providerId, modelId) => policy.find(item => item.providerId === providerId && item.modelId === modelId)?.fieldIds ?? [];
+
   async function run(name, args) {
     const service = serviceFor("remote-mcp");
     switch (name) {
@@ -83,14 +103,14 @@ export function createHostedMcpSession({ grant, serviceFor, published, store, ow
         const site = await published();
         return { site: site.siteId, access: grant.profile, capabilities: available.map(tool => tool.name),
           working: { draftRevision: state.draftRevision }, published: { baseline: site.baseline },
-          limits: { proposableFields, maxValueLength: 50000 }, reviewPolicy: "human", reviewOrigin };
+          limits: { proposableFields: grant.profile === "propose" ? policy : [], proposableKinds: [...PROPOSABLE_KINDS], maxValueLength: 50000 }, reviewPolicy: "human", reviewOrigin };
       }
       case "composer_models_list": {
         const models = await service.listModels(actor);
         return { items: models.map(row => ({ model: { providerId: row.providerId, modelId: row.model.id }, name: row.model.document.name, kind: row.model.document.kind,
           workingEntries: row.workingEntries, publishedEntries: row.publishedEntries,
           fields: row.model.document.fields.map(field => ({ fieldId: field.id, key: field.key, label: field.label, kind: field.kind, required: field.required,
-            proposable: grant.profile === "propose" && proposableFields.includes(field.key) })) })) };
+            proposable: grant.profile === "propose" && PROPOSABLE_KINDS.has(field.kind) && proposableIds(row.providerId, row.model.id).includes(field.id) })) })) };
       }
       case "composer_entries_list": {
         const result = await service.listEntries(actor, { perspective: args.perspective ?? "working", providerId: args.model.providerId, modelId: args.model.modelId,

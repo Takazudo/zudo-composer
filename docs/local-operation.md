@@ -364,13 +364,14 @@ push CI run deploys its verified artifacts. Local work never deploys; see
   the persistent local AI host; the persistent local Hosted Content host;
   the Hosted Content editorial API with durable revision history; the
   installed Article CMS consumer; native Content history behind the shared
-  editorial boundary; Content-AI for Article title and body.
+  editorial boundary; Content-AI for the Article text fields the host's
+  field policy allows (title, summary and body).
 - **Replaced:** completion no longer waits for direct Anthropic API live
   inference or for production delivery. Real use is verified with each
   CLI's normal sign-in through an opt-in command.
 - **Deferred:** Pinsel API migration and production settings; production
   resources, remote D1, Access, a real Git publisher, Cloudflare delivery and
-  releases; Content-AI edits to Content fields beyond Article title and body;
+  releases; Content-AI edits to non-text fields (references and assets);
   arbitrary HTML/CSS/JSX and new components;
   task-specific draft branches, partial Apply and Markdown range edits;
   Windows-native CLI support; physical-device checks.
