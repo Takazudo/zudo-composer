@@ -3318,7 +3318,7 @@ var CODES = [
 	"configuration-required",
 	"unavailable"
 ];
-function unwrap(result) {
+function unwrapEditorial(result) {
 	if (result && typeof result === "object" && "ok" in result) {
 		if (result.ok === true && "value" in result) return result.value;
 		const error = result.error;
@@ -3332,7 +3332,7 @@ function unwrap(result) {
 }
 /** The browser half of Content-AI. Provenance and the proposer stay on the server. */
 function createRemoteContentAi(call) {
-	const send = async (operation, payload = {}) => unwrap(await call(operation, payload));
+	const send = async (operation, payload = {}) => unwrapEditorial(await call(operation, payload));
 	return {
 		status: () => send("content-ai-status"),
 		scope: (entry) => send("content-ai-scope", { entry }),

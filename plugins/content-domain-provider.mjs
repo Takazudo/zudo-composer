@@ -82,7 +82,7 @@ const OPERATIONS = {
  */
 export const CONTENT_EDITORIAL_OPERATIONS = [
   "editorial-read", "editorial-fields", "editorial-revisions", "editorial-revision", "editorial-compare",
-  "editorial-validate", "editorial-save", "editorial-restore", "editorial-publication", "editorial-operation",
+  "editorial-validate", "editorial-save", "editorial-restore", "editorial-unpublish", "editorial-publication", "editorial-operation",
 ];
 
 /** Bounded Article title/body proposals through the host's Assistant provider. */

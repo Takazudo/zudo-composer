@@ -196,6 +196,17 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
     writeEditorCollapsed(CONTENT_EDITOR_KEY, "insp", collapsed);
   }
 
+  const sourceOwned = domainProviderConfig?.sourceOwned === true;
+  function confirmUnpublish(): void {
+    confirm.request({
+      title: "Unpublish this entry?",
+      message: "The next release leaves it out. Composer refuses while a saved page, Mapping or other entry still names it. Template code that names the entry directly is not checked.",
+      confirmLabel: "Unpublish",
+      tone: "danger",
+      onConfirm: () => run(async () => { await controller.unpublishEntry(); notice.value = "Entry unpublished. The next release leaves it out."; }),
+    });
+  }
+
   function confirmStartFresh(): void {
     confirm.request({
       title: "Start fresh?",
@@ -337,6 +348,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
                         // already carries the record's own chips beside it.
                         detail={count === 0 ? undefined : `${count} missing`}
                       />
+                      {sourceOwned && publicationState !== "draft" && <Button size="sm" on:click={confirmUnpublish}>Unpublish…</Button>}
                     </>;
                   }}</Rebuild>
                 }

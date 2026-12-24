@@ -32,7 +32,8 @@ import { loadContentEntryRecord, loadContentModelRecord } from "../../model";
 import type { ContentEntryRecord, ContentLoadOutcome, ContentModelRecord, ContentValidationIssue } from "../../model";
 import { isPlainObject, isSafeRecordId } from "../../../shared";
 import { DomainFileProviderClient, readDomainFileProviderConfig } from "../../../shared/file-provider";
-import { createRemoteContentAi, createRemoteContentEditorial } from "../../editorial/remote";
+import { createRemoteContentAi, createRemoteContentEditorial, unwrapEditorial } from "../../editorial/remote";
+import type { ContentEntryRef } from "../../model";
 import { contentFileProviderErrorAdapter } from "./error-adapter";
 import { CONTENT_FILE_PROVIDER_DOMAIN } from "./types";
 import type {
@@ -162,6 +163,11 @@ export class FileProviderContentStore implements ContentFileProviderStore {
   /** History, compare and restore over the same endpoint; the payload is the editorial envelope. */
   readonly editorial = createRemoteContentEditorial((operation, payload) =>
     this.client.call(operation, payload, { mutates: operation === "editorial-save" || operation === "editorial-restore" }));
+
+  /** Source hosts only: the server refuses while any saved record still names the Entry. */
+  async unpublishSourceEntry(request: { entry: ContentEntryRef; expectedGeneration: number }): Promise<{ id: string; lifecycle: "draft" }> {
+    return unwrapEditorial(await this.client.call("editorial-unpublish", request, { mutates: true }));
+  }
 
   /** Bounded Article title/body proposals; Apply and Undo write through the same history path. */
   readonly contentAi = createRemoteContentAi((operation, payload) =>

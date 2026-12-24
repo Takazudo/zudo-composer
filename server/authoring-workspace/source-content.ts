@@ -6,10 +6,11 @@ import { join } from "node:path";
 import { withMutationBarrier } from "../../src/shared/node-fs";
 import { workspaceDomainRoots } from "../../src/shared/workspace-scope";
 import { createNativeContentEditorial } from "../../src/content/editorial/native";
-import type { ContentEditorialBoundary, EditorialFieldsRequest } from "../../src/content/editorial/types";
+import { EditorialError, type ContentEditorialBoundary, type EditorialFieldsRequest } from "../../src/content/editorial/types";
 import { createFilesystemContentStore } from "../../src/content/storage/filesystem/store";
 import { executeAuthoringOperation } from "../edit/authoring-lease.mjs";
 import { captureAuthoringWorkspace, identityRuntime, type AuthoringWorkspaceSnapshot, type CaptureAuthoringWorkspaceOptions } from "./capture";
+import { sourceEntryUses } from "./source-entry-uses";
 import { compareSourceStructure, type SourceStructurePolicy } from "./source-policy";
 
 /** Trusted local host context. Only the field request may originate from the client. */
@@ -131,6 +132,30 @@ export async function createSourceEntry(host: SourceContentHost, input: { record
     if (typeof expectedMutationToken !== "number") throw new Error("Missing content token.");
     await store.transact({ expectedMutationToken, operations: [{ kind: "put-entry", record }] });
     return { id: record.id };
+  });
+}
+
+/**
+ * Takes a published Entry out of the next release. Refused while any saved
+ * page, Mapping, Composition or other Entry names it, so a release never ships
+ * a dangling reference.
+ */
+export async function unpublishSourceEntry(host: SourceContentHost, input: { entry: EditorialFieldsRequest["entry"]; expectedGeneration: number }) {
+  const entry = { providerId: input?.entry?.providerId, modelId: input?.entry?.modelId, recordId: input?.entry?.recordId };
+  if (![entry.providerId, entry.modelId, entry.recordId].every(value => typeof value === "string" && value) || !Number.isSafeInteger(input?.expectedGeneration))
+    throw new EditorialError("invalid-request", "Choose a saved entry to unpublish.");
+  return guardedEdit(host, async (_editor, snapshot, store) => {
+    const record = snapshot.project.providers.content.find(row => row.id === entry.providerId)
+      ?.entries.find(row => row.modelId === entry.modelId && row.id === entry.recordId);
+    if (!record) throw new EditorialError("not-found", "Entry is unavailable.");
+    if (record.generation !== input.expectedGeneration) throw new EditorialError("revision-conflict", "Entry changed. Reopen it before unpublishing.");
+    if (record.lifecycle !== "published") throw new EditorialError("invalid-request", "Entry is not published.");
+    const uses = sourceEntryUses(snapshot.project, entry as EditorialFieldsRequest["entry"]);
+    if (uses.length) throw new EditorialError("forbidden", `Still used by ${uses.map(use => use.label).join(", ")}. Remove those references in the site source first.`);
+    const expectedMutationToken = snapshot.tokens.content;
+    if (typeof expectedMutationToken !== "number") throw new Error("Missing content token.");
+    await store.transact({ expectedMutationToken, operations: [{ kind: "unpublish-entry", id: record.id }] });
+    return { id: record.id, lifecycle: "draft" as const };
   });
 }
 

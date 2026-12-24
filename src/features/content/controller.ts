@@ -183,6 +183,21 @@ export class ContentAuthoringController {
     if (selectedId && page.entries.some((entry) => entry.id === selectedId)) await this.openEntry(selectedId);
   }
 
+  /** Source hosts only. The server refuses while a saved page, Mapping or Entry still names this one. */
+  async unpublishEntry(): Promise<void> {
+    const entry = this.current.entry;
+    const store = this.provider.store as { unpublishSourceEntry?(request: { entry: ContentEntryRef; expectedGeneration: number }): Promise<unknown> };
+    if (!entry) throw new Error("No Entry is open.");
+    if (!this.sourceOwned || typeof store.unpublishSourceEntry !== "function") throw new Error("Unpublishing is unavailable here.");
+    if (entry.lifecycle !== "published") return;
+    await this.flushEditSessions();
+    const saved = await this.provider.store.getEntry(entry.id);
+    if (saved.status !== "loaded") throw new Error("Entry was not found.");
+    await store.unpublishSourceEntry({ entry: { providerId: this.provider.descriptor.id, modelId: entry.modelId, recordId: entry.id }, expectedGeneration: saved.record.generation });
+    await this.reloadEntries();
+    if (this.current.entry?.id !== entry.id) await this.openEntry(entry.id);
+  }
+
   async createEntry(): Promise<void> {
     return this.startEntryCreation();
   }
