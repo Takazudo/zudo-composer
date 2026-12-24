@@ -136,7 +136,8 @@ export async function runPublishProof({ directory } = {}) {
     check("the founder administers the project and members A and B are enrolled", /^[a-f0-9]{32}$/.test(idA) && /^[a-f0-9]{32}$/.test(idB) && idA !== idB);
 
     // Member A signs in through the CLI: discovery, PKCE S256, loopback callback, consent with A's session.
-    const homeA = join(root, "home-a"), homeB = join(root, "home-b");
+    // Credentials must live outside every Git work tree; the proof directory may sit inside the repository checkout.
+    const homeA = await mkdtemp(join(tmpdir(), "publish-cli-home-a-")), homeB = await mkdtemp(join(tmpdir(), "publish-cli-home-b-"));
     const loginA = await cliLogin({ origin: ORIGIN, browser: memberA, env: { XDG_CONFIG_HOME: homeA, HOME: homeA }, scopes: ["publish"], extra: ["--project", PROJECT] });
     cliOutput.push(loginA.stdout, loginA.stderr);
     const redirect = loginA.authorize.searchParams.get("redirect_uri") ?? "";

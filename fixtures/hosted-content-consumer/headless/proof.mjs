@@ -289,7 +289,8 @@ export async function runHeadlessProof({ directory } = {}) {
     check("revoking the read credential stops it at once", (await founder.request("/team/read-credentials/revoke", { method: "POST", form: { id: credentialId } })).status === 303 && (await content("/site")).status === 401);
     // Remote reviewed publish through the reference Worker's /api/publish: the admin signs the installed CLI in and
     // publishes a reviewed plan from a workspace copy of the published content; the revoked editor cannot.
-    const home = join(root, "cli-home");
+    // Credentials must live outside every Git work tree; the proof directory may sit inside the repository checkout.
+    const home = await mkdtemp(join(tmpdir(), "headless-cli-home-"));
     const cliEnv = { XDG_CONFIG_HOME: home, HOME: home };
     const login = await cliLogin({ origin: url, browser: founder, env: cliEnv, scopes: ["publish"] });
     check("the admin signs `zudo-composer hosted login` in through the loopback callback for the publish resource", login.code === 0 && login.callbackStatus === 200 &&
