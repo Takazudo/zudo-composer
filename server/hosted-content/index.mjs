@@ -62,6 +62,11 @@ async function assertNotDiverged(storage, head) {
 async function plan(source, options, head) {
 	await assertNotDiverged(options.storage, head);
 	if (source.basedOn && !sameValue(source.basedOn, head.state.baseline)) fail$1("baseline-conflict", `The store moved since this workspace last published (store ${head.state.baseline.gitSha.slice(0, 12)}, workspace based on ${source.basedOn.gitSha.slice(0, 12)}); nothing was written.`);
+	const graph = buildContentGraphIndex(source.providers.map((provider) => ({
+		...provider,
+		mutationToken: 0
+	})));
+	if (!graph.complete) fail$1("invalid-value", `The workspace content is not a complete, valid graph; nothing was written. ${graph.diagnostics.filter((issue) => issue.code !== "incomplete").map((issue) => `${issue.recordId}: ${issue.message}`).join(" ")}`.trim());
 	await options.validate?.(copy$1(source.providers));
 	const before = entryMap(head.baselineProviders), after = entryMap(source.providers);
 	const entries = [];

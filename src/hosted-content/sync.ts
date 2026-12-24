@@ -3,6 +3,7 @@
 // with a digest for a person to review. Applying recomputes the plan, writes only with that exact digest, and commits
 // only on top of the store head the plan was made against, so any write in between refuses. It never creates or
 // seeds a store: the first copy is the host's one-way migration. Portable: no Node, filesystem or credentials.
+import { buildContentGraphIndex } from "../content/library/graph";
 import { canonicalSerialize } from "./canonical";
 import { sameValue } from "./validation";
 import { HostedContentError } from "./types";
@@ -110,6 +111,9 @@ async function plan(source: ComposerPublishSource, options: ComposerPublishOptio
   if (source.basedOn && !sameValue(source.basedOn as never, head.state.baseline as never)) {
     fail("baseline-conflict", `The store moved since this workspace last published (store ${head.state.baseline.gitSha.slice(0, 12)}, workspace based on ${source.basedOn.gitSha.slice(0, 12)}); nothing was written.`);
   }
+  // The same structural check the hosted service applies to every write: valid records, resolvable references.
+  const graph = buildContentGraphIndex(source.providers.map(provider => ({ ...provider, mutationToken: 0 })));
+  if (!graph.complete) fail("invalid-value", `The workspace content is not a complete, valid graph; nothing was written. ${graph.diagnostics.filter(issue => issue.code !== "incomplete").map(issue => `${issue.recordId}: ${issue.message}`).join(" ")}`.trim());
   await options.validate?.(copy(source.providers));
   const before = entryMap(head.baselineProviders), after = entryMap(source.providers);
   const entries: ComposerPublishEntryChange[] = [];

@@ -118,6 +118,16 @@ describe("reviewed Composer publish", () => {
     await expect(planComposerPublish(fresh.source(), fresh.options(lifecycle.storage))).rejects.toThrow(/pending unpublish or remove/);
   });
 
+  it("refuses content that is not a valid graph", async () => {
+    const { local, source, options } = fixture();
+    entry(local, "lesson-entry").values.faqs = [{ providerId: "content", modelId: "faq", recordId: "missing" }];
+    await expect(planComposerPublish(source(), options())).rejects.toMatchObject({ code: "invalid-value" });
+    const broken = structuredClone(local);
+    entry(broken, "lesson-entry").values.faqs = [{ providerId: "content", modelId: "faq", recordId: "faq-initial" }];
+    broken[0]!.entries.push({ ...structuredClone(entry(broken, "faq-initial")) });
+    await expect(planComposerPublish(source(broken), options())).rejects.toThrow(/Duplicate or malformed entry/);
+  });
+
   it("runs host validation at plan and apply", async () => {
     const { local, source, options } = fixture();
     const validate = (providers: HostedProvider[]) => { if (providers[0]!.entries.some(item => item.values.title === "")) throw new Error("title is required"); };
