@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "13c8bfc129a2033a797f89bb612e5e3cc4300e3e",
-  "payloadSha256": "d8605ce8fa1d964469314132eb4286e2a84da0ee0c489073a4e928cd82f77ff9",
+  "packageOutputSha": "3b1604e90612b4e336b5bd3e0d8e16c572a747cb",
+  "payloadSha256": "43f2806c41381724742e53369808baea44c6178667e58df063cb3b7ba12596c0",
   "rawPackageJsonSha256": "0cfc005da6b99f656c32f9fc034b80b656500fd49854d129d40eabfbbdd9f709",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1704,9 +1704,9 @@
     },
     {
       "path": "server/site-project-local/store.ts",
-      "bytes": 43973,
+      "bytes": 44237,
       "mode": 420,
-      "sha256": "35e2ed8f58eaceb5c76ae1d1a66a3bc157d07d5847536b4ff5864f2b1d08b3b9"
+      "sha256": "5dd9bc459aae228d66fbbd4ed65dfbd7cceee38198f4e436b99d4596d32bc73b"
     },
     {
       "path": "server/site-project-local/toolchain-config.ts",
