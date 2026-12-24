@@ -165,10 +165,9 @@ export async function resolveComposerDevConfig(options = {}) {
         hostStylesPlugin({ stylesPath: paths.styles, styles: settings.styles, configPath: composerConfig.configPath }),
         siteProjectSourcePlugin({ workspaceRoot, packIdentity: componentPack.identity, stylesPath: paths.styles }),
         composerFileProviderPlugin({
-          sourceTrash: binding && options.authorizeTrash ? async (assetId, revision) => {
-            const authorizeTrash = options.authorizeTrash;
-            if (!authorizeTrash) throw new Error("Source workspace unavailable.");
+          sourceTrash: binding ? async (assetId, revision) => {
             const authoring = await import("./authoring.mjs");
+            const authorizeTrash = options.authorizeTrash ?? authoring.localTrashAuthorizer(composerConfig);
             return withSource(source => authoring.trashSourceAsset({ ...source, authorizeTrash }, assetId, revision));
           } : undefined,
           onLease: lease => { activeLease = lease; }, publicAssetsRoot: paths.publicAssets, sourceOwned: binding !== undefined, workspaceRoot, compositionsRoot: paths.compositions, assetsStoreRoot: paths.assets, nativeEditing: !!composerConfig.nativeEditing, sourcePreview: binding !== undefined, previewPolicy: binding && { workspaceId: binding.policy.workspaceId, templatePolicy: binding.policy.templatePolicy } }),

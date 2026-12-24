@@ -1804,6 +1804,25 @@ declare function restoreSourceEntry(host: SourceContentHost, input: {
     lifecycle: "draft";
 }>;
 
+interface SourceTrashHost extends SourceContentHost {
+    /** Check editor permission and all consumers outside the active project, including other workspaces and metadata. */
+    authorizeTrash(target: {
+        workspaceId: string;
+        assetId: string;
+        revision: number;
+        digest: string;
+    }): Promise<"complete-unused" | "blocked">;
+}
+/** The server owns both the usage scan and the catalog precondition. No permanent removal. */
+declare function trashSourceAsset(host: SourceTrashHost, assetId: string, expectedRevision: number): Promise<AssetRecord>;
+
+/**
+ * The single local author's trash authority for `zudo-composer dev`. The
+ * server has already proven the saved project does not use the asset; this
+ * covers what that scan cannot see. Anything it cannot read in full blocks.
+ */
+declare function localTrashAuthorizer(config: Pick<ResolvedComposerConfig, "workspaceRoot" | "paths">): SourceTrashHost["authorizeTrash"];
+
 interface ModelScope {
     providerId: string;
     modelId: string;
@@ -2028,17 +2047,5 @@ declare function projectSavedRead(options: CompileAuthoringWorkspaceSnapshotOpti
     preset?: "project-authoring" | undefined;
 }>;
 
-interface SourceTrashHost extends SourceContentHost {
-    /** Check editor permission and all consumers outside the active project, including other workspaces and metadata. */
-    authorizeTrash(target: {
-        workspaceId: string;
-        assetId: string;
-        revision: number;
-        digest: string;
-    }): Promise<"complete-unused" | "blocked">;
-}
-/** The server owns both the usage scan and the catalog precondition. No permanent removal. */
-declare function trashSourceAsset(host: SourceTrashHost, assetId: string, expectedRevision: number): Promise<AssetRecord>;
-
-export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, createSourceEntry, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, listSourceTrash, node, openSiteProjectSource, projectSavedRead, readSourceReceipt, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, restoreSourceEntry, restoreSourceRevision, reviewSourceFields, saveSourceContent, slugify, sourceCreationLimits, trashSourceAsset, trashSourceEntry, unpublishSourceEntry, validateSiteProject };
+export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, createSourceEntry, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, listSourceTrash, localTrashAuthorizer, node, openSiteProjectSource, projectSavedRead, readSourceReceipt, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, restoreSourceEntry, restoreSourceRevision, reviewSourceFields, saveSourceContent, slugify, sourceCreationLimits, trashSourceAsset, trashSourceEntry, unpublishSourceEntry, validateSiteProject };
 export type { AuthoringPackIdentity, AuthoringPublicFile, AuthoringRendererIdentity, AuthoringWorkspaceSnapshot, CaptureAuthoringWorkspaceOptions, CapturedPublicFile, ContentFieldValidationInput, ContentPolicyIssue, ContentValidationModule, HostDocumentIdentity, HostDocumentPreview, HostDocumentRenderInput, HostDocumentRenderer, HostDocumentTarget, ReviewedSourceHost, SavedReadPolicy, SiteProjectSourceBinding, SiteProjectSourceOptions, SourceComparison, SourceContentHost, SourceStructurePolicy, SourceTrashHost };

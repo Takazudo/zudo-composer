@@ -5,13 +5,14 @@
  *
  * The Sample host's models declare no asset-use field, so placing an asset into
  * Content is not exercised here; the Assets/Content unit suites cover the
- * use records and the in-use trash guard. `zudo-composer dev` passes no
- * host trash authorization, so a source host refuses disposal outright.
+ * use records and the in-use trash guard. Without a host authorizer,
+ * `zudo-composer dev` authorizes trash for its single local author only when no
+ * other workspace exists and no host file names the asset.
  *
- * Plain Playwright `test`, not the host-test fixture: the refused trash (403)
+ * Plain Playwright `test`, not the host-test fixture: the refused trash (409)
  * and the stale-revision save (409) are expected console resource errors.
  */
-import { readFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
@@ -62,7 +63,7 @@ async function openEditor(page: Page) {
   return dialog;
 }
 
-test("versioned Assets persist bytes, details, folders and replacement, and refuse unauthorized trash", async ({ page }) => {
+test("versioned Assets persist bytes, details, folders and replacement, and trash only what host code never names", async ({ page }) => {
   test.setTimeout(120_000);
   const suffix = `${process.pid}-${Date.now()}`;
   const fileName = `asset-${suffix}.png`;
@@ -104,14 +105,32 @@ test("versioned Assets persist bytes, details, folders and replacement, and refu
   await expect(inspector.getByLabel("Internal note")).toHaveValue("A library-only note");
   expect(await (await page.request.get(oldUrl)).body()).toEqual(PNG);
 
+  // Template code that names the asset is a use the saved project cannot show, so the local author's trash refuses it.
+  const reference = join(hostRoot, `uses-${suffix}.ts`);
+  await writeFile(reference, `export const logo = "${record.id}";\n`);
   await inspector.getByRole("button", { name: "Trash…" }).click();
   const trash = page.getByRole("dialog", { name: "Move assets to trash?" });
   await trash.getByRole("button", { name: "Move to trash" }).click();
-  await expect(trash.getByRole("alert")).toContainText("Asset disposal requires complete host usage coverage.");
+  await expect(trash.getByRole("alert")).toContainText("A filesystem safety check blocked the assets operation.", { timeout: 60_000 });
   await trash.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(trash).toBeHidden();
   await expect(page.getByRole("button", { name: /^Trash 0/ })).toBeVisible();
+
+  await rm(reference);
+  await page.reload();
+  await page.getByRole("button", { name: `Inspect renamed-${suffix}.png` }).click();
+  await inspector.getByRole("button", { name: "Trash…" }).click();
+  await trash.getByRole("button", { name: "Move to trash" }).click();
+  await expect(trash).toBeHidden({ timeout: 60_000 });
+  await page.getByRole("button", { name: /^Trash 1/ }).click();
+  await page.getByRole("button", { name: `Inspect renamed-${suffix}.png` }).click();
+  await page.getByRole("button", { name: "Restore selected" }).click();
+  await expect(page.getByRole("button", { name: /^Trash 0/ })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: `Inspect renamed-${suffix}.png` }).click();
+  await expect(inspector).toContainText(record.id);
   await expect(inspector).toContainText("Replace file");
+  expect(await (await page.request.get(oldUrl)).body()).toEqual(PNG);
 });
 
 test("an upload cut off before it reaches the host can be retried into exactly one asset", async ({ page }) => {
