@@ -58,4 +58,4 @@ export interface ProjectActor extends TeamsIdentity { projectId: string; role: "
 /** Outcome of handing a code to the MAIL binding. Never retried automatically. */
 export type CodeDelivery = "accepted" | "rejected" | "unconfirmed";
 /** `suppressed`: nothing was issued (unknown address, resend interval, or policy). Public callers must not reveal it. */
-export type CodeIssuance = CodeDelivery | "suppressed";
+export type CodeIssuance = CodeDelivery | "suppressed" | "queued";

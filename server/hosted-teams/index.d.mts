@@ -74,7 +74,7 @@ interface ProjectActor extends TeamsIdentity {
 /** Outcome of handing a code to the MAIL binding. Never retried automatically. */
 type CodeDelivery = "accepted" | "rejected" | "unconfirmed";
 /** `suppressed`: nothing was issued (unknown address, resend interval, or policy). Public callers must not reveal it. */
-type CodeIssuance = CodeDelivery | "suppressed";
+type CodeIssuance = CodeDelivery | "suppressed" | "queued";
 
 declare const TEAM_ROLES: readonly ["admin", "member", "revoked"];
 type TeamRole = (typeof TEAM_ROLES)[number];
@@ -180,7 +180,11 @@ declare function normalizeCode(value: unknown): string | null;
  * Issue a sign-in code. Only an active member (or the founder) gets one, plus the BOOTSTRAP_EMAIL before enrollment;
  * at most one per address per minute. A public caller must answer every outcome identically (no membership hints).
  */
-declare function issueLoginCode(env: HostedTeamsEnv, emailInput: unknown, options?: HostedTeamsOptions): Promise<CodeIssuance>;
+interface CodeDeliveryOptions {
+    /** The Worker's `ctx.waitUntil`. When given, mail is handed off after the response, so timing reveals no membership. */
+    waitUntil?: (promise: Promise<unknown>) => void;
+}
+declare function issueLoginCode(env: HostedTeamsEnv, emailInput: unknown, options?: HostedTeamsOptions, delivery?: CodeDeliveryOptions): Promise<CodeIssuance>;
 interface Redemption {
     cookie: string;
     sessionId: string;
@@ -376,4 +380,4 @@ declare function verifyGoogleIdToken(token: string, expected: {
 declare function googleCallback(request: Request, env: HostedTeamsEnv, options?: GoogleFlowOptions): Promise<Response>;
 
 export { APP_SCOPES, CODE_LIFETIME_SECONDS, CODE_RESEND_INTERVAL_SECONDS, GOOGLE_AUTHORIZATION_ENDPOINT, GOOGLE_CALLBACK_PATH, GOOGLE_JWKS_ENDPOINT, GOOGLE_TOKEN_ENDPOINT, MAIL_CODE_URL, MAIL_HANDOFF_HEADER, PRIVATE_HEADERS, PROJECT_CREATION_POLICIES, ROLE_CAPABILITIES, SESSION_LIFETIME_SECONDS, TEAMS_LEDGER_TABLE, TEAMS_MIGRATIONS, TEAMS_TABLES, TEAMS_TRIGGERS, TEAM_ROLES, TeamsConfigurationError, TeamsMigrationError, applyTeamsMigrations, canCreateProject, cancelInvitation, changeRole, clearedSessionCookie, clientFor, createProject, deliverCode, emptyResponse, googleCallback, googleEnabled, googleStart, googleStatus, grantableScopes, invite, isTeamRole, issueLoginCode, listInvitations, listMembers, listProjects, normalizeCode, normalizeEmail, normalizeName, parseClientRegistry, projectMemberAuthorizer, projectRole, pruneExpired, readAudit, readInstallation, readTeamsMigrationStatus, readinessResponse, redeemCode, refusalStatus, resendInvitation, resolveIdentity, revokeMember, roleCan, roleSatisfies, safeReturnPath, sameOrigin, seeOther, sessionCookieName, signOut, teamsMigrationChecksum, teamsMigrationStatements, teamsReady, updateProfile, validAuthOrigin, validClientRegistry, validProjectId, verifyGoogleIdToken, withProjectMember };
-export type { ActiveRole, AppScope, CodeDelivery, CodeIssuance, GoogleFlowOptions, HostedTeamsEnv, HostedTeamsOptions, ProjectActor, ProjectCreationPolicy, Redemption, TeamCapability, TeamRole, TeamsAppClient, TeamsAuditRow, TeamsD1Database, TeamsD1Statement, TeamsIdentity, TeamsInstallation, TeamsInvitation, TeamsInvitationIssued, TeamsMember, TeamsMigration, TeamsProjectSummary, TeamsRefusal, TeamsResult, TeamsServiceBinding };
+export type { ActiveRole, AppScope, CodeDelivery, CodeDeliveryOptions, CodeIssuance, GoogleFlowOptions, HostedTeamsEnv, HostedTeamsOptions, ProjectActor, ProjectCreationPolicy, Redemption, TeamCapability, TeamRole, TeamsAppClient, TeamsAuditRow, TeamsD1Database, TeamsD1Statement, TeamsIdentity, TeamsInstallation, TeamsInvitation, TeamsInvitationIssued, TeamsMember, TeamsMigration, TeamsProjectSummary, TeamsRefusal, TeamsResult, TeamsServiceBinding };

@@ -1,4 +1,4 @@
-import { I as base64url, L as pkceChallenge, R as randomHex, w as MAIL_HANDOFF_HEADER, z as randomToken } from "./chunks/google-DF_Wfvoa.mjs";
+import { I as base64url, L as pkceChallenge, R as randomHex, w as MAIL_HANDOFF_HEADER, z as randomToken } from "./chunks/google-uJu-tVaV.mjs";
 // src/hosted-teams/testing.ts
 function createMemoryMailSink() {
 	const messages = [];

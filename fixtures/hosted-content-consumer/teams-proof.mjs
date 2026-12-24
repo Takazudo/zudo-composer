@@ -7,7 +7,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Miniflare } from "miniflare";
-import { TEAMS_TABLES, applyTeamsMigrations, readTeamsMigrationStatus, teamsReady } from "zudo-composer/hosted-teams";
+import { TEAMS_TABLES, applyTeamsMigrations, issueLoginCode, readTeamsMigrationStatus, safeReturnPath, teamsReady } from "zudo-composer/hosted-teams";
 import { createMemoryMailSink, createRecordingOutbound, createSimulatedGoogle } from "zudo-composer/hosted-teams/testing";
 
 const ORIGIN = "https://cms.teams.test";
@@ -241,6 +241,16 @@ export async function runTeamsProof({ directory } = {}) {
       (await db.prepare("SELECT project_creation FROM team_installation").first()).project_creation === "founders"
       && (await db.prepare("SELECT count(*) AS n FROM team_codes WHERE kind='bootstrap' AND consumed IS NULL").first()).n === 0);
     check("ready after enrollment with an active admin", (await a.fetch(`${ORIGIN}/ready`)).status === 204);
+    const pending = [], mailedBefore = mail.messages.length;
+    const queued = await issueLoginCode(nodeEnv, FOUNDER, undefined, { waitUntil: promise => pending.push(promise) });
+    const queuedBeforeHandoff = mail.messages.length === mailedBefore;
+    await Promise.all(pending);
+    check("with waitUntil the code is handed to MAIL after the answer, so timing gives no membership hint",
+      queued === "queued" && queuedBeforeHandoff && pending.length === 1 && mail.messages.length === mailedBefore + 1 && mail.messages.at(-1).email === FOUNDER);
+    check("after enrollment the BOOTSTRAP_EMAIL address is an ordinary sign-in, even without bootstrap options",
+      await issueLoginCode(nodeEnv, FOUNDER).then(outcome => outcome === "suppressed", () => false));
+    check("a dot-segment return path never becomes a network-path redirect",
+      ["/.//evil.test", "/a/..//evil.test", "/%2e//evil.test"].every(value => safeReturnPath(value, ORIGIN) === "/"));
 
     // Project creation under the founders policy: project, admin membership and audit in one statement.
     check("the founder creates a second project", (await founder.request("/projects", { method: "POST", form: { id: "second", name: "Second" } })).status === 303);

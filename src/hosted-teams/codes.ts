@@ -3,12 +3,12 @@
 import { randomHex, sha256Hex } from "./crypto";
 import { normalizeEmail, normalizeName, validProjectId } from "./http";
 import { deliverCode } from "./mail";
-import { prepareSession } from "./session";
+import { ACTIVE_USER_SQL, prepareSession } from "./session";
+export { ACTIVE_USER_SQL };
 import type { CodeIssuance, HostedTeamsEnv, HostedTeamsOptions, ProjectCreationPolicy } from "./types";
 
 export const CODE_LIFETIME_SECONDS = 900;
 export const CODE_RESEND_INTERVAL_SECONDS = 60;
-export const ACTIVE_USER_SQL = (id: string) => `(EXISTS(SELECT 1 FROM team_project_members WHERE user_id=${id} AND role IN ('admin','member')) OR EXISTS(SELECT 1 FROM team_installation WHERE founder=${id}))`;
 
 export class TeamsConfigurationError extends Error {
   constructor(message: string) { super(message); this.name = "TeamsConfigurationError"; }
@@ -35,10 +35,15 @@ export function normalizeCode(value: unknown): string | null {
  * Issue a sign-in code. Only an active member (or the founder) gets one, plus the BOOTSTRAP_EMAIL before enrollment;
  * at most one per address per minute. A public caller must answer every outcome identically (no membership hints).
  */
-export async function issueLoginCode(env: HostedTeamsEnv, emailInput: unknown, options: HostedTeamsOptions = {}): Promise<CodeIssuance> {
+export interface CodeDeliveryOptions {
+  /** The Worker's `ctx.waitUntil`. When given, mail is handed off after the response, so timing reveals no membership. */
+  waitUntil?: (promise: Promise<unknown>) => void;
+}
+export async function issueLoginCode(env: HostedTeamsEnv, emailInput: unknown, options: HostedTeamsOptions = {}, delivery: CodeDeliveryOptions = {}): Promise<CodeIssuance> {
   const email = normalizeEmail(emailInput);
   if (!email) return "suppressed";
-  const bootstrap = normalizeEmail(env.BOOTSTRAP_EMAIL) === email;
+  const bootstrap = normalizeEmail(env.BOOTSTRAP_EMAIL) === email
+    && !await env.DB.prepare("SELECT 1 AS enrolled FROM team_installation").first();
   const settings = bootstrap ? bootstrapSettings(options) : { policy: null, project: null };
   const code = randomHex(16);
   const [result] = await env.DB.batch([env.DB.prepare(`INSERT INTO team_codes(digest,email,kind,project_id,project_name,policy,expires)
@@ -48,6 +53,11 @@ export async function issueLoginCode(env: HostedTeamsEnv, emailInput: unknown, o
  AND (k.kind='bootstrap' OR EXISTS(SELECT 1 FROM user u WHERE u.email=?2 AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}))`)
     .bind(await sha256Hex(code), email, bootstrap ? 1 : 0, settings.project?.id ?? null, settings.project?.name ?? null, settings.policy)]);
   if (!result?.meta?.changes) return "suppressed";
+  if (delivery.waitUntil) {
+    // Off the request path, so the public answer takes the same time for members and strangers.
+    delivery.waitUntil(deliverCode(env, email, code).catch(() => "unconfirmed"));
+    return "queued";
+  }
   return deliverCode(env, email, code);
 }
 

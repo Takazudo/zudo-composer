@@ -48,6 +48,7 @@ describe("request helpers", () => {
       expect(new URL(safeReturnPath(hostile, origin), origin).origin).toBe(origin);
     }
     expect(safeReturnPath("//evil.test", origin)).toBe("/");
+    for (const dotted of ["/.//evil.test", "/a/..//evil.test", "/%2e//evil.test", "/./\\evil.test"]) expect(safeReturnPath(dotted, origin)).toBe("/");
     expect(safeReturnPath("/projects/pinsel?tab=members#x", origin)).toBe("/projects/pinsel?tab=members#x");
   });
   it("compares addresses case-insensitively without dot or plus stripping", () => {

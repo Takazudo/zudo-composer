@@ -39,7 +39,9 @@ export function safeReturnPath(value: unknown, origin: string, fallback = "/"): 
   if (typeof value !== "string" || value.length > 512 || !/^\/(?![/\\])[^\s\\]*$/.test(value)) return fallback;
   try {
     const target = new URL(value, origin);
-    return target.origin === origin ? target.pathname + target.search + target.hash : fallback;
+    // Dot segments are resolved by URL, so "/.//evil.com" would otherwise come back as the network path "//evil.com".
+    if (target.origin !== origin || /^\/[/\\]/.test(target.pathname)) return fallback;
+    return target.pathname + target.search + target.hash;
   } catch {
     return fallback;
   }

@@ -4,6 +4,9 @@ import { hmacSign, hmacVerify, randomHex, randomToken, sha256Hex } from "./crypt
 import { emptyResponse, sameOrigin, seeOther, validAuthOrigin, validSecret } from "./http";
 import type { HostedTeamsEnv, TeamsD1Database, TeamsD1Statement, TeamsIdentity } from "./types";
 
+/** SQL predicate: the user still holds an active role somewhere, or founded the installation. */
+export const ACTIVE_USER_SQL = (id: string) => `(EXISTS(SELECT 1 FROM team_project_members WHERE user_id=${id} AND role IN ('admin','member')) OR EXISTS(SELECT 1 FROM team_installation WHERE founder=${id}))`;
+
 export const SESSION_LIFETIME_SECONDS = 28_800;
 const PURPOSE = "zudo-composer-session";
 
@@ -61,7 +64,7 @@ export async function resolveIdentity(request: Request, env: HostedTeamsEnv): Pr
   const digest = await tokenDigest(request, env);
   if (!digest) return null;
   const row = await env.DB.prepare(`SELECT s.id AS sessionId, u.id AS userId, u.email, u.name FROM session s JOIN user u ON u.id=s.userId
- WHERE s.token=? AND s.expiresAt>datetime('now') AND u.emailVerified=1`).bind(digest).first<TeamsIdentity>();
+ WHERE s.token=? AND s.expiresAt>datetime('now') AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}`).bind(digest).first<TeamsIdentity>();
   return row ? { userId: row.userId, email: row.email, name: row.name, sessionId: row.sessionId } : null;
 }
 

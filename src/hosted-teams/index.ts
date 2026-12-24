@@ -16,7 +16,7 @@ export {
 export { PRIVATE_HEADERS, emptyResponse, normalizeEmail, normalizeName, safeReturnPath, sameOrigin, seeOther, validAuthOrigin, validProjectId } from "./http";
 export { MAIL_CODE_URL, MAIL_HANDOFF_HEADER, deliverCode } from "./mail";
 export { SESSION_LIFETIME_SECONDS, clearedSessionCookie, pruneExpired, resolveIdentity, sessionCookieName, signOut } from "./session";
-export { CODE_LIFETIME_SECONDS, CODE_RESEND_INTERVAL_SECONDS, TeamsConfigurationError, issueLoginCode, normalizeCode, redeemCode, type Redemption } from "./codes";
+export { CODE_LIFETIME_SECONDS, CODE_RESEND_INTERVAL_SECONDS, TeamsConfigurationError, issueLoginCode, normalizeCode, type CodeDeliveryOptions, redeemCode, type Redemption } from "./codes";
 export {
   cancelInvitation, canCreateProject, changeRole, createProject, invite, listInvitations, listMembers, listProjects,
   projectRole, readAudit, readInstallation, refusalStatus, resendInvitation, revokeMember, updateProfile,

@@ -57,7 +57,10 @@ remains; redeeming a bootstrap or invitation code enrolls atomically.
 
 - Email codes: 128-bit, 15 minutes, single use, one per address per minute,
   stored as SHA-256 digests. `issueLoginCode` returns an outcome for the host,
-  but the public answer must be identical for every outcome. `redeemCode`
+  but the public answer must be identical for every outcome. Pass the Worker's
+  `ctx.waitUntil` as the fourth argument (`{ waitUntil }`) so the mail handoff
+  happens after the response and its round trip cannot hint at membership; the
+  outcome is then `queued`. `redeemCode`
   answers `null` alike for every invalid, expired, consumed or cancelled code.
 - Sessions: `__Host-zc-session` (HttpOnly, Secure, SameSite=Lax, Path=/, no
   Domain), an HMAC-signed random token, eight hours absolute, never refreshed.

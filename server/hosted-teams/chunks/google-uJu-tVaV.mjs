@@ -104,7 +104,8 @@ function safeReturnPath(value, origin, fallback = "/") {
 	if (typeof value !== "string" || value.length > 512 || !/^\/(?![/\\])[^\s\\]*$/.test(value)) return fallback;
 	try {
 		const target = new URL(value, origin);
-		return target.origin === origin ? target.pathname + target.search + target.hash : fallback;
+		if (target.origin !== origin || /^\/[/\\]/.test(target.pathname)) return fallback;
+		return target.pathname + target.search + target.hash;
 	} catch {
 		return fallback;
 	}
@@ -156,6 +157,8 @@ async function deliverCode(env, email, code) {
 	}
 }
 // src/hosted-teams/session.ts
+/** SQL predicate: the user still holds an active role somewhere, or founded the installation. */
+var ACTIVE_USER_SQL = (id) => `(EXISTS(SELECT 1 FROM team_project_members WHERE user_id=${id} AND role IN ('admin','member')) OR EXISTS(SELECT 1 FROM team_installation WHERE founder=${id}))`;
 var SESSION_LIFETIME_SECONDS = 28800;
 var PURPOSE = "zudo-composer-session";
 /** `__Host-` (Secure, Path=/, no Domain) on https; a plain name on a loopback http origin, where `__Host-` is refused. */
@@ -210,7 +213,7 @@ async function resolveIdentity(request, env) {
 	const digest = await tokenDigest(request, env);
 	if (!digest) return null;
 	const row = await env.DB.prepare(`SELECT s.id AS sessionId, u.id AS userId, u.email, u.name FROM session s JOIN user u ON u.id=s.userId
- WHERE s.token=? AND s.expiresAt>datetime('now') AND u.emailVerified=1`).bind(digest).first();
+ WHERE s.token=? AND s.expiresAt>datetime('now') AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}`).bind(digest).first();
 	return row ? {
 		userId: row.userId,
 		email: row.email,
@@ -236,7 +239,6 @@ async function pruneExpired(db) {
 // src/hosted-teams/codes.ts
 var CODE_LIFETIME_SECONDS = 900;
 var CODE_RESEND_INTERVAL_SECONDS = 60;
-var ACTIVE_USER_SQL = (id) => `(EXISTS(SELECT 1 FROM team_project_members WHERE user_id=${id} AND role IN ('admin','member')) OR EXISTS(SELECT 1 FROM team_installation WHERE founder=${id}))`;
 var TeamsConfigurationError = class extends Error {
 	constructor(message) {
 		super(message);
@@ -273,14 +275,10 @@ function normalizeCode(value) {
 	const code = value.trim().toLowerCase();
 	return /^[a-f0-9]{32}$/.test(code) ? code : null;
 }
-/**
-* Issue a sign-in code. Only an active member (or the founder) gets one, plus the BOOTSTRAP_EMAIL before enrollment;
-* at most one per address per minute. A public caller must answer every outcome identically (no membership hints).
-*/
-async function issueLoginCode(env, emailInput, options = {}) {
+async function issueLoginCode(env, emailInput, options = {}, delivery = {}) {
 	const email = normalizeEmail(emailInput);
 	if (!email) return "suppressed";
-	const bootstrap = normalizeEmail(env.BOOTSTRAP_EMAIL) === email;
+	const bootstrap = normalizeEmail(env.BOOTSTRAP_EMAIL) === email && !await env.DB.prepare("SELECT 1 AS enrolled FROM team_installation").first();
 	const settings = bootstrap ? bootstrapSettings(options) : {
 		policy: null,
 		project: null
@@ -292,6 +290,10 @@ async function issueLoginCode(env, emailInput, options = {}) {
  WHERE NOT EXISTS(SELECT 1 FROM team_codes WHERE email=?2 AND kind<>'invite' AND consumed IS NULL AND expires>unixepoch()+840)
  AND (k.kind='bootstrap' OR EXISTS(SELECT 1 FROM user u WHERE u.email=?2 AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}))`).bind(await sha256Hex(code), email, bootstrap ? 1 : 0, settings.project?.id ?? null, settings.project?.name ?? null, settings.policy)]);
 	if (!result?.meta?.changes) return "suppressed";
+	if (delivery.waitUntil) {
+		delivery.waitUntil(deliverCode(env, email, code).catch(() => "unconfirmed"));
+		return "queued";
+	}
 	return deliverCode(env, email, code);
 }
 /**
@@ -459,12 +461,12 @@ async function googleCallback(request, env, options = {}) {
 		const params = new URL(request.url).searchParams;
 		const state = params.get("state");
 		if (!state || params.getAll("state").length !== 1 || !/^[A-Za-z0-9_-]{43}$/.test(state)) return fail();
+		const binding = readBinding(request, env);
+		if (!binding || !await hmacVerify(env.AUTH_SECRET, BINDING_PURPOSE, state, binding)) return fail();
 		const [consumed] = await env.DB.batch([env.DB.prepare("DELETE FROM verification WHERE identifier=? AND expiresAt>datetime('now') RETURNING value").bind(await stateIdentifier(state))]);
 		const raw = (consumed?.results?.[0])?.value;
 		if (!raw) return fail();
 		const stored = JSON.parse(raw);
-		const binding = readBinding(request, env);
-		if (!binding || !await hmacVerify(env.AUTH_SECRET, BINDING_PURPOSE, state, binding)) return fail();
 		const code = params.get("code");
 		if (params.has("error") || !code || params.getAll("code").length !== 1 || code.length > 2048) return fail();
 		const identity = await resolveIdentity(request, env);
@@ -515,4 +517,4 @@ async function googleCallback(request, env, options = {}) {
 		return fail();
 	}
 }
-export { safeReturnPath as A, sha256Hex as B, MAIL_CODE_URL as C, emptyResponse as D, PRIVATE_HEADERS as E, validSecret as F, base64url as I, pkceChallenge as L, seeOther as M, validAuthOrigin as N, normalizeEmail as O, validProjectId as P, randomHex as R, signOut as S, deliverCode as T, SESSION_LIFETIME_SECONDS as _, googleCallback as a, resolveIdentity as b, googleStatus as c, CODE_LIFETIME_SECONDS as d, CODE_RESEND_INTERVAL_SECONDS as f, redeemCode as g, normalizeCode as h, GOOGLE_TOKEN_ENDPOINT as i, sameOrigin as j, normalizeName as k, verifyGoogleIdToken as l, issueLoginCode as m, GOOGLE_CALLBACK_PATH as n, googleEnabled as o, TeamsConfigurationError as p, GOOGLE_JWKS_ENDPOINT as r, googleStart as s, GOOGLE_AUTHORIZATION_ENDPOINT as t, ACTIVE_USER_SQL as u, clearedSessionCookie as v, MAIL_HANDOFF_HEADER as w, sessionCookieName as x, pruneExpired as y, randomToken as z };
+export { safeReturnPath as A, sha256Hex as B, MAIL_CODE_URL as C, emptyResponse as D, PRIVATE_HEADERS as E, validSecret as F, base64url as I, pkceChallenge as L, seeOther as M, validAuthOrigin as N, normalizeEmail as O, validProjectId as P, randomHex as R, signOut as S, deliverCode as T, SESSION_LIFETIME_SECONDS as _, googleCallback as a, resolveIdentity as b, googleStatus as c, CODE_RESEND_INTERVAL_SECONDS as d, TeamsConfigurationError as f, ACTIVE_USER_SQL as g, redeemCode as h, GOOGLE_TOKEN_ENDPOINT as i, sameOrigin as j, normalizeName as k, verifyGoogleIdToken as l, normalizeCode as m, GOOGLE_CALLBACK_PATH as n, googleEnabled as o, issueLoginCode as p, GOOGLE_JWKS_ENDPOINT as r, googleStart as s, GOOGLE_AUTHORIZATION_ENDPOINT as t, CODE_LIFETIME_SECONDS as u, clearedSessionCookie as v, MAIL_HANDOFF_HEADER as w, sessionCookieName as x, pruneExpired as y, randomToken as z };

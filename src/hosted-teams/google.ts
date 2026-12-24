@@ -121,13 +121,14 @@ export async function googleCallback(request: Request, env: HostedTeamsEnv, opti
     const params = new URL(request.url).searchParams;
     const state = params.get("state");
     if (!state || params.getAll("state").length !== 1 || !/^[A-Za-z0-9_-]{43}$/.test(state)) return fail();
-    // Consume the state first so a cancelled or replayed callback can never be used again.
+    // Only the browser that started the flow may consume its state; another browser must not burn it.
+    const binding = readBinding(request, env);
+    if (!binding || !await hmacVerify(env.AUTH_SECRET, BINDING_PURPOSE, state, binding)) return fail();
+    // Consume the state before anything else so a cancelled or replayed callback can never be used again.
     const [consumed] = await env.DB.batch([env.DB.prepare("DELETE FROM verification WHERE identifier=? AND expiresAt>datetime('now') RETURNING value").bind(await stateIdentifier(state))]);
     const raw = (consumed?.results?.[0] as { value?: string } | undefined)?.value;
     if (!raw) return fail();
     const stored = JSON.parse(raw) as StoredState;
-    const binding = readBinding(request, env);
-    if (!binding || !await hmacVerify(env.AUTH_SECRET, BINDING_PURPOSE, state, binding)) return fail();
     const code = params.get("code");
     if (params.has("error") || !code || params.getAll("code").length !== 1 || code.length > 2048) return fail();
     const identity = await resolveIdentity(request, env);
