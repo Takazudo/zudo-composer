@@ -21,6 +21,8 @@ function sqliteD1(): TeamsD1Database {
   db.exec("PRAGMA foreign_keys=ON");
   type Bound = TeamsD1Statement & { sql: string; params: unknown[] };
   const exec = (sql: string, params: unknown[]) => {
+    // Cloudflare D1 refuses more than 100 bound parameters in one statement.
+    if (params.length > 100) throw new Error("D1_ERROR: too many SQL variables");
     const statement = db.prepare(sql);
     const values = params.map(value => value === undefined ? null : value) as (string | number | null)[];
     if (statement.columns().length) {
@@ -332,4 +334,42 @@ describe("teams console routes", () => {
     expect(audit.text).toContain(teamsConsoleLabels.events["client-grant"]);
     expect(audit.text).toContain(teamsConsoleLabels.events["token-revoked"]);
   });
+
+describe("teams console review fixes", () => {
+  it("names a full audit page of distinct people within D1's bound-parameter limit", async () => {
+    const t = await setup();
+    const founder = await t.signIn(FOUNDER);
+    const insert = t.env.DB.prepare("INSERT INTO team_audit(actor,subject,project_id,event) VALUES (?,?,?,?)");
+    const rows = Array.from({ length: 50 }, (_, index) => insert.bind(`actor${String(index).padStart(27, "0")}`, `subject${String(index).padStart(25, "0")}`, "pinsel", "role-changed"));
+    await t.env.DB.batch(rows);
+    const { response } = await t.request("/projects/pinsel/audit", { cookie: founder.cookie });
+    expect(response.status).toBe(200);
+  });
+
+  it("drops an editor link that is not a same-origin path or an https URL", async () => {
+    for (const [value, shown] of [["javascript:alert(1)", false], ["//evil.test/x", false], ["/editor", true], ["https://editor.test/p", true]] as const) {
+      const t = await setup({ editorHref: () => value });
+      const founder = await t.signIn(FOUNDER);
+      const { text } = await t.request("/", { cookie: founder.cookie });
+      expect(text.includes(`href="${value}"`)).toBe(shown);
+    }
+  });
+
+  it("refuses an oversized form before reading it", async () => {
+    const t = await setup();
+    const big = new Request(ORIGIN + "/signin/code", { method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/x-www-form-urlencoded", "Content-Length": "9000000" }, body: "email=" + "a".repeat(20000) });
+    const response = await t.console.fetch(big, t.env);
+    expect(response.status).toBe(400);
+    expect(t.mail.messages.length).toBe(0);
+  });
+
+  it("hands the sign-in mail off after the answer even without an execution context", async () => {
+    const t = await setup();
+    let called = 0;
+    const env = { ...t.env, MAIL: { fetch: () => { called += 1; return new Promise<Response>(() => undefined); } } };
+    const answer = await t.console.fetch(new Request(ORIGIN + "/signin/code", { method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/x-www-form-urlencoded" }, body: `email=${encodeURIComponent(FOUNDER)}` }), env);
+    expect(answer.status).toBe(303);
+    expect(called).toBe(1);
+  });
+});
 });

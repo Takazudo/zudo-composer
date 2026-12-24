@@ -1,6 +1,6 @@
 import { a as googleCallback, c as googleStatus, o as googleEnabled, s as googleStart } from "./chunks/google-D5W2aXoo.mjs";
 import { C as sameOrigin, E as validProjectId, S as safeReturnPath, b as normalizeEmail, f as resolveIdentity, i as issueLoginCode, m as signOut, o as redeemCode, v as PRIVATE_HEADERS, w as seeOther } from "./chunks/codes-B4SNil7B.mjs";
-import { b as revokeConnection, m as listConnections } from "./chunks/oauth-C_MQHsY7.mjs";
+import { S as revokeConnection, b as readCapped, d as TOO_LARGE, h as listConnections } from "./chunks/oauth-BZXETywZ.mjs";
 import { _ as revokeMember, a as cancelInvitation, c as invite, d as listProjects, f as projectRole, g as resendInvitation, i as canCreateProject, l as listInvitations, o as changeRole, p as readAudit, s as createProject, u as listMembers, v as updateProfile } from "./chunks/registry-BwPTfFbO.mjs";
 // src/hosted-teams/console/labels.ts
 var teamsConsoleLabels = {
@@ -869,10 +869,20 @@ function bare(status) {
 		}
 	});
 }
+/** Only a same-origin path or an https URL may become the editor link. */
+function safeEditorHref(value) {
+	if (typeof value !== "string" || value.length > 2048) return null;
+	if (/^\/(?![/\\])\S*$/.test(value)) return value;
+	try {
+		return new URL(value).protocol === "https:" ? value : null;
+	} catch {
+		return null;
+	}
+}
 async function readForm(request) {
 	if (!(request.headers.get("Content-Type") ?? "").toLowerCase().startsWith("application/x-www-form-urlencoded")) return null;
-	const text = await request.text();
-	return text.length <= MAX_FORM_LENGTH ? new URLSearchParams(text) : null;
+	const text = await readCapped(request, MAX_FORM_LENGTH);
+	return text === null || text === TOO_LARGE ? null : new URLSearchParams(text);
 }
 function createTeamsConsole(options = {}) {
 	const basePath = options.basePath ?? "";
@@ -968,7 +978,7 @@ function createTeamsConsole(options = {}) {
 	async function dashboardPage(status, url, env, viewer, errors = [], values = {}) {
 		const projects = (await listProjects(env.DB, viewer.userId)).map((project) => ({
 			...project,
-			editorHref: options.editorHref?.(project.id) ?? null
+			editorHref: safeEditorHref(options.editorHref?.(project.id))
 		}));
 		const body = views.dashboard({
 			viewer,
@@ -1037,11 +1047,12 @@ function createTeamsConsole(options = {}) {
 		const rows = read.value;
 		const ids = [...new Set(rows.flatMap((row) => [row.actor, row.subject]))];
 		const names = /* @__PURE__ */ new Map();
-		if (ids.length) {
-			const marks = ids.map(() => "?").join(",");
-			const users = (await env.DB.prepare(`SELECT id, name, email FROM user WHERE id IN (${marks})`).bind(...ids).all()).results ?? [];
+		for (let start = 0; start < ids.length; start += 90) {
+			const chunk = ids.slice(start, start + 90);
+			const marks = chunk.map(() => "?").join(",");
+			const users = (await env.DB.prepare(`SELECT id, name, email FROM user WHERE id IN (${marks})`).bind(...chunk).all()).results ?? [];
 			for (const user of users) names.set(user.id, `${user.name} (${user.email})`);
-			const invitations = (await env.DB.prepare(`SELECT id, email FROM team_invitations WHERE project_id=? AND id IN (${marks})`).bind(project.id, ...ids).all()).results ?? [];
+			const invitations = (await env.DB.prepare(`SELECT id, email FROM team_invitations WHERE project_id=? AND id IN (${marks})`).bind(project.id, ...chunk).all()).results ?? [];
 			for (const invitation of invitations) if (!names.has(invitation.id)) names.set(invitation.id, invitation.email);
 		}
 		const entries = rows.map((row) => ({
@@ -1160,7 +1171,7 @@ function createTeamsConsole(options = {}) {
 				field: "email"
 			}], { email }, env, back);
 			try {
-				await issueLoginCode(env, email, teamsOptions, executionContext ? { waitUntil: (promise) => executionContext.waitUntil(promise) } : {});
+				await issueLoginCode(env, email, teamsOptions, { waitUntil: (promise) => executionContext ? executionContext.waitUntil(promise) : void promise.catch(() => void 0) });
 			} catch {}
 			return redirect(`/signin?sent=1${back ? `&back=${encodeURIComponent(back)}` : ""}`);
 		}

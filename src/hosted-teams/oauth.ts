@@ -86,9 +86,9 @@ function pageResponse(status: number, html: string, formAction: readonly string[
     "Content-Security-Policy": `default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'${formAction.map(origin => ` ${origin}`).join("")}` } });
 }
 const FORM_LIMIT = 16_384;
-const TOO_LARGE = Symbol("too-large");
+export const TOO_LARGE = Symbol("too-large");
 /** The body as text, read through a byte cap: refused up front by Content-Length, and the stream is cancelled once over. */
-async function readCapped(request: Request, limit: number): Promise<string | typeof TOO_LARGE | null> {
+export async function readCapped(request: Request, limit: number): Promise<string | typeof TOO_LARGE | null> {
   const declared = request.headers.get("Content-Length");
   if (declared !== null) {
     if (!/^\d+$/.test(declared.trim())) return null;

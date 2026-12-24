@@ -3,7 +3,7 @@
 import { GOOGLE_CALLBACK_PATH, googleCallback, googleEnabled, googleStart, googleStatus, type GoogleFlowOptions } from "../google";
 import { PRIVATE_HEADERS, normalizeEmail, safeReturnPath, sameOrigin, seeOther, validProjectId } from "../http";
 import { issueLoginCode, redeemCode } from "../codes";
-import { listConnections, revokeConnection, type OAuthServerOptions } from "../oauth";
+import { TOO_LARGE, listConnections, readCapped, revokeConnection, type OAuthServerOptions } from "../oauth";
 import type { OAuthConnectionsView, OAuthConsentView, OAuthErrorView } from "../oauth-views";
 import {
   cancelInvitation, canCreateProject, changeRole, createProject, invite, listInvitations, listMembers, listProjects,
@@ -94,10 +94,16 @@ function withSecurity(response: Response): Response {
 function bare(status: number): Response {
   return new Response(null, { status, headers: { ...PRIVATE_HEADERS, ...SECURITY_HEADERS } });
 }
+/** Only a same-origin path or an https URL may become the editor link. */
+function safeEditorHref(value: string | null | undefined): string | null {
+  if (typeof value !== "string" || value.length > 2048) return null;
+  if (/^\/(?![/\\])\S*$/.test(value)) return value;
+  try { return new URL(value).protocol === "https:" ? value : null; } catch { return null; }
+}
 async function readForm(request: Request): Promise<URLSearchParams | null> {
   if (!(request.headers.get("Content-Type") ?? "").toLowerCase().startsWith("application/x-www-form-urlencoded")) return null;
-  const text = await request.text();
-  return text.length <= MAX_FORM_LENGTH ? new URLSearchParams(text) : null;
+  const text = await readCapped(request, MAX_FORM_LENGTH);
+  return text === null || text === TOO_LARGE ? null : new URLSearchParams(text);
 }
 
 export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsConsole {
@@ -148,7 +154,7 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
 
   // ---- Dashboard and settings
   async function dashboardPage(status: number, url: URL, env: HostedTeamsEnv, viewer: TeamsIdentity, errors: ConsoleError[] = [], values: { id?: string; name?: string } = {}): Promise<Response> {
-    const projects = (await listProjects(env.DB, viewer.userId)).map(project => ({ ...project, editorHref: options.editorHref?.(project.id) ?? null }));
+    const projects = (await listProjects(env.DB, viewer.userId)).map(project => ({ ...project, editorHref: safeEditorHref(options.editorHref?.(project.id)) }));
     const body = views.dashboard({ viewer, projects, canCreateProject: await canCreateProject(env.DB, viewer.userId), errors, notice: noticeFrom(url), values }, context);
     return page(status, labels.dashboardTitle, body, viewer, "projects");
   }
@@ -181,11 +187,13 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
     const rows = read.value;
     const ids = [...new Set(rows.flatMap(row => [row.actor, row.subject]))];
     const names = new Map<string, string>();
-    if (ids.length) {
-      const marks = ids.map(() => "?").join(",");
-      const users = (await env.DB.prepare(`SELECT id, name, email FROM user WHERE id IN (${marks})`).bind(...ids).all<{ id: string; name: string; email: string }>()).results ?? [];
+    // D1 binds at most 100 parameters per statement; one page can name 100 distinct ids plus the project.
+    for (let start = 0; start < ids.length; start += 90) {
+      const chunk = ids.slice(start, start + 90);
+      const marks = chunk.map(() => "?").join(",");
+      const users = (await env.DB.prepare(`SELECT id, name, email FROM user WHERE id IN (${marks})`).bind(...chunk).all<{ id: string; name: string; email: string }>()).results ?? [];
       for (const user of users) names.set(user.id, `${user.name} (${user.email})`);
-      const invitations = (await env.DB.prepare(`SELECT id, email FROM team_invitations WHERE project_id=? AND id IN (${marks})`).bind(project.id, ...ids).all<{ id: string; email: string }>()).results ?? [];
+      const invitations = (await env.DB.prepare(`SELECT id, email FROM team_invitations WHERE project_id=? AND id IN (${marks})`).bind(project.id, ...chunk).all<{ id: string; email: string }>()).results ?? [];
       for (const invitation of invitations) if (!names.has(invitation.id)) names.set(invitation.id, invitation.email);
     }
     const entries: ConsoleAuditEntry[] = rows.map(row => ({ id: row.id, recorded: row.recorded, event: row.event, actor: names.get(row.actor) ?? row.actor, subject: names.get(row.subject) ?? row.subject }));
@@ -289,7 +297,9 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
       const back = backOf(form?.get("back"));
       if (!normalizeEmail(email)) return signInPage(400, url, [{ message: labels.emailInvalid, field: "email" }], { email }, env, back);
       try {
-        await issueLoginCode(env, email, teamsOptions, executionContext ? { waitUntil: promise => executionContext.waitUntil(promise) } : {});
+        // Mail always leaves after the answer so its round trip cannot reveal membership. Without a ctx the handoff is
+        // left running unawaited, which Node keeps alive; a Worker host must pass ctx so the runtime keeps it too.
+        await issueLoginCode(env, email, teamsOptions, { waitUntil: promise => executionContext ? executionContext.waitUntil(promise) : void promise.catch(() => undefined) });
       } catch {
         // Uniform public answer: a configuration fault must not tell a guest anything either; readiness reports it.
       }
