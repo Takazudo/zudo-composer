@@ -18,11 +18,10 @@ allowBuilds:
   esbuild: true
   workerd: true
 
-# Exact exclusions can list multiple versions with `||`. When an existing
-# lockfile and the updated resolution both need an exception, combine the old
-# and new versions in one entry, run `pnpm install`, then prune only
-# versions no longer present in the lockfile. Swapping the version in place
-# before install makes the audit reject the still-committed old entry;
-# `pnpm clean --lockfile` clears that error but re-resolves every `^` range in
-# the repo, which is a much wider change than the bump itself.
-minimumReleaseAgeExclude: [ '@takazudo/zudo-artifacts-store@0.1.1' ]
+# `minimumReleaseAgeExclude` exact exclusions can list multiple versions with
+# `||`. When an existing lockfile and the updated resolution both need an
+# exception, combine the old and new versions in one entry, run `pnpm install`,
+# then prune only versions no longer present in the lockfile. Swapping the
+# version in place before install makes the audit reject the still-committed
+# old entry; `pnpm clean --lockfile` clears that error but re-resolves every
+# `^` range in the repo, which is a much wider change than the bump itself.
