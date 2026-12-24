@@ -217,6 +217,8 @@ export function AssetUploadPanel({ controller }: AssetUploadPanelProps): Child {
       <input
         ref={controller.inputRef}
         class="sg-assets-upload__input"
+        aria-label="Files to upload"
+        tabindex="-1"
         type="file"
         multiple
         accept={ASSET_UPLOAD_ACCEPT}
