@@ -78,6 +78,10 @@ export class ReviewedEditJournal {
     await this.rollForward(operation, journal);
     return structuredClone(edit.receipt);
   }
+  /** True while a reviewed edit's journal exists: its files may be half-applied. */
+  async pending(operation: CompositionPersistenceOperation): Promise<boolean> {
+    return await this.fs.readFileNoFollow(operation, this.fs.ownedPath(JOURNAL)) !== undefined;
+  }
   async recover(operation: CompositionPersistenceOperation): Promise<void> {
     const file = await this.fs.readFileNoFollow(operation, this.fs.ownedPath(JOURNAL));
     if (!file) return;

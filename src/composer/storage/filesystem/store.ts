@@ -119,7 +119,7 @@ export class FilesystemCompositionStore implements CompositionLifecycleStore {
   /** Content fingerprint, not a filesystem transaction or notification counter. */
   async snapshot(): Promise<{ mutationToken: string; records: readonly CompositionRecord[] }> {
     const read = async () => {
-      const closure = await this.loadDependencyClosure("list");
+      const closure = await this.readClosureForRead("list");
       if (closure.entries.some(({ outcome }) => outcome.status !== "loaded")) throw operationError("list", "validation", "Invalid canonical Composition prevents snapshot capture.");
       const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, child]) => [key, canonical(child)])) : value;
       const records = [...closure.records].sort((a, b) => a.id.localeCompare(b.id));
@@ -176,19 +176,21 @@ export class FilesystemCompositionStore implements CompositionLifecycleStore {
 
   async list(): Promise<readonly CompositionSummary[]> {
     return this.replanningOnStalePlan(async () => {
-      const closure = await this.loadDependencyClosure("list");
+      const closure = await this.readClosureForRead("list");
       const targetIds = closure.records.map((record) => record.id);
       const plans = await this.prepareDerivedOutputs("list", closure, targetIds);
 
+      const summarize = (outputs: ReadonlyMap<string, CompositionDerivedOutputRecordOutcome>) => closure.records
+        .map((record) => ({
+          ...summarizeComposition(record),
+          ...(outputs.get(record.id) === undefined ? {} : { derivedOutput: outputs.get(record.id) }),
+        }))
+        .sort(compareCompositionSummariesNewestFirst);
+      const current = await this.currentOutputsWithoutLock("list", closure, plans, targetIds);
+      if (current !== undefined) return summarize(current);
       return this.run("list", async () => {
         await this.assertClosureUnchanged("list", closure);
-        const outputs = await this.applyDerivedOutputs("list", closure, plans, targetIds);
-        return closure.records
-          .map((record) => ({
-            ...summarizeComposition(record),
-            ...(outputs.get(record.id) === undefined ? {} : { derivedOutput: outputs.get(record.id) }),
-          }))
-          .sort(compareCompositionSummariesNewestFirst);
+        return summarize(await this.applyDerivedOutputs("list", closure, plans, targetIds));
       });
     });
   }
@@ -196,7 +198,7 @@ export class FilesystemCompositionStore implements CompositionLifecycleStore {
   async get(id: string): Promise<CompositionLoadOutcome> {
     this.assertSafeId("get", id);
     return this.replanningOnStalePlan(async () => {
-      const closure = await this.loadDependencyClosure("get");
+      const closure = await this.readClosureForRead("get");
       const target = closure.byId.get(id)?.outcome;
       if (target === undefined) {
         // The closure intentionally skips symlinks; a direct get must still
@@ -208,13 +210,15 @@ export class FilesystemCompositionStore implements CompositionLifecycleStore {
 
       const targetIds = this.outputTargetsForGet(target.record, closure);
       const plans = await this.prepareDerivedOutputs("get", closure, targetIds);
+      const withOutput = (outputs: ReadonlyMap<string, CompositionDerivedOutputRecordOutcome>) => ({
+        ...target,
+        ...(outputs.get(id) === undefined ? {} : { derivedOutput: outputs.get(id) }),
+      });
+      const current = await this.currentOutputsWithoutLock("get", closure, plans, targetIds);
+      if (current !== undefined) return withOutput(current);
       return this.run("get", async () => {
         await this.assertClosureUnchanged("get", closure);
-        const outputs = await this.applyDerivedOutputs("get", closure, plans, targetIds);
-        return {
-          ...target,
-          ...(outputs.get(id) === undefined ? {} : { derivedOutput: outputs.get(id) }),
-        };
+        return withOutput(await this.applyDerivedOutputs("get", closure, plans, targetIds));
       });
     });
   }
@@ -457,6 +461,51 @@ export class FilesystemCompositionStore implements CompositionLifecycleStore {
     replacing?: CompositionRecord,
   ): Promise<DependencyClosure> {
     return this.run(operation, () => this.readDependencyClosure(operation, replacing));
+  }
+
+  /**
+   * Reads stay available while another writer holds `.mutation.lock`: canonical
+   * files change only by atomic rename, so a read needs the lock only when a
+   * reviewed-edit journal says files may be half-applied and must be rolled
+   * forward first. Taking the lock for every read made a tab opening during a
+   * save fail either that save or its own open (#1198).
+   */
+  private async readClosureForRead(operation: CompositionPersistenceOperation): Promise<DependencyClosure> {
+    const closure = await this.filesystem.run(operation, async () =>
+      await this.reviewedJournal().pending(operation) ? undefined : this.readDependencyClosure(operation));
+    return closure ?? this.loadDependencyClosure(operation);
+  }
+
+  /**
+   * Report derived output without the lock when every artifact already matches
+   * its plan. Any needed write, unreadable artifact or pending journal returns
+   * undefined so the caller repairs under the lock.
+   */
+  private async currentOutputsWithoutLock(
+    operation: CompositionPersistenceOperation,
+    closure: DependencyClosure,
+    plans: ReadonlyMap<string, FilesystemDerivedOutputPlan>,
+    targetIds: readonly string[],
+  ): Promise<Map<string, CompositionDerivedOutputRecordOutcome> | undefined> {
+    return this.filesystem.run(operation, async () => {
+      if (await this.reviewedJournal().pending(operation)) return undefined;
+      const outcomes = new Map<string, CompositionDerivedOutputRecordOutcome>();
+      for (const id of targetIds) {
+        const plan = plans.get(id);
+        if (plan === undefined) continue;
+        if (plan.status === "blocked") {
+          const present = await this.operations.lstat(this.jsxPath(id)).then(() => true, (cause: unknown) => errorCode(cause) !== "ENOENT");
+          if (present) return undefined;
+          outcomes.set(id, { recordId: id, status: "blocked", reason: plan.reason });
+          continue;
+        }
+        const existing = await this.filesystem.readFileNoFollow(operation, this.jsxPath(id)).catch(() => undefined);
+        if (existing?.text !== plan.code) return undefined;
+        outcomes.set(id, { recordId: id, status: "current" });
+      }
+      await this.assertClosureUnchanged(operation, closure);
+      return outcomes;
+    });
   }
 
   private async readDependencyClosure(

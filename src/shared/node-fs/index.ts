@@ -24,6 +24,8 @@ export {
   isCommitUncertain,
   syncDirectory,
   withMutationLock,
+  MUTATION_LOCK_HELD,
+  isMutationLockHeld,
   type DocumentCommitOptions,
   type DurabilityVerifier,
   type MutationLockOptions,

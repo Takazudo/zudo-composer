@@ -8,6 +8,10 @@ import { validateSiteProject } from "../../src/site-project/model/validation";
 import { captureAuthoringWorkspace, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, type AuthoringPublicFile } from "./capture";
 import { compareSourceStructure, type SourceStructurePolicy } from "./source-policy";
 import { sourceCreationLimits } from "./source-limits";
+import { isMutationLockHeld } from "../../src/shared/node-fs";
+
+const RECOVERY_LOCK_ATTEMPTS = 10;
+const RECOVERY_LOCK_WAIT_MS = 200;
 
 export { sourceCreationLimits };
 
@@ -50,11 +54,19 @@ export async function openSiteProjectSource(options: SiteProjectSourceOptions): 
   const policy: SourceStructurePolicy = { version: 1, workspaceId: snapshot.workspaceId, project: validated.project, templatePolicy: {} };
   // A capture needs a ready selected workspace with coherent provider tokens;
   // browser journals are checked separately before the source editor mounts.
+  // A store writer holding its mutation lock is busy, not pending recovery:
+  // wait for it briefly, then report busy so the caller keeps its input.
   const recovery = async () => {
-    try {
-      return (await captureAuthoringWorkspace(inputs)).workspaceId === policy.workspaceId ? "clear" as const : "unknown" as const;
-    } catch {
-      return "unknown" as const;
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return (await captureAuthoringWorkspace(inputs)).workspaceId === policy.workspaceId ? "clear" as const : "unknown" as const;
+      } catch (error) {
+        if (!isMutationLockHeld(error)) return "unknown" as const;
+        if (attempt >= RECOVERY_LOCK_ATTEMPTS) {
+          throw Object.assign(new Error("Another save is still writing. Retry after it finishes.", { cause: error }), { code: "authoring-busy" });
+        }
+        await new Promise(resolve => setTimeout(resolve, RECOVERY_LOCK_WAIT_MS));
+      }
     }
   };
   const comparison = compareSourceStructure({ ...inputs, snapshot, policy, recovery: await recovery() });

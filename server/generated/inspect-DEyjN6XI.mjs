@@ -681,6 +681,15 @@ var COMMIT_UNCERTAIN = Symbol.for("zudo-composer.commit-uncertain");
 function isCommitUncertain(value) {
 	return typeof value === "object" && value !== null && COMMIT_UNCERTAIN in value;
 }
+/** Marks a refusal because another writer holds the lock: busy, not a recovery state. */
+var MUTATION_LOCK_HELD = Symbol.for("zudo-composer.mutation-lock-held");
+function isMutationLockHeld(value) {
+	for (let current = value, depth = 0; typeof current === "object" && current !== null && depth < 8; depth += 1) {
+		if (MUTATION_LOCK_HELD in current) return true;
+		current = current.cause;
+	}
+	return false;
+}
 /**
 * fsync a directory so a rename or link inside it is durable. A directory
 * fsync that fails or is unsupported is a hard write failure: without it the
@@ -728,7 +737,7 @@ var MutationLock = class MutationLock {
 		try {
 			handle = await filesystem.operations.open(path, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY | NO_FOLLOW$2, 384);
 		} catch (cause) {
-			if (errorCode$2(cause) === "EEXIST") throw filesystem.errors.create(operation, "conflict", `Another ${filesystem.ownerLabel} writer holds ${MUTATION_LOCK_FILENAME}. Retry after it finishes; after a crash verify no writer is running before manual lock recovery.`);
+			if (errorCode$2(cause) === "EEXIST") throw Object.assign(filesystem.errors.create(operation, "conflict", `Another ${filesystem.ownerLabel} writer holds ${MUTATION_LOCK_FILENAME}. Retry after it finishes; after a crash verify no writer is running before manual lock recovery.`), { [MUTATION_LOCK_HELD]: true });
 			filesystem.errors.rethrow(operation, "write-failed", `Could not acquire ${filesystem.ownerLabel} mutation lock.`, cause);
 		}
 		try {
@@ -4338,6 +4347,10 @@ var ReviewedEditJournal = class {
 		await this.rollForward(operation, journal);
 		return structuredClone(edit.receipt);
 	}
+	/** True while a reviewed edit's journal exists: its files may be half-applied. */
+	async pending(operation) {
+		return await this.fs.readFileNoFollow(operation, this.fs.ownedPath(JOURNAL)) !== void 0;
+	}
 	async recover(operation) {
 		const file = await this.fs.readFileNoFollow(operation, this.fs.ownedPath(JOURNAL));
 		if (!file) return;
@@ -4459,7 +4472,7 @@ var FilesystemCompositionStore = class FilesystemCompositionStore {
 	/** Content fingerprint, not a filesystem transaction or notification counter. */
 	async snapshot() {
 		const read = async () => {
-			const closure = await this.loadDependencyClosure("list");
+			const closure = await this.readClosureForRead("list");
 			if (closure.entries.some(({ outcome }) => outcome.status !== "loaded")) throw operationError("list", "validation", "Invalid canonical Composition prevents snapshot capture.");
 			const canonical = (value) => Array.isArray(value) ? value.map(canonical) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, child]) => [key, canonical(child)])) : value;
 			const records = [...closure.records].sort((a, b) => a.id.localeCompare(b.id));
@@ -4508,23 +4521,25 @@ var FilesystemCompositionStore = class FilesystemCompositionStore {
 	}
 	async list() {
 		return this.replanningOnStalePlan(async () => {
-			const closure = await this.loadDependencyClosure("list");
+			const closure = await this.readClosureForRead("list");
 			const targetIds = closure.records.map((record) => record.id);
 			const plans = await this.prepareDerivedOutputs("list", closure, targetIds);
+			const summarize = (outputs) => closure.records.map((record) => ({
+				...summarizeComposition(record),
+				...outputs.get(record.id) === void 0 ? {} : { derivedOutput: outputs.get(record.id) }
+			})).sort(compareCompositionSummariesNewestFirst);
+			const current = await this.currentOutputsWithoutLock("list", closure, plans, targetIds);
+			if (current !== void 0) return summarize(current);
 			return this.run("list", async () => {
 				await this.assertClosureUnchanged("list", closure);
-				const outputs = await this.applyDerivedOutputs("list", closure, plans, targetIds);
-				return closure.records.map((record) => ({
-					...summarizeComposition(record),
-					...outputs.get(record.id) === void 0 ? {} : { derivedOutput: outputs.get(record.id) }
-				})).sort(compareCompositionSummariesNewestFirst);
+				return summarize(await this.applyDerivedOutputs("list", closure, plans, targetIds));
 			});
 		});
 	}
 	async get(id) {
 		this.assertSafeId("get", id);
 		return this.replanningOnStalePlan(async () => {
-			const closure = await this.loadDependencyClosure("get");
+			const closure = await this.readClosureForRead("get");
 			const target = closure.byId.get(id)?.outcome;
 			if (target === void 0) {
 				await this.run("get", () => this.readCanonical("get", id));
@@ -4536,13 +4551,15 @@ var FilesystemCompositionStore = class FilesystemCompositionStore {
 			if (target.status !== "loaded") return target;
 			const targetIds = this.outputTargetsForGet(target.record, closure);
 			const plans = await this.prepareDerivedOutputs("get", closure, targetIds);
+			const withOutput = (outputs) => ({
+				...target,
+				...outputs.get(id) === void 0 ? {} : { derivedOutput: outputs.get(id) }
+			});
+			const current = await this.currentOutputsWithoutLock("get", closure, plans, targetIds);
+			if (current !== void 0) return withOutput(current);
 			return this.run("get", async () => {
 				await this.assertClosureUnchanged("get", closure);
-				const outputs = await this.applyDerivedOutputs("get", closure, plans, targetIds);
-				return {
-					...target,
-					...outputs.get(id) === void 0 ? {} : { derivedOutput: outputs.get(id) }
-				};
+				return withOutput(await this.applyDerivedOutputs("get", closure, plans, targetIds));
 			});
 		});
 	}
@@ -4717,6 +4734,47 @@ var FilesystemCompositionStore = class FilesystemCompositionStore {
 	*/
 	async loadDependencyClosure(operation, replacing) {
 		return this.run(operation, () => this.readDependencyClosure(operation, replacing));
+	}
+	/**
+	* Reads stay available while another writer holds `.mutation.lock`: canonical
+	* files change only by atomic rename, so a read needs the lock only when a
+	* reviewed-edit journal says files may be half-applied and must be rolled
+	* forward first. Taking the lock for every read made a tab opening during a
+	* save fail either that save or its own open (#1198).
+	*/
+	async readClosureForRead(operation) {
+		return await this.filesystem.run(operation, async () => await this.reviewedJournal().pending(operation) ? void 0 : this.readDependencyClosure(operation)) ?? this.loadDependencyClosure(operation);
+	}
+	/**
+	* Report derived output without the lock when every artifact already matches
+	* its plan. Any needed write, unreadable artifact or pending journal returns
+	* undefined so the caller repairs under the lock.
+	*/
+	async currentOutputsWithoutLock(operation, closure, plans, targetIds) {
+		return this.filesystem.run(operation, async () => {
+			if (await this.reviewedJournal().pending(operation)) return void 0;
+			const outcomes = /* @__PURE__ */ new Map();
+			for (const id of targetIds) {
+				const plan = plans.get(id);
+				if (plan === void 0) continue;
+				if (plan.status === "blocked") {
+					if (await this.operations.lstat(this.jsxPath(id)).then(() => true, (cause) => errorCode(cause) !== "ENOENT")) return void 0;
+					outcomes.set(id, {
+						recordId: id,
+						status: "blocked",
+						reason: plan.reason
+					});
+					continue;
+				}
+				if ((await this.filesystem.readFileNoFollow(operation, this.jsxPath(id)).catch(() => void 0))?.text !== plan.code) return void 0;
+				outcomes.set(id, {
+					recordId: id,
+					status: "current"
+				});
+			}
+			await this.assertClosureUnchanged(operation, closure);
+			return outcomes;
+		});
 	}
 	async readDependencyClosure(operation, replacing) {
 		let directoryEntries;
@@ -7069,4 +7127,4 @@ async function captureHost(options) {
 		assets: assetSnapshot
 	};
 }
-export { serializeSiteProject as A, isStructurallyValidDocument$1 as C, canonicalStringifyJson as D, createComponentCatalog as E, validateMappingTransform as F, MAPPING_ENTRY_IDENTITY_CAPABILITY as I, ASSET_PROVIDERS as L, withMutationBarrier as M, validateMappingRecord as N, canonicalizeSiteProject as O, validateMappingSourceProjection as P, diagnoseDocument as S, VIRTUAL_ROOT_SLOT_ID as T, isSitemapDisplayTitleFieldKind as _, createFilesystemCompositionStore as a, ContentPersistenceError as b, createFilesystemWorkspaceRegistry as c, projectFromWorkspace as d, createInMemorySiteProjectAdapters as f, safeNavigationUrl as g, validateSiteProject as h, createFilesystemContentStore as i, createFilesystemAssetStore as j, compareUnicodeCodePoints as k, workspaceDirectoryName as l, executeAuthoringOperation as m, createFilesystemSitemapStore as n, resolveGlobalTemplate as o, acquireAuthoringLease as p, createFilesystemMappingStore as r, resolveGlobalTemplateLoad as s, captureHost as t, workspaceDomainRoots as u, discoverMappingTargets as v, orderedSlotIds as w, traverseContentValues as x, createContentEntryRecord as y };
+export { serializeSiteProject as A, isStructurallyValidDocument$1 as C, canonicalStringifyJson as D, createComponentCatalog as E, validateMappingSourceProjection as F, validateMappingTransform as I, MAPPING_ENTRY_IDENTITY_CAPABILITY as L, withMutationBarrier as M, isMutationLockHeld as N, canonicalizeSiteProject as O, validateMappingRecord as P, ASSET_PROVIDERS as R, diagnoseDocument as S, VIRTUAL_ROOT_SLOT_ID as T, isSitemapDisplayTitleFieldKind as _, createFilesystemCompositionStore as a, ContentPersistenceError as b, createFilesystemWorkspaceRegistry as c, projectFromWorkspace as d, createInMemorySiteProjectAdapters as f, safeNavigationUrl as g, validateSiteProject as h, createFilesystemContentStore as i, createFilesystemAssetStore as j, compareUnicodeCodePoints as k, workspaceDirectoryName as l, executeAuthoringOperation as m, createFilesystemSitemapStore as n, resolveGlobalTemplate as o, acquireAuthoringLease as p, createFilesystemMappingStore as r, resolveGlobalTemplateLoad as s, captureHost as t, workspaceDomainRoots as u, discoverMappingTargets as v, orderedSlotIds as w, traverseContentValues as x, createContentEntryRecord as y };
