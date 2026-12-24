@@ -6,7 +6,8 @@ to the installation, and each **project** (one Site Project / Hosted Content
 site) is its own team. Creating a project creates its team in the same D1
 statement, with the creator as admin. It runs in a Worker or in Node, has no
 DOM or UI runtime and imports no third-party package. Pages (sign-in, account,
-members, audit) and the OAuth authorization server build on it separately.
+members, audit) build on it separately; the OAuth authorization server is the
+sub-entry `zudo-composer/hosted-teams/oauth` (see [App access](#app-access-oauth-21)).
 The demo hosts and hosted demo editors keep mock sign-in only.
 
 `zudo-composer/hosted-teams/testing` holds the test doubles: an in-memory MAIL
@@ -45,7 +46,8 @@ shapes; `session.token` holds a digest, `account` never stores provider
 tokens), `team_installation`, `team_projects`, `team_project_members`
 (`project_id, user_id, role, changed_by`), `team_invitations`, `team_codes`
 (digests only), `team_audit` (actor, subject, project, event, time),
-`team_oauth_grants`, `team_oauth_codes`, `team_oauth_tokens`.
+`team_oauth_grants`, `team_oauth_codes`, `team_oauth_tokens` (digests only),
+`team_read_credentials` (digests only).
 
 Triggers keep the invariants in the database: project creation adds the admin
 membership and audit row; the last admin of a project cannot be demoted or
@@ -88,10 +90,141 @@ person and their role before any private read: 403 for a cross-origin write,
 
 `readinessResponse(request, env)` answers a bodyless 204 or 503.
 
+## App access (OAuth 2.1)
+
+`zudo-composer/hosted-teams/oauth` is a per-project OAuth 2.1 authorization
+server for the registered `APP_CLIENTS`. Each client is public (no secret),
+bound to one project, has one exact callback and a maximum scope list.
+
+```ts
+import { createOAuthServer, withBearer } from "zudo-composer/hosted-teams/oauth";
+
+const oauth = createOAuthServer({
+  resources: [
+    { path: "/mcp", projectId: "pinsel", scopes: ["read", "propose"] },
+    { path: "/api/content/v1", projectId: "pinsel", scopes: ["read"] },
+  ],
+  signInPath: "/signin",                 // receives ?back=<authorization URL>
+  connectionsPath: "/account/connections",
+  // renderConsent, renderError, renderConnections: optional view overrides
+});
+// In fetch(): const answer = await oauth.handle(request, env); if (answer) return answer;
+```
+
+| Path | Method | Purpose |
+| --- | --- | --- |
+| `/.well-known/oauth-authorization-server` | GET | RFC 8414 metadata: endpoints, `code`, `S256`, auth method `none`, scopes |
+| `/.well-known/oauth-protected-resource<path>` | GET | RFC 9728 metadata for each configured resource |
+| `/oauth/authorize` | GET, POST | Consent (signed-in member, same-origin POST) |
+| `/oauth/token` | POST (form) | `authorization_code` with PKCE, `refresh_token` |
+| `/oauth/revoke` | POST (form) | RFC 7009; always 200 |
+| `connectionsPath` | GET, POST | Connected apps: list, revoke (`grant` field) |
+
+Scopes: `read` (published Content and the drafts members see), `propose`
+(the remote MCP propose profile: Content-AI field proposals), `publish`
+(issued and enforced here; the publish endpoint is the host's). A request asks
+for scopes within the client's maximum (`offline_access` is accepted and
+ignored); the consent page offers the intersection with the resource's
+scopes and with what the member's role may grant (`grantableScopes`), with
+nothing preselected.
+
+- **Authorization request.** `response_type=code`, `client_id`,
+  `redirect_uri`, `state` (required, at most 256 characters), `scope`,
+  `resource` (the absolute URL of a configured resource of the client's
+  project), `code_challenge` and `code_challenge_method=S256`; `plain` is
+  refused. Until the client and its exact callback are validated (`clientFor`;
+  only a loopback `http://127.0.0.1/callback` registration matches any port),
+  every problem is an error page, never a redirect. After that, errors go to
+  the callback with `error`, `state` and `iss`. A signed-out person is sent to
+  `signInPath`, which the host must serve: carry `back` through the code
+  forms and answer the verification with a 303 to `safeReturnPath(back)`
+  (the headless reference Worker's `/auth/signin` is the minimum). A
+  non-member gets a 403 page.
+- **Consent.** Same-origin POST with `decision=allow|deny` and one `scope`
+  field per chosen scope. Allow creates the grant (replacing the member's
+  earlier connection of the same client to the same project), a code and a
+  `client-grant` audit row, then answers 303 to the callback with `code`,
+  `state` and `iss`. The consent page's CSP allows form submission to the
+  callback's origin only.
+- **Codes.** 32 random bytes, single use, 60 seconds, stored as SHA-256
+  digests together with the exact callback, the resource and the PKCE
+  challenge. Client, callback, expiry, resource and PKCE verifier are all
+  checked before the code is consumed, so a failed exchange (a leaked code
+  with a wrong verifier, another callback) leaves it usable until it expires.
+  Only a second exchange that passes every check counts as reuse: it revokes
+  the connection (`code-reuse-revoked`).
+- **Tokens.** Opaque. Access tokens (`zca_…`) last 15 minutes; refresh tokens
+  (`zcr_…`) rotate on every use and expire with the connection, 30 days after
+  the code exchange. Both are HMAC-derived from `AUTH_SECRET`, the grant and a
+  turn number, and stored only as SHA-256 digests. Repeating a refresh within
+  one minute returns the same successor pair only while neither successor
+  token has been used: not the successor refresh token, and not the successor
+  access token on any bearer call (its first accepted use is recorded in
+  `team_oauth_token_uses`). A spent refresh token presented after its
+  successor was used, or after the minute, revokes the whole connection
+  (`refresh-reuse-revoked`). The remaining window: for up to one minute after
+  a rotation, and only until the rightful client first uses either new token,
+  someone else holding the old refresh token receives the same live pair
+  without detection; reuse is detected as soon as either party uses it. A
+  refresh that fails for an ordinary reason (the member left, the connection
+  ended, the successor access token was revoked) answers `invalid_grant`
+  without a theft audit row. Token answers are `Cache-Control: no-store`;
+  the token and revocation endpoints refuse an `Authorization` header and
+  never read cookies. Form bodies on every endpoint are limited to 16 KiB:
+  a larger `Content-Length` is refused before reading, and a body without
+  one is read through a byte cap (413; `invalid_request` on the token and
+  revocation endpoints). CORS (`*`, no credentials) is offered on the metadata,
+  token and revocation endpoints only.
+- **Revocation.** RFC 7009: revoking a refresh token ends the connection;
+  revoking an access token deletes that token. `revokeConnection` (Connected
+  apps) deletes the grant and all of its codes and tokens at once. Revoking a
+  member deletes their grants for that project (database trigger). Each is
+  audited (`token-revoked`, `app-grants-revoked`); app-access audit rows name
+  the client id as their subject.
+
+### Protecting a resource
+
+`withBearer(request, env, { projectId, scope, resource, readCredentials? }, handler)`
+(or `resolveBearer` for a result object) verifies the `Authorization: Bearer`
+token on every call: digest match, expiry, the resource it was issued for, the
+grant, the client still registered for the project and scope, and the
+member's current role. It records `last_used` on the grant and the access
+token's first accepted use. `scope` may be a
+list, meaning any one of them; the principal reports the scopes it holds.
+Missing or unusable tokens get 401 with
+`WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource<path>"`
+(plus `error="invalid_token"` when a token was sent); a valid token without
+the scope gets 403 `insufficient_scope`. Cookies are never read.
+
+For the remote MCP (`zudo-composer/hosted-content/mcp`), call
+`resolveBearer` in `authenticate` with `scope: ["read", "propose"]` and pass
+the principal's scopes as the grant's `scopes`, so `read` tools need `read`
+and proposal tools need `propose` on every call; pass `bearerChallenge` as the
+transport's `challenge`. See `fixtures/hosted-content-consumer/headless/worker.mjs`.
+
+### Read credentials for build machines
+
+`issueReadCredential(env, adminId, projectId, { label, expiresInDays? })`
+returns a `zcb_…` token once and stores its digest; `listReadCredentials` and
+`revokeReadCredential` are admin only. A credential belongs to the project,
+not to the admin who issued it, and works only where a route passes
+`readCredentials: true` (the published read API). Issue and revocation are
+audited (`read-credential-issued`, `read-credential-revoked`). A read API
+that should stay public simply skips `withBearer`.
+
+`listConnections(env, userId, projectId?)` returns the person's live
+connections (client, project, scopes, created, last use, expiry).
+`pruneOAuth(db)` removes expired codes, connections, access tokens, spent
+refresh tokens past their grace and expired read credentials.
+
 ## Verification
 
-`pnpm hosted-teams:check` runs the unit tests and
-`fixtures/hosted-content-consumer/teams-proof.mjs` on local workerd and D1.
+`pnpm hosted-teams:check` runs the unit tests,
+`fixtures/hosted-content-consumer/teams-proof.mjs` and
+`fixtures/hosted-content-consumer/oauth-proof.mjs` (a scripted MCP client:
+discovery, PKCE consent with a subset, allowed and refused tools, refresh,
+replay, reuse revocation, Connected apps and member revocation) on local
+workerd and D1.
 
 ## Console pages
 

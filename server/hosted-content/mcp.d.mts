@@ -541,8 +541,8 @@ interface StreamableHttpMcpOptions<Grant> {
     }): McpToolSession | Promise<McpToolSession>;
     /** Exact origins a browser-based client may use. Requests without an Origin header (non-browser clients) pass. */
     allowedOrigins: readonly string[];
-    /** WWW-Authenticate value sent with 401. */
-    challenge?: string;
+    /** WWW-Authenticate value sent with 401, or a function of the refused request (e.g. an RFC 9728 `resource_metadata` challenge). */
+    challenge?: string | ((request: Request) => string);
     serverInfo?: McpServerInfo;
     instructions?: string;
     maxBodyBytes?: number;
@@ -566,6 +566,12 @@ declare const HOSTED_MCP_PROPOSABLE_KINDS: readonly string[];
 interface HostedMcpGrant {
     actorId: string;
     profile: HostedMcpProfile;
+    /**
+     * The scopes this grant holds right now, for example from an OAuth access token. When present, each tool needs the
+     * scope named by its profile (`read` tools need `read`, proposal tools need `propose`) on every list and call;
+     * when absent, `profile` decides (`propose` includes the read tools).
+     */
+    scopes?: readonly HostedMcpProfile[];
     clientLabel?: string;
     /** Narrows the host's field policy per model; never widens it. */
     fields?: readonly ContentAiFieldPolicy[];

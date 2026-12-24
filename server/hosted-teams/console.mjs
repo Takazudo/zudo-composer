@@ -1,5 +1,6 @@
-import { E as PRIVATE_HEADERS, M as seeOther, O as normalizeEmail, P as validProjectId, S as signOut, a as googleCallback, b as resolveIdentity, c as googleStatus, h as redeemCode, j as sameOrigin, o as googleEnabled, p as issueLoginCode, s as googleStart } from "./chunks/google-uJu-tVaV.mjs";
-import { a as invite, c as listProjects, h as updateProfile, i as createProject, l as projectRole, m as revokeMember, n as cancelInvitation, o as listInvitations, p as resendInvitation, r as changeRole, s as listMembers, t as canCreateProject, u as readAudit } from "./chunks/projects-JOB-CZpf.mjs";
+import { a as googleCallback, c as googleStatus, o as googleEnabled, s as googleStart } from "./chunks/google-D5W2aXoo.mjs";
+import { C as sameOrigin, E as validProjectId, b as normalizeEmail, f as resolveIdentity, i as issueLoginCode, m as signOut, o as redeemCode, v as PRIVATE_HEADERS, w as seeOther } from "./chunks/codes-B4SNil7B.mjs";
+import { a as invite, c as listProjects, h as updateProfile, i as createProject, l as projectRole, m as revokeMember, n as cancelInvitation, o as listInvitations, p as resendInvitation, r as changeRole, s as listMembers, t as canCreateProject, u as readAudit } from "./chunks/projects-CZ-pG7VG.mjs";
 // src/hosted-teams/console/labels.ts
 var teamsConsoleLabels = {
 	productName: "Composer",

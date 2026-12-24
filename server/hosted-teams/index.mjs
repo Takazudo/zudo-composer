@@ -1,5 +1,7 @@
-import { S as roleSatisfies, _ as ROLE_CAPABILITIES, a as invite, b as isTeamRole, c as listProjects, d as readInstallation, f as refusalStatus, g as APP_SCOPES, h as updateProfile, i as createProject, l as projectRole, m as revokeMember, n as cancelInvitation, o as listInvitations, p as resendInvitation, r as changeRole, s as listMembers, t as canCreateProject, u as readAudit, v as TEAM_ROLES, x as roleCan, y as grantableScopes } from "./chunks/projects-JOB-CZpf.mjs";
-import { A as safeReturnPath, B as sha256Hex, C as MAIL_CODE_URL, D as emptyResponse, E as PRIVATE_HEADERS, F as validSecret, M as seeOther, N as validAuthOrigin, O as normalizeEmail, P as validProjectId, S as signOut, T as deliverCode, _ as SESSION_LIFETIME_SECONDS, a as googleCallback, b as resolveIdentity, c as googleStatus, d as CODE_RESEND_INTERVAL_SECONDS, f as TeamsConfigurationError, h as redeemCode, i as GOOGLE_TOKEN_ENDPOINT, j as sameOrigin, k as normalizeName, l as verifyGoogleIdToken, m as normalizeCode, n as GOOGLE_CALLBACK_PATH, o as googleEnabled, p as issueLoginCode, r as GOOGLE_JWKS_ENDPOINT, s as googleStart, t as GOOGLE_AUTHORIZATION_ENDPOINT, u as CODE_LIFETIME_SECONDS, v as clearedSessionCookie, w as MAIL_HANDOFF_HEADER, x as sessionCookieName, y as pruneExpired } from "./chunks/google-uJu-tVaV.mjs";
+import { S as roleSatisfies, _ as ROLE_CAPABILITIES, a as invite, b as isTeamRole, c as listProjects, d as readInstallation, f as refusalStatus, g as APP_SCOPES, h as updateProfile, i as createProject, l as projectRole, m as revokeMember, n as cancelInvitation, o as listInvitations, p as resendInvitation, r as changeRole, s as listMembers, t as canCreateProject, u as readAudit, v as TEAM_ROLES, x as roleCan, y as grantableScopes } from "./chunks/projects-CZ-pG7VG.mjs";
+import { C as sameOrigin, D as validSecret, E as validProjectId, I as sha256Hex, S as safeReturnPath, T as validAuthOrigin, _ as deliverCode, a as normalizeCode, b as normalizeEmail, c as SESSION_LIFETIME_SECONDS, d as pruneExpired, f as resolveIdentity, g as MAIL_HANDOFF_HEADER, h as MAIL_CODE_URL, i as issueLoginCode, l as clearedSessionCookie, m as signOut, n as CODE_RESEND_INTERVAL_SECONDS, o as redeemCode, p as sessionCookieName, r as TeamsConfigurationError, t as CODE_LIFETIME_SECONDS, v as PRIVATE_HEADERS, w as seeOther, x as normalizeName, y as emptyResponse } from "./chunks/codes-B4SNil7B.mjs";
+import { n as parseClientRegistry, r as validClientRegistry, t as clientFor } from "./chunks/registry-DhGWJl42.mjs";
+import { a as googleCallback, c as googleStatus, i as GOOGLE_TOKEN_ENDPOINT, l as verifyGoogleIdToken, n as GOOGLE_CALLBACK_PATH, o as googleEnabled, r as GOOGLE_JWKS_ENDPOINT, s as googleStart, t as GOOGLE_AUTHORIZATION_ENDPOINT } from "./chunks/google-D5W2aXoo.mjs";
 // src/hosted-teams/types.ts
 var PROJECT_CREATION_POLICIES = Object.freeze([
 	"bootstrap-only",
@@ -234,6 +236,25 @@ DROP TABLE team_oauth_codes
 DROP INDEX team_oauth_grant_user
 -- next
 DROP TABLE team_oauth_grants`
+	},
+	{
+		id: "0004",
+		up: `CREATE TABLE team_read_credentials (
+ id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES team_projects(id) ON DELETE CASCADE,
+ digest TEXT UNIQUE NOT NULL, label TEXT NOT NULL CHECK(length(label) BETWEEN 1 AND 80),
+ created_by TEXT NOT NULL, created INTEGER NOT NULL DEFAULT(unixepoch()), last_used INTEGER, expires INTEGER
+)
+-- next
+CREATE INDEX team_read_credential_project ON team_read_credentials(project_id, created)
+-- next
+CREATE TABLE team_oauth_token_uses (
+ digest TEXT PRIMARY KEY REFERENCES team_oauth_tokens(digest) ON DELETE CASCADE, first_used INTEGER NOT NULL
+)`,
+		down: `DROP TABLE team_oauth_token_uses
+-- next
+DROP INDEX team_read_credential_project
+-- next
+DROP TABLE team_read_credentials`
 	}
 ].map((migration) => Object.freeze(migration)));
 /** Every table the schema owns, in creation order (the ledger `team_migrations` is created on first apply). */
@@ -250,7 +271,9 @@ var TEAMS_TABLES = Object.freeze([
 	"team_codes",
 	"team_oauth_grants",
 	"team_oauth_codes",
-	"team_oauth_tokens"
+	"team_oauth_tokens",
+	"team_read_credentials",
+	"team_oauth_token_uses"
 ]);
 var TEAMS_TRIGGERS = Object.freeze([
 	"team_project_created",
@@ -348,57 +371,6 @@ function projectMemberAuthorizer(env, projectId, options = {}) {
 		const role = typeof actor?.id === "string" ? await projectRole(env.DB, actor.id, projectId) : null;
 		if (role === null || !roleSatisfies(role, minRole)) throw refuse("The actor is not an active member of this project.");
 	};
-}
-// src/hosted-teams/registry.ts
-/**
-* A callback is an exact https URL without credentials, query or fragment, or a native-app loopback URL registered
-* without a port (`http://127.0.0.1/callback`), which matches any port per RFC 8252 §7.3.
-*/
-function validRedirect(value) {
-	if (!URL.canParse(value)) return false;
-	const url = new URL(value);
-	if (url.username || url.password || url.search || url.hash || url.href !== value) return false;
-	return url.protocol === "https:" || url.protocol === "http:" && url.hostname === "127.0.0.1" && url.port === "";
-}
-function validClientRegistry(input) {
-	if (!Array.isArray(input)) return false;
-	const ids = /* @__PURE__ */ new Set();
-	for (const client of input) {
-		if (!client || typeof client !== "object") return false;
-		const { id, project, redirect, scopes } = client;
-		if (typeof id !== "string" || !/^[\w.-]{1,100}$/.test(id) || ids.has(id)) return false;
-		if (!validProjectId(project) || typeof redirect !== "string" || !validRedirect(redirect)) return false;
-		if (!Array.isArray(scopes) || !scopes.length || new Set(scopes).size !== scopes.length || !scopes.every((scope) => APP_SCOPES.includes(scope))) return false;
-		if (Object.keys(client).some((key) => ![
-			"id",
-			"project",
-			"redirect",
-			"scopes"
-		].includes(key))) return false;
-		ids.add(id);
-	}
-	return true;
-}
-/** Parse APP_CLIENTS; absent means no clients. Returns null for malformed JSON or an invalid registry. */
-function parseClientRegistry(value) {
-	if (value === void 0 || value.trim() === "") return [];
-	try {
-		const parsed = JSON.parse(value);
-		return validClientRegistry(parsed) ? parsed : null;
-	} catch {
-		return null;
-	}
-}
-/** The registered client whose id and callback both match exactly (loopback port aside), or undefined. */
-function clientFor(clients, id, redirect) {
-	if (typeof id !== "string" || typeof redirect !== "string" || !URL.canParse(redirect)) return void 0;
-	const client = clients.find((candidate) => candidate.id === id);
-	if (!client) return void 0;
-	if (client.redirect === redirect) return client;
-	const registered = new URL(client.redirect), requested = new URL(redirect);
-	if (registered.protocol !== "http:" || requested.protocol !== "http:" || requested.hostname !== "127.0.0.1" || !/^\d{1,5}$/.test(requested.port)) return void 0;
-	if (requested.username || requested.password || requested.search || requested.hash) return void 0;
-	return requested.pathname === registered.pathname && requested.href === `http://127.0.0.1:${requested.port}${registered.pathname}` ? client : void 0;
 }
 // src/hosted-teams/readiness.ts
 /**

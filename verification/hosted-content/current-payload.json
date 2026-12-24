@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "79b49040506458c25f76fa8261e752e1b085d548",
-  "payloadSha256": "cd89834f19ad9b562666cd78f5f7cf30a35e553337c28cf8ba7cecd9095dbd1a",
-  "rawPackageJsonSha256": "bd017a01276a819176337b67bd4f8394bdb7eee9c9f7f4b4dd60bb26b98b9cee",
+  "packageOutputSha": "3937bb5b75da6e20896f9383b172a97e2b4097ab",
+  "payloadSha256": "503477e212dd8ab471b5d357e9c31fc3d30dc64337aefb01390511e6d795bf6c",
+  "rawPackageJsonSha256": "4106bd1a1feafa8684c188323b32064b17933ab95dda7f58ca4204be0c6934a9",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -54,9 +54,9 @@
     },
     {
       "path": "docs/hosted-teams.md",
-      "bytes": 5087,
+      "bytes": 13106,
       "mode": 420,
-      "sha256": "f1a52d75bb6747b6b75025acdd197b51fa62ad002c01f29c5dbd7ed7ec670c23"
+      "sha256": "473315f1db0574a0593a4f901773518512c59628428ffa9b505ca2e781106093"
     },
     {
       "path": "docs/mapping-entry-identity.md",
@@ -96,9 +96,9 @@
     },
     {
       "path": "package.json",
-      "bytes": 10783,
+      "bytes": 10953,
       "mode": 420,
-      "sha256": "9ba053cfe3a1026fa3ac98f558e15fd0afcafbc703d91f4438f0039db63b8949"
+      "sha256": "ba86262c3fd3dc0af26db9912ea669eda5b742e8433dc9920a842afa225fd9d4"
     },
     {
       "path": "packages/image-editor/src/core/encode.ts",
@@ -1260,15 +1260,15 @@
     },
     {
       "path": "server/hosted-content/mcp.d.mts",
-      "bytes": 22159,
+      "bytes": 22648,
       "mode": 420,
-      "sha256": "064ca2489431c0456ba86a9c78542fac2ef566cf59c785db0b701ece28dca96c"
+      "sha256": "7b1b73d0cd8115d05cdec125b93170183f69bb7fb8e6b9c4b14f71336f761c33"
     },
     {
       "path": "server/hosted-content/mcp.mjs",
-      "bytes": 18353,
+      "bytes": 18548,
       "mode": 420,
-      "sha256": "34d2812219ab5c872c3a8f2ff3fbbfdb9a4c6f28a5c2e77c4c1569852e2daac4"
+      "sha256": "a232eb767be5ea2d175eabe9a40111cc396fdd0e1a6c10755620b8f47ce22887"
     },
     {
       "path": "server/hosted-content/node.d.mts",
@@ -1307,22 +1307,46 @@
       "sha256": "a68b144fc36f57b891624418517cf523c8d45edfd1322672552a3d2a7b91939f"
     },
     {
-      "path": "server/hosted-teams/chunks/google-uJu-tVaV.mjs",
-      "bytes": 25968,
+      "path": "server/hosted-teams/chunks/codes-B4SNil7B.mjs",
+      "bytes": 16064,
       "mode": 420,
-      "sha256": "86107135a67a735b6358ff9d3edeb97517e3248de8ccba18dd285bdd5901aca5"
+      "sha256": "eac875ef692017853a4eeb77228ab8388be0b21cf7c4cc5a3a0feb374cd0a298"
+    },
+    {
+      "path": "server/hosted-teams/chunks/google-D5W2aXoo.mjs",
+      "bytes": 10326,
+      "mode": 420,
+      "sha256": "162b77dc6525614e88422c294f701cabd2b9fea2e664da01a30855123ab271b0"
+    },
+    {
+      "path": "server/hosted-teams/chunks/registry-BwPTfFbO.mjs",
+      "bytes": 16194,
+      "mode": 420,
+      "sha256": "ff06ca1fa97f72467b18bbc943d032684ab44ce865e4f54610cbe8ff0e7bba08"
     },
     {
       "path": "server/hosted-teams/index.d.mts",
-      "bytes": 21467,
+      "bytes": 21517,
       "mode": 420,
-      "sha256": "9ea8682926bd0c615b897c98f51a03db9c29f6f6cd739a728e59b3d0a6eb1ec3"
+      "sha256": "fcdda1adb1876db5928fdab94874a29664ee299ab60519db16afa4f15e27935a"
     },
     {
       "path": "server/hosted-teams/index.mjs",
-      "bytes": 35177,
+      "bytes": 21008,
       "mode": 420,
-      "sha256": "a9f36db0cf98eb9488eca633e80cb8af6d8b0785b4753355d218fd274546a5a9"
+      "sha256": "d178d51222fd1bdda603eb885a0e5458077ef7f45a9c384750235ac74cd86015"
+    },
+    {
+      "path": "server/hosted-teams/oauth.d.mts",
+      "bytes": 11337,
+      "mode": 420,
+      "sha256": "4cca529e5b824be35569831ee1b4b80e9eb80742886fa149a542dd6d40d4f552"
+    },
+    {
+      "path": "server/hosted-teams/oauth.mjs",
+      "bytes": 39978,
+      "mode": 420,
+      "sha256": "2874c9cf3bbffb670935fa1caf1569b2a44be8902634b89a75e6f7667074a82f"
     },
     {
       "path": "server/hosted-teams/testing.d.mts",
@@ -1332,9 +1356,9 @@
     },
     {
       "path": "server/hosted-teams/testing.mjs",
-      "bytes": 5768,
+      "bytes": 5806,
       "mode": 420,
-      "sha256": "6afa369d4e841c418e6790860da472788f098e010b4f19b4c1f63609802ad42b"
+      "sha256": "e71040da0b4f36dffc7dccf1d9bdb05b8a02635da3a15c2333848a11e0071657"
     },
     {
       "path": "server/installation.d.mts",
@@ -3648,9 +3672,9 @@
     },
     {
       "path": "src/hosted-content/mcp.ts",
-      "bytes": 24573,
+      "bytes": 25286,
       "mode": 420,
-      "sha256": "d8174cd1eb5befec4ed1578d5d663f0519d96e2a92151a679ecdb1c47853fb2c"
+      "sha256": "efc7b003107952b752f40b5a14881ebbc53862066f96572dd9b85e4a75c10216"
     },
     {
       "path": "src/hosted-content/preview-browser.ts",
@@ -3738,9 +3762,9 @@
     },
     {
       "path": "src/hosted-teams/http.ts",
-      "bytes": 3550,
+      "bytes": 3759,
       "mode": 420,
-      "sha256": "c17b90db39cb8d0b634dbc97d349d96d7c870746b041980f569485e3fa84ba55"
+      "sha256": "b4c0557d6a84130148ffe49183271a07cdd470ce839d0cae0c4dc85f0b3e936f"
     },
     {
       "path": "src/hosted-teams/index.ts",
@@ -3756,9 +3780,27 @@
     },
     {
       "path": "src/hosted-teams/migrations.ts",
-      "bytes": 15607,
+      "bytes": 16771,
       "mode": 420,
-      "sha256": "324d0ac9bfe130f5d9ee57b8af4b77766bb54b6e41a55a10e6f946709e7b30d6"
+      "sha256": "abbf7c223dfa27a5d9bbde9a546ed92678a60719d083d1a4f997f6bc09205f7d"
+    },
+    {
+      "path": "src/hosted-teams/oauth-entry.ts",
+      "bytes": 1142,
+      "mode": 420,
+      "sha256": "e19e85291d1024f422cd81f8e21b57f276462cadb4f211208eae5cc8fa16b971"
+    },
+    {
+      "path": "src/hosted-teams/oauth-views.ts",
+      "bytes": 4990,
+      "mode": 420,
+      "sha256": "623100efa050bbeb407c98b697a23c77156309c1b96c60811fa10384b235640d"
+    },
+    {
+      "path": "src/hosted-teams/oauth.ts",
+      "bytes": 45785,
+      "mode": 420,
+      "sha256": "0d9b13bcb4a87fcb1ba9f10f8b2cca835b09e95fc7a59b604ba04c8d6c0d1adc"
     },
     {
       "path": "src/hosted-teams/projects.ts",
