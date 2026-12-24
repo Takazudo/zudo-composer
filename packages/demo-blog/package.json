@@ -16,7 +16,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@takazudo/zfb": "10.0.1",
+    "@takazudo/zfb": "10.1.0",
     "@testing-library/dom": "^10.4.2",
     "@types/node": "^26.6.11",
     "@zudo-composer/component-contract": "workspace:*",

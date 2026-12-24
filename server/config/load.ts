@@ -62,6 +62,11 @@ export async function readComposerConfigModule(
  */
 export async function loadComposerConfig(options: LoadComposerConfigOptions = {}): Promise<ResolvedComposerConfig> {
   const workspaceRoot = resolveWorkspaceRoot(options.workspaceRoot);
-  const { configPath, userConfig } = await readComposerConfigModule(workspaceRoot, options.load);
-  return composer({ ...userConfig, workspaceRoot, configPath }, { env: options.env });
+  const { configPath, exists, userConfig } = await readComposerConfigModule(workspaceRoot, options.load);
+  try {
+    return composer({ ...userConfig, workspaceRoot, configPath }, { env: options.env });
+  } catch (error) {
+    if (exists) throw error;
+    throw new Error(`zudo-composer config: no host config at ${configPath}, and \`pack\` is required. Run the command from a host project, pass --root <host directory>, or create a host with \`zudo-composer init <dir>\`.`, { cause: error });
+  }
 }
