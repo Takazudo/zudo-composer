@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "ce3d42d578163897d6cc0533133268d541f114a5",
-  "payloadSha256": "930b79155cbbbb289e2c8ba2e978c3a107ad63946f6ae1809b25cd9993020323",
+  "packageOutputSha": "adb5d9b75946c5d63e39cbf678abfff3e82e53e0",
+  "payloadSha256": "00bea3ddf52b399a271176721d429b7cc07f310681e91083aa64afbe9afbaede",
   "rawPackageJsonSha256": "7571425035c8f034b138030e70ad8a6e7411aadf6bd1370a2513e31ddf063810",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -2910,9 +2910,9 @@
     },
     {
       "path": "src/features/assets/controller.ts",
-      "bytes": 19341,
+      "bytes": 19474,
       "mode": 420,
-      "sha256": "a762e12e9394032b4dcfdb214305cc4f9eb692fbe67ff1450d1a7035822afb4f"
+      "sha256": "5e2f7bdf04a6744d811fdd1d02012e87b54299a801c3e94a85aa5fdb6c3e14f4"
     },
     {
       "path": "src/features/assets/fixtures.ts",
