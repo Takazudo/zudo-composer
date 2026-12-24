@@ -342,7 +342,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
           main={
             <Pane variant="main" label="Editor">
               <PaneHeader
-                title={computed(() => ({ directory: "All models", entry: "Entry", entries: "Entries" })[view.value])}
+                title={computed(() => ({ directory: "Entries", entry: "Entry", entries: "Entries" })[view.value])}
                 actions={
                   <Rebuild value={computed(() => state.value.entry ? `${state.value.publicationState}\u0000${missing.value}` : null)}>{(key) => {
                     if (key === null) return null;
@@ -365,7 +365,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
                   }}</Rebuild>
                 }
               >
-                <Show when={computed(() => state.value.model !== null)}>{() => <Chip tone="plain">{computed(() => { const model = state.value.model; return model ? `${model.document.name} · ${model.document.kind}` : ""; })}</Chip>}</Show>
+                <Show when={computed(() => state.value.model !== null)}>{() => <Chip tone="plain">{computed(() => { const model = state.value.model; return model ? `${model.document.name} · ${model.document.kind === "single" ? "Single" : "List"}` : ""; })}</Chip>}</Show>
               </PaneHeader>
               <PaneBody padded>
                 <Rebuild value={keyedBy(() => { const current = state.value; return error.value || current.saveStatus === "error" ? { error: error.value, saveStatus: current.saveStatus, message: current.message } : null; }, (banner) => JSON.stringify(banner))}>{(banner) => banner ? (

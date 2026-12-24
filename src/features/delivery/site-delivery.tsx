@@ -32,8 +32,10 @@ type DeliveryState =
  */
 export const RECAPTURE_DEBOUNCE_MS = 300;
 
-const UNAVAILABLE_ACTIVATED = "The activated local release could not be loaded.";
-const UNAVAILABLE_WORKING = "The live working draft could not be loaded.";
+const UNAVAILABLE_ACTIVATED = "The local release could not be loaded.";
+const UNAVAILABLE_WORKING = "The current edits could not be loaded.";
+export const ACTIVATED_LABEL = "Local release — not deployed";
+export const WORKING_PREVIEW_LABEL = "Preview of current edits — not released";
 const DATA_BLOCKED = "The latest site data did not pass validation.";
 const BUILD_BLOCKED = "This site cannot be published until its configuration is fixed.";
 
@@ -281,7 +283,9 @@ export function SiteDelivery({ source, pathname: pathnameProp = window.location.
     state.value = { status: "loading" };
     void retryDeliverySnapshot(source).then((next) => { if (!live() || request !== current) return; if (next.status === "ready") rendered = true; state.value = next; });
   };
-  const label = source.kind === "activated" ? "Activated local release — not deployed" : "Live working preview — not activated";
+  // `/site` serves the activated local release; `/website-preview` compiles the
+  // current authoring snapshot, which no release has captured yet.
+  const label = source.kind === "activated" ? ACTIVATED_LABEL : WORKING_PREVIEW_LABEL;
   // Freshness is a working-preview concern only; an activated release is a
   // finished artifact and passes none of these.
   const freshness = source.kind === "working-preview" ? { pending, refreshing, error: recaptureError } : {};
@@ -289,7 +293,7 @@ export function SiteDelivery({ source, pathname: pathnameProp = window.location.
   const stripRoutes = computed(() => { const current = state.value; return current.status === "ready" && route.value ? current.build.routes : undefined; });
   const componentProvider = source.kind === "working-preview" ? source.providers.componentProvider : source.componentProvider;
   const statePage = (current: Exclude<DeliveryState, { status: "ready" }>): StatePage => {
-    if (current.status === "loading") return { heading: "Loading site", message: source.kind === "activated" ? "Reading the completed activated local release…" : source.kind === "static" ? "Reading the published site…" : "Flushing and compiling the live working draft…", busy: true, focus: false };
+    if (current.status === "loading") return { heading: "Loading site", message: source.kind === "activated" ? "Reading the local release…" : source.kind === "static" ? "Reading the published site…" : "Saving and building the current edits…", busy: true, focus: false };
     if (current.status === "provider-error") return { heading: "Site unavailable", message: <>{source.kind === "activated" ? UNAVAILABLE_ACTIVATED : UNAVAILABLE_WORKING} {current.message}</>, action: current.retryable ? <button type="button" on:click={retry}>Retry loading site</button> : undefined, focus: focusAfterRetry };
     if (current.status === "validation-error") return { heading: "Site data blocked", message: <>{DATA_BLOCKED} {current.message}</>, focus: focusAfterRetry };
     return { heading: "Site build blocked", message: <>{BUILD_BLOCKED} {current.message}</>, focus: focusAfterRetry };
