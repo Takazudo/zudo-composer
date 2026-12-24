@@ -106,7 +106,7 @@ async function verifyRuntimeUpgrade(hostRoot, tarballs, packageManager) {
     assert.deepEqual(await projectFiles(), before);
   }
   step("generated: dependency-only editor upgrade preserved source and ready workspace");
-  assert.match(await readFile(join(hostRoot, "zudo-composer.config.ts"), "utf8"), /authoringAuthority: "source"/u, "The starter must default to source authority");
+  assert.doesNotMatch(await readFile(join(hostRoot, "zudo-composer.config.ts"), "utf8"), /authoringAuthority/u, "The starter needs no authority key");
   const sourceFiles = await projectFiles();
   const server = await startHostServer(hostRoot);
   try {

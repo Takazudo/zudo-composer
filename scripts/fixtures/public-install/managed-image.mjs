@@ -12,7 +12,7 @@ import { loadHostContext } from "zudo-composer/vite";
 const workspaceRoot = process.cwd();
 const config = join(workspaceRoot, "zudo-composer.config.ts");
 const original = await readFile(config, "utf8");
-const fixture = original.replace('authoringAuthority: "workspace"', 'authoringAuthority: "workspace", dataDir: "image-stage"');
+const fixture = original.replace('defineComposerConfig({ ', 'defineComposerConfig({ dataDir: "image-stage", ');
 await writeFile(config, fixture);
 try {
   const { composerConfig, pack } = await loadHostContext({ workspaceRoot });
@@ -36,7 +36,6 @@ try {
   site.sitemap({ id: "main", name: "Main", root: { id: "home", title: "Home", page } });
   const project = site.toSiteProject();
   await api.initializeAuthoringWorkspace({ composerConfig, pack, project, workspaceId });
-  await writeFile(config, fixture.replace('authoringAuthority: "workspace"', 'authoringAuthority: "source"'));
   const host = await loadHostContext({ workspaceRoot });
   const active = { composerConfig: host.composerConfig, pack: host.pack, packIdentity: await api.resolveAuthoringPackIdentity(host),
     renderer: await api.resolveAuthoringRendererIdentity(host) };

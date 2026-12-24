@@ -8,7 +8,6 @@ import { defineComposerConfig } from "zudo-composer/config";
 
 export default defineComposerConfig({
   pack: "demo-webshop/components",
-  authoringAuthority: "source",
   nativeEditing: { source: "workspace" },
   hostDocument: {
     module: "demo-webshop/host-document", rendererId: "demo-webshop-pack", rendererVersion: "1",

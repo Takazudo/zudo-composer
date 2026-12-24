@@ -155,7 +155,7 @@ export function createEditingService(options: CaptureHostOptions) {
   };
   const revisions = async (state: HostCapture) => ({
     ...await checkedSources(state),
-    tokens: state.tokens, workspace: state.workspace, sourceAuthored: state.sourceAuthored,
+    tokens: state.tokens, workspace: state.workspace,
     config: state.config.nativeEditing ?? null,
   });
   const leased = <T>(action: () => Promise<T>) => executeAuthoringOperation(options.config.workspaceRoot, action) as Promise<T>;

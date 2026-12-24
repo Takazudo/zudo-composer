@@ -71,7 +71,7 @@ describe("final browser acceptance source contract", () => {
       expect(runner).toContain('cpSync(join(root, SAMPLE_ASSETS_DIR), join(hostRoot, "cms/assets"), { recursive: true })');
       expect(runner).toContain('import { SAMPLE_ASSETS_DIR } from "./sample-assets-path.mjs"');
       expect(runner).toContain('[join(root, "bin/zudo-composer.mjs"), "seed", "--ready-workspace"], { cwd: hostRoot }');
-      expect(runner).toContain('authoringAuthority: "source"');
+      expect(runner).not.toContain("authoringAuthority");
       for (const operation of ["plan", "apply", "build", "activate"]) expect(runner).not.toContain(`operation: "${operation}"`);
     } finally { rmSync(parent, { recursive: true, force: true }); }
   });

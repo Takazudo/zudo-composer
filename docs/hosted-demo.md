@@ -23,7 +23,7 @@ Sitemap and Composition records live in this tab's memory. Reloading resets them
 new independent tabs start from the selected host's project. Export working JSON
 to retain edits.
 
-Every demo host sets `authoringAuthority: "source"`, so the build emits the
+Every demo host binds its `site-project.json` source, so the build emits the
 source-owned domain configuration (`sourceOwned` plus the host's blank-draft
 limits from `sourceCreationLimits`) and the editor opens the source shell:
 Sitemap, Compositions and Mapping are read-only, and Content and Assets are

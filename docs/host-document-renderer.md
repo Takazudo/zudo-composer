@@ -11,7 +11,6 @@ hostDocument: {
   rendererId: "my-site-production",
   rendererVersion: "1",
 },
-authoringAuthority: "workspace",
 nativeEditing: { source: "workspace" },
 ```
 

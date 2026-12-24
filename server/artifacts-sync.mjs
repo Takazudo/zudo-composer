@@ -4,7 +4,7 @@ import { constants } from "node:fs";
 import { lstat, mkdir, mkdtemp, open, readFile, readdir, rename, rm, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { DEFAULT_ASSET_MANIFEST_PATH, allocatePortablePaths, canonicalJson, createSmartHttpTransport, encodeAssetManifest, isRetryableClass, materializeTree, nextDeliveryState, normalizeAssetManifest, runDeliverySlice, snapshotManifestDigest } from "@takazudo/zudo-artifacts-store";
-import { p as executeAuthoringOperation, t as captureHost } from "./generated/inspect-TUi6p3Cv.mjs";
+import { p as executeAuthoringOperation, t as captureHost } from "./generated/inspect-B7p8K6oL.mjs";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 // server/artifacts-sync/inventory.ts
@@ -20,8 +20,6 @@ var ArtifactsSyncError = class extends Error {
 };
 /** Top-level data-root directories that belong to this machine only. */
 var LOCAL_DIRECTORIES = Object.freeze([
-	"assistant",
-	"assistant-host-reviews",
 	"content-ai",
 	"edit-plans",
 	"host-owner-capabilities"

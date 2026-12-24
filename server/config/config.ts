@@ -52,8 +52,8 @@ const PACK_SPECIFIER_PATTERN = /^(?:@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*|
  * paths, so they are peeled off before the merge and never reach `settings`.
  */
 export interface ComposerConfigOverrides {
-  /** Explicit authority; workspace permits native editing even alongside generated source artifacts. */
-  authoringAuthority?: "source" | "workspace";
+  /** Composer authors data from the project source; `"source"` is the only value and may be omitted. */
+  authoringAuthority?: "source";
   /** Trusted host-owned whole-document renderer, isolated from the editor framework. */
   hostDocument?: HostDocumentConfig;
   contentValidation?: ContentValidationConfig;
@@ -95,7 +95,6 @@ export interface ComposerPaths {
 }
 
 export interface ResolvedComposerConfig {
-  authoringAuthority: "source" | "workspace" | undefined;
   hostDocument: HostDocumentConfig | undefined;
   contentValidation: ContentValidationConfig | undefined;
   nativeEditing: NativeEditingConfig | undefined;
@@ -182,9 +181,11 @@ function assertPack(value: string | undefined, configPath: string): string {
  * top-level merge over a complete default table.
  */
 export function composer(user: ComposerConfigInput = {}, runtime: ComposerRuntime = {}): ResolvedComposerConfig {
-  if (user.authoringAuthority !== undefined && user.authoringAuthority !== "source" && user.authoringAuthority !== "workspace") {
-    fail('`authoringAuthority` must be "source" or "workspace".');
+  const authority: unknown = user.authoringAuthority;
+  if (authority === "workspace") {
+    fail('`authoringAuthority: "workspace"` was removed: structure lives in the project source. Delete the key; declare `nativeEditing` to keep native edits.');
   }
+  if (authority !== undefined && authority !== "source") fail('`authoringAuthority` must be "source" or omitted.');
   // (2) Peel the non-serializable, machine-specific overrides off first.
   const { workspaceRoot: configuredRoot, configPath: configuredConfigPath, ...settingCandidates } = user;
   const workspaceRoot = resolveWorkspaceRoot(configuredRoot);
@@ -225,7 +226,6 @@ export function composer(user: ComposerConfigInput = {}, runtime: ComposerRuntim
   };
 
   return {
-    authoringAuthority: user.authoringAuthority,
     hostDocument: parseHostDocument(user.hostDocument),
     contentValidation: parseContentValidation(user.contentValidation),
     workspaceRoot,

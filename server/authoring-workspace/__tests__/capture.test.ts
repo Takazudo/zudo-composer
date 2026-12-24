@@ -29,7 +29,7 @@ async function fixture() {
     source: { module: "capture-proof/components", exportKind: "named", exportName: "Paragraph" },
     defaults: { text: "" }, fields: [{ kind: "text", prop: "text", label: "Text" }],
   })] });
-  const composerConfig = composer({ workspaceRoot, pack: "capture-proof/components", authoringAuthority: "workspace", nativeEditing: { source: "workspace" } }, { env: {} });
+  const composerConfig = composer({ workspaceRoot, pack: "capture-proof/components", nativeEditing: { source: "workspace" } }, { env: {} });
   const assets = await createFilesystemAssetStore({ assetsStoreRoot: composerConfig.paths.assets });
   const asset = await assets.upload({ fileName: "pixel.png", declaredMimeType: "image/png", bytes: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=", "base64") });
   const site = defineSite({ id: "proof", name: "Proof", componentPack: pack });
@@ -83,13 +83,6 @@ it("rejects changed snapshot data and mismatched renderer or installed pack", as
   await expect(compileAuthoringWorkspaceSnapshot({ ...options, snapshot: tampered })).rejects.toThrow("digest mismatch");
   await expect(compileAuthoringWorkspaceSnapshot({ ...options, snapshot, renderer: { ...options.renderer, id: "other" } })).rejects.toThrow("identity mismatch");
   await expect(compileAuthoringWorkspaceSnapshot({ ...options, snapshot, packIdentity: { ...options.packIdentity, digest: "b".repeat(64) } })).rejects.toThrow("identity mismatch");
-});
-
-it("keeps source detection by default and allows an explicit workspace authority beside historical source", async () => {
-  const options = await fixture();
-  await writeFile(join(options.composerConfig.workspaceRoot, "site-project.json"), "historical source");
-  expect((await captureHost({ config: options.composerConfig, pack: options.pack })).sourceAuthored).toBe(false);
-  expect((await captureHost({ config: { ...options.composerConfig, authoringAuthority: "source" }, pack: options.pack })).sourceAuthored).toBe(true);
 });
 
 it("captures only explicit shipping files and refuses traversal, then builds from captured bytes", async () => {
@@ -170,7 +163,7 @@ it("migration source comparison detects different source data even at matching i
   const snapshot = await captureAuthoringWorkspace(first);
   const workspaceRoot = await mkdtemp(join(tmpdir(), "copied-source-")); roots.push(workspaceRoot);
   await cp(first.composerConfig.workspaceRoot, workspaceRoot, { recursive: true });
-  const composerConfig = composer({ workspaceRoot, pack: "capture-proof/components", authoringAuthority: "workspace", nativeEditing: { source: "workspace" } }, { env: {} });
+  const composerConfig = composer({ workspaceRoot, pack: "capture-proof/components", nativeEditing: { source: "workspace" } }, { env: {} });
   const contentRoot = workspaceDomainRoots(composerConfig.paths, snapshot.workspaceId).content;
   // A distinct initialized source can have the same generation while holding
   // different Content. Recreate only this disposable copy through its store API.
@@ -307,7 +300,6 @@ it("distinguishes source drift and content edits without updating the captured w
 
 it("leaves absent workspace domains absent on rejected edits and disposal", async () => {
   const options = await fixture();
-  options.composerConfig.authoringAuthority = "source";
   const snapshot = await captureAuthoringWorkspace(options);
   const policy = { version: 1, workspaceId: "unselected", project: snapshot.project, templatePolicy: {} } as const;
   const host = { ...options, policy, approvedFingerprint: "0".repeat(64), recovery: async () => "clear" as const,
@@ -328,7 +320,6 @@ it("leaves absent workspace domains absent on rejected edits and disposal", asyn
 
 it("checks newly selected images before persistence and preserves pinned uses and receipts after replacement", async () => {
   const options = await fixture();
-  options.composerConfig.authoringAuthority = "source";
   const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=", "base64");
   const twin = await options.assets.upload({ fileName: "twin.png", declaredMimeType: "image/png", bytes });
   const text = await options.assets.upload({ fileName: "file.txt", declaredMimeType: "text/plain", bytes: Buffer.from("text") });
@@ -358,7 +349,6 @@ it("checks newly selected images before persistence and preserves pinned uses an
 
 it("fences recovery and drift, then saves an independent field through the native receipt owner", async () => {
   const options = await fixture();
-  options.composerConfig.authoringAuthority = "source";
   const snapshot = await captureAuthoringWorkspace(options);
   const policy = { version: 1, workspaceId: snapshot.workspaceId, project: structuredClone(snapshot.project), templatePolicy: {} } as const;
   const comparison = compareSourceStructure({ ...options, snapshot, policy, recovery: "clear" });
@@ -411,7 +401,6 @@ it("fences recovery and drift, then saves an independent field through the nativ
 
 it("requires complete host clearance, no project use and a current catalog for reversible trash", async () => {
   const options = await fixture();
-  options.composerConfig.authoringAuthority = "source";
   const store = options.assets;
   const used = (await store.snapshot()).records[0]!;
   const upload = (fileName: string) => store.upload({ fileName, declaredMimeType: "text/plain", bytes: Buffer.from(fileName) });

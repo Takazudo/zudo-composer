@@ -6931,15 +6931,6 @@ function createFilesystemSitemapStore(options) {
 	return FilesystemSitemapStore.create(options);
 }
 // server/edit/inspect.ts
-async function present(path) {
-	try {
-		await lstat(path);
-		return true;
-	} catch (error) {
-		if (error.code === "ENOENT") return false;
-		throw error;
-	}
-}
 async function requireExisting(path, directory = false) {
 	const stat = await lstat(path).catch(() => {
 		throw new Error(`Native inspection requires existing canonical storage: ${path}. Open a ready workspace first.`);
@@ -7001,7 +6992,6 @@ async function captureHost(options) {
 		manifest: createComponentCatalog(options.pack.manifest),
 		workspaceId,
 		workspace,
-		sourceAuthored: config.authoringAuthority === "source" || config.authoringAuthority !== "workspace" && (await present(join(config.workspaceRoot, "site-project.ts")) || await present(join(config.workspaceRoot, "site-project.json"))),
 		stores: {
 			registry,
 			compositions,

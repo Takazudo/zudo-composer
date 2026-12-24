@@ -153,7 +153,6 @@ export function hostConfigSource(name) {
 // Content values only and previews saved pages through \`host-document.ts\`.
 export default defineComposerConfig({
   pack: ${JSON.stringify(`${name}/components`)},
-  authoringAuthority: "source",
   nativeEditing: { source: "workspace" },
   hostDocument: {
     module: ${JSON.stringify(`${name}/host-document`)}, rendererId: "starter-pack", rendererVersion: "1",

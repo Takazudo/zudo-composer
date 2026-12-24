@@ -4,7 +4,7 @@
 every installed-host browser spec (`tests/browser/source-*.pw.ts`). It starts
 from `fixtures/host`, then
 
-- sets `authoringAuthority: "source"`, `nativeEditing` and a `hostDocument`
+- sets `nativeEditing` and a `hostDocument`
   renderer (`renderer.mjs`), so `/sitemapper`, `/composer` and the page view
   render the read-only source structure with its saved page preview;
 - points `styles` at `base.css`, a pack-level entry with **no preflight** and

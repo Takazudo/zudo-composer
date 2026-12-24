@@ -2456,7 +2456,6 @@ interface ComposerPaths {
     styles: string;
 }
 interface ResolvedComposerConfig {
-    authoringAuthority: "source" | "workspace" | undefined;
     hostDocument: HostDocumentConfig | undefined;
     contentValidation: ContentValidationConfig | undefined;
     nativeEditing: NativeEditingConfig | undefined;
@@ -2481,7 +2480,6 @@ declare function captureHost<T extends Pick<CaptureHostOptions, "config" | "pack
     manifest: ComponentCatalog;
     workspaceId: string;
     workspace: WorkspaceRecord;
-    sourceAuthored: boolean;
     stores: {
         registry: FilesystemWorkspaceRegistry;
         compositions: FilesystemCompositionStore;

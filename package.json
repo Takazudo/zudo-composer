@@ -128,7 +128,7 @@
     "pnpm": "12.29.0"
   },
   "scripts": {
-    "dev": "vite",
+    "dev": "pnpm -C packages/demo-sample dev",
     "doc:dev": "pnpm -C doc dev",
     "doc:build": "pnpm -C doc build",
     "doc:build-site": "node scripts/build-doc-site.mjs",

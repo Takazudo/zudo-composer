@@ -55,7 +55,7 @@ A checkpoint captures every file under the host's data directory except:
 
 | Kind | Paths | Handling |
 | --- | --- | --- |
-| Local-only | `assistant/`, `assistant-host-reviews/`, `content-ai/`, `edit-plans/`, `host-owner-capabilities/` | Never pushed. Pull and clone keep the local copy. |
+| Local-only | `content-ai/`, `edit-plans/`, `host-owner-capabilities/` | Never pushed. Pull and clone keep the local copy. |
 | Transient | `.mutation.lock`, `.transaction-lock`, `.recovery-lock`, `.zudo-authoring.lock`, `.*.tmp`, `.upload-<hex>.stage`, `.release-tmp-*` | Ignored. |
 | Recovery pending | `.reviewed-edit-journal.json` | Push and pull refuse until the edit is recovered. |
 | Unclassified | anything outside the five domain roots and `workspaces/`, or an unknown dotfile | Push and pull refuse (`unclassified-data`). |

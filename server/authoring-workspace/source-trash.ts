@@ -20,7 +20,7 @@ function blocked(): never {
 /** The server owns both the usage scan and the catalog precondition. No permanent removal. */
 export async function trashSourceAsset(host: SourceTrashHost, assetId: string, expectedRevision: number) {
   const { composerConfig, policy, approvedFingerprint } = host;
-  if (composerConfig.authoringAuthority !== "source" || !Number.isSafeInteger(expectedRevision) ||
+  if (!Number.isSafeInteger(expectedRevision) ||
       typeof host.authorizeTrash !== "function" || !assetId || typeof assetId !== "string") blocked();
   const { paths } = composerConfig;
   return executeAuthoringOperation(composerConfig.workspaceRoot, async () => {

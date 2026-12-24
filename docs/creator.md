@@ -28,7 +28,7 @@ data-only CMS — see the
 [README](../README.md#primary-model-code-templates-data-only-cms)). Its frame,
 home page, mapping and sitemap are code in `site-project.ts`, generated to
 `site-project.json`; the editor saves Content values only. The generated
-`zudo-composer.config.ts` sets `authoringAuthority: "source"`, keeps the
+`zudo-composer.config.ts` needs no authority key, keeps the
 default native editing source, and points `hostDocument` at the starter's own
 `host-document.ts`. That file is the shared pack renderer
 (`createPackDocumentRenderer` from `zudo-composer/host-document`, see

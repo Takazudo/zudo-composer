@@ -29,7 +29,7 @@ async function fixture(realStorage=false){
  let contentStore: Awaited<ReturnType<typeof createFilesystemContentStore>> | undefined;
  if(realStorage){
   const workspaceRoot=await mkdtemp(join(tmpdir(),"content-preview-api-"));cleanup.push(()=>rm(workspaceRoot,{recursive:true}));
-  const composerConfig=composer({workspaceRoot,pack:"proof/components",authoringAuthority:"workspace",nativeEditing:{source:"workspace"},hostDocument:{module:"proof/renderer",capabilities:{version:1,preview:"overlay",metadata:false,occurrences:false},jsxImportSource:"@takazudo/zfb/zudo-react",rendererId:"host",rendererVersion:"1"}},{env:{}});
+  const composerConfig=composer({workspaceRoot,pack:"proof/components",nativeEditing:{source:"workspace"},hostDocument:{module:"proof/renderer",capabilities:{version:1,preview:"overlay",metadata:false,occurrences:false},jsxImportSource:"@takazudo/zfb/zudo-react",rendererId:"host",rendererVersion:"1"}},{env:{}});
   await createFilesystemAssetStore({assetsStoreRoot:composerConfig.paths.assets});
   await initializeAuthoringWorkspace({composerConfig,pack:data.pack,project:data.snapshot.project,workspaceId:"proof"});
   const packIdentity={specifier:"proof/components",source:"self",digest:"a".repeat(64),compiler:"proof",contractDigest:"c".repeat(64)};
@@ -130,8 +130,6 @@ it("renders a generation-bound field overlay with no canonical write or mutation
 
 it("keeps source previews read-only and refuses drafts without explicit renderer support", async () => {
   const f = await fixture();
-  const { composerConfig } = mocks.context as { composerConfig: { authoringAuthority?: string } };
-  composerConfig.authoringAuthority = "source";
   for (const operation of ["plan", "apply", "document-edit", "undo", "document-preview"]) {
     expect((await f.call(operation, {})).status).toBe(403);
   }

@@ -41,9 +41,8 @@ installed `zudo-composer` tool in each host.
 ## Source authority
 
 The demos are mock, test and demo hosts for the product's primary model: page
-templates and site structure are host code, and Composer manages data. Each
-host sets `authoringAuthority: "source"`, so `site-project.ts` (generated to
-`site-project.json`) is the only owner of compositions, Mapping rules and the
+templates and site structure are host code, and Composer manages data. In
+each host, `site-project.ts` (generated to `site-project.json`) is the only owner of compositions, Mapping rules and the
 sitemap. Changing structure means changing that source, running
 `zudo-composer generate`, and regenerating the committed CMS with
 `pnpm cms:regenerate`; the editor never writes structure.
@@ -75,7 +74,7 @@ themesets" explains the rule):
 ```text
 packages/demo-<name>/
 ├── package.json               name "demo-<name>", exports "./components" and "./host-document"
-├── zudo-composer.config.ts    pack: "demo-<name>/components", authoringAuthority: "source", hostDocument
+├── zudo-composer.config.ts    pack: "demo-<name>/components", hostDocument
 ├── host-document.ts           the trusted saved-page renderer (createPackDocumentRenderer)
 ├── components/
 │   ├── pack.ts                defineComponentPack({ packId: "demo-<name>", ... })

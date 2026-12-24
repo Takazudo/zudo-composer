@@ -18,9 +18,8 @@ over a shared filesystem storage engine:
 
 ## Primary model: code templates, data-only CMS
 
-The primary way to use Composer is as a **headless-CMS-style data layer**. A
-host selects `authoringAuthority: "source"`: page templates, page structure and
-components are host **code**, written and changed by developers or coding
+The primary way to use Composer is as a **headless-CMS-style data layer**.
+Page templates, page structure and components are host **code**, written and changed by developers or coding
 agents, and rendered in preview by the host's own trusted
 [host-document renderer](./docs/host-document-renderer.md). Composer manages
 the **data** those templates read — Content entries, Mapping bindings that feed
