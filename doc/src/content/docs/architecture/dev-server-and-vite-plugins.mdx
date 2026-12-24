@@ -73,7 +73,11 @@ presence does not make its function a public package export.
 | `host-styles-plugin.mjs` | Resolve the host stylesheet to its actual path and fail when that configured file is missing. |
 | `tailwind-plugin.mjs` | Run Tailwind's Vite plugin and resolve tool-owned Tailwind CSS exports while retaining host-owned stylesheet/source bases. |
 | `composer-app-html.mjs` | Serve and transform the package shell in the installed-host lane. |
-| `module-resolution.mjs` | Share Preact deduplication and image-editor aliases between the host development graph and server evaluation. |
+| `module-resolution.mjs` | Share the zudo-react JSX settings (`@takazudo/zfb/zudo-react`), `@takazudo/zfb` deduplication and image-editor aliases between the host development graph and server evaluation. |
+| `zudo-react-identity-plugin.mjs` | Fail the first resolve that would load a second copy of the zudo-react runtime, or mix prebundled and raw runtime files; either would give a pack its own scheduler, and its signals would never update. |
+| `dev-prebundle.mjs` | List the dependencies Vite's startup scanner cannot see, such as the JSX runtime and the pack's own imports, so they are prebundled up front instead of triggering a reload. |
+| `entry-graph-plugin.mjs` | Record which modules and CSS each build entry reaches, for `styles:isolation`. |
+| `site-files.mjs` | List the host's committed public images and PDFs read-only for the Assets "Site files" folder. |
 | `roots.mjs` | Distinguish package and host roots; derive `/@fs` module IDs, public directories, filesystem allowlists, warmup files, and watch exclusions. |
 | `image-editor-aliases.mjs` | Resolve image-editor core, worker-client, and UI entries to source shipped inside the tool package. |
 | `site-project-source-plugin.mjs` | Expose the verified active local release, watch delivery dependencies, and serve its pinned Assets. |
@@ -88,7 +92,7 @@ presence does not make its function a public package export.
 
 These files are in the
 [plugins source directory](https://github.com/Takazudo/zudo-composer/tree/main/plugins).
-`@preact/preset-vite` completes the application transform pipeline.
+Vite 8's `oxc` transform compiles `.tsx` to the zudo-react automatic JSX runtime; there is no framework preset plugin.
 
 ## Virtual modules
 

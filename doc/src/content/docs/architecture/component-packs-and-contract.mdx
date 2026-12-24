@@ -127,6 +127,31 @@ fails explicitly; there is no bundled fallback pack.
 `virtual:zudo-composer-pack`. `src/features/composer/active-pack.ts` is the
 production selection point used by the feature layer.
 
+## Release identity for a host-self pack
+
+A release's `installedPackDigest` attests an installed themeset by hashing its
+resolved package directory. A host-self pack's package root is the host project
+root, so hashing it would also include `cms/`, the disposable
+`.zudo-site-project/` release state and `dist-site/`, none of which is the
+pack. For a host-self pack the digest attests exactly the resolved source graph
+instead:
+
+- every module reached by a static walk from the pack entry, plus every
+  component's `source.module` and the host's configured `styles` entry, added
+  explicitly because a pack never imports its own Tailwind entry;
+- the host `package.json`, projected to `name`, `type`, `exports` and the
+  dependency ranges that decide how that graph resolves; other fields such as
+  `description` and `scripts` are not part of the pack's identity;
+- every bare `node_modules` package the graph reaches, by resolved name and
+  version rather than bytes.
+
+The walk fails closed on anything it cannot prove statically: a computed
+dynamic `import()`, `import.meta.glob`, a computed `new URL(…, import.meta.url)`,
+an unsupported import query, an unresolvable specifier, or a resolution that
+escapes the host root refuses the digest rather than leaving source out of it.
+`fixtures/self-host-root` proves the shape where the pack module lives at the
+package root itself.
+
 ## Styles belong to the host and provider
 
 The host's configured stylesheet, normally `styles/base.css`, imports pack CSS

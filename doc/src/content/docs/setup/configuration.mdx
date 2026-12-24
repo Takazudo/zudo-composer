@@ -123,3 +123,16 @@ specifier, host `package.json`, and remediation are part of the tool's error.
 The missing-pack configuration error likewise names
 `zudo-composer.config.ts`, says that `pack` has no default, and points to
 `ZUDO_COMPOSER_PACK`.
+
+## Other configuration keys
+
+`defineComposerConfig` also accepts these optional keys. They are not path
+settings and have no environment override.
+
+| Key | Shape | Purpose |
+| --- | --- | --- |
+| `hostDocument` | `{ module, rendererId, rendererVersion, capabilities?, componentPresentation?, jsxImportSource?, publicDir? }` | The host's trusted whole-document renderer for the editor's preview of saved pages. `module` is a public package specifier; the JSX runtime defaults to zudo-react. See the [host-document renderer guide](https://github.com/Takazudo/zudo-composer/blob/main/docs/host-document-renderer.md). |
+| `contentValidation` | `{ module, id, version }` | A host module exporting a synchronous `validateContentField` that checks each Content field value after the built-in schema checks. See [Host Content value policy](https://github.com/Takazudo/zudo-composer/blob/main/docs/structural-authoring.md#host-content-value-policy). |
+| `nativeEditing` | `{ source: "workspace", paragraph?, list?, image?, table? }` | Opts into deterministic native draft editing and names the pack components and props for each role. Without it, native editing is off. See the [native editing guide](https://github.com/Takazudo/zudo-composer/blob/main/docs/native-editing.md). |
+| `assistant` | `{ provider, ... }` with `provider` one of `anthropic`, `fake`, `claude-cli`, `codex-cli` | Opts into Content-AI field proposals. `contentFields` lists the fields a proposal may change, and `permission` (`apply` by default, or `propose`) decides whether the editor may Apply. Secrets are never stored here; the `anthropic` provider names the environment variable that holds its key. |
+| `authoringAuthority` | `"source"` | Optional. Structure always comes from the host's source. The removed `"workspace"` value fails at load with an error that says to delete the key. |

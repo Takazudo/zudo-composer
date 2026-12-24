@@ -16,7 +16,7 @@ This file is the single editorial policy for the `doc/` developer documentation 
 
 ## Scope
 
-- In scope: the tool's architecture, host setup, worked guides, and the repository's development workflow [fact: the five category introductions]
+- In scope: the tool's architecture, host setup, worked guides, hosted and sync surfaces, and the repository's development workflow [fact: the six category introductions]
 - Out of scope: operator reference, which stays in the repository's `docs/` directory [fact: `doc/CLAUDE.md`]
 
 ## Entry points and reading order
@@ -34,6 +34,7 @@ A directory under `src/content/docs/` is a category; its `index.mdx` is the land
 | `architecture/` | Boundaries and data flow: product domains, host integration, preview protocol and the static-site pipeline [fact: category introduction] | TBD | TBD |
 | `setup/` | Installing into a host project, configuration, CMS data, assets, routes, and the command-line and runtime surfaces [fact: category introduction] | TBD | TBD |
 | `guides/` | Task-oriented walkthroughs that build on the architecture and setup reference [fact: category introduction] | TBD | TBD |
+| `hosted/` | Connecting a host to shared services: hosted teams and sign-in, the published Content read API, MCP, reviewed publish and Artifacts sync [fact: added by Takazudo/zudo-composer#1228] | The full operator references, which stay in `docs/*.md` and are linked | `setup/` covers the local host and CLI; this category covers what leaves the machine |
 | `development/` | Developing, validating and shipping zudo-composer and this site: local workflow, gates, browser lanes and handoffs [fact: category introduction] | TBD | TBD |
 
 Important exceptions (pages kept outside their natural category, and why): none recorded.
@@ -68,3 +69,7 @@ Important exceptions (pages kept outside their natural category, and why): none 
 - Updating `@takazudo/zudo-doc` never changes this file; it is yours to maintain.
 
 Worked examples and the reasoning behind this procedure: https://github.com/zudolab/zudo-doc/blob/main/src/content/docs/guides/maintaining-documentation-structure.mdx (optional; everything needed for the procedure is above).
+
+## Reorganizations
+
+- [fact] `hosted/` was added as its own category because team sign-in, the read API, remote MCP, reviewed publish and Artifacts sync form an independent cluster of reader tasks that did not fit `setup/` (local host) or `guides/` (walkthroughs). Takazudo/zudo-composer#1228.

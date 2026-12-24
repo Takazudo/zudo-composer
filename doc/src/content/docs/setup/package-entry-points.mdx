@@ -1,0 +1,50 @@
+---
+title: Package Entry Points
+sidebar_position: 6
+description: The public import specifiers of the zudo-composer package and what each one is for.
+---
+
+## Overview
+
+The package's `exports` map is its whole public surface. Import only these
+specifiers; every other file in the package is internal, even when it is
+shipped, and a host never imports TypeScript implementation paths from
+`node_modules`.
+
+## Local authoring and builds
+
+| Specifier | What it is |
+| --- | --- |
+| `zudo-composer` | `startComposerDevServer` and `resolveComposerDevConfig`, for starting the authoring server programmatically. |
+| `zudo-composer/config` | `defineComposerConfig` and the config types; see [Configuration](./configuration.mdx). |
+| `zudo-composer/vite` | The Composer Vite plugins, for a host-authored Vite config. |
+| `zudo-composer/styles` | The canonical Composer stylesheet. |
+| `zudo-composer/site-project` | Types only: the SiteProject records a host's `site-project.ts` builds. |
+| `zudo-composer/site-build` | Node compilation of a static site, its manifest and artifact verification. |
+| `zudo-composer/host-document` | Pack document renderer helpers for a host's `host-document.ts` ([guide](https://github.com/Takazudo/zudo-composer/blob/main/docs/host-document-renderer.md)). |
+| `zudo-composer/metadata` | Page metadata resolution and edit helpers. |
+| `zudo-composer/authoring` | Workspace capture, provider identities and authoring helpers such as `projectSavedRead` for the local MCP. |
+| `zudo-composer/editing` | `createEditingService`, the Node adapter behind `zudo-composer edit` ([guide](https://github.com/Takazudo/zudo-composer/blob/main/docs/native-editing.md)). |
+| `zudo-composer/artifacts-sync` | `syncStatus`, `syncPush`, `syncPull`, `syncClone` and the credential helpers behind [Artifacts sync](../hosted/artifacts-sync.mdx). |
+| `zudo-composer/package.json` | The manifest. |
+
+## Hosted Content
+
+| Specifier | Runs in | What it is |
+| --- | --- | --- |
+| `zudo-composer/hosted-content` | Worker or Node | The restricted Content service, route projection, [reviewed publish](../hosted/reviewed-publish.mdx), and the [published read API](../hosted/content-read-api.mdx). |
+| `zudo-composer/hosted-content/editor` and `/editor.css` | Browser | The restricted editor (zudo-react peer) with English and Japanese labels, and its explicit stylesheet. |
+| `zudo-composer/hosted-content/preview` | Browser | Framework-free iframe preview controller and receiver. |
+| `zudo-composer/hosted-content/d1` | Worker or Node | Cloudflare D1 adapters for Hosted Content storage and the Content-AI proposal store. |
+| `zudo-composer/hosted-content/mcp` | Worker or Node | The portable [remote MCP](../hosted/mcp.mdx) core. |
+| `zudo-composer/hosted-content/node` | Node | Content-AI provider selection (`fake`, `claude-cli`, `codex-cli`) for a host's own server. |
+| `zudo-composer/hosted-content/testing` | Node test runner | Storage conformance runner and in-memory doubles. |
+
+## Hosted teams
+
+| Specifier | What it is |
+| --- | --- |
+| `zudo-composer/hosted-teams` | Sign-in, projects, roles, invitations and guards ([Teams and sign-in](../hosted/teams-and-sign-in.mdx)). |
+| `zudo-composer/hosted-teams/oauth` | The OAuth 2.1 authorization server and bearer guards. |
+| `zudo-composer/hosted-teams/console` and `/console.css` | Server-rendered account and team pages and their stylesheet. |
+| `zudo-composer/hosted-teams/testing` | Mail, Google and outbound test doubles. |

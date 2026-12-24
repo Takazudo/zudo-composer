@@ -7,12 +7,107 @@ description: The zudo-composer commands for local authoring, generation, builds,
 ## Overview
 
 The installed `zudo-composer` bin is the host's entry point for development,
-creation, generation, CMS seeding, static builds, release operations, and asset
-imports. Its public invocation is:
+creation, generation, CMS seeding, static builds, release operations, asset
+imports, draft editing, the local MCP server, hosted publishing, and Artifacts
+sync. Its public invocation is:
 
 ```text
 zudo-composer <command> [options]
 ```
+
+## Help output
+
+`zudo-composer --help` prints exactly this text:
+
+```text
+Usage: zudo-composer <command> [options]
+
+Global options:
+  -h, --help      Print this help.
+  -v, --version   Print the installed zudo-composer version.
+
+Commands:
+  mcp         Serve read-only MCP over stdio from the trusted host directory.
+  init <dir>  Create a populated host in a new directory.
+  dev         Start the authoring dev server, rooted at the current project.
+  edit <verb> Run deterministic draft editing with one JSON request on stdin.
+              Verbs: inspect, resolve, plan, review, apply, receipt, discard,
+              supersede, undo. Options: --root <dir>, --stdin, --json.
+  release     Run the SiteProject release API (one JSON request on stdin, one
+              canonical JSON response on stdout).
+  build-site  Build and verify the host's static website in dist-site.
+  assets import [manifest]
+              Import a host asset manifest, or read { "manifest": "path" } on
+              stdin; write one canonical JSON response on stdout.
+  generate    Generate site-project.json from site-project.ts.
+  grammar     Print the composition grammar for agents: what each page kind's
+              region accepts, derived from the component pack and the host's
+              Global templates.
+  seed        Publish and activate a committed SiteProject; print its release
+              identity and status (activated or unchanged) as JSON.
+  hosted <verb>
+              Sign in to a hosted installation (login, logout) and send a
+              reviewed publish plan to it (plan, publish). Run
+              `zudo-composer hosted --help`; guide shipped at
+              node_modules/zudo-composer/docs/hosted-teams.md.
+  sync <verb> Artifacts sync of the saved data root: status, push, pull, clone.
+              Run `zudo-composer sync --help` for options; guide shipped at
+              node_modules/zudo-composer/docs/artifacts-sync.md.
+
+init options:
+  --name <name>   Lowercase npm package name (default: directory basename).
+  --tool-tarball <file> --contract-tarball <file>
+                  Preview unpublished matching packages using temporary,
+                  isolated overrides. Both archives are required together.
+                  Creation runs install, generate, assets import and the ready
+                  workspace producer; it never upgrades an existing project.
+
+dev options:
+  --root <dir>     Host project root (default: the current directory).
+  --port <number>  Port to listen on (0 picks a free one).
+  --host [addr]    Expose the server; bare --host listens on all addresses.
+  --strict-port    Fail instead of moving to the next free port.
+
+seed options:
+  --root <dir>     Host project root (default: the current directory).
+  --from <file>    Committed project JSON (relative to cwd; default:
+                  site-project.json under the host project root).
+  --ready-workspace
+                  Produce a selected, complete, reproducible CMS workspace.
+                  Uses a disposable release; no host activation is needed.
+                  Identical output is unchanged; different existing state fails.
+  --output <dir>  With --ready-workspace, use this fresh output tree (relative
+                  to cwd), preserving the host's configured relative layout.
+                  Print release identity, status, directories and file digests.
+
+build-site options:
+  --root <dir>     Host project root (default: the current directory).
+  --print-routes   Verify an existing artifact and print its routes as JSON.
+  --verify <dir>   Verify this artifact instead of building (relative to cwd).
+                  Combine with --print-routes to print this artifact's routes.
+  --source-revision <revision>
+                  Host revision to record or verify exactly (default: GITHUB_SHA
+                  when nonempty; omitted otherwise).
+
+assets import options:
+  --root <dir>     Host project root (default: the current directory).
+  <manifest>      JSON manifest path, relative to the host root or absolute.
+                  Files are relative to the manifest directory. The resolved
+                  host config selects the asset store; reruns preserve edits.
+
+generate options:
+  --root <dir>     Host project root (default: the current directory).
+  --check          Verify site-project.json is current without writing it.
+
+grammar options:
+  --root <dir>     Host project root (default: the current directory).
+  --json           Print the grammar object as JSON instead of Markdown.
+  --template <id>  Narrow output to the one named template.
+```
+
+`zudo-composer --version` (or `-v`) prints the installed package version and
+exits 0. `hosted --help` and `sync --help` print the verb-level help shown in
+their sections below.
 
 ## Commands at a glance
 
@@ -26,25 +121,30 @@ zudo-composer <command> [options]
 | `build-site` | Build and verify the host's static website in `dist-site`. | `dist-site` under the host root. |
 | `release` | Run the SiteProject JSON-stdin release API. | The current host and its local release root. |
 | `assets import [manifest]` | Import a host asset manifest, or read its path from JSON stdin. | The resolved host config and its `assetsDir`. |
+| `edit <verb>` | Run deterministic native draft editing with one JSON request on stdin. | The current host, or `--root`. |
+| `mcp` | Serve the local saved-state MCP over stdio. | The current directory; it takes no arguments. |
+| `hosted <verb>` | Sign in to a hosted installation and send a reviewed publish plan. | No host project; network only. |
+| `sync <verb>` | Artifacts sync of the saved data root. | The current host, or `--root`. |
 
-The parser calls the last command `assets-import` internally; the public shell
-spelling is `assets import`. There is no separate `zudo-composer
+The parser calls the `assets import` command `assets-import` internally; the
+public shell spelling is `assets import`. There is no separate `zudo-composer
 assets-import` command.
 
 ## Common behavior
 
 With no command, or with `help`, `--help`, or `-h`, the launcher prints its
-usage text and exits successfully. A parser error writes
-`[zudo-composer] <reason>` followed by the usage text to stderr and exits 1.
-The launcher resolves command paths to absolute paths before passing them to a
-child, so relative paths are interpreted from the caller's current directory
-unless a command says otherwise.
+usage text and exits successfully; `edit --help` and `release --help` print
+the same text. A parser error writes `[zudo-composer] <reason>` followed by the
+usage text to stderr and exits 1. The launcher resolves command paths to
+absolute paths before passing them to a child, so relative paths are
+interpreted from the caller's current directory unless a command says
+otherwise.
 
-`dev` runs in the current process because the Vite server owns its listener.
-`init`, `generate`, `grammar`, `seed`, `build-site`, `release`, and `assets
-import` run in supervised child processes. A successful one-shot command
-exits 0; command failures are nonzero and the child status is preserved by
-the launcher.
+`dev`, `mcp`, and `hosted` run in the current process. `init`, `generate`,
+`grammar`, `seed`, `build-site`, `release`, `assets import`, `edit`, and `sync`
+run in supervised child processes. A successful one-shot command exits 0;
+command failures are nonzero and the child status is preserved by the
+launcher.
 
 ## `dev`
 
@@ -334,3 +434,101 @@ Successful imports exit 0. Manifest validation, missing sources, and known
 filesystem conflicts return one canonical error response and exit 2. An
 unexpected internal failure writes an `internal` error response, reports the
 underlying detail on stderr, and exits 1.
+
+## `edit`
+
+Run one deterministic native draft-editing step:
+
+```sh
+zudo-composer edit inspect --root . --stdin --json < request.json
+```
+
+| Verb or flag | Behavior |
+| --- | --- |
+| `inspect`, `resolve`, `plan`, `review`, `apply`, `receipt`, `discard`, `supersede`, `undo` | The editing protocol's verbs, from inspecting a page's native targets to applying a reviewed plan and undoing it. |
+| `--root <dir>` | Use this host project root instead of the current directory. |
+| `--stdin` | Read the one JSON request from stdin. |
+| `--json` | Write one JSON response. |
+
+Native editing works only on hosts whose `zudo-composer.config.ts` declares
+`nativeEditing` (see [Configuration](./configuration.mdx#other-configuration-keys)).
+An unknown option answers one JSON error such as
+`{"ok":false,"error":{"code":"invalid-request","message":"Unknown or incomplete edit option: --help"}}`.
+The request shapes, supported scopes and recovery rules are in the
+[native editing guide](https://github.com/Takazudo/zudo-composer/blob/main/docs/native-editing.md).
+
+## `mcp`
+
+Serve the local saved-state MCP over stdio from the trusted host directory:
+
+```sh
+zudo-composer mcp
+```
+
+The command takes no arguments. Any argument prints
+`mcp takes no arguments; run it from the host directory.` with the usage text
+and exits 1. It loads the host's `composer.mcp.mjs` as trusted local code, and
+stdout is reserved for protocol messages. A configuration or access failure
+prints `MCP unavailable. Check the local host configuration and access.` and
+exits 1. See [MCP](../hosted/mcp.mdx) for the profiles.
+
+## `hosted`
+
+Sign in to a hosted installation and publish a reviewed plan to it.
+`zudo-composer hosted --help` prints:
+
+```text
+Usage: zudo-composer hosted <verb> [options]
+
+Verbs:
+  login    Sign in through the browser and store a private credential.
+           --origin <https origin>  The installation (http://127.0.0.1:<port> only for local tests).
+           --client <id>            The registered app client, e.g. composer-cli.
+           --project <id>           Optional: the project this client belongs to (recorded only).
+           --resource <path>        The publish endpoint base path (default /api/publish).
+           --scope <scopes>         Space-separated scopes to request (default "publish").
+           --no-open                Print the sign-in URL without opening a browser.
+           --timeout <seconds>      How long to wait for the browser (default 300).
+  logout   Revoke the stored connection and delete it.  --origin <origin>
+  plan     Plan a publish against the remote store and write the reviewed plan file.
+           --remote <origin> --source <source.json> --output <reviewed-plan.json>
+  publish  Apply a reviewed plan file with its approved digest.
+           --remote <origin> --plan <reviewed-plan.json> --approve <digest>
+
+Credentials: $XDG_CONFIG_HOME/zudo-composer/hosted-credentials.json (default
+~/.config/zudo-composer/; %APPDATA%\zudo-composer on Windows), mode 0600,
+refused inside a Git work tree. Tokens are never printed.
+```
+
+`hosted` needs no host project or config. The workflow is described in
+[Reviewed publish](../hosted/reviewed-publish.mdx) and the sign-in model in
+[Teams and sign-in](../hosted/teams-and-sign-in.mdx).
+
+## `sync`
+
+Keep the saved data root in a Cloudflare Artifacts Git repository.
+`zudo-composer sync --help` prints:
+
+```text
+Usage: zudo-composer sync <status|push|pull|clone> [options]
+
+  status [--remote]        Compare local data with the recorded base; --remote also reads the remote head.
+  push [--remote <url>]    Capture a checkpoint under the authoring lease and deliver it.
+       [--on-top]          Keep local data: commit it on top of the current remote head.
+       [--message <text>]  Commit subject (default "Composer checkpoint").
+  pull [--discard-local]   Fast-forward to the remote head; --discard-local takes the remote and keeps a backup.
+  clone <url>              Create the configured, absent data root from the remote head.
+
+Options:
+  --root <dir>             Host project root (default: the current directory).
+  --namespace <ns> --name <repo>
+                           Repository names when the URL is not <origin>/git/<ns>/<repo>.git.
+  --asset-store <dir>      Directory holding asset bytes outside Git (default: <dataDir>.zudo-sync/asset-bytes).
+  --transport http|native  Push over Git smart HTTP (default) or the native git CLI.
+
+Credentials: ZUDO_COMPOSER_SYNC_TOKEN_URL (POST { namespace, name, scope } -> { token, expiresAt })
+or ZUDO_COMPOSER_SYNC_TOKEN. Tokens are never written to disk, Git or output.
+```
+
+Every verb prints one JSON object and exits 2 on error. See
+[Artifacts sync](../hosted/artifacts-sync.mdx).

@@ -55,6 +55,7 @@ export default defineConfig(
       { label: "Architecture", path: "/docs/architecture", categoryMatch: "architecture" },
       { label: "Setup", path: "/docs/setup", categoryMatch: "setup" },
       { label: "Guides", path: "/docs/guides", categoryMatch: "guides" },
+      { label: "Hosted", path: "/docs/hosted", categoryMatch: "hosted" },
       { label: "Development", path: "/docs/development", categoryMatch: "development" },
     ],
     headerRightItems: [

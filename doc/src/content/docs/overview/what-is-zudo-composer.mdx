@@ -6,9 +6,10 @@ description: A concise introduction to zudo-composer and the authoring problems 
 
 ## Overview
 
-`zudo-composer` is an installable, local-first Preact authoring tool. A host
-project installs the package, supplies a `zudo-composer.config.ts`, and runs
-the development server against the host's own files. The tool has no content
+`zudo-composer` is an installable, local-first authoring tool built on
+zudo-react, the UI runtime that ships in `@takazudo/zfb`. A host project
+installs the package, supplies a `zudo-composer.config.ts`, and runs the
+development server against the host's own files. The tool has no content
 application of its own: its job is to provide the authoring products and the
 runtime boundaries that turn host-owned records into a preview or a static
 site.
@@ -16,8 +17,11 @@ site.
 ## Ownership boundary
 
 The durable boundary is between the tool's models and behavior and the host's
-code and data. All five authoring domains write through the shared
-`TransactionalRecordStore`, but the roots are selected by the host's config.
+code and data. All five authoring domains persist to filesystem roots selected
+by the host's config: Content, Mapping and Sitemapper (with the workspace
+registry) write through the shared `TransactionalRecordStore`, Composer saves
+canonical composition JSON and derived JSX, and Assets keeps its own atomic
+catalog and immutable bytes.
 
 | Surface | zudo-composer owns | Host project owns |
 | --- | --- | --- |
@@ -27,7 +31,7 @@ code and data. All five authoring domains write through the shared
 | Sitemapper | Page-tree model, library, authoring UI, and the catalog integration that resolves saved Composer records | Sitemap records and the host's authored page tree |
 | Assets | Asset metadata model, library route, upload and delivery boundaries, and the content-addressed store | Asset bytes and metadata under the configured `assetsDir`, plus committed delivery bytes under `publicAssetsDir` |
 | Components | The component-pack contract and the loader for the configured `pack` module specifier | Component code, reached through the host package's `exports` self-reference or an installed themeset package; a component path is not a valid pack |
-| Templates | The Composition and reuse semantics for a global template | Template data: a Composition with `publication.kind: "global-template"`, stored under `compositionsDir`; there is no templates directory or template file format |
+| Templates | The Composition and reuse semantics for a global template | Templates authored in the host's `site-project.ts` and stored as Compositions with `publication.kind: "global-template"` under `compositionsDir`; there is no templates directory or template file format |
 | CMS data | The four domain formats and their filesystem providers | The four JSON domains plus Assets, rooted by `dataDir` and `assetsDir` |
 
 The distinction matters when a host changes its provider or theme: the tool
@@ -35,6 +39,22 @@ does not copy components into the host and does not fall back to a bundled
 pack. The repository's owned `@zudo-composer/ui` package is an ordinary component
 pack used by the dogfood host. Another themeset satisfying the same contract
 can replace it by changing the host's `pack` value and stylesheet import.
+
+## Structure in code, data in the editor
+
+Composer is used as a headless-CMS-style data layer. Page structure, templates
+and components are host code: `site-project.ts` and the component pack, changed
+through code review and regenerated with `zudo-composer generate`. The editor
+shows that structure, including the `/composer`, `/sitemapper` and `/mapping`
+views, read-only ("Managed in source code") and edits the data the templates
+read: Content entries and Assets, previewed through the host's own document
+renderer. There is no browser editor for structure, templates or Content
+schemas.
+
+The same data can leave the machine through the surfaces in
+[Hosted and Sync](../hosted/index.mdx): a published Content read API, MCP for
+agents, reviewed publishing to a hosted store, team sign-in, and Artifacts
+sync between checkouts.
 
 ## Authoring and delivery routes
 

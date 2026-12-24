@@ -79,23 +79,24 @@ prepare all four artifacts with `pnpm demo:build-editors`, then run
 [Browser lanes](./browser-lanes.mdx) before starting a lane alongside a
 development server.
 
-## AI editing a demo
+## Content-AI on a demo
 
-To try the AI Assistant on a demo without touching its tracked sources, run
-`pnpm assistant:local -- --host <sample|landing|blog|webshop>` from
-the repository root. It seeds an editable copy of that demo once under
-`.zudo-local/assistant/<host>/`, reuses it on every later start, and only
-`--reset` starts over. The demo table, requests to try, providers and the
-editable-data boundary are in the
-[local operation guide](https://github.com/Takazudo/zudo-composer/blob/main/docs/local-operation.md#ai-editing-host).
+The Blog host's Content history and Content-AI journeys run against a
+disposable copy with `pnpm test:browser:content-history` and
+`pnpm test:browser:content-ai` (port 4179, deterministic fake provider). The
+real-CLI lane, `pnpm test:browser:content-ai:real-cli`, is opt-in and makes one
+real model call; see the
+[local operation guide](https://github.com/Takazudo/zudo-composer/blob/main/docs/local-operation.md#content-history-and-content-ai).
 
 ## CMS and generated files
 
-The root `.gitignore` ignores runtime data under `/cms/*`, then explicitly
-keeps `/cms/assets/` tracked. The root Assets catalog and immutable versions
-are deliberate dogfood inputs; ordinary Composer, Content, Mapping, Sitemapper,
-and workspace records are disposable local state. The root ignore also excludes
-`.zudo-site-project/`, `dist-site/`, and other build or release output.
+The root host keeps no tracked CMS data: the root `.gitignore` ignores `/cms/`,
+`.zudo-site-project/`, `dist-site/`, and other build or release output. The
+demo hosts under `packages/demo-*` own the tracked demo Assets stores.
+`pnpm assets:seed-demo` seeds the committed images in `scripts/demo-assets/`
+into an ignored root store, skipping matching filenames and checksums. The root
+host has no SiteProject source, so open Assets through a demo host instead, for
+example `pnpm -C packages/demo-sample dev`.
 
 Do not hand-edit generated host records. Demo hosts own their authored
 `site-project.ts`; `site-project.json` and ready CMS trees are regenerated
