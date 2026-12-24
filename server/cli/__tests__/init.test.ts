@@ -86,7 +86,9 @@ describe("creator templates and written-version parity", () => {
     expect(manifest.dependencies).not.toHaveProperty("tailwindcss");
     expect(scanConsumerHost({ root, hostRoot: host })).toEqual([]);
     expect(await readFile(join(host, "vitest.config.ts"), "utf8")).not.toContain("virtual:");
-    expect(await readFile(join(host, ".gitignore"), "utf8")).not.toMatch(/^(?:cms\/|public\/|site-project\.json)$/m);
+    const ignored = await readFile(join(host, ".gitignore"), "utf8");
+    expect(ignored).not.toMatch(/^(?:cms\/|public\/|site-project\.json)$/m);
+    expect(ignored).toMatch(/^\.zudo-authoring\.lock$/m);
   });
 
   it.each(["zudo-composer", "@zudo-composer/component-contract", "@takazudo/zfb"])("fails when a written runtime version drifts: %s", async (name) => {

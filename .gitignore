@@ -6,6 +6,7 @@ coverage/
 .vite/
 .artifacts/
 .zudo-site-project/
+.zudo-authoring.lock
 *.local
 *.log
 .DS_Store
