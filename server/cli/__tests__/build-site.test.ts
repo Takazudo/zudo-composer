@@ -86,7 +86,10 @@ describe("build-site artifact commands", () => {
       code: 1, stdout: "", stderr: expect.stringContaining("Site artifact checksum: index.html"),
     });
     await expect(cli(cwd, "--print-routes")).rejects.toMatchObject({
-      code: 1, stdout: "", stderr: expect.stringContaining(join(cwd, "dist-site")),
+      code: 1, stdout: "", stderr: expect.stringContaining(`No built site at ${join(cwd, "dist-site")}. Run \`zudo-composer build-site\` first.`),
+    });
+    await expect(cli(cwd, "--verify", "missing")).rejects.toMatchObject({
+      code: 1, stdout: "", stderr: expect.stringContaining(`Verification directory does not exist: ${join(cwd, "missing")}.`),
     });
   });
 

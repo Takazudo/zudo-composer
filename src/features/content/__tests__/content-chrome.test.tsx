@@ -91,6 +91,9 @@ describe("Content route intents", () => {
 
     expect(await screen.findByText("This link must include one model id.")).toBeInTheDocument();
     expect(screen.getByText("Select a content type to browse entries.")).toBeInTheDocument();
+    // The Content UI calls models "content types"; the directory pane is where their entries appear.
+    expect(screen.getByRole("region", { name: "Editor" })).toHaveTextContent(/^Entries/);
+    expect(screen.queryByText("All models")).toBeNull();
   });
 
   it("shows a failed recovery load alongside the route error until a successful retry", async () => {

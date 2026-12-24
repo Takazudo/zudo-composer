@@ -10,6 +10,7 @@ import { SearchIcon } from "../components/icons";
 import type { ThemeController, ThemeSnapshot } from "../theme/theme";
 import { chromeSnapshot, createChromeStore, type BreadcrumbItem, type ChromeStore } from "./chrome-context";
 import { Topbar } from "./topbar";
+import { documentTitle } from "./document-title";
 import type { WorkspaceSummary } from "./workspace-summary";
 import "./shell.css";
 
@@ -155,7 +156,8 @@ function ShellTopbar({
   themeSnapshot: MaybeSignal<ThemeSnapshot>;
   navigationControl: Child;
 }): Child {
-  const chrome = chromeSnapshot(getScope(), store);
+  const scope = getScope();
+  const chrome = chromeSnapshot(scope, store);
   // Every route shows at least where it is; a route that publishes its own
   // trail replaces this default rather than appending to it.
   const breadcrumb = computed<readonly BreadcrumbItem[]>(() => {
@@ -164,6 +166,10 @@ function ShellTopbar({
     const item = currentDestination(read(path));
     return item ? [{ label: item.label }] : [{ label: "Not found" }];
   });
+  // The tab title follows the same trail, so it names the route and what is open in it.
+  const initialTitle = document.title;
+  scope.effect(() => { document.title = documentTitle(breadcrumb.value); });
+  scope.onCleanup(() => { document.title = initialTitle; });
   return (
     <Topbar
       breadcrumb={breadcrumb}

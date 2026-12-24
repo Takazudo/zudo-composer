@@ -16,7 +16,7 @@ describe("Anthropic adapter", () => {
     api.script([{ text: "ok" }]);
     await provider().turn(request());
     const sent = api.requests().at(-1)!;
-    expect(sent.body).toMatchObject({ model: "claude-opus-5-5", thinking: { type: "adaptive" }, output_config: { effort: "high" }, fallbacks: "default", tool_choice: { type: "auto" }, stream: true });
+    expect(sent.body).toMatchObject({ model: "claude-opus-5-6", thinking: { type: "adaptive" }, output_config: { effort: "high" }, fallbacks: "default", tool_choice: { type: "auto" }, stream: true });
     expect(sent.body.tools).toEqual([expect.objectContaining({ name: "inspect_page", eager_input_streaming: true })]);
     expect(sent.beta).toContain("server-side-fallback-2026-07-01");
   });
@@ -26,7 +26,7 @@ describe("Anthropic adapter", () => {
       { type: "thinking", thinking: "", signature: "declined-signature" },
       { type: "text", text: "Let me " },
       { type: "tool_use", name: "propose_changes", input: { operations: [] } },
-      { type: "fallback", from: { model: "claude-opus-5-5" }, to: { model: "claude-opus-5" } },
+      { type: "fallback", from: { model: "claude-opus-5-6" }, to: { model: "claude-opus-5" } },
       { type: "thinking", thinking: "", signature: "served-signature" },
       { type: "text", text: "check the page." },
       { type: "tool_use", name: "inspect_page", input: {} },
@@ -38,6 +38,13 @@ describe("Anthropic adapter", () => {
     expect(opaque.map(block => block.type)).toEqual(["fallback", "thinking"]);
     expect(opaque.some(block => block.signature === "declined-signature")).toBe(false);
     expect(turn.content.flatMap(block => block.type === "text" ? [block.text] : [])).toEqual(["Let me ", "check the page."]);
+  });
+
+  it.each(["max_tokens", "schema_enforcement_failed"])("drops tool calls from a turn that stopped for %s", async stopReason => {
+    api.script([{ stopReason, blocks: [{ type: "text", text: "a" }, { type: "tool_use", name: "inspect_page", input: {} }] }]);
+    const turn = await provider().turn(request());
+    expect(turn.stopReason).toBe(stopReason === "max_tokens" ? "max_tokens" : "other");
+    expect(turn.content.map(block => block.type)).toEqual(["text"]);
   });
 
   it("keeps every block of an ordinary turn in order", async () => {

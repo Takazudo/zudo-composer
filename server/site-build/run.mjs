@@ -1,6 +1,7 @@
 // @ts-check
 // Node entry for the static builder. Only the build path evaluates TypeScript;
 // artifact inspection works without the host's config, source or dependencies.
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { APP_ROOT, resolveWorkspaceRoot, validateRootOverride } from "../../plugins/roots.mjs";
 import { createModuleEvaluator } from "../module-evaluator.mjs";
@@ -27,6 +28,11 @@ export async function runSiteBuild(options = {}, deps = {}) {
     const config = await resolveStaticSiteConfig({ workspaceRoot, sourceRevision, env: options.env });
     const build = deps.build ?? (await import("vite")).build;
     await build(config);
+  }
+  if (!existsSync(directory)) {
+    throw new Error(options.verifyDirectory === undefined
+      ? `No built site at ${directory}. Run \`zudo-composer build-site\` first.`
+      : `Verification directory does not exist: ${directory}.`);
   }
   return verifySiteStaticArtifact({ directory, expectedSourceRevision: sourceRevision });
 }

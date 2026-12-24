@@ -44,6 +44,7 @@ export interface GrammarOptions {
 
 export type ParsedComposerCommand =
   | { command: "init"; options: import("../creator/init.mjs").InitOptions }
+  | { command: "version" }
   | { command: "dev"; options: Record<string, unknown> }
   | { command: "release"; rest: string[] }
   | { command: "edit"; rest: string[] }
