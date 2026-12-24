@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "69d65ec2fcada980eda5ba833b2ce88be0dfc57c",
-  "payloadSha256": "4cd526f578c617ab06a3a08a8240ef9f1d93eabf7ea8713a0eb3015c97a080f3",
-  "rawPackageJsonSha256": "9f4f3b179b0e04d0d91e26f5ece655aef2f1121be35ba0cf9ae02a23f333d8d9",
+  "packageOutputSha": "8050ad47e2a956622e90a376747a097ca8458212",
+  "payloadSha256": "bdeb7634124b35292021137adf69c8d892fbbdc3a80df8ee1777f61fd371082d",
+  "rawPackageJsonSha256": "7571425035c8f034b138030e70ad8a6e7411aadf6bd1370a2513e31ddf063810",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -48,9 +48,9 @@
     },
     {
       "path": "docs/hosted-content.md",
-      "bytes": 52041,
+      "bytes": 53291,
       "mode": 420,
-      "sha256": "12e6748da9f4e8eeabb2da1c11a60044822c6222206d325bbfb84a1780842ccb"
+      "sha256": "9b6274efcdf6c656368ba586d0380e8854ce3b4011ce42755ecda8acdcf31a26"
     },
     {
       "path": "docs/mapping-entry-identity.md",
@@ -90,9 +90,9 @@
     },
     {
       "path": "package.json",
-      "bytes": 10279,
+      "bytes": 10389,
       "mode": 420,
-      "sha256": "26fc2257aea3066778ddd16077164053bdd54c8720b81473ecaf6bed48aef585"
+      "sha256": "843cb188233b50e31ddaa9187d7ce499faadebbb1426887fe121488435174391"
     },
     {
       "path": "packages/image-editor/src/core/encode.ts",
@@ -1197,6 +1197,18 @@
       "bytes": 381,
       "mode": 420,
       "sha256": "4aece6bfc9c46350d1e2a18f127cb42449caafb8a0c5ddb54c78ba4ee162525e"
+    },
+    {
+      "path": "server/hosted-content/d1.d.mts",
+      "bytes": 17853,
+      "mode": 420,
+      "sha256": "67e921a6dbcbac4bb9f645562b8f3446546ca4bc5ccc5a39e060df5d06d0ea8c"
+    },
+    {
+      "path": "server/hosted-content/d1.mjs",
+      "bytes": 22408,
+      "mode": 420,
+      "sha256": "4458ddce769fc2c1d1a2de7a5be80456b9d9fa21de1aafbe2f8553d07e6c26fb"
     },
     {
       "path": "server/hosted-content/editor.css",
@@ -3543,6 +3555,12 @@
       "bytes": 1236,
       "mode": 420,
       "sha256": "cf0417090de1daf635254f68e9c39688303d750a4b6a353b0b04fab1cb8480dd"
+    },
+    {
+      "path": "src/hosted-content/d1.ts",
+      "bytes": 27442,
+      "mode": 420,
+      "sha256": "9b38b5064adfec9089be445cfcf6349cc48d7543c0e88b062105d0ae1656d17f"
     },
     {
       "path": "src/hosted-content/editor.css",
