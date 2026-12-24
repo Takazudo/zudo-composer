@@ -53,6 +53,8 @@ it("applies only the reviewed generation through the native history owner", asyn
     expect((await captureAuthoringWorkspace(options)).digest).toBe(snapshot.digest);
     expect(await review.decide(draftId, 1, "accept")).toMatchObject({ state: "accepted" });
     expect((await captureAuthoringWorkspace(options)).project.providers.content[0].entries[0].values[fieldId]).toBe("Approved");
+    // Accept moved the revision and generation itself; the decided proposal reports no conflict.
+    expect(await review.inspect(draftId)).toMatchObject({ state: "accepted", stale: false, context: { diagnostics: [] } });
   } finally {
     store.close();
     await rm(workspaceRoot, { recursive: true });

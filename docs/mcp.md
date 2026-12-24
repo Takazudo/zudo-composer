@@ -58,6 +58,11 @@ transaction. The async `authorize()` must agree with it. Rotate the permission
 revision on every scope change. Use one grant per principal and workspace.
 The host supplies an authenticated loopback review route at
 `/review/<draftId>` on the preview origin. The ID carries no authorization.
+The review page shows text values as text and an image use as a thumbnail
+with its file name, type, size, alt text and version. Only a permitted
+managed version of up to 256 KB (PNG, JPEG, GIF or WebP) is inlined as a
+`data:` image; staged uploads never are. After Accept or Reject, the page
+shows the decision without source-changed warnings.
 
 The optional async `decode(bytes, { limitInputPixels })` must fully decode one
 image within the limit and return format, width, height and page count.
