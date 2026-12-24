@@ -90,6 +90,7 @@ function createMcpDispatcher(options) {
 function createStreamableHttpMcpHandler(options) {
 	const maxBody = options.maxBodyBytes ?? 262144;
 	const challenge = options.challenge ?? "Bearer realm=\"composer-mcp\"";
+	const challengeFor = (request) => typeof challenge === "function" ? challenge(request) : challenge;
 	const serverInfo = options.serverInfo ?? {
 		name: "zudo-composer-hosted",
 		version: "1.0.0"
@@ -143,7 +144,7 @@ function createStreamableHttpMcpHandler(options) {
 		if (!grant) return json(401, {
 			error: "unauthorized",
 			message: "A valid bearer credential is required"
-		}, { "www-authenticate": challenge });
+		}, { "www-authenticate": challengeFor(request) });
 		const text = await request.text();
 		if (new TextEncoder().encode(text).length > maxBody) return rpcError(-32600, "Request exceeds size limit", 413);
 		let message;
@@ -368,7 +369,9 @@ function createHostedMcpSession(options) {
 	const createId = options.createId ?? (() => globalThis.crypto.randomUUID());
 	const actor = { id: grant.actorId };
 	const policy = narrowFieldPolicy(options.contentFields, grant.fields);
-	const available = HOSTED_MCP_TOOLS.filter((tool) => tool.profile === "read" || grant.profile === "propose");
+	const scopes = grant.scopes ?? (grant.profile === "propose" ? ["read", "propose"] : ["read"]);
+	const proposing = scopes.includes("propose");
+	const available = HOSTED_MCP_TOOLS.filter((tool) => scopes.includes(tool.profile));
 	const editorial = createHostedContentEditorial({
 		service: serviceFor,
 		provenance: {
@@ -430,7 +433,7 @@ function createHostedMcpSession(options) {
 					working: { draftRevision: state.draftRevision },
 					published: { baseline: site.baseline },
 					limits: {
-						proposableFields: grant.profile === "propose" ? policy : [],
+						proposableFields: proposing ? policy : [],
 						proposableKinds: [...HOSTED_MCP_PROPOSABLE_KINDS],
 						maxValueLength: 5e4
 					},
@@ -453,7 +456,7 @@ function createHostedMcpSession(options) {
 					label: field.label,
 					kind: field.kind,
 					required: field.required,
-					proposable: grant.profile === "propose" && HOSTED_MCP_PROPOSABLE_KINDS.includes(field.kind) && proposableIds(row.providerId, row.model.id).includes(field.id)
+					proposable: proposing && HOSTED_MCP_PROPOSABLE_KINDS.includes(field.kind) && proposableIds(row.providerId, row.model.id).includes(field.id)
 				}))
 			})) };
 			case "composer_entries_list": {

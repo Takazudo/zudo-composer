@@ -1,10 +1,13 @@
+/* global URLSearchParams */
 // Headless reference host proof on the local Worker runtime (workerd through Miniflare) and local D1:
-// published Content read API, remote MCP over Streamable HTTP (transport rules, host-owned auth, read and propose
-// profiles) and the journey read → propose → human review → Apply in the authenticated editor → publish → the
-// read API serves the new content. Local only: no Cloudflare account, remote binding or deployment.
+// published Content read API, remote MCP over Streamable HTTP (transport rules, read and propose profiles) behind
+// hosted-teams OAuth (synthetic registered clients, consent subsets, refresh rotation, replay grace, reuse, grant and
+// member revocation, admin-issued read credentials) and the journey read → propose → human review → Apply in the
+// authenticated editor → publish → the read API serves the new content. Local only: no Cloudflare account, remote
+// binding or deployment.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -13,13 +16,12 @@ import { articleRef } from "../article-cms/article-data.mjs";
 import { buildArticleWorker } from "../article-cms/worker-host.mjs";
 import { startD1Runtime } from "../d1-runtime.mjs";
 import { HEADLESS_ROOT } from "./package.mjs";
-import { readPackagedHeadlessWorker, startHeadlessHost } from "./host.mjs";
+import { HEADLESS_CLIENTS, HEADLESS_FOUNDER, readPackagedHeadlessWorker, startHeadlessHost } from "./host.mjs";
+import { connectApp, enrollMember, refreshApp, signIn, teamBrowser } from "./oauth-client.mjs";
 
-const digest = token => createHash("sha256").update(token).digest("hex");
-const tokens = {
-  read: "content-read-token-0001", mcpRead: "mcp-read-token-000000001", mcpPropose: "mcp-propose-token-0000001", mcpTitleOnly: "mcp-title-only-token-0001",
-  expired: "mcp-expired-token-000001", otherSite: "mcp-other-site-token-001", editorAsMcp: "editor-session-token-0001",
-};
+const EDITOR = "editor@headless.test";
+const client = id => HEADLESS_CLIENTS.find(item => item.id === id);
+const tokens = { editorAsMcp: "editor-session-token-0001" };
 const welcome = articleRef("welcome");
 const identities = state => ({ draftRevision: state.draftRevision, baseline: state.baseline, definition: state.definition });
 
@@ -29,17 +31,18 @@ export async function runHeadlessProof({ directory } = {}) {
   const check = (name, condition) => { assert.ok(condition, name); evidence.checks.push(name); };
 
   // One configuration: cloudflare.config.ts → Build Output → cf's own validation and the local runtime.
-  const { script, name, compatibilityDate, databaseId, output } = await readPackagedHeadlessWorker();
-  check("Build Output carries the cloudflare.config.ts Worker: name, compatibility date and one local D1 binding",
-    name === "composer-headless-reference" && compatibilityDate === "2026-10-01" && databaseId === "composer-headless-reference" && output.version === "v1");
+  const { script, name, compatibilityDate, databaseId, teamsDatabaseId, output } = await readPackagedHeadlessWorker();
+  check("Build Output carries the cloudflare.config.ts Worker: name, compatibility date and two local D1 bindings (teams and Content)",
+    name === "composer-headless-reference" && compatibilityDate === "2026-10-01" && databaseId === "composer-headless-reference" && teamsDatabaseId === "composer-headless-teams" && output.version === "v1");
   // Dry run only: cf builds nothing, sends no API request and needs no credentials.
   const run = spawnSync("pnpm", ["exec", "cf", "deploy", "--prebuilt", "--dry-run"], { cwd: HEADLESS_ROOT, encoding: "utf8", env: { ...process.env, CI: "1" } });
   assert.equal(run.status, 0, `cf dry run failed:\n${run.stdout}${run.stderr}`);
   const dryRun = run.stdout + run.stderr;
-  check("cf accepts the Build Output in a prebuilt dry run and lists only the D1 binding", /env\.DB \(composer-headless-reference\)\s+D1 Database/.test(dryRun) && dryRun.includes("--dry-run: exiting now."));
+  check("cf accepts the Build Output in a prebuilt dry run and lists only the two D1 bindings", /env\.DB \(composer-headless-teams\)\s+D1 Database/.test(dryRun) &&
+    /env\.CONTENT_DB \(composer-headless-reference\)\s+D1 Database/.test(dryRun) && dryRun.includes("--dry-run: exiting now."));
   const bare = await startD1Runtime({ persist: join(root, "config-only"), script, name, compatibilityDate, databaseId });
   try {
-    const answers = await Promise.all(["/mcp", "/api/content/v1/site", "/api/state"].map(path => bare.fetch(`http://127.0.0.1${path}`, { method: path === "/mcp" ? "POST" : "GET" }).then(response => response.status)));
+    const answers = await Promise.all(["/mcp", "/api/content/v1/site", "/api/state", "/.well-known/oauth-authorization-server", "/oauth/token"].map(path => bare.fetch(`http://127.0.0.1${path}`, { method: ["/mcp", "/oauth/token"].includes(path) ? "POST" : "GET" }).then(response => response.status)));
     check("the Worker built from cloudflare.config.ts alone refuses every route until the host supplies trusted settings", answers.every(status => status === 503));
   } finally { await bare.dispose(); }
   // buildArticleWorker caches per entry, so this is the same bundle Build Output carries.
@@ -47,27 +50,77 @@ export async function runHeadlessProof({ directory } = {}) {
   check("the headless Worker bundle uses the packaged portable MCP core and holds no node:, SQLite, filesystem, child process, hosted-content/node or private Composer module",
     inputs.some(input => input.includes("zudo-composer/server/hosted-content/mcp.mjs")) && !inputs.some(input => /node:|sqlite|child_process|hosted-content\/node|zudo-composer\/src\//.test(input)) && !/from\s*["']node:/.test(script));
 
-  const future = new Date(Date.now() + 3_600_000).toISOString();
   const host = await startHeadlessHost({
     directory: join(root, "data"), ai: "off",
     // An editor bearer session exists only to show that an MCP token is not one, and the reverse.
     sessions: { [tokens.editorAsMcp]: { actorId: "article-editor", role: "write", siteId: "article-cms" } },
     headless: {
       publicRead: false,
-      readTokens: { [digest(tokens.read)]: { siteId: "article-cms" } },
-      mcpGrants: {
-        [digest(tokens.mcpRead)]: { actorId: "article-editor", siteId: "article-cms", profile: "read", clientLabel: "proof reader", expiresAt: future },
-        [digest(tokens.mcpPropose)]: { actorId: "article-editor", siteId: "article-cms", profile: "propose", clientLabel: "proof agent", expiresAt: null },
-        // A grant may narrow the host's field policy, never widen it: `author` is outside the policy and stays out.
-        [digest(tokens.mcpTitleOnly)]: { actorId: "article-editor", siteId: "article-cms", profile: "propose", clientLabel: "title only", expiresAt: null,
-          fields: [{ providerId: "articles", modelId: "article", fieldIds: ["title", "author"] }] },
-        [digest(tokens.expired)]: { actorId: "article-editor", siteId: "article-cms", profile: "propose", clientLabel: "expired", expiresAt: "2026-01-01T00:00:00.000Z" },
-        [digest(tokens.otherSite)]: { actorId: "article-editor", siteId: "another-site", profile: "propose", clientLabel: "other", expiresAt: null },
-      },
+      // Team members and the Article accounts their MCP proposals are reviewed under (the editor keeps its fixture session).
+      members: { [EDITOR]: "article-editor", [HEADLESS_FOUNDER]: "second-editor" },
+      // A client's grants may narrow the host's field policy, never widen it: `author` is outside the policy and stays out.
+      clientFields: { "title-only-agent": [{ providerId: "articles", modelId: "article", fieldIds: ["title", "author"] }] },
     },
   });
   try {
-    const { url } = host;
+    const { url, mail } = host;
+    const teamsDb = await host.database("DB");
+
+    // Hosted teams: bootstrap admin, an invited member, OAuth connections and an admin-issued read credential.
+    check("the teams database is migrated and ready for its bootstrap enrollment", (await fetch(`${url}/ready`)).status === 204);
+    const founder = await signIn(teamBrowser(url), mail, HEADLESS_FOUNDER);
+    const editorBrowser = await enrollMember(url, mail, founder, EDITOR);
+    const editorId = (await (await editorBrowser.request("/auth/me")).json()).userId;
+    check("the founder administers the Article project and the invited editor is a member", (await founder.request("/team/invite", { method: "POST", form: { email: EDITOR } })).status === 409 && /^[a-f0-9]{32}$/.test(editorId));
+    // A signed-out browser opens the authorization URL: sign-in page → email code → verify → back to consent, following each 303 by hand.
+    const authorizeQuery = new URLSearchParams({ response_type: "code", client_id: "proof-agent", redirect_uri: client("proof-agent").redirect, scope: "read propose",
+      resource: `${url}/mcp`, state: randomBytes(16).toString("base64url"), code_challenge: createHash("sha256").update(randomBytes(48).toString("base64url")).digest("base64url"), code_challenge_method: "S256" });
+    const authorizePath = `/oauth/authorize?${authorizeQuery}`;
+    const signedOut = teamBrowser(url);
+    const toSignIn = await signedOut.request(authorizePath);
+    const signInUrl = toSignIn.headers.get("location") ?? "";
+    const signInPage = await signedOut.request(signInUrl);
+    const signInHtml = await signInPage.text();
+    const hiddenBack = html => [...html.matchAll(/name="back" value="([^"]*)"/g)].map(match => match[1].replaceAll("&amp;", "&"));
+    check("a signed-out authorization request is sent to a served sign-in page that carries the authorization URL in both forms, without script or inline style",
+      toSignIn.status === 303 && signInUrl === `/auth/signin?back=${encodeURIComponent(authorizePath)}` && signInPage.status === 200 &&
+      /^text\/html/.test(signInPage.headers.get("content-type") ?? "") && /^default-src 'none';.*form-action 'self'$/.test(signInPage.headers.get("content-security-policy") ?? "") &&
+      !/<script|style=/.test(signInHtml) && /action="\/auth\/code"/.test(signInHtml) && /action="\/auth\/verify"/.test(signInHtml) &&
+      hiddenBack(signInHtml).length === 2 && hiddenBack(signInHtml).every(back => back === authorizePath));
+    const codeSent = await signedOut.request("/auth/code", { method: "POST", form: { email: EDITOR, back: hiddenBack(signInHtml)[0] } });
+    const sentPage = await signedOut.request(codeSent.headers.get("location") ?? "/");
+    const sentHtml = await sentPage.text();
+    check("requesting a code returns to the sign-in page with the same return path", codeSent.status === 303 && sentPage.status === 200 && sentHtml.includes('role="status"') && hiddenBack(sentHtml).every(back => back === authorizePath));
+    const verified = await signedOut.request("/auth/verify", { method: "POST", form: { code: mail.latestCode(EDITOR), back: hiddenBack(sentHtml)[1] } });
+    const backToConsent = await signedOut.request(verified.headers.get("location") ?? "/");
+    const consentHtml = await backToConsent.text();
+    check("verifying the code signs the browser in and returns it to the authorization request's consent page",
+      verified.status === 303 && verified.headers.get("location") === authorizePath && signedOut.cookie !== "" && backToConsent.status === 200 &&
+      consentHtml.includes('value="read"') && consentHtml.includes('value="propose"') && consentHtml.includes('name="decision"'));
+    const hostile = await signedOut.request(`/auth/signin?back=${encodeURIComponent("//evil.test/x")}`);
+    check("the sign-in page never carries an off-site return path", hiddenBack(await hostile.text()).every(back => back === "/account/connections"));
+    const issued = await founder.request("/team/read-credentials", { method: "POST", form: { label: "Static build" } });
+    const readCredential = (await issued.json()).token;
+    check("an admin issues a read credential for a build machine, shown once", issued.status === 201 && /^zcb_/.test(readCredential) &&
+      (await editorBrowser.request("/team/read-credentials", { method: "POST", form: { label: "Not an admin" } })).status === 403);
+    tokens.read = readCredential;
+    const subset = await connectApp(url, editorBrowser, client("proof-agent"), { scopes: ["read"] });
+    check("the consent page offers the client's scopes with nothing preselected; a member grants a subset", subset.scope === "read" &&
+      subset.consentHtml.includes('value="propose"') && !/checked|<script/.test(subset.consentHtml));
+    tokens.subset = subset.access_token;
+    const listWith = async token => (await (await fetch(`${url}/mcp`, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) })).json()).result.tools.map(item => item.name);
+    check("a read-only subset grant lists no proposal tool", (await listWith(tokens.subset)).every(name => !name.startsWith("composer_proposal_")));
+    const agent = await connectApp(url, editorBrowser, client("proof-agent"), { scopes: ["read", "propose"] });
+    tokens.mcpPropose = agent.access_token;
+    const reader = await connectApp(url, editorBrowser, client("proof-reader"), { scopes: ["read"] });
+    tokens.mcpRead = reader.access_token;
+    tokens.mcpTitleOnly = (await connectApp(url, editorBrowser, client("title-only-agent"), { scopes: ["read", "propose"] })).access_token;
+    const contentReader = await connectApp(url, editorBrowser, client("content-reader"), { scopes: ["read"], resource: "/api/content/v1" });
+    tokens.contentApp = contentReader.access_token;
+    tokens.expired = (await connectApp(url, founder, client("title-only-agent"), { scopes: ["read"] })).access_token;
+    // Test clock: expire the founder's access token instead of waiting fifteen minutes.
+    await teamsDb.prepare("UPDATE team_oauth_tokens SET expires=0 WHERE kind='access' AND grant_id IN (SELECT id FROM team_oauth_grants WHERE user_id<>?)").bind(editorId).run();
     const content = (path, { token = tokens.read, headers = {} } = {}) => fetch(`${url}/api/content/v1${path}`, { headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers } });
     const contentJson = async path => { const response = await content(path); assert.equal(response.status, 200, path); return response.json(); };
     let rpcId = 0;
@@ -91,8 +144,11 @@ export async function runHeadlessProof({ directory } = {}) {
     };
 
     // Published Content read API.
-    check("the read API refuses a request without a read credential", (await content("/site", { token: null })).status === 401);
-    check("an MCP credential is not a read credential", (await content("/site", { token: tokens.mcpPropose })).status === 401);
+    const anonymousRead = await content("/site", { token: null });
+    check("the read API refuses a request without a credential: 401 with its resource_metadata challenge", anonymousRead.status === 401 &&
+      anonymousRead.headers.get("www-authenticate") === `Bearer resource_metadata="${url}/.well-known/oauth-protected-resource/api/content/v1"`);
+    check("a token issued for the MCP resource is not a read API credential", (await content("/site", { token: tokens.mcpPropose })).status === 401);
+    check("a member's app connected to the read API with `read` reads it", (await content("/site", { token: tokens.contentApp })).status === 200);
     const site = await contentJson("/site");
     check("the site read returns the activated baseline and the projected routes", site.siteId === "article-cms" && site.baseline.gitSha === "0".repeat(40) &&
       site.routes[0].path === "/journal/" && site.renderData.kind === "article-site-v1" && site.renderData.articles.length === 2);
@@ -112,9 +168,14 @@ export async function runHeadlessProof({ directory } = {}) {
     // Transport rules.
     check("GET /mcp offers no stream (405)", (await mcpRaw(undefined, { method: "GET" })).status === 405);
     const unauthenticated = await mcpRaw({ jsonrpc: "2.0", id: 1, method: "tools/list" }, { token: null });
-    check("no credential is 401 with a Bearer challenge", unauthenticated.status === 401 && /^Bearer /.test(unauthenticated.headers.get("www-authenticate") ?? ""));
-    check("expired and other-site grants are 401", (await mcpRaw({ jsonrpc: "2.0", id: 1, method: "tools/list" }, { token: tokens.expired })).status === 401 &&
-      (await mcpRaw({ jsonrpc: "2.0", id: 1, method: "tools/list" }, { token: tokens.otherSite })).status === 401);
+    check("no credential is 401 with the RFC 9728 resource_metadata challenge", unauthenticated.status === 401 &&
+      unauthenticated.headers.get("www-authenticate") === `Bearer resource_metadata="${url}/.well-known/oauth-protected-resource/mcp"`);
+    const expired = await mcpRaw({ jsonrpc: "2.0", id: 1, method: "tools/list" }, { token: tokens.expired });
+    check("an expired access token and a token for another resource are 401 invalid_token", expired.status === 401 && /error="invalid_token"/.test(expired.headers.get("www-authenticate") ?? "") &&
+      (await mcpRaw({ jsonrpc: "2.0", id: 1, method: "tools/list" }, { token: tokens.contentApp })).status === 401);
+    check("a read credential is not an MCP credential", (await mcpRaw({ jsonrpc: "2.0", id: 1, method: "tools/list" }, { token: tokens.read })).status === 401);
+    check("a new consent replaces the member's earlier connection of the same client", (await mcpRaw({ jsonrpc: "2.0", id: 1, method: "tools/list" }, { token: tokens.subset })).status === 401);
+    check("a session cookie is not an MCP credential", (await mcpRaw({ jsonrpc: "2.0", id: 1, method: "tools/list" }, { token: null, headers: { cookie: editorBrowser.cookie } })).status === 401);
     check("an editor session token is not an MCP credential", (await mcpRaw({ jsonrpc: "2.0", id: 1, method: "tools/list" }, { token: tokens.editorAsMcp })).status === 401);
     check("a foreign Origin is refused (403)", (await mcpRaw({ jsonrpc: "2.0", id: 1, method: "ping" }, { headers: { origin: "http://evil.example" } })).status === 403);
     check("an unsupported protocol version is 400", (await mcpRaw({ jsonrpc: "2.0", id: 1, method: "ping" }, { headers: { "mcp-protocol-version": "1999-01-01" } })).status === 400);
@@ -196,6 +257,37 @@ export async function runHeadlessProof({ directory } = {}) {
     check("a build pinned to the old baseline refuses the new one", mixed?.code === "baseline-conflict");
     const stale = await tool("composer_proposal_create", { ...proposal, values: { title: "Another title" } });
     check("a proposal quoting the pre-Apply precondition is stale", stale.error?.code === "stale_source");
+
+    // OAuth lifecycle: refresh rotation, replay grace, reuse revocation, Connected apps and member revocation.
+    const rotated = await refreshApp(url, client("proof-reader"), reader.refresh_token);
+    check("refresh rotates the reader's access and refresh tokens", rotated.status === 200 && rotated.body.refresh_token !== reader.refresh_token && rotated.body.scope === "read");
+    const replayed = await refreshApp(url, client("proof-reader"), reader.refresh_token);
+    check("replaying the old refresh token within a minute returns the same successor pair", replayed.body.access_token === rotated.body.access_token && replayed.body.refresh_token === rotated.body.refresh_token);
+    check("the successor access token reads over MCP", (await tool("composer_guide", {}, { token: rotated.body.access_token })).ok === true);
+    // Test clock: move the rotation outside the one-minute grace window.
+    await teamsDb.prepare("UPDATE team_oauth_tokens SET rotated=rotated-61 WHERE rotated IS NOT NULL").run();
+    const reused = await refreshApp(url, client("proof-reader"), reader.refresh_token);
+    check("reusing an old refresh token later revokes the connection", reused.status === 400 && reused.body.error === "invalid_grant" &&
+      (await mcpRaw({ jsonrpc: "2.0", id: 1, method: "tools/list" }, { token: rotated.body.access_token })).status === 401 &&
+      (await refreshApp(url, client("proof-reader"), rotated.body.refresh_token)).status === 400);
+    const connections = await editorBrowser.request("/account/connections");
+    const listing = await connections.text();
+    const agentGrant = new RegExp(`proof-agent</strong>[\\s\\S]*?name="grant" value="([a-f0-9]{32})"`).exec(listing)?.[1];
+    check("Connected apps lists the member's live connections with last use and expiry", connections.status === 200 && !!agentGrant && listing.includes("title-only-agent") && !listing.includes("proof-reader") && /Expires \d{4}-/.test(listing));
+    check("revoking a connection in Connected apps stops its token at once", (await editorBrowser.request("/account/connections", { method: "POST", form: { grant: agentGrant } })).status === 303 &&
+      (await mcpRaw({ jsonrpc: "2.0", id: 1, method: "tools/list" }, { token: tokens.mcpPropose })).status === 401);
+    const revoked = await fetch(`${url}/oauth/revoke`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ token: "not-a-token", client_id: "proof-agent" }) });
+    check("the RFC 7009 revocation endpoint answers 200 for an unknown token", revoked.status === 200);
+    check("before member revocation the editor's other apps still work", (await tool("composer_guide", {}, { token: tokens.mcpTitleOnly })).ok === true && (await content("/site", { token: tokens.contentApp })).status === 200);
+    check("the admin revokes the editor's membership", (await founder.request("/team/role", { method: "POST", form: { user: editorId, role: "revoked" } })).status === 303);
+    check("after member revocation every app token of the editor is refused, over MCP and on the read API",
+      (await mcpRaw({ jsonrpc: "2.0", id: 1, method: "tools/list" }, { token: tokens.mcpTitleOnly })).status === 401 && (await content("/site", { token: tokens.contentApp })).status === 401);
+    check("the project-owned read credential keeps working for the build machine", (await content("/site")).status === 200);
+    const credentialId = (await teamsDb.prepare("SELECT id FROM team_read_credentials").first()).id;
+    check("revoking the read credential stops it at once", (await founder.request("/team/read-credentials/revoke", { method: "POST", form: { id: credentialId } })).status === 303 && (await content("/site")).status === 401);
+    const audit = (await teamsDb.prepare("SELECT event FROM team_audit ORDER BY id").all()).results.map(row => row.event);
+    check("hosted teams audits client grants, token and read-credential revocations, refresh reuse and member app revocation",
+      ["client-grant", "token-revoked", "refresh-reuse-revoked", "app-grants-revoked", "read-credential-issued", "read-credential-revoked"].every(event => audit.includes(event)));
   } finally {
     await host.close();
   }
