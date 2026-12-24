@@ -4,9 +4,9 @@ import { createRequire } from "node:module";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { build, resolveConfig, type InlineConfig } from "vite";
+import { dirname, join, resolve } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { build, createLogger, resolveConfig, type InlineConfig } from "vite";
 import { HOST_STYLES_ID, hostStylesPlugin } from "../host-styles-plugin.mjs";
 import tailwindPlugin from "../tailwind-plugin.mjs";
 import { APP_ROOT } from "../roots.mjs";
@@ -80,16 +80,28 @@ describe("tool-supplied Tailwind stylesheet imports", () => {
     expect(css).not.toContain("@import");
   });
 
-  it("fails with the specifier and tool root even if the host could resolve the typo", async () => {
-    const specifier = "tailwindcss/utilties";
-    await writeHostFile("styles/layers/tailwind.css", `@import "${specifier}";`);
+  it.each([
+    ["", ""],
+    [".css", ""],
+    ["", '@import "tailwindcss/utilities" source(none);'],
+  ])("fails naming the missing tool stylesheet even if the host could resolve the typo (suffix %j, beside %j)", async (suffix, beside) => {
+    const specifier = `tailwindcss/utilties${suffix}`;
+    await writeHostFile("styles/layers/tailwind.css", `@import "${specifier}";\n${beside}`);
     await writeHostFile("node_modules/tailwindcss/package.json", JSON.stringify({
-      name: "tailwindcss", exports: { "./utilties": "./host.css" },
+      name: "tailwindcss", exports: { "./utilties": "./host.css", "./utilties.css": "./host.css" },
     }));
     await writeHostFile("node_modules/tailwindcss/host.css", ".wrong-tailwind { display: block; }");
     expect(createRequire(resolve(host, "package.json")).resolve(specifier)).toBe(resolve(host, "node_modules/tailwindcss/host.css"));
 
-    await expect(outputCss()).rejects.toThrow(`"${specifier}" could not be resolved from tool root ${APP_ROOT}`);
+    const toolTailwind = dirname(createRequire(resolve(APP_ROOT, "package.json")).resolve("tailwindcss/package.json"));
+    await expect(outputCss()).rejects.toThrow(resolve(toolTailwind, "utilties.css"));
+  });
+
+  it.each(["serve", "build"] as const)("resolves the config in %s mode without a warning from Vite", async (command) => {
+    const customLogger = createLogger("silent");
+    const warn = vi.spyOn(customLogger, "warn");
+    await resolveConfig({ ...hostConfig(), customLogger }, command);
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it.each(["serve", "build"] as const)("resolves tool CSS and host JavaScript in %s mode", async (command) => {

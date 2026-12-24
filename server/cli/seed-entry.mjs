@@ -7,13 +7,12 @@ import { validateAssetStoreRoot } from "../../plugins/composer-file-provider-plu
 import { APP_ROOT } from "../../plugins/roots.mjs";
 import { loadHostContext } from "../host-context.mjs";
 import { createModuleEvaluator } from "../module-evaluator.mjs";
-import { parseArguments, USAGE } from "./run.mjs";
+import { parseArguments } from "./run.mjs";
+import { answerUsage } from "./usage.mjs";
 
 const parsed = parseArguments(["seed", ...process.argv.slice(2)]);
-if ("error" in parsed) {
-  process.stderr.write(`[zudo-composer] ${parsed.error}\n\n${USAGE}`);
-  process.exitCode = 1;
-} else if (parsed.command === "seed") {
+if ("error" in parsed || parsed.command !== "seed") answerUsage(parsed, "seed");
+else {
   try {
     const { composerConfig, pack, packIdentity } = await loadHostContext(parsed.options);
     const source = parsed.options.from ?? resolve(composerConfig.workspaceRoot, "site-project.json");
@@ -32,6 +31,4 @@ if ("error" in parsed) {
     process.stderr.write(`[zudo-composer] seed failed: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;
   }
-} else {
-  process.stdout.write(USAGE);
 }

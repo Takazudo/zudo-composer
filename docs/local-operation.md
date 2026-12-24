@@ -157,7 +157,9 @@ copy.
 - **Content editor.** An opened Entry shows its History: compare any
   revision with the working values, restore it, and load older pages.
 - **Content-AI.** When the host config has an `assistant`, an Article's
-  editor offers an AI proposal for **Title and Body only**. See below.
+  editor offers an AI proposal for **Title and Body only**. See below. The
+  editor of a source-owned project does not offer it, because an applied
+  proposal would skip the source checks a save there goes through.
 
 ### Content-AI proposals
 

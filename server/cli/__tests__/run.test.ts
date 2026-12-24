@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { EventEmitter } from "node:events";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { ASSETS_IMPORT_ENTRY_PATH, BUILD_SITE_ENTRY_PATH, GENERATE_ENTRY_PATH, GRAMMAR_ENTRY_PATH, INIT_ENTRY_PATH, RELEASE_ENTRY_PATH, SEED_ENTRY_PATH, CLOSE_GRACE_MS, USAGE, parseArguments, runComposerCli, superviseDevServer } from "../run.mjs";
+import { ASSETS_IMPORT_ENTRY_PATH, BUILD_SITE_ENTRY_PATH, GENERATE_ENTRY_PATH, GRAMMAR_ENTRY_PATH, INIT_ENTRY_PATH, RELEASE_ENTRY_PATH, SEED_ENTRY_PATH, CLOSE_GRACE_MS, parseArguments, runComposerCli, superviseDevServer } from "../run.mjs";
 import { forwardedSignals, superviseChild } from "../supervise.mjs";
+import { commandUsage, USAGE } from "../usage.mjs";
 
 function fakeProcess(platform = "linux") {
   const emitter = new EventEmitter();
@@ -127,8 +129,11 @@ describe("parseArguments", () => {
   it("rejects unknown commands, unknown dev options and value-less flags", () => {
     expect(parseArguments(["build"])).toEqual({ error: 'Unknown command "build".' });
     expect(parseArguments(["dev", "--open"])).toEqual({ error: 'Unknown dev option "--open".' });
-    expect(parseArguments(["dev", "--port"])).toEqual({ error: "--port requires a number." });
-    expect(parseArguments(["dev", "--port", "--host"])).toEqual({ error: "--port requires a number." });
+    expect(parseArguments(["dev", "--port"])).toEqual({ error: "--port requires a number from 0 to 65535." });
+    expect(parseArguments(["dev", "--port", "--host"])).toEqual({ error: "--port requires a number from 0 to 65535." });
+    expect(parseArguments(["dev", "--port", "nope"])).toEqual({ error: '--port requires a number from 0 to 65535, not "nope".' });
+    expect(parseArguments(["dev", "--port", "65536"])).toEqual({ error: '--port requires a number from 0 to 65535, not "65536".' });
+    expect(parseArguments(["dev", "--port", "65535"])).toEqual({ command: "dev", options: { port: 65535 } });
     expect(parseArguments(["dev", "--root"])).toEqual({ error: "--root requires a directory." });
   });
 
@@ -176,123 +181,59 @@ describe("runComposerCli", () => {
     expect(spawn).not.toHaveBeenCalled();
   });
 
-  it("documents seed and the build-site artifact modes in the exact usage text", () => {
-    expect(USAGE).toBe(`Usage: zudo-composer <command> [options]
-
-Global options:
-  -h, --help      Print this help.
-  -v, --version   Print the installed zudo-composer version.
-
-Commands:
-  mcp         Serve read-only MCP over stdio from the trusted host directory.
-  init <dir>  Create a populated host in a new directory.
-  dev         Start the authoring dev server, rooted at the current project.
-  edit <verb> Run deterministic draft editing with one JSON request on stdin.
-              Verbs: inspect, resolve, plan, review, apply, receipt, discard,
-              supersede, undo. Options: --root <dir>, --stdin, --json.
-  release     Run the SiteProject release API (one JSON request on stdin, one
-              canonical JSON response on stdout).
-  build-site  Build and verify the host's static website in dist-site.
-  assets import [manifest]
-              Import a host asset manifest, or read { "manifest": "path" } on
-              stdin; write one canonical JSON response on stdout.
-  generate    Generate site-project.json from site-project.ts.
-  grammar     Print the composition grammar for agents: what each page kind's
-              region accepts, derived from the component pack and the host's
-              Global templates.
-  seed        Publish and activate a committed SiteProject; print its release
-              identity and status (activated or unchanged) as JSON.
-  hosted <verb>
-              Sign in to a hosted installation (login, logout) and send a
-              reviewed publish plan to it (plan, publish). Run
-              \`zudo-composer hosted --help\`; guide shipped at
-              node_modules/zudo-composer/docs/hosted-teams.md.
-  sync <verb> Artifacts sync of the saved data root: status, push, pull, clone.
-              Run \`zudo-composer sync --help\` for options; guide shipped at
-              node_modules/zudo-composer/docs/artifacts-sync.md.
-
-init options:
-  --name <name>   Lowercase npm package name (default: directory basename).
-  --tool-tarball <file> --contract-tarball <file>
-                  Preview unpublished matching packages using temporary,
-                  isolated overrides. Both archives are required together.
-                  Creation runs install, generate, assets import and the ready
-                  workspace producer; it never upgrades an existing project.
-
-dev options:
-  --root <dir>     Host project root (default: the current directory).
-  --port <number>  Port to listen on (0 picks a free one).
-  --host [addr]    Expose the server; bare --host listens on all addresses.
-  --strict-port    Fail instead of moving to the next free port.
-
-seed options:
-  --root <dir>     Host project root (default: the current directory).
-  --from <file>    Committed project JSON (relative to cwd; default:
-                  site-project.json under the host project root).
-  --ready-workspace
-                  Produce a selected, complete, reproducible CMS workspace.
-                  Uses a disposable release; no host activation is needed.
-                  Identical output is unchanged; different existing state fails.
-  --output <dir>  With --ready-workspace, use this fresh output tree (relative
-                  to cwd), preserving the host's configured relative layout.
-                  Print release identity, status, directories and file digests.
-
-build-site options:
-  --root <dir>     Host project root (default: the current directory).
-  --print-routes   Verify an existing artifact and print its routes as JSON.
-  --verify <dir>   Verify this artifact instead of building (relative to cwd).
-                  Combine with --print-routes to print this artifact's routes.
-  --source-revision <revision>
-                  Host revision to record or verify exactly (default: GITHUB_SHA
-                  when nonempty; omitted otherwise).
-
-assets import options:
-  --root <dir>     Host project root (default: the current directory).
-  <manifest>      JSON manifest path, relative to the host root or absolute.
-                  Files are relative to the manifest directory. The resolved
-                  host config selects the asset store; reruns preserve edits.
-
-generate options:
-  --root <dir>     Host project root (default: the current directory).
-  --check          Verify site-project.json is current without writing it.
-
-grammar options:
-  --root <dir>     Host project root (default: the current directory).
-  --json           Print the grammar object as JSON instead of Markdown.
-  --template <id>  Narrow output to the one named template.
-`);
+  it("keeps the documented help output exact", async () => {
+    const page = await readFile(resolve(import.meta.dirname, "../../../doc/src/content/docs/setup/cli.mdx"), "utf8");
+    expect(page).toContain(`\`\`\`text\n${USAGE}\`\`\``);
   });
 
-  it("prints usage on stdout, and usage plus the reason on stderr for a bad command", async () => {
+  it("prints the overview on stdout, and the reason with a pointer to the help on stderr", async () => {
     const help = fakeProcess();
     await runComposerCli([], { proc: help });
     expect(help.out.join("")).toBe(USAGE);
     expect(help.exitCode).toBeUndefined();
 
-    const bad = fakeProcess();
-    await runComposerCli(["build"], { proc: bad });
-    expect(bad.err.join("")).toContain('Unknown command "build".');
-    expect(bad.err.join("")).toContain(USAGE);
-    expect(bad.exitCode).toBe(1);
+    for (const [argv, reason, hint] of [
+      [["build"], 'Unknown command "build".', "Run `zudo-composer --help` for the list of commands."],
+      [["constructor"], 'Unknown command "constructor".', "Run `zudo-composer --help` for the list of commands."],
+      [["dev", "--port", "99999"], '--port requires a number from 0 to 65535, not "99999".', "Run `zudo-composer dev --help` for its usage."],
+      [["mcp", "--root", "host"], "mcp takes no arguments; run it from the host directory.", "Run `zudo-composer mcp --help` for its usage."],
+    ] as const) {
+      const bad = fakeProcess();
+      await runComposerCli([...argv], { proc: bad });
+      expect(bad.err).toEqual([`[zudo-composer] ${reason}\n${hint}\n`]);
+      expect(bad.out).toEqual([]);
+      expect(bad.exitCode).toBe(1);
+    }
   });
 
-  it("prints the version, verb help for the stdin protocols, and causes for expected user errors without a stack", async () => {
+  it.each([
+    ["mcp", ["mcp", "--help"]], ["init <dir> [options]", ["init", "-h"]], ["dev [options]", ["dev", "--help"]],
+    ["edit <verb> [options]", ["edit", "--help"]], ["release", ["release", "-h"]], ["build-site [options]", ["build-site", "--help"]],
+    ["assets import [manifest] [options]", ["assets", "--help"]], ["assets import [manifest] [options]", ["assets", "import", "--help"]],
+    ["generate [options]", ["generate", "-h"]], ["grammar [options]", ["grammar", "--help"]], ["seed [options]", ["seed", "--from", "a.json", "--help"]],
+  ])("prints only the help of `%s`", async (synopsis, argv) => {
+    const proc = fakeProcess(), spawn = vi.fn();
+    await runComposerCli(argv, { proc, spawn: spawn as never, exists: () => true });
+    const text = proc.out.join("");
+    expect(text.split("\n", 1)).toEqual([`Usage: zudo-composer ${synopsis}`]);
+    expect(text).toContain("  -h, --help       Print this help.\n");
+    expect(text).not.toContain("Commands:");
+    expect(proc.err).toEqual([]);
+    expect(proc.exitCode).toBeUndefined();
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it("lists a command's own options and no other command's", () => {
+    expect(commandUsage("dev")).toContain("--strict-port    Fail instead of moving to the next free port.");
+    expect(commandUsage("dev")).not.toContain("--ready-workspace");
+    expect(commandUsage("nothing-like-this")).toBe(USAGE);
+  });
+
+  it("prints the version, and causes for expected user errors without a stack", async () => {
     const version = fakeProcess();
     for (const flag of ["--version", "-v"]) await runComposerCli([flag], { proc: version });
     expect(version.out).toEqual(["0.0.0\n", "0.0.0\n"]);
-    for (const argv of [["edit", "--help"], ["edit", "-h"], ["release", "--help"], ["release", "-h"]]) {
-      const proc = fakeProcess();
-      const spawn = vi.fn();
-      await runComposerCli(argv, { proc, spawn: spawn as never, exists: () => true });
-      expect(proc.out.join(""), argv.join(" ")).toBe(USAGE);
-      expect(spawn).not.toHaveBeenCalled();
-    }
     expect(parseArguments(["edit", "inspect", "--help"])).toEqual({ command: "edit", rest: ["inspect", "--help"] });
-
-    const mcp = fakeProcess();
-    await runComposerCli(["mcp", "--root", "host"], { proc: mcp });
-    expect(mcp.err.join("")).toContain("mcp takes no arguments");
-    expect(mcp.exitCode).toBe(1);
 
     const dev = fakeProcess();
     await runComposerCli(["dev"], { proc: dev, start: async () => { throw new Error("zudo-composer config: no host config at /missing/zudo-composer.config.ts, and `pack` is required."); } });

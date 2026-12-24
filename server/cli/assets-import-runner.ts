@@ -16,7 +16,7 @@ export async function runAssetImportCli(
 ): Promise<number> {
   let request: unknown;
   let response: AssetImportResponse;
-  try { request = await readExactlyOneJson(io.stdin); }
+  try { request = await readExactlyOneJson(io.stdin, io.stderr); }
   catch (error) {
     response = { ok: false, error: { code: "malformed-request", message: error instanceof Error ? error.message : "Request stdin is not valid JSON." } };
     io.stdout.write(canonicalStringifyJson(response as unknown as JsonValue));
