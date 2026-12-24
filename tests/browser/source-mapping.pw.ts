@@ -33,6 +33,9 @@ for (const width of [1440, 390]) {
     await expect(rule.getByRole("button", { name: "Save" })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(await rule.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+    // Narrow: the chosen rule takes its own height below a bounded rule list, rather than a sliver at the bottom.
+    if (width < 400) expect(await rule.evaluate((node) => Array.from(node.querySelectorAll<HTMLElement>("*"))
+      .every((element) => element.scrollHeight <= element.clientHeight + 1 || !/auto|scroll/.test(getComputedStyle(element).overflowY)))).toBe(true);
     await page.screenshot({ path: info.outputPath(`mapping-rule-${width}.png`) });
 
     await rules.getByRole("treeitem", { name: /^About page mapping/ }).click();
