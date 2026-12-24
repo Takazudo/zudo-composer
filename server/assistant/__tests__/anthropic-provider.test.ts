@@ -27,8 +27,11 @@ describe("Anthropic adapter", () => {
     vi.stubEnv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9");
     vi.stubEnv("ANTHROPIC_API_KEY", "environment-key");
     vi.stubEnv("ANTHROPIC_AUTH_TOKEN", "session-token");
+    vi.stubEnv("ANTHROPIC_CUSTOM_HEADERS", "authorization: Bearer gateway-session\nX-Api-Key: gateway-key\nX-Gateway-Route: eu");
     api.script([{ text: "ok" }]);
     await expect(provider().turn(request())).resolves.toMatchObject({ stopReason: "end_turn" });
+    expect(api.requests().at(-1)!.headers).toMatchObject({ authorization: "Bearer test-key", "x-gateway-route": "eu" });
+    expect(api.requests().at(-1)!.headers).not.toHaveProperty("x-api-key");
   });
 
   it("reports a rejected key without echoing it", async () => {
