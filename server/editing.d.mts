@@ -2132,6 +2132,20 @@ declare class FilesystemCompositionStore implements CompositionLifecycleStore {
      * list/get for a dependency, and holding the queue would deadlock that read.
      */
     private loadDependencyClosure;
+    /**
+     * Reads stay available while another writer holds `.mutation.lock`: canonical
+     * files change only by atomic rename, so a read needs the lock only when a
+     * reviewed-edit journal says files may be half-applied and must be rolled
+     * forward first. Taking the lock for every read made a tab opening during a
+     * save fail either that save or its own open (#1198).
+     */
+    private readClosureForRead;
+    /**
+     * Report derived output without the lock when every artifact already matches
+     * its plan. Any needed write, unreadable artifact or pending journal returns
+     * undefined so the caller repairs under the lock.
+     */
+    private currentOutputsWithoutLock;
     private readDependencyClosure;
     private assertClosureUnchanged;
     private assertBindingTransition;
