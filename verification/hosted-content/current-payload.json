@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "5953895a15bb383a059dc96cab8739c5f6fd33de",
-  "payloadSha256": "b444f6743b58deab19f8b5bf6eece92e5b3968783ac025f7d7e12a7fb7820c70",
+  "packageOutputSha": "569a8ce42a395107b27438657c39c1168e210646",
+  "payloadSha256": "4ecdb300db2aab6b70c7104d099a38a8e874734030fdc62804cc21082ff06ffc",
   "rawPackageJsonSha256": "7579047499cbde771807bbd3ff7c6529f4f2516779278e6be163553645630b8d",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -414,9 +414,9 @@
     },
     {
       "path": "plugins/native-edit-api.ts",
-      "bytes": 28116,
+      "bytes": 28442,
       "mode": 420,
-      "sha256": "22ce497390af6c0833794bb0f666ab86050177c33171cd0913f1edbbcec67b07"
+      "sha256": "8f96c03257c3199db71ac5c38f721a9416751810feee08a8dc47fa726f398898"
     },
     {
       "path": "plugins/roots.d.mts",
