@@ -1,8 +1,5 @@
 # Shared workspace design
 
-See [the final acceptance matrix](./workspace-acceptance.md) for current browser
-sources, worker evidence limits and manager-owned integrated completion gates.
-
 The production workspace extends `src/components/ui`, `overlay` and
 `outline-tree`. Feature UIs consume these components; do not copy prototype
 renderers, add a parallel tree, or add a second UI runtime. The installed component
