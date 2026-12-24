@@ -337,7 +337,7 @@ failure rolls the batch back and the adapter resolves `false`.
 statement list. A receipt stores a copy of the scoped result state, so plan row
 size and retention; keys are never pruned or recycled in this version.
 
-The fixture backend uses Node 24 disk-backed SQLite with the same statements in one
+The fixture backend uses Node's built-in disk-backed SQLite with the same statements in one
 short `BEGIN IMMEDIATE` transaction, independent connections/processes and reopen
 coverage. D1 remains a downstream implementation. `runHostedContentConformance`
 takes a factory whose `create(seed, scenario)` returns a backend with `open()` (an

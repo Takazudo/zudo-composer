@@ -12,8 +12,8 @@ its routes, layouts and components are code, and Composer owns only its
 shared Content values. The demo hosts (`packages/demo-*`) are mock, test and
 demo hosts. They do not consume this API, and they and the hosted demo editors
 keep mock sign-in only: real team sign-in ([hosted teams](./hosted-teams.md))
-is wired only in a real consumer such as Pinsel. Workspace authority is being
-removed (D2), so the target covers source-authority hosts only.
+is wired only in a real consumer such as Pinsel. Composer has only source
+authority, so the target covers source-authority hosts.
 
 Pinsel would use three surfaces:
 

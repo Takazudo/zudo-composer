@@ -15,6 +15,7 @@ const recovery = new Map(Object.entries({
 }));
 const fail = code => ({ ok: false, error: { code, recovery: recovery.get(code), message: "Proposal unavailable. Check scope and revision." } });
 const impact = { coverage: "unknown", locations: [], issues: [] };
+const diagnostic = error => `${error?.name ?? "Error"}: ${String(error?.message ?? error).split("\n")[0].replace(/(?:[A-Za-z]:)?[\\/][^\s"'`]*[\\/][^\s"'`]*/g, "<path>").slice(0, 200)}`;
 
 const sameModel = (a, b) => a.providerId === b.providerId && a.modelId === b.modelId;
 const sameEntry = (a, b) => sameModel(a, b) && a.recordId === b.recordId;
@@ -160,7 +161,7 @@ export async function draftSession(host) {
     state: expires <= Date.now() ? "expired" : review ? (review.state === "accepted" ? "accepted" : "closed") : baseRevision === revision ? "open" : "stale",
     reviewUrl: origin.origin + "/review/" + draftId,
   });
-  async function run(name, args) {
+  async function run(name, args, attempt) {
     if (!name.startsWith("composer_draft_") && name !== "composer_receipt_get") {
       const response = await reader.call(name, args);
       if (name === "composer_guide" && response.ok) return { ...response.data, access: "draft",
@@ -187,6 +188,8 @@ export async function draftSession(host) {
     }
     const open = name === "composer_draft_open";
     const prepare = open ? () => ({ overlay: { title: args.title, changes: {} } }) : image ?? patch(data, args, host.drafts);
+    // Only an error after store.stage starts can leave a write behind; earlier failures wrote nothing.
+    attempt.writing = true;
     const row = store.stage(name, args, data.revision, prepare);
     const draft = describe(row, data.revision);
     return open ? draft : upload ? { draft, staged: row.staged } : { draft, created: row.created, impact };
@@ -198,12 +201,16 @@ export async function draftSession(host) {
       const tool = tools.get(name);
       if (!tool || !available.tools.some(item => item.name === name) || !valid(await host.authorize()) || !check()) return fail("access_denied");
       if (!tool.input.safeParse(args).success) return fail("validation");
+      const attempt = { writing: false };
       try {
-        const result = { ok: true, data: await run(name, args) };
+        const result = { ok: true, data: await run(name, args, attempt) };
         if (!valid(await host.authorize()) || !check()) return fail("access_denied");
         return tool.output.safeParse(result).success ? result : fail("unsupported");
       } catch (error) {
-        return fail(recovery.has(error.message) ? error.message : "commit_uncertain");
+        if (recovery.has(error?.message)) return fail(error.message);
+        if (attempt.writing) return fail("commit_uncertain");
+        console.error(`[zudo-composer mcp] ${name} failed before any write: ${diagnostic(error)}`);
+        return fail("unsupported");
       }
     },
   };

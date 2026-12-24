@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "c0834240acc08671de997698b998ba006c8f949a",
-  "payloadSha256": "75961dc5c1a33eab4c8bf89ddef9347497b50be8d8aad7663742aeed8fd729e6",
+  "packageOutputSha": "3b1604e90612b4e336b5bd3e0d8e16c572a747cb",
+  "payloadSha256": "43f2806c41381724742e53369808baea44c6178667e58df063cb3b7ba12596c0",
   "rawPackageJsonSha256": "0cfc005da6b99f656c32f9fc034b80b656500fd49854d129d40eabfbbdd9f709",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -48,9 +48,9 @@
     },
     {
       "path": "docs/hosted-content.md",
-      "bytes": 59097,
+      "bytes": 59105,
       "mode": 420,
-      "sha256": "a82a2e5f2021a4471f6575f30ef145fed8a043524c45a9a4f555472a601b1f84"
+      "sha256": "fd11b8884244f452a92713b87ef768247354cc6151cf74bfb16ad01fbcef6b79"
     },
     {
       "path": "docs/hosted-teams.md",
@@ -1416,9 +1416,9 @@
     },
     {
       "path": "server/mcp/draft.mjs",
-      "bytes": 13021,
+      "bytes": 13581,
       "mode": 420,
-      "sha256": "e1f48a88b391a8b9683629d254e7e8b6320933b9c95a921b6baf64f7c8fe1ddd"
+      "sha256": "53a5231c09dd2a659f6169762549167bb2d0ad76204a47ff7b11c6818dfb5ceb"
     },
     {
       "path": "server/mcp/editor-review.d.mts",
@@ -1704,9 +1704,9 @@
     },
     {
       "path": "server/site-project-local/store.ts",
-      "bytes": 43973,
+      "bytes": 44237,
       "mode": 420,
-      "sha256": "35e2ed8f58eaceb5c76ae1d1a66a3bc157d07d5847536b4ff5864f2b1d08b3b9"
+      "sha256": "5dd9bc459aae228d66fbbd4ed65dfbd7cceee38198f4e436b99d4596d32bc73b"
     },
     {
       "path": "server/site-project-local/toolchain-config.ts",
@@ -1800,9 +1800,9 @@
     },
     {
       "path": "src/app/page-content.ts",
-      "bytes": 10804,
+      "bytes": 10333,
       "mode": 420,
-      "sha256": "ed86f000119ef6826f82f9228207b3a5b9430fe502a58a01acecebc9528c24d4"
+      "sha256": "99fb314ef2f9618df31a081d7da1f6f3f4e332102402b50ce8c9f9ab975f18a6"
     },
     {
       "path": "src/app/page-loading/page-loading-overlay.tsx",
@@ -1884,9 +1884,9 @@
     },
     {
       "path": "src/app/source-structure.tsx",
-      "bytes": 41071,
+      "bytes": 40253,
       "mode": 420,
-      "sha256": "f4406ced9dddd30ab2b570f6e090188e81c17447f0a63f1a2b067cdda8a4bba7"
+      "sha256": "38d122780244ff294fd2986449d81c41c423e16760cc1ef011df91c1eaf2c64c"
     },
     {
       "path": "src/app/topbar.tsx",

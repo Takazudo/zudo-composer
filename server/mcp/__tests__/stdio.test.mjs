@@ -228,3 +228,37 @@ it("pins the project preset and draft preview to current scope, generation and v
     await rm(directory, { recursive: true });
   }
 });
+
+it("reports a host read failure before any write as a non-commit error with a stderr diagnostic", async () => {
+  const { draftSession } = await import("../draft.mjs");
+  const directory = await mkdtemp(join(tmpdir(), "draft-read-failure-"));
+  const auth = { ...grant, profile: "draft" };
+  let broken = false;
+  const read = () => {
+    if (broken) throw new TypeError("projection failed at /home/editor/site/content.json");
+    return globalThis.structuredClone(projection);
+  };
+  const session = await draftSession({ authorize: () => auth, read, drafts: { directory, current: () => auth } });
+  const lines = [];
+  const original = console.error;
+  console.error = (...args) => { lines.push(args.join(" ")); };
+  try {
+    broken = true;
+    const guide = await session.call("composer_guide", {});
+    const open = await session.call("composer_draft_open", { operationKey: "open-after-failure", title: "Notes", baseRevision: "r1" });
+    for (const response of [guide, open]) {
+      expect(response.ok).toBe(false);
+      expect(response.error).toMatchObject({ code: "unsupported", recovery: "stop" });
+    }
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/composer_guide failed before any write: TypeError: projection failed at <path>/);
+    expect(lines[1]).toMatch(/composer_draft_open failed before any write/);
+    expect(lines.join("\n")).not.toContain("/home/editor");
+    broken = false;
+    expect((await session.call("composer_receipt_get", { operationKey: "open-after-failure" })).data.status).toBe("unknown");
+  } finally {
+    console.error = original;
+    session.close();
+    await rm(directory, { recursive: true });
+  }
+});
