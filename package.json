@@ -90,7 +90,12 @@
     "./hosted-teams/testing": {
       "types": "./server/hosted-teams/testing.d.mts",
       "default": "./server/hosted-teams/testing.mjs"
-    }
+    },
+    "./hosted-teams/console": {
+      "types": "./server/hosted-teams/console.d.mts",
+      "default": "./server/hosted-teams/console.mjs"
+    },
+    "./hosted-teams/console.css": "./server/hosted-teams/console.css"
   },
   "files": [
     "bin",

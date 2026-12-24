@@ -69,6 +69,7 @@ for (const path of [...portable, ...browser, ...preview]) assert.ok(!path.endsWi
 const teams = new Set();
 await visit(resolve(root, "server/hosted-teams/index.mjs"), false, teams, false, false, new Set());
 await visit(resolve(root, "server/hosted-teams/testing.mjs"), false, teams, false, false, new Set());
+await visit(resolve(root, "server/hosted-teams/console.mjs"), false, teams, false, false, new Set());
 const teamsRoot = resolve(root, "server/hosted-teams");
 for (const path of teams) assert.ok(path.startsWith(teamsRoot + "/"), `${path}: the hosted-teams graph leaves its own emitted directory`);
 for (const path of [...portable, ...browser, ...preview, ...nodeOnly]) assert.ok(!path.startsWith(teamsRoot + "/"), `${path}: a hosted-content graph reaches hosted teams`);
