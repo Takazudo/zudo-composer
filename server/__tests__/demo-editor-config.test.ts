@@ -72,9 +72,9 @@ describe("per-host demo editor Vite config", () => {
     await writeFile(join(host, "public/uploaded-assets/private.txt"), "MUST NOT SHIP");
 
     // Local dev overrides must not steer the selected editor into the dogfood
-    // stylesheet or store. The host's config alone supplies those paths.
+    // stylesheet or a fixture store. The host's config alone supplies those paths.
     vi.stubEnv("ZUDO_COMPOSER_STYLES", "missing-root-styles.css");
-    vi.stubEnv("ZUDO_ASSETS_STORE_ROOT", join(APP_ROOT, "cms/assets"));
+    vi.stubEnv("ZUDO_ASSETS_STORE_ROOT", join(APP_ROOT, "scripts/hosted-demo/__fixtures__/mime-assets"));
     // The demo editor's configResolved guard requires isProduction, which
     // scripts/build-demo-editor.mjs pins via its spawned child's env; this
     // direct in-process build() call needs the same pin.
