@@ -26,7 +26,13 @@ export const GRAMMAR_ENTRY_PATH = resolve(APP_ROOT, "server/cli/grammar-entry.mj
 export const INIT_ENTRY_PATH = resolve(APP_ROOT, "server/cli/init-entry.mjs");
 export const SYNC_ENTRY_PATH = resolve(APP_ROOT, "server/cli/sync-entry.mjs");
 
+const TOOL_VERSION = JSON.parse(readFileSync(resolve(APP_ROOT, "package.json"), "utf8")).version;
+
 export const USAGE = `Usage: zudo-composer <command> [options]
+
+Global options:
+  -h, --help      Print this help.
+  -v, --version   Print the installed zudo-composer version.
 
 Commands:
   mcp         Serve read-only MCP over stdio from the trusted host directory.
@@ -50,10 +56,11 @@ Commands:
   hosted <verb>
               Sign in to a hosted installation (login, logout) and send a
               reviewed publish plan to it (plan, publish). Run
-              \`zudo-composer hosted --help\`; see docs/hosted-teams.md.
+              \`zudo-composer hosted --help\`; guide shipped at
+              node_modules/zudo-composer/docs/hosted-teams.md.
   sync <verb> Artifacts sync of the saved data root: status, push, pull, clone.
-              Run \`zudo-composer sync --help\` for options; see
-              docs/artifacts-sync.md.
+              Run \`zudo-composer sync --help\` for options; guide shipped at
+              node_modules/zudo-composer/docs/artifacts-sync.md.
 
 init options:
   --name <name>   Lowercase npm package name (default: directory basename).
@@ -113,6 +120,8 @@ grammar options:
 export function parseArguments(argv) {
   const [command, ...rest] = argv;
   if (command === undefined || command === "--help" || command === "-h" || command === "help") return { command: "help" };
+  if (command === "--version" || command === "-v") return { command: "version" };
+  if ((command === "edit" || command === "release") && (rest[0] === "--help" || rest[0] === "-h")) return { command: "help" };
   if (command === "edit") return { command: "edit", rest };
   if (command === "sync") return { command: "sync", rest };
   if (command === "release") return { command: "release", rest };
@@ -270,8 +279,12 @@ export function superviseDevServer(server, proc = process) {
 export async function runComposerCli(argv, deps = {}) {
   const proc = deps.proc ?? process;
   if (argv[0] === "mcp") {
+    if (argv.length !== 1) {
+      proc.stderr.write(`[zudo-composer] mcp takes no arguments; run it from the host directory.\n\n${USAGE}`);
+      proc.exitCode = 1;
+      return;
+    }
     try {
-      if (argv.length !== 1) throw new Error();
       const { runStdio } = await import("../mcp/stdio.mjs");
       await runStdio(proc);
     } catch {
@@ -296,6 +309,10 @@ export async function runComposerCli(argv, deps = {}) {
   }
   if (parsed.command === "help") {
     proc.stdout.write(USAGE);
+    return;
+  }
+  if (parsed.command === "version") {
+    proc.stdout.write(`${TOOL_VERSION}\n`);
     return;
   }
   if (parsed.command === "edit") {
@@ -420,7 +437,14 @@ export async function runComposerCli(argv, deps = {}) {
   }
 
   const start = deps.start ?? (async (options) => (await import("../dev-server.mjs")).startComposerDevServer(options));
-  const { server } = await start(parsed.options);
+  let server;
+  try {
+    ({ server } = await start(parsed.options));
+  } catch (error) {
+    proc.stderr.write(`[zudo-composer] dev failed: ${error instanceof Error ? error.message : String(error)}\n`);
+    proc.exitCode = 1;
+    return;
+  }
   superviseDevServer(server, proc);
   server.printUrls?.();
   return server;
