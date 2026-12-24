@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "fd653639bfa114f11e93cdf19c03c017359e5514",
-  "payloadSha256": "b065613c4dcebe47546cbc1c3d5d44571252e579298e0bc1f77bac5d411cd51a",
+  "packageOutputSha": "13c8bfc129a2033a797f89bb612e5e3cc4300e3e",
+  "payloadSha256": "d8605ce8fa1d964469314132eb4286e2a84da0ee0c489073a4e928cd82f77ff9",
   "rawPackageJsonSha256": "0cfc005da6b99f656c32f9fc034b80b656500fd49854d129d40eabfbbdd9f709",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -48,9 +48,9 @@
     },
     {
       "path": "docs/hosted-content.md",
-      "bytes": 59097,
+      "bytes": 59105,
       "mode": 420,
-      "sha256": "a82a2e5f2021a4471f6575f30ef145fed8a043524c45a9a4f555472a601b1f84"
+      "sha256": "fd11b8884244f452a92713b87ef768247354cc6151cf74bfb16ad01fbcef6b79"
     },
     {
       "path": "docs/hosted-teams.md",
@@ -1416,9 +1416,9 @@
     },
     {
       "path": "server/mcp/draft.mjs",
-      "bytes": 13021,
+      "bytes": 13581,
       "mode": 420,
-      "sha256": "e1f48a88b391a8b9683629d254e7e8b6320933b9c95a921b6baf64f7c8fe1ddd"
+      "sha256": "53a5231c09dd2a659f6169762549167bb2d0ad76204a47ff7b11c6818dfb5ceb"
     },
     {
       "path": "server/mcp/editor-review.d.mts",
