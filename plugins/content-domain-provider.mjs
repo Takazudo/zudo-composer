@@ -89,7 +89,7 @@ export const CONTENT_EDITORIAL_OPERATIONS = [
 export const CONTENT_AI_OPERATIONS = ["content-ai-status", "content-ai-scope", "content-ai-prepare", "content-ai-read", "content-ai-apply", "content-ai-undo"];
 
 /**
- * @param {{contentRoot?: string, release?: {workspaceRoot?: string, packIdentity?: unknown, stylesPath?: string}}} [options]
+ * @param {{contentRoot?: string, sourceOwned?: boolean, release?: {workspaceRoot?: string, packIdentity?: unknown, stylesPath?: string}}} [options]
  */
 export default function contentDomainProvider(options = {}) {
   return {
@@ -110,7 +110,8 @@ export default function contentDomainProvider(options = {}) {
         : async () => null;
       /** @type {Promise<any> | undefined} */ let contentAi;
       const contentAiHost = () => contentAi ??= (async () => {
-        if (!release || !server) return null;
+        // The transport refuses proposal operations on a source-owned host, so its status must not offer them.
+        if (options.sourceOwned || !release || !server) return null;
         const { loadHostConfig } = await import("../server/host-context.mjs");
         const hostConfig = await loadHostConfig(release.workspaceRoot ?? process.cwd());
         const config = hostConfig.assistant;
