@@ -10,19 +10,25 @@ import { applyTeamsMigrations } from "zudo-composer/hosted-teams";
 import { createMemoryMailSink, createRecordingOutbound, createSimulatedGoogle } from "zudo-composer/hosted-teams/testing";
 
 export const GOOGLE = { clientId: "console-google-client", clientSecret: "console-google-secret" };
+/** The synthetic registered app: a native-app loopback callback, which matches any port (RFC 8252 §7.3). */
+export const APP_CLIENT = { id: "desk-agent", project: "pinsel", redirect: "http://127.0.0.1/callback", scopes: ["read", "propose"] };
+export const APP_RESOURCE_PATH = "/mcp";
 const SECRET = "console-fixture-secret-0123456789abcdefgh";
 
 const WORKER = `
 import { readinessResponse } from "zudo-composer/hosted-teams";
 import { createTeamsConsole } from "zudo-composer/hosted-teams/console";
+import { createOAuthServer } from "zudo-composer/hosted-teams/oauth";
 import stylesheet from "zudo-composer/hosted-teams/console.css?raw";
 const teamsConsole = createTeamsConsole({
   stylesheet, projectCreation: "founders", bootstrapProject: { id: "pinsel", name: "Pinsel" },
 });
+// Consent, OAuth errors and Connected apps in the console's look; the authorization server keeps its own headers and CSP.
+const oauth = createOAuthServer({ resources: [{ path: "${APP_RESOURCE_PATH}", projectId: "pinsel", scopes: ["read", "propose"] }], ...teamsConsole.oauthPages });
 export default {
   async fetch(request, env, ctx) {
     if (new URL(request.url).pathname === "/ready") return readinessResponse(request, env);
-    return teamsConsole.fetch(request, env, ctx);
+    return await oauth.handle(request, env) ?? teamsConsole.fetch(request, env, ctx);
   },
 };
 `;
@@ -37,6 +43,7 @@ export async function bundleConsoleWorker() {
   const chunk = (Array.isArray(result) ? result[0] : result).output.find(item => item.type === "chunk");
   const inputs = Object.keys(chunk.modules);
   if (!inputs.some(input => /server\/hosted-teams\/console\.mjs$/.test(input))) throw new Error("The Worker does not bundle the packaged console entry.");
+  if (!inputs.some(input => /server\/hosted-teams\/oauth\.mjs$/.test(input))) throw new Error("The Worker does not bundle the packaged OAuth entry.");
   for (const input of inputs) if (/node:|preact|zudo-react|codemirror|zudo-composer\/src\//.test(input)) throw new Error(`Worker graph leak ${input}`);
   return chunk.code;
 }
@@ -63,7 +70,7 @@ export async function startConsoleHost({ port, bootstrapEmail, directory }) {
           DB: { type: "d1", id: "hosted-teams-console" },
           MAIL: { type: "fetcher", handler: request => mail.binding.fetch(request) },
           ...Object.fromEntries(Object.entries({
-            AUTH_ORIGIN: origin, AUTH_SECRET: SECRET, BOOTSTRAP_EMAIL: bootstrapEmail,
+            AUTH_ORIGIN: origin, AUTH_SECRET: SECRET, BOOTSTRAP_EMAIL: bootstrapEmail, APP_CLIENTS: JSON.stringify([APP_CLIENT]),
             GOOGLE_CLIENT_ID: GOOGLE.clientId, GOOGLE_CLIENT_SECRET: GOOGLE.clientSecret,
           }).map(([key, value]) => [key, { type: "text", value }])),
         },

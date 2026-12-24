@@ -29,6 +29,8 @@ jobs:
       - run: node scripts/npm/verify-policy.mjs
       - run: pnpm public:check
       - run: pnpm hosted:check
+      # Teams unit tests plus the teams and OAuth proofs on local workerd/D1 (not part of `pnpm test`'s proofs).
+      - run: pnpm hosted-teams:check
       - run: pnpm hosted:durable
       - run: pnpm sample:check
       - run: pnpm cms:check
