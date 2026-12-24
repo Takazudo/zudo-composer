@@ -289,6 +289,17 @@ export async function findBrowserOpener(platform, env) {
   return null;
 }
 
+/**
+ * Start a browser opener found by `findBrowserOpener` (a fixed system path, never a shell) with the sign-in URL as
+ * one argument, detached and silent; failures are ignored because the URL was already printed.
+ * @param {string} command @param {string[]} args @param {string} url
+ */
+function launchBrowser(command, args, url) {
+  const child = spawn(command, [...args, url], { stdio: "ignore", detached: true, shell: false });
+  child.on("error", () => undefined);
+  child.unref();
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Commands.
 
@@ -342,9 +353,7 @@ async function login(context, options) {
       const opener = context.openBrowser ?? (async (/** @type {string} */ url) => {
         const found = await findBrowserOpener(context.proc.platform, context.proc.env);
         if (!found) return;
-        const child = spawn(found.command, [...found.args, url], { stdio: "ignore", detached: true, shell: false });
-        child.on("error", () => undefined);
-        child.unref();
+        launchBrowser(found.command, found.args, url);
       });
       await Promise.resolve(opener(authorize.href)).catch(() => undefined);
     }

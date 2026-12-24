@@ -168,6 +168,18 @@ describe("reachable validation commands cannot deploy", () => {
       expect(() => audit(root)).toThrow(/cf deploy --prebuilt/u);
     });
 
+    it("scan the installed tool's bin, run by a proof, as the repository's own source", async () => {
+      const proof = "import { spawnSync } from 'node:child_process';\nimport { dirname, join } from 'node:path';\nimport { fileURLToPath } from 'node:url';\n"
+        + "const bin = join(dirname(fileURLToPath(import.meta.resolve('zudo-composer/x'))), '../../bin/zudo-composer.mjs');\nspawnSync(process.execPath, [bin, 'hosted', '--help']);\n";
+      const root = await installed(proof);
+      await put(root, "bin/zudo-composer.mjs", "import './../server/cli/run.mjs';\n");
+      await put(root, "server/cli/run.mjs", "import { spawnSync } from 'node:child_process';\nimport { resolve } from 'node:path';\nconst ROOT = resolve(import.meta.dirname, '../..');\nspawnSync(process.execPath, [resolve(ROOT, 'server/cli/entry.mjs')]);\n");
+      await put(root, "server/cli/entry.mjs", "console.log('entry');\n");
+      expect(() => audit(root)).not.toThrow();
+      await put(root, "server/cli/entry.mjs", "import { spawnSync } from 'node:child_process';\nspawnSync('pnpm', ['exec', 'cf', 'deploy']);\n");
+      expect(() => audit(root)).toThrow(/No-deploy assertion: Cloudflare command is not an explicit cf deploy/u);
+    });
+
     it("refuse an opaque cf executable and a missing proof", async () => {
       const opaque = await installed("import { spawnSync } from 'node:child_process';\nimport { join } from 'node:path';\nspawnSync(join(import.meta.dirname, '../node_modules/.bin/cf'), ['deploy', '--prebuilt', '--dry-run']);\n");
       expect(() => audit(opaque)).toThrow(/No-deploy assertion: dynamic shell executable/u);

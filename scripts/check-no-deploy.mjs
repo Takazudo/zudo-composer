@@ -6,7 +6,7 @@
 // Cloudflare wrappers and SDK/API calls are deliberately rejected.
 import { execFileSync } from "node:child_process";
 import { existsSync, globSync, readFileSync, readdirSync, realpathSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 import { parse } from "yaml";
@@ -246,9 +246,15 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
       if (/(?:^|\/)wrangler\/(?:bin|wrangler-dist)\//u.test(candidate)) return invocation(["wrangler", ...words.slice(words.indexOf(candidate) + 1)], cwd, origin, fromSource);
       if (/(?:^|\/)cf\/(?:bin|dist)\//u.test(candidate)) return invocation(["cf", ...words.slice(words.indexOf(candidate) + 1)], cwd, origin, fromSource);
       assertAllowedPath(/** @type {string} */ (candidate), origin);
-      const file = sourcePath(resolve(cwd, candidate ?? ""));
-      if (file) return source(file, cwd, origin);
       const fixture = [...installedFixtures].find(([installer]) => origin.includes(installer))?.[1];
+      // The installed tool's own files (e.g. its bin, run by a creator or a fixture proof) are this repository's source.
+      const installedTool = /(?:^|\/)node_modules\/zudo-composer\/(.+)$/u.exec(/** @type {string} */ (candidate))?.[1];
+      // A proof that locates the installed package from its exports and runs its bin (`<package root>/bin/zudo-composer.mjs`).
+      const toolBin = /** @type {string} */ (candidate).startsWith(`${unknown}/`) && /^(?:\.\.\/)*bin\/zudo-composer\.mjs$/u.test(/** @type {string} */ (candidate).slice(unknown.length + 1));
+      const toolFile = toolBin ? join(root, "bin/zudo-composer.mjs")
+        : installedTool && !installedTool.includes(unknown) && !installedTool.split("/").includes("..") ? sourcePath(resolve(root, installedTool)) : undefined;
+      const file = toolFile ?? sourcePath(resolve(cwd, candidate ?? ""));
+      if (file) return source(file, cwd, origin);
       if (fixture) {
         const fixtureRoot = resolve(root, fixture);
         const copied = installedFixtureEntry(fixtureRoot, /** @type {string} */ (candidate), origin);
@@ -527,6 +533,12 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
     }
     visit(data.tree);
   }
+  /** The installed tool is this repository's own source wherever it runs: a proof inside a copied fixture that runs
+   * it does not turn the tool into fixture files, so its own dynamic entries keep the repository's rules.
+   * @param {string} file @param {string} origin */
+  function toolOrigin(file, origin) {
+    return [...installedFixtures.keys()].some((installer) => origin.includes(installer)) ? `zudo-composer tool source ${relative(root, file)}, run from an installed-host proof` : origin;
+  }
   /** Resolve a Node entry started inside a copied fixture: relative to its
    * root, else the one fixture file with that relative path (a proof may set
    * its own cwd). The consumer prefix of a computed path stays dynamic.
@@ -545,6 +557,10 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
   /** @param {string} file @param {string} cwd @param {string} origin */
   function source(file, cwd, origin) {
     assertAllowedPath(file, origin);
+    // A repository file reached from inside a copied fixture (the installed tool's own source, its bin run by a proof)
+    // keeps the repository's rules; only files of the fixture itself resolve their entries inside the fixture.
+    const fixture = [...installedFixtures].find(([installer]) => origin.includes(installer))?.[1];
+    if (fixture && !file.startsWith(resolve(root, fixture) + sep)) { origin = toolOrigin(file, origin); cwd = root; }
     const key = `${file}:${cwd}`;
     if (file === self || visitedSources.has(key)) return;
     visitedSources.add(key);
