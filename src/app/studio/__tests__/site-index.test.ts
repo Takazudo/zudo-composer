@@ -108,6 +108,10 @@ describe("site index", () => {
     expect(site.entry(article("article-new"))!.state).toBe("attention");
     expect(site.entry(article("article-first-question"))!.state).toBe("published");
     expect(site.types.find((type) => type.modelId === "journal-articles")!.drafts).toBe(3);
+    expect(site.entry(article("article-small-loops"))).toMatchObject({ drafted: true, changed: [heading.id] });
+    expect(site.entry(article("article-first-question"))).toMatchObject({ drafted: false, changed: [] });
+    expect(site.draftPages.has("/journal/review-in-small-loops")).toBe(true);
+    expect(site.draftPages.has("/journal/start-with-the-question")).toBe(false);
   });
 
   it("gives a page its metadata owner and says when the title also shows on the page", async () => {

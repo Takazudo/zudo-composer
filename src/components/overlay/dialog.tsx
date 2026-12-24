@@ -13,7 +13,7 @@ import { createDomId } from "../use-dom-id";
 const FOCUSABLE_SELECTOR =
   'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
-export type DialogSize = "default" | "wide" | "full";
+export type DialogSize = "default" | "wide" | "full" | "palette" | "picker" | "zoom";
 
 export interface DialogProps {
   open: MaybeSignal<boolean>;
@@ -23,7 +23,7 @@ export interface DialogProps {
   header?: Child;
   children: Child;
   footer?: Child;
-  /** 560px by default, 920px for `wide`. `full` fills the viewport. Other sizes stay within it. */
+  /** 460px by default; the named widths are in `overlay.css`. `full` fills the viewport, the others stay within it. */
   size?: DialogSize;
   role?: "dialog" | "alertdialog";
   /** Accessible name when there is no `title` — one of the two is required. */

@@ -1,14 +1,14 @@
-import type { BreadcrumbItem } from "./chrome-context";
+import type { Scope } from "@takazudo/zfb/zudo-react";
 
 export const PRODUCT_TITLE = "zudo-composer";
 
-/**
- * The authoring document title for a breadcrumb trail: the route first, then
- * what is open inside it, so browser tabs and history read
- * "Content · Journal articles: Review in small loops — zudo-composer".
- */
-export function documentTitle(trail: readonly BreadcrumbItem[]): string {
-  const [section, ...selection] = trail.map((item) => item.label.trim()).filter(Boolean);
-  if (!section) return PRODUCT_TITLE;
-  return selection.length ? `${section} · ${selection.join(": ")} — ${PRODUCT_TITLE}` : `${section} — ${PRODUCT_TITLE}`;
+/** What is open first, so tabs and history read "Home · Sample Studio · zudo-composer". */
+export function documentTitle(...parts: readonly (string | null | undefined)[]): string {
+  return [...parts.map((part) => part?.trim()).filter(Boolean), PRODUCT_TITLE].join(" · ");
+}
+
+/** Keeps the tab title in step with what a destination shows. */
+export function bindDocumentTitle(scope: Scope, read: () => readonly (string | null | undefined)[]): void {
+  scope.effect(() => { document.title = documentTitle(...read()); });
+  scope.onCleanup(() => { document.title = PRODUCT_TITLE; });
 }

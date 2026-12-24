@@ -5,7 +5,6 @@
 import type { ComponentPackManifest, JsonValue } from "@zudo-composer/component-contract";
 import { diagnoseContentEntryCompleteness } from "../../content/library";
 import type { ContentEntryRecord, ContentEntryRef, ContentFieldDefinition, ContentModelRecord } from "../../content/model";
-import { sameEditorialValue } from "../../content/editorial/differences";
 import { evaluateCollectionQuery, isScalarQueryField } from "../../mapping/resolver/collection";
 import type { MappingCollectionQuery } from "../../mapping/model";
 import type { SiteCompiledRoute, SiteCompilerDiagnostic } from "../../site-project/compiler/types";
@@ -16,6 +15,7 @@ import type { SitemapDocument, SitemapNode } from "../../sitemapper/model/types"
 import { authoredPath } from "../../sitemapper/routes/expand";
 import type { MetadataBinding } from "../page-metadata";
 import type { ComponentPresentation } from "../page-structure";
+import { changedFields } from "./entry-drafts";
 import { entryKey, entryRef, typeKey } from "./entry-refs";
 import { entryText, entryTextFields, plainText, type EntryPresentation, type EntryTextFields } from "./entry-text";
 
@@ -67,6 +67,10 @@ export interface EntryInfo {
   /** Position in the site's own order, as shown in a list. */
   readonly index: string;
   readonly state: EntryState;
+  /** Visitors see something else, or nothing yet. */
+  readonly drafted: boolean;
+  /** The fields that differ from what visitors see; empty for a new Entry. */
+  readonly changed: readonly string[];
   readonly placements: readonly Placement[];
 }
 
@@ -97,6 +101,8 @@ export interface SiteIndex {
   readonly roots: readonly string[];
   readonly types: readonly TypeInfo[];
   readonly diagnostics: readonly SiteCompilerDiagnostic[];
+  /** Pages that would look different, or have other metadata, once the drafts are published. */
+  readonly draftPages: ReadonlySet<string>;
   page(pathname: string): PageInfo | undefined;
   type(key: string): TypeInfo | undefined;
   entry(key: string): EntryInfo | undefined;
@@ -318,16 +324,17 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
       const scope = order.scope && model.document.kind === "collection" ? plainText(order.scope, record.values[order.scope.id], referenceText) : "";
       const placements = placesByEntry.get(id) ?? [];
       const live = publishedValues.get(id);
-      const changed = published !== null && (!live || live.lifecycle !== record.lifecycle || !sameEditorialValue(live.values, record.values));
+      const changed = published !== null && live ? changedFields(live.values, record.values) : [];
+      const drafted = published === null ? record.lifecycle === "draft" : !live || live.lifecycle !== record.lifecycle || changed.length > 0;
       const incomplete = diagnoseContentEntryCompleteness(model, record).length > 0;
       const placed = placements.length > 0 || metadataEntries.has(id);
-      const state: EntryState = incomplete || !placed ? "attention" : changed || (published === null && record.lifecycle === "draft") ? "draft" : "published";
-      if (changed) drafts += 1;
+      const state: EntryState = incomplete || !placed ? "attention" : drafted ? "draft" : "published";
+      if (drafted) drafts += 1;
       keys.push(id);
       entries.set(id, {
         key: id, ref, type: key, record, title: text.title,
         subtitle: [...new Set([scope, text.subtitle])].filter((part) => part && part !== text.title).join(" · "),
-        index: order.index(record, position), state, placements,
+        index: order.index(record, position), state, drafted, changed, placements,
       });
     });
     types.push({ key, providerId, modelId: model.id, name: model.document.name, single: model.document.kind === "single", model, entries: keys, drafts });
@@ -380,6 +387,25 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   };
   if (map) for (const node of map.document.root) roots.push(...addPages(node, [], [], null, 0));
 
+  const draftPages = new Set<string>();
+  const ownFields = new Map<string, Set<string>>();
+  for (const page of pages) {
+    const row = page.metadata;
+    if (!row) continue;
+    const key = entryKey({ providerId: row.providerId, modelId: row.modelId, recordId: row.recordId });
+    const fields = [row.title, row.description, row.keywords, row.ogTitle, row.ogDescription, row.ogImage].filter((id) => id !== undefined);
+    ownFields.set(key, new Set([...ownFields.get(key) ?? [], ...fields]));
+    const info = entries.get(key);
+    if (info?.drafted && (info.changed.length === 0 || info.changed.some((id) => fields.includes(id)))) draftPages.add(page.pathname);
+  }
+  for (const info of entries.values()) {
+    if (!info.drafted) continue;
+    const shown = new Set([...info.placements.flatMap((place) => place.fields), ...ownFields.get(info.key) ?? []]);
+    // A field no page shows still decides something about all of them, such as the order of a list.
+    const everywhere = info.changed.length === 0 || info.changed.some((id) => !shown.has(id));
+    for (const place of info.placements) if (everywhere || place.fields.some((id) => info.changed.includes(id))) draftPages.add(place.pathname);
+  }
+
   // --- What one page holds --------------------------------------------------
   const everyPage = captured.length;
   const pagesOf = new Map([...placesByEntry].map(([key, places]) => [key, new Set(places.map((place) => place.pathname)).size]));
@@ -411,7 +437,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
 
   const typeByKey = new Map(types.map((type) => [type.key, type]));
   return {
-    sitemap: map && { providerId: map.providerId, recordId: map.id }, pages, roots, types, diagnostics,
+    sitemap: map && { providerId: map.providerId, recordId: map.id }, pages, roots, types, diagnostics, draftPages,
     page: (pathname) => pageByPath.get(pathname),
     type: (key) => typeByKey.get(key),
     entry: (key) => entries.get(key),

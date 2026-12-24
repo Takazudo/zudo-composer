@@ -1,7 +1,8 @@
 import type { ReadonlySignal } from "@takazudo/zfb/zudo-react";
-import type { ChromeStore } from "./chrome-context";
+import type { FrameState } from "./frame/frame-state";
 import type { PageLoading } from "./page-loading/page-loading";
 import type { ProductionProviderIntegration } from "./provider-integration";
+import type { SiteData } from "./studio/site-data";
 
 // The application services a route receives explicitly, as its `services`
 // prop. There is no context: `App` builds one `AppServices` per mounted
@@ -24,8 +25,10 @@ export interface WorkspaceServices {
 /** Everything the shell hands a route. */
 export interface AppServices {
   readonly workspace: WorkspaceServices;
-  /** Publish breadcrumb and save state with `bindBreadcrumb` / `bindEditorStatus`. */
-  readonly chrome: ChromeStore;
+  /** The rail, the split, the full preview and short messages. */
+  readonly frame: FrameState;
+  /** Pages, Entries and unsaved edits of the open project; started by whoever shows it first. */
+  readonly site: SiteData;
   /** Hold the page-loading scrim with `holdPageLoadingWhile`. */
   readonly pageLoading: PageLoading;
 }

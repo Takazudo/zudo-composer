@@ -1,11 +1,12 @@
 import { domainProviderConfig } from "virtual:composer-domain-providers";
-import { isStructurePath, SourceStructure } from "./app/source-structure";
+import { SourceStructure } from "./app/source-structure";
 import { sourceRecoveryBlocked } from "./features/host-document/recovery";
 import { attachNativeAuthoringState } from "./features/native-editing/session";
 import { batch, computed, flush as flushUpdates, getScope, Show, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import { createProductionProviderIntegration, ProviderIntegrationError, type ProductionProviderIntegration } from "./app/provider-integration";
 import type { AppServices, WorkspaceServices } from "./app/services";
-import { createChromeStore } from "./app/chrome-context";
+import { createFrameState } from "./app/frame/frame-state";
+import { hostPresentation } from "./app/host-presentation";
 import { parseIntent, formatIntent } from "./app/route-intents";
 import { Button } from "./components/ui";
 import { PROJECT_USAGE_CHANNELS, subscribeAuthoringPersistenceChanges } from "./app/persistence-channels";
@@ -16,11 +17,11 @@ import { createPageLoading } from "./app/page-loading/page-loading";
 import { authoringRequestsInFlight, subscribeAuthoringActivity } from "./shared/authoring-fetch";
 import { isCoordinationBusy } from "./shared/coordination-error";
 import { PageLoadingOverlay } from "./app/page-loading/page-loading-overlay";
-import { createWorkspaceSummary, type WorkspaceSummary } from "./app/workspace-summary";
-import { ContentRouteContent } from "./features/content";
-import { AssetFieldPicker, AssetRouteContent, createAssetContentServices, versionedAssetStore } from "./features/assets";
+import { createSiteData, type SiteData } from "./app/studio/site-data";
+import { isStudioPath } from "./app/studio/studio-route";
+import { Studio } from "./app/studio/studio";
+import { AssetRouteContent, createAssetContentServices, versionedAssetStore } from "./features/assets";
 import { createApplicationOperationGate } from "./app/operation-gate";
-import { HostedDemoNotice } from "./features/delivery/hosted-demo-notice";
 import { Keyed, storeSignal } from "./runtime";
 import { bootstrapTheme, createThemeController, type ThemeController } from "./theme/theme";
 
@@ -52,10 +53,13 @@ type RouteView =
  * The read models and services one provider graph owns. They are created with
  * the graph and disposed when it is replaced or the App unmounts.
  */
-function createWorkspaceResources(providers: ProductionProviderIntegration) {
-  // One read model for the whole chrome; the rail's counts come from it, and
-  // the Dashboard route reuses this instance rather than initializing a second.
-  const summary: WorkspaceSummary = createWorkspaceSummary(providers);
+function createWorkspaceResources(providers: ProductionProviderIntegration, hostedDemo: boolean) {
+  // One read model for every destination, search included; it reads nothing until the first of them starts it.
+  const site: SiteData = createSiteData({
+    source: providers, catalog: providers.componentProvider.catalog, manifest: providers.componentProvider.manifest, presentation: hostPresentation,
+    // A demo opens a new workspace on every load, so its unsaved edits belong to the project.
+    draftScope: (project) => (hostedDemo ? `demo:${project.id}` : providers.workspace.id ?? project.id),
+  });
   const assetContentServices = createAssetContentServices(
     providers.contentProviders,
     () => providers.sessions.flush(),
@@ -75,11 +79,11 @@ function createWorkspaceResources(providers: ProductionProviderIntegration) {
   const assetStore = providers.assetProvider?.store ? versionedAssetStore(providers.assetProvider) : undefined;
   const assetPickerCapabilities = { upload: assetStore?.capabilities.replace === true && typeof assetStore.upload === "function" };
   return {
-    summary,
+    site,
     assetContentServices,
     assetPickerCapabilities,
     dispose() {
-      summary.dispose?.();
+      site.dispose();
     },
   };
 }
@@ -100,7 +104,7 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
   scope.onCleanup(() => ownedThemeController?.dispose());
 
   const providers = signal(integration ?? createProductionProviderIntegration());
-  const resources = signal(createWorkspaceResources(providers.value));
+  const resources = signal(createWorkspaceResources(providers.value, hostedDemo));
   const location = signal(window.location.pathname + window.location.search + window.location.hash);
   const routeEpoch = signal(0);
   const busy = signal(false);
@@ -108,7 +112,7 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
   const ready = signal(false);
   const openingReason = signal<OpeningReason | null>(null);
   const nativeStale = signal(false);
-  const chrome = createChromeStore();
+  const frame = createFrameState(scope);
   const openingFailed = (cause: unknown) => {
     batch(() => {
       openingReason.value = cause instanceof ProviderIntegrationError ? cause.sourceReason ?? "storage" : "storage";
@@ -175,7 +179,7 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
       const previous = resources.value;
       batch(() => {
         providers.value = replacement;
-        resources.value = createWorkspaceResources(replacement);
+        resources.value = createWorkspaceResources(replacement, hostedDemo);
         ready.value = true;
       });
       previous.dispose();
@@ -248,6 +252,15 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
       const delta = targetIndex - historyIndex;
       if (!delta) return;
       navigationTicket++; // Supersede any pending link navigation before rolling back.
+      if (!traversal && !providers.value.sessions.hasPending) {
+        // Nothing waits for a save, so the destination can show at once.
+        historyIndex = targetIndex;
+        window.history.replaceState({ ...window.history.state, workspaceIndex: historyIndex }, "");
+        const stays = isStudioPath(new URL(target, window.location.origin).pathname) && isStudioPath(path.value);
+        batch(() => { routeEpoch.value += 1; location.value = target; error.value = null; });
+        if (!stays) focusDestination();
+        return;
+      }
       // Restore the current entry by traversal, never by overwriting the
       // destination. A rejected flush leaves Back/Forward history intact.
       traversal?.endLoading();
@@ -329,7 +342,8 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
 
   const routeView = computed<RouteView>(() => {
     const current = providers.value;
-    const prefix = `${publishingWorkspaceId.value ?? "opening"}:${routeEpoch.value}`;
+    const workspaceId = publishingWorkspaceId.value ?? "opening";
+    const prefix = `${workspaceId}:${routeEpoch.value}`;
     if (!ready.value && !openingReason.value) return { key: `${prefix}:opening`, kind: "opening" };
     if (!ready.value) return { key: `${prefix}:opening-failed`, kind: "opening-failed" };
     const intent = parseIntent(location.value);
@@ -339,14 +353,10 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
       const message = intent.status === "invalid" ? intent.message : "The requested provider is unavailable. No other record was selected.";
       return { key: `${prefix}:invalid:${message}`, kind: "invalid", message };
     }
-    // A route's identity is its path plus what its entry component is mounted
-    // with: the selected provider, or the Composer's mode.
-    const routeKey = domainProviderConfig?.sourceOwned && isStructurePath(path.value)
-      ? location.value.search
-      : target && "providerId" in target ? String(target.providerId) : target?.route === "composer" && "mode" in target ? String(target.mode) : "";
-    // Qualifying a model selection on bare /content keeps the same provider
-    // and its live editor, including the current focus and work mode.
-    const mountedKey = path.value === "/content" && !target ? current.contentProvider.descriptor.id : routeKey;
+    // Sitemap, Content and Compositions are one mounted editor that follows the address by itself,
+    // so the preview and what is being typed survive a change between them.
+    if (isStudioPath(path.value)) return { key: `${workspaceId}:studio`, kind: "route", path: path.value, location: location.value };
+    const mountedKey = target && "providerId" in target ? String(target.providerId) : "";
     return { key: `${prefix}:route:${path.value}:${mountedKey}`, kind: "route", path: path.value, location: location.value };
   });
 
@@ -371,15 +381,14 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
     if (current.kind === "invalid") return <main class="route-placeholder"><h1>Invalid workspace link</h1><p role="alert">{current.message}</p></main>;
     const graph = providers.value;
     const owned = resources.value;
-    const services: AppServices = { workspace: workspace.value, chrome, pageLoading };
+    const services: AppServices = { workspace: workspace.value, frame, site: owned.site, pageLoading };
     const intent = parseIntent(current.location);
     const target = intent.status === "matched" ? intent.intent : null;
     const creation = domainProviderConfig?.sourceOwned ? { limits: domainProviderConfig.createLimits, navigate } : undefined;
-    if (current.path === "/") return <SourceStructure graph={graph} creation={creation} path="/sitemapper" target={null} workingPreview={mountPreviewFrame} chrome={chrome} />;
-    if (isStructurePath(current.path)) return <SourceStructure graph={graph} creation={creation} path={current.path} target={target} workingPreview={mountPreviewFrame} chrome={chrome} />;
+    if (isStudioPath(current.path)) return <Studio services={services} location={location} mountPreviewFrame={mountPreviewFrame} assetPickerCapabilities={owned.assetPickerCapabilities} />;
     switch (current.path) {
-      case "/content":
-        return <ContentRouteContent services={services} provider={target?.route === "content" ? graph.contentProviders.find((provider) => provider.descriptor.id === target.providerId)! : graph.contentProvider} componentProvider={graph.componentProvider} createPreviewSource={graph.createContentPreviewSource} renderAssetPicker={(request) => <AssetFieldPicker services={services} provider={graph.assetProvider} {...request} />} assetPickerCapabilities={owned.assetPickerCapabilities} />;
+      case "/mapping":
+        return <SourceStructure graph={graph} creation={creation} path={current.path} target={target} workingPreview={mountPreviewFrame} />;
       case "/assets":
         return <AssetRouteContent services={services} provider={graph.assetProvider} contentServices={owned.assetContentServices} usageHref={({ valuePath, ...location }) => formatIntent({ route: "content", ...location, ...(valuePath.length ? { valuePath } : {}) })} />;
       default:
@@ -388,10 +397,10 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
   }
 
   return <>
-    <Shell path={location} themeController={activeThemeController} themeSnapshot={themeSnapshot} summary={computed(() => resources.value.summary)} workspace={workspace} workspaceReady={ready} chrome={chrome}>
+    <Shell path={location} themeController={activeThemeController} themeSnapshot={themeSnapshot} frame={frame} site={computed(() => (ready.value ? resources.value.site : null))}
+      navigate={(href) => { void navigate(href); }} busy={busy} error={error} hostedDemo={hostedDemo}>
       <>
         <Show when={nativeStale}>{() => <p role="alert">This tab retains edits from an older draft revision. Keep and copy/export pending values before reopening current records. Old writes are blocked; reconnecting cannot overwrite the newer draft.</p>}</Show>
-        {hostedDemo && <HostedDemoNotice includeExport />}
         <Keyed value={routeView} by={(view) => view.key}>{(view) => <div class="cms-route-content"><RouteContent view={view} /></div>}</Keyed>
       </>
     </Shell>

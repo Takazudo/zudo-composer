@@ -6,9 +6,17 @@ import { entryKey as keyOf } from "./entry-refs";
 import type { SiteData } from "./site-data";
 import type { EntryInfo, PageInfo, Placement, SiteIndex, TypeInfo } from "./site-index";
 import { contentHref, pageHref, readStudioRoute, routePage, type PageTarget, type PageView, type StudioMode, type StudioRoute } from "./studio-route";
+import type { TypeOrder } from "./type-order";
 
 export type PreviewVersion = "original" | "draft";
 export type PreviewDevice = "desktop" | "tablet" | "phone";
+export type TypeKind = "all" | "list" | "single";
+
+/** The one dialog the editor shows at a time. */
+export type StudioDialog =
+  | { readonly kind: "type-order" }
+  | { readonly kind: "move-type"; readonly type: string }
+  | { readonly kind: "drafts" };
 
 /** A place chosen for the preview: scroll to it and outline it. */
 export interface ChosenPlace {
@@ -43,7 +51,19 @@ export interface StudioState {
   readonly device: Signal<PreviewDevice>;
   readonly marks: Signal<boolean>;
   readonly inspect: Signal<boolean>;
+  /** The author's own order of Content types. */
+  readonly order: TypeOrder;
+  /** Content types as the rail lists them, in the author's order. */
+  readonly types: ReadonlySignal<readonly TypeInfo[]>;
   readonly railFilter: Signal<string>;
+  readonly typeKind: Signal<TypeKind>;
+  /** The Content types left by the rail's filter and kind. */
+  typesOf(kind: TypeKind): readonly TypeInfo[];
+  /** Pages whose children show in the tree. */
+  readonly openBranches: Signal<ReadonlySet<string>>;
+  readonly dialog: Signal<StudioDialog | null>;
+  /** Entries whose saved or unsaved values visitors do not see yet. */
+  readonly draftCount: ReadonlySignal<number>;
   /** Changes the address without leaving the editor. */
   go(href: string, replace?: boolean): void;
   hrefForPage(pathname: string, target?: PageTarget): string;
@@ -64,10 +84,10 @@ export interface StudioStateOptions {
   readonly frame: FrameState;
   readonly location: ReadonlySignal<string>;
   readonly presentation: HostPresentation;
-  readonly orderTypes?: (types: readonly TypeInfo[]) => readonly TypeInfo[];
+  readonly order: TypeOrder;
 }
 
-export function createStudioState({ scope, site, frame, location, presentation, orderTypes = (types) => types }: StudioStateOptions): StudioState {
+export function createStudioState({ scope, site, frame, location, presentation, order }: StudioStateOptions): StudioState {
   const lastPath = signal<string | null>(null);
   const lastType = signal<string | null>(null);
   const fieldId = signal<string | null>(null);
@@ -77,6 +97,10 @@ export function createStudioState({ scope, site, frame, location, presentation, 
   const route = computed(() => (known = readStudioRoute(location.value) ?? known));
   const mode = computed(() => route.value.mode);
   const index = site.index;
+  const types = computed(() => order.arrange(index.value?.types ?? []));
+  const railFilter = signal("");
+  const typeKind = signal<TypeKind>("all");
+  const openBranches = signal<ReadonlySet<string>>(new Set());
   const page = computed(() => {
     const at = index.value;
     const project = site.working.value;
@@ -87,13 +111,40 @@ export function createStudioState({ scope, site, frame, location, presentation, 
   const type = computed(() => {
     const at = index.value;
     if (!at) return undefined;
-    return (route.value.type ? at.type(route.value.type) : undefined) ?? (lastType.value === null ? undefined : at.type(lastType.value)) ?? orderTypes(at.types)[0];
+    return (route.value.type ? at.type(route.value.type) : undefined) ?? (lastType.value === null ? undefined : at.type(lastType.value)) ?? types.value[0];
   });
   const entryKey = computed(() => route.value.entry ?? null);
 
+  const typesOf = (kind: TypeKind) => {
+    const query = railFilter.value.trim().toLocaleLowerCase();
+    return types.value.filter((candidate) => (kind === "all" || candidate.single === (kind === "single"))
+      && `${candidate.name} ${candidate.modelId}`.toLocaleLowerCase().includes(query));
+  };
+
+  scope.effect(() => {
+    const project = site.saved.value;
+    if (project) order.open(project.id);
+  });
   scope.effect(() => {
     const at = page.value;
     if (route.value.mode !== "content" && at) lastPath.value = at.pathname;
+  });
+  // The tree opens down to the current page; a branch the author closed stays closed until then.
+  scope.effect(() => {
+    const at = index.value;
+    const pathname = page.value?.pathname;
+    if (!at || pathname === undefined) return;
+    const open = new Set(openBranches.value);
+    if (open.size === 0) for (const root of at.roots) open.add(root);
+    for (let parent = at.page(pathname)?.parent; parent; parent = at.page(parent)?.parent) open.add(parent);
+    if (open.size !== openBranches.value.size) openBranches.value = open;
+  });
+  let railMode = mode.value;
+  scope.effect(() => {
+    const next = mode.value;
+    if (next === railMode) return;
+    railMode = next;
+    railFilter.value = "";
   });
   scope.effect(() => { if (route.value.type) lastType.value = route.value.type; });
   scope.effect(() => { fieldId.value = route.value.fieldId ?? null; });
@@ -141,6 +192,7 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     const next = at?.type(key);
     if (!at || !next) return;
     frame.drawer.value = false;
+    if (!typesOf(typeKind.value).includes(next)) { typeKind.value = "all"; railFilter.value = ""; }
     const first = next.entries.find((entry) => at.entry(entry)!.placements.some((candidate) => candidate.pathname === page.value?.pathname))
       ?? next.entries.find((entry) => at.entry(entry)!.placements.length > 0);
     if (first) show(first, placeOf(first)); else place.value = null;
@@ -155,7 +207,9 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     device: signal<PreviewDevice>("desktop"),
     marks: signal(false),
     inspect: signal(true),
-    railFilter: signal(""),
+    order, types, railFilter, typeKind, typesOf, openBranches,
+    dialog: signal<StudioDialog | null>(null),
+    draftCount: computed(() => types.value.reduce((sum, candidate) => sum + candidate.drafts, 0)),
     go, hrefForPage, hrefForEntry, openType, openEntry,
     openPage(pathname, target = {}) {
       batch(() => {
