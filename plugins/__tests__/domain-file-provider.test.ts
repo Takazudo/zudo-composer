@@ -212,6 +212,7 @@ it.each([
   ["content", "put-model", "read-all"],
   ["content", "transact", "get-entry"],
   ["content", "start-fresh", "initialize"],
+  ["content", "content-ai-apply", "content-ai-status"],
   ["mapping", "start-fresh", "initialize"],
   ["sitemapper", "start-fresh", "initialize"],
   ["mapping", "clear", "snapshot"],

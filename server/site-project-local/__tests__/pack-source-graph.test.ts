@@ -123,6 +123,11 @@ describe("collectPackSourceGraph", () => {
     expect(graph.dependencies.map((entry) => entry.name)).toEqual(["tailwindcss"]);
   });
 
+  it("fails closed on a stylesheet the tool's Tailwind does not have", async () => {
+    const root = await host({ "pack.ts": "export {};\n", "styles/base.css": '@import "tailwindcss/utilties";\n' });
+    await expect(collect(root, { extraRoots: [join(root, "styles/base.css")] })).rejects.toThrow(/"tailwindcss\/utilties" in "styles\/base\.css" resolved to .*utilties\.css", which cannot be read/);
+  });
+
   it("records a bare CSS @import through an exports style/.css mapping in an isolated pnpm layout", async () => {
     const store = "node_modules/.pnpm/kit@2.0.0/node_modules/kit";
     const root = await host({

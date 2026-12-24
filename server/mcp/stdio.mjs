@@ -24,12 +24,24 @@ async function* messages(stream, limit) {
   }
 }
 
+async function openSession(config) {
+  try {
+    return config.drafts ? await (await import("./draft.mjs")).draftSession(config) : await readSession(config);
+  } catch (error) {
+    throw new Error(`composer.mcp.mjs opened no session (${error.message}). Its authorize() must return an active, unexpired grant.`, { cause: error });
+  }
+}
+
 export async function runStdio(proc) {
   const root = await realpath(proc.cwd());
   const entry = join(root, "composer.mcp.mjs");
-  if (!(await lstat(entry)).isFile() || await realpath(entry) !== entry) throw new Error("Invalid configuration");
+  const file = await lstat(entry).catch(error => {
+    if (error.code === "ENOENT") throw new Error(`no composer.mcp.mjs in ${root}. Run this command in the host directory that has one.`, { cause: error });
+    throw error;
+  });
+  if (!file.isFile() || await realpath(entry) !== entry) throw new Error(`${entry} must be a regular file, not a link.`);
   const config = await import(pathToFileURL(entry).href);
-  const session = config.drafts ? await (await import("./draft.mjs")).draftSession(config) : await readSession(config);
+  const session = await openSession(config);
   // The portable core's dispatcher with the connection handshake; this adapter only frames lines.
   const dispatcher = createMcpDispatcher({ lifecycle: "stateful", session, serverInfo: { name: "zudo-composer", version: "1.0.0" } });
   try {

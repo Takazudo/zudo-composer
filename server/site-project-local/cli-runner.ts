@@ -26,7 +26,7 @@ export async function runSiteProjectCli(service: SiteProjectApiService, io: Site
   let response: SiteProjectApiResponse;
   let request: unknown;
   try {
-    request = await readExactlyOneJson(io.stdin);
+    request = await readExactlyOneJson(io.stdin, io.stderr);
   } catch (error) {
     response = malformed(error instanceof Error ? error.message : "Request stdin is not valid JSON.");
     io.stdout.write(canonicalStringifyJson(response as unknown as import("@zudo-composer/component-contract").JsonValue));

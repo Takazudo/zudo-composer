@@ -3,7 +3,7 @@ import { isBuiltin } from "node:module";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { BuildEnvironment, createIdResolver, parseAst, resolveConfig, transformWithOxc } from "vite";
 import { resolveComposerModules, zudoReactOxc } from "../../plugins/module-resolution.mjs";
-import { tailwindResolverAlias } from "../../plugins/tailwind-plugin.mjs";
+import { tailwindResolverAliases } from "../../plugins/tailwind-plugin.mjs";
 
 export interface PackSourceDependency {
   readonly name: string;
@@ -60,7 +60,7 @@ export async function collectPackSourceGraph(options: CollectPackSourceGraphOpti
   const hostRoot = await realpath(resolve(options.hostRoot));
   // preserveSymlinks keeps an installed dependency on its `node_modules/<name>`
   // link path, so a workspace-linked package is still recognised as installed.
-  // The Tailwind alias resolves `tailwindcss/*` from the tool root, exactly as
+  // The Tailwind aliases resolve `tailwindcss/*` from the tool root, exactly as
   // the site build and dev server do: an isolated host install has no
   // `tailwindcss` of its own.
   const composerModules = resolveComposerModules();
@@ -77,7 +77,7 @@ export async function collectPackSourceGraph(options: CollectPackSourceGraphOpti
         configFile: false,
         root: hostRoot,
         logLevel: "silent",
-        resolve: { ...composerModules, alias: [...composerModules.alias, tailwindResolverAlias()], preserveSymlinks: true },
+        resolve: { ...composerModules, alias: [...composerModules.alias, ...tailwindResolverAliases()], preserveSymlinks: true },
       },
       "serve",
     );
@@ -112,16 +112,14 @@ export async function collectPackSourceGraph(options: CollectPackSourceGraphOpti
     const path = resolve(resolvedId);
     const segments = path.split(sep);
     const modulesIndex = segments.lastIndexOf("node_modules");
-    if (modulesIndex !== -1) {
-      await admitDependency(segments, modulesIndex, from);
-      if (!options.attestExternalFiles) return;
-    }
+    if (modulesIndex !== -1) await admitDependency(segments, modulesIndex, from);
     let real: string;
     try {
       real = await realpath(path);
     } catch (error) {
       fail(`"${from}" resolved to "${path}", which cannot be read: ${error instanceof Error ? error.message : String(error)}`);
     }
+    if (modulesIndex !== -1 && !options.attestExternalFiles) return;
     if (options.attestExternalFiles) {
       attestedFiles.add(real);
       if (follow && !followed.has(real)) { followed.add(real); queue.push(real); }

@@ -18,5 +18,6 @@ export const CONTENT_AI_OPERATIONS: readonly string[];
 
 export default function contentDomainProvider(options?: {
   contentRoot?: string;
+  sourceOwned?: boolean;
   release?: { workspaceRoot?: string; packIdentity?: unknown; stylesPath?: string };
 }): DomainProviderDescriptor;

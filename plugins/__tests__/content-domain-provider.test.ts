@@ -1,6 +1,8 @@
 // @vitest-environment node
-import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { describe, expect, it, onTestFinished } from "vitest";
 import domainFileProviderPlugin, { DOMAIN_PROVIDERS_MODULE_ID } from "../domain-file-provider-plugin.mjs";
 import contentDomainProvider, {
   CONTENT_DIR_DEFAULT,
@@ -11,6 +13,7 @@ import contentDomainProvider, {
 import { DEFAULT_SETTINGS } from "../../server/config";
 import { domainFileProviderEndpoint } from "../../src/shared/file-provider";
 import { CONTENT_FILE_PROVIDER_OPERATIONS } from "../../src/content/storage/file-provider";
+import * as contentEntry from "../../src/content/storage/file-provider/dev-server-entry";
 
 const WORKSPACE = resolve("/tmp/host-project");
 
@@ -41,6 +44,21 @@ describe("Content domain provider descriptor", () => {
 
   it("serves exactly the operations the browser store declares", () => {
     expect(Object.keys(CONTENT_PROVIDER_OPERATIONS).sort()).toEqual([...CONTENT_FILE_PROVIDER_OPERATIONS].sort());
+  });
+
+  it("offers Content-AI only where its proposals are accepted", async () => {
+    const workspaceRoot = await mkdtemp(join(tmpdir(), "content-ai-status-"));
+    onTestFinished(() => rm(workspaceRoot, { recursive: true, force: true }));
+    await writeFile(join(workspaceRoot, "package.json"), JSON.stringify({ name: "host", type: "module" }));
+    await writeFile(join(workspaceRoot, "zudo-composer.config.ts"), `export default { pack: "host/components", assistant: { provider: "fake", permission: "apply" } };`);
+    const provider = { label: "Fake", inference: async () => ({ state: "ready", detail: "" }) };
+    const server = { ssrLoadModule: async () => ({ createHostContentAiProvider: async () => provider, loadContentValidation: async () => undefined }) };
+    const status = (sourceOwned: boolean) => {
+      const bound = contentDomainProvider({ sourceOwned, release: { workspaceRoot } }).bind(contentEntry, join(workspaceRoot, "content"), server as never);
+      return bound.operations["content-ai-status"]!({} as never, {});
+    };
+    expect(await status(false)).toMatchObject({ ok: true, value: { configured: true, canApply: true } });
+    expect(await status(true)).toEqual({ ok: true, value: { configured: false } });
   });
 });
 
