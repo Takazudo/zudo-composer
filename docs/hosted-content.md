@@ -891,8 +891,10 @@ await applyComposerPublish(source, plan.digest, { storage, digest, validate, cre
   changed Entry (after an `initial` one when history had not begun), and stores
   a receipt keyed by the digest. A retry after an unknown outcome answers
   `already-applied`; removed Entries keep their history.
-- `validate` is the host's own check of the complete content (definition,
-  references, content validation). It runs at plan and at apply.
+- The complete content must pass the same structural graph check the hosted
+  service applies to every write (valid records, resolvable references), or it
+  answers `invalid-value`. `validate` is the host's own check on top of that
+  (for example its content validation). Both run at plan and at apply.
 
 Pinsel follow-ups outside this API: repin the package, apply the D1 migration,
 rebuild the policy and definition digest, and rerun the Gate-1 checks.
