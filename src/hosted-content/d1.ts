@@ -204,7 +204,7 @@ export async function initializeD1Database(db: D1DatabaseLike, seed: HostedDatab
   const tables = [...CORE_TABLES, ...hostTables];
   const statements = [
     statement(CORE_TABLES.find(([name]) => name === "hosted_commit_guard")![1]),
-    statement(`INSERT INTO hosted_commit_guard (ok) SELECT NULL WHERE EXISTS (SELECT 1 FROM sqlite_schema WHERE name <> 'hosted_commit_guard' AND substr(tbl_name, 1, ${D1_INTERNAL_PREFIX.length}) <> '${D1_INTERNAL_PREFIX}'))`),
+    statement(`INSERT INTO hosted_commit_guard (ok) SELECT NULL WHERE EXISTS (SELECT 1 FROM sqlite_schema WHERE name <> 'hosted_commit_guard' AND substr(tbl_name, 1, ${D1_INTERNAL_PREFIX.length}) <> '${D1_INTERNAL_PREFIX}')`),
     ...tables.filter(([name]) => name !== "hosted_commit_guard").map(([, sql]) => statement(sql)),
     statement("INSERT INTO hosted_schema (id, version) VALUES (1, ?)", D1_SCHEMA_VERSION),
   ];
