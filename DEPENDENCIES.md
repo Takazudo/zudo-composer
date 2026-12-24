@@ -498,3 +498,33 @@ was published 2026-12-21, older than pnpm's default one-day minimum release
 age, so the eight Wrangler-era exclusions are pruned with no replacement.
 Root `pnpm dedupe --check` reports the same tsx 4.23.15 -> 4.23.16 delta on
 `main` before this change; it is not introduced here.
+
+## ZFB 10.1.0, zudo-doc 19.2.0 and zudo-sg 0.16.5 (#1229)
+
+zudo-sg 0.16.5 raises its peers to ZFB `^10.1.0`, Doc `^19.2.0` and zdtp
+`^0.11.5`, and zudo-doc 19.2.0 (through 19.1.4) raises its ZFB family peers to
+`^10.1.0`. Applied, by peer coupling:
+
+- **UPDATE** `@takazudo/zfb`, `zfb-runtime`, `zfb-md-wasm` 10.0.1 -> 10.1.0
+  everywhere (root peer, packages, fixtures, `doc`, the UI pack, all four
+  styleguide hosts and the strict-peer hosted consumer).
+- **UPDATE** `@takazudo/zudo-doc` / history server `^19.1.3` -> `^19.2.0` in
+  `doc`, and 19.1.3 -> 19.2.0 in the styleguide hosts and the hosted consumer.
+- **UPDATE** `@takazudo/zudo-sg` `^0.16.4` -> `^0.16.5` (hosted consumer exact
+  0.16.4 -> 0.16.5) and `@takazudo/zdtp` 0.11.4 -> 0.11.5.
+
+ZFB 10.1.0 adds the `enterkeyhint` attribute to zudo-react's JSX types and
+vocabulary and makes `zfb build` search ancestor installs after a partial
+`node_modules`; the zudo-react scheduler, reactive core and scope modules are
+byte-identical, so the inlined-runtime markers are unchanged. md-wasm 10.1.0
+changes only its rebuilt WASM artifacts, manifest and declaration formatting.
+Doc 19.2.0 localizes more shell labels for Japanese sites (none here are
+Japanese), adds optional Breadcrumb `labels` and fixes the mobile drawer tree
+and fixed-handle footer clearance; no host here replaces the Breadcrumb.
+History 19.2.0, SG 0.16.5 and zdtp 0.11.5 have no API change. The UI pack
+moves through package commit `373f46d7968144dffa2fa0cc9213d77a7b8ee679` on
+`package/ui-v1`, a fast-forward from `5b713f77` whose root tree equals
+`packages/ui`. SG 0.16.6 is not adopted: it is inside pnpm's default one-day
+minimum release age. Every adopted version is older than that window, so no
+exclusion is added. The four demo hosts are regenerated for the new build
+identity.
