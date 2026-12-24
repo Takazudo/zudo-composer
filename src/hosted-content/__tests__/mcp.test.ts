@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { createMcpDispatcher, createStreamableHttpMcpHandler, mcpToolFailure, narrowFieldPolicy, type McpToolSession } from "../mcp";
+import { createHostedMcpSession, createMcpDispatcher, createStreamableHttpMcpHandler, mcpToolFailure, narrowFieldPolicy, type HostedMcpGrant, type McpToolSession } from "../mcp";
+import { createMemoryContentAiProposalStore } from "../../content/editorial/ai";
 
 const session: McpToolSession = {
   async list() { return { tools: [{ name: "echo", inputSchema: { type: "object" } }] }; },
@@ -66,6 +67,34 @@ describe("Streamable HTTP transport", () => {
     const response = await post({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "echo", arguments: { b: 2 } } });
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ id: 7, result: { structuredContent: { ok: true, data: { b: 2 } } } });
+  });
+});
+
+describe("bearer challenge", () => {
+  it("can derive the 401 challenge from the refused request", async () => {
+    const handler = createStreamableHttpMcpHandler({ allowedOrigins: [], session: () => session, authenticate: () => null,
+      challenge: request => `Bearer resource_metadata="https://host.test/.well-known/oauth-protected-resource/mcp"${request.headers.has("authorization") ? ', error="invalid_token"' : ""}` });
+    const post = (headers: Record<string, string>) => handler(new Request("https://host.test/mcp", { method: "POST", body: JSON.stringify(init),
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...headers } }));
+    const missing = await post({});
+    const invalid = await post({ authorization: "Bearer stale" });
+    expect(missing.status).toBe(401);
+    expect(missing.headers.get("www-authenticate")).toBe('Bearer resource_metadata="https://host.test/.well-known/oauth-protected-resource/mcp"');
+    expect(invalid.headers.get("www-authenticate")).toMatch(/error="invalid_token"$/);
+  });
+});
+
+describe("grant scopes", () => {
+  const sessionFor = (grant: HostedMcpGrant) => createHostedMcpSession({ grant, serviceFor: () => ({}) as never,
+    published: () => { throw new Error("unused"); }, store: createMemoryContentAiProposalStore(), owner: "owner", reviewOrigin: "https://editor.test", contentFields: [] });
+  const names = async (grant: HostedMcpGrant) => (await sessionFor(grant).list())!.tools.map(tool => tool.name);
+  it("offers each tool only to a grant holding its scope", async () => {
+    expect(await names({ actorId: "a", profile: "read", scopes: ["read"] })).toHaveLength(5);
+    expect(await names({ actorId: "a", profile: "propose", scopes: ["propose"] })).toEqual(["composer_proposal_create", "composer_proposal_get"]);
+    expect(await names({ actorId: "a", profile: "propose", scopes: ["read", "propose"] })).toHaveLength(7);
+    expect(await names({ actorId: "a", profile: "propose" })).toHaveLength(7);
+    expect(await sessionFor({ actorId: "a", profile: "propose", scopes: ["read"] }).call("composer_proposal_get", { proposalId: "abcdefgh" })).toMatchObject({ ok: false, error: { code: "access_denied" } });
+    expect(await sessionFor({ actorId: "a", profile: "propose", scopes: ["propose"] }).call("composer_models_list", {})).toMatchObject({ ok: false, error: { code: "access_denied" } });
   });
 });
 
