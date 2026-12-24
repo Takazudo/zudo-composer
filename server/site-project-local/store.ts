@@ -103,7 +103,13 @@ export class LocalSiteProjectStore implements SiteProjectStoreAdapter, SiteProje
     await this.ensureRoot(); const path = join(this.root, ".transaction-lock"); const deadline = Date.now() + (this.options.lockTimeoutMs ?? 10_000);
     const nonce = randomBytes(12).toString("hex"), owner = releaseJson({ pid: process.pid, nonce });
     while (true) {
-      try { await mkdir(path, { mode: 0o700 }); const handle = await open(join(path, "owner.json"), "wx", 0o600); try { await handle.writeFile(owner); await handle.sync(); } finally { await handle.close(); } await syncDirectory(path); break; }
+      try {
+        await mkdir(path, { mode: 0o700 });
+        // Publish owner.json by rename so a concurrent stale-lock recovery never reads a partly written owner.
+        const pending = join(path, `owner.${nonce}.tmp`), handle = await open(pending, "wx", 0o600);
+        try { await handle.writeFile(owner); await handle.sync(); } finally { await handle.close(); }
+        await this.hit("lock-owner-pending"); await rename(pending, join(path, "owner.json")); await syncDirectory(path); break;
+      }
       catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
         if (await this.recoverDeadWriter(path)) continue;

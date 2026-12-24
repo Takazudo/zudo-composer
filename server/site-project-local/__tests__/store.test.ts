@@ -202,6 +202,17 @@ describe("immutable local release storage", () => {
     const results = await Promise.all([run("A"), run("B")]);
     expect(results.map(({ status }) => status).sort(), JSON.stringify(results)).toEqual(["conflict", "ok"]);
   });
+  it("never exposes a partly written lock owner to a concurrent writer's stale-lock recovery", async () => {
+    let paused!: () => void; const reached = new Promise<void>((resolveReached) => { paused = resolveReached; });
+    let resume!: () => void; const gate = new Promise<void>((resolveGate) => { resume = resolveGate; });
+    let armed = false; const { store, testRoot } = await fixture({ async fault(point) { if (armed && point === "lock-owner-pending") { armed = false; paused(); await gate; } } });
+    await store.list(); armed = true; const first = store.apply(applyInput()); await reached;
+    const lock = join(testRoot, ".transaction-lock");
+    expect((await readdir(lock)).filter((name) => name === "owner.json")).toEqual([]);
+    const second = createLocalSiteProjectStore({ testRoot, componentPack: catalog.pack, lockTimeoutMs: 200 });
+    expect(await second.apply(applyInput({ ...project(), name: "B" }))).toMatchObject({ status: "unavailable", message: expect.stringContaining("writer lock unavailable") });
+    resume(); expect(await first).toMatchObject({ status: "ok" });
+  });
   it.each(["after-write", "after-file-sync", "after-close", "before-rename", "after-rename", "after-directory-sync", "stage-files-durable"])("recovers staging interruption at %s without an active change", async (point) => {
     let failed = false; const { store, testRoot } = await fixture({ fault(current) { if (!failed && current === point) { failed = true; throw new Error("interrupted"); } } });
     expect(await store.apply(applyInput())).toMatchObject({ status: "unavailable" });
