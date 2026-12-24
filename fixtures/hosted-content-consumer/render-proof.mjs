@@ -20,7 +20,7 @@ export async function prepareRenderProof(filename) {
     assert(created.createdEntry, "Creation must return the server-issued Entry identity");
     const original = state.providers[0].entries.find(entry => entry.id === "home").values.questions;
     const reordered = [...original].reverse();
-    const ordered = await service.execute(fixtureActor, { kind: "reorder", operationKey: "render-reorder-faq", expected: identities(state), collectionId: "questions", entries: reordered });
+    await service.execute(fixtureActor, { kind: "reorder", operationKey: "render-reorder-faq", expected: identities(state), collectionId: "questions", entries: reordered });
     state = await service.readState(fixtureActor);
     const captured = await service.execute(fixtureActor, { kind: "capture-snapshot", operationKey: "render-capture", expected: identities(state) });
     const snapshot = captured.snapshot;
