@@ -127,7 +127,7 @@ or privileged publication callback is supplied by the browser.
 
 ## Finite operations and permissions
 
-The service accepts exactly six commands, each carrying an `operationKey` and the
+The service accepts these commands, each carrying an `operationKey` and the
 `expected` identities (`draftRevision`, `baseline`, `definition`):
 
 | Command | Effect |
@@ -135,12 +135,41 @@ The service accepts exactly six commands, each carrying an `operationKey` and th
 | `set-fields` | Replace `values` and remove `clear` field IDs of one permitted Entry |
 | `create-entry` | Create an Entry in a declared collection (server-issued ID, optional `before`) |
 | `add-entry` | Add an existing permitted Entry to a declared collection |
-| `reorder` | Replace the exact membership order of a declared ordered reference-list |
+| `reorder` | Replace the exact membership order of a declared collection |
+| `restore-revision` | Write an earlier revision's values as a new working revision |
+| `unpublish-entry` | Withdraw an Entry from the delivered site at the next publication |
+| `remove-entry` | Drop an Entry from the canonical content at the next publication |
+| `publish-entry` | Cancel a pending unpublish or removal, or republish an unpublished Entry |
 | `capture-snapshot` | Capture the current saved draft as an immutable snapshot |
 | `begin-publication` | Accept a captured snapshot for submission (one active per site) |
 
-Anything else, including extra keys, is `invalid-request`. There is no delete,
-unpublish, upload, schema edit, raw source or JSON Patch operation.
+Anything else, including extra keys, is `invalid-request`. There is no upload,
+schema edit, raw source or JSON Patch operation.
+
+### Unpublish and remove
+
+`unpublish-entry` and `remove-entry` need `unpublish: true` or `remove: true` on
+the Entry's model permission. They record a pending lifecycle change in the
+working state (`state.lifecycleChanges`, and `lifecycleChange` on the Entry's
+working view). Nothing is deleted before publication:
+
+- The next snapshot delivers an unpublished Entry with lifecycle `draft` and
+  leaves a removed one out.
+- After integration, a removed Entry also leaves the working draft. An
+  unpublished Entry stays in the canonical content as `draft` until a person
+  republishes it with `publish-entry`.
+- `project` receives only published Entries.
+
+Both commands are refused, and nothing changes, while anything uses the Entry:
+
+- another Entry references it (unless that Entry is withdrawn too);
+- the Content graph is incomplete;
+- the host's `entryUsage(entry, providers)` reports a route, a binding or other use;
+- `entryUsage` reports `partial` or `unknown` coverage, or the host provides no
+  `entryUsage` at all. Unknown usage is never read as unused.
+
+The owner of an owner-list collection cannot be withdrawn. Adopting a canonical
+baseline discards pending lifecycle changes.
 
 Policy and UI permissions are separate. The `HostedPolicy` (models with
 `entryIds` and a field-permission tree, collections, and the pinned asset
@@ -169,8 +198,9 @@ of two ways, and neither writes Mapping or Sitemap:
   Entry whose editor shows the collection.
 
 Creation assigns server IDs/metadata and commits the Entry and membership together.
-A pure reorder preserves the exact allowed set once. Model/schema editing,
-record deletion, unpublish, upload, raw source and arbitrary JSON Patch are absent.
+A pure reorder preserves the exact allowed set once. Removal and unpublish take
+effect only through publication, behind the usage guard. Model/schema editing,
+upload, raw source and arbitrary JSON Patch are absent.
 
 Approved assets pin version and checksum in snapshots. Selection and per-use
 alt/caption/label edits are separately permitted. The host may narrow Markdown
@@ -646,8 +676,8 @@ remote production backend, and there is no synchronization between backends.
 
 These are deliberately absent, not pending:
 
-- Model or schema editing, record deletion, unpublish, upload, raw source or
-  JSON Patch, and any route to the local Composer, Mapping, Sitemap or Assets tools.
+- Model or schema editing, immediate deletion (removal waits for publication),
+  upload, raw source or JSON Patch, and any route to the local Composer, Mapping, Sitemap or Assets tools.
 - Authentication, sessions, CSRF, a hosted HTTP API, a production D1 or other
   database adapter, and production Git, build or deploy providers. The host
   owns all of them; fixtures use loopback fakes and SQLite only.

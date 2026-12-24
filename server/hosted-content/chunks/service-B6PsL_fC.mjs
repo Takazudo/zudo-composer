@@ -573,6 +573,21 @@ var commandSchema = z.discriminatedUnion("kind", [
 		kind: z.literal("restore-revision"),
 		entry: ref$1,
 		revisionId: token
+	}).strict(),
+	z.object({
+		...base,
+		kind: z.literal("unpublish-entry"),
+		entry: ref$1
+	}).strict(),
+	z.object({
+		...base,
+		kind: z.literal("remove-entry"),
+		entry: ref$1
+	}).strict(),
+	z.object({
+		...base,
+		kind: z.literal("publish-entry"),
+		entry: ref$1
 	}).strict()
 ]);
 var pageSchema = {
@@ -1012,16 +1027,67 @@ function createHostedContentService(supplied) {
 					recordId: entry.id
 				};
 				if (!visible(head.state.providers, ref)) continue;
+				const index = baseline.entries.findIndex((item) => item.id === entry.id);
+				const change = lifecycleChange(head.state, ref);
+				if (change === "remove") {
+					if (index >= 0) baseline.entries.splice(index, 1);
+					continue;
+				}
+				const lifecycle = change === "unpublish" ? "draft" : change === "publish" ? "published" : index >= 0 ? baseline.entries[index].lifecycle : "published";
 				const delivered = {
 					...copy(entry),
-					lifecycle: "published"
+					lifecycle
 				};
-				const index = baseline.entries.findIndex((item) => item.id === entry.id);
 				if (index < 0) baseline.entries.push(delivered);
 				else baseline.entries[index] = delivered;
 			}
 		}
 		return providers;
+	}
+	function lifecycleChange(state, ref) {
+		return state.lifecycleChanges?.find((item) => contentEntryRefKey(item.entry) === contentEntryRefKey(ref))?.change;
+	}
+	/** Unpublish and removal guard: refuse while Content, a route or a binding uses the Entry, or when coverage is not complete. */
+	async function assertUnused(head, ref) {
+		const working = head.state.providers;
+		const withdrawn = new Set((head.state.lifecycleChanges ?? []).filter((item) => item.change !== "publish").map((item) => contentEntryRefKey(item.entry)));
+		const graph = buildContentGraphIndex(working.map((provider) => ({
+			...provider,
+			mutationToken: 0
+		})));
+		if (!graph.complete) fail("forbidden", "Usage is unknown because the Content graph is incomplete; nothing was changed.");
+		const users = graph.incoming(ref).map((edge) => edge.owner.entry).filter((owner) => contentEntryRefKey(owner) !== contentEntryRefKey(ref) && !withdrawn.has(contentEntryRefKey(owner)));
+		if (users.length) fail("forbidden", `Entry is in use by ${[...new Set(users.map((owner) => `${owner.modelId}/${owner.recordId}`))].join(", ")}; nothing was changed.`);
+		if (!options.entryUsage) fail("forbidden", "Usage outside Content is unknown for this site; nothing was changed.");
+		const usage = await options.entryUsage(copy(ref), copy(deliveryProviders(head)));
+		if (usage.coverage !== "complete") fail("forbidden", `Usage coverage is ${usage.coverage === "partial" ? "partial" : "unknown"}, so the Entry is not treated as unused; nothing was changed.`);
+		if (usage.uses.length) fail("forbidden", `Entry is in use by ${usage.uses.map((use) => `${use.kind} ${use.label}`).join(", ")}; nothing was changed.`);
+	}
+	async function changeLifecycle(head, command) {
+		const ref = command.entry, permission = modelPermission(ref);
+		if (!permitted(head.state.providers, ref)) fail("forbidden", "Entry is outside the hosted policy.");
+		findEntry(head.state.providers, ref);
+		const current = lifecycleChange(head.state, ref);
+		const others = (head.state.lifecycleChanges ?? []).filter((item) => contentEntryRefKey(item.entry) !== contentEntryRefKey(ref));
+		const published = lookup(head.baselineProviders, ref);
+		let next;
+		if (command.kind === "publish-entry") {
+			if (!(current === "remove" ? permission.remove : permission.unpublish)) fail("forbidden", "This model does not permit changing publication.");
+			next = published?.lifecycle === "draft" ? "publish" : void 0;
+			if (!current && !next) fail("invalid-value", "The Entry is already published.");
+		} else {
+			const change = command.kind === "unpublish-entry" ? "unpublish" : "remove";
+			if (!(change === "unpublish" ? permission.unpublish : permission.remove)) fail("forbidden", "This model does not permit this change.");
+			if (current === change || change === "unpublish" && !current && published?.lifecycle === "draft") fail("invalid-value", "The Entry already has this change.");
+			if (options.policy.collections.some((collection) => !collection.ordering && contentEntryRefKey(collection.owner) === contentEntryRefKey(ref))) fail("forbidden", "A collection owner cannot be withdrawn.");
+			await assertUnused(head, ref);
+			next = change;
+		}
+		head.state.lifecycleChanges = next ? [...others, {
+			entry: copy(ref),
+			change: next
+		}] : others;
+		if (!head.state.lifecycleChanges.length) delete head.state.lifecycleChanges;
 	}
 	function receipt(existing, fingerprint) {
 		if (!existing) return;
@@ -1218,6 +1284,7 @@ function createHostedContentService(supplied) {
 			generation: entry.generation,
 			updatedAt: entry.updatedAt,
 			values: entry.values,
+			...perspective === "working" && lifecycleChange(head.state, target) ? { lifecycleChange: lifecycleChange(head.state, target) } : {},
 			workingRevisionId,
 			valuesIdentity,
 			expected: identity(head.state)
@@ -1433,6 +1500,11 @@ function createHostedContentService(supplied) {
 					case "reorder":
 						createdEntry = changeCollection(head.state.providers, command);
 						break;
+					case "unpublish-entry":
+					case "remove-entry":
+					case "publish-entry":
+						await changeLifecycle(head, command);
+						break;
 					case "restore-revision": {
 						const revision = await readRevisionFor(command.entry, command.revisionId);
 						restoreValues(head.state.providers, command.entry, revision.values);
@@ -1441,7 +1513,10 @@ function createHostedContentService(supplied) {
 					}
 					case "capture-snapshot": {
 						const providers = deliveryProviders(head), assets = copy(options.policy.assets), diagnostics = checkGraph(providers);
-						const renderData = copy(await options.project(copy(providers), copy(assets)));
+						const renderData = copy(await options.project(copy(providers.map((provider) => ({
+							...provider,
+							entries: provider.entries.filter((entry) => entry.lifecycle === "published")
+						}))), copy(assets)));
 						const digest = await options.digest(canonicalSerialize({
 							providers,
 							assets,
@@ -1480,7 +1555,8 @@ function createHostedContentService(supplied) {
 					}
 				}
 				let revisions = [];
-				if (command.kind !== "capture-snapshot" && command.kind !== "begin-publication") {
+				if (command.kind === "unpublish-entry" || command.kind === "remove-entry" || command.kind === "publish-entry") head.state.draftRevision = options.createId();
+				else if (command.kind !== "capture-snapshot" && command.kind !== "begin-publication") {
 					revisions = await revisionsFor({
 						...head,
 						state: {
@@ -1568,6 +1644,16 @@ function createHostedContentService(supplied) {
 				if (head.state.definition !== snapshot.definition) fail("definition-conflict", "Definition changed before integration.");
 				if (!sameValue(head.state.baseline, input.expectedBaseline)) fail("baseline-conflict", "Canonical baseline advanced outside this operation.");
 				head.baselineProviders = copy(snapshot.providers);
+				head.state.lifecycleChanges = (head.state.lifecycleChanges ?? []).filter(({ entry: ref, change }) => {
+					const submitted = lookup(snapshot.providers, ref);
+					if (change === "remove" && !submitted) {
+						const provider = head.state.providers.find((item) => item.providerId === ref.providerId);
+						if (provider) provider.entries = provider.entries.filter((entry) => !(entry.id === ref.recordId && entry.modelId === ref.modelId));
+						return false;
+					}
+					return !(submitted && (change === "unpublish" ? submitted.lifecycle === "draft" : change === "publish" && submitted.lifecycle === "published"));
+				});
+				if (!head.state.lifecycleChanges.length) delete head.state.lifecycleChanges;
 				for (const provider of head.state.providers) for (const entry of provider.entries) {
 					const submitted = snapshot.providers.find((item) => item.providerId === provider.providerId)?.entries.find((item) => item.id === entry.id && item.modelId === entry.modelId);
 					if (submitted && submitted.generation === entry.generation && sameValue(submitted.values, entry.values) && entry.lifecycle !== submitted.lifecycle) {
