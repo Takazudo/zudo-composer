@@ -298,6 +298,8 @@ interface HostedResult {
     createdEntry?: ContentEntryRef;
     snapshot?: HostedSnapshot;
     publication?: HostedPublication;
+    /** Composer publish receipts: the member who applied the reviewed plan, kept so a retry by anyone reports them. */
+    publishedBy?: string;
 }
 /** One row per operation, sized like the scoped state. Keys never expire in this version, so none is ever recycled. */
 interface HostedReceipt {

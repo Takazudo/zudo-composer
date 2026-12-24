@@ -12,3 +12,4 @@ export {
   OAUTH_SCOPE_DESCRIPTIONS, escapeHtml, renderConnectionsPage, renderConsentPage, renderErrorPage,
   type OAuthConnectionsView, type OAuthConsentView, type OAuthErrorView,
 } from "./oauth-views";
+export { CONTENT_PUBLISHED_EVENT, authorizePublish, recordContentPublished, type PublishPrincipal, type PublishResource } from "./publish";

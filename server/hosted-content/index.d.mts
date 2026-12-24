@@ -307,6 +307,8 @@ interface HostedResult {
     createdEntry?: ContentEntryRef;
     snapshot?: HostedSnapshot;
     publication?: HostedPublication;
+    /** Composer publish receipts: the member who applied the reviewed plan, kept so a retry by anyone reports them. */
+    publishedBy?: string;
 }
 /** One row per operation, sized like the scoped state. Keys never expire in this version, so none is ever recycled. */
 interface HostedReceipt {
@@ -719,10 +721,14 @@ type ComposerPublishResult = {
     digest: string;
     plan: ComposerPublishPlan;
     state: HostedState;
-} | {
+    publishedBy: string | null;
+}
+/** `publishedBy` is the member stored on the original receipt, never the retrying caller; null when none was given. */
+ | {
     status: "already-applied";
     digest: string;
     state: HostedState;
+    publishedBy: string | null;
 } | {
     status: "up-to-date";
     digest: string;
@@ -738,6 +744,70 @@ declare function planComposerPublish(source: ComposerPublishSource, options: Com
  * is recognized by its receipt and reports `already-applied`.
  */
 declare function applyComposerPublish(source: ComposerPublishSource, approvedDigest: string, options: ComposerPublishApplyOptions): Promise<ComposerPublishResult>;
+
+type ComposerPublishAction = "plan" | "apply";
+/** Who is publishing, as the host's authentication established it for this one request. */
+interface ComposerPublishPrincipal {
+    actorId: string;
+}
+/** `actorId` is the member who applied the digest (from its receipt), also when an `already-applied` retry came from someone else. */
+interface ComposerPublishRecord {
+    status: "applied" | "already-applied";
+    digest: string;
+    actorId: string;
+}
+interface ComposerPublishEndpointOptions {
+    /** The base path the endpoint is mounted at, e.g. `/api/publish`; it answers `<base>/plan` and `<base>/apply`. */
+    path: string;
+    /**
+     * Authenticate every request before its body is read. Answer the principal, or a Response to send as is (401/403).
+     * Never authenticate from cookies: this endpoint is for bearer clients.
+     */
+    authorize(request: Request, action: ComposerPublishAction): Promise<ComposerPublishPrincipal | Response> | ComposerPublishPrincipal | Response;
+    /** The existing store, opened per request (e.g. `openExistingD1HostedStorage`, which refuses an empty database). */
+    storage(): HostedStorage | Promise<HostedStorage>;
+    /** Hex digest of a string, e.g. SHA-256. */
+    digest(value: string): Promise<string>;
+    /** Host validation of the complete content; throw to refuse. Its message is shown to the reviewer. */
+    validate?(providers: HostedProvider[]): void | Promise<void>;
+    createId(): string;
+    now(): string;
+    /** Trusted revision source label; defaults to `composer-publish`. */
+    source?: string;
+    /**
+     * Called after an applied or already-applied publish, before the answer: record it (e.g. a team audit row keyed by
+     * the digest, written once) and answer who published it. A failure answers 500; retrying the same publish then
+     * reports `already-applied` and records again.
+     */
+    record?(record: ComposerPublishRecord): Promise<{
+        publishedBy?: string;
+    } | void> | {
+        publishedBy?: string;
+    } | void;
+    /** Largest accepted request body in bytes. Default 8 MiB. */
+    maxBytes?: number;
+}
+interface ComposerPublishReceipt {
+    status: ComposerPublishResult["status"];
+    digest: string;
+    /**
+     * The member who applied this digest, from the stored receipt (or the record hook's answer). On `already-applied`
+     * it is the original publisher, not the requester; null only for a receipt written without a member (a local apply).
+     * On `up-to-date` nothing was written and it is the requester.
+     */
+    publishedBy: string | null;
+    baseline: HostedIdentities["baseline"];
+    definition: string;
+    counts?: {
+        added: number;
+        changed: number;
+        removed: number;
+        unchanged: number;
+    };
+}
+declare const COMPOSER_PUBLISH_DEFAULT_MAX_BYTES: number;
+/** A fetch-style handler for the reviewed publish; answers null for paths outside `<path>/plan` and `<path>/apply`. */
+declare function createComposerPublishEndpoint(options: ComposerPublishEndpointOptions): (request: Request) => Promise<Response | null>;
 
 /** Envelope discriminator — keeps Composer traffic off other message buses. */
 declare const COMPOSER_PREVIEW_CHANNEL: "composer-preview";
@@ -2082,5 +2152,5 @@ declare function createPublishedContentClient(options: PublishedContentClientOpt
     } & PublishedIdentity>;
 };
 
-export { COMPOSER_PREVIEW_CHANNEL, COMPOSER_PREVIEW_PROTOCOL_VERSION, COMPOSER_PUBLISH_ACTOR, CONTENT_AI_FIELD_KEYS, EditorialError, HostedContentError, PUBLISHED_CONTENT_PREFIX, applyComposerPublish, canonicalSerialize, contentAiCandidateDigest, createContentAiService, createFakeContentAiProposer, createHostedContentEditorial, createHostedContentService, createHostedSiteProjector, createMemoryContentAiProposalStore, createPublishedContentClient, createPublishedContentReader, hostedDocumentErrorMessage, hostedDocumentErrorSchema, hostedPreviewBindingSchema, hostedPreviewResponseSchema, hostedReadyMessage, hostedReadySchema, hostedRenderMessage, hostedRenderSchema, hostedRenderedMessage, hostedRenderedSchema, managedAssets, matchesHostedPreviewBinding, planComposerPublish, projectHostedSite, readHostedPreviewRequest, readHostedPreviewResponse, respondPublishedContent, runContentAiOperation };
-export type { ComposerPublishApplyOptions, ComposerPublishEntryChange, ComposerPublishOptions, ComposerPublishPlan, ComposerPublishResult, ComposerPublishSource, ContentAiInference, ContentAiOperation, ContentAiOperationHost, ContentAiOutcome, ContentAiPrepareResult, ContentAiProposal, ContentAiProposalRecord, ContentAiProposalStore, ContentAiProposer, ContentAiProposerInput, ContentAiProposerOutput, ContentAiService, ContentAiServiceOptions, ContentAiStatus, ContentAiWireOperation, ContentAiWireResult, ContentEditorialBoundary, ContentEntryRecord, ContentEntryRef, ContentFieldDefinition, ContentModelRecord, EditorialEntryView, EditorialErrorCode, EditorialField, EditorialFieldDiagnostic, EditorialFieldDifference, EditorialPerspective, EditorialProvenance, EditorialReceipt, EditorialRevision, HostedActor, HostedAdoptionResult, HostedAsset, HostedCanonicalAdoption, HostedCollectionPermission, HostedCommand, HostedCommit, HostedComparison, HostedDatabase, HostedDocumentError, HostedDocumentRender, HostedDocumentRendered, HostedEditorialOptions, HostedEditorialStatus, HostedEntryPage, HostedEntryUsage, HostedEntryView, HostedErrorCode, HostedFieldDifference, HostedFieldOrderedCollectionPermission, HostedFieldPermission, HostedFieldPreview, HostedHead, HostedIdentities, HostedLifecycleChange, HostedListCollectionPermission, HostedModelPermission, HostedModelSummary, HostedPage, HostedPerspective, HostedPolicy, HostedPreviewBinding, HostedPreviewGuardFailure, HostedPreviewResponse, HostedProjectedRoute, HostedProjectionDiagnostic, HostedProvider, HostedPublication, HostedPublicationOverview, HostedPublicationStage, HostedRebaseChange, HostedRebaseDropReason, HostedReceipt, HostedRendererIdentity, HostedRestoreDiagnostic, HostedRestoreDiagnosticCode, HostedResult, HostedRevision, HostedRevisionOperation, HostedRevisionPage, HostedRevisionTarget, HostedService, HostedServiceOptions, HostedSitePlan, HostedSiteProjection, HostedSnapshot, HostedState, HostedStorage, HostedTransport, HostedValuesIdentity, MessageEventLike, MessagePoster, MessageTarget, PreviewPackIdentity, PublishedAsset, PublishedAssetUse, PublishedContentClientOptions, PublishedContentReader, PublishedContentReaderOptions, PublishedContentRequest, PublishedContentResult, PublishedEntryRow, PublishedIdentity, PublishedRoute, PublishedSite };
+export { COMPOSER_PREVIEW_CHANNEL, COMPOSER_PREVIEW_PROTOCOL_VERSION, COMPOSER_PUBLISH_ACTOR, COMPOSER_PUBLISH_DEFAULT_MAX_BYTES, CONTENT_AI_FIELD_KEYS, EditorialError, HostedContentError, PUBLISHED_CONTENT_PREFIX, applyComposerPublish, canonicalSerialize, contentAiCandidateDigest, createComposerPublishEndpoint, createContentAiService, createFakeContentAiProposer, createHostedContentEditorial, createHostedContentService, createHostedSiteProjector, createMemoryContentAiProposalStore, createPublishedContentClient, createPublishedContentReader, hostedDocumentErrorMessage, hostedDocumentErrorSchema, hostedPreviewBindingSchema, hostedPreviewResponseSchema, hostedReadyMessage, hostedReadySchema, hostedRenderMessage, hostedRenderSchema, hostedRenderedMessage, hostedRenderedSchema, managedAssets, matchesHostedPreviewBinding, planComposerPublish, projectHostedSite, readHostedPreviewRequest, readHostedPreviewResponse, respondPublishedContent, runContentAiOperation };
+export type { ComposerPublishAction, ComposerPublishApplyOptions, ComposerPublishEndpointOptions, ComposerPublishEntryChange, ComposerPublishOptions, ComposerPublishPlan, ComposerPublishPrincipal, ComposerPublishReceipt, ComposerPublishRecord, ComposerPublishResult, ComposerPublishSource, ContentAiInference, ContentAiOperation, ContentAiOperationHost, ContentAiOutcome, ContentAiPrepareResult, ContentAiProposal, ContentAiProposalRecord, ContentAiProposalStore, ContentAiProposer, ContentAiProposerInput, ContentAiProposerOutput, ContentAiService, ContentAiServiceOptions, ContentAiStatus, ContentAiWireOperation, ContentAiWireResult, ContentEditorialBoundary, ContentEntryRecord, ContentEntryRef, ContentFieldDefinition, ContentModelRecord, EditorialEntryView, EditorialErrorCode, EditorialField, EditorialFieldDiagnostic, EditorialFieldDifference, EditorialPerspective, EditorialProvenance, EditorialReceipt, EditorialRevision, HostedActor, HostedAdoptionResult, HostedAsset, HostedCanonicalAdoption, HostedCollectionPermission, HostedCommand, HostedCommit, HostedComparison, HostedDatabase, HostedDocumentError, HostedDocumentRender, HostedDocumentRendered, HostedEditorialOptions, HostedEditorialStatus, HostedEntryPage, HostedEntryUsage, HostedEntryView, HostedErrorCode, HostedFieldDifference, HostedFieldOrderedCollectionPermission, HostedFieldPermission, HostedFieldPreview, HostedHead, HostedIdentities, HostedLifecycleChange, HostedListCollectionPermission, HostedModelPermission, HostedModelSummary, HostedPage, HostedPerspective, HostedPolicy, HostedPreviewBinding, HostedPreviewGuardFailure, HostedPreviewResponse, HostedProjectedRoute, HostedProjectionDiagnostic, HostedProvider, HostedPublication, HostedPublicationOverview, HostedPublicationStage, HostedRebaseChange, HostedRebaseDropReason, HostedReceipt, HostedRendererIdentity, HostedRestoreDiagnostic, HostedRestoreDiagnosticCode, HostedResult, HostedRevision, HostedRevisionOperation, HostedRevisionPage, HostedRevisionTarget, HostedService, HostedServiceOptions, HostedSitePlan, HostedSiteProjection, HostedSnapshot, HostedState, HostedStorage, HostedTransport, HostedValuesIdentity, MessageEventLike, MessagePoster, MessageTarget, PreviewPackIdentity, PublishedAsset, PublishedAssetUse, PublishedContentClientOptions, PublishedContentReader, PublishedContentReaderOptions, PublishedContentRequest, PublishedContentResult, PublishedEntryRow, PublishedIdentity, PublishedRoute, PublishedSite };

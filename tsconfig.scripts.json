@@ -65,6 +65,7 @@
     "server/site-build/run.mjs",
     "server/site-build/source-revision.mjs",
     "server/cli/run.mjs",
+    "server/cli/hosted.mjs",
     "server/cli/build-site-entry.mjs",
     "server/cli/assets-import-entry.mjs",
     "server/cli/seed-entry.mjs",
