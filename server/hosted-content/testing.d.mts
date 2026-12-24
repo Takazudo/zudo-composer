@@ -159,20 +159,41 @@ interface HostedModelPermission {
     entryIds: string[];
     fields: HostedFieldPermission[];
 }
-interface HostedCollectionPermission {
+interface HostedCollectionPermissionBase {
     id: string;
-    owner: ContentEntryRef;
-    fieldId: string;
     target: {
         providerId: string;
         modelId: string;
     };
     create: boolean;
-    add: boolean;
     reorder: boolean;
     maxItems: number;
     initialValues: Record<string, JsonValue>;
 }
+/** Membership is the owner Entry's ordered reference list `fieldId`. */
+interface HostedListCollectionPermission extends HostedCollectionPermissionBase {
+    owner: ContentEntryRef;
+    fieldId: string;
+    add: boolean;
+    ordering?: undefined;
+}
+/**
+ * Membership is every target Entry, or, with `parentFieldId`, every target Entry whose reference field points at
+ * `owner`; the order is the target's required number field `orderFieldId` (ties by record id). Create and reorder
+ * write that number, renumbering members 1..n; nothing else may write the order or parent field. `owner` is the
+ * Entry whose editor shows the collection. Adding an existing Entry is not supported.
+ */
+interface HostedFieldOrderedCollectionPermission extends HostedCollectionPermissionBase {
+    owner: ContentEntryRef;
+    add?: false;
+    fieldId?: undefined;
+    ordering: {
+        kind: "field";
+        orderFieldId: string;
+        parentFieldId?: string;
+    };
+}
+type HostedCollectionPermission = HostedListCollectionPermission | HostedFieldOrderedCollectionPermission;
 interface HostedAsset {
     providerId: string;
     assetId: string;

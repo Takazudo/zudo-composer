@@ -114,6 +114,26 @@ test("versioned Assets persist bytes, details, folders and replacement, and refu
   await expect(inspector).toContainText("Replace file");
 });
 
+test("an upload cut off before it reaches the host can be retried into exactly one asset", async ({ page }) => {
+  await openAssets(page);
+  const name = "interrupted-upload.png";
+  let cut = false;
+  await page.route("**/*", async (route) => {
+    if (!cut && route.request().headers()["x-zudo-composer-asset-operation"] === "upload") { cut = true; await route.abort("connectionreset"); }
+    else await route.fallback();
+  });
+  await page.locator('.sg-assets-upload input[type="file"]').setInputFiles({ name, mimeType: "image/png", buffer: PNG });
+  const row = page.getByRole("list", { name: "Upload status" }).getByRole("listitem").filter({ hasText: name });
+  await expect(row.getByText("Failed", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Inspect ${name}`, exact: true })).toHaveCount(0);
+  const retried = operation(page, "upload");
+  await row.getByRole("button", { name: "Retry upload" }).click();
+  expect((await retried).ok()).toBe(true);
+  await expect(page.getByRole("button", { name: `Inspect ${name}`, exact: true })).toHaveCount(1);
+  await page.reload();
+  await expect(page.getByRole("button", { name: `Inspect ${name}`, exact: true })).toHaveCount(1);
+});
+
 test("ZIP assets download with their display names and attachment headers", async ({ page }) => {
   test.setTimeout(120_000);
   await openAssets(page);

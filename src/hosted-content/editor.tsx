@@ -95,14 +95,22 @@ const refKey = (ref: ContentEntryRef) => JSON.stringify([ref.providerId, ref.mod
 function permission(options: HostedContentEditorOptions, selection: HostedEditorSelection): HostedFieldPermission | undefined {
   return options.policy.models.find((model) => model.providerId === selection.entry.providerId && model.modelId === selection.entry.modelId)?.fields.find((field) => field.fieldId === selection.fieldId);
 }
-function memberRefs(content: HostedState, owner: ContentEntryRef, fieldId: string): ContentEntryRef[] {
-  const values = content.providers.find((provider) => provider.providerId === owner.providerId)?.entries.find((entry) => entry.id === owner.recordId && entry.modelId === owner.modelId)?.values[fieldId];
+/** The editor's view of membership; the service decides it authoritatively. */
+function memberRefs(content: HostedState, collection: HostedPolicy["collections"][number]): ContentEntryRef[] {
+  if (collection.ordering) {
+    const { orderFieldId, parentFieldId } = collection.ordering;
+    const entries = content.providers.find((provider) => provider.providerId === collection.target.providerId)?.entries.filter((entry) => entry.modelId === collection.target.modelId &&
+      (parentFieldId === undefined || (!!entry.values[parentFieldId] && typeof entry.values[parentFieldId] === "object" && sameRef(entry.values[parentFieldId] as unknown as ContentEntryRef, collection.owner)))) ?? [];
+    return [...entries].sort((a, b) => Number(a.values[orderFieldId]) - Number(b.values[orderFieldId]) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map((entry) => ({ ...collection.target, recordId: entry.id }));
+  }
+  const owner = collection.owner;
+  const values = content.providers.find((provider) => provider.providerId === owner.providerId)?.entries.find((entry) => entry.id === owner.recordId && entry.modelId === owner.modelId)?.values[collection.fieldId];
   return Array.isArray(values) ? values as unknown as ContentEntryRef[] : [];
 }
 function permittedRef(options: HostedContentEditorOptions, ref: ContentEntryRef, content?: HostedState | null): boolean {
   const model = options.policy.models.find((model) => model.providerId === ref.providerId && model.modelId === ref.modelId);
   if (!model) return false;
-  return model.entryIds.includes(ref.recordId) || options.policy.collections.some((collection) => collection.target.providerId === ref.providerId && collection.target.modelId === ref.modelId && (!content || memberRefs(content, collection.owner, collection.fieldId).some((member) => sameRef(member, ref))));
+  return model.entryIds.includes(ref.recordId) || options.policy.collections.some((collection) => collection.target.providerId === ref.providerId && collection.target.modelId === ref.modelId && (!content || memberRefs(content, collection).some((member) => sameRef(member, ref))));
 }
 function permitted(options: HostedContentEditorOptions, selection: HostedEditorSelection, content?: HostedState | null): boolean {
   const allowed = permission(options, selection);
@@ -269,8 +277,8 @@ export function mountHostedContentEditor(container: HTMLElement, options: Hosted
         };
 
         const collectionBlock = (collection: HostedPolicy["collections"][number]): Child => {
-          const members = computed(() => memberRefs(content.value, collection.owner, collection.fieldId));
-          const collectionLabel = live.value.model.document.fields.find((field) => field.id === collection.fieldId)?.label ?? labels.content;
+          const members = computed(() => memberRefs(content.value, collection));
+          const collectionLabel = (collection.ordering ? content.value.providers.find((provider) => provider.providerId === collection.target.providerId)?.models.find((model) => model.id === collection.target.modelId)?.document.name : live.value.model.document.fields.find((field) => field.id === collection.fieldId)?.label) ?? labels.content;
           const targetModel = computed(() => content.value.providers.find((provider) => provider.providerId === collection.target.providerId)?.models.find((model) => model.id === collection.target.modelId));
           const targetPermission = options.policy.models.find((model) => model.providerId === collection.target.providerId && model.modelId === collection.target.modelId);
           const candidates = computed(() => content.value.providers.find((provider) => provider.providerId === collection.target.providerId)?.entries.filter((entry) => entry.modelId === collection.target.modelId && !members.value.some((member) => member.recordId === entry.id) && permittedRef(options, { ...collection.target, recordId: entry.id }, content.value)) ?? []);

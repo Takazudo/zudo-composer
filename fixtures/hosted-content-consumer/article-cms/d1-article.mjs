@@ -1,7 +1,7 @@
 /* global TextEncoder */
 // Article host tables and the bounded local publication for the Worker/D1 host. Runtime-neutral: it uses only a
 // D1 binding and the public service, so the Worker runs it and the Node launcher uses the initializer.
-import { D1_LIMITS, HostedD1Error, initializeD1Database } from "../d1-storage.mjs";
+import { D1_LIMITS, HostedD1Error, initializeD1Database } from "zudo-composer/hosted-content/d1";
 import { articleActor } from "./article-core.mjs";
 import { renderArticlesHtml } from "./render.mjs";
 
