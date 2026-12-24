@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "e2e41631efc9370b1d4a63111fcaaa63a0ef7aa3",
-  "payloadSha256": "35aec0a1c57f82dd328b308f58fe1b47ee5cb0efaf7df52efaf09303193d1bb1",
+  "packageOutputSha": "d62df7d303c1fe2dc35bbdc7228cf39249bc73b2",
+  "payloadSha256": "7b291e94448278ae8eced69091bfba7def5f5920c537d58bfd28de72f8a457a6",
   "rawPackageJsonSha256": "0cfc005da6b99f656c32f9fc034b80b656500fd49854d129d40eabfbbdd9f709",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1230,15 +1230,15 @@
     },
     {
       "path": "server/hosted-content/d1.d.mts",
-      "bytes": 18731,
+      "bytes": 18721,
       "mode": 420,
-      "sha256": "6771d19e2c51d86ffdd556f47ad17408df8b166a7a8608845cf37ea68a6bbb11"
+      "sha256": "aa8ba9ac61102dcf34107999a2511dccd077500ac02c7ca4834b7c0eeb6822b5"
     },
     {
       "path": "server/hosted-content/d1.mjs",
-      "bytes": 23153,
+      "bytes": 23039,
       "mode": 420,
-      "sha256": "b15748c5b74e1732501833f17eecbcc6dc729b9cc55cc492a0c967753de52f48"
+      "sha256": "09288db662c3eb58196fff8d1fbcf95563ac678fe205932fbc411f6b33cfc55e"
     },
     {
       "path": "server/hosted-content/editor.css",
@@ -3672,9 +3672,9 @@
     },
     {
       "path": "src/hosted-content/d1.ts",
-      "bytes": 28276,
+      "bytes": 28318,
       "mode": 420,
-      "sha256": "46d3b79acd6462c326b6c8bcb948c28e8eb880ff115a25f8ed8feab6514d61aa"
+      "sha256": "dccef000bb7c2970b5e461ec930252c983233d1992f0c2d5b3bb1f8f1d92af8b"
     },
     {
       "path": "src/hosted-content/editor.css",
