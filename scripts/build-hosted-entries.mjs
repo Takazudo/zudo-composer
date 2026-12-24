@@ -12,15 +12,21 @@ import { ZUDO_REACT_EXTERNAL_ENTRIES, assertNoInlinedRuntime } from "./zudo-reac
 
 const root = resolve(import.meta.dirname, "..");
 const check = process.argv.includes("--check");
-const temporary = await mkdtemp(join(tmpdir(), "composer-hosted-build-"));
-const output = join(temporary, "output");
-const declarations = join(temporary, "types");
-const entries = { index: "src/hosted-content/index.ts", editor: "src/hosted-content/browser.ts", preview: "src/hosted-content/preview-browser.ts", testing: "src/hosted-content/testing.ts", mcp: "src/hosted-content/mcp.ts", d1: "src/hosted-content/d1.ts", node: "server/content-ai/hosted-node.ts" };
-// Only the Node entry may reach Node built-ins; check-hosted-boundary.mjs proves the other graphs never do.
-const nodeEntries = new Set(["node"]);
-const allowed = new Set(["zod", "@lezer/markdown", ...ZUDO_REACT_EXTERNAL_ENTRIES, "@zudo-composer/component-contract"]);
+const contentAllowed = new Set(["zod", "@lezer/markdown", ...ZUDO_REACT_EXTERNAL_ENTRIES, "@zudo-composer/component-contract"]);
 const packageData = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
-for (const name of Object.keys(packageData.dependencies)) if (name.startsWith("@codemirror/") || name === "@lezer/highlight") allowed.add(name);
+for (const name of Object.keys(packageData.dependencies)) if (name.startsWith("@codemirror/") || name === "@lezer/highlight") contentAllowed.add(name);
+/**
+ * Each group is one independent emitted graph. Only a Node entry may reach Node built-ins; check-hosted-boundary.mjs
+ * proves the other graphs never do. Hosted teams is dependency-free: its graph may import no package at all.
+ * @typedef {{ name: string, destination: string, entries: Record<string, string>, nodeEntries: Set<string>, allowed: Set<string>, copies: Record<string, string> }} HostedGroup
+ * @type {HostedGroup[]}
+ */
+const groups = [
+  { name: "Hosted content", destination: "server/hosted-content", nodeEntries: new Set(["node"]), allowed: contentAllowed, copies: { "editor.css": "src/hosted-content/editor.css" },
+    entries: { index: "src/hosted-content/index.ts", editor: "src/hosted-content/browser.ts", preview: "src/hosted-content/preview-browser.ts", testing: "src/hosted-content/testing.ts", mcp: "src/hosted-content/mcp.ts", d1: "src/hosted-content/d1.ts", node: "server/content-ai/hosted-node.ts" } },
+  { name: "Hosted teams", destination: "server/hosted-teams", nodeEntries: new Set(), allowed: new Set(), copies: {},
+    entries: { index: "src/hosted-teams/index.ts", testing: "src/hosted-teams/testing.ts" } },
+];
 
 /** @param {string} directory @returns {Promise<string[]>} */
 async function files(directory) {
@@ -32,6 +38,11 @@ async function files(directory) {
   return result.sort();
 }
 
+/** @param {HostedGroup} group */
+async function buildGroup({ name: groupName, destination: destinationPath, entries, nodeEntries, allowed, copies }) {
+const temporary = await mkdtemp(join(tmpdir(), "composer-hosted-build-"));
+const output = join(temporary, "output");
+const declarations = join(temporary, "types");
 try {
   await build({
     configFile: false, root, logLevel: "error", oxc: zudoReactOxc(),
@@ -40,7 +51,7 @@ try {
       rolldownOptions: {
         external(id) {
           if (id.startsWith(".") || isAbsolute(id)) return false;
-          assert.ok(allowed.has(id) || id.startsWith("node:"), `Forbidden dependency in hosted graph: ${id}`);
+          assert.ok(allowed.has(id) || id.startsWith("node:") && nodeEntries.size > 0, `Forbidden dependency in ${groupName.toLowerCase()} graph: ${id}`);
           return true;
         },
         output: { entryFileNames: "[name].mjs", chunkFileNames: "chunks/[name]-[hash].mjs" },
@@ -54,12 +65,13 @@ try {
   // Portable and browser declarations compile without Node types; the Node entry alone gets them.
   for (const node of [false, true]) {
     const sources = Object.entries(entries).filter(([name]) => nodeEntries.has(name) === node).map(([, path]) => join(root, path));
+    if (!sources.length) continue;
     const program = ts.createProgram(sources, { ...options, types: node ? ["node"] : [] });
     const diagnostics = ts.getPreEmitDiagnostics(program);
     assert.equal(diagnostics.length, 0, ts.formatDiagnosticsWithColorAndContext(diagnostics, {
       getCanonicalFileName: (path) => path, getCurrentDirectory: () => root, getNewLine: () => "\n",
     }));
-    assert.ok(!program.emit().emitSkipped, "Hosted declaration emission failed");
+    assert.ok(!program.emit().emitSkipped, `${groupName} declaration emission failed`);
   }
   // TypeScript does not copy hand-written declarations of JavaScript modules; the bundler resolves them.
   for (const path of await files(join(root, "src"))) if (path.endsWith(".d.mts")) {
@@ -70,16 +82,21 @@ try {
       external: (id) => !id.startsWith(".") && !isAbsolute(id), plugins: [dts()], onwarn(warning) { throw new Error(warning.message); } });
     try { await bundle.write({ file: join(output, `${name}.d.mts`), format: "es" }); } finally { await bundle.close(); }
   }
-  await writeFile(join(output, "editor.css"), await readFile(join(root, "src/hosted-content/editor.css")));
+  for (const [file, source] of Object.entries(copies)) await writeFile(join(output, file), await readFile(join(root, source)));
   const outputs = await files(output);
   for (const path of outputs) if (path.endsWith(".mjs")) assertNoInlinedRuntime(relative(output, path), await readFile(path, "utf8"));
-  const destination = join(root, "server/hosted-content");
+  const destination = join(root, destinationPath);
   if (check) {
-    assert.deepEqual((await files(destination)).map((path) => relative(destination, path)), outputs.map((path) => relative(output, path)), "Hosted output inventory drift");
-    for (const path of outputs) assert.equal(await readFile(join(destination, relative(output, path)), "utf8"), await readFile(path, "utf8"), `Stale hosted output ${relative(output, path)}`);
+    /** @type {string[]} */
+    let existing = [];
+    try { existing = await files(destination); } catch { existing = []; }
+    assert.deepEqual(existing.map((path) => relative(destination, path)), outputs.map((path) => relative(output, path)), `${groupName} output inventory drift`);
+    for (const path of outputs) assert.equal(await readFile(join(destination, relative(output, path)), "utf8"), await readFile(path, "utf8"), `Stale ${groupName.toLowerCase()} output ${relative(output, path)}`);
   } else {
     await rm(destination, { recursive: true, force: true });
     for (const path of outputs) { const target = join(destination, relative(output, path)); await mkdir(dirname(target), { recursive: true }); await writeFile(target, await readFile(path)); }
   }
-  console.log(`Hosted entries ${check ? "are current" : "built"}: ${outputs.length} files.`);
+  console.log(`${groupName} entries ${check ? "are current" : "built"}: ${outputs.length} files.`);
 } finally { await rm(temporary, { recursive: true, force: true }); }
+}
+for (const group of groups) await buildGroup(group);

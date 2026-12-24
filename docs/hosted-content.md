@@ -89,6 +89,9 @@ the current actor's access to the fixed site, including receipt and status reads
 Enforce the host's JWT/session expiry and HTTP same-origin/CSRF rules outside this
 library. Do not accept a caller's actor, site, policy, model definition, Git
 destination, filesystem path, renderer or capability flags as authorization.
+For project teams and sign-in, `projectMemberAuthorizer` from
+`zudo-composer/hosted-teams` is such an `authorize` callback; see
+[hosted teams](./hosted-teams.md).
 Privileged status and integration methods belong only on the trusted provider
 boundary; never expose them as browser mutation endpoints.
 
