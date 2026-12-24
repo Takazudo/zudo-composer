@@ -60,8 +60,9 @@ export interface ComposerPublishApplyOptions extends ComposerPublishOptions {
   actorId?: string;
 }
 export type ComposerPublishResult =
-  | { status: "applied"; digest: string; plan: ComposerPublishPlan; state: HostedState }
-  | { status: "already-applied"; digest: string; state: HostedState }
+  | { status: "applied"; digest: string; plan: ComposerPublishPlan; state: HostedState; publishedBy: string | null }
+  /** `publishedBy` is the member stored on the original receipt, never the retrying caller; null when none was given. */
+  | { status: "already-applied"; digest: string; state: HostedState; publishedBy: string | null }
   | { status: "up-to-date"; digest: string; plan: ComposerPublishPlan; state: HostedState };
 
 const copy = <T>(value: T): T => structuredClone(value);
@@ -160,7 +161,7 @@ export async function applyComposerPublish(source: ComposerPublishSource, approv
   assertSource(source);
   if (typeof approvedDigest !== "string" || !approvedDigest) fail("invalid-request", "Applying needs the digest of the reviewed plan.");
   const receipt = await options.storage.readReceipt(COMPOSER_PUBLISH_ACTOR, approvedDigest);
-  if (receipt) return { status: "already-applied", digest: approvedDigest, state: copy(receipt.result.state) };
+  if (receipt) return { status: "already-applied", digest: approvedDigest, state: copy(receipt.result.state), publishedBy: typeof receipt.result.publishedBy === "string" && receipt.result.publishedBy ? receipt.result.publishedBy : null };
   const head = copy(await options.storage.readHead());
   const current = await plan(copy(source), options, head);
   if (current.digest !== approvedDigest) fail("baseline-conflict", `The workspace or the store changed since review (plan ${current.digest.slice(0, 12)}, approved ${approvedDigest.slice(0, 12)}); plan and review again. Nothing was written.`);
@@ -185,9 +186,9 @@ export async function applyComposerPublish(source: ComposerPublishSource, approv
   const committed = await options.storage.commit({
     expectedVersion: head.version,
     head: { version, state, baselineProviders: copy(providers), activePublicationId: head.activePublicationId },
-    receipt: { actorId: COMPOSER_PUBLISH_ACTOR, operationKey: approvedDigest, fingerprint: approvedDigest, result: { state: copy(state) } },
+    receipt: { actorId: COMPOSER_PUBLISH_ACTOR, operationKey: approvedDigest, fingerprint: approvedDigest, result: { state: copy(state), ...(options.actorId ? { publishedBy: options.actorId } : {}) } },
     ...(revisions.length ? { revisions } : {}),
   });
   if (!committed) fail("baseline-conflict", "The store changed after planning; nothing was written. Plan and review again.");
-  return { status: "applied", digest: approvedDigest, plan: current, state: copy(state) };
+  return { status: "applied", digest: approvedDigest, plan: current, state: copy(state), publishedBy: options.actorId ?? null };
 }

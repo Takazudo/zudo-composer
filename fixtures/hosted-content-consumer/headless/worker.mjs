@@ -1,4 +1,4 @@
-/* global Response, URLSearchParams */
+/* global Response, URLSearchParams, crypto */
 // Headless reference Worker: the Article CMS Worker (restricted editing API + authenticated editor) plus the
 // published Content read API and a remote MCP endpoint, protected by hosted teams: members sign in with email codes,
 // connect registered app clients through the per-project OAuth 2.1 authorization server, and the MCP and read routes
@@ -17,14 +17,16 @@ import { articleAccounts, articleContentAiFields, articleDefinitionInput, create
 import { sha256Hex } from "../article-cms/d1-article.mjs";
 import { projectArticles } from "../article-cms/render.mjs";
 import { createD1HostedStorage, createD1ProposalStore } from "zudo-composer/hosted-content/d1";
-import { PUBLISHED_CONTENT_PREFIX as CONTENT_API_PREFIX, createPublishedContentReader, respondPublishedContent } from "zudo-composer/hosted-content";
+import { PUBLISHED_CONTENT_PREFIX as CONTENT_API_PREFIX, createComposerPublishEndpoint, createPublishedContentReader, respondPublishedContent } from "zudo-composer/hosted-content";
 import { createHostedMcpSession, createStreamableHttpMcpHandler } from "zudo-composer/hosted-content/mcp";
 import * as teams from "zudo-composer/hosted-teams";
-import { OAUTH_AUTHORIZE_PATH, escapeHtml, OAUTH_RESOURCE_METADATA_PATH, OAUTH_REVOKE_PATH, OAUTH_SERVER_METADATA_PATH, OAUTH_TOKEN_PATH, bearerChallenge, createOAuthServer, issueReadCredential, resolveBearer, revokeReadCredential, withBearer } from "zudo-composer/hosted-teams/oauth";
+import { OAUTH_AUTHORIZE_PATH, escapeHtml, OAUTH_RESOURCE_METADATA_PATH, OAUTH_REVOKE_PATH, OAUTH_SERVER_METADATA_PATH, OAUTH_TOKEN_PATH, authorizePublish, bearerChallenge, createOAuthServer, issueReadCredential, recordContentPublished, resolveBearer, revokeReadCredential, withBearer } from "zudo-composer/hosted-teams/oauth";
 
 const respond = (status, body, headers = {}) => new Response(body === null ? null : JSON.stringify(body),
   { status, headers: { ...(body === null ? {} : { "content-type": "application/json; charset=utf-8" }), "cache-control": "no-store", "x-content-type-options": "nosniff", ...headers } });
 const MCP_PATH = "/mcp";
+// The remote reviewed publish: `zudo-composer hosted plan|publish` posts to <PUBLISH_PATH>/plan and /apply.
+const PUBLISH_PATH = "/api/publish";
 const CONNECTIONS_PATH = "/account/connections";
 const SIGNIN_PATH = "/auth/signin";
 const TEAM_PATHS = new Set(["/ready", SIGNIN_PATH, "/auth/code", "/auth/verify", "/auth/me", "/auth/signout", "/team/invite", "/team/role", "/team/read-credentials", "/team/read-credentials/revoke"]);
@@ -33,6 +35,8 @@ const OAUTH_PATHS = new Set([OAUTH_SERVER_METADATA_PATH, OAUTH_AUTHORIZE_PATH, O
 const oauth = createOAuthServer({ connectionsPath: CONNECTIONS_PATH, signInPath: SIGNIN_PATH, resources: [
   { path: MCP_PATH, projectId: articleSiteId, scopes: ["read", "propose"] },
   { path: CONTENT_API_PREFIX, projectId: articleSiteId, scopes: ["read"] },
+  // Planning needs read or publish; applying needs publish (authorizePublish).
+  { path: PUBLISH_PATH, projectId: articleSiteId, scopes: ["read", "publish"] },
 ] });
 const TEAMS_OPTIONS = { projectCreation: "bootstrap-only", bootstrapProject: { id: articleSiteId, name: "Article CMS" } };
 let definition;
@@ -109,7 +113,8 @@ export default {
   async fetch(request, env, context) {
     const url = new URL(request.url);
     const isContent = url.pathname === CONTENT_API_PREFIX || url.pathname.startsWith(`${CONTENT_API_PREFIX}/`);
-    const headless = url.pathname === MCP_PATH || isContent || TEAM_PATHS.has(url.pathname) || OAUTH_PATHS.has(url.pathname) || url.pathname.startsWith(`${OAUTH_RESOURCE_METADATA_PATH}/`);
+    const isPublish = url.pathname.startsWith(`${PUBLISH_PATH}/`);
+    const headless = url.pathname === MCP_PATH || isContent || isPublish || TEAM_PATHS.has(url.pathname) || OAUTH_PATHS.has(url.pathname) || url.pathname.startsWith(`${OAUTH_RESOURCE_METADATA_PATH}/`);
     // Everything else is the Article CMS Worker unchanged, on the Content database: its editor, editing API and its own session rules.
     if (!headless) return articleWorker.fetch(request, { ...env, DB: env.CONTENT_DB }, context);
     const config = readHeadlessConfig(env);
@@ -126,6 +131,16 @@ export default {
       assets: createArticlePolicy().assets, digest: sha256Hex,
       routes: renderData => [{ routeId: articleRoute, path: `/${articleRoute}/`, entries: renderData.articles.map(article => article.id) }] });
 
+    if (isPublish) {
+      // Reviewed publish from a member's Composer workspace: bearer only (cookies are never read), current membership
+      // rechecked per request, re-planned against this store's own head, published as the member and audited once.
+      const endpoint = createComposerPublishEndpoint({
+        path: PUBLISH_PATH, storage: () => storage, digest: sha256Hex, createId: () => crypto.randomUUID(), now: () => new Date().toISOString(),
+        authorize: (req, action) => authorizePublish(req, env, { projectId: articleSiteId, resource: PUBLISH_PATH }, action),
+        record: ({ digest, actorId }) => recordContentPublished(env, articleSiteId, actorId, digest),
+      });
+      return await endpoint(request) ?? respond(404, { code: "not-found", message: "Not found" });
+    }
     if (url.pathname === MCP_PATH) {
       // Composer's portable MCP core: the Streamable HTTP transport and the hosted read/propose profiles. Cookies are
       // never read here; the bearer token is verified again on every request, so each tool call sees current access.

@@ -47,6 +47,10 @@ Commands:
               Global templates.
   seed        Publish and activate a committed SiteProject; print its release
               identity and status (activated or unchanged) as JSON.
+  hosted <verb>
+              Sign in to a hosted installation (login, logout) and send a
+              reviewed publish plan to it (plan, publish). Run
+              \`zudo-composer hosted --help\`; see docs/hosted-teams.md.
   sync <verb> Artifacts sync of the saved data root: status, push, pull, clone.
               Run \`zudo-composer sync --help\` for options; see
               docs/artifacts-sync.md.
@@ -274,6 +278,13 @@ export async function runComposerCli(argv, deps = {}) {
       proc.stderr.write("[zudo-composer] MCP unavailable. Check the local host configuration and access.\n");
       proc.exitCode = 1;
     }
+    return;
+  }
+  if (argv[0] === "hosted") {
+    // Network only and in-process: no host project, config, child process or CMS state.
+    const { runHostedCli } = await import("./hosted.mjs");
+    await runHostedCli(argv.slice(1), { proc: { stdout: proc.stdout, stderr: proc.stderr, platform: proc.platform, env: proc.env ?? {},
+      set exitCode(value) { proc.exitCode = value; }, get exitCode() { return proc.exitCode; } } });
     return;
   }
   const parsed = parseArguments(argv);

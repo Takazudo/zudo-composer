@@ -8,10 +8,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createPublishedContentClient } from "zudo-composer/hosted-content";
+import { createD1HostedStorage } from "zudo-composer/hosted-content/d1";
+import { cliLogin, runCli } from "../composer-cli.mjs";
 import { articleRef } from "../article-cms/article-data.mjs";
 import { buildArticleWorker } from "../article-cms/worker-host.mjs";
 import { startD1Runtime } from "../d1-runtime.mjs";
@@ -285,6 +287,32 @@ export async function runHeadlessProof({ directory } = {}) {
     check("the project-owned read credential keeps working for the build machine", (await content("/site")).status === 200);
     const credentialId = (await teamsDb.prepare("SELECT id FROM team_read_credentials").first()).id;
     check("revoking the read credential stops it at once", (await founder.request("/team/read-credentials/revoke", { method: "POST", form: { id: credentialId } })).status === 303 && (await content("/site")).status === 401);
+    // Remote reviewed publish through the reference Worker's /api/publish: the admin signs the installed CLI in and
+    // publishes a reviewed plan from a workspace copy of the published content; the revoked editor cannot.
+    // Credentials must live outside every Git work tree; the proof directory may sit inside the repository checkout.
+    const home = await mkdtemp(join(tmpdir(), "headless-cli-home-"));
+    const cliEnv = { XDG_CONFIG_HOME: home, HOME: home };
+    const login = await cliLogin({ origin: url, browser: founder, env: cliEnv, scopes: ["publish"] });
+    check("the admin signs `zudo-composer hosted login` in through the loopback callback for the publish resource", login.code === 0 && login.callbackStatus === 200 &&
+      login.authorize.searchParams.get("resource") === `${url}/api/publish` && /^http:\/\/127\.0\.0\.1:\d+\/callback$/.test(login.authorize.searchParams.get("redirect_uri") ?? ""));
+    const head = await createD1HostedStorage(await host.database("CONTENT_DB")).readHead();
+    const workspace = structuredClone(head.baselineProviders);
+    const welcomeEntry = workspace.flatMap(provider => provider.entries).find(entry => entry.id === "welcome");
+    welcomeEntry.values.title = "Published from a Composer workspace";
+    await writeFile(join(root, "publish-source.json"), JSON.stringify({ origin: { kind: "native-workspace", id: "headless-proof", captureDigest: "capture" }, gitSha: "2".repeat(40), definition: head.state.definition, providers: workspace }));
+    const planned = await runCli(["hosted", "plan", "--remote", url, "--source", join(root, "publish-source.json"), "--output", join(root, "publish-plan.json")], { env: cliEnv });
+    const reviewedPlan = JSON.parse(await readFile(join(root, "publish-plan.json"), "utf8")).plan;
+    check("hosted plan reviews one changed Entry against the Worker's own head", planned.code === 0 && reviewedPlan.counts.changed === 1 && reviewedPlan.target.headVersion === head.version);
+    const founderId = (await (await founder.request("/auth/me")).json()).userId;
+    const remotePublish = await runCli(["hosted", "publish", "--remote", url, "--plan", join(root, "publish-plan.json"), "--approve", reviewedPlan.digest], { env: cliEnv });
+    const publishReceipt = JSON.parse(remotePublish.stdout).receipt;
+    const publishedHead = await createD1HostedStorage(await host.database("CONTENT_DB")).readHead();
+    check("hosted publish applies the reviewed digest as the admin, the store's published baseline holds it and the audit names the publisher",
+      remotePublish.code === 0 && publishReceipt.status === "applied" && publishReceipt.publishedBy === founderId && publishedHead.state.baseline.gitSha === "2".repeat(40) &&
+      publishedHead.baselineProviders.flatMap(provider => provider.entries).find(entry => entry.id === "welcome").values.title === "Published from a Composer workspace" &&
+      JSON.stringify((await teamsDb.prepare("SELECT actor, subject FROM team_audit WHERE event='content-published'").all()).results) === JSON.stringify([{ actor: founderId, subject: reviewedPlan.digest }]));
+    const stored = JSON.parse(await readFile(join(home, "zudo-composer/hosted-credentials.json"), "utf8")).credentials[url];
+    check("the CLI never prints its tokens", ![login.stdout, login.stderr, planned.stdout, planned.stderr, remotePublish.stdout, remotePublish.stderr].some(text => text.includes(stored.accessToken) || text.includes(stored.refreshToken) || /zca_|zcr_/.test(text)));
     const audit = (await teamsDb.prepare("SELECT event FROM team_audit ORDER BY id").all()).results.map(row => row.event);
     check("hosted teams audits client grants, token and read-credential revocations, refresh reuse and member app revocation",
       ["client-grant", "token-revoked", "refresh-reuse-revoked", "app-grants-revoked", "read-credential-issued", "read-credential-revoked"].every(event => audit.includes(event)));

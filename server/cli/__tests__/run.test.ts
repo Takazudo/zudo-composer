@@ -166,6 +166,16 @@ describe("runComposerCli", () => {
     expect(spawn).not.toHaveBeenCalled();
   });
 
+  it("runs hosted in-process without spawning, printing its own usage and refusals", async () => {
+    const proc = { ...fakeProcess(), env: {} };
+    const spawn = vi.fn();
+    await runComposerCli(["hosted", "--help"], { proc, spawn: spawn as never });
+    expect(proc.out.join("")).toMatch(/^Usage: zudo-composer hosted <verb>/);
+    await runComposerCli(["hosted", "login", "--origin", "http://evil.test", "--client", "c"], { proc, spawn: spawn as never });
+    expect(proc.exitCode).toBe(1);
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
   it("documents seed and the build-site artifact modes in the exact usage text", () => {
     expect(USAGE).toBe(`Usage: zudo-composer <command> [options]
 
@@ -188,6 +198,10 @@ Commands:
               Global templates.
   seed        Publish and activate a committed SiteProject; print its release
               identity and status (activated or unchanged) as JSON.
+  hosted <verb>
+              Sign in to a hosted installation (login, logout) and send a
+              reviewed publish plan to it (plan, publish). Run
+              \`zudo-composer hosted --help\`; see docs/hosted-teams.md.
   sync <verb> Artifacts sync of the saved data root: status, push, pull, clone.
               Run \`zudo-composer sync --help\` for options; see
               docs/artifacts-sync.md.
