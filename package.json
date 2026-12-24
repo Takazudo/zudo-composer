@@ -218,7 +218,7 @@
     "edit:installed": "node scripts/verify-edit-install.mjs",
     "build:hosted": "node scripts/build-hosted-entries.mjs",
     "hosted:check": "node scripts/build-hosted-entries.mjs --check && pnpm exec vitest run src/hosted-content && node scripts/check-hosted-boundary.mjs",
-    "hosted-teams:check": "pnpm exec vitest run src/hosted-teams && node fixtures/hosted-content-consumer/teams-proof.mjs && node fixtures/hosted-content-consumer/oauth-proof.mjs",
+    "hosted-teams:check": "pnpm exec vitest run src/hosted-teams && node fixtures/hosted-content-consumer/teams-proof.mjs && node fixtures/hosted-content-consumer/oauth-proof.mjs && node fixtures/hosted-content-consumer/publish-proof.mjs",
     "hosted:durable": "node fixtures/hosted-content-consumer/durable-proof.mjs && node fixtures/hosted-content-consumer/publication-proof.mjs",
     "hosted:install": "node scripts/install-hosted-consumer.mjs",
     "hosted:installed": "node scripts/verify-hosted-consumer.mjs",

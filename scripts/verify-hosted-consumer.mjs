@@ -77,6 +77,8 @@ run(process.execPath, ["headless/proof.mjs", join(consumer, "work/install-headle
 run(process.execPath, ["teams-proof.mjs", join(consumer, "work/install-teams")]);
 // OAuth app access: discovery, PKCE consent subset, scoped MCP tools, refresh rotation/replay/reuse and revocations.
 run(process.execPath, ["oauth-proof.mjs", join(consumer, "work/install-oauth")]);
+// Remote reviewed publish: the installed CLI's hosted login (loopback PKCE), plan and publish; read-only and revoked members refused.
+run(process.execPath, ["publish-proof.mjs", join(consumer, "work/install-publish")]);
 await rm(join(consumer, "node_modules"), { recursive: true, force: true });
 await rm(join(consumer, "renderer/node_modules"), { recursive: true, force: true });
 run("pnpm", ["install", "--frozen-lockfile"]);
@@ -101,6 +103,7 @@ run(process.execPath, ["article-cms/worker-host-proof.mjs", join(consumer, "work
 run(process.execPath, ["headless/proof.mjs", join(consumer, "work/frozen-headless")]);
 run(process.execPath, ["teams-proof.mjs", join(consumer, "work/frozen-teams")]);
 run(process.execPath, ["oauth-proof.mjs", join(consumer, "work/frozen-oauth")]);
+run(process.execPath, ["publish-proof.mjs", join(consumer, "work/frozen-publish")]);
 if (!noBrowser) {
   run("pnpm", ["exec", "playwright", "install", "--with-deps", "chromium"]);
   run(process.execPath, ["browser-proof.mjs", join(consumer, "work/browser.sqlite")]);
@@ -130,7 +133,8 @@ await writeFile(join(consumer, "verification.json"), JSON.stringify({ installedT
   articleContentAiHttp: "passed (offline fake provider over loopback HTTP and SQLite)",
   hostedTeams: "passed (teams-proof.mjs: zudo-composer/hosted-teams and /testing on local workerd/D1; in-memory MAIL, simulated Google, other outbound blocked)",
   hostedOAuth: "passed (oauth-proof.mjs: zudo-composer/hosted-teams/oauth with the remote MCP core on local workerd/D1; discovery, PKCE consent subset, scoped tools, refresh rotation, replay grace, reuse and member revocation)",
-  headlessHost: noBrowser ? "passed (published read API and remote MCP behind hosted-teams OAuth over local workerd/D1; browser review not run)" : "passed (published read API and remote MCP behind hosted-teams OAuth, and editor review, over local workerd/D1)",
+  hostedRemotePublish: "passed (publish-proof.mjs: installed `zudo-composer hosted login|plan|publish|logout` against createComposerPublishEndpoint behind authorizePublish on local workerd/D1; two members, read-only grant and revoked member refused, 0600 credential file, no token in CLI output)",
+  headlessHost: noBrowser ? "passed (published read API, remote MCP and remote reviewed publish behind hosted-teams OAuth over local workerd/D1; browser review not run)" : "passed (published read API, remote MCP and remote reviewed publish behind hosted-teams OAuth, and editor review, over local workerd/D1)",
   browser: noBrowser ? "not run (--no-browser); real browser acceptance remains unverified" : "passed",
   articleContentAiBrowser: noBrowser ? "not run (--no-browser)" : "passed (offline fake provider; not model evidence)",
   articleContentAiLauncher: noBrowser ? "not run (--no-browser)" : "passed (server.mjs subprocesses: --ai fake, off, fake on one data directory; not model evidence)",

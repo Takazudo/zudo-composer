@@ -20,6 +20,8 @@ export const HEADLESS_CLIENTS = Object.freeze([
   { id: "proof-reader", project: "article-cms", redirect: `${HEADLESS_CALLBACK}/reader`, scopes: ["read"] },
   { id: "title-only-agent", project: "article-cms", redirect: `${HEADLESS_CALLBACK}/title-only`, scopes: ["read", "propose"] },
   { id: "content-reader", project: "article-cms", redirect: `${HEADLESS_CALLBACK}/content`, scopes: ["read"] },
+  // The Composer CLI: a native app with a loopback callback (any port), for `zudo-composer hosted login` and remote publish.
+  { id: "composer-cli", project: "article-cms", redirect: "http://127.0.0.1/callback", scopes: ["read", "publish"] },
 ]);
 
 /** The prepared Worker as Build Output describes it: its bundle bytes, name, compatibility date and D1 databases. */
