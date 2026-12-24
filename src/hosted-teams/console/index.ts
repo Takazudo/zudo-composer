@@ -1,7 +1,7 @@
 // Teams console entry: server-rendered account and team pages over `zudo-composer/hosted-teams`. Portable (Worker or
 // Node), DOM-free and dependency-free; the stylesheet ships separately as `zudo-composer/hosted-teams/console.css`.
 export {
-  CONSOLE_CSP, TeamsConsoleConfigurationError, consoleStylesheetResponse, createTeamsConsole,
+  CONSOLE_CSP, CONSOLE_CSP_GOOGLE, TeamsConsoleConfigurationError, consoleStylesheetResponse, createTeamsConsole,
   type TeamsConsole, type TeamsConsoleContext, type TeamsConsoleOptions,
 } from "./console";
 export {

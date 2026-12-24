@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { applyTeamsMigrations } from "../migrations";
 import { createMemoryMailSink } from "../testing";
 import type { HostedTeamsEnv, TeamsD1Database, TeamsD1Statement } from "../types";
-import { CONSOLE_CSP, createTeamsConsole, html, teamViews, teamsConsoleLabels, type ConsoleViewContext, type TeamsConsoleOptions } from "../console/index";
+import { CONSOLE_CSP, CONSOLE_CSP_GOOGLE, createTeamsConsole, html, teamViews, teamsConsoleLabels, type ConsoleViewContext, type TeamsConsoleOptions } from "../console/index";
 
 const ORIGIN = "https://cms.console.test";
 const SECRET = "console-test-secret-0123456789abcdefghij";
@@ -127,6 +127,8 @@ describe("teams console routes", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Security-Policy")).toBe(CONSOLE_CSP);
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    // no-referrer would make browsers send `Origin: null` on form posts, which the write check refuses.
+    expect(response.headers.get("Referrer-Policy")).toBe("same-origin");
     expect(text).toContain(`<link rel="stylesheet" href="/console.css">`);
     expect(text).not.toContain(teamsConsoleLabels.signInWithGoogle);
     expect((await t.request("/signin/code", { method: "POST", form: { email: FOUNDER }, origin: null })).response.status).toBe(403);
@@ -147,6 +149,11 @@ describe("teams console routes", () => {
     expect(wrong.text).toContain(`aria-invalid="true"`);
     expect(wrong.text).toContain(teamsConsoleLabels.codeInvalid);
     expect((await t.request("/")).response.headers.get("Location")).toBe("/signin");
+    Object.assign(t.env, { GOOGLE_CLIENT_ID: "client", GOOGLE_CLIENT_SECRET: "secret" });
+    const withGoogle = await t.request("/signin");
+    expect(withGoogle.text).toContain(teamsConsoleLabels.signInWithGoogle);
+    expect(withGoogle.response.headers.get("Content-Security-Policy")).toBe(CONSOLE_CSP_GOOGLE);
+    expect(CONSOLE_CSP_GOOGLE).toContain("form-action 'self' https://accounts.google.com;");
   });
 
   it("bootstraps, invites, accepts, changes roles, revokes and audits with the right status codes", async () => {

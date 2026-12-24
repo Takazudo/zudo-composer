@@ -392,7 +392,7 @@ function documentView(props, context) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="same-origin">
 <title>${props.title} · ${labels.productName}</title>
 <link rel="stylesheet" href="${context.stylesheetHref}">
 </head>
@@ -718,9 +718,15 @@ var teamViews = Object.freeze({
 // src/hosted-teams/console/console.ts
 /** The console's Content-Security-Policy: nothing but same-origin styles, images and form posts. */
 var CONSOLE_CSP = "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+/**
+* The policy of a page that shows a Google button. Browsers enforce form-action on the redirects a form submission
+* follows, so the same-origin POST that answers 303 to Google's authorization endpoint needs that one origin too.
+*/
+var CONSOLE_CSP_GOOGLE = CONSOLE_CSP.replace("form-action 'self'", "form-action 'self' https://accounts.google.com");
 var SECURITY_HEADERS = Object.freeze({
 	"Content-Security-Policy": CONSOLE_CSP,
-	"X-Frame-Options": "DENY"
+	"X-Frame-Options": "DENY",
+	"Referrer-Policy": "same-origin"
 });
 var NOTICES = [
 	"signed-in",
@@ -810,7 +816,7 @@ function createTeamsConsole(options = {}) {
 		const key = url.searchParams.get("notice");
 		return key && NOTICES.includes(key) ? noticeText[key] : null;
 	};
-	function page(status, title, body, viewer, nav) {
+	function page(status, title, body, viewer, nav, google = false) {
 		const markup = views.document({
 			title,
 			body,
@@ -822,6 +828,7 @@ function createTeamsConsole(options = {}) {
 			headers: {
 				...PRIVATE_HEADERS,
 				...SECURITY_HEADERS,
+				...google ? { "Content-Security-Policy": CONSOLE_CSP_GOOGLE } : {},
 				"Content-Type": "text/html; charset=utf-8"
 			}
 		});
@@ -833,14 +840,15 @@ function createTeamsConsole(options = {}) {
 	}, context), viewer, null);
 	function signInPage(status, url, errors = [], values = {}, env) {
 		const googleErrors = url.searchParams.get("google") === "failed" ? [{ message: labels.googleFailed }] : [];
+		const google = !!env && googleEnabled(env);
 		const body = views.signIn({
 			sent: url.searchParams.get("sent") === "1",
-			google: !!env && googleEnabled(env),
+			google,
 			errors: [...googleErrors, ...errors],
 			notice: noticeFrom(url),
 			values
 		}, context);
-		return page(status, labels.signInTitle, body, null, null);
+		return page(status, labels.signInTitle, body, null, null, google);
 	}
 	async function dashboardPage(status, url, env, viewer, errors = [], values = {}) {
 		const projects = (await listProjects(env.DB, viewer.userId)).map((project) => ({
@@ -864,15 +872,16 @@ function createTeamsConsole(options = {}) {
 		}] : [];
 		let connectedApps = [];
 		if (options.connectedApps) connectedApps = await options.connectedApps(env, viewer);
+		const google = await googleStatus(env, viewer.userId);
 		const body = views.settings({
 			viewer,
-			google: await googleStatus(env, viewer.userId),
+			google,
 			connectedApps,
 			errors: [...googleErrors, ...errors],
 			notice: noticeFrom(url),
 			values
 		}, context);
-		return page(status, labels.settingsTitle, body, viewer, "settings");
+		return page(status, labels.settingsTitle, body, viewer, "settings", google === "available");
 	}
 	async function projectRef(env, id) {
 		const row = await env.DB.prepare("SELECT id, name FROM team_projects WHERE id=?").bind(id).first();
@@ -1106,4 +1115,4 @@ function createTeamsConsole(options = {}) {
 		}
 	};
 }
-export { CONSOLE_CSP, SafeHtml, TeamsConsoleConfigurationError, consoleLabels, consoleStylesheetResponse, createTeamsConsole, errorSummary, escapeHtml, field, formatTime, html, notice, roleLabel, teamViews, teamsConsoleLabels, teamsConsoleLabelsJa };
+export { CONSOLE_CSP, CONSOLE_CSP_GOOGLE, SafeHtml, TeamsConsoleConfigurationError, consoleLabels, consoleStylesheetResponse, createTeamsConsole, errorSummary, escapeHtml, field, formatTime, html, notice, roleLabel, teamViews, teamsConsoleLabels, teamsConsoleLabelsJa };

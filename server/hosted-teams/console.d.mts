@@ -378,6 +378,11 @@ declare const teamViews: Readonly<TeamViews>;
 
 /** The console's Content-Security-Policy: nothing but same-origin styles, images and form posts. */
 declare const CONSOLE_CSP = "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+/**
+ * The policy of a page that shows a Google button. Browsers enforce form-action on the redirects a form submission
+ * follows, so the same-origin POST that answers 303 to Google's authorization endpoint needs that one origin too.
+ */
+declare const CONSOLE_CSP_GOOGLE: string;
 interface TeamsConsoleOptions extends HostedTeamsOptions {
     /** `en` (default) or `ja`. */
     locale?: TeamsConsoleLocale;
@@ -420,5 +425,5 @@ declare class TeamsConsoleConfigurationError extends Error {
 declare function consoleStylesheetResponse(css: string): Response;
 declare function createTeamsConsole(options?: TeamsConsoleOptions): TeamsConsole;
 
-export { CONSOLE_CSP, SafeHtml, TeamsConsoleConfigurationError, consoleLabels, consoleStylesheetResponse, createTeamsConsole, errorSummary, escapeHtml, field, formatTime, html, notice, roleLabel, teamViews, teamsConsoleLabels, teamsConsoleLabelsJa };
+export { CONSOLE_CSP, CONSOLE_CSP_GOOGLE, SafeHtml, TeamsConsoleConfigurationError, consoleLabels, consoleStylesheetResponse, createTeamsConsole, errorSummary, escapeHtml, field, formatTime, html, notice, roleLabel, teamViews, teamsConsoleLabels, teamsConsoleLabelsJa };
 export type { AuditViewProps, ConfirmRevokeViewProps, ConsoleAuditEntry, ConsoleError, ConsoleInvitationRow, ConsoleMemberRow, ConsoleNav, ConsoleProjectRef, ConsoleProjectRow, ConsoleViewContext, DashboardViewProps, DocumentViewProps, HtmlValue, MembersViewProps, RefusalViewProps, SettingsViewProps, SignInViewProps, TeamViews, TeamsConnectedApp, TeamsConsole, TeamsConsoleContext, TeamsConsoleLabels, TeamsConsoleLocale, TeamsConsoleOptions };

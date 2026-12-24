@@ -102,7 +102,7 @@ function documentView(props: DocumentViewProps, context: ConsoleViewContext): Sa
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="same-origin">
 <title>${props.title} · ${labels.productName}</title>
 <link rel="stylesheet" href="${context.stylesheetHref}">
 </head>

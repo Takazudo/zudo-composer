@@ -92,7 +92,7 @@ body.zc-teams {
   background: var(--color-bg);
   font: var(--font-weight-normal) var(--text-base) / var(--leading-normal) var(--font-sans);
 }
-.zc-teams :is(button, input, select, textarea) { font: inherit; }
+.zc-teams :where(button, input, select, textarea) { font: inherit; }
 .zc-teams :focus-visible { outline: var(--focus-w) solid var(--color-focus); outline-offset: var(--focus-w); }
 .zc-teams p { margin: 0; }
 

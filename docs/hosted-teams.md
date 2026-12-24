@@ -92,3 +92,59 @@ person and their role before any private read: 403 for a cross-origin write,
 
 `pnpm hosted-teams:check` runs the unit tests and
 `fixtures/hosted-content-consumer/teams-proof.mjs` on local workerd and D1.
+
+## Console pages
+
+`zudo-composer/hosted-teams/console` renders the account and team pages on
+top of these services, server-side and without client JavaScript:
+
+```ts
+import { createTeamsConsole } from "zudo-composer/hosted-teams/console";
+import stylesheet from "zudo-composer/hosted-teams/console.css"; // as text (a Wrangler Text rule or `?raw`)
+
+const teamsConsole = createTeamsConsole({
+  stylesheet, locale: "ja", projectCreation: "bootstrap-only",
+  bootstrapProject: { id: "pinsel", name: "Pinsel" },
+});
+export default { fetch: (request, env, ctx) => teamsConsole.fetch(request, env, ctx) };
+```
+
+Without `stylesheet`, serve `console.css` yourself (for example from static
+assets) at `stylesheetHref`. `handle()` answers `null` for paths the console
+does not own so a host can route the rest; `fetch()` answers its 404 page.
+Other options: `basePath` (for example `/account`), `labels` (overrides for
+the `en` or `ja` table), `views` (replace any of the `TeamViews` renderers;
+build markup with the escaping `html` template), `connectedApps` (the
+viewer's OAuth grants for Settings) and `editorHref`.
+
+| Method | Path | Who | Result |
+| --- | --- | --- | --- |
+| GET | `/signin` | guest | Email form, code form, Google button when configured |
+| POST | `/signin/code` | guest | Always 303 to `/signin?sent=1` (400 only for a malformed address); mail goes through `ctx.waitUntil` |
+| POST | `/signin/verify` | guest | 303 to `/` with the session, or 400 with the error summary |
+| POST | `/signin/google`, `/settings/google` | guest / member | 303 to Google (sign-in / connect) |
+| GET | `/api/auth/callback/google` | — | Fixed path outside `basePath` |
+| GET | `/` | member | Projects with role; create form when the policy allows |
+| POST | `/projects` | creator | 303, or 400 / 403 / 409 |
+| GET, POST | `/settings`, `/settings/profile` | member | Profile, Google, connected apps, sign-out |
+| POST | `/signout` | member | 303 to `/signin` |
+| GET | `/projects/<id>/members` | admin | Members and invitations; members 403, others 404 |
+| POST | `/projects/<id>/invite`, `/resend`, `/cancel`, `/role` | admin | 303, 400, 409, or 503 for a mail failure |
+| GET, POST | `/projects/<id>/members/<user>/revoke`, `/projects/<id>/revoke` | admin | Confirmation page, then 303 |
+| GET | `/projects/<id>/audit` | admin | Audit rows with names, 50 per page |
+
+Every response carries `Content-Security-Policy: default-src 'none';
+style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors
+'none'; base-uri 'none'`, except that a page showing a Google button adds
+`https://accounts.google.com` to `form-action`, because browsers apply
+`form-action` to the redirect a form post follows. Pages are `private,
+no-store` with `Referrer-Policy: same-origin`: under `no-referrer` a
+browser sends `Origin: null` on form posts, which the same-origin check
+refuses. Errors render a summary whose heading takes focus through
+`autofocus` and links to each field.
+
+`pnpm test:browser:hosted-teams` drives these pages in Chromium against the
+reference host in `fixtures/hosted-teams-console/` (local workerd and D1,
+in-memory MAIL, simulated Google, every other request blocked). It owns port
+4177 and writes 1280/768 light/dark screenshots to
+`test-results/hosted-teams-console/`.

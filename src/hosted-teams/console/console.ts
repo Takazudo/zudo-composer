@@ -18,7 +18,14 @@ import {
 
 /** The console's Content-Security-Policy: nothing but same-origin styles, images and form posts. */
 export const CONSOLE_CSP = "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
-const SECURITY_HEADERS: Readonly<Record<string, string>> = Object.freeze({ "Content-Security-Policy": CONSOLE_CSP, "X-Frame-Options": "DENY" });
+/**
+ * The policy of a page that shows a Google button. Browsers enforce form-action on the redirects a form submission
+ * follows, so the same-origin POST that answers 303 to Google's authorization endpoint needs that one origin too.
+ */
+export const CONSOLE_CSP_GOOGLE = CONSOLE_CSP.replace("form-action 'self'", "form-action 'self' https://accounts.google.com");
+// Referrer-Policy overrides PRIVATE_HEADERS' no-referrer: under no-referrer a browser sends `Origin: null` on every form
+// POST (Fetch spec, "serializing a request origin"), which the same-origin write check must refuse.
+const SECURITY_HEADERS: Readonly<Record<string, string>> = Object.freeze({ "Content-Security-Policy": CONSOLE_CSP, "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin" });
 
 export interface TeamsConsoleOptions extends HostedTeamsOptions {
   /** `en` (default) or `ja`. */
@@ -101,9 +108,11 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
     return key && (NOTICES as readonly string[]).includes(key) ? noticeText[key as NoticeKey] : null;
   };
 
-  function page(status: number, title: string, body: SafeHtml, viewer: TeamsIdentity | null, nav: ConsoleNav): Response {
+  function page(status: number, title: string, body: SafeHtml, viewer: TeamsIdentity | null, nav: ConsoleNav, google = false): Response {
     const markup = views.document({ title, body, viewer, nav }, context).toString();
-    return new Response(markup, { status, headers: { ...PRIVATE_HEADERS, ...SECURITY_HEADERS, "Content-Type": "text/html; charset=utf-8" } });
+    return new Response(markup, { status, headers: {
+      ...PRIVATE_HEADERS, ...SECURITY_HEADERS, ...google ? { "Content-Security-Policy": CONSOLE_CSP_GOOGLE } : {}, "Content-Type": "text/html; charset=utf-8",
+    } });
   }
   const redirect = (path: string, cookies: readonly string[] = []) => withSecurity(seeOther(href(path), cookies));
   const refusalPage = (status: 403 | 404, viewer: TeamsIdentity | null) =>
@@ -112,8 +121,9 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
   // ---- Sign-in
   function signInPage(status: number, url: URL, errors: ConsoleError[] = [], values: { email?: string } = {}, env?: HostedTeamsEnv): Response {
     const googleErrors = url.searchParams.get("google") === "failed" ? [{ message: labels.googleFailed }] : [];
-    const body = views.signIn({ sent: url.searchParams.get("sent") === "1", google: !!env && googleEnabled(env), errors: [...googleErrors, ...errors], notice: noticeFrom(url), values }, context);
-    return page(status, labels.signInTitle, body, null, null);
+    const google = !!env && googleEnabled(env);
+    const body = views.signIn({ sent: url.searchParams.get("sent") === "1", google, errors: [...googleErrors, ...errors], notice: noticeFrom(url), values }, context);
+    return page(status, labels.signInTitle, body, null, null, google);
   }
 
   // ---- Dashboard and settings
@@ -126,8 +136,9 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
     const googleErrors = url.searchParams.get("google") === "failed" ? [{ message: labels.googleFailed, field: "google" }] : [];
     let connectedApps: readonly TeamsConnectedApp[] = [];
     if (options.connectedApps) connectedApps = await options.connectedApps(env, viewer);
-    const body = views.settings({ viewer, google: await googleStatus(env, viewer.userId), connectedApps, errors: [...googleErrors, ...errors], notice: noticeFrom(url), values }, context);
-    return page(status, labels.settingsTitle, body, viewer, "settings");
+    const google = await googleStatus(env, viewer.userId);
+    const body = views.settings({ viewer, google, connectedApps, errors: [...googleErrors, ...errors], notice: noticeFrom(url), values }, context);
+    return page(status, labels.settingsTitle, body, viewer, "settings", google === "available");
   }
 
   // ---- Project pages (admin only)
