@@ -285,10 +285,17 @@
 .cms-composition-page .cms-pane__title { display: inline-flex; align-items: center; gap: var(--sp-b2); }
 .cms-composition-page a { color: var(--color-accent); font-size: .8125rem; }
 .cms-source-structure__site { color: var(--color-text); font-weight: 600; }
+/* The working preview fills its pane: the body becomes a one-row grid whose
+ * row is the pane's remaining height, and the frame takes what the bar leaves. */
+.cms-pane__body:has(> .cms-working-page-preview) {
+  display: grid;
+  grid-template-rows: 1fr;
+}
 .cms-working-page-preview {
   display: grid;
   grid-template-rows: auto minmax(28rem, 1fr);
   gap: var(--sp-b2);
+  min-block-size: 0;
 }
 .cms-working-page-preview__bar {
   display: flex;

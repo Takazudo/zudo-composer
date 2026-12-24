@@ -375,8 +375,8 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
     const intent = parseIntent(current.location);
     const target = intent.status === "matched" ? intent.intent : null;
     const creation = domainProviderConfig?.sourceOwned ? { limits: domainProviderConfig.createLimits, navigate } : undefined;
-    if (current.path === "/") return <SourceStructure graph={graph} creation={creation} path="/sitemapper" target={null} workingPreview={mountPreviewFrame} />;
-    if (isStructurePath(current.path)) return <SourceStructure graph={graph} creation={creation} path={current.path} target={target} workingPreview={mountPreviewFrame} />;
+    if (current.path === "/") return <SourceStructure graph={graph} creation={creation} path="/sitemapper" target={null} workingPreview={mountPreviewFrame} chrome={chrome} />;
+    if (isStructurePath(current.path)) return <SourceStructure graph={graph} creation={creation} path={current.path} target={target} workingPreview={mountPreviewFrame} chrome={chrome} />;
     switch (current.path) {
       case "/content":
         return <ContentRouteContent services={services} provider={target?.route === "content" ? graph.contentProviders.find((provider) => provider.descriptor.id === target.providerId)! : graph.contentProvider} componentProvider={graph.componentProvider} createPreviewSource={graph.createContentPreviewSource} renderAssetPicker={(request) => <AssetFieldPicker services={services} provider={graph.assetProvider} {...request} />} assetPickerCapabilities={owned.assetPickerCapabilities} />;

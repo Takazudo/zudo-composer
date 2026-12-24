@@ -318,6 +318,12 @@
 /* Only inside a measured row: elsewhere (the Add row) a hint keeps shrinking to nothing. */
 :is(.cms-tree-cat__link, .cms-tree-group__row, .cms-tree-leaf) .cms-tree-hint { min-width: 4ch; }
 
+/* A clipped slug or hint reads in full while its row is hovered, focused or
+ * tapped: the title gives up its reserved width and ellipsizes instead. The
+ * full value is also part of the row's accessible name. */
+:is(.cms-tree-cat__link, .cms-tree-group__row, .cms-tree-leaf):is(:hover, :focus) > .cms-tree-title { min-width: 0; }
+:is(.cms-tree-cat__link, .cms-tree-group__row, .cms-tree-leaf):is(:hover, :focus) > :is(.cms-tree-slug, .cms-tree-hint) { flex-shrink: 0; }
+
 /* The thresholds track the minimums: a title of up to 18ch, hint 4ch, slug
  * padding + 4ch, then whatever fixed items follow. A trailing count or rule tag
  * needs its own room, so a row carrying one drops its hint and slug sooner. */

@@ -277,36 +277,34 @@
   .cms-primary a { padding-inline: 6px; }
   .cms-source-brand { margin-inline-end: 3px; }
 }
+/* Below 600px one row cannot hold the brand, four destinations and three
+ * controls at a legible size, so the bar wraps: brand and controls on the
+ * first row, the destinations spread across the second. */
 @media (max-width: 600px) {
-  .app-shell.cms-source-shell { --zc-topbar-h: 50px; }
-  .cms-source-shell .cms-topbar { gap: 1px; padding-inline: 8px; }
+  .app-shell.cms-source-shell { --zc-topbar-h: 88px; }
+  .cms-source-shell .cms-topbar { flex-wrap: wrap; align-content: stretch; row-gap: 0; padding-inline: 10px 6px; }
   .cms-source-brand { margin-inline-end: 0; }
-  .cms-source-brand .cms-rail__logo { width: 23px; height: 23px; }
-  .cms-primary a { font-size: 13px; letter-spacing: -.15px; }
-  .cms-primary a[aria-current]::after { inset-inline: 5px; }
-  .cms-source-shell .cms-topbar button { min-width: 0; width: 29px; padding: 0; }
-  .cms-source-shell .cms-topbar__right { gap: 0; }
+  .cms-source-brand b { display: inline; font-size: 15px; }
+  .cms-primary {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: space-around;
+    gap: 0;
+    margin-inline: -10px -6px;
+    border-block-start: 1px solid var(--color-border);
+  }
+  .cms-primary a { padding-inline: 8px; font-size: 13px; }
+  .cms-primary a[aria-current]::after { inset-inline: 6px; }
+  .cms-source-shell .cms-topbar button { min-width: 36px; min-height: 36px; }
+  .cms-source-shell .cms-topbar__right { gap: 2px; }
   .cms-source-shell .cms-topbar__control-label { display: none; }
 }
-@media (max-width: 500px) {
-  .cms-source-shell .cms-topbar { padding-inline: 6px; }
-  .cms-source-brand { margin-inline-end: 1px; }
-  .cms-primary a { font-size: 12px; padding-inline: 5px; }
-  .cms-source-shell .cms-topbar button { width: 26px; }
-}
-@media (max-width: 388px) {
-  .cms-source-brand { display: none; }
-  .cms-primary a { padding-inline: 4px; }
-}
 @media (max-width: 344px) {
-  .cms-primary a { padding-inline: 3px; min-width: 44px; }
-  .cms-primary { gap: 0; }
+  .cms-primary a { padding-inline: 4px; font-size: 12px; }
 }
 @media (pointer: coarse) {
   .cms-source-shell .cms-topbar button, .cms-primary a { min-width: 44px; min-height: 44px; }
 }
-@media (pointer: coarse) and (max-width: 440px) {
+@media (pointer: coarse) and (max-width: 600px) {
   .app-shell.cms-source-shell { --zc-topbar-h: 92px; }
-  .cms-source-shell .cms-topbar { flex-wrap: wrap; }
-  .cms-primary { order: 1; flex-basis: 100%; justify-content: space-around; }
 }

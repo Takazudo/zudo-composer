@@ -43,8 +43,8 @@ export function PersonalModelList({ state, project, fixed, open }: {
   }
   return <section class="personal-models" aria-label="Content types">
     <div class="personal-models__head"><h2>Content types</h2><CountBadge count={tally("all")} /></div>
-    <Input class="personal-models__search" icon={SearchIcon} aria-label="Search models" modelValue={query} type="search" placeholder="Filter content types…" />
-    <SegmentedControl<Filter> label="Model kind" size="sm" value={filter} onChange={value => { filter.value = value; }}
+    <Input class="personal-models__search" icon={SearchIcon} aria-label="Filter content types" modelValue={query} type="search" placeholder="Filter content types…" />
+    <SegmentedControl<Filter> label="Content type kind" size="sm" value={filter} onChange={value => { filter.value = value; }}
       options={[{value:"all",label:<><span>All</span> <CountBadge count={tally("all")} /></>},
         {value:"collection",label:<><span>Lists</span> <CountBadge count={tally("collection")} /></>},
         {value:"single",label:<><span>Singles</span> <CountBadge count={tally("single")} /></>}]} />
@@ -84,7 +84,7 @@ export function PersonalModelList({ state, project, fixed, open }: {
         }</Rebuild>
       </div>;
     }}</For></div>
-    <p role="status">{computed(() => visible.value.length ? message.value : "No matching models")}</p>
-    <Button variant="ghost" size="sm" on:click={() => persist(null, "Model order reset")}>Reset order</Button>
+    <p role="status">{computed(() => visible.value.length ? message.value : "No matching content types")}</p>
+    <Button variant="ghost" size="sm" on:click={() => persist(null, "Content type order reset")}>Reset order</Button>
   </section>;
 }
