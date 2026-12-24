@@ -36,6 +36,9 @@ function addLabel(parent: OutlineNode | null): string {
   return parent === null ? "Add root page" : `Add under ${parent.title}`;
 }
 
+/** Row toggles are pointer-only: hidden from the accessibility tree, so they are found by their label. */
+const toggle = (label: string) => { const element = document.querySelector<HTMLElement>(`[aria-label="${label}"]`); if (!element) throw new Error(`No toggle ${label}`); return element; };
+
 describe("structure", () => {
   it("names the tree and exposes level, position and set size on every row", async () => {
     render(<OutlineTree nodes={NODES} label="Site pages" />);
@@ -221,10 +224,18 @@ describe("expansion", () => {
     render(<OutlineTree nodes={NODES} />);
     await settle();
     expect(screen.getAllByRole("treeitem")).toHaveLength(ROW_ORDER.length);
-    fireEvent.click(screen.getByRole("button", { name: "Collapse Products" }));
+    fireEvent.click(toggle("Collapse Products"));
     await settle();
     expect(screen.queryByRole("treeitem", { name: /Product overview/ })).toBeNull();
     expect(item("products")).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("keeps row toggles out of the tree's accessibility children and tab order", async () => {
+    render(<OutlineTree nodes={NODES} />);
+    await settle();
+    expect(toggle("Collapse Products")).toHaveAttribute("aria-hidden", "true");
+    expect(toggle("Collapse Products")).toHaveAttribute("tabindex", "-1");
+    expect(within(screen.getByRole("tree")).queryAllByRole("button")).toHaveLength(0);
   });
 
   it("stays controlled: the toggle reports the change and renders nothing new", async () => {
@@ -233,7 +244,7 @@ describe("expansion", () => {
     await settle();
     expect(screen.queryByRole("treeitem", { name: /Product overview/ })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Expand Products" }));
+    fireEvent.click(toggle("Expand Products"));
     await settle();
     expect(onExpandedChange).toHaveBeenCalledWith(["home", "products"]);
     expect(screen.queryByRole("treeitem", { name: /Product overview/ })).toBeNull();
@@ -254,7 +265,7 @@ describe("expansion", () => {
       />,
     );
     await settle();
-    fireEvent.click(screen.getByRole("button", { name: "Expand Products" }));
+    fireEvent.click(toggle("Expand Products"));
     await settle();
     expect(onExpandedChange).toHaveBeenLastCalledWith(["home", "products", "settings"]);
 
@@ -408,7 +419,7 @@ describe("keyboard", () => {
     const onExpandedChange = vi.fn();
     render(<OutlineTree nodes={NODES} onExpandedChange={onExpandedChange} />);
     await settle();
-    fireEvent.click(screen.getByRole("button", { name: "Collapse Products" }));
+    fireEvent.click(toggle("Collapse Products"));
     await settle();
 
     const products = screen.getAllByRole("treeitem")[1];
