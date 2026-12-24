@@ -218,6 +218,26 @@ test("Compositions lists pages and shows the chosen page's composition beside it
   for (const width of columns) expect(width).toBeGreaterThan(200);
 });
 
+test("narrow Compositions stacks its panes at their own height so the route scrolls, not a small inner box", async ({ page, documentReady }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await documentReady({
+    id: "source-shell-compositions-narrow", kind: "goto",
+    transition: ({ remainingMs }) => page.goto("/composer", { timeout: remainingMs() }),
+    ready: async ({ remainingMs }) => {
+      await expect(page.getByRole("main", { name: "Source structure" }).getByRole("treeitem").first()).toBeVisible({ timeout: remainingMs() });
+    },
+    settle: "shell",
+  });
+  const view = page.getByRole("main", { name: "Source structure" });
+  await expect(view.getByRole("tree", { name: "Page composition" }).getByText("Site frame", { exact: true })).toBeVisible();
+  const panes = await view.evaluate((main) => Array.from(main.querySelectorAll<HTMLElement>(".cms-pane__body"))
+    .map((body) => ({ scrolls: body.scrollHeight > body.clientHeight + 1, height: body.clientHeight })));
+  expect(panes.length).toBeGreaterThan(1);
+  for (const pane of panes) expect(pane.scrolls).toBe(false);
+  expect(await view.evaluate((main) => main.scrollHeight > main.clientHeight)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test("the Content type list keeps one line per type with its kind counts", async ({ page, documentReady }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await documentReady({

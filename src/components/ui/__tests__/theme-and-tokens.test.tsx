@@ -135,6 +135,7 @@ describe("both themes", () => {
       "--color-warning",
       "--color-warning-soft",
       "--color-warning-fg",
+      "--color-success-fg",
       "--color-danger",
       "--color-danger-soft",
       "--shadow-pop",

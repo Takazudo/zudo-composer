@@ -60,6 +60,8 @@ describe("Asset upload", () => {
     const { input } = setup(upload);
     expect(input).toHaveAttribute("multiple");
     expect(input).toHaveAttribute("accept", ASSET_UPLOAD_ACCEPT);
+    expect(screen.getByLabelText("Files to upload")).toBe(input);
+    expect(input).toHaveAttribute("tabindex", "-1");
     Object.defineProperty(input, "value", { value: "C:\\fakepath\\same.png", writable: true, configurable: true });
     fireEvent.change(input, { target: { files: [file("same.png")] } });
     expect(input.value).toBe("");
