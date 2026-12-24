@@ -16,12 +16,16 @@ const contentAllowed = new Set(["zod", "@lezer/markdown", "@zudo-composer/compon
 /**
  * Each group is one independent emitted graph. Only a Node entry may reach Node built-ins; check-hosted-boundary.mjs
  * proves the other graphs never do. Hosted teams is dependency-free: its graph may import no package at all.
- * @typedef {{ name: string, destination: string, entries: Record<string, string>, nodeEntries: Set<string>, allowed: Set<string>, copies: Record<string, string> }} HostedGroup
+ * @typedef {{ name: string, destination: string, entries: Record<string, string>, nodeEntries: Set<string>, declarationTypes?: string[], allowed: Set<string>, copies: Record<string, string> }} HostedGroup
  * @type {HostedGroup[]}
  */
 const groups = [
   { name: "Hosted content", destination: "server/hosted-content", nodeEntries: new Set(["node"]), allowed: contentAllowed, copies: {},
     entries: { index: "src/hosted-content/index.ts", testing: "src/hosted-content/testing.ts", mcp: "src/hosted-content/mcp.ts", d1: "src/hosted-content/d1.ts", node: "server/content-ai/hosted-node.ts" } },
+  // The Content store it converts records with declares its filesystem twin's types from Node-typed modules, so its
+  // declarations compile with Node types; check-hosted-boundary.mjs still proves the emitted graph imports no Node.
+  { name: "Hosted authoring", destination: "server/hosted-authoring", nodeEntries: new Set(), declarationTypes: ["node"], allowed: contentAllowed, copies: {},
+    entries: { index: "src/hosted-authoring/index.ts", server: "src/hosted-authoring/server.ts" } },
   { name: "Hosted teams", destination: "server/hosted-teams", nodeEntries: new Set(), allowed: new Set(), copies: { "console.css": "src/hosted-teams/console/console.css" },
     entries: { index: "src/hosted-teams/index.ts", testing: "src/hosted-teams/testing.ts", oauth: "src/hosted-teams/oauth-entry.ts", console: "src/hosted-teams/console/index.ts" } },
 ];
@@ -37,7 +41,7 @@ async function files(directory) {
 }
 
 /** @param {HostedGroup} group */
-async function buildGroup({ name: groupName, destination: destinationPath, entries, nodeEntries, allowed, copies }) {
+async function buildGroup({ name: groupName, destination: destinationPath, entries, nodeEntries, declarationTypes = [], allowed, copies }) {
 const temporary = await mkdtemp(join(tmpdir(), "composer-hosted-build-"));
 const output = join(temporary, "output");
 const declarations = join(temporary, "types");
@@ -64,7 +68,7 @@ try {
   for (const node of [false, true]) {
     const sources = Object.entries(entries).filter(([name]) => nodeEntries.has(name) === node).map(([, path]) => join(root, path));
     if (!sources.length) continue;
-    const program = ts.createProgram(sources, { ...options, types: node ? ["node"] : [] });
+    const program = ts.createProgram(sources, { ...options, types: node ? ["node"] : declarationTypes });
     const diagnostics = ts.getPreEmitDiagnostics(program);
     assert.equal(diagnostics.length, 0, ts.formatDiagnosticsWithColorAndContext(diagnostics, {
       getCanonicalFileName: (path) => path, getCurrentDirectory: () => root, getNewLine: () => "\n",

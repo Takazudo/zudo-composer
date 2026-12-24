@@ -1,0 +1,172 @@
+// @vitest-environment node
+import { DatabaseSync } from "node:sqlite";
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import type { D1DatabaseLike } from "../../hosted-content/d1";
+import { createHostedContentConformanceSeed, createMemoryHostedStorage } from "../../hosted-content/testing";
+import { TransactionalContentStore } from "../../content/storage/filesystem/transactional-store";
+import { createHostedAuthoringServer, type HostedAuthoringServerOptions, type R2BucketLike } from "../server";
+import { createD1HostedAuthoringStore } from "../store";
+import { createRemoteRecordTransactions } from "../remote";
+import { contentRecordsFromHostedProvider, hostedProviderFromContentRecords } from "../content-records";
+
+type Bound = { sql: string; values: unknown[] };
+const run = (raw: DatabaseSync, { sql, values }: Bound) => {
+  const prepared = raw.prepare(sql);
+  const params = values.map(value => value === undefined ? null : value) as never[];
+  return prepared.columns().length ? { results: prepared.all(...params) } : { results: [], meta: { changes: Number(prepared.run(...params).changes) } };
+};
+/** A D1 stand-in over node:sqlite: bound statements and one transaction per batch. */
+function sqliteD1() {
+  const raw = new DatabaseSync(":memory:");
+  const statement = (sql: string, values: unknown[] = []) => ({
+    sql, values,
+    bind: (...next: unknown[]) => statement(sql, next),
+    first: async () => run(raw, { sql, values }).results[0] ?? null,
+    all: async () => run(raw, { sql, values }),
+    run: async () => run(raw, { sql, values }),
+  });
+  return { raw, db: { prepare: (sql: string) => statement(sql), async batch(statements: Bound[]) {
+    raw.exec("BEGIN");
+    try { const results = statements.map(item => run(raw, item)); raw.exec("COMMIT"); return results; } catch (error) { raw.exec("ROLLBACK"); throw error; }
+  } } as unknown as D1DatabaseLike };
+}
+function memoryBucket(): R2BucketLike & { objects: Map<string, { bytes: Uint8Array; contentType?: string }> } {
+  const objects = new Map<string, { bytes: Uint8Array; contentType?: string }>();
+  return {
+    objects,
+    async head(key) { return objects.has(key) ? {} : null; },
+    async get(key) { const object = objects.get(key); return object ? { body: new Blob([Uint8Array.from(object.bytes)]).stream(), httpMetadata: { contentType: object.contentType } } : null; },
+    async put(key, value, options) { objects.set(key, { bytes: new Uint8Array(value as ArrayBuffer), contentType: options?.httpMetadata?.contentType }); return {}; },
+  };
+}
+const BASE = "/projects/demo/api/authoring";
+const digest = async (value: string) => createHash("sha256").update(value).digest("hex");
+
+async function fixture(overrides: Partial<HostedAuthoringServerOptions> = {}) {
+  const { raw, db } = sqliteD1();
+  const hosted = createMemoryHostedStorage(createHostedContentConformanceSeed());
+  const published = (await hosted.storage.readHead()).baselineProviders[0]!;
+  let seeded = 0, id = 0;
+  const bucket = memoryBucket();
+  const server = createHostedAuthoringServer({
+    db, basePath: BASE, bucket,
+    async seed() { seeded++; return { content: await contentRecordsFromHostedProvider(published) }; },
+    async authorize(request, action) {
+      const who = request.headers.get("x-test-actor");
+      if (!who) return new Response("sign in", { status: 401 });
+      if (action === "publish" && who !== "admin") return new Response("admins publish", { status: 403 });
+      return { actorId: who };
+    },
+    async preview({ route, read }) { return new Response(`${route}:${(await read("content")).length}`); },
+    publish: {
+      storage: hosted.storage, digest, createId: () => `id-${++id}`, now: () => "2026-02-01T00:00:00.000Z",
+      async source(read) {
+        return { origin: { kind: "hosted-authoring", id: "demo", captureDigest: "-" }, gitSha: "1".repeat(40), definition: "definition-v1", basedOn: (await hosted.storage.readHead()).state.baseline,
+          providers: [await hostedProviderFromContentRecords(await read("content"), published.providerId)] };
+      },
+    },
+    ...overrides,
+  });
+  const fetchAs = (actor: string | null) => (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(new URL(String(input), "https://cms.example"), init);
+    if (actor) request.headers.set("x-test-actor", actor);
+    return (await server.handle(request)) ?? new Response("outside", { status: 599 });
+  }) as typeof fetch;
+  const contentStore = (actor: string) => TransactionalContentStore.fromRecords(createRemoteRecordTransactions({ base: BASE, domain: "content", fetch: fetchAs(actor) }));
+  return { raw, db, server, hosted, published, bucket, fetchAs, contentStore, seeded: () => seeded };
+}
+const edit = (store: TransactionalContentStore, recordId: string, title: string, expectedMutationToken: number, key: string) => store.editEntry({
+  entry: { providerId: store.provider.id, modelId: "lesson", recordId }, expectedMutationToken, operation: { kind: "set-fields", key },
+  provenance: { actor: { id: key }, source: "test" }, fingerprint: key, values: (current) => ({ ...current.values, title }),
+});
+
+describe("hosted authoring server", () => {
+  it("seeds the workspace once from published Content and never reseeds it", async () => {
+    const f = await fixture();
+    const first = await (await f.fetchAs("editor")(`${BASE}/domains/content`)).json();
+    expect(first.records.some((record: { id: string }) => record.id === "entry-lesson-entry")).toBe(true);
+    expect(await f.server.store.initialize(() => { throw new Error("must not reseed"); })).toBe("existing");
+    const again = createHostedAuthoringServer({ db: f.db, basePath: BASE, seed: () => { throw new Error("must not reseed"); }, authorize: async () => ({ actorId: "editor" }) });
+    expect((await again.handle(new Request(`https://cms.example${BASE}/domains/content/head`)))!.status).toBe(200);
+    expect(f.seeded()).toBe(1);
+  });
+
+  it("refuses a database that holds other tables, creating nothing", async () => {
+    const { raw, db } = sqliteD1();
+    raw.exec("CREATE TABLE hosted_head (id INTEGER PRIMARY KEY)");
+    await expect(createD1HostedAuthoringStore(db, { domains: ["content"] }).initialize(() => ({}))).rejects.toMatchObject({ code: "incompatible" });
+    expect(raw.prepare("SELECT name FROM sqlite_schema").all().map(row => row.name)).toEqual(["hosted_head"]);
+  });
+
+  it("commits only on top of the expected token and writes nothing otherwise", async () => {
+    const f = await fixture();
+    await f.server.store.initialize(() => ({}));
+    const head = await f.server.store.head("mapping");
+    await f.server.store.commit("mapping", { expectedMutationToken: head.mutationToken, upserts: [{ id: "a", json: "{\"v\":1}" }], deletes: [] });
+    await expect(f.server.store.commit("mapping", { expectedMutationToken: head.mutationToken, upserts: [{ id: "b", json: "{}" }], deletes: [] })).rejects.toMatchObject({ code: "conflict" });
+    expect((await f.server.store.snapshot("mapping")).records).toEqual([{ id: "a", json: "{\"v\":1}" }]);
+    await expect(f.server.store.commit("mapping", { expectedMutationToken: (await f.server.store.head("mapping")).mutationToken, upserts: [{ id: "c", json: "not json" }], deletes: [] })).rejects.toMatchObject({ code: "invalid" });
+  });
+
+  it("saves two people's edits to different Entries and refuses only a stale edit of the same Entry", async () => {
+    const f = await fixture();
+    const a = await f.contentStore("a"), b = await f.contentStore("b");
+    const token = (await a.readAll()).mutationToken;
+    expect((await b.readAll()).mutationToken).toBe(token);
+    await edit(a, "lesson-entry", "Title by A", token, "a-1");
+    // B prepared its edit before A saved; another Entry changing never blocks it.
+    await b.editEntry({ entry: { providerId: b.provider.id, modelId: "faq", recordId: "faq-initial" }, expectedMutationToken: token, operation: { kind: "set-fields", key: "b-1" },
+      provenance: { actor: { id: "b" }, source: "test" }, fingerprint: "b-1", values: current => ({ ...current.values, question: "Question by B" }) });
+    const after = await (await f.contentStore("reader")).readAll();
+    expect(after.entries.find(entry => entry.id === "lesson-entry")!.values.title).toBe("Title by A");
+    expect(after.entries.find(entry => entry.id === "faq-initial")!.values.question).toBe("Question by B");
+    await expect(edit(b, "lesson-entry", "Stale title by B", token, "b-2")).rejects.toMatchObject({ code: "conflict" });
+    expect((await (await f.contentStore("reader")).readAll()).entries.find(entry => entry.id === "lesson-entry")!.values.title).toBe("Title by A");
+  });
+
+  it("plans and applies a reviewed publish into the hosted store; only a publisher applies", async () => {
+    const f = await fixture();
+    const post = (actor: string, path: string, body?: unknown) => f.fetchAs(actor)(`${BASE}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
+    // Seeding from the published Content and converting back loses nothing: no Entry or model differs.
+    const initial = await (await post("editor", "/publish/plan")).json();
+    expect([initial.entries, initial.models]).toEqual([[], { added: [], changed: [], removed: [] }]);
+    const store = await f.contentStore("editor");
+    await edit(store, "lesson-entry", "Published title", (await store.readAll()).mutationToken, "publish-edit");
+    const plan = await (await post("editor", "/publish/plan")).json();
+    expect(plan.entries.map((item: { entry: { recordId: string }; fields: string[] }) => [item.entry.recordId, item.fields])).toEqual([["lesson-entry", ["title"]]]);
+    expect((await post("editor", "/publish/apply", { digest: plan.digest })).status).toBe(403);
+    const applied = await (await post("admin", "/publish/apply", { digest: plan.digest })).json();
+    expect([applied.status, applied.publishedBy]).toEqual(["applied", "admin"]);
+    expect(f.hosted.dump().baselineProviders[0]!.entries.find(entry => entry.id === "lesson-entry")!.values.title).toBe("Published title");
+  });
+
+  it("stores uploads by their bytes and serves them without letting them run", async () => {
+    const f = await fixture();
+    const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    const upload = (bytes: Uint8Array, headers: Record<string, string> = { "x-composer-upload": "1" }) => f.fetchAs("editor")(`${BASE}/assets`, { method: "POST", headers, body: new Blob([Uint8Array.from(bytes)]) });
+    const stored = await (await upload(png)).json();
+    expect(stored).toEqual({ checksum: createHash("sha256").update(png).digest("hex"), byteLength: 11, mimeType: "image/png" });
+    expect((await upload(png)).status).toBe(200);
+    expect(f.bucket.objects.size).toBe(1);
+    expect((await upload(png, {})).status).toBe(400);
+    expect((await upload(Uint8Array.from([1, 2, 3]))).status).toBe(415);
+    const served = await f.fetchAs("editor")(`${BASE}/assets/${stored.checksum}`);
+    expect([served.status, served.headers.get("content-type"), served.headers.get("content-security-policy")]).toEqual([200, "image/png", "default-src 'none'; sandbox"]);
+    expect(new Uint8Array(await served.arrayBuffer())).toEqual(png);
+    expect((await upload(new TextEncoder().encode("<script>alert(1)</script>"), { "x-composer-upload": "1", "content-type": "text/html" })).status).toBe(415);
+    const text = await (await upload(new TextEncoder().encode("plain notes"), { "x-composer-upload": "1", "content-type": "text/plain" })).json();
+    expect((await f.fetchAs("editor")(`${BASE}/assets/${text.checksum}`)).headers.get("content-disposition")).toBe("attachment");
+  });
+
+  it("leaves sign-in to the host, requires JSON for writes and ignores other paths", async () => {
+    const f = await fixture();
+    expect((await f.fetchAs(null)(`${BASE}/domains/content`)).status).toBe(401);
+    const head = await (await f.fetchAs("editor")(`${BASE}/domains/mapping/head`)).json();
+    const form = await f.fetchAs("editor")(`${BASE}/domains/mapping/commit`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: JSON.stringify({ expectedMutationToken: head.mutationToken, upserts: [], deletes: [] }) });
+    expect(form.status).toBe(400);
+    expect(await f.server.handle(new Request("https://cms.example/projects/demo/other"))).toBeNull();
+    expect(await (await f.fetchAs("editor")(`${BASE}/preview/about/team`)).text()).toMatch(/^\/about\/team:\d+$/);
+    expect((await f.fetchAs("editor")(`${BASE}/domains/unknown`)).status).toBe(404);
+  });
+});
