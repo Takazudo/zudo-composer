@@ -1,0 +1,67 @@
+---
+title: Styleguides
+sidebar_position: 8
+description: How the four standalone zudo-sg catalogs are installed, developed and built from the repository root.
+---
+
+## Four standalone catalogs
+
+The repository keeps four component catalogs built with the `zudo-sg` engine.
+Each is a standalone project with its own frozen lockfile and is not a root
+workspace member; the root lockfile must never contain `@takazudo/zudo-sg`, and
+`provider:boundary` enforces that separation.
+
+| Host | Catalogs | Target key |
+| --- | --- | --- |
+| `styleguide/sample/` | The 12 `@zudo-composer/ui` components used by the Sample host | `sample-sg` |
+| `styleguide/shop/` | The webshop demo's own component pack | `shop-sg` |
+| `styleguide/landing/` | The landing demo's own component pack | `landing-sg` |
+| `styleguide/blog/` | The blog demo's own component pack | `blog-sg` |
+
+Stories belong to each styleguide host and never live under `packages/ui`.
+Every catalog uses the published zudo-react/Wind shell and a separate,
+same-origin zudo-react/Tailwind preview at `/components/preview`. Descriptors,
+variant source and preview loaders come from each host's actual story corpus.
+Preview assets and settled component thumbnails are built before the shell, so
+install the pinned Playwright Chromium before building or developing. The dev
+command rebuilds the corpus, preview and thumbnails serially when authored
+inputs change, then restarts the catalog server.
+
+## Pins
+
+Sample installs the UI pack and the component contract by their exact root Git
+specs, recorded in `ui-handoff.json` and `contract-handoff.json`; it never falls
+back to a `link:` spec. The three demo styleguides pin only the component
+contract and must not depend on Sample's `@zudo-composer/ui` pack. `pnpm sg:pins`
+checks all of this, so a handoff bump must update `styleguide/sample/package.json`
+(see [Provider and contract handoffs](./provider-and-contract-handoffs.mdx)).
+
+## Commands
+
+Sample, from the repository root:
+
+```sh
+pnpm -C styleguide/sample install --frozen-lockfile
+pnpm -C styleguide/sample exec playwright install chromium
+pnpm -C styleguide/sample dev
+pnpm -C styleguide/sample check
+pnpm sg:build-site
+```
+
+A demo styleguide, for example Shop:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm -C styleguide/shop install --frozen-lockfile
+pnpm -C styleguide/shop exec playwright install chromium
+pnpm -C styleguide/shop check
+pnpm -C styleguide/shop dev
+pnpm sg:build-styleguide shop-sg
+```
+
+Landing and Blog use `landing-sg` and `blog-sg` the same way.
+`pnpm sg:build-styleguides` builds all four serially. The root build commands
+install each host from its frozen lockfile, write a verified
+`doc-site-manifest.json`, and select the output directory from the target key.
+Each catalog is deployed as its own hosted target; see the
+[hosted-demo pipeline](../architecture/hosted-demo-pipeline.mdx).

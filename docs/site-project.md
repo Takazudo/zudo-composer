@@ -10,7 +10,7 @@ The current local release API is **protocol 2**. There are no protocol-1 readers
 migrations, compatibility adapters, or second active-build pointer. An old local
 layout is refused and preserved for explicit operator inspection/reset.
 
-Under the primary source-authority model ([README](../README.md#primary-model-code-templates-data-only-cms)),
+Under the primary source-authority model ([README](../README.md#how-it-is-used)),
 the host's code generates the Composition and Sitemap domains from its own
 templates; authors and agents edit Content, Mapping and Assets data through
 Composer. The release pipeline below is the same for both authorities.

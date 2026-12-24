@@ -27,8 +27,8 @@ The host should pin the same package manager in its `package.json`:
 
 ## Install the tool and contract
 
-There is no registry release in the current distribution. Install the tool and
-the component contract from exact Git commits:
+There is no stable npm release yet. Install the tool and the component
+contract from exact Git commits:
 
 ```sh
 pnpm add -D \
@@ -60,9 +60,18 @@ instance. The host's `defineComponent` calls therefore use the same package
 instance and API version as the installed tool. Install the contract explicitly
 alongside `zudo-composer`, rather than relying on a transitive copy.
 
-`preact` is also a peer dependency of the tool. The host receives the Preact
-version required by the tool and its component pack, while Tailwind remains
-tool-supplied; the host owns its CSS entry and Tailwind `@source` declaration.
+`@takazudo/zfb` is the tool's other peer dependency, pinned exactly (currently
+`10.1.0`). The tool and every component pack run on the zudo-react runtime
+inside it (`@takazudo/zfb/zudo-react`), so the host installs that one version
+directly and exactly one copy loads. Tailwind remains tool-supplied; the host
+owns its CSS entry and Tailwind `@source` declaration.
+
+### Why Vite is a runtime dependency
+
+Vite and its Tailwind plugin are runtime `dependencies` of the package: the
+installed launcher loads them to serve and build the host. For the same reason
+the package ships TypeScript sources under `src/`, `server/` and `plugins/`
+rather than a built `dist/`; the launcher evaluates them through Vite.
 
 ## Permit build scripts for first-party packages
 
@@ -122,8 +131,9 @@ configuration files around it. The retained starter contains:
 
 | Area | Seeded files and data |
 | --- | --- |
-| Components | `components/pack.ts` and `components/page.tsx`, with three starter Preact components and a self-reference pack. |
-| Site source | `site-project.ts`, containing a frame, template, Content model and entry, mapping, and sitemap. |
+| Components | `components/pack.ts` and `components/page.tsx`, with three starter zudo-react components and a self-reference pack. |
+| Site source | `site-project.ts`, which owns the page structure and templates: a frame, template, Content model and entry, mapping, and sitemap. |
+| Preview renderer | `host-document.ts`, which renders saved pages in the editor's preview with the same pack and stylesheet as the built site. |
 | Styles | `styles/base.css`, including Tailwind layers and the host component scan point. |
 | Assets | `images-src/manifest.json` and `images-src/starter.png`; the imported immutable bytes are copied to `public/uploaded-assets/`. |
 | Tests and docs | `tests/starter.spec.tsx` and the starter `README.md`. |
@@ -152,6 +162,11 @@ host root:
 pnpm install --frozen-lockfile
 pnpm dev
 ```
+
+The generated `zudo-composer.config.ts` declares the self-reference pack, the
+`host-document` renderer and `nativeEditing`. The editor shows the structure
+from `site-project.ts` read-only and saves Content values; after editing
+`site-project.ts`, run `pnpm generate` and commit `site-project.json`.
 
 The `dev` command uses the current directory as the host root by default. Use
 the `--root`, `--port`, `--host`, and `--strict-port` options when a different

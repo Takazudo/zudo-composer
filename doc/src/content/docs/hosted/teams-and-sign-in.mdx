@@ -1,0 +1,91 @@
+---
+title: Teams and Sign-in
+sidebar_position: 2
+description: How a hosted installation adds project teams, email-code and Google sign-in, roles, and OAuth app access.
+---
+
+## Overview
+
+`zudo-composer/hosted-teams` is the portable sign-in and team core for a
+hosted Composer installation. It runs in a Cloudflare Worker or in Node, has no
+DOM or UI runtime, and imports no third-party package. The demo hosts and the
+hosted demo editors keep mock sign-in only; real sign-in is wired by a real
+consumer.
+
+| Entry | Contents |
+| --- | --- |
+| `zudo-composer/hosted-teams` | People, projects, roles, invitations, sessions, guards, mail handoff, audit log and D1 migrations. |
+| `zudo-composer/hosted-teams/oauth` | The per-project OAuth 2.1 authorization server, bearer guards (`withBearer`, `resolveBearer`), read credentials and the publish guard. |
+| `zudo-composer/hosted-teams/console` and `/console.css` | Server-rendered account and team pages (English and Japanese labels) without client JavaScript. |
+| `zudo-composer/hosted-teams/testing` | Test doubles: an in-memory mail sink, a simulated Google provider and an outbound recorder. |
+
+## Product model
+
+People are global to the installation, and each **project** (one Site Project
+or Hosted Content site) is its own team. Creating a project creates its team
+with the creator as admin.
+
+| Concept | Rule |
+| --- | --- |
+| Person | Signs in with a one-time email code, or with Google after connecting it from settings. |
+| Roles | `admin`, `member` or `revoked`, per project. The last admin of a project cannot be demoted or revoked. |
+| Invitation | An admin invites an email address to one project; the person joins as `member` by redeeming the emailed code. |
+| Revocation | Ends access to that project at once and deletes the person's app grants and tokens for it. |
+| Bootstrap | `BOOTSTRAP_EMAIL` enrolls the founder once; remove the secret after enrollment. |
+| Project creation | `projectCreation`: `bootstrap-only` (default), `founders`, or `any-verified-user`. |
+
+Members can read drafts and published Content, prepare and review changes,
+publish reviewed changes, and connect their own apps. Admins can also manage
+the team, registered app clients, read credentials, project settings and the
+audit log. Every protected request rechecks membership and role.
+
+## Sessions
+
+- Email codes are single use, expire after 15 minutes, and are stored only as
+  digests. The public answer is identical whether or not the address is a
+  member.
+- The session cookie is `__Host-zc-session` (HttpOnly, Secure, SameSite=Lax),
+  valid for eight hours and never refreshed.
+- Google sign-in uses Authorization Code with PKCE and the `openid email`
+  scopes. It never creates a person or grants access: the Google subject and
+  verified email must both match an active member.
+
+## App access with OAuth 2.1
+
+`zudo-composer/hosted-teams/oauth` lets a member connect a registered app
+client to one project. Clients are public (no secret), bound to one project and
+one exact callback, and listed in the `APP_CLIENTS` binding with their maximum
+scopes:
+
+| Scope | Unlocks |
+| --- | --- |
+| `read` | The [Content read API](./content-read-api.mdx) and the read tools of the [remote MCP](./mcp.mdx). |
+| `propose` | The MCP proposal tools: Content-AI field proposals a person reviews. |
+| `publish` | [Reviewed publish](./reviewed-publish.mdx) from a member's machine. |
+
+The consent page offers only scopes within the client's maximum, the
+resource's scopes and the member's role, with nothing preselected. Access
+tokens last 15 minutes; refresh tokens rotate on every use, and reusing a spent
+one revokes the connection. Members see and revoke their connections on the
+Connected apps page. Admins can also issue long-lived read credentials for
+build machines; they work only on routes that accept them, such as the
+published read API.
+
+## Bindings
+
+| Binding | Kind | Purpose |
+| --- | --- | --- |
+| `DB` | D1 | The installation's own database. Keep Hosted Content storage in a separate database. |
+| `MAIL` | Service binding | Private mail Worker that delivers sign-in codes. |
+| `AUTH_ORIGIN` | Variable | Exact canonical origin, without a trailing slash. |
+| `AUTH_SECRET` | Secret | At least 32 characters; rotating it signs everyone out. |
+| `BOOTSTRAP_EMAIL` | Secret | The founder's address, removed after enrollment. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Secrets | Optional Google sign-in. |
+| `APP_CLIENTS` | Variable | JSON array of `{ id, project, redirect, scopes }`. |
+
+## Further reading
+
+The [hosted teams guide](https://github.com/Takazudo/zudo-composer/blob/main/docs/hosted-teams.md) is the full reference: the
+schema and migrations, the mail contract, guards, every OAuth endpoint and
+token rule, console options, Google setup and the operator checklist. It ships
+with the package at `node_modules/zudo-composer/docs/hosted-teams.md`.
