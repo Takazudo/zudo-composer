@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "79b49040506458c25f76fa8261e752e1b085d548",
-  "payloadSha256": "cd89834f19ad9b562666cd78f5f7cf30a35e553337c28cf8ba7cecd9095dbd1a",
+  "packageOutputSha": "1da91e30a6282b69853fe45e0e3ec7ce3df58d5e",
+  "payloadSha256": "05303922e76afb3b5844f25f668b38b567a0845bc18a9f1560a1a7e5eb669d9f",
   "rawPackageJsonSha256": "bd017a01276a819176337b67bd4f8394bdb7eee9c9f7f4b4dd60bb26b98b9cee",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1368,9 +1368,9 @@
     },
     {
       "path": "server/mcp/editor-review.mjs",
-      "bytes": 7295,
+      "bytes": 11929,
       "mode": 420,
-      "sha256": "628eab802f794f688f36f5b57d40a41ef50ade88e74e3117346f776f7879d8ad"
+      "sha256": "36297bcb1699f735291efbfd1f14eccda187fd4acaed5bc9157ab6e787a88489"
     },
     {
       "path": "server/mcp/image-policy.ts",
@@ -1404,9 +1404,9 @@
     },
     {
       "path": "server/mcp/review.mjs",
-      "bytes": 9911,
+      "bytes": 11894,
       "mode": 420,
-      "sha256": "d236aa91ef11cda716ff4fef0727d31a5550a60fd6ade00292a9cde8fb92123e"
+      "sha256": "50f6bb436bf3f9e9f437af3012f196f851b61e56b75e2cff14c004106006a7bb"
     },
     {
       "path": "server/mcp/stage-image.mjs",
