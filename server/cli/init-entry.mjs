@@ -1,12 +1,11 @@
 // @ts-check
 import { initHostProject } from "../creator/init.mjs";
-import { parseArguments, USAGE } from "./run.mjs";
+import { parseArguments } from "./run.mjs";
+import { answerUsage } from "./usage.mjs";
 
 const parsed = parseArguments(["init", ...process.argv.slice(2)]);
-if ("error" in parsed) {
-  process.stderr.write(`[zudo-composer] ${parsed.error}\n\n${USAGE}`);
-  process.exitCode = 1;
-} else if (parsed.command === "init") {
+if ("error" in parsed || parsed.command !== "init") answerUsage(parsed, "init");
+else {
   try {
     const result = await initHostProject(parsed.options, { log: (message) => process.stderr.write(`${message}\n`) });
     process.stdout.write(`Created populated host ${result.name} in ${result.directory}.\n`);
@@ -17,4 +16,4 @@ if ("error" in parsed) {
     process.stderr.write(`[zudo-composer] init failed: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;
   }
-} else process.stdout.write(USAGE);
+}

@@ -6,13 +6,12 @@ import { Readable } from "node:stream";
 import { APP_ROOT, resolveWorkspaceRoot } from "../../plugins/roots.mjs";
 import { loadHostConfig } from "../host-context.mjs";
 import { createModuleEvaluator } from "../module-evaluator.mjs";
-import { parseArguments, USAGE } from "./run.mjs";
+import { parseArguments } from "./run.mjs";
+import { answerUsage } from "./usage.mjs";
 
 const parsed = parseArguments(["assets", "import", ...process.argv.slice(2)]);
-if ("error" in parsed) {
-  process.stderr.write(`[zudo-composer] ${parsed.error}\n\n${USAGE}`);
-  process.exitCode = 1;
-} else if (parsed.command === "assets-import") {
+if ("error" in parsed || parsed.command !== "assets-import") answerUsage(parsed, "assets");
+else {
   try {
     const evaluate = createModuleEvaluator(APP_ROOT);
     const [{ runAssetImportCli }, { createAssetImportService }] = /** @type {[typeof import("./assets-import-runner"), typeof import("./assets-import-service")]} */ (await Promise.all([
@@ -33,4 +32,4 @@ if ("error" in parsed) {
     process.stdout.write('{"error":{"code":"internal","message":"The Assets import failed unexpectedly."},"ok":false}\n');
     process.exitCode = 1;
   }
-} else { process.stdout.write(USAGE); }
+}

@@ -34,7 +34,7 @@ const sourceReads = new Map([
   ["mapping", ["initialize", "list", "read-all", "snapshot", "get"]],
   ["sitemapper", ["initialize", "list", "read-all", "snapshot", "get"]],
   ["content", ["initialize", "read-all", "list-models", "get-model", "count-entries", "get-entry", "page-entries", "scan-entries",
-    "editorial-read", "editorial-fields", "editorial-revisions", "editorial-revision", "editorial-compare", "editorial-validate"]],
+    "editorial-read", "editorial-fields", "editorial-revisions", "editorial-revision", "editorial-compare", "editorial-validate", "content-ai-status"]],
 ]);
 
 const STATUS_BY_CODE = Object.freeze({

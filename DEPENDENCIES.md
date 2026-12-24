@@ -36,8 +36,10 @@ fetch it from npm (reason in `pnpm-workspace.yaml`).
   package, so treat any bump as a possible sync format change and update that
   page with it.
 - **`@anthropic-ai/sdk`** is exact: Content-AI calls the Messages API through
-  "the pinned SDK" (`server/config/assistant.ts`). No further reason is
-  recorded; treat a bump as a provider behavior change and test Content-AI.
+  "the pinned SDK" (`server/config/assistant.ts`), and the SDK decides the
+  request contract. 1.x sends `anthropic-version: 2026-10-21` and the key as
+  `Authorization: Bearer`, which a host's gateway sees. Treat a bump as a
+  provider behavior change and test Content-AI.
 - **`cf`** matches the exact pin in zudolab/zudo-doc; the hosted-demo pipeline
   depends on its `workers versions`/`deployments` commands.
 - **Node and pnpm** come from `mise.toml`; `packageManager` and `engines.pnpm`

@@ -1,13 +1,12 @@
 // @ts-check
 // The supervised child behind `zudo-composer build-site`.
-import { parseArguments, USAGE } from "./run.mjs";
+import { parseArguments } from "./run.mjs";
+import { answerUsage } from "./usage.mjs";
 import { runSiteBuild } from "../site-build/run.mjs";
 
 const parsed = parseArguments(["build-site", ...process.argv.slice(2)]);
-if ("error" in parsed) {
-  process.stderr.write(`[zudo-composer] ${parsed.error}\n\n${USAGE}`);
-  process.exitCode = 1;
-} else if (parsed.command === "build-site") {
+if ("error" in parsed || parsed.command !== "build-site") answerUsage(parsed, "build-site");
+else {
   try {
     const manifest = await runSiteBuild(parsed.options);
     process.stdout.write(parsed.options.printRoutes
@@ -17,6 +16,4 @@ if ("error" in parsed) {
     process.stderr.write(`[zudo-composer] build-site failed: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;
   }
-} else {
-  process.stdout.write(USAGE);
 }

@@ -7,11 +7,11 @@
 // SiteProject release API. `release`, `seed`, `assets import`, `generate` and the one-shot
 // `build-site` run in child processes, supervised by `spawnSupervised`.
 
-import { readFileSync } from "node:fs";
 import { constants as osConstants } from "node:os";
 import { resolve } from "node:path";
 import { APP_ROOT } from "../../plugins/roots.mjs";
 import { forwardedSignals, spawnSupervised } from "./supervise.mjs";
+import { answerUsage, TOOL_VERSION } from "./usage.mjs";
 
 /** Delay before reporting a slow graceful shutdown; never a forced-exit deadline. */
 export const CLOSE_GRACE_MS = 2000;
@@ -26,93 +26,6 @@ export const GRAMMAR_ENTRY_PATH = resolve(APP_ROOT, "server/cli/grammar-entry.mj
 export const INIT_ENTRY_PATH = resolve(APP_ROOT, "server/cli/init-entry.mjs");
 export const SYNC_ENTRY_PATH = resolve(APP_ROOT, "server/cli/sync-entry.mjs");
 
-const TOOL_VERSION = JSON.parse(readFileSync(resolve(APP_ROOT, "package.json"), "utf8")).version;
-
-export const USAGE = `Usage: zudo-composer <command> [options]
-
-Global options:
-  -h, --help      Print this help.
-  -v, --version   Print the installed zudo-composer version.
-
-Commands:
-  mcp         Serve read-only MCP over stdio from the trusted host directory.
-  init <dir>  Create a populated host in a new directory.
-  dev         Start the authoring dev server, rooted at the current project.
-  edit <verb> Run deterministic draft editing with one JSON request on stdin.
-              Verbs: inspect, resolve, plan, review, apply, receipt, discard,
-              supersede, undo. Options: --root <dir>, --stdin, --json.
-  release     Run the SiteProject release API (one JSON request on stdin, one
-              canonical JSON response on stdout).
-  build-site  Build and verify the host's static website in dist-site.
-  assets import [manifest]
-              Import a host asset manifest, or read { "manifest": "path" } on
-              stdin; write one canonical JSON response on stdout.
-  generate    Generate site-project.json from site-project.ts.
-  grammar     Print the composition grammar for agents: what each page kind's
-              region accepts, derived from the component pack and the host's
-              Global templates.
-  seed        Publish and activate a committed SiteProject; print its release
-              identity and status (activated or unchanged) as JSON.
-  hosted <verb>
-              Sign in to a hosted installation (login, logout) and send a
-              reviewed publish plan to it (plan, publish). Run
-              \`zudo-composer hosted --help\`; guide shipped at
-              node_modules/zudo-composer/docs/hosted-teams.md.
-  sync <verb> Artifacts sync of the saved data root: status, push, pull, clone.
-              Run \`zudo-composer sync --help\` for options; guide shipped at
-              node_modules/zudo-composer/docs/artifacts-sync.md.
-
-init options:
-  --name <name>   Lowercase npm package name (default: directory basename).
-${JSON.parse(readFileSync(resolve(APP_ROOT, "package.json"), "utf8")).name === "@takazudo/zudo-composer" ? "" : `  --tool-tarball <file> --contract-tarball <file>
-                  Preview unpublished matching packages using temporary,
-                  isolated overrides. Both archives are required together.
-`}                  Creation runs install, generate, assets import and the ready
-                  workspace producer; it never upgrades an existing project.
-
-dev options:
-  --root <dir>     Host project root (default: the current directory).
-  --port <number>  Port to listen on (0 picks a free one).
-  --host [addr]    Expose the server; bare --host listens on all addresses.
-  --strict-port    Fail instead of moving to the next free port.
-
-seed options:
-  --root <dir>     Host project root (default: the current directory).
-  --from <file>    Committed project JSON (relative to cwd; default:
-                  site-project.json under the host project root).
-  --ready-workspace
-                  Produce a selected, complete, reproducible CMS workspace.
-                  Uses a disposable release; no host activation is needed.
-                  Identical output is unchanged; different existing state fails.
-  --output <dir>  With --ready-workspace, use this fresh output tree (relative
-                  to cwd), preserving the host's configured relative layout.
-                  Print release identity, status, directories and file digests.
-
-build-site options:
-  --root <dir>     Host project root (default: the current directory).
-  --print-routes   Verify an existing artifact and print its routes as JSON.
-  --verify <dir>   Verify this artifact instead of building (relative to cwd).
-                  Combine with --print-routes to print this artifact's routes.
-  --source-revision <revision>
-                  Host revision to record or verify exactly (default: GITHUB_SHA
-                  when nonempty; omitted otherwise).
-
-assets import options:
-  --root <dir>     Host project root (default: the current directory).
-  <manifest>      JSON manifest path, relative to the host root or absolute.
-                  Files are relative to the manifest directory. The resolved
-                  host config selects the asset store; reruns preserve edits.
-
-generate options:
-  --root <dir>     Host project root (default: the current directory).
-  --check          Verify site-project.json is current without writing it.
-
-grammar options:
-  --root <dir>     Host project root (default: the current directory).
-  --json           Print the grammar object as JSON instead of Markdown.
-  --template <id>  Narrow output to the one named template.
-`;
-
 /**
  * @param {string[]} argv
  * @returns {import("./run.d.mts").ParsedComposerCommand}
@@ -121,6 +34,10 @@ export function parseArguments(argv) {
   const [command, ...rest] = argv;
   if (command === undefined || command === "--help" || command === "-h" || command === "help") return { command: "help" };
   if (command === "--version" || command === "-v") return { command: "version" };
+  if (command === "mcp") {
+    if (rest.length === 0) return { command: "mcp" };
+    return rest[0] === "--help" || rest[0] === "-h" ? { command: "help" } : { error: "mcp takes no arguments; run it from the host directory." };
+  }
   if ((command === "edit" || command === "release") && (rest[0] === "--help" || rest[0] === "-h")) return { command: "help" };
   if (command === "edit") return { command: "edit", rest };
   if (command === "sync") return { command: "sync", rest };
@@ -177,7 +94,7 @@ export function parseArguments(argv) {
     else if (argument === "--host") options.host = value() ?? true;
     else if (argument === "--port") {
       const port = value();
-      if (port === undefined || !/^\d+$/.test(port)) return { error: "--port requires a number." };
+      if (port === undefined || !/^\d+$/.test(port) || Number(port) > 65535) return { error: `--port requires a number from 0 to 65535${port === undefined ? "" : `, not "${port}"`}.` };
       options.port = Number(port);
     } else return { error: `Unknown dev option "${argument}".` };
   }
@@ -278,21 +195,6 @@ export function superviseDevServer(server, proc = process) {
  */
 export async function runComposerCli(argv, deps = {}) {
   const proc = deps.proc ?? process;
-  if (argv[0] === "mcp") {
-    if (argv.length !== 1) {
-      proc.stderr.write(`[zudo-composer] mcp takes no arguments; run it from the host directory.\n\n${USAGE}`);
-      proc.exitCode = 1;
-      return;
-    }
-    try {
-      const { runStdio } = await import("../mcp/stdio.mjs");
-      await runStdio(proc);
-    } catch {
-      proc.stderr.write("[zudo-composer] MCP unavailable. Check the local host configuration and access.\n");
-      proc.exitCode = 1;
-    }
-    return;
-  }
   if (argv[0] === "hosted") {
     // Network only and in-process: no host project, config, child process or CMS state.
     const { runHostedCli } = await import("./hosted.mjs");
@@ -302,17 +204,22 @@ export async function runComposerCli(argv, deps = {}) {
   }
   const parsed = parseArguments(argv);
 
-  if ("error" in parsed) {
-    proc.stderr.write(`[zudo-composer] ${parsed.error}\n\n${USAGE}`);
-    proc.exitCode = 1;
-    return;
-  }
-  if (parsed.command === "help") {
-    proc.stdout.write(USAGE);
+  if ("error" in parsed || parsed.command === "help") {
+    answerUsage(parsed, argv[0], proc);
     return;
   }
   if (parsed.command === "version") {
     proc.stdout.write(`${TOOL_VERSION}\n`);
+    return;
+  }
+  if (parsed.command === "mcp") {
+    try {
+      const { runStdio } = await import("../mcp/stdio.mjs");
+      await runStdio(proc);
+    } catch (error) {
+      proc.stderr.write(`[zudo-composer] mcp failed: ${error instanceof Error ? error.message : String(error)}\n`);
+      proc.exitCode = 1;
+    }
     return;
   }
   if (parsed.command === "edit") {
