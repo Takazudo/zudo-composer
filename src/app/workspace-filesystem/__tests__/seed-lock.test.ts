@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Once-only seeding, without Web Locks.
 //
 // The browser serializes seeding across tabs; two dev servers are two

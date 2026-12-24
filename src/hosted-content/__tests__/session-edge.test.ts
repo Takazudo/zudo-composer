@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { HostedContentSession } from "../session";
 import { editorFixture, page } from "./editor-fixture";

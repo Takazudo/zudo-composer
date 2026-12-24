@@ -526,7 +526,9 @@ describe("CI and aggregate packed-host coverage", () => {
         dist_dir: relative(repositoryRoot, TARGETS[key].artifactDirectory).split(sep).join("/"),
       });
     }
-    expect(workflow.jobs.validate.steps.some((step: { run?: string }) => step.run?.includes(["build", "hosted-demo"].join(":")))).toBe(false);
+    for (const name of ["validate", ...workflow.jobs.validate.needs]) {
+      expect(workflow.jobs[name].steps.some((step: { run?: string }) => step.run?.includes(["build", "hosted-demo"].join(":"))), name).toBe(false);
+    }
   });
 
   it("runs the serial demo-editors batch on CI so Epic #827's second-host-onward leak is not invisible to it", async () => {

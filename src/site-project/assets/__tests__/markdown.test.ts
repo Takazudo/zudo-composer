@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { markdownAssetDestinations, rewriteMarkdownDestinations } from "../markdown";
 describe("AST Markdown assets destinations", () => {

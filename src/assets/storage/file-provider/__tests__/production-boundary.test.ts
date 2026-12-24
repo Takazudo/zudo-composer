@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { fileProviderConfig } from "virtual:composer-file-provider-config";
 import { createFileProviderAssetProvider, createFileProviderAssetStore } from "../store";
