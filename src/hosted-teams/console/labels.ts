@@ -20,7 +20,10 @@ export interface TeamsConsoleLabels {
   // Settings
   settingsTitle: string; profileTitle: string; displayName: string; displayNameHint: string; saveProfile: string; profileInvalid: string; profileSaved: string;
   googleTitle: string; googleConnected: string; googleAvailable: string; connectGoogle: string; googleConnectedNotice: string;
-  connectedAppsTitle: string; connectedAppsEmpty: string; appName: string; appProject: string; appScopes: string; appLastUsed: string; appExpires: string; revokeApp: string; never: string;
+  connectedAppsTitle: string; connectedAppsEmpty: string; appName: string; appProject: string; appScopes: string; appLastUsed: string; appExpires: string; revokeApp: string; never: string; appRevoked: string;
+  scopeNames: Readonly<Record<string, string>>; scopeDescriptions: Readonly<Record<string, string>>;
+  // OAuth consent
+  consentTitle: string; consentIntro: string; consentResource: string; consentChoose: string; consentNothingSelected: string; consentAllow: string; consentDeny: string;
   signOutTitle: string; signOutIntro: string;
   // Members
   membersTitle: string; membersIntro: string; name: string; google: string; yes: string; no: string; you: string;
@@ -63,7 +66,17 @@ export const teamsConsoleLabels: TeamsConsoleLabels = {
   googleAvailable: "Connect Google to sign in without a code. The Google address must match your email address.",
   connectGoogle: "Connect Google", googleConnectedNotice: "Google connected.",
   connectedAppsTitle: "Connected apps", connectedAppsEmpty: "No apps are connected.", appName: "App", appProject: "Project", appScopes: "Access",
-  appLastUsed: "Last used", appExpires: "Expires", revokeApp: "Disconnect", never: "Never",
+  appLastUsed: "Last used", appExpires: "Expires", revokeApp: "Disconnect", never: "Never", appRevoked: "App disconnected. Its tokens no longer work.",
+  scopeNames: { read: "Read", propose: "Propose", publish: "Publish" },
+  scopeDescriptions: {
+    read: "Read published Content and the drafts members can see",
+    propose: "Propose field changes for a person to review; nothing is saved until a member applies it",
+    publish: "Publish changes a member has reviewed",
+  },
+  consentTitle: "Connect an app",
+  consentIntro: "{client} asks to act as {name} ({email}) in the project {project} for up to 30 days. It renews its access on its own until then. You can disconnect it at any time under Settings, Connected apps.",
+  consentResource: "Resource", consentChoose: "Choose what to allow", consentNothingSelected: "Select at least one listed permission, or choose Deny.",
+  consentAllow: "Allow selected", consentDeny: "Deny",
   signOutTitle: "Sign out", signOutIntro: "End this session on this browser.",
   membersTitle: "Members", membersIntro: "Everyone with access to this project. Revoking ends their access at once.",
   name: "Name", google: "Google", yes: "Connected", no: "Not connected", you: "(you)",
@@ -88,7 +101,8 @@ export const teamsConsoleLabels: TeamsConsoleLabels = {
     "project-created": "Project created", "installation-bootstrap": "Installation enrolled", "invitation-issued": "Invitation issued", "invitation-resent": "Invitation resent",
     "invitation-cancelled": "Invitation cancelled", "invitation-accepted": "Invitation accepted", "role-admin": "Role set to admin",
     "role-member": "Role set to member", "role-revoked": "Access revoked", "app-grants-revoked": "Connected apps disconnected",
-    "client-granted": "App connected", "token-revoked": "App disconnected",
+    "client-grant": "App connected", "token-revoked": "App disconnected", "code-reuse-revoked": "App disconnected: code reused",
+    "refresh-reuse-revoked": "App disconnected: refresh token reused", "read-credential-issued": "Read credential issued", "read-credential-revoked": "Read credential revoked",
   },
   forbiddenTitle: "Admins only", forbiddenIntro: "Only an admin of this project can open this page.",
   notFoundTitle: "Not found", notFoundIntro: "This page does not exist, or you do not have access to it.",
@@ -118,7 +132,17 @@ export const teamsConsoleLabelsJa: TeamsConsoleLabels = {
   googleAvailable: "Googleを接続すると、コードなしでサインインできます。Googleのアドレスはメールアドレスと一致している必要があります。",
   connectGoogle: "Googleを接続", googleConnectedNotice: "Googleを接続しました。",
   connectedAppsTitle: "接続済みアプリ", connectedAppsEmpty: "接続済みのアプリはありません。", appName: "アプリ", appProject: "プロジェクト", appScopes: "アクセス",
-  appLastUsed: "最終使用", appExpires: "有効期限", revokeApp: "接続を解除", never: "なし",
+  appLastUsed: "最終使用", appExpires: "有効期限", revokeApp: "接続を解除", never: "なし", appRevoked: "アプリの接続を解除しました。そのトークンはもう使えません。",
+  scopeNames: { read: "読み取り", propose: "提案", publish: "公開" },
+  scopeDescriptions: {
+    read: "公開済みのContentと、メンバーが見られる下書きを読み取ります",
+    propose: "人が確認するためのフィールド変更を提案します。メンバーが適用するまで何も保存されません",
+    publish: "メンバーが確認した変更を公開します",
+  },
+  consentTitle: "アプリの接続",
+  consentIntro: "{client} が、プロジェクト {project} で {name}（{email}）として最長30日間操作することを求めています。その間、アクセスは自動で更新されます。接続はいつでも「設定」の「接続済みアプリ」から解除できます。",
+  consentResource: "リソース", consentChoose: "許可する内容を選んでください", consentNothingSelected: "一覧から1つ以上選ぶか、「拒否」を選んでください。",
+  consentAllow: "選択した内容を許可", consentDeny: "拒否",
   signOutTitle: "サインアウト", signOutIntro: "このブラウザーのセッションを終了します。",
   membersTitle: "メンバー", membersIntro: "このプロジェクトにアクセスできる人です。取り消すと直ちにアクセスできなくなります。",
   name: "名前", google: "Google", yes: "接続済み", no: "未接続", you: "(あなた)",
@@ -143,7 +167,8 @@ export const teamsConsoleLabelsJa: TeamsConsoleLabels = {
     "project-created": "プロジェクト作成", "installation-bootstrap": "インストールの登録", "invitation-issued": "招待の発行", "invitation-resent": "招待の再送信",
     "invitation-cancelled": "招待のキャンセル", "invitation-accepted": "招待の承諾", "role-admin": "管理者に変更",
     "role-member": "メンバーに変更", "role-revoked": "アクセスの取り消し", "app-grants-revoked": "接続済みアプリの解除",
-    "client-granted": "アプリの接続", "token-revoked": "アプリの接続解除",
+    "client-grant": "アプリの接続", "token-revoked": "アプリの接続解除", "code-reuse-revoked": "アプリの接続解除（コードの再使用）",
+    "refresh-reuse-revoked": "アプリの接続解除（リフレッシュトークンの再使用）", "read-credential-issued": "読み取り用認証情報の発行", "read-credential-revoked": "読み取り用認証情報の取り消し",
   },
   forbiddenTitle: "管理者専用", forbiddenIntro: "このページを開けるのは、このプロジェクトの管理者だけです。",
   notFoundTitle: "見つかりません", notFoundIntro: "このページは存在しないか、アクセスする権限がありません。",

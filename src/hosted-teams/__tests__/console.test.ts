@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import { applyTeamsMigrations } from "../migrations";
 import { createMemoryMailSink } from "../testing";
 import type { HostedTeamsEnv, TeamsD1Database, TeamsD1Statement } from "../types";
+import { pkceChallenge, randomToken } from "../crypto";
+import { createOAuthServer } from "../oauth";
 import { CONSOLE_CSP, CONSOLE_CSP_GOOGLE, createTeamsConsole, html, teamViews, teamsConsoleLabels, type ConsoleViewContext, type TeamsConsoleOptions } from "../console/index";
 
 const ORIGIN = "https://cms.console.test";
@@ -98,6 +100,9 @@ describe("teams console html", () => {
       teamViews.confirmRevoke({ viewer, project, member }, context),
       teamViews.audit({ viewer, project, entries: [{ id: 1, recorded: 0, event: HOSTILE, actor: HOSTILE, subject: HOSTILE }], olderHref: "/x?before=1", newestHref: null }, context),
       teamViews.refusal({ viewer, status: 403 }, context),
+      teamViews.consent({ action: "/oauth/authorize?x=1", clientId: HOSTILE, project, person: { name: HOSTILE, email: HOSTILE }, resource: HOSTILE, scopes: [{ scope: HOSTILE, description: HOSTILE }], message: HOSTILE }, context),
+      teamViews.oauthMessage({ title: HOSTILE, message: HOSTILE }, context),
+      teamViews.connections({ person: { name: HOSTILE, email: HOSTILE }, connectedApps: [{ id: HOSTILE, name: HOSTILE, projectId: "pinsel", projectName: HOSTILE, scopes: ["read"], lastUsed: null, expires: 0, revokeAction: "/settings/apps" }], revoked: true }, context),
     ];
     for (const body of bodies) {
       const page = teamViews.document({ title: HOSTILE, body, viewer, nav: "projects" }, context).toString();
@@ -127,8 +132,9 @@ describe("teams console routes", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Security-Policy")).toBe(CONSOLE_CSP);
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-    // no-referrer would make browsers send `Origin: null` on form posts, which the write check refuses.
+    // PRIVATE_HEADERS' policy: no-referrer would make browsers send `Origin: null` on form posts, which the write check refuses.
     expect(response.headers.get("Referrer-Policy")).toBe("same-origin");
+    expect(text).not.toContain(`name="referrer"`);
     expect(text).toContain(`<link rel="stylesheet" href="/console.css">`);
     expect(text).not.toContain(teamsConsoleLabels.signInWithGoogle);
     expect((await t.request("/signin/code", { method: "POST", form: { email: FOUNDER }, origin: null })).response.status).toBe(403);
@@ -262,5 +268,68 @@ describe("teams console routes", () => {
     const settings = await t.request("/account/settings", { cookie });
     expect(settings.text).toContain(`action="/oauth/connections/claude/revoke"`);
     expect(settings.text).toContain("2027-01-15");
+  });
+
+  it("signs in back to an OAuth request, renders consent in the console look and lists and disconnects real app grants", async () => {
+    const callback = "https://agent.console.test/callback";
+    const t = await setup();
+    t.env.APP_CLIENTS = JSON.stringify([{ id: "desk-agent", project: "pinsel", redirect: callback, scopes: ["read", "propose"] }]);
+    const oauth = createOAuthServer({ resources: [{ path: "/mcp", projectId: "pinsel", scopes: ["read", "propose"] }], ...t.console.oauthPages });
+    const call = async (path: string, init: { method?: string; body?: string; cookie?: string } = {}) => {
+      const headers: Record<string, string> = {};
+      if (init.cookie) headers.Cookie = init.cookie;
+      if (init.method === "POST") Object.assign(headers, { Origin: ORIGIN, "Content-Type": "application/x-www-form-urlencoded" });
+      const response = (await oauth.handle(new Request(ORIGIN + path, { method: init.method ?? "GET", headers, body: init.body }), t.env))!;
+      return { response, text: await response.text() };
+    };
+    const verifier = randomToken(48);
+    const authorize = `/oauth/authorize?${new URLSearchParams({ response_type: "code", client_id: "desk-agent", redirect_uri: callback, scope: "read propose",
+      resource: `${ORIGIN}/mcp`, state: "s-1", code_challenge: await pkceChallenge(verifier), code_challenge_method: "S256" })}`;
+
+    const signedOut = await call(authorize);
+    const signInLocation = signedOut.response.headers.get("Location")!;
+    expect(signInLocation).toBe(`/signin?back=${encodeURIComponent(authorize)}`);
+    const signInPage = await t.request(signInLocation);
+    expect(signInPage.text.match(/<input type="hidden" name="back" value="[^"]+">/g)).toHaveLength(2);
+    expect((await t.request("/signin?back=%2F%2Fevil.test")).text).not.toContain(`name="back"`);
+    const requested = await t.post("/signin/code", { email: FOUNDER, back: authorize });
+    expect(requested.response.headers.get("Location")).toBe(`/signin?sent=1&back=${encodeURIComponent(authorize)}`);
+    await Promise.all(t.pending.splice(0));
+    const verified = await t.post("/signin/verify", { code: t.mail.latestCode(FOUNDER)!, back: authorize });
+    expect(verified.response.headers.get("Location")).toBe(authorize);
+    const cookie = verified.response.headers.getSetCookie()[0].split(";")[0];
+    expect((await t.request(`/signin?back=${encodeURIComponent(authorize)}`, { cookie })).response.headers.get("Location")).toBe(authorize);
+
+    const consent = await call(authorize, { cookie });
+    expect(consent.response.status).toBe(200);
+    expect(consent.response.headers.get("Content-Security-Policy")).toContain("form-action 'self' https://agent.console.test");
+    expect(consent.text).toContain(`<link rel="stylesheet" href="/console.css">`);
+    expect(consent.text).toContain(`<body class="zc-teams">`);
+    expect(consent.text).toContain(teamsConsoleLabels.consentAllow);
+    expect(consent.text).not.toMatch(/checked/);
+    const empty = await call(authorize, { method: "POST", cookie, body: "decision=allow" });
+    expect(empty.response.status).toBe(400);
+    expect(empty.text).toContain(teamsConsoleLabels.consentNothingSelected);
+    expect(empty.text).toContain(`href="#scope-read"`);
+    const allowed = await call(authorize, { method: "POST", cookie, body: "decision=allow&scope=read" });
+    const redirect = new URL(allowed.response.headers.get("Location")!);
+    expect(redirect.origin + redirect.pathname).toBe(callback);
+    const token = await call("/oauth/token", { method: "POST", body: new URLSearchParams({ grant_type: "authorization_code", client_id: "desk-agent", redirect_uri: callback,
+      code: redirect.searchParams.get("code")!, code_verifier: verifier, resource: `${ORIGIN}/mcp` }).toString() });
+    expect(token.response.status).toBe(200);
+
+    const settings = await t.request("/settings", { cookie });
+    expect(settings.text).toContain("desk-agent");
+    expect(settings.text).toContain(`action="/settings/apps/revoke"`);
+    const grant = /name="grant" value="([a-f0-9]{32})"/.exec(settings.text)![1];
+    expect((await call("/settings/apps", { cookie })).text).toContain(`<body class="zc-teams">`);
+    expect((await t.post("/settings/apps/revoke", { grant: "f".repeat(32) }, cookie)).response.status).toBe(409);
+    const revoked = await t.post("/settings/apps/revoke", { grant }, cookie);
+    expect(revoked.response.headers.get("Location")).toBe("/settings?notice=app-revoked#apps");
+    const after = await t.request("/settings", { cookie });
+    expect(after.text).toContain(teamsConsoleLabels.connectedAppsEmpty);
+    const audit = await t.request("/projects/pinsel/audit", { cookie });
+    expect(audit.text).toContain(teamsConsoleLabels.events["client-grant"]);
+    expect(audit.text).toContain(teamsConsoleLabels.events["token-revoked"]);
   });
 });

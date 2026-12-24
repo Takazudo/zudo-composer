@@ -1,3 +1,66 @@
+declare const TEAM_ROLES: readonly ["admin", "member", "revoked"];
+type TeamRole = (typeof TEAM_ROLES)[number];
+/** OAuth app scopes; `propose` is the remote MCP propose profile. */
+declare const APP_SCOPES: readonly ["read", "propose", "publish"];
+type AppScope = (typeof APP_SCOPES)[number];
+
+/**
+ * The consent page. The form posts to `action` (same origin, same query) with `decision` = `allow` | `deny` and one
+ * `scope` field per selected scope. No scope may be preselected.
+ */
+interface OAuthConsentView {
+    action: string;
+    client: {
+        id: string;
+    };
+    project: {
+        id: string;
+        name: string;
+    };
+    person: {
+        name: string;
+        email: string;
+    };
+    /** The protected resource the app asks for, as an absolute URL. */
+    resource: string;
+    /** Scopes this person may grant to this request, in canonical order. */
+    scopes: {
+        scope: AppScope;
+        description: string;
+    }[];
+    /** Validation message after a refused submission. */
+    message?: string;
+    stylesheet?: string;
+}
+interface OAuthErrorView {
+    status: number;
+    title: string;
+    message: string;
+    stylesheet?: string;
+}
+/**
+ * Connected apps. Revoking posts to `action` with one field, `grant` = the connection's `grantId`.
+ */
+interface OAuthConnectionsView {
+    action: string;
+    person: {
+        name: string;
+        email: string;
+    };
+    connections: {
+        grantId: string;
+        clientId: string;
+        projectId: string;
+        projectName: string;
+        scopes: AppScope[];
+        created: number;
+        lastUsed: number | null;
+        expires: number;
+    }[];
+    revoked: boolean;
+    stylesheet?: string;
+}
+
 /** The subset of Cloudflare's `D1PreparedStatement` hosted teams uses. */
 interface TeamsD1Statement {
     bind(...values: unknown[]): TeamsD1Statement;
@@ -64,6 +127,25 @@ interface TeamsIdentity {
     email: string;
     name: string;
     sessionId: string;
+}
+
+/** A protected resource of one project: an exact path on AUTH_ORIGIN and the scopes it understands. */
+interface OAuthResource {
+    path: string;
+    projectId: string;
+    scopes: readonly AppScope[];
+}
+interface OAuthServerOptions {
+    resources: readonly OAuthResource[];
+    /** Same-origin sign-in page; a signed-out person is sent to `<signInPath>?back=<authorization URL path>`. Default `/signin`. */
+    signInPath?: string;
+    /** Path of the built-in Connected apps page. Default `/account/connections`. */
+    connectionsPath?: string;
+    /** Same-origin stylesheet linked from the built-in pages. */
+    stylesheet?: string;
+    renderConsent?: (view: OAuthConsentView) => string;
+    renderError?: (view: OAuthErrorView) => string;
+    renderConnections?: (view: OAuthConnectionsView) => string;
 }
 
 type TeamsConsoleLocale = "en" | "ja";
@@ -136,6 +218,16 @@ interface TeamsConsoleLabels {
     appExpires: string;
     revokeApp: string;
     never: string;
+    appRevoked: string;
+    scopeNames: Readonly<Record<string, string>>;
+    scopeDescriptions: Readonly<Record<string, string>>;
+    consentTitle: string;
+    consentIntro: string;
+    consentResource: string;
+    consentChoose: string;
+    consentNothingSelected: string;
+    consentAllow: string;
+    consentDeny: string;
     signOutTitle: string;
     signOutIntro: string;
     membersTitle: string;
@@ -202,9 +294,6 @@ declare const teamsConsoleLabels: TeamsConsoleLabels;
 declare const teamsConsoleLabelsJa: TeamsConsoleLabels;
 declare function consoleLabels(locale?: TeamsConsoleLocale, overrides?: Partial<TeamsConsoleLabels>): TeamsConsoleLabels;
 
-declare const TEAM_ROLES: readonly ["admin", "member", "revoked"];
-type TeamRole = (typeof TEAM_ROLES)[number];
-
 /** Escape text for an HTML text node or a double- or single-quoted attribute value. */
 declare function escapeHtml(value: unknown): string;
 declare const TRUSTED: unique symbol;
@@ -270,11 +359,15 @@ interface ConsoleAuditEntry {
     actor: string;
     subject: string;
 }
-/** One connected OAuth app of the viewer. `revokeAction` is a same-origin path the disconnect form posts to. */
+/**
+ * One connected OAuth app of the viewer. When `revokeAction` (a same-origin path) is given, the row has a disconnect
+ * form that posts one field, `grant` = `id`, to it.
+ */
 interface TeamsConnectedApp {
     id: string;
     name: string;
     projectId: string;
+    projectName?: string;
     scopes: readonly string[];
     lastUsed: number | null;
     expires: number | null;
@@ -284,12 +377,14 @@ interface Feedback {
     errors: readonly ConsoleError[];
     notice: string | null;
 }
+/** `back`: the same-origin path to return to after signing in (an OAuth authorization request, for example). */
 interface SignInViewProps extends Feedback {
     sent: boolean;
     google: boolean;
     values: {
         email?: string;
     };
+    back?: string | null;
 }
 interface DashboardViewProps extends Feedback {
     viewer: TeamsIdentity;
@@ -340,6 +435,38 @@ interface DocumentViewProps {
     nav: ConsoleNav;
 }
 /**
+ * The OAuth consent page (`createOAuthServer({ renderConsent })`). The form posts to `action` with `decision` =
+ * `allow` | `deny` and one `scope` field per selected scope; nothing is preselected.
+ */
+interface ConsentViewProps {
+    action: string;
+    clientId: string;
+    project: ConsoleProjectRef;
+    person: {
+        name: string;
+        email: string;
+    };
+    resource: string;
+    scopes: readonly {
+        scope: string;
+        description: string;
+    }[];
+    message: string | null;
+}
+/** An authorization-server error page or the standalone Connected apps page. */
+interface OAuthMessageViewProps {
+    title: string;
+    message: string;
+}
+interface ConnectionsViewProps {
+    person: {
+        name: string;
+        email: string;
+    };
+    connectedApps: readonly TeamsConnectedApp[];
+    revoked: boolean;
+}
+/**
  * Renderers the console composes. A host replaces any subset through `createTeamsConsole({ views })`; the console keeps
  * authentication, form handling, status codes and headers. `document` wraps every page view.
  */
@@ -352,6 +479,9 @@ interface TeamViews {
     confirmRevoke(props: ConfirmRevokeViewProps, context: ConsoleViewContext): SafeHtml;
     audit(props: AuditViewProps, context: ConsoleViewContext): SafeHtml;
     refusal(props: RefusalViewProps, context: ConsoleViewContext): SafeHtml;
+    consent(props: ConsentViewProps, context: ConsoleViewContext): SafeHtml;
+    oauthMessage(props: OAuthMessageViewProps, context: ConsoleViewContext): SafeHtml;
+    connections(props: ConnectionsViewProps, context: ConsoleViewContext): SafeHtml;
 }
 declare function formatTime(seconds: number | null | undefined): SafeHtml | null;
 declare function roleLabel(role: TeamRole, labels: TeamsConsoleLabels): string;
@@ -373,7 +503,7 @@ interface FieldOptions {
     spellcheck?: boolean;
 }
 declare function field(options: FieldOptions, errors: readonly ConsoleError[]): SafeHtml;
-/** The built-in views. Pass a subset of replacements as `views` to `createTeamsConsole`. */
+declare function connectedAppsTable(apps: readonly TeamsConnectedApp[], labels: TeamsConsoleLabels): SafeHtml;
 declare const teamViews: Readonly<TeamViews>;
 
 /** The console's Content-Security-Policy: nothing but same-origin styles, images and form posts. */
@@ -399,8 +529,14 @@ interface TeamsConsoleOptions extends HostedTeamsOptions {
     stylesheet?: string;
     /** Same-origin path of the stylesheet. Default `<basePath>/console.css`. */
     stylesheetHref?: string;
-    /** The viewer's connected OAuth apps for the Settings page (the authorization server supplies them). */
+    /**
+     * The viewer's connected OAuth apps for the Settings page. Default: the viewer's grants from
+     * `zudo-composer/hosted-teams/oauth` (`listConnections`), each with a disconnect form posting to
+     * `<basePath>/settings/apps/revoke`.
+     */
     connectedApps?: (env: HostedTeamsEnv, viewer: TeamsIdentity) => Promise<readonly TeamsConnectedApp[]>;
+    /** Disconnects one of the viewer's apps; answers false when it is not theirs or already gone. Default `revokeConnection`. */
+    revokeConnectedApp?: (env: HostedTeamsEnv, viewer: TeamsIdentity, grantId: string) => Promise<boolean>;
     /** A link from the dashboard to a project's editor, or null for none. */
     editorHref?: (projectId: string) => string | null;
 }
@@ -417,6 +553,13 @@ interface TeamsConsole {
     readonly labels: Readonly<TeamsConsoleLabels>;
     readonly basePath: string;
     readonly stylesheetHref: string;
+    /**
+     * Console-styled pages and paths for `createOAuthServer({ resources, ...teamsConsole.oauthPages })`: the consent,
+     * error and Connected apps pages render in the console's look (the authorization server keeps its own headers and
+     * CSP), signed-out visitors sign in through the console and return to the request, and Connected apps lives at
+     * `<basePath>/settings/apps`. Route `oauth.handle` before the console.
+     */
+    readonly oauthPages: Required<Pick<OAuthServerOptions, "signInPath" | "connectionsPath" | "stylesheet" | "renderConsent" | "renderError" | "renderConnections">>;
 }
 declare class TeamsConsoleConfigurationError extends Error {
     constructor(message: string);
@@ -425,5 +568,5 @@ declare class TeamsConsoleConfigurationError extends Error {
 declare function consoleStylesheetResponse(css: string): Response;
 declare function createTeamsConsole(options?: TeamsConsoleOptions): TeamsConsole;
 
-export { CONSOLE_CSP, CONSOLE_CSP_GOOGLE, SafeHtml, TeamsConsoleConfigurationError, consoleLabels, consoleStylesheetResponse, createTeamsConsole, errorSummary, escapeHtml, field, formatTime, html, notice, roleLabel, teamViews, teamsConsoleLabels, teamsConsoleLabelsJa };
-export type { AuditViewProps, ConfirmRevokeViewProps, ConsoleAuditEntry, ConsoleError, ConsoleInvitationRow, ConsoleMemberRow, ConsoleNav, ConsoleProjectRef, ConsoleProjectRow, ConsoleViewContext, DashboardViewProps, DocumentViewProps, HtmlValue, MembersViewProps, RefusalViewProps, SettingsViewProps, SignInViewProps, TeamViews, TeamsConnectedApp, TeamsConsole, TeamsConsoleContext, TeamsConsoleLabels, TeamsConsoleLocale, TeamsConsoleOptions };
+export { CONSOLE_CSP, CONSOLE_CSP_GOOGLE, SafeHtml, TeamsConsoleConfigurationError, connectedAppsTable, consoleLabels, consoleStylesheetResponse, createTeamsConsole, errorSummary, escapeHtml, field, formatTime, html, notice, roleLabel, teamViews, teamsConsoleLabels, teamsConsoleLabelsJa };
+export type { AuditViewProps, ConfirmRevokeViewProps, ConnectionsViewProps, ConsentViewProps, ConsoleAuditEntry, ConsoleError, ConsoleInvitationRow, ConsoleMemberRow, ConsoleNav, ConsoleProjectRef, ConsoleProjectRow, ConsoleViewContext, DashboardViewProps, DocumentViewProps, HtmlValue, MembersViewProps, OAuthMessageViewProps, RefusalViewProps, SettingsViewProps, SignInViewProps, TeamViews, TeamsConnectedApp, TeamsConsole, TeamsConsoleContext, TeamsConsoleLabels, TeamsConsoleLocale, TeamsConsoleOptions };

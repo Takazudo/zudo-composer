@@ -202,6 +202,24 @@ body.zc-teams {
 .zc-teams-select { inline-size: auto; }
 .zc-teams-field--invalid .zc-teams-input { border-color: var(--color-danger); border-width: var(--focus-w); }
 
+.zc-teams-choices { display: grid; gap: var(--sp-2); min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.zc-teams-choices > legend { padding: 0; margin-block-end: var(--sp-2); }
+.zc-teams-choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--sp-b2);
+  align-items: start;
+  padding: var(--sp-b2);
+  border: var(--border-w) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  cursor: pointer;
+}
+.zc-teams-choice:has(:checked) { border-color: var(--color-accent); background: var(--color-accent-soft); }
+.zc-teams-choices[aria-invalid="true"] .zc-teams-choice { border-color: var(--color-danger); }
+.zc-teams-choice__box { inline-size: var(--sp-3); block-size: var(--sp-3); margin: 0; margin-block-start: var(--sp-1); accent-color: var(--color-accent); }
+.zc-teams-choice__hint { display: block; color: var(--color-muted); font-size: var(--text-sm); }
+
 .zc-teams-actions, .zc-teams-inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .zc-button {
   display: inline-flex;

@@ -23,14 +23,18 @@ export interface ConsoleInvitationRow {
   status: "pending" | "accepted" | "cancelled" | "expired"; handoff: "unconfirmed" | "rejected" | "accepted";
 }
 export interface ConsoleAuditEntry { id: number; recorded: number; event: string; actor: string; subject: string }
-/** One connected OAuth app of the viewer. `revokeAction` is a same-origin path the disconnect form posts to. */
+/**
+ * One connected OAuth app of the viewer. When `revokeAction` (a same-origin path) is given, the row has a disconnect
+ * form that posts one field, `grant` = `id`, to it.
+ */
 export interface TeamsConnectedApp {
-  id: string; name: string; projectId: string; scopes: readonly string[];
+  id: string; name: string; projectId: string; projectName?: string; scopes: readonly string[];
   lastUsed: number | null; expires: number | null; revokeAction?: string;
 }
 
 interface Feedback { errors: readonly ConsoleError[]; notice: string | null }
-export interface SignInViewProps extends Feedback { sent: boolean; google: boolean; values: { email?: string } }
+/** `back`: the same-origin path to return to after signing in (an OAuth authorization request, for example). */
+export interface SignInViewProps extends Feedback { sent: boolean; google: boolean; values: { email?: string }; back?: string | null }
 export interface DashboardViewProps extends Feedback { viewer: TeamsIdentity; projects: readonly ConsoleProjectRow[]; canCreateProject: boolean; values: { id?: string; name?: string } }
 export interface SettingsViewProps extends Feedback { viewer: TeamsIdentity; google: "connected" | "available" | "disabled"; connectedApps: readonly TeamsConnectedApp[]; values: { name?: string } }
 export interface MembersViewProps extends Feedback {
@@ -40,6 +44,17 @@ export interface ConfirmRevokeViewProps { viewer: TeamsIdentity; project: Consol
 export interface AuditViewProps { viewer: TeamsIdentity; project: ConsoleProjectRef; entries: readonly ConsoleAuditEntry[]; olderHref: string | null; newestHref: string | null }
 export interface RefusalViewProps { viewer: TeamsIdentity | null; status: 403 | 404 }
 export interface DocumentViewProps { title: string; body: SafeHtml; viewer: TeamsIdentity | null; nav: ConsoleNav }
+/**
+ * The OAuth consent page (`createOAuthServer({ renderConsent })`). The form posts to `action` with `decision` =
+ * `allow` | `deny` and one `scope` field per selected scope; nothing is preselected.
+ */
+export interface ConsentViewProps {
+  action: string; clientId: string; project: ConsoleProjectRef; person: { name: string; email: string }; resource: string;
+  scopes: readonly { scope: string; description: string }[]; message: string | null;
+}
+/** An authorization-server error page or the standalone Connected apps page. */
+export interface OAuthMessageViewProps { title: string; message: string }
+export interface ConnectionsViewProps { person: { name: string; email: string }; connectedApps: readonly TeamsConnectedApp[]; revoked: boolean }
 
 /**
  * Renderers the console composes. A host replaces any subset through `createTeamsConsole({ views })`; the console keeps
@@ -54,6 +69,9 @@ export interface TeamViews {
   confirmRevoke(props: ConfirmRevokeViewProps, context: ConsoleViewContext): SafeHtml;
   audit(props: AuditViewProps, context: ConsoleViewContext): SafeHtml;
   refusal(props: RefusalViewProps, context: ConsoleViewContext): SafeHtml;
+  consent(props: ConsentViewProps, context: ConsoleViewContext): SafeHtml;
+  oauthMessage(props: OAuthMessageViewProps, context: ConsoleViewContext): SafeHtml;
+  connections(props: ConnectionsViewProps, context: ConsoleViewContext): SafeHtml;
 }
 
 export function formatTime(seconds: number | null | undefined): SafeHtml | null {
@@ -102,7 +120,6 @@ function documentView(props: DocumentViewProps, context: ConsoleViewContext): Sa
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="referrer" content="same-origin">
 <title>${props.title} · ${labels.productName}</title>
 <link rel="stylesheet" href="${context.stylesheetHref}">
 </head>
@@ -126,6 +143,8 @@ ${props.body}
 `;
 }
 
+const backField = (back: string | null | undefined) => back ? html`<input type="hidden" name="back" value="${back}">` : null;
+
 function signIn(props: SignInViewProps, { labels, href }: ConsoleViewContext): SafeHtml {
   return html`<div class="zc-teams-narrow">
 <h1 class="zc-teams-title">${labels.signInTitle}</h1>
@@ -136,16 +155,18 @@ ${props.sent && html`<div class="zc-teams-alert zc-teams-alert--notice" role="st
 <h2 class="zc-teams-card__title" id="request-title">${labels.signInTitle}</h2>
 <p class="zc-teams-card__intro">${labels.signInIntro}</p>
 <form class="zc-teams-form" method="post" action="${href("/signin/code")}" novalidate>
+${backField(props.back)}
 ${field({ id: "email", name: "email", label: labels.email, hint: labels.emailHint, type: "email", value: props.values.email, autocomplete: "email", required: true, maxlength: 254, spellcheck: false }, props.errors)}
 <div class="zc-teams-actions"><button class="zc-button${props.sent ? "" : " zc-button--primary"}" type="submit">${labels.sendCode}</button></div>
 </form>
 ${props.google && html`<p class="zc-teams-divider"><span>${labels.or}</span></p>
-<form class="zc-teams-form" method="post" action="${href("/signin/google")}"><div class="zc-teams-actions"><button class="zc-button" type="submit">${labels.signInWithGoogle}</button></div></form>`}
+<form class="zc-teams-form" method="post" action="${href("/signin/google")}">${backField(props.back)}<div class="zc-teams-actions"><button class="zc-button" type="submit">${labels.signInWithGoogle}</button></div></form>`}
 </section>
 <section class="zc-teams-card" aria-labelledby="code-title">
 <h2 class="zc-teams-card__title" id="code-title">${labels.codeTitle}</h2>
 <p class="zc-teams-card__intro">${labels.codeIntro}</p>
 <form class="zc-teams-form" method="post" action="${href("/signin/verify")}" novalidate>
+${backField(props.back)}
 ${field({ id: "code", name: "code", label: labels.code, hint: labels.codeHint, autocomplete: "one-time-code", required: true, maxlength: 64, spellcheck: false }, props.errors)}
 <div class="zc-teams-actions"><button class="zc-button${props.sent ? " zc-button--primary" : ""}" type="submit">${labels.verifyCode}</button></div>
 </form>
@@ -183,6 +204,21 @@ ${field({ id: "project-id", name: "id", label: labels.projectId, hint: labels.pr
 </section>`}`;
 }
 
+export function connectedAppsTable(apps: readonly TeamsConnectedApp[], labels: TeamsConsoleLabels): SafeHtml {
+  if (!apps.length) return html`<p class="zc-teams-empty">${labels.connectedAppsEmpty}</p>`;
+  return html`<table class="zc-teams-table">
+<thead><tr><th scope="col">${labels.appName}</th><th scope="col">${labels.appProject}</th><th scope="col">${labels.appScopes}</th><th scope="col">${labels.appLastUsed}</th><th scope="col">${labels.appExpires}</th><th scope="col">${labels.actions}</th></tr></thead>
+<tbody>${apps.map(app => html`<tr>
+<th scope="row" data-label="${labels.appName}" class="zc-teams-mono">${app.name}</th>
+<td data-label="${labels.appProject}">${app.projectName ? html`<span class="zc-teams-strong">${app.projectName}</span> ` : null}<span class="zc-teams-muted zc-teams-mono">${app.projectId}</span></td>
+<td data-label="${labels.appScopes}">${app.scopes.map(scope => labels.scopeNames[scope] ?? scope).join(", ")}</td>
+<td data-label="${labels.appLastUsed}">${formatTime(app.lastUsed) ?? labels.never}</td>
+<td data-label="${labels.appExpires}">${formatTime(app.expires) ?? labels.never}</td>
+<td data-label="${labels.actions}">${app.revokeAction && /^\/(?![/\\])/.test(app.revokeAction) && html`<form method="post" action="${app.revokeAction}"><input type="hidden" name="grant" value="${app.id}"><button class="zc-button zc-button--danger" type="submit">${labels.revokeApp}<span class="zc-teams-visually-hidden"> (${app.name})</span></button></form>`}</td>
+</tr>`)}</tbody>
+</table>`;
+}
+
 function settings(props: SettingsViewProps, { labels, href }: ConsoleViewContext): SafeHtml {
   return html`<h1 class="zc-teams-title">${labels.settingsTitle}</h1>
 ${errorSummary(props.errors, labels)}
@@ -204,17 +240,7 @@ ${props.google === "connected"
 </section>`}
 <section class="zc-teams-card" id="apps" aria-labelledby="apps-title">
 <h2 class="zc-teams-card__title" id="apps-title">${labels.connectedAppsTitle}</h2>
-${props.connectedApps.length ? html`<table class="zc-teams-table">
-<thead><tr><th scope="col">${labels.appName}</th><th scope="col">${labels.appProject}</th><th scope="col">${labels.appScopes}</th><th scope="col">${labels.appLastUsed}</th><th scope="col">${labels.appExpires}</th><th scope="col">${labels.actions}</th></tr></thead>
-<tbody>${props.connectedApps.map(app => html`<tr>
-<th scope="row" data-label="${labels.appName}">${app.name}</th>
-<td data-label="${labels.appProject}" class="zc-teams-mono">${app.projectId}</td>
-<td data-label="${labels.appScopes}">${app.scopes.join(", ")}</td>
-<td data-label="${labels.appLastUsed}">${formatTime(app.lastUsed) ?? labels.never}</td>
-<td data-label="${labels.appExpires}">${formatTime(app.expires) ?? labels.never}</td>
-<td data-label="${labels.actions}">${app.revokeAction && /^\/(?![/\\])/.test(app.revokeAction) && html`<form method="post" action="${app.revokeAction}"><button class="zc-button zc-button--danger" type="submit">${labels.revokeApp}<span class="zc-teams-visually-hidden"> (${app.name})</span></button></form>`}</td>
-</tr>`)}</tbody>
-</table>` : html`<p class="zc-teams-empty">${labels.connectedAppsEmpty}</p>`}
+${connectedAppsTable(props.connectedApps, labels)}
 </section>
 <section class="zc-teams-card" aria-labelledby="signout-title">
 <h2 class="zc-teams-card__title" id="signout-title">${labels.signOutTitle}</h2>
@@ -358,4 +384,47 @@ ${props.viewer && html`<p><a class="zc-teams-link" href="${href("/")}">${labels.
 }
 
 /** The built-in views. Pass a subset of replacements as `views` to `createTeamsConsole`. */
-export const teamViews: Readonly<TeamViews> = Object.freeze({ document: documentView, signIn, dashboard, settings, members, confirmRevoke, audit, refusal });
+function consent(props: ConsentViewProps, { labels }: ConsoleViewContext): SafeHtml {
+  const errors: ConsoleError[] = props.message ? [{ message: labels.consentNothingSelected, field: `scope-${props.scopes[0]?.scope ?? ""}` }] : [];
+  return html`<div class="zc-teams-narrow">
+<h1 class="zc-teams-title">${labels.consentTitle}</h1>
+${errorSummary(errors, labels)}
+<section class="zc-teams-card" aria-labelledby="consent-app">
+<h2 class="zc-teams-card__title" id="consent-app"><span class="zc-teams-mono">${props.clientId}</span></h2>
+<p class="zc-teams-card__intro">${fill(labels.consentIntro, { client: props.clientId, name: props.person.name, email: props.person.email, project: props.project.name })}</p>
+<p class="zc-teams-muted">${labels.consentResource}: <span class="zc-teams-mono">${props.resource}</span></p>
+<form class="zc-teams-form" method="post" action="${props.action}">
+<fieldset class="zc-teams-choices"${errors.length ? html` aria-describedby="consent-error" aria-invalid="true"` : null}>
+<legend class="zc-teams-field__label">${labels.consentChoose}</legend>
+${errors.length ? html`<p class="zc-teams-field__error" id="consent-error">${labels.consentNothingSelected}</p>` : null}
+${props.scopes.map(({ scope, description }) => html`<label class="zc-teams-choice" for="scope-${scope}">
+<input class="zc-teams-choice__box" type="checkbox" id="scope-${scope}" name="scope" value="${scope}">
+<span><span class="zc-teams-strong">${labels.scopeNames[scope] ?? scope}</span><span class="zc-teams-choice__hint">${labels.scopeDescriptions[scope] ?? description}</span></span>
+</label>`)}
+</fieldset>
+<div class="zc-teams-actions"><button class="zc-button zc-button--primary" type="submit" name="decision" value="allow">${labels.consentAllow}</button><button class="zc-button" type="submit" name="decision" value="deny">${labels.consentDeny}</button></div>
+</form>
+</section>
+</div>`;
+}
+
+function oauthMessage(props: OAuthMessageViewProps, { labels, href }: ConsoleViewContext): SafeHtml {
+  return html`<div class="zc-teams-narrow">
+<h1 class="zc-teams-title">${props.title}</h1>
+<section class="zc-teams-card"><p class="zc-teams-card__intro">${props.message}</p>
+<p><a class="zc-teams-link" href="${href("/")}">${labels.back}</a></p></section>
+</div>`;
+}
+
+function connections(props: ConnectionsViewProps, { labels }: ConsoleViewContext): SafeHtml {
+  return html`<h1 class="zc-teams-title">${labels.connectedAppsTitle}</h1>
+${notice(props.revoked ? labels.appRevoked : null, labels)}
+<section class="zc-teams-card" id="apps" aria-labelledby="apps-title">
+<h2 class="zc-teams-card__title" id="apps-title">${props.person.email}</h2>
+${connectedAppsTable(props.connectedApps, labels)}
+</section>`;
+}
+
+export const teamViews: Readonly<TeamViews> = Object.freeze({
+  document: documentView, signIn, dashboard, settings, members, confirmRevoke, audit, refusal, consent, oauthMessage, connections,
+});

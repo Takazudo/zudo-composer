@@ -1,6 +1,7 @@
 import { a as googleCallback, c as googleStatus, o as googleEnabled, s as googleStart } from "./chunks/google-D5W2aXoo.mjs";
-import { C as sameOrigin, E as validProjectId, b as normalizeEmail, f as resolveIdentity, i as issueLoginCode, m as signOut, o as redeemCode, v as PRIVATE_HEADERS, w as seeOther } from "./chunks/codes-B4SNil7B.mjs";
-import { a as invite, c as listProjects, h as updateProfile, i as createProject, l as projectRole, m as revokeMember, n as cancelInvitation, o as listInvitations, p as resendInvitation, r as changeRole, s as listMembers, t as canCreateProject, u as readAudit } from "./chunks/projects-CZ-pG7VG.mjs";
+import { C as sameOrigin, E as validProjectId, S as safeReturnPath, b as normalizeEmail, f as resolveIdentity, i as issueLoginCode, m as signOut, o as redeemCode, v as PRIVATE_HEADERS, w as seeOther } from "./chunks/codes-B4SNil7B.mjs";
+import { b as revokeConnection, m as listConnections } from "./chunks/oauth-C_MQHsY7.mjs";
+import { _ as revokeMember, a as cancelInvitation, c as invite, d as listProjects, f as projectRole, g as resendInvitation, i as canCreateProject, l as listInvitations, o as changeRole, p as readAudit, s as createProject, u as listMembers, v as updateProfile } from "./chunks/registry-BwPTfFbO.mjs";
 // src/hosted-teams/console/labels.ts
 var teamsConsoleLabels = {
 	productName: "Composer",
@@ -71,6 +72,24 @@ var teamsConsoleLabels = {
 	appExpires: "Expires",
 	revokeApp: "Disconnect",
 	never: "Never",
+	appRevoked: "App disconnected. Its tokens no longer work.",
+	scopeNames: {
+		read: "Read",
+		propose: "Propose",
+		publish: "Publish"
+	},
+	scopeDescriptions: {
+		read: "Read published Content and the drafts members can see",
+		propose: "Propose field changes for a person to review; nothing is saved until a member applies it",
+		publish: "Publish changes a member has reviewed"
+	},
+	consentTitle: "Connect an app",
+	consentIntro: "{client} asks to act as {name} ({email}) in the project {project} for up to 30 days. It renews its access on its own until then. You can disconnect it at any time under Settings, Connected apps.",
+	consentResource: "Resource",
+	consentChoose: "Choose what to allow",
+	consentNothingSelected: "Select at least one listed permission, or choose Deny.",
+	consentAllow: "Allow selected",
+	consentDeny: "Deny",
 	signOutTitle: "Sign out",
 	signOutIntro: "End this session on this browser.",
 	membersTitle: "Members",
@@ -138,8 +157,12 @@ var teamsConsoleLabels = {
 		"role-member": "Role set to member",
 		"role-revoked": "Access revoked",
 		"app-grants-revoked": "Connected apps disconnected",
-		"client-granted": "App connected",
-		"token-revoked": "App disconnected"
+		"client-grant": "App connected",
+		"token-revoked": "App disconnected",
+		"code-reuse-revoked": "App disconnected: code reused",
+		"refresh-reuse-revoked": "App disconnected: refresh token reused",
+		"read-credential-issued": "Read credential issued",
+		"read-credential-revoked": "Read credential revoked"
 	},
 	forbiddenTitle: "Admins only",
 	forbiddenIntro: "Only an admin of this project can open this page.",
@@ -215,6 +238,24 @@ var teamsConsoleLabelsJa = {
 	appExpires: "有効期限",
 	revokeApp: "接続を解除",
 	never: "なし",
+	appRevoked: "アプリの接続を解除しました。そのトークンはもう使えません。",
+	scopeNames: {
+		read: "読み取り",
+		propose: "提案",
+		publish: "公開"
+	},
+	scopeDescriptions: {
+		read: "公開済みのContentと、メンバーが見られる下書きを読み取ります",
+		propose: "人が確認するためのフィールド変更を提案します。メンバーが適用するまで何も保存されません",
+		publish: "メンバーが確認した変更を公開します"
+	},
+	consentTitle: "アプリの接続",
+	consentIntro: "{client} が、プロジェクト {project} で {name}（{email}）として最長30日間操作することを求めています。その間、アクセスは自動で更新されます。接続はいつでも「設定」の「接続済みアプリ」から解除できます。",
+	consentResource: "リソース",
+	consentChoose: "許可する内容を選んでください",
+	consentNothingSelected: "一覧から1つ以上選ぶか、「拒否」を選んでください。",
+	consentAllow: "選択した内容を許可",
+	consentDeny: "拒否",
 	signOutTitle: "サインアウト",
 	signOutIntro: "このブラウザーのセッションを終了します。",
 	membersTitle: "メンバー",
@@ -282,8 +323,12 @@ var teamsConsoleLabelsJa = {
 		"role-member": "メンバーに変更",
 		"role-revoked": "アクセスの取り消し",
 		"app-grants-revoked": "接続済みアプリの解除",
-		"client-granted": "アプリの接続",
-		"token-revoked": "アプリの接続解除"
+		"client-grant": "アプリの接続",
+		"token-revoked": "アプリの接続解除",
+		"code-reuse-revoked": "アプリの接続解除（コードの再使用）",
+		"refresh-reuse-revoked": "アプリの接続解除（リフレッシュトークンの再使用）",
+		"read-credential-issued": "読み取り用認証情報の発行",
+		"read-credential-revoked": "読み取り用認証情報の取り消し"
 	},
 	forbiddenTitle: "管理者専用",
 	forbiddenIntro: "このページを開けるのは、このプロジェクトの管理者だけです。",
@@ -393,7 +438,6 @@ function documentView(props, context) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="referrer" content="same-origin">
 <title>${props.title} · ${labels.productName}</title>
 <link rel="stylesheet" href="${context.stylesheetHref}">
 </head>
@@ -416,6 +460,7 @@ ${props.body}
 </html>
 `;
 }
+var backField = (back) => back ? html`<input type="hidden" name="back" value="${back}">` : null;
 function signIn(props, { labels, href }) {
 	return html`<div class="zc-teams-narrow">
 <h1 class="zc-teams-title">${labels.signInTitle}</h1>
@@ -426,6 +471,7 @@ ${props.sent && html`<div class="zc-teams-alert zc-teams-alert--notice" role="st
 <h2 class="zc-teams-card__title" id="request-title">${labels.signInTitle}</h2>
 <p class="zc-teams-card__intro">${labels.signInIntro}</p>
 <form class="zc-teams-form" method="post" action="${href("/signin/code")}" novalidate>
+${backField(props.back)}
 ${field({
 		id: "email",
 		name: "email",
@@ -441,12 +487,13 @@ ${field({
 <div class="zc-teams-actions"><button class="zc-button${props.sent ? "" : " zc-button--primary"}" type="submit">${labels.sendCode}</button></div>
 </form>
 ${props.google && html`<p class="zc-teams-divider"><span>${labels.or}</span></p>
-<form class="zc-teams-form" method="post" action="${href("/signin/google")}"><div class="zc-teams-actions"><button class="zc-button" type="submit">${labels.signInWithGoogle}</button></div></form>`}
+<form class="zc-teams-form" method="post" action="${href("/signin/google")}">${backField(props.back)}<div class="zc-teams-actions"><button class="zc-button" type="submit">${labels.signInWithGoogle}</button></div></form>`}
 </section>
 <section class="zc-teams-card" aria-labelledby="code-title">
 <h2 class="zc-teams-card__title" id="code-title">${labels.codeTitle}</h2>
 <p class="zc-teams-card__intro">${labels.codeIntro}</p>
 <form class="zc-teams-form" method="post" action="${href("/signin/verify")}" novalidate>
+${backField(props.back)}
 ${field({
 		id: "code",
 		name: "code",
@@ -508,6 +555,20 @@ ${field({
 </form>
 </section>`}`;
 }
+function connectedAppsTable(apps, labels) {
+	if (!apps.length) return html`<p class="zc-teams-empty">${labels.connectedAppsEmpty}</p>`;
+	return html`<table class="zc-teams-table">
+<thead><tr><th scope="col">${labels.appName}</th><th scope="col">${labels.appProject}</th><th scope="col">${labels.appScopes}</th><th scope="col">${labels.appLastUsed}</th><th scope="col">${labels.appExpires}</th><th scope="col">${labels.actions}</th></tr></thead>
+<tbody>${apps.map((app) => html`<tr>
+<th scope="row" data-label="${labels.appName}" class="zc-teams-mono">${app.name}</th>
+<td data-label="${labels.appProject}">${app.projectName ? html`<span class="zc-teams-strong">${app.projectName}</span> ` : null}<span class="zc-teams-muted zc-teams-mono">${app.projectId}</span></td>
+<td data-label="${labels.appScopes}">${app.scopes.map((scope) => labels.scopeNames[scope] ?? scope).join(", ")}</td>
+<td data-label="${labels.appLastUsed}">${formatTime(app.lastUsed) ?? labels.never}</td>
+<td data-label="${labels.appExpires}">${formatTime(app.expires) ?? labels.never}</td>
+<td data-label="${labels.actions}">${app.revokeAction && /^\/(?![/\\])/.test(app.revokeAction) && html`<form method="post" action="${app.revokeAction}"><input type="hidden" name="grant" value="${app.id}"><button class="zc-button zc-button--danger" type="submit">${labels.revokeApp}<span class="zc-teams-visually-hidden"> (${app.name})</span></button></form>`}</td>
+</tr>`)}</tbody>
+</table>`;
+}
 function settings(props, { labels, href }) {
 	return html`<h1 class="zc-teams-title">${labels.settingsTitle}</h1>
 ${errorSummary(props.errors, labels)}
@@ -536,17 +597,7 @@ ${props.google === "connected" ? html`<p class="zc-teams-card__intro"><span clas
 </section>`}
 <section class="zc-teams-card" id="apps" aria-labelledby="apps-title">
 <h2 class="zc-teams-card__title" id="apps-title">${labels.connectedAppsTitle}</h2>
-${props.connectedApps.length ? html`<table class="zc-teams-table">
-<thead><tr><th scope="col">${labels.appName}</th><th scope="col">${labels.appProject}</th><th scope="col">${labels.appScopes}</th><th scope="col">${labels.appLastUsed}</th><th scope="col">${labels.appExpires}</th><th scope="col">${labels.actions}</th></tr></thead>
-<tbody>${props.connectedApps.map((app) => html`<tr>
-<th scope="row" data-label="${labels.appName}">${app.name}</th>
-<td data-label="${labels.appProject}" class="zc-teams-mono">${app.projectId}</td>
-<td data-label="${labels.appScopes}">${app.scopes.join(", ")}</td>
-<td data-label="${labels.appLastUsed}">${formatTime(app.lastUsed) ?? labels.never}</td>
-<td data-label="${labels.appExpires}">${formatTime(app.expires) ?? labels.never}</td>
-<td data-label="${labels.actions}">${app.revokeAction && /^\/(?![/\\])/.test(app.revokeAction) && html`<form method="post" action="${app.revokeAction}"><button class="zc-button zc-button--danger" type="submit">${labels.revokeApp}<span class="zc-teams-visually-hidden"> (${app.name})</span></button></form>`}</td>
-</tr>`)}</tbody>
-</table>` : html`<p class="zc-teams-empty">${labels.connectedAppsEmpty}</p>`}
+${connectedAppsTable(props.connectedApps, labels)}
 </section>
 <section class="zc-teams-card" aria-labelledby="signout-title">
 <h2 class="zc-teams-card__title" id="signout-title">${labels.signOutTitle}</h2>
@@ -706,6 +757,52 @@ ${props.viewer && html`<p><a class="zc-teams-link" href="${href("/")}">${labels.
 </div>`;
 }
 /** The built-in views. Pass a subset of replacements as `views` to `createTeamsConsole`. */
+function consent(props, { labels }) {
+	const errors = props.message ? [{
+		message: labels.consentNothingSelected,
+		field: `scope-${props.scopes[0]?.scope ?? ""}`
+	}] : [];
+	return html`<div class="zc-teams-narrow">
+<h1 class="zc-teams-title">${labels.consentTitle}</h1>
+${errorSummary(errors, labels)}
+<section class="zc-teams-card" aria-labelledby="consent-app">
+<h2 class="zc-teams-card__title" id="consent-app"><span class="zc-teams-mono">${props.clientId}</span></h2>
+<p class="zc-teams-card__intro">${fill(labels.consentIntro, {
+		client: props.clientId,
+		name: props.person.name,
+		email: props.person.email,
+		project: props.project.name
+	})}</p>
+<p class="zc-teams-muted">${labels.consentResource}: <span class="zc-teams-mono">${props.resource}</span></p>
+<form class="zc-teams-form" method="post" action="${props.action}">
+<fieldset class="zc-teams-choices"${errors.length ? html` aria-describedby="consent-error" aria-invalid="true"` : null}>
+<legend class="zc-teams-field__label">${labels.consentChoose}</legend>
+${errors.length ? html`<p class="zc-teams-field__error" id="consent-error">${labels.consentNothingSelected}</p>` : null}
+${props.scopes.map(({ scope, description }) => html`<label class="zc-teams-choice" for="scope-${scope}">
+<input class="zc-teams-choice__box" type="checkbox" id="scope-${scope}" name="scope" value="${scope}">
+<span><span class="zc-teams-strong">${labels.scopeNames[scope] ?? scope}</span><span class="zc-teams-choice__hint">${labels.scopeDescriptions[scope] ?? description}</span></span>
+</label>`)}
+</fieldset>
+<div class="zc-teams-actions"><button class="zc-button zc-button--primary" type="submit" name="decision" value="allow">${labels.consentAllow}</button><button class="zc-button" type="submit" name="decision" value="deny">${labels.consentDeny}</button></div>
+</form>
+</section>
+</div>`;
+}
+function oauthMessage(props, { labels, href }) {
+	return html`<div class="zc-teams-narrow">
+<h1 class="zc-teams-title">${props.title}</h1>
+<section class="zc-teams-card"><p class="zc-teams-card__intro">${props.message}</p>
+<p><a class="zc-teams-link" href="${href("/")}">${labels.back}</a></p></section>
+</div>`;
+}
+function connections(props, { labels }) {
+	return html`<h1 class="zc-teams-title">${labels.connectedAppsTitle}</h1>
+${notice(props.revoked ? labels.appRevoked : null, labels)}
+<section class="zc-teams-card" id="apps" aria-labelledby="apps-title">
+<h2 class="zc-teams-card__title" id="apps-title">${props.person.email}</h2>
+${connectedAppsTable(props.connectedApps, labels)}
+</section>`;
+}
 var teamViews = Object.freeze({
 	document: documentView,
 	signIn,
@@ -714,7 +811,10 @@ var teamViews = Object.freeze({
 	members,
 	confirmRevoke,
 	audit,
-	refusal
+	refusal,
+	consent,
+	oauthMessage,
+	connections
 });
 // src/hosted-teams/console/console.ts
 /** The console's Content-Security-Policy: nothing but same-origin styles, images and form posts. */
@@ -726,8 +826,7 @@ var CONSOLE_CSP = "default-src 'none'; style-src 'self'; img-src 'self'; form-ac
 var CONSOLE_CSP_GOOGLE = CONSOLE_CSP.replace("form-action 'self'", "form-action 'self' https://accounts.google.com");
 var SECURITY_HEADERS = Object.freeze({
 	"Content-Security-Policy": CONSOLE_CSP,
-	"X-Frame-Options": "DENY",
-	"Referrer-Policy": "same-origin"
+	"X-Frame-Options": "DENY"
 });
 var NOTICES = [
 	"signed-in",
@@ -739,7 +838,8 @@ var NOTICES = [
 	"resent",
 	"cancelled",
 	"role-changed",
-	"revoked"
+	"revoked",
+	"app-revoked"
 ];
 var MAX_FORM_LENGTH = 8192;
 var TeamsConsoleConfigurationError = class extends Error {
@@ -811,8 +911,21 @@ function createTeamsConsole(options = {}) {
 		resent: labels.resent,
 		cancelled: labels.cancelled,
 		"role-changed": labels.roleChanged,
-		revoked: labels.revoked
+		revoked: labels.revoked,
+		"app-revoked": labels.appRevoked
 	};
+	const appsRevokePath = href("/settings/apps/revoke");
+	const connectedApps = options.connectedApps ?? (async (env, viewer) => (await listConnections(env, viewer.userId)).map((connection) => ({
+		id: connection.grantId,
+		name: connection.clientId,
+		projectId: connection.projectId,
+		projectName: connection.projectName,
+		scopes: connection.scopes,
+		lastUsed: connection.lastUsed,
+		expires: connection.expires,
+		revokeAction: appsRevokePath
+	})));
+	const revokeConnectedApp = options.revokeConnectedApp ?? ((env, viewer, grantId) => revokeConnection(env, viewer.userId, grantId));
 	const noticeFrom = (url) => {
 		const key = url.searchParams.get("notice");
 		return key && NOTICES.includes(key) ? noticeText[key] : null;
@@ -839,7 +952,7 @@ function createTeamsConsole(options = {}) {
 		viewer,
 		status
 	}, context), viewer, null);
-	function signInPage(status, url, errors = [], values = {}, env) {
+	function signInPage(status, url, errors = [], values = {}, env, back = null) {
 		const googleErrors = url.searchParams.get("google") === "failed" ? [{ message: labels.googleFailed }] : [];
 		const google = !!env && googleEnabled(env);
 		const body = views.signIn({
@@ -847,7 +960,8 @@ function createTeamsConsole(options = {}) {
 			google,
 			errors: [...googleErrors, ...errors],
 			notice: noticeFrom(url),
-			values
+			values,
+			back
 		}, context);
 		return page(status, labels.signInTitle, body, null, null, google);
 	}
@@ -871,13 +985,12 @@ function createTeamsConsole(options = {}) {
 			message: labels.googleFailed,
 			field: "google"
 		}] : [];
-		let connectedApps = [];
-		if (options.connectedApps) connectedApps = await options.connectedApps(env, viewer);
+		const apps = await connectedApps(env, viewer);
 		const google = await googleStatus(env, viewer.userId);
 		const body = views.settings({
 			viewer,
 			google,
-			connectedApps,
+			connectedApps: apps,
 			errors: [...googleErrors, ...errors],
 			notice: noticeFrom(url),
 			values
@@ -1035,38 +1148,49 @@ function createTeamsConsole(options = {}) {
 		if (!(rest === "/" || rest === "/signin" || rest.startsWith("/signin/") || rest === "/signout" || rest === "/google-failed" || rest === "/settings" || rest.startsWith("/settings/") || rest === "/projects" || rest.startsWith("/projects/"))) return null;
 		if (!get && !post) return bare(405);
 		if (!sameOrigin(request, env)) return bare(403);
+		const backOf = (value) => safeReturnPath(value, env.AUTH_ORIGIN, "") || null;
 		if (rest === "/signout") return post ? withSecurity(await signOut(request, env, href("/signin"))) : bare(405);
 		if (rest === "/signin/code") {
 			if (!post) return bare(405);
-			const email = (await readForm(request))?.get("email") ?? "";
+			const form = await readForm(request);
+			const email = form?.get("email") ?? "";
+			const back = backOf(form?.get("back"));
 			if (!normalizeEmail(email)) return signInPage(400, url, [{
 				message: labels.emailInvalid,
 				field: "email"
-			}], { email }, env);
+			}], { email }, env, back);
 			try {
 				await issueLoginCode(env, email, teamsOptions, executionContext ? { waitUntil: (promise) => executionContext.waitUntil(promise) } : {});
 			} catch {}
-			return redirect("/signin?sent=1");
+			return redirect(`/signin?sent=1${back ? `&back=${encodeURIComponent(back)}` : ""}`);
 		}
 		if (rest === "/signin/verify") {
 			if (!post) return bare(405);
 			const form = await readForm(request);
+			const back = backOf(form?.get("back"));
 			const redeemed = form ? await redeemCode(env, form.get("code")) : null;
 			if (!redeemed) return signInPage(400, new URL(href("/signin"), url), [{
 				message: labels.codeInvalid,
 				field: "code"
-			}], {}, env);
+			}], {}, env, back);
+			if (back) return withSecurity(seeOther(back, [redeemed.cookie]));
 			const notice = redeemed.kind === "invite" ? "joined" : redeemed.kind === "bootstrap" ? "project-created" : "signed-in";
 			return redirect(`/?notice=${notice}`, [redeemed.cookie]);
 		}
-		if (rest === "/signin/google") return post ? withSecurity(await googleStart(request, env, {
-			connect: false,
-			back: href("/")
-		}, googleOptions)) : bare(405);
+		if (rest === "/signin/google") {
+			if (!post) return bare(405);
+			const back = backOf((await readForm(request))?.get("back"));
+			return withSecurity(await googleStart(request, env, {
+				connect: false,
+				back: back ?? href("/")
+			}, googleOptions));
+		}
 		const viewer = await resolveIdentity(request, env);
 		if (rest === "/signin") {
 			if (!get) return bare(405);
-			return viewer ? redirect("/") : signInPage(200, url, [], {}, env);
+			const back = backOf(url.searchParams.get("back"));
+			if (viewer) return back ? withSecurity(seeOther(back)) : redirect("/");
+			return signInPage(200, url, [], {}, env, back);
 		}
 		if (rest === "/google-failed") return get ? redirect(viewer ? "/settings?google=failed" : "/signin?google=failed") : bare(405);
 		if (!viewer) return redirect("/signin");
@@ -1102,18 +1226,67 @@ function createTeamsConsole(options = {}) {
 				field: "display-name"
 			}], { name });
 		}
+		if (rest === "/settings/apps/revoke") {
+			if (!post) return bare(405);
+			const form = await readForm(request);
+			const grant = form?.get("grant");
+			if (!form || form.size !== 1 || !grant) return bare(400);
+			if (await revokeConnectedApp(env, viewer, grant)) return redirect("/settings?notice=app-revoked#apps");
+			return settingsPage(409, url, env, viewer, [{
+				message: labels.stale,
+				field: "apps-title"
+			}]);
+		}
 		if (rest === "/settings/google") return post ? withSecurity(await googleStart(request, env, { connect: true }, googleOptions)) : bare(405);
 		return await projectRoute(request, url, env, viewer, rest) ?? refusalPage(404, viewer);
 	}
+	const oauthDocument = (title, body) => views.document({
+		title,
+		body,
+		viewer: null,
+		nav: null
+	}, context).toString();
 	return {
 		views,
 		labels,
 		basePath,
 		stylesheetHref,
 		handle,
+		oauthPages: Object.freeze({
+			signInPath: href("/signin"),
+			connectionsPath: href("/settings/apps"),
+			stylesheet: stylesheetHref,
+			renderConsent: (view) => oauthDocument(labels.consentTitle, views.consent({
+				action: view.action,
+				clientId: view.client.id,
+				project: view.project,
+				person: view.person,
+				resource: view.resource,
+				scopes: view.scopes,
+				message: view.message ?? null
+			}, context)),
+			renderError: (view) => oauthDocument(view.title, views.oauthMessage({
+				title: view.title,
+				message: view.message
+			}, context)),
+			renderConnections: (view) => oauthDocument(labels.connectedAppsTitle, views.connections({
+				person: view.person,
+				revoked: view.revoked,
+				connectedApps: view.connections.map((connection) => ({
+					id: connection.grantId,
+					name: connection.clientId,
+					projectId: connection.projectId,
+					projectName: connection.projectName,
+					scopes: connection.scopes,
+					lastUsed: connection.lastUsed,
+					expires: connection.expires,
+					revokeAction: view.action
+				}))
+			}, context))
+		}),
 		async fetch(request, env, executionContext) {
 			return await handle(request, env, executionContext) ?? refusalPage(404, null);
 		}
 	};
 }
-export { CONSOLE_CSP, CONSOLE_CSP_GOOGLE, SafeHtml, TeamsConsoleConfigurationError, consoleLabels, consoleStylesheetResponse, createTeamsConsole, errorSummary, escapeHtml, field, formatTime, html, notice, roleLabel, teamViews, teamsConsoleLabels, teamsConsoleLabelsJa };
+export { CONSOLE_CSP, CONSOLE_CSP_GOOGLE, SafeHtml, TeamsConsoleConfigurationError, connectedAppsTable, consoleLabels, consoleStylesheetResponse, createTeamsConsole, errorSummary, escapeHtml, field, formatTime, html, notice, roleLabel, teamViews, teamsConsoleLabels, teamsConsoleLabelsJa };

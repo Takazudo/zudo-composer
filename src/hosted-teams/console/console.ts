@@ -1,8 +1,10 @@
 // The teams console: server-rendered sign-in, settings, project dashboard, members/invitations and audit pages over
 // the hosted-teams services. Pages work without client JavaScript; every response carries a default-deny CSP.
 import { GOOGLE_CALLBACK_PATH, googleCallback, googleEnabled, googleStart, googleStatus, type GoogleFlowOptions } from "../google";
-import { PRIVATE_HEADERS, normalizeEmail, sameOrigin, seeOther, validProjectId } from "../http";
+import { PRIVATE_HEADERS, normalizeEmail, safeReturnPath, sameOrigin, seeOther, validProjectId } from "../http";
 import { issueLoginCode, redeemCode } from "../codes";
+import { listConnections, revokeConnection, type OAuthServerOptions } from "../oauth";
+import type { OAuthConnectionsView, OAuthConsentView, OAuthErrorView } from "../oauth-views";
 import {
   cancelInvitation, canCreateProject, changeRole, createProject, invite, listInvitations, listMembers, listProjects,
   projectRole, readAudit, resendInvitation, revokeMember, updateProfile, type TeamsRefusal, type TeamsResult,
@@ -23,9 +25,7 @@ export const CONSOLE_CSP = "default-src 'none'; style-src 'self'; img-src 'self'
  * follows, so the same-origin POST that answers 303 to Google's authorization endpoint needs that one origin too.
  */
 export const CONSOLE_CSP_GOOGLE = CONSOLE_CSP.replace("form-action 'self'", "form-action 'self' https://accounts.google.com");
-// Referrer-Policy overrides PRIVATE_HEADERS' no-referrer: under no-referrer a browser sends `Origin: null` on every form
-// POST (Fetch spec, "serializing a request origin"), which the same-origin write check must refuse.
-const SECURITY_HEADERS: Readonly<Record<string, string>> = Object.freeze({ "Content-Security-Policy": CONSOLE_CSP, "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin" });
+const SECURITY_HEADERS: Readonly<Record<string, string>> = Object.freeze({ "Content-Security-Policy": CONSOLE_CSP, "X-Frame-Options": "DENY" });
 
 export interface TeamsConsoleOptions extends HostedTeamsOptions {
   /** `en` (default) or `ja`. */
@@ -43,8 +43,14 @@ export interface TeamsConsoleOptions extends HostedTeamsOptions {
   stylesheet?: string;
   /** Same-origin path of the stylesheet. Default `<basePath>/console.css`. */
   stylesheetHref?: string;
-  /** The viewer's connected OAuth apps for the Settings page (the authorization server supplies them). */
+  /**
+   * The viewer's connected OAuth apps for the Settings page. Default: the viewer's grants from
+   * `zudo-composer/hosted-teams/oauth` (`listConnections`), each with a disconnect form posting to
+   * `<basePath>/settings/apps/revoke`.
+   */
   connectedApps?: (env: HostedTeamsEnv, viewer: TeamsIdentity) => Promise<readonly TeamsConnectedApp[]>;
+  /** Disconnects one of the viewer's apps; answers false when it is not theirs or already gone. Default `revokeConnection`. */
+  revokeConnectedApp?: (env: HostedTeamsEnv, viewer: TeamsIdentity, grantId: string) => Promise<boolean>;
   /** A link from the dashboard to a project's editor, or null for none. */
   editorHref?: (projectId: string) => string | null;
 }
@@ -59,9 +65,16 @@ export interface TeamsConsole {
   readonly labels: Readonly<TeamsConsoleLabels>;
   readonly basePath: string;
   readonly stylesheetHref: string;
+  /**
+   * Console-styled pages and paths for `createOAuthServer({ resources, ...teamsConsole.oauthPages })`: the consent,
+   * error and Connected apps pages render in the console's look (the authorization server keeps its own headers and
+   * CSP), signed-out visitors sign in through the console and return to the request, and Connected apps lives at
+   * `<basePath>/settings/apps`. Route `oauth.handle` before the console.
+   */
+  readonly oauthPages: Required<Pick<OAuthServerOptions, "signInPath" | "connectionsPath" | "stylesheet" | "renderConsent" | "renderError" | "renderConnections">>;
 }
 
-const NOTICES = ["signed-in", "joined", "project-created", "profile-saved", "google-connected", "invited", "resent", "cancelled", "role-changed", "revoked"] as const;
+const NOTICES = ["signed-in", "joined", "project-created", "profile-saved", "google-connected", "invited", "resent", "cancelled", "role-changed", "revoked", "app-revoked"] as const;
 type NoticeKey = (typeof NOTICES)[number];
 const MAX_FORM_LENGTH = 8192;
 
@@ -101,8 +114,15 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
   const noticeText: Record<NoticeKey, string> = {
     "signed-in": labels.signedIn, joined: labels.joined, "project-created": labels.projectCreated, "profile-saved": labels.profileSaved,
     "google-connected": labels.googleConnectedNotice, invited: labels.invited, resent: labels.resent, cancelled: labels.cancelled,
-    "role-changed": labels.roleChanged, revoked: labels.revoked,
+    "role-changed": labels.roleChanged, revoked: labels.revoked, "app-revoked": labels.appRevoked,
   };
+  const appsRevokePath = href("/settings/apps/revoke");
+  const connectedApps = options.connectedApps ?? (async (env: HostedTeamsEnv, viewer: TeamsIdentity): Promise<readonly TeamsConnectedApp[]> =>
+    (await listConnections(env, viewer.userId)).map(connection => ({
+      id: connection.grantId, name: connection.clientId, projectId: connection.projectId, projectName: connection.projectName,
+      scopes: connection.scopes, lastUsed: connection.lastUsed, expires: connection.expires, revokeAction: appsRevokePath,
+    })));
+  const revokeConnectedApp = options.revokeConnectedApp ?? ((env: HostedTeamsEnv, viewer: TeamsIdentity, grantId: string) => revokeConnection(env, viewer.userId, grantId));
   const noticeFrom = (url: URL): string | null => {
     const key = url.searchParams.get("notice");
     return key && (NOTICES as readonly string[]).includes(key) ? noticeText[key as NoticeKey] : null;
@@ -119,10 +139,10 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
     page(status, status === 403 ? labels.forbiddenTitle : labels.notFoundTitle, views.refusal({ viewer, status }, context), viewer, null);
 
   // ---- Sign-in
-  function signInPage(status: number, url: URL, errors: ConsoleError[] = [], values: { email?: string } = {}, env?: HostedTeamsEnv): Response {
+  function signInPage(status: number, url: URL, errors: ConsoleError[] = [], values: { email?: string } = {}, env?: HostedTeamsEnv, back: string | null = null): Response {
     const googleErrors = url.searchParams.get("google") === "failed" ? [{ message: labels.googleFailed }] : [];
     const google = !!env && googleEnabled(env);
-    const body = views.signIn({ sent: url.searchParams.get("sent") === "1", google, errors: [...googleErrors, ...errors], notice: noticeFrom(url), values }, context);
+    const body = views.signIn({ sent: url.searchParams.get("sent") === "1", google, errors: [...googleErrors, ...errors], notice: noticeFrom(url), values, back }, context);
     return page(status, labels.signInTitle, body, null, null, google);
   }
 
@@ -134,10 +154,9 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
   }
   async function settingsPage(status: number, url: URL, env: HostedTeamsEnv, viewer: TeamsIdentity, errors: ConsoleError[] = [], values: { name?: string } = {}): Promise<Response> {
     const googleErrors = url.searchParams.get("google") === "failed" ? [{ message: labels.googleFailed, field: "google" }] : [];
-    let connectedApps: readonly TeamsConnectedApp[] = [];
-    if (options.connectedApps) connectedApps = await options.connectedApps(env, viewer);
+    const apps = await connectedApps(env, viewer);
     const google = await googleStatus(env, viewer.userId);
-    const body = views.settings({ viewer, google, connectedApps, errors: [...googleErrors, ...errors], notice: noticeFrom(url), values }, context);
+    const body = views.settings({ viewer, google, connectedApps: apps, errors: [...googleErrors, ...errors], notice: noticeFrom(url), values }, context);
     return page(status, labels.settingsTitle, body, viewer, "settings", google === "available");
   }
 
@@ -260,33 +279,44 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
     // Exact origin for every request, and a matching Origin header on every write (login CSRF included).
     if (!sameOrigin(request, env)) return bare(403);
 
+    // Where to return after signing in: a same-origin path only (an OAuth authorization request, for example).
+    const backOf = (value: string | null | undefined) => safeReturnPath(value, env.AUTH_ORIGIN, "") || null;
     if (rest === "/signout") return post ? withSecurity(await signOut(request, env, href("/signin"))) : bare(405);
     if (rest === "/signin/code") {
       if (!post) return bare(405);
       const form = await readForm(request);
       const email = form?.get("email") ?? "";
-      if (!normalizeEmail(email)) return signInPage(400, url, [{ message: labels.emailInvalid, field: "email" }], { email }, env);
+      const back = backOf(form?.get("back"));
+      if (!normalizeEmail(email)) return signInPage(400, url, [{ message: labels.emailInvalid, field: "email" }], { email }, env, back);
       try {
         await issueLoginCode(env, email, teamsOptions, executionContext ? { waitUntil: promise => executionContext.waitUntil(promise) } : {});
       } catch {
         // Uniform public answer: a configuration fault must not tell a guest anything either; readiness reports it.
       }
-      return redirect("/signin?sent=1");
+      return redirect(`/signin?sent=1${back ? `&back=${encodeURIComponent(back)}` : ""}`);
     }
     if (rest === "/signin/verify") {
       if (!post) return bare(405);
       const form = await readForm(request);
+      const back = backOf(form?.get("back"));
       const redeemed = form ? await redeemCode(env, form.get("code")) : null;
-      if (!redeemed) return signInPage(400, new URL(href("/signin"), url), [{ message: labels.codeInvalid, field: "code" }], {}, env);
+      if (!redeemed) return signInPage(400, new URL(href("/signin"), url), [{ message: labels.codeInvalid, field: "code" }], {}, env, back);
+      if (back) return withSecurity(seeOther(back, [redeemed.cookie]));
       const notice: NoticeKey = redeemed.kind === "invite" ? "joined" : redeemed.kind === "bootstrap" ? "project-created" : "signed-in";
       return redirect(`/?notice=${notice}`, [redeemed.cookie]);
     }
-    if (rest === "/signin/google") return post ? withSecurity(await googleStart(request, env, { connect: false, back: href("/") }, googleOptions)) : bare(405);
+    if (rest === "/signin/google") {
+      if (!post) return bare(405);
+      const back = backOf((await readForm(request))?.get("back"));
+      return withSecurity(await googleStart(request, env, { connect: false, back: back ?? href("/") }, googleOptions));
+    }
 
     const viewer = await resolveIdentity(request, env);
     if (rest === "/signin") {
       if (!get) return bare(405);
-      return viewer ? redirect("/") : signInPage(200, url, [], {}, env);
+      const back = backOf(url.searchParams.get("back"));
+      if (viewer) return back ? withSecurity(seeOther(back)) : redirect("/");
+      return signInPage(200, url, [], {}, env, back);
     }
     if (rest === "/google-failed") return get ? redirect(viewer ? "/settings?google=failed" : "/signin?google=failed") : bare(405);
     if (!viewer) return redirect("/signin");
@@ -314,12 +344,39 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
       if (updated.reason === "forbidden") return refusalPage(403, viewer);
       return settingsPage(400, url, env, viewer, [{ message: labels.profileInvalid, field: "display-name" }], { name });
     }
+    if (rest === "/settings/apps/revoke") {
+      if (!post) return bare(405);
+      const form = await readForm(request);
+      const grant = form?.get("grant");
+      if (!form || form.size !== 1 || !grant) return bare(400);
+      if (await revokeConnectedApp(env, viewer, grant)) return redirect("/settings?notice=app-revoked#apps");
+      return settingsPage(409, url, env, viewer, [{ message: labels.stale, field: "apps-title" }]);
+    }
     if (rest === "/settings/google") return post ? withSecurity(await googleStart(request, env, { connect: true }, googleOptions)) : bare(405);
     return await projectRoute(request, url, env, viewer, rest) ?? refusalPage(404, viewer);
   }
 
+  const oauthDocument = (title: string, body: SafeHtml) => views.document({ title, body, viewer: null, nav: null }, context).toString();
+  const oauthPages: TeamsConsole["oauthPages"] = Object.freeze({
+    signInPath: href("/signin"),
+    connectionsPath: href("/settings/apps"),
+    stylesheet: stylesheetHref,
+    renderConsent: (view: OAuthConsentView) => oauthDocument(labels.consentTitle, views.consent({
+      action: view.action, clientId: view.client.id, project: view.project, person: view.person, resource: view.resource,
+      scopes: view.scopes, message: view.message ?? null,
+    }, context)),
+    renderError: (view: OAuthErrorView) => oauthDocument(view.title, views.oauthMessage({ title: view.title, message: view.message }, context)),
+    renderConnections: (view: OAuthConnectionsView) => oauthDocument(labels.connectedAppsTitle, views.connections({
+      person: view.person, revoked: view.revoked,
+      connectedApps: view.connections.map(connection => ({
+        id: connection.grantId, name: connection.clientId, projectId: connection.projectId, projectName: connection.projectName,
+        scopes: connection.scopes, lastUsed: connection.lastUsed, expires: connection.expires, revokeAction: view.action,
+      })),
+    }, context)),
+  });
+
   return {
-    views, labels, basePath, stylesheetHref, handle,
+    views, labels, basePath, stylesheetHref, handle, oauthPages,
     async fetch(request, env, executionContext) {
       return await handle(request, env, executionContext) ?? refusalPage(404, null);
     },
