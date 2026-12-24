@@ -307,6 +307,8 @@ interface HostedResult {
     createdEntry?: ContentEntryRef;
     snapshot?: HostedSnapshot;
     publication?: HostedPublication;
+    /** Composer publish receipts: the member who applied the reviewed plan, kept so a retry by anyone reports them. */
+    publishedBy?: string;
 }
 /** One row per operation, sized like the scoped state. Keys never expire in this version, so none is ever recycled. */
 interface HostedReceipt {
@@ -719,10 +721,14 @@ type ComposerPublishResult = {
     digest: string;
     plan: ComposerPublishPlan;
     state: HostedState;
-} | {
+    publishedBy: string | null;
+}
+/** `publishedBy` is the member stored on the original receipt, never the retrying caller; null when none was given. */
+ | {
     status: "already-applied";
     digest: string;
     state: HostedState;
+    publishedBy: string | null;
 } | {
     status: "up-to-date";
     digest: string;
@@ -744,6 +750,7 @@ type ComposerPublishAction = "plan" | "apply";
 interface ComposerPublishPrincipal {
     actorId: string;
 }
+/** `actorId` is the member who applied the digest (from its receipt), also when an `already-applied` retry came from someone else. */
 interface ComposerPublishRecord {
     status: "applied" | "already-applied";
     digest: string;
@@ -783,8 +790,12 @@ interface ComposerPublishEndpointOptions {
 interface ComposerPublishReceipt {
     status: ComposerPublishResult["status"];
     digest: string;
-    /** The member recorded as publishing this digest (the requester unless the record hook names an earlier one). */
-    publishedBy: string;
+    /**
+     * The member who applied this digest, from the stored receipt (or the record hook's answer). On `already-applied`
+     * it is the original publisher, not the requester; null only for a receipt written without a member (a local apply).
+     * On `up-to-date` nothing was written and it is the requester.
+     */
+    publishedBy: string | null;
     baseline: HostedIdentities["baseline"];
     definition: string;
     counts?: {

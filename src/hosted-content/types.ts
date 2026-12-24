@@ -78,7 +78,11 @@ export type HostedCommand = HostedCommandBase & (
   /** Cancels a pending unpublish or removal, or republishes an Entry the canonical baseline holds as unpublished. */
   | { kind: "publish-entry"; entry: ContentEntryRef }
 );
-export interface HostedResult { state: HostedState; createdEntry?: ContentEntryRef; snapshot?: HostedSnapshot; publication?: HostedPublication }
+export interface HostedResult {
+  state: HostedState; createdEntry?: ContentEntryRef; snapshot?: HostedSnapshot; publication?: HostedPublication;
+  /** Composer publish receipts: the member who applied the reviewed plan, kept so a retry by anyone reports them. */
+  publishedBy?: string;
+}
 /** One row per operation, sized like the scoped state. Keys never expire in this version, so none is ever recycled. */
 export interface HostedReceipt { actorId: string; operationKey: string; fingerprint: string; result: HostedResult }
 export type HostedRevisionOperation = "initial" | "set-fields" | "create-entry" | "add-entry" | "reorder" | "restore-revision" | "adopt-canonical-baseline" | "composer-publish";

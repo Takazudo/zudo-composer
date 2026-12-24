@@ -21,6 +21,7 @@ function fixture(overrides: Partial<ComposerPublishEndpointOptions> = {}) {
       authorized.push(action);
       const header = request.headers.get("authorization");
       if (header === "Bearer member") return { actorId: "member-a" };
+      if (header === "Bearer second") return { actorId: "member-b" };
       if (header === "Bearer reader" && action === "plan") return { actorId: "member-b" };
       return new Response(JSON.stringify({ error: header ? "insufficient_scope" : "unauthorized" }), { status: header ? 403 : 401 });
     },
@@ -54,6 +55,17 @@ describe("composer publish endpoint", () => {
     const retried = await post("apply", { source: source(), digest: planned.body.plan.digest });
     expect(retried.body.receipt).toMatchObject({ status: "already-applied", publishedBy: "member-a" });
     expect(records.map(item => item.status)).toEqual(["applied", "already-applied"]);
+  });
+
+  it("attributes a retry by another member to the original publisher, from the stored receipt", async () => {
+    const records: ComposerPublishRecord[] = [];
+    const { source, post, memory } = fixture({ record(record) { records.push(record); } });
+    const planned = (await post("plan", { source: source() })).body.plan;
+    expect((await post("apply", { source: source(), digest: planned.digest })).body.receipt).toMatchObject({ status: "applied", publishedBy: "member-a" });
+    expect(memory.dump().receipts.find(item => item.operationKey === planned.digest)?.result.publishedBy).toBe("member-a");
+    const retried = await post("apply", { source: source(), digest: planned.digest }, { token: "second" });
+    expect(retried.body.receipt).toMatchObject({ status: "already-applied", publishedBy: "member-a" });
+    expect(records).toEqual([{ status: "applied", digest: planned.digest, actorId: "member-a" }, { status: "already-applied", digest: planned.digest, actorId: "member-a" }]);
   });
 
   it("refuses a stale digest and a moved basedOn with 409, writing nothing", async () => {

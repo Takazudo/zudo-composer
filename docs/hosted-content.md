@@ -892,8 +892,9 @@ await applyComposerPublish(source, plan.digest, { storage, digest, validate, cre
 - An applied publish replaces the working and published content together,
   advances the integration fence, records a `composer-publish` revision per
   changed Entry (after an `initial` one when history had not begun), and stores
-  a receipt keyed by the digest. A retry after an unknown outcome answers
-  `already-applied`; removed Entries keep their history.
+  a receipt keyed by the digest, with the applying `actorId` as `publishedBy`.
+  A retry after an unknown outcome answers `already-applied` with that stored
+  `publishedBy` (null when none was given); removed Entries keep their history.
 - The complete content must pass the same structural graph check the hosted
   service applies to every write (valid records, resolvable references), or it
   answers `invalid-value`. `validate` is the host's own check on top of that

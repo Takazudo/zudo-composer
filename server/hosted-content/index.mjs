@@ -149,7 +149,8 @@ async function applyComposerPublish(source, approvedDigest, options) {
 	if (receipt) return {
 		status: "already-applied",
 		digest: approvedDigest,
-		state: copy$1(receipt.result.state)
+		state: copy$1(receipt.result.state),
+		publishedBy: typeof receipt.result.publishedBy === "string" && receipt.result.publishedBy ? receipt.result.publishedBy : null
 	};
 	const head = copy$1(await options.storage.readHead());
 	const current = await plan(copy$1(source), options, head);
@@ -221,7 +222,10 @@ async function applyComposerPublish(source, approvedDigest, options) {
 			actorId: "composer-publish",
 			operationKey: approvedDigest,
 			fingerprint: approvedDigest,
-			result: { state: copy$1(state) }
+			result: {
+				state: copy$1(state),
+				...options.actorId ? { publishedBy: options.actorId } : {}
+			}
 		},
 		...revisions.length ? { revisions } : {}
 	})) fail$1("baseline-conflict", "The store changed after planning; nothing was written. Plan and review again.");
@@ -229,7 +233,8 @@ async function applyComposerPublish(source, approvedDigest, options) {
 		status: "applied",
 		digest: approvedDigest,
 		plan: current,
-		state: copy$1(state)
+		state: copy$1(state),
+		publishedBy: options.actorId ?? null
 	};
 }
 // src/hosted-content/publish-endpoint.ts
@@ -349,13 +354,13 @@ function createComposerPublishEndpoint(options) {
 				...validate ? { validate } : {},
 				...options.source ? { source: options.source } : {}
 			});
-			let publishedBy = principal.actorId;
-			if (result.status !== "up-to-date" && options.record) {
+			let publishedBy = result.status === "up-to-date" ? principal.actorId : result.publishedBy;
+			if (result.status !== "up-to-date" && options.record && publishedBy) {
 				stage = "record";
 				const recorded = await options.record({
 					status: result.status,
 					digest: result.digest,
-					actorId: principal.actorId
+					actorId: publishedBy
 				});
 				if (recorded && typeof recorded.publishedBy === "string" && recorded.publishedBy) publishedBy = recorded.publishedBy;
 			}

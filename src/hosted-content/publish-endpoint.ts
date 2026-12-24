@@ -8,6 +8,7 @@ import { HostedContentError, type HostedErrorCode, type HostedIdentities, type H
 export type ComposerPublishAction = "plan" | "apply";
 /** Who is publishing, as the host's authentication established it for this one request. */
 export interface ComposerPublishPrincipal { actorId: string }
+/** `actorId` is the member who applied the digest (from its receipt), also when an `already-applied` retry came from someone else. */
 export interface ComposerPublishRecord { status: "applied" | "already-applied"; digest: string; actorId: string }
 export interface ComposerPublishEndpointOptions {
   /** The base path the endpoint is mounted at, e.g. `/api/publish`; it answers `<base>/plan` and `<base>/apply`. */
@@ -39,8 +40,12 @@ export interface ComposerPublishEndpointOptions {
 export interface ComposerPublishReceipt {
   status: ComposerPublishResult["status"];
   digest: string;
-  /** The member recorded as publishing this digest (the requester unless the record hook names an earlier one). */
-  publishedBy: string;
+  /**
+   * The member who applied this digest, from the stored receipt (or the record hook's answer). On `already-applied`
+   * it is the original publisher, not the requester; null only for a receipt written without a member (a local apply).
+   * On `up-to-date` nothing was written and it is the requester.
+   */
+  publishedBy: string | null;
   baseline: HostedIdentities["baseline"];
   definition: string;
   counts?: { added: number; changed: number; removed: number; unchanged: number };
@@ -122,10 +127,11 @@ export function createComposerPublishEndpoint(options: ComposerPublishEndpointOp
         storage, digest: options.digest, createId: options.createId, now: options.now, actorId: principal.actorId,
         ...(validate ? { validate } : {}), ...(options.source ? { source: options.source } : {}),
       });
-      let publishedBy = principal.actorId;
-      if (result.status !== "up-to-date" && options.record) {
+      // The publisher is the member on the stored receipt; a retry by someone else never takes the credit.
+      let publishedBy: string | null = result.status === "up-to-date" ? principal.actorId : result.publishedBy;
+      if (result.status !== "up-to-date" && options.record && publishedBy) {
         stage = "record";
-        const recorded = await options.record({ status: result.status, digest: result.digest, actorId: principal.actorId });
+        const recorded = await options.record({ status: result.status, digest: result.digest, actorId: publishedBy });
         if (recorded && typeof recorded.publishedBy === "string" && recorded.publishedBy) publishedBy = recorded.publishedBy;
       }
       const receipt: ComposerPublishReceipt = { status: result.status, digest: result.digest, publishedBy, baseline: result.state.baseline, definition: result.state.definition,
