@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { hookHandler, strictFixture } from "./test-helpers";
 import type { ViteDevServer } from "vite";
 // The pack seam, proven against two real packs neither of which is the

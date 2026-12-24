@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { findLocation, indexDocument, orderedSlotIds, traversalOrder } from "../index-model";
 import { VIRTUAL_ROOT_SLOT_ID } from "../types";

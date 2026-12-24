@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from "vitest";
 import type { ContentEntryRecord, ContentSnapshot } from "../../../content";
 import { EditorialError, type ContentEditorialBoundary } from "../../../content/editorial";
