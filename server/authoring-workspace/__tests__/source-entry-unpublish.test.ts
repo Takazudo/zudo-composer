@@ -10,7 +10,7 @@ import { defineSite, node } from "../../../src/site-project/authoring";
 import type { SiteProject } from "../../../src/site-project/model";
 import { captureAuthoringWorkspace } from "../capture";
 import { compareSourceStructure } from "../source-policy";
-import { unpublishSourceEntry } from "../source-content";
+import { listSourceTrash, restoreSourceEntry, trashSourceEntry, unpublishSourceEntry } from "../source-content";
 import { sourceEntryUses } from "../source-entry-uses";
 
 const roots: string[] = [];
@@ -40,20 +40,40 @@ async function sourceHost() {
 }
 
 const entry = { providerId: "content-filesystem", modelId: "news", recordId: "first" };
-const stored = async (host: Awaited<ReturnType<typeof sourceHost>>) => (await captureAuthoringWorkspace(host)).project.providers.content[0]!.entries.find(row => row.id === "first")!;
+const stored = async (host: Awaited<ReturnType<typeof sourceHost>>) => (await captureAuthoringWorkspace(host)).project.providers.content[0]!.entries.find(row => row.id === "first");
 
 it("unpublishes an unused published Entry once, fenced by its generation", async () => {
   const host = await sourceHost();
-  const before = await stored(host);
+  const before = (await stored(host))!;
   expect(before.lifecycle).toBe("published");
   await expect(unpublishSourceEntry(host, { entry, expectedGeneration: before.generation + 1 })).rejects.toMatchObject({ code: "revision-conflict" });
   await expect(unpublishSourceEntry({ ...host, recovery: async () => "pending" }, { entry, expectedGeneration: before.generation })).rejects.toThrow(/recovery/);
   expect(await unpublishSourceEntry(host, { entry, expectedGeneration: before.generation })).toEqual({ id: "first", lifecycle: "draft" });
-  const after = await stored(host);
+  const after = (await stored(host))!;
   expect(after.lifecycle).toBe("draft");
   expect(after.values).toEqual(before.values);
   await expect(unpublishSourceEntry(host, { entry, expectedGeneration: after.generation })).rejects.toMatchObject({ code: "invalid-request" });
   await expect(unpublishSourceEntry(host, { entry: { ...entry, recordId: "missing" }, expectedGeneration: 0 })).rejects.toMatchObject({ code: "not-found" });
+});
+
+it("trashes only an unpublished Entry and restores it as a draft with the values it was trashed with", async () => {
+  const host = await sourceHost();
+  const published = (await stored(host))!;
+  await expect(trashSourceEntry(host, { entry, expectedGeneration: published.generation })).rejects.toThrow(/Unpublish the entry/);
+  await unpublishSourceEntry(host, { entry, expectedGeneration: published.generation });
+  const draft = (await stored(host))!;
+  await expect(trashSourceEntry(host, { entry, expectedGeneration: draft.generation + 1 })).rejects.toMatchObject({ code: "revision-conflict" });
+  expect(await listSourceTrash(host, { modelId: "news" })).toEqual([]);
+  expect(await trashSourceEntry(host, { entry, expectedGeneration: draft.generation })).toEqual({ id: "first" });
+  expect(await stored(host)).toBeUndefined();
+  const trash = await listSourceTrash(host, { modelId: "news" });
+  expect(trash).toMatchObject([{ recordId: "first", values: draft.values }]);
+  await expect(restoreSourceEntry(host, { entry, revisionId: "stale" })).rejects.toMatchObject({ code: "revision-conflict" });
+  expect(await restoreSourceEntry(host, { entry, revisionId: trash[0]!.revisionId })).toEqual({ id: "first", lifecycle: "draft" });
+  const restored = (await stored(host))!;
+  expect(restored).toMatchObject({ lifecycle: "draft", values: draft.values });
+  expect(await listSourceTrash(host, { modelId: "news" })).toEqual([]);
+  await expect(restoreSourceEntry(host, { entry, revisionId: trash[0]!.revisionId })).rejects.toMatchObject({ code: "invalid-request" });
 });
 
 it("names every saved record that still points at the Entry, and skips the Entry itself", () => {

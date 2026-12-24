@@ -34,6 +34,8 @@ import { isPlainObject, isSafeRecordId } from "../../../shared";
 import { DomainFileProviderClient, readDomainFileProviderConfig } from "../../../shared/file-provider";
 import { createRemoteContentAi, createRemoteContentEditorial, unwrapEditorial } from "../../editorial/remote";
 import type { ContentEntryRef } from "../../model";
+
+export interface SourceTrashedEntry { recordId: string; revisionId: string; values: ContentEntryRecord["values"]; editedAt: string }
 import { contentFileProviderErrorAdapter } from "./error-adapter";
 import { CONTENT_FILE_PROVIDER_DOMAIN } from "./types";
 import type {
@@ -167,6 +169,19 @@ export class FileProviderContentStore implements ContentFileProviderStore {
   /** Source hosts only: the server refuses while any saved record still names the Entry. */
   async unpublishSourceEntry(request: { entry: ContentEntryRef; expectedGeneration: number }): Promise<{ id: string; lifecycle: "draft" }> {
     return unwrapEditorial(await this.client.call("editorial-unpublish", request, { mutates: true }));
+  }
+
+  /** Source hosts only: drafts that nothing else names. Restore brings back the values it was trashed with. */
+  async trashSourceEntry(request: { entry: ContentEntryRef; expectedGeneration: number }): Promise<{ id: string }> {
+    return unwrapEditorial(await this.client.call("editorial-trash", request, { mutates: true }));
+  }
+
+  async listSourceTrash(modelId: string): Promise<SourceTrashedEntry[]> {
+    return unwrapEditorial(await this.client.call("editorial-trash-list", { modelId }));
+  }
+
+  async restoreSourceEntry(request: { entry: ContentEntryRef; revisionId: string }): Promise<{ id: string; lifecycle: "draft" }> {
+    return unwrapEditorial(await this.client.call("editorial-trash-restore", request, { mutates: true }));
   }
 
   /** Bounded Article title/body proposals; Apply and Undo write through the same history path. */

@@ -46,7 +46,7 @@ const RESOLVED_DOMAIN_PROVIDERS_MODULE_ID = `\0${DOMAIN_PROVIDERS_MODULE_ID}`;
  */
 
 /**
- * @param {{sourceOwned?: boolean, sourceWorkspaceId?: string, templatePolicy?: unknown, createLimits?: Readonly<Record<string, number>>, createSourceEntry?: (workspaceId: string, input: any) => Promise<unknown>, restoreSourceRevision?: (workspaceId: string, input: any) => Promise<unknown>, saveSourceFields?: (workspaceId: string, input: any) => Promise<unknown>, unpublishSourceEntry?: (workspaceId: string, input: any) => Promise<unknown>, descriptors: readonly DomainProviderDescriptor[], workspaceRoot?: string, maxBodyBytes?: number}} options
+ * @param {{sourceOwned?: boolean, sourceWorkspaceId?: string, templatePolicy?: unknown, createLimits?: Readonly<Record<string, number>>, createSourceEntry?: (workspaceId: string, input: any) => Promise<unknown>, restoreSourceRevision?: (workspaceId: string, input: any) => Promise<unknown>, saveSourceFields?: (workspaceId: string, input: any) => Promise<unknown>, entryLifecycle?: Readonly<Record<string, (workspaceId: string, input: any) => Promise<unknown>>>, descriptors: readonly DomainProviderDescriptor[], workspaceRoot?: string, maxBodyBytes?: number}} options
  */
 export default function domainFileProviderPlugin(options) {
   // Expose only declared public field coordinates, never the host policy object.
@@ -109,7 +109,7 @@ export default function domainFileProviderPlugin(options) {
           createSourceEntry: options.createSourceEntry,
           restoreSourceRevision: options.restoreSourceRevision,
           saveSourceFields: options.saveSourceFields,
-          unpublishSourceEntry: options.unpublishSourceEntry,
+          entryLifecycle: options.entryLifecycle,
           capability: activeCapability,
           endpoint,
           maxBodyBytes,

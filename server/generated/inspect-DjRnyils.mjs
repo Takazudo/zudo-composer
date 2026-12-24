@@ -2366,6 +2366,8 @@ var ContentPersistenceError = class extends Error {
 		return { retryable: this.retryable };
 	}
 };
+// src/content/library/helpers.ts
+var defaultContentIdFactory = createUuidIdFactory();
 function summarizeContentModel(record) {
 	return {
 		id: record.id,
@@ -2378,6 +2380,20 @@ function summarizeContentModel(record) {
 }
 function compareContentModelsNewestFirst(a, b) {
 	return b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
+}
+function createContentEntryRecord(modelId, values, options) {
+	const id = options.id ?? (options.idFactory ?? defaultContentIdFactory)("content-entry");
+	const timestamp = options.timestamp ?? options.now?.() ?? (/* @__PURE__ */ new Date()).toISOString();
+	return {
+		schemaVersion: 1,
+		id,
+		modelId,
+		createdAt: timestamp,
+		updatedAt: timestamp,
+		values: structuredClone(values),
+		lifecycle: "draft",
+		generation: 0
+	};
 }
 function empty(value) {
 	return value === void 0 || value === null || typeof value === "string" && value.trim().length === 0 || Array.isArray(value) && value.length === 0;
@@ -5532,6 +5548,31 @@ var TransactionalContentStore = class {
 				...revision?.restoredFrom ? { restoredFrom: revision.restoredFrom } : {}
 			});
 		}
+		const remaining = new Set(entries.map((entry) => entry.id));
+		for (const old of before.entries) {
+			if (remaining.has(old.id)) continue;
+			const parent = latestRevision(decoded.revisions, old.id) ?? null;
+			if (parent && sameJson(parent.values, old.values)) continue;
+			const provenance = revision?.provenance ?? this.revisionProvenance;
+			appended.push({
+				id: nextId(),
+				entry: {
+					providerId: this.provider.id,
+					modelId: old.modelId,
+					recordId: old.id
+				},
+				sequence: (parent?.sequence ?? 0) + 1,
+				parentId: parent?.id ?? null,
+				values: structuredClone(old.values),
+				createdAt: parent ? createdAt : old.updatedAt,
+				actor: parent ? structuredClone(provenance.actor) : null,
+				source: parent ? provenance.source : "existing-content",
+				operation: {
+					kind: parent ? "save" : "initial",
+					key: null
+				}
+			});
+		}
 		return appended;
 	}
 	async readAll() {
@@ -5932,6 +5973,18 @@ var TransactionalContentStore = class {
 	async listRevisions(entryId, page) {
 		const { decoded } = await this.read("list-revisions");
 		return decoded.revisions.filter((revision) => revision.entry.recordId === entryId && (page.beforeSequence === void 0 || revision.sequence < page.beforeSequence)).reverse().slice(0, page.limit).map((revision) => structuredClone(revision));
+	}
+	/** Entries of one model that were removed, each as its newest revision: the values it was removed with. */
+	async listRemovedEntries(modelId) {
+		const { decoded } = await this.read("list-revisions");
+		const present = new Set(decoded.entries.map((entry) => entry.id));
+		const removed = /* @__PURE__ */ new Map();
+		for (const revision of decoded.revisions) {
+			if (revision.entry.modelId !== modelId || present.has(revision.entry.recordId)) continue;
+			const latest = removed.get(revision.entry.recordId);
+			if (!latest || revision.sequence > latest.sequence) removed.set(revision.entry.recordId, revision);
+		}
+		return [...removed.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.entry.recordId.localeCompare(b.entry.recordId)).map((revision) => structuredClone(revision));
 	}
 	async readRevision(revisionId) {
 		const { decoded } = await this.read("read-revision");
@@ -7016,4 +7069,4 @@ async function captureHost(options) {
 		assets: assetSnapshot
 	};
 }
-export { withMutationBarrier as A, VIRTUAL_ROOT_SLOT_ID as C, compareUnicodeCodePoints as D, canonicalizeSiteProject as E, ASSET_PROVIDERS as F, validateMappingSourceProjection as M, validateMappingTransform as N, serializeSiteProject as O, MAPPING_ENTRY_IDENTITY_CAPABILITY as P, orderedSlotIds as S, canonicalStringifyJson as T, discoverMappingTargets as _, createFilesystemCompositionStore as a, diagnoseDocument as b, createFilesystemWorkspaceRegistry as c, createInMemorySiteProjectAdapters as d, acquireAuthoringLease as f, isSitemapDisplayTitleFieldKind as g, safeNavigationUrl as h, createFilesystemContentStore as i, validateMappingRecord as j, createFilesystemAssetStore as k, workspaceDomainRoots as l, validateSiteProject as m, createFilesystemSitemapStore as n, resolveGlobalTemplate as o, executeAuthoringOperation as p, createFilesystemMappingStore as r, resolveGlobalTemplateLoad as s, captureHost as t, projectFromWorkspace as u, ContentPersistenceError as v, createComponentCatalog as w, isStructurallyValidDocument$1 as x, traverseContentValues as y };
+export { createFilesystemAssetStore as A, orderedSlotIds as C, canonicalizeSiteProject as D, canonicalStringifyJson as E, MAPPING_ENTRY_IDENTITY_CAPABILITY as F, ASSET_PROVIDERS as I, validateMappingRecord as M, validateMappingSourceProjection as N, compareUnicodeCodePoints as O, validateMappingTransform as P, isStructurallyValidDocument$1 as S, createComponentCatalog as T, discoverMappingTargets as _, createFilesystemCompositionStore as a, traverseContentValues as b, createFilesystemWorkspaceRegistry as c, createInMemorySiteProjectAdapters as d, acquireAuthoringLease as f, isSitemapDisplayTitleFieldKind as g, safeNavigationUrl as h, createFilesystemContentStore as i, withMutationBarrier as j, serializeSiteProject as k, workspaceDomainRoots as l, validateSiteProject as m, createFilesystemSitemapStore as n, resolveGlobalTemplate as o, executeAuthoringOperation as p, createFilesystemMappingStore as r, resolveGlobalTemplateLoad as s, captureHost as t, projectFromWorkspace as u, createContentEntryRecord as v, VIRTUAL_ROOT_SLOT_ID as w, diagnoseDocument as x, ContentPersistenceError as y };

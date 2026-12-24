@@ -5,6 +5,14 @@ import { createUuidIdFactory, type IdFactory } from "../../shared";
 import { createSaveQueue, type SaveQueue } from "../../shared/persistence";
 import { assetAuthoringUrl, type AssetSummary, type AssetProvider } from "../../assets";
 
+export interface SourceTrashedEntry { recordId: string; revisionId: string; values: ContentEntryRecord["values"]; editedAt: string }
+interface SourceEntryLifecycle {
+  unpublishSourceEntry(request: { entry: ContentEntryRef; expectedGeneration: number }): Promise<unknown>;
+  trashSourceEntry(request: { entry: ContentEntryRef; expectedGeneration: number }): Promise<unknown>;
+  listSourceTrash(modelId: string): Promise<SourceTrashedEntry[]>;
+  restoreSourceEntry(request: { entry: ContentEntryRef; revisionId: string }): Promise<unknown>;
+}
+
 export const CONTENT_ENTRY_PAGE_SIZE = 25;
 export type ContentSaveStatus = "pristine" | "saved" | "dirty" | "saving" | "error";
 type ContentAssetSummary = Partial<Pick<AssetSummary, "versionId">> & Pick<AssetSummary, "id" | "fileName" | "mimeType" | "byteLength" | "url" | "authoringUrl" | "createdAt" | "state">;
@@ -186,9 +194,9 @@ export class ContentAuthoringController {
   /** Source hosts only. The server refuses while a saved page, Mapping or Entry still names this one. */
   async unpublishEntry(): Promise<void> {
     const entry = this.current.entry;
-    const store = this.provider.store as { unpublishSourceEntry?(request: { entry: ContentEntryRef; expectedGeneration: number }): Promise<unknown> };
+    const store = this.sourceLifecycle();
     if (!entry) throw new Error("No Entry is open.");
-    if (!this.sourceOwned || typeof store.unpublishSourceEntry !== "function") throw new Error("Unpublishing is unavailable here.");
+    if (!store) throw new Error("Unpublishing is unavailable here.");
     if (entry.lifecycle !== "published") return;
     await this.flushEditSessions();
     const saved = await this.provider.store.getEntry(entry.id);
@@ -196,6 +204,43 @@ export class ContentAuthoringController {
     await store.unpublishSourceEntry({ entry: { providerId: this.provider.descriptor.id, modelId: entry.modelId, recordId: entry.id }, expectedGeneration: saved.record.generation });
     await this.reloadEntries();
     if (this.current.entry?.id !== entry.id) await this.openEntry(entry.id);
+  }
+
+  /** Source hosts only. A draft that nothing else names moves to trash; restore brings its values back. */
+  async trashEntry(): Promise<void> {
+    const entry = this.current.entry;
+    const store = this.sourceLifecycle();
+    if (!entry) throw new Error("No Entry is open.");
+    if (!store) throw new Error("Trash is unavailable here.");
+    await this.flushEditSessions();
+    const saved = await this.provider.store.getEntry(entry.id);
+    if (saved.status !== "loaded") throw new Error("Entry was not found.");
+    await store.trashSourceEntry({ entry: { providerId: this.provider.descriptor.id, modelId: entry.modelId, recordId: entry.id }, expectedGeneration: saved.record.generation });
+    await this.reloadEntries();
+  }
+
+  get hasSourceTrash(): boolean { return this.sourceLifecycle() !== null; }
+
+  async listTrash(): Promise<SourceTrashedEntry[]> {
+    const store = this.sourceLifecycle();
+    if (!store) return [];
+    return store.listSourceTrash(this.requireModel().id);
+  }
+
+  async restoreEntry(trashed: SourceTrashedEntry): Promise<void> {
+    const store = this.sourceLifecycle();
+    if (!store) throw new Error("Trash is unavailable here.");
+    const model = this.requireModel();
+    await this.flushEditSessions();
+    await store.restoreSourceEntry({ entry: { providerId: this.provider.descriptor.id, modelId: model.id, recordId: trashed.recordId }, revisionId: trashed.revisionId });
+    await this.reloadEntries();
+    if (this.current.entry?.id !== trashed.recordId) await this.openEntry(trashed.recordId);
+  }
+
+  private sourceLifecycle(): SourceEntryLifecycle | null {
+    const store = this.provider.store as Partial<SourceEntryLifecycle>;
+    return this.sourceOwned && typeof store.unpublishSourceEntry === "function" && typeof store.trashSourceEntry === "function"
+      && typeof store.listSourceTrash === "function" && typeof store.restoreSourceEntry === "function" ? store as SourceEntryLifecycle : null;
   }
 
   async createEntry(): Promise<void> {

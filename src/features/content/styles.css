@@ -103,7 +103,11 @@
 /* Generic model directory, collection, structured values and record views. */
 .sg-content-collection, .sg-content-entry-workspace, .sg-content-raw { display: grid; gap: var(--sg-content-space-section-y); min-width: 0; }
 
-.sg-content-raw h3, .sg-content-inverse h3 { margin: 0; }
+.sg-content-raw h3, .sg-content-inverse h3, .sg-content-trash h3 { margin: 0; }
+.sg-content-trash { display: grid; gap: var(--spacing-vsp-3xs); }
+.sg-content-trash ul { display: grid; gap: var(--spacing-vsp-3xs); margin: 0; padding: 0; list-style: none; }
+.sg-content-trash li { display: flex; align-items: center; justify-content: space-between; gap: var(--sg-content-space-inline); min-width: 0; }
+.sg-content-trash li > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
 
 .sg-content-collection__toolbar, .sg-content-entry-tabs { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sg-content-space-inline); }
 .sg-content-collection__toolbar > :last-child { flex: 0 1 20rem; }

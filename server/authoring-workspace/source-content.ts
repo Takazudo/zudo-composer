@@ -2,6 +2,7 @@ import { createFilesystemAssetStore } from "../../src/assets/storage/filesystem/
 import { replaceImage } from "../mcp/image-policy";
 import { validateAssetVersionRef, type AssetVersionRef } from "../../src/assets/model";
 import { isContentAssetUse, traverseContentValues, validateContentEntryRecord, type ContentEntryRecord } from "../../src/content/model";
+import { createContentEntryRecord, ContentPersistenceError } from "../../src/content/library";
 import { join } from "node:path";
 import { withMutationBarrier } from "../../src/shared/node-fs";
 import { workspaceDomainRoots } from "../../src/shared/workspace-scope";
@@ -155,6 +156,68 @@ export async function unpublishSourceEntry(host: SourceContentHost, input: { ent
     const expectedMutationToken = snapshot.tokens.content;
     if (typeof expectedMutationToken !== "number") throw new Error("Missing content token.");
     await store.transact({ expectedMutationToken, operations: [{ kind: "unpublish-entry", id: record.id }] });
+    return { id: record.id, lifecycle: "draft" as const };
+  });
+}
+
+function entryRef(input: { entry?: Partial<EditorialFieldsRequest["entry"]> } | undefined): EditorialFieldsRequest["entry"] {
+  const entry = { providerId: input?.entry?.providerId, modelId: input?.entry?.modelId, recordId: input?.entry?.recordId };
+  if (![entry.providerId, entry.modelId, entry.recordId].every(value => typeof value === "string" && value)) throw new EditorialError("invalid-request", "Choose a saved entry.");
+  return entry as EditorialFieldsRequest["entry"];
+}
+
+/** Moves an unpublished, unused Entry to trash. Its newest revision keeps the values for restore. */
+export async function trashSourceEntry(host: SourceContentHost, input: { entry: EditorialFieldsRequest["entry"]; expectedGeneration: number }) {
+  const entry = entryRef(input);
+  if (!Number.isSafeInteger(input?.expectedGeneration)) throw new EditorialError("invalid-request", "Choose a saved entry.");
+  return guardedEdit(host, async (_editor, snapshot, store) => {
+    const record = snapshot.project.providers.content.find(row => row.id === entry.providerId)
+      ?.entries.find(row => row.modelId === entry.modelId && row.id === entry.recordId);
+    if (!record) throw new EditorialError("not-found", "Entry is unavailable.");
+    if (record.generation !== input.expectedGeneration) throw new EditorialError("revision-conflict", "Entry changed. Reopen it before moving it to trash.");
+    if (record.lifecycle !== "draft") throw new EditorialError("invalid-request", "Unpublish the entry before moving it to trash.");
+    const uses = sourceEntryUses(snapshot.project, entry);
+    if (uses.length) throw new EditorialError("forbidden", `Still used by ${uses.map(use => use.label).join(", ")}. Remove those references in the site source first.`);
+    const expectedMutationToken = snapshot.tokens.content;
+    if (typeof expectedMutationToken !== "number") throw new Error("Missing content token.");
+    await store.transact({ expectedMutationToken, operations: [{ kind: "delete-entry", id: record.id }] });
+    return { id: record.id };
+  });
+}
+
+/** Trashed Entries of one model, newest first, each with the values it can be restored with. */
+export async function listSourceTrash(host: SourceContentHost, input: { modelId: string }) {
+  if (typeof input?.modelId !== "string" || !input.modelId) throw new EditorialError("invalid-request", "Choose a content type.");
+  const { composerConfig: config, policy } = host;
+  const store = await createFilesystemContentStore({
+    contentRoot: workspaceDomainRoots(config.paths, policy.workspaceId).content,
+    validationPolicy: await (await identityRuntime()).loadContentValidation(config),
+  });
+  return (await store.listRemovedEntries(input.modelId)).map(revision => ({ recordId: revision.entry.recordId, revisionId: revision.id, values: revision.values, editedAt: revision.createdAt }));
+}
+
+/** Puts a trashed Entry back as a draft with the values it was trashed with. */
+export async function restoreSourceEntry(host: SourceContentHost, input: { entry: EditorialFieldsRequest["entry"]; revisionId: string }) {
+  const entry = entryRef(input);
+  if (typeof input?.revisionId !== "string" || !input.revisionId) throw new EditorialError("invalid-request", "Choose a trashed entry.");
+  return guardedEdit(host, async (_editor, snapshot, store) => {
+    const provider = snapshot.project.providers.content.find(row => row.id === entry.providerId);
+    const model = provider?.models.find(row => row.id === entry.modelId);
+    if (!provider || !model) throw new EditorialError("not-found", "The entry's content type no longer exists.");
+    if (provider.entries.some(row => row.id === entry.recordId)) throw new EditorialError("invalid-request", "The entry is not in trash.");
+    const latest = (await store.listRemovedEntries(entry.modelId)).find(revision => revision.entry.recordId === entry.recordId);
+    if (!latest || latest.id !== input.revisionId || latest.entry.providerId !== entry.providerId) throw new EditorialError("revision-conflict", "Trash changed. Reopen it before restoring.");
+    const count = provider.entries.filter(row => row.modelId === model.id).length;
+    const limit = host.createLimits && Object.hasOwn(host.createLimits, model.id) ? host.createLimits[model.id] : undefined;
+    if ((model.document.kind === "single" && count > 0) || (limit !== undefined && count >= limit)) throw new EditorialError("forbidden", `${model.document.name} has no room for another entry.`);
+    const record = createContentEntryRecord(model.id, latest.values as ContentEntryRecord["values"], { id: entry.recordId });
+    const expectedMutationToken = snapshot.tokens.content;
+    if (typeof expectedMutationToken !== "number") throw new Error("Missing content token.");
+    try { await store.transact({ expectedMutationToken, operations: [{ kind: "put-entry", record }] }); }
+    catch (error) {
+      if (error instanceof ContentPersistenceError && error.code === "validation") throw new EditorialError("invalid-value", `The entry no longer fits ${model.document.name}: ${error.message}`);
+      throw error;
+    }
     return { id: record.id, lifecycle: "draft" as const };
   });
 }
