@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { nativeBrowserOwner, type NativeBrowserOwner } from "../session-owner";
 describe("browser revision ownership across module and server lifetimes", () => {

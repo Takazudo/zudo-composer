@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { spawn } from "node:child_process";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";

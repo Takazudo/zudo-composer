@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createBulkRecordCache } from "../bulk-record-cache";
 import { notifyPersistenceChange } from "../../shared/persistence-generation";

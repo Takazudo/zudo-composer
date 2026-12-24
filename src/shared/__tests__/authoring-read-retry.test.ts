@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AUTHORING_READ_HEADER, retryAuthoringRead } from "../authoring-read-retry";
 const read = { headers: { [AUTHORING_READ_HEADER]: "1" } };

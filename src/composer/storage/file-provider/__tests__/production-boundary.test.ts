@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { fixtureManifest } from "../../../__tests__/fixtures";
 import { fileProviderConfig } from "virtual:composer-file-provider-config";

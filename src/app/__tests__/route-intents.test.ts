@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { decodeContentValuePath, encodeContentValuePath, formatIntent, parseIntent, type RouteIntent } from "../route-intents";
 
