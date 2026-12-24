@@ -160,6 +160,10 @@ interface HostedModelPermission {
     modelId: string;
     entryIds: string[];
     fields: HostedFieldPermission[];
+    /** Permits `unpublish-entry` (and `publish-entry` to undo it) for permitted Entries of this model. */
+    unpublish?: boolean;
+    /** Permits `remove-entry` (and `publish-entry` to undo it before publication) for permitted Entries of this model. */
+    remove?: boolean;
 }
 interface HostedCollectionPermissionBase {
     id: string;
@@ -209,9 +213,23 @@ interface HostedPolicy {
     collections: HostedCollectionPermission[];
     assets: HostedAsset[];
 }
+/** A pending lifecycle change the next publication delivers; it never deletes working data before then. */
+interface HostedLifecycleChange {
+    entry: ContentEntryRef;
+    change: "unpublish" | "remove" | "publish";
+}
 interface HostedState extends HostedIdentities {
     providers: HostedProvider[];
     integrationFence: number;
+    lifecycleChanges?: HostedLifecycleChange[];
+}
+/** Where something outside Content uses an Entry, as only the host can know (routes, code-owned bindings). */
+interface HostedEntryUsage {
+    coverage: "complete" | "partial" | "unknown";
+    uses: {
+        kind: "route" | "binding" | "other";
+        label: string;
+    }[];
 }
 interface HostedSnapshot extends HostedIdentities {
     id: string;
@@ -268,6 +286,21 @@ type HostedCommand = HostedCommandBase & ({
     kind: "restore-revision";
     entry: ContentEntryRef;
     revisionId: string;
+}
+/** Withdraws the Entry from the delivered site at the next publication; refused while anything uses it. */
+ | {
+    kind: "unpublish-entry";
+    entry: ContentEntryRef;
+}
+/** Drops the Entry from the canonical content at the next publication; refused while anything uses it. */
+ | {
+    kind: "remove-entry";
+    entry: ContentEntryRef;
+}
+/** Cancels a pending unpublish or removal, or republishes an Entry the canonical baseline holds as unpublished. */
+ | {
+    kind: "publish-entry";
+    entry: ContentEntryRef;
 });
 interface HostedResult {
     state: HostedState;
@@ -373,6 +406,11 @@ interface HostedServiceOptions {
     now(): string;
     /** Host-owned pure projection includes the fixed templates, outlets, routes and mappings. No Node compilation per request. */
     project(providers: HostedProvider[], assets: HostedAsset[]): JsonValue | Promise<JsonValue>;
+    /**
+     * Host usage of one Entry outside Content: the routes that render it and code-owned bindings. Unpublish and remove
+     * are refused unless coverage is complete and nothing uses the Entry; without this callback coverage is unknown.
+     */
+    entryUsage?(entry: ContentEntryRef, providers: HostedProvider[]): HostedEntryUsage | Promise<HostedEntryUsage>;
     validateSubmission(snapshot: HostedSnapshot): void | Promise<void>;
     validateMarkdown?(value: string): void;
     /** Trusted label recorded on every revision this service writes, e.g. "article-admin". Defaults to "hosted-content". */
@@ -425,6 +463,8 @@ interface HostedEntryView {
     generation: number;
     updatedAt: string;
     values: Record<string, JsonValue>;
+    /** A pending unpublish, removal or republish the next publication delivers (working perspective only). */
+    lifecycleChange?: HostedLifecycleChange["change"];
     /** Head of the Entry's working history, the same in both perspectives; null before history begins. Guards history and restore. */
     workingRevisionId: string | null;
     /** What identifies the shown values: a working revision, or the activated baseline for published values (never a revision id). */
@@ -1945,4 +1985,4 @@ declare function createPublishedContentClient(options: PublishedContentClientOpt
 };
 
 export { COMPOSER_PREVIEW_CHANNEL, COMPOSER_PREVIEW_PROTOCOL_VERSION, CONTENT_AI_FIELD_KEYS, EditorialError, HostedContentError, PUBLISHED_CONTENT_PREFIX, canonicalSerialize, contentAiCandidateDigest, createContentAiService, createFakeContentAiProposer, createHostedContentEditorial, createHostedContentService, createHostedSiteProjector, createMemoryContentAiProposalStore, createPublishedContentClient, createPublishedContentReader, hostedDocumentErrorMessage, hostedDocumentErrorSchema, hostedPreviewBindingSchema, hostedPreviewResponseSchema, hostedReadyMessage, hostedReadySchema, hostedRenderMessage, hostedRenderSchema, hostedRenderedMessage, hostedRenderedSchema, managedAssets, matchesHostedPreviewBinding, projectHostedSite, readHostedPreviewRequest, readHostedPreviewResponse, respondPublishedContent, runContentAiOperation };
-export type { ContentAiInference, ContentAiOperation, ContentAiOperationHost, ContentAiOutcome, ContentAiPrepareResult, ContentAiProposal, ContentAiProposalRecord, ContentAiProposalStore, ContentAiProposer, ContentAiProposerInput, ContentAiProposerOutput, ContentAiService, ContentAiServiceOptions, ContentAiStatus, ContentAiWireOperation, ContentAiWireResult, ContentEditorialBoundary, ContentEntryRecord, ContentEntryRef, ContentFieldDefinition, ContentModelRecord, EditorialEntryView, EditorialErrorCode, EditorialField, EditorialFieldDiagnostic, EditorialFieldDifference, EditorialPerspective, EditorialProvenance, EditorialReceipt, EditorialRevision, HostedActor, HostedAdoptionResult, HostedAsset, HostedCanonicalAdoption, HostedCollectionPermission, HostedCommand, HostedCommit, HostedComparison, HostedDatabase, HostedDocumentError, HostedDocumentRender, HostedDocumentRendered, HostedEditorialOptions, HostedEditorialStatus, HostedEntryPage, HostedEntryView, HostedErrorCode, HostedFieldDifference, HostedFieldOrderedCollectionPermission, HostedFieldPermission, HostedFieldPreview, HostedHead, HostedIdentities, HostedListCollectionPermission, HostedModelPermission, HostedModelSummary, HostedPage, HostedPerspective, HostedPolicy, HostedPreviewBinding, HostedPreviewGuardFailure, HostedPreviewResponse, HostedProjectedRoute, HostedProjectionDiagnostic, HostedProvider, HostedPublication, HostedPublicationOverview, HostedPublicationStage, HostedRebaseChange, HostedRebaseDropReason, HostedReceipt, HostedRendererIdentity, HostedRestoreDiagnostic, HostedRestoreDiagnosticCode, HostedResult, HostedRevision, HostedRevisionOperation, HostedRevisionPage, HostedRevisionTarget, HostedService, HostedServiceOptions, HostedSitePlan, HostedSiteProjection, HostedSnapshot, HostedState, HostedStorage, HostedTransport, HostedValuesIdentity, MessageEventLike, MessagePoster, MessageTarget, PreviewPackIdentity, PublishedAsset, PublishedAssetUse, PublishedContentClientOptions, PublishedContentReader, PublishedContentReaderOptions, PublishedContentRequest, PublishedContentResult, PublishedEntryRow, PublishedIdentity, PublishedRoute, PublishedSite };
+export type { ContentAiInference, ContentAiOperation, ContentAiOperationHost, ContentAiOutcome, ContentAiPrepareResult, ContentAiProposal, ContentAiProposalRecord, ContentAiProposalStore, ContentAiProposer, ContentAiProposerInput, ContentAiProposerOutput, ContentAiService, ContentAiServiceOptions, ContentAiStatus, ContentAiWireOperation, ContentAiWireResult, ContentEditorialBoundary, ContentEntryRecord, ContentEntryRef, ContentFieldDefinition, ContentModelRecord, EditorialEntryView, EditorialErrorCode, EditorialField, EditorialFieldDiagnostic, EditorialFieldDifference, EditorialPerspective, EditorialProvenance, EditorialReceipt, EditorialRevision, HostedActor, HostedAdoptionResult, HostedAsset, HostedCanonicalAdoption, HostedCollectionPermission, HostedCommand, HostedCommit, HostedComparison, HostedDatabase, HostedDocumentError, HostedDocumentRender, HostedDocumentRendered, HostedEditorialOptions, HostedEditorialStatus, HostedEntryPage, HostedEntryUsage, HostedEntryView, HostedErrorCode, HostedFieldDifference, HostedFieldOrderedCollectionPermission, HostedFieldPermission, HostedFieldPreview, HostedHead, HostedIdentities, HostedLifecycleChange, HostedListCollectionPermission, HostedModelPermission, HostedModelSummary, HostedPage, HostedPerspective, HostedPolicy, HostedPreviewBinding, HostedPreviewGuardFailure, HostedPreviewResponse, HostedProjectedRoute, HostedProjectionDiagnostic, HostedProvider, HostedPublication, HostedPublicationOverview, HostedPublicationStage, HostedRebaseChange, HostedRebaseDropReason, HostedReceipt, HostedRendererIdentity, HostedRestoreDiagnostic, HostedRestoreDiagnosticCode, HostedResult, HostedRevision, HostedRevisionOperation, HostedRevisionPage, HostedRevisionTarget, HostedService, HostedServiceOptions, HostedSitePlan, HostedSiteProjection, HostedSnapshot, HostedState, HostedStorage, HostedTransport, HostedValuesIdentity, MessageEventLike, MessagePoster, MessageTarget, PreviewPackIdentity, PublishedAsset, PublishedAssetUse, PublishedContentClientOptions, PublishedContentReader, PublishedContentReaderOptions, PublishedContentRequest, PublishedContentResult, PublishedEntryRow, PublishedIdentity, PublishedRoute, PublishedSite };

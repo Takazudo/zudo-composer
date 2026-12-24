@@ -205,9 +205,15 @@ interface HostedAsset {
     url: string;
     label: string;
 }
+/** A pending lifecycle change the next publication delivers; it never deletes working data before then. */
+interface HostedLifecycleChange {
+    entry: ContentEntryRef;
+    change: "unpublish" | "remove" | "publish";
+}
 interface HostedState extends HostedIdentities {
     providers: HostedProvider[];
     integrationFence: number;
+    lifecycleChanges?: HostedLifecycleChange[];
 }
 interface HostedSnapshot extends HostedIdentities {
     id: string;
