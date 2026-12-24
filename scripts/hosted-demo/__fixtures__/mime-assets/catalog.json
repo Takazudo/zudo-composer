@@ -1,0 +1,282 @@
+{
+  "schemaVersion": 1,
+  "mutationToken": "8537ce985c1d172f9f31d5e616fdbd8c937034a0c9f5571a599613d1434e20a9",
+  "records": [
+    {
+      "id": "assets-b9033527-b1cc-42ad-9f58-5b7075acc23b",
+      "revision": 1,
+      "createdAt": "2026-09-09T17:30:17.409Z",
+      "updatedAt": "2026-09-09T17:30:17.409Z",
+      "document": {
+        "schemaVersion": 1,
+        "id": "assets-b9033527-b1cc-42ad-9f58-5b7075acc23b",
+        "fileName": "demo-sunrise.png",
+        "folderId": null,
+        "note": "Demo illustration supplied by zudo-composer.",
+        "state": "active",
+        "currentVersionId": "c62b425177a0c01dba4bd49fec9b57efe0bce6632eeb5963d3cf1a66c60a62c6",
+        "versions": [
+          {
+            "id": "c62b425177a0c01dba4bd49fec9b57efe0bce6632eeb5963d3cf1a66c60a62c6",
+            "checksum": "c62b425177a0c01dba4bd49fec9b57efe0bce6632eeb5963d3cf1a66c60a62c6",
+            "mimeType": "image/png",
+            "byteLength": 5353,
+            "url": "/uploaded-assets/sha256-c62b425177a0c01dba4bd49fec9b57efe0bce6632eeb5963d3cf1a66c60a62c6.png",
+            "createdAt": "2026-09-09T17:30:17.409Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "assets-6e4bc8d0-4f77-4aa1-8029-567f0f4fa258",
+      "revision": 1,
+      "createdAt": "2026-09-09T17:30:17.450Z",
+      "updatedAt": "2026-09-09T17:30:17.450Z",
+      "document": {
+        "schemaVersion": 1,
+        "id": "assets-6e4bc8d0-4f77-4aa1-8029-567f0f4fa258",
+        "fileName": "demo-lagoon.png",
+        "folderId": null,
+        "note": "Demo illustration supplied by zudo-composer.",
+        "state": "active",
+        "currentVersionId": "f4f1c312c4eb572a0963f70fad3252160fd9307a0837ddcaf7eecde8b152c6e8",
+        "versions": [
+          {
+            "id": "f4f1c312c4eb572a0963f70fad3252160fd9307a0837ddcaf7eecde8b152c6e8",
+            "checksum": "f4f1c312c4eb572a0963f70fad3252160fd9307a0837ddcaf7eecde8b152c6e8",
+            "mimeType": "image/png",
+            "byteLength": 4424,
+            "url": "/uploaded-assets/sha256-f4f1c312c4eb572a0963f70fad3252160fd9307a0837ddcaf7eecde8b152c6e8.png",
+            "createdAt": "2026-09-09T17:30:17.450Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "assets-cd976eb2-8870-488f-ad85-fee4ef5c3e06",
+      "revision": 1,
+      "createdAt": "2026-09-09T17:30:17.491Z",
+      "updatedAt": "2026-09-09T17:30:17.491Z",
+      "document": {
+        "schemaVersion": 1,
+        "id": "assets-cd976eb2-8870-488f-ad85-fee4ef5c3e06",
+        "fileName": "demo-orchard.png",
+        "folderId": null,
+        "note": "Demo illustration supplied by zudo-composer.",
+        "state": "active",
+        "currentVersionId": "f66cc2af6c35ef2970a9e1f7e7980b7ed7fc7eea30afdcefc797420edd44f8d8",
+        "versions": [
+          {
+            "id": "f66cc2af6c35ef2970a9e1f7e7980b7ed7fc7eea30afdcefc797420edd44f8d8",
+            "checksum": "f66cc2af6c35ef2970a9e1f7e7980b7ed7fc7eea30afdcefc797420edd44f8d8",
+            "mimeType": "image/png",
+            "byteLength": 6333,
+            "url": "/uploaded-assets/sha256-f66cc2af6c35ef2970a9e1f7e7980b7ed7fc7eea30afdcefc797420edd44f8d8.png",
+            "createdAt": "2026-09-09T17:30:17.491Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "assets-8c852f06-0fef-4d2d-8757-dec57ed42057",
+      "revision": 1,
+      "createdAt": "2026-09-09T17:30:17.537Z",
+      "updatedAt": "2026-09-09T17:30:17.537Z",
+      "document": {
+        "schemaVersion": 1,
+        "id": "assets-8c852f06-0fef-4d2d-8757-dec57ed42057",
+        "fileName": "demo-twilight.png",
+        "folderId": null,
+        "note": "Demo illustration supplied by zudo-composer.",
+        "state": "active",
+        "currentVersionId": "849da52a0b7f631df48cacfeb1417e7067993aea5deffda87b5c2dd67c6aabda",
+        "versions": [
+          {
+            "id": "849da52a0b7f631df48cacfeb1417e7067993aea5deffda87b5c2dd67c6aabda",
+            "checksum": "849da52a0b7f631df48cacfeb1417e7067993aea5deffda87b5c2dd67c6aabda",
+            "mimeType": "image/png",
+            "byteLength": 5380,
+            "url": "/uploaded-assets/sha256-849da52a0b7f631df48cacfeb1417e7067993aea5deffda87b5c2dd67c6aabda.png",
+            "createdAt": "2026-09-09T17:30:17.537Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "assets-21f3f33e-6f07-4e70-918a-92e20bbfdd9b",
+      "revision": 1,
+      "createdAt": "2026-09-09T19:18:30.328Z",
+      "updatedAt": "2026-09-09T19:18:30.328Z",
+      "document": {
+        "schemaVersion": 1,
+        "id": "assets-21f3f33e-6f07-4e70-918a-92e20bbfdd9b",
+        "fileName": "demo-guide.pdf",
+        "folderId": null,
+        "note": "Demo illustration supplied by zudo-composer.",
+        "state": "active",
+        "currentVersionId": "554f5147984d75fe7e43c6f15d08e3d52097907a122299c06613e84b3b4c8749",
+        "versions": [
+          {
+            "id": "554f5147984d75fe7e43c6f15d08e3d52097907a122299c06613e84b3b4c8749",
+            "checksum": "554f5147984d75fe7e43c6f15d08e3d52097907a122299c06613e84b3b4c8749",
+            "mimeType": "application/pdf",
+            "byteLength": 142,
+            "url": "/uploaded-assets/sha256-554f5147984d75fe7e43c6f15d08e3d52097907a122299c06613e84b3b4c8749.pdf",
+            "createdAt": "2026-09-09T19:18:30.328Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "assets-c2b36b33-e5e7-41d5-bc67-b571955c47eb",
+      "revision": 1,
+      "createdAt": "2026-09-09T19:18:30.375Z",
+      "updatedAt": "2026-09-09T19:18:30.375Z",
+      "document": {
+        "schemaVersion": 1,
+        "id": "assets-c2b36b33-e5e7-41d5-bc67-b571955c47eb",
+        "fileName": "demo-archive.zip",
+        "folderId": null,
+        "note": "Demo illustration supplied by zudo-composer.",
+        "state": "active",
+        "currentVersionId": "0e44e3a01233931024a8f1161657823d7ac0bbc9cbcffbf300d48811926ecd35",
+        "versions": [
+          {
+            "id": "0e44e3a01233931024a8f1161657823d7ac0bbc9cbcffbf300d48811926ecd35",
+            "checksum": "0e44e3a01233931024a8f1161657823d7ac0bbc9cbcffbf300d48811926ecd35",
+            "mimeType": "application/zip",
+            "byteLength": 185,
+            "url": "/uploaded-assets/sha256-0e44e3a01233931024a8f1161657823d7ac0bbc9cbcffbf300d48811926ecd35.zip",
+            "createdAt": "2026-09-09T19:18:30.375Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "assets-ed333ee2-bede-47da-b461-b2401a1255b7",
+      "revision": 1,
+      "createdAt": "2026-09-12T05:38:19.195Z",
+      "updatedAt": "2026-09-12T05:38:19.195Z",
+      "document": {
+        "schemaVersion": 1,
+        "id": "assets-ed333ee2-bede-47da-b461-b2401a1255b7",
+        "fileName": "studio-workbench.webp",
+        "folderId": null,
+        "note": "Demo illustration supplied by zudo-composer.",
+        "state": "active",
+        "currentVersionId": "af74def4ba9314c9c8c8e71dd8a46a68b3efe38d5a2ad50dd6f9fa336427a0be",
+        "versions": [
+          {
+            "id": "af74def4ba9314c9c8c8e71dd8a46a68b3efe38d5a2ad50dd6f9fa336427a0be",
+            "checksum": "af74def4ba9314c9c8c8e71dd8a46a68b3efe38d5a2ad50dd6f9fa336427a0be",
+            "mimeType": "image/webp",
+            "byteLength": 41422,
+            "url": "/uploaded-assets/sha256-af74def4ba9314c9c8c8e71dd8a46a68b3efe38d5a2ad50dd6f9fa336427a0be.webp",
+            "createdAt": "2026-09-12T05:38:19.195Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "assets-ab5ea8e7-b3ff-4a3a-bcaf-012ae675ad2f",
+      "revision": 1,
+      "createdAt": "2026-09-12T05:38:19.249Z",
+      "updatedAt": "2026-09-12T05:38:19.249Z",
+      "document": {
+        "schemaVersion": 1,
+        "id": "assets-ab5ea8e7-b3ff-4a3a-bcaf-012ae675ad2f",
+        "fileName": "studio-wall.webp",
+        "folderId": null,
+        "note": "Demo illustration supplied by zudo-composer.",
+        "state": "active",
+        "currentVersionId": "1989ec467fed4722154de8be04a07a41dc939f37eb4393fb86aa3380db0e57f3",
+        "versions": [
+          {
+            "id": "1989ec467fed4722154de8be04a07a41dc939f37eb4393fb86aa3380db0e57f3",
+            "checksum": "1989ec467fed4722154de8be04a07a41dc939f37eb4393fb86aa3380db0e57f3",
+            "mimeType": "image/webp",
+            "byteLength": 39880,
+            "url": "/uploaded-assets/sha256-1989ec467fed4722154de8be04a07a41dc939f37eb4393fb86aa3380db0e57f3.webp",
+            "createdAt": "2026-09-12T05:38:19.249Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "assets-4bff0545-5320-44fe-875d-743e8d7aa477",
+      "revision": 1,
+      "createdAt": "2026-09-12T05:38:19.303Z",
+      "updatedAt": "2026-09-12T05:38:19.303Z",
+      "document": {
+        "schemaVersion": 1,
+        "id": "assets-4bff0545-5320-44fe-875d-743e8d7aa477",
+        "fileName": "studio-review.webp",
+        "folderId": null,
+        "note": "Demo illustration supplied by zudo-composer.",
+        "state": "active",
+        "currentVersionId": "e050310c87452cd6282a89b1bbe3bfad4d91a27b844edc3aa7914135e1a35a5d",
+        "versions": [
+          {
+            "id": "e050310c87452cd6282a89b1bbe3bfad4d91a27b844edc3aa7914135e1a35a5d",
+            "checksum": "e050310c87452cd6282a89b1bbe3bfad4d91a27b844edc3aa7914135e1a35a5d",
+            "mimeType": "image/webp",
+            "byteLength": 48260,
+            "url": "/uploaded-assets/sha256-e050310c87452cd6282a89b1bbe3bfad4d91a27b844edc3aa7914135e1a35a5d.webp",
+            "createdAt": "2026-09-12T05:38:19.303Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "assets-97a5da88-868c-4757-b97a-923ad81862e1",
+      "revision": 1,
+      "createdAt": "2026-09-12T05:38:19.358Z",
+      "updatedAt": "2026-09-12T05:38:19.358Z",
+      "document": {
+        "schemaVersion": 1,
+        "id": "assets-97a5da88-868c-4757-b97a-923ad81862e1",
+        "fileName": "journal-question.webp",
+        "folderId": null,
+        "note": "Demo illustration supplied by zudo-composer.",
+        "state": "active",
+        "currentVersionId": "14cafb407b4dd0273646c3221d38497da6571588a3a2cbcecaec5a98cdea5f3d",
+        "versions": [
+          {
+            "id": "14cafb407b4dd0273646c3221d38497da6571588a3a2cbcecaec5a98cdea5f3d",
+            "checksum": "14cafb407b4dd0273646c3221d38497da6571588a3a2cbcecaec5a98cdea5f3d",
+            "mimeType": "image/webp",
+            "byteLength": 25222,
+            "url": "/uploaded-assets/sha256-14cafb407b4dd0273646c3221d38497da6571588a3a2cbcecaec5a98cdea5f3d.webp",
+            "createdAt": "2026-09-12T05:38:19.358Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "assets-79f81185-bdd3-4c75-bdea-cf01578c6ba7",
+      "revision": 1,
+      "createdAt": "2026-09-12T05:38:19.409Z",
+      "updatedAt": "2026-09-12T05:38:19.409Z",
+      "document": {
+        "schemaVersion": 1,
+        "id": "assets-79f81185-bdd3-4c75-bdea-cf01578c6ba7",
+        "fileName": "journal-map.webp",
+        "folderId": null,
+        "note": "Demo illustration supplied by zudo-composer.",
+        "state": "active",
+        "currentVersionId": "645fca7ce0242a099e00718d9e0639e0a51242916c1a32f5a89963e770a8a670",
+        "versions": [
+          {
+            "id": "645fca7ce0242a099e00718d9e0639e0a51242916c1a32f5a89963e770a8a670",
+            "checksum": "645fca7ce0242a099e00718d9e0639e0a51242916c1a32f5a89963e770a8a670",
+            "mimeType": "image/webp",
+            "byteLength": 32940,
+            "url": "/uploaded-assets/sha256-645fca7ce0242a099e00718d9e0639e0a51242916c1a32f5a89963e770a8a670.webp",
+            "createdAt": "2026-09-12T05:38:19.409Z"
+          }
+        ]
+      }
+    }
+  ],
+  "folders": []
+}
