@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { assetDownloadFileName, createAssetRecord, summarizeAsset, type AssetType } from "../../../assets";
 import { formatBytes, formatPixelSize, isAssetImage, assetCaption, assetTypeLabel } from "../assets-format";

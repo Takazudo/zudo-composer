@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The capture protocol, unchanged by the move to disk.
 //
 // `captureWorkspaceSnapshot` reads every durable token, then every snapshot,

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from "vitest";
 import { canonicalHostRoute } from "../../../shared/host-route";
 import { knownVisitorUrl } from "../protocol";

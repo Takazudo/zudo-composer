@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { AUTHORING_READ_HEADER, retryAuthoringRead } from "../authoring-read-retry";
 import { transportFailureMessage } from "../coordination-error";

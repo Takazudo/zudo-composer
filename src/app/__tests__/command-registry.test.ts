@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from "vitest";
 import { commandMatches, paletteCommands, registerCommands, type PaletteCommand } from "../command-registry";
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The two root helpers whose output other subsystems depend on by identity
 // rather than by shape: the record store compares the workspace root against
 // its own `realpath`, and Vite's watcher compares its ignore globs against

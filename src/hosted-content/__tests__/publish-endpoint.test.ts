@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createComposerPublishEndpoint, type ComposerPublishEndpointOptions, type ComposerPublishRecord } from "../publish-endpoint";
