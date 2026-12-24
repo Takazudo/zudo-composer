@@ -136,4 +136,18 @@ describe("reviewed Composer publish", () => {
     await expect(planComposerPublish(source(), { ...options(), validate })).rejects.toThrow("title is required");
     await expect(applyComposerPublish(source(), "anything", { ...options(), validate })).rejects.toThrow("title is required");
   });
+
+  it("names the incomplete Entry when the host refuses, and leaves other refusals as they are", async () => {
+    const { local, source, options } = fixture();
+    const refuse = () => { throw new Error("content is invalid"); };
+    entry(local, "lesson-entry").values.title = "";
+    const refused = await planComposerPublish(source(), { ...options(), validate: refuse }).catch(error => error);
+    expect(refused.code).toBe("incomplete");
+    expect(refused.message).toContain("content is invalid");
+    expect(refused.message).toContain('lesson/lesson-entry: Required field "Title" is empty.');
+    expect(refused.message).not.toContain("faq-initial");
+    expect(refused.diagnostics.map((issue: { entryId: string; fieldId: string }) => [issue.entryId, issue.fieldId])).toEqual([["lesson-entry", "title"]]);
+    entry(local, "lesson-entry").values.title = "Complete";
+    await expect(planComposerPublish(source(), { ...options(), validate: refuse })).rejects.toThrow(/^content is invalid$/);
+  });
 });

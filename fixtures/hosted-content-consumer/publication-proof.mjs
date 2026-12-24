@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, open, readFile, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { canonicalSerialize, HostedContentError } from "zudo-composer/hosted-content";
+import { canonicalSerialize, HostedContentError, stateIdentity } from "zudo-composer/hosted-content";
 import { createFixtureSeed, createFixtureService, fixtureActor, fixtureEntry } from "./fixture-data.mjs";
 import { initializeSqliteDatabase, openSqliteHandle } from "./sqlite-storage.mjs";
 import { projectHostedContent } from "./renderer/src/project.ts";
@@ -312,7 +312,7 @@ export async function runFixturePublicationProof({ directory, artifactDirectory 
       sink.failNextExport(); const failed = await context.provider.submit(publication.id, "remote-failed");
       check(failed.status, "failed", "Export failure is a persisted provider fact");
       check((await context.service.getPublication(fixtureActor, publication.id)).status, "failed", "Export failure reports failed without live/deployed claim");
-      check((await context.service.readState(fixtureActor)), saved.state, "Export failure retains durable draft");
+      check(stateIdentity(await context.service.readState(fixtureActor)), saved.state, "Export failure retains durable draft");
       check(await context.handle.storage.readSnapshot(snapshot.id), snapshot, "Export failure retains immutable candidate");
       check((await sink.readRemote()).baseline, saved.state.baseline, "Failed export cannot advance remote baseline");
     });
@@ -329,7 +329,7 @@ export async function runFixturePublicationProof({ directory, artifactDirectory 
       const fresh = await context.provider.synchronize(publication.id);
       check(fresh.status, "verified", "Fresh authoritative lookup restores proven stage after temporary outage");
       check(fresh.statusVersion > unavailable.statusVersion, true, "Availability recovery uses monotonic local status sequence");
-      check(await context.service.readState(fixtureActor), saved.state, "Unavailable/stale status retains draft");
+      check(stateIdentity(await context.service.readState(fixtureActor)), saved.state, "Unavailable/stale status retains draft");
     });
 
     await scenario("disabled-provider-and-forbidden-destination", async ({ context, sink, sinkOptions }) => {
@@ -344,7 +344,7 @@ export async function runFixturePublicationProof({ directory, artifactDirectory 
       check((await disabled.readRemote()).operations.length, 0, "Disabled provider does not export remotely");
       await rejects(() => sink.submit({ publicationId: publication.id, operationKey: "forged-destination", snapshot,
         expectedBaseline: publication.expectedBaseline, destination: "https://forged.example.invalid" }), "invalid-request");
-      check(await context.service.readState(fixtureActor), saved.state, "Disabled/forbidden destination retains draft");
+      check(stateIdentity(await context.service.readState(fixtureActor)), saved.state, "Disabled/forbidden destination retains draft");
     });
 
     await scenario("independent-external-baseline-conflict", async ({ context, sink }) => {
@@ -356,7 +356,7 @@ export async function runFixturePublicationProof({ directory, artifactDirectory 
       await rejects(() => sink.confirmIntegration(publication.id), "baseline-conflict");
       await context.provider.synchronize(publication.id);
       check((await context.service.getPublication(fixtureActor, publication.id)).status, "conflict", "Independent canonical base conflict is recoverable provider truth");
-      check(await context.service.readState(fixtureActor), saved.state, "External canonical conflict retains draft and original known baseline");
+      check(stateIdentity(await context.service.readState(fixtureActor)), saved.state, "External canonical conflict retains draft and original known baseline");
       check(await context.handle.storage.readSnapshot(snapshot.id), snapshot, "External canonical conflict retains exact reviewed candidate");
       check((await sink.readRemote()).baseline, external, "Remote CAS never overwrites outside canonical update");
       // The host adopts the outside commit; the explicitly rebased draft then publishes on the new baseline.
