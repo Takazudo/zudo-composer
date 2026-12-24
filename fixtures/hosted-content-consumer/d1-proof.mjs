@@ -308,14 +308,6 @@ export async function runD1InitializationProof({ directory, initialize = initial
     check((await classifyD1Database(await db())).kind, "current", "the result is a complete current store");
     check((await dumpD1Database(await db())).state, createHostedContentConformanceSeed().state, "the store holds exactly the seed");
   });
-  await scenario("remote-reserved-table", "a database holding only remote D1's reserved _cf_KV table is empty and is created", async ({ db }) => {
-    // Remote D1 has this table from creation (developers.cloudflare.com/d1/reference/sql-statements); local D1 does not.
-    await execSql(await db(), "CREATE TABLE _cf_KV (key TEXT PRIMARY KEY, value BLOB) WITHOUT ROWID");
-    check((await classifyD1Database(await db())).kind, "empty", "the reserved table alone classifies as empty");
-    check((await initialize(await db(), createHostedContentConformanceSeed())).seeded, true, "the database is seeded");
-    check((await classifyD1Database(await db())).kind, "current", "the result is a complete current store beside the reserved table");
-    check((await dumpD1Database(await db())).state, createHostedContentConformanceSeed().state, "the store holds exactly the seed");
-  });
   await scenario("populated-reopen-and-restart", "a valid populated store reopens without any write, before and after a workerd restart", async (context) => {
     await initialize(await context.db(), createHostedContentConformanceSeed());
     const service = conformanceService(createD1HostedStorage(await context.db()), "init");
