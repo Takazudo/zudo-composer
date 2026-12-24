@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { createPublishedContentClient } from "zudo-composer/hosted-content";
 import { articleRef } from "../article-cms/article-data.mjs";
 import { buildArticleWorker } from "../article-cms/worker-host.mjs";
 import { startD1Runtime } from "../d1-runtime.mjs";
@@ -102,6 +103,11 @@ export async function runHeadlessProof({ directory } = {}) {
       (await contentJson("/entries/articles/article/welcome")).values.title === "Welcome to the journal");
     check("an unknown Entry is 404 and a malformed query is 400", (await content("/entries/articles/article/missing")).status === 404 && (await content("/entries?providerId=articles")).status === 400);
     check("the fixture policy approves no assets", (await contentJson("/assets")).items.length === 0);
+    // A static build pins the baseline it starts from; the client refuses any later answer from another baseline.
+    const buildClient = createPublishedContentClient({ baseUrl: url, headers: { authorization: `Bearer ${tokens.read}` } });
+    const buildSite = await buildClient.site();
+    check("the build client pins the activated baseline and approved-asset identity", buildSite.baseline.gitSha === "0".repeat(40) &&
+      buildClient.pinned()?.assetsDigest === buildSite.assetsDigest && (await buildClient.entries("articles", "article")).items.length === 2);
 
     // Transport rules.
     check("GET /mcp offers no stream (405)", (await mcpRaw(undefined, { method: "GET" })).status === 405);
@@ -185,6 +191,9 @@ export async function runHeadlessProof({ directory } = {}) {
     const republished = await contentJson("/site");
     check("after publication the read API serves the new baseline with a new ETag", republished.baseline.gitSha !== "0".repeat(40) &&
       republished.renderData.articles.find(article => article.id === "welcome").title === proposal.values.title && (await content("/site")).headers.get("etag") !== etag);
+    let mixed = null;
+    try { await buildClient.site(); } catch (error) { mixed = error; }
+    check("a build pinned to the old baseline refuses the new one", mixed?.code === "baseline-conflict");
     const stale = await tool("composer_proposal_create", { ...proposal, values: { title: "Another title" } });
     check("a proposal quoting the pre-Apply precondition is stale", stale.error?.code === "stale_source");
   } finally {

@@ -15,7 +15,7 @@ import { ARTICLE_HOST_TABLES, initializeArticleD1 } from "./article-cms/d1-artic
 import {
   D1_SCHEMA_VERSION, D1_TABLE_DEFINITIONS, HostedD1Error, classifyD1Database, createD1HostedStorage, createD1ProposalStore, dumpD1Database,
   initializeD1Database, snapshotD1Database,
-} from "./d1-storage.mjs";
+} from "zudo-composer/hosted-content/d1";
 import { localRuntimeVersions, startD1Runtime } from "./d1-runtime.mjs";
 
 const actor = { id: "allowed-editor" };
@@ -408,7 +408,7 @@ export async function runD1InitializationProof({ directory, initialize = initial
 export async function runInWorkerConformance({ directory }) {
   const bundled = await build({ stdin: { contents: `
 import { runHostedContentConformance } from "zudo-composer/hosted-content/testing";
-import { createD1HostedStorage, dumpD1Database, initializeD1Database } from "./d1-storage.mjs";
+import { createD1HostedStorage, dumpD1Database, initializeD1Database } from "zudo-composer/hosted-content/d1";
 const DROP = ["hosted_schema", "hosted_head", "hosted_receipt", "hosted_snapshot", "hosted_publication", "hosted_revision", "hosted_commit_guard", "content_ai_proposal"];
 export default { async fetch(_request, env) {
   const factory = { async create(seed) {

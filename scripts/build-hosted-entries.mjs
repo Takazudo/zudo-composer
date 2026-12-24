@@ -15,7 +15,7 @@ const check = process.argv.includes("--check");
 const temporary = await mkdtemp(join(tmpdir(), "composer-hosted-build-"));
 const output = join(temporary, "output");
 const declarations = join(temporary, "types");
-const entries = { index: "src/hosted-content/index.ts", editor: "src/hosted-content/browser.ts", preview: "src/hosted-content/preview-browser.ts", testing: "src/hosted-content/testing.ts", mcp: "src/hosted-content/mcp.ts", node: "server/content-ai/hosted-node.ts" };
+const entries = { index: "src/hosted-content/index.ts", editor: "src/hosted-content/browser.ts", preview: "src/hosted-content/preview-browser.ts", testing: "src/hosted-content/testing.ts", mcp: "src/hosted-content/mcp.ts", d1: "src/hosted-content/d1.ts", node: "server/content-ai/hosted-node.ts" };
 // Only the Node entry may reach Node built-ins; check-hosted-boundary.mjs proves the other graphs never do.
 const nodeEntries = new Set(["node"]);
 const allowed = new Set(["zod", "@lezer/markdown", ...ZUDO_REACT_EXTERNAL_ENTRIES, "@zudo-composer/component-contract"]);

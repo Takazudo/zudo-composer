@@ -7,11 +7,11 @@
 // stores only SHA-256 digests of bearer tokens; a production host replaces `authenticateMcp` / `authorizeRead` with
 // its own identity provider (for example Cloudflare Access or OAuth) and keeps the rest unchanged.
 import articleWorker from "../article-cms/worker.mjs";
-import { articleAccounts, articleContentAiFields, articleDefinitionInput, articleProposalOwner, articleRoute, articleSiteId, createArticleServiceWith } from "../article-cms/article-core.mjs";
+import { articleAccounts, articleContentAiFields, articleDefinitionInput, createArticlePolicy, articleProposalOwner, articleRoute, articleSiteId, createArticleServiceWith } from "../article-cms/article-core.mjs";
 import { sha256Hex } from "../article-cms/d1-article.mjs";
 import { projectArticles } from "../article-cms/render.mjs";
-import { createD1HostedStorage, createD1ProposalStore } from "../d1-storage.mjs";
-import { CONTENT_API_PREFIX, createContentReadApi } from "./content-api.mjs";
+import { createD1HostedStorage, createD1ProposalStore } from "zudo-composer/hosted-content/d1";
+import { PUBLISHED_CONTENT_PREFIX as CONTENT_API_PREFIX, createPublishedContentReader, respondPublishedContent } from "zudo-composer/hosted-content";
 import { createHostedMcpSession, createStreamableHttpMcpHandler } from "zudo-composer/hosted-content/mcp";
 
 const respond = (status, body, headers = {}) => new Response(body === null ? null : JSON.stringify(body),
@@ -67,7 +67,9 @@ export default {
     definition ??= await sha256Hex(articleDefinitionInput());
     const db = env.DB;
     const storage = createD1HostedStorage(db);
-    const reader = createContentReadApi({ siteId: config.siteId, head: () => storage.readHead(), project: projectArticles,
+    // Composer's published read API: activated baseline only, managed assets limited to the approved versions in use.
+    const reader = createPublishedContentReader({ siteId: config.siteId, head: () => storage.readHead(), project: projectArticles,
+      assets: createArticlePolicy().assets, digest: sha256Hex,
       routes: renderData => [{ routeId: articleRoute, path: `/${articleRoute}/`, entries: renderData.articles.map(article => article.id) }] });
 
     if (url.pathname === MCP_PATH) {
@@ -91,10 +93,6 @@ export default {
       return handler(request);
     }
     if (!await authorizeRead(request, config)) return respond(401, { code: "unauthorized", message: "A read credential is required" }, { "www-authenticate": 'Bearer realm="composer-content"' });
-    const result = await reader.handle({ method: request.method, path: url.pathname, searchParams: url.searchParams, ifNoneMatch: request.headers.get("if-none-match") });
-    // Published content is cacheable by the build; the ETag changes with every activated baseline.
-    const cache = { "cache-control": "private, max-age=0, must-revalidate", ...(result.etag ? { etag: result.etag } : {}) };
-    return new Response(result.body === null || request.method === "HEAD" ? null : JSON.stringify(result.body),
-      { status: result.status, headers: { ...(result.body === null ? {} : { "content-type": "application/json; charset=utf-8" }), "x-content-type-options": "nosniff", ...cache } });
+    return respondPublishedContent(reader, request);
   },
 };

@@ -22,11 +22,12 @@ import { createContentAiProvider } from "zudo-composer/hosted-content/node";
 
 | Entry | Runs in | Contents |
 | --- | --- | --- |
-| `zudo-composer/hosted-content` | Worker or Node (portable, no UI runtime) | `createHostedContentService`, `HostedContentError`, the command/state/storage types, `canonicalSerialize`, the preview wire schemas and message builders, and the route projection (`projectHostedSite`, `createHostedSiteProjector`) |
+| `zudo-composer/hosted-content` | Worker or Node (portable, no UI runtime) | `createHostedContentService`, `HostedContentError`, the command/state/storage types, `canonicalSerialize`, the preview wire schemas and message builders, the route projection (`projectHostedSite`, `createHostedSiteProjector`), and the published read API (`createPublishedContentReader`, `respondPublishedContent`, `createPublishedContentClient`, `managedAssets`; see [headless-api.md](./headless-api.md)) |
 | `zudo-composer/hosted-content/editor` | Browser (`@takazudo/zfb` zudo-react peer, CodeMirror) | `mountHostedContentEditor`, `HostedContentSession`, `hostedEditorLabels`, `hostedEditorLabelsJa`, `hostedErrorMessages`, `hostedErrorMessagesJa`, and the parent-side preview controller, host receiver and fullscreen helper |
 | `zudo-composer/hosted-content/editor.css` | Browser | Explicit stylesheet; the editor never injects CSS itself |
 | `zudo-composer/hosted-content/preview` | Browser, framework-free | `createHostedPreviewController` (parent), `createHostedPreviewHost` (visitor frame), `createHostedPreviewFullscreen`; no zudo-react, CodeMirror or CSS |
 | `zudo-composer/hosted-content/testing` | Node test runner | `runHostedContentConformance`, `createMemoryHostedConformanceFactory`, `createMemoryHostedStorage`, the conformance seed and policy builders |
+| `zudo-composer/hosted-content/d1` | Portable (Worker, or Node through a D1 binding proxy) | `createD1HostedStorage`, `createD1ProposalStore`, `initializeD1Database`, `classifyD1Database`, `dumpD1Database`, `snapshotD1Database`, `HostedD1Error`, `D1_LIMITS`, `D1_TABLE_DEFINITIONS`: Cloudflare D1 adapters for `HostedStorage` and the Content-AI proposal store; see [D1 adapter obligations](#d1-adapter-obligations) |
 | `zudo-composer/hosted-content/mcp` | Portable (Worker or Node) | `createMcpDispatcher`, `createStreamableHttpMcpHandler`, `createHostedMcpSession`, `HOSTED_MCP_TOOLS`, `narrowFieldPolicy`, `mcpToolFailure`: the MCP core; see [Remote MCP](#remote-mcp) |
 | `zudo-composer/hosted-content/node` | Node only | `createContentAiProvider`: the explicit Content-AI provider (`fake`, `claude-cli`, `codex-cli`) a host runs in its own Node process; see [Content-AI for an independent host](#content-ai-for-an-independent-host) |
 
@@ -155,8 +156,18 @@ exact request may be retried). Conflicts carry no current identities; call
 
 Permissions use provider/model/Entry/field identities. Object children,
 replacement, clearing, list actions and asset selection/descriptions are explicit
-permissions. A title edit does not derive a slug. Collection order belongs to a
-declared ordered Content reference-list, without Mapping or Sitemap writes.
+permissions. A title edit does not derive a slug. A collection is ordered in one
+of two ways, and neither writes Mapping or Sitemap:
+
+- **Owner list** (default): the owner Entry's declared ordered reference list.
+- **Number field** (`ordering: { kind: "field", orderFieldId, parentFieldId? }`):
+  every target Entry, ordered by a required number field, ties by record ID.
+  With `parentFieldId`, membership is limited to target Entries whose reference
+  field points at the owner, for example the FAQ items of one FAQ group. Create
+  and reorder renumber the members 1..n. Only those operations write the order
+  and parent fields, and adding an existing Entry is refused. `owner` names the
+  Entry whose editor shows the collection.
+
 Creation assigns server IDs/metadata and commits the Entry and membership together.
 A pure reorder preserves the exact allowed set once. Model/schema editing,
 record deletion, unpublish, upload, raw source and arbitrary JSON Patch are absent.
@@ -640,7 +651,8 @@ These are deliberately absent, not pending:
 - Authentication, sessions, CSRF, a hosted HTTP API, a production D1 or other
   database adapter, and production Git, build or deploy providers. The host
   owns all of them; fixtures use loopback fakes and SQLite only.
-- Mapping or Sitemap writes. Collection order is a Content reference-list only.
+- Mapping or Sitemap writes. Collection order is a Content reference list or a
+  number field of the target model.
 - Evaluating Markdown as MDX/JSX, raw HTML, images in prose (use approved asset
   fields) and executable URL schemes.
 - Concurrent publications for one site, pruning or recycling operation keys,
@@ -793,6 +805,24 @@ re-run the host's Worker SSR byte-equality check against it.
    receipt and for one values copy per revision.
 4. Run `runHostedContentConformance` against the real D1 adapter. A pass against
    a mock does not verify D1.
+
+`zudo-composer/hosted-content/d1` meets these obligations, and the consumer
+proofs run the conformance suite against it inside local workerd. A host
+passes its D1 binding:
+
+```ts
+import { createD1HostedStorage, createD1ProposalStore, initializeD1Database } from "zudo-composer/hosted-content/d1";
+
+// Explicit, one-time: creates the store only in an empty database; a current store reopens unchanged,
+// anything else is refused unchanged. It never reseeds.
+await initializeD1Database(env.DB, seed);
+const storage = createD1HostedStorage(env.DB);
+const proposals = createD1ProposalStore(env.DB, { owner: "site:pinsel" });
+```
+
+`hostTables` lets a host declare its own tables in the same database, by exact
+`CREATE TABLE` text. The adapter accepts any object with D1's `prepare` and
+`batch`, so it needs no Cloudflare types or SDK.
 
 Pinsel follow-ups outside this API: repin the package, apply the D1 migration,
 rebuild the policy and definition digest, and rerun the Gate-1 checks.

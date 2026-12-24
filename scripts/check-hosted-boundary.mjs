@@ -55,6 +55,7 @@ const portable = new Set();
 await visit(resolve(root, "server/hosted-content/index.mjs"), false, portable);
 await visit(resolve(root, "server/hosted-content/testing.mjs"), false, portable);
 await visit(resolve(root, "server/hosted-content/mcp.mjs"), false, portable);
+await visit(resolve(root, "server/hosted-content/d1.mjs"), false, portable);
 const browser = new Set();
 await visit(resolve(root, "server/hosted-content/editor.mjs"), true, browser);
 const preview = new Set();
