@@ -1734,4 +1734,4 @@ function createHostedContentService(supplied) {
 		}
 	};
 }
-export { validateContentEntryRecord as a, cloneJson as c, isValueValidForField as i, isJsonSafe as l, buildContentGraphIndex as n, validateContentModelRecord as o, isContentAssetUse as r, isSafeRecordId as s, createHostedContentService as t, isPlainObject as u };
+export { isValueValidForField as a, isSafeRecordId as c, isPlainObject as d, isContentAssetUse as i, cloneJson as l, sameValue as n, validateContentEntryRecord as o, buildContentGraphIndex as r, validateContentModelRecord as s, createHostedContentService as t, isJsonSafe as u };

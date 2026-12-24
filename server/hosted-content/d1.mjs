@@ -210,6 +210,16 @@ async function initializeD1Database(db, seed, { hostTables = [] } = {}) {
 	};
 }
 /**
+* Opens an existing, current store and never creates one: an empty database is refused because only the host's
+* reviewed migration seeds a store, and a foreign one is refused unchanged. Use it for incremental publishing.
+*/
+async function openExistingD1HostedStorage(db, { hostTables = [], ...options } = {}) {
+	const classification = await classifyD1Database(db, { hostTables });
+	if (classification.kind === "empty") throw new HostedD1Error("incompatible", "This D1 database is empty. Publishing never creates or seeds a store; run the host's reviewed migration first. Nothing was written.");
+	if (classification.kind === "foreign") throw refuse(classification);
+	return createD1HostedStorage(db, options);
+}
+/**
 * Evidence capture for refusal proofs: every schema object (including D1's metadata table) and the full contents
 * of every other table, read in one batch so all of it comes from one state.
 */
@@ -348,4 +358,4 @@ function createD1ProposalStore(db, { owner }) {
 		}
 	};
 }
-export { D1_INTERNAL_TABLES, D1_LIMITS, D1_SCHEMA_VERSION, D1_TABLE_DEFINITIONS, HostedD1Error, assertD1Limits, classifyD1Database, createD1HostedStorage, createD1ProposalStore, d1CommitStatements, dumpD1Database, initializeD1Database, isD1Refusal, snapshotD1Database };
+export { D1_INTERNAL_TABLES, D1_LIMITS, D1_SCHEMA_VERSION, D1_TABLE_DEFINITIONS, HostedD1Error, assertD1Limits, classifyD1Database, createD1HostedStorage, createD1ProposalStore, d1CommitStatements, dumpD1Database, initializeD1Database, isD1Refusal, openExistingD1HostedStorage, snapshotD1Database };

@@ -235,6 +235,17 @@ export async function initializeD1Database(db: D1DatabaseLike, seed: HostedDatab
 }
 
 /**
+ * Opens an existing, current store and never creates one: an empty database is refused because only the host's
+ * reviewed migration seeds a store, and a foreign one is refused unchanged. Use it for incremental publishing.
+ */
+export async function openExistingD1HostedStorage(db: D1DatabaseLike, { hostTables = [], ...options }: HostedD1Options & Parameters<typeof createD1HostedStorage>[1] = {}): Promise<HostedStorage> {
+  const classification = await classifyD1Database(db, { hostTables });
+  if (classification.kind === "empty") throw new HostedD1Error("incompatible", "This D1 database is empty. Publishing never creates or seeds a store; run the host's reviewed migration first. Nothing was written.");
+  if (classification.kind === "foreign") throw refuse(classification);
+  return createD1HostedStorage(db, options);
+}
+
+/**
  * Evidence capture for refusal proofs: every schema object (including D1's metadata table) and the full contents
  * of every other table, read in one batch so all of it comes from one state.
  */

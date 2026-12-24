@@ -7,14 +7,15 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { build } from "esbuild";
-import { createHostedContentService } from "zudo-composer/hosted-content";
+import { createHash } from "node:crypto";
+import { applyComposerPublish, createHostedContentService, planComposerPublish } from "zudo-composer/hosted-content";
 import {
   createHostedContentConformancePolicy, createHostedContentConformanceSeed, hostedConformanceDigest, runHostedContentConformance,
 } from "zudo-composer/hosted-content/testing";
 import { ARTICLE_HOST_TABLES, initializeArticleD1 } from "./article-cms/d1-article.mjs";
 import {
   D1_SCHEMA_VERSION, D1_TABLE_DEFINITIONS, HostedD1Error, classifyD1Database, createD1HostedStorage, createD1ProposalStore, dumpD1Database,
-  initializeD1Database, snapshotD1Database,
+  initializeD1Database, openExistingD1HostedStorage, snapshotD1Database,
 } from "zudo-composer/hosted-content/d1";
 import { localRuntimeVersions, startD1Runtime } from "./d1-runtime.mjs";
 
@@ -404,6 +405,66 @@ export async function runD1InitializationProof({ directory, initialize = initial
   return { cases, assertions, passed: cases.every(item => item.passed) };
 }
 
+/**
+ * Reviewed incremental publish from a local workspace into an existing local D1 store: plan (read-only), apply the
+ * approved digest on top of the planned head, survive a restart, and refuse (writing nothing) an empty database,
+ * a stale review, a store that moved and a store with hosted drafts.
+ */
+export async function runD1PublishProof({ directory }) {
+  const persist = await mkdtemp(join(directory, "composer-d1-publish-"));
+  let runtime = await startD1Runtime({ persist });
+  let assertions = 0, id = 0;
+  const check = (actual, expected, message) => { assertions++; assert.deepEqual(actual, expected, message); };
+  const db = () => runtime.database();
+  const digest = async value => createHash("sha256").update(value).digest("hex");
+  const options = async () => ({ storage: await openExistingD1HostedStorage(await db()), digest, createId: () => `publish-${++id}`, now: () => "2026-12-24T00:00:00.000Z", actorId: "reviewer" });
+  const seed = createHostedContentConformanceSeed();
+  const local = structuredClone(seed.baselineProviders);
+  const source = providers => ({ origin: { kind: "native-workspace", id: "local", captureDigest: "capture" }, gitSha: "1".repeat(40), definition: seed.state.definition, providers: structuredClone(providers) });
+  const refused = async (work, pattern, label) => {
+    const before = await snapshotD1Database(await db());
+    const outcome = await work().then(result => `accepted ${JSON.stringify(result)}`, error => error);
+    check(outcome instanceof Error && pattern.test(outcome.message), true, `${label} (${outcome?.message ?? outcome})`);
+    check(await snapshotD1Database(await db()), before, `${label}: every schema object and row is unchanged`);
+    return outcome.message;
+  };
+  const observed = {};
+  try {
+    observed.empty = await refused(async () => openExistingD1HostedStorage(await db()), /empty\. Publishing never creates or seeds/, "an empty database is refused, never seeded");
+    check((await snapshotD1Database(await db())).schema.filter(object => object.name !== "_cf_METADATA"), [], "the empty database still has no schema object");
+    await initializeD1Database(await db(), seed);
+    local[0].entries[0].values.title = "Published from Composer";
+    local[0].entries.push({ ...structuredClone(local[0].entries[1]), id: "faq-local", values: { question: "Local Q", answer: "Local A" } });
+    const before = await snapshotD1Database(await db());
+    const plan = await planComposerPublish(source(local), await options());
+    check(await snapshotD1Database(await db()), before, "planning writes nothing");
+    check(plan.counts, { added: 1, changed: 1, removed: 0, unchanged: 1 }, "the plan lists one added and one changed Entry");
+    const stale = structuredClone(local);
+    stale[0].entries[0].values.title = "Edited after review";
+    observed.staleReview = await refused(async () => applyComposerPublish(source(stale), plan.digest, await options()), /changed since review/, "a workspace edited after review is refused");
+    check((await applyComposerPublish(source(local), plan.digest, await options())).status, "applied", "the reviewed digest applies");
+    await runtime.dispose();
+    runtime = await startD1Runtime({ persist });
+    const stored = await dumpD1Database(await db());
+    check(stored.baselineProviders, local, "after a workerd restart the store holds exactly the published workspace");
+    check(stored.revisions.map(item => [item.entry.recordId, item.operation.kind]), [["faq-local", "composer-publish"], ["lesson-entry", "initial"], ["lesson-entry", "composer-publish"]], "history records the publish");
+    check((await applyComposerPublish(source(local), plan.digest, await options())).status, "already-applied", "a retried apply is recognized by its receipt");
+    const next = structuredClone(local);
+    next[0].entries = next[0].entries.filter(item => item.id !== "faq-local");
+    const second = await planComposerPublish(source(next), await options());
+    const other = structuredClone(local);
+    other[0].entries[1].values.answer = "Published by someone else";
+    await applyComposerPublish(source(other), (await planComposerPublish(source(other), await options())).digest, await options());
+    observed.storeMoved = await refused(async () => applyComposerPublish(source(next), second.digest, await options()), /changed since review/, "a store that moved after planning is refused");
+    const head = (await dumpD1Database(await db())).state;
+    const service = createHostedContentService({ siteId: "publish", definition: seed.state.definition, policy: createHostedContentConformancePolicy(), storage: await openExistingD1HostedStorage(await db()),
+      authorize: () => undefined, digest, createId: () => `svc-${++id}`, now: () => "2026-12-24T00:00:00.000Z", project: () => null, validateSubmission: () => undefined });
+    await service.execute(actor, edit(head, "hosted-draft", "Hosted draft"));
+    observed.hostedDraft = await refused(async () => planComposerPublish(source(next), await options()), /edited there and never published/, "a store with hosted drafts is refused");
+  } finally { await runtime.dispose().catch(() => undefined); await rm(persist, { recursive: true, force: true }); }
+  return { assertions, observed };
+}
+
 /** The same shipped runner inside workerd: adapter and runner both execute in the Worker isolate (no process restart). */
 export async function runInWorkerConformance({ directory }) {
   const bundled = await build({ stdin: { contents: `
@@ -450,12 +511,14 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
   assert.equal(inWorker.scenarios.length, 16, "every shared conformance scenario ran inside workerd");
   const specific = await runD1SpecificProof({ directory });
   const initialization = await runD1InitializationProof({ directory });
+  const publish = await runD1PublishProof({ directory });
   const report = {
     label: "Local Worker/D1 binding behavior (not memory conformance, not Node/SQLite, not remote production)",
     runtime: await localRuntimeVersions(),
     sharedConformance: { runner: "runHostedContentConformance from zudo-composer/hosted-content/testing", driver: "Node process; every storage call through Miniflare's D1 binding proxy into workerd's local D1", scenarios: shared.scenarios, assertions: shared.assertions, runtimeRestarts: restarts },
     inWorkerConformance: { driver: "runner and adapter bundled into one Worker, executing inside workerd against env.DB; restart reopens handles only", scenarios: inWorker.scenarios, assertions: inWorker.assertions },
     d1Specific: specific,
+    publish: { driver: "one real local D1 database; refusals compare complete before/after snapshots", ...publish },
     initialization: { driver: "one real local D1 database per case; refusals compare complete before/after snapshots of schema objects, definitions and table rows", ...initialization },
     injectedFaults: {
       "receipt-persistence": "a real D1 CHECK failure statement inserted directly after the head UPDATE in the same batch",
@@ -471,6 +534,6 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
   await writeFile(join(directory, "d1-proof-report.json"), JSON.stringify(report, null, 2) + "\n");
   console.log(JSON.stringify({ label: report.label, runtime: report.runtime, shared: shared.scenarios.length, sharedAssertions: shared.assertions, inWorker: inWorker.scenarios.length,
     specific: specific.results.map(item => item.case), specificAssertions: specific.assertions,
-    initialization: initialization.cases.map(item => `${item.case}: ${item.passed ? "passed" : `FAILED ${item.failure}`}`), initializationAssertions: initialization.assertions, report: join(directory, "d1-proof-report.json") }, null, 2));
+    initialization: initialization.cases.map(item => `${item.case}: ${item.passed ? "passed" : `FAILED ${item.failure}`}`), initializationAssertions: initialization.assertions, publishAssertions: publish.assertions, report: join(directory, "d1-proof-report.json") }, null, 2));
   assert.ok(initialization.passed, "every initialization case passed");
 }

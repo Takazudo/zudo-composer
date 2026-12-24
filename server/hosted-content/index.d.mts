@@ -315,7 +315,7 @@ interface HostedReceipt {
     fingerprint: string;
     result: HostedResult;
 }
-type HostedRevisionOperation = "initial" | "set-fields" | "create-entry" | "add-entry" | "reorder" | "restore-revision" | "adopt-canonical-baseline";
+type HostedRevisionOperation = "initial" | "set-fields" | "create-entry" | "add-entry" | "reorder" | "restore-revision" | "adopt-canonical-baseline" | "composer-publish";
 /**
  * One immutable working revision of one Entry. It is written in the same atomic commit as the Entry change and
  * its receipt, and it is never updated or pruned: history is retained for the life of the storage.
@@ -640,6 +640,104 @@ declare function createHostedContentService(supplied: HostedServiceOptions): Hos
 
 /** JSON canonicalization used for identities. Rejects values JSON would silently lose. */
 declare function canonicalSerialize(value: unknown): string;
+
+/** The receipt actor for publishes; the receipt key is the approved plan digest, so a retried apply is recognized. */
+declare const COMPOSER_PUBLISH_ACTOR = "composer-publish";
+interface ComposerPublishSource {
+    /** Where the values come from, shown to the reviewer: e.g. `{ kind: "native-workspace", id, captureDigest }`. */
+    origin: {
+        kind: string;
+        id: string;
+        captureDigest: string;
+    };
+    /** The host commit the workspace content belongs to. */
+    gitSha: string;
+    /** The host's hosted definition identity for these providers. */
+    definition: string;
+    /** The complete content to publish; Entries missing here are removed from the store. */
+    providers: HostedProvider[];
+    /** Optional: the store baseline this workspace last published or migrated from. Planning refuses when the store has moved since. */
+    basedOn?: HostedIdentities["baseline"];
+}
+interface ComposerPublishEntryChange {
+    entry: ContentEntryRef;
+    change: "added" | "changed" | "removed";
+    /** Field ids whose values differ (every field for added and removed Entries). */
+    fields: string[];
+    lifecycle?: {
+        from: ContentEntryRecord["lifecycle"] | null;
+        to: ContentEntryRecord["lifecycle"] | null;
+    };
+}
+interface ComposerPublishPlan {
+    schemaVersion: 1;
+    origin: ComposerPublishSource["origin"];
+    /** The exact store head this plan applies on top of. */
+    target: {
+        headVersion: string;
+        baseline: HostedIdentities["baseline"];
+        definition: string;
+        integrationFence: number;
+    };
+    next: {
+        baseline: HostedIdentities["baseline"];
+        definition: string;
+    };
+    models: {
+        added: string[];
+        changed: string[];
+        removed: string[];
+    };
+    entries: ComposerPublishEntryChange[];
+    counts: {
+        added: number;
+        changed: number;
+        removed: number;
+        unchanged: number;
+    };
+    /** True when nothing would change; apply then writes nothing. */
+    upToDate: boolean;
+    digest: string;
+}
+interface ComposerPublishOptions {
+    storage: HostedStorage;
+    /** Hex digest of a string, e.g. SHA-256. */
+    digest(value: string): Promise<string>;
+    /** Host validation of the complete content (definition, references, contentValidation); throw to refuse. */
+    validate?(providers: HostedProvider[]): void | Promise<void>;
+}
+interface ComposerPublishApplyOptions extends ComposerPublishOptions {
+    createId(): string;
+    now(): string;
+    /** Trusted label recorded on the revisions this publish writes. Defaults to "composer-publish". */
+    source?: string;
+    /** The person who reviewed the plan, recorded on its revisions. */
+    actorId?: string;
+}
+type ComposerPublishResult = {
+    status: "applied";
+    digest: string;
+    plan: ComposerPublishPlan;
+    state: HostedState;
+} | {
+    status: "already-applied";
+    digest: string;
+    state: HostedState;
+} | {
+    status: "up-to-date";
+    digest: string;
+    plan: ComposerPublishPlan;
+    state: HostedState;
+};
+/** Read-only: what publishing `source` would change in the store, with the digest a reviewer approves. */
+declare function planComposerPublish(source: ComposerPublishSource, options: ComposerPublishOptions): Promise<ComposerPublishPlan>;
+/**
+ * Applies a reviewed plan. The plan is recomputed from the current source and store; a different digest refuses
+ * (the workspace or the store changed since review). The commit is conditional on the planned head version and is
+ * never retried, so a write that lands in between refuses with nothing written. A retry after an unknown outcome
+ * is recognized by its receipt and reports `already-applied`.
+ */
+declare function applyComposerPublish(source: ComposerPublishSource, approvedDigest: string, options: ComposerPublishApplyOptions): Promise<ComposerPublishResult>;
 
 /** Envelope discriminator — keeps Composer traffic off other message buses. */
 declare const COMPOSER_PREVIEW_CHANNEL: "composer-preview";
@@ -1984,5 +2082,5 @@ declare function createPublishedContentClient(options: PublishedContentClientOpt
     } & PublishedIdentity>;
 };
 
-export { COMPOSER_PREVIEW_CHANNEL, COMPOSER_PREVIEW_PROTOCOL_VERSION, CONTENT_AI_FIELD_KEYS, EditorialError, HostedContentError, PUBLISHED_CONTENT_PREFIX, canonicalSerialize, contentAiCandidateDigest, createContentAiService, createFakeContentAiProposer, createHostedContentEditorial, createHostedContentService, createHostedSiteProjector, createMemoryContentAiProposalStore, createPublishedContentClient, createPublishedContentReader, hostedDocumentErrorMessage, hostedDocumentErrorSchema, hostedPreviewBindingSchema, hostedPreviewResponseSchema, hostedReadyMessage, hostedReadySchema, hostedRenderMessage, hostedRenderSchema, hostedRenderedMessage, hostedRenderedSchema, managedAssets, matchesHostedPreviewBinding, projectHostedSite, readHostedPreviewRequest, readHostedPreviewResponse, respondPublishedContent, runContentAiOperation };
-export type { ContentAiInference, ContentAiOperation, ContentAiOperationHost, ContentAiOutcome, ContentAiPrepareResult, ContentAiProposal, ContentAiProposalRecord, ContentAiProposalStore, ContentAiProposer, ContentAiProposerInput, ContentAiProposerOutput, ContentAiService, ContentAiServiceOptions, ContentAiStatus, ContentAiWireOperation, ContentAiWireResult, ContentEditorialBoundary, ContentEntryRecord, ContentEntryRef, ContentFieldDefinition, ContentModelRecord, EditorialEntryView, EditorialErrorCode, EditorialField, EditorialFieldDiagnostic, EditorialFieldDifference, EditorialPerspective, EditorialProvenance, EditorialReceipt, EditorialRevision, HostedActor, HostedAdoptionResult, HostedAsset, HostedCanonicalAdoption, HostedCollectionPermission, HostedCommand, HostedCommit, HostedComparison, HostedDatabase, HostedDocumentError, HostedDocumentRender, HostedDocumentRendered, HostedEditorialOptions, HostedEditorialStatus, HostedEntryPage, HostedEntryUsage, HostedEntryView, HostedErrorCode, HostedFieldDifference, HostedFieldOrderedCollectionPermission, HostedFieldPermission, HostedFieldPreview, HostedHead, HostedIdentities, HostedLifecycleChange, HostedListCollectionPermission, HostedModelPermission, HostedModelSummary, HostedPage, HostedPerspective, HostedPolicy, HostedPreviewBinding, HostedPreviewGuardFailure, HostedPreviewResponse, HostedProjectedRoute, HostedProjectionDiagnostic, HostedProvider, HostedPublication, HostedPublicationOverview, HostedPublicationStage, HostedRebaseChange, HostedRebaseDropReason, HostedReceipt, HostedRendererIdentity, HostedRestoreDiagnostic, HostedRestoreDiagnosticCode, HostedResult, HostedRevision, HostedRevisionOperation, HostedRevisionPage, HostedRevisionTarget, HostedService, HostedServiceOptions, HostedSitePlan, HostedSiteProjection, HostedSnapshot, HostedState, HostedStorage, HostedTransport, HostedValuesIdentity, MessageEventLike, MessagePoster, MessageTarget, PreviewPackIdentity, PublishedAsset, PublishedAssetUse, PublishedContentClientOptions, PublishedContentReader, PublishedContentReaderOptions, PublishedContentRequest, PublishedContentResult, PublishedEntryRow, PublishedIdentity, PublishedRoute, PublishedSite };
+export { COMPOSER_PREVIEW_CHANNEL, COMPOSER_PREVIEW_PROTOCOL_VERSION, COMPOSER_PUBLISH_ACTOR, CONTENT_AI_FIELD_KEYS, EditorialError, HostedContentError, PUBLISHED_CONTENT_PREFIX, applyComposerPublish, canonicalSerialize, contentAiCandidateDigest, createContentAiService, createFakeContentAiProposer, createHostedContentEditorial, createHostedContentService, createHostedSiteProjector, createMemoryContentAiProposalStore, createPublishedContentClient, createPublishedContentReader, hostedDocumentErrorMessage, hostedDocumentErrorSchema, hostedPreviewBindingSchema, hostedPreviewResponseSchema, hostedReadyMessage, hostedReadySchema, hostedRenderMessage, hostedRenderSchema, hostedRenderedMessage, hostedRenderedSchema, managedAssets, matchesHostedPreviewBinding, planComposerPublish, projectHostedSite, readHostedPreviewRequest, readHostedPreviewResponse, respondPublishedContent, runContentAiOperation };
+export type { ComposerPublishApplyOptions, ComposerPublishEntryChange, ComposerPublishOptions, ComposerPublishPlan, ComposerPublishResult, ComposerPublishSource, ContentAiInference, ContentAiOperation, ContentAiOperationHost, ContentAiOutcome, ContentAiPrepareResult, ContentAiProposal, ContentAiProposalRecord, ContentAiProposalStore, ContentAiProposer, ContentAiProposerInput, ContentAiProposerOutput, ContentAiService, ContentAiServiceOptions, ContentAiStatus, ContentAiWireOperation, ContentAiWireResult, ContentEditorialBoundary, ContentEntryRecord, ContentEntryRef, ContentFieldDefinition, ContentModelRecord, EditorialEntryView, EditorialErrorCode, EditorialField, EditorialFieldDiagnostic, EditorialFieldDifference, EditorialPerspective, EditorialProvenance, EditorialReceipt, EditorialRevision, HostedActor, HostedAdoptionResult, HostedAsset, HostedCanonicalAdoption, HostedCollectionPermission, HostedCommand, HostedCommit, HostedComparison, HostedDatabase, HostedDocumentError, HostedDocumentRender, HostedDocumentRendered, HostedEditorialOptions, HostedEditorialStatus, HostedEntryPage, HostedEntryUsage, HostedEntryView, HostedErrorCode, HostedFieldDifference, HostedFieldOrderedCollectionPermission, HostedFieldPermission, HostedFieldPreview, HostedHead, HostedIdentities, HostedLifecycleChange, HostedListCollectionPermission, HostedModelPermission, HostedModelSummary, HostedPage, HostedPerspective, HostedPolicy, HostedPreviewBinding, HostedPreviewGuardFailure, HostedPreviewResponse, HostedProjectedRoute, HostedProjectionDiagnostic, HostedProvider, HostedPublication, HostedPublicationOverview, HostedPublicationStage, HostedRebaseChange, HostedRebaseDropReason, HostedReceipt, HostedRendererIdentity, HostedRestoreDiagnostic, HostedRestoreDiagnosticCode, HostedResult, HostedRevision, HostedRevisionOperation, HostedRevisionPage, HostedRevisionTarget, HostedService, HostedServiceOptions, HostedSitePlan, HostedSiteProjection, HostedSnapshot, HostedState, HostedStorage, HostedTransport, HostedValuesIdentity, MessageEventLike, MessagePoster, MessageTarget, PreviewPackIdentity, PublishedAsset, PublishedAssetUse, PublishedContentClientOptions, PublishedContentReader, PublishedContentReaderOptions, PublishedContentRequest, PublishedContentResult, PublishedEntryRow, PublishedIdentity, PublishedRoute, PublishedSite };
