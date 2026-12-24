@@ -29,6 +29,8 @@ jobs:
       - run: node scripts/npm/verify-policy.mjs
       - run: pnpm public:check
       - run: pnpm hosted:check
+      # Teams unit tests plus the teams and OAuth proofs on local workerd/D1 (not part of `pnpm test`'s proofs).
+      - run: pnpm hosted-teams:check
       - run: pnpm hosted:durable
       - run: pnpm sample:check
       - run: pnpm cms:check
@@ -60,6 +62,8 @@ jobs:
       - run: pnpm styles:isolation
       - run: pnpm test:browser:site-project
       - run: pnpm test:browser:demos
+      # Teams console on local workerd/D1, port 4177; screenshots land in test-results/hosted-teams-console.
+      - run: pnpm test:browser:hosted-teams
       # A browser failure that only happens on a runner is undiagnosable from the log
       # alone: Playwright writes the page snapshot, trace and video to disk, and the
       # log prints only their paths. Without this, reproducing such a failure locally

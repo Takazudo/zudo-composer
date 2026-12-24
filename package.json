@@ -94,7 +94,12 @@
     "./hosted-teams/oauth": {
       "types": "./server/hosted-teams/oauth.d.mts",
       "default": "./server/hosted-teams/oauth.mjs"
-    }
+    },
+    "./hosted-teams/console": {
+      "types": "./server/hosted-teams/console.d.mts",
+      "default": "./server/hosted-teams/console.mjs"
+    },
+    "./hosted-teams/console.css": "./server/hosted-teams/console.css"
   },
   "files": [
     "bin",
@@ -201,6 +206,7 @@
     "test:browser:site-project": "node scripts/run-site-project-browser.mjs",
     "test:browser:demo-editor": "node scripts/run-demo-editor-browser.mjs",
     "test:browser:demos": "node scripts/run-demos-browser.mjs",
+    "test:browser:hosted-teams": "node fixtures/hosted-teams-console/browser-proof.mjs",
     "hosted-demo:verify": "node scripts/check-hosted-demo.mjs",
     "hosted-demo:live-check": "node scripts/hosted-demo/live-check.mjs",
     "hosted-demo:preview": "node scripts/hosted-demo/preview.mjs",
