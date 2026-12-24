@@ -1,9 +1,9 @@
 import type { ComponentPackManifest } from "@zudo-composer/component-contract";
-import type { ContentEntryRef } from "../../src/content/model";
-import type { SiteCompiledRoute } from "../../src/site-project/compiler/types";
-import type { SiteProject } from "../../src/site-project/model/types";
-import type { HostDocumentTarget } from "./types";
-import { createHostSourceBindings } from "./field-bindings";
+import type { ContentEntryRef } from "../../content/model";
+import type { SiteCompiledRoute } from "../compiler/types";
+import type { SiteProject } from "../model/types";
+import { createSourceBindings } from "./bindings";
+import type { RenderedTarget } from "./targets";
 
 export interface FieldUse {
   entry: ContentEntryRef;
@@ -15,13 +15,13 @@ export interface FieldUse {
   componentId: string;
   projection: readonly string[];
 }
-type CapturedRoute = { route: SiteCompiledRoute; targets: readonly HostDocumentTarget[] };
+type CapturedRoute = { route: SiteCompiledRoute; targets: readonly RenderedTarget[] };
 type Access = { revision: string; allows: (use: Readonly<FieldUse>) => boolean; coverage: "complete" | "partial" };
 const identity = (entry: ContentEntryRef, fieldId?: string) => JSON.stringify([entry.providerId, entry.modelId, entry.recordId, fieldId ?? null]);
 
 /** A per-capture index of body bindings. It never authorizes deletion or implies head or asset coverage. */
 export function indexFieldOccurrences(project: SiteProject, manifest: ComponentPackManifest, routes: readonly CapturedRoute[], access: Access) {
-  const bindings = createHostSourceBindings(project);
+  const bindings = createSourceBindings(project);
   const byField = new Map<string, FieldUse[]>();
   const byPage = new Map<string, FieldUse[]>();
   const paths = new Set<string>();

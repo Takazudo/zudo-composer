@@ -1,5 +1,5 @@
 import type { SiteCompiledRoute } from "../../src/site-project/compiler/types";
-import type { JsonObject } from "../../src/composer/model/types";
+import type { RenderedTarget } from "../../src/site-project/rendered/targets";
 
 export interface HostDocumentIdentity {
   workspaceId: string;
@@ -27,7 +27,7 @@ export interface HostFieldSource {
   }[];
   reason?: string;
 }
-export interface HostDocumentTarget {
+export interface HostDocumentTarget extends RenderedTarget {
   fieldSources?: readonly HostFieldSource[];
   presentation?: { label: string; kindTitle: string; transparent: boolean };
   capabilities?: {
@@ -35,17 +35,6 @@ export interface HostDocumentTarget {
     uses: readonly string[];
     insertSlots: readonly { slotId: string; label: string; reason?: string; components: readonly { id: string; title: string }[] }[];
   };
-  renderedNodeId: string;
-  providerId: string;
-  recordId: string;
-  nodeId: string;
-  componentId: string;
-  parentRenderedNodeId: string | null;
-  slotId: string | null;
-  /** Local page placeholder that owns this materialized root's arrangement. */
-  placement?: { providerId: string; recordId: string; nodeId: string; parentNodeId: string | null; slotId: string | null };
-  props: JsonObject;
-  entries: readonly { providerId: string; modelId: string; recordId: string }[];
 }
 export interface HostDocumentRenderInput {
   /** Exact referenced versions from the same capture. Never resolve a live head. */

@@ -2,7 +2,7 @@ import type { ComponentPackManifest } from "@zudo-composer/component-contract";
 import type { AuthoringWorkspaceSnapshot, compileAuthoringWorkspaceSnapshot } from "../authoring-workspace/capture";
 import type { AssistantContentFieldPolicy } from "../config/assistant";
 import type { HostSelection, InspectedOwner, AffectedUse } from "../../src/shared/host-review-types";
-import { createHostSourceBindings } from "./field-sources";
+import { createSourceBindings } from "../../src/site-project/rendered/bindings";
 import type { HostDocumentTarget } from "./types";
 import { hostDocumentTargets } from "./render";
 import { describeHostDocumentTargets } from "./capabilities";
@@ -22,7 +22,7 @@ export function resolveHostOwnership({ snapshot, compiled, selection, manifest, 
   const base = { baseDigest: snapshot.digest, pathname: route.pathname, target: qualified(target), ...(field ? { field: { prop: field.prop, label: field.label, current: target.props[field.prop] } } : {}) };
   const unsupported = (reason: string): Omit<InspectedOwner, "capabilityId"> => ({ ...base, owner: { domain: "unsupported", reason }, capabilities: { fields: [], insertSlots: [] }, affectedUses: [] });
   if (selection.prop && !field) return unsupported("The selected property is not a declared editable component field.");
-  const sourceBindings = createHostSourceBindings(snapshot.project);
+  const sourceBindings = createSourceBindings(snapshot.project);
   const bindings = selection.prop ? sourceBindings(target, route, selection.prop) : [];
   if (bindings.length) {
     if (bindings.length !== 1) return unsupported("This rendered property has multiple owning sources. Select a single supported Content field.");

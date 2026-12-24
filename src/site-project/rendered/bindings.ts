@@ -1,11 +1,11 @@
-import type { SiteProject } from "../../src/site-project/model/types";
-import type { SiteCompiledRoute } from "../../src/site-project/compiler/types";
-import type { HostDocumentTarget } from "./types";
+import type { SiteProject } from "../model/types";
+import type { SiteCompiledRoute } from "../compiler/types";
+import type { RenderedTarget } from "./targets";
 
 /** Captured provenance only: unused Mappings never establish a rendered value's owner. */
-export function createHostSourceBindings(project: SiteProject) {
+export function createSourceBindings(project: SiteProject) {
   const mappings = project.providers.mappings.flatMap(provider => provider.records.map(record => ({ providerId: provider.id, ...record })));
-  return (node: HostDocumentTarget, currentRoute: SiteCompiledRoute, prop: string) => mappings.flatMap(record => {
+  return (node: RenderedTarget, currentRoute: SiteCompiledRoute, prop: string) => mappings.flatMap(record => {
     if (record.document.composition.providerId !== node.providerId || record.document.composition.recordId !== node.recordId) return [];
     const renderedId = currentRoute.composition.linkedSource ? node.renderedNodeId.replace(/^host-(?:local|source)-/, "") : node.renderedNodeId;
     const materialized = currentRoute.materializationSources?.find(source => source.renderedNodeId === renderedId && source.providerId === node.providerId && source.recordId === node.recordId && source.nodeId === node.nodeId);

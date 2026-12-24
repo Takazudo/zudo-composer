@@ -3,7 +3,7 @@ import { assetPinKey, type AssetVersionRef } from "../../src/assets/model";
 import { createHash } from "node:crypto";
 import type { ContentEntryRef } from "../../src/content/model";
 import { compileAuthoringWorkspaceSnapshot, type CompileAuthoringWorkspaceSnapshotOptions } from "../authoring-workspace/capture";
-import { indexFieldOccurrences } from "../host-document/occurrences";
+import { indexFieldOccurrences } from "../../src/site-project/rendered/occurrences";
 import { hostDocumentTargets } from "../host-document/render";
 
 interface ModelScope {

@@ -187,7 +187,7 @@ it("returns editing constraints only for the exact selected allowed Content sour
 });
 
 it("counts repeated fields separately from pages and withholds stale, forbidden and colliding locations", async () => {
-  const { indexFieldOccurrences } = await import("../occurrences");
+  const { indexFieldOccurrences } = await import("../../../src/site-project/rendered/occurrences");
   const input = await dynamicFixture();
   const routes = input.compiled.build.routes.map(route => ({ route, targets: hostDocumentTargets(route) }));
   const home = routes.find(value => value.route.pathname === "/")!;

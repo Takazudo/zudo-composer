@@ -3,13 +3,12 @@ import type { SiteCompiledRoute } from "../../src/site-project/compiler/types";
 import type { ComponentPackManifest } from "@zudo-composer/component-contract";
 import type { HostDocumentTarget, HostFieldSource } from "./types";
 
-import { createHostSourceBindings } from "./field-bindings";
-import { indexFieldOccurrences } from "./occurrences";
-export { createHostSourceBindings } from "./field-bindings";
+import { createSourceBindings } from "../../src/site-project/rendered/bindings";
+import { indexFieldOccurrences } from "../../src/site-project/rendered/occurrences";
 
 /** Human source discovery is independent of Assistant policy and field edit support. */
 export function describeHostFieldSources(project: SiteProject, manifest: ComponentPackManifest, routes: readonly { route: SiteCompiledRoute; targets: readonly HostDocumentTarget[] }[], revision: string) {
-  const bindings = createHostSourceBindings(project);
+  const bindings = createSourceBindings(project);
   const index = indexFieldOccurrences(project, manifest, routes, { revision, coverage: "complete", allows: () => true });
   return (route: SiteCompiledRoute, target: HostDocumentTarget): HostFieldSource[] =>
     (manifest.components.find(component => component.id === target.componentId)?.fields ?? []).flatMap(field => {
