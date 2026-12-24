@@ -137,7 +137,8 @@ function isKnown(name) {
 // Anchored on a non-word character so `page.locator(".cms-tree")` matches while
 // the `.config` of `playwright.site-project.config.ts` does not, then extended
 // over the whole compound so `.cms-tree-leaf-wrap.is-last` checks both halves.
-const SELECTOR = new RegExp(`(?<![\\w$)\\]])((?:\\.${CLASS})+)`, "g");
+// A dot after `/` starts a path segment such as `/.well-known`, never a selector.
+const SELECTOR = new RegExp(`(?<![\\w$)\\]/])((?:\\.${CLASS})+)`, "g");
 const FILE_LITERAL = /["'`][^"'`\n]*\.(?:json|tmp|ts|tsx|js|mjs|css|html|md|png|svg|txt)["'`]/g;
 // A spec may name a class precisely because it asserts the class is gone.
 const ABSENCE = /\bnot\.(?:toMatch|toContain|toBeInTheDocument|toBeVisible)|toBeNull\(\)|toHaveCount\(0\)/;
