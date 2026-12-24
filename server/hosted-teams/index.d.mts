@@ -102,7 +102,7 @@ interface TeamsMigration {
 }
 declare const TEAMS_MIGRATIONS: readonly TeamsMigration[];
 /** Every table the schema owns, in creation order (the ledger `team_migrations` is created on first apply). */
-declare const TEAMS_TABLES: readonly ["user", "session", "account", "verification", "team_installation", "team_projects", "team_project_members", "team_audit", "team_invitations", "team_codes", "team_oauth_grants", "team_oauth_codes", "team_oauth_tokens"];
+declare const TEAMS_TABLES: readonly ["user", "session", "account", "verification", "team_installation", "team_projects", "team_project_members", "team_audit", "team_invitations", "team_codes", "team_oauth_grants", "team_oauth_codes", "team_oauth_tokens", "team_read_credentials"];
 declare const TEAMS_TRIGGERS: readonly ["team_project_created", "team_member_role", "team_code_issue", "team_code_redeem", "team_invitation_cancel", "team_member_apps"];
 declare const TEAMS_LEDGER_TABLE = "team_migrations";
 declare function teamsMigrationStatements(sql: string): string[];

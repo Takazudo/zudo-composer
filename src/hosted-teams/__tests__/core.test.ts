@@ -167,7 +167,7 @@ describe("Google ID tokens", () => {
 
 describe("migrations", () => {
   it("are numbered, split into statements and checksummed deterministically", async () => {
-    expect(TEAMS_MIGRATIONS.map(migration => migration.id)).toEqual(["0001", "0002", "0003"]);
+    expect(TEAMS_MIGRATIONS.map(migration => migration.id)).toEqual(["0001", "0002", "0003", "0004"]);
     for (const migration of TEAMS_MIGRATIONS) {
       expect(teamsMigrationStatements(migration.up).every(statement => statement.trim().length > 0)).toBe(true);
       expect(teamsMigrationStatements(migration.down).every(statement => /^DROP (TABLE|INDEX|TRIGGER) /.test(statement))).toBe(true);

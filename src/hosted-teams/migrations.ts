@@ -230,12 +230,24 @@ DROP INDEX team_oauth_grant_user
 -- next
 DROP TABLE team_oauth_grants` };
 
-export const TEAMS_MIGRATIONS: readonly TeamsMigration[] = Object.freeze([M0001, M0002, M0003].map(migration => Object.freeze(migration)));
+// 0004: admin-issued read credentials for build machines. Owned by the project, not by the issuing admin; stored only
+// as SHA-256 digests; revocable at any time and audited by the authorization server.
+const M0004: TeamsMigration = { id: "0004", up: `CREATE TABLE team_read_credentials (
+ id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES team_projects(id) ON DELETE CASCADE,
+ digest TEXT UNIQUE NOT NULL, label TEXT NOT NULL CHECK(length(label) BETWEEN 1 AND 80),
+ created_by TEXT NOT NULL, created INTEGER NOT NULL DEFAULT(unixepoch()), last_used INTEGER, expires INTEGER
+)
+-- next
+CREATE INDEX team_read_credential_project ON team_read_credentials(project_id, created)`, down: `DROP INDEX team_read_credential_project
+-- next
+DROP TABLE team_read_credentials` };
+
+export const TEAMS_MIGRATIONS: readonly TeamsMigration[] = Object.freeze([M0001, M0002, M0003, M0004].map(migration => Object.freeze(migration)));
 /** Every table the schema owns, in creation order (the ledger `team_migrations` is created on first apply). */
 export const TEAMS_TABLES = Object.freeze([
   "user", "session", "account", "verification",
   "team_installation", "team_projects", "team_project_members", "team_audit", "team_invitations", "team_codes",
-  "team_oauth_grants", "team_oauth_codes", "team_oauth_tokens",
+  "team_oauth_grants", "team_oauth_codes", "team_oauth_tokens", "team_read_credentials",
 ] as const);
 export const TEAMS_TRIGGERS = Object.freeze(["team_project_created", "team_member_role", "team_code_issue", "team_code_redeem", "team_invitation_cancel", "team_member_apps"] as const);
 export const TEAMS_LEDGER_TABLE = "team_migrations";
