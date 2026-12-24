@@ -7,6 +7,7 @@
 // binding or deployment.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -71,6 +72,33 @@ export async function runHeadlessProof({ directory } = {}) {
     const editorBrowser = await enrollMember(url, mail, founder, EDITOR);
     const editorId = (await (await editorBrowser.request("/auth/me")).json()).userId;
     check("the founder administers the Article project and the invited editor is a member", (await founder.request("/team/invite", { method: "POST", form: { email: EDITOR } })).status === 409 && /^[a-f0-9]{32}$/.test(editorId));
+    // A signed-out browser opens the authorization URL: sign-in page → email code → verify → back to consent, following each 303 by hand.
+    const authorizeQuery = new URLSearchParams({ response_type: "code", client_id: "proof-agent", redirect_uri: client("proof-agent").redirect, scope: "read propose",
+      resource: `${url}/mcp`, state: randomBytes(16).toString("base64url"), code_challenge: createHash("sha256").update(randomBytes(48).toString("base64url")).digest("base64url"), code_challenge_method: "S256" });
+    const authorizePath = `/oauth/authorize?${authorizeQuery}`;
+    const signedOut = teamBrowser(url);
+    const toSignIn = await signedOut.request(authorizePath);
+    const signInUrl = toSignIn.headers.get("location") ?? "";
+    const signInPage = await signedOut.request(signInUrl);
+    const signInHtml = await signInPage.text();
+    const hiddenBack = html => [...html.matchAll(/name="back" value="([^"]*)"/g)].map(match => match[1].replaceAll("&amp;", "&"));
+    check("a signed-out authorization request is sent to a served sign-in page that carries the authorization URL in both forms, without script or inline style",
+      toSignIn.status === 303 && signInUrl === `/auth/signin?back=${encodeURIComponent(authorizePath)}` && signInPage.status === 200 &&
+      /^text\/html/.test(signInPage.headers.get("content-type") ?? "") && /^default-src 'none';.*form-action 'self'$/.test(signInPage.headers.get("content-security-policy") ?? "") &&
+      !/<script|style=/.test(signInHtml) && /action="\/auth\/code"/.test(signInHtml) && /action="\/auth\/verify"/.test(signInHtml) &&
+      hiddenBack(signInHtml).length === 2 && hiddenBack(signInHtml).every(back => back === authorizePath));
+    const codeSent = await signedOut.request("/auth/code", { method: "POST", form: { email: EDITOR, back: hiddenBack(signInHtml)[0] } });
+    const sentPage = await signedOut.request(codeSent.headers.get("location") ?? "/");
+    const sentHtml = await sentPage.text();
+    check("requesting a code returns to the sign-in page with the same return path", codeSent.status === 303 && sentPage.status === 200 && sentHtml.includes('role="status"') && hiddenBack(sentHtml).every(back => back === authorizePath));
+    const verified = await signedOut.request("/auth/verify", { method: "POST", form: { code: mail.latestCode(EDITOR), back: hiddenBack(sentHtml)[1] } });
+    const backToConsent = await signedOut.request(verified.headers.get("location") ?? "/");
+    const consentHtml = await backToConsent.text();
+    check("verifying the code signs the browser in and returns it to the authorization request's consent page",
+      verified.status === 303 && verified.headers.get("location") === authorizePath && signedOut.cookie !== "" && backToConsent.status === 200 &&
+      consentHtml.includes('value="read"') && consentHtml.includes('value="propose"') && consentHtml.includes('name="decision"'));
+    const hostile = await signedOut.request(`/auth/signin?back=${encodeURIComponent("//evil.test/x")}`);
+    check("the sign-in page never carries an off-site return path", hiddenBack(await hostile.text()).every(back => back === "/account/connections"));
     const issued = await founder.request("/team/read-credentials", { method: "POST", form: { label: "Static build" } });
     const readCredential = (await issued.json()).token;
     check("an admin issues a read credential for a build machine, shown once", issued.status === 201 && /^zcb_/.test(readCredential) &&

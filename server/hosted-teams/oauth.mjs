@@ -112,11 +112,46 @@ function pageResponse(status, html, formAction = []) {
 		}
 	});
 }
-/** A urlencoded form of at most 16 KiB; with `unique`, a repeated key refuses the whole form. */
+var FORM_LIMIT = 16384;
+var TOO_LARGE = Symbol("too-large");
+/** The body as text, read through a byte cap: refused up front by Content-Length, and the stream is cancelled once over. */
+async function readCapped(request, limit) {
+	const declared = request.headers.get("Content-Length");
+	if (declared !== null) {
+		if (!/^\d+$/.test(declared.trim())) return null;
+		if (Number(declared) > limit) return TOO_LARGE;
+	}
+	if (!request.body) return "";
+	const reader = request.body.getReader();
+	const chunks = [];
+	let total = 0;
+	try {
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			total += value.byteLength;
+			if (total > limit) {
+				await reader.cancel().catch(() => {});
+				return TOO_LARGE;
+			}
+			chunks.push(value);
+		}
+	} catch {
+		return null;
+	}
+	const bytes = new Uint8Array(total);
+	let offset = 0;
+	for (const chunk of chunks) {
+		bytes.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return new TextDecoder().decode(bytes);
+}
+/** A urlencoded form of at most 16 KiB (TOO_LARGE above it); with `unique`, a repeated key refuses the whole form. */
 async function readForm(request, unique) {
 	if (!/^application\/x-www-form-urlencoded\b/.test(request.headers.get("Content-Type") ?? "")) return null;
-	const text = await request.text();
-	if (text.length > 16384) return null;
+	const text = await readCapped(request, FORM_LIMIT);
+	if (text === null || text === TOO_LARGE) return text;
 	const params = new URLSearchParams(text);
 	return unique && new Set(params.keys()).size !== [...params.keys()].length ? null : params;
 }
@@ -231,6 +266,7 @@ function createOAuthServer(options) {
 		const formAction = [new URL(redirectUri).origin];
 		if (request.method === "GET") return pageResponse(200, consentView(view()), formAction);
 		const choice = await readForm(request, false);
+		if (choice === TOO_LARGE) return errorPage(413, "Request too large", "Start the connection again from the app.");
 		const decision = choice?.getAll("decision");
 		if (decision?.length === 1 && decision[0] === "deny") return fail("access_denied");
 		const chosen = choice?.getAll("scope") ?? [];
@@ -291,6 +327,7 @@ function createOAuthServer(options) {
 		if (!identity) return request.method === "GET" ? seeOther(`${signInPath}?back=${encodeURIComponent(connectionsPath)}`) : emptyResponse(401);
 		if (request.method === "POST") {
 			const data = await readForm(request, true);
+			if (data === TOO_LARGE) return errorPage(413, "Request too large", "Choose a connection to revoke.");
 			const grant = data?.get("grant");
 			if (!data || data.size !== 1 || !grant) return errorPage(400, "Invalid request", "Choose a connection to revoke.");
 			if (!await revokeConnection(env, identity.userId, grant)) return errorPage(404, "Connection unavailable", "This connection has expired or was already revoked.");
@@ -356,6 +393,7 @@ async function token(request, env) {
 	});
 	if (request.headers.has("Authorization")) return tokenError("invalid_client", 401);
 	const params = await readForm(request, true);
+	if (params === TOO_LARGE) return tokenError("invalid_request", 413);
 	if (!params) return tokenError("invalid_request");
 	if (!validSecret(env.AUTH_SECRET) || !validAuthOrigin(env.AUTH_ORIGIN)) return tokenError("temporarily_unavailable", 503);
 	const clients = parseClientRegistry(env.APP_CLIENTS);
@@ -374,17 +412,17 @@ async function exchangeCode(env, clients, params) {
 	const digest = await sha256Hex(code);
 	const row = await db.prepare(`SELECT c.grant_id AS grantId, c.redirect, c.resource, c.scopes, c.challenge, c.expires, c.consumed FROM team_oauth_codes c WHERE c.digest=?`).bind(digest).first();
 	if (!row) return tokenError("invalid_grant");
-	const [consumed] = await db.batch([db.prepare("UPDATE team_oauth_codes SET consumed=?2 WHERE digest=?1 AND consumed IS NULL").bind(digest, now())]);
-	if (row.consumed !== null || changes(consumed) === 0) {
-		await revokeGrant(db, row.grantId, "code-reuse-revoked");
-		return tokenError("invalid_grant");
-	}
 	const grant = await readGrant(db, row.grantId);
 	const client = clientFor(clients, clientId, redirectUri);
 	const at = now();
 	if (!grant || !client || client.id !== grant.client_id || row.redirect !== redirectUri || row.expires <= at || !grantClient(clients, grant) || !usableRole(grant.role, grant.scopes)) return tokenError("invalid_grant");
 	if (resource === null || resource !== row.resource) return tokenError("invalid_target");
 	if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) || !await timingSafeEqual(await pkceChallenge(verifier), row.challenge)) return tokenError("invalid_grant");
+	const [consumed] = await db.batch([db.prepare("UPDATE team_oauth_codes SET consumed=?2 WHERE digest=?1 AND consumed IS NULL").bind(digest, at)]);
+	if (row.consumed !== null || changes(consumed) === 0) {
+		await revokeGrant(db, grant.id, "code-reuse-revoked");
+		return tokenError("invalid_grant");
+	}
 	const grantExpires = at + OAUTH_CONNECTION_LIFETIME_SECONDS;
 	const tokens = await pair(env, grant.id, 0, grant.scopes, at, grantExpires);
 	const results = await db.batch([db.prepare(`UPDATE team_oauth_grants SET expires=?2, last_used=NULL WHERE id=?1 AND ${ACTIVE_GRANT("?1")}`).bind(grant.id, grantExpires), ...insertPair(db, grant.id, tokens, row.resource, grantExpires, at)]);
@@ -407,17 +445,25 @@ async function refresh(env, clients, params) {
 	}
 	if (resource !== null && resource !== row.resource) return tokenError("invalid_target");
 	const next = await pair(env, grant.id, parsed.turn + 1, grant.scopes, at, grant.expires);
+	const presentedDigest = await sha256Hex(presented);
 	if (row.rotated === null) {
-		const results = await db.batch([db.prepare(`UPDATE team_oauth_tokens SET rotated=?2 WHERE digest=?1 AND rotated IS NULL AND ${ACTIVE_GRANT("grant_id")}`).bind(await sha256Hex(presented), at), ...insertPair(db, grant.id, next, row.resource, grant.expires, at)]);
+		const results = await db.batch([db.prepare(`UPDATE team_oauth_tokens SET rotated=?2 WHERE digest=?1 AND rotated IS NULL AND ${ACTIVE_GRANT("grant_id")}`).bind(presentedDigest, at), ...insertPair(db, grant.id, next, row.resource, grant.expires, at)]);
 		if (changes(results[0]) > 0 && changes(results[2]) > 0) return tokenResponse(next, at);
 	}
-	const successor = await db.prepare(`SELECT a.expires AS accessExpires, r.rotated, t.rotated AS presentedRotated FROM team_oauth_tokens r
- JOIN team_oauth_tokens a ON a.digest=?2 AND a.kind='access' JOIN team_oauth_tokens t ON t.digest=?3
- WHERE r.digest=?1 AND r.kind='refresh' AND r.grant_id=?4`).bind(next.refreshDigest, next.accessDigest, await sha256Hex(presented), grant.id).first();
-	if (successor && successor.rotated === null && successor.presentedRotated !== null && at - successor.presentedRotated <= 60) return tokenResponse({
-		...next,
-		accessExpires: successor.accessExpires
-	}, at);
+	const state = await db.prepare(`SELECT t.rotated AS presentedRotated, r.digest AS refreshDigest, r.rotated AS successorRotated,
+ a.digest AS accessDigest, a.expires AS accessExpires, EXISTS(SELECT 1 FROM team_oauth_token_uses u WHERE u.digest=?3) AS accessUsed
+ FROM team_oauth_tokens t LEFT JOIN team_oauth_tokens r ON r.digest=?2 AND r.kind='refresh' AND r.grant_id=?4
+ LEFT JOIN team_oauth_tokens a ON a.digest=?3 AND a.kind='access' AND a.grant_id=?4
+ WHERE t.digest=?1 AND t.kind='refresh' AND t.grant_id=?4`).bind(presentedDigest, next.refreshDigest, next.accessDigest, grant.id).first();
+	const current = await readGrant(db, grant.id);
+	if (!state || state.presentedRotated === null || !current || current.expires <= at || !usableRole(current.role, current.scopes)) return tokenError("invalid_grant");
+	if (at - state.presentedRotated <= 60) {
+		if (state.refreshDigest !== null && state.successorRotated === null && state.accessDigest !== null && state.accessExpires !== null && !state.accessUsed) return tokenResponse({
+			...next,
+			accessExpires: state.accessExpires
+		}, at);
+		if (state.refreshDigest === null || state.accessDigest === null) return tokenError("invalid_grant");
+	}
 	await revokeGrant(db, grant.id, "refresh-reuse-revoked");
 	return tokenError("invalid_grant");
 }
@@ -430,6 +476,7 @@ async function revoke(request, env) {
 	});
 	if (request.headers.has("Authorization")) return tokenError("invalid_client", 401);
 	const params = await readForm(request, true);
+	if (params === TOO_LARGE) return tokenError("invalid_request", 413);
 	const value = params?.get("token"), clientId = params?.get("client_id");
 	if (!params || !value || !clientId) return tokenError("invalid_request");
 	if (!validSecret(env.AUTH_SECRET)) return tokenError("temporarily_unavailable", 503);
@@ -454,7 +501,7 @@ async function revoke(request, env) {
 /**
 * Verify the request's bearer token for one call. Cookies are never read. Every call rechecks the token's expiry and
 * resource, its grant, the registered client, the granted scopes and the member's current role in the project, then
-* records `last_used`. 401 (with a `resource_metadata` challenge) for a missing or unusable token, 403
+* records `last_used` and the token's first use. 401 (with a `resource_metadata` challenge) for a missing or unusable token, 403
 * `insufficient_scope` for a valid token without the needed scope.
 */
 async function resolveBearer(request, env, requirement) {
@@ -506,16 +553,20 @@ async function resolveBearer(request, env, requirement) {
 	const client = clients.find((candidate) => candidate.id === row.clientId && candidate.project === row.projectId);
 	if (!client) return refuse("invalid_token");
 	const role = row.role;
+	const markUsed = db.prepare("INSERT OR IGNORE INTO team_oauth_token_uses(digest,first_used) VALUES(?1,?2)").bind(digest, at);
 	const granted = scopeList(row.grantScopes);
 	const scopes = grantableScopes(role, scopeList(row.tokenScopes)).filter((scope) => granted.includes(scope) && client.scopes.includes(scope));
-	if (!needed.some((scope) => scopes.includes(scope))) return {
-		ok: false,
-		response: new Response(JSON.stringify({ error: "insufficient_scope" }), {
-			status: 403,
-			headers: headers(bearerChallenge(env, requirement.resource, "insufficient_scope", needed))
-		})
-	};
-	await db.batch([db.prepare("UPDATE team_oauth_grants SET last_used=?2 WHERE id=?1").bind(row.grantId, at)]);
+	if (!needed.some((scope) => scopes.includes(scope))) {
+		await db.batch([markUsed]);
+		return {
+			ok: false,
+			response: new Response(JSON.stringify({ error: "insufficient_scope" }), {
+				status: 403,
+				headers: headers(bearerChallenge(env, requirement.resource, "insufficient_scope", needed))
+			})
+		};
+	}
+	await db.batch([db.prepare("UPDATE team_oauth_grants SET last_used=?2 WHERE id=?1").bind(row.grantId, at), markUsed]);
 	return {
 		ok: true,
 		principal: {

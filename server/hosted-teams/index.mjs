@@ -244,8 +244,14 @@ DROP TABLE team_oauth_grants`
  created_by TEXT NOT NULL, created INTEGER NOT NULL DEFAULT(unixepoch()), last_used INTEGER, expires INTEGER
 )
 -- next
-CREATE INDEX team_read_credential_project ON team_read_credentials(project_id, created)`,
-		down: `DROP INDEX team_read_credential_project
+CREATE INDEX team_read_credential_project ON team_read_credentials(project_id, created)
+-- next
+CREATE TABLE team_oauth_token_uses (
+ digest TEXT PRIMARY KEY REFERENCES team_oauth_tokens(digest) ON DELETE CASCADE, first_used INTEGER NOT NULL
+)`,
+		down: `DROP TABLE team_oauth_token_uses
+-- next
+DROP INDEX team_read_credential_project
 -- next
 DROP TABLE team_read_credentials`
 	}
@@ -265,7 +271,8 @@ var TEAMS_TABLES = Object.freeze([
 	"team_oauth_grants",
 	"team_oauth_codes",
 	"team_oauth_tokens",
-	"team_read_credentials"
+	"team_read_credentials",
+	"team_oauth_token_uses"
 ]);
 var TEAMS_TRIGGERS = Object.freeze([
 	"team_project_created",

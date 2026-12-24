@@ -172,9 +172,18 @@ describe("token endpoint", () => {
     const base = { grant_type: "authorization_code", client_id: "agent", redirect_uri: CALLBACK, code, code_verifier: first.verifier, resource: `${ORIGIN}/mcp` };
     const wrongVerifier = await tokenRequest({ ...base, code_verifier: randomToken(48) });
     expect([wrongVerifier.status, (await wrongVerifier.json() as { error: string }).error]).toEqual([400, "invalid_grant"]);
-    // The failed attempt burned the code; presenting it again is reuse and ends the connection.
+    // A presentation that fails a check does not consume the code: the owner's exchange still succeeds.
+    expect((await tokenRequest({ ...base, redirect_uri: "http://127.0.0.1/callback" })).status).toBe(400);
+    expect(await (await tokenRequest({ ...base, resource: `${ORIGIN}/api/content/v1` })).json()).toEqual({ error: "invalid_target" });
+    expect(db.raw.prepare("SELECT consumed FROM team_oauth_codes").get()).toEqual({ consumed: null });
+    expect((await tokenRequest(base)).status).toBe(200);
+    expect(db.raw.prepare("SELECT count(*) AS n FROM team_audit WHERE event='code-reuse-revoked'").get()).toEqual({ n: 0 });
+    // Only a second exchange that passes every check is reuse: it ends the connection.
+    expect((await tokenRequest({ ...base, code_verifier: randomToken(48) })).status).toBe(400);
+    expect(db.raw.prepare("SELECT count(*) AS n FROM team_oauth_grants").get()).toEqual({ n: 1 });
     expect((await tokenRequest(base)).status).toBe(400);
     expect(db.raw.prepare("SELECT count(*) AS n FROM team_oauth_grants").get()).toEqual({ n: 0 });
+    expect(db.raw.prepare("SELECT count(*) AS n FROM team_audit WHERE event='code-reuse-revoked'").get()).toEqual({ n: 1 });
     const second = await consent(cookie, ["read"]);
     const ok = await tokenRequest({ ...base, code: second.location.searchParams.get("code")!, code_verifier: second.verifier });
     expect(ok.status).toBe(200);
@@ -202,6 +211,64 @@ describe("token endpoint", () => {
     expect(await (await refresh(initial.refresh_token)).json()).toEqual({ error: "invalid_grant" });
     expect((await guarded(rotated.access_token, "read")).status).toBe(401);
     expect(db.raw.prepare("SELECT event FROM team_audit WHERE event='refresh-reuse-revoked'").all()).toHaveLength(1);
+  });
+
+  const refreshWith = (token: string) => tokenRequest({ grant_type: "refresh_token", client_id: "agent", refresh_token: token });
+  const reuseAudits = () => (db.raw.prepare("SELECT count(*) AS n FROM team_audit WHERE event='refresh-reuse-revoked'").get() as { n: number }).n;
+  it("repeats the successor pair within the grace window only while neither successor token was used", async () => {
+    const cookie = await cookieFor(ids.member);
+    const usedAccess = await connect(cookie, ["read"]);
+    const first = await (await refreshWith(usedAccess.refresh_token)).json() as typeof usedAccess;
+    expect((await guarded(first.access_token, "read")).status).toBe(200);
+    expect(await (await refreshWith(usedAccess.refresh_token)).json()).toEqual({ error: "invalid_grant" });
+    expect(reuseAudits()).toBe(1);
+    expect((await guarded(first.access_token, "read")).status).toBe(401);
+
+    const usedRefresh = await connect(cookie, ["read"]);
+    const second = await (await refreshWith(usedRefresh.refresh_token)).json() as typeof usedRefresh;
+    expect((await refreshWith(second.refresh_token)).status).toBe(200);
+    expect(await (await refreshWith(usedRefresh.refresh_token)).json()).toEqual({ error: "invalid_grant" });
+    expect(reuseAudits()).toBe(2);
+    expect(await listConnections(env, ids.member)).toEqual([]);
+  });
+
+  it("answers ordinary refresh failures with invalid_grant and no theft audit", async () => {
+    const cookie = await cookieFor(ids.member);
+    // The successor access token is revoked over RFC 7009 within the grace window.
+    const revokedSuccessor = await connect(cookie, ["read"]);
+    const rotated = await (await refreshWith(revokedSuccessor.refresh_token)).json() as typeof revokedSuccessor;
+    await call("/oauth/revoke", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: form({ token: rotated.access_token, client_id: "agent" }) });
+    expect(await (await refreshWith(revokedSuccessor.refresh_token)).json()).toEqual({ error: "invalid_grant" });
+    expect(reuseAudits()).toBe(0);
+    expect((await refreshWith(rotated.refresh_token)).status).toBe(200);
+
+    // The member leaves the project after the grant was read but before the rotation batch runs.
+    const raced = await connect(cookie, ["read"]);
+    const batch = db.batch;
+    db.batch = async statements => {
+      db.batch = batch;
+      db.raw.exec(`DELETE FROM team_project_members WHERE user_id='${ids.member}'`);
+      return batch(statements);
+    };
+    expect(await (await refreshWith(raced.refresh_token)).json()).toEqual({ error: "invalid_grant" });
+    expect(reuseAudits()).toBe(0);
+    expect(db.raw.prepare("SELECT count(*) AS n FROM team_oauth_grants").get()).toEqual({ n: 1 });
+  });
+
+  it("bounds form bodies at 16 KiB, by Content-Length and while streaming", async () => {
+    const declared = await call("/oauth/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "Content-Length": "16385" }, body: "grant_type=refresh_token" });
+    expect([declared.status, await declared.json()]).toEqual([413, { error: "invalid_request" }]);
+    let pulled = 0, cancelled = false;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) { pulled++; controller.enqueue(new TextEncoder().encode("a=" + "b".repeat(4094))); },
+      cancel() { cancelled = true; },
+    });
+    const streamed = await call("/oauth/revoke", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: endless, duplex: "half" } as RequestInit);
+    expect(streamed.status).toBe(413);
+    expect(cancelled).toBe(true);
+    expect(pulled).toBeLessThan(10);
+    const small = await tokenRequest({ grant_type: "unknown" });
+    expect(await small.json()).toEqual({ error: "unsupported_grant_type" });
   });
 });
 

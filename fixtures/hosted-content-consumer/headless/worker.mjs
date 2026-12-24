@@ -20,16 +20,17 @@ import { createD1HostedStorage, createD1ProposalStore } from "zudo-composer/host
 import { PUBLISHED_CONTENT_PREFIX as CONTENT_API_PREFIX, createPublishedContentReader, respondPublishedContent } from "zudo-composer/hosted-content";
 import { createHostedMcpSession, createStreamableHttpMcpHandler } from "zudo-composer/hosted-content/mcp";
 import * as teams from "zudo-composer/hosted-teams";
-import { OAUTH_AUTHORIZE_PATH, OAUTH_RESOURCE_METADATA_PATH, OAUTH_REVOKE_PATH, OAUTH_SERVER_METADATA_PATH, OAUTH_TOKEN_PATH, bearerChallenge, createOAuthServer, issueReadCredential, resolveBearer, revokeReadCredential, withBearer } from "zudo-composer/hosted-teams/oauth";
+import { OAUTH_AUTHORIZE_PATH, escapeHtml, OAUTH_RESOURCE_METADATA_PATH, OAUTH_REVOKE_PATH, OAUTH_SERVER_METADATA_PATH, OAUTH_TOKEN_PATH, bearerChallenge, createOAuthServer, issueReadCredential, resolveBearer, revokeReadCredential, withBearer } from "zudo-composer/hosted-teams/oauth";
 
 const respond = (status, body, headers = {}) => new Response(body === null ? null : JSON.stringify(body),
   { status, headers: { ...(body === null ? {} : { "content-type": "application/json; charset=utf-8" }), "cache-control": "no-store", "x-content-type-options": "nosniff", ...headers } });
 const MCP_PATH = "/mcp";
 const CONNECTIONS_PATH = "/account/connections";
-const TEAM_PATHS = new Set(["/ready", "/auth/code", "/auth/verify", "/auth/me", "/auth/signout", "/team/invite", "/team/role", "/team/read-credentials", "/team/read-credentials/revoke"]);
+const SIGNIN_PATH = "/auth/signin";
+const TEAM_PATHS = new Set(["/ready", SIGNIN_PATH, "/auth/code", "/auth/verify", "/auth/me", "/auth/signout", "/team/invite", "/team/role", "/team/read-credentials", "/team/read-credentials/revoke"]);
 const OAUTH_PATHS = new Set([OAUTH_SERVER_METADATA_PATH, OAUTH_AUTHORIZE_PATH, OAUTH_TOKEN_PATH, OAUTH_REVOKE_PATH, CONNECTIONS_PATH]);
 // The project is the Article site: one Site Project, one team.
-const oauth = createOAuthServer({ connectionsPath: CONNECTIONS_PATH, signInPath: "/auth/signin", resources: [
+const oauth = createOAuthServer({ connectionsPath: CONNECTIONS_PATH, signInPath: SIGNIN_PATH, resources: [
   { path: MCP_PATH, projectId: articleSiteId, scopes: ["read", "propose"] },
   { path: CONTENT_API_PREFIX, projectId: articleSiteId, scopes: ["read"] },
 ] });
@@ -55,21 +56,37 @@ async function form(request) {
   return new URLSearchParams(await request.text());
 }
 
+/** Where a signed-in person goes next: a same-origin path only, Connected apps by default. */
+const returnPath = (back, env) => teams.safeReturnPath(back, env.AUTH_ORIGIN, CONNECTIONS_PATH);
+const signInLocation = (back, env, sent) => `${SIGNIN_PATH}?${new URLSearchParams({ ...(sent ? { sent: "1" } : {}), back: returnPath(back, env) })}`;
+/** The minimal sign-in page: request a code by email, then enter it. No script, no inline style, same CSP as the OAuth pages. */
+function signInPage(url, env) {
+  const back = escapeHtml(returnPath(url.searchParams.get("back"), env));
+  const sent = url.searchParams.get("sent") === "1" ? '<p role="status">If the address may sign in, a code is on its way.</p>' : "";
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in</title></head><body><main class="zc-oauth"><h1>Sign in</h1>${sent}
+<form method="post" action="/auth/code"><input type="hidden" name="back" value="${back}"><p><label>Email <input type="email" name="email" autocomplete="email" required></label></p><p><button type="submit">Send code</button></p></form>
+<form method="post" action="/auth/verify"><input type="hidden" name="back" value="${back}"><p><label>Code <input type="text" name="code" autocomplete="one-time-code" required></label></p><p><button type="submit">Sign in</button></p></form></main></body></html>`;
+  return new Response(html, { status: 200, headers: { ...teams.PRIVATE_HEADERS, "Content-Type": "text/html; charset=utf-8", "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'" } });
+}
+
 /** Minimal hosted-teams routes for the fixture: email-code sign-in and the admin actions its proofs use. */
 async function teamRoute(request, env, url) {
   if (url.pathname === "/ready") return teams.readinessResponse(request, env);
+  if (url.pathname === SIGNIN_PATH) return request.method === "GET" || request.method === "HEAD" ? signInPage(url, env) : teams.emptyResponse(405, { Allow: "GET, HEAD" });
   if (request.method === "POST" && !teams.sameOrigin(request, env)) return teams.emptyResponse(403);
   if (url.pathname === "/auth/code" && request.method === "POST") {
     // Public: identical answer for every outcome.
-    await teams.issueLoginCode(env, (await form(request))?.get("email"), TEAMS_OPTIONS);
-    return teams.seeOther("/auth/signin?sent=1");
+    const data = await form(request);
+    await teams.issueLoginCode(env, data?.get("email"), TEAMS_OPTIONS);
+    return teams.seeOther(signInLocation(data?.get("back"), env, true));
   }
   if (url.pathname === "/auth/verify" && request.method === "POST") {
     const data = await form(request);
     const redeemed = await teams.redeemCode(env, data?.get("code"));
-    return redeemed ? teams.seeOther(teams.safeReturnPath(data?.get("back"), env.AUTH_ORIGIN, CONNECTIONS_PATH), [redeemed.cookie]) : teams.emptyResponse(400);
+    return redeemed ? teams.seeOther(returnPath(data?.get("back"), env), [redeemed.cookie]) : teams.emptyResponse(400);
   }
-  if (url.pathname === "/auth/signout") return teams.signOut(request, env, "/auth/signin");
+  if (url.pathname === "/auth/signout") return teams.signOut(request, env, SIGNIN_PATH);
   if (url.pathname === "/auth/me") {
     const identity = await teams.resolveIdentity(request, env);
     return identity ? respond(200, { userId: identity.userId, email: identity.email }, teams.PRIVATE_HEADERS) : teams.emptyResponse(401);

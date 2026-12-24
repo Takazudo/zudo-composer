@@ -201,7 +201,7 @@ type BearerResolution = {
 /**
  * Verify the request's bearer token for one call. Cookies are never read. Every call rechecks the token's expiry and
  * resource, its grant, the registered client, the granted scopes and the member's current role in the project, then
- * records `last_used`. 401 (with a `resource_metadata` challenge) for a missing or unusable token, 403
+ * records `last_used` and the token's first use. 401 (with a `resource_metadata` challenge) for a missing or unusable token, 403
  * `insufficient_scope` for a valid token without the needed scope.
  */
 declare function resolveBearer(request: Request, env: HostedTeamsEnv, requirement: BearerRequirement): Promise<BearerResolution>;

@@ -136,7 +136,10 @@ nothing preselected.
   only a loopback `http://127.0.0.1/callback` registration matches any port),
   every problem is an error page, never a redirect. After that, errors go to
   the callback with `error`, `state` and `iss`. A signed-out person is sent to
-  `signInPath`; a non-member gets a 403 page.
+  `signInPath`, which the host must serve: carry `back` through the code
+  forms and answer the verification with a 303 to `safeReturnPath(back)`
+  (the headless reference Worker's `/auth/signin` is the minimum). A
+  non-member gets a 403 page.
 - **Consent.** Same-origin POST with `decision=allow|deny` and one `scope`
   field per chosen scope. Allow creates the grant (replacing the member's
   earlier connection of the same client to the same project), a code and a
@@ -145,17 +148,32 @@ nothing preselected.
   callback's origin only.
 - **Codes.** 32 random bytes, single use, 60 seconds, stored as SHA-256
   digests together with the exact callback, the resource and the PKCE
-  challenge. A code presented a second time revokes the connection
-  (`code-reuse-revoked`). A failed exchange still consumes it.
+  challenge. Client, callback, expiry, resource and PKCE verifier are all
+  checked before the code is consumed, so a failed exchange (a leaked code
+  with a wrong verifier, another callback) leaves it usable until it expires.
+  Only a second exchange that passes every check counts as reuse: it revokes
+  the connection (`code-reuse-revoked`).
 - **Tokens.** Opaque. Access tokens (`zca_…`) last 15 minutes; refresh tokens
   (`zcr_…`) rotate on every use and expire with the connection, 30 days after
   the code exchange. Both are HMAC-derived from `AUTH_SECRET`, the grant and a
   turn number, and stored only as SHA-256 digests. Repeating a refresh within
-  one minute returns the same successor pair while that successor is unused.
-  Any later use of an older refresh token revokes the whole connection
-  (`refresh-reuse-revoked`). Token answers are `Cache-Control: no-store`;
+  one minute returns the same successor pair only while neither successor
+  token has been used: not the successor refresh token, and not the successor
+  access token on any bearer call (its first accepted use is recorded in
+  `team_oauth_token_uses`). A spent refresh token presented after its
+  successor was used, or after the minute, revokes the whole connection
+  (`refresh-reuse-revoked`). The remaining window: for up to one minute after
+  a rotation, and only until the rightful client first uses either new token,
+  someone else holding the old refresh token receives the same live pair
+  without detection; reuse is detected as soon as either party uses it. A
+  refresh that fails for an ordinary reason (the member left, the connection
+  ended, the successor access token was revoked) answers `invalid_grant`
+  without a theft audit row. Token answers are `Cache-Control: no-store`;
   the token and revocation endpoints refuse an `Authorization` header and
-  never read cookies. CORS (`*`, no credentials) is offered on the metadata,
+  never read cookies. Form bodies on every endpoint are limited to 16 KiB:
+  a larger `Content-Length` is refused before reading, and a body without
+  one is read through a byte cap (413; `invalid_request` on the token and
+  revocation endpoints). CORS (`*`, no credentials) is offered on the metadata,
   token and revocation endpoints only.
 - **Revocation.** RFC 7009: revoking a refresh token ends the connection;
   revoking an access token deletes that token. `revokeConnection` (Connected
@@ -170,7 +188,8 @@ nothing preselected.
 (or `resolveBearer` for a result object) verifies the `Authorization: Bearer`
 token on every call: digest match, expiry, the resource it was issued for, the
 grant, the client still registered for the project and scope, and the
-member's current role. It records `last_used` on the grant. `scope` may be a
+member's current role. It records `last_used` on the grant and the access
+token's first accepted use. `scope` may be a
 list, meaning any one of them; the principal reports the scopes it holds.
 Missing or unusable tokens get 401 with
 `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource<path>"`
