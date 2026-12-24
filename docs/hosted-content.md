@@ -22,12 +22,12 @@ import { createContentAiProvider } from "zudo-composer/hosted-content/node";
 
 | Entry | Runs in | Contents |
 | --- | --- | --- |
-| `zudo-composer/hosted-content` | Worker or Node (portable, no UI runtime) | `createHostedContentService`, `HostedContentError`, the command/state/storage types, `canonicalSerialize`, the preview wire schemas and message builders, the route projection (`projectHostedSite`, `createHostedSiteProjector`), and the published read API (`createPublishedContentReader`, `respondPublishedContent`, `createPublishedContentClient`, `managedAssets`; see [headless-api.md](./headless-api.md)) |
+| `zudo-composer/hosted-content` | Worker or Node (portable, no UI runtime) | `createHostedContentService`, `HostedContentError`, the command/state/storage types, `canonicalSerialize`, the reviewed publish from a local workspace (`planComposerPublish`, `applyComposerPublish`; see [Reviewed publish from a local workspace](#reviewed-publish-from-a-local-workspace)), the preview wire schemas and message builders, the route projection (`projectHostedSite`, `createHostedSiteProjector`), and the published read API (`createPublishedContentReader`, `respondPublishedContent`, `createPublishedContentClient`, `managedAssets`; see [headless-api.md](./headless-api.md)) |
 | `zudo-composer/hosted-content/editor` | Browser (`@takazudo/zfb` zudo-react peer, CodeMirror) | `mountHostedContentEditor`, `HostedContentSession`, `hostedEditorLabels`, `hostedEditorLabelsJa`, `hostedErrorMessages`, `hostedErrorMessagesJa`, and the parent-side preview controller, host receiver and fullscreen helper |
 | `zudo-composer/hosted-content/editor.css` | Browser | Explicit stylesheet; the editor never injects CSS itself |
 | `zudo-composer/hosted-content/preview` | Browser, framework-free | `createHostedPreviewController` (parent), `createHostedPreviewHost` (visitor frame), `createHostedPreviewFullscreen`; no zudo-react, CodeMirror or CSS |
 | `zudo-composer/hosted-content/testing` | Node test runner | `runHostedContentConformance`, `createMemoryHostedConformanceFactory`, `createMemoryHostedStorage`, the conformance seed and policy builders |
-| `zudo-composer/hosted-content/d1` | Portable (Worker, or Node through a D1 binding proxy) | `createD1HostedStorage`, `createD1ProposalStore`, `initializeD1Database`, `classifyD1Database`, `dumpD1Database`, `snapshotD1Database`, `HostedD1Error`, `D1_LIMITS`, `D1_TABLE_DEFINITIONS`: Cloudflare D1 adapters for `HostedStorage` and the Content-AI proposal store; see [D1 adapter obligations](#d1-adapter-obligations) |
+| `zudo-composer/hosted-content/d1` | Portable (Worker, or Node through a D1 binding proxy) | `createD1HostedStorage`, `openExistingD1HostedStorage`, `createD1ProposalStore`, `initializeD1Database`, `classifyD1Database`, `dumpD1Database`, `snapshotD1Database`, `HostedD1Error`, `D1_LIMITS`, `D1_TABLE_DEFINITIONS`: Cloudflare D1 adapters for `HostedStorage` and the Content-AI proposal store; see [D1 adapter obligations](#d1-adapter-obligations) |
 | `zudo-composer/hosted-content/mcp` | Portable (Worker or Node) | `createMcpDispatcher`, `createStreamableHttpMcpHandler`, `createHostedMcpSession`, `HOSTED_MCP_TOOLS`, `narrowFieldPolicy`, `mcpToolFailure`: the MCP core; see [Remote MCP](#remote-mcp) |
 | `zudo-composer/hosted-content/node` | Node only | `createContentAiProvider`: the explicit Content-AI provider (`fake`, `claude-cli`, `codex-cli`) a host runs in its own Node process; see [Content-AI for an independent host](#content-ai-for-an-independent-host) |
 
@@ -853,6 +853,46 @@ const proposals = createD1ProposalStore(env.DB, { owner: "site:pinsel" });
 `hostTables` lets a host declare its own tables in the same database, by exact
 `CREATE TABLE` text. The adapter accepts any object with D1's `prepare` and
 `batch`, so it needs no Cloudflare types or SDK.
+
+### Reviewed publish from a local workspace
+
+When people edit in the local Composer editor and the hosted store is only the
+published copy (no hosted editor), the host publishes with a reviewed plan.
+The first copy is still the host's one-way migration into an empty database;
+publishing never creates or seeds a store.
+
+```ts
+import { applyComposerPublish, planComposerPublish } from "zudo-composer/hosted-content";
+import { openExistingD1HostedStorage } from "zudo-composer/hosted-content/d1";
+
+const storage = await openExistingD1HostedStorage(env.DB); // refuses an empty or foreign database
+const source = { origin: { kind: "native-workspace", id, captureDigest }, gitSha, definition, providers };
+const plan = await planComposerPublish(source, { storage, digest, validate });
+// A person reviews plan.entries, plan.models and plan.next, then approves plan.digest.
+await applyComposerPublish(source, plan.digest, { storage, digest, validate, createId, now, actorId });
+```
+
+- **Plan** is read-only. It names the exact store head it applies on top of
+  (`target.headVersion`, baseline, definition), the next baseline (`gitSha` and
+  the SHA of the canonical providers), every added, changed and removed Entry
+  with its changed field ids and lifecycle, model changes, and a digest over all
+  of it. `upToDate` means nothing would change.
+- **Apply** recomputes the plan from the current workspace and store. A
+  different digest answers `baseline-conflict`: the workspace or the store
+  changed since review. The commit is conditional on the planned head version
+  and is never retried, so a write that lands in between also answers
+  `baseline-conflict`. Nothing is written in either case; plan and review again.
+- **Divergence** refuses at plan and apply: Entries edited in the store and
+  never published, pending lifecycle changes, or a running hosted publication
+  (`publication-busy`). With `source.basedOn` (the baseline this workspace last
+  published or migrated from), a store that moved since also refuses.
+- An applied publish replaces the working and published content together,
+  advances the integration fence, records a `composer-publish` revision per
+  changed Entry (after an `initial` one when history had not begun), and stores
+  a receipt keyed by the digest. A retry after an unknown outcome answers
+  `already-applied`; removed Entries keep their history.
+- `validate` is the host's own check of the complete content (definition,
+  references, content validation). It runs at plan and at apply.
 
 Pinsel follow-ups outside this API: repin the package, apply the D1 migration,
 rebuild the policy and definition digest, and rerun the Gate-1 checks.

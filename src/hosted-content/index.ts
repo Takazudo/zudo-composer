@@ -1,6 +1,10 @@
 export * from "./types";
 export { createHostedContentService } from "./service";
 export { canonicalSerialize } from "./canonical";
+export {
+  COMPOSER_PUBLISH_ACTOR, applyComposerPublish, planComposerPublish,
+  type ComposerPublishApplyOptions, type ComposerPublishEntryChange, type ComposerPublishOptions, type ComposerPublishPlan, type ComposerPublishResult, type ComposerPublishSource,
+} from "./sync";
 export * from "./preview";
 export { createHostedSiteProjector, projectHostedSite } from "./projection";
 export type { HostedProjectedRoute, HostedProjectionDiagnostic, HostedSitePlan, HostedSiteProjection } from "./projection";

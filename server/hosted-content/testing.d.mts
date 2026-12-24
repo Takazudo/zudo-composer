@@ -255,7 +255,7 @@ interface HostedReceipt {
     fingerprint: string;
     result: HostedResult;
 }
-type HostedRevisionOperation = "initial" | "set-fields" | "create-entry" | "add-entry" | "reorder" | "restore-revision" | "adopt-canonical-baseline";
+type HostedRevisionOperation = "initial" | "set-fields" | "create-entry" | "add-entry" | "reorder" | "restore-revision" | "adopt-canonical-baseline" | "composer-publish";
 /**
  * One immutable working revision of one Entry. It is written in the same atomic commit as the Entry change and
  * its receipt, and it is never updated or pruned: history is retained for the life of the storage.
