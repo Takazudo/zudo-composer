@@ -117,8 +117,6 @@ test("versioned Assets persist bytes, details, folders and replacement, and tras
   await expect(page.getByRole("button", { name: /^Trash 0/ })).toBeVisible();
 
   await rm(reference);
-  await page.reload();
-  await page.getByRole("button", { name: `Inspect renamed-${suffix}.png` }).click();
   await inspector.getByRole("button", { name: "Trash…" }).click();
   await trash.getByRole("button", { name: "Move to trash" }).click();
   await expect(trash).toBeHidden({ timeout: 60_000 });

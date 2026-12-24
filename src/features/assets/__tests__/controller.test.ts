@@ -222,6 +222,18 @@ describe("versioned Asset controller", () => {
     expect(assetMarkdown(controller.state.records[0]!)).toContain(`/uploaded-assets/asset-${original.id}`);
     expect(await filesystem.resolveVersion({ providerId: provider.descriptor.id, assetId: original.id, versionId: original.document.currentVersionId })).toBeDefined();
   });
+  it("lets a refused trash be retried without a reload, because a refused write is not an unsaved draft", async () => {
+    const { provider, filesystem } = await providerFixture();
+    await filesystem.upload({ fileName: "hero.png", declaredMimeType: "image/png", bytes: PNG });
+    const controller = createAssetLibraryController(provider, { contentServices: completeServices() }); await controller.initialize();
+    const registry = createWorkspaceSaveRegistry();
+    registry.register({ feature: "Asset", providerId: provider.descriptor.id }, { flush: () => controller.flush() });
+    const trash = vi.spyOn(filesystem, "trash").mockRejectedValueOnce(Object.assign(new Error("Blocked"), { code: "blocked" }));
+    await expect(controller.trash(controller.state.records)).rejects.toThrow("Blocked");
+    expect((await registry.flush()).status).toBe("ready");
+    await controller.trash(controller.state.records);
+    expect(trash).toHaveBeenCalledTimes(2); expect(controller.state.records[0]!.state).toBe("trash");
+  });
   it.each(["unavailable", "incomplete", "used", "changed"])("blocks trash when safety is %s", async (condition) => {
     const { provider, filesystem } = await providerFixture();
     await filesystem.upload({ fileName: "hero.png", declaredMimeType: "image/png", bytes: PNG });
