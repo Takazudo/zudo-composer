@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "8857b688fab979c42b53eea1c115e8ea5999e233",
-  "payloadSha256": "dd3f45dad15c3d7d11f6096acc577e21f28b8fa813a3b82d4a33670fa82af28f",
+  "packageOutputSha": "d2f639f8c9a4ca2d358ab13f5df1b49c9297e671",
+  "payloadSha256": "71bdef72a7285b0b1ecf42d56c61fbd9b51c879228a93b0dc514ac4de8d6293e",
   "rawPackageJsonSha256": "63900e11ccb9941e0669764e2f0d76ad502152a16df1fbb137d252f98f6be3b6",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1260,9 +1260,9 @@
     },
     {
       "path": "server/hosted-content/testing.mjs",
-      "bytes": 51374,
+      "bytes": 51320,
       "mode": 420,
-      "sha256": "393b47a6c7b72402b30fe1187ff46399415a7b8bf5e73a0715a0ce14ff0e3187"
+      "sha256": "d3a8751620eb3f5fc8fc3ff3946975a5d8798e2123ffe80e9dc9964cd72c7ac9"
     },
     {
       "path": "server/hosted-teams/chunks/codes-B4SNil7B.mjs",
@@ -3666,9 +3666,9 @@
     },
     {
       "path": "src/hosted-content/testing.ts",
-      "bytes": 54958,
+      "bytes": 54915,
       "mode": 420,
-      "sha256": "baed603e043131f483c180f6f1c35271e1f5cad691a4c16756d44bdb2d6f170e"
+      "sha256": "552ceccfd544000f799934395a5c29c35eef3a50c038165226e1c5b259e2f025"
     },
     {
       "path": "src/hosted-content/types.ts",
