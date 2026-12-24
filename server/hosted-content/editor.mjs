@@ -1,7 +1,8 @@
 import { For, Show, computed, getScope, h, isDescription, signal } from "@takazudo/zfb/zudo-react";
 import { mount } from "@takazudo/zfb/zudo-react/client";
 import { Fragment, jsx, jsxs } from "@takazudo/zfb/zudo-react/jsx-runtime";
-import { r as diagnoseContentEntryCompleteness, t as canonicalSerialize } from "./chunks/canonical-Cxo3Z9VY.mjs";
+import { n as diagnoseContentEntryCompleteness } from "./chunks/helpers-C3MbN6Kb.mjs";
+import { t as canonicalSerialize } from "./chunks/canonical-Aq5NF-G4.mjs";
 import { isolateHistory } from "@codemirror/commands";
 import { EditorSelection } from "@codemirror/state";
 import { HostedPreviewError, buildHostedPreviewLocation, createHostedPreviewController, createHostedPreviewFullscreen, createHostedPreviewHost } from "./preview.mjs";

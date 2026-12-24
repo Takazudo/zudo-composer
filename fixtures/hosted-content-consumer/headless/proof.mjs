@@ -16,7 +16,7 @@ import { readPackagedHeadlessWorker, startHeadlessHost } from "./host.mjs";
 
 const digest = token => createHash("sha256").update(token).digest("hex");
 const tokens = {
-  read: "content-read-token-0001", mcpRead: "mcp-read-token-000000001", mcpPropose: "mcp-propose-token-0000001",
+  read: "content-read-token-0001", mcpRead: "mcp-read-token-000000001", mcpPropose: "mcp-propose-token-0000001", mcpTitleOnly: "mcp-title-only-token-0001",
   expired: "mcp-expired-token-000001", otherSite: "mcp-other-site-token-001", editorAsMcp: "editor-session-token-0001",
 };
 const welcome = articleRef("welcome");
@@ -43,8 +43,8 @@ export async function runHeadlessProof({ directory } = {}) {
   } finally { await bare.dispose(); }
   // buildArticleWorker caches per entry, so this is the same bundle Build Output carries.
   const { inputs } = await buildArticleWorker({ entry: "headless" });
-  check("the headless Worker bundle holds no node:, SQLite, filesystem, child process, hosted-content/node or private Composer module",
-    inputs.some(input => input.includes("headless/remote-mcp.mjs")) && !inputs.some(input => /node:|sqlite|child_process|hosted-content\/node|zudo-composer\/src\//.test(input)) && !/from\s*["']node:/.test(script));
+  check("the headless Worker bundle uses the packaged portable MCP core and holds no node:, SQLite, filesystem, child process, hosted-content/node or private Composer module",
+    inputs.some(input => input.includes("zudo-composer/server/hosted-content/mcp.mjs")) && !inputs.some(input => /node:|sqlite|child_process|hosted-content\/node|zudo-composer\/src\//.test(input)) && !/from\s*["']node:/.test(script));
 
   const future = new Date(Date.now() + 3_600_000).toISOString();
   const host = await startHeadlessHost({
@@ -57,6 +57,9 @@ export async function runHeadlessProof({ directory } = {}) {
       mcpGrants: {
         [digest(tokens.mcpRead)]: { actorId: "article-editor", siteId: "article-cms", profile: "read", clientLabel: "proof reader", expiresAt: future },
         [digest(tokens.mcpPropose)]: { actorId: "article-editor", siteId: "article-cms", profile: "propose", clientLabel: "proof agent", expiresAt: null },
+        // A grant may narrow the host's field policy, never widen it: `author` is outside the policy and stays out.
+        [digest(tokens.mcpTitleOnly)]: { actorId: "article-editor", siteId: "article-cms", profile: "propose", clientLabel: "title only", expiresAt: null,
+          fields: [{ providerId: "articles", modelId: "article", fieldIds: ["title", "author"] }] },
         [digest(tokens.expired)]: { actorId: "article-editor", siteId: "article-cms", profile: "propose", clientLabel: "expired", expiresAt: "2026-01-01T00:00:00.000Z" },
         [digest(tokens.otherSite)]: { actorId: "article-editor", siteId: "another-site", profile: "propose", clientLabel: "other", expiresAt: null },
       },
@@ -129,7 +132,12 @@ export async function runHeadlessProof({ directory } = {}) {
     check("composer_guide reports access, identities and human review", guide.ok && guide.data.access === "propose" && guide.data.reviewPolicy === "human" && guide.data.published.baseline.gitSha === "0".repeat(40));
     const models = await tool("composer_models_list");
     const articleModel = models.data.items.find(item => item.model.modelId === "article");
-    check("composer_models_list marks only title and body as proposable", articleModel.fields.filter(field => field.proposable).map(field => field.key).join() === "title,body");
+    check("composer_models_list marks the host policy's text fields as proposable, not the byline", articleModel.fields.filter(field => field.proposable).map(field => field.key).join() === "title,summary,body");
+    check("composer_guide lists the field policy and the proposable kinds", JSON.stringify(guide.data.limits.proposableFields) === JSON.stringify([{ providerId: "articles", modelId: "article", fieldIds: ["title", "summary", "body"] }]) &&
+      guide.data.limits.proposableKinds.join() === "text,long-text,markdown");
+    const narrowed = (await tool("composer_models_list", {}, { token: tokens.mcpTitleOnly })).data.items.find(item => item.model.modelId === "article");
+    check("a grant's own field list narrows the policy and cannot add a field", narrowed.fields.filter(field => field.proposable).map(field => field.key).join() === "title");
+    check("a read grant has no proposable fields", (await tool("composer_guide", {}, { token: tokens.mcpRead })).data.limits.proposableFields.length === 0);
     const listed = await tool("composer_entries_list", { model: { providerId: "articles", modelId: "article" }, perspective: "published" });
     check("composer_entries_list reads published Entries", listed.ok && listed.data.items.length === 2);
     const routes = await tool("composer_routes_list", {}, { token: tokens.mcpRead });
@@ -138,9 +146,13 @@ export async function runHeadlessProof({ directory } = {}) {
     check("composer_entry_get returns values and an opaque precondition", before.ok && typeof before.data.expected === "string" && before.data.values.title === "Welcome to the journal");
 
     // Journey: refusals before a proposal.
-    const proposal = { entry: welcome, expected: before.data.expected, values: { title: "Welcome to our journal", body: "We publish short notes about our work, every week." }, summary: "Warmer title and a cadence line" };
+    const proposal = { entry: welcome, expected: before.data.expected, values: { title: "Welcome to our journal", summary: "Why we write here, and how often.", body: "We publish short notes about our work, every week." }, summary: "Warmer title, a clearer summary and a cadence line" };
     check("a read grant cannot propose", (await tool("composer_proposal_create", proposal, { token: tokens.mcpRead })).error.code === "access_denied");
-    check("a field outside the proposal policy is refused", (await tool("composer_proposal_create", { ...proposal, values: { summary: "x" } })).error.code === "forbidden_field");
+    check("a text field outside the host policy is refused", (await tool("composer_proposal_create", { ...proposal, values: { author: "An agent" } })).error.code === "forbidden_field");
+    check("a field outside the grant's narrowed policy is refused", (await tool("composer_proposal_create", { ...proposal, values: { summary: "x" } }, { token: tokens.mcpTitleOnly })).error.code === "forbidden_field");
+    const front = await tool("composer_entry_get", { entry: { providerId: "articles", modelId: "front-page", recordId: "front" } });
+    check("a reference field is never proposable over MCP", (await tool("composer_proposal_create", { entry: { providerId: "articles", modelId: "front-page", recordId: "front" },
+      expected: front.data.expected, values: { articles: "welcome" }, summary: "Reorder" })).error.code === "forbidden_field");
     check("a stale precondition is refused", (await tool("composer_proposal_create", { ...proposal, expected: "stale" })).error.code === "stale_source");
     check("an input outside the schema is refused", (await tool("composer_proposal_create", { ...proposal, actor: "someone" })).error.code === "validation");
 
@@ -160,8 +172,9 @@ export async function runHeadlessProof({ directory } = {}) {
     const applied = await editor("/api/ai", { operation: "content-ai-apply", payload: { proposalId, renderedCandidate: candidate.body.identity } });
     check("the editor applies the reviewed proposal", applied.body.ok === true && applied.body.value.recovered === false);
     const after = await tool("composer_proposal_get", { proposalId });
-    check("MCP sees the proposal applied and the working Entry changed", after.data.state === "applied" &&
-      (await tool("composer_entry_get", { entry: welcome })).data.values.title === proposal.values.title);
+    const appliedValues = (await tool("composer_entry_get", { entry: welcome })).data.values;
+    check("MCP sees the proposal applied and every proposed field changed", after.data.state === "applied" &&
+      appliedValues.title === proposal.values.title && appliedValues.summary === proposal.values.summary && appliedValues.body === proposal.values.body);
     check("the published read API is unchanged until a human publishes", (await contentJson("/entries/articles/article/welcome")).values.title === "Welcome to the journal");
 
     // Journey: publish in the editor, then the read API serves the new baseline.

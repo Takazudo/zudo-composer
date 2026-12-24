@@ -29,7 +29,7 @@ Pinsel would use three surfaces:
 | Article CMS reference host on Node/SQLite and on Worker/local D1 | `fixtures/hosted-content-consumer/article-cms/` | Local workerd via Miniflare | Proven in `pnpm hosted:installed` |
 | Local saved-state MCP, `read` and `draft` profiles | `server/mcp/` ([mcp.md](./mcp.md)) | Node stdio only | Shipped (`zudo-composer mcp`). It depends on `node:sqlite`, a private directory and a loopback review origin, so it cannot run in a Worker |
 | **Published Content read API** | `fixtures/hosted-content-consumer/headless/content-api.mjs` | Worker | New reference (this page) |
-| **Remote MCP over Streamable HTTP, `read` and `propose` profiles** | `fixtures/hosted-content-consumer/headless/{remote-mcp,tools}.mjs` | Worker | New reference (this page) |
+| **Remote MCP over Streamable HTTP, `read` and `propose` profiles** | `zudo-composer/hosted-content/mcp`, wired in `fixtures/hosted-content-consumer/headless/worker.mjs` | Worker | Public portable entry |
 
 The reference host is a fixture, not tool code. It installs Composer from an
 exact package-output SHA and imports only public entries. Composer gains no
@@ -96,6 +96,25 @@ with the site's renderer. Apply is enabled only after that render, and Undo
 stays available. MCP grants cannot use the editing API, and editor sessions
 cannot use MCP.
 
+### Which fields an agent may propose
+
+The host has one Content-AI field policy, a list of `{ providerId, modelId,
+fieldIds }`
+([#1146](https://github.com/Takazudo/zudo-composer/issues/1146)). The
+editor's AI panel, its Apply and remote MCP all use the same policy. So
+anything an agent may propose, a person can review and Apply. The fixture's
+policy (`articleContentAiFields` in `article-cms/article-core.mjs`) allows an
+Article's title, summary and body. It leaves out the author byline.
+
+- A grant may carry its own `fields` list in the same shape. It narrows the
+  policy for each model and can never add a field.
+- `composer_guide` reports the grant's policy under
+  `limits.proposableFields`, and `composer_models_list` marks each proposable
+  field. Proposal values are keyed by field key.
+- Only text fields (`text`, `long-text`, `markdown`) are proposable. References,
+  reference lists and asset uses stay editor-only, because their values are
+  structured choices that need the editor's pickers and validation, not free text.
+
 ## What the host owns
 
 - **Authentication.** `authenticateMcp` and `authorizeRead` in `worker.mjs`
@@ -109,8 +128,8 @@ cannot use MCP.
   real database binding belong to the host.
 - **Providers.** The renderer, Git integration, the build and delivery belong
   to the host. Composer never provisions or calls them.
-- **Policy.** Which models and fields are visible and proposable. MCP never
-  applies or publishes.
+- **Policy.** Which models and fields are visible and proposable, and which
+  narrower field lists its grants carry. MCP never applies or publishes.
 
 ## Cloudflare configuration
 
@@ -157,9 +176,6 @@ and then the new baseline and ETag from the read API.
 
 ## Not done yet
 
-- **A portable MCP core.** The hosted profiles are host code. Making them a
-  public portable entry that also replaces the Node-only local adapter is a
-  packed tool change for a later issue.
 - **Pinsel's own Content on Hosted Content.** Pinsel's models, assets and
   validation module run in its native workspace today. Pointing its build at
   this API needs those models served by a hosted site, with managed assets in

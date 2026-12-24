@@ -84,7 +84,7 @@ export async function runArticleAiHttpProof({ directory } = {}) {
     const before = await history();
     const proposal = await proposed("tighter");
     const preview = await candidate(proposal.id);
-    check("3. the proposal is limited to title and body differences", proposal.differences.map(item => item.fieldId).join() === "title,body" && proposal.candidate.title === "Article B — tighter");
+    check("3. the proposal is limited to the host policy's text fields", proposal.differences.map(item => item.fieldId).join() === "title,summary,body" && proposal.candidate.title === "Article B — tighter");
     check("4. the candidate is rendered by the host renderer from memory", preview.renderData.kind === "article-site-v1"
       && preview.renderData.articles.find(article => article.id === "welcome").title === "Article B — tighter" && preview.stale === false && preview.route === "journal");
     check("4. preparing and rendering leave working B, published A and history unchanged", (await working()).values.title === "Article B" && (await published()).values.title === "Article A"
@@ -105,7 +105,7 @@ export async function runArticleAiHttpProof({ directory } = {}) {
     check("7. after a restart the retry recovers the same operation without a render", recovered.recovered === true && recovered.receipt.revisionId === afterApply[0].id);
     check("7. a second retry adds nothing", (await value("content-ai-apply", { proposalId: proposal.id })).recovered && (await history()).length === afterApply.length);
     check("8. reading the proposal back reports the committed Apply", (await value("content-ai-read", { proposalId: proposal.id })).applied?.revisionId === afterApply[0].id);
-    check("Apply leaves the published A and unrelated fields alone", (await published()).values.title === "Article A" && (await working()).values.summary === before[0].values.summary);
+    check("Apply leaves the published A and unrelated fields alone", (await published()).values.title === "Article A" && (await working()).values.author === "Editorial team");
 
     // 9–10. Undo restores B as a new revision; its lost response and restart do not duplicate it.
     check("9. the Undo response is lost after it ran", await lostResponse("content-ai-undo", { proposalId: proposal.id }) === "lost");
@@ -168,7 +168,7 @@ export async function runArticleAiHttpProof({ directory } = {}) {
     check("another Host name is refused", foreignHost === 421);
     check("a cross-origin write is refused", (await request("/api/ai", { body: { operation: "content-ai-status", payload: {} }, headers: { origin: "http://attacker.example" } })).status === 403);
 
-    // A model reply outside title/body is refused by the service, whatever the provider sends.
+    // A model reply outside the host's field policy is refused by the service, whatever the provider sends.
     const sneaky = { ...fake.provider, proposer: { label: "Restricted-field test proposer", propose: async () => ({ kind: "proposal", values: { author: "Model wrote this" }, summary: "" }) } };
     await restart({ provider: sneaky });
     const beforeSneaky = (await history()).length;
