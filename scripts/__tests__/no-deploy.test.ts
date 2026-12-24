@@ -172,11 +172,39 @@ describe("reachable validation commands cannot deploy", () => {
       const proof = "import { spawnSync } from 'node:child_process';\nimport { dirname, join } from 'node:path';\nimport { fileURLToPath } from 'node:url';\n"
         + "const bin = join(dirname(fileURLToPath(import.meta.resolve('zudo-composer/x'))), '../../bin/zudo-composer.mjs');\nspawnSync(process.execPath, [bin, 'hosted', '--help']);\n";
       const root = await installed(proof);
+      await put(root, "package.json", JSON.stringify({ name: "zudo-composer", bin: { "zudo-composer": "./bin/zudo-composer.mjs" }, exports: { "./x": { default: "./server/x/index.mjs" } },
+        scripts: { check: "node scripts/verify-hosted-consumer.mjs" } }));
       await put(root, "bin/zudo-composer.mjs", "import './../server/cli/run.mjs';\n");
       await put(root, "server/cli/run.mjs", "import { spawnSync } from 'node:child_process';\nimport { resolve } from 'node:path';\nconst ROOT = resolve(import.meta.dirname, '../..');\nspawnSync(process.execPath, [resolve(ROOT, 'server/cli/entry.mjs')]);\n");
       await put(root, "server/cli/entry.mjs", "console.log('entry');\n");
       expect(() => audit(root)).not.toThrow();
       await put(root, "server/cli/entry.mjs", "import { spawnSync } from 'node:child_process';\nspawnSync('pnpm', ['exec', 'cf', 'deploy']);\n");
+      expect(() => audit(root)).toThrow(/No-deploy assertion: Cloudflare command is not an explicit cf deploy/u);
+    });
+
+    it("scan a fixture-owned bin/zudo-composer.mjs reached through a dynamic path, and fail closed when none resolves", async () => {
+      // The prefix is not provably the installed package (not from its exports), so the fixture's own file is the entry.
+      const proof = "import { spawnSync } from 'node:child_process';\nimport { join } from 'node:path';\n"
+        + "const bin = join(process.env.CONSUMER_ROOT, 'bin/zudo-composer.mjs');\nspawnSync(process.execPath, [bin, 'hosted', '--help']);\n";
+      const root = await installed(proof, { "bin/zudo-composer.mjs": spawn("'workers', 'versions', 'create', '.', '--mode', 'doc'") });
+      await put(root, "bin/zudo-composer.mjs", "console.log('the real tool');\n");
+      expect(() => audit(root)).toThrow(/No-deploy assertion: Cloudflare command is not an explicit cf deploy/u);
+      await rm(join(root, "fixtures/hosted-content-consumer/bin/zudo-composer.mjs"));
+      expect(() => audit(root)).toThrow(/installed-fixture Node entry .*bin\/zudo-composer\.mjs matches 0 fixture files/u);
+      // An exports-derived path that leaves the package root is refused too.
+      const escaping = await installed("import { spawnSync } from 'node:child_process';\nimport { dirname, join } from 'node:path';\nimport { fileURLToPath } from 'node:url';\n"
+        + "spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.resolve('zudo-composer/x'))), '../../../outside.mjs')]);\n");
+      await put(escaping, "package.json", JSON.stringify({ name: "zudo-composer", exports: { "./x": "./server/x/index.mjs" }, scripts: { check: "node scripts/verify-hosted-consumer.mjs" } }));
+      expect(() => audit(escaping)).toThrow(/unresolved installed-package Node entry/u);
+    });
+
+    it("keep the fixture origin for a repository helper that is not the tool, so its entries resolve in the fixture", async () => {
+      const root = await installed(
+        "import { execFileSync } from 'node:child_process';\nexecFileSync(process.execPath, ['../../scripts/proof-helper.mjs']);\n",
+        { "deploy-wrapper.mjs": spawn("'workers', 'versions', 'create', '.', '--mode', 'doc'") },
+      );
+      await put(root, "scripts/proof-helper.mjs", "import { execFileSync } from 'node:child_process';\nimport { join } from 'node:path';\n"
+        + "execFileSync(process.execPath, [join(process.env.CONSUMER_ROOT, 'deploy-wrapper.mjs')]);\n");
       expect(() => audit(root)).toThrow(/No-deploy assertion: Cloudflare command is not an explicit cf deploy/u);
     });
 
