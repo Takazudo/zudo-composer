@@ -210,9 +210,15 @@ interface HostedAsset {
     url: string;
     label: string;
 }
+/** A pending lifecycle change the next publication delivers; it never deletes working data before then. */
+interface HostedLifecycleChange {
+    entry: ContentEntryRef;
+    change: "unpublish" | "remove" | "publish";
+}
 interface HostedState extends HostedIdentities {
     providers: HostedProvider[];
     integrationFence: number;
+    lifecycleChanges?: HostedLifecycleChange[];
 }
 interface HostedSnapshot extends HostedIdentities {
     id: string;
@@ -323,6 +329,8 @@ interface HostedEntryView {
     generation: number;
     updatedAt: string;
     values: Record<string, JsonValue>;
+    /** A pending unpublish, removal or republish the next publication delivers (working perspective only). */
+    lifecycleChange?: HostedLifecycleChange["change"];
     /** Head of the Entry's working history, the same in both perspectives; null before history begins. Guards history and restore. */
     workingRevisionId: string | null;
     /** What identifies the shown values: a working revision, or the activated baseline for published values (never a revision id). */

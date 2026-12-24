@@ -16,7 +16,13 @@ export interface HostedFieldPermission {
   listReorder?: boolean;
   maxLength?: number;
 }
-export interface HostedModelPermission { providerId: string; modelId: string; entryIds: string[]; fields: HostedFieldPermission[] }
+export interface HostedModelPermission {
+  providerId: string; modelId: string; entryIds: string[]; fields: HostedFieldPermission[];
+  /** Permits `unpublish-entry` (and `publish-entry` to undo it) for permitted Entries of this model. */
+  unpublish?: boolean;
+  /** Permits `remove-entry` (and `publish-entry` to undo it before publication) for permitted Entries of this model. */
+  remove?: boolean;
+}
 interface HostedCollectionPermissionBase {
   id: string; target: { providerId: string; modelId: string };
   create: boolean; reorder: boolean; maxItems: number;
@@ -39,7 +45,11 @@ export interface HostedFieldOrderedCollectionPermission extends HostedCollection
 export type HostedCollectionPermission = HostedListCollectionPermission | HostedFieldOrderedCollectionPermission;
 export interface HostedAsset { providerId: string; assetId: string; versionId: string; checksum: string; url: string; label: string }
 export interface HostedPolicy { models: HostedModelPermission[]; collections: HostedCollectionPermission[]; assets: HostedAsset[] }
-export interface HostedState extends HostedIdentities { providers: HostedProvider[]; integrationFence: number }
+/** A pending lifecycle change the next publication delivers; it never deletes working data before then. */
+export interface HostedLifecycleChange { entry: ContentEntryRef; change: "unpublish" | "remove" | "publish" }
+export interface HostedState extends HostedIdentities { providers: HostedProvider[]; integrationFence: number; lifecycleChanges?: HostedLifecycleChange[] }
+/** Where something outside Content uses an Entry, as only the host can know (routes, code-owned bindings). */
+export interface HostedEntryUsage { coverage: "complete" | "partial" | "unknown"; uses: { kind: "route" | "binding" | "other"; label: string }[] }
 export interface HostedSnapshot extends HostedIdentities {
   id: string; digest: string; providers: HostedProvider[]; assets: HostedAsset[];
   diagnostics: ContentCompletenessDiagnostic[]; renderData: JsonValue;
@@ -61,6 +71,12 @@ export type HostedCommand = HostedCommandBase & (
   | { kind: "begin-publication"; snapshotId: string }
   /** Writes the revision's values as a new working revision; lifecycle, baseline and history are kept. */
   | { kind: "restore-revision"; entry: ContentEntryRef; revisionId: string }
+  /** Withdraws the Entry from the delivered site at the next publication; refused while anything uses it. */
+  | { kind: "unpublish-entry"; entry: ContentEntryRef }
+  /** Drops the Entry from the canonical content at the next publication; refused while anything uses it. */
+  | { kind: "remove-entry"; entry: ContentEntryRef }
+  /** Cancels a pending unpublish or removal, or republishes an Entry the canonical baseline holds as unpublished. */
+  | { kind: "publish-entry"; entry: ContentEntryRef }
 );
 export interface HostedResult { state: HostedState; createdEntry?: ContentEntryRef; snapshot?: HostedSnapshot; publication?: HostedPublication }
 /** One row per operation, sized like the scoped state. Keys never expire in this version, so none is ever recycled. */
@@ -131,6 +147,11 @@ export interface HostedServiceOptions {
   now(): string;
   /** Host-owned pure projection includes the fixed templates, outlets, routes and mappings. No Node compilation per request. */
   project(providers: HostedProvider[], assets: HostedAsset[]): JsonValue | Promise<JsonValue>;
+  /**
+   * Host usage of one Entry outside Content: the routes that render it and code-owned bindings. Unpublish and remove
+   * are refused unless coverage is complete and nothing uses the Entry; without this callback coverage is unknown.
+   */
+  entryUsage?(entry: ContentEntryRef, providers: HostedProvider[]): HostedEntryUsage | Promise<HostedEntryUsage>;
   validateSubmission(snapshot: HostedSnapshot): void | Promise<void>;
   validateMarkdown?(value: string): void;
   /** Trusted label recorded on every revision this service writes, e.g. "article-admin". Defaults to "hosted-content". */
@@ -165,6 +186,8 @@ export interface HostedModelSummary { providerId: string; model: ContentModelRec
 export interface HostedEntryView {
   entry: ContentEntryRef; perspective: HostedPerspective; status: HostedEditorialStatus;
   lifecycle: ContentEntryRecord["lifecycle"]; generation: number; updatedAt: string; values: Record<string, JsonValue>;
+  /** A pending unpublish, removal or republish the next publication delivers (working perspective only). */
+  lifecycleChange?: HostedLifecycleChange["change"];
   /** Head of the Entry's working history, the same in both perspectives; null before history begins. Guards history and restore. */
   workingRevisionId: string | null;
   /** What identifies the shown values: a working revision, or the activated baseline for published values (never a revision id). */

@@ -20,6 +20,9 @@ const commandSchema = z.discriminatedUnion("kind", [
   z.object({ ...base, kind: z.literal("capture-snapshot") }).strict(),
   z.object({ ...base, kind: z.literal("begin-publication"), snapshotId: token }).strict(),
   z.object({ ...base, kind: z.literal("restore-revision"), entry: ref, revisionId: token }).strict(),
+  z.object({ ...base, kind: z.literal("unpublish-entry"), entry: ref }).strict(),
+  z.object({ ...base, kind: z.literal("remove-entry"), entry: ref }).strict(),
+  z.object({ ...base, kind: z.literal("publish-entry"), entry: ref }).strict(),
 ]);
 const pageSchema = { cursor: token.optional(), limit: z.number().int().min(1).max(100).optional() };
 const perspective = z.enum(["working", "published"]);
