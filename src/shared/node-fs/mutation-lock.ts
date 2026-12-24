@@ -22,6 +22,17 @@ export function isCommitUncertain(value: unknown): boolean {
   return typeof value === "object" && value !== null && COMMIT_UNCERTAIN in value;
 }
 
+/** Marks a refusal because another writer holds the lock: busy, not a recovery state. */
+export const MUTATION_LOCK_HELD = Symbol.for("zudo-composer.mutation-lock-held");
+
+export function isMutationLockHeld(value: unknown): boolean {
+  for (let current = value, depth = 0; typeof current === "object" && current !== null && depth < 8; depth += 1) {
+    if (MUTATION_LOCK_HELD in current) return true;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
 /** Domain-specific re-verification run before every durability-sensitive step. */
 export type DurabilityVerifier<Operation extends string> = (operation: Operation) => Promise<void>;
 
@@ -94,11 +105,11 @@ export class MutationLock<Operation extends string> {
       );
     } catch (cause) {
       if (errorCode(cause) === "EEXIST") {
-        throw filesystem.errors.create(
+        throw Object.assign(filesystem.errors.create(
           operation,
           "conflict",
           `Another ${filesystem.ownerLabel} writer holds ${MUTATION_LOCK_FILENAME}. Retry after it finishes; after a crash verify no writer is running before manual lock recovery.`,
-        );
+        ), { [MUTATION_LOCK_HELD]: true });
       }
       filesystem.errors.rethrow(
         operation,

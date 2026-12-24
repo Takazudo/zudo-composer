@@ -156,6 +156,9 @@ export function createDomainFileProviderMiddleware(options) {
         if (error?.name === "EditorialError" && typeof error.code === "string" && Array.isArray(error.diagnostics)) {
           return json(200, { ok: true, result: { ok: false, error: { code: error.code, message: error.message, diagnostics: error.diagnostics } } });
         }
+        if (error?.code === "authoring-busy") {
+          return json(409, { ok: false, error: { domain: options.domain, operation, code: "authoring-busy", message: "Another save is still writing. Your edit is kept; retry after it finishes." } });
+        }
         return json(409, { ok: false, error: { domain: options.domain, operation, code: "blocked", message: "Cannot confirm the source edit. Check recovery and refresh the workspace before retrying." } });
       }
     }
