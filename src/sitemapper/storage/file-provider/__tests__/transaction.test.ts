@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { DomainFileProviderClient, type FileProviderConfig } from "../../../../shared/file-provider";
 import type { SitemapPersistenceOperation } from "../../../library";

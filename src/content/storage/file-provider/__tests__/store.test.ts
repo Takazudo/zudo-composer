@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The browser provider driven against the real dev endpoint over a real
 // filesystem store. Nothing is stubbed between the two halves, so a mismatch in
 // the operation table, the payload shape or the error round trip fails here

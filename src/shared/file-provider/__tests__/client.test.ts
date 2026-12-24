@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { subscribePersistenceChanges } from "../../persistence-generation";
 import { DomainFileProviderClient, readDomainFileProviderConfig } from "../client";

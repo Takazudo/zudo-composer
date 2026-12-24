@@ -14,16 +14,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  validate:
-    # ubuntu-latest moved to ubuntu-26.04, where the Vite dev-server browser lanes fail with net::ERR_INSUFFICIENT_RESOURCES.
+  # Static gates: generated-entry freshness, fixtures, boundaries, lint and types.
+  validate-static:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
       - uses: ./.github/actions/setup-node-pnpm
-      # Unit tests include an actual isolated package-install regression too.
-      - name: Expose pnpm to isolated hosts
-        run: node scripts/prepare-packed-pnpm.mjs
       - run: pnpm install --frozen-lockfile
       - run: pnpm no-deploy:check
       - run: node scripts/npm/verify-policy.mjs
@@ -46,13 +43,77 @@ jobs:
       - run: pnpm styles:class-names
       - run: pnpm provider:boundary
       - run: pnpm ui:pack-check
-      - run: pnpm test
-      - run: pnpm build
-      - run: pnpm dist:boundary
+
+  # `pnpm test` split by file across runners; the shards together run every spec once.
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+      - uses: ./.github/actions/setup-node-pnpm
+      # Unit tests include an actual isolated package-install regression too.
+      - name: Expose pnpm to isolated hosts
+        run: node scripts/prepare-packed-pnpm.mjs
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test --shard=${{ matrix.shard }}/3
+
+  # ubuntu-latest moved to ubuntu-26.04, where the Vite dev-server browser lanes fail with net::ERR_INSUFFICIENT_RESOURCES.
+  browser-host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+      - uses: ./.github/actions/setup-node-pnpm
+      - name: Expose pnpm to isolated hosts
+        run: node scripts/prepare-packed-pnpm.mjs
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:browser:host
+      # A browser failure that only happens on a runner is undiagnosable from the log
+      # alone: Playwright writes the page snapshot, trace and video to disk, and the
+      # log prints only their paths.
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: playwright-results-host
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  edit-installed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+      - uses: ./.github/actions/setup-node-pnpm
+      - name: Expose pnpm to isolated hosts
+        run: node scripts/prepare-packed-pnpm.mjs
+      - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - name: Verify installed native editing and Composer reopen
         run: pnpm edit:installed
-      - run: pnpm test:browser:host
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: playwright-results-edit-installed
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  build-lanes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+      - uses: ./.github/actions/setup-node-pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm dist:boundary
+      - run: pnpm exec playwright install --with-deps chromium
       # The site-project and demo browser lanes verify artifacts prepared here
       # and never rebuild them.
       - run: pnpm demo:build-sites
@@ -64,18 +125,27 @@ jobs:
       - run: pnpm test:browser:demos
       # Teams console on local workerd/D1, port 4177; screenshots land in test-results/hosted-teams-console.
       - run: pnpm test:browser:hosted-teams
-      # A browser failure that only happens on a runner is undiagnosable from the log
-      # alone: Playwright writes the page snapshot, trace and video to disk, and the
-      # log prints only their paths. Without this, reproducing such a failure locally
-      # is the only route, and a runner-only failure is by definition not reproducible
-      # there.
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: playwright-results
+          name: playwright-results-build-lanes
           path: test-results/
           retention-days: 7
           if-no-files-found: ignore
+
+  # Branch protection requires a check named exactly `validate`; it passes only
+  # when every validation job above succeeded.
+  validate:
+    if: always()
+    needs: [validate-static, unit, browser-host, edit-installed, build-lanes]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+      - name: Require every validation job to succeed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: node scripts/check-ci-results.mjs
 
   # The two exact package-root Git installs fetch over the network; a slow
   # remote once stalled one for eight minutes inside validate's budget.

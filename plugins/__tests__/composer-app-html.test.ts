@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import composerAppHtmlPlugin, { APP_ENTRY_HTML_SRC, APP_ENTRY_MODULE, APP_HTML_PATH, rewriteAppEntry } from "../composer-app-html.mjs";

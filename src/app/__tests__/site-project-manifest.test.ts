@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { componentPackManifestSchema } from "@zudo-composer/component-contract";
 import { activeComponentManifest, activeComponentRuntime } from "../../features/composer/active-pack";
