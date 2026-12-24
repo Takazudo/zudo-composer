@@ -78,13 +78,19 @@ export type HostedCommand = HostedCommandBase & (
   /** Cancels a pending unpublish or removal, or republishes an Entry the canonical baseline holds as unpublished. */
   | { kind: "publish-entry"; entry: ContentEntryRef }
 );
+/** The identities a command left: the caller's `expected` for its next command. Commands answer these; reads answer content. */
+export interface HostedStateIdentity extends HostedIdentities { integrationFence: number }
 export interface HostedResult {
-  state: HostedState; createdEntry?: ContentEntryRef; snapshot?: HostedSnapshot; publication?: HostedPublication;
+  state: HostedStateIdentity; createdEntry?: ContentEntryRef; snapshot?: HostedSnapshot; publication?: HostedPublication;
+}
+/** What a replay needs and nothing more: no content, so a row stays small however large the store grows. */
+export interface HostedReceiptResult {
+  state: HostedStateIdentity; createdEntry?: ContentEntryRef; snapshotId?: string; publication?: HostedPublication;
   /** Composer publish receipts: the member who applied the reviewed plan, kept so a retry by anyone reports them. */
   publishedBy?: string;
 }
-/** One row per operation, sized like the scoped state. Keys never expire in this version, so none is ever recycled. */
-export interface HostedReceipt { actorId: string; operationKey: string; fingerprint: string; result: HostedResult }
+/** One small row per operation. Keys never expire in this version, so none is ever recycled. */
+export interface HostedReceipt { actorId: string; operationKey: string; fingerprint: string; result: HostedReceiptResult }
 export type HostedRevisionOperation = "initial" | "set-fields" | "create-entry" | "add-entry" | "reorder" | "restore-revision" | "adopt-canonical-baseline" | "composer-publish";
 /**
  * One immutable working revision of one Entry. It is written in the same atomic commit as the Entry change and
@@ -252,4 +258,21 @@ export interface HostedService {
 export type HostedErrorCode = "invalid-request" | "invalid-value" | "forbidden" | "not-found" | "revision-conflict" | "baseline-conflict" | "definition-conflict" | "operation-key-reuse" | "publication-busy" | "incomplete" | "restore-incompatible" | "configuration-required" | "unavailable";
 export class HostedContentError extends Error {
   constructor(readonly code: HostedErrorCode, message: string, readonly diagnostics?: ContentCompletenessDiagnostic[], readonly restoreDiagnostics?: HostedRestoreDiagnostic[]) { super(message); this.name = "HostedContentError"; }
+}
+
+/** The identity part of a state; never its content. */
+export function stateIdentity(state: HostedStateIdentity): HostedStateIdentity {
+  return { draftRevision: state.draftRevision, baseline: { gitSha: state.baseline.gitSha, contentDigest: state.baseline.contentDigest }, definition: state.definition, integrationFence: state.integrationFence };
+}
+
+/** A refusal that names every incomplete Entry (model/record), so a person can go straight to what blocks publishing. */
+export function incompleteEntriesMessage(lead: string, diagnostics: readonly ContentCompletenessDiagnostic[]): string {
+  const byEntry = new Map<string, string[]>();
+  for (const issue of diagnostics) {
+    const key = `${issue.modelId}/${issue.entryId}`;
+    byEntry.set(key, [...byEntry.get(key) ?? [], issue.message]);
+  }
+  const named = [...byEntry].slice(0, 5).map(([entry, messages]) => `${entry}: ${[...new Set(messages)].join(" ")}`);
+  const more = byEntry.size > named.length ? ` And ${byEntry.size - named.length} more Entr${byEntry.size - named.length === 1 ? "y" : "ies"}.` : "";
+  return `${lead} ${named.join(" ")}${more}`.trim();
 }

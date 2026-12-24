@@ -1,4 +1,4 @@
-import { n as HostedContentError, t as canonicalSerialize } from "./canonical-n5bJqeLh.mjs";
+import { i as stateIdentity, n as HostedContentError, r as incompleteEntriesMessage, t as canonicalSerialize } from "./canonical-Bome4FHb.mjs";
 import { parser } from "@lezer/markdown";
 import { z } from "zod";
 // src/content/model/types.ts
@@ -1170,10 +1170,16 @@ function createHostedContentService(supplied) {
 		}] : others;
 		if (!head.state.lifecycleChanges.length) delete head.state.lifecycleChanges;
 	}
-	function receipt(existing, fingerprint) {
+	async function receipt(existing, fingerprint) {
 		if (!existing) return;
 		if (existing.fingerprint !== fingerprint) fail("operation-key-reuse", "Operation key is already bound to another immutable request.");
-		return copy(existing.result);
+		const { state, createdEntry, snapshotId, publication } = existing.result;
+		return copy({
+			state: stateIdentity(state),
+			...createdEntry ? { createdEntry } : {},
+			...snapshotId ? { snapshot: publicSnapshot(await readSnapshot(snapshotId)) } : {},
+			...publication ? { publication } : {}
+		});
 	}
 	/** Working fields that differ from the stored canonical baseline, i.e. the retained draft. */
 	function authoredChanges(head) {
@@ -1565,7 +1571,7 @@ function createHostedContentService(supplied) {
 				command
 			}));
 			return mutate(async (head) => {
-				const replay = receipt(await options.storage.readReceipt(actorId, command.operationKey), fingerprint);
+				const replay = await receipt(await options.storage.readReceipt(actorId, command.operationKey), fingerprint);
 				if (replay) return { value: replay };
 				checkExpected(head.state, command.expected);
 				assertDefinitions(head);
@@ -1620,7 +1626,10 @@ function createHostedContentService(supplied) {
 						checkExpected(head.state, snapshot);
 						const active = head.activePublicationId ? await options.storage.readPublication(head.activePublicationId) : null;
 						if (active && !terminal(active)) fail("publication-busy", "A publication is already active; recover its authoritative status.");
-						if (snapshot.diagnostics.length) throw new HostedContentError("incomplete", "Complete required and accessible values before submission.", publicSnapshot(snapshot).diagnostics);
+						if (snapshot.diagnostics.length) {
+							const visible = publicSnapshot(snapshot).diagnostics;
+							throw new HostedContentError("incomplete", incompleteEntriesMessage("Complete required and accessible values before submission.", visible), visible);
+						}
 						await options.validateSubmission(copy(snapshot));
 						publication = {
 							id: options.createId(),
@@ -1654,10 +1663,17 @@ function createHostedContentService(supplied) {
 						head.state.draftRevision = options.createId();
 					}
 				}
+				const state = stateIdentity(head.state);
 				const result = {
-					state: publicState(head.state),
+					state,
 					...createdEntry ? { createdEntry } : {},
 					...snapshot ? { snapshot: publicSnapshot(snapshot) } : {},
+					...publication ? { publication: copy(publication) } : {}
+				};
+				const stored = {
+					state,
+					...createdEntry ? { createdEntry } : {},
+					...snapshot ? { snapshotId: snapshot.id } : {},
 					...publication ? { publication: copy(publication) } : {}
 				};
 				return {
@@ -1668,7 +1684,7 @@ function createHostedContentService(supplied) {
 							actorId,
 							operationKey: command.operationKey,
 							fingerprint,
-							result: copy(result)
+							result: copy(stored)
 						},
 						...captured ? { snapshot: captured } : {},
 						...publication ? { publication } : {},
@@ -1815,4 +1831,4 @@ function createHostedContentService(supplied) {
 		}
 	};
 }
-export { isValueValidForField as a, isSafeRecordId as c, isPlainObject as d, isContentAssetUse as i, cloneJson as l, sameValue as n, validateContentEntryRecord as o, buildContentGraphIndex as r, validateContentModelRecord as s, createHostedContentService as t, isJsonSafe as u };
+export { isContentAssetUse as a, validateContentModelRecord as c, isJsonSafe as d, isPlainObject as f, diagnoseContentEntryCompleteness as i, isSafeRecordId as l, sameValue as n, isValueValidForField as o, buildContentGraphIndex as r, validateContentEntryRecord as s, createHostedContentService as t, cloneJson as u };

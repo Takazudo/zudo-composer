@@ -16,12 +16,12 @@ export async function prepareRenderProof(filename) {
     let state = await service.readState(fixtureActor);
     const created = await service.execute(fixtureActor, { kind: "create-entry", operationKey: "render-create-faq", expected: identities(state),
       collectionId: "questions", values: { question: "新規ドラフトの質問", answer: "保存された同じ順序で表示します。" }, before: null });
-    state = created.state;
+    state = await service.readState(fixtureActor);
     assert(created.createdEntry, "Creation must return the server-issued Entry identity");
     const original = state.providers[0].entries.find(entry => entry.id === "home").values.questions;
     const reordered = [...original].reverse();
     const ordered = await service.execute(fixtureActor, { kind: "reorder", operationKey: "render-reorder-faq", expected: identities(state), collectionId: "questions", entries: reordered });
-    state = ordered.state;
+    state = await service.readState(fixtureActor);
     const captured = await service.execute(fixtureActor, { kind: "capture-snapshot", operationKey: "render-capture", expected: identities(state) });
     const snapshot = captured.snapshot;
     assert(snapshot && snapshot.renderData.questions[0].id === created.createdEntry.recordId);
