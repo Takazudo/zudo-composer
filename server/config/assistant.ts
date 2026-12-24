@@ -65,7 +65,7 @@ export interface CliAssistantConfig extends AssistantCommonConfig {
 
 export type AssistantConfig = AnthropicAssistantConfig | FakeAssistantConfig | CliAssistantConfig;
 
-export const DEFAULT_ASSISTANT_MODEL = "claude-opus-5-5";
+export const DEFAULT_ASSISTANT_MODEL = "claude-opus-5-6";
 export const DEFAULT_CLI_TIMEOUT_MS = 180_000;
 const DEFAULT_EXECUTABLES = { "claude-cli": "claude", "codex-cli": "codex" } as const;
 

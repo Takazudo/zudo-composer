@@ -66,14 +66,15 @@ export function createAnthropicProvider(config: AnthropicAssistantConfig, env: N
         // boundary are never run or echoed; text and the boundary itself stay (docs: refusals-and-fallback, "Continuing the conversation").
         let boundary = -1;
         message.content.forEach((block, index) => { if (block.type === "fallback") boundary = index; });
-        const served = message.content.filter((block, index) => index >= boundary || block.type === "text" || block.type === "fallback");
+        const stop = message.stop_reason;
+        // Tool input is only complete and schema-checked when the turn stopped for tool use (eager streaming, schema_enforcement_failed).
+        const served = message.content.filter((block, index) => (index >= boundary || block.type === "text" || block.type === "fallback") && (block.type !== "tool_use" || stop === "tool_use"));
         const content: ProviderBlock[] = served.flatMap((block): ProviderBlock[] => {
           if (block.type === "text") return [{ type: "text", text: block.text }];
           if (block.type === "tool_use") return [{ type: "tool_use", id: block.id, name: block.name, input: block.input }];
           // Thinking and fallback blocks are replayed unchanged within this run only.
           return [{ type: "opaque", value: block }];
         });
-        const stop = message.stop_reason;
         return { content, stopReason: stop === "end_turn" || stop === "tool_use" || stop === "max_tokens" || stop === "refusal" ? stop : "other" };
       } catch (error) { throw mapError(error); }
     },
