@@ -29,7 +29,7 @@ Pinsel would use three surfaces:
 | Article CMS reference host on Node/SQLite and on Worker/local D1 | `fixtures/hosted-content-consumer/article-cms/` | Local workerd via Miniflare | Proven in `pnpm hosted:installed` |
 | Local saved-state MCP, `read` and `draft` profiles | `server/mcp/` ([mcp.md](./mcp.md)) | Node stdio only | Shipped (`zudo-composer mcp`). It depends on `node:sqlite`, a private directory and a loopback review origin, so it cannot run in a Worker |
 | **Published Content read API** | `fixtures/hosted-content-consumer/headless/content-api.mjs` | Worker | New reference (this page) |
-| **Remote MCP over Streamable HTTP, `read` and `propose` profiles** | `fixtures/hosted-content-consumer/headless/{remote-mcp,tools}.mjs` | Worker | New reference (this page) |
+| **Remote MCP over Streamable HTTP, `read` and `propose` profiles** | `zudo-composer/hosted-content/mcp`, wired in `fixtures/hosted-content-consumer/headless/worker.mjs` | Worker | Public portable entry |
 
 The reference host is a fixture, not tool code. It installs Composer from an
 exact package-output SHA and imports only public entries. Composer gains no
@@ -176,9 +176,6 @@ and then the new baseline and ETag from the read API.
 
 ## Not done yet
 
-- **A portable MCP core.** The hosted profiles are host code. Making them a
-  public portable entry that also replaces the Node-only local adapter is a
-  packed tool change for a later issue.
 - **Pinsel's own Content on Hosted Content.** Pinsel's models, assets and
   validation module run in its native workspace today. Pointing its build at
   this API needs those models served by a hosted site, with managed assets in

@@ -12,12 +12,12 @@ import { sha256Hex } from "../article-cms/d1-article.mjs";
 import { projectArticles } from "../article-cms/render.mjs";
 import { createD1HostedStorage, createD1ProposalStore } from "../d1-storage.mjs";
 import { CONTENT_API_PREFIX, createContentReadApi } from "./content-api.mjs";
-import { MCP_PATH, createRemoteMcpHandler } from "./remote-mcp.mjs";
-import { createHostedMcpSession } from "./tools.mjs";
+import { createHostedMcpSession, createStreamableHttpMcpHandler } from "zudo-composer/hosted-content/mcp";
 
 const respond = (status, body, headers = {}) => new Response(body === null ? null : JSON.stringify(body),
   { status, headers: { ...(body === null ? {} : { "content-type": "application/json; charset=utf-8" }), "cache-control": "no-store", "x-content-type-options": "nosniff", ...headers } });
 const DIGEST = /^[a-f0-9]{64}$/;
+const MCP_PATH = "/mcp";
 let definition;
 
 /** The trusted headless configuration. A missing or malformed binding refuses the headless routes. */
@@ -71,9 +71,11 @@ export default {
       routes: renderData => [{ routeId: articleRoute, path: `/${articleRoute}/`, entries: renderData.articles.map(article => article.id) }] });
 
     if (url.pathname === MCP_PATH) {
-      const handler = createRemoteMcpHandler({
+      // Composer's portable MCP core: the Streamable HTTP transport and the hosted read/propose profiles.
+      const handler = createStreamableHttpMcpHandler({
         allowedOrigins: config.allowedHosts.map(host => `http://${host}`),
         authenticate: req => authenticateMcp(req, config),
+        instructions: "Read with composer_guide first. Proposals need human review in the site's authenticated editor; there is no approval or publication tool.",
         session: grant => createHostedMcpSession({
           grant,
           // Read-only for MCP: a `propose` grant writes proposals, never Content.

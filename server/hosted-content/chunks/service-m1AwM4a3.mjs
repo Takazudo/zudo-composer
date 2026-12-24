@@ -1,19 +1,8 @@
-import { i as CONTENT_FIELD_KINDS, n as createContentEntryRecord, r as diagnoseContentEntryCompleteness, t as canonicalSerialize } from "./canonical-Cxo3Z9VY.mjs";
+import { n as diagnoseContentEntryCompleteness, r as CONTENT_FIELD_KINDS, t as createContentEntryRecord } from "./helpers-C3MbN6Kb.mjs";
+import { t as canonicalSerialize } from "./canonical-Aq5NF-G4.mjs";
 import { parser } from "@lezer/markdown";
 import { z } from "zod";
-// src/hosted-content/types.ts
-var HostedContentError = class extends Error {
-	code;
-	diagnostics;
-	restoreDiagnostics;
-	constructor(code, message, diagnostics, restoreDiagnostics) {
-		super(message);
-		this.code = code;
-		this.diagnostics = diagnostics;
-		this.restoreDiagnostics = restoreDiagnostics;
-		this.name = "HostedContentError";
-	}
-};
+import { t as HostedContentError } from "./types-DFcxnXGb.mjs";
 // src/shared/json.ts
 /**
 * Recursively decides whether a value is JSON-safe: only strings, finite
@@ -1617,4 +1606,4 @@ function createHostedContentService(supplied) {
 		}
 	};
 }
-export { validateContentEntryRecord as a, cloneJson as c, HostedContentError as d, isValueValidForField as i, isJsonSafe as l, buildContentGraphIndex as n, validateContentModelRecord as o, isContentAssetUse as r, isSafeRecordId as s, createHostedContentService as t, isPlainObject as u };
+export { validateContentEntryRecord as a, cloneJson as c, isValueValidForField as i, isJsonSafe as l, buildContentGraphIndex as n, validateContentModelRecord as o, isContentAssetUse as r, isSafeRecordId as s, createHostedContentService as t, isPlainObject as u };

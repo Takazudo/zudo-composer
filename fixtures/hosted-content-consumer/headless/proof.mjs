@@ -43,8 +43,8 @@ export async function runHeadlessProof({ directory } = {}) {
   } finally { await bare.dispose(); }
   // buildArticleWorker caches per entry, so this is the same bundle Build Output carries.
   const { inputs } = await buildArticleWorker({ entry: "headless" });
-  check("the headless Worker bundle holds no node:, SQLite, filesystem, child process, hosted-content/node or private Composer module",
-    inputs.some(input => input.includes("headless/remote-mcp.mjs")) && !inputs.some(input => /node:|sqlite|child_process|hosted-content\/node|zudo-composer\/src\//.test(input)) && !/from\s*["']node:/.test(script));
+  check("the headless Worker bundle uses the packaged portable MCP core and holds no node:, SQLite, filesystem, child process, hosted-content/node or private Composer module",
+    inputs.some(input => input.includes("zudo-composer/server/hosted-content/mcp.mjs")) && !inputs.some(input => /node:|sqlite|child_process|hosted-content\/node|zudo-composer\/src\//.test(input)) && !/from\s*["']node:/.test(script));
 
   const future = new Date(Date.now() + 3_600_000).toISOString();
   const host = await startHeadlessHost({

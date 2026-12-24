@@ -27,6 +27,7 @@ import { createContentAiProvider } from "zudo-composer/hosted-content/node";
 | `zudo-composer/hosted-content/editor.css` | Browser | Explicit stylesheet; the editor never injects CSS itself |
 | `zudo-composer/hosted-content/preview` | Browser, framework-free | `createHostedPreviewController` (parent), `createHostedPreviewHost` (visitor frame), `createHostedPreviewFullscreen`; no zudo-react, CodeMirror or CSS |
 | `zudo-composer/hosted-content/testing` | Node test runner | `runHostedContentConformance`, `createMemoryHostedConformanceFactory`, `createMemoryHostedStorage`, the conformance seed and policy builders |
+| `zudo-composer/hosted-content/mcp` | Portable (Worker or Node) | `createMcpDispatcher`, `createStreamableHttpMcpHandler`, `createHostedMcpSession`, `HOSTED_MCP_TOOLS`, `narrowFieldPolicy`, `mcpToolFailure`: the MCP core; see [Remote MCP](#remote-mcp) |
 | `zudo-composer/hosted-content/node` | Node only | `createContentAiProvider`: the explicit Content-AI provider (`fake`, `claude-cli`, `codex-cli`) a host runs in its own Node process; see [Content-AI for an independent host](#content-ai-for-an-independent-host) |
 
 The portable entry also carries the Content-AI pieces a host needs:
@@ -795,3 +796,28 @@ re-run the host's Worker SSR byte-equality check against it.
 
 Pinsel follow-ups outside this API: repin the package, apply the D1 migration,
 rebuild the policy and definition digest, and rerun the Gate-1 checks.
+
+## Remote MCP
+
+`zudo-composer/hosted-content/mcp` is the portable MCP core. It imports no Node
+built-in, so a Worker and a Node host use the same code.
+
+- `createMcpDispatcher({ lifecycle, session, serverInfo })` is the
+  transport-neutral JSON-RPC dispatcher for `initialize`, `ping`, `tools/list`
+  and `tools/call`. Use `stateful` for one connection with the
+  `notifications/initialized` handshake. Composer's local `zudo-composer mcp`
+  stdio adapter uses it. Use `stateless` for HTTP.
+- `createStreamableHttpMcpHandler({ authenticate, session, allowedOrigins })`
+  serves MCP Streamable HTTP over Web `Request`/`Response`. It is stateless: no
+  session id, no server stream, and every request is authenticated again.
+  `authenticate` is the host's own identity check.
+- `createHostedMcpSession({ grant, serviceFor, published, store, owner,
+  reviewOrigin, contentFields })` gives one grant the `read` or `propose`
+  tools. The host injects everything trusted: the grant, a service that cannot
+  write Content, the proposal store (for example D1), the published projection
+  and its Content-AI field policy. A grant's own `fields` list can narrow that
+  policy but never widen it. Proposals are Content-AI proposals that a person
+  reviews and applies in the authenticated editor. No tool approves, applies or
+  publishes.
+
+The reference host is `fixtures/hosted-content-consumer/headless/worker.mjs`.

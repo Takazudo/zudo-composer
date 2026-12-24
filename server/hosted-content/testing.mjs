@@ -1,4 +1,4 @@
-import { t as createHostedContentService } from "./chunks/service-DB4DPWWL.mjs";
+import { t as createHostedContentService } from "./chunks/service-m1AwM4a3.mjs";
 // src/hosted-content/testing.ts
 var receiptKey = (actorId, operationKey) => JSON.stringify([actorId, operationKey]);
 var entryKey = (entry) => JSON.stringify([
