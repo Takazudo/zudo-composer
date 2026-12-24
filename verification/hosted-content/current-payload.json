@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "e056244987a7019e625903c424eaf3878dbec43e",
-  "payloadSha256": "b87c746aa33623caf84d67d9e915f4de2bf50b4c6813ec72c4800f7510fadbb0",
+  "packageOutputSha": "aec4688807675f1a07a663e4d292f92696a56de8",
+  "payloadSha256": "ed943ae240eb02c5981377f5b289554784eadaa3d2b945be98cf09f31f94b3e9",
   "rawPackageJsonSha256": "7571425035c8f034b138030e70ad8a6e7411aadf6bd1370a2513e31ddf063810",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -48,9 +48,9 @@
     },
     {
       "path": "docs/hosted-content.md",
-      "bytes": 58232,
+      "bytes": 58396,
       "mode": 420,
-      "sha256": "ce68f38b3c98717357a51c63e95519592d392c7369fbd91802c2cac3db679193"
+      "sha256": "37692884226d8ec0975e4484f07206b689fcc86c78ea426fd69036f8f939de56"
     },
     {
       "path": "docs/mapping-entry-identity.md",
