@@ -73,6 +73,50 @@ try {
     throw new Error(`Expected one receipt each for ${keys.join(" and ")}, found ${receipts.length}.`);
   }
   check("the host's own Content files hold the three revisions and their edit and restore receipts");
+
+  // #996 on a source-owned host: browser-epoch recovery covers data edits only.
+  // A second tab opened on the same saved entry is refused once the first tab saves.
+  const other = await context.newPage();
+  other.on("pageerror", (error) => failures.push(error.message));
+  await other.goto(entry);
+  const otherTitle = other.getByRole("textbox", { name: "Title", exact: true });
+  await expect(otherTitle).toHaveValue("The quiet hour", { timeout: 30_000 });
+  await page.getByRole("textbox", { name: "Title", exact: true }).fill("Saved in the first tab");
+  await expect(page.getByRole("region", { name: "History" }).getByRole("listitem")).toHaveCount(4, { timeout: 30_000 });
+  await otherTitle.fill("Stale edit in the second tab");
+  await expect(other.getByText("Entry changed. Reopen it before editing.").first()).toBeVisible({ timeout: 30_000 });
+  await expect(otherTitle).toHaveValue("Stale edit in the second tab");
+  await other.close();
+  check("a second tab's stale save is refused and keeps its draft");
+
+  // A committed save whose response is lost keeps its exact request; Retry save replays
+  // the same operation key and receives the committed receipt instead of writing twice.
+  let lost = 0;
+  await page.route(`${host.origin}/**`, async (route) => {
+    const request = route.request();
+    if (request.headers()["x-zudo-composer-operation"] !== "editorial-save" || lost++) return route.continue();
+    // route.fetch() re-issues the request outside the page, so it restates the same-origin headers the dev server requires.
+    const response = await route.fetch({ headers: { ...(await request.allHeaders()), origin: host.origin, "sec-fetch-site": "same-origin" } });
+    if (response.status() !== 200) throw new Error(`The withheld save did not commit: ${response.status()}`);
+    await route.abort("failed");
+  });
+  await page.getByRole("textbox", { name: "Title", exact: true }).fill("Saved before the response was lost");
+  const retry = page.getByRole("button", { name: "Retry save" });
+  await expect(retry).toBeVisible({ timeout: 30_000 });
+  await retry.click();
+  await expect(retry).toHaveCount(0, { timeout: 30_000 });
+  await page.unroute(`${host.origin}/**`);
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Saved before the response was lost", { timeout: 30_000 });
+  await expect(page.getByRole("region", { name: "History" }).getByRole("listitem")).toHaveCount(5);
+  const after = JSON.parse(await readFile(join(root, "current.json"), "utf8"));
+  const latest = await readdir(join(root, "generations", String(after.generation)));
+  const revisionCount = latest.filter((name) => name.startsWith("revision-")).length;
+  const receiptCount = latest.filter((name) => name.startsWith("receipt-")).length;
+  if (lost !== 2 || revisionCount !== 5 || receiptCount !== 4) {
+    throw new Error(`Expected one withheld save, one replay, five revisions and four receipts; saw ${lost} saves, ${revisionCount} revisions and ${receiptCount} receipts.`);
+  }
+  check("a lost save response replays once: one revision and one receipt for the operation");
   if (failures.length) throw new Error(`Page errors: ${failures.join("; ")}`);
   check("no page errors");
   console.log(`Blog Content history proof: ${checks.length}/${checks.length} checks passed`);
