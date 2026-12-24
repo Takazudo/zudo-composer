@@ -59,7 +59,7 @@ function SiteFileUsage({ uses, file }: { uses: ReadonlySignal<SiteFileUsesState>
   const count = computed(() => siteFilePageUses(uses.value, file)?.length);
   return <Rebuild value={count}>{(value) => value === undefined ? null : value
     ? <span class="sg-assets-site-usage" title={`Used on ${pageCount(value)}`}><LinkIcon size="sm" /> {pageCount(value)}</span>
-    : <span class="sg-assets-site-usage sg-assets-site-usage--none" title="Not used on any page">Unused</span>}</Rebuild>;
+    : <span class="sg-assets-site-usage sg-assets-site-usage--none" title="No saved page's HTML references this file. Stylesheets and scripts are not checked.">Not in pages</span>}</Rebuild>;
 }
 
 /** Details for one site file: what it is, where the site serves it, which pages use it, and that it is source-owned. */
@@ -81,7 +81,7 @@ export function SiteFileInspector({ file, uses, onClose }: { file: SiteFile; use
         if (state.status === "unavailable") return <p>Page uses are available while the site's saved pages can be rendered.</p>;
         if (state.status === "loading") return <p role="status">Finding pages that show this file…</p>;
         if (state.status === "error") return <p role="alert">{state.message}</p>;
-        if (!list?.length) return <p>No saved page shows this file.</p>;
+        if (!list?.length) return <p>No saved page shows this file. Only page HTML is checked, so a stylesheet or script may still use it.</p>;
         return <ul class="sg-assets-site-pages">{list.map((use) => <li><strong>{use.title || use.pathname}</strong><code>{use.pathname}</code></li>)}</ul>;
       }}</Rebuild>
       <p class="sg-assets-kicker">Source</p>

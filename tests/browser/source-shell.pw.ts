@@ -266,8 +266,8 @@ test("Assets lists the host's committed site files in a read-only folder", async
   await expect(details.getByText("/images/site-photo.png", { exact: true })).toBeVisible();
   await expect(details.getByRole("link", { name: "Download" })).toHaveAttribute("href", "/images/site-photo.png");
   // Page uses come from rendering every saved page; no fixture page shows this file.
-  await expect(details.getByText("No saved page shows this file.")).toBeVisible({ timeout: 30_000 });
-  await expect(library.getByText("Unused", { exact: true })).toBeVisible();
+  await expect(details.getByText("No saved page shows this file. Only page HTML is checked, so a stylesheet or script may still use it.")).toBeVisible({ timeout: 30_000 });
+  await expect(library.getByText("Not in pages", { exact: true })).toBeVisible();
   const image = await library.locator("img").evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth);
   expect(image).toBe(1);
 });
