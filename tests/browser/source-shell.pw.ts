@@ -264,6 +264,23 @@ test("the Content type list keeps one line per type with its kind counts", async
   await expect(page.getByPlaceholder("Untitled Entry")).toHaveCount(0);
 });
 
+test("narrow Content leaves the Preview pane to the pane switch instead of a column toggle", async ({ page, documentReady }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await documentReady({
+    id: "source-shell-content-narrow", kind: "goto",
+    transition: ({ remainingMs }) => page.goto("/content", { timeout: remainingMs() }),
+    ready: async ({ remainingMs }) => {
+      await expect(page.getByRole("radiogroup", { name: "Pane" })).toBeVisible({ timeout: remainingMs() });
+    },
+    settle: "shell",
+  });
+  await expect(page.getByRole("button", { name: "Preview", exact: true })).toBeHidden();
+  await page.getByRole("radiogroup", { name: "Pane" }).getByRole("radio", { name: "Preview" }).click();
+  await expect(page.getByText("No Entry selected")).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.getByRole("button", { name: "Preview", exact: true })).toBeVisible();
+});
+
 test("Assets lists the host's committed site files in a read-only folder", async ({ page, documentReady }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await documentReady({

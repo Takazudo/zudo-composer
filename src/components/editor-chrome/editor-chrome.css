@@ -184,6 +184,8 @@
   }
 
   .cms-editor__center { display: none; }
+  /* A wide-only control opens or closes a side column; here the pane switch already chooses the one visible pane. */
+  .cms-editor__wide-only { display: none; }
   .cms-record-title { flex: 1 1 auto; }
   .cms-record-title__input { width: 100%; }
 
