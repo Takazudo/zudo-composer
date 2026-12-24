@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "adb5d9b75946c5d63e39cbf678abfff3e82e53e0",
-  "payloadSha256": "00bea3ddf52b399a271176721d429b7cc07f310681e91083aa64afbe9afbaede",
+  "packageOutputSha": "27868d0aabd2a4307c190026d7925660952dd82a",
+  "payloadSha256": "f1ace8962ef405250ef5d6927b30e571a2517b492fd13b69adeb206930c8daee",
   "rawPackageJsonSha256": "7571425035c8f034b138030e70ad8a6e7411aadf6bd1370a2513e31ddf063810",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -2862,9 +2862,9 @@
     },
     {
       "path": "src/features/assets/assets-app.tsx",
-      "bytes": 51415,
+      "bytes": 51429,
       "mode": 420,
-      "sha256": "3080c657930e02090b180f3be720ca7851166bc0b7efbde7c7021880f0887e94"
+      "sha256": "706383ca1a7f48230196907c7086483ee4ad67ae4204d25aa7c402cb57965fdf"
     },
     {
       "path": "src/features/assets/assets-detail.tsx",
@@ -2898,9 +2898,9 @@
     },
     {
       "path": "src/features/assets/assets-upload.tsx",
-      "bytes": 12016,
+      "bytes": 12075,
       "mode": 420,
-      "sha256": "489325d9ad2f63a5c086c7932f195681727574e045da151f9121e501cedf9d18"
+      "sha256": "9562753fcca33f25824f4f07cc8363812404e43c9b89bddf65a7182a558f3057"
     },
     {
       "path": "src/features/assets/assets-use-picker.tsx",
