@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "0fb541fca26f99c5b09c1b1ba5fa53ebb35c6fc9",
-  "payloadSha256": "16313e97ce8739102ce7175cff295f2251117229da7a2aef89b908034b1786cb",
+  "packageOutputSha": "69d65ec2fcada980eda5ba833b2ce88be0dfc57c",
+  "payloadSha256": "4cd526f578c617ab06a3a08a8240ef9f1d93eabf7ea8713a0eb3015c97a080f3",
   "rawPackageJsonSha256": "9f4f3b179b0e04d0d91e26f5ece655aef2f1121be35ba0cf9ae02a23f333d8d9",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1224,9 +1224,9 @@
     },
     {
       "path": "server/hosted-content/index.mjs",
-      "bytes": 227249,
+      "bytes": 227511,
       "mode": 420,
-      "sha256": "293a6749e2df432b6e291b035c0810abf41f765f13a690287439315f35d8c9a8"
+      "sha256": "9651c32a3b662e638b54d65cafcb6d69cd2600771dbe25b00f9414456145df96"
     },
     {
       "path": "server/hosted-content/mcp.d.mts",
@@ -3606,9 +3606,9 @@
     },
     {
       "path": "src/hosted-content/read.ts",
-      "bytes": 12796,
+      "bytes": 13175,
       "mode": 420,
-      "sha256": "4551d80abe666ef4c8b11391ae72680b223d9152c000f52fd545d2010f604858"
+      "sha256": "e36f4eff4b8b6d89a38492e0d46c807f809a8d46b8e8cdc392ed52425308cd90"
     },
     {
       "path": "src/hosted-content/service.ts",
