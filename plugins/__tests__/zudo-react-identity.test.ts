@@ -1,6 +1,7 @@
 // @vitest-environment node
 // A duplicate zudo-react runtime fails silently (a signal from the second copy
-// binds with no diagnostic and never updates; R0 #1003), so one runtime is
+// binds with no diagnostic and never updates; see
+// src/runtime/__tests__/runtime-identity.test.tsx), so one runtime is
 // enforced by construction. These guards pin each piece of that construction.
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";

@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "edb89ff74a9c7160ebfd75b4399a7d46bf045952",
-  "payloadSha256": "3f6769fd7e49f6d0c89c7050185922296f549e6478ed70ab61e230e17e032f8c",
+  "packageOutputSha": "ad436c0642991fefef7f79dd9c62c18c97287402",
+  "payloadSha256": "ef616f72301e1758ac798c14402011ab09829c42f8b5046f2b861d49578ee1d3",
   "rawPackageJsonSha256": "0cfc005da6b99f656c32f9fc034b80b656500fd49854d129d40eabfbbdd9f709",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -300,9 +300,9 @@
     },
     {
       "path": "plugins/dev-prebundle.mjs",
-      "bytes": 4192,
+      "bytes": 4234,
       "mode": 420,
-      "sha256": "1cba7f501a12f31fa8ac5040da58398f6f7b06cb8654eb9b87445bd32ce25e70"
+      "sha256": "fb9af6496fd3a2237a0e9abe9dc9489311ee68624bec1a9b291d94f0acd9d1a7"
     },
     {
       "path": "plugins/domain-file-provider-plugin.d.mts",
@@ -1428,9 +1428,9 @@
     },
     {
       "path": "server/mcp/editor-review.mjs",
-      "bytes": 11929,
+      "bytes": 7295,
       "mode": 420,
-      "sha256": "36297bcb1699f735291efbfd1f14eccda187fd4acaed5bc9157ab6e787a88489"
+      "sha256": "628eab802f794f688f36f5b57d40a41ef50ade88e74e3117346f776f7879d8ad"
     },
     {
       "path": "server/mcp/image-policy.ts",
@@ -1464,9 +1464,9 @@
     },
     {
       "path": "server/mcp/review.mjs",
-      "bytes": 11894,
+      "bytes": 9911,
       "mode": 420,
-      "sha256": "50f6bb436bf3f9e9f437af3012f196f851b61e56b75e2cff14c004106006a7bb"
+      "sha256": "d236aa91ef11cda716ff4fef0727d31a5550a60fd6ade00292a9cde8fb92123e"
     },
     {
       "path": "server/mcp/stage-image.mjs",
