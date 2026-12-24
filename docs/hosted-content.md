@@ -22,7 +22,7 @@ import { createContentAiProvider } from "zudo-composer/hosted-content/node";
 
 | Entry | Runs in | Contents |
 | --- | --- | --- |
-| `zudo-composer/hosted-content` | Worker or Node (portable, no UI runtime) | `createHostedContentService`, `HostedContentError`, the command/state/storage types, `canonicalSerialize`, the reviewed publish from a local workspace (`planComposerPublish`, `applyComposerPublish`; see [Reviewed publish from a local workspace](#reviewed-publish-from-a-local-workspace)), the preview wire schemas and message builders, the route projection (`projectHostedSite`, `createHostedSiteProjector`), and the published read API (`createPublishedContentReader`, `respondPublishedContent`, `createPublishedContentClient`, `managedAssets`; see [headless-api.md](./headless-api.md)) |
+| `zudo-composer/hosted-content` | Worker or Node (portable, no UI runtime) | `createHostedContentService`, `HostedContentError`, the command/state/storage types, `canonicalSerialize`, the reviewed publish from a local workspace (`planComposerPublish`, `applyComposerPublish`; see [Reviewed publish from a local workspace](#reviewed-publish-from-a-local-workspace)) and its HTTP endpoint (`createComposerPublishEndpoint`; see [Remote publish](./hosted-teams.md#remote-publish)), the preview wire schemas and message builders, the route projection (`projectHostedSite`, `createHostedSiteProjector`), and the published read API (`createPublishedContentReader`, `respondPublishedContent`, `createPublishedContentClient`, `managedAssets`; see [headless-api.md](./headless-api.md)) |
 | `zudo-composer/hosted-content/editor` | Browser (`@takazudo/zfb` zudo-react peer, CodeMirror) | `mountHostedContentEditor`, `HostedContentSession`, `hostedEditorLabels`, `hostedEditorLabelsJa`, `hostedErrorMessages`, `hostedErrorMessagesJa`, and the parent-side preview controller, host receiver and fullscreen helper |
 | `zudo-composer/hosted-content/editor.css` | Browser | Explicit stylesheet; the editor never injects CSS itself |
 | `zudo-composer/hosted-content/preview` | Browser, framework-free | `createHostedPreviewController` (parent), `createHostedPreviewHost` (visitor frame), `createHostedPreviewFullscreen`; no zudo-react, CodeMirror or CSS |
@@ -898,6 +898,12 @@ await applyComposerPublish(source, plan.digest, { storage, digest, validate, cre
   service applies to every write (valid records, resolvable references), or it
   answers `invalid-value`. `validate` is the host's own check on top of that
   (for example its content validation). Both run at plan and at apply.
+
+To publish from a member's machine to a hosted installation instead of
+writing to D1 directly, mount `createComposerPublishEndpoint` (same entry)
+behind the team guard and use `zudo-composer hosted plan|publish`; see
+[Remote publish](./hosted-teams.md#remote-publish). The direct D1 apply above
+stays for local proofs.
 
 Pinsel follow-ups outside this API: repin the package, apply the D1 migration,
 rebuild the policy and definition digest, and rerun the Gate-1 checks.

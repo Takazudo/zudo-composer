@@ -122,7 +122,7 @@ const oauth = createOAuthServer({
 
 Scopes: `read` (published Content and the drafts members see), `propose`
 (the remote MCP propose profile: Content-AI field proposals), `publish`
-(issued and enforced here; the publish endpoint is the host's). A request asks
+(issued and enforced here; the endpoint is the host's, see [Remote publish](#remote-publish)). A request asks
 for scopes within the client's maximum (`offline_access` is accepted and
 ignored); the consent page offers the intersection with the resource's
 scopes and with what the member's role may grant (`grantableScopes`), with
@@ -217,11 +217,109 @@ connections (client, project, scopes, created, last use, expiry).
 `pruneOAuth(db)` removes expired codes, connections, access tokens, spent
 refresh tokens past their grace and expired read credentials.
 
+## Remote publish
+
+A member publishes reviewed content from their own Composer workspace to the
+hosted store over HTTP. The endpoint is Hosted Content's; the guard and audit
+are hosted teams'; the host joins them, so neither entry imports the other.
+
+```ts
+import { createComposerPublishEndpoint } from "zudo-composer/hosted-content";
+import { openExistingD1HostedStorage } from "zudo-composer/hosted-content/d1";
+import { authorizePublish, createOAuthServer, recordContentPublished } from "zudo-composer/hosted-teams/oauth";
+
+const PUBLISH = "/api/publish";
+const oauth = createOAuthServer({ resources: [{ path: PUBLISH, projectId: "pinsel", scopes: ["read", "publish"] }], /* … */ });
+// In fetch(), after oauth.handle():
+const endpoint = createComposerPublishEndpoint({
+  path: PUBLISH,
+  storage: () => openExistingD1HostedStorage(env.CONTENT_DB),
+  digest, validate, createId, now,
+  authorize: (request, action) => authorizePublish(request, env, { projectId: "pinsel", resource: PUBLISH }, action),
+  record: ({ digest, actorId }) => recordContentPublished(env, "pinsel", actorId, digest),
+});
+const answer = await endpoint(request); // null outside <PUBLISH>/plan and <PUBLISH>/apply
+```
+
+Register the CLI as a loopback client in `APP_CLIENTS`:
+`{ "id": "composer-cli", "project": "pinsel", "redirect": "http://127.0.0.1/callback", "scopes": ["read", "publish"] }`.
+
+| Request | Body | Answer (200) |
+| --- | --- | --- |
+| `POST <path>/plan` | `{ "source": ComposerPublishSource }` | `{ "ok": true, "plan": ComposerPublishPlan }` |
+| `POST <path>/apply` | `{ "source": …, "digest": "<approved plan digest>" }` | `{ "ok": true, "receipt": { "status", "digest", "publishedBy", "baseline", "definition", "counts"? } }` |
+
+- **Authorization** runs before the body is read, from the bearer token only;
+  cookies are never read. `authorizePublish` accepts `read` or `publish` to
+  plan and only `publish` to apply, and `resolveBearer` rechecks the grant, the
+  client and the member's current role (admin or member) on every call. Read
+  credentials are refused. Refusals are the guard's 401 (with the
+  `resource_metadata` challenge) and 403 `insufficient_scope`.
+- **Apply** is `applyComposerPublish` against the store's own head: it
+  re-plans, refuses a different digest, a moved `basedOn` or hosted drafts
+  (409 `baseline-conflict`), commits only on the planned head version, never
+  retries, and keys its receipt by the digest, so a retry after an unknown
+  outcome answers `already-applied`. Revisions name the member as actor.
+- **Audit.** `recordContentPublished` writes one `content-published` row per
+  digest (actor = member, subject = digest, project) and answers the recorded
+  publisher, which the receipt reports as `publishedBy`. If recording fails
+  the endpoint answers 500 `record-failed`; sending the same publish again
+  answers `already-applied` and records it.
+- **Errors** are `{ "ok": false, "error": { "code", "message" } }`: 400
+  `invalid-request`, 405, 413 over `maxBytes` (default 8 MiB), 415 without
+  `application/json`, 422 `invalid-value` (structural check or the host's
+  `validate`, whose message is shown), 409 conflicts, 500 with an unknown
+  outcome. Every answer is `Cache-Control: no-store`.
+
+### The CLI
+
+```sh
+zudo-composer hosted login --origin https://cms.example --client composer-cli [--project pinsel] [--scope "publish"] [--no-open]
+zudo-composer hosted plan --remote https://cms.example --source source.json --output reviewed.json
+zudo-composer hosted publish --remote https://cms.example --plan reviewed.json --approve <plan digest>
+zudo-composer hosted logout --origin https://cms.example
+```
+
+- **Login** reads the resource and authorization-server metadata (the
+  authorization server must be the same origin), starts a one-shot listener on
+  `127.0.0.1` at a random port, and asks for `code` with PKCE S256, a 256-bit
+  `state` and the exact callback `http://127.0.0.1:<port>/callback`, repeated
+  at the token endpoint. It prints the sign-in URL and opens a browser only
+  through a fixed opener without a shell (`open`, `rundll32`, or `xdg-open` on
+  a desktop session); `--no-open` only prints. The listener checks `state` and
+  `iss`, settles on the first `/callback` request whatever it holds, then
+  closes; it times out after `--timeout` seconds (default 300). `--origin` is
+  `https://…`, or `http://127.0.0.1:<port>` for local tests.
+- **Credentials** go to `$XDG_CONFIG_HOME/zudo-composer/hosted-credentials.json`
+  (else `~/.config/zudo-composer/`, `%APPDATA%\zudo-composer` on Windows): a
+  0600 file in a 0700 directory, written atomically, one entry per origin
+  (`client`, `project`, `scope`, `resource`, endpoints, the token pair and its
+  expiry). A path inside any Git work tree is refused, and a file other users
+  can read is refused. Tokens never appear in output, logs or arguments.
+- **Refresh** happens before expiry and once after a 401 `invalid_token`,
+  under a lock file so two commands never rotate one token. Every rotated
+  refresh token is stored. A refresh whose answer was lost is sent once more
+  with the same token; the server's replay grace returns the same pair while
+  neither new token was used. `invalid_grant` (revoked, expired, no longer a
+  member) deletes the stored entry.
+- **Plan** writes a reviewed plan file (`kind: "zudo-composer-reviewed-publish"`,
+  the remote, the source and the plan) and refuses to overwrite one. **Publish**
+  refuses a digest other than the file's or another remote before sending,
+  then prints the receipt. **Logout** revokes the refresh token (ending the
+  connection) and deletes the entry.
+
+The source is the host's `ComposerPublishSource` (for Pinsel,
+`pinselPublishSource(...)` written as JSON). The direct D1 apply stays for
+local proofs.
+
 ## Verification
 
 `pnpm hosted-teams:check` runs the unit tests,
 `fixtures/hosted-content-consumer/teams-proof.mjs` and
 `fixtures/hosted-content-consumer/oauth-proof.mjs` (a scripted MCP client:
 discovery, PKCE consent with a subset, allowed and refused tools, refresh,
-replay, reuse revocation, Connected apps and member revocation) on local
-workerd and D1.
+replay, reuse revocation, Connected apps and member revocation) and
+`fixtures/hosted-content-consumer/publish-proof.mjs` (the installed CLI's
+`hosted login|plan|publish|logout` for two members: publish, retry, read-only
+grant and revoked member refused, private credential file) on local workerd
+and D1.
