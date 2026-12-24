@@ -10,11 +10,11 @@
     "./styles/themeset.css": "./styles/themeset.css"
   },
   "peerDependencies": {
-    "@takazudo/zfb": "10.0.1",
+    "@takazudo/zfb": "10.1.0",
     "@zudo-composer/component-contract": "1.0.0"
   },
   "devDependencies": {
-    "@takazudo/zfb": "10.0.1",
+    "@takazudo/zfb": "10.1.0",
     "@zudo-composer/component-contract": "workspace:*"
   }
 }

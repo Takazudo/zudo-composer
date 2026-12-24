@@ -18,11 +18,11 @@ const manifest = {
     "zudo-composer": `git+https://github.com/Takazudo/zudo-composer.git#${sha}`,
     "@zudo-composer/component-contract": "git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0",
     // The tool and its editor peer on exactly this zudo-react runtime. The renderer's engine
-    // stack is the ZFB 10.0.1 family: zudo-sg 0.16.4 peers ZFB ^10.0.1, zdtp ^0.11.3, Doc ^19.1.1
-    // and five CodeMirror packages; Doc 19.1.3 requires ZFB/runtime ^10.0.1 and zod, so strict
+    // stack is the ZFB 10.1.0 family: zudo-sg 0.16.5 peers ZFB ^10.1.0, zdtp ^0.11.5, Doc ^19.2.0
+    // and five CodeMirror packages; Doc 19.2.0 requires ZFB/runtime ^10.1.0 and zod, so strict
     // peers pin each exactly.
-    "@takazudo/zfb": "10.0.1", "@takazudo/zfb-runtime": "10.0.1",
-    "@takazudo/zudo-sg": "0.16.4", "@takazudo/zdtp": "0.11.4", "@takazudo/zudo-doc": "19.1.3", zod: "4.6.7",
+    "@takazudo/zfb": "10.1.0", "@takazudo/zfb-runtime": "10.1.0",
+    "@takazudo/zudo-sg": "0.16.5", "@takazudo/zdtp": "0.11.5", "@takazudo/zudo-doc": "19.2.0", zod: "4.6.7",
     "@codemirror/commands": "6.11.2", "@codemirror/lang-markdown": "6.5.3", "@codemirror/language": "6.13.1",
     "@codemirror/state": "6.7.6", "@codemirror/view": "6.44.2",
     marked: "16.3.0", // host-only Markdown renderer; never a tool runtime dependency
