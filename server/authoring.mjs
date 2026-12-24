@@ -1149,6 +1149,54 @@ function translate(error) {
 	if (!(error instanceof ContentPersistenceError)) return error;
 	return new EditorialError(error.code === "conflict" ? "revision-conflict" : error.code === "operation-key-reuse" ? "operation-key-reuse" : error.code === "not-found" ? "not-found" : error.code === "validation" || error.code === "field-in-use" || error.code === "reference-in-use" ? "invalid-value" : error.code === "unsupported-transaction" ? "forbidden" : "unavailable", error.message);
 }
+// server/authoring-workspace/source-entry-uses.ts
+function sameRef(value, entry) {
+	if (!value || typeof value !== "object") return false;
+	const ref = value;
+	return ref.providerId === entry.providerId && ref.modelId === entry.modelId && ref.recordId === entry.recordId;
+}
+function mentions(value, entry) {
+	if (Array.isArray(value)) return value.some((item) => mentions(item, entry));
+	if (!value || typeof value !== "object") return false;
+	return sameRef(value, entry) || Object.values(value).some((item) => mentions(item, entry));
+}
+/** A single-mode Mapping renders its model's one Entry without naming it. */
+function showsSoleEntry(document, entry) {
+	const mapping = document;
+	return mapping?.mode?.kind === "single" && mapping.contentModel?.providerId === entry.providerId && mapping.contentModel.recordId === entry.modelId;
+}
+function recordLabel(record) {
+	const name = record.document?.name;
+	return typeof name === "string" && name ? name : record.id;
+}
+/**
+* Every saved record in the project that names this Entry by its exact
+* provider/model/record identity, the shape shared by Content references,
+* Mapping pins and Sitemap selections, plus single-mode Mappings of its
+* model. The Entry's own record is skipped.
+*/
+function sourceEntryUses(project, entry) {
+	const uses = [];
+	const add = (domain, recordId, label) => uses.push({
+		domain,
+		recordId,
+		label
+	});
+	for (const provider of project.providers.compositions) for (const record of provider.records) if (mentions(record, entry)) add("compositions", record.id, `Composition "${recordLabel(record)}"`);
+	for (const provider of project.providers.mappings) for (const record of provider.records) if (mentions(record, entry) || showsSoleEntry(record.document, entry)) add("mappings", record.id, `Mapping "${recordLabel(record)}"`);
+	for (const provider of project.providers.sitemaps) for (const record of provider.records) if (mentions(record, entry)) add("sitemaps", record.id, `Sitemap "${recordLabel(record)}"`);
+	for (const provider of project.providers.content) {
+		for (const model of provider.models) if (mentions(model, entry)) add("content", model.id, `Content model "${recordLabel(model)}"`);
+		for (const record of provider.entries) {
+			if (provider.id === entry.providerId && record.modelId === entry.modelId && record.id === entry.recordId) continue;
+			if (mentions(record.values, entry)) add("content", record.id, `Entry "${record.id}" in ${recordLabel(provider.models.find((model) => model.id === record.modelId) ?? { id: record.modelId })}`);
+		}
+	}
+	project.collectionAttachments.forEach((attachment, index) => {
+		if (mentions(attachment, entry)) add("collectionAttachments", String(index), `Collection attachment ${index + 1}`);
+	});
+	return uses;
+}
 // server/authoring-workspace/source-content.ts
 /** Save through the existing history and receipt owner. No structural operations. */
 async function saveSourceContent(host, request) {
@@ -1244,6 +1292,44 @@ async function createSourceEntry(host, input) {
 			}]
 		});
 		return { id: record.id };
+	});
+}
+/**
+* Takes a published Entry out of the next release. Refused while any saved
+* page, Mapping, Composition or other Entry names it, so a release never ships
+* a dangling reference.
+*/
+async function unpublishSourceEntry(host, input) {
+	const entry = {
+		providerId: input?.entry?.providerId,
+		modelId: input?.entry?.modelId,
+		recordId: input?.entry?.recordId
+	};
+	if (![
+		entry.providerId,
+		entry.modelId,
+		entry.recordId
+	].every((value) => typeof value === "string" && value) || !Number.isSafeInteger(input?.expectedGeneration)) throw new EditorialError("invalid-request", "Choose a saved entry to unpublish.");
+	return guardedEdit(host, async (_editor, snapshot, store) => {
+		const record = snapshot.project.providers.content.find((row) => row.id === entry.providerId)?.entries.find((row) => row.modelId === entry.modelId && row.id === entry.recordId);
+		if (!record) throw new EditorialError("not-found", "Entry is unavailable.");
+		if (record.generation !== input.expectedGeneration) throw new EditorialError("revision-conflict", "Entry changed. Reopen it before unpublishing.");
+		if (record.lifecycle !== "published") throw new EditorialError("invalid-request", "Entry is not published.");
+		const uses = sourceEntryUses(snapshot.project, entry);
+		if (uses.length) throw new EditorialError("forbidden", `Still used by ${uses.map((use) => use.label).join(", ")}. Remove those references in the site source first.`);
+		const expectedMutationToken = snapshot.tokens.content;
+		if (typeof expectedMutationToken !== "number") throw new Error("Missing content token.");
+		await store.transact({
+			expectedMutationToken,
+			operations: [{
+				kind: "unpublish-entry",
+				id: record.id
+			}]
+		});
+		return {
+			id: record.id,
+			lifecycle: "draft"
+		};
 	});
 }
 async function guardedEdit(host, apply, actor = "local-owner") {
@@ -1722,4 +1808,4 @@ async function trashSourceAsset(host, assetId, expectedRevision) {
 		return lock(0);
 	});
 }
-export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, createSourceEntry, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, node, openSiteProjectSource, projectSavedRead, readSourceReceipt, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, restoreSourceRevision, reviewSourceFields, saveSourceContent, slugify, sourceCreationLimits, trashSourceAsset, validateSiteProject };
+export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, createSourceEntry, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, node, openSiteProjectSource, projectSavedRead, readSourceReceipt, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, restoreSourceRevision, reviewSourceFields, saveSourceContent, slugify, sourceCreationLimits, trashSourceAsset, unpublishSourceEntry, validateSiteProject };

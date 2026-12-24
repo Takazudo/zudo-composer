@@ -6,12 +6,12 @@ import { EditorialError, type ContentEditorialBoundary, type EditorialErrorCode,
 
 export type EditorialWireOperation =
   | "editorial-read" | "editorial-fields" | "editorial-revisions" | "editorial-revision" | "editorial-compare"
-  | "editorial-validate" | "editorial-save" | "editorial-restore" | "editorial-publication" | "editorial-operation";
+  | "editorial-validate" | "editorial-save" | "editorial-restore" | "editorial-unpublish" | "editorial-publication" | "editorial-operation";
 export type EditorialWireCall = (operation: EditorialWireOperation, payload: unknown) => Promise<unknown>;
 
 const CODES: readonly EditorialErrorCode[] = ["invalid-request", "not-found", "forbidden", "invalid-value", "revision-conflict", "operation-key-reuse", "restore-incompatible", "configuration-required", "unavailable"];
 
-function unwrap<T>(result: unknown): T {
+export function unwrapEditorial<T>(result: unknown): T {
   if (result && typeof result === "object" && "ok" in result) {
     if (result.ok === true && "value" in result) return result.value as T;
     const error = (result as { error?: { code?: unknown; message?: unknown; diagnostics?: unknown } }).error;
@@ -25,7 +25,7 @@ function unwrap<T>(result: unknown): T {
 }
 
 export function createRemoteContentEditorial(call: EditorialWireCall): ContentEditorialBoundary {
-  const send = async <T>(operation: EditorialWireOperation, payload: unknown = {}): Promise<T> => unwrap<T>(await call(operation, payload));
+  const send = async <T>(operation: EditorialWireOperation, payload: unknown = {}): Promise<T> => unwrapEditorial<T>(await call(operation, payload));
   return {
     backend: "native",
     readEntry: (query) => send("editorial-read", query),
@@ -52,7 +52,7 @@ export interface RemoteContentAi {
 
 /** The browser half of Content-AI. Provenance and the proposer stay on the server. */
 export function createRemoteContentAi(call: (operation: ContentAiWireOperation, payload: unknown) => Promise<unknown>): RemoteContentAi {
-  const send = async <T>(operation: ContentAiWireOperation, payload: unknown = {}): Promise<T> => unwrap<T>(await call(operation, payload));
+  const send = async <T>(operation: ContentAiWireOperation, payload: unknown = {}): Promise<T> => unwrapEditorial<T>(await call(operation, payload));
   return {
     status: () => send("content-ai-status"),
     scope: (entry) => send("content-ai-scope", { entry }),

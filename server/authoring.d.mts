@@ -1766,6 +1766,18 @@ declare function createSourceEntry(host: SourceContentHost, input: {
 }): Promise<{
     id: string;
 }>;
+/**
+ * Takes a published Entry out of the next release. Refused while any saved
+ * page, Mapping, Composition or other Entry names it, so a release never ships
+ * a dangling reference.
+ */
+declare function unpublishSourceEntry(host: SourceContentHost, input: {
+    entry: EditorialFieldsRequest["entry"];
+    expectedGeneration: number;
+}): Promise<{
+    id: string;
+    lifecycle: "draft";
+}>;
 
 interface ModelScope {
     providerId: string;
@@ -2003,5 +2015,5 @@ interface SourceTrashHost extends SourceContentHost {
 /** The server owns both the usage scan and the catalog precondition. No permanent removal. */
 declare function trashSourceAsset(host: SourceTrashHost, assetId: string, expectedRevision: number): Promise<AssetRecord>;
 
-export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, createSourceEntry, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, node, openSiteProjectSource, projectSavedRead, readSourceReceipt, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, restoreSourceRevision, reviewSourceFields, saveSourceContent, slugify, sourceCreationLimits, trashSourceAsset, validateSiteProject };
+export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, createSourceEntry, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, node, openSiteProjectSource, projectSavedRead, readSourceReceipt, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, restoreSourceRevision, reviewSourceFields, saveSourceContent, slugify, sourceCreationLimits, trashSourceAsset, unpublishSourceEntry, validateSiteProject };
 export type { AuthoringPackIdentity, AuthoringPublicFile, AuthoringRendererIdentity, AuthoringWorkspaceSnapshot, CaptureAuthoringWorkspaceOptions, CapturedPublicFile, ContentFieldValidationInput, ContentPolicyIssue, ContentValidationModule, HostDocumentIdentity, HostDocumentPreview, HostDocumentRenderInput, HostDocumentRenderer, HostDocumentTarget, ReviewedSourceHost, SavedReadPolicy, SiteProjectSourceBinding, SiteProjectSourceOptions, SourceComparison, SourceContentHost, SourceStructurePolicy, SourceTrashHost };
