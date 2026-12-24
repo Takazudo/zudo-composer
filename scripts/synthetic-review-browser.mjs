@@ -56,7 +56,9 @@ try {
       await expect(values.nth(0)).toContainText(length);
       await expect(values.nth(1)).toContainText("Original alt");
       await expect(values.nth(2)).toContainText(digest);
-      await expect(values.nth(2)).toContainText('"alt":""');
+      await expect(values.nth(2)).toContainText("Alt text: empty");
+      await expect(values.nth(2).locator("img")).toHaveCount(1);
+      assert.ok(await values.nth(2).locator("img").evaluate(image => image.complete && image.naturalWidth > 0));
       await expect(page.locator("li")).toHaveText(["/ · ogImage"]);
       if (process.env.COMPOSER_SYNTHETIC_REVIEW_SHOT) {
         await page.screenshot({ path: process.env.COMPOSER_SYNTHETIC_REVIEW_SHOT + "-" + mode + ".png", fullPage: true });
@@ -69,15 +71,17 @@ try {
       await expect(page.getByRole("status")).toHaveText(apply ? "accepted" : "closed");
       await page.reload();
       await expect(page.getByRole("button")).toHaveCount(0);
+      // A decision moves the revision itself; the terminal page must not call that a conflict.
+      await expect(page.locator(".note")).toHaveCount(0);
     } else {
       const stale = mode === "stale";
       const image = mode === "image";
-      await expect(page.locator("dd")).toHaveText(['"Updated"', stale ? '"Synthetic copy edit"' : '"Updated"',
-        stale ? '"Earlier proposal"' : image ? '"Separate image"' : '"Synthetic copy edit"']);
+      await expect(page.locator("dd")).toHaveText(["Updated", stale ? "Synthetic copy edit" : "Updated",
+        stale ? "Earlier proposal" : image ? "Separate image" : "Synthetic copy edit"]);
       await expect(page.getByRole("status")).toHaveText(stale ? "open · Source changed" : "open");
       if (mode === "hidden") {
         await expect(page.locator("li")).toHaveCount(0);
-        await expect(page.getByText("Visible pages 0 · Locations 0 · Partial coverage")).toBeVisible();
+        await expect(page.getByText("No visible locations found. Coverage is partial, so other uses may exist.")).toBeVisible();
       } else {
         await expect(page.locator("li")).toHaveText(["/ · headline"]);
         await expect(page.getByText("Visible pages 1 · Locations 1 · Partial coverage")).toBeVisible();
@@ -103,6 +107,7 @@ try {
         await page.reload();
         await expect(page.getByRole("status")).toHaveText(state);
         await expect(page.getByRole("button")).toHaveCount(0);
+        await expect(page.locator(".note")).toHaveCount(0);
       }
     }
   }

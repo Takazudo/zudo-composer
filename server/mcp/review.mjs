@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import { basename, join } from "node:path";
+
 // Host-only. Authentication comes from the local editor session, never from an MCP grant.
 // A provider must fence the base revision, entry generations and asset pins atomically
 // with its own mutation and durable receipt. Unsupported providers must omit this adapter.
@@ -24,7 +27,8 @@ export function humanReview(store, host) {
       if (latest.generation !== body.generation || latest.review?.state !== body.review?.state) throw new Error("conflict");
       const context = inspection?.disclose();
       const { title, changes, images = [] } = body.overlay;
-      return { title, generation: body.generation, baseRevision: body.baseRevision, stale: revision !== body.baseRevision,
+      // A decided proposal moved the revision itself; only an open one can be stale.
+      return { title, generation: body.generation, baseRevision: body.baseRevision, stale: !body.review && revision !== body.baseRevision,
         state: body.review?.state ?? "open", changes: Object.values(changes).map(item => item.diff),
         images: images.map(item => item.staged), ...(context && { context }) };
     },
@@ -73,8 +77,34 @@ function singleEntry(body) {
   return { entry, expectedEntryGeneration, values: Object.fromEntries(values), clear, baseRevision: body.baseRevision };
 }
 
+const PREVIEW_MIME = /^image\/(?:png|jpeg|gif|webp)$/;
+const PREVIEW_BYTES = 256 * 1024;
+const assetKey = asset => JSON.stringify([asset.providerId, asset.assetId, asset.versionId]);
+
 export async function nativeReview(store, host) {
-  const { captureAuthoringWorkspace, reviewSourceFields, readSourceReceipt, projectSavedRead } = await import("../authoring.mjs");
+  const { captureAuthoringWorkspace, reviewSourceFields, readSourceReceipt, projectSavedRead, createFilesystemAssetStore } = await import("../authoring.mjs");
+  // Inline only small raster versions the editor may already see, so the page needs no asset route.
+  async function describeAssets(projection, assets) {
+    const described = new Map();
+    let library;
+    for (const asset of assets) {
+      const key = assetKey(asset);
+      const row = projection.assets.find(item => assetKey(item.asset) === key);
+      if (!row || described.has(key)) continue;
+      let preview = null;
+      if (PREVIEW_MIME.test(row.mime) && row.byteLength <= PREVIEW_BYTES && host.source.composerConfig?.paths?.assets) {
+        try {
+          const root = host.source.composerConfig.paths.assets;
+          library ??= await createFilesystemAssetStore({ assetsStoreRoot: root });
+          const pin = await library.resolveVersion(asset);
+          const bytes = await readFile(join(root, "versions", basename(pin.url)));
+          if (bytes.length === pin.byteLength && PREVIEW_MIME.test(pin.mimeType)) preview = `data:${pin.mimeType};base64,${bytes.toString("base64")}`;
+        } catch { preview = null; }
+      }
+      described.set(key, { asset: { ...asset }, fileName: row.fileName, mime: row.mime, byteLength: row.byteLength, preview });
+    }
+    return described;
+  }
   function checkVersion(actor, body, asset) {
     if (host.permitsVersion?.(actor, body.draftId, globalThis.structuredClone(asset)) !== true) throw new Error("access_denied");
   }
@@ -126,6 +156,7 @@ export async function nativeReview(store, host) {
         workspaceId: snapshot.workspaceId, principal: actor, grantId: body.draftId, permissionRevision: snapshot.digest,
         site: "Review", pages: [...paths()].map(path => ({ path, label: path, metadata: host.reviewMetadata?.(actor, body.draftId, path) })), models: [...models.values()], assets, ...(assets.length && { preset: "project-authoring" }),
       });
+      const described = await describeAssets(projection, assets);
       // Recheck after the last asynchronous boundary. Never return the projection itself.
       return { revision: snapshot.digest, disclose() {
         checkScope(actor, body);
@@ -148,6 +179,9 @@ export async function nativeReview(store, host) {
             changed: row?.record.generation !== expectedEntryGeneration, usages };
         });
         const diagnostics = [];
+        const assetsShown = [...described.values()].map(item => ({ ...item, asset: { ...item.asset } }));
+        // After a decision the revision and generation moved because of it; that is not a conflict.
+        if (body.review) return { fields, diagnostics, assets: assetsShown };
         if (snapshot.digest !== body.baseRevision) diagnostics.push("Source changed. Prepare a new proposal from the current revision.");
         if (fields.some(field => field.changed || !field.available)) diagnostics.push("Entry generation changed or field unavailable.");
         if (body.overlay.images?.length) diagnostics.push("Staged images require separate review. Promotion is unavailable.");
@@ -155,7 +189,7 @@ export async function nativeReview(store, host) {
           try { singleEntry({ ...body, overlay: { ...body.overlay, images: [] } }); }
           catch { diagnostics.push("Only changes to one existing entry can be accepted."); }
         }
-        return { fields, diagnostics };
+        return { fields, diagnostics, assets: assetsShown };
       } };
     },
     editor: id => host.editor(id),
