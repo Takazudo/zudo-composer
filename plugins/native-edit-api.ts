@@ -120,6 +120,9 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
     if (typeof clientId !== "string" || !peers.has(clientId)) return respond(403, { ok: false, error: { code: "operator-required", message: "Connected authoring session required." } });
     if (activeRequests >= 4) return respond(429, { ok: false, error: { code: "authoring-busy", message: "Native request capacity exhausted." } });
     activeRequests++;
+    let released = false, disconnected = false;
+    const release = () => { if (!released) { released = true; activeRequests--; } };
+    res.once("close", () => { disconnected = !res.writableEnded; release(); });
     const timer = setTimeout(() => req.destroy(), 5000);
     try {
       const request = command.parse(JSON.parse(await readBody(req, 256 * 1024) as string)); clearTimeout(timer);
@@ -127,6 +130,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
         return respond(403, { ok: false, error: { code: "unsupported-scope", message: "The dev server allows Content previews only." } });
       if (["apply", "undo", "document-edit"].includes(request.operation) && req.headers["x-zudo-native-approval"] !== approvalCapability) return respond(403, { ok: false, error: { code: "approval-required", message: "Explicit operator approval required." } });
       const execute = async () => {
+        if (disconnected) throw Object.assign(new Error("The requesting page went away."), { code: "authoring-busy" });
         if (["plan", "resolve"].includes(request.operation)) {
           const input = request.input as { workspaceId: string; page: string; sitemapId?: string };
           const page = await service.inspect({ workspaceId: input.workspaceId, page: input.page, ...(input.sitemapId ? { sitemapId: input.sitemapId } : {}) });
@@ -256,7 +260,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
       const known = { "document-edit-authority-unproven": "Open the original saved workspace. The saved operation needs a matching receipt or proof it came from this store.", "document-edit-not-accepted": "The saved workspace changed before this page edit was accepted. Refresh the saved page before making a new edit.", "browser-dirty": "Save all authoring tabs and finish or cancel inline editing before retrying. Pending input is retained.", "stale-plan": "Draft or dependencies changed. Review a fresh plan; source changes require a process restart.", "undo-conflict": "A later edit changed this draft; undo cannot overwrite it.", "unsupported-scope": "This page is source-authored, mapped, shared or unsupported. Use Structure or its owning source.", "authoring-busy": "Another authoring operation is active.", "already-applied": "This operation committed. Recover its receipt; use guarded Undo.", "invalid-table": "Supply one cell per column in every row." };
       const receipt = code === "document-edit-not-accepted" && error && typeof error === "object" && "refusalReceipt" in error ? error.refusalReceipt : undefined;
       respond(409, { ok: false, error: { code, message: known[code as keyof typeof known] ?? "Native editing refused this operation. Inspect the page, retained plan and receipt before retrying; restart the server if source changed.", ...(receipt ? { receipt } : {}) } });
-    } finally { clearTimeout(timer); activeRequests--; }
+    } finally { clearTimeout(timer); release(); }
   });
   return {
     config: { endpoint: "/__zudo-native-edit", capability, approvalCapability, pack: { packId: context.pack.manifest.packId, packVersion: context.pack.manifest.packVersion }, ...(context.composerConfig.hostDocument ? { hostDocument: true, ...(context.composerConfig.hostDocument.componentPresentation ? { componentPresentation: context.composerConfig.hostDocument.componentPresentation } : {}) } : {}) },

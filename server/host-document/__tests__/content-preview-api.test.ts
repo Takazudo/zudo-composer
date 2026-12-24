@@ -55,8 +55,9 @@ async function fixture(realStorage=false){
  const lease={execute:vi.fn(async(action:()=>Promise<unknown>)=>actualLease?actualLease.execute(action):action())};const api=await installNativeEditApi(server as unknown as ViteDevServer,lease as never,"/missing-test");cleanup.push(api.close);
  const socket=new EventEmitter(),peer={socket,send:vi.fn()};handlers.get('connection')!(socket,{headers:{host:'127.0.0.1:4300',origin:'http://127.0.0.1:4300'}});const clientId='10000000-1000-4000-8000-000000000001';handlers.get('native:bind')!({clientId,capability:api.config.capability,epoch:null},peer);
  expect(peer.send).toHaveBeenCalledWith('native:bound',expect.objectContaining({epoch:0}));peer.send.mockClear();
- const call=async(operation:string,input:unknown,epoch=0)=>{const request=httpRequest([Buffer.from(JSON.stringify({operation,input}))]);request.url='/__zudo-native-edit';request.method='POST';request.headers={host:'127.0.0.1:4300',origin:'http://127.0.0.1:4300','content-type':'application/json','x-zudo-native-capability':api.config.capability,'x-zudo-native-client':clientId,'x-zudo-native-epoch':String(epoch)};Object.defineProperties(request.socket,{remoteAddress:{value:'127.0.0.1'},localPort:{value:4300}});const response=httpResponse();await middleware!(request,response,()=>{throw Error('unexpected next');});return{status:response.statusCode,body:JSON.parse(String(response.end.mock.calls[0]![0]))};};
- return{...data,capture,lease,peer,call,contentStore,readSnapshot,loadModule};
+ const start=(operation:string,input:unknown,epoch=0)=>{const request=httpRequest([Buffer.from(JSON.stringify({operation,input}))]);request.url='/__zudo-native-edit';request.method='POST';request.headers={host:'127.0.0.1:4300',origin:'http://127.0.0.1:4300','content-type':'application/json','x-zudo-native-capability':api.config.capability,'x-zudo-native-client':clientId,'x-zudo-native-epoch':String(epoch)};Object.defineProperties(request.socket,{remoteAddress:{value:'127.0.0.1'},localPort:{value:4300}});const response=httpResponse();const done=middleware!(request,response,()=>{throw Error('unexpected next');});return{response,result:async()=>{await done;return{status:response.statusCode,body:JSON.parse(String(response.end.mock.calls[0]![0]))};}};};
+ const call=(operation:string,input:unknown,epoch=0)=>start(operation,input,epoch).result();
+ return{...data,capture,lease,peer,call,start,contentStore,readSnapshot,loadModule};
 }
 const input={workspaceId:'proof',entry:{providerId:'content-filesystem',modelId:'course',recordId:'consultation'}};
 it("captures with the verified renderer identity and checks it anew on the next request", async () => {
@@ -142,4 +143,20 @@ it("keeps source previews read-only and refuses drafts without explicit renderer
   });
   expect(response.body.error.code).toBe("unsupported-capability");
   expect(mocks.renderer.renderDocument).not.toHaveBeenCalled();
+});
+it("frees a preview slot when its client disconnects, so a reloaded page is not refused", async () => {
+ const f = await fixture();
+ let releaseHeld!: () => void;
+ const held = new Promise<void>(resolve => { releaseHeld = resolve; });
+ f.lease.execute.mockImplementation(async (action: () => Promise<unknown>) => { await held; return action(); });
+ const abandoned = [0, 1, 2, 3].map(() => f.start("content-preview-context", input));
+ await vi.waitFor(() => expect(f.lease.execute).toHaveBeenCalledTimes(4));
+ expect((await f.call("content-preview-context", input)).status).toBe(429);
+ for (const request of abandoned) request.response.emit("close");
+ f.lease.execute.mockImplementation(async (action: () => Promise<unknown>) => action());
+ expect((await f.call("content-preview-context", input)).status).toBe(200);
+ const rendered = f.capture.captureAuthoringWorkspace.mock.calls.length;
+ releaseHeld();
+ await Promise.all(abandoned.map(request => request.result()));
+ expect(f.capture.captureAuthoringWorkspace.mock.calls.length).toBe(rendered);
 });
