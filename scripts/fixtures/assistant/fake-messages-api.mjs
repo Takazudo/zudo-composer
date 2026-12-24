@@ -11,7 +11,7 @@ import { createServer } from "node:http";
 export async function startFakeMessagesApi(options = {}) {
   /** @type {Turn[]} */
   const queue = [];
-  /** @type {{ system: string, messages: unknown[], tools: string[], at: string, body: Record<string, unknown>, beta: string | undefined }[]} */
+  /** @type {{ system: string, messages: unknown[], tools: string[], at: string, body: Record<string, unknown>, beta: string | undefined, version: string | undefined }[]} */
   const requests = [];
   let sequence = 0;
   const server = createServer(async (req, res) => {
@@ -21,9 +21,9 @@ export async function startFakeMessagesApi(options = {}) {
     if (req.url === "/__script" && req.method === "POST") { queue.push(...JSON.parse(raw)); res.end("{}"); return; }
     if (req.url === "/__requests") { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(requests)); return; }
     if (!req.url?.startsWith("/v1/messages") || req.method !== "POST") { res.statusCode = 404; res.end(); return; }
-    if (req.headers["x-api-key"] !== "test-key") { res.statusCode = 401; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } })); return; }
+    if (req.headers.authorization !== "Bearer test-key") { res.statusCode = 401; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ type: "error", error: { type: "authentication_error", message: "invalid bearer token" } })); return; }
     const body = JSON.parse(raw);
-    requests.push({ system: typeof body.system === "string" ? body.system : JSON.stringify(body.system), messages: body.messages, tools: (body.tools ?? []).map((/** @type {{name: string}} */ tool) => tool.name), at: new Date().toISOString(), body, beta: /** @type {string | undefined} */ (req.headers["anthropic-beta"]) });
+    requests.push({ system: typeof body.system === "string" ? body.system : JSON.stringify(body.system), messages: body.messages, tools: (body.tools ?? []).map((/** @type {{name: string}} */ tool) => tool.name), at: new Date().toISOString(), body, beta: /** @type {string | undefined} */ (req.headers["anthropic-beta"]), version: /** @type {string | undefined} */ (req.headers["anthropic-version"]) });
     const turn = queue.shift() ?? { text: "(no scripted reply)" };
     if (turn.status) { res.statusCode = turn.status; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ type: "error", error: { type: turn.status === 429 ? "rate_limit_error" : "api_error", message: turn.error ?? "scripted failure" } })); return; }
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
