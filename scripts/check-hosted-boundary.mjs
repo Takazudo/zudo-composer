@@ -2,13 +2,14 @@
 import assert from "node:assert/strict";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
 import ts from "typescript";
 import { assertNoInlinedRuntime, isZudoReactExternal } from "./zudo-react-boundary.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const allowed = new Set(["zod", "@lezer/markdown", "@zudo-composer/component-contract"]);
 /** @param {string} path @param {boolean} browser @param {Set<string>} seen */
-async function visit(path, browser, seen, editor = browser, node = false) {
+async function visit(path, browser, seen, editor = browser, node = false, dependencies = allowed) {
   if (seen.has(path)) return;
   seen.add(path);
   const program = ts.createProgram([path], { allowJs: true, noLib: true, noResolve: true, types: [] });
@@ -43,11 +44,11 @@ async function visit(path, browser, seen, editor = browser, node = false) {
   };
   inspect(tree);
   for (const id of imports) {
-    if (id.startsWith(".")) await visit(resolve(dirname(path), id), browser, seen, editor, node);
+    if (id.startsWith(".")) await visit(resolve(dirname(path), id), browser, seen, editor, node, dependencies);
     else if (node && id.startsWith("node:")) continue;
     else {
       assert.ok(!isAbsolute(id) && !id.startsWith("node:") && !id.startsWith("virtual:"), `${path}: forbidden import ${id}`);
-      assert.ok(allowed.has(id) || editor && (isZudoReactExternal(id) || id.startsWith("@codemirror/") || id === "@lezer/highlight"), `${path}: unexpected dependency ${id}`);
+      assert.ok(dependencies.has(id) || editor && (isZudoReactExternal(id) || id.startsWith("@codemirror/") || id === "@lezer/highlight"), `${path}: unexpected dependency ${id}`);
     }
   }
 }
@@ -64,4 +65,18 @@ await visit(resolve(root, "server/hosted-content/preview.mjs"), true, preview, f
 const nodeOnly = new Set();
 await visit(resolve(root, "server/hosted-content/node.mjs"), false, nodeOnly, false, true);
 for (const path of [...portable, ...browser, ...preview]) assert.ok(!path.endsWith("/node.mjs"), `${path}: a portable or browser graph reaches the Node entry`);
-console.log(`Hosted emitted boundaries verified: ${portable.size} portable modules; ${browser.size} browser modules; ${nodeOnly.size} Node-entry modules.`);
+// Hosted teams is portable (Worker or Node), DOM-free and dependency-free: no package import at all.
+const teams = new Set();
+await visit(resolve(root, "server/hosted-teams/index.mjs"), false, teams, false, false, new Set());
+await visit(resolve(root, "server/hosted-teams/testing.mjs"), false, teams, false, false, new Set());
+const teamsRoot = resolve(root, "server/hosted-teams");
+for (const path of teams) assert.ok(path.startsWith(teamsRoot + "/"), `${path}: the hosted-teams graph leaves its own emitted directory`);
+for (const path of [...portable, ...browser, ...preview, ...nodeOnly]) assert.ok(!path.startsWith(teamsRoot + "/"), `${path}: a hosted-content graph reaches hosted teams`);
+// Sign-in code belongs only to the hosted-teams entry: the editor bundle, the local app, the CLI and plugins never import it.
+const sources = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "--", "src", "server", "plugins", "bin"], { cwd: root, encoding: "utf8" }).split("\n")
+  .filter(path => /\.(?:[cm]?[jt]sx?)$/.test(path) && !path.startsWith("src/hosted-teams/") && !path.startsWith("server/hosted-teams/"));
+for (const path of sources) {
+  const text = await readFile(resolve(root, path), "utf8");
+  assert.ok(!/(?:from\s*|import\s*\(\s*|import\s+)["'`][^"'`]*hosted-teams/.test(text), `${path}: only the hosted-teams entry may import hosted-teams code`);
+}
+console.log(`Hosted emitted boundaries verified: ${portable.size} portable modules; ${browser.size} browser modules; ${nodeOnly.size} Node-entry modules; ${teams.size} dependency-free hosted-teams modules; ${sources.length} app sources never import hosted teams.`);

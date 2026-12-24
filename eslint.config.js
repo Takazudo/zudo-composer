@@ -20,6 +20,7 @@ export default tseslint.config(
       'work/**',
       'server/generated/**',
       'server/hosted-content/**',
+      'server/hosted-teams/**',
       'server/metadata.mjs',
       'server/metadata.d.mts',
       'server/authoring.mjs',

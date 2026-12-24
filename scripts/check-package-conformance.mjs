@@ -166,6 +166,8 @@ const expectedRootExports = {
   './hosted-content/mcp': { types: './server/hosted-content/mcp.d.mts', default: './server/hosted-content/mcp.mjs' },
   './hosted-content/d1': { types: './server/hosted-content/d1.d.mts', default: './server/hosted-content/d1.mjs' },
   './hosted-content/node': { types: './server/hosted-content/node.d.mts', default: './server/hosted-content/node.mjs' },
+  './hosted-teams': { types: './server/hosted-teams/index.d.mts', default: './server/hosted-teams/index.mjs' },
+  './hosted-teams/testing': { types: './server/hosted-teams/testing.d.mts', default: './server/hosted-teams/testing.mjs' },
 };
 assert(JSON.stringify(rootPackageJson.exports) === JSON.stringify(expectedRootExports), 'the root package exports map changed');
 
