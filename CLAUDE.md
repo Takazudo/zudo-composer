@@ -113,8 +113,9 @@ the pipeline itself are in `scripts/hosted-demo/CLAUDE.md`.
   complete generated output before packed dependency rewriting.
 - Do not weaken frozen install, negative dependency scans, the exact package
   handoffs or the 12-component runtime/CSS/WASM proof to make a gate pass.
-- README and the `docs/*.md` listed in `package.json` `files` are packed. After
-  changing any of them, commit the content first, then run
+- Everything `package.json` `files` lists is packed (`bin/`, `server/`, `src/`,
+  `plugins/`, `templates/host`, the listed `docs/*.md`) plus README. After
+  changing any packed file, commit the content first, then run
   `node scripts/check-hosted-payload.mjs --write verification/hosted-content/current-payload.json`
   on a clean tree and commit that attestation separately.
 
