@@ -199,6 +199,9 @@ export async function runPublishProof({ directory } = {}) {
     cliOutput.push(loginB2.stdout, loginB2.stderr);
     const publishB = await credentialOf(homeB);
     check("member B reconnects with publish", loginB2.code === 0 && publishB.scope === "publish");
+    const retriedByB = await cli(["hosted", "publish", "--remote", ORIGIN, "--plan", join(root, "reviewed-a.json"), "--approve", reviewed.plan.digest], homeB);
+    check("B retrying A's digest answers already-applied, naming A as publisher, with no second audit row", retriedByB.code === 0 && JSON.parse(retriedByB.stdout).status === "already-applied" &&
+      JSON.parse(retriedByB.stdout).publishedBy === idA && retriedByB.stderr.includes(`already-applied (published by ${idA})`) && JSON.stringify(await auditRows()) === JSON.stringify([{ actor: idA, subject: reviewed.plan.digest, projectId: PROJECT }]));
     check("the admin revokes member B", (await founder.request("/team/role", { method: "POST", form: { user: idB, role: "revoked" } })).status === 303);
     const revoked = await cli(["hosted", "publish", "--remote", ORIGIN, "--plan", join(root, "reviewed-b.json"), "--approve", reviewedB.plan.digest], homeB);
     const rawRevoked = await fetch(`${ORIGIN}/api/publish/apply`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${publishB.accessToken}` }, body: JSON.stringify({ source: reviewedB.source, digest: reviewedB.plan.digest }) });

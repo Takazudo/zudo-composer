@@ -15,8 +15,9 @@ export interface StoredCredential {
   accessToken: string; accessExpires: number; refreshToken: string; updated: string;
 }
 export interface CredentialFile { version: 1; credentials: Record<string, StoredCredential> }
-export function readCredentialFile(path: string, platform: string): Promise<CredentialFile>;
+export function readCredentialFile(path: string, platform: string, owner?: { uid?: number | undefined }): Promise<CredentialFile>;
 export function writeCredentialFile(path: string, data: CredentialFile): Promise<void>;
+export function withCredentialLock<T>(path: string, work: () => Promise<T>, timing?: { waitMs?: number; staleMs?: number }): Promise<T>;
 export function startLoopbackReceiver(options: { state: string; issuer: string; timeoutMs: number }): Promise<{ redirectUri: string; result: Promise<{ code: string }>; cancel(): void }>;
 export function findBrowserOpener(platform: string, env: Record<string, string | undefined>): Promise<{ command: string; args: string[] } | null>;
 export interface HostedProcess {

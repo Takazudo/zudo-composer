@@ -5,7 +5,7 @@
 // they are never printed, logged or passed on a command line. Network only: no host project, config or CMS state.
 import { spawn } from "node:child_process";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { lstat, mkdir, open, readFile, realpath, rename, rm, chmod, stat } from "node:fs/promises";
+import { lstat, link, mkdir, open, readFile, realpath, rename, rm, chmod, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
@@ -37,7 +37,9 @@ const SCOPES = ["read", "propose", "publish"];
 const PATH = /^\/(?:[A-Za-z0-9._~-]+\/)*[A-Za-z0-9._~-]+$/;
 const FETCH_TIMEOUT_MS = 30_000;
 const REFRESH_MARGIN_SECONDS = 30;
-const LOCK_STALE_MS = 60_000;
+// Longer than any hold: a refresh holds the lock for at most two FETCH_TIMEOUT_MS requests plus local file writes.
+const LOCK_STALE_MS = 5 * 60_000;
+const LOCK_WAIT_MS = 15_000;
 
 /** A hosted-command failure whose message is safe to print (it never carries a token or code). */
 export class HostedCliError extends Error {
@@ -147,14 +149,18 @@ async function ensurePrivateDirectory(directory, platform) {
 /** @typedef {{ client: string, project: string | null, scope: string, resource: string, issuer: string, tokenEndpoint: string, revocationEndpoint: string | null, accessToken: string, accessExpires: number, refreshToken: string, updated: string }} StoredCredential */
 /** @typedef {{ version: 1, credentials: Record<string, StoredCredential> }} CredentialFile */
 
-/** @param {string} path @param {string} platform @returns {Promise<CredentialFile>} */
-export async function readCredentialFile(path, platform) {
+/**
+ * @param {string} path @param {string} platform @param {{ uid?: number | undefined }} [owner] the expected owner (default: this process)
+ * @returns {Promise<CredentialFile>}
+ */
+export async function readCredentialFile(path, platform, { uid = typeof process.getuid === "function" ? process.getuid() : undefined } = {}) {
   let info;
   try { info = await lstat(path); } catch (error) {
     if (/** @type {NodeJS.ErrnoException} */ (error).code === "ENOENT") return { version: 1, credentials: {} };
     throw error;
   }
   if (!info.isFile() || info.isSymbolicLink()) fail(`${path} must be a regular file.`);
+  if (platform !== "win32" && uid !== undefined && info.uid !== uid) fail(`${path} belongs to another user; refusing to read it.`);
   if (platform !== "win32" && (info.mode & 0o077)) fail(`${path} is readable by other users; it must be mode 0600. Fix its permissions or log in again after deleting it.`);
   let parsed;
   try { parsed = JSON.parse(await readFile(path, "utf8")); } catch { fail(`${path} is not a valid credential file.`); }
@@ -173,23 +179,60 @@ export async function writeCredentialFile(path, data) {
 }
 
 /**
- * Run `work` holding an exclusive lock file next to the credentials, so two commands never rotate one refresh token
- * at once (the second would look like token theft and end the connection).
- * @template T @param {string} path @param {() => Promise<T>} work @returns {Promise<T>}
+ * Every credential write goes through here: the directory is rechecked (outside every Git work tree, private, ours)
+ * right before the tokens are written, because it may have changed since the command started.
+ * @param {string} path @param {string} platform @param {CredentialFile} data
  */
-async function withCredentialLock(path, work) {
+async function storeCredentialFile(path, platform, data) {
+  await ensurePrivateDirectory(dirname(path), platform);
+  await writeCredentialFile(path, data);
+}
+
+/** @param {string} path @returns {Promise<string | null>} */
+const readLockOwner = path => readFile(path, "utf8").then(text => text, () => null);
+
+/**
+ * Run `work` holding an exclusive lock file next to the credentials, so two commands never rotate one refresh token
+ * at once (the second would look like token theft and end the connection). The lock file holds this command's owner
+ * token (pid and a random value); a lock older than `staleMs` is treated as abandoned.
+ * @template T @param {string} path @param {() => Promise<T>} work @param {{ waitMs?: number, staleMs?: number }} [timing]
+ * @returns {Promise<T>}
+ */
+export async function withCredentialLock(path, work, { waitMs = LOCK_WAIT_MS, staleMs = LOCK_STALE_MS } = {}) {
   const lock = `${path}.lock`;
-  const deadline = Date.now() + 15_000;
+  const owner = `${process.pid}:${randomBytes(16).toString("hex")}\n`;
+  const deadline = Date.now() + waitMs;
   for (;;) {
-    try { await (await open(lock, "wx", 0o600)).close(); break; } catch (error) {
+    try {
+      const handle = await open(lock, "wx", 0o600);
+      try { await handle.writeFile(owner); } finally { await handle.close(); }
+      break;
+    } catch (error) {
       if (/** @type {NodeJS.ErrnoException} */ (error).code !== "EEXIST") throw error;
       const age = await stat(lock).then(info => Date.now() - info.mtimeMs, () => 0);
-      if (age > LOCK_STALE_MS) { await rm(lock, { force: true }); continue; }
+      if (age > staleMs) { await breakStaleLock(lock); continue; }
       if (Date.now() > deadline) fail(`Another zudo-composer hosted command holds ${lock}.`);
       await new Promise(done => globalThis.setTimeout(done, 100));
     }
   }
-  try { return await work(); } finally { await rm(lock, { force: true }); }
+  try { return await work(); } finally {
+    // Only our own lock is removed: if it was broken as stale and taken by another command, that one keeps it.
+    if (await readLockOwner(lock) === owner) await rm(lock, { force: true });
+  }
+}
+
+/**
+ * Remove a stale lock without taking a fresh one by mistake: move it aside atomically (only one breaker wins), and
+ * put it back if what was moved is no longer the lock that was judged stale.
+ * @param {string} lock
+ */
+async function breakStaleLock(lock) {
+  const judged = await readLockOwner(lock);
+  const aside = `${lock}.${randomBytes(8).toString("hex")}.stale`;
+  try { await rename(lock, aside); } catch { return; }
+  try {
+    if (await readLockOwner(aside) !== judged) await link(aside, lock).catch(() => undefined);
+  } finally { await rm(aside, { force: true }); }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -230,7 +273,9 @@ function sameSecret(a, b) {
 
 /**
  * A one-shot loopback listener on 127.0.0.1 (never another interface) for the authorization response. Other paths
- * get 404 and are ignored; the first `/callback` request settles it, whatever it holds, and the listener closes.
+ * get 404. A `/callback` without this sign-in's state (another tab, a stale or forged request) gets 400 and is ignored,
+ * so it cannot cancel the sign-in; the first `/callback` carrying the matching state settles it (a code, or a refusal
+ * such as `error=access_denied` or a foreign issuer) and the listener closes. Otherwise it ends at the timeout.
  * @param {{ state: string, issuer: string, timeoutMs: number }} options
  */
 export async function startLoopbackReceiver({ state, issuer, timeoutMs }) {
@@ -238,7 +283,7 @@ export async function startLoopbackReceiver({ state, issuer, timeoutMs }) {
   /** @type {(error: Error) => void} */ let reject = () => undefined;
   const result = new Promise((done, failed) => { settle = done; reject = failed; });
   result.catch(() => undefined);
-  let finished = false;
+  let finished = false, ignored = 0;
   const page = (/** @type {import("node:http").ServerResponse} */ response, /** @type {number} */ status, /** @type {string} */ text) => response.writeHead(status, {
     "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer", "x-content-type-options": "nosniff",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'", connection: "close",
@@ -246,15 +291,14 @@ export async function startLoopbackReceiver({ state, issuer, timeoutMs }) {
   const server = createServer((incoming, response) => {
     const url = new URL(incoming.url ?? "/", "http://127.0.0.1");
     if (finished || incoming.method !== "GET" || url.pathname !== "/callback") { page(response, 404, "Not found."); return; }
-    finished = true;
     const params = url.searchParams;
+    if (!sameSecret(params.get("state") ?? "", state)) { ignored++; page(response, 400, "This is not the sign-in the terminal is waiting for."); return; }
+    finished = true;
     const done = (/** @type {Error | null} */ error, /** @type {string} */ code = "") => {
       page(response, error ? 400 : 200, error ? "Sign-in did not complete. Return to the terminal." : "Signed in. You can close this tab and return to the terminal.");
       close();
       if (error) reject(error); else settle({ code });
     };
-    const returnedState = params.get("state") ?? "";
-    if (!sameSecret(returnedState, state)) return done(new HostedCliError("The browser returned a different sign-in request (state mismatch); nothing was stored."));
     if (params.get("iss") !== issuer) return done(new HostedCliError("The authorization response came from a different issuer; nothing was stored."));
     if (params.has("error")) return done(new HostedCliError(`Sign-in was not approved (${safeWord(params.get("error"))}).`));
     const code = params.get("code");
@@ -265,7 +309,7 @@ export async function startLoopbackReceiver({ state, issuer, timeoutMs }) {
   await new Promise((ready, failed) => { server.once("error", failed); server.listen(0, "127.0.0.1", () => ready(undefined)); });
   const address = server.address();
   if (!address || typeof address === "string") fail("The loopback listener has no port.");
-  const timer = globalThis.setTimeout(() => { if (!finished) { finished = true; close(); reject(new HostedCliError("Timed out waiting for the browser sign-in; nothing was stored.")); } }, timeoutMs);
+  const timer = globalThis.setTimeout(() => { if (!finished) { finished = true; close(); reject(new HostedCliError(`Timed out waiting for the browser sign-in${ignored ? ` (${ignored} callback${ignored === 1 ? "" : "s"} with a different state were ignored)` : ""}; nothing was stored.`)); } }, timeoutMs);
   function close() { globalThis.clearTimeout(timer); server.close(); server.closeAllConnections(); }
   return { redirectUri: `http://127.0.0.1:${address.port}/callback`, result: /** @type {Promise<{ code: string }>} */ (result),
     cancel() { if (!finished) { finished = true; close(); reject(new HostedCliError("Sign-in was cancelled.")); } } };
@@ -371,7 +415,7 @@ async function login(context, options) {
     await withCredentialLock(context.path, async () => {
       const file = await readCredentialFile(context.path, context.proc.platform);
       file.credentials[origin] = credential;
-      await writeCredentialFile(context.path, file);
+      await storeCredentialFile(context.path, context.proc.platform, file);
     });
     return { ok: true, origin, client, project: credential.project, scope: credential.scope, connectionStored: context.path };
   } finally { receiver.cancel(); }
@@ -380,6 +424,7 @@ async function login(context, options) {
 /** @param {Context} context @param {Record<string, string | boolean>} options */
 async function logout(context, options) {
   const origin = /** @type {string} */ (options.origin);
+  await ensurePrivateDirectory(dirname(context.path), context.proc.platform);
   return withCredentialLock(context.path, async () => {
     const file = await readCredentialFile(context.path, context.proc.platform);
     const credential = file.credentials[origin];
@@ -390,7 +435,7 @@ async function logout(context, options) {
       catch { revoked = false; }
     }
     delete file.credentials[origin];
-    await writeCredentialFile(context.path, file);
+    await storeCredentialFile(context.path, context.proc.platform, file);
     return { ok: true, origin, revoked, deleted: true };
   });
 }
@@ -407,6 +452,8 @@ async function freshCredential(context, origin, force = false) {
     const credential = file.credentials[origin];
     if (!credential) fail(`Not signed in to ${origin}. Run: zudo-composer hosted login --origin ${origin} --client <id>`);
     if (!force && credential.accessExpires - REFRESH_MARGIN_SECONDS > context.now()) return credential;
+    // Refuse before rotating: a rotated refresh token that cannot be stored would end the connection.
+    await ensurePrivateDirectory(dirname(context.path), context.proc.platform);
     const body = form({ grant_type: "refresh_token", client_id: credential.client, refresh_token: credential.refreshToken });
     let answer;
     try { answer = await request(context.fetch, credential.tokenEndpoint, body); }
@@ -414,7 +461,7 @@ async function freshCredential(context, origin, force = false) {
     const tokens = await json(answer);
     if (answer.status === 400 && tokens?.error === "invalid_grant") {
       delete file.credentials[origin];
-      await writeCredentialFile(context.path, file);
+      await storeCredentialFile(context.path, context.proc.platform, file);
       fail(`The connection to ${origin} has ended (revoked, expired or no longer a member); the stored credential was deleted. Sign in again.`);
     }
     if (!answer.ok || !tokens || typeof tokens.access_token !== "string" || typeof tokens.refresh_token !== "string" || !Number.isSafeInteger(tokens.expires_in)) fail(`Refreshing the connection failed (${answer.status} ${safeWord(tokens?.error)}).`);
@@ -422,7 +469,7 @@ async function freshCredential(context, origin, force = false) {
     const next = { ...credential, accessToken: tokens.access_token, refreshToken: tokens.refresh_token, accessExpires: now + tokens.expires_in,
       scope: typeof tokens.scope === "string" ? tokens.scope : credential.scope, updated: new Date(now * 1000).toISOString() };
     file.credentials[origin] = next;
-    await writeCredentialFile(context.path, file);
+    await storeCredentialFile(context.path, context.proc.platform, file);
     return next;
   });
 }
@@ -479,7 +526,17 @@ async function publish(context, options) {
   if (reviewed.remote !== origin) fail(`${options.plan} was planned against ${safeOrigin(reviewed.remote)}, not ${origin}.`);
   if (reviewed.plan.digest !== options.approve) fail("The approved digest does not match the reviewed plan; nothing was sent.");
   const { receipt } = await callEndpoint(context, origin, "apply", { source: reviewed.source, digest: options.approve });
-  return { ok: true, remote: origin, receipt };
+  if (!receipt || typeof receipt !== "object" || receipt.digest !== options.approve) fail("The installation answered a receipt for a different digest than the one approved; treat the outcome as unknown and plan again.");
+  const status = safeWord(receipt.status);
+  if (!["applied", "already-applied", "up-to-date"].includes(status)) fail(`The installation answered an unknown publish status (${status}).`);
+  const publishedBy = typeof receipt.publishedBy === "string" && /^[\w.@-]{1,100}$/.test(receipt.publishedBy) ? receipt.publishedBy : null;
+  if (status !== "applied") {
+    const note = status === "up-to-date" ? "The remote store already matches this plan; nothing was written."
+      : `This digest was already published${publishedBy ? ` by ${publishedBy}` : ""}; nothing new was written.`;
+    context.proc.stderr.write(`[zudo-composer] hosted publish: ${status} (published by ${publishedBy ?? "unknown"}). ${note}\n`);
+    return { ok: true, remote: origin, status, publishedBy, note, receipt };
+  }
+  return { ok: true, remote: origin, status, publishedBy, receipt };
 }
 /** @param {unknown} value */
 const safeOrigin = value => validOrigin(value) ?? "another installation";

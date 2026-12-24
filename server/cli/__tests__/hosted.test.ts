@@ -1,9 +1,9 @@
-import { mkdtemp, readFile, rm, stat, writeFile, chmod, mkdir } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, utimes, writeFile, chmod, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-  assertOutsideWorkTree, credentialPath, findBrowserOpener, parseHostedArguments, readCredentialFile, runHostedCli, startLoopbackReceiver, validOrigin, writeCredentialFile,
+  assertOutsideWorkTree, credentialPath, findBrowserOpener, parseHostedArguments, readCredentialFile, runHostedCli, startLoopbackReceiver, validOrigin, withCredentialLock, writeCredentialFile,
 } from "../hosted.mjs";
 
 const ORIGIN = "https://cms.example.test";
@@ -28,7 +28,8 @@ function fakeServer() {
   let turn = 0;
   const calls: { url: string; body: string; authorization: string | null }[] = [];
   const live = new Set<string>();
-  const state = { failNextRefreshTransport: false, revoked: [] as string[], applyDigest: "" };
+  const state = { failNextRefreshTransport: false, revoked: [] as string[], applyDigest: "", onRefresh: undefined as (() => Promise<void>) | undefined,
+    receipt: undefined as ((digest: string) => Record<string, unknown>) | undefined };
   const json = (status: number, body: unknown, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
   const issue = () => { turn++; const pair = { access_token: `zca_access_${turn}`, refresh_token: `zcr_refresh_${turn}`, expires_in: 900, scope: "publish", token_type: "Bearer" }; live.add(pair.access_token); live.add(pair.refresh_token); return pair; };
   const fetcher = (async (input: string | URL | Request, init: RequestInit = {}) => {
@@ -43,6 +44,7 @@ function fakeServer() {
     if (url.pathname === "/oauth/token") {
       const params = new URLSearchParams(body);
       if (params.get("grant_type") === "authorization_code") return params.get("code") === "good-code" && params.get("code_verifier")!.length === 43 && /^http:\/\/127\.0\.0\.1:\d+\/callback$/.test(params.get("redirect_uri")!) ? json(200, issue()) : json(400, { error: "invalid_grant" });
+      if (state.onRefresh) await state.onRefresh();
       if (state.failNextRefreshTransport) { state.failNextRefreshTransport = false; throw new TypeError("fetch failed"); }
       const token = params.get("refresh_token")!;
       if (!live.has(token)) return json(400, { error: "invalid_grant" });
@@ -57,7 +59,7 @@ function fakeServer() {
       if (request.source?.gitSha === "refuse") return json(422, { ok: false, error: { code: "invalid-value", message: "Title \u001b[31mrepeats\u0007 the suffix" } });
       if (url.pathname.endsWith("/plan")) return json(200, { ok: true, plan: { digest: "a".repeat(64), counts: { added: 0, changed: 1, removed: 0, unchanged: 1 }, source: request.source.gitSha } });
       state.applyDigest = request.digest;
-      return json(200, { ok: true, receipt: { status: "applied", digest: request.digest, publishedBy: "member-a" } });
+      return json(200, { ok: true, receipt: state.receipt ? state.receipt(request.digest) : { status: "applied", digest: request.digest, publishedBy: "member-a" } });
     }
     return json(404, {});
   }) as typeof fetch;
@@ -121,6 +123,35 @@ describe("credential file", () => {
     await writeFile(join(directory, "private/bad.json"), "{}", { mode: 0o600 });
     await expect(readCredentialFile(join(directory, "private/bad.json"), "linux")).rejects.toThrow(/not a valid credential file/);
   });
+  it("is refused when another user owns it, except on Windows", async () => {
+    await mkdir(join(directory, "private"), { mode: 0o700 });
+    const path = join(directory, "private/hosted-credentials.json");
+    await writeCredentialFile(path, { version: 1, credentials: {} });
+    const mine = (await stat(path)).uid;
+    await expect(readCredentialFile(path, "linux", { uid: mine + 1 })).rejects.toThrow(/belongs to another user/);
+    await expect(readCredentialFile(path, "win32", { uid: mine + 1 })).resolves.toEqual({ version: 1, credentials: {} });
+    await expect(readCredentialFile(path, "linux")).resolves.toEqual({ version: 1, credentials: {} });
+  });
+  it("removes only its own lock, and never breaks a lock younger than the worst-case hold", async () => {
+    await mkdir(join(directory, "private"), { mode: 0o700 });
+    const path = join(directory, "private/hosted-credentials.json");
+    const lock = `${path}.lock`;
+    // Another command broke this lock as stale and now holds it: ours must leave it in place.
+    await withCredentialLock(path, async () => {
+      expect(await readFile(lock, "utf8")).toMatch(new RegExp(`^${process.pid}:[0-9a-f]{32}\n$`));
+      await rm(lock); await writeFile(lock, "999:other\n");
+    });
+    expect(await readFile(lock, "utf8")).toBe("999:other\n");
+    // Held for 90 s (two 30 s refresh attempts and more) is still a live hold, not stale.
+    const ninetySecondsAgo = new Date(Date.now() - 90_000);
+    await utimes(lock, ninetySecondsAgo, ninetySecondsAgo);
+    await expect(withCredentialLock(path, async () => "ran", { waitMs: 300 })).rejects.toThrow(/holds/);
+    expect(await readFile(lock, "utf8")).toBe("999:other\n");
+    const longAgo = new Date(Date.now() - 6 * 60_000);
+    await utimes(lock, longAgo, longAgo);
+    expect(await withCredentialLock(path, async () => "ran", { waitMs: 300 })).toBe("ran");
+    await expect(stat(lock)).rejects.toThrow();
+  });
 });
 
 describe("loopback receiver", () => {
@@ -133,8 +164,20 @@ describe("loopback receiver", () => {
     expect(await receiver.result).toEqual({ code: "c1" });
     await expect(fetch(receiver.redirectUri)).rejects.toThrow();
   });
-  it("fails on a state mismatch, a foreign issuer, an error answer and a timeout", async () => {
-    for (const [query, pattern] of [["code=c&state=wrong&iss=" + encodeURIComponent(ORIGIN), /state mismatch/], ["code=c&state=" + "s".repeat(43) + "&iss=https://evil.test", /different issuer/],
+  it("answers 400 to a different state and keeps waiting for the matching one", async () => {
+    const receiver = await startLoopbackReceiver({ state: "s".repeat(43), issuer: ORIGIN, timeoutMs: 5000 });
+    for (const query of [`code=forged&state=wrong&iss=${encodeURIComponent(ORIGIN)}`, `error=access_denied&state=wrong&iss=${encodeURIComponent(ORIGIN)}`, "code=forged"]) {
+      expect((await fetch(`${receiver.redirectUri}?${query}`)).status).toBe(400);
+    }
+    const answer = await fetch(`${receiver.redirectUri}?code=real&state=${"s".repeat(43)}&iss=${encodeURIComponent(ORIGIN)}`);
+    expect(answer.status).toBe(200);
+    expect(await receiver.result).toEqual({ code: "real" });
+    const ignoredOnly = await startLoopbackReceiver({ state: "s".repeat(43), issuer: ORIGIN, timeoutMs: 300 });
+    expect((await fetch(`${ignoredOnly.redirectUri}?code=c&state=wrong`)).status).toBe(400);
+    await expect(ignoredOnly.result).rejects.toThrow(/Timed out .*\(1 callback with a different state were ignored\)/);
+  });
+  it("fails on a foreign issuer, an error answer with the matching state and a timeout", async () => {
+    for (const [query, pattern] of [["code=c&state=" + "s".repeat(43) + "&iss=https://evil.test", /different issuer/],
       ["error=access_denied&state=" + "s".repeat(43) + "&iss=" + encodeURIComponent(ORIGIN), /not approved \(access_denied\)/]] as const) {
       const receiver = await startLoopbackReceiver({ state: "s".repeat(43), issuer: ORIGIN, timeoutMs: 5000 });
       expect((await fetch(`${receiver.redirectUri}?${query}`)).status).toBe(400);
@@ -170,15 +213,21 @@ describe("hosted commands", () => {
     expect(JSON.parse(proc.out.join(""))).toMatchObject({ ok: true, origin: ORIGIN, client: "composer-cli" });
   });
 
-  it("refuses a code exchange after a state mismatch and stores nothing", async () => {
+  it("ignores a callback with a forged state without exchanging it, then completes with the real one", async () => {
     const proc = fakeProcess();
     const server = fakeServer();
-    await Promise.all([runHostedCli(["login", "--origin", ORIGIN, "--client", "composer-cli", "--no-open"], { proc, fetch: server.fetcher, credentialFile: file }),
-      browser(proc, authorize => ({ ...approve(authorize), state: "forged" }))()]);
-    expect(proc.exitCode).toBe(2);
-    expect(proc.err.join("")).toMatch(/state mismatch/);
-    expect(server.calls.some(call => call.url.endsWith("/oauth/token"))).toBe(false);
-    await expect(stat(file)).rejects.toThrow();
+    const forgedThenReal = async () => {
+      const forged = await browser(proc, authorize => ({ ...approve(authorize), code: "forged-code", state: "forged" }))();
+      expect(forged.status).toBe(400);
+      expect(server.calls.some(call => call.url.endsWith("/oauth/token"))).toBe(false);
+      await expect(stat(file)).rejects.toThrow();
+      return browser(proc, approve)();
+    };
+    const [, real] = await Promise.all([runHostedCli(["login", "--origin", ORIGIN, "--client", "composer-cli", "--no-open"], { proc, fetch: server.fetcher, credentialFile: file }), forgedThenReal()]);
+    expect([proc.exitCode, real.status]).toEqual([undefined, 200]);
+    const exchanges = server.calls.filter(call => call.url.endsWith("/oauth/token")).map(call => new URLSearchParams(call.body).get("code"));
+    expect(exchanges).toEqual(["good-code"]);
+    expect((await readCredentialFile(file, "linux")).credentials[ORIGIN]).toMatchObject({ accessToken: "zca_access_1" });
   });
 
   it("plans, publishes the approved digest, refreshes with rotation and repeats a lost refresh once", async () => {
@@ -239,6 +288,46 @@ describe("hosted commands", () => {
     expect(JSON.parse(proc.out.join(""))).toEqual({ ok: true, origin: ORIGIN, revoked: true, deleted: true });
     expect(server.state.revoked).toEqual(["zcr_refresh_1"]);
     expect((await readCredentialFile(file, "linux")).credentials).toEqual({});
+  });
+
+  it("refuses a refresh write into a directory that became a Git work tree, and logout there too", async () => {
+    const { server } = await loggedIn();
+    await writeFile(join(directory, "source.json"), "{}");
+    // The directory turns into a work tree while the refresh is in flight: the rotated tokens must not be written.
+    server.state.onRefresh = async () => { await mkdir(join(directory, ".git")); server.state.onRefresh = undefined; };
+    const later = () => Math.floor(Date.now() / 1000) + 3600;
+    const proc = fakeProcess();
+    await runHostedCli(["plan", "--remote", ORIGIN, "--source", join(directory, "source.json"), "--output", join(directory, "r.json")], { proc, fetch: server.fetcher, credentialFile: file, now: later });
+    expect([proc.exitCode, proc.err.join("")]).toEqual([2, expect.stringMatching(/inside the Git work tree/)]);
+    expect(await readFile(file, "utf8")).not.toMatch(/zca_access_2|zcr_refresh_2/);
+    expect(server.calls.filter(call => call.url.endsWith("/oauth/token")).length).toBe(2);
+    const before = await readFile(file, "utf8");
+    const out = fakeProcess();
+    await runHostedCli(["logout", "--origin", ORIGIN], { proc: out, fetch: server.fetcher, credentialFile: file });
+    expect([out.exitCode, out.err.join("")]).toEqual([2, expect.stringMatching(/inside the Git work tree/)]);
+    expect(server.state.revoked).toEqual([]);
+    expect(await readFile(file, "utf8")).toBe(before);
+  });
+
+  it("checks the receipt's digest and says who published an already-applied digest", async () => {
+    const { server } = await loggedIn();
+    await writeFile(join(directory, "source.json"), JSON.stringify({ gitSha: "1".repeat(40), providers: [] }));
+    const run = async (argv: string[]) => { const proc = fakeProcess(); await runHostedCli(argv, { proc, fetch: server.fetcher, credentialFile: file }); return proc; };
+    await run(["plan", "--remote", ORIGIN, "--source", join(directory, "source.json"), "--output", join(directory, "reviewed.json")]);
+    const publish = () => run(["publish", "--remote", ORIGIN, "--plan", join(directory, "reviewed.json"), "--approve", "a".repeat(64)]);
+    server.state.receipt = () => ({ status: "applied", digest: "c".repeat(64), publishedBy: "member-a" });
+    const mismatched = await publish();
+    expect([mismatched.exitCode, mismatched.err.join("")]).toEqual([2, expect.stringMatching(/receipt for a different digest/)]);
+    expect(mismatched.out.join("")).toBe("");
+    server.state.receipt = digest => ({ status: "already-applied", digest, publishedBy: "member-b" });
+    const already = await publish();
+    expect(already.exitCode).toBeUndefined();
+    expect(already.err.join("")).toContain("already-applied (published by member-b). This digest was already published by member-b; nothing new was written.");
+    expect(JSON.parse(already.out.join(""))).toMatchObject({ ok: true, status: "already-applied", publishedBy: "member-b" });
+    server.state.receipt = digest => ({ status: "up-to-date", digest, publishedBy: "member-a" });
+    expect((await publish()).err.join("")).toMatch(/up-to-date \(published by member-a\)\. The remote store already matches this plan/);
+    server.state.receipt = digest => ({ status: "overwritten", digest });
+    expect((await publish()).exitCode).toBe(2);
   });
 
   it("refuses to store credentials inside a repository", async () => {

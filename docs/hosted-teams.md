@@ -259,10 +259,13 @@ Register the CLI as a loopback client in `APP_CLIENTS`:
   re-plans, refuses a different digest, a moved `basedOn` or hosted drafts
   (409 `baseline-conflict`), commits only on the planned head version, never
   retries, and keys its receipt by the digest, so a retry after an unknown
-  outcome answers `already-applied`. Revisions name the member as actor.
+  outcome answers `already-applied`. Revisions name the member as actor, and the
+  receipt stores them as `publishedBy`.
 - **Audit.** `recordContentPublished` writes one `content-published` row per
   digest (actor = member, subject = digest, project) and answers the recorded
-  publisher, which the receipt reports as `publishedBy`. If recording fails
+  publisher, which the receipt reports as `publishedBy`. On `already-applied`
+  the hook's `actorId` is the original publisher from the stored receipt, never
+  the member retrying. If recording fails
   the endpoint answers 500 `record-failed`; sending the same publish again
   answers `already-applied` and records it.
 - **Errors** are `{ "ok": false, "error": { "code", "message" } }`: 400
@@ -286,18 +289,24 @@ zudo-composer hosted logout --origin https://cms.example
   `state` and the exact callback `http://127.0.0.1:<port>/callback`, repeated
   at the token endpoint. It prints the sign-in URL and opens a browser only
   through a fixed opener without a shell (`open`, `rundll32`, or `xdg-open` on
-  a desktop session); `--no-open` only prints. The listener checks `state` and
-  `iss`, settles on the first `/callback` request whatever it holds, then
-  closes; it times out after `--timeout` seconds (default 300). `--origin` is
+  a desktop session); `--no-open` only prints. A `/callback` without this
+  sign-in's `state` gets 400 and is ignored, so a stray or forged request
+  cannot end the sign-in; the first one with the matching `state` settles it
+  (a code, or a refusal for an `error` answer or a foreign `iss`) and the
+  listener closes. It times out after `--timeout` seconds (default 300). `--origin` is
   `https://…`, or `http://127.0.0.1:<port>` for local tests.
 - **Credentials** go to `$XDG_CONFIG_HOME/zudo-composer/hosted-credentials.json`
   (else `~/.config/zudo-composer/`, `%APPDATA%\zudo-composer` on Windows): a
   0600 file in a 0700 directory, written atomically, one entry per origin
   (`client`, `project`, `scope`, `resource`, endpoints, the token pair and its
-  expiry). A path inside any Git work tree is refused, and a file other users
-  can read is refused. Tokens never appear in output, logs or arguments.
+  expiry). A path inside any Git work tree is refused, rechecked before every
+  write (login, refresh, logout), and a file other users can read or another
+  user owns is refused. Tokens never appear in output, logs or arguments.
 - **Refresh** happens before expiry and once after a 401 `invalid_token`,
-  under a lock file so two commands never rotate one token. Every rotated
+  under a lock file so two commands never rotate one token. The lock holds an
+  owner token (pid and a random value) and is removed only by its owner; it
+  counts as abandoned after 5 minutes, well past the longest hold (two 30 s
+  refresh requests). Every rotated
   refresh token is stored. A refresh whose answer was lost is sent once more
   with the same token; the server's replay grace returns the same pair while
   neither new token was used. `invalid_grant` (revoked, expired, no longer a
@@ -305,7 +314,10 @@ zudo-composer hosted logout --origin https://cms.example
 - **Plan** writes a reviewed plan file (`kind: "zudo-composer-reviewed-publish"`,
   the remote, the source and the plan) and refuses to overwrite one. **Publish**
   refuses a digest other than the file's or another remote before sending,
-  then prints the receipt. **Logout** revokes the refresh token (ending the
+  then checks that the receipt names the approved digest (otherwise it exits
+  non-zero: the outcome is unknown) and prints `status`, `publishedBy` and the
+  receipt. For `already-applied` and `up-to-date` it also says on stderr who
+  published the digest and that nothing new was written. **Logout** revokes the refresh token (ending the
   connection) and deletes the entry.
 
 The source is the host's `ComposerPublishSource` (for Pinsel,
