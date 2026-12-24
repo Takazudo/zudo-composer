@@ -7,7 +7,7 @@
 // request unless the trusted host binding declares `sessionMode: "local-fixture"`. There is no anonymous fallback.
 import uiFiles from "article-cms:ui-files";
 import { createFakeContentAiProposer } from "zudo-composer/hosted-content";
-import { createD1HostedStorage, createD1ProposalStore } from "../d1-storage.mjs";
+import { createD1HostedStorage, createD1ProposalStore } from "zudo-composer/hosted-content/d1";
 import { articleErrorResponse, createArticleApi, invalidRequest } from "./api.mjs";
 import {
   articleAccounts, articleDefinitionInput, articleProposalOwner, articleSiteId, candidateRenderIdentityInput, createArticleServiceWith,

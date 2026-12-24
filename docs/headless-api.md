@@ -150,8 +150,9 @@ Article's title, summary and body. It leaves out the author byline.
   Access, or OAuth with protected-resource metadata. Grants carry the actor,
   site, profile and expiry.
 - **Persistence.** D1 holds Content, history, publications and proposals,
-  through the host's adapters (`d1-storage.mjs`). Migrations, backups and the
-  real database binding belong to the host.
+  through Composer's public D1 adapters (`zudo-composer/hosted-content/d1`).
+  The host owns the real database binding, its initial seed or migration,
+  and backups.
 - **Providers.** The renderer, Git integration, the build and delivery belong
   to the host. Composer never provisions or calls them.
 - **Policy.** Which models and fields are visible and proposable, and which

@@ -10,7 +10,7 @@ import articleWorker from "../article-cms/worker.mjs";
 import { articleAccounts, articleContentAiFields, articleDefinitionInput, createArticlePolicy, articleProposalOwner, articleRoute, articleSiteId, createArticleServiceWith } from "../article-cms/article-core.mjs";
 import { sha256Hex } from "../article-cms/d1-article.mjs";
 import { projectArticles } from "../article-cms/render.mjs";
-import { createD1HostedStorage, createD1ProposalStore } from "../d1-storage.mjs";
+import { createD1HostedStorage, createD1ProposalStore } from "zudo-composer/hosted-content/d1";
 import { PUBLISHED_CONTENT_PREFIX as CONTENT_API_PREFIX, createPublishedContentReader, respondPublishedContent } from "zudo-composer/hosted-content";
 import { createHostedMcpSession, createStreamableHttpMcpHandler } from "zudo-composer/hosted-content/mcp";
 

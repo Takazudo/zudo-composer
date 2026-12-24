@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startD1Runtime } from "../d1-runtime.mjs";
-import { snapshotD1Database } from "../d1-storage.mjs";
+import { snapshotD1Database } from "zudo-composer/hosted-content/d1";
 import { articleRef } from "./article-data.mjs";
 import { buildArticleWorker, startWorkerArticleCms } from "./worker-host.mjs";
 
