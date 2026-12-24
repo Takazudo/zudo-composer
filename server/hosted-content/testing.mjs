@@ -844,21 +844,18 @@ async function runHostedContentConformance(factory) {
 	for (const isNewEntry of [false, true]) await scenario(isNewEntry ? "two-integrations-new-entry" : "two-integrations-existing-entry", async (backend, a, _b, one, two) => {
 		let current = await one.readState(actor);
 		let target = lesson;
-		let saved;
-		if (isNewEntry) {
-			saved = await one.execute(actor, {
-				kind: "create-entry",
-				operationKey: "save-a",
-				expected: identities(current),
-				collectionId: "lesson-faqs",
-				values: {
-					question: "A",
-					answer: "回答"
-				},
-				before: null
-			});
-			target = saved.createdEntry;
-		} else saved = await one.execute(actor, edit(current, "save-a", "A"));
+		if (isNewEntry) target = (await one.execute(actor, {
+			kind: "create-entry",
+			operationKey: "save-a",
+			expected: identities(current),
+			collectionId: "lesson-faqs",
+			values: {
+				question: "A",
+				answer: "回答"
+			},
+			before: null
+		})).createdEntry;
+		else await one.execute(actor, edit(current, "save-a", "A"));
 		current = await one.readState(actor);
 		const s1 = (await one.execute(actor, {
 			kind: "capture-snapshot",

@@ -2,7 +2,7 @@ import { createHostedContentService } from "./service";
 import { stateIdentity } from "./types";
 import type {
   ContentEntryRef, HostedActor, HostedCommand, HostedCommit, HostedDatabase, HostedHead, HostedIdentities,
-  HostedPolicy, HostedProvider, HostedPublication, HostedReceipt, HostedResult, HostedRevision, HostedService, HostedSnapshot, HostedState, HostedStorage, JsonValue,
+  HostedPolicy, HostedProvider, HostedPublication, HostedReceipt, HostedRevision, HostedService, HostedSnapshot, HostedState, HostedStorage, JsonValue,
 } from "./types";
 
 /** These faults occur at the storage boundary, never by forging a service receipt. */
@@ -475,12 +475,11 @@ export async function runHostedContentConformance(factory: HostedConformanceFact
   for (const isNewEntry of [false, true]) {
     await scenario(isNewEntry ? "two-integrations-new-entry" : "two-integrations-existing-entry", async (backend, a, _b, one, two) => {
       let current = await one.readState(actor); let target = lesson;
-      let saved: HostedResult;
       if (isNewEntry) {
-        saved = await one.execute(actor, { kind: "create-entry", operationKey: "save-a", expected: identities(current),
+        const created = await one.execute(actor, { kind: "create-entry", operationKey: "save-a", expected: identities(current),
           collectionId: "lesson-faqs", values: { question: "A", answer: "回答" }, before: null });
-        target = saved.createdEntry!;
-      } else saved = await one.execute(actor, edit(current, "save-a", "A"));
+        target = created.createdEntry!;
+      } else await one.execute(actor, edit(current, "save-a", "A"));
       current = await one.readState(actor);
       const s1 = (await one.execute(actor, { kind: "capture-snapshot", operationKey: "snapshot-a", expected: identities(current) })).snapshot!;
       const p1 = (await one.execute(actor, { kind: "begin-publication", operationKey: "publication-a", expected: identities(current), snapshotId: s1.id })).publication!;
