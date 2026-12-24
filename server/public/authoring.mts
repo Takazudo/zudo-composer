@@ -38,6 +38,7 @@ export { renderHostDocument, hostDocumentTargets } from "../host-document/render
 export type { ContentFieldValidationInput, ContentPolicyIssue, ContentValidationModule } from "../../src/content/validation.js";
 export { compareSourceStructure, type SourceStructurePolicy, type SourceComparison } from "../authoring-workspace/source-policy.js";
 export { openSiteProjectSource, sourceCreationLimits, type SiteProjectSourceBinding, type SiteProjectSourceOptions } from "../authoring-workspace/source-host.js";
-export { createSourceEntry, readSourceReceipt, reviewSourceFields, type ReviewedSourceHost, restoreSourceRevision, saveSourceContent, type SourceContentHost, unpublishSourceEntry } from "../authoring-workspace/source-content.js";
+export { localTrashAuthorizer } from "../authoring-workspace/local-trash-authorization";
+export { createSourceEntry, readSourceReceipt, reviewSourceFields, type ReviewedSourceHost, restoreSourceRevision, saveSourceContent, type SourceContentHost, unpublishSourceEntry, trashSourceEntry, listSourceTrash, restoreSourceEntry } from "../authoring-workspace/source-content.js";
 export { projectSavedRead, type SavedReadPolicy } from "../mcp/project.js";
 export { trashSourceAsset, type SourceTrashHost } from "../authoring-workspace/source-trash.js";

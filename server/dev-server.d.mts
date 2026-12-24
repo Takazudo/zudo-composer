@@ -6,8 +6,9 @@ export const OPTIMIZE_DEPS_EXCLUDE: readonly string[];
 export function loadHostConfig(workspaceRoot: string, env?: Record<string, string | undefined>): Promise<ResolvedComposerConfig>;
 
 export interface ComposerDevServerOptions {
-  /** Trusted source-owned policy. Recovery is checked on the server at each save. */
+  /** Host trash authority. Defaults to `localTrashAuthorizer`: one workspace, and no host file names the asset. */
   authorizeTrash?: import("zudo-composer/authoring").SourceTrashHost["authorizeTrash"];
+  /** Trusted source-owned policy. Recovery is checked on the server at each save. */
   sourceContent?: Pick<import("zudo-composer/authoring").SourceContentHost, "policy" | "approvedFingerprint" | "recovery" | "createLimits">;
   /** Resolve the authenticated local editor independently of the MCP grant. */
   proposalReview?: import("./mcp/editor-review.mjs").ResolveEditor;

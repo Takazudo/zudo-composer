@@ -1,8 +1,8 @@
 /**
  * Content entry lifecycle on the source-authority host (#1030). Entries are
- * data, so authors can unpublish one, but never while the saved project still
- * needs it. Runs serially on its own disposable host: the second test changes
- * an entry's lifecycle.
+ * data, so authors can unpublish, trash and restore one, but never while the
+ * saved project still needs it. Runs serially on its own disposable host: the
+ * later tests build on the lifecycle the earlier ones leave behind.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { requireHostRoot } from "./isolated-host";
@@ -43,4 +43,28 @@ test("an unused journal article is unpublished, stays a draft after reload and k
   await expect(heading$(page)).toHaveValue("Review in small loops", { timeout: 60_000 });
   await expect(editor.getByText("Draft", { exact: true })).toBeVisible();
   await expect(editor.getByRole("button", { name: "Unpublish…" })).toHaveCount(0);
+});
+
+test("the unpublished article moves to trash and comes back as a draft with its values", async ({ page }) => {
+  await openEntry(page, "journal-articles", "article-small-loops", "Review in small loops");
+  await page.getByRole("button", { name: "Move to trash…" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Move this entry to trash?" });
+  await dialog.getByRole("button", { name: "Move to trash", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Entry moved to trash.")).toBeVisible({ timeout: 60_000 });
+  const table = page.getByRole("table", { name: /^Entries in / });
+  await expect(table.getByRole("button", { name: /Map the moving parts/ })).toBeVisible();
+  await expect(table.getByRole("button", { name: /Review in small loops/ })).toHaveCount(0);
+  const trash = page.getByRole("region", { name: "Trash" });
+  await expect(trash.getByText("Review in small loops")).toBeVisible();
+  await page.reload();
+  await expect(trash.getByText("Review in small loops")).toBeVisible({ timeout: 60_000 });
+  await trash.getByRole("button", { name: "Restore" }).click();
+  await expect(heading$(page)).toHaveValue("Review in small loops", { timeout: 60_000 });
+  await expect(page.getByText("Draft", { exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: /^Introduction/ })).toHaveValue("Small reviews turn abstract agreement into specific, timely feedback.");
+  await page.getByRole("link", { name: "Back to Content" }).click();
+  await page.getByRole("region", { name: "Content types" }).getByRole("button", { name: /^Journal articles/ }).click();
+  await expect(page.getByRole("table", { name: /^Entries in / }).getByRole("button", { name: /Review in small loops/ })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("region", { name: "Trash" })).toHaveCount(0);
 });

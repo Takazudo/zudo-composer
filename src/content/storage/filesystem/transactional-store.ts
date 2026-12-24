@@ -556,6 +556,25 @@ export class TransactionalContentStore implements ContentStore {
         ...(revision?.restoredFrom ? { restoredFrom: revision.restoredFrom } : {}),
       });
     }
+    // A removed Entry's newest revision is its recoverable copy, so it must hold the values it was removed with.
+    const remaining = new Set(entries.map((entry) => entry.id));
+    for (const old of before.entries) {
+      if (remaining.has(old.id)) continue;
+      const parent = latestRevision(decoded.revisions, old.id) ?? null;
+      if (parent && sameJson(parent.values, old.values)) continue;
+      const provenance = revision?.provenance ?? this.revisionProvenance;
+      appended.push({
+        id: nextId(),
+        entry: { providerId: this.provider.id, modelId: old.modelId, recordId: old.id },
+        sequence: (parent?.sequence ?? 0) + 1,
+        parentId: parent?.id ?? null,
+        values: structuredClone(old.values),
+        createdAt: parent ? createdAt : old.updatedAt,
+        actor: parent ? structuredClone(provenance.actor) : null,
+        source: parent ? provenance.source : "existing-content",
+        operation: { kind: parent ? "save" : "initial", key: null },
+      });
+    }
     return appended;
   }
 
@@ -972,6 +991,19 @@ export class TransactionalContentStore implements ContentStore {
       .reverse()
       .slice(0, page.limit)
       .map((revision) => structuredClone(revision));
+  }
+
+  /** Entries of one model that were removed, each as its newest revision: the values it was removed with. */
+  async listRemovedEntries(modelId: string): Promise<ContentRevisionRecord[]> {
+    const { decoded } = await this.read("list-revisions");
+    const present = new Set(decoded.entries.map((entry) => entry.id));
+    const removed = new Map<string, ContentRevisionRecord>();
+    for (const revision of decoded.revisions) {
+      if (revision.entry.modelId !== modelId || present.has(revision.entry.recordId)) continue;
+      const latest = removed.get(revision.entry.recordId);
+      if (!latest || revision.sequence > latest.sequence) removed.set(revision.entry.recordId, revision);
+    }
+    return [...removed.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.entry.recordId.localeCompare(b.entry.recordId)).map((revision) => structuredClone(revision));
   }
 
   async readRevision(revisionId: string): Promise<ContentRevisionRecord | null> {

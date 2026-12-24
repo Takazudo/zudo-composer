@@ -106,13 +106,13 @@ export async function resolveComposerDevConfig(options = {}) {
     throw new Error("Native proposal review requires one source-bound editor.");
   }
   const review = options.nativeProposalReview ? nativeEditorReview(options.nativeProposalReview, withSource) : options.proposalReview;
-  /** @param {string} workspaceId @param {any} request @param {boolean} [restore] @param {boolean} [create] @param {boolean} [unpublish] */
-  async function saveSourceFields(workspaceId, request, restore = false, create = false, unpublish = false) {
+  /** @param {"saveSourceContent" | "restoreSourceRevision" | "createSourceEntry" | "unpublishSourceEntry" | "trashSourceEntry" | "listSourceTrash" | "restoreSourceEntry"} name */
+  const sourceEdit = (name) => /** @param {string} workspaceId @param {any} request */ async (workspaceId, request) => {
     if (!binding || workspaceId !== binding.policy.workspaceId) throw new Error("Source workspace unavailable.");
     const authoring = await import("./authoring.mjs");
-    const apply = unpublish ? authoring.unpublishSourceEntry : create ? authoring.createSourceEntry : restore ? authoring.restoreSourceRevision : authoring.saveSourceContent;
-    return withSource(source => apply(source, request));
-  }
+    return withSource(source => /** @type {(host: any, input: any) => Promise<unknown>} */ (authoring[name])(source, request));
+  };
+  const saveSourceFields = sourceEdit("saveSourceContent");
   // Resolving the pack is the first thing that can fail, and it fails loudly:
   // a host whose pack cannot be resolved has no pack, and never the bundled one.
   const componentPack = componentPackPlugin({ workspaceRoot, pack: settings.pack });
@@ -165,23 +165,27 @@ export async function resolveComposerDevConfig(options = {}) {
         hostStylesPlugin({ stylesPath: paths.styles, styles: settings.styles, configPath: composerConfig.configPath }),
         siteProjectSourcePlugin({ workspaceRoot, packIdentity: componentPack.identity, stylesPath: paths.styles }),
         composerFileProviderPlugin({
-          sourceTrash: binding && options.authorizeTrash ? async (assetId, revision) => {
-            const authorizeTrash = options.authorizeTrash;
-            if (!authorizeTrash) throw new Error("Source workspace unavailable.");
+          sourceTrash: binding ? async (assetId, revision) => {
             const authoring = await import("./authoring.mjs");
+            const authorizeTrash = options.authorizeTrash ?? authoring.localTrashAuthorizer(composerConfig);
             return withSource(source => authoring.trashSourceAsset({ ...source, authorizeTrash }, assetId, revision));
           } : undefined,
           onLease: lease => { activeLease = lease; }, publicAssetsRoot: paths.publicAssets, sourceOwned: binding !== undefined, workspaceRoot, compositionsRoot: paths.compositions, assetsStoreRoot: paths.assets, nativeEditing: !!composerConfig.nativeEditing, sourcePreview: binding !== undefined, previewPolicy: binding && { workspaceId: binding.policy.workspaceId, templatePolicy: binding.policy.templatePolicy } }),
         domainFileProviderPlugin({
           sourceOwned: binding !== undefined,
           workspaceRoot,
-          restoreSourceRevision: binding ? (workspaceId, request) => saveSourceFields(workspaceId, request, true) : undefined,
+          restoreSourceRevision: binding ? sourceEdit("restoreSourceRevision") : undefined,
           sourceWorkspaceId: binding?.policy.workspaceId,
           templatePolicy: binding?.policy.templatePolicy,
           createLimits: binding?.createLimits,
-          createSourceEntry: binding?.createLimits ? (workspaceId, request) => saveSourceFields(workspaceId, request, false, true) : undefined,
+          createSourceEntry: binding?.createLimits ? sourceEdit("createSourceEntry") : undefined,
           saveSourceFields: binding ? saveSourceFields : undefined,
-          unpublishSourceEntry: binding ? (workspaceId, request) => saveSourceFields(workspaceId, request, false, false, true) : undefined,
+          entryLifecycle: binding ? {
+            "editorial-unpublish": sourceEdit("unpublishSourceEntry"),
+            "editorial-trash": sourceEdit("trashSourceEntry"),
+            "editorial-trash-list": sourceEdit("listSourceTrash"),
+            "editorial-trash-restore": sourceEdit("restoreSourceEntry"),
+          } : undefined,
           descriptors: [
             workspaceDomainProvider({
               registryRoot: resolveWorkspaceRegistryRoot(paths.data),

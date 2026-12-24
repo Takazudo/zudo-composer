@@ -6,7 +6,7 @@ import { EditorialError, type ContentEditorialBoundary, type EditorialErrorCode,
 
 export type EditorialWireOperation =
   | "editorial-read" | "editorial-fields" | "editorial-revisions" | "editorial-revision" | "editorial-compare"
-  | "editorial-validate" | "editorial-save" | "editorial-restore" | "editorial-unpublish" | "editorial-publication" | "editorial-operation";
+  | "editorial-validate" | "editorial-save" | "editorial-restore" | "editorial-unpublish" | "editorial-trash" | "editorial-trash-list" | "editorial-trash-restore" | "editorial-publication" | "editorial-operation";
 export type EditorialWireCall = (operation: EditorialWireOperation, payload: unknown) => Promise<unknown>;
 
 const CODES: readonly EditorialErrorCode[] = ["invalid-request", "not-found", "forbidden", "invalid-value", "revision-conflict", "operation-key-reuse", "restore-incompatible", "configuration-required", "unavailable"];

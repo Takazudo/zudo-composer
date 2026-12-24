@@ -207,6 +207,16 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
     });
   }
 
+  function confirmTrash(): void {
+    confirm.request({
+      title: "Move this entry to trash?",
+      message: "It leaves the content list and can be restored from Trash with its current values. Composer refuses while a saved page, Mapping or other entry still names it.",
+      confirmLabel: "Move to trash",
+      tone: "danger",
+      onConfirm: () => run(async () => { await controller.trashEntry(); notice.value = "Entry moved to trash."; }),
+    });
+  }
+
   function confirmStartFresh(): void {
     confirm.request({
       title: "Start fresh?",
@@ -349,6 +359,7 @@ export function ContentApp({ provider, controller: supplied, componentProvider, 
                         detail={count === 0 ? undefined : `${count} missing`}
                       />
                       {sourceOwned && publicationState !== "draft" && <Button size="sm" on:click={confirmUnpublish}>Unpublish…</Button>}
+                      {sourceOwned && publicationState === "draft" && controller.hasSourceTrash && <Button size="sm" on:click={confirmTrash}>Move to trash…</Button>}
                     </>;
                   }}</Rebuild>
                 }

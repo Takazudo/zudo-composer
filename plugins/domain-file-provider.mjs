@@ -98,7 +98,7 @@ export function serializeDomainError(domain, cause, fallbackOperation, isDomainE
  *   sourceOwned?: boolean,
  *   createSourceEntry?: (workspaceId: string, input: any) => Promise<unknown>,
  *   restoreSourceRevision?: (workspaceId: string, input: any) => Promise<unknown>, saveSourceFields?: (workspaceId: string, input: any) => Promise<unknown>,
- *   unpublishSourceEntry?: (workspaceId: string, input: any) => Promise<unknown>,
+ *   entryLifecycle?: Readonly<Record<string, (workspaceId: string, input: any) => Promise<unknown>>>,
  *   endpoint?: string,
  *   maxBodyBytes?: number,
  *   isDomainError: (value: unknown) => boolean,
@@ -134,7 +134,7 @@ export function createDomainFileProviderMiddleware(options) {
     }
 
     const saveFields = options.sourceOwned && options.domain === "content"
-      ? operation === "put-entry" ? options.createSourceEntry : operation === "editorial-save" ? options.saveSourceFields : operation === "editorial-restore" ? options.restoreSourceRevision : operation === "editorial-unpublish" ? options.unpublishSourceEntry : undefined
+      ? operation === "put-entry" ? options.createSourceEntry : operation === "editorial-save" ? options.saveSourceFields : operation === "editorial-restore" ? options.restoreSourceRevision : options.entryLifecycle && Object.hasOwn(options.entryLifecycle, operation) ? options.entryLifecycle[operation] : undefined
       : undefined;
     if (options.sourceOwned && !saveFields && !sourceReads.get(options.domain)?.includes(operation)) {
       return json(403, { ok: false, error: { domain: options.domain, operation, code: "blocked", message: "This provider is owned by the host source." } });

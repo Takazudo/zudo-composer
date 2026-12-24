@@ -1681,6 +1681,8 @@ declare class TransactionalContentStore implements ContentStore {
         beforeSequence?: number;
         limit: number;
     }): Promise<ContentRevisionRecord[]>;
+    /** Entries of one model that were removed, each as its newest revision: the values it was removed with. */
+    listRemovedEntries(modelId: string): Promise<ContentRevisionRecord[]>;
     readRevision(revisionId: string): Promise<ContentRevisionRecord | null>;
     readReceipt(actorId: string | null, operationKey: string): Promise<ContentEditReceipt | null>;
     /**

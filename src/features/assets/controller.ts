@@ -112,7 +112,8 @@ export class AssetLibraryController {
   flush(): Promise<void> {
     if (this.flushing) return this.flushing;
     const run = Promise.resolve().then(async () => {
-      await this.pending;
+      // A refused trash, move or restore has already reported itself; only unsaved drafts make a flush fail.
+      await this.pending.catch(() => undefined);
       while (this.drafts.size) await this.saveDraft(this.drafts.keys().next().value!);
     });
     this.flushing = run;
