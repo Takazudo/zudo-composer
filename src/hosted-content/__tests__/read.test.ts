@@ -58,6 +58,12 @@ describe("published Content read API", () => {
     const result = await reader(headWithAssets(), [unused]).api.handle(get("/assets"));
     expect(result).toMatchObject({ status: 503, body: { code: "configuration-required" } });
     expect(() => managedAssets([], [image, { ...image, versionId: "v9" }])).toThrow(/more than one approved version/);
+    const exact = { ...image, versionId: "a".repeat(64) }, pinned = headWithAssets();
+    const og = pinned.baselineProviders[0]!.entries.find(entry => entry.id === "home")!.values.og as { asset: { versionId?: string } };
+    og.asset.versionId = "b".repeat(64);
+    expect(await reader(pinned, [exact]).api.handle(get("/assets"))).toMatchObject({ status: 503, body: { message: expect.stringMatching(/not the approved a{64}/) } });
+    og.asset.versionId = exact.versionId;
+    expect((await reader(pinned, [exact]).api.handle(get("/assets"))).body).toMatchObject({ items: [{ versionId: exact.versionId }] });
   });
 
   it("pins one baseline per build through the client", async () => {

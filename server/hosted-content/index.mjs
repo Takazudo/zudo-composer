@@ -5382,6 +5382,7 @@ function managedAssets(providers, approved) {
 	for (const { location, use } of graph.assetUses) {
 		const asset = byKey.get(assetKey(use.asset));
 		if (!asset) throw new HostedContentError("configuration-required", `Published Content uses asset ${use.asset.assetId}, which has no approved version.`);
+		if (use.asset.versionId !== void 0 && use.asset.versionId !== asset.versionId) throw new HostedContentError("configuration-required", `Published Content uses version ${use.asset.versionId} of asset ${use.asset.assetId}, not the approved ${asset.versionId}.`);
 		const row = used.get(assetKey(asset)) ?? {
 			...copy(asset),
 			uses: []

@@ -75,6 +75,8 @@ export function managedAssets(providers: HostedProvider[], approved: readonly Ho
   for (const { location, use } of graph.assetUses) {
     const asset = byKey.get(assetKey(use.asset));
     if (!asset) throw new HostedContentError("configuration-required", `Published Content uses asset ${use.asset.assetId}, which has no approved version.`);
+    // A use that names an exact version must name the approved one; a build never substitutes another version.
+    if (use.asset.versionId !== undefined && use.asset.versionId !== asset.versionId) throw new HostedContentError("configuration-required", `Published Content uses version ${use.asset.versionId} of asset ${use.asset.assetId}, not the approved ${asset.versionId}.`);
     const row = used.get(assetKey(asset)) ?? { ...copy(asset), uses: [] };
     row.uses.push({ entry: copy(location.entry), fieldId: location.fieldId, path: [...location.path], use: use.kind });
     used.set(assetKey(asset), row);
