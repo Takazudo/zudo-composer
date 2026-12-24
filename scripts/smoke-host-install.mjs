@@ -152,7 +152,7 @@ async function verifyRuntimeUpgrade(hostRoot, tarballs, packageManager) {
       const original = await rows.evaluateAll(items => items.map(item => item.getAttribute("data-model")));
       const query = types.getByRole("searchbox");
       await query.fill("no-match-187439");
-      await types.getByText("No matching models").waitFor({ timeout: 5000 });
+      await types.getByText("No matching content types").waitFor({ timeout: 5000 });
       await query.fill("");
       await rows.first().waitFor();
       assert.deepEqual(await rows.evaluateAll(items => items.map(item => item.getAttribute("data-model"))), original);
@@ -530,7 +530,8 @@ async function verifyGeneratedReadyHost(hostRoot, heading = "Welcome to your sit
       ["/mapping", ["Home"]], ["/sitemapper", ["My site"]], ["/assets", ["starter.png"]],
     ]) {
       await page.goto(`${ORIGIN}${route}`);
-      for (const label of labels) await page.getByText(label, { exact: true }).first().waitFor({ timeout: 90_000 });
+      // The breadcrumb also names the open item but is hidden in this shell, so wait for a visible match.
+      for (const label of labels) await page.getByText(label, { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 90_000 });
       assert.equal(await page.getByRole("button", { name: "Create project", exact: true }).count(), 0, "Generated output unexpectedly requires first activation");
     }
 

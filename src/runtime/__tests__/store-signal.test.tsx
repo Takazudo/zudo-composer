@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computed, getScope } from "@takazudo/zfb/zudo-react";
+import { computed, getScope, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import { createIslandTest } from "@takazudo/zfb/zudo-react/testing";
 import { render, settle } from "../../test/render";
 import { storeSignal, type ExternalStore } from "../store-signal";
@@ -63,6 +63,42 @@ describe("storeSignal", () => {
       island.dispose();
     }
     expect(store.listeners.size).toBe(0);
+  });
+
+  it("keeps the server node through hydration, never re-runs setup on updates and stops updating once disposed", async () => {
+    const store = counterStore(1);
+    let setups = 0;
+    function CounterView() {
+      setups++;
+      const snapshot = storeSignal(getScope(), store);
+      const label: ReadonlySignal<string> = computed(() => `count ${snapshot.value.count}`);
+      return <output>{label}</output>;
+    }
+    const island = createIslandTest(CounterView, {}, { document });
+    try {
+      const output = island.host.querySelector("output")!;
+      expect(output.textContent).toBe("count 1");
+      store.increment();
+      expect(island.hydrate()).not.toBeNull();
+      expect(island.diagnostics).toEqual([]);
+      expect(store.listeners.size).toBe(1);
+      await island.flush();
+      expect(island.host.querySelector("output")).toBe(output);
+      expect(output.textContent).toBe("count 2");
+      store.increment();
+      store.increment();
+      await island.flush();
+      expect(output.textContent).toBe("count 4");
+      // Server setup + client setup; updates never re-run the component.
+      expect(setups).toBe(2);
+      island.dispose();
+      expect(store.listeners.size).toBe(0);
+      store.increment();
+      await island.flush();
+      expect(output.textContent).toBe("count 4");
+    } finally {
+      island.dispose();
+    }
   });
 
   it("reads getSnapshot with the store as receiver when there is no server snapshot", () => {

@@ -164,6 +164,28 @@ describe("Shell chrome", () => {
     expect(crumb.querySelector('[aria-current="page"]')).toHaveTextContent("News");
   });
 
+  it.each([
+    ["/", "Sitemap — zudo-composer"],
+    ["/composer", "Compositions — zudo-composer"],
+    ["/nowhere", "Not found — zudo-composer"],
+  ])("titles the document after the route at %s", async (path, title) => {
+    render(<ShellHarness path={path} />);
+    await settle();
+    expect(document.title).toBe(title);
+  });
+
+  it("titles the document after the open item and restores the prior title on unmount", async () => {
+    document.title = "zudo-composer";
+    const view = render(
+      <ShellHarness path="/content" route={(chrome) => <PublishingRoute chrome={chrome} crumbs={[{ label: "Content", href: "/content" }, { label: "Article", href: "/content?model=article" }, { label: "Hello" }]} />} />,
+    );
+    await settle();
+    expect(document.title).toBe("Content · Article: Hello — zudo-composer");
+    view.unmount();
+    await settle();
+    expect(document.title).toBe("zudo-composer");
+  });
+
   it("shows no status chip until a route publishes one", async () => {
     render(<ShellHarness path="/content" />);
     await settle();

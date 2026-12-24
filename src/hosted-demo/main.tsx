@@ -3,6 +3,7 @@
 import { mountOwned } from "../runtime";
 import { isSitePath, isWorkingPreviewPath } from "../features/delivery/routing";
 import { bootstrapTheme, createThemeController } from "../theme/theme";
+import { framedBySameOriginEditor } from "./framing";
 
 const root = document.querySelector("#app");
 if (!root) throw new Error("Missing #app mount point");
@@ -25,7 +26,7 @@ if (isSitePath(pathname) || isWorkingPreviewPath(pathname)) {
     import("./bootstrap"),
   ]);
   const { integration } = await createHostedDemoIntegration().catch(failed);
-  mountSitePreview(root, { kind: "working-preview", providers: integration, basePath: isSitePath(pathname) ? "/site" : "/website-preview" }, { hostedDemo: true });
+  mountSitePreview(root, { kind: "working-preview", providers: integration, basePath: isSitePath(pathname) ? "/site" : "/website-preview" }, { hostedDemo: !framedBySameOriginEditor() });
 } else {
   // This is deliberately synchronous and precedes every CSS import, including
   // direct route refreshes. The isolated preview later accepts only its host's
