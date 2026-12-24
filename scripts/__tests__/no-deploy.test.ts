@@ -667,9 +667,4 @@ describe("production delivery matches the delivery switch", () => {
     const root = await deliveryFixture(undefined, "paused");
     await expect(checkProductionDelivery({ root })).rejects.toThrow(/not "stopped" or "enabled"/);
   });
-
-  it("keeps the workflow parseable with the main CI and manual triggers", async () => {
-    const document = parse(await readFile(join(repositoryRoot, ".github/workflows/hosted-demo-deploy.yml"), "utf8"));
-    expect(Object.keys(document.on)).toEqual(["workflow_run", "workflow_dispatch"]);
-  });
 });

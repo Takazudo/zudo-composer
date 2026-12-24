@@ -23,7 +23,8 @@ import { APP_ROOT } from "./roots.mjs";
 /**
  * Every zudo-react entry the tool and a pack reach. Always all of them: an
  * optimized subset inlines a private scheduler/scope copy, and a signal from
- * that copy binds without a diagnostic and never updates (R0 #1003).
+ * that copy binds without a diagnostic and never updates
+ * (src/runtime/__tests__/runtime-identity.test.tsx).
  */
 export const ZUDO_REACT_DEV_ENTRIES = Object.freeze([
   "@takazudo/zfb/zudo-react",

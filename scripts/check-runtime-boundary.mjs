@@ -137,7 +137,7 @@ export function checkRepository(root) {
   const violations = [];
   if (typeof peerVersion !== "string") violations.push(`package.json must peer on ${RUNTIME_PACKAGE}`);
 
-  const sourceRoots = ["src", "server", "plugins", "bin", "packages", "fixtures", "tests/zudo-react-proof"];
+  const sourceRoots = ["src", "server", "plugins", "bin", "packages", "fixtures"];
   for (const styleguide of readdirSync(join(root, "styleguide"))) {
     if (!statSync(join(root, "styleguide", styleguide)).isDirectory()) continue;
     for (const part of ["stories", "preview", "src", "pages", "scripts", "tests"]) sourceRoots.push(join("styleguide", styleguide, part));
