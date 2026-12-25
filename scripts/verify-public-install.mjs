@@ -8,6 +8,7 @@ import { copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } 
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
+import { hostTypescriptRange } from "../server/creator/project.mjs";
 import { verifyReleasePortability } from "./verify-release-portability.mjs";
 import { UI_PACK } from "./ui-pack-identity.mjs";
 
@@ -49,7 +50,7 @@ try {
     exports: { "./components": "./components/pack.mjs", "./renderer": "./renderer.mjs" },
     dependencies: { ...tarballs, "@takazudo/zfb": toolPackage.peerDependencies["@takazudo/zfb"] },
     // Public plugin/server type identity is compared with the host's Vite import.
-    devDependencies: { typescript: toolPackage.devDependencies.typescript, "@types/node": toolPackage.devDependencies["@types/node"], vite: toolPackage.dependencies.vite },
+    devDependencies: { typescript: hostTypescriptRange(toolPackage), "@types/node": toolPackage.devDependencies["@types/node"], vite: toolPackage.dependencies.vite },
   }, null, 2));
   // The release proof below compares the pack's source graph, dependency
   // versions included, across checkout and packed runtimes; hold Tailwind (reached

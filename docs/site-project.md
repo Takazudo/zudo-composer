@@ -95,7 +95,7 @@ skips when the lockfile is unchanged — so after pulling a contract source
 change, rebuild it first:
 
 ```sh
-pnpm -C packages/component-contract run build
+pnpm contract:build
 ```
 
 `cms:check`/`cms:regenerate` detect a stale local build before hashing it and

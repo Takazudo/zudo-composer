@@ -191,7 +191,7 @@ async function git(root: string, args: string[]): Promise<Buffer> {
   return (await exec("git", ["-C", root, ...args], { encoding: "buffer", maxBuffer: 32 * 1024 * 1024 })).stdout;
 }
 
-const CONTRACT_STALE_MESSAGE = "the local component-contract build is stale; run `pnpm -C packages/component-contract run build` and retry.";
+const CONTRACT_STALE_MESSAGE = "the local component-contract build is stale; run `pnpm contract:build` and retry.";
 
 /**
  * The same directory `resolveLocalReleaseToolchain` hashes into

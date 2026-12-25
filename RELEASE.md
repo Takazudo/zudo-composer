@@ -44,7 +44,7 @@ Use Node 26.15.0 with bundled npm 11.21.3 and pnpm 12.30.1 (the root mise.toml).
 install frozen, run pnpm no-deploy:check, then run the following locally.
 
 ```sh
-pnpm exec tsc -b packages/component-contract --force
+pnpm --filter @zudo-composer/component-contract exec tsc -b --force
 node scripts/npm/verify-policy.mjs
 node scripts/npm/pack.mjs archives
 node scripts/npm/check.mjs archives/manifest.json

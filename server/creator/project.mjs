@@ -54,6 +54,15 @@ export function creatorPackageManager(tool) {
   return expected;
 }
 
+/** The TypeScript range a host installs. In the tool, `typescript` is the version 6 JavaScript API that its linter and
+ * scripts import, and this alias is the compiler; a host needs only the compiler, under its own name.
+ * @param {ToolManifest} tool */
+export function hostTypescriptRange(tool) {
+  const range = /^npm:typescript@(.+)$/.exec(tool.devDependencies["@typescript/native"] ?? "")?.[1];
+  if (!range) throw new Error("The creator requires the tool's @typescript/native compiler alias.");
+  return range;
+}
+
 /** @param {string} name */
 export function validateHostName(name) {
   if (name.length > 214 || !/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(name)
@@ -72,8 +81,9 @@ export function creatorDependencyVersions({ tool, contractVersion }) {
       "@zudo-composer/component-contract": scoped ? `npm:${installedName(tool, contractName)}@${contractVersion}` : contractVersion,
       "zudo-composer": scoped ? `npm:${tool.name}@${tool.version}` : tool.version,
     },
-    devDependencies: Object.fromEntries(["@types/node", "typescript", "vitest"]
-      .map((name) => [name, tool.devDependencies[name]])),
+    devDependencies: /** @type {Record<string, string>} */ ({
+      "@types/node": tool.devDependencies["@types/node"], typescript: hostTypescriptRange(tool), vitest: tool.devDependencies.vitest,
+    }),
   };
 }
 
@@ -112,7 +122,11 @@ export function assertCreatorVersionParity(manifest, metadata) {
       "@zudo-composer/component-contract": scoped ? `npm:@takazudo/zudo-composer-component-contract@${metadata.contractVersion}` : metadata.contractVersion,
       "@takazudo/zfb": metadata.tool.peerDependencies["@takazudo/zfb"],
     },
-    devDependencies: Object.fromEntries(["@types/node", "typescript", "vitest"].map((name) => [name, metadata.tool.devDependencies[name]])),
+    devDependencies: {
+      "@types/node": metadata.tool.devDependencies["@types/node"],
+      typescript: metadata.tool.devDependencies["@typescript/native"]?.replace("npm:typescript@", ""),
+      vitest: metadata.tool.devDependencies.vitest,
+    },
   };
   for (const [section, versions] of Object.entries(expectedVersions)) {
     for (const [name, expected] of Object.entries(versions)) {

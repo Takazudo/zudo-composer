@@ -47,7 +47,7 @@ export class HostedCliError extends Error {
   constructor(message, exitCode = 2) { super(message); this.name = "HostedCliError"; this.exitCode = exitCode; }
 }
 /** @param {string} message @returns {never} */
-const fail = message => { throw new HostedCliError(message); };
+function fail(message) { throw new HostedCliError(message); }
 
 /**
  * The canonical origin for an https origin, or a loopback `http://127.0.0.1:<port>` for local tests; else null.
