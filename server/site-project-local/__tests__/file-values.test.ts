@@ -3,7 +3,7 @@ import { chmod, mkdir, mkdtemp, readFile, rename, rm, stat, symlink, utimes, wri
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fileDigest, filesState, fileValue, filesValue, FileChangedError } from "../file-values";
+import { fileDigest, filesState, fileValue, filesValue, FileChangedError, retainFileValues } from "../file-values";
 
 vi.mock("node:fs/promises", { spy: true });
 
@@ -75,6 +75,19 @@ describe("values derived from files", () => {
     text.mockImplementationOnce(() => { throw new Error("not text"); });
     await expect(read("a")).rejects.toThrow("not text");
     expect(await read("a")).toBe("one");
+  });
+
+  it("forgets the values of one kind for all files but the given ones", async () => {
+    later();
+    const size = vi.fn((bytes: Buffer) => bytes.byteLength);
+    const readAll = async () => { await read("a"); await read("b"); await fileValue(at("b"), "text-size", size); };
+    await readAll();
+    retainFileValues("text", new Set([at("a")]));
+    text.mockClear();
+    size.mockClear();
+    await readAll();
+    expect(text.mock.calls.map(String)).toEqual(["two"]);
+    expect(size).not.toHaveBeenCalled();
   });
 
   it("describes several files at once, and only when none of them changed shortly before", async () => {

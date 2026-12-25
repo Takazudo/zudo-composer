@@ -67,6 +67,13 @@ export function fileValue<T>(path: string, kind: string, derive: (bytes: Buffer)
   return filesValue([path], kind, ([bytes]) => derive(bytes!));
 }
 
+/** Forgets the values of this kind that belong to any other file. */
+export function retainFileValues(kind: string, paths: ReadonlySet<string>): void {
+  const memory = processState[memoryKey];
+  const prefix = `${kind}\0`;
+  for (const key of memory?.keys() ?? []) if (key.startsWith(prefix) && !paths.has(key.slice(prefix.length))) memory!.delete(key);
+}
+
 export function fileDigest(path: string): Promise<string> {
   return fileValue(path, "sha256", (bytes) => createHash("sha256").update(bytes).digest("hex"));
 }

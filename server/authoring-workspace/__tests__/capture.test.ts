@@ -4,10 +4,10 @@ import { createNativeContentEditorial } from "../../../src/content/editorial/nat
 import { compareCapturedStructure, compareSourceStructure } from "../source-policy";
 import { createHash } from "node:crypto";
 import { canonicalStringifyJson } from "../../../src/site-project/model/canonical";
-import { cp, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, expect, it } from "vitest";
+import { basename, join } from "node:path";
+import { afterEach, expect, it, vi } from "vitest";
 import { defineComponent, defineComponentPack } from "@zudo-composer/component-contract";
 import { resolveComponentPack } from "../../../plugins/component-pack.mjs";
 import { composer } from "../../config/config";
@@ -18,10 +18,10 @@ import { defineSite, node, imageUse } from "../../../src/site-project/authoring"
 import { workspaceDomainRoots } from "../../../src/shared/workspace-scope";
 import { createFilesystemContentStore } from "../../../src/content/storage/filesystem/store";
 import { createFilesystemAssetStore } from "../../../src/assets/storage/filesystem/store";
-import { authoringStateDigest, captureAuthoringWorkspace, captureAuthoringWorkspaceState, compileAuthoringWorkspaceSnapshot, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity } from "../capture";
+import { authoringStateDigest, captureAuthoringWorkspace, captureAuthoringWorkspaceState, compileAuthoringWorkspaceSnapshot, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, overlayAuthoringWorkspaceSnapshot, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity } from "../capture";
 
 const roots: string[] = [];
-afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
+afterEach(async () => { vi.restoreAllMocks(); await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
 async function fixture() {
   const workspaceRoot = await mkdtemp(join(tmpdir(), "workspace-export-")); roots.push(workspaceRoot);
   const pack = defineComponentPack({ packId: "capture-proof", packVersion: "1.0.0", components: [defineComponent<{ text: string }>()((props: { text: string }) => props.text, {
@@ -109,6 +109,56 @@ it("checks a snapshot against the host it is asked about, not the one it came fr
   await content.putEntry({ ...(await content.readAll()).entries[0]!, lifecycle: "draft" });
   expect(await isAuthoringWorkspaceSnapshotCurrent(copied, snapshot)).toBe(false);
   expect(await isAuthoringWorkspaceSnapshotCurrent(options, snapshot)).toBe(true);
+});
+
+it("compares a snapshot with the stores that a restored backup put in place", async () => {
+  const options = await fixture(); const snapshot = await captureAuthoringWorkspace(options);
+  const { content: contentRoot } = workspaceDomainRoots(options.composerConfig.paths, snapshot.workspaceId);
+  await rename(contentRoot, `${contentRoot}.moved`);
+  await expect(isAuthoringWorkspaceSnapshotCurrent(options, snapshot)).rejects.toThrow();
+  await cp(`${contentRoot}.moved`, contentRoot, { recursive: true });
+  expect(await isAuthoringWorkspaceSnapshotCurrent(options, snapshot)).toBe(true);
+  const content = await createFilesystemContentStore({ contentRoot });
+  await content.putEntry({ ...(await content.readAll()).entries[0]!, lifecycle: "draft" });
+  expect(await isAuthoringWorkspaceSnapshotCurrent(options, snapshot)).toBe(false);
+});
+
+it("remembers the file bytes that the last capture used, and no older ones", async () => {
+  const options = await fixture(); const root = options.composerConfig.workspaceRoot;
+  await mkdir(join(root, "public"));
+  for (const name of ["first.css", "second.css"]) await writeFile(join(root, "public", name), name);
+  const now = Date.now(); vi.spyOn(Date, "now").mockReturnValue(now + 60_000);
+  const remembered = () => [...(globalThis as unknown as Record<symbol, Map<string, unknown>>)[Symbol.for("zudo-composer.file-values.v1")]!.keys()]
+    .filter((key) => key.startsWith("captured-bytes\0") && key.includes(root)).map((key) => basename(key)).sort();
+  const capture = (name: string) => captureAuthoringWorkspace({ ...options, publicFiles: [{ fileName: name, sourcePath: `public/${name}` }] });
+  const image = basename((await capture("first.css")).assets.files[0]!.fileName);
+  expect(remembered()).toEqual(["first.css", image].sort());
+  await capture("second.css");
+  expect(remembered()).toEqual(["second.css", image].sort());
+});
+
+it("compiles a snapshot with unsaved drafts laid over it, and validates them", async () => {
+  const options = await fixture(); const snapshot = await captureAuthoringWorkspace(options);
+  const compile = (value: typeof snapshot) => compileAuthoringWorkspaceSnapshot({ ...options, snapshot: value });
+  const withText = (text: string) => {
+    const project = structuredClone(snapshot.project);
+    project.providers.compositions[0]!.records[0]!.document.root[0]!.props.text = text;
+    return project;
+  };
+  const draft = overlayAuthoringWorkspaceSnapshot(snapshot, withText("Draft"));
+  const compiled = await compile(draft);
+  expect(compiled.build.routes[0]!.composition.document.root[0]!.props.text).toBe("Draft");
+  const { digest, ...body } = { ...structuredClone(snapshot), project: withText("Draft") };
+  expect(digest).toBe(snapshot.digest);
+  expect(compiled).toEqual(await compile({ ...body, digest: createHash("sha256").update(canonicalStringifyJson(body as never)).digest("hex") }));
+  // The captured snapshot stays as it was, and both are compared with the saved workspace that they came from.
+  expect((await compile(snapshot)).build.routes[0]!.composition.document.root[0]!.props.text).toBe("Reviewed");
+  expect(await isAuthoringWorkspaceSnapshotCurrent(options, draft)).toBe(true);
+
+  expect(() => { draft.project.name = "Changed"; }).toThrow(TypeError);
+  await expect(compile(overlayAuthoringWorkspaceSnapshot(snapshot, withText(1 as never)))).rejects.toThrow("Captured project is invalid");
+  await expect(compile(structuredClone(draft))).rejects.toThrow("digest mismatch");
+  expect(() => overlayAuthoringWorkspaceSnapshot(structuredClone(snapshot), withText("Draft"))).toThrow("captured in this process");
 });
 
 it("gives a capture without a digest the same identity and the same comparison as a snapshot", async () => {
