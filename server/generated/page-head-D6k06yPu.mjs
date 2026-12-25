@@ -139,12 +139,12 @@ function imageUse(value) {
 	const use = value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
 	return use?.kind === "image" && use.asset ? use : void 0;
 }
-/** Finds an image value's file among the versions a build or a saved page was made with. */
+/** Finds an image value's file among the versions a build or a saved page was made with. A value without a version means the current one. */
 function pinnedImageUrl(pins) {
 	return (value) => {
 		const asset = imageUse(value)?.asset;
 		const found = asset ? pins.filter((pin) => pin.providerId === asset.providerId && pin.assetId === asset.assetId && (!asset.versionId || pin.versionId === asset.versionId)) : [];
-		return found.length === 1 ? found[0].url : void 0;
+		return (found.length === 1 ? found[0] : found.find((pin) => pin.versionId === pin.headVersionId))?.url;
 	};
 }
 var escapeHtml = (value) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\"", "&quot;");
