@@ -78,7 +78,7 @@ function leftOut({ index, type, entry }: EntryEdit): string | undefined {
   const { placements, record: { values } } = entry;
   const others = type.entries.filter((key) => key !== entry.key).flatMap((key) => index.entry(key)?.placements ?? []);
   const missing = others.filter((place) => !placements.some((here) => samePlace(place, here)) && index.page(place.pathname)?.entry === undefined).map((place) => {
-    const lists = index.listQueries(place.pathname, type.key);
+    const lists = index.lists(place.pathname).flatMap((list) => (list.type === type.key ? [list.query] : []));
     const asks = lists.flatMap(({ conditions }) => conditions.filter((condition) => !conditionMatches(values[condition.fieldId], condition)).map(({ fieldId }) => fieldId));
     return { name: placeName(index, place), asks, limit: lists[0]?.limit };
   }).filter(({ asks }) => !asks.includes(type.scopeField ?? ""));

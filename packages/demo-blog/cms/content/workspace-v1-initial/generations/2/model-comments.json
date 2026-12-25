@@ -36,13 +36,6 @@
         }
       },
       {
-        "id": "comments-article-slug",
-        "key": "articleSlug",
-        "kind": "slug",
-        "label": "Article slug",
-        "required": true
-      },
-      {
         "id": "comments-order",
         "key": "order",
         "kind": "number",

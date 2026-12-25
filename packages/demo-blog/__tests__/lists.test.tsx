@@ -6,10 +6,10 @@ import { fireEvent, render, settle } from "./render";
 // Cards are materialised child nodes in the list's slot, exactly as a collection
 // attachment delivers them; the list filters by context, never by array prop.
 const cards = () => [
-  <ArticleCard key="a" title="Sharpen before you cut" slug="sharpen-before-you-cut" tag1="craft" tag2="tools" authorSlug="teodor-lindqvist" />,
-  <ArticleCard key="b" title="The quiet hour" slug="the-quiet-hour" tag1="attention" authorSlug="teodor-lindqvist" />,
-  <ArticleCard key="c" title="Reading slowly on purpose" slug="reading-slowly-on-purpose" tag1="attention" tag2="craft" authorSlug="mina-okafor" />,
-  <ArticleCard key="d" title="Notes that survive the week" slug="notes-that-survive-the-week" tag1="tools" authorSlug="teodor-lindqvist" />,
+  <ArticleCard key="a" title="Sharpen before you cut" slug="sharpen-before-you-cut" tag1="craft" tag2="tools" />,
+  <ArticleCard key="b" title="The quiet hour" slug="the-quiet-hour" tag1="attention" />,
+  <ArticleCard key="c" title="Reading slowly on purpose" slug="reading-slowly-on-purpose" tag1="attention" tag2="craft" />,
+  <ArticleCard key="d" title="Notes that survive the week" slug="notes-that-survive-the-week" tag1="tools" />,
 ];
 
 function visibleTitles(container: Element): string[] {
@@ -58,11 +58,11 @@ describe("blog.article-list tag filter", () => {
     expect(visibleTitles(container)).toHaveLength(4);
   });
 
-  it("keeps only the route author's cards in by-route-author mode", async () => {
-    history.replaceState(null, "", "/site/authors/mina-okafor");
-    const { container } = render(<ArticleList mode="by-route-author" articles={cards()} />);
+  it("leaves out the page's own article in exclude-route mode", async () => {
+    history.replaceState(null, "", "/site/articles/the-quiet-hour");
+    const { container } = render(<ArticleList mode="exclude-route" articles={cards()} />);
     await settle();
-    expect(visibleTitles(container)).toEqual(["Reading slowly on purpose"]);
+    expect(visibleTitles(container)).toEqual(["Sharpen before you cut", "Reading slowly on purpose", "Notes that survive the week"]);
   });
 
   it("renders a card with no host list visibly", async () => {
@@ -82,23 +82,20 @@ describe("blog.related-articles", () => {
 });
 
 describe("blog.comment-list", () => {
-  it("shows only comments for the current article (or unscoped ones)", async () => {
-    history.replaceState(null, "", "/site/articles/the-quiet-hour");
-    const { container } = render(
+  it("shows the comments it is given, without the empty text", async () => {
+    const { container, queryByText } = render(
       <CommentList comments={[
-        <Comment key="1" name="Ana" body="On the quiet hour." articleSlug="the-quiet-hour" />,
-        <Comment key="2" name="Ben" body="On sharpening." articleSlug="sharpen-before-you-cut" />,
-        <Comment key="3" name="Cy" body="Everywhere." />,
+        <Comment key="1" name="Ana" body="On the quiet hour." />,
+        <Comment key="2" name="Ben" body="On the hour before email." />,
       ]} />,
     );
     await settle();
-    const visible = [...container.querySelectorAll("li")].filter((item) => !item.hidden).map((item) => item.querySelector("p")!.textContent);
-    expect(visible).toEqual(["Ana", "Cy"]);
+    expect([...container.querySelectorAll("li")].map((item) => item.querySelector("p")!.textContent)).toEqual(["Ana", "Ben"]);
+    expect(queryByText("No comments yet.")).toBeNull();
   });
 
-  it("shows the empty text when no comment matches", async () => {
-    history.replaceState(null, "", "/site/articles/the-quiet-hour");
-    const { getByText } = render(<CommentList comments={[<Comment key="1" name="Ben" body="x" articleSlug="other" />]} />);
+  it("shows the empty text without a comment", async () => {
+    const { getByText } = render(<CommentList comments={[]} />);
     await settle();
     expect(getByText("No comments yet.")).toBeTruthy();
   });

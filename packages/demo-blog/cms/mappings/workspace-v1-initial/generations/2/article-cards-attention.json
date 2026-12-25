@@ -143,20 +143,6 @@
         "transform": {
           "kind": "identity"
         }
-      },
-      {
-        "id": "article-cards-attention-authorslug-authorslug",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "articles-author-slug",
-        "target": {
-          "nodeId": "article-card",
-          "prop": "authorSlug"
-        },
-        "transform": {
-          "kind": "identity"
-        }
       }
     ],
     "composition": {

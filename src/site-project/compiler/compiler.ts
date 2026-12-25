@@ -7,7 +7,7 @@ import { planLinkedJsxModules } from "../../composer/source/plan-linked-jsx";
 import type { ContentEntrySnapshot } from "../../content/library/types";
 import type { ContentEntryRecord, ContentModelRecord } from "../../content/model/types";
 import { evaluateResolvedMapping, resolveMappingDefinition } from "../../mapping/resolver/resolver";
-import { evaluateCollectionQuery } from "../../mapping/resolver/collection";
+import { evaluateCollectionQuery, type EnclosingEntries } from "../../mapping/resolver/collection";
 import type { MappingRouteProjectionResolver } from "../../mapping/resolver/projections";
 import type { MappingDefinitionResolution, MappingRecord } from "../../mapping/model/types";
 import type { SitemapNode } from "../../sitemapper/model/types";
@@ -20,6 +20,7 @@ import { copyJson } from "../../shared/json";
 import { compareUnicodeCodePoints } from "../model/canonical";
 import { createInMemorySiteProjectAdapters } from "../model/memory";
 import type { SiteProject, SiteProjectRecordRef } from "../model/types";
+import { pageEntries } from "./enclosing";
 import type {
   CompileSiteProjectOptions,
   SiteCompiledModule,
@@ -312,6 +313,7 @@ export async function compileSiteProject(
     ownerRef: SiteProjectRecordRef,
     sourceDocument: CompositionDocument,
     routeContext: { pathname: string; nodeId: string },
+    enclosing: EnclosingEntries,
     stack: readonly string[] = [],
     nodeBudget = MAX_MATERIALIZED_NODES,
   ): Promise<CompositionDocument | undefined> => {
@@ -347,7 +349,7 @@ export async function compileSiteProject(
       const prepared = await prepareMapping(mapping);
       if (prepared.definition.status !== "ready" || !prepared.definition.composition || prepared.content.status !== "resolved") { diagnostics.push({ severity: "blocking", code: "attachment-mapping-blocked", message: "Collection attachment Mapping definition could not be resolved.", path: attachmentPath, ...routeContext }); return undefined; }
       if (prepared.definition.composition.document.binding) { diagnostics.push({ severity: "blocking", code: "attachment-linked-source-unsupported", message: "Collection attachments require a detached Mapping Composition.", path: attachmentPath, ...routeContext }); return undefined; }
-      const query = evaluateCollectionQuery({ model: prepared.content.model, providerId: mapping.document.contentModel.providerId, entries: prepared.content.snapshot.entries, query: { ...mapping.document.mode.query, publication: options.policy === "authoring-preview" ? mapping.document.mode.query.publication : "published-only" } });
+      const query = evaluateCollectionQuery({ model: prepared.content.model, providerId: mapping.document.contentModel.providerId, entries: prepared.content.snapshot.entries, enclosing, query: { ...mapping.document.mode.query, publication: options.policy === "authoring-preview" ? mapping.document.mode.query.publication : "published-only" } });
       for (const item of query.diagnostics) if (item.severity === "blocking") diagnostics.push({ severity: "blocking", code: `attachment-${item.code}`, message: item.message, path: attachmentPath, ...routeContext, ...(item.entryId ? { entry: { providerId: mapping.document.contentModel.providerId, recordId: item.entryId } } : {}) });
       if (query.status === "blocked") return undefined;
       const roots: CompositionNode[] = [];
@@ -356,7 +358,7 @@ export async function compileSiteProject(
         if (countNodes(prepared.definition.composition.document.root) > remaining) { diagnostics.push({ severity: "blocking", code: "attachment-materialization-limit", message: `Collection attachment materialization exceeds the ${MAX_MATERIALIZED_NODES.toLocaleString("en-US")} component-node limit.`, path: attachmentPath, ...routeContext }); return undefined; }
         const evaluation = evaluateResolvedMapping(prepared.definition, entry, { routeResolver: routeProjectionResolver(routeContext.pathname), unfinished: options.unfinishedEntries });
         if (evaluation.status !== "ready" || !evaluation.document) { diagnostics.push({ severity: "blocking", code: "attachment-entry-mapping-blocked", message: `Collection Entry "${entry.id}" could not be mapped.`, path: attachmentPath, ...routeContext, entry: { providerId: mapping.document.contentModel.providerId, recordId: entry.id } }); return undefined; }
-        const nested = await materializeCollectionAttachments(mapping.document.composition, evaluation.document, routeContext, [...stack, ownerKey], remaining);
+        const nested = await materializeCollectionAttachments(mapping.document.composition, evaluation.document, routeContext, [{ providerId: mapping.document.contentModel.providerId, modelId: entry.modelId, recordId: entry.id }, ...enclosing], [...stack, ownerKey], remaining);
         if (!nested) return undefined;
         const repeatedCount = countNodes(nested.root);
         if (repeatedCount > remaining) { diagnostics.push({ severity: "blocking", code: "attachment-materialization-limit", message: `Collection attachment materialization exceeds the ${MAX_MATERIALIZED_NODES.toLocaleString("en-US")} component-node limit.`, path: attachmentPath, ...routeContext }); return undefined; }
@@ -513,7 +515,7 @@ export async function compileSiteProject(
     }
 
     if (!localRecord || !localDocument) continue;
-    localDocument = await materializeCollectionAttachments(localRef!, localDocument, { pathname: expanded.pathname, nodeId: node.id });
+    localDocument = await materializeCollectionAttachments(localRef!, localDocument, { pathname: expanded.pathname, nodeId: node.id }, pageEntries({ ancestors: expanded.ancestors, selectedEntry }));
     if (!localDocument) continue;
     const resolvedAsset = resolveCompositionAsset(localDocument, options.componentCatalog, { lock: options.assetLock });
     const unresolvedAsset = resolvedAsset.index.references.filter(({ ref }) => !options.assetLock || !resolvePinnedAsset(ref, options.assetLock));

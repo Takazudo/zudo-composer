@@ -20,7 +20,7 @@ export function isCurrentHref(href: string, pathname: string): boolean {
 }
 
 /**
- * List hosts (article lists, related articles, comment lists) decide each
+ * List hosts (article lists, related articles) decide each
  * materialised item's visibility from its registered data: own rules first,
  * then an optional "first N visible" cap in DOM order. `measured` turns true
  * once the host has activated, so counts and empty states only show then.
@@ -42,7 +42,6 @@ export interface LocalComment {
   name: string;
   date: string;
   body: string;
-  articleSlug: string;
 }
 
 // Session-only store: the comment form and the comment list are sibling

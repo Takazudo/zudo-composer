@@ -10,7 +10,8 @@ export type MappingMode =
   | { kind: "single" }
   | { kind: "collection"; query: MappingCollectionQuery };
 
-export type MappingCollectionConditionOperator = "equals" | "not-equals" | "contains" | "exists";
+/** `refers-to-enclosing` takes no value: the reference has to name the Entry the list stands in. */
+export type MappingCollectionConditionOperator = "equals" | "not-equals" | "contains" | "exists" | "refers-to-enclosing";
 export interface MappingCollectionCondition {
   fieldId: RecordId;
   operator: MappingCollectionConditionOperator;
@@ -103,7 +104,7 @@ export type MappingValidationCode =
   | "malformed-document" | "future-schema" | "invalid-ref"
   | "invalid-binding" | "duplicate-binding-id" | "malformed-transform";
 export type MappingCollectionDiagnosticCode =
-  | "collection-required" | "stale-query-field" | "unsupported-query-field" | "invalid-condition-value"
+  | "collection-required" | "stale-query-field" | "unsupported-query-field" | "invalid-condition-value" | "enclosing-entry-missing"
   | "pin-provider-mismatch" | "pin-model-mismatch" | "pin-not-found" | "pin-ineligible"
   | "empty-source" | "route-context-unavailable" | "route-context-ambiguous";
 

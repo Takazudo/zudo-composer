@@ -6,6 +6,7 @@ import { compileSiteProject } from "../../../site-project/compiler/compiler";
 import type { SiteProject } from "../../../site-project/model/types";
 import { brochureIndex, brochurePack, brochureSite } from "../../../test/brochure-site";
 import { loadSampleSiteProjectWithAssetLock } from "../../../test/sample-asset-lock";
+import { topicsSite } from "../../../test/topics-site";
 import { entryKey } from "../entry-refs";
 import type { ComponentPresentation } from "../place-names";
 import { buildSiteIndex, type SiteIndexInput } from "../site-index";
@@ -213,8 +214,20 @@ describe("site index", () => {
   it("knows what the rules behind a page's lists ask for", async () => {
     const index = await brochureIndex(brochureSite());
     const course = index.types.find((type) => type.modelId === "course")!;
-    expect(index.listQueries("/", course.key).map((query) => query.conditions)).toEqual([[{ fieldId: "course-open", operator: "equals", value: true }]]);
-    expect([index.listQueries("/about", course.key), index.listQueries("/", index.types.find((type) => type.modelId === "home-copy")!.key)]).toEqual([[], []]);
+    expect(index.lists("/").filter(({ type }) => type === course.key).map(({ query }) => query.conditions)).toEqual([[{ fieldId: "course-open", operator: "equals", value: true }]]);
+    expect(index.lists("/about").filter(({ type }) => type === course.key)).toEqual([]);
+  });
+
+  it("tells each list inside another Entry what it asks for there", async () => {
+    const index = await brochureIndex(topicsSite());
+    const question = index.types.find((type) => type.modelId === "question")!;
+    const [field] = question.model.document.fields.filter(({ key }) => key === "topic");
+    const topic = (recordId: string) => ({ providerId: question.providerId, modelId: "topic", recordId });
+    expect(index.lists("/").filter(({ type }) => type === question.key).map(({ query }) => query.conditions)).toEqual(["exams", "fees", "travel"].map((id) => [{ fieldId: field!.id, operator: "equals", value: topic(id) }]));
+    // The topics group their questions, in the order the page shows them.
+    expect(question.scopeField).toBe(field!.id);
+    expect(question.entries.map((key) => index.entry(key)!.title)).toEqual(["Exams 1", "Exams 2", "Fees 1", "Fees 2"]);
+    expect(index.groups("/").map(({ type, entries }) => [index.type(type)!.name, entries.length])).toEqual([["Questions", 4], ["Topics", 3]]);
   });
 
   it("starts a page with the lists its host declares first", async () => {
@@ -244,6 +257,26 @@ describe("site index", () => {
     const found = await brochureIndex(site.toSiteProject());
     const listed = found.types.find((type) => type.modelId === "question")!.entries.map((key) => found.entry(key)!.title);
     expect(listed).toEqual(["fees 1", "fees 2", "exams 1", "exams 2", "travel 1", "travel 2"]);
+  });
+
+  it("leaves a type ungrouped once more of its lists show every Entry together", async () => {
+    const titles = async (...together: { id: string; attached: boolean }[]) => {
+      const project = topicsSite();
+      const rules = project.providers.mappings[0]!.records;
+      const attachment = project.collectionAttachments.find(({ mapping }) => mapping.recordId === "its-questions")!;
+      for (const { id, attached } of together) {
+        const rule = structuredClone(rules.find((record) => record.id === "its-questions")!);
+        if (rule.document.mode.kind === "collection") rule.document.mode.query.conditions = [];
+        rules.push({ ...rule, id, document: { ...rule.document, id } });
+        if (attached) project.collectionAttachments.push({ ...attachment, mapping: { ...attachment.mapping, recordId: id }, target: { nodeId: id, slotId: "items" } });
+      }
+      const found = await brochureIndex(project);
+      return found.types.find((type) => type.modelId === "question")!.entries.map((key) => found.entry(key)!.title);
+    };
+    const grouped = ["Exams 1", "Exams 2", "Fees 1", "Fees 2"];
+    expect(await titles({ id: "all", attached: true })).toEqual(grouped);
+    expect(await titles({ id: "all", attached: true }, { id: "archive", attached: true })).toEqual(["Exams 1", "Fees 1", "Exams 2", "Fees 2"]);
+    expect(await titles({ id: "all", attached: true }, { id: "pages", attached: false })).toEqual(grouped);
   });
 
   it("counts what an Entry holds when it has nothing else to say", async () => {
@@ -293,7 +326,12 @@ describe("site index", () => {
     expect(quiet.entry(article("article-small-loops"))).toMatchObject({ offline: true, drafted: false, state: "draft", placements: [] });
     expect(quiet.types.find(({ modelId }) => modelId === "journal-articles")!.drafts).toBe(0);
     expect((await index(off({ [heading]: "Later" }), { published: off({}) })).entry(article("article-small-loops"))).toMatchObject({ offline: true, drafted: true, changed: [heading] });
-    expect((await index(off({}))).entry(article("article-small-loops"))).toMatchObject({ offline: false, drafted: true });
+  });
+
+  it("calls an Entry that leaves with the next publish a draft, although no page of the draft shows it", async () => {
+    const value = structuredClone(project);
+    value.providers.content[0]!.entries.find(({ id }) => id === "article-small-loops")!.lifecycle = "draft";
+    expect((await index(value)).entry(article("article-small-loops"))).toMatchObject({ offline: false, drafted: true, state: "draft", placements: [] });
   });
 
   it("gives a page its metadata owner and says when the title also shows on the page", async () => {

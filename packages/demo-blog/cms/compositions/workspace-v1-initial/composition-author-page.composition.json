@@ -46,7 +46,7 @@
               "props": {
                 "chips": false,
                 "columns": "2",
-                "mode": "by-route-author"
+                "mode": "all"
               },
               "slots": {}
             }

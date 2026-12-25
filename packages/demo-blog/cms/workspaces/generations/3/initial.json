@@ -142,10 +142,10 @@
           "providerId": "files",
           "recordId": "author-page"
         },
-        "id": "article-cards-all-author-articles-articles",
+        "id": "article-cards-by-author-author-articles-articles",
         "mapping": {
           "providerId": "mapping-filesystem",
-          "recordId": "article-cards-all"
+          "recordId": "article-cards-by-author"
         },
         "order": 8,
         "target": {
@@ -185,5 +185,5 @@
     },
     "schemaVersion": 2
   },
-  "baselineRevision": "c79074300bc610670f240e92a89de1b116f4a4b14717c1389eb42812246bad96"
+  "baselineRevision": "1488c578e75832113083b318b60d9b801a0829877b2e41692ee82d698e9fb8ed"
 }

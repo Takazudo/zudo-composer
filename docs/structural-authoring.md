@@ -40,8 +40,8 @@ globally unique. Route and positional context belong to the trusted host rendere
 
 See [Mapping entry identity and explicit pins](mapping-entry-identity.md) for
 read-only record identity bindings and strict pinned selection semantics.
-[Qualified reference query filters](mapping-reference-queries.md) describes typed
-reference membership selection without replacing live queries with finite pins.
+[Lists that follow references](mapping-reference-queries.md) describes lists that take
+what refers to one Entry, and lists that stand inside the Entries of another list.
 
 ## Names and order
 

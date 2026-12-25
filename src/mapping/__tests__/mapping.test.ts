@@ -159,6 +159,43 @@ describe("Mapping model and resolver", () => {
     expect(referenceSort).toMatchObject({ status: "blocked", diagnostics: [{ code: "unsupported-query-field", fieldId: "related" }] });
   });
 
+  describe("a condition on the Entry around the list", () => {
+    const topic = (recordId: string) => ({ providerId: "content", modelId: "topics", recordId });
+    const inTopics: ContentModelRecord = { ...model, document: { ...model.document, fields: [
+      ...model.document.fields,
+      { id: "topic", key: "topic", label: "Topic", required: false, kind: "reference", target: { providerId: "content", recordId: "topics" } },
+      { id: "also", key: "also", label: "Also in", required: false, kind: "reference-list", ordered: false, target: { providerId: "content", recordId: "topics" } },
+    ] } };
+    const entries = [
+      { ...entry({ title: "One", topic: topic("art"), also: [topic("music")] }), id: "one" },
+      { ...entry({ title: "Two", topic: topic("music") }), id: "two" },
+      { ...entry({ title: "Three" }), id: "three" },
+    ];
+    const ask = (fieldId: string, enclosing?: readonly ReturnType<typeof topic>[]) => evaluateCollectionQuery({ model: inTopics, providerId: "content", entries, ...(enclosing ? { enclosing } : {}),
+      query: { publication: "include-drafts", conditions: [{ fieldId, operator: "refers-to-enclosing" }], sort: [], pins: [], limit: 5 } });
+
+    it("takes what refers to the nearest one of the type", () => {
+      const event = { providerId: "content", modelId: "events", recordId: "art" };
+      expect(ask("topic", [event, topic("art"), topic("music")]).entries.map(({ id }) => id)).toEqual(["one"]);
+      expect(ask("topic", [topic("music"), topic("art")]).entries.map(({ id }) => id)).toEqual(["two"]);
+      expect(ask("also", [topic("music")]).entries.map(({ id }) => id)).toEqual(["one"]);
+      expect(ask("topic", [topic("dance")])).toMatchObject({ status: "ready", entries: [] });
+    });
+
+    it("needs one around it, and a field that refers to one", () => {
+      expect(ask("topic")).toMatchObject({ status: "blocked", diagnostics: [{ code: "enclosing-entry-missing", fieldId: "topic" }] });
+      expect(ask("topic", [{ providerId: "content", modelId: "events", recordId: "art" }])).toMatchObject({ status: "blocked", diagnostics: [{ code: "enclosing-entry-missing" }] });
+      expect(ask("title", [topic("art")])).toMatchObject({ status: "blocked", diagnostics: [{ code: "unsupported-query-field", fieldId: "title" }] });
+      expect(ask("gone", [topic("art")])).toMatchObject({ status: "blocked", diagnostics: [{ code: "stale-query-field", fieldId: "gone" }] });
+    });
+
+    it("is stored without a value", () => {
+      const record = (condition: object) => { const next = mapping(); next.document.mode = { kind: "collection", query: { publication: "published-only", conditions: [condition as never], sort: [], pins: [], limit: 5 } }; return validateMappingRecord(next).ok; };
+      expect(record({ fieldId: "topic", operator: "refers-to-enclosing" })).toBe(true);
+      expect(record({ fieldId: "topic", operator: "refers-to-enclosing", value: topic("art") })).toBe(false);
+    });
+  });
+
   it("projects structured, asset, reference, and explicit route-link values without object coercion", () => {
     const richField = { id: "meta", key: "meta", label: "Meta", required: false, kind: "object" as const, fields: [{ id: "label", key: "label", label: "Label", required: false, kind: "text" as const }] };
     const richEntry = { ...entry({}), values: { meta: { label: "Exact" } } };

@@ -41,18 +41,13 @@ async function render(child) {
 }
 
 const cards = () => articles.map((article) => h(ArticleCard, {
-  title: article.title, authorSlug: article.authorSlug, slug: article.slug,
+  title: article.title, slug: article.slug,
   tag1: article.tag1, tag2: article.tag2, tag3: article.tag3,
 }));
 const visibleArticles = (html) => [...html.matchAll(/<article\b([^>]*)>([\s\S]*?)<\/article>/g)]
   .filter(([, attributes]) => !/\bhidden\b/.test(attributes))
   .map(([, , content]) => content.replace(/<[^>]+>/g, "").trim());
 const list = async (mode, chips = false) => visibleArticles(await render(h(ArticleList, { mode, chips, articles: cards() })));
-
-setLocation("/authors/mina-okafor");
-const byAuthor = await list("by-route-author");
-assert(byAuthor.length === articles.filter((article) => article.authorSlug === "mina-okafor").length &&
-  byAuthor.some((title) => title.includes("The half-finished list")), "Author route filtered out real Mina articles");
 
 setLocation("/articles/the-half-finished-list");
 const excluded = await list("exclude-route");
@@ -65,13 +60,13 @@ assert(tagged.length === articles.filter((article) => [article.tag1, article.tag
   tagged.some((title) => title.includes("Why drafts should look unfinished")), "Tag query did not filter real articles");
 
 setLocation("/articles/the-half-finished-list");
-const commentHtml = await render(h(CommentList, { comments: comments.map((entry) => h(Comment, entry)) }));
+const commentHtml = await render(h(CommentList, { comments: comments.filter((entry) => entry.articleSlug === "the-half-finished-list").map(({ name, date, body }) => h(Comment, { name, date, body })) }));
 const visibleComments = [...commentHtml.matchAll(/<li\b([^>]*)>([\s\S]*?)<\/li>/g)]
   .filter(([, attributes]) => !/\bhidden\b/.test(attributes));
 assert(visibleComments.length === 2 && visibleComments.some(([, , content]) => content.includes("Hana")),
-  "Article route did not display the matching authored comments");
+  "The comment list did not display the article's authored comments");
 
 const header = await render(h(Header, { nav: [h(NavLink, { label: "Articles", href: "/articles" }), h(NavLink, { label: "Authors", href: "/authors" })] }));
 assert(/aria-current="page"[^>]*>Articles<\/a>/.test(header) && !/aria-current="page"[^>]*>Authors<\/a>/.test(header),
   "Article URL did not mark only the current catalog nav item");
-console.log("Blog route fixtures: author, exclusion, tag, comments, and current nav render real matching content");
+console.log("Blog route fixtures: exclusion, tag, comments, and current nav render real matching content");

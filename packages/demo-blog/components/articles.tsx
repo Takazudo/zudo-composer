@@ -6,7 +6,7 @@ import { answerLink, slotLink } from "./slot-link";
 const CAPTION = "font-blog-sans text-blog-caption font-blog-medium";
 const CAPS = `${CAPTION} uppercase tracking-blog-caps`;
 
-export type ArticleListMode = "all" | "by-route-author" | "exclude-route";
+export type ArticleListMode = "all" | "exclude-route";
 
 export interface ArticleFilter {
   activeTag: string;
@@ -14,7 +14,7 @@ export interface ArticleFilter {
   routeSegment: string;
 }
 
-export type ArticleCardData = Pick<ArticleCardProps, "tag1" | "tag2" | "tag3" | "authorSlug" | "slug">;
+export type ArticleCardData = Pick<ArticleCardProps, "tag1" | "tag2" | "tag3" | "slug">;
 
 /** Answered by `blog.article-list` and `blog.related-articles`; the view is whether the card shows. */
 export const ARTICLE_CARD_LINK = slotLink<ItemHost<ArticleCardData, boolean>>("blog-article-card");
@@ -105,7 +105,6 @@ export interface ArticleCardProps {
   tag1?: string;
   tag2?: string;
   tag3?: string;
-  authorSlug?: string;
   slug?: string;
 }
 
@@ -113,14 +112,13 @@ export interface ArticleCardProps {
 export function articleCardVisible(list: ArticleFilter | null, card: ArticleCardData): boolean {
   if (!list) return true;
   if (list.activeTag && !nonEmpty([card.tag1, card.tag2, card.tag3]).includes(list.activeTag)) return false;
-  if (list.mode === "by-route-author" && card.authorSlug !== list.routeSegment) return false;
   if (list.mode === "exclude-route" && card.slug && card.slug === list.routeSegment) return false;
   return true;
 }
 
-export function ArticleCard({ title = "Untitled article", href = "#", intro = "", date = "", src = "", alt = "", tag1 = "", tag2 = "", tag3 = "", authorSlug = "", slug = "" }: ArticleCardProps) {
+export function ArticleCard({ title = "Untitled article", href = "#", intro = "", date = "", src = "", alt = "", tag1 = "", tag2 = "", tag3 = "", slug = "" }: ArticleCardProps) {
   const element: Ref<HTMLElement> = { current: null };
-  const visible = linkItem(ARTICLE_CARD_LINK, { tag1, tag2, tag3, authorSlug, slug }, element);
+  const visible = linkItem(ARTICLE_CARD_LINK, { tag1, tag2, tag3, slug }, element);
   const meta = nonEmpty([date, tag1]).join(" · ");
   return (
     <article ref={element} class="border-t border-blog-border pt-blog-vsp-sm" hidden={computed(() => visible.value === false)} data-slug={slug || undefined}>

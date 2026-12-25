@@ -16,7 +16,7 @@ interface Row { values?: Record<string, unknown>; placements?: readonly Placemen
 type Lists = Record<string, readonly { conditions: readonly { fieldId: string; operator: string; value?: unknown }[]; limit: number }[]>;
 function site(rows: Record<string, Row>, pages: readonly PageInfo[] = PAGES, lists: Lists = {}): SiteIndex {
   const entries = new Map(Object.entries(rows).map(([key, row]) => [key, { key, placements: row.placements ?? [], record: { values: row.values ?? {}, lifecycle: row.lifecycle ?? "published" } } as unknown as EntryInfo]));
-  return { pages, page: (pathname: string) => pages.find((candidate) => candidate.pathname === pathname), entry: (key: string) => entries.get(key), listQueries: (pathname: string) => lists[pathname] ?? [] } as unknown as SiteIndex;
+  return { pages, page: (pathname: string) => pages.find((candidate) => candidate.pathname === pathname), entry: (key: string) => entries.get(key), lists: (pathname: string) => (lists[pathname] ?? []).map((query) => ({ query })) } as unknown as SiteIndex;
 }
 function edit(index: SiteIndex, extra: Partial<EntryEdit> & { orderField?: string; scopeField?: string; fields?: readonly ContentFieldDefinition[] } = {}): EntryEdit {
   const { orderField, scopeField, fields = [field("name"), field("order", "number"), field("group", "choice")], ...rest } = extra;

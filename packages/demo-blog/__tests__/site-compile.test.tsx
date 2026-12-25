@@ -122,14 +122,21 @@ describe("demo-blog compiled site", () => {
     expect(authorsModel?.document.fields.find(({ key }) => key === "avatar")).toMatchObject({ kind: "asset-use", use: "image" });
     // "Keep reading" is a limit-4 attachment; the card for this page hides itself in the browser.
     expect(count(html, /<article\b/g)).toBe(4);
-    // All 12 comments are materialised; each hides itself unless its articleSlug matches the route.
-    expect(count(html, /<li class="border-t border-blog-border py-blog-vsp-md"/g)).toBe(12);
   });
 
-  it("lists both authors and lets each author page carry every article for the card filter", () => {
+  it("gives each article its own comments, in their order", () => {
+    const names = (pathname: string) => [...rendered.get(pathname)!.matchAll(/<li class="border-t border-blog-border py-blog-vsp-md"><p\b[^>]*>([^<]+)<\/p>/g)].map(([, name]) => name);
+    expect(names("/articles/sharpen-before-you-cut")).toEqual(["Ruth", "Marco", "Anneke"]);
+    expect(names("/articles/the-quiet-hour")).toEqual(["Lucia", "Tom"]);
+    expect(names("/articles/a-desk-with-one-thing-on-it")).toEqual(["Sol"]);
+  });
+
+  it("lists both authors and gives each author page the author's own articles, newest first", () => {
     expect(count(rendered.get("/authors")!, /<aside\b/g)).toBe(2);
     expect(rendered.get("/authors")!).toContain('href="/authors/mina-okafor"');
-    expect(count(rendered.get("/authors/mina-okafor")!, /<article\b/g)).toBe(8);
+    const titles = (pathname: string) => [...rendered.get(pathname)!.matchAll(/<h3\b[^>]*><a[^>]*>([^<]+)<\/a><\/h3>/g)].map(([, title]) => title);
+    expect(titles("/authors/mina-okafor")).toEqual(["Reading slowly on purpose", "Why drafts should look unfinished", "A desk with one thing on it", "The half-finished list"]);
+    expect(titles("/authors/teodor-lindqvist")).toEqual(["Choosing tools you can repair", "The quiet hour", "Notes that survive the week", "Sharpen before you cut"]);
   });
 
   it("pins every seeded image and delivers the about page's markdown image", () => {

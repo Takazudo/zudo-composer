@@ -18,7 +18,7 @@ const codeOf = (cause: unknown) => (cause as { code?: unknown } | null)?.code;
 const outrun = (cause: unknown) => ["baseline-conflict", "revision-conflict"].includes(String(codeOf(cause)));
 /** An Entry that was changed and put back differs from the published one only in its dates. That is nothing to review. */
 const visible = ({ change, fields, lifecycle }: PublishChange) => change !== "changed" || fields.length > 0 || lifecycle !== undefined;
-const STRUCTURE_CHANGED = "What source code defines is new: content types, pages or rules.";
+const STRUCTURE_CHANGED = "The site's code has changed: content types, pages or rules.";
 const NAMED = 3;
 const missing = (fields: readonly ContentFieldDefinition[]) => `Missing: ${fields.slice(0, NAMED).map(({ label }) => label).join(", ")}${fields.length > NAMED ? ` and ${fields.length - NAMED} more` : ""}`;
 

@@ -11,7 +11,7 @@ function LocalCompositionContent() {
         content={
           <>
             <SectionHeading eyebrow="" heading="Essays" as="h2" />
-            <ArticleList chips={false} columns="2" mode="by-route-author" />
+            <ArticleList chips={false} columns="2" mode="all" />
           </>
         }
       />

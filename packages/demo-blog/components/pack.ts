@@ -159,13 +159,13 @@ const articleList = defineComponent<ArticleListProps>()(ArticleList, {
   schemaVersion: 1,
   title: "Article list",
   category: "Articles",
-  description: "Hosts article cards in 1–3 columns; optional tag chips filter them, and the mode adds a route rule every card applies.",
+  description: "Hosts article cards in 1–3 columns; optional tag chips filter them, and the mode can leave out the article of the page.",
   source: source("ArticleList"),
   defaults: { chips: false, columns: "2", mode: "all", emptyText: "No articles here yet.", tagOptions: ["craft", "attention", "tools"] },
   fields: [
     bool("chips", "Tag filter chips"),
     { prop: "columns", label: "Columns", kind: "select", options: ["1", "2", "3"] },
-    { prop: "mode", label: "Route rule", kind: "select", options: ["all", "by-route-author", "exclude-route"] },
+    { prop: "mode", label: "Route rule", kind: "select", options: ["all", "exclude-route"] },
     text("emptyText", "Empty text"),
     { prop: "tagOptions", label: "Chip tags", schema: { type: "array", items: { schema: { type: "string" }, editor: { kind: "text" } } }, editor: { kind: "list" } },
   ],
@@ -179,12 +179,12 @@ const articleCard = defineComponent<ArticleCardProps>()(ArticleCard, {
   category: "Articles",
   description: "Hairline-ruled entry: cover, date · tag, title, intro. Hides itself when its list's tag filter or route rule excludes it.",
   source: source("ArticleCard"),
-  defaults: { title: "Sharpen before you cut", href: "/articles/sharpen-before-you-cut", intro: "", date: "Mar 18, 2026", src: "", alt: "", tag1: "craft", tag2: "", tag3: "", authorSlug: "", slug: "" },
+  defaults: { title: "Sharpen before you cut", href: "/articles/sharpen-before-you-cut", intro: "", date: "Mar 18, 2026", src: "", alt: "", tag1: "craft", tag2: "", tag3: "", slug: "" },
   fields: [
     text("title", "Title"), text("href", "Link"), multiline("intro", "Intro"), text("date", "Date"),
     text("src", "Cover image URL"), text("alt", "Cover alt text"),
     text("tag1", "Tag 1"), text("tag2", "Tag 2"), text("tag3", "Tag 3"),
-    text("authorSlug", "Author slug"), text("slug", "Slug"),
+    text("slug", "Slug"),
   ],
 });
 
@@ -289,10 +289,10 @@ const comment = defineComponent<CommentProps>()(Comment, {
   schemaVersion: 1,
   title: "Comment",
   category: "Comments",
-  description: "Name, date and body; inside a comment list it hides unless its article slug matches the page.",
+  description: "Name, date and body.",
   source: source("Comment"),
-  defaults: { name: "Reader", date: "", body: "", articleSlug: "" },
-  fields: [text("name", "Name"), text("date", "Date"), multiline("body", "Body"), text("articleSlug", "Article slug")],
+  defaults: { name: "Reader", date: "", body: "" },
+  fields: [text("name", "Name"), text("date", "Date"), multiline("body", "Body")],
 });
 
 const commentForm = defineComponent<CommentFormProps>()(CommentForm, {

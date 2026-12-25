@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generation": 2,
-  "mutationToken": "cc1a9abcbe75c81b2afe074c4c48b35470d711d1d39681c4c237286c501f6669",
+  "mutationToken": "6d4822c445074eaee5c22db1b13534c1ec64ce0c7fb1ed2969ddfd0388f984fd",
   "entries": [
     {
       "id": "about-page",
@@ -9,23 +9,27 @@
     },
     {
       "id": "article-cards-all",
-      "digest": "a617524b4a8083ec229c64ff299ae8e56dbd8197f7aa6093cf6312c0abe92003"
+      "digest": "8670e310029f892833b8ec81429ba0e5a2240dc6fc1fe0962edbfb801c590aaa"
     },
     {
       "id": "article-cards-attention",
-      "digest": "e524099928d18bdfba63d21f4d613b410e6c4f39692fe945422e850c37789157"
+      "digest": "554a78b960aaf4bff56b1316e669a4ad3de96319e92691245790c8a1220691a3"
+    },
+    {
+      "id": "article-cards-by-author",
+      "digest": "7c424551860e3e9921e1baf14ff449742080ccee496d6bc7235b0228349c8764"
     },
     {
       "id": "article-cards-craft",
-      "digest": "34b4dab31e267d57ace34ac7bfd53c649ba964c37a8e1b880d2d185563562f0c"
+      "digest": "acca7594914c74bc985e6cba8f1125fb73e72ec48dec8cef994fff1932768ccf"
     },
     {
       "id": "article-cards-related",
-      "digest": "fa3c7164aed17af504299094e421051236abc52a8c5f0356436c73c444e47fd7"
+      "digest": "9ab678776148a0c17d04d2e67e073c19f837e488e9f630697177183819e6e729"
     },
     {
       "id": "article-cards-tools",
-      "digest": "de27f88d305a03c39c300b434ed2894c76f1e98919655152460bea3fc1b7cecf"
+      "digest": "1d626a02ae271c7606ec76d0ec605cf61370e2ea412bac0bcf4f45c802a5bc44"
     },
     {
       "id": "article-page",
@@ -41,7 +45,7 @@
     },
     {
       "id": "comments",
-      "digest": "05a731ad9ad35ae098554dc295c682faf5af1522c623ee7c939a3b13092599e0"
+      "digest": "08926f0d35a608e8d78656397475f2e228290cf3663bc407c149a73dcf7051cc"
     },
     {
       "id": "meta",

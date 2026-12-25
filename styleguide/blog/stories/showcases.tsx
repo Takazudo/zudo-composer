@@ -35,17 +35,17 @@ const teodor = authors.find((author) => author.slug === "teodor-lindqvist")!;
 const card = (article: Article) => <ArticleCard key={article.slug} title={article.title}
   href={`/articles/${article.slug}`} intro={article.intro} date={article.date}
   src={article.cover} alt={article.coverAlt} tag1={article.tag1} tag2={article.tag2}
-  tag3={article.tag3} authorSlug={article.authorSlug} slug={article.slug} />;
+  tag3={article.tag3} slug={article.slug} />;
 const cards = () => articles.map(card);
+const minasCards = () => articles.filter((article) => article.authorSlug === mina.slug).map(card);
 const author = (person: typeof mina, variant: "inline" | "hero" = "inline") =>
   <AuthorCard name={person.name} href={`/authors/${person.slug}`} bio={person.bio}
     src={person.src} alt={person.alt} variant={variant} />;
-const commentItems = () => comments.map((entry, index) => <Comment key={index}
-  name={entry.name} date={entry.date} body={entry.body} articleSlug={entry.articleSlug} />);
+const commentItems = () => comments.filter((entry) => entry.articleSlug === first.slug).map((entry, index) => <Comment key={index}
+  name={entry.name} date={entry.date} body={entry.body} />);
 const nav = () => <><NavLink label="Articles" href="/articles" /><NavLink label="Authors" href="/authors" /><NavLink label="About" href="/about" /></>;
-export function routeArticleList(mode: "by-route-author" | "exclude-route") {
-  const path = mode === "by-route-author" ? "/authors/mina-okafor" : "/articles/the-half-finished-list";
-  return <FixtureRoute path={path}><ArticleList mode={mode} columns="2" articles={cards()} /></FixtureRoute>;
+export function otherArticles() {
+  return <FixtureRoute path="/articles/the-half-finished-list"><ArticleList mode="exclude-route" columns="2" articles={cards()} /></FixtureRoute>;
 }
 
 interface Definition {
@@ -87,7 +87,7 @@ export function showcase(id: string, example: boolean): Child {
     case "blog.home-hero": return <HomeHero heading="Notes from the margin" lead="Short essays on craft, focus, and the tools that hold up." linkLabel="About the journal" linkHref="/about" />;
     case "blog.callout": return <Callout title={example ? "A note on rough drafts" : "From the editor"} markdown={example ? "A useful first draft leaves room for questions. **Finish follows clarity.**" : "Read slowly. Keep the marks you made along the way."} tone={example ? "surface" : "soft"} />;
     case "blog.demo-note": return <DemoNote text="This catalog's comments and newsletter are local demonstrations. Nothing is sent." />;
-    case "blog.article-list": return example ? routeArticleList("by-route-author") : <FixtureRoute path="/articles"><ArticleList chips columns="2" articles={cards()} /></FixtureRoute>;
+    case "blog.article-list": return example ? <ArticleList columns="2" articles={minasCards()} /> : <FixtureRoute path="/articles"><ArticleList chips columns="2" articles={cards()} /></FixtureRoute>;
     case "blog.article-card": return card(example ? draft : first);
     case "blog.article-header": return <ArticleHeader eyebrow={example ? "Craft" : "Attention"} title={example ? draft.title : first.title} intro={example ? draft.intro : first.intro} authorName={example ? draft.authorName : first.authorName} authorHref={`/authors/${example ? draft.authorSlug : first.authorSlug}`} date={example ? draft.date : first.date} bodyLength={example ? draft.bodyLength : first.bodyLength} src={example ? draft.cover : first.cover} alt={example ? draft.coverAlt : first.coverAlt} caption={example ? draft.caption : first.caption} avatar={<Avatar src={example ? draft.authorAvatar : first.authorAvatar} alt={example ? draft.authorAvatarAlt : first.authorAvatarAlt} />} />;
     case "blog.avatar": return <Avatar src={example ? teodor.src : mina.src} alt={example ? teodor.alt : mina.alt} />;
@@ -97,7 +97,7 @@ export function showcase(id: string, example: boolean): Child {
     case "blog.author-grid": return <AuthorGrid authors={[author(mina), author(teodor)]} />;
     case "blog.related-articles": return <FixtureRoute path="/articles/the-half-finished-list"><RelatedArticles heading="Read next" limit={example ? 2 : 3} articles={cards()} /></FixtureRoute>;
     case "blog.comment-list": return <FixtureRoute path="/articles/the-half-finished-list"><CommentList comments={commentItems()} /></FixtureRoute>;
-    case "blog.comment": return <Comment name={example ? "Joel P." : "Hana"} date="Mar 7, 2026" body={example ? "Rewriting leftovers by hand is the part I'll steal." : "A small change made my list much easier to understand."} articleSlug={first.slug} />;
+    case "blog.comment": return <Comment name={example ? "Joel P." : "Hana"} date="Mar 7, 2026" body={example ? "Rewriting leftovers by hand is the part I'll steal." : "A small change made my list much easier to understand."} />;
     case "blog.comment-form": return <FixtureRoute path="/articles/the-half-finished-list"><><CommentList comments={commentItems()} /><CommentForm /></></FixtureRoute>;
     case "blog.newsletter": return <Newsletter heading="The Sunday note" lead="One short letter a week, nothing else. Try a malformed address to see validation." />;
     default: return render();

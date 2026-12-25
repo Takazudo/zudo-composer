@@ -152,8 +152,9 @@ function mode(value) {
 		"equals",
 		"not-equals",
 		"contains",
-		"exists"
-	].includes(String(item.operator)) && (item.operator === "exists" ? exact(item, ["fieldId", "operator"]) : exact(item, [
+		"exists",
+		"refers-to-enclosing"
+	].includes(String(item.operator)) && (["exists", "refers-to-enclosing"].includes(String(item.operator)) ? exact(item, ["fieldId", "operator"]) : exact(item, [
 		"fieldId",
 		"operator",
 		"value"

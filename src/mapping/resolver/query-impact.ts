@@ -14,7 +14,7 @@ export type CollectionImpact =
 
 /** Simulate one field patch against a captured provider. Never opens a store. */
 export function simulateCollectionChange(input: SimulationInput): CollectionImpact {
-  const { entries, model, providerId, change, query } = input;
+  const { entries, model, providerId, change, query, enclosing } = input;
   if (input.coverage !== "complete" || new Set(entries.map(entry => entry.id)).size !== entries.length) {
     return { status: "blocked", reason: "coverage" };
   }
@@ -26,8 +26,8 @@ export function simulateCollectionChange(input: SimulationInput): CollectionImpa
     if (!field || !isValueValidForField(field, value)) return { status: "blocked", reason: "change" };
   }
   const candidate = { ...current, values: { ...current.values, ...change.values } };
-  const first = evaluateCollectionQuery({ model, providerId, query, entries });
-  const second = evaluateCollectionQuery({ model, providerId, query, entries: entries.map(entry => entry === current ? candidate : entry) });
+  const first = evaluateCollectionQuery({ model, providerId, query, enclosing, entries });
+  const second = evaluateCollectionQuery({ model, providerId, query, enclosing, entries: entries.map(entry => entry === current ? candidate : entry) });
   if (first.status !== "ready" || second.status !== "ready") return { status: "blocked", reason: "query" };
   const before = first.entries.map(entry => entry.id);
   const after = second.entries.map(entry => entry.id);

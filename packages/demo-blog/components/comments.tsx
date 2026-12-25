@@ -5,10 +5,8 @@ import {
   MOCK_DELAY_MS,
   addLocalComment,
   currentPathname,
-  currentRouteSegment,
   formatMediumDate,
   localCommentsSignal,
-  visibilityView,
 } from "./runtime";
 import { answerLink, slotLink } from "./slot-link";
 
@@ -16,8 +14,8 @@ const CAPTION = "font-blog-sans text-blog-caption font-blog-medium";
 const CONTROL = "block w-full min-h-blog-control-h border border-blog-border bg-blog-surface px-blog-hsp-sm font-blog-sans text-blog-body text-blog-fg placeholder:text-blog-faint";
 const PRIMARY_BUTTON = `min-h-blog-control-h bg-blog-fg-strong px-blog-hsp-md ${CAPTION} text-blog-bg hover:bg-blog-accent-strong disabled:bg-blog-faint`;
 
-/** Answered by `blog.comment-list`; a comment shows when unscoped or scoped to the current route. */
-export const COMMENT_LINK = slotLink<ItemHost<{ articleSlug: string }, boolean>>("blog-comment");
+/** Answered by `blog.comment-list`, which counts its comments to know when it is empty. */
+export const COMMENT_LINK = slotLink<ItemHost<null, never>>("blog-comment");
 
 export interface CommentListProps {
   emptyText?: string;
@@ -25,13 +23,9 @@ export interface CommentListProps {
 }
 
 export function CommentList({ emptyText = "No comments yet.", comments }: CommentListProps) {
-  const routeSegment = currentRouteSegment();
   const local = localCommentsSignal(currentPathname());
   const measured = signal(false);
-  const { ordered, host } = createItemRegistry<{ articleSlug: string }, boolean>(() => view.value.visible);
-  const view: ReadonlySignal<ReturnType<typeof visibilityView<{ articleSlug: string }>>> = computed(() =>
-    visibilityView(ordered.value, ({ articleSlug }) => !articleSlug || articleSlug === routeSegment),
-  );
+  const { ordered, host } = createItemRegistry<null, never>(() => new Map<string, never>());
   getScope().onActivate(() => {
     measured.value = true;
   });
@@ -40,10 +34,10 @@ export function CommentList({ emptyText = "No comments yet.", comments }: Commen
       <ol class="flex flex-col" aria-label="Comments">
         {comments as Child}
         <For each={local} by={(comment) => comment.id}>
-          {(comment) => <Comment name={comment.value.name} date={comment.value.date} body={comment.value.body} articleSlug={comment.value.articleSlug} />}
+          {(comment) => <Comment name={comment.value.name} date={comment.value.date} body={comment.value.body} />}
         </For>
       </ol>
-      <Show when={computed(() => measured.value && view.value.count === 0)}>
+      <Show when={computed(() => measured.value && ordered.value.length === 0)}>
         {() => <p class={`${CAPTION} text-blog-muted`}>{emptyText}</p>}
       </Show>
     </div>
@@ -54,14 +48,13 @@ export interface CommentProps {
   name?: string;
   date?: string;
   body?: string;
-  articleSlug?: string;
 }
 
-export function Comment({ name = "Reader", date = "", body = "", articleSlug = "" }: CommentProps) {
+export function Comment({ name = "Reader", date = "", body = "" }: CommentProps) {
   const element: Ref<HTMLLIElement> = { current: null };
-  const visible = linkItem(COMMENT_LINK, { articleSlug }, element);
+  linkItem(COMMENT_LINK, null, element);
   return (
-    <li ref={element} class="border-t border-blog-border py-blog-vsp-md" hidden={computed(() => visible.value === false)}>
+    <li ref={element} class="border-t border-blog-border py-blog-vsp-md">
       <p class="font-blog-serif text-blog-h3 font-blog-semibold text-blog-fg-strong">{name}</p>
       {date ? <p class={`${CAPTION} uppercase tracking-blog-caps text-blog-muted`}>{date}</p> : null}
       <p class="mt-blog-vsp-xs whitespace-pre-line font-blog-serif text-blog-body text-blog-fg">{body}</p>
@@ -122,7 +115,7 @@ export function CommentForm({ heading = "Leave a comment", buttonLabel = "Post c
     posted.value = false;
     if (Object.keys(found).length) return;
     submit(() => {
-      addLocalComment(currentPathname(), { id: `local-${nextLocalComment++}`, name: entry.name.trim(), date: formatMediumDate(new Date()), body: entry.comment.trim(), articleSlug: currentRouteSegment() });
+      addLocalComment(currentPathname(), { id: `local-${nextLocalComment++}`, name: entry.name.trim(), date: formatMediumDate(new Date()), body: entry.comment.trim() });
       values.name.value = "";
       values.email.value = "";
       values.comment.value = "";

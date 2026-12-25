@@ -1,42 +1,75 @@
-# Qualified reference query filters
+# Lists that follow references
 
-The Mapping Query pane supports a single Content `reference` field with the
-existing `equals`, `not-equals`, and `exists` operators. It loads choices from that
-field's declared provider and target model. Each option shows its label and full
-`providerId/modelId/recordId`; duplicate labels and reordering do not change identity.
-Reference sorting and `contains` remain unsupported. Reference lists and other
-structured fields are not added to this picker.
+A list on a page is a rule in source code: a Mapping in `collection` mode. Its
+`conditions` choose the Entries, and a condition can look at a `reference` or
+`reference-list` field. The editor shows rules read-only under **Content rules**.
 
-Opening an existing query retains its exact qualified value. Catalog loading never
-edits a query or chooses the first record. A new Reference filter starts with
-`exists`; switch to equality and explicitly choose an Entry to filter membership.
-The query uses the normal Mapping draft/save workflow. This UI does not replace
-live reference membership with finite pins.
+## One fixed Entry
 
-For example, a Results child Mapping can filter `result-entry-year` using:
+`equals` and `not-equals` take one qualified Entry. Labels and order do not matter,
+only `providerId/modelId/recordId`:
 
-```json
-{"fieldId":"result-entry-year","operator":"equals","value":{"providerId":"content-filesystem","modelId":"result-year","recordId":"year-2015"}}
+```ts
+site.mapping({
+  id: "exam-questions", name: "Exam questions", model: question, composition: questionCard,
+  mode: { kind: "collection", conditions: [{ field: "topic", operator: "equals", value: entryRef(exams) }] },
+  bindings: [{ field: "text", nodeId: "question", prop: "text" }],
+});
 ```
 
-The equivalent FAQ group filter selects `faq-item-group` and a qualified
-`content-filesystem/faq-group/faq-exam` Entry. The host still owns creation and
-placement of the parent group, child Mapping, and any navigation/TOC entry.
+`contains` does the same for a `reference-list`: the list takes the Entries that name
+this one among others. `exists` takes every Entry whose reference is filled in.
 
-Use **Refresh referenced Entries** after changing target records in another editor.
-Missing/deleted targets, unavailable catalogs and wrong provider/model values remain
-visible with an explanation; they are never silently converted to an unqualified ID
-or another record. Choose a valid Entry, change the operator, or remove the condition
-explicitly. A late catalog result from a previously selected model is ignored.
+The value is checked for its shape, provider and model, not for the target itself. A
+reference to an Entry that is gone matches nothing. A reference cannot be sorted by.
 
-The existing pure collection evaluator validates a reference's shape and declared
-provider/model; it does not fetch a target catalog. An absent but well-shaped Entry
-ID can therefore yield zero matches. The picker separately reports missing targets
-from the current catalog, while coherent project capture/build retains its existing
-reference and rendering validation. This change adds no query schema or operator.
+## The Entry around the list
 
-Consumer acceptance must use an independently installed immutable package: duplicate
-or create a Results year and FAQ group, create their reference-filtered child Mappings,
-place them through explicit parent/TOC ownership, then save, reload and build the exact
-captured workspace. Preserve original records and restore test changes through guarded
-inverses. Generic tests alone do not complete Pinsel acceptance.
+A page that lists topics, each with its own questions, needs one rule for the topics
+and one for the questions. `refers-to-enclosing` has no value: it takes what refers to
+the Entry the list stands in.
+
+```ts
+const topicPart = site.page({ id: "topic-part", name: "Topic", root: [node("topic", { title: "" }, { items: [] }, "topic")] });
+const topics = site.mapping({
+  id: "topics", name: "Topics", model: topic, composition: topicPart,
+  mode: { kind: "collection", sort: [{ field: "order", direction: "asc" }] },
+  bindings: [{ field: "label", nodeId: "topic", prop: "title" }],
+});
+const questions = site.mapping({
+  id: "questions", name: "Questions of a topic", model: question, composition: questionCard,
+  mode: { kind: "collection", conditions: [{ field: "topic", operator: "refers-to-enclosing" }] },
+  bindings: [{ field: "text", nodeId: "question", prop: "text" }],
+});
+site.attach(topics, { nodeId: "topic-list", slotId: "items" });
+site.attach(questions, { nodeId: "topic", slotId: "items" });
+```
+
+A topic that an author adds appears with its own, still empty list. Nothing in source
+code has to change for it, as it would with one `equals` rule per topic.
+
+The field decides which Entry counts. Composer looks for the type the field refers to,
+from the inside out:
+
+1. the Entries that the lists around this one repeat, the nearest first
+2. the Entry its page is made from
+3. the Entries that the pages above it are made from
+
+So the comments of an article need no more than the same condition on `article`, on a
+page made from each article. A `reference-list` field works the same way: the list
+takes the Entries that name the enclosing one among others.
+
+Without an Entry of that type around it, the page does not compile
+(`attachment-enclosing-entry-missing`). A field that is not a reference is refused with
+`attachment-unsupported-query-field`. The rule that makes the pages of a Sitemap node
+stands in no Entry, so it cannot use this condition.
+
+Pins still come first and bypass the conditions, so a pinned Entry shows in every
+topic. See [Mapping entry identity and explicit pins](mapping-entry-identity.md).
+
+## In the editor
+
+- A new Entry added on a page starts in the group of the Entries beside it, for example
+  in the same topic.
+- **Content rules** shows all Entries that such a rule picks, list by list. "Try a
+  change" uses the list that the Entry would move to.
