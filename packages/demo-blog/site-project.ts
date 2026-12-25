@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { assetAuthoringUrl, defineSite, entryRef, imageUse, node } from "zudo-composer/authoring";
-import type { CollectionModeInput, Entry, Page } from "zudo-composer/site-project";
+import type { CollectionModeInput, Entry, FieldInput, Page } from "zudo-composer/site-project";
 import { componentPack } from "./components/pack";
 
 const packageRoot = import.meta.dirname;
@@ -27,6 +27,7 @@ const ASSET_IDS = {
 type ImageName = keyof typeof ASSET_IDS;
 // The about page's cover appears in Markdown body text, which has no asset-use destination.
 const assetUrl = (file: ImageName): string => assetAuthoringUrl(ASSET_IDS[file]);
+const shareImage = (file: ImageName) => imageUse(ASSET_IDS[file], "", { decorative: true });
 const articleBody = (slug: string): string => readFileSync(resolve(packageRoot, "content/articles", `${slug}.md`), "utf8").trim();
 
 const site = defineSite({ id: "demo-blog", name: "Margin Notes", componentPack });
@@ -62,6 +63,26 @@ const newsletterForm = (id: string) => node("blog.newsletter", {
 
 // ── Content models ──────────────────────────────────────────────────────────
 
+// What a page says in search results and shared links beyond its own text.
+// `page-metadata.ts` ties these fields to the pages.
+const sharingFields: FieldInput[] = [
+  { key: "keywords", kind: "text", required: false },
+  { key: "socialTitle", kind: "text", required: false },
+  { key: "socialDescription", kind: "long-text", required: false },
+  { key: "socialImage", kind: "asset-use", use: "image", required: false },
+];
+
+const pageCopy = site.model({
+  name: "Page copy",
+  kind: "collection",
+  description: "The search and sharing text of the pages that no other content type describes.",
+  fields: [
+    { key: "title", kind: "text", label: "Page title" },
+    { key: "description", kind: "long-text", required: false },
+    ...sharingFields,
+  ],
+});
+
 const authors = site.model({
   name: "Authors",
   kind: "collection",
@@ -71,6 +92,7 @@ const authors = site.model({
     { key: "slug", kind: "slug" },
     { key: "bio", kind: "long-text" },
     { key: "avatar", kind: "asset-use", use: "image", label: "Avatar", required: true },
+    ...sharingFields,
   ],
 });
 
@@ -98,6 +120,7 @@ const articles = site.model({
     { key: "authorBio", kind: "long-text" },
     { key: "authorAvatar", kind: "asset-use", use: "image", label: "Author avatar", required: true },
     { key: "authorSlug", kind: "slug" },
+    ...sharingFields,
   ],
 });
 
@@ -236,6 +259,8 @@ const articleEntries = new Map<string, Entry>(articleInputs.map((article) => {
       authorBio: author.bio,
       authorAvatar: imageUse(ASSET_IDS[author.avatar], author.avatarAlt),
       authorSlug: author.slug,
+      keywords: article.tags.join(", "),
+      socialImage: shareImage(article.cover),
     },
   })];
 }));
@@ -280,6 +305,29 @@ site.entry(about, {
     ].join("\n\n"),
   },
 });
+
+const pageCopyInputs: { id: string; title: string; description: string; keywords: string; image?: ImageName }[] = [
+  {
+    id: "page-home", title: "Margin Notes: essays on craft, attention and tools",
+    description: "Short essays on craft, focus and the tools that hold up, written slowly by two people who would rather do one thing well.",
+    keywords: "essays, craft, attention, tools",
+  },
+  { id: "page-articles", title: "All articles", description: "Every Margin Notes essay, newest first. Follow one thread: craft, attention or tools.", keywords: "essays, archive" },
+  { id: "page-tag-craft", title: "Craft", description: "Essays on how good work gets made: sharpening, drafting and reading with a pencil.", keywords: "craft, drafting, sharpening" },
+  { id: "page-tag-attention", title: "Attention", description: "Essays on where attention goes, and the small daily habits that protect it.", keywords: "attention, focus, habits" },
+  { id: "page-tag-tools", title: "Tools", description: "Essays on choosing, maintaining and repairing the things we work with.", keywords: "tools, repair, maintenance" },
+  { id: "page-authors", title: "Authors", description: "Margin Notes is written by Mina Okafor and Teodor Lindqvist, and each essay is signed.", keywords: "authors, Mina Okafor, Teodor Lindqvist" },
+  {
+    id: "page-about", title: "About the journal",
+    description: "Who writes Margin Notes, the three threads it follows and how often a new essay appears.",
+    keywords: "about, journal, essays", image: "cover-one-thing.webp",
+  },
+  { id: "page-newsletter", title: "The Sunday note", description: "One short letter a week: the newest essay, a passage worth reading slowly and one small thing to try.", keywords: "newsletter, weekly letter" },
+];
+
+for (const { id, title, description, keywords, image } of pageCopyInputs) {
+  site.entry(pageCopy, { id, values: { title, description, keywords, ...(image ? { socialImage: shareImage(image) } : {}) } });
+}
 
 // ── Item compositions (detached; one per list kind) ────────────────────────
 

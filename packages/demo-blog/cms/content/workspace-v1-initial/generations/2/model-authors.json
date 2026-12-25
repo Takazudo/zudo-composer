@@ -31,6 +31,35 @@
         "label": "Avatar",
         "required": true,
         "use": "image"
+      },
+      {
+        "id": "authors-keywords",
+        "key": "keywords",
+        "kind": "text",
+        "label": "Keywords",
+        "required": false
+      },
+      {
+        "id": "authors-social-title",
+        "key": "socialTitle",
+        "kind": "text",
+        "label": "Social title",
+        "required": false
+      },
+      {
+        "id": "authors-social-description",
+        "key": "socialDescription",
+        "kind": "long-text",
+        "label": "Social description",
+        "required": false
+      },
+      {
+        "id": "authors-social-image",
+        "key": "socialImage",
+        "kind": "asset-use",
+        "label": "Social image",
+        "required": false,
+        "use": "image"
       }
     ],
     "id": "authors",

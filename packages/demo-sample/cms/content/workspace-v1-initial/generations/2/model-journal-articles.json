@@ -37,6 +37,35 @@
         "kind": "slug",
         "label": "Slug",
         "required": true
+      },
+      {
+        "id": "article-keywords-field",
+        "key": "keywords",
+        "kind": "text",
+        "label": "Keywords",
+        "required": false
+      },
+      {
+        "id": "article-social-title-field",
+        "key": "socialTitle",
+        "kind": "text",
+        "label": "Social title",
+        "required": false
+      },
+      {
+        "id": "article-social-description-field",
+        "key": "socialDescription",
+        "kind": "long-text",
+        "label": "Social description",
+        "required": false
+      },
+      {
+        "id": "article-social-image-field",
+        "key": "socialImage",
+        "kind": "asset-use",
+        "label": "Social image",
+        "required": false,
+        "use": "image"
       }
     ],
     "id": "journal-articles",

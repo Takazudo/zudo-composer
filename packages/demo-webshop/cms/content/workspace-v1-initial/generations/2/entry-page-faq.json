@@ -1,0 +1,14 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "page-faq",
+  "lifecycle": "published",
+  "modelId": "page-copy",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "page-copy-description": "Short answers about the shop, the cart and this demo.",
+    "page-copy-keywords": "help, shipping, returns",
+    "page-copy-title": "Questions"
+  }
+}

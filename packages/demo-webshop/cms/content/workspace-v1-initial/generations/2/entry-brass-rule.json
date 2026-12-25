@@ -26,9 +26,20 @@
       "decorative": false,
       "kind": "image"
     },
+    "products-keywords": "brass, drawing, measure",
     "products-name": "Brass Rule 30 cm",
     "products-price": 38,
     "products-slug": "brass-rule",
+    "products-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-6282f007-ca3b-4fb4-bfe8-589e6524b099",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
     "products-spec": {
       "products-spec-care": "Let it patina, or polish with a soft cloth",
       "products-spec-dimensions": "320 × 25 × 3 mm",

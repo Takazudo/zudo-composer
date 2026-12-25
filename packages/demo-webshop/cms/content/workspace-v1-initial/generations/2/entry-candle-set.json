@@ -26,9 +26,20 @@
       "decorative": false,
       "kind": "image"
     },
+    "products-keywords": "candle, wax, evening",
     "products-name": "Candle Set",
     "products-price": 28,
     "products-slug": "candle-set",
+    "products-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-29940c85-15d2-4c6e-bcce-2233d97bb497",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
     "products-spec": {
       "products-spec-care": "Trim wicks to 5 mm; never leave burning unattended",
       "products-spec-dimensions": "60 mm diameter; 70, 100 and 130 mm tall",

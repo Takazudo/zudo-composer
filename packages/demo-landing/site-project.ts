@@ -9,15 +9,17 @@ const site = defineSite({ id: "demo-landing", name: "Orrery", componentPack }) s
 
 // Asset record ids in this package's committed cms/assets store (`pnpm seed`).
 const asset = (id: string) => `/uploaded-assets/asset-${id}`;
-const IMAGES = {
-  heroApp: asset("assets-465686d0-7f71-43d2-ae46-d8e56a175a30"),
-  workflow: asset("assets-c0782606-10cc-42f1-a223-ff461548f313"),
-  team: asset("assets-55d857f5-fce8-4c86-827e-1de0a811a209"),
-};
 const ASSET_IDS = {
+  workflow: "assets-c0782606-10cc-42f1-a223-ff461548f313",
+  team: "assets-55d857f5-fce8-4c86-827e-1de0a811a209",
   mara: "assets-dc0233ae-9bc8-4a34-b641-e29785e46143",
   jonah: "assets-97c31942-4c4e-4da3-a8d0-c7b0777b29fb",
   priya: "assets-ecb0692c-6286-4cd7-814b-f78f201357c4",
+};
+const IMAGES = {
+  heroApp: asset("assets-465686d0-7f71-43d2-ae46-d8e56a175a30"),
+  workflow: asset(ASSET_IDS.workflow),
+  team: asset(ASSET_IDS.team),
 };
 
 const navLink = (label: string, href: string) => node("land.nav-link", { label, href });
@@ -50,6 +52,51 @@ const frame = site.template({
 // Content models
 
 const TIER_FEATURE_SLOTS = 6;
+// What each page says in search results and shared links.
+// `page-metadata.ts` ties these fields to the pages.
+const pageCopy = site.model({
+  name: "Page copy",
+  kind: "collection",
+  description: "The search and sharing text of each page.",
+  fields: [
+    { key: "title", kind: "text", label: "Page title" },
+    { key: "description", kind: "long-text", required: false },
+    { key: "keywords", kind: "text", required: false },
+    { key: "socialTitle", kind: "text", required: false },
+    { key: "socialDescription", kind: "long-text", required: false },
+    { key: "socialImage", kind: "asset-use", use: "image", required: false },
+  ],
+});
+
+const PAGE_COPY: { id: string; title: string; description: string; keywords: string; socialTitle?: string; image?: keyof typeof ASSET_IDS }[] = [
+  {
+    id: "page-home", title: "Orrery: every moving part of your week, in one view",
+    description: "Team scheduling that puts meetings, focus time and deadlines on one calendar, so planning the week takes minutes.",
+    keywords: "team calendar, scheduling, weekly planning, focus time",
+  },
+  {
+    id: "page-features", title: "Features",
+    description: "One zoomable timeline, team overlays, protected focus time and quiet reminders: six things nobody on your team has to do by hand.",
+    keywords: "team calendar, focus time, workload view", image: "workflow",
+  },
+  {
+    id: "page-pricing", title: "Pricing",
+    description: "Solo is free. Studio and Org add a shared calendar, and every plan includes the full set of views.",
+    keywords: "pricing, plans, team calendar", socialTitle: "Orrery plans: free for one, fair for a team",
+  },
+  {
+    id: "page-about", title: "About the team",
+    description: "Eleven people in Lisbon, Toronto and remote, building one calendar for the people who make everyone else's calendar work.",
+    keywords: "team, company, contact", image: "team",
+  },
+  { id: "page-privacy", title: "Privacy", description: "What this demo keeps, which is nothing, and what a real Orrery would collect.", keywords: "privacy, data" },
+  { id: "page-terms", title: "Terms", description: "The sample terms of a fictional service: accounts, plans, billing and your data.", keywords: "terms, billing" },
+];
+
+for (const { id, image, ...copy } of PAGE_COPY) {
+  site.entry(pageCopy, { id, values: { ...copy, ...(image ? { socialImage: imageUse(ASSET_IDS[image], "", { decorative: true }) } : {}) } });
+}
+
 const tiers = site.model({
   name: "Tiers",
   kind: "collection",

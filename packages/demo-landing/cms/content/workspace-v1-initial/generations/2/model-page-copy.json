@@ -1,0 +1,57 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "description": "The search and sharing text of each page.",
+    "fields": [
+      {
+        "id": "page-copy-title",
+        "key": "title",
+        "kind": "text",
+        "label": "Page title",
+        "required": true
+      },
+      {
+        "id": "page-copy-description",
+        "key": "description",
+        "kind": "long-text",
+        "label": "Description",
+        "required": false
+      },
+      {
+        "id": "page-copy-keywords",
+        "key": "keywords",
+        "kind": "text",
+        "label": "Keywords",
+        "required": false
+      },
+      {
+        "id": "page-copy-social-title",
+        "key": "socialTitle",
+        "kind": "text",
+        "label": "Social title",
+        "required": false
+      },
+      {
+        "id": "page-copy-social-description",
+        "key": "socialDescription",
+        "kind": "long-text",
+        "label": "Social description",
+        "required": false
+      },
+      {
+        "id": "page-copy-social-image",
+        "key": "socialImage",
+        "kind": "asset-use",
+        "label": "Social image",
+        "required": false,
+        "use": "image"
+      }
+    ],
+    "id": "page-copy",
+    "kind": "collection",
+    "name": "Page copy",
+    "schemaVersion": 1
+  },
+  "id": "page-copy",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

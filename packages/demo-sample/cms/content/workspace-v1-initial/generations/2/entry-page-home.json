@@ -1,0 +1,14 @@
+{
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "generation": 1,
+  "id": "page-home",
+  "lifecycle": "published",
+  "modelId": "page-copy",
+  "schemaVersion": 1,
+  "updatedAt": "2026-08-31T00:00:00.000Z",
+  "values": {
+    "page-description-field": "A four-person studio that helps small teams shape websites, tools and content in short, visible cycles.",
+    "page-keywords-field": "design studio, websites, content design, small teams",
+    "page-title-field": "Sample Studio: clear ideas, carefully shaped"
+  }
+}

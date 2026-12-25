@@ -1,7 +1,7 @@
 // The authored site. `zudo-composer generate` turns this into `site-project.json`;
 // `zudo-composer generate --check` reports when the committed output disagrees.
 import { defineSite, entryRef, imageUse, node } from "zudo-composer/authoring";
-import type { BindingInput, Entry, RouteInput } from "zudo-composer/site-project";
+import type { BindingInput, Entry, FieldInput, RouteInput } from "zudo-composer/site-project";
 import { componentPack } from "./components/pack";
 
 const site = defineSite({ id: "demo-webshop", name: "Nightjar Supply", componentPack });
@@ -29,11 +29,33 @@ const ASSET_IDS = {
 type ImageName = keyof typeof ASSET_IDS;
 const assetUrl = (name: ImageName) => `/uploaded-assets/asset-${ASSET_IDS[name]}`;
 
+const shareImage = (name: ImageName) => imageUse(ASSET_IDS[name], "", { decorative: true });
+
 const HERO_ALT = "A dark workbench at night with a small lit brass lamp, a closed notebook and a pen";
 
 // ---------------------------------------------------------------- models
 
 const image = (key: string, required = true) => ({ key, kind: "asset-use" as const, use: "image" as const, required });
+
+// What a page says in search results and shared links beyond its own text.
+// `page-metadata.ts` ties these fields to the pages.
+const sharingFields: FieldInput[] = [
+  { key: "keywords", kind: "text", required: false },
+  { key: "socialTitle", kind: "text", required: false },
+  { key: "socialDescription", kind: "long-text", required: false },
+  image("socialImage", false),
+];
+
+const pageCopy = site.model({
+  name: "Page copy",
+  kind: "collection",
+  description: "The search and sharing text of the pages that no other content type describes.",
+  fields: [
+    { key: "title", kind: "text", label: "Page title" },
+    { key: "description", kind: "long-text", required: false },
+    ...sharingFields,
+  ],
+});
 
 const categories = site.model({
   name: "Categories",
@@ -80,6 +102,7 @@ const products = site.model({
     image("image2", false),
     { key: "featured", kind: "boolean" },
     { key: "category", kind: "reference", target: categories },
+    ...sharingFields,
   ],
 });
 const faq = site.model({
@@ -457,6 +480,8 @@ for (const product of PRODUCTS) {
       ...(product.image2 ? { image2: imageUse(ASSET_IDS[product.image2[0]], product.image2[1]) } : {}),
       featured: product.featured,
       category: entryRef(categoryEntries[product.category]!),
+      keywords: product.tags.join(", "),
+      socialImage: shareImage(product.image1[0]),
     },
   });
 }
@@ -487,6 +512,26 @@ site.entry(about, {
       "## Twelve objects, no more\n\nNightjar Supply started with a lamp, a notebook and a pen on a workbench late at night. We wanted a shop that sold only the things that earn their place on that bench: tools for writing, carrying and seeing by.\n\nEvery object here is made by a small workshop we have visited. We keep the range to twelve so we can know each one well, and we would rather sell out than fill the shelf with things we do not use ourselves.\n\n## How we choose\n\n- It must do one job well and be quiet about it.\n- It must get better with use, or at least not worse.\n- It must be repairable, refillable or built to outlast its warranty.\n\n## A demo, honestly\n\nThis shop is a demonstration of *zudo-composer*. The products, workshops and prices are invented, and the checkout sends nothing anywhere. The contact form below behaves the same way.",
   },
 });
+
+// ---------------------------------------------------------------- page copy
+
+const PAGE_COPY: { id: string; title: string; description: string; keywords: string; image?: ImageName }[] = [
+  {
+    id: "page-home", title: "Nightjar Supply: objects for quiet work",
+    description: "Twelve desk tools, carry goods and small lights, chosen for the hours after everyone else has gone home.",
+    keywords: "desk tools, carry goods, small lights, notebooks",
+  },
+  { id: "page-catalog", title: "All products", description: "Twelve objects for quiet work. Filter by shelf, sort by price or search by name.", keywords: "notebooks, pens, lamps, pouches" },
+  ...CATEGORIES.map(({ id, name, intro, image }) => ({ id: `page-${id}`, title: name, description: intro, keywords: name.toLowerCase(), image: image[0] })),
+  { id: "page-cart", title: "Your cart", description: "What you have picked so far, kept in this browser and nowhere else.", keywords: "cart" },
+  { id: "page-checkout", title: "Checkout", description: "A demo checkout: it checks what you type, places a made-up order and sends nothing.", keywords: "checkout, demo" },
+  { id: "page-about", title: "About the shop", description: "Why a small shop for late hours sells twelve objects and no more.", keywords: "about, workshops" },
+  { id: "page-faq", title: "Questions", description: "Short answers about the shop, the cart and this demo.", keywords: "help, shipping, returns" },
+];
+
+for (const { id, title, description, keywords, image: shared } of PAGE_COPY) {
+  site.entry(pageCopy, { id, values: { title, description, keywords, ...(shared ? { socialImage: shareImage(shared) } : {}) } });
+}
 
 // ---------------------------------------------------------------- frame
 

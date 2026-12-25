@@ -39,7 +39,18 @@
     },
     "articles-date": "2026-06-10",
     "articles-intro": "A cracked pen feed, a few coins and an evening at the kitchen table. A tool you can fix is a tool you understand.",
+    "articles-keywords": "tools, craft",
     "articles-slug": "choosing-tools-you-can-repair",
+    "articles-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-ef74294b-4999-49e7-b44f-72c9fcec23a8",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
     "articles-tag1": "tools",
     "articles-tag2": "craft",
     "articles-tag3": "",

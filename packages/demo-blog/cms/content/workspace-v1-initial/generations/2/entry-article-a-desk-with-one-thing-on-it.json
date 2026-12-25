@@ -39,7 +39,18 @@
     },
     "articles-date": "2026-04-01",
     "articles-intro": "For a month I kept a single object on my desk. The short walk to swap it for another changed how often I switched tasks.",
+    "articles-keywords": "attention",
     "articles-slug": "a-desk-with-one-thing-on-it",
+    "articles-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-8eb1c7be-6575-4ab5-9570-387c3c496145",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
     "articles-tag1": "attention",
     "articles-tag2": "",
     "articles-tag3": "",

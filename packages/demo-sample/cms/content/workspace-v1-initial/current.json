@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generation": 2,
-  "mutationToken": "291cd60a4978a8bbc0254db35e6bd070f93f44831d933c77762d4135e830ae2b",
+  "mutationToken": "f38bf872b8434d5fea780a0fc36e0b7b33da6708d8cca2e39ed2742564b8cb0d",
   "entries": [
     {
       "id": "entry-about-entry",
@@ -9,19 +9,35 @@
     },
     {
       "id": "entry-article-first-question",
-      "digest": "2d49da7ed47365e17e5a595c373ae08773dcc40359fa130e62f3b9ea626e5697"
+      "digest": "81e4f4fd2ca210149e851c2a0ab8f8b5714228178132dd5514ab91bf42165a4f"
     },
     {
       "id": "entry-article-moving-parts",
-      "digest": "ac8727ed20b431df1b2d36764190c7bd82531036af5fe4ecdd8a5fb9c7de86d9"
+      "digest": "cc3ac9b48f8457f3539bd6d1a588a3f3ee58996d9828c2bf26b543d8f848310b"
     },
     {
       "id": "entry-article-small-loops",
-      "digest": "d108d9b1cbbabed8ccb54e8022b564f0c670b988d71b81179afee11baee36a00"
+      "digest": "6175a08d4c8a4718118d4d70c363c5da740f62db71b9fbe5baf2afeb091e7c29"
     },
     {
       "id": "entry-home-entry",
       "digest": "991675efaa0606866209e45bff75903ac14ebf1d39164f9321c316914da91396"
+    },
+    {
+      "id": "entry-page-about",
+      "digest": "0f46f2bff42b1df655d48015bfc1ee2e6f7e3275906ccd35e3e613a0f1b7bb85"
+    },
+    {
+      "id": "entry-page-home",
+      "digest": "5b1b390ba5eed78a8ced906e81843f97f5ae1a6920823c8d131e860b4d342090"
+    },
+    {
+      "id": "entry-page-journal",
+      "digest": "40ffc49b1e40c5d9e1bb5faab135c476c23ac1d684f5c6be1f95c960375c241b"
+    },
+    {
+      "id": "entry-page-services",
+      "digest": "4b6f928e9017ac70ac96b0cb4b5fe3f26bbabbeba869ff9470f032a3b4fb2e11"
     },
     {
       "id": "entry-services-entry",
@@ -41,7 +57,11 @@
     },
     {
       "id": "model-journal-articles",
-      "digest": "9cca0fe7b8b0b3bb9f570462f5a8fd7b1b673a66abd2090a25fa1499233a190d"
+      "digest": "4ca345424db89d4036dc11c8294cc38c2060a0bdee1801084394fdfa2b344589"
+    },
+    {
+      "id": "model-page-copy",
+      "digest": "f1005b430892a7872446837b744af8f219d4b7a5bacf196a15780553aaab7ccb"
     },
     {
       "id": "model-services-content",

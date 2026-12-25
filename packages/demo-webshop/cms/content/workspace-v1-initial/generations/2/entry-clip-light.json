@@ -26,9 +26,20 @@
       "decorative": false,
       "kind": "image"
     },
+    "products-keywords": "reading, lamp, travel",
     "products-name": "Clip Reading Light",
     "products-price": 34,
     "products-slug": "clip-light",
+    "products-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-98de0939-961d-42d1-b195-dac35fc4586b",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
     "products-spec": {
       "products-spec-care": "Wipe clean; avoid bending the neck past 90°",
       "products-spec-dimensions": "Clip 45 mm; neck 220 mm",

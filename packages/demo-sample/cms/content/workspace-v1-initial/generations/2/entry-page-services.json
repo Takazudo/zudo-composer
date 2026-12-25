@@ -1,0 +1,16 @@
+{
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "generation": 1,
+  "id": "page-services",
+  "lifecycle": "published",
+  "modelId": "page-copy",
+  "schemaVersion": 1,
+  "updatedAt": "2026-08-31T00:00:00.000Z",
+  "values": {
+    "page-description-field": "A two-week framing sprint, weekly design cycles or a steady delivery rhythm, each for a fixed fee per cycle.",
+    "page-keywords-field": "framing sprint, interface design, delivery",
+    "page-social-description-field": "Direction, Design and Delivery: three offers with a fixed shape and a fixed fee.",
+    "page-social-title-field": "Three ways to work with Sample Studio",
+    "page-title-field": "Services"
+  }
+}

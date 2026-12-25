@@ -39,7 +39,18 @@
     },
     "articles-date": "2026-05-06",
     "articles-intro": "How finished a draft looks decides what people will say about it. Early on, pencil and grey boxes invite the conversation that matters.",
+    "articles-keywords": "craft",
     "articles-slug": "why-drafts-should-look-unfinished",
+    "articles-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-cb66ffdb-9e19-4b89-97c0-7ec9c0857bf1",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
     "articles-tag1": "craft",
     "articles-tag2": "",
     "articles-tag3": "",

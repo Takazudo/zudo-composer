@@ -1,0 +1,15 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "page-pricing",
+  "lifecycle": "published",
+  "modelId": "page-copy",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "page-copy-description": "Solo is free. Studio and Org add a shared calendar, and every plan includes the full set of views.",
+    "page-copy-keywords": "pricing, plans, team calendar",
+    "page-copy-social-title": "Orrery plans: free for one, fair for a team",
+    "page-copy-title": "Pricing"
+  }
+}

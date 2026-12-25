@@ -1,0 +1,14 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "page-tag-tools",
+  "lifecycle": "published",
+  "modelId": "page-copy",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "page-copy-description": "Essays on choosing, maintaining and repairing the things we work with.",
+    "page-copy-keywords": "tools, repair, maintenance",
+    "page-copy-title": "Tools"
+  }
+}

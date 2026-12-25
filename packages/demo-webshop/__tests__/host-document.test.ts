@@ -23,7 +23,7 @@ describe("demo-webshop host document", () => {
     expect(preview.html).not.toContain("could not be verified");
     expect(preview.html).not.toContain("data-zc-pack-target");
     expect(preview.html).toContain('<link rel="stylesheet" href="/styles/base.css">');
-    expect(preview.html).toContain("<title>Home — Nightjar Supply</title>");
+    expect(preview.html).toContain("<title>Nightjar Supply: objects for quiet work</title>");
     const marked = new Set([...preview.html.matchAll(/data-composer-target="([^"]+)"/g)].map(match => match[1]));
     const targets = new Set(preview.targets.map(target => target.renderedNodeId));
     expect(marked.size).toBeGreaterThan(5);

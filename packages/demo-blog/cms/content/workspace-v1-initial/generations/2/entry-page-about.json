@@ -1,0 +1,24 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "page-about",
+  "lifecycle": "published",
+  "modelId": "page-copy",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "page-copy-description": "Who writes Margin Notes, the three threads it follows and how often a new essay appears.",
+    "page-copy-keywords": "about, journal, essays",
+    "page-copy-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-8eb1c7be-6575-4ab5-9570-387c3c496145",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
+    "page-copy-title": "About the journal"
+  }
+}

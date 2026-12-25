@@ -26,9 +26,20 @@
       "decorative": false,
       "kind": "image"
     },
+    "products-keywords": "leather, keys, everyday",
     "products-name": "Key Loop",
     "products-price": 22,
     "products-slug": "key-loop",
+    "products-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-728d3d8d-1951-4baf-b65f-4f231afc24be",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
     "products-spec": {
       "products-spec-care": "Condition the leather when it looks dry",
       "products-spec-dimensions": "95 × 18 mm, ring 25 mm",

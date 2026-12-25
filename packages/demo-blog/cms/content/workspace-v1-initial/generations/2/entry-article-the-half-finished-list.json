@@ -39,7 +39,18 @@
     },
     "articles-date": "2026-03-04",
     "articles-intro": "Half of every to-do list survives the day. Reading what is left, instead of counting what is done, turns out to be the useful part.",
+    "articles-keywords": "attention",
     "articles-slug": "the-half-finished-list",
+    "articles-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-70f66e49-6960-4c05-a6c9-6574cd0f6b9b",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
     "articles-tag1": "attention",
     "articles-tag2": "",
     "articles-tag3": "",

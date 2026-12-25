@@ -11,6 +11,17 @@
     "article-date-field": "2026-08-12",
     "article-heading-field": "Map the moving parts",
     "article-intro-field": "A lightweight map can reveal where timing, ownership, and information need attention.",
-    "article-slug-field": "map-the-moving-parts"
+    "article-keywords-field": "mapping, ownership, planning",
+    "article-slug-field": "map-the-moving-parts",
+    "article-social-image-field": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-73126e8e-0797-47b4-b609-d260e231f234",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    }
   }
 }

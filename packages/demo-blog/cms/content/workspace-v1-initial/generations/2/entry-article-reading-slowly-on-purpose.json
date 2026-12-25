@@ -39,7 +39,18 @@
     },
     "articles-date": "2026-06-24",
     "articles-intro": "I read fewer books last year than in a decade and remember more of them. The change was a pencil and no page target.",
+    "articles-keywords": "attention, craft",
     "articles-slug": "reading-slowly-on-purpose",
+    "articles-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-e788cb9d-a98f-4818-be0e-993300c6a1f9",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
     "articles-tag1": "attention",
     "articles-tag2": "craft",
     "articles-tag3": "",

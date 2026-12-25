@@ -1,0 +1,14 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "page-home",
+  "lifecycle": "published",
+  "modelId": "page-copy",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "page-copy-description": "Twelve desk tools, carry goods and small lights, chosen for the hours after everyone else has gone home.",
+    "page-copy-keywords": "desk tools, carry goods, small lights, notebooks",
+    "page-copy-title": "Nightjar Supply: objects for quiet work"
+  }
+}

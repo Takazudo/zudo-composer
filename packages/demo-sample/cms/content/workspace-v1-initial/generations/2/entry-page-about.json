@@ -1,0 +1,24 @@
+{
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "generation": 1,
+  "id": "page-about",
+  "lifecycle": "published",
+  "modelId": "page-copy",
+  "schemaVersion": 1,
+  "updatedAt": "2026-08-31T00:00:00.000Z",
+  "values": {
+    "page-description-field": "Who we are, how we work, and when to call us if you are not yet sure what you need.",
+    "page-keywords-field": "design studio, team, office hours",
+    "page-social-image-field": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-23e178e6-6e99-4985-ace6-66b31fc5a2f6",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
+    "page-title-field": "About the studio"
+  }
+}

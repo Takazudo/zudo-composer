@@ -39,7 +39,18 @@
     },
     "articles-date": "2026-04-15",
     "articles-intro": "Most notes should be thrown away by Friday. The few that deserve to last have a few things in common, and a box of index cards holds them well.",
+    "articles-keywords": "tools",
     "articles-slug": "notes-that-survive-the-week",
+    "articles-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-df4f36c8-c6d6-4477-9857-9e113f977559",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
     "articles-tag1": "tools",
     "articles-tag2": "",
     "articles-tag3": "",

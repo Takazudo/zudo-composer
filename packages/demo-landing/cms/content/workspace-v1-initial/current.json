@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generation": 2,
-  "mutationToken": "8e8df4043a78e0f9e4eb0d6b9d78682840f2aee78106bdfaf7923e559f165dcd",
+  "mutationToken": "e0ac8104af05ed0f771aedc2eb2394162e696e2b219ec111e42c5b9592968f73",
   "entries": [
     {
       "id": "entry-about-orrery",
@@ -40,6 +40,30 @@
       "digest": "70fd538c9edb274deb8b400f7651bb7b2cf8fa08f028f2194ee5698748142c45"
     },
     {
+      "id": "entry-page-about",
+      "digest": "3665fe9523edfd65d61803471d5157dc17cdbc003ba5b40298f2b75e16c9150b"
+    },
+    {
+      "id": "entry-page-features",
+      "digest": "6f85ee1c0aca6575ba2fb3be3a774d7645e22ac70a4d565db33e4739cfbf40d1"
+    },
+    {
+      "id": "entry-page-home",
+      "digest": "1628a47378d4f821c27b9232c6b7363576f45861ced4bd4b4fa32f66b181621f"
+    },
+    {
+      "id": "entry-page-pricing",
+      "digest": "edb9912b9c22e9bc7d93856aecf92d7ce10ad17106aafb158ec43a850ce0fba8"
+    },
+    {
+      "id": "entry-page-privacy",
+      "digest": "43e83400822248ce2845860ffda2290d496b4ea537a4ed2de66d69d6b9633a08"
+    },
+    {
+      "id": "entry-page-terms",
+      "digest": "cfca81dbeb2005c57aa2fce83e200e4f5e7acde0a04e6f1e743ddc58bd3dbd5d"
+    },
+    {
       "id": "entry-testimonial-jonah",
       "digest": "fe7aabfe73da7c4fba9c7d78170405331170d06617da60c50c4213d6c9c7f6f2"
     },
@@ -74,6 +98,10 @@
     {
       "id": "model-faq",
       "digest": "1f6efef22173ef9403b7db4d8ffd4458b63caa40a359aa74eeca377b33ccf27c"
+    },
+    {
+      "id": "model-page-copy",
+      "digest": "1eb1b7d90974357690e476e7a2e302403012def2b6b2268c85526a2bc8a4dbb9"
     },
     {
       "id": "model-testimonials",
