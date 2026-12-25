@@ -57,7 +57,7 @@ export async function resolveHostedEditorConfig(options: HostedEditorBuildOption
   if (problems.length) throw new Error(`hostDocument.pageMetadata does not fit ${projectPath}: ${problems.join(" ")}`);
   // The same read-only structure and Content-only editing as the local source-host editor.
   const domainProviderConfig = { sourceOwned: true, createLimits: sourceCreationLimits(project), presentation: { components, entries, lists }, pageMetadata, site, domains: {} };
-  const hostedAuthoring = { authoringBase: options.authoringBase.replace(/\/+$/, ""), workspaceId: options.workspaceId, label: options.label ?? "CMS workspace" };
+  const hostedAuthoring = { authoringBase: options.authoringBase.replace(/\/+$/, ""), workspaceId: options.workspaceId, label: options.label ?? "CMS workspace", hostPages: hostDocument !== undefined };
   const outDir = resolve(hostRoot, options.outDir ?? "dist-hosted-editor");
   const htmlEntryId = normalizePath(resolve(hostRoot, "index.html"));
 

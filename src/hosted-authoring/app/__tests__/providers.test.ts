@@ -11,6 +11,9 @@ import { loadHostContext } from "../../../../server/host-context.mjs";
 import { createHostedAuthoringServer } from "../../server";
 import { contentRecordsFromSeed } from "../../content-records";
 import { createHostedWorkspaceProviders } from "../providers";
+import { hostedHostPages, hostedPublishedContent } from "../site";
+import { createHostedSitePages, type HostedPageRenderer } from "../../pages";
+import type { ContentEntryRecord } from "../../../content/model";
 
 Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
 const repositoryRoot = resolve(import.meta.dirname, "../../../..");
@@ -43,6 +46,7 @@ describe("hosted Composer providers", () => {
     const validated = validateSiteProject(JSON.parse(await readFile(resolve(host.workspaceRoot, "site-project.json"), "utf8")), { componentPack: host.pack.manifest });
     if (!validated.ok) throw new Error("sample project is invalid");
     project = validated.project;
+    manifest = host.pack.manifest;
     vi.resetModules();
     vi.doMock("virtual:zudo-composer-pack", () => ({ componentPack: host.pack }));
     vi.doMock("virtual:site-project-source", () => ({ default: null, siteProject: null, siteProjectRevision: null, deliverySource: { status: "no-active" } }));
@@ -54,13 +58,25 @@ describe("hosted Composer providers", () => {
     vi.resetModules();
   });
 
-  async function fixture() {
+  let manifest: import("@zudo-composer/component-contract").ComponentPackManifest;
+  const drawn: { pathname: string; values: string[]; identity: { workspaceId: string; revision: string } }[] = [];
+  const renderer: HostedPageRenderer = {
+    renderDocument({ route, project: drawnProject, identity }) {
+      const values = (drawnProject?.providers.content ?? []).flatMap(provider => provider.entries.flatMap(entry => Object.values(entry.values).filter((value): value is string => typeof value === "string")));
+      drawn.push({ pathname: route.pathname, values, identity });
+      return `<!doctype html><html><body data-path="${route.pathname}"></body></html>`;
+    },
+  };
+
+  async function fixture(options: { overlay?: boolean } = {}) {
     const content = project.providers.content.find(provider => provider.id === "content-filesystem")!;
     const server = createHostedAuthoringServer({
       db: sqliteD1(), basePath: BASE,
       seed: async () => ({ content: await contentRecordsFromSeed({ models: content.models, entries: content.entries }) }),
       authorize: async request => ({ actorId: request.headers.get("x-test-actor") ?? "anonymous" }),
-      providers: { workspaceId: "sample-hosted" },
+      providers: { workspaceId: "sample-hosted", readPublished: async () => ({ release: "r1", entries: content.entries }) },
+      pages: createHostedSitePages({ project, manifest, renderer, overlay: options.overlay ?? true,
+        identity: { workspaceId: "sample-hosted", packId: manifest.packId, packVersion: manifest.packVersion, rendererId: "sample", rendererVersion: "1", rendererDigest: "d" } }),
     });
     const fetchAs = (actor: string) => (async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = new Request(new URL(String(input), "https://cms.example"), init);
@@ -73,7 +89,7 @@ describe("hosted Composer providers", () => {
       expect(await integration.initialization.initialize()).toEqual({ status: "ready" });
       return integration;
     };
-    return { server, open };
+    return { server, open, fetchAs };
   }
 
   it("opens the whole project with Content from the hosted workspace", async () => {
@@ -101,5 +117,32 @@ describe("hosted Composer providers", () => {
     expect((await bob.contentProvider.store.readAll()).entries.find(entry => entry.id === target.id)!.values[field]).toBe("Saved in the CMS");
     const reopened = await f.open("carol");
     expect((await reopened.contentProvider.store.readAll()).entries.find(entry => entry.id === target.id)!.values[field]).toBe("Saved in the CMS");
+  });
+
+  it("draws a page with the site's renderer from the saved workspace and the unsaved Entries", async () => {
+    const f = await fixture();
+    const pages = hostedHostPages(BASE, f.fetchAs("alice"));
+    const signal = new AbortController().signal;
+    drawn.length = 0;
+    expect(await pages.read({ pathname: "/", entries: [], without: [] }, signal)).toContain('data-path="/"');
+    const saved = drawn[0]!;
+    expect(saved.identity.workspaceId).toBe("sample-hosted");
+    expect(await pages.read({ pathname: "/no-such-page", entries: [], without: [] }, signal)).toBeNull();
+    const content = project.providers.content.find(provider => provider.id === "content-filesystem")!;
+    const target = content.entries.find(entry => Object.values(entry.values).some(value => typeof value === "string"))!;
+    const field = Object.keys(target.values).find(key => typeof target.values[key] === "string")!;
+    const changed: ContentEntryRecord = { ...target, values: { ...target.values, [field]: "Typed, not saved" } };
+    await pages.read({ pathname: "/", entries: [{ providerId: "content-filesystem", record: changed }], without: [] }, signal);
+    expect(drawn.at(-1)!.values).toContain("Typed, not saved");
+    expect(drawn.at(-1)!.identity.revision).not.toBe(saved.identity.revision);
+    expect(await hostedPublishedContent(BASE, f.fetchAs("alice"))()).toEqual([{ id: "content-filesystem", entries: content.entries }]);
+  });
+
+  it("refuses unsaved Entries when the renderer draws saved Entries only", async () => {
+    const f = await fixture({ overlay: false });
+    const pages = hostedHostPages(BASE, f.fetchAs("alice"));
+    const content = project.providers.content.find(provider => provider.id === "content-filesystem")!;
+    await expect(pages.read({ pathname: "/", entries: [{ providerId: "content-filesystem", record: content.entries[0]! }], without: [] }, new AbortController().signal))
+      .rejects.toMatchObject({ code: "unsupported-capability" });
   });
 });

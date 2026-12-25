@@ -27,7 +27,7 @@ const REFUSAL = /NOT NULL constraint failed: authoring_guard\.ok\b/;
  * `invalid`: the request was refused before anything was sent. `failed`: D1 failed; the write may or may not have committed.
  */
 export class HostedAuthoringError extends Error {
-  constructor(readonly code: "conflict" | "incompatible" | "invalid" | "not-found" | "failed", message: string, options?: { cause?: unknown }) {
+  constructor(readonly code: "conflict" | "incompatible" | "invalid" | "not-found" | "failed" | "unsupported-capability", message: string, options?: { cause?: unknown }) {
     super(message, options);
     this.name = "HostedAuthoringError";
   }

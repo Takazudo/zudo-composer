@@ -6,6 +6,7 @@ import { computeSiteProjectRevision } from "../../app/empty-site-project";
 import { validateSiteProject } from "../../site-project";
 import { activeSiteProjectValidationContext } from "../../app/site-project-manifest";
 import { createHostedWorkspaceProviders } from "./providers";
+import { hostedHostPages, hostedPublishedContent } from "./site";
 
 /** How often an open editor looks for another member's saves while it has focus. */
 export const HOSTED_WATCH_INTERVAL_MS = 30_000;
@@ -29,6 +30,9 @@ export async function createHostedAuthoringIntegration() {
     createProviders: createHostedWorkspaceProviders(hostedAuthoring),
     // Uploads go through the authoring server's asset routes once the app has a hosted asset provider.
     assetProvider: null,
+    publishedContent: hostedPublishedContent(hostedAuthoring.authoringBase),
+    // Pages drawn by the site's own renderer on the server; without a host document the app draws them itself.
+    ...(hostedAuthoring.hostPages ? { hostPages: hostedHostPages(hostedAuthoring.authoringBase) } : {}),
     watchElsewhere: (listener) => watchHostedChanges(listener),
   });
 }
