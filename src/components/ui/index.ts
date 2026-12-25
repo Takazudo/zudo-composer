@@ -26,7 +26,7 @@ export type { SegmentedControlProps, SegmentedOption } from "./segmented-control
 export { Checkbox, Input, Select, Switch, Textarea, useElementRef } from "./form-controls";
 export type { CheckboxProps, ControlSize, ElementRef, InputProps, SelectProps, SwitchProps, TextareaProps } from "./form-controls";
 
-export { Field, fieldLabelId } from "./field";
+export { Field } from "./field";
 export type { FieldError, FieldProps } from "./field";
 export type { FieldControl } from "./field-context";
 

@@ -1,6 +1,7 @@
 /// <reference path="../features/composer/pack-config.d.ts" />
 // Dedicated hosted build entry; never imported by the installed local tool.
 import { mountOwned } from "../runtime";
+import { isLivePageFrame } from "../features/delivery/live-page-protocol";
 import { isSitePath, isWorkingPreviewPath } from "../features/delivery/routing";
 import { bootstrapTheme, createThemeController } from "../theme/theme";
 import { framedBySameOriginEditor } from "./framing";
@@ -14,7 +15,14 @@ const failed = (error: unknown): never => {
   throw error;
 };
 
-if (isSitePath(pathname) || isWorkingPreviewPath(pathname)) {
+if (isLivePageFrame()) {
+  (await import("./frame-assets")).installComposerDemoAsset();
+  const [{ mountLivePage }, { activeComponentProvider }] = await Promise.all([
+    import("../features/delivery/visitor-entry"),
+    import("../features/composer/active-pack"),
+  ]);
+  mountLivePage(root, activeComponentProvider.pack);
+} else if (isSitePath(pathname) || isWorkingPreviewPath(pathname)) {
   // A visitor document: the host's stylesheet and the visitor sheet only, and
   // no theme bootstrap, so the preview matches what a visitor is served.
   // Both base paths deliver the working preview because the hosted demo has no

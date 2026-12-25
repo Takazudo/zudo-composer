@@ -28,7 +28,8 @@ function withHomeList(): SiteProject {
   const compositions = value.providers.compositions[0]!.records;
   const mappings = value.providers.mappings[0]!.records;
   const card = structuredClone(compositions.find((record) => record.id === "journal-entry-page")!);
-  const { binding: _page, ...detached } = card.document;
+  const detached = structuredClone(card.document);
+  delete detached.binding;
   compositions.push({ ...card, id: "journal-card", document: { ...detached, id: "journal-card", root: detached.root.slice(0, 1) } });
   const rule = structuredClone(mappings.find((record) => record.id === "journal-entry-mapping")!);
   mappings.push({ ...rule, id: "journal-card-mapping", document: {

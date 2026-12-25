@@ -113,6 +113,8 @@ export interface SiteIndex {
   /** Every place on one page, in document order. */
   placementsOn(pathname: string): readonly { readonly entry: string; readonly placement: Placement }[];
   targets(pathname: string): readonly RenderedTarget[];
+  /** The compiled page itself, with the node ids the places above use. */
+  route(pathname: string): SiteCompiledRoute | undefined;
 }
 
 export interface SiteIndexInput {
@@ -234,6 +236,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
 
   // --- Places ---------------------------------------------------------------
   const targetsByPage = new Map(captured.map(({ route, targets }) => [route.pathname, targets]));
+  const routeByPage = new Map(captured.map(({ route }) => [route.pathname, route]));
   const usesByPage = new Map<string, readonly FieldUse[]>();
   const placesByPage = new Map<string, { entry: string; placement: Placement }[]>();
   const placesByEntry = new Map<string, Placement[]>();
@@ -452,6 +455,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     groups: groupsOf,
     placementsOn: (pathname) => placesByPage.get(pathname) ?? [],
     targets: (pathname) => targetsByPage.get(pathname) ?? [],
+    route: (pathname) => routeByPage.get(pathname),
   };
 }
 

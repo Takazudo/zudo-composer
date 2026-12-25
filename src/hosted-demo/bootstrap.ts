@@ -66,7 +66,10 @@ export async function bootstrapHostedDemo() {
   let integration = initialIntegration;
   window.addEventListener("message", (event) => {
     if (event.origin !== location.origin || event.data?.type !== "hosted-demo-frame-assets" || !event.ports[0]) return;
-    const frame = [...document.querySelectorAll("iframe")].find((frame) => frame.contentWindow === event.source && new URL(frame.src, location.href).pathname === "/composer/preview");
+    const frame = [...document.querySelectorAll("iframe")].find((frame) => {
+      const { pathname } = new URL(frame.src, location.href);
+      return frame.contentWindow === event.source && (pathname === "/composer/preview" || isWorkingPreviewPath(pathname));
+    });
     if (frame) event.ports[0].postMessage(assets.readUrl(event.data.pathname));
   });
   const tickets = new Map<string, Window>();

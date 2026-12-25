@@ -17,12 +17,17 @@ import type { StudioDialog, StudioState } from "./studio-state";
 import { selects } from "./select-link";
 import "./editor.css";
 
+/** What the header needs to be dragged by. */
+export interface EditorGrip {
+  readonly press: (event: PointerEvent) => void;
+  readonly nudge: (event: KeyboardEvent) => void;
+}
+
 export interface EntryEditorProps {
   studio: StudioState;
   context: ValueControlContext;
-  /** Floats over the preview; the header then moves the window. */
-  floating?: boolean;
-  onGrip?: (event: PointerEvent) => void;
+  /** Present while the editor floats over the page. */
+  grip?: EditorGrip;
 }
 
 export function EntryEditor({ studio, ...rest }: EntryEditorProps): Child {
@@ -43,7 +48,7 @@ function MissingEntry({ studio }: { studio: StudioState }): Child {
   );
 }
 
-function OpenEntry({ studio, form, context, floating = false, onGrip }: EntryEditorProps & { form: EntryForm }): Child {
+function OpenEntry({ studio, form, context, grip }: EntryEditorProps & { form: EntryForm }): Child {
   const scope = getScope();
   const { frame, site } = studio;
   const { key, type } = form;
@@ -79,20 +84,20 @@ function OpenEntry({ studio, form, context, floating = false, onGrip }: EntryEdi
 
   return (
     <Show when={computed(() => !form.missing.value)} fallback={() => <MissingEntry studio={studio} />}>{() => <>
-      <div class="cms-edit-top" {...(onGrip ? { "on:pointerdown": onGrip } : {})}>
-        {floating ? <LineIcon name="grip-vertical" size={18} /> : <IconButton icon="chevron-left" label="Back to content" onClick={() => studio.closeEntry()} />}
+      <div class="cms-edit-top" {...(grip ? { "on:pointerdown": grip.press } : {})}>
+        {grip ? <button type="button" class="cms-float__grip" aria-label="Move editor" title="Drag to move, or press the arrow keys" on:keydown={grip.nudge}><LineIcon name="grip-vertical" size={18} /></button> : <IconButton icon="chevron-left" label="Back to content" onClick={() => studio.closeEntry()} />}
         <div class="cms-heading-pair"><span>{type.name}</span><h2 ref={heading} tabindex={-1}>{form.title}</h2></div>
         <span class="cms-spacer" />
-        {floating ? <>
-          <IconButton icon="panel-left" label="Edit beside page" onClick={() => { frame.full.value = false; }} />
+        {grip ? <>
+          <IconButton icon="panel-left" label="Edit beside page" onClick={() => studio.setFull(false)} />
           <IconButton icon="x" label="Close editor" onClick={() => studio.closeEntry()} />
-        </> : <IconButton icon="maximize-2" label="Edit on site" onClick={() => { frame.full.value = true; }} />}
+        </> : <IconButton icon="maximize-2" label="Edit on site" onClick={() => studio.setFull(true)} />}
       </div>
       <form class="cms-edit-form" novalidate on:submit={(event) => { event.preventDefault(); void save(); }}>
         <div class="cms-edit-scroll cms-scroll">
-          <Places studio={studio} form={form} floating={floating} />
+          <Places studio={studio} form={form} floating={grip !== undefined} />
           <div class="cms-edit-notes" role="status"><For each={form.notes} by={(note) => note}>{(note) => <p><LineIcon name="circle-alert" size={15} /><span>{note}</span></p>}</For></div>
-          {floating ? null : <Show when={computed(() => page.value !== undefined)}>{() => (
+          {grip ? null : <Show when={computed(() => page.value !== undefined)}>{() => (
             <a class="cms-meta-shortcut cms-act" href={computed(() => (page.value ? studio.hrefForPage(page.value.pathname, { view: "metadata" }) : ""))}
               on:click={selects(() => { if (page.value) studio.openPage(page.value.pathname, { view: "metadata" }); })}>
               <LineIcon name="globe" size={15} />Page metadata<span class="cms-spacer" /><code>{computed(() => page.value?.pathname ?? "")}</code><LineIcon name="chevron-right" size={14} />

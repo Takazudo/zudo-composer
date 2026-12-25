@@ -3,7 +3,6 @@ import { h, type Child } from "@takazudo/zfb/zudo-react";
 import { renderToString } from "@takazudo/zfb/zudo-react/server";
 import type { CompositionNode } from "../../src/composer/model/types";
 import { DeliveryRuntime } from "../../src/features/delivery/runtime";
-import type { SiteCompiledRouteComposition } from "../../src/site-project/compiler";
 import type { HostDocumentRenderer, HostDocumentRenderInput } from "./types";
 
 export interface PackDocumentOptions {
@@ -34,21 +33,6 @@ function applyTargetMarks(html: string): string {
 }
 
 /**
- * `hostRoute` namespaces a linked template's node IDs ("host-source-…") and its
- * outlet target, but not the template's own publication record. Follow that
- * one exact rename so delivery still verifies the outlet against the template.
- */
-function hostComposition(composition: SiteCompiledRouteComposition): SiteCompiledRouteComposition {
-  const linked = composition.linkedSource;
-  const publication = linked?.document.publication;
-  if (!linked || publication?.kind !== "global-template" || linked.outlet.target.parentId !== `host-source-${publication.outlet.target.parentId}`) return composition;
-  const copy = structuredClone(composition);
-  const outlet = (copy.linkedSource!.document.publication as typeof publication).outlet;
-  outlet.target = { ...outlet.target, parentId: linked.outlet.target.parentId };
-  return copy;
-}
-
-/**
  * A complete server-rendered document for one compiled route, rendered with the
  * host's pack exactly like the static site's delivery runtime. Preview output
  * marks every target's real root element; visitor output carries no marks.
@@ -57,7 +41,7 @@ export function renderPackDocument(options: PackDocumentOptions, input: HostDocu
   const preview = input.purpose !== "visitor";
   const targets = new Set(input.targets.map(target => target.renderedNodeId));
   const decorateNode = preview ? (rendered: Child, node: CompositionNode): Child => targets.has(node.id) ? [h("template", { [MARK]: node.id }), rendered] : rendered : undefined;
-  const body = renderToString(h(DeliveryRuntime, { composition: hostComposition(input.route.composition), pack: options.pack, basePath: "/", ...(decorateNode ? { decorateNode } : {}) }));
+  const body = renderToString(h(DeliveryRuntime, { composition: input.route.composition, pack: options.pack, basePath: "/", ...(decorateNode ? { decorateNode } : {}) }));
   const siteName = options.siteName ?? input.project?.name;
   const title = siteName ? `${input.route.displayTitle} — ${siteName}` : input.route.displayTitle;
   const links = (options.stylesheets ?? []).map(href => `<link rel="stylesheet" href="${escapeHtml(href)}">`).join("");

@@ -17,7 +17,7 @@ import type { ProductionProviderIntegration } from "../provider-integration";
 import type { EntryValues } from "./entry-drafts";
 import { createEntryForm } from "./entry-form";
 import { entryReferences, entryReferrers } from "./entry-links";
-import { entryRef, projectEntry } from "./entry-refs";
+import { projectEntry } from "./entry-refs";
 import { EntryRow } from "./entry-row";
 import { valueText } from "./entry-text";
 import { InverseLinks } from "./inverse-links";

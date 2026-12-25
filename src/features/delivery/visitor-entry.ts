@@ -3,6 +3,8 @@ import { attachNativeAuthoringState } from "../native-editing/session";
 import { signal } from "@takazudo/zfb/zudo-react";
 import { mountOwned } from "../../runtime";
 import type { SiteBuildPlan } from "../../site-project/compiler";
+import type { TrustedComponentPack } from "@zudo-composer/component-contract";
+import { LivePage } from "./live-page";
 import { SiteDelivery } from "./site-delivery";
 import { deliveryBasePath, type DeliverySourceContract } from "./source";
 import { installVisitorNavigation } from "./visitor-navigation";
@@ -35,4 +37,11 @@ export function mountSitePreview(container: Element, source: DeliverySourceContr
   };
   const root = mountOwned(SiteDelivery, { source, pathname, hostedDemo, onReady }, { parent: container, name: "SiteDelivery" });
   if (!root.handle) throw new Error(`Site delivery could not mount (${root.diagnostics.map(({ code }) => code).join(", ") || "no diagnostic"}).`);
+}
+
+/** Mounts the page the editor beside it is working on, as the same visitor document. */
+export function mountLivePage(container: Element, pack: TrustedComponentPack): void {
+  document.documentElement.setAttribute("data-site-preview-doc", "");
+  const root = mountOwned(LivePage, { pack }, { parent: container, name: "LivePage" });
+  if (!root.handle) throw new Error(`The live page could not mount (${root.diagnostics.map(({ code }) => code).join(", ") || "no diagnostic"}).`);
 }

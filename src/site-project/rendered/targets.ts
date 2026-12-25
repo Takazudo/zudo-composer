@@ -45,6 +45,9 @@ export function renderedRoute(route: SiteCompiledRoute): { route: SiteCompiledRo
   const linked = rendered.composition.linkedSource;
   if (linked) {
     visit(linked.document.root, linked.ref, null, null, "host-source-");
+    // Delivery verifies the outlet against the template's own record, so both take the new name.
+    const { publication } = linked.document;
+    if (publication?.kind === "global-template" && publication.outlet.target.parentId === linked.outlet.target.parentId) publication.outlet.target = { ...publication.outlet.target, parentId: `host-source-${publication.outlet.target.parentId}` };
     linked.outlet.target.parentId = `host-source-${linked.outlet.target.parentId}`;
   }
   visit(rendered.composition.document.root, rendered.composition.local, linked?.outlet.target.parentId ?? null, linked?.outlet.target.slotId ?? null, linked ? "host-local-" : "");

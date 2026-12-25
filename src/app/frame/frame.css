@@ -184,7 +184,8 @@
 .cms-app__notice p { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cms-app__notice b { color: var(--color-fg); }
 .cms-app__notice .cms-icon-btn { width: 24px; height: 24px; }
-.cms-app--full > .cms-bar, .cms-app--full > .cms-app__notice { display: none; }
+.cms-app--full > .cms-bar, .cms-app--full > .cms-app__notice,
+.cms-app--full .cms-rail, .cms-app--full .cms-titlebar, .cms-app--full .cms-middle, .cms-app--full .cms-split { display: none; }
 
 /* --------------------------------------------------------------------------
  * The destination: rail, veil, main

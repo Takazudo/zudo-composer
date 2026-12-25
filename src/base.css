@@ -18,6 +18,5 @@ body {
   color: var(--color-fg);
   background: var(--color-bg);
 }
-button, input, select, textarea { font: inherit; }
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }

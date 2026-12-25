@@ -1,4 +1,4 @@
-import { computed, getScope, Show, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
+import { computed, getScope, Show, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import { LineIcon } from "../../components/icons/line-icon";
 import { Button } from "../../components/ui";
 import { AssetPickerDialog } from "../../features/assets/asset-picker-dialog";
@@ -21,10 +21,13 @@ import type { EntryStore } from "./entry-actions";
 import { EntryEditor } from "./entry-editor";
 import { AiDialog, ClashDialog, HistoryDialog, PlacesDialog, RelationsDialog, ValuesDialog } from "./entry-dialogs";
 import { typeKey } from "./entry-refs";
+import type { FloatBox } from "./float-box";
+import { FloatEditor } from "./float-editor";
 import { bindStudioKeys } from "./hotkeys";
 import { AddEntryDialog, ConfirmStep, DraftsDialog, FieldsDialog, ListOptionsDialog, TrashDialog } from "./list-dialogs";
 import { PageContent } from "./page-content";
 import { PAGE_PANEL, PageTabs } from "./page-tabs";
+import { LivePreview } from "./preview/live-preview";
 import { StudioRail } from "./rail";
 import { MoveTypeDialog, TypeOrderDialog } from "./rail-dialogs";
 import { createStudioState, type StudioState } from "./studio-state";
@@ -66,6 +69,7 @@ export function Studio({ services, location, hostedDemo = false, assetPickerCapa
     const type = studio.type.value;
     return !type ? "" : type.single ? "Single entry" : `${type.entries.length} ${type.entries.length === 1 ? "entry" : "entries"}`;
   });
+  const float = signal<FloatBox | null>(null);
   bindDocumentTitle(scope, () => [title.value, project.value]);
   bindStudioKeys(scope, studio);
   return (
@@ -73,7 +77,7 @@ export function Studio({ services, location, hostedDemo = false, assetPickerCapa
       <Show when={computed(() => site.index.value !== null)} fallback={() => <Opening site={site} />}>{() => <>
         <Keyed value={content} by={(value) => String(value)}>{() => (
           <TitleBar frame={frame} title={title} detail={detail} {...(content.value ? { icon: computed(() => typeIcon(studio.type.value ?? { single: false })) } : {})}>
-            <Button variant="primary" aria-label="Open site preview" on:click={() => { frame.full.value = true; }}>
+            <Button variant="primary" aria-label="Open site preview" on:click={() => studio.setFull(true)}>
               <LineIcon name="scan-eye" size={18} /><span class="cms-word-wide">Open preview</span><span class="cms-word-short">Preview</span>
             </Button>
           </TitleBar>
@@ -81,8 +85,9 @@ export function Studio({ services, location, hostedDemo = false, assetPickerCapa
         <div class="cms-panes" style={computed(() => (frame.listWidth.value ? `--zc-list-width: ${frame.listWidth.value}` : ""))}>
           <Middle studio={studio} context={context} />
           <Split frame={frame} />
-          <section class="cms-viewer" aria-label="Preview" />
+          <LivePreview studio={studio} integration={services.workspace.integration} float={float} />
         </div>
+        <FloatEditor studio={studio} context={context} box={float} />
       </>}</Show>
       <StudioDialogs studio={studio} integration={services.workspace.integration} />
     </WorkspaceFrame>

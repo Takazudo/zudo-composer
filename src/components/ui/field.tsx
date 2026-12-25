@@ -30,7 +30,7 @@ function present(value: unknown): boolean {
 }
 
 /** Id of the visible label of a `group` field, for controls that name themselves by it. */
-export const fieldLabelId = (controlId: string): string => `${controlId}-label`;
+const fieldLabelId = (controlId: string): string => `${controlId}-label`;
 
 export function Field({ label, required = false, kind, help, error, controlId, group = false, class: className, children }: FieldProps) {
   const id = controlId ?? createDomId();

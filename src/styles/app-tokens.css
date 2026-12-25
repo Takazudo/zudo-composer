@@ -101,6 +101,7 @@
   --radius-DEFAULT: 0.25rem;
   --radius-md: 0.5rem;
   --radius-full: 9999px;
+  --shadow-segment: 0 1px 3px #0002;
   --shadow-overlay:
     0 2px 4px oklch(.185 .005 65 / 0.08),
     0 8px 16px oklch(.185 .005 65 / 0.08),

@@ -7,7 +7,7 @@ import { type SiteBuildPlan, type SiteCompiledRoute } from "../../site-project/c
 import type { WorkspaceCapture } from "../../app/workspace-snapshot";
 import { validateSiteProject, type SiteProject } from "../../site-project";
 import type { SitemapDocument } from "../../sitemapper/model/types";
-import { normalizeDeliveryLink, normalizeDeliveryLinks, type DeliveryBasePath } from "./routing";
+import { followDeliveryLinks, normalizeDeliveryLink, type DeliveryBasePath } from "./routing";
 import { DeliveryRuntime, type DeliveryComponentError } from "./runtime";
 import { matchDeliveryRoute } from "./routing";
 import { deliveryBasePath, validateActivatedDeliveryArtifact, type DeliverySourceContract } from "./source";
@@ -105,12 +105,7 @@ function DeliveryChrome({ route, pack, report, focus, onFocused, basePath }: { r
   const content: Ref<HTMLElement> = { current: null };
   scope.effect(() => {
     void route.value;
-    const root = content.current;
-    if (!root) return;
-    normalizeDeliveryLinks(root, basePath);
-    const observer = new MutationObserver(() => normalizeDeliveryLinks(root, basePath));
-    observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["href"] });
-    return () => { observer.disconnect(); };
+    return content.current ? followDeliveryLinks(content.current, basePath) : undefined;
   });
   scope.onActivate(() => { if (focus) { content.current?.focus(); onFocused?.(); } });
   const guardLink = (event: MouseEvent): void => {

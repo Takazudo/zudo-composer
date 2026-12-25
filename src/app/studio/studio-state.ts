@@ -8,7 +8,7 @@ import type { EntryValues } from "./entry-drafts";
 import { entryKey as keyOf } from "./entry-refs";
 import { newEntryValues } from "./new-entry";
 import type { SiteData } from "./site-data";
-import type { EntryInfo, EntryState, PageInfo, Placement, SiteIndex, TypeInfo } from "./site-index";
+import type { EntryState, PageInfo, Placement, SiteIndex, TypeInfo } from "./site-index";
 import { contentHref, pageHref, readStudioRoute, routePage, type PageTarget, type PageView, type StudioMode, type StudioRoute } from "./studio-route";
 import type { TypeOrder } from "./type-order";
 
@@ -115,6 +115,8 @@ export interface StudioState {
   hrefForEntry(key: string, options?: OpenEntryOptions): string;
   openPage(pathname: string, target?: PageTarget): void;
   setView(view: PageView): void;
+  /** Gives the whole window to the preview, or takes it back. */
+  setFull(full: boolean): void;
   openType(key: string): void;
   openEntry(key: string, options?: OpenEntryOptions): void;
   closeEntry(): void;
@@ -334,6 +336,7 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     const at = page.value;
     fieldId.value = null;
     focus.value = null;
+    version.value = "draft";
     if (mode.value === "content") { if (type.value) go(contentHref(type.value)); return; }
     place.value = null;
     if (at) go(hrefForPage(at.pathname));
@@ -363,6 +366,14 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     setView(view) {
       const at = page.value;
       if (at) go(hrefForPage(at.pathname, { view }), true);
+    },
+    setFull(full) {
+      batch(() => {
+        frame.full.value = full;
+        frame.drawer.value = false;
+        if (!full && entryKey.value !== null) version.value = "draft";
+        if (!full || version.value === "draft") inspect.value = true;
+      });
     },
     addBlocked(of) {
       if (of.single) return `${of.name} holds one entry.`;

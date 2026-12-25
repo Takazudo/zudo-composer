@@ -1,0 +1,277 @@
+// The page on screen as something to edit: outlines around what an Entry
+// draws, a label under the pointer, a click that opens the right field, and
+// scrolling to whatever is being edited. It works on any same-origin document
+// that carries target marks, whoever rendered it.
+
+import { computed, signal, type ReadonlySignal, type Scope } from "@takazudo/zfb/zudo-react";
+import { memo } from "../../../components/reactive";
+import { deliveryRoutePathname } from "../../../features/delivery/routing";
+import type { StudioState } from "../studio-state";
+import { areasAround, fieldUnder, readPageAreas, type PageArea } from "./page-areas";
+import { FRAME_CSS } from "./frame-css";
+import type { PreviewFit, PreviewPage } from "./preview-page";
+
+type Mark = "data-zc-edit" | "data-zc-same" | "data-zc-focus" | "data-zc-hover" | "data-zc-field";
+
+/** Below this scale a thin outline would disappear. */
+const SMALL_SCALE = .75;
+
+export interface PreviewElements {
+  readonly stage: () => HTMLElement | null;
+  readonly sheet: () => HTMLElement | null;
+  readonly tag: () => HTMLElement | null;
+}
+
+export interface PreviewControlOptions extends PreviewElements {
+  readonly studio: StudioState;
+  readonly shown: ReadonlySignal<PreviewPage | null>;
+  readonly fit: ReadonlySignal<PreviewFit>;
+  /** Told which side of the window the clicked element is on, before its editor opens over the page. */
+  readonly onPick?: (centre: number) => void;
+  /** How much of the frame's lower part something covers, in page pixels. */
+  readonly covered?: () => number;
+}
+
+export interface PreviewControls {
+  /** Scrolls to the place chosen last. */
+  readonly jump: () => void;
+}
+
+/** Height of what stays at the top of the page while it scrolls. */
+function stickyHeight(page: Document): { height: number; element: Element | null } {
+  for (const element of page.querySelectorAll("header, [role='banner'], nav")) {
+    const { position } = page.defaultView!.getComputedStyle(element);
+    if (position !== "sticky" && position !== "fixed") continue;
+    const box = element.getBoundingClientRect();
+    if (box.height && box.height < page.defaultView!.innerHeight / 2 && box.top < 2) return { height: box.height, element };
+  }
+  return { height: 0, element: null };
+}
+
+export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet, tag, onPick, covered = () => 0 }: PreviewControlOptions): PreviewControls {
+  const editing = computed(() => studio.inspect.value && studio.version.value === "draft");
+  const drawn = computed(() => {
+    const page = shown.value;
+    return page && { page, areas: readPageAreas(page.document, page.index, page.pathname) };
+  });
+  const pointed = signal<PageArea | null>(null);
+
+  /** The area to look at: the open Entry's, else the one a list chose. */
+  const chosen = computed((): { area: PageArea; field: Element | null; browsing: boolean } | null => {
+    const at = drawn.value;
+    const place = studio.place.value;
+    const key = studio.entryKey.value ?? place?.entry;
+    if (!at || key === undefined) return null;
+    const own = at.areas.areas.filter((area) => area.entry === key);
+    const named = place?.entry === key ? own.filter((area) => area.placement.label === place.label) : [];
+    const fieldId = studio.entryKey.value === null ? null : studio.fieldId.value;
+    const area = [...named, ...own].find((candidate) => fieldId !== null && candidate.area.fields.some((field) => field.fieldId === fieldId)) ?? named[0] ?? own[0];
+    return area ? { area, field: fieldId === null ? null : at.areas.field(area, fieldId), browsing: studio.entryKey.value === null } : null;
+  });
+
+  // --- Marks ----------------------------------------------------------------
+  let painted = new Map<Element, ReadonlySet<Mark>>();
+  let paintedIn: Document | null = null;
+  scope.effect(() => {
+    const at = drawn.value;
+    const edit = editing.value;
+    const focus = chosen.value;
+    const key = studio.entryKey.value;
+    const under = pointed.value;
+    if (!at) return;
+    const root = at.page.document.documentElement;
+    root.toggleAttribute("data-zc-marks", edit && studio.marks.value);
+    root.toggleAttribute("data-zc-small", fit.value.scale < SMALL_SCALE);
+    if (paintedIn !== at.page.document) { painted = new Map(); paintedIn = at.page.document; }
+    const wanted = new Map<Element, Set<Mark>>();
+    const add = (element: Element, mark: Mark) => wanted.set(element, (wanted.get(element) ?? new Set()).add(mark));
+    if (edit) {
+      for (const area of at.areas.areas) for (const element of area.elements) {
+        add(element, "data-zc-edit");
+        if (key !== null && area.entry === key) add(element, area === focus?.area ? "data-zc-focus" : "data-zc-same");
+        if (area === under) add(element, "data-zc-hover");
+      }
+      if (focus?.field) add(focus.field, "data-zc-field");
+    }
+    for (const [element, marks] of painted) for (const mark of marks) if (!wanted.get(element)?.has(mark)) element.removeAttribute(mark);
+    for (const [element, marks] of wanted) for (const mark of marks) if (!element.hasAttribute(mark)) element.setAttribute(mark, "");
+    painted = wanted;
+  });
+
+  // A list row points at its Entry's place, as long as nothing is being edited.
+  scope.effect(() => {
+    const key = studio.hovered.value;
+    const at = drawn.value;
+    pointed.value = key !== null && studio.entryKey.value === null ? at?.areas.areas.find((area) => area.entry === key) ?? null : null;
+  });
+
+  // --- The label under the pointer ------------------------------------------
+  const placeTag = () => {
+    const label = tag();
+    const area = pointed.value;
+    const at = drawn.value;
+    const [element] = area?.elements ?? [];
+    if (!label) return;
+    const box = editing.value && element ? element.getBoundingClientRect() : undefined;
+    const view = at?.page.document.defaultView;
+    const visible = box !== undefined && view != null && box.width > 0 && box.bottom >= 0 && box.top <= view.innerHeight;
+    label.hidden = !visible;
+    if (!visible) return;
+    const { scale } = fit.value;
+    label.querySelector("[data-name]")!.textContent = at!.page.index.entry(area!.entry)?.title ?? "";
+    label.querySelector("[data-place]")!.textContent = area!.placement.label;
+    const outer = stage()!.getBoundingClientRect();
+    const inner = sheet()!.getBoundingClientRect();
+    const left = Math.min(box.left * scale + inner.left - outer.left - 2, outer.width - label.offsetWidth - 4);
+    const top = box.top * scale > 32 ? box.top * scale - 29 : box.bottom * scale + 4;
+    label.style.left = `${Math.max(4, left)}px`;
+    label.style.top = `${Math.max(3, Math.min(top, outer.height - 30))}px`;
+  };
+  scope.effect(() => { void pointed.value; void fit.value; void editing.value; placeTag(); });
+
+  // --- Scrolling --------------------------------------------------------------
+  const jump = () => {
+    const at = drawn.value;
+    const target = chosen.value;
+    if (!at || !target) return;
+    const page = at.page.document;
+    const view = page.defaultView!;
+    const [element] = target.area.elements;
+    if (!element) return;
+    if (element instanceof view.HTMLDetailsElement && !target.browsing) element.open = true;
+    for (let around = element.parentElement?.closest("details"); around; around = around.parentElement?.closest("details")) around.open = true;
+    const section = target.browsing ? element.closest("section, footer, aside") : null;
+    const wanted = target.field ?? (section?.getBoundingClientRect().height ? section : element);
+    const { height: header, element: bar } = stickyHeight(page);
+    if (bar?.contains(wanted)) return;
+    const box = wanted.getBoundingClientRect();
+    const room = view.innerHeight - covered();
+    const offset = target.browsing ? Math.max(header + 42, Math.min(room * .26, (room - box.height) * .45)) : Math.max(header + 24, (room - box.height) / 2);
+    view.scrollTo({ top: Math.max(0, view.scrollY + box.top - offset), behavior: "instant" });
+  };
+  const outOfSight = () => {
+    const target = chosen.value;
+    const element = target?.field ?? target?.area.elements[0];
+    const view = element?.ownerDocument.defaultView;
+    if (!element || !view) return false;
+    const box = element.getBoundingClientRect();
+    return box.bottom < 0 || box.top > view.innerHeight - covered();
+  };
+  const asked = memo(() => [studio.place.value, studio.entryKey.value, studio.fieldId.value, fit.value.target, studio.frame.full.value, studio.version.value, shown.value?.document, shown.value?.pathname]);
+  let done: (typeof asked)["value"] | null = null;
+  scope.effect(() => {
+    const at = drawn.value;
+    const request = asked.value;
+    const target = chosen.value;
+    // A page or version still on its way is worth waiting for.
+    if (!at || at.page.pathname !== studio.page.value?.pathname || at.page.version !== studio.version.value) return;
+    if (request === done) {
+      if (target && !target.browsing && outOfSight()) jump();
+      return;
+    }
+    const closed = done !== null && done[1] !== null && request[1] === null && done[7] === request[7];
+    done = request;
+    if (target && !closed) jump();
+  });
+
+  // --- Pointer, links and keys inside the page --------------------------------
+  const press = (event: MouseEvent, page: PreviewPage) => {
+    const view = page.document.defaultView!;
+    if (!(event.target instanceof view.Element)) return;
+    const { target } = event;
+    const at = drawn.value;
+    const hit = at && editing.value && !event.altKey && event.button === 0 && !target.closest("select") ? fieldUnder(at.areas, areasAround(at.areas, target), target) : null;
+    if (hit) {
+      event.preventDefault();
+      event.stopPropagation();
+      pointed.value = null;
+      const box = (hit.fieldId && at!.areas.field(hit.area, hit.fieldId) || hit.area.elements[0]!).getBoundingClientRect();
+      onPick?.(sheet()!.getBoundingClientRect().left + (box.left + box.width / 2) * fit.value.scale);
+      studio.openEntry(hit.area.entry, { place: hit.area.placement, ...(hit.fieldId === undefined ? {} : { fieldId: hit.fieldId }) });
+      return;
+    }
+    const anchor = target.closest("a");
+    if (!anchor) return;
+    event.preventDefault();
+    const href = anchor.getAttribute("href") ?? "";
+    if (!href) return;
+    const url = new URL(href, view.location.href);
+    if (href.startsWith("#")) scrollToHash(page.document, href);
+    else if (url.origin !== view.location.origin) studio.frame.notify("External links are disabled in this preview.");
+    else follow(url);
+  };
+  let pendingHash = "";
+  const follow = (url: URL) => {
+    const pathname = deliveryRoutePathname(url.pathname, "/website-preview") ?? url.pathname;
+    const { index } = studio.site;
+    const known = [pathname, pathname.endsWith("/") ? pathname.slice(0, -1) : `${pathname}/`].find((path) => index.value?.page(path));
+    if (!known) { studio.frame.notify("This link is outside the preview."); return; }
+    pendingHash = url.hash;
+    if (known === shown.value?.pathname) { if (url.hash) scrollToHash(shown.value.document, url.hash); } else studio.openPage(known);
+  };
+  const scrollToHash = (page: Document, hash: string) => {
+    const view = page.defaultView!;
+    if (hash === "#" || hash === "#top") { view.scrollTo({ top: 0, behavior: "instant" }); return; }
+    const element = page.getElementById(decodeURIComponent(hash.slice(1)));
+    if (element) view.scrollTo({ top: Math.max(0, view.scrollY + element.getBoundingClientRect().top - stickyHeight(page).height - 16), behavior: "instant" });
+  };
+  scope.effect(() => {
+    const page = shown.value;
+    if (!pendingHash || !page || page.pathname !== studio.page.value?.pathname) return;
+    const hash = pendingHash;
+    pendingHash = "";
+    scrollToHash(page.document, hash);
+  });
+  const forwardKey = (event: KeyboardEvent, page: PreviewPage) => {
+    const view = page.document.defaultView!;
+    const typing = event.target instanceof view.Element && event.target.matches("input, textarea, select, [contenteditable]");
+    if (event.isComposing || (typing && event.key !== "Escape" && !event.metaKey && !event.ctrlKey)) return;
+    const { key, code, metaKey, ctrlKey, altKey, shiftKey } = event;
+    const copy = new KeyboardEvent("keydown", { key, code, metaKey, ctrlKey, altKey, shiftKey, bubbles: true, cancelable: true });
+    sheet()?.dispatchEvent(copy);
+    if (copy.defaultPrevented) event.preventDefault();
+  };
+  const document = memo(() => shown.value?.document ?? null, Object.is);
+  scope.effect(() => {
+    const page = document.value;
+    const view = page?.defaultView;
+    if (!page || !view) return;
+    const now = () => shown.value!;
+    const style = page.createElement("style");
+    style.dataset.zcPreview = "";
+    style.textContent = FRAME_CSS;
+    page.head.append(style);
+    const listeners = new view.AbortController();
+    const { signal } = listeners;
+    const capture = { signal, capture: true };
+    let over: EventTarget | null = null;
+    const unpoint = () => { over = null; pointed.value = null; };
+    page.addEventListener("mousemove", ({ target }) => {
+      if (target === over) return;
+      over = target;
+      const at = drawn.value;
+      const here = at && editing.value && target instanceof view.Element ? areasAround(at.areas, target) : [];
+      const area = (here.length > 1 ? fieldUnder(at!.areas, here, target as Element)?.area : here[0]) ?? null;
+      if (area !== pointed.value) pointed.value = area;
+    }, { signal, passive: true });
+    page.documentElement.addEventListener("mouseleave", unpoint, { signal });
+    page.addEventListener("scroll", unpoint, { signal, capture: true, passive: true });
+    page.addEventListener("click", (event) => press(event, now()), capture);
+    page.addEventListener("change", (event) => {
+      const at = drawn.value;
+      if (!at || !editing.value || !(event.target instanceof view.HTMLSelectElement)) return;
+      const option = event.target.selectedOptions[0];
+      const hit = option && at.areas.at(option)[0];
+      if (hit) studio.openEntry(hit.entry, { place: hit.placement });
+    }, capture);
+    page.addEventListener("submit", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      studio.frame.notify("Forms are disabled in this preview.");
+    }, capture);
+    page.addEventListener("keydown", (event) => forwardKey(event, now()), { signal });
+    void page.fonts?.ready.then(() => { if (!signal.aborted) jump(); });
+    return () => { listeners.abort(); style.remove(); pointed.value = null; };
+  });
+  return { jump };
+}
