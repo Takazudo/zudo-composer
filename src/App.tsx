@@ -4,6 +4,7 @@ import { attachNativeAuthoringState } from "./features/native-editing/session";
 import { batch, computed, flush as flushUpdates, getScope, Show, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import { createProductionProviderIntegration, ProviderIntegrationError, type ProductionProviderIntegration } from "./app/provider-integration";
 import type { AppServices, WorkspaceServices } from "./app/services";
+import { bindDocumentTitle } from "./app/document-title";
 import { createFrameState } from "./app/frame/frame-state";
 import { hostPresentation } from "./app/host-presentation";
 import { parseIntent, formatIntent } from "./app/route-intents";
@@ -378,7 +379,8 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
     if (isStudioPath(current.path)) return <Studio hostedDemo={hostedDemo} services={services} location={location} assetPickerCapabilities={owned.assetPickerCapabilities} />;
     switch (current.path) {
       case "/assets":
-        return <main class="cms-main"><AssetRouteContent services={services} provider={graph.assetProvider} contentServices={owned.assetContentServices} usageHref={({ valuePath, ...location }) => formatIntent({ route: "content", ...location, ...(valuePath.length ? { valuePath } : {}) })} /></main>;
+        bindDocumentTitle(getScope(), () => ["Assets", owned.site.saved.value?.name]);
+        return <main class="cms-main"><div class="cms-scroll"><AssetRouteContent services={services} provider={graph.assetProvider} contentServices={owned.assetContentServices} usageHref={({ valuePath, ...location }) => formatIntent({ route: "content", ...location, ...(valuePath.length ? { valuePath } : {}) })} /></div></main>;
       default:
         return <NotFound />;
     }
