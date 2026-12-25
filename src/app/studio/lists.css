@@ -164,6 +164,7 @@
 }
 .cms-filter-tabs button[aria-pressed="true"] small { background: var(--color-selected); }
 .cms-list-scroll > .cms-no-hits, .cms-list-body > .cms-no-hits { padding: 40px 16px; }
+.cms-workspace > .cms-no-hits { grid-column: 1 / -1; padding: 40px 24px; }
 
 /* One line that opens something: a page, a place, a setting */
 .cms-result { justify-content: flex-start; gap: 10px; width: 100%; padding: 11px 8px; white-space: normal; }
