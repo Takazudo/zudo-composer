@@ -154,10 +154,12 @@ copy.
   new revision; an incompatible restore is refused with field diagnostics.
   Published values come from the activated SiteProject release and are
   never changed by an edit or a restore.
-- **Content editor.** An opened Entry shows its History: compare any
-  revision with the working values, restore it, and load older pages.
-- **Content-AI.** When the host config has an `assistant`, an Article's
-  editor offers an AI proposal for **Title and Body only**. See below. The
+- **In the editor.** **History** on an open Entry lists its saved versions,
+  compares any of them with the current values and restores one as a new
+  version.
+- **Content-AI.** When the host config has an `assistant`, **More → AI
+  proposal** on an open Entry asks for a change to the text fields the host's
+  field policy allows, for an Article its title and body. See below. The
   editor of a source-owned project does not offer it, because an applied
   proposal would skip the source checks a save there goes through.
 
@@ -174,25 +176,24 @@ Content too, with both this file store and the Article CMS host's own
 create-only SQLite store. A hosted site supplies its own durable store. A record is never changed; whether it was applied or
 undone is read back from the Content store's own receipts.
 
-**Review.** The editor shows the changed fields, the raw candidate text and
-the **rendered candidate**: the working project is compiled exactly as
-`/website-preview` compiles it, with only this Entry's validated candidate
-overlaid in memory, and the route that shows the Entry is rendered by the
-host's own template, Mapping, components and styles. The raw text shows what
-will be stored; the rendered page shows how the site will present it (a
-Markdown heading or link as rendered output, missing images or fonts as a
-failed render). Nothing is saved while rendering.
+**Review.** The dialog shows the changed fields, the whole candidate text and
+the **page with the proposal**: the working project is compiled the way the
+page preview compiles it, with only this Entry's validated candidate overlaid
+in memory, and the page that shows the Entry is rendered by the host's own
+template, Mapping, components and styles. The text shows what will be stored;
+the page shows how the site will present it (a Markdown heading or link as
+rendered output, missing images or fonts as a failed render). Nothing is
+saved while rendering.
 
 **Apply.** A fresh Apply is available only once the frame has acknowledged
 the current render of this exact candidate: the acknowledgement names the
 proposal, its digest, the route and Mapping, and a digest of the rendered
-dependencies, and only the latest render counts. The editor states
-preparing, rendering, ready for review, stale, render failed, applying or
-recovering, applied and undone. A new proposal, a local edit, a change of
-Entry, or a new render invalidates the approval, and after a reload the
-candidate must render again. The check lives in the controller's command
-path and again in the service, which refuses a fresh Apply without the
-candidate's digest. Apply is one keyed save through the same editorial path
+dependencies, and only the latest render counts. The dialog always says where
+it stands: preparing, rendering, ready to review, out of date, not shown,
+applied or undone. A new proposal, a local edit, a change of Entry, or a new
+render invalidates the approval, and after a reload the candidate must render
+again. The editor checks this before it asks, and the service checks it again:
+it refuses a fresh Apply without the candidate's digest. Apply is one keyed save through the same editorial path
 as a human edit, with `content-ai` provenance; a stale Apply (the Entry
 changed after Prepare) is refused, writes nothing and offers Prepare again.
 A host without a renderer for the Entry shows a blocked state and never

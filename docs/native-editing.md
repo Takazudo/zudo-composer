@@ -1,9 +1,10 @@
 # Deterministic native draft editing
 
-The Phase 0/1 foundation and Phase 2a page-first UI of #890 provide trusted adapters to the existing structural
-Composer editor. It does not run a model, publish a release, build a website,
-or change the frontend framework. The canonical document remains the selected
-workspace's Composition JSON; JSX is derived through the real component pack.
+`zudo-composer edit` and the `zudo-composer/editing` service insert one block
+into a Composition of the selected workspace, after a person has reviewed the
+exact result. They do not run a model, publish a release, build a website, or
+change the frontend framework. The canonical document remains the workspace's
+Composition JSON; JSX is derived through the real component pack.
 
 ## Supported host and scope
 
@@ -57,52 +58,9 @@ proof installs it outside the repository and imports only public package paths.
 Composition structure lives in the host's source (#1141), so Composer has no
 browser page editor. Native insertions run only through the `zudo-composer edit`
 CLI and the `zudo-composer/editing` service described above. The dev server
-holds the authoring lease, so CLI writes are refused while it runs.
-
-## Browser coordination and recovery
-
-The dev server keeps its lifetime authoring lease. Its own finite native adapter
-executes under a private server-owned scope; it has no request-supplied lock
-bypass and never shells out to the CLI. External CLI mutations remain
-`authoring-busy` while that server runs.
-
-Before plan/apply/undo, every bound authoring tab locks new user input and
-flushes through its existing save registry and real provider path, with provider
-admission still open for those saves. An active inline/prose edit inside
-Structure's iframe blocks preparation until
-you explicitly save or cancel it. A nonce-bound frame reply follows earlier
-inline commit messages before the parent flush; iframe boot is not a clean-state
-acknowledgment. Input stays locked in both parent and preview during preparation.
-The server then freezes admission, drains actual in-flight storage work and
-obtains fresh nonce-bound clean
-acknowledgments from every tab. Dirty/saving/error, unresponsive or disconnected
-clients fail closed with pending input retained. Failed preflight does not
-invalidate a tab's revision. Once a native mutation starts, late requests from
-old epochs are refused, including delayed autosaves and read-repair paths.
-Reconnecting cannot authorize stale in-memory records. Module refresh preserves
-the tab's original client and revision owner; a changed
-server capability requires reopening canonical records, even if its epoch reset
-to zero. Tabs automatically reopen after a commit only while input stayed locked
-through preparation and no pending or inline edits remain. A disconnected tab
-retains its input and shows recovery guidance instead of automatically reloading,
-even when the storage registry reports no pending writes.
-
-If an interrupted tab retains unsaved structural input after another revision
-commits, keep that tab and preserve/copy its pending values before reopening
-current records. Do not blindly retry an old write. Source, pack, template,
-asset or workspace changes invalidate candidate readiness; inspect and review
-a fresh plan. Executed source changes require a real dev-server process restart,
-not a browser reload or a newly constructed service. Missing renderer/pack/
-template/image dependencies keep Apply disabled.
-
-The native operator channel requires direct loopback Host/Origin validation,
-a per-server capability and a bound authoring session. Proposal and explicit
-Apply/Undo capabilities are separate. Browser responses contain projected data,
-not host paths, source graphs, JSX or credentials. Remote dev authoring tabs
-participate in coordination, but the native operator UI remains loopback-only.
-Static sites and disposable hosted editors receive no native write transport.
-Graceful shutdown cancels challenges, closes sockets, drains actual work and
-only then releases the lease.
+holds the authoring lease for as long as it runs and has no way around it: CLI
+writes report `authoring-busy` until it has stopped. Static sites and disposable
+hosted editors receive no native write transport.
 
 ## CLI protocol
 
@@ -177,9 +135,8 @@ It rechecks exact revisions and reconstructs the one permitted semantic effect
 with the original IDs. It never rebases an approved plan. The Composer snapshot
 CAS and final pack/source checks run inside the real writer lock. All ordinary
 Composer reads/writes, including JSX repair, now participate in that lock.
-Graceful shutdown first disconnects operator challenges and active request
-streams, then drains asynchronous provider work before disposing Vite and
-releasing the host lease. A disconnected HTTP response does not mean its storage
+Graceful shutdown first closes active request streams, then drains asynchronous
+provider work before disposing Vite and releasing the host lease. A disconnected HTTP response does not mean its storage
 work has finished. CLI and browser test runners await this drain; they do not
 remove locks or force an otherwise healthy server to exit after a deadline.
 
@@ -220,7 +177,7 @@ idempotent roll-forward under a newly acquired lock. If any destination differs
 from both recorded states, recover from verified copies manually; do not delete
 the journal or blindly retry writes. Never remove a live writer's lock.
 
-## Verification and later phases
+## Verification
 
 `pnpm edit:installed` packs and installs the tool/contract, applies all three
 insertions through the installed CLI, verifies exact content and receipts, then
@@ -232,15 +189,3 @@ plans, real writer contention, interrupted JSON/JSX/receipt publication and undo
 
 External Node hosts can use `const service = await createEditingService({ workspaceRoot })`
 from `zudo-composer/editing`; it exposes the same strict operations as the CLI.
-Phase 2a uses this shared boundary and the existing preview protocol while
-preserving conservative external-CLI exclusion. This does not complete all
-Phase 2 or Phase 3 roadmap work. Phase 3 may produce strict
-proposals but must keep conversation/run state, plans, approvals and receipts
-separate.
-
-The installed browser proof additionally exercises the page-first UI, all three
-exact insertions, identical JSON/JSX before approval, Original/Proposed,
-navigation to another page with colliding node ids, receipts across reload,
-guarded undo, Discard, narrow tabs and synthetic composition Enter. Cloud
-synthetic tests do not establish physical Japanese IME, touch or virtual-keyboard
-behavior on Mac/Fold devices; those remain separately labelled manual checks.

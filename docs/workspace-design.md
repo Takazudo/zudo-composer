@@ -1,134 +1,96 @@
-# Shared workspace design
+# Editor design
 
-The production workspace extends `src/components/ui`, `overlay` and
-`outline-tree`. Feature UIs consume these components; do not copy prototype
-renderers, add a parallel tree, or add a second UI runtime. The installed component
-provider and its preview runtime remain a separate rendering boundary.
+What the editor is meant to look like, what authors can rely on in it, and the
+rules its data follows. How the stylesheets are kept apart is in
+[`src/styles/README.md`](../src/styles/README.md).
 
-## Existing controls and tokens
+## The approved design
 
-The audit found these production primitives already meet the workspace contract:
+The editor follows an approved design, and `tests/browser/source-design.pw.ts`
+holds the numbers: the sizes of its main parts on both sides of every width where
+the layout changes, and their colours in both themes. Change a number there only
+together with the design.
 
-| Need | Shared API and behavior |
+Everything the design shows belongs in the editor, down to icons, labels and small
+controls. The design does not list every feature, so a feature it leaves out is
+not one to remove. Give it a place that leaves the layout alone: a menu, a dialog,
+or the search's Actions.
+
+| Window | Layout |
 | --- | --- |
-| Buttons / icon buttons | `Button`: default, primary, ghost, danger; `xs`, `sm`, `md`; icon-only requires an accessible label; `elementRef` reaches the native element |
-| Tabs | `PaneTabs`: selected tab, roving keyboard focus and panel identity |
-| Segmented options | `SegmentedControl`: radiogroup, controlled value, disabled options and roving focus |
-| Badges / statuses | `Chip`, `CountBadge`, `Kbd`, `StatusChip`: semantic tone and named status including loading/error |
-| Fields | `Field`, `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`: native semantics, labels, descriptions/errors and `elementRef` |
-| Empty / error / loading | `EmptyState`, `Banner`, `StatusChip`: visible explanation, optional action, live status / alert semantics |
-| Menus / dialogs | `useMenu`, `Menu`, `Dialog`, `ConfirmDialog`: body-level portal, focus restoration, viewport placement and keyboard handling |
-| Rows / panes | `DataTable`, `Pane`, `PaneHeader`, `PaneBody`, `PaneSection`: shared spacing, selection and scroll structure |
+| 1050px and wider | Rail, middle pane and live preview side by side. The border before the preview can be dragged. |
+| 860 to 1049px | The rail is a drawer behind **Open navigation**. |
+| 859px and narrower | The preview leaves the page. **Preview** opens it over the whole window. |
+| 850px high and lower | The bar, the title row and the rows are lower. |
 
-Use the existing `cms-` class namespace and named sizes. Do not introduce numeric
-spacing utility classes: the class-name gate checks actual generated utilities.
-The app token sheet owns the current A/B spacing ladders (`--sp-*` and
-`--sp-b*`), control/row heights, semantic colors, radii and light/dark overrides.
-Keep provider tokens in their provider namespace. Shared CSS reads semantic
-colors so selected, disabled, error and focus states work in either theme.
+Small screens may hide a control only when the search's Actions still offer it, as
+they do for **Help** and the theme switch.
 
-`DisclosureButton` adds a square plus/minus glyph to the existing `Button`
-contract. Supply `expanded`, an action label such as `Collapse navigation`,
-`onClick`, and optionally `aria-controls`, `elementRef`, size and variant.
-Use it for tree and shell expansion. Arrows mean navigation or movement; they
-do not rotate to indicate disclosure. Leaf rows retain their existing spacing.
-The disclosure has no motion; other controls retain reduced-motion rules.
+## What authors can rely on
 
-## Outline insertion
+- **Typing never writes.** Unsaved text stays in this browser until **Save draft**
+  (or Ctrl/⌘+S), which writes one revision. It survives moving on, reloading and a
+  refused save, and the tabs of one browser share it. Only **Cancel** and
+  **Discard local draft** drop it, and they ask first.
+- **Two people clash only over the same field.** Saves to different fields of an
+  Entry join up. For the same field the author sees both texts and picks one.
+- **The preview shows what is being typed**, on the page it belongs to, before
+  anything is saved. A new Entry shows its field names where its texts will be.
+- **Structure is read-only.** Pages, templates, components and Content rules are
+  shown so that an author can find their way. What should change in them is written
+  down on the map as a request and handed over as text.
+- **Dragging the map moves the map.** No gesture moves a page.
+- **Escape takes one step back**: the drawer, the open Entry, the full preview, the
+  map or Metadata, then a search or filter.
+- **Every view has an address.** Back, reload and a copied link land in the same
+  place. When a link names something the project no longer has, the editor says so
+  and then opens what is closest.
+- **Loading a page never takes the focus.** Once the author has clicked or pressed a
+  key, opening an Entry moves it there and closing one returns it to the row.
+- **Messages say what to do next, in an author's words.** Write "Content rule", not
+  "mapping", and leave out ids, providers, revisions and file names. The compiler's own
+  message may stand in a tooltip.
 
-`OutlineTree` renders insertion before the first sibling, between every pair,
-and at the terminal add row. Empty roots use the root add button; empty branch
-or named-slot lists use the child add row. The exact callback target is
-`{ parentId: string | null, index: number }`; `null` means the root list.
-`canInsert(target)` remains the host's cardinality, locked-outlet and capability
-authority. Leaf nodes never acquire child insertion points.
+## Shared controls
 
-Fine pointers keep the zero-height dashed boundary and hover/focus affordance.
-Coarse pointers reserve a separate 44px insertion row with a visible 44×44px
-button. Its target fits inside its own row instead of covering adjacent rows.
-Opening the editor preserves that reserved geometry. Tree arrows, Home/End,
-selection, Enter/open, `a`/`+` sibling insertion and host drag/reorder commands
-retain their roles.
+| Need | Use |
+| --- | --- |
+| Button | `Button`; icon-only ones need a label. Links that look like buttons take the class `cms-act` |
+| Icon | `LineIcon` by name. No emoji, no text glyphs, no second icon set |
+| A choice among a few | `SegmentedControl` |
+| A number beside a name | `CountBadge` |
+| Form fields | `Field` around `Input`, `Textarea` or `Select`; `Checkbox`, `Switch` |
+| Menu | `createMenu` with `Menu`, `MenuItem`, `MenuCheckboxItem`, `MenuRadioItem`, `MenuSubmenu` |
+| Dialog | `Dialog`, `ConfirmDialog`; one at a time through `studio.dialog` |
+| A short confirmation | `frame.notify(...)` |
 
-Without `onRequestInsert`, the tree opens its inline title editor. A handler may
-also return `"inline"`. `onAdd(request)` may return the inserted node ID for
-focus restoration; synchronous void handlers also get inserted-row focus when
-exactly their newly rendered child can be identified. Escape/Cancel returns to
-the originating row or insertion button, with a connected tree fallback if the
-origin was removed. Terminal Add controls are resolved by their owning parent
-when cancellation recreates the button DOM node. Enter/Escape do not
-commit/cancel during IME composition.
+They come from `src/components/ui`, `overlay` and `icons`. Do not copy a control
+into a feature, and do not add a second UI runtime: the installed component pack
+and its preview are a separate rendering boundary.
 
-An external chooser receives a transaction as the second callback argument:
+Class names start with `cms-`. Colours, radii and frame sizes are tokens in
+`src/styles/app-tokens.css`, so one rule serves both themes.
 
-```tsx
-onRequestInsert={(target, session) => {
-  openChooser({
-    initialTarget: target,
-    submit: async (choice) => {
-      const current = session.resolveTarget();
-      if (!current) {
-        showTargetRemovedError(); // Retain the chooser draft for recovery.
-        return;
-      }
-      const insertedId = await addChoice(current, choice);
-      closeChooser();
-      session.complete(insertedId);
-    },
-    cancel: () => { closeChooser(); session.cancel(); },
-  });
-}}
-```
+Menus and dialogs return the focus to what opened them. A menu's submenu opens
+with Right, Enter or Space and closes with Left or Escape; Tab leaves the whole menu.
+Keys pressed while an input method is composing are never commands.
 
-Before/between targets follow the next sibling's ID within the same parent
-through reorder; terminal targets follow the current list end. A removed or
-locked parent/anchor invalidates the transaction permanently. `resolveTarget()`
-returns null for invalidated, superseded, completed or unmounted sessions.
-The host must revalidate its own mutation atomically if an asynchronous write
-can race further changes. `complete(id)` clears the marker, expands the owning
-parent and focuses the inserted row once rendered. Call it after committing the
-node; use `cancel()` for dismissal. If a chooser's target disappears, the tree
-leaves chooser focus and draft intact, and its cancellation still restores a
-connected tree focus target. A superseded chooser cannot complete a newer one.
+## Addresses
 
-Current external chooser consumers must use the insertion session for anchored
-completion/cancellation and stale-target checks. The final browser sources
-exercise exact first-sibling insertion, IME and cancellation focus on desktop
-and coarse-pointer projects; absence of the approved outline is a failure.
+Links use the strict, single-valued queries of `src/app/route-intents.ts`. An
+unknown or repeated parameter, a hash, a missing provider or an unsafe id makes the
+link invalid.
 
-## Rename and nested menus
+| Path | Opens |
+| --- | --- |
+| `/`, `/sitemapper` | A page's content, and with `view` its metadata, structure or the map. It can name an open Entry and field |
+| `/content` | A Content type, an Entry, and a field or a place inside its value |
+| `/composer` | What a page is made of |
+| `/mapping` | A Content rule |
+| `/assets` | A file |
 
-Supply `OutlineTree.onRename(id, title)` to enable F2 and optionally
-`canRename(node)` to gate names. The shared `InlineRename` is also available to
-other feature rows: `value`, `label`, `onCommit`, `onCancel`. It focuses/selects
-the text on mount, trims nonempty submitted titles, consumes its editor keys,
-and preserves IME composition. Blur retains edits; Enter commits, Escape
-cancels. Renaming a branch preserves its descendants and row geometry.
-`isComposingKey(event)` is exported for additional feature shortcuts.
-
-Use `MenuSubmenu label="Arrange"` inside `Menu`, with ordinary `MenuItem`
-children that call the host's actual reorder commands. Right/Enter/Space opens;
-Left/Escape closes the innermost surface and focuses its trigger. Selecting an
-action or pressing Tab/ShiftTab exits the entire owning menu chain and returns
-focus to its root trigger; a following Tab continues through the page. Menu and
-section IDs are allocated across portal roots so every ARIA reference resolves
-to its own surface. Clicking inside a nested portal does not
-dismiss ancestors. Outside pointer dismissal closes the chain without stealing
-the pointer's destination focus. Side menus prefer the right and flip/clamp at
-viewport edges through the existing placement helper. Portal context is passed
-explicitly, without compat or a replacement portal implementation.
-
-## Validation and remaining browser proof
-
-The shared suites cover APIs, ARIA, keyboard/IME, identity-anchored insertion,
-focus, nested menu pointer dismissal and pure side-menu placement. The editing
-browser spec retired with workspace authority (#1141); the read-only source tree
-is covered by `tests/browser/source-shell.pw.ts`. Visually
-check first/last/named-slot insertion, square disclosures, branch rename,
-three-level Arrange menus near viewport edges, and light/dark focus styling.
-Use the CSS guidance from `accessibility/touch-target-sizing.mdx` and
-`states-and-transitions/hover-focus-active-states.mdx` in the CSS Wisdom docs
-for touch targets and distinct hover/focus states.
+`/composer/preview`, `/website-preview` and `/site` are documents of their own and
+load none of the editor's styles.
 
 ## Content and Assets snapshot boundary
 
@@ -170,9 +132,9 @@ metadata require explicit recovery, never silent reconstruction from activated
 source.
 
 `workspace.open(id)` returns an initialized integration for that existing
-workspace. `create(project, baselineRevision, options?)` and `loadExample(...)`
-create or resume an explicit seeding attempt; `reset()` creates a new workspace from the source supplied to this
-integration. They return the replacement integration only after provider
+workspace. `create(project, baselineRevision, options?)` creates or resumes an
+explicit seeding attempt; `reset()` creates a new workspace from the source
+supplied to this integration. They return the replacement integration only after provider
 initialization and atomic registry selection succeed. The shell swaps integration
 then; an old integration continues to address its old drafts. Failed provisional
 seeds are cleaned up under the workspace initialization lock. Blocked/uncertain
@@ -197,11 +159,13 @@ and Assets snapshot under `workspace`, `compositions:<logical-id>`,
 `content:<logical-id>`, `mappings:<logical-id>`, `sitemaps:<logical-id>` and
 `assets:<provider-id>`; Assets are not a fifth SiteProject provider.
 
-Feature controllers register with the application-owned `integration.sessions`:
+A screen that writes on its own schedule, as the Assets metadata form and
+uploads do, registers with the application-owned `integration.sessions`. The
+Entry editor has nothing to register: it writes once, when the author saves.
 
 ```ts
 const session = integration.sessions.register(
-  { feature: "Content", providerId, recordId, workspaceId: integration.workspace.id },
+  { feature: "Asset metadata", providerId, workspaceId: integration.workspace.id },
   { flush: () => queue.flush(), retry: () => queue.retry() },
 );
 // Every accepted draft, before its debounce/write:
@@ -215,8 +179,9 @@ void queue.close();
 behind an active write. Closed queues retain error state and support flush/retry.
 The registry retains failed detached handles and reports feature/provider/record
 details. Its barrier retries if session generations change during flushing.
-Later feature UI integrations must register all debounced saves and Assets
-operations; an unregistered in-memory edit cannot be observed by storage.
+Moving to another screen waits for registered writes, and a failed one keeps the
+author where they are. An unregistered in-memory edit cannot be observed by
+storage, so register every debounced save.
 Replacement integrations share the same registry, so outstanding old-workspace
 handles and failures remain reachable after a workspace switch too.
 
@@ -245,12 +210,14 @@ Content lifecycle reconciliation separately uses Content's atomic per-record
 generation plus digest preconditions. There is no cross-provider write
 transaction and no release activation or hosted transport here.
 
-Committed storage notifications and session changes invalidate cached summaries
-through `subscribeChanges`; `WorkspaceSummary.dispose?.()` removes its listener.
-BroadcastChannel messages are refresh hints. Delayed/dropped messages cannot
-bypass persisted-token checks. Direct external filesystem changes are caught on
-the next capture/read; external processes do not promise browser wakeups.
-Sidebar/theme/pin preferences never enter metadata or capture tokens.
+Committed storage notifications and session changes reach the screens through
+`subscribeChanges`. BroadcastChannel messages are refresh hints; delayed or
+dropped ones cannot bypass the persisted-token checks. The local server also
+watches the stores and tells every open editor when another process or browser
+wrote one. The editor compares tokens, reads again only what really changed, and
+keeps unsaved text on top of it. A hosted editor passes its own
+`watchElsewhere` for this. What the browser keeps for itself never enters
+metadata or capture tokens.
 
 ## Workspace scoping on the filesystem
 
@@ -278,111 +245,37 @@ fails closed until a human verifies no writer is running. Capture is unchanged
 — token → read → token, three attempts — because `WorkspaceToken` already
 admits the filesystem's generation values.
 
-## Browser-local preferences (exempt from the filesystem rule)
+## What the browser keeps
 
 Every authored record, workspace snapshot, precondition and digest lives in
-project files behind the file-provider protocol. `localStorage` is the one
-exception, and only for per-browser ergonomics that satisfy all four invariants:
+project files behind the file-provider protocol. `localStorage` holds only what
+belongs to one browser:
 
-1. the value never enters authored/CMS data, a workspace snapshot, a
-   precondition, or a digest;
-2. the application behaves identically when the value is absent or cleared;
-3. every read and write is wrapped in `try`/`catch` (privacy modes, sandboxed
-   documents);
-4. keys are prefixed `zudo-composer`.
+| Kept | Key | Owner |
+| --- | --- | --- |
+| Theme | `zudo-composer-theme` | `src/theme/theme.ts` |
+| Closed demo notice | `zudo-composer:demo-notice-dismissed` | `src/app/demo-notice.tsx` |
+| Unsaved text of an Entry | `zudo-composer:entry-draft:<site>:<entry>` | `src/app/studio/entry-drafts.ts` |
+| Order of the Content types | `zudo-composer:type-order:<site>` | `src/app/studio/type-order.ts` |
+| Marks on pages and requested changes | `zudo-composer:structure-marks:<site>`, `zudo-composer:structure-changes:<site>` | `src/app/studio/map` |
+| Small map and field ids shown or not | `zudo-composer:show-small-map`, `zudo-composer:show-entry-ids` | `src/app/studio/studio-state.ts` |
+| Which AI proposal is open | `zudo-composer.content-ai.<entry>` | `src/features/content/ai-session.ts` |
+| Assets as grid or list | `zudo-composer.assets.view` | `src/features/assets/assets-app.tsx` |
 
-The complete permitted inventory:
+These rules hold for all of them:
 
-| Preference | Owner |
-| --- | --- |
-| Theme | `src/theme/theme.ts` |
-| Content navigation pins | `src/app/navigation-preferences.ts` |
-| Rail widths and collapse | `src/app/rail.tsx`, `src/components/editor-chrome/resizer-contract.ts` |
-| Outline slug/count preferences | `src/components/outline-tree/prefs.ts` |
-| Assets grid/list view | `src/features/assets/assets-app.tsx` |
+1. The value never enters authored data, a workspace snapshot, a precondition or a
+   digest. Unsaved text does so only through **Save draft**.
+2. The editor works without storage. Only unsaved text is lost with it, so the
+   editor then warns before the tab closes.
+3. Every read and write is wrapped in `try`/`catch` (privacy modes, sandboxed
+   documents).
+4. Keys start with `zudo-composer`.
 
-Anything not listed here is a violation. `scripts/check-headless-boundary.mjs`
-enforces the boundary directly: no `localStorage`, `sessionStorage` or IndexedDB
-global may appear anywhere under the domain storage trees, `src/site-project`,
-`src/features/release`, `src/shared`, `server`, `plugins`, or in the workspace
-storage/seeding/snapshot and provider-integration modules of `src/app`.
+`scripts/check-headless-boundary.mjs` enforces the other side: no `localStorage`,
+`sessionStorage` or IndexedDB global may appear under the domain storage trees,
+`src/site-project`, `src/shared`, `server`, `plugins`, or in the workspace storage,
+seeding, snapshot and provider-integration modules of `src/app`.
 
 The `BroadcastChannel` refresh-hint bus in `src/shared/persistence-generation.ts`
 is not storage and is unaffected.
-
-## Generic workspace shell
-
-The shell owns Overview, Content, Assets, Compositions, Mappings, Sitemaps,
-Website preview. Content navigation reads the complete
-provider-qualified catalog, resolves each model's declarative views and renders
-collections and singletons in the same dashed nested list. Failed sources remain
-explicitly unavailable. Model actions pin a model or view; pin actions rename,
-reorder and remove it. Stale pins stay visibly unavailable and removable.
-`zudo-composer-navigation-pins-v1` and `zudo-composer-rail` are browser preferences,
-outside project metadata, save sessions and review generations.
-
-Desktop widths are 244px, 218px at 761–1100px, and 56px when compact. The shared
-square `DisclosureButton` changes only geometry; the routed editor DOM persists.
-Ctrl/Meta+Backslash ignores handled events, IME, menus and native dialogs. Browse
-opens complete temporary navigation beside the compact rail, without changing
-the saved width. Keep expanded commits it. Outside pointer dismissal leaves
-destination focus alone; Close/Escape restores Browse. At 760px and below an
-initially closed native modal drawer uses `min(320px, 100vw - 48px)`, `100dvh`,
-a sticky close toolbar, 44px targets and contained scrolling. Breakpoint changes
-close temporary UI, restore visible focus and release scroll locking. Menus
-inside native dialogs mount their portals in the owning dialog's top layer.
-The precise pixel geometry comes from the approved shell contract; focus,
-touch-safe hover and scrolling follow CSS Wisdom's
-`responsive/media-query-best-practices.mdx`,
-`states-and-transitions/hover-focus-active-states.mdx` and
-`scroll/overscroll-behavior.mdx`.
-
-All record links use strict single-valued query intents in `route-intents.ts`:
-provider plus composition/model/mapping/sitemap/asset; Content can additionally
-name entry/view, and Sitemap can name page. Hashes, duplicate/unknown parameters,
-missing providers and unsafe IDs are invalid; there is no fallback record.
-Composer now uses the same query contract. `/composer/preview` keeps its isolated
-entry graph. An editor's accepted history selection calls `notifyRouteSelection`
-so the host updates navigation without remounting that editor.
-
-`useWorkspace()` exposes the current integration, `navigate`, `reset`, `open`,
-busy state and visible failure. Feature factories consume `integration.sessions`
-as described above. Current Mapping and Content controllers, Composition queues
-and pending props, Sitemap queues and debounced props, and Assets upload batches
-register live flush handles. Detaching presentation retains pending writes and
-failures. Shell navigation and browser traversal await this shared barrier before
-changing route. A document-level listener covers body-portaled menu links too.
-Rejected browser traversal returns to the current history entry without replacing
-its destination, preserving usable Back/Forward history. Mapping and Sitemap wrappers route imperative
-navigation through the same callback. Summary subscriptions refresh Overview and
-rail counts after integration change notifications; subscriptions are disposed
-on replacement. Retry opens existing data. Reset swaps the integration only after
-`workspace.reset()` returns its initialized replacement; failure preserves the
-old workspace. Active Sitemap selection uses metadata CAS and registers its
-pending write with shared sessions.
-
-After successful Content initialization, the library reads one provider-qualified
-`ContentStore.readAll()` snapshot for model summaries, descriptions, entry counts
-and completeness counts. Counts include both draft and published authored records;
-they do not describe the activated release. Semantic-invalid entries leave their
-model's completeness count unknown. A superseded initialization cannot overwrite a
-newer model selection or retry. The snapshot is used only for this library view;
-entry opening and mutations retain their existing fresh reads and conflict guards.
-There is no persistent snapshot cache or token-only reuse, and failed reads do not
-trigger seeding or a fallback to piecemeal records. The separate hosted Content
-editor is unchanged.
-
-Content keeps the selected declarative `viewId` in presentation state. The Entry
-form follows its ordered field IDs without changing model data or completeness
-checks. Missing views remain explicit errors with the original query available
-for repair. A model/entry/view intent must finish successfully before selection
-updates rewrite the address bar.
-
-Website preview and `/site` open a separate visitor
-document in a new tab, fed by the working draft or the activated release; the
-tool draws only a preview strip in a Shadow DOM (source label, route picker) —
-the site's own global-template chrome, rendered with the host's own tokens, is
-what the visitor sees. The strip labels the current visitor route as live
-draft input and does not claim approval or activated immutable delivery.
-The Notifications panel states that Composer never sends email or other
-notifications; the host project owns delivery.

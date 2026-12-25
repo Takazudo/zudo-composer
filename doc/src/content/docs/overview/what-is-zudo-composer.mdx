@@ -45,11 +45,11 @@ can replace it by changing the host's `pack` value and stylesheet import.
 Composer is used as a headless-CMS-style data layer. Page structure, templates
 and components are host code: `site-project.ts` and the component pack, changed
 through code review and regenerated with `zudo-composer generate`. The editor
-shows that structure, including the `/composer`, `/sitemapper` and `/mapping`
-views, read-only ("Managed in source code") and edits the data the templates
-read: Content entries and Assets, previewed through the host's own document
-renderer. There is no browser editor for structure, templates or Content
-schemas.
+shows that structure read-only ("Managed in source code"): the page tree and its
+map in `/sitemapper`, page composition in `/composer` and content rules in
+`/mapping`. It edits the data the templates read, Content entries and Assets,
+beside a live preview of the page drawn by the host's own document renderer.
+There is no browser editor for structure, templates or Content schemas.
 
 The same data can leave the machine through the surfaces in
 [Hosted and Sync](../hosted/index.mdx): a published Content read API, MCP for
@@ -64,12 +64,12 @@ a verified static artifact.
 
 | Surface | Route | Responsibility |
 | --- | --- | --- |
-| Authoring | `/` | Standalone product landing page |
-| Authoring | `/composer` | Composer library and editor |
+| Authoring | `/` | The Sitemap, at the page that was open last or the home page |
+| Authoring | `/composer` | Page composition, read-only |
 | Authoring | `/composer/preview` | Isolated, same-origin Composer preview document |
-| Authoring | `/content` | Content model and Entry authoring |
-| Authoring | `/mapping` | Content-to-Composition binding authoring |
-| Authoring | `/sitemapper` | Sitemapper library and editor |
+| Authoring | `/content` | Entries by content type |
+| Authoring | `/mapping` | Content rules (Content-to-Composition bindings), read-only |
+| Authoring | `/sitemapper` | Page tree with each page's texts, metadata and structure, and the map |
 | Authoring | `/assets` | Assets library and upload/delivery status; upload authoring is local-development only |
 | Delivery | `/site` | Activated host SiteProject in the development server |
 | Delivery | `/` and the site's paths | A static host website built from `dist-site`; the route set comes from its verified `site-manifest.json`, not from the installed tool contract |

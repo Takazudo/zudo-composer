@@ -129,7 +129,9 @@ composition snapshot in `build.json`; generated modules remain verified
 dependencies but are not executed as the visitor's source modules.
 Missing/corrupt state or a runtime-pack mismatch makes delivery unavailable.
 
-`/website-preview` instead flushes and compiles the current authoring snapshot.
+`/website-preview` instead compiles the saved authoring snapshot. A host that
+renders its own documents (`hostDocument`) shows its pages in the editor's live
+preview, and `/website-preview` says so.
 Their route matching and URL boundaries are implemented in
 [file: src/features/delivery/routing.ts](https://github.com/Takazudo/zudo-composer/blob/main/src/features/delivery/routing.ts).
 Local activation does not deploy a host site.

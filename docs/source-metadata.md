@@ -1,52 +1,52 @@
-# Metadata on a source-owned page
+# Page metadata
 
-Declare editable inputs in the reviewed source policy under
-`templatePolicy.pageMetadata`. Each declaration identifies one page, one
-template and its existing content owner. The title field is required.
-Omit the declaration for pages without editable metadata.
+The title, description, keywords and social fields of a page are Content. The host
+declares which fields hold them, and the editor then offers a **Metadata** tab on that
+page with cards for the browser tab, the search result and the shared link. Pages
+without a declaration have no such tab.
 
-```json
-{
-  "pageMetadata": [
-    {
-      "sitemapProviderId": "sitemap-filesystem",
-      "sitemapId": "main",
-      "pageId": "home",
-      "templateId": "standard",
-      "providerId": "content-filesystem",
-      "modelId": "copy",
-      "recordId": "welcome",
-      "title": "heading",
-      "suffix": " | Studio",
-      "description": "summary"
-    }
-  ]
-}
+```ts
+// page-metadata.ts
+import type { PageMetadataBinding, SiteHead } from "zudo-composer/config";
+
+export const site: SiteHead = {
+  name: "Studio",
+  origin: "https://studio.example",
+  locale: "en_US",
+  tagline: "Websites and tools for small teams",
+  image: "/images/share.png",
+};
+
+const sitemap = { sitemapProviderId: "sitemap-filesystem", sitemapId: "main" };
+const copy = { providerId: "content-filesystem", modelId: "page-copy", title: "page-title", description: "page-description", ogImage: "page-social-image" };
+
+export const pageMetadata: PageMetadataBinding[] = [
+  { ...sitemap, ...copy, pageId: "home", recordId: "home", templateId: "home", templateName: "Homepage" },
+  { ...sitemap, ...copy, pageId: "about", recordId: "about", templateId: "page", templateName: "Standard page", suffix: " | Studio" },
+  { ...sitemap, pageId: "note", templateId: "note", templateName: "Note", suffix: " | Studio", providerId: "content-filesystem", modelId: "notes", title: "note-title", description: "note-summary" },
+];
 ```
 
-The optional keywords, ogTitle, ogDescription and ogImage properties also
-hold field IDs. Use different IDs for each input. The development server
-exposes these coordinates and the locked suffix to the editor. Keep secrets
-out of these public properties. The host renderer uses the same source
-definition with `resolvePageMetadata` from `zudo-composer/metadata`.
+Pass both to `hostDocument` in `zudo-composer.config.ts` and to the page renderer, so the
+cards show what the page will really say. `createPackDocumentRenderer` takes them as they
+are.
 
-Sitemap shows Metadata for an unambiguous owner. Select a field to open
-its existing Content editor. The saved tag view reads the verified host
-preview, so a missing render cannot be mistaken for published output.
-Review legacy full titles before adopting a suffix. The binding does not
-rewrite stored values or infer fields for unrelated templates.
+- One row names one page, and `recordId` the Entry that holds its fields. The row of a page
+  made from Entries (an `entry-field` route) leaves `recordId` out: each page uses its own Entry.
+- `title` is required. `description`, `keywords`, `ogTitle`, `ogDescription` and `ogImage`
+  name further fields, each of them once.
+- `suffix` is what the template adds after the title. The author sees it but cannot edit
+  it. A title that already ends with it is not extended twice.
+- `templateName` is what the author reads. `templateId` is for code.
+- Declare each page once. A second row for the same page and Entry is refused.
+- These values reach the browser. Keep secrets out of them.
 
-For a leaf with an `entry-field` route, declare one row per eligible
-published record. Repeat the sitemap, page and template coordinates and
-set each distinct qualified owner (`providerId`, `modelId`, `recordId`).
-Sitemap follows the published collection query, including pins and limits.
-Selecting a detail row uses only that record's declaration. Repeated
-declarations for the same owner suppress its Metadata tab. A link to the
-template itself keeps the template available without selecting a record.
-Invalid or duplicate route segments leave the original template visible.
+`site` holds what is the same on every page. Without `origin`, the canonical address and
+the social image are left out, since both need a full address.
 
-For a static composition, the declared metadata owner can be a published
-record that has no body placement. The server uses the source declaration
-and compiled page identity to include that route in affected pages. It
-creates no body markers. Draft preview through that metadata-only use
-accepts only declared fields. The browser cannot supply its own binding.
+A host with its own renderer can use `resolvePageMetadata` from `zudo-composer/metadata`. It
+refuses incomplete or unversioned values, so call it for visitors and stay lenient in a
+preview.
+
+A host that supplies its own `sourceContent` passes the same rows as
+`policy.templatePolicy.pageMetadata`, and `site` beside them.

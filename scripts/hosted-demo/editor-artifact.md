@@ -28,7 +28,7 @@ manifest creation and verification, trusted tool code validates that JSON and
 the uploaded bytes, then compiles its project with the same captured-asset
 release policy as the editor's working site preview. It never imports code
 from the artifact. The resulting site routes, prefixed with `/site`, plus the
-authoring routes (including `/review` and `/website-preview`) must equal the
+authoring routes (including `/website-preview`) must equal the
 manifest's `routes`. Editor live checks consume this verified list. Local host
 and packed-install site proofs continue to use their own verified static-site
 manifests; they have no dependency on an editor build or a central route list.

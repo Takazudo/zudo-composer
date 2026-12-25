@@ -13,7 +13,7 @@
  *   generates from the same source scan (`.table` is `display: table`).
  * - The type ladder is written as literal rem values because `--text-*` is the
  *   provider's Tailwind namespace and must not be redefined here:
- *   .6875rem/11px, .75rem/12px, .8125rem/13px chrome default, .875rem/14px forms.
+ *   .75rem/12px, .8125rem/13px, and .875rem/14px, the editor's default.
  * ========================================================================== */
 
 /*

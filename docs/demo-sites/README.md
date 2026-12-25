@@ -42,27 +42,27 @@ installed `zudo-composer` tool in each host.
 
 The demos are mock, test and demo hosts for the product's primary model: page
 templates and site structure are host code, and Composer manages data. In
-each host, `site-project.ts` (generated to `site-project.json`) is the only owner of compositions, Mapping rules and the
-sitemap. Changing structure means changing that source, running
-`zudo-composer generate`, and regenerating the committed CMS with
-`pnpm cms:regenerate`; the editor never writes structure.
+each host, `site-project.ts` (generated to `site-project.json`) is the only owner of
+compositions, content rules (Mapping) and the sitemap. Changing structure means
+changing that source, running `zudo-composer generate`, and regenerating the
+committed CMS with `pnpm cms:regenerate`; the editor never writes structure.
+`page-metadata.ts` beside it names the site and says which Entry holds each page's
+title, description and sharing texts; see [Page metadata](../source-metadata.md).
 
 `pnpm dev` in a demo opens the generic SiteProject source binding: the
 committed `site-project.json` is the reviewed structure, and the editor refuses
 to start when the saved workspace differs from it in anything but Content
-values. Sitemap, Compositions and Mapping are read-only source views. Content
-values (including blank drafts for collections that a sorted, unconditioned
-Mapping lists) and Assets stay editable. The saved page preview is rendered
-by `host-document.ts`, which server-renders each captured route with the
-host's own pack through `zudo-composer/host-document`; see
-[Trusted host document renderer](../host-document-renderer.md#pack-rendered-hosts).
+values. The page tree, page composition and content rules are shown read-only.
+Content values, new Entries in every list, and Assets stay editable. The live
+preview draws the open page from the typed values: `host-document.ts`
+server-renders it with the host's own pack through `zudo-composer/host-document`;
+see [Trusted host document renderer](../host-document-renderer.md#pack-rendered-hosts).
 
 The static site output is unchanged: `zudo-composer build-site` still renders
 the committed `site-project.json`. The disposable hosted editors bundle that
-JSON into the browser and open the same source-owned shell, with no server:
-Content history, compare and restore run against this tab's memory, and the
-Sitemap and Compositions previews show each page through `/website-preview`
-from the tab's working values (Reload preview picks up later edits). See
+JSON into the browser and open the same editor, with no server: Content history,
+compare and restore run against this tab's memory, and the live preview draws the
+open page in the browser from the tab's values, unsaved ones included. See
 [Disposable hosted demo](../hosted-demo.md).
 
 ## What a demo package is
