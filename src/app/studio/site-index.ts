@@ -77,6 +77,8 @@ export interface Placement {
   readonly fields: readonly string[];
 }
 
+export interface PlaceOnPage { readonly entry: string; readonly placement: Placement }
+
 export interface EntryInfo {
   readonly key: string;
   readonly ref: ContentEntryRef;
@@ -89,6 +91,8 @@ export interface EntryInfo {
   readonly state: EntryState;
   /** Visitors see something else, or nothing yet. */
   readonly drafted: boolean;
+  /** Taken off the site: visitors no longer see it, and that is as it should be. */
+  readonly offline: boolean;
   /** The fields that differ from what visitors see; empty for a new Entry. */
   readonly changed: readonly string[];
   readonly placements: readonly Placement[];
@@ -115,6 +119,7 @@ export interface TypeInfo {
 export interface PageGroup {
   readonly kind: "list" | "single" | "page-text";
   readonly type: string;
+  /** None for a list of the page that nothing was added to yet. */
   readonly entries: readonly string[];
   /** Shows on every page, such as the header navigation. */
   readonly shared: boolean;
@@ -136,7 +141,9 @@ export interface SiteIndex {
   /** The heading a page starts with, when that is one of its own texts. */
   heading(pathname: string): string | undefined;
   /** Every place on one page, in document order. */
-  placementsOn(pathname: string): readonly { readonly entry: string; readonly placement: Placement }[];
+  placementsOn(pathname: string): readonly PlaceOnPage[];
+  /** Where to look at an Entry, or at one of its fields: on this page, or else on the first page that shows it. */
+  mainPlacement(entry: string, pathname: string | undefined, fieldId?: string): Placement | undefined;
   /** What the rules behind the page's lists ask of a type's Entries, in page order. */
   listQueries(pathname: string, type: string): readonly MappingCollectionQuery[];
   /** The page's rendered components as a tree. */
@@ -315,7 +322,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   const nodesByPage = new Map(captured.map(({ route, nodes }) => [route.pathname, nodes]));
   const routeByPage = new Map(captured.map(({ route }) => [route.pathname, route]));
   const usesByPage = new Map<string, readonly FieldUse[]>();
-  const placesByPage = new Map<string, { entry: string; placement: Placement }[]>();
+  const placesByPage = new Map<string, readonly PlaceOnPage[]>();
   const placesByEntry = new Map<string, Placement[]>();
   const shownAt = new Map<string, number>();
   for (const { route, nodes, targets, compiled } of captured) {
@@ -389,16 +396,17 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
       const placements = placesByEntry.get(id) ?? [];
       const live = publishedValues.get(id);
       const changed = live ? changedFields(live.values, record.values) : [];
-      const drafted = record.lifecycle === "draft" || (published !== null && live?.lifecycle !== "published") || changed.length > 0;
+      const offline = record.lifecycle === "draft" && live?.lifecycle === "draft";
+      const drafted = changed.length > 0 || (!offline && (record.lifecycle === "draft" || (published !== null && live?.lifecycle !== "published")));
       const incomplete = diagnoseContentEntryCompleteness(model, record).length > 0;
       const placed = placements.length > 0 || metadataEntries.has(id);
-      const state: EntryState = incomplete || !placed ? "attention" : drafted ? "draft" : "published";
+      const state: EntryState = offline ? "draft" : incomplete || !placed ? "attention" : drafted ? "draft" : "published";
       if (drafted) drafts += 1;
       keys.push(id);
       entries.set(id, {
         key: id, ref, type: key, record, title: text.title,
         subtitle: [...new Set([scope, second])].filter((part) => part && part !== text.title).join(" · "),
-        index: order.index(record, position), state, drafted, changed, placements,
+        index: order.index(record, position), state, drafted, offline, changed, placements,
       });
     });
     const addressField = addresses.get(key) ?? model.document.fields.find((field) => field.kind === "slug" && field.key === "slug")?.id;
@@ -490,16 +498,65 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     for (const place of info.placements) if (everywhere || place.fields.some((id) => info.changed.includes(id))) draftPages.add(place.pathname);
   }
 
-  // --- What one page holds --------------------------------------------------
+  // --- Where to look at an Entry ---------------------------------------------
   const everyPage = captured.length;
+  const insideByPage = new Map<string, ReadonlyMap<string, ReadonlySet<string>>>();
+  const insideOf = (pathname: string) => {
+    const known = insideByPage.get(pathname) ?? entriesInside(placesByPage.get(pathname) ?? [], nodesByPage.get(pathname));
+    insideByPage.set(pathname, known);
+    return known;
+  };
+  const prose = new Set(manifest.components.flatMap(({ id, fields }) => fields.flatMap(({ prop, editor }) => (editor.kind === "text" && editor.mode === "markdown-source" ? [`${id}\u0000${prop}`] : []))));
+  const holdsProse = (entry: string, { pathname, areas }: Placement) => areas.some(({ fields }) => fields.some(({ fieldId, nodeId }) => (usesByPage.get(pathname) ?? [])
+    .some((use) => use.renderedNodeId === nodeId && use.fieldId === fieldId && entryKey(use.entry) === entry && prose.has(`${use.componentId}\u0000${use.prop}`))));
+  const mainPlacement = (entry: string, wanted: string | undefined, fieldId?: string): Placement | undefined => {
+    const all = placesByEntry.get(entry) ?? [];
+    const showing = all.filter(({ fields }) => fieldId === undefined || fields.includes(fieldId));
+    const pathname = showing.some((place) => place.pathname === wanted) ? wanted : showing[0]?.pathname;
+    const places = showing.filter((place) => place.pathname === pathname);
+    // What surrounds every page, such as its header, says less about an Entry than what the page itself makes of it.
+    const own = places.filter(({ label }) => everyPage === 1 || new Set(all.flatMap((place) => (place.label === label ? [place.pathname] : []))).size < everyPage);
+    if (own.length < 2) return own[0] ?? places[0];
+    const weigh = (place: Placement) => [place.fields.length, Number(place.areas.some(({ nodeId }) => insideOf(place.pathname).has(nodeId))), Number(holdsProse(entry, place))];
+    return own.map((place) => ({ place, weight: weigh(place) }))
+      .sort((left, right) => right.weight.reduce((found, value, at) => found || value - left.weight[at]!, 0))[0]!.place;
+  };
+
+  // --- What one page holds --------------------------------------------------
   const pagesOf = new Map([...placesByEntry].map(([key, places]) => [key, new Set(places.map((place) => place.pathname)).size]));
   const typeByKey = new Map(types.map((type) => [type.key, type]));
+  /** The lists that rules fill on a page, each at the element it fills, in page order. */
+  const listsByPage = new Map<string, readonly { readonly nodeId: string; readonly type: string; readonly query: MappingCollectionQuery }[]>();
+  const listsOn = (pathname: string) => {
+    const known = listsByPage.get(pathname) ?? (nodesByPage.get(pathname)?.all ?? []).flatMap((node) => project.collectionAttachments
+      .filter(({ composition, target }) => composition.providerId === node.providerId && composition.recordId === node.recordId && target.nodeId === node.nodeId)
+      .flatMap(({ mapping }) => {
+        const rule = project.providers.mappings.find(({ id }) => id === mapping.providerId)?.records.find(({ id }) => id === mapping.recordId)?.document;
+        return rule?.mode.kind === "collection" ? [{ nodeId: node.renderedNodeId, type: typeKey(rule.contentModel.providerId, rule.contentModel.recordId), query: rule.mode.query }] : [];
+      }));
+    listsByPage.set(pathname, known);
+    return known;
+  };
+  /** Lists that show nothing yet and take whatever is added, each as a place that holds its type instead of an Entry. */
+  const emptyLists = (pathname: string, places: readonly PlaceOnPage[], own: string | undefined): readonly PlaceOnPage[] => {
+    const shown = new Set([own, ...places.map(({ entry }) => entries.get(entry)?.type)]);
+    return listsOn(pathname).flatMap(({ nodeId, type, query }) => {
+      if (shown.has(type) || query.pins.length > 0 || query.limit === 1 || typeByKey.get(type)?.single !== false) return [];
+      shown.add(type);
+      return [{ entry: type, placement: { pathname, label: "", areas: [{ nodeId, fields: [] }], fields: [] } }];
+    });
+  };
   const groupsByPage = new Map<string, readonly PageGroup[]>();
   const groupsOf = (pathname: string): readonly PageGroup[] => {
     const known = groupsByPage.get(pathname);
     if (known) return known;
     const page = pageByPath.get(pathname);
     const owner = page?.texts && entryKey(page.texts);
+    const filled = placesByPage.get(pathname) ?? [];
+    const empty = emptyLists(pathname, filled, page?.entry === undefined ? undefined : entries.get(page.entry)?.type);
+    const spot = new Map((nodesByPage.get(pathname)?.all ?? []).map((node, at) => [node.renderedNodeId, at]));
+    const spotOf = ({ placement }: PlaceOnPage) => spot.get(placement.areas[0].nodeId) ?? 0;
+    const places = empty.length ? [...filled, ...empty].sort((left, right) => spotOf(left) - spotOf(right)) : filled;
     const groups = new Map<string, { kind: PageGroup["kind"]; type: string; shared: boolean; entries: string[] }>();
     const add = (entry: string) => {
       const info = entries.get(entry);
@@ -514,7 +571,11 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
       if (!group.entries.includes(entry)) group.entries.push(entry);
       groups.set(id, group);
     };
-    for (const { entry } of placesByPage.get(pathname) ?? []) add(entry);
+    for (const place of places) {
+      if (!empty.includes(place)) { add(place.entry); continue; }
+      const type = place.entry;
+      groups.set(type, { kind: "list", type, entries: [type], shared: everyPage > 1 && captured.every(({ route }) => listsOn(route.pathname).some((list) => list.type === type)) });
+    }
     if (owner && ![...groups.values()].some((group) => group.entries.includes(owner))) add(owner);
     const inOrder = (left: string, right: string) => (position.get(left) ?? 0) - (position.get(right) ?? 0);
     const first = page && lists[page.nodeId] || [];
@@ -522,8 +583,8 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
       const at = first.indexOf(typeByKey.get(group.type)!.modelId);
       return at < 0 ? first.length : at;
     };
-    const result = insideFirst([...groups.values()], placesByPage.get(pathname) ?? [], nodesByPage.get(pathname))
-      .map((group): PageGroup => ({ ...group, entries: group.entries.sort(inOrder) }))
+    const result = insideFirst([...groups.values()], places, empty.length ? entriesInside(filled, nodesByPage.get(pathname), empty) : insideOf(pathname))
+      .map((group): PageGroup => ({ ...group, entries: group.entries.filter((entry) => entry !== group.type).sort(inOrder) }))
       .sort((left, right) => rank(left) - rank(right) || Number(left.shared && left.kind === "list") - Number(right.shared && right.kind === "list"));
     groupsByPage.set(pathname, result);
     return result;
@@ -549,12 +610,8 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     groups: groupsOf,
     heading: headingOf,
     placementsOn: (pathname) => placesByPage.get(pathname) ?? [],
-    listQueries: (pathname, type) => (nodesByPage.get(pathname)?.all ?? []).flatMap((node) => project.collectionAttachments
-      .filter(({ composition, target }) => composition.providerId === node.providerId && composition.recordId === node.recordId && target.nodeId === node.nodeId)
-      .flatMap(({ mapping }) => {
-        const rule = project.providers.mappings.find(({ id }) => id === mapping.providerId)?.records.find(({ id }) => id === mapping.recordId)?.document;
-        return rule?.mode.kind === "collection" && typeKey(rule.contentModel.providerId, rule.contentModel.recordId) === type ? [rule.mode.query] : [];
-      })),
+    mainPlacement,
+    listQueries: (pathname, type) => listsOn(pathname).flatMap((list) => (list.type === type ? [list.query] : [])),
     nodes: (pathname) => nodesByPage.get(pathname) ?? pageNodes([], manifest),
     outline: (pathname) => (outlines ??= createPageOutlines({ index, project, manifest, components }))(pathname),
     route: (pathname) => routeByPage.get(pathname),
@@ -562,18 +619,32 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   return index;
 }
 
-/** Groups in page order, except that what fills a list comes before the entries that only hold it: questions before their categories. */
-function insideFirst<T extends { readonly entries: readonly string[] }>(groups: readonly T[], places: readonly { readonly entry: string; readonly placement: Placement }[], nodes: PageNodes | undefined): T[] {
-  const groupOf = new Map(groups.flatMap((group) => group.entries.map((entry) => [entry, group] as const)));
-  const holderAt = new Map(places.flatMap(({ entry, placement }) => placement.areas.map(({ nodeId }) => [nodeId, groupOf.get(entry)] as const)));
-  const holds = new Map<T, Set<T>>();
-  for (const { entry, placement } of places) for (const { nodeId } of placement.areas) {
-    const inner = groupOf.get(entry);
-    const node = nodes?.node(nodeId);
-    for (let around = node && nodes!.parent(node); inner && around; around = nodes!.parent(around)) {
-      const holder = holderAt.get(around.renderedNodeId);
-      if (holder && holder !== inner) holds.set(holder, (holds.get(holder) ?? new Set()).add(inner));
+/** For each element that shows an Entry, the other Entries shown inside it. What an empty list would show stands inside the element it fills. */
+function entriesInside(places: readonly PlaceOnPage[], nodes: PageNodes | undefined, empty: readonly PlaceOnPage[] = []): ReadonlyMap<string, ReadonlySet<string>> {
+  const shownAt = new Map<string, Set<string>>();
+  for (const { entry, placement } of places) for (const { nodeId } of placement.areas) shownAt.set(nodeId, (shownAt.get(nodeId) ?? new Set()).add(entry));
+  const inside = new Map<string, Set<string>>();
+  const mark = (entry: string, from: RenderedTarget | undefined) => {
+    for (let around = from; around; around = nodes!.parent(around)) {
+      const holders = shownAt.get(around.renderedNodeId);
+      if (holders && !holders.has(entry)) inside.set(around.renderedNodeId, (inside.get(around.renderedNodeId) ?? new Set()).add(entry));
     }
+  };
+  for (const { entry, placement } of places) for (const { nodeId } of placement.areas) {
+    const node = nodes?.node(nodeId);
+    if (node) mark(entry, nodes!.parent(node));
+  }
+  for (const { entry, placement } of empty) mark(entry, nodes?.node(placement.areas[0].nodeId));
+  return inside;
+}
+
+/** Groups in page order, except that what fills a list comes before the entries that only hold it: questions before their categories. */
+function insideFirst<T extends { readonly entries: readonly string[] }>(groups: readonly T[], places: readonly PlaceOnPage[], inside: ReadonlyMap<string, ReadonlySet<string>>): T[] {
+  const groupOf = new Map(groups.flatMap((group) => group.entries.map((entry) => [entry, group] as const)));
+  const holds = new Map<T, Set<T>>();
+  for (const { entry, placement } of places) for (const { nodeId } of placement.areas) for (const held of inside.get(nodeId) ?? []) {
+    const holder = groupOf.get(entry), inner = groupOf.get(held);
+    if (holder && inner && holder !== inner) holds.set(holder, (holds.get(holder) ?? new Set()).add(inner));
   }
   const ordered = new Set<T>();
   const place = (group: T, waiting: ReadonlySet<T>) => {

@@ -543,7 +543,7 @@
 }
 
 @media (max-width: 415px) {
-  .cms-bar__help, .cms-doc-title .cms-path { display: none; }
+  .cms-bar__help, .cms-bar__account, .cms-doc-title .cms-path { display: none; }
 }
 
 @media (max-width: 388px) {

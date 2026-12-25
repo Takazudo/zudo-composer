@@ -1,3 +1,4 @@
+import type { ComponentPackManifest } from "@zudo-composer/component-contract";
 import { beforeAll, describe, expect, it } from "vitest";
 import { activeComponentManifest, activeComponentProvider } from "../../../features/composer/active-pack";
 import { defineSite, entryRef, node, type Model, type NodeInput } from "../../../site-project/authoring";
@@ -131,6 +132,20 @@ describe("site index", () => {
     expect(site.groups("/nowhere")).toEqual([]);
   });
 
+  it("offers the lists of a page that nothing was added to yet", async () => {
+    const site = brochureSite();
+    const provider = site.providers.content[0]!;
+    provider.entries = provider.entries.filter(({ modelId }) => modelId !== "course");
+    const groups = async () => (await brochureIndex(site)).groups("/").map(({ kind, type, entries, shared }) => [type.split("/")[1], kind, entries.length, shared]);
+    expect(await groups()).toEqual([["home-copy", "single", 1, false], ["course", "list", 0, false]]);
+    site.collectionAttachments[0]!.target = { nodeId: "home-splash", slotId: "art" };
+    expect(await groups()).toEqual([["course", "list", 0, false], ["home-copy", "single", 1, false]]);
+    // Entries that source code picks, or a spot for one of them, take nothing new.
+    const { mode } = site.providers.mappings[0]!.records.find(({ id }) => id === site.collectionAttachments[0]!.mapping.recordId)!.document;
+    if (mode.kind === "collection") mode.query.limit = 1;
+    expect(await groups()).toEqual([["home-copy", "single", 1, false]]);
+  });
+
   it("names a spot inside an attached fragment by its own place, not by the fragment's heading", async () => {
     const site = defineSite({ id: "prices", name: "Prices", componentPack: brochurePack });
     const words = site.model({ id: "words", name: "Words", kind: "collection", fields: [{ key: "title", kind: "text", label: "Title" }, { key: "note", kind: "text", label: "Note" }] });
@@ -154,6 +169,45 @@ describe("site index", () => {
     framed.collectionAttachments[0]!.target = { nodeId: "home-splash", slotId: "art" };
     expect(await order(brochureSite())).toEqual(["home-copy", "course"]);
     expect(await order(framed)).toEqual(["course", "home-copy"]);
+  });
+
+  it("opens an Entry where a page says most about it", async () => {
+    const site = defineSite({ id: "guide", name: "Guide", componentPack: brochurePack });
+    const field = (key: string) => ({ key, kind: "text", label: key }) as const;
+    const common = site.model({ id: "common", name: "Common texts", kind: "collection", fields: [field("brand"), field("motto")] });
+    const topic = site.model({ id: "topic", name: "Topics", kind: "collection", fields: [field("name")] });
+    const question = site.model({ id: "question", name: "Questions", kind: "collection", fields: [field("text"), field("answer")] });
+    const entries = { common: site.entry(common, { id: "common", values: { brand: "School", motto: "Come and draw" } }), topic: site.entry(topic, { id: "fees", values: { name: "Fees" } }),
+      question: site.entry(question, { id: "paper", values: { text: "Is paper included?", answer: "Yes" } }) };
+    const attach = (at: string, slotId: string, model: Model, root: NodeInput, bindings: { field: string; nodeId: string; prop: string }[]) => {
+      const id = `${at}-${model.id}`;
+      site.attach(site.mapping({ id, name: id, model, mode: { kind: "collection" }, composition: site.page({ id: `${id}-part`, name: id, root: [root] }), bindings }), { nodeId: at, slotId });
+    };
+    const word = (at: string, model: Model, key: string, component: string) => attach(at, "items", model, node(component, { text: "" }, {}, `${at}-text`), [{ field: key, nodeId: `${at}-text`, prop: "text" }]);
+    const stacks = (...ids: string[]) => ids.map((id) => node("stack", {}, {}, id));
+    const home = site.page({ id: "home-page", name: "Home", root: stacks("home-header", "teaser", "motto", "topic-links", "question-links", "topics") });
+    const about = site.page({ id: "about-page", name: "About", root: stacks("about-header") });
+    for (const at of ["home-header", "about-header"]) word(at, common, "brand", "heading");
+    word("teaser", common, "motto", "card");
+    word("motto", common, "motto", "copy");
+    word("topic-links", topic, "name", "card");
+    word("question-links", question, "text", "card");
+    attach("topics", "items", topic, node("splash", { title: "" }, { art: stacks("questions") }, "topic"), [{ field: "name", nodeId: "topic", prop: "title" }]);
+    attach("questions", "items", question, node("splash", { title: "" }, { art: [node("copy", { text: "" }, {}, "answer")] }, "question"), [{ field: "text", nodeId: "question", prop: "title" }, { field: "answer", nodeId: "answer", prop: "text" }]);
+    site.sitemap({ id: "main", name: "Main", root: { id: "home", title: "Home", page: home, children: [{ id: "about", title: "About", slug: "about", page: about }] } });
+    const markdown: ComponentPackManifest = { ...brochurePack.manifest, components: brochurePack.manifest.components.map((component) => (component.id === "copy"
+      ? { ...component, fields: [{ prop: "text", label: "Text", schema: { type: "string" }, editor: { kind: "text", multiline: true, mode: "markdown-source" } }] } : component)) };
+    const found = await brochureIndex(site.toSiteProject(), { manifest: markdown, components: { heading: { place: "Header" }, card: { place: "Link" }, splash: { place: "Section" }, copy: {} } });
+    const at = (entry: keyof typeof entries, pathname?: string, fieldId?: string) => {
+      const place = found.mainPlacement(entryKey(entryRef(entries[entry])), pathname, fieldId);
+      return place && [place.pathname, place.label];
+    };
+    // All of its fields rather than one, what holds others rather than a link to it, and running text rather than a line.
+    expect([at("question", "/"), at("topic", "/"), at("common", "/")]).toEqual([["/", "Section"], ["/", "Section"], ["/", "Copy"]]);
+    // The header only where the page has nothing else, or where it is what shows the field.
+    expect([at("common", "/about"), at("common", "/", "common-brand")]).toEqual([["/about", "Header"], ["/", "Header"]]);
+    // Another page when this one does not show the Entry, or the field.
+    expect([at("topic", "/about"), at("topic"), at("common", "/about", "common-motto"), at("topic", "/", "topic-none")]).toEqual([["/", "Section"], ["/", "Section"], ["/", "Copy"], undefined]);
   });
 
   it("knows what the rules behind a page's lists ask for", async () => {
@@ -225,6 +279,21 @@ describe("site index", () => {
     expect(site.entry(article("article-first-question"))).toMatchObject({ drafted: false, changed: [] });
     expect(site.draftPages.has("/journal/review-in-small-loops")).toBe(true);
     expect(site.draftPages.has("/journal/start-with-the-question")).toBe(false);
+  });
+
+  it("waits for nothing once an Entry is off the site, until its text changes", async () => {
+    const heading = project.providers.content[0]!.models.find(({ id }) => id === "journal-articles")!.document.fields.find(({ key }) => key === "heading")!.id;
+    const off = (values: Record<string, string>) => {
+      const value = structuredClone(project);
+      const entry = value.providers.content[0]!.entries.find(({ id }) => id === "article-small-loops")!;
+      entry.lifecycle = "draft"; Object.assign(entry.values, values);
+      return value;
+    };
+    const quiet = await index(off({}), { published: off({}) });
+    expect(quiet.entry(article("article-small-loops"))).toMatchObject({ offline: true, drafted: false, state: "draft", placements: [] });
+    expect(quiet.types.find(({ modelId }) => modelId === "journal-articles")!.drafts).toBe(0);
+    expect((await index(off({ [heading]: "Later" }), { published: off({}) })).entry(article("article-small-loops"))).toMatchObject({ offline: true, drafted: true, changed: [heading] });
+    expect((await index(off({}))).entry(article("article-small-loops"))).toMatchObject({ offline: false, drafted: true });
   });
 
   it("gives a page its metadata owner and says when the title also shows on the page", async () => {

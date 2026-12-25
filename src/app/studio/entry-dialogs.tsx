@@ -38,7 +38,7 @@ export function RelationsDialog({ studio, entry, onClose }: EntryDialogProps): C
   const { index } = studio.site;
   const form = createEntryForm(studio, entry);
   if (!form) return null;
-  const pages = memo(() => (form.info.value?.placements ?? []).filter((place, at, all) => all.findIndex((other) => other.pathname === place.pathname) === at));
+  const pages = memo(() => [...new Set((form.info.value?.placements ?? []).map((place) => place.pathname))].map((pathname) => index.value!.mainPlacement(entry, pathname)!));
   const leave = (run: () => void) => { onClose(); run(); };
   const links = (title: string, find: () => readonly string[]) => {
     const entries = memo(find);

@@ -3,7 +3,7 @@ import { activeComponentManifest, activeComponentProvider } from "../../../featu
 import type { SiteProject } from "../../../site-project/model/types";
 import { brochureSite } from "../../../test/brochure-site";
 import { loadSampleSiteProjectWithAssetLock } from "../../../test/sample-asset-lock";
-import { asPublished, createSiteData } from "../site-data";
+import { asPublished, createSiteData, unfinishedEntries } from "../site-data";
 import { entryKey } from "../entry-refs";
 
 const ref = { providerId: "content-filesystem", modelId: "journal-articles", recordId: "article-small-loops" };
@@ -114,6 +114,18 @@ describe("site data", () => {
     const copy = entries(next).find((entry) => entry.id === "home-copy")!;
     copy.values = { [title!.id]: "", [closing!.id]: "" };
     expect(entries(asPublished(next, brochureSite())).find((entry) => entry.id === "home-copy")!.values).toEqual({ [title!.id]: "〈Title〉", [closing!.id]: "" });
+  });
+
+  it("names the field to fill in, also for a gap deeper inside it", () => {
+    const next = brochureSite();
+    const { fields } = next.providers.content[0]!.models.find(({ id }) => id === "home-copy")!.document as unknown as { fields: unknown[] };
+    fields.push({ id: "home-address", key: "address", label: "Address", kind: "object", required: false, fields: [{ id: "address-city", key: "city", label: "City", kind: "text", required: true }] });
+    const copy = entries(next).find(({ id }) => id === "home-copy")!;
+    copy.values = { ...copy.values, "home-address": { "address-city": "" } };
+    expect([...unfinishedEntries(next, brochureSite()).values()].map((gaps) => gaps.map(({ label }) => label))).toEqual([["Address"]]);
+    copy.lifecycle = "draft";
+    expect(unfinishedEntries(next, brochureSite()).size).toBe(0);
+    expect(unfinishedEntries(next, { ...brochureSite(), providers: { ...brochureSite().providers, content: [] } }).size).toBe(1);
   });
 
   it("shows a new Entry's empty texts by their field names, on the page only", () => {

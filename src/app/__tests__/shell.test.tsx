@@ -8,6 +8,7 @@ import { fireEvent, render, screen, settle, waitFor, within } from "../../test/r
 import { createComposerComponentProvider } from "../../features/composer/component-provider";
 import { createThemeController, THEME_STORAGE_KEY } from "../../theme/theme";
 import { createFrameState, type FrameState } from "../frame/frame-state";
+import type { HostAccount } from "../provider-integration";
 import { Shell, type ShellProps } from "../shell";
 import type { StudioState } from "../studio/studio-state";
 
@@ -100,6 +101,46 @@ describe("Appearance", () => {
   });
 });
 
+describe("Account", () => {
+  const account: HostAccount = { links: [{ label: "Team", href: "/team" }, { label: "Sign out", href: "/signout", method: "post" }] };
+  const submitted = vi.fn();
+  beforeEach(() => {
+    submitted.mockClear();
+    vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(function (this: HTMLFormElement) { submitted(this.method, this.getAttribute("action")); });
+  });
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it("has no button where nobody signs in", async () => {
+    render(<ShellHarness />);
+    await settle();
+    expect(screen.queryByRole("button", { name: "Account" })).toBeNull();
+  });
+
+  it("leads to the host's pages from the bar, and changes something only with a form", async () => {
+    render(<ShellHarness account={account} />);
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
+    await settle();
+    const menu = within(screen.getByRole("menu", { name: "Account" }));
+    expect(menu.getAllByRole("menuitem").map((item) => [item.textContent, item.getAttribute("href")])).toEqual([["Team", "/team"], ["Sign out", null]]);
+    fireEvent.click(menu.getByRole("menuitem", { name: "Sign out" }));
+    await settle();
+    expect(submitted.mock.calls).toEqual([["post", "/signout"]]);
+  });
+
+  it("offers the same in search, for windows whose bar has no room for the button", async () => {
+    await openStudio(brochureSite(), {
+      pack: createComposerComponentProvider(brochurePack),
+      children: (studio) => <ShellHarness site={studio.site} frame={studio.frame} account={account} />,
+    });
+    press({ key: "k", ctrlKey: true });
+    await settle();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Sign out/ }));
+    await settle();
+    expect(submitted.mock.calls).toEqual([["post", "/signout"]]);
+  });
+});
+
 it("says in the guide that the host owns notifications, without asking for anything", async () => {
   render(<ShellHarness />);
   await settle();
@@ -172,6 +213,20 @@ describe("Search", () => {
     studio.openPage("/courses/oil-painting");
     await settle();
     expect(await offered()).toEqual(["Oil painting", "course-2"]);
+  });
+
+  it("passes over a list of the page that holds nothing yet", async () => {
+    const site = brochureSite();
+    const provider = site.providers.content[0]!;
+    provider.entries = provider.entries.filter(({ modelId }) => modelId !== "course");
+    site.collectionAttachments[0]!.target = { nodeId: "home-splash", slotId: "art" };
+    await openStudio(site, {
+      at: "/content", pack: createComposerComponentProvider(brochurePack),
+      children: (state) => <ShellHarness site={state.site} frame={state.frame} />,
+    });
+    press({ key: "k", ctrlKey: true });
+    await settle();
+    expect(within(screen.getByRole("dialog")).getAllByRole("link")[0]!.getAttribute("href")).toContain("entry=home-copy");
   });
 
   it("opens the guide and changes the appearance, for windows whose bar has no room for the buttons", async () => {

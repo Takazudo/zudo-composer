@@ -198,6 +198,11 @@ export function DraftsDialog({ studio, onClose, onReset }: { studio: StudioState
   );
 }
 
+/** Why something cannot be done here. */
+export function NoticeDialog({ title, message, onClose }: { title: string; message: string; onClose: () => void }): Child {
+  return <Dialog open class="cms-ui" title={title} onClose={onClose} footer={<Button on:click={onClose}>Close</Button>}><p>{message}</p></Dialog>;
+}
+
 /**
  * One question with one destructive answer; the way out is always the first
  * button. When the answer cannot be carried out the question stays open and

@@ -131,19 +131,18 @@ const more = async (page: Page, action: string) => {
 test("an entry a page is made from cannot be unpublished", async ({ page, documentReady }) => {
   await openEntry(page, documentReady, "about-content", "about-entry");
   await more(page, "Unpublish…");
-  const ask = page.getByRole("alertdialog", { name: "Unpublish this entry?" });
-  await expect(ask).toContainText("Template code that names the entry directly is not checked.");
-  await ask.getByRole("button", { name: "Unpublish", exact: true }).click();
-  await expect(ask.getByRole("alert")).toHaveText('Still used by Content rule "About page mapping". Remove those references in the site source first.');
-  await ask.getByRole("button", { name: "Keep editing" }).click();
+  const kept = page.getByRole("dialog", { name: "This entry has to stay" });
+  await expect(kept).toContainText("Only a change to the source code can remove it.");
+  await kept.getByRole("button", { name: "Close", exact: true }).last().click();
   await more(page, "Unpublish…");
-  await expect(ask).toBeVisible();
+  await expect(kept).toBeVisible();
 });
 
 test("an article is unpublished, trashed and restored with its values", async ({ page, documentReady }) => {
   await openEntry(page, documentReady, "journal-articles", "article-small-loops");
   await more(page, "Unpublish…");
   const unpublish = page.getByRole("alertdialog", { name: "Unpublish this entry?" });
+  await expect(unpublish).toContainText("Template code that names the entry directly is not checked.");
   await unpublish.getByRole("button", { name: "Unpublish", exact: true }).click();
   await expect(unpublish).toBeHidden();
   await openEntry(page, documentReady, "journal-articles", "article-small-loops");

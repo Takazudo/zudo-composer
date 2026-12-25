@@ -3,8 +3,9 @@ import { LineIcon } from "../../components/icons/line-icon";
 import { memo } from "../../components/reactive";
 import { CountBadge } from "../../components/ui";
 import { DraftDot } from "./draft-dot";
-import { AddEntryButton, EntryList, ListScroll } from "./entry-list";
+import { AddEntryButton, EntryList, ListScroll, type EntryListProps } from "./entry-list";
 import { entryMatches } from "./entry-match";
+import { LifeState } from "./entry-row";
 import { SearchField } from "./rail";
 import { selects } from "./select-link";
 import type { PageGroup } from "./site-index";
@@ -59,6 +60,10 @@ interface GroupProps {
   group: ReadonlySignal<PageGroup>;
 }
 
+function Rows(props: EntryListProps): Child {
+  return <Show when={computed(() => props.entries.value.length > 0)} fallback={() => <p class="cms-none">No entries yet.</p>}>{() => <EntryList {...props} />}</Show>;
+}
+
 /** The list a page is mostly about: always open. */
 function LeadList({ studio, group }: GroupProps): Child {
   const type = computed(() => studio.site.index.value?.type(group.value.type));
@@ -69,7 +74,7 @@ function LeadList({ studio, group }: GroupProps): Child {
         <LineIcon name="list" size={17} /><h3>{computed(() => type.value?.name ?? "")}</h3><CountBadge count={computed(() => entries.value.length)} /><span class="cms-spacer" />
         <AddEntryButton studio={studio} type={type} onPage />
       </div>
-      <EntryList studio={studio} type={group.value.type} first={entries.value.length > LONG_LIST ? LONG_FIRST_ROWS : FIRST_ROWS} entries={entries} />
+      <Rows studio={studio} type={group.value.type} first={entries.value.length > LONG_LIST ? LONG_FIRST_ROWS : FIRST_ROWS} entries={entries} />
     </section>
   );
 }
@@ -94,7 +99,7 @@ function FoldedList({ studio, group }: GroupProps): Child {
         </button>
         <AddEntryButton studio={studio} type={type} onPage />
       </div>
-      <Show when={open}>{() => <EntryList studio={studio} type={key} first={FIRST_ROWS} entries={entries} />}</Show>
+      <Show when={open}>{() => <Rows studio={studio} type={key} first={FIRST_ROWS} entries={entries} />}</Show>
     </section>
   );
 }
@@ -103,15 +108,18 @@ function FoldedList({ studio, group }: GroupProps): Child {
 function SingleLink({ studio, group }: GroupProps): Child {
   const key = computed(() => group.value.entries[0] ?? "");
   const type = computed(() => studio.site.index.value?.type(group.value.type));
-  const drafted = computed(() => studio.site.index.value?.entry(key.value)?.drafted ?? false);
+  const info = computed(() => studio.site.index.value?.entry(key.value));
+  const state = computed(() => info.value?.state ?? "published");
   const point = (on: boolean) => { studio.hovered.value = on ? key.value : null; };
   return (
     <section class="cms-single-link">
       <a class="cms-act" data-entry={key} href={computed(() => studio.hrefForEntry(key.value))} on:click={selects(() => studio.openEntry(key.value))}
         on:pointerenter={() => point(true)} on:pointerleave={() => point(false)} on:focus={() => point(true)} on:blur={() => point(false)}>
         <LineIcon name={typeIcon({ single: true })} size={17} /><b>{computed(() => type.value?.name ?? "")}</b>
-        <Show when={drafted}>{() => <DraftDot studio={studio} />}</Show>
-        <span class="cms-spacer" /><LineIcon name="pencil" size={15} />
+        <Show when={computed(() => info.value?.drafted === true)}>{() => <DraftDot studio={studio} />}</Show>
+        <span class="cms-spacer" />
+        <Show when={computed(() => state.value === "attention")}>{() => <LifeState state={state} />}</Show>
+        <LineIcon name="pencil" size={15} />
       </a>
     </section>
   );

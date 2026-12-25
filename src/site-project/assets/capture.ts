@@ -17,14 +17,15 @@ function unassignedPageHasNoMaterialization(project: SiteProject, diagnostic: Si
   visit(sitemap.document.root);
   return matches.length === 1 && matches[0]!.source.kind === "unassigned";
 }
+/** An Entry without a usable address has no page to materialize; its values are scanned as Content. */
+const hasNoAddress = ({ code }: SiteCompilerDiagnostic) => code === "entry-slug-missing" || code === "entry-slug-invalid";
 /** A blank unassigned child inherits its parent's pathname. Expansion reports
  * collisions for both, but only the assigned destination can contain Assets.
  * Account for every participant; never collapse multiple expanded destinations
  * merely because they share a Sitemap node ID. */
 function authoringIncompleteCauses(project: SiteProject, causes: readonly SiteCompilerDiagnostic[], routes: readonly SiteCompiledRoute[]) {
   const placeholders = causes.filter(diagnostic => unassignedPageHasNoMaterialization(project, diagnostic));
-  // An Entry without a usable address has no page to materialize; its values are scanned as Content.
-  const allowed = new Set([...placeholders, ...causes.filter(({ code }) => code === "entry-slug-missing" || code === "entry-slug-invalid")]);
+  const allowed = new Set([...placeholders, ...causes.filter(hasNoAddress)]);
   const groups = new Map<string, SiteCompilerDiagnostic[]>();
   for (const diagnostic of causes) {
     if (diagnostic.code !== "route-collision" || diagnostic.pathname === undefined) continue;
@@ -41,36 +42,39 @@ function authoringIncompleteCauses(project: SiteProject, causes: readonly SiteCo
   }
   return causes.filter(diagnostic => !allowed.has(diagnostic));
 }
+/** What the answer is for. Only a release needs every page whole; an Entry someone is still writing says all it uses in its own values. */
+type InspectionPurpose = "release" | "usage" | "authoring-snapshot";
 /** Keep materialization causes separate from Asset diagnostics for strict callers. */
-async function inspectSiteProjectAssetWithCauses(project: SiteProject, catalog: ComponentCatalog, snapshot?: AssetSnapshot, providerId?: string, authoringSnapshot = false) {
-  const compilation = await compileSiteProject(project, { componentCatalog: catalog, policy: "authoring-preview", unfinishedEntries: authoringSnapshot });
+async function inspectSiteProjectAssetWithCauses(project: SiteProject, catalog: ComponentCatalog, snapshot: AssetSnapshot | undefined, providerId: string | undefined, purpose: InspectionPurpose) {
+  const compilation = await compileSiteProject(project, { componentCatalog: catalog, policy: "authoring-preview", unfinishedEntries: purpose !== "release" });
   const routes = compilation.status === "ready" ? compilation.build.routes : compilation.routes;
   const { index } = resolveSiteProjectAsset(project, catalog, { snapshot, routes, providerId });
   // Saved Content, every Composition (including defaults), and all materialized
   // routes are scanned above. An unassigned page has no source to materialize.
   // This exception is only for durable authoring snapshots, never release/trash.
   const causes = compilation.status === "blocked" ? compilation.diagnostics : [];
-  const incomplete = authoringSnapshot ? authoringIncompleteCauses(project, causes, routes) : causes;
+  const incomplete = purpose === "authoring-snapshot" ? authoringIncompleteCauses(project, causes, routes) : purpose === "usage" ? causes.filter(cause => !hasNoAddress(cause)) : causes;
   if (compilation.status === "blocked" && (!causes.length || incomplete.length)) {
     index.complete = false;
     for (const diagnostic of incomplete) index.advisory.push({ location: { domain: "materialization", providerId: project.activeSitemap.providerId, recordId: project.activeSitemap.recordId, valuePath: [], pathname: diagnostic.pathname }, reason: `Route materialization is incomplete: ${diagnostic.message}` });
   }
   return { index, causes };
 }
+/** Which saved values use which files, for whoever wants to remove one. */
 export async function inspectSiteProjectAsset(project: SiteProject, catalog: ComponentCatalog, snapshot?: AssetSnapshot, providerId?: string) {
-  return (await inspectSiteProjectAssetWithCauses(project, catalog, snapshot, providerId)).index;
+  return (await inspectSiteProjectAssetWithCauses(project, catalog, snapshot, providerId, "usage")).index;
 }
 export async function captureSiteProjectAssetLock(project: SiteProject, catalog: ComponentCatalog, store: VersionedAssetStore | undefined, suppliedSnapshot?: AssetSnapshot) {
-  return captureAssetLock(project, catalog, store, suppliedSnapshot, false);
+  return captureAssetLock(project, catalog, store, suppliedSnapshot, "release");
 }
 /** Internal durable-capture entry point. Does not certify release readiness. */
 export async function captureAuthoringProjectAssetLock(project: SiteProject, catalog: ComponentCatalog, store: VersionedAssetStore | undefined, suppliedSnapshot?: AssetSnapshot) {
-  return captureAssetLock(project, catalog, store, suppliedSnapshot, true);
+  return captureAssetLock(project, catalog, store, suppliedSnapshot, "authoring-snapshot");
 }
-async function captureAssetLock(project: SiteProject, catalog: ComponentCatalog, store: VersionedAssetStore | undefined, suppliedSnapshot: AssetSnapshot | undefined, authoringSnapshot: boolean) {
+async function captureAssetLock(project: SiteProject, catalog: ComponentCatalog, store: VersionedAssetStore | undefined, suppliedSnapshot: AssetSnapshot | undefined, purpose: InspectionPurpose) {
   try {
   const snapshot = suppliedSnapshot ?? await store?.snapshot();
-  const { index, causes } = await inspectSiteProjectAssetWithCauses(project, catalog, snapshot, store?.provider.id, authoringSnapshot);
+  const { index, causes } = await inspectSiteProjectAssetWithCauses(project, catalog, snapshot, store?.provider.id, purpose);
   if (!index.complete) return { status: "blocked" as const, index, causes, diagnostics: [{ code: "unrecognized" as const, message: "Assets impact inspection is incomplete; exact release capture is blocked." }] };
   if (!index.references.length && !store) return { status: "ready" as const, index, lock: undefined };
   const result = await createAssetReferenceLock(store, index.references.map(({ ref }) => ref), snapshot);

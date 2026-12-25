@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { D1DatabaseLike } from "../../hosted-content/d1";
 import { createHostedContentConformanceSeed, createMemoryHostedStorage } from "../../hosted-content/testing";
 import { TransactionalContentStore } from "../../content/storage/filesystem/transactional-store";
@@ -276,6 +276,18 @@ describe("hosted authoring server", () => {
     expect((await serve(`/uploaded-assets/sha256-${checksum}.png`, null))!.status).toBe(401);
     expect((await serve(`/uploaded-assets/sha256-${"0".repeat(64)}.png`))!.status).toBe(404);
     expect(await serve("/assets/logo.png")).toBeNull();
+  });
+
+  it("asks with the browser's own fetch, which works only as a plain function", async () => {
+    const member = (await fixture()).fetchAs("editor");
+    vi.stubGlobal("fetch", async function (this: unknown, ...request: Parameters<typeof fetch>) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+      return member(...request);
+    });
+    try {
+      const provider = (await hostedAssets(BASE, { files: [], truncated: false }))!;
+      expect(await provider.initialization.initialize()).toEqual({ status: "ready", summaries: [] });
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it("refuses what is not an image or document, cross-site requests and purges, and has no library without a bucket", async () => {

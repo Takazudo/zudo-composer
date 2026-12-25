@@ -35,3 +35,11 @@ export function entryReferences(index: SiteIndex, key: string): readonly string[
 export function entryReferrers(index: SiteIndex, key: string): readonly string[] {
   return index.types.flatMap((type) => type.entries).filter((other) => other !== key && entryReferences(index, other).includes(key));
 }
+
+/** What to call each of these Entries where one is picked from all of them: by its title, and by its id too where another has the same title. */
+export function choiceNames(index: SiteIndex, keys: readonly string[]): ReadonlyMap<string, string> {
+  const entries = keys.flatMap((key) => index.entry(key) ?? []);
+  const seen = new Map<string, number>();
+  for (const { title } of entries) seen.set(title, (seen.get(title) ?? 0) + 1);
+  return new Map(entries.map(({ key, title, ref }) => [key, seen.get(title) === 1 ? title : `${title} · ${ref.recordId}`]));
+}

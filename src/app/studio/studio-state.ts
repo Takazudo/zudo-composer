@@ -52,6 +52,7 @@ export type StudioDialog =
   /** A new folder, or the one named by `folder`. */
   | { readonly kind: "folder"; readonly folder?: string; readonly parent?: string }
   /** `run` answers with the reason when it could not be done; the question then stays open. `keep` names the way out. */
+  | { readonly kind: "notice"; readonly title: string; readonly message: string }
   | { readonly kind: "confirm"; readonly title: string; readonly message: string; readonly action: string; readonly keep?: string; readonly run: () => void | Promise<string | null> };
 
 /** A place chosen for the preview: scroll to it and outline it. */
@@ -367,11 +368,9 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     lastPath.value = pathname;
     go(hrefForPage(pathname, target));
   });
-  const placeOf = (key: string, wanted?: Pick<Placement, "pathname" | "label">): Placement | undefined => {
-    const placements = index.value?.entry(key)?.placements ?? [];
-    return (wanted && placements.find((candidate) => candidate.pathname === wanted.pathname && candidate.label === wanted.label))
-      ?? placements.find((candidate) => candidate.pathname === page.value?.pathname) ?? placements[0];
-  };
+  const placeOf = (key: string, wanted?: Pick<Placement, "pathname" | "label">): Placement | undefined =>
+    (wanted && index.value?.entry(key)?.placements.find((candidate) => candidate.pathname === wanted.pathname && candidate.label === wanted.label))
+      ?? index.value?.mainPlacement(key, page.value?.pathname);
   const hrefForEntry = (key: string, options: OpenEntryOptions = {}) => {
     const at = index.value;
     const info = at?.entry(key);
@@ -436,10 +435,12 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     const chosen = place.value?.entry === info.key ? place.value : null;
     const { placements } = info;
     if (chosen && placements.some((candidate) => candidate.pathname === chosen.pathname && candidate.label === chosen.label)) return;
-    const near = placements.find((candidate) => candidate.pathname === (chosen?.pathname ?? page.value?.pathname));
-    if (near) { show(info.key, near); return; }
-    const own = at.pages.find((candidate) => candidate.entry === info.key)?.pathname;
-    const next = (chosen && !at.page(chosen.pathname) ? placements.find((candidate) => candidate.pathname === own) : undefined) ?? placements[0];
+    const wanted = chosen?.pathname ?? page.value?.pathname;
+    const near = at.mainPlacement(info.key, wanted);
+    if (near && near.pathname === wanted) { show(info.key, near); return; }
+    // A new address moves the Entry's own page away from under it.
+    const own = chosen && !at.page(chosen.pathname) ? at.pages.find((candidate) => candidate.entry === info.key)?.pathname : undefined;
+    const next = at.mainPlacement(info.key, own);
     if (!chosen && mode.value !== "content") return;
     if (next) turnToPlace(info.key, next); else place.value = null;
   });

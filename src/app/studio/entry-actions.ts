@@ -7,11 +7,13 @@ import type { JsonValue } from "@zudo-composer/component-contract";
 import { EditorialError, type RemoteContentAi } from "../../content/editorial";
 import { createContentEntryRecord } from "../../content/library";
 import type { ContentEntryRef } from "../../content/model";
+import { sourceEntryUses } from "../../site-project/source-entries";
 import { changedFields, withFields, type EntryDraft, type EntryValues } from "./entry-drafts";
 import { entryReferrers } from "./entry-links";
 import { entryMatches } from "./entry-match";
-import { parseEntryKey, projectEntry, typeKey } from "./entry-refs";
+import { entryKey, parseEntryKey, projectEntry, typeKey } from "./entry-refs";
 import { saveEntryDraft, type EditableContentStore } from "./entry-save";
+import { contentRules } from "./rules/content-rules";
 import type { TypeInfo } from "./site-index";
 import type { StudioState } from "./studio-state";
 
@@ -70,6 +72,8 @@ export interface EntryActions {
 type Studio = Partial<Pick<StudioState, "publishing">> & Pick<StudioState, "site" | "frame" | "version" | "inspect" | "query" | "status" | "dialog" | "entryKey" | "closeEntry">;
 
 const reason = (cause: unknown) => (cause instanceof Error ? cause.message : "It did not work. Try again.");
+const NAMED = 3;
+const listed = (names: readonly string[]) => (names.length > NAMED ? [...names.slice(0, NAMED), `${names.length - NAMED} more`] : names).map((name, at, all) => (at === 0 ? name : `${at === all.length - 1 ? " and " : ", "}${name}`)).join("");
 
 export function createEntryActions(studio: Studio, store: (providerId: string) => EntryStore | undefined): EntryActions {
   const { site, frame } = studio;
@@ -136,6 +140,25 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     if (draft) site.drafts.edit(draft.ref, values, withFields(draft.values, from, ids));
     setState(key, null);
     return null;
+  };
+  /** Why the project keeps an Entry, said before it is asked to let go of it: its code or another Entry names it. */
+  const keeper = (key: string): string | null => {
+    const project = site.saved.value, index = site.index.value;
+    if (!project || !index) return null;
+    const uses = sourceEntryUses(project, refOf(key));
+    const inCode = uses.filter(({ entry }) => entry === undefined);
+    if (inCode.length) {
+      const ruled = new Set(inCode.filter(({ domain }) => domain === "mappings").map(({ recordId }) => recordId));
+      const rules = ruled.size ? contentRules(index, project).filter(({ record }) => ruled.has(record.id)).map(({ name }) => name) : [];
+      const names = [...new Set([...rules, ...inCode.filter(({ domain }) => domain !== "mappings").map(({ label }) => label)])];
+      return `The site's source code uses this entry${names.length ? `: ${listed(names)}` : ""}. Only a change to the source code can remove it.`;
+    }
+    const titles = (others: readonly string[]) => listed(others.map((other) => index.entry(other)?.title ?? refOf(other).recordId));
+    const refer = (others: readonly string[]) => `${titles(others)} still ${others.length === 1 ? "refers" : "refer"} to it.`;
+    const others = entryReferrers(index, key);
+    if (others.length) return `${refer(others)} Take it out there first.`;
+    const before = uses.flatMap(({ entry }) => (entry ? [entryKey(entry)] : []));
+    return before.length ? `${refer(before)} Save the change you made there first.` : null;
   };
   const listAgain = () => { studio.status.value = "all"; studio.query.value = ""; };
   const leave = (key: string) => batch(() => {
@@ -268,13 +291,13 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
       const stay = count === 0 ? "" : count === 1 ? " One unpublished entry stays unpublished." : ` ${count} unpublished entries stay unpublished.`;
       ask("Reset all drafts?", `${studio.publishing ? "This takes back what everyone on the team has changed since the last publish, and removes new entries. The published content" : "This removes local edits and new entries. The published site"} stays unchanged.${stay}`, "Reset all drafts", () => actions.resetAll(), "All drafts reset");
     },
-    askUnpublish: (key) => ask("Unpublish this entry?", `${gone} It stays here as a draft and cannot be published again from here. A page or another entry that still names it stops this. Template code that names the entry directly is not checked.`, "Unpublish", () => actions.unpublish(key), `Unpublished · Leaves the site with the next ${next}`),
+    askUnpublish: (key) => askUnlessKept(key, "Unpublish this entry?", `${gone} It stays here as a draft and cannot be published again from here. Template code that names the entry directly is not checked.`, "Unpublish", () => actions.unpublish(key), `Unpublished · Leaves the site with the next ${next}`),
     askTrash(key) {
       const later = `It leaves the list and can be restored ${site.drafts.get(key) ? "as it was last saved, without the text you have not saved," : "with its current values"} from List options → Trash.`;
       // The project takes only an unpublished Entry into the trash, so nothing visitors see disappears unannounced.
       const online = () => recordOf(key)?.lifecycle === "published";
-      if (!online()) ask("Move this entry to the trash?", later, "Move to trash", () => actions.trash(key), "Moved to trash");
-      else ask("Unpublish this entry and move it to the trash?", `Visitors still see it. ${gone} ${later}`, "Unpublish and move to trash", async () => (online() ? await actions.unpublish(key) : null) ?? await actions.trash(key), `Moved to trash · Leaves the site with the next ${next}`);
+      if (!online()) askUnlessKept(key, "Move this entry to the trash?", later, "Move to trash", () => actions.trash(key), "Moved to trash");
+      else askUnlessKept(key, "Unpublish this entry and move it to the trash?", `Visitors still see it. ${gone} ${later}`, "Unpublish and move to trash", async () => (online() ? await actions.unpublish(key) : null) ?? await actions.trash(key), `Moved to trash · Leaves the site with the next ${next}`);
     },
   };
   const ask = (title: string, message: string, action: string, run: () => ActionResult, done: string) => {
@@ -283,6 +306,11 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
       if (refused === null) frame.notify(done);
       return refused;
     } };
+  };
+  const askUnlessKept = (key: string, ...question: Parameters<typeof ask>) => {
+    const message = keeper(key);
+    if (message === null) ask(...question);
+    else studio.dialog.value = { kind: "notice", title: "This entry has to stay", message };
   };
   return actions;
 }

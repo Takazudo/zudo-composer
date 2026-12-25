@@ -25,7 +25,7 @@ const authoring = createHostedAuthoringServer({
   seed: async () => ({ content: await contentRecordsFromHostedProvider(published) }),
   authorize: async (request, action) => /* member check; return { actorId } or a 401/403 Response */,
   pages: createHostedSitePages({ project, manifest, renderer, overlay: true, identity: { workspaceId, packId, packVersion, rendererId, rendererVersion, rendererDigest } }),
-  providers: { workspaceId: "pinsel-hosted", readPublished: async () => /* { release, entries } live now, or null */ },
+  providers: { workspaceId: "pinsel-hosted", readPublished: async () => /* { release, entries } of the Content store, or null */ },
   publish: { storage: () => openHostedStore(), digest, createId, now, source: async read => ({ ...,
     providers: [await hostedProviderFromContentRecords(await read("content"), providerId)] }) },
 });
@@ -111,7 +111,9 @@ so validation, history and conflict rules are the local ones.
 - "Save draft" (`editorial-save`) appends one revision and records the signed-in
   member as its actor, with source `hosted-authoring`. A save on a stale view of
   the same Entry gets `revision-conflict`.
-- `readPublished` feeds the editor's published comparison and publication status.
+- `readPublished` feeds the editor's published comparison and publication status. It
+  answers with every Entry the Content store holds, those taken offline as drafts:
+  an Entry that is missing there counts as new and goes out with the next publish.
 - Unpublish, Move to trash, the trash list and Restore follow the local source
   host's rules (`src/site-project/source-entries.ts`): only a published Entry is
   unpublished, only a draft is trashed, a stale view gets `revision-conflict`, and
@@ -157,7 +159,9 @@ so the host serves the build at `/` and answers unknown paths with its
 - A host with a host document gets its preview from `POST pages`, and the
   published comparison reads `GET published-content`.
 - Publish is the Drafts dialog's: it asks `GET publish/access` once whether this
-  member may apply, and a server without `publish` (404) gets no Publish.
+  member may apply, and a server without `publish` (404) gets no Publish. While an
+  Entry that would go out lacks required values, the dialog lists those Entries
+  instead of the plan.
 - Assets lists the uploads from `providers/assets` and, read-only beside them,
   the site's own public files. `build-hosted-editor` lists those files into the
   build (`--site-files`, default `hostDocument.publicDir`); the host serves them

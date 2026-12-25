@@ -34,6 +34,7 @@
 .cms-relations h3 { margin-top: 16px; color: var(--color-muted); font-size: 13px; }
 .cms-relations .cms-entry { min-height: 45px; padding: 10px 0; border-top: 0; }
 .cms-draft-list, .cms-location-list { max-height: 54dvh; margin-top: 12px; overflow: auto; overscroll-behavior: contain; }
+.cms-draft-list--unfinished .cms-entry__sub { white-space: normal; }
 .cms-location-list h3 { margin: 14px 0 8px 6px; color: var(--color-muted); font-size: 13px; }
 .cms-location-list .cms-result--unaffected { opacity: .6; }
 

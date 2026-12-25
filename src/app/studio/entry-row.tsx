@@ -29,15 +29,15 @@ export interface EntryRowProps {
   subtitle?: ReadonlySignal<string>;
   /** Drops the position and tightens the row. */
   simple?: boolean;
-  /** Always says whether it is published, not only when it is not. */
-  states?: boolean;
+  /** Whether to say that it is published: only when it is not, unless this says otherwise. */
+  states?: "always" | "never";
   /** Names the Content type at the end of the row. */
   context?: boolean;
   showId?: ReadonlySignal<boolean>;
 }
 
 /** One Entry in a list. */
-export function EntryRow({ site, entry, href, onOpen, onPoint, title, subtitle, simple = false, states = false, context = false, showId }: EntryRowProps): Child {
+export function EntryRow({ site, entry, href, onOpen, onPoint, title, subtitle, simple = false, states, context = false, showId }: EntryRowProps): Child {
   const info = memo(() => site.index.value?.entry(entry));
   const type = computed(() => (info.value ? site.index.value?.type(info.value.type) : undefined));
   const state = computed(() => info.value?.state ?? "published");
@@ -60,7 +60,7 @@ export function EntryRow({ site, entry, href, onOpen, onPoint, title, subtitle, 
         {showId ? <Show when={showId}>{() => <code>{computed(() => info.value?.ref.recordId ?? "")}</code>}</Show> : null}
       </span>
       {context ? <small class="cms-entry__source">{computed(() => type.value?.name ?? "")}</small> : null}
-      <Show when={computed(() => states || state.value !== "published")}>{() => <LifeState state={state} />}</Show>
+      <Show when={computed(() => states === "always" || (states !== "never" && state.value !== "published"))}>{() => <LifeState state={state} />}</Show>
       <span class="cms-entry__edit"><LineIcon name="pencil" size={15} /></span>
     </a>
   );

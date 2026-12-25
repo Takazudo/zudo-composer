@@ -4,6 +4,7 @@ import { fileProviderAssetProvider, type AssetFileProvider } from "../../assets"
 import type { AssetFileProviderConfig } from "../../assets/storage/file-provider/types";
 import type { SiteFileList } from "../../assets/library";
 import { ASSET_MAX_BYTE_LENGTH } from "../../assets/model/types";
+import { authoringFetch } from "../../shared/authoring-fetch";
 import { HOSTED_ASSET_HEADERS } from "../asset-protocol";
 
 export function hostedAssetConfig(authoringBase: string): AssetFileProviderConfig {
@@ -24,7 +25,7 @@ export function hostedAssetConfig(authoringBase: string): AssetFileProviderConfi
  * The Assets provider, or null when the server keeps no uploads (it answers the library's first request with a plain
  * 404) or cannot be asked, in which case the editor runs without an Assets library as before.
  */
-export async function hostedAssets(authoringBase: string, siteFiles: SiteFileList, fetchImpl: typeof fetch = fetch): Promise<AssetFileProvider | null> {
+export async function hostedAssets(authoringBase: string, siteFiles: SiteFileList, fetchImpl: typeof fetch = authoringFetch): Promise<AssetFileProvider | null> {
   const config = hostedAssetConfig(authoringBase);
   try {
     const response = await fetchImpl(config.assetEndpoint, { method: "POST", credentials: "same-origin", cache: "no-store",

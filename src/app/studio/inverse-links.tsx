@@ -5,6 +5,7 @@ import { memo } from "../../components/reactive";
 import { Button, Checkbox } from "../../components/ui";
 import type { ContentEntryRecord, ContentEntryRef, ContentInverseDefinition } from "../../content/model";
 import { changedFields } from "./entry-drafts";
+import { choiceNames } from "./entry-links";
 import { entryKey, parseEntryKey, projectEntry, typeKey } from "./entry-refs";
 import type { StudioState } from "./studio-state";
 
@@ -21,7 +22,8 @@ export function InverseLinks({ studio, entry, inverse }: { studio: StudioState; 
   const target = entryKey(entry);
   const type = computed(() => site.index.value?.type(typeKey(source.providerId, source.recordId)));
   const owners = memo(() => type.value?.entries ?? []);
-  const titleOf = (key: string) => site.index.value?.entry(key)?.title ?? "";
+  const choices = computed(() => (site.index.value ? choiceNames(site.index.value, owners.value) : new Map<string, string>()));
+  const titleOf = (key: string) => choices.value.get(key) ?? "";
   const names = (values: ContentEntryRecord["values"]) => linked(values, fieldId).some((ref) => entryKey(ref) === target);
   const now = memo(() => owners.value.filter((key) => names(site.index.value!.entry(key)!.record.values)));
   /** The boxes the author changed, by owner. */

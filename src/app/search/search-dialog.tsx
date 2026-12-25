@@ -44,7 +44,7 @@ export function SearchDialog({ site, pagesOnly = false, page = null, navigate, o
   const entries = memo(() => {
     const at = index.value;
     if (pagesOnly || !at) return [];
-    if (text.value === "") return (shownPage.value ? at.groups(shownPage.value).find((group) => group.kind !== "page-text")?.entries ?? [] : []).slice(0, FIRST_ENTRIES);
+    if (text.value === "") return (shownPage.value ? at.groups(shownPage.value).find(({ kind, entries }) => kind !== "page-text" && entries.length > 0)?.entries ?? [] : []).slice(0, FIRST_ENTRIES);
     return at.types.flatMap((type) => type.entries).filter((key) => entryMatches(at, key, text.value)).slice(0, MOST_ENTRIES);
   });
   const rules = computed(() => (index.value && site.shown.value ? contentRules(index.value, site.shown.value) : []));

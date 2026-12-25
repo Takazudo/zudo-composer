@@ -23,6 +23,7 @@ import { ContentList } from "./content-list";
 import type { EntryStore } from "./entry-actions";
 import { EntryEditor } from "./entry-editor";
 import { AiDialog, ClashDialog, HistoryDialog, PlacesDialog, RelationsDialog, ValuesDialog } from "./entry-dialogs";
+import { choiceNames } from "./entry-links";
 import { typeKey } from "./entry-refs";
 import type { FloatBox } from "./float-box";
 import { FloatEditor } from "./float-editor";
@@ -31,7 +32,7 @@ import { bindMapCommands } from "./map/map-commands";
 import { MapView } from "./map/map-view";
 import { MarkLabelsDialog } from "./map/mark-labels-dialog";
 import { RequestDialog, RequestsDialog } from "./map/request-dialogs";
-import { AddEntryDialog, ConfirmStep, DraftsDialog, FieldsDialog, ListOptionsDialog, TrashDialog } from "./list-dialogs";
+import { AddEntryDialog, ConfirmStep, DraftsDialog, FieldsDialog, ListOptionsDialog, NoticeDialog, TrashDialog } from "./list-dialogs";
 import { MetadataCards } from "./metadata/metadata-cards";
 import { MetadataForm } from "./metadata/metadata-form";
 import { TemplateDialog } from "./metadata/template-dialog";
@@ -67,7 +68,8 @@ export function Studio({ services: { integration, site, frame }, location, hoste
     services: {
       references: ({ providerId, recordId }) => {
         const at = site.index.value;
-        return (at?.type(typeKey(providerId, recordId))?.entries ?? []).map((key) => { const { ref, title, state } = at!.entry(key)!; return { ref, label: title, draft: state === "draft" }; });
+        if (!at) return [];
+        return [...choiceNames(at, at.type(typeKey(providerId, recordId))?.entries ?? [])].map(([key, label]) => { const { ref, state } = at.entry(key)!; return { ref, label, draft: state === "draft" }; });
       },
       assetAssets: (selected) => readAssetCatalog(assetProvider, selected),
     },
@@ -224,6 +226,7 @@ function StudioDialogs({ studio, assets, integration }: { studio: StudioState; a
         case "mark-labels": return <MarkLabelsDialog studio={studio} onClose={close} />;
         case "template": return <TemplateDialog studio={studio} onClose={close} />;
         case "pages": return <SearchDialog site={studio.site} pagesOnly navigate={studio.go} openPage={(pathname) => studio.openPage(pathname)} onClose={close} />;
+        case "notice": return <NoticeDialog title={open.title} message={open.message} onClose={close} />;
         case "confirm": return <ConfirmStep title={open.title} message={open.message} action={open.action} {...(open.keep ? { keep: open.keep } : {})} onConfirm={open.run} onClose={close} />;
         case "file-details": return assets && <FileDetailsDialog assets={assets} file={open.file} onClose={close} />;
         case "view-file": return assets && <ViewFileDialog assets={assets} file={open.file} version={open.version} onClose={close} />;

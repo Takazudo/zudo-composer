@@ -59,7 +59,7 @@ export async function openSiteProjectSource(options: SiteProjectSourceOptions): 
   const comparison = compareCapturedStructure({ ...inputs, snapshot, policy, recovery: await recovery() });
   if (comparison.status === "blocked") throw new Error(`Source preflight blocked (${comparison.reason}).`);
   if (comparison.status === "drift") {
-    throw new Error(`The saved workspace differs from site-project.json in ${comparison.changed.length} structural records (${comparison.changed.slice(0, 5).join(", ")}). Regenerate the host's CMS from source before editing.`);
+    throw new Error(`The saved workspace differs from site-project.json in ${comparison.changed.length} structural records (${comparison.changed.slice(0, 5).join(", ")}). Update the workspace from source before editing.`);
   }
   return { policy, approvedFingerprint: comparison.fingerprint, recovery, createLimits: sourceCreationLimits(validated.project, pageMetadata) };
 }

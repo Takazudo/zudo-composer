@@ -3,7 +3,7 @@ import { C as ContentPersistenceError, D as canonicalizeSiteProject, E as canoni
 import { D as assetMimeTypeForExtension, i as assetPinKey, m as validateAssetVersionRef, p as validateAssetVersionPin, v as isJsonSafe, x as assetAuthoringUrl, y as isPlainObject } from "./generated/model-BQZOxzBj.mjs";
 import { createHash } from "node:crypto";
 import { join, resolve, sep } from "node:path";
-import { a as authoringStateDigest, c as compileAuthoringWorkspaceSnapshot, d as isAuthoringWorkspaceSourceCurrent, f as resolveAuthoringPackIdentity, g as inspectSiteProjectAsset, l as identityRuntime, m as validateSnapshot, o as captureAuthoringWorkspace, p as resolveAuthoringRendererIdentity, r as renderHostDocument, s as captureAuthoringWorkspaceState, t as hostDocumentTargets, u as isAuthoringWorkspaceSnapshotCurrent } from "./generated/render-C3vjjifq.mjs";
+import { a as authoringStateDigest, c as compileAuthoringWorkspaceSnapshot, d as isAuthoringWorkspaceSourceCurrent, f as resolveAuthoringPackIdentity, g as inspectSiteProjectAsset, l as identityRuntime, m as validateSnapshot, o as captureAuthoringWorkspace, p as resolveAuthoringRendererIdentity, r as renderHostDocument, s as captureAuthoringWorkspaceState, t as hostDocumentTargets, u as isAuthoringWorkspaceSnapshotCurrent } from "./generated/render-C9Fyfcs4.mjs";
 import { lstat, opendir, readFile } from "node:fs/promises";
 import { r as pageMetadataProblems } from "./generated/page-head-8KN6hylc.mjs";
 import { c as isContentAssetUse, l as isValueValidForField, u as validateContentEntryRecord } from "./generated/download-BNIWvHfb.mjs";
@@ -784,7 +784,7 @@ async function openSiteProjectSource(options) {
 		recovery: await recovery()
 	});
 	if (comparison.status === "blocked") throw new Error(`Source preflight blocked (${comparison.reason}).`);
-	if (comparison.status === "drift") throw new Error(`The saved workspace differs from site-project.json in ${comparison.changed.length} structural records (${comparison.changed.slice(0, 5).join(", ")}). Regenerate the host's CMS from source before editing.`);
+	if (comparison.status === "drift") throw new Error(`The saved workspace differs from site-project.json in ${comparison.changed.length} structural records (${comparison.changed.slice(0, 5).join(", ")}). Update the workspace from source before editing.`);
 	return {
 		policy,
 		approvedFingerprint: comparison.fingerprint,
@@ -1307,7 +1307,17 @@ function sourceEntryUses(project, entry) {
 		for (const model of provider.models) if (mentions(model, entry)) add("content", model.id, `Content type "${recordLabel(model)}"`);
 		for (const record of provider.entries) {
 			if (provider.id === entry.providerId && record.modelId === entry.modelId && record.id === entry.recordId) continue;
-			if (mentions(record.values, entry)) add("content", record.id, `Entry "${record.id}" in ${recordLabel(provider.models.find((model) => model.id === record.modelId) ?? { id: record.modelId })}`);
+			if (!mentions(record.values, entry)) continue;
+			uses.push({
+				domain: "content",
+				recordId: record.id,
+				entry: {
+					providerId: provider.id,
+					modelId: record.modelId,
+					recordId: record.id
+				},
+				label: `Entry "${record.id}" in ${recordLabel(provider.models.find((model) => model.id === record.modelId) ?? { id: record.modelId })}`
+			});
 		}
 	}
 	project.collectionAttachments.forEach((attachment, index) => {

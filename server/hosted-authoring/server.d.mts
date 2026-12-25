@@ -1485,7 +1485,10 @@ interface HostedProviderRequest {
     store: HostedAuthoringStore;
     /** The one workspace id the app opens in hosted mode; every request must name it. */
     workspaceId: string;
-    /** The Content currently live, for the editor's published comparison; null before the first publish. */
+    /**
+     * What the Content store holds, for the editor's published comparison; null before the first publish. Entries taken
+     * offline belong to it as drafts: one that is missing counts as new and goes out with the next publish.
+     */
     readPublished?(): Promise<Omit<NativePublishedContent, "fence"> | null>;
     /**
      * The site's code-owned structure (its pages, Mapping and Sitemap), so that unpublishing or trashing an Entry is

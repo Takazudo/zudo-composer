@@ -42,7 +42,7 @@ export interface EntryForm {
   readonly notes: ReadonlySignal<readonly string[]>;
   readonly writing: ReadonlySignal<SaveState | undefined>;
   /** How far these values got. "saved": stored, in a project that cannot say what visitors see. */
-  readonly stage: ReadonlySignal<"unsaved" | "saving" | "draft" | "saved" | "published">;
+  readonly stage: ReadonlySignal<"unsaved" | "saving" | "draft" | "saved" | "published" | "offline">;
   value(fieldId: string): ReadonlySignal<JsonValue | undefined>;
   /** What to say under a field. A new Entry is not blamed for being empty. */
   problem(fieldId: string): ReadonlySignal<string | undefined>;
@@ -145,6 +145,7 @@ export function createEntryForm(studio: StudioState, key: string): EntryForm | n
     stage: memo(() => {
       if (writing.value?.status === "saving") return "saving";
       if (dirty.value) return "unsaved";
+      if (info.value?.offline && !info.value.drafted) return "offline";
       if (info.value?.drafted || record.value?.lifecycle === "draft") return "draft";
       return site.published.value ? "published" : "saved";
     }),

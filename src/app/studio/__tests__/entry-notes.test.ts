@@ -36,6 +36,7 @@ describe("what an edit does to the site", () => {
     const nowhere = site({ a: { lifecycle: "draft" } });
     expect(placementNote(edit(nowhere), false)).toBe("Unpublished. It leaves the site with the next release.");
     expect(placementNote(edit(nowhere), false, "publish")).toBe("Unpublished. It leaves the site with the next publish.");
+    expect(placementNote({ ...edit(nowhere, { live: null }), entry: { ...nowhere.entry("a")!, offline: true } }, false)).toBe("Unpublished. Visitors do not see it.");
     expect(placementNote(edit(nowhere, { live: null }), true)).toBe("It shows on the site once its required fields are filled in.");
     expect(placementNote(edit(nowhere, { live: null }), false)).toBe("No placement yet. This draft needs a matching section in source code.");
   });

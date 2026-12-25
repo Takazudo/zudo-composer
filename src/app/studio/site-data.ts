@@ -5,6 +5,7 @@
 import { batch, computed, signal, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import type { ComponentPackManifest } from "@zudo-composer/component-contract";
 import type { ComponentCatalog } from "../../composer/model/types";
+import { diagnoseContentEntryCompleteness } from "../../content/library";
 import type { ContentEntryRecord, ContentEntryRef, ContentFieldDefinition, ContentModelRecord } from "../../content/model";
 import { compileSiteProject } from "../../site-project/compiler/compiler";
 import type { SiteProject } from "../../site-project/model/types";
@@ -83,13 +84,15 @@ function withNames(model: ContentModelRecord, entry: ContentEntryRecord, isNew: 
   return names.length ? { ...entry, values: { ...entry.values, ...Object.fromEntries(names) } } : entry;
 }
 
+const neverPublished = (published: SiteProject | null, ref: ContentEntryRef) => published !== null && !savedEntry(published, ref);
+
 /**
  * The project the way it would read once published: an Entry shows where the
  * site's own lists would place it, finished or not. Entries someone took
  * offline stay out.
  */
 export function asPublished(project: SiteProject, published: SiteProject | null, unsaved: ReadonlySet<string> = new Set()): SiteProject {
-  const isNew = (ref: ContentEntryRef) => unsaved.has(entryKey(ref)) || (published !== null && !savedEntry(published, ref));
+  const isNew = (ref: ContentEntryRef) => unsaved.has(entryKey(ref)) || neverPublished(published, ref);
   const decisive = new Set(project.providers.mappings.flatMap(({ records }) => records.flatMap(({ document: { mode } }) => mode.kind === "collection" ? mode.query.conditions.map(({ fieldId }) => fieldId) : [])));
   return { ...project, providers: { ...project.providers, content: project.providers.content.map((provider) => {
     const models = new Map(provider.models.map((model) => [model.id, model]));
@@ -101,6 +104,19 @@ export function asPublished(project: SiteProject, published: SiteProject | null,
     });
     return entries.every((entry, at) => entry === provider.entries[at]) ? provider : { ...provider, entries };
   }) } };
+}
+
+/** The Entries that go out with the next publish and lack something, each with the fields to fill in. Those taken offline stay out, so they may lack anything. */
+export function unfinishedEntries(project: SiteProject, published: SiteProject | null): ReadonlyMap<string, readonly ContentFieldDefinition[]> {
+  const unfinished = new Map<string, readonly ContentFieldDefinition[]>();
+  for (const { id, models, entries } of project.providers.content) for (const entry of entries) {
+    const model = models.find((candidate) => candidate.id === entry.modelId);
+    const ref = entryRef(id, entry);
+    if (!model || !(entry.lifecycle === "published" || neverPublished(published, ref))) continue;
+    const missing = new Set(diagnoseContentEntryCompleteness(model, entry).map(({ path, fieldId }) => path?.[0] ?? fieldId));
+    if (missing.size) unfinished.set(entryKey(ref), model.document.fields.filter(({ id }) => missing.has(id)));
+  }
+  return unfinished;
 }
 
 export function createSiteData({ source, catalog, manifest, presentation, draftScope, drafts = createEntryDrafts() }: SiteDataOptions): SiteData {

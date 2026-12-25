@@ -152,7 +152,9 @@ Mapping entries sharing one Sitemap node ID. No route or node is removed from
 the captured project, and ordinary compiler collision diagnostics are unchanged.
 Unknown managed references, missing/corrupt Assets, other route errors and changed
 state still refuse capture. Release compilation, exact snapshot build and Assets
-trash inspection keep their strict completeness rules. Assign a source and capture
+trash inspection keep their strict completeness rules, with one exception: trash
+inspection accepts an Entry that lacks required values or an address, because
+everything it uses is in its own values. Assign a source and capture
 again before building; never rewrite an earlier incomplete snapshot to make it pass.
 
 For a staged pack/schema migration, `isAuthoringWorkspaceSourceCurrent` from

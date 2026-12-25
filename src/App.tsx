@@ -224,7 +224,7 @@ export function App({ themeController, integration, hostedDemo = false }: AppPro
 
   return (
     <Shell path={location} themeController={activeThemeController} themeSnapshot={themeSnapshot} frame={frame} site={computed(() => (ready.value ? site.value : null))}
-      navigate={navigate} restarted={serverRestarted} hostedDemo={hostedDemo}>
+      navigate={navigate} restarted={serverRestarted} hostedDemo={hostedDemo} {...(providers.value.account ? { account: providers.value.account } : {})}>
       <Keyed value={view} by={({ key }) => key}>{({ value }) => <div class="cms-route-content"><Destination kind={value.kind} /></div>}</Keyed>
     </Shell>
   );
