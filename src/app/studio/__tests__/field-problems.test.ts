@@ -8,11 +8,11 @@ const SCHOOLS = { providerId: "content", recordId: "schools" };
 const key = (recordId: string, modelId = "voices") => entryKey({ providerId: "content", modelId, recordId });
 const field = (id: string, kind: string, extra: Record<string, unknown> = {}) => ({ id, key: id, label: id[0]!.toUpperCase() + id.slice(1), required: false, kind, ...extra }) as ContentFieldDefinition;
 
-function problems(fields: readonly ContentFieldDefinition[], values: Record<string, unknown>, options: { orderField?: string; others?: Record<string, Record<string, unknown>> } = {}) {
+function problems(fields: readonly ContentFieldDefinition[], values: Record<string, unknown>, options: { orderField?: string; others?: Record<string, Record<string, unknown>>; pages?: readonly unknown[] } = {}) {
   const others = { [key("one", "schools")]: {}, ...options.others };
   const type = { modelId: "voices", orderField: options.orderField, entries: [key("open"), ...Object.keys(options.others ?? {})],
     model: { id: "voices", document: { id: "voices", kind: "collection", fields } } } as unknown as TypeInfo;
-  const index = { entry: (candidate: string) => candidate in others ? { record: { values: others[candidate as keyof typeof others] } } : undefined } as unknown as SiteIndex;
+  const index = { pages: options.pages ?? [], entry: (candidate: string) => candidate in others ? { record: { values: others[candidate as keyof typeof others] } } : undefined } as unknown as SiteIndex;
   return fieldProblems(index, type, key("open"), values as never);
 }
 
@@ -25,6 +25,13 @@ describe("field problems", () => {
       { fieldId: "link", message: "Enter a site path or an HTTPS URL", missing: false },
     ]);
     expect(problems(fields, { name: "Aoi", order: 3, link: "https://example.com/" }, { orderField: "order" })).toEqual([]);
+  });
+
+  it("keeps the ending a page template adds out of the title", () => {
+    const title = [field("name", "text", { required: true })];
+    const pages = [{ pathname: "/voices", metadata: { providerId: "content", modelId: "voices", recordId: "open", title: "name", suffix: " | Orrery" } }];
+    expect(problems(title, { name: "Voices" }, { pages })).toEqual([]);
+    expect(problems(title, { name: "Voices | Orrery" }, { pages })).toEqual([{ fieldId: "name", message: expect.any(String), missing: false }]);
   });
 
   it("asks for an existing record behind every reference", () => {

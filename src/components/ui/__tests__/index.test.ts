@@ -42,6 +42,7 @@ describe("ui module contract", () => {
         "Switch",
         "Textarea",
         "cx",
+        "fieldLabelId",
         "isComposingKey",
         "nextRovingIndex",
         "useElementRef",
