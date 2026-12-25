@@ -26,7 +26,7 @@ import componentPackPlugin from "../plugins/component-pack-plugin.mjs";
 import { devPrebundleIncludes } from "../plugins/dev-prebundle.mjs";
 import hostStylesPlugin from "../plugins/host-styles-plugin.mjs";
 import { APP_ROOT, resolveAppWarmupFiles, resolveFsAllow, resolvePublicDir, resolveSiteProjectLocalRoot, resolveWatchIgnored, resolveWorkspaceRoot } from "../plugins/roots.mjs";
-import { loadHostConfig, loadHostContext } from "./host-context.mjs";
+import { createHostContextReader, loadHostConfig } from "./host-context.mjs";
 
 import { resolveComposerModules, zudoReactOxc } from "../plugins/module-resolution.mjs";
 import zudoReactIdentityPlugin from "../plugins/zudo-react-identity-plugin.mjs";
@@ -56,12 +56,12 @@ export const OPTIMIZE_DEPS_EXCLUDE = Object.freeze(["@takazudo/zfb-md-wasm"]);
  * structure source passes `sourceContent` explicitly instead.
  * @param {string} workspaceRoot
  * @param {Awaited<ReturnType<typeof loadHostConfig>>} composerConfig
- * @param {Record<string, string | undefined> | undefined} env
+ * @param {ReturnType<typeof createHostContextReader>} readHostContext
  */
-async function openDefaultSource(workspaceRoot, composerConfig, env) {
+async function openDefaultSource(workspaceRoot, composerConfig, readHostContext) {
   if (!composerConfig.hostDocument || !existsSync(resolve(workspaceRoot, "site-project.json"))) return undefined;
   const authoring = await import("./authoring.mjs");
-  const host = await loadHostContext({ workspaceRoot, env });
+  const host = await readHostContext();
   return authoring.openSiteProjectSource({ composerConfig: host.composerConfig, pack: host.pack, packIdentity: host.packIdentity });
 }
 
@@ -77,7 +77,8 @@ export async function resolveComposerDevConfig(options = {}) {
   const workspaceRoot = resolveWorkspaceRoot(options.workspaceRoot);
   const composerConfig = await loadHostConfig(workspaceRoot, options.env);
   const { paths, settings } = composerConfig;
-  const binding = options.sourceContent ?? await openDefaultSource(workspaceRoot, composerConfig, options.env);
+  const readHostContext = createHostContextReader({ workspaceRoot, env: options.env });
+  const binding = options.sourceContent ?? await openDefaultSource(workspaceRoot, composerConfig, readHostContext);
   if (binding !== undefined && (!composerConfig.hostDocument
     || binding?.policy?.version !== 1 || typeof binding.recovery !== "function" || !/^[a-f0-9]{64}$/.test(binding.approvedFingerprint))) {
     throw new Error("Source Content requires a renderer and a reviewed version 1 policy.");
@@ -92,7 +93,7 @@ export async function resolveComposerDevConfig(options = {}) {
     const lease = activeLease;
     if (!binding || !lease) throw new Error("Source workspace unavailable.");
     return lease.execute(async () => {
-      const { pack, packIdentity } = await loadHostContext({ workspaceRoot, env: options.env });
+      const { pack, packIdentity } = await readHostContext();
       const authoring = await import("./authoring.mjs");
       return action({
         composerConfig, pack, createLimits: binding.createLimits, policy: binding.policy, approvedFingerprint: binding.approvedFingerprint,

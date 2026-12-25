@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { realpath, readFile, lstat } from "node:fs/promises";
+import { realpath, lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import type { JsonValue } from "@zudo-composer/component-contract";
@@ -15,6 +15,7 @@ import type { CompositionRecord } from "../../src/composer/library/types";
 import type { JsonObject } from "../../src/composer/model/types";
 import { resolveLocalReleaseToolchain } from "../site-project-local/toolchain-config";
 import { enforceComputedLoadBoundary } from "../site-project-local/load-boundary";
+import { fileDigest } from "../site-project-local/file-values";
 import { collectPackSourceGraph } from "../site-project-local/pack-source-graph";
 import { workspaceDomainRoots } from "../../src/shared/workspace-scope";
 import { withMutationBarrier } from "../../src/shared/node-fs";
@@ -118,7 +119,7 @@ export function createEditingService(options: CaptureHostOptions) {
     try {
       const stat = await lstat(path);
       if (stat.isSymbolicLink() || !stat.isFile()) throw new EditError("unsupported-source", "Host source/config must be regular files.");
-      return createHash("sha256").update(await readFile(path)).digest("hex");
+      return await fileDigest(path);
     } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error; }
   };
   // Vite delegates bare imports to native ESM, whose cache outlives evaluator
@@ -135,7 +136,7 @@ export function createEditingService(options: CaptureHostOptions) {
       return Promise.all((graph.attestedFiles ?? []).map(async path => [path, await sourceBytes(path)]));
     })(),
     hostSources: await Promise.all([state.config.configPath, join(state.config.workspaceRoot, "site-project.ts"), join(state.config.workspaceRoot, "site-project.json")].map(sourceBytes)),
-    toolchain: await resolveLocalReleaseToolchain({ pack: state.pack, packIdentity: state.packIdentity, workspaceRoot: state.config.workspaceRoot, stylesPath: state.config.paths.styles }),
+    toolchain: await resolveLocalReleaseToolchain({ composerConfig: state.config, pack: state.pack, packIdentity: state.packIdentity, workspaceRoot: state.config.workspaceRoot, stylesPath: state.config.paths.styles }),
   });
   const checkedSources = async (state: CaptureHostOptions) => {
     const value = await sources(state);

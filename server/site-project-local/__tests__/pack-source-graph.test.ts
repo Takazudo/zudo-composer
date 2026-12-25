@@ -1,8 +1,8 @@
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rename, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createModuleEvaluator } from "../../module-evaluator.mjs";
 import { enforceComputedLoadBoundary } from "../load-boundary";
 import { collectPackSourceGraph } from "../pack-source-graph";
@@ -322,5 +322,132 @@ describe("collectPackSourceGraph", () => {
     });
     expect(graph.files).toEqual(["components/components.tsx", "components/pack.ts", "styles/base.css"]);
     expect(graph.dependencies.map((entry) => entry.name)).toEqual(["@takazudo/zfb", "@zudo-composer/component-contract", "tailwindcss"]);
+  });
+});
+
+describe("remembering the source graph", () => {
+  const manifest = (value: Record<string, unknown>) => JSON.stringify({ version: "1.0.0", ...value });
+  // A folder keeps a `kept` file where a later change must alter nothing but that folder.
+  const files = {
+    ...dependency,
+    "pack.ts": [
+      'import "./lib/value";',
+      'import "./lib/folder";',
+      'import "./lib/output.js";',
+      'import "./nested/deep/leaf";',
+      'import "./area/linked/part";',
+      'import "./styles/main.css";',
+      'import "host/components";',
+      'import "plain";',
+      'import "plain/sub";',
+      'import "loader";',
+      'import "prober";',
+      'import "switched";',
+    ].join("\n"),
+    "lib/value.ts": "export {};\n",
+    "lib/folder/index.ts": "export {};\n",
+    "lib/output.ts": "export {};\n",
+    "nested/deep/leaf.ts": 'import "dep";\nimport "@scope/lib";\nimport "plain";\n',
+    "nested/node_modules/plain/package.json": manifest({ name: "plain" }),
+    "nested/node_modules/plain/start.js": "export {};\n",
+    "area/kept": "",
+    "outer/shared/part.ts": "export {};\n",
+    "styles/main.css": '@import "dep/style.css";\n.logo { background: url(/public/logo.svg); }\n',
+    "styles/dep/kept": "",
+    "public/kept": "",
+    "node_modules/plain/package.json": manifest({ name: "plain", main: "./built/start.js" }),
+    "node_modules/plain/index.js": "export {};\n",
+    "node_modules/plain/built/kept": "",
+    "node_modules/plain/sub/package.json": manifest({ main: "./first.js" }),
+    "node_modules/plain/sub/first.js": "export {};\n",
+    "node_modules/plain/sub/second.js": "export {};\n",
+    "node_modules/loader/package.json": manifest({ name: "loader", exports: "./index.js", optionalDependencies: { optional: "1.0.0" } }),
+    "node_modules/loader/index.js": "export const load = (name) => import(name);\n",
+    "node_modules/loader/parts/lazy.js": "export {};\n",
+    "node_modules/loader/node_modules/kept": "",
+    "node_modules/prober/package.json": manifest({ name: "prober", exports: "./index.js" }),
+    "node_modules/prober/index.js": 'export const load = (name) => import(name);\ntry { require("probed"); } catch {}\n',
+    "node_modules/prober/node_modules/kept": "",
+    "versions/one/package.json": manifest({ name: "switched", exports: "./index.js" }),
+    "versions/one/index.js": "export {};\n",
+    "versions/two/package.json": manifest({ name: "switched", version: "2.0.0", exports: "./index.js" }),
+    "versions/two/index.js": "export {};\n",
+  };
+  const attested = (root: string) => collectPackSourceGraph({ hostRoot: root, entryPath: join(root, "pack.ts"), sourceModules: ["host/components"], attestExternalFiles: true });
+  const forget = () => (globalThis as unknown as Record<symbol, Map<string, unknown> | undefined>)[Symbol.for("zudo-composer.pack-source-graphs.v1")]?.clear();
+  const linkedHost = async () => {
+    const root = await host(files);
+    await symlink("../outer/shared", join(root, "area/linked"), "dir");
+    await symlink("../versions/one", join(root, "node_modules/switched"), "dir");
+    return root;
+  };
+  const write = async (root: string, added: Record<string, string>) => {
+    for (const [path, content] of Object.entries(added)) {
+      await mkdir(dirname(join(root, path)), { recursive: true });
+      await writeFile(join(root, path), content);
+    }
+  };
+  const relink = async (path: string, target: string) => { await unlink(path); await symlink(target, path, "dir"); };
+  let later = 0;
+  beforeEach(() => {
+    const now = Date.now.bind(Date);
+    later = 60_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now() + later);
+  });
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it("walks once while nothing it can reach changes", async () => {
+    const root = await linkedHost();
+    await write(root, { "content/entry.json": "{}" });
+    const graph = await attested(root);
+    expect(await attested(root)).toBe(graph);
+    await write(root, { "content/entry.json": '{"title":"Saved"}', "content/other.json": "{}" });
+    expect(await attested(root)).toBe(graph);
+  });
+
+  it("does not remember what changed a moment ago, since one more change could go unseen", async () => {
+    later = 0;
+    const root = await linkedHost();
+    expect(await attested(root)).not.toBe(await attested(root));
+  });
+
+  it.each<[string, (root: string) => Promise<unknown>]>([
+    ["an edited import", root => write(root, { "lib/value.ts": 'import "./folder/other";\n', "lib/folder/other.ts": "" })],
+    ["a file with an earlier extension", root => write(root, { "lib/value.js": "export {};\n" })],
+    ["a file beside a folder of its name", root => write(root, { "lib/folder.ts": "export {};\n" })],
+    ["a manifest that gives a folder another entry", root => write(root, { "lib/folder/package.json": '{"main":"./main.ts"}', "lib/folder/main.ts": "" })],
+    ["the JavaScript a TypeScript file stood in for", root => write(root, { "lib/output.js": "export {};\n" })],
+    ["a removed file", root => unlink(join(root, "nested/deep/leaf.ts"))],
+    ["a renamed file", root => rename(join(root, "lib/value.ts"), join(root, "lib/renamed.ts"))],
+    ["a main field whose file was missing", root => write(root, { "node_modules/plain/built/start.js": "export {};\n" })],
+    ["another main field", root => write(root, { "node_modules/plain/package.json": manifest({ name: "plain", main: "./sub/second.js" }) })],
+    ["another main field inside a package", root => write(root, { "node_modules/plain/sub/package.json": manifest({ main: "./second.js" }) })],
+    ["a file beside a folder inside a package", root => write(root, { "node_modules/plain/sub.js": "export {};\n" })],
+    ["other exports", root => write(root, { "node_modules/dep/package.json": manifest({ name: "dep", exports: { ".": "./moved.js", "./style.css": "./style.css" } }), "node_modules/dep/moved.js": "" })],
+    ["another version", root => write(root, { "node_modules/dep/package.json": manifest({ name: "dep", version: "1.2.4", exports: { ".": "./index.js", "./style.css": "./style.css" } }) })],
+    ["a nearer package that gets an entry", root => write(root, { "nested/node_modules/plain/package.json": manifest({ name: "plain", main: "./start.js" }) })],
+    ["a nearer installed package", root => write(root, { "nested/node_modules/dep/package.json": manifest({ name: "dep", exports: "./index.js" }), "nested/node_modules/dep/index.js": "" })],
+    ["a nearer installed scoped package", root => write(root, { "nested/node_modules/@scope/lib/package.json": manifest({ name: "@scope/lib", exports: "./index.js" }), "nested/node_modules/@scope/lib/index.js": "" })],
+    ["a nearer manifest that takes an imported name", root => write(root, { "nested/package.json": manifest({ name: "@scope/lib", exports: "./own.ts" }), "nested/own.ts": "" })],
+    ["another self-reference", root => write(root, { "package.json": manifest({ name: "host", exports: { "./components": "./components/other.tsx" } }), "components/other.tsx": "export {};\n" })],
+    ["another version behind a link", root => relink(join(root, "node_modules/switched"), "../versions/two")],
+    ["a folder that moved together with the link to it", root => rename(join(root, "outer/shared"), join(root, "outer/moved")).then(() => relink(join(root, "area/linked"), "../outer/moved"))],
+    ["an optional dependency installed later", root => write(root, { "node_modules/loader/node_modules/optional/package.json": manifest({ name: "optional" }) })],
+    ["a probed package installed later", root => write(root, { "node_modules/prober/node_modules/probed/package.json": manifest({ name: "probed" }), "node_modules/prober/node_modules/probed/index.js": "" })],
+    ["a file added to a package that loads by name", root => write(root, { "node_modules/loader/parts/added.js": "export {};\n" })],
+    ["an edited file that such a package never imports by a literal", root => write(root, { "node_modules/loader/parts/lazy.js": 'import "@takazudo/zfb/zudo-react";\n' })],
+    ["a file beside a stylesheet that its package import now means", root => write(root, { "styles/dep/style.css": "" })],
+    ["a root-absolute url() that now has a file", root => write(root, { "public/logo.svg": "<svg/>" })],
+  ])("notices %s", async (_label, change) => {
+    const root = await linkedHost();
+    const before = await attested(root);
+    expect(await attested(root)).toBe(before);
+    await change(root);
+    const read = () => attested(root).catch((error: Error) => error.message);
+    const seen = await read();
+    forget();
+    const fresh = await read();
+    expect(seen).toEqual(fresh);
+    expect(fresh).not.toEqual(before);
   });
 });
