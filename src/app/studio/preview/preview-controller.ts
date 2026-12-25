@@ -191,6 +191,7 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
     if (!request || !at || at.page.pathname !== request.pathname || !fit.value.height) return;
     studio.spot.value = null;
     unspot();
+    if (request.nodeId === undefined) { at.page.document.defaultView!.scrollTo({ top: 0, behavior: "instant" }); return; }
     spotted = at.areas.elements(request.nodeId);
     const element = spotted.find((candidate) => candidate.getBoundingClientRect().height > 0) ?? spotted[0];
     if (!element) return;

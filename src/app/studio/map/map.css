@@ -1,0 +1,179 @@
+/*
+ * The visual sitemap: a head like the page tabs, and under it a dotted plane
+ * with every page on it.
+ */
+.cms-panes--map > .cms-viewer, .cms-panes--map > .cms-split { display: none; }
+.cms-panes--map > .cms-middle { width: 100%; }
+
+.cms-map-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 18px;
+  height: var(--zc-tab);
+  padding: 0 var(--zc-gutter);
+  border-bottom: 1px solid var(--color-border);
+}
+.cms-map-head .cms-btn { height: 31px; font-size: 13px; }
+.cms-map-tools { display: flex; align-items: center; gap: 4px; }
+
+.cms-map-body { position: relative; display: flex; flex: 1; min-height: 0; }
+.cms-map-stage { position: relative; flex: 1; min-width: 0; overflow: clip; }
+
+.cms-map {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  background-color: var(--color-bg);
+  background-image: radial-gradient(var(--color-border) 1.05px, transparent 1.15px);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.cms-map--dragging, .cms-map--dragging a, .cms-map--dragging button { cursor: grabbing; }
+.cms-map:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+
+.cms-map__world { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.cms-map__lines { position: absolute; inset: 0; fill: none; stroke: var(--color-tree-line); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.cms-map__trail { stroke: var(--color-accent); stroke-dasharray: none; }
+
+.cms-map-page { position: absolute; height: 64px; }
+.cms-map-page--dim { opacity: .38; }
+.cms-map-node {
+  display: flex;
+  justify-content: flex-start;
+  gap: 11px;
+  width: 100%;
+  height: 100%;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+}
+.cms-map-node > svg { color: var(--color-muted); }
+.cms-map-node > span { display: grid; flex: 1; gap: 5px; min-width: 0; }
+.cms-map-node b, .cms-map-node code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cms-map-page--selected > .cms-map-node, .cms-map-node:hover { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent-hover); }
+.cms-map-page--selected > .cms-map-node > svg { color: var(--color-accent); }
+/* A folded branch lies on the pages it hides. */
+.cms-map-page--folded > .cms-map-node { box-shadow: 4px 4px 0 -1px var(--color-surface-2), 4px 4px 0 0 var(--color-border-strong); }
+
+.cms-map-page__marks { position: absolute; top: -5px; right: 10px; display: flex; gap: 3px; }
+.cms-mark { display: block; flex: none; width: 10px; height: 10px; border: 1.5px solid var(--color-bg); border-radius: 50%; background: var(--mark, var(--color-muted)); }
+:is(.cms-mark, .cms-mark-chip)[data-color="red"] { --mark: var(--color-danger); }
+:is(.cms-mark, .cms-mark-chip)[data-color="yellow"] { --mark: var(--color-warning); }
+:is(.cms-mark, .cms-mark-chip)[data-color="green"] { --mark: var(--color-success); }
+:is(.cms-mark, .cms-mark-chip)[data-color="blue"] { --mark: var(--color-info); }
+:is(.cms-mark, .cms-mark-chip)[data-color="gray"] { --mark: var(--color-muted); }
+
+.cms-map-fold {
+  position: absolute;
+  top: 50%;
+  right: -11px;
+  gap: 2px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  transform: translateY(-50%);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 11px;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.cms-map-fold:hover { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent-hover); }
+@media (hover: hover) {
+  .cms-map-page:not(.cms-map-page--folded, :hover, :focus-within) > .cms-map-fold { opacity: 0; }
+}
+
+.cms-zoom {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  transform: translateX(-50%);
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  background: var(--color-surface);
+  box-shadow: 0 3px 15px #0002;
+}
+.cms-zoom__percent { min-width: 50px; height: 32px; font-variant-numeric: tabular-nums; }
+
+.cms-minimap {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  background: var(--color-surface);
+  box-shadow: 0 3px 15px #0002;
+}
+.cms-minimap svg { display: block; cursor: pointer; touch-action: none; }
+.cms-minimap__page { fill: var(--color-border-strong); }
+.cms-minimap__page--selected { fill: var(--color-accent); }
+.cms-minimap__view { fill: var(--color-accent-soft); fill-opacity: .5; stroke: var(--color-accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+
+@media (max-width: 600px) {
+  .cms-map-head { gap: 10px; }
+  .cms-map-head h2 { white-space: nowrap; }
+  .cms-map-head .cms-locked, .cms-map-tools > .cms-text-link { display: none; }
+}
+@media (max-width: 400px) {
+  .cms-map-details { display: none; }
+}
+@media (max-width: 340px) {
+  .cms-map-head h2 > svg { display: none; }
+}
+@container (max-width: 640px) {
+  .cms-minimap { display: none; }
+}
+
+/* The open page beside the map, or under it where there is no room beside it. */
+@media (max-width: 859px) {
+  .cms-map-body { flex-direction: column; }
+  .cms-page-details {
+    width: auto;
+    height: min(56%, 460px);
+    border-top: 1px solid var(--color-border);
+    border-left: 0;
+  }
+}
+.cms-page-details__kind { display: flex; align-items: center; gap: 6px; margin: 0 0 7px; color: var(--color-muted); font-size: 12px; }
+.cms-page-details h3 + code { display: block; margin-top: 4px; color: var(--color-muted); font-size: 13px; overflow-wrap: anywhere; }
+.cms-page-details__ids { margin-top: 18px; color: var(--color-muted); font-size: 13px; }
+.cms-page-details__ids summary { cursor: pointer; }
+
+.cms-mark-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.cms-mark-chip { gap: 6px; height: 28px; padding: 0 10px 0 8px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface); font-size: 12px; }
+.cms-mark-chip:hover { border-color: var(--color-border-strong); }
+.cms-mark-chip[aria-pressed="true"] { border-color: var(--mark); background: color-mix(in srgb, var(--mark) 14%, var(--color-surface)); }
+.cms-mark-name { display: inline-flex; align-items: center; gap: 7px; }
+
+/* The rail says it too, wherever it shows. */
+.cms-map-stage > .cms-branch-chip { position: absolute; top: 14px; left: var(--zc-gutter); display: none; max-width: calc(100% - 2 * var(--zc-gutter)); }
+.cms-app--collapsed .cms-map-stage > .cms-branch-chip { display: inline-flex; }
+@media (max-width: 1049px) {
+  .cms-map-stage > .cms-branch-chip { display: inline-flex; }
+}
+
+.cms-requests { display: grid; gap: 2px; margin: 14px 0 0; padding: 0; list-style: none; }
+.cms-requests li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--color-border); font-size: 14px; }
+.cms-requests__status { min-height: 1.7em; margin-top: 10px; }
+.cms-requests__text { width: 100%; margin-top: 6px; font-family: var(--font-mono); font-size: 12px; }
+
+.cms-note-preview { padding: 10px 12px; border: 1px dashed var(--color-border); border-radius: 7px; font-size: 13px; }
+.cms-markdown-note { display: grid; gap: 7px; font-size: 13px; line-height: 1.65; }
+.cms-markdown-note :is(p, ul, ol, blockquote, pre, h5, h6) { margin: 0; }
+.cms-markdown-note :is(h5, h6) { font-size: 13px; font-weight: 650; }
+.cms-markdown-note :is(ul, ol) { padding-inline-start: 1.25em; }
+.cms-markdown-note ul { list-style: disc; }
+.cms-markdown-note ol { list-style: decimal; }
+.cms-markdown-note li[data-task] { margin-inline-start: -1.25em; list-style: none; }
+.cms-markdown-note__task { margin-inline-end: 6px; }
+.cms-markdown-note blockquote { padding-inline-start: 10px; border-inline-start: 3px solid var(--color-border); color: var(--color-muted); }
+.cms-markdown-note pre { overflow: auto; padding: 8px 10px; border-radius: 6px; background: var(--color-bg); }

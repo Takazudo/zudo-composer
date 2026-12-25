@@ -9,6 +9,7 @@ function stepBack(studio: StudioState): boolean {
   else if (studio.entryKey.value !== null) studio.closeEntry();
   else if (frame.full.value) studio.setFull(false);
   else if (studio.metaPreview.value) studio.metaPreview.value = false;
+  else if (studio.view.value === "map" && studio.map.details.value) studio.map.details.value = false;
   else if (studio.view.value === "metadata" || studio.view.value === "map") studio.setView("content");
   else if (studio.searching.value) { studio.query.value = ""; studio.searching.value = false; }
   else if (studio.railFilter.value) studio.railFilter.value = "";

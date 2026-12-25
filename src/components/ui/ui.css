@@ -668,7 +668,7 @@
 @media (hover: hover) {
   /* Every hover rule excludes the disabled forms: a later reset rule would have
    * to outrank each variant, and would repaint a disabled primary button. */
-  .cms-btn:not(:disabled, [aria-disabled="true"]):hover { background: var(--color-surface-3); }
+  .cms-btn:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]):hover { background: var(--color-surface-3); }
   .cms-btn--primary:not(:disabled, [aria-disabled="true"]):hover { border-color: var(--color-accent-hover); background: var(--color-accent-hover); }
   .cms-btn--ghost:not(:disabled, [aria-disabled="true"]):hover { color: var(--color-fg); background: var(--color-surface-3); }
   .cms-btn--danger:not(:disabled, [aria-disabled="true"]):hover { border-color: var(--color-danger); background: var(--color-danger-soft); }

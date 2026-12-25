@@ -1,9 +1,12 @@
 import { computed, Show, type Child, type ReadonlySignal, type Ref, type Signal } from "@takazudo/zfb/zudo-react";
 import { LineIcon } from "../../components/icons/line-icon";
-import { read, type MaybeSignal } from "../../components/reactive";
+import { memo, read, type MaybeSignal } from "../../components/reactive";
 import { Button, CountBadge } from "../../components/ui";
+import { Keyed } from "../../runtime";
 import { IconButton } from "../frame/controls";
+import { BranchChip } from "./map/branch-chip";
 import { PageTree } from "./page-tree";
+import { RuleList } from "./rules/rule-view";
 import type { StudioState } from "./studio-state";
 import { TypeList } from "./type-list";
 import "./rail.css";
@@ -60,31 +63,46 @@ export function DraftsRow({ count, onOpen }: { count: MaybeSignal<number>; onOpe
   );
 }
 
-/** Pages in Sitemap and Compositions, Content types in Content. */
+/** Pages in Sitemap and Compositions, Content types in Content, rules among the Content rules. */
 export function StudioRail({ studio }: { studio: StudioState }): Child {
+  const lists = memo(() => (studio.mode.value === "content" || studio.mode.value === "rules" ? studio.mode.value : "pages"));
+  return <>
+    <Keyed value={lists} by={(kind) => kind}>{(kind) => {
+      switch (kind.value) {
+        case "content": return <>
+          <RailHead title="Content types" count={computed(() => studio.types.value.length)}>
+            <IconButton icon="settings-2" label="Sidebar order" onClick={() => { studio.dialog.value = { kind: "type-order" }; }} />
+          </RailHead>
+          <SearchField value={studio.railFilter} label="Filter content types" placeholder="Filter content types…" clearLabel="Clear filter" />
+          <TypeList studio={studio} />
+        </>;
+        case "rules": return <>
+          <RailHead title="Content rules" count={computed(() => studio.rules.value.length)}><LineIcon name="lock-keyhole" size={15} /></RailHead>
+          <SearchField value={studio.railFilter} label="Filter content rules" placeholder="Filter content rules…" clearLabel="Clear filter" />
+          <RuleList studio={studio} />
+        </>;
+        default: return <PageRail studio={studio} />;
+      }
+    }}</Keyed>
+    <DraftsRow count={studio.draftCount} onOpen={() => { studio.dialog.value = { kind: "drafts" }; }} />
+  </>;
+}
+
+function PageRail({ studio }: { studio: StudioState }): Child {
   const index = studio.site.index;
-  const content = computed(() => studio.mode.value === "content");
   const compositions = computed(() => studio.mode.value === "compositions");
   const map = computed(() => studio.view.value === "map");
   const pages = computed(() => index.value?.pages.length ?? 0);
   return <>
-    <Show when={content} fallback={() => <>
-      <Show when={compositions} fallback={() => (
-        <RailHead title="Pages" count={pages}>
-          <Button size="sm" title="Toggle visual sitemap" aria-pressed={map} on:click={() => studio.setView(map.value ? "content" : "map")}>
-            <LineIcon size={15} name={computed(() => (map.value ? "list-tree" as const : "network" as const))} />{computed(() => (map.value ? "Tree" : "Map"))}
-          </Button>
-        </RailHead>
-      )}>{() => <RailHead title="Compositions" count={pages}><LineIcon name="lock-keyhole" size={15} /></RailHead>}</Show>
-      <SearchField value={studio.railFilter} label="Filter pages" placeholder="Filter pages…" clearLabel="Clear filter" />
-      <PageTree studio={studio} />
-    </>}>{() => <>
-      <RailHead title="Content types" count={computed(() => studio.types.value.length)}>
-        <IconButton icon="settings-2" label="Sidebar order" onClick={() => { studio.dialog.value = { kind: "type-order" }; }} />
+    <Show when={compositions} fallback={() => (
+      <RailHead title="Pages" count={pages}>
+        <Button size="sm" title="Toggle visual sitemap" aria-pressed={map} on:click={() => studio.setView(map.value ? "content" : "map")}>
+          <LineIcon size={15} name={computed(() => (map.value ? "list-tree" as const : "network" as const))} />{computed(() => (map.value ? "Tree" : "Map"))}
+        </Button>
       </RailHead>
-      <SearchField value={studio.railFilter} label="Filter content types" placeholder="Filter content types…" clearLabel="Clear filter" />
-      <TypeList studio={studio} />
-    </>}</Show>
-    <DraftsRow count={studio.draftCount} onOpen={() => { studio.dialog.value = { kind: "drafts" }; }} />
+    )}>{() => <RailHead title="Compositions" count={pages}><LineIcon name="lock-keyhole" size={15} /></RailHead>}</Show>
+    <SearchField value={studio.railFilter} label="Filter pages" placeholder="Filter pages…" clearLabel="Clear filter" />
+    <BranchChip studio={studio} />
+    <PageTree studio={studio} />
   </>;
 }

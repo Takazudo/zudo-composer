@@ -4,12 +4,11 @@
 
 import type { ComponentPackManifest } from "@zudo-composer/component-contract";
 import type { LineIconName } from "../../../components/icons/line-icon";
-import type { MappingCollectionQuery } from "../../../mapping/model";
 import type { SiteProject } from "../../../site-project/model/types";
 import type { RenderedTarget } from "../../../site-project/rendered/targets";
-import { plainText } from "../entry-text";
 import { createPlaceNames, type ComponentPresentation, type PageNodes } from "../place-names";
-import type { SiteIndex, TypeInfo } from "../site-index";
+import { ruleSentence } from "../rules/rule-words";
+import type { SiteIndex } from "../site-index";
 
 export interface BlockPart {
   readonly component: string;
@@ -68,24 +67,6 @@ const CONTACT = /\b(?:cta|call to action|contact|inquiry|newsletter|sign-?up)\b/
 const PICTURE = /\b(?:art|artwork|image|illustration|photo|picture)\b/i;
 /** Props that hold an address or describe a picture rather than words a visitor reads. */
 const UNREAD = /^(?:alt|anchor|id)$|(?:src|href|url)$/i;
-const OPERATORS = { equals: "is", "not-equals": "is not", contains: "contains", exists: "is filled in" } as const;
-
-/** What fills a list, in words. */
-export function listRule(query: MappingCollectionQuery, type: TypeInfo | undefined, entryTitle: (value: unknown) => string): string {
-  const field = (id: string) => type?.model.document.fields.find((candidate) => candidate.id === id);
-  const label = (id: string) => field(id)?.label ?? id;
-  const value = (id: string, wanted: Parameters<typeof plainText>[1]) => {
-    const definition = field(id);
-    return (definition && plainText(definition, wanted, entryTitle)) || (typeof wanted === "boolean" ? (wanted ? "on" : "off") : String(wanted));
-  };
-  return [
-    query.publication === "published-only" ? "Published entries" : "Published and draft entries",
-    ...query.conditions.map((row) => `${label(row.fieldId)} ${OPERATORS[row.operator]}${row.operator === "exists" ? "" : ` “${value(row.fieldId, row.value)}”`}`),
-    ...query.sort.map((row) => `sorted by ${label(row.fieldId)}, ${row.direction === "asc" ? "ascending" : "descending"}`),
-    ...(query.pins.length ? [`${query.pins.length} pinned first`] : []),
-    `up to ${query.limit}`,
-  ].join(" · ");
-}
 
 /** Outlines of one site's pages. Reading one looks at all of them, to tell what they share. */
 export function createPageOutlines({ index, project, manifest, components = {} }: PageOutlineInput): (pathname: string) => PageOutline {
@@ -140,7 +121,7 @@ export function createPageOutlines({ index, project, manifest, components = {} }
           return index.types.flatMap((candidate) => candidate.entries).map((key) => index.entry(key)!)
             .find((entry) => entry.ref.providerId === ref.providerId && entry.ref.modelId === ref.modelId && entry.ref.recordId === ref.recordId)?.title ?? "";
         };
-        return [{ name: mapping.name, rule: listRule(mapping.mode.query, type, title), mapping: row.mapping }];
+        return [{ name: mapping.name, rule: ruleSentence(mapping.mode.query, type, title), mapping: row.mapping }];
       });
 
     const partsOf = (level: readonly RenderedTarget[], depth = 0): BlockPart[] => {

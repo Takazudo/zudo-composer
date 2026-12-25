@@ -109,12 +109,5 @@ export async function bootstrapHostedDemo() {
     if (url.origin !== location.origin || !(isSitePath(url.pathname) || isWorkingPreviewPath(url.pathname)) || !(event.ctrlKey || event.metaKey || event.shiftKey || anchor.target === "_blank")) return;
     event.preventDefault(); event.stopImmediatePropagation(); openPreview(url);
   }, true);
-  const mountPreviewFrame = (frame: HTMLIFrameElement, url = new URL("/website-preview", location.origin)) => {
-    if (url.origin !== location.origin || !url.pathname.startsWith("/website-preview")) throw new Error("Demo preview frame requires a same-origin working-preview URL.");
-    const token = crypto.randomUUID(); const target = frame.contentWindow;
-    if (!target) throw new Error("Attach the preview iframe before requesting its snapshot.");
-    url.hash = new URLSearchParams({ demoPreview: token }).toString(); tickets.set(token, target);
-    frame.src = url.href; setTimeout(() => tickets.delete(token), 15000);
-  };
-  return { integration, mountPreviewFrame, onIntegration(next: ProductionProviderIntegration) { integration = next; }, openPreview };
+  return { integration, onIntegration(next: ProductionProviderIntegration) { integration = next; }, openPreview };
 }

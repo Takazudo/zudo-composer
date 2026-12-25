@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { boundarySource } from "../../../scripts/boundary-source.mjs";
 
 const repositoryRoot = resolve(process.cwd());
-const roots = [resolve(repositoryRoot, "src/sitemapper"), resolve(repositoryRoot, "src/features/sitemapper")];
+const roots = [resolve(repositoryRoot, "src/sitemapper")];
 const composerDomainImport = /(?:from\s+|import\s*\(\s*)["'][^"']*\/composer(?:\/[^"']*)?["']/;
 
 function files(directory: string): string[] {

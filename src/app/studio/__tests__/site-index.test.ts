@@ -125,4 +125,24 @@ describe("site index", () => {
     expect(site.page("/journal/review-in-small-loops")).toMatchObject({ metadataShared: true, metadata: { recordId: "article-small-loops" } });
     expect(site.page("/journal/map-the-moving-parts")!.metadata).toBeUndefined();
   });
+
+  it("has no page for a node no Entry makes one from", async () => {
+    const value = structuredClone(project);
+    const content = value.providers.content[0]!;
+    content.entries = content.entries.filter((entry) => entry.modelId !== "journal-articles");
+    const site = await index(value);
+    expect(site.page("/journal")!.children).toEqual([]);
+    expect(site.pages.map((page) => page.pathname)).toEqual(["/", "/about", "/services", "/journal"]);
+  });
+
+  it("gives a page that cannot be made an address of its own and the reason", async () => {
+    const value = structuredClone(project);
+    const rule = value.providers.mappings[0]!.records.find((record) => record.id === "journal-entry-mapping")!;
+    rule.document.composition.recordId = "gone";
+    const site = await index(value);
+    const [path] = site.page("/journal")!.children;
+    expect(path).toBe("/journal/…");
+    expect(site.page(path!)).toMatchObject({ parent: "/journal", children: [], problem: expect.any(String) });
+    expect(new Set(site.pages.map((page) => page.pathname)).size).toBe(site.pages.length);
+  });
 });

@@ -345,14 +345,24 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   };
   const position = new Map(types.flatMap((type) => type.entries.map((key, at) => [key, at] as const)));
   const generatedFrom = (route: SiteCompiledRoute | undefined) => route?.selectedEntry ? position.get(entryKey(route.selectedEntry)) ?? position.size : -1;
+  const taken = new Set(input.routes.map((route) => route.pathname));
+  /** An address for a page that has none yet: the one its slugs give, or a stand-in below the page it would repeat. */
+  const addressFor = (slugs: readonly string[]) => {
+    let pathname = authoredPath(slugs);
+    while (taken.has(pathname)) pathname = `${pathname === "/" ? "" : pathname}/…`;
+    taken.add(pathname);
+    return pathname;
+  };
   const addPages = (node: SitemapNode, fragments: readonly string[], parentRoutes: readonly SiteCompiledRoute[], parent: string | null, depth: number): string[] => {
     const slugs = [...fragments, node.slug ?? ""];
     const routes = routesByNode.get(node.id) ?? [];
     const own = parentRoutes.length === 0 ? routes : routes.filter((route) => route.ancestors.length === 0 || route.ancestors.at(-1)!.pathname === parent);
-    const rows = own.length ? [...own].sort((left, right) => generatedFrom(left) - generatedFrom(right)) : [undefined];
     const generated = node.source.kind === "mapping" && node.source.route.kind === "entry-field";
+    // Without a problem to report there is just no Entry yet to make a page from.
+    if (generated && own.length === 0 && !problems.has(`node:${node.id}`)) return [];
+    const rows = own.length ? [...own].sort((left, right) => generatedFrom(left) - generatedFrom(right)) : [undefined];
     return rows.map((route) => {
-      const pathname = route?.pathname ?? authoredPath(slugs);
+      const pathname = route?.pathname ?? addressFor(slugs);
       const entry = generated ? route?.selectedEntry : undefined;
       const metadata = findPageMetadata(pageMetadata, { sitemapProviderId: map!.providerId, sitemapId: map!.id, pageId: node.id }, entry);
       const uses = usesByPage.get(pathname) ?? [];

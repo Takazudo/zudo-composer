@@ -26,6 +26,8 @@ export interface SiteData {
   /** What visitors see now; null where the host has no published site to compare with. */
   readonly published: ReadonlySignal<SiteProject | null>;
   readonly index: ReadonlySignal<SiteIndex | null>;
+  /** The project the pages of `index` were made from. */
+  readonly shown: ReadonlySignal<SiteProject | null>;
   /** The same for the site before any draft: what visitors see, or the saved records where that is unknown. */
   readonly original: ReadonlySignal<SiteIndex | null>;
   readonly drafts: EntryDrafts;
@@ -85,6 +87,7 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
   const saved = signal<SiteProject | null>(null);
   const published = signal<SiteProject | null>(null);
   const index = signal<SiteIndex | null>(null);
+  const shown = signal<SiteProject | null>(null);
   const original = signal<SiteIndex | null>(null);
   const working = computed(() => saved.value && withDrafts(saved.value, drafts.drafts.value));
   let started = false;
@@ -100,9 +103,9 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
   const waiting: (() => void)[] = [];
   const stops: (() => void)[] = [];
 
-  /** `shown` is what the pages are made from; the lists always read `project`. */
-  const compile = async (project: SiteProject, shown: SiteProject) => {
-    const compiled = await compileSiteProject(shown, { componentCatalog: catalog, policy: "authoring-preview" });
+  /** `made` is what the pages are made from; the lists always read `project`. */
+  const compile = async (project: SiteProject, made: SiteProject) => {
+    const compiled = await compileSiteProject(made, { componentCatalog: catalog, policy: "authoring-preview" });
     return () => buildSiteIndex({
       project, published: published.value ?? saved.value, manifest,
       routes: compiled.status === "ready" ? compiled.build.routes : compiled.routes,
@@ -126,11 +129,12 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
     const began = performance.now();
     try {
       const unsaved = new Set([...drafts.drafts.value.values()].filter((draft) => draft.base === null).map((draft) => draft.key));
-      const build = await compile(project, asPublished(project, published.value, unsaved));
+      const made = asPublished(project, published.value, unsaved);
+      const build = await compile(project, made);
       if (ticket !== run || disposed) return;
       const next = build();
       cost = performance.now() - began;
-      batch(() => { index.value = next; phase.value = "ready"; error.value = null; });
+      batch(() => { index.value = next; shown.value = made; phase.value = "ready"; error.value = null; });
       void indexOriginal();
     } catch (cause) {
       if (ticket !== run || disposed) return;
@@ -187,7 +191,7 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
     if (saved.value) scheduleIndex(0);
   };
   return {
-    phase, error, saved, working, published, index, original, drafts,
+    phase, error, saved, working, published, index, shown, original, drafts,
     start() {
       if (started || disposed) return;
       started = true;

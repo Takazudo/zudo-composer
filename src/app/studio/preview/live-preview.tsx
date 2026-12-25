@@ -95,11 +95,15 @@ function Versions({ studio }: { studio: StudioState }): Child {
 
 function SideBar({ studio, jump }: { studio: StudioState; jump: () => void }): Child {
   const name = computed(() => studio.page.value?.title ?? "");
+  const locate = () => {
+    const filled = studio.rule.value?.places.find((place) => place.pathname === studio.page.value?.pathname);
+    if (filled) studio.pointOut(filled.nodeId); else jump();
+  };
   return (
     <div class="cms-viewbar">
       <h2 class="cms-viewbar__heading"><LineIcon name="eye" size={18} />Live preview</h2>
-      <Show when={computed(() => studio.mode.value === "content")}>{() => (
-        <button type="button" class="cms-crumb" title={computed(() => `Locate in ${name.value}`)} on:click={jump}><LineIcon name="chevron-right" size={13} /><span>{name}</span></button>
+      <Show when={computed(() => studio.mode.value === "content" || studio.mode.value === "rules")}>{() => (
+        <button type="button" class="cms-crumb" title={computed(() => `Locate in ${name.value}`)} on:click={locate}><LineIcon name="chevron-right" size={13} /><span>{name}</span></button>
       )}</Show>
       <span class="cms-spacer" />
       <Devices studio={studio} />

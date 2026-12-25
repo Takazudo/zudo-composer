@@ -1,0 +1,79 @@
+// Which rule puts which Entries where. Rules are written in source code; the
+// editor names them, shows what they pick and where it goes.
+
+import { evaluateCollectionQuery } from "../../../mapping/resolver/collection";
+import type { MappingRecord } from "../../../mapping/model";
+import type { SiteProject } from "../../../site-project/model/types";
+import type { SitemapNode } from "../../../sitemapper/model/types";
+import { entryKey, entryRef, typeKey } from "../entry-refs";
+import type { SiteIndex, TypeInfo } from "../site-index";
+
+/** `list` fills a part of a page, `pages` makes a page from each Entry, `page` shows one Entry on one page. */
+export type RuleKind = "list" | "pages" | "page";
+
+export interface RulePlace {
+  readonly pathname: string;
+  /** The part of the page, or the page itself. */
+  readonly label: string;
+  /** The component to point at; a whole page has none. */
+  readonly nodeId?: string;
+}
+
+export interface ContentRule {
+  /** `typeKey` of the provider and the record. */
+  readonly key: string;
+  readonly name: string;
+  readonly kind: RuleKind;
+  readonly record: MappingRecord;
+  readonly type: TypeInfo;
+  /** The Entries it picks now, in their order. */
+  readonly entries: readonly string[];
+  readonly places: readonly RulePlace[];
+  /** The Entry field that holds the address of each page it makes. */
+  readonly addressField?: string;
+}
+
+const nodesOf = (nodes: readonly SitemapNode[]): readonly SitemapNode[] => nodes.flatMap((node) => [node, ...nodesOf(node.children)]);
+
+/** Every rule of the project, type by type. `project` is the one the pages are made from. */
+export function contentRules(index: SiteIndex, project: SiteProject, types: readonly TypeInfo[] = index.types): readonly ContentRule[] {
+  const sitemap = project.providers.sitemaps.find((provider) => provider.id === index.sitemap?.providerId)?.records.find((record) => record.id === index.sitemap?.recordId);
+  const pages = new Map<string, { node: SitemapNode; addressField?: string }[]>();
+  for (const node of nodesOf(sitemap?.document.root ?? [])) {
+    if (node.source.kind !== "mapping") continue;
+    const { ref, route } = node.source;
+    const key = typeKey(ref.providerId, ref.recordId);
+    pages.set(key, [...pages.get(key) ?? [], { node, ...(route.kind === "entry-field" ? { addressField: route.fieldId } : {}) }]);
+  }
+  const lists = new Map<string, RulePlace[]>();
+  for (const { pathname } of index.pages) {
+    const { header, main, footer } = index.outline(pathname);
+    for (const block of [...header, ...main, ...footer]) for (const { mapping } of block.lists) {
+      const key = typeKey(mapping.providerId, mapping.recordId);
+      lists.set(key, [...lists.get(key) ?? [], { pathname, label: block.title, nodeId: block.nodeId }]);
+    }
+  }
+  const picked = (record: MappingRecord, type: TypeInfo): readonly string[] => {
+    const { mode, contentModel } = record.document;
+    if (mode.kind !== "collection") return [];
+    const entries = project.providers.content.find((provider) => provider.id === contentModel.providerId)?.entries ?? [];
+    return evaluateCollectionQuery({ model: type.model, providerId: contentModel.providerId, entries, query: mode.query }).entries.map((entry) => entryKey(entryRef(contentModel.providerId, entry)));
+  };
+  const rules = project.providers.mappings.flatMap((provider) => provider.records.flatMap((record): ContentRule[] => {
+    const key = typeKey(provider.id, record.id);
+    const type = index.type(typeKey(record.document.contentModel.providerId, record.document.contentModel.recordId));
+    if (!type) return [];
+    const nodes = pages.get(key) ?? [];
+    const made = index.pages.filter((page) => nodes.some(({ node }) => node.id === page.nodeId));
+    const addressField = nodes.find((row) => row.addressField !== undefined)?.addressField;
+    const kind: RuleKind = addressField !== undefined ? "pages" : record.document.mode.kind === "collection" ? "list" : "page";
+    const shown = made.flatMap(({ pathname }) => { const entry = index.route(pathname)?.selectedEntry; return entry ? [entryKey(entry)] : []; });
+    return [{
+      key, name: record.document.name, kind, record, type,
+      entries: kind === "list" ? picked(record, type) : [...new Set(shown)],
+      places: [...lists.get(key) ?? [], ...made.map(({ pathname, title }) => ({ pathname, label: title }))],
+      ...(addressField === undefined ? {} : { addressField }),
+    }];
+  }));
+  return types.flatMap((type) => rules.filter((rule) => rule.type.key === type.key));
+}

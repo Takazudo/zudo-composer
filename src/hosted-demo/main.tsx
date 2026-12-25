@@ -53,6 +53,6 @@ if (isLivePageFrame()) {
     await import("../style.css");
     const { App } = await import("../App");
     const demo = await (await import("./bootstrap")).bootstrapHostedDemo().catch(failed);
-    mountOwned(App, { themeController, integration: demo?.integration, hostedDemo: Boolean(demo), onIntegration: demo?.onIntegration, mountPreviewFrame: demo?.mountPreviewFrame }, { parent: root, name: "App" });
+    mountOwned(App, { themeController, integration: demo?.integration, hostedDemo: Boolean(demo), onIntegration: demo?.onIntegration }, { parent: root, name: "App" });
   }
 }

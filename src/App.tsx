@@ -1,5 +1,4 @@
 import { domainProviderConfig } from "virtual:composer-domain-providers";
-import { SourceStructure } from "./app/source-structure";
 import { sourceRecoveryBlocked } from "./features/host-document/recovery";
 import { attachNativeAuthoringState } from "./features/native-editing/session";
 import { batch, computed, flush as flushUpdates, getScope, Show, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
@@ -36,8 +35,6 @@ export interface AppProps {
   integration?: ProductionProviderIntegration;
   hostedDemo?: boolean;
   onIntegration?: (integration: ProductionProviderIntegration) => void;
-  /** A source-owned editor without a saved host renderer previews pages through `/website-preview`. */
-  mountPreviewFrame?: import("./app/working-page-preview").MountWorkingPreviewFrame;
 }
 
 type OpeningReason = "absent" | "invalid" | "storage";
@@ -88,7 +85,7 @@ function createWorkspaceResources(providers: ProductionProviderIntegration, host
   };
 }
 
-export function App({ themeController, integration, hostedDemo = false, onIntegration, mountPreviewFrame }: AppProps = {}): Child {
+export function App({ themeController, integration, hostedDemo = false, onIntegration }: AppProps = {}): Child {
   if (domainProviderConfig?.sourceOwned && sourceRecoveryBlocked(() => window.localStorage, window.location.origin, domainProviderConfig.sourceWorkspaceId)) {
     return <main class="route-placeholder"><h1>Page recovery required</h1>
       <p role="alert">Editing is paused. Preserve this browser profile and reconcile the earlier save in its original editor before reopening this workspace.</p></main>;
@@ -353,7 +350,7 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
       const message = intent.status === "invalid" ? intent.message : "The requested provider is unavailable. No other record was selected.";
       return { key: `${prefix}:invalid:${message}`, kind: "invalid", message };
     }
-    // Sitemap, Content and Compositions are one mounted editor that follows the address by itself,
+    // Sitemap, Content, Compositions and the Content rules are one mounted editor that follows the address by itself,
     // so the preview and what is being typed survive a change between them.
     if (isStudioPath(path.value)) return { key: `${workspaceId}:studio`, kind: "route", path: path.value, location: location.value };
     const mountedKey = target && "providerId" in target ? String(target.providerId) : "";
@@ -382,13 +379,8 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
     const graph = providers.value;
     const owned = resources.value;
     const services: AppServices = { workspace: workspace.value, frame, site: owned.site, pageLoading };
-    const intent = parseIntent(current.location);
-    const target = intent.status === "matched" ? intent.intent : null;
-    const creation = domainProviderConfig?.sourceOwned ? { limits: domainProviderConfig.createLimits, navigate } : undefined;
-    if (isStudioPath(current.path)) return <Studio hostedDemo={hostedDemo} services={services} location={location} mountPreviewFrame={mountPreviewFrame} assetPickerCapabilities={owned.assetPickerCapabilities} />;
+    if (isStudioPath(current.path)) return <Studio hostedDemo={hostedDemo} services={services} location={location} assetPickerCapabilities={owned.assetPickerCapabilities} />;
     switch (current.path) {
-      case "/mapping":
-        return <SourceStructure graph={graph} creation={creation} path={current.path} target={target} workingPreview={mountPreviewFrame} />;
       case "/assets":
         return <AssetRouteContent services={services} provider={graph.assetProvider} contentServices={owned.assetContentServices} usageHref={({ valuePath, ...location }) => formatIntent({ route: "content", ...location, ...(valuePath.length ? { valuePath } : {}) })} />;
       default:

@@ -1,16 +1,19 @@
 import { batch, computed, signal, type ReadonlySignal, type Scope, type Signal } from "@takazudo/zfb/zudo-react";
-import { memo } from "../../components/reactive";
+import { derive, memo } from "../../components/reactive";
 import type { FrameState } from "../frame/frame-state";
 import type { HostPresentation } from "../host-presentation";
 import { notifyRouteSelection } from "../route-intents";
 import { createEntryActions, type EntryActions, type EntryStore } from "./entry-actions";
 import type { EntryValues } from "./entry-drafts";
 import { describedPage, metadataOnlyFields } from "./entry-notes";
+import { createMapState, type MapState } from "./map/map-state";
+import type { PageRequestOp } from "./map/page-requests";
 import { entryKey as keyOf } from "./entry-refs";
 import { newEntryValues } from "./new-entry";
+import { contentRules, type ContentRule } from "./rules/content-rules";
 import type { SiteData } from "./site-data";
 import type { EntryState, PageInfo, Placement, SiteIndex, TypeInfo } from "./site-index";
-import { contentHref, pageHref, readStudioRoute, routePage, type PageTarget, type PageView, type StudioMode, type StudioRoute } from "./studio-route";
+import { contentHref, pageHref, readStudioRoute, routePage, ruleHref, type PageTarget, type PageView, type StudioMode, type StudioRoute } from "./studio-route";
 import type { TypeOrder } from "./type-order";
 
 export type PreviewVersion = "original" | "draft";
@@ -36,6 +39,10 @@ export type StudioDialog =
   | { readonly kind: "pages" }
   | { readonly kind: "template" }
   | { readonly kind: "add-entry" }
+  /** What someone wants changed on a page; `page` is its visitor path. */
+  | { readonly kind: "request"; readonly op: PageRequestOp; readonly page: string }
+  | { readonly kind: "requests"; readonly copy?: boolean }
+  | { readonly kind: "mark-labels" }
   /** `run` answers with the reason when it could not be done; the question then stays open. */
   | { readonly kind: "confirm"; readonly title: string; readonly message: string; readonly action: string; readonly run: () => void | Promise<string | null> };
 
@@ -46,10 +53,10 @@ export interface ChosenPlace {
   readonly label: string;
 }
 
-/** A component to scroll to and outline for a moment, with nothing there to edit. */
+/** A component to scroll to and outline for a moment, with nothing there to edit; without one, the top of the page. */
 export interface SpotRequest {
   readonly pathname: string;
-  readonly nodeId: string;
+  readonly nodeId?: string;
 }
 
 /** The control an address, a click in the preview or a refused save asks for. Each request counts once. */
@@ -75,9 +82,12 @@ export interface StudioState {
   readonly route: ReadonlySignal<StudioRoute>;
   readonly mode: ReadonlySignal<StudioMode>;
   readonly view: ReadonlySignal<PageView>;
-  /** The page in the title bar and the preview. In Content it is the page that shows the open type. */
+  /** The page in the title bar and the preview. In Content it is the page that shows the open type, among the rules one the open rule fills. */
   readonly page: ReadonlySignal<PageInfo | undefined>;
   readonly type: ReadonlySignal<TypeInfo | undefined>;
+  /** Every Content rule, in the order of the Content types, and the open one. */
+  readonly rules: ReadonlySignal<readonly ContentRule[]>;
+  readonly rule: ReadonlySignal<ContentRule | undefined>;
   /** The Entry open in the editor, whether saved or not yet. */
   readonly entryKey: ReadonlySignal<string | null>;
   /** The field being edited, which the preview outlines. */
@@ -117,6 +127,7 @@ export interface StudioState {
   /** The Entry the editor was last open on; its row takes the focus back. */
   readonly lastEntry: { current: string | null };
   readonly dialog: Signal<StudioDialog | null>;
+  readonly map: MapState;
   readonly actions: EntryActions;
   /** Entries whose saved or unsaved values visitors do not see yet. */
   readonly draftCount: ReadonlySignal<number>;
@@ -129,6 +140,7 @@ export interface StudioState {
   /** Gives the whole window to the preview, or takes it back. */
   setFull(full: boolean): void;
   openType(key: string): void;
+  openRule(key: string): void;
   openEntry(key: string, options?: OpenEntryOptions): void;
   closeEntry(): void;
   /** Why the type takes no new Entry here, or null when it does. */
@@ -136,8 +148,8 @@ export interface StudioState {
   addEntry(type: TypeInfo): void;
   /** Turns the preview to one place without changing what is being edited. */
   locate(entry: string, place: Pick<Placement, "pathname" | "label">): void;
-  /** Shows where one component of the open page is. */
-  pointOut(nodeId: string): void;
+  /** Shows where a component is, or a page from its top. Without a path it is on the open page. */
+  pointOut(nodeId: string | undefined, pathname?: string): void;
 }
 
 export interface StudioStateOptions {
@@ -152,11 +164,20 @@ export interface StudioStateOptions {
   readonly hostedDemo?: boolean;
 }
 
+/** Whether an address of this mode says which page is open. The others show the last one, or one that fits what they open. */
+const namesPage = (mode: StudioMode) => mode === "sitemap" || mode === "compositions";
+
 export function createStudioState({ scope, site, frame, location, presentation, order, store, hostedDemo = false }: StudioStateOptions): StudioState {
   const lastPath = signal<string | null>(null);
   const fieldId = signal<string | null>(null);
   const focus = signal<FocusRequest | null>(null);
+  const spot = signal<SpotRequest | null>(null);
   const place = signal<ChosenPlace | null>(null);
+  const turnTo = (nodeId: string | undefined, pathname: string) => batch(() => {
+    place.value = null;
+    lastPath.value = pathname;
+    spot.value = { pathname, ...(nodeId === undefined ? {} : { nodeId }) };
+  });
   // The address leaves the studio one update before the studio unmounts; the last own one bridges it.
   let known: StudioRoute = readStudioRoute(location.value) ?? { mode: "sitemap", view: "content" };
   const route = computed(() => (known = readStudioRoute(location.value) ?? known));
@@ -174,10 +195,10 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     const { mode: destination, visitorUrl, entry } = route.value;
     const own = entry === undefined ? undefined : at.pages.find((candidate) => candidate.entry === entry);
     const seen = lastPage?.entry !== undefined && lastPage.entry === entry ? lastPage : undefined;
-    const path = destination === "content" ? lastPath.value ?? undefined : visitorUrl;
+    const path = namesPage(destination) ? visitorUrl : lastPath.value ?? undefined;
     // An article keeps its page while its address is retyped, and while it has none.
     if (seen && path !== undefined && !at.page(path)) return own ? lastPage = own : { ...seen, problem: "This page has no address until its slug is filled in and valid." };
-    const named = destination === "content" ? undefined : routePage(route.value, at, project);
+    const named = namesPage(destination) ? routePage(route.value, at, project) : undefined;
     return lastPage = named ?? (lastPath.value === null ? undefined : at.page(lastPath.value)) ?? at.page(at.roots[0] ?? "/");
   });
   const type = computed(() => {
@@ -185,6 +206,8 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     if (!at) return undefined;
     return (route.value.type ? at.type(route.value.type) : undefined) ?? types.value[0];
   });
+  const rules = derive(() => [index.value, site.shown.value, types.value], (at, project, arranged) => (at && project ? contentRules(at, project, arranged) : []));
+  const rule = computed(() => (route.value.rule === undefined ? undefined : rules.value.find((candidate) => candidate.key === route.value.rule)));
   const entryKey = computed(() => route.value.entry ?? null);
 
   const go = (href: string, replace = false) => {
@@ -206,7 +229,7 @@ export function createStudioState({ scope, site, frame, location, presentation, 
   });
   scope.effect(() => {
     const at = page.value;
-    if (route.value.mode !== "content" && at) lastPath.value = at.pathname;
+    if (namesPage(route.value.mode) && at) lastPath.value = at.pathname;
   });
   // The tree opens down to the current page; a branch the author closed stays closed until then.
   scope.effect(() => {
@@ -235,7 +258,7 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     railMode = next;
     railFilter.value = "";
   });
-  const listed = memo(() => (mode.value === "content" ? `type:${type.value?.key ?? ""}` : `page:${page.value?.pathname ?? ""}`));
+  const listed = memo(() => (mode.value === "content" ? `type:${type.value?.key ?? ""}` : mode.value === "rules" ? `rule:${rule.value?.key ?? ""}` : `page:${page.value?.pathname ?? ""}`));
   let shownList = listed.value;
   scope.effect(() => {
     const next = listed.value;
@@ -253,6 +276,23 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     const own = at.groups(page.value?.pathname ?? "").find((group) => group.kind !== "page-text" && !group.shared);
     const next = (own && at.type(own.type)) ?? types.value[0];
     if (next) go(contentHref(next, next.single ? next.entries[0] : null), true);
+  });
+  // The rules open with one that fills the current page, and the preview turns to what the open one fills.
+  let filled: string | undefined;
+  scope.effect(() => {
+    if (mode.value !== "rules") { filled = undefined; return; }
+    const here = page.value?.pathname;
+    const fills = (candidate: ContentRule) => candidate.places.find((shown) => shown.pathname === here);
+    if (route.value.rule === undefined) {
+      const first = rules.value.find(fills) ?? rules.value[0];
+      if (first) go(ruleHref(first.key), true);
+      return;
+    }
+    const open = rule.value;
+    if (!open || open.key === filled) return;
+    filled = open.key;
+    const shown = fills(open) ?? open.places[0];
+    if (shown) turnTo(shown.nodeId, shown.pathname);
   });
   // A link, a reload or Back names a field; turning the preview to another place leaves it alone.
   let named: string | null = null;
@@ -369,15 +409,26 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     place.value = null;
     if (at) go(hrefForPage(at.pathname));
   });
-  const spot = signal<SpotRequest | null>(null);
   const setFull = (full: boolean) => batch(() => {
+    // The map has no page beside it to come back to.
+    if (full && route.value.view === "map" && page.value) go(hrefForPage(page.value.pathname, { view: "content" }), true);
     frame.full.value = full;
     frame.drawer.value = false;
     if (!full && entryKey.value !== null) version.value = "draft";
     if (!full || version.value === "draft") inspect.value = true;
   });
+  const map = createMapState(scope, { index, project: site.working, page, filter: railFilter, minimap: storedFlag(scope, "zudo-composer:show-small-map", true) });
+  // A branch shown alone starts with its pages in the tree.
+  let alone: string | undefined;
+  scope.effect(() => {
+    const path = map.branch.value?.pathname;
+    const open = openBranches.value;
+    if (path === alone) return;
+    alone = path;
+    if (path !== undefined && !open.has(path)) openBranches.value = new Set(open).add(path);
+  });
   return {
-    site, frame, hostedDemo, presentation, route, mode, page, type, entryKey, fieldId, focus, place, spot, dialog, closeEntry,
+    site, frame, hostedDemo, presentation, route, mode, page, type, rules, rule, entryKey, fieldId, focus, place, spot, dialog, closeEntry, map,
     actions: createEntryActions({ site, frame, version, inspect, query, status, dialog, entryKey, closeEntry }, store),
     view: computed(() => (route.value.view === "metadata" && !page.value?.metadata ? "content" : route.value.view)),
     hovered: signal<string | null>(null),
@@ -388,9 +439,11 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     showIds: storedFlag(scope, "zudo-composer:show-entry-ids"),
     draftCount: computed(() => types.value.reduce((sum, candidate) => sum + candidate.drafts, 0)),
     go, hrefForPage, hrefForEntry, openPage, openType, openEntry,
+    openRule(key) { batch(() => { frame.drawer.value = false; go(ruleHref(key)); }); },
     setView(view) {
       const at = page.value;
       batch(() => {
+        frame.drawer.value = false;
         version.value = "draft";
         metaPreview.value = false;
         if (at) go(hrefForPage(at.pathname, { view }), true);
@@ -420,23 +473,22 @@ export function createStudioState({ scope, site, frame, location, presentation, 
       });
     },
     locate,
-    pointOut(nodeId) {
-      const pathname = page.value?.pathname;
+    pointOut(nodeId, pathname = page.value?.pathname) {
       if (pathname === undefined) return;
       batch(() => {
-        spot.value = { pathname, nodeId };
+        turnTo(nodeId, pathname);
         if (frame.singlePane.value) setFull(true);
       });
     },
   };
 }
 
-/** A yes/no kept in this browser. */
-function storedFlag(scope: Scope, key: string): Signal<boolean> {
-  const flag = signal((() => { try { return window.localStorage.getItem(key) === "1"; } catch { return false; } })());
+/** A yes/no kept in this browser once it differs from what it starts as. */
+function storedFlag(scope: Scope, key: string, first = false): Signal<boolean> {
+  const flag = signal((() => { try { const kept = window.localStorage.getItem(key); return kept === null ? first : kept === "1"; } catch { return first; } })());
   scope.effect(() => {
     const next = flag.value;
-    try { if (next) window.localStorage.setItem(key, "1"); else window.localStorage.removeItem(key); } catch { /* It lasts as long as the tab. */ }
+    try { if (next === first) window.localStorage.removeItem(key); else window.localStorage.setItem(key, next ? "1" : "0"); } catch { /* It lasts as long as the tab. */ }
   });
   return flag;
 }

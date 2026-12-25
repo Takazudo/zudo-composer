@@ -1,26 +1,44 @@
-import { join } from "node:path";
-import { expect, it } from "vitest";
-import { APP_ROOT } from "../../../../plugins/roots.mjs";
-import { buildSiteIndex } from "../site-index";
-import { loadHostContext } from "../../../../server/host-context.mjs";
+import { describe, expect, it } from "vitest";
 import { compileStaticSite } from "../../../../server/site-build/compile";
+import { loadDemoHost } from "../../../test/demo-host";
+import { layoutMap, type MapTree } from "../map/map-layout";
+import { contentRules } from "../rules/content-rules";
+import { buildSiteIndex, type SiteIndex } from "../site-index";
 
-it.each(["demo-blog", "demo-landing", "demo-sample", "demo-webshop"])("%s names every section of every page in an author's words", async (name) => {
-  const host = join(APP_ROOT, "packages", name);
-  const { composerConfig: { hostDocument, paths }, pack } = await loadHostContext({ workspaceRoot: host, env: {} });
-  const { project, build } = await compileStaticSite({ projectPath: join(host, "site-project.json"), pack, assetsStoreRoot: paths.assets });
-  const components = hostDocument!.componentPresentation!, { manifest } = pack;
-  const site = buildSiteIndex({ project, published: project, routes: build.routes, manifest, components, entries: hostDocument!.entryPresentation, pageMetadata: hostDocument!.pageMetadata });
+describe.each(["demo-blog", "demo-landing", "demo-sample", "demo-webshop"] as const)("%s", async (name) => {
+  const { projectPath, pack, assetsStoreRoot, presentation } = await loadDemoHost(name);
+  const { manifest } = pack;
+  const { project, build } = await compileStaticSite({ projectPath, pack: pack.pack, assetsStoreRoot });
+  const site: SiteIndex = buildSiteIndex({ project, published: project, routes: build.routes, manifest, ...presentation });
 
-  const arrangers = new Set(Object.entries(components).filter(([, row]) => row.transparent).map(([id]) => id));
-  for (const { pathname } of site.pages) {
-    const { header, main, footer } = site.outline(pathname);
-    expect(main.length, pathname).toBeGreaterThan(0);
-    for (const block of [...header, ...main, ...footer]) {
-      expect(manifest.components.map(({ id }) => id), `${pathname} ${block.title}`).not.toContain(block.title);
-      expect([block, ...block.parts].filter(({ component }) => arrangers.has(component)), `${pathname} ${block.title}`).toEqual([]);
+  it("names every section of every page in an author's words", () => {
+    const arrangers = new Set(Object.entries(presentation.components).filter(([, row]) => row.transparent).map(([id]) => id));
+    for (const { pathname } of site.pages) {
+      const { header, main, footer } = site.outline(pathname);
+      expect(main.length, pathname).toBeGreaterThan(0);
+      for (const block of [...header, ...main, ...footer]) {
+        expect(manifest.components.map(({ id }) => id), `${pathname} ${block.title}`).not.toContain(block.title);
+        expect([block, ...block.parts].filter(({ component }) => arrangers.has(component)), `${pathname} ${block.title}`).toEqual([]);
+      }
     }
-  }
-  const unplaced = site.types.flatMap((type) => type.entries).flatMap((key) => site.entry(key)!.placements.filter((place) => place.areas.length && !place.label));
-  expect(unplaced).toEqual([]);
+    const unplaced = site.types.flatMap((type) => type.entries).flatMap((key) => site.entry(key)!.placements.filter((place) => place.areas.length && !place.label));
+    expect(unplaced).toEqual([]);
+  });
+
+  it("has room for every page on the map", () => {
+    const tree = (path: string): MapTree => ({ path, hidden: 0, children: site.page(path)!.children.map(tree) });
+    const { nodes } = layoutMap(site.roots.map(tree));
+    expect(nodes.map((node) => node.path).sort()).toEqual(site.pages.map((page) => page.pathname).sort());
+    for (const node of nodes) expect(nodes.filter((other) => other !== node && other.x === node.x && Math.abs(other.y - node.y) < node.height), node.path).toEqual([]);
+  });
+
+  it("says for every Content rule what it takes and where that shows", () => {
+    const rules = contentRules(site, project);
+    expect(rules).toHaveLength(project.providers.mappings.flatMap((provider) => provider.records).length);
+    for (const rule of rules) {
+      expect(rule.entries.length, rule.name).toBeGreaterThan(0);
+      expect(rule.places.length, rule.name).toBeGreaterThan(0);
+      expect(rule.places.filter((place) => !place.label || !site.page(place.pathname)), rule.name).toEqual([]);
+    }
+  });
 });

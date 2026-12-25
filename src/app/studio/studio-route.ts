@@ -7,7 +7,7 @@ import type { SiteProject } from "../../site-project/model/types";
 import { entryKey, parseEntryKey, typeKey } from "./entry-refs";
 import type { PageInfo, SiteIndex } from "./site-index";
 
-export type StudioMode = "sitemap" | "content" | "compositions";
+export type StudioMode = "sitemap" | "content" | "compositions" | "rules";
 export type PageView = "content" | PageViewIntent;
 
 export interface StudioRoute {
@@ -19,13 +19,15 @@ export interface StudioRoute {
   readonly compositionId?: string;
   readonly view: PageView;
   readonly type?: string;
+  /** The rule open among the Content rules. */
+  readonly rule?: string;
   readonly entry?: string;
   readonly fieldId?: string;
   readonly valuePath?: readonly (string | number)[];
 }
 
-const MODES: Readonly<Record<string, StudioMode>> = { "/": "sitemap", "/sitemapper": "sitemap", "/content": "content", "/composer": "compositions" };
-const PATHS: Readonly<Record<StudioMode, string>> = { sitemap: "/sitemapper", content: "/content", compositions: "/composer" };
+const MODES: Readonly<Record<string, StudioMode>> = { "/": "sitemap", "/sitemapper": "sitemap", "/content": "content", "/composer": "compositions", "/mapping": "rules" };
+const PAGE_PATHS = { sitemap: "/sitemapper", compositions: "/composer" } as const;
 
 export function isStudioPath(pathname: string): boolean {
   return Object.hasOwn(MODES, pathname);
@@ -47,6 +49,7 @@ export function readStudioRoute(location: string): StudioRoute | null {
     ...(intent.entryId === undefined ? {} : { entry: entryKey({ providerId: intent.providerId, modelId: intent.modelId, recordId: intent.entryId }) }),
     ...(intent.fieldId === undefined ? {} : { fieldId: intent.fieldId }), ...(intent.valuePath === undefined ? {} : { valuePath: intent.valuePath }),
   };
+  if (intent?.route === "mapping") return { mode, view: "content", rule: typeKey(intent.providerId, intent.mappingId) };
   if (intent?.route === "composer" && "mode" in intent) return {
     mode, view: "structure", ...(intent.pageId === undefined ? {} : { pageId: intent.pageId }), ...(intent.visitorUrl === undefined ? {} : { visitorUrl: intent.visitorUrl }),
   };
@@ -87,7 +90,7 @@ export interface PageTarget {
 /** The address of a page in the Sitemap or Compositions, with what is open beside it. */
 export function pageHref(mode: "sitemap" | "compositions", index: SiteIndex, page: PageInfo, { view = "content", entry, fieldId }: PageTarget = {}): string {
   const sitemap = index.sitemap;
-  if (!sitemap) return PATHS[mode];
+  if (!sitemap) return PAGE_PATHS[mode];
   const generated = page.entry !== undefined || index.pages.some((other) => other !== page && other.nodeId === page.nodeId);
   const visitor = generated ? { visitorUrl: page.pathname } : {};
   if (mode === "compositions") return formatIntent({ route: "composer", mode: "page", sitemapProviderId: sitemap.providerId, sitemapId: sitemap.recordId, pageId: page.nodeId, ...visitor });
@@ -102,4 +105,10 @@ export function pageHref(mode: "sitemap" | "compositions", index: SiteIndex, pag
 export function contentHref(type: { readonly providerId: string; readonly modelId: string }, entry?: string | null, fieldId?: string | null): string {
   const open = entry ? parseEntryKey(entry) : null;
   return formatIntent({ route: "content", providerId: type.providerId, modelId: type.modelId, ...(open ? { entryId: open.recordId, ...(fieldId ? { fieldId } : {}) } : {}) });
+}
+
+/** The address of one Content rule, named by its key. */
+export function ruleHref(rule: string): string {
+  const [providerId = "", mappingId = ""] = rule.split("/");
+  return formatIntent({ route: "mapping", providerId, mappingId });
 }

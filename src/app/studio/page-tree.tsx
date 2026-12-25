@@ -2,6 +2,7 @@ import { computed, For, Show, signal, type Child, type ReadonlySignal } from "@t
 import { LineIcon, type LineIconName } from "../../components/icons/line-icon";
 import { memo } from "../../components/reactive";
 import { IconButton } from "../frame/controls";
+import { pageMatches } from "./map/map-state";
 import type { PageInfo } from "./site-index";
 import { selects } from "./select-link";
 import type { StudioState } from "./studio-state";
@@ -18,11 +19,12 @@ export function pageIcon(page: PageInfo): LineIconName {
 /** The project's pages as the Sitemap nests them, or the matching ones as one list while the rail is filtered. */
 export function PageTree({ studio }: { studio: StudioState }): Child {
   const index = studio.site.index;
-  const query = computed(() => studio.railFilter.value.trim().toLocaleLowerCase());
+  const query = computed(() => studio.railFilter.value.trim());
   const pages = computed(() => index.value?.pages ?? []);
-  const matches = memo(() => query.value === "" ? [] : pages.value.filter((page) => `${page.title} ${page.pathname}`.toLocaleLowerCase().includes(query.value)).map((page) => page.pathname));
-  const roots = memo(() => (index.value?.roots ?? []).filter((path) => !index.value?.page(path)?.system));
-  const system = memo(() => pages.value.filter((page) => page.system).map((page) => page.pathname));
+  const branch = computed(() => studio.map.branch.value?.pathname);
+  const matches = memo(() => query.value === "" ? [] : pages.value.filter((page) => pageMatches(page, query.value)).map((page) => page.pathname));
+  const roots = memo(() => (branch.value === undefined ? (index.value?.roots ?? []).filter((path) => !index.value?.page(path)?.system) : [branch.value]));
+  const system = memo(() => (branch.value === undefined ? pages.value.filter((page) => page.system).map((page) => page.pathname) : []));
   return (
     <div class="cms-rail-tree">
       <Show when={computed(() => query.value !== "")} fallback={() => <>
@@ -43,7 +45,8 @@ export function PageTree({ studio }: { studio: StudioState }): Child {
 /** One page and, while it is open, the pages under it. */
 function Branch({ studio, path, depth }: { studio: StudioState; path: string; depth: number }): Child {
   const shown = signal(STEP);
-  const children = memo(() => studio.site.index.value?.page(path)?.children ?? []);
+  // Pages nobody links to have a place of their own under the tree.
+  const children = memo(() => (studio.site.index.value?.page(path)?.children ?? []).filter((child) => !studio.site.index.value?.page(child)?.system));
   const open = computed(() => children.value.length > 0 && studio.openBranches.value.has(path));
   const visible = memo(() => children.value.slice(0, shown.value));
   const more = computed(() => children.value.length - visible.value.length);

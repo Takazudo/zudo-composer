@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { brochureIndex, brochurePresentation, brochureSite } from "../../../../test/brochure-site";
 import type { SiteIndex } from "../../site-index";
-import { listRule, type PageBlock } from "../page-outline";
+import { ruleSentence } from "../../rules/rule-words";
+import type { PageBlock } from "../page-outline";
 
 const cards = (blocks: readonly PageBlock[]) => blocks.map(({ title, icon, note }) => [title, icon, note]);
 
@@ -73,6 +74,6 @@ describe("page outline", () => {
     const query = { publication: "include-drafts", limit: 3, sort: [{ fieldId: field("name"), direction: "desc" }],
       pins: [{ providerId: "content-filesystem", modelId: "course", recordId: "course-1" }],
       conditions: [{ fieldId: field("open"), operator: "not-equals", value: false }, { fieldId: field("slug"), operator: "exists" }, { fieldId: "gone", operator: "contains", value: "ink" }] } as const;
-    expect(listRule(structuredClone(query) as never, type, () => "")).toBe("Published and draft entries · Open for booking is not “off” · Slug is filled in · gone contains “ink” · sorted by Name, descending · 1 pinned first · up to 3");
+    expect(ruleSentence(structuredClone(query) as never, type, () => "")).toBe("Published and draft entries · Open for booking is not “off” · Slug is filled in · gone contains “ink” · sorted by Name, descending · 1 pinned first · up to 3");
   });
 });

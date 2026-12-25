@@ -4,7 +4,7 @@ import { compileSiteProject } from "../../../site-project/compiler/compiler";
 import type { SiteProject } from "../../../site-project/model/types";
 import { loadSampleSiteProjectWithAssetLock } from "../../../test/sample-asset-lock";
 import { buildSiteIndex, type SiteIndex } from "../site-index";
-import { contentHref, isStudioPath, pageHref, readStudioRoute, routePage } from "../studio-route";
+import { contentHref, isStudioPath, pageHref, readStudioRoute, routePage, ruleHref } from "../studio-route";
 
 let project: SiteProject;
 let index: SiteIndex;
@@ -36,6 +36,13 @@ describe("studio addresses", () => {
     expect(readStudioRoute(contentHref(type))).toEqual({ mode: "content", view: "content", type: type.key });
   });
 
+  it("carries the open Content rule", () => {
+    const provider = project.providers.mappings[0]!;
+    const key = `${provider.id}/${provider.records[0]!.id}`;
+    expect(readStudioRoute(ruleHref(key))).toEqual({ mode: "rules", view: "content", rule: key });
+    expect(readStudioRoute("/mapping")).toEqual({ mode: "rules", view: "content" });
+  });
+
   it("opens a Composition link on the first page that uses it, and leaves a bare address to the last page", () => {
     expect(opened("/composer?provider=files&composition=journal-entry-page")).toBe("/journal/review-in-small-loops");
     expect(opened("/composer?provider=files&composition=home-page")).toBe("/");
@@ -43,6 +50,6 @@ describe("studio addresses", () => {
     expect(readStudioRoute("/")).toEqual({ mode: "sitemap", view: "content" });
     expect(readStudioRoute("/composer")).toEqual({ mode: "compositions", view: "structure" });
     expect(readStudioRoute("/assets")).toBeNull();
-    expect(["/", "/content", "/composer", "/sitemapper"].every(isStudioPath)).toBe(true);
+    expect(["/", "/content", "/composer", "/mapping", "/sitemapper"].every(isStudioPath)).toBe(true);
   });
 });

@@ -1,0 +1,26 @@
+/* What the source code's rules pick, and where it goes. */
+.cms-rule-type { margin: 16px 0 4px 9px; color: var(--color-muted); font-size: 12px; font-weight: 570; }
+.cms-rule-type:first-child { margin-top: 4px; }
+.cms-type-row.cms-rule-row { padding-left: 9px; }
+.cms-list-scroll > .cms-source-note { margin-top: 20px; }
+.cms-rule-empty { color: var(--color-muted); font-size: 13px; }
+.cms-rule-places { border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); overflow: hidden; }
+.cms-rule-places > .cms-result { padding: 11px 15px; border-radius: 0; }
+.cms-rule-places > .cms-result > svg { color: var(--color-muted); }
+.cms-rule-places > .cms-result + .cms-result { border-top: 1px solid var(--color-border); }
+.cms-facts.cms-rule-facts { gap: 0; margin-top: 18px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); }
+.cms-rule-facts > div { padding: 10px 15px; }
+.cms-rule-facts > div + div { border-top: 1px solid var(--color-border); }
+
+.cms-rule-trial > p { color: var(--color-muted); font-size: 13px; }
+.cms-rule-trial__inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 14px; }
+.cms-rule-trial__result { margin-top: 16px; padding: 14px 16px 16px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); font-size: 13px; }
+.cms-rule-trial__summary { color: var(--color-fg); font-weight: 560; }
+.cms-rule-trial__lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 20px; margin-top: 12px; }
+.cms-rule-trial__lists h4 { margin-bottom: 5px; color: var(--color-muted); font-size: 12px; }
+.cms-rule-trial__lists ol { margin: 0; padding: 0; list-style: none; }
+.cms-rule-trial__lists li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--color-border); }
+.cms-rule-trial__lists li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cms-rule-trial__lists small { color: var(--color-accent); font-size: 12px; }
+.cms-rule-trial__lists [data-change="leaves"] > span { color: var(--color-muted); text-decoration: line-through; }
+.cms-rule-trial__lists [data-change="leaves"] > small { color: var(--color-draft); }
