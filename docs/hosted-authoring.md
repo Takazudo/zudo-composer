@@ -7,8 +7,8 @@ Demo hosts keep their in-memory workspaces.
 Two public entries:
 
 - `zudo-composer/hosted-authoring/server` is portable Worker code. It serves the
-  workspace records, per-domain compare-and-swap, uploads, preview and the
-  reviewed publish.
+  workspace records, per-domain compare-and-swap, the app's own domain providers,
+  uploads, preview and the reviewed publish.
 - `zudo-composer/hosted-authoring` is browser code. It exports
   `createRemoteRecordTransactions`, the `RecordTransactionStorage` each of the
   app's domain stores runs on in hosted mode.
@@ -25,6 +25,7 @@ const authoring = createHostedAuthoringServer({
   seed: async () => ({ content: await contentRecordsFromHostedProvider(published) }),
   authorize: async (request, action) => /* member check; return { actorId } or a 401/403 Response */,
   preview: async ({ route, read }) => /* render `route` from read("content") etc. with the host renderer */,
+  providers: { workspaceId: "pinsel-hosted", readPublished: async () => /* { release, entries } live now, or null */ },
   publish: { storage: () => openHostedStore(), digest, createId, now, source: async read => ({ ...,
     providers: [await hostedProviderFromContentRecords(await read("content"), providerId)] }) },
 });
@@ -39,6 +40,7 @@ The host owns sign-in, membership and roles (`authorize` gets `read`, `write` or
 | `GET domains/<domain>` | read | `{ schemaVersion, generation, mutationToken, records: [{ id, json }] }` |
 | `GET domains/<domain>/head` | read | `{ generation, mutationToken }` |
 | `POST domains/<domain>/commit` | write | `{ expectedMutationToken, upserts: [{ id, json }], deletes: [id] }` → the new head, or 409 |
+| `POST providers/<domain>` | read or write, per operation | the app's file-provider protocol (below) |
 | `GET preview/<route>` | read | the host's `preview` response |
 | `POST publish/plan` | read | the `planComposerPublish` plan |
 | `POST publish/apply` | publish | `{ digest }` → the `applyComposerPublish` result |
@@ -69,6 +71,29 @@ once under `assets/<sha256>`. They are served with `Content-Security-Policy:
 default-src 'none'; sandbox` and `nosniff`. Only images are shown inline;
 anything else downloads as an attachment.
 
+## The app's providers
+
+With `providers`, the app's own Content, Mapping and Sitemap browser providers
+(`FileProviderContentStore` and its siblings) work against the hosted workspace
+unchanged. `POST providers/content`, `providers/mapping` and
+`providers/sitemapper` take the same headers, operations and `{ ok }` envelopes as
+the dev server's `/__zudo_composer_<domain>_provider` endpoints. The server builds
+the domain's own transactional store over the workspace records for each request,
+so validation, history and conflict rules are the local ones.
+
+- The `x-zudo-composer-workspace` header must name `providers.workspaceId`; the
+  app opens exactly one workspace here. The capability header is ignored: the
+  host's session and the JSON content type stand in for it.
+- Only Entry values are written: `transact`, `put-entry`, `delete-entry`,
+  `editorial-save` and `editorial-restore` are `write` actions. Every other served
+  operation is a `read`. Models, Mapping and Sitemap belong to the site's code,
+  so their writes, seeding and start-fresh are refused with `403 blocked`, as is
+  Content-AI.
+- "Save draft" (`editorial-save`) appends one revision and records the signed-in
+  member as its actor, with source `hosted-authoring`. A save on a stale view of
+  the same Entry gets `revision-conflict`.
+- `readPublished` feeds the editor's published comparison and publication status.
+
 ## Saving: conflicts only on the same record
 
 `createRemoteRecordTransactions({ base, domain })` keeps the digests of every
@@ -96,5 +121,6 @@ workspace seeded from published Content therefore plans no Entry change.
 
 `fixtures/hosted-content-consumer/authoring-proof.mjs` runs the installed entry
 on local workerd through Miniflare. It uses the workspace D1, an R2 bucket and a
-second D1 database holding a hosted store. `scripts/verify-hosted-consumer.mjs`
+second D1 database holding a hosted store, and saves a draft through the
+Content provider route. `scripts/verify-hosted-consumer.mjs`
 runs it in both the install lane and the frozen reinstall lane.

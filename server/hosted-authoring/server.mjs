@@ -249,7 +249,7 @@ var ENTRY_KEYS = [
 	"generation"
 ];
 var FIELD_KEY_PATTERN = /^[a-z][A-Za-z0-9]{0,63}$/;
-function fail$1(code, message, path, foundSchemaVersion) {
+function fail$2(code, message, path, foundSchemaVersion) {
 	return {
 		ok: false,
 		issue: {
@@ -272,65 +272,65 @@ function isContentFieldKey(value) {
 	return typeof value === "string" && FIELD_KEY_PATTERN.test(value);
 }
 function validateEnvelopeTimestamps(value) {
-	if (!isCanonicalContentTimestamp(value.createdAt) || !isCanonicalContentTimestamp(value.updatedAt)) return fail$1("invalid-timestamp", "createdAt and updatedAt must be canonical ISO timestamps.");
-	if (value.updatedAt < value.createdAt) return fail$1("invalid-timestamp-order", "updatedAt cannot precede createdAt.");
+	if (!isCanonicalContentTimestamp(value.createdAt) || !isCanonicalContentTimestamp(value.updatedAt)) return fail$2("invalid-timestamp", "createdAt and updatedAt must be canonical ISO timestamps.");
+	if (value.updatedAt < value.createdAt) return fail$2("invalid-timestamp-order", "updatedAt cannot precede createdAt.");
 }
 function validateField(value, index, depth = 0) {
 	const path = `document.fields[${index}]`;
-	if (!isPlainObject(value) || !validateSchema(value, FIELD_KEYS.filter((key) => key !== "kind"), depth)) return fail$1("invalid-field", "Field must contain exactly its canonical schema fields (maximum nesting 16).", path);
-	if (!isSafeRecordId(value.id)) return fail$1("unsafe-id", "Field id must be a safe record id.", `${path}.id`);
-	if (!isContentFieldKey(value.key)) return fail$1("invalid-field", "Field key must be lower-camel and 1-64 characters.", `${path}.key`);
-	if (typeof value.label !== "string" || value.label.trim().length === 0) return fail$1("invalid-field", "Field label must be non-empty.", `${path}.label`);
-	if (typeof value.required !== "boolean") return fail$1("invalid-field", "Field required must be boolean.", `${path}.required`);
-	if (typeof value.kind !== "string" || !CONTENT_FIELD_KINDS.includes(value.kind)) return fail$1("invalid-field", "Field kind is unsupported.", `${path}.kind`);
+	if (!isPlainObject(value) || !validateSchema(value, FIELD_KEYS.filter((key) => key !== "kind"), depth)) return fail$2("invalid-field", "Field must contain exactly its canonical schema fields (maximum nesting 16).", path);
+	if (!isSafeRecordId(value.id)) return fail$2("unsafe-id", "Field id must be a safe record id.", `${path}.id`);
+	if (!isContentFieldKey(value.key)) return fail$2("invalid-field", "Field key must be lower-camel and 1-64 characters.", `${path}.key`);
+	if (typeof value.label !== "string" || value.label.trim().length === 0) return fail$2("invalid-field", "Field label must be non-empty.", `${path}.label`);
+	if (typeof value.required !== "boolean") return fail$2("invalid-field", "Field required must be boolean.", `${path}.required`);
+	if (typeof value.kind !== "string" || !CONTENT_FIELD_KINDS.includes(value.kind)) return fail$2("invalid-field", "Field kind is unsupported.", `${path}.kind`);
 	return {
 		ok: true,
 		value
 	};
 }
 function validateContentModelRecord(value) {
-	if (!isPlainObject(value) || !exactKeys(value, MODEL_RECORD_KEYS)) return fail$1("invalid-record", "Content model record must contain exactly its canonical envelope fields.");
-	if (!isJsonSafe(value)) return fail$1("not-json-safe", "Content model record must be JSON-safe.");
-	if (!isSafeRecordId(value.id)) return fail$1("unsafe-id", "Content model id must be a safe record id.", "id");
+	if (!isPlainObject(value) || !exactKeys(value, MODEL_RECORD_KEYS)) return fail$2("invalid-record", "Content model record must contain exactly its canonical envelope fields.");
+	if (!isJsonSafe(value)) return fail$2("not-json-safe", "Content model record must be JSON-safe.");
+	if (!isSafeRecordId(value.id)) return fail$2("unsafe-id", "Content model id must be a safe record id.", "id");
 	const timestampFailure = validateEnvelopeTimestamps(value);
 	if (timestampFailure) return timestampFailure;
-	if (!isPlainObject(value.document) || !exactKeys(value.document, [...MODEL_DOCUMENT_KEYS, ...Object.hasOwn(value.document, "presentation") ? ["presentation"] : []])) return fail$1("malformed-document", "Content model document must contain exactly its canonical fields.");
+	if (!isPlainObject(value.document) || !exactKeys(value.document, [...MODEL_DOCUMENT_KEYS, ...Object.hasOwn(value.document, "presentation") ? ["presentation"] : []])) return fail$2("malformed-document", "Content model document must contain exactly its canonical fields.");
 	const document = value.document;
-	if (typeof document.schemaVersion === "number" && document.schemaVersion > 1) return fail$1("future-schema", "Content model uses a newer schema version.", "document.schemaVersion", document.schemaVersion);
-	if (document.schemaVersion !== 1) return fail$1("malformed-document", "Content model schema version is invalid.");
-	if (!isSafeRecordId(document.id) || document.id !== value.id) return fail$1("id-mismatch", "Record id must match its safe document id.");
-	if (typeof document.name !== "string" || document.name.trim().length === 0) return fail$1("malformed-document", "Content model name must be non-empty.", "document.name");
-	if (typeof document.description !== "string") return fail$1("malformed-document", "Content model description must be a string.", "document.description");
-	if (document.kind !== "collection" && document.kind !== "single") return fail$1("malformed-document", "Content model kind is invalid.", "document.kind");
-	if (!Array.isArray(document.fields)) return fail$1("malformed-document", "Content model fields must be an array.", "document.fields");
+	if (typeof document.schemaVersion === "number" && document.schemaVersion > 1) return fail$2("future-schema", "Content model uses a newer schema version.", "document.schemaVersion", document.schemaVersion);
+	if (document.schemaVersion !== 1) return fail$2("malformed-document", "Content model schema version is invalid.");
+	if (!isSafeRecordId(document.id) || document.id !== value.id) return fail$2("id-mismatch", "Record id must match its safe document id.");
+	if (typeof document.name !== "string" || document.name.trim().length === 0) return fail$2("malformed-document", "Content model name must be non-empty.", "document.name");
+	if (typeof document.description !== "string") return fail$2("malformed-document", "Content model description must be a string.", "document.description");
+	if (document.kind !== "collection" && document.kind !== "single") return fail$2("malformed-document", "Content model kind is invalid.", "document.kind");
+	if (!Array.isArray(document.fields)) return fail$2("malformed-document", "Content model fields must be an array.", "document.fields");
 	const ids = /* @__PURE__ */ new Set();
 	const keys = /* @__PURE__ */ new Set();
 	for (let index = 0; index < document.fields.length; index += 1) {
 		const field = validateField(document.fields[index], index);
 		if (!field.ok) return field;
-		if (ids.has(field.value.id)) return fail$1("duplicate-field-id", `Duplicate field id "${field.value.id}".`);
-		if (keys.has(field.value.key)) return fail$1("duplicate-field-key", `Duplicate field key "${field.value.key}".`);
+		if (ids.has(field.value.id)) return fail$2("duplicate-field-id", `Duplicate field id "${field.value.id}".`);
+		if (keys.has(field.value.key)) return fail$2("duplicate-field-key", `Duplicate field key "${field.value.key}".`);
 		ids.add(field.value.id);
 		keys.add(field.value.key);
 	}
-	if (document.presentation !== void 0 && !validatePresentation(document.presentation, ids)) return fail$1("malformed-document", "Presentation must use unique ids and existing field ids.", "document.presentation");
+	if (document.presentation !== void 0 && !validatePresentation(document.presentation, ids)) return fail$2("malformed-document", "Presentation must use unique ids and existing field ids.", "document.presentation");
 	return {
 		ok: true,
 		value
 	};
 }
 function validateContentEntryRecord(value) {
-	if (!isPlainObject(value) || !exactKeys(value, ENTRY_KEYS)) return fail$1("invalid-record", "Content Entry must contain exactly its canonical fields.");
-	if (!isJsonSafe(value)) return fail$1("not-json-safe", "Content Entry must be JSON-safe.");
-	if (typeof value.schemaVersion === "number" && value.schemaVersion > 1) return fail$1("future-schema", "Content Entry uses a newer schema version.", "schemaVersion", value.schemaVersion);
-	if (value.schemaVersion !== 1) return fail$1("invalid-record", "Content Entry schema version is invalid.");
-	if (!isSafeRecordId(value.id) || !isSafeRecordId(value.modelId)) return fail$1("unsafe-id", "Entry id and modelId must be safe record ids.");
-	if (value.lifecycle !== "draft" && value.lifecycle !== "published") return fail$1("invalid-record", "Entry lifecycle must be draft or published.");
-	if (!Number.isSafeInteger(value.generation) || value.generation < 0) return fail$1("invalid-record", "Entry generation must be a nonnegative safe integer.");
+	if (!isPlainObject(value) || !exactKeys(value, ENTRY_KEYS)) return fail$2("invalid-record", "Content Entry must contain exactly its canonical fields.");
+	if (!isJsonSafe(value)) return fail$2("not-json-safe", "Content Entry must be JSON-safe.");
+	if (typeof value.schemaVersion === "number" && value.schemaVersion > 1) return fail$2("future-schema", "Content Entry uses a newer schema version.", "schemaVersion", value.schemaVersion);
+	if (value.schemaVersion !== 1) return fail$2("invalid-record", "Content Entry schema version is invalid.");
+	if (!isSafeRecordId(value.id) || !isSafeRecordId(value.modelId)) return fail$2("unsafe-id", "Entry id and modelId must be safe record ids.");
+	if (value.lifecycle !== "draft" && value.lifecycle !== "published") return fail$2("invalid-record", "Entry lifecycle must be draft or published.");
+	if (!Number.isSafeInteger(value.generation) || value.generation < 0) return fail$2("invalid-record", "Entry generation must be a nonnegative safe integer.");
 	const timestampFailure = validateEnvelopeTimestamps(value);
 	if (timestampFailure) return timestampFailure;
-	if (!isPlainObject(value.values)) return fail$1("invalid-value", "Entry values must be a plain object.", "values");
-	for (const fieldId of Object.keys(value.values)) if (!isSafeRecordId(fieldId)) return fail$1("unsafe-id", "Entry value keys must be safe field ids.", `values.${fieldId}`);
+	if (!isPlainObject(value.values)) return fail$2("invalid-value", "Entry values must be a plain object.", "values");
+	for (const fieldId of Object.keys(value.values)) if (!isSafeRecordId(fieldId)) return fail$2("unsafe-id", "Entry value keys must be safe field ids.", `values.${fieldId}`);
 	return {
 		ok: true,
 		value
@@ -811,7 +811,7 @@ function incompleteEntriesMessage(lead, diagnostics) {
 }
 // src/hosted-content/validation.ts
 var token = z.string().min(1).max(256);
-var ref = z.object({
+var ref$1 = z.object({
 	providerId: token,
 	modelId: token,
 	recordId: token
@@ -824,15 +824,15 @@ var expected = z.object({
 	}).strict(),
 	definition: token
 }).strict();
-var json$1 = z.lazy(() => z.union([
+var json$2 = z.lazy(() => z.union([
 	z.null(),
 	z.boolean(),
 	z.number().finite(),
 	z.string().max(1e5),
-	z.array(json$1).max(1e3),
-	z.record(z.string().min(1).max(256), json$1)
+	z.array(json$2).max(1e3),
+	z.record(z.string().min(1).max(256), json$2)
 ]));
-var values = z.record(token, json$1);
+var values = z.record(token, json$2);
 var base = {
 	operationKey: token,
 	expected
@@ -841,7 +841,7 @@ z.discriminatedUnion("kind", [
 	z.object({
 		...base,
 		kind: z.literal("set-fields"),
-		entry: ref,
+		entry: ref$1,
 		values,
 		clear: z.array(token).max(200)
 	}).strict(),
@@ -850,20 +850,20 @@ z.discriminatedUnion("kind", [
 		kind: z.literal("create-entry"),
 		collectionId: token,
 		values,
-		before: ref.nullable()
+		before: ref$1.nullable()
 	}).strict(),
 	z.object({
 		...base,
 		kind: z.literal("add-entry"),
 		collectionId: token,
-		entry: ref,
-		before: ref.nullable()
+		entry: ref$1,
+		before: ref$1.nullable()
 	}).strict(),
 	z.object({
 		...base,
 		kind: z.literal("reorder"),
 		collectionId: token,
-		entries: z.array(ref).max(1e3)
+		entries: z.array(ref$1).max(1e3)
 	}).strict(),
 	z.object({
 		...base,
@@ -877,23 +877,23 @@ z.discriminatedUnion("kind", [
 	z.object({
 		...base,
 		kind: z.literal("restore-revision"),
-		entry: ref,
+		entry: ref$1,
 		revisionId: token
 	}).strict(),
 	z.object({
 		...base,
 		kind: z.literal("unpublish-entry"),
-		entry: ref
+		entry: ref$1
 	}).strict(),
 	z.object({
 		...base,
 		kind: z.literal("remove-entry"),
-		entry: ref
+		entry: ref$1
 	}).strict(),
 	z.object({
 		...base,
 		kind: z.literal("publish-entry"),
-		entry: ref
+		entry: ref$1
 	}).strict()
 ]);
 var pageSchema = {
@@ -909,16 +909,16 @@ z.object({
 	...pageSchema
 }).strict(), z.object({
 	perspective,
-	entry: ref
+	entry: ref$1
 }).strict(), z.object({
-	entry: ref,
+	entry: ref$1,
 	...pageSchema
 }).strict(), z.object({
-	entry: ref,
+	entry: ref$1,
 	from: target,
 	to: target
 }).strict(), z.object({
-	entry: ref,
+	entry: ref$1,
 	values,
 	clear: z.array(token).max(200),
 	expected
@@ -928,7 +928,7 @@ var sameValue = (left, right) => left === void 0 || right === void 0 ? left === 
 /** The receipt actor for publishes; the receipt key is the approved plan digest, so a retried apply is recognized. */
 var COMPOSER_PUBLISH_ACTOR = "composer-publish";
 var copy = (value) => structuredClone(value);
-function fail(code, message) {
+function fail$1(code, message) {
 	throw new HostedContentError(code, message);
 }
 var refKey = (ref) => `${ref.providerId}\u0000${ref.modelId}\u0000${ref.recordId}`;
@@ -942,7 +942,7 @@ function entryMap(providers) {
 			modelId: entry.modelId,
 			recordId: entry.id
 		};
-		if (map.has(refKey(ref))) fail("invalid-request", `Entry ${label(ref)} appears twice.`);
+		if (map.has(refKey(ref))) fail$1("invalid-request", `Entry ${label(ref)} appears twice.`);
 		map.set(refKey(ref), {
 			ref,
 			entry
@@ -955,16 +955,16 @@ function modelMap(providers) {
 }
 var changedFields = (before, after) => [.../* @__PURE__ */ new Set([...Object.keys(before), ...Object.keys(after)])].filter((fieldId) => !sameValue(before[fieldId], after[fieldId])).sort(byKey);
 function assertSource(source) {
-	if (!source || typeof source !== "object" || !source.origin || typeof source.origin.kind !== "string" || typeof source.origin.id !== "string" || typeof source.origin.captureDigest !== "string" || typeof source.gitSha !== "string" || !source.gitSha || typeof source.definition !== "string" || !source.definition || !Array.isArray(source.providers)) fail("invalid-request", "A publish source needs its origin, gitSha, definition and complete providers.");
+	if (!source || typeof source !== "object" || !source.origin || typeof source.origin.kind !== "string" || typeof source.origin.id !== "string" || typeof source.origin.captureDigest !== "string" || typeof source.gitSha !== "string" || !source.gitSha || typeof source.definition !== "string" || !source.definition || !Array.isArray(source.providers)) fail$1("invalid-request", "A publish source needs its origin, gitSha, definition and complete providers.");
 }
 /** The store must hold only published content: no hosted drafts, pending lifecycle changes or running publication. */
 async function assertNotDiverged(storage, head) {
 	if (!sameValue(head.state.providers, head.baselineProviders)) {
 		const working = entryMap(head.state.providers), published = entryMap(head.baselineProviders);
 		const differing = [.../* @__PURE__ */ new Set([...working.keys(), ...published.keys()])].filter((key) => !sameValue(working.get(key)?.entry, published.get(key)?.entry));
-		fail("baseline-conflict", `The store has ${differing.length} Entr${differing.length === 1 ? "y" : "ies"} edited there and never published (${differing.slice(0, 5).map((key) => label(working.get(key)?.ref ?? published.get(key).ref)).join(", ")}). Publishing from Composer never overwrites them; nothing was written.`);
+		fail$1("baseline-conflict", `The store has ${differing.length} Entr${differing.length === 1 ? "y" : "ies"} edited there and never published (${differing.slice(0, 5).map((key) => label(working.get(key)?.ref ?? published.get(key).ref)).join(", ")}). Publishing from Composer never overwrites them; nothing was written.`);
 	}
-	if (head.state.lifecycleChanges?.length) fail("baseline-conflict", "The store has pending unpublish or remove changes made there; nothing was written.");
+	if (head.state.lifecycleChanges?.length) fail$1("baseline-conflict", "The store has pending unpublish or remove changes made there; nothing was written.");
 	if (head.activePublicationId) {
 		const publication = await storage.readPublication(head.activePublicationId);
 		if (publication && ![
@@ -972,17 +972,17 @@ async function assertNotDiverged(storage, head) {
 			"deployed",
 			"failed",
 			"conflict"
-		].includes(publication.status)) fail("publication-busy", "A hosted publication is still running in the store; nothing was written.");
+		].includes(publication.status)) fail$1("publication-busy", "A hosted publication is still running in the store; nothing was written.");
 	}
 }
 async function plan(source, options, head) {
 	await assertNotDiverged(options.storage, head);
-	if (source.basedOn && !sameValue(source.basedOn, head.state.baseline)) fail("baseline-conflict", `The store moved since this workspace last published (store ${head.state.baseline.gitSha.slice(0, 12)}, workspace based on ${source.basedOn.gitSha.slice(0, 12)}); nothing was written.`);
+	if (source.basedOn && !sameValue(source.basedOn, head.state.baseline)) fail$1("baseline-conflict", `The store moved since this workspace last published (store ${head.state.baseline.gitSha.slice(0, 12)}, workspace based on ${source.basedOn.gitSha.slice(0, 12)}); nothing was written.`);
 	const graph = buildContentGraphIndex(source.providers.map((provider) => ({
 		...provider,
 		mutationToken: 0
 	})));
-	if (!graph.complete) fail("invalid-value", `The workspace content is not a complete, valid graph; nothing was written. ${graph.diagnostics.filter((issue) => issue.code !== "incomplete").map((issue) => `${issue.recordId}: ${issue.message}`).join(" ")}`.trim());
+	if (!graph.complete) fail$1("invalid-value", `The workspace content is not a complete, valid graph; nothing was written. ${graph.diagnostics.filter((issue) => issue.code !== "incomplete").map((issue) => `${issue.recordId}: ${issue.message}`).join(" ")}`.trim());
 	try {
 		await options.validate?.(copy(source.providers));
 	} catch (error) {
@@ -1069,7 +1069,7 @@ async function planComposerPublish(source, options) {
 */
 async function applyComposerPublish(source, approvedDigest, options) {
 	assertSource(source);
-	if (typeof approvedDigest !== "string" || !approvedDigest) fail("invalid-request", "Applying needs the digest of the reviewed plan.");
+	if (typeof approvedDigest !== "string" || !approvedDigest) fail$1("invalid-request", "Applying needs the digest of the reviewed plan.");
 	const receipt = await options.storage.readReceipt(COMPOSER_PUBLISH_ACTOR, approvedDigest);
 	if (receipt) return {
 		status: "already-applied",
@@ -1079,7 +1079,7 @@ async function applyComposerPublish(source, approvedDigest, options) {
 	};
 	const head = copy(await options.storage.readHead());
 	const current = await plan(copy(source), options, head);
-	if (current.digest !== approvedDigest) fail("baseline-conflict", `The workspace or the store changed since review (plan ${current.digest.slice(0, 12)}, approved ${approvedDigest.slice(0, 12)}); plan and review again. Nothing was written.`);
+	if (current.digest !== approvedDigest) fail$1("baseline-conflict", `The workspace or the store changed since review (plan ${current.digest.slice(0, 12)}, approved ${approvedDigest.slice(0, 12)}); plan and review again. Nothing was written.`);
 	if (current.upToDate) return {
 		status: "up-to-date",
 		digest: approvedDigest,
@@ -1134,7 +1134,7 @@ async function applyComposerPublish(source, approvedDigest, options) {
 		providers
 	};
 	const version = options.createId();
-	if (version === head.version) fail("configuration-required", "The host ID factory returned the current store version.");
+	if (version === head.version) fail$1("configuration-required", "The host ID factory returned the current store version.");
 	if (!await options.storage.commit({
 		expectedVersion: head.version,
 		head: {
@@ -1153,7 +1153,7 @@ async function applyComposerPublish(source, approvedDigest, options) {
 			}
 		},
 		...revisions.length ? { revisions } : {}
-	})) fail("baseline-conflict", "The store changed after planning; nothing was written. Plan and review again.");
+	})) fail$1("baseline-conflict", "The store changed after planning; nothing was written. Plan and review again.");
 	return {
 		status: "applied",
 		digest: approvedDigest,
@@ -1162,190 +1162,65 @@ async function applyComposerPublish(source, approvedDigest, options) {
 		publishedBy: options.actorId ?? null
 	};
 }
-// src/hosted-authoring/store.ts
-var AUTHORING_SCHEMA_VERSION = 1;
-/** One record's stored size limit, kept under D1's 2 MB row and bound-value limit with room for the other columns. */
-var AUTHORING_MAX_RECORD_BYTES = 19e5;
-var ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:@-]{0,255}$/;
-var DOMAIN_PATTERN = /^[a-z][a-z0-9-]{0,63}$/;
-var TABLES = [
-	["authoring_head", "CREATE TABLE authoring_head (domain TEXT PRIMARY KEY, generation INTEGER NOT NULL CHECK (generation >= 0), token TEXT NOT NULL)"],
-	["authoring_record", "CREATE TABLE authoring_record (domain TEXT NOT NULL, id TEXT NOT NULL, json TEXT NOT NULL CHECK (json_valid(json)), digest TEXT NOT NULL, PRIMARY KEY (domain, id))"],
-	["authoring_guard", "CREATE TABLE authoring_guard (ok INTEGER NOT NULL)"]
-];
-var AUTHORING_TABLE_DEFINITIONS = Object.freeze(Object.fromEntries(TABLES));
-var D1_INTERNAL_PREFIX = "_cf_";
-var REFUSAL = /NOT NULL constraint failed: authoring_guard\.ok\b/;
-/**
-* `conflict`: a precondition refused the batch, so nothing was written; re-read and retry.
-* `incompatible`: the database holds tables this store does not own; nothing was created or changed.
-* `invalid`: the request was refused before anything was sent. `failed`: D1 failed; the write may or may not have committed.
-*/
-var HostedAuthoringError = class extends Error {
+Object.freeze({
+	validation: 422,
+	"unsupported-version": 422,
+	blocked: 409,
+	conflict: 409,
+	"recovery-required": 409,
+	"commit-uncertain": 409,
+	"not-found": 404,
+	"body-too-large": 413,
+	unavailable: 503,
+	"read-failed": 503,
+	"write-failed": 500,
+	"transaction-failed": 500,
+	unknown: 500
+});
+// src/content/editorial/types.ts
+var EditorialError = class extends Error {
 	code;
-	constructor(code, message, options) {
-		super(message, options);
+	diagnostics;
+	name = "EditorialError";
+	constructor(code, message, diagnostics = []) {
+		super(message);
 		this.code = code;
-		this.name = "HostedAuthoringError";
+		this.diagnostics = diagnostics;
 	}
 };
-var encoder = new TextEncoder();
-var randomToken = () => [...crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(32))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-async function recordDigest(json) {
-	return [...new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(json)))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+// src/content/editorial/differences.ts
+function canonicalEditorialJson(value) {
+	if (Array.isArray(value)) return `[${value.map(canonicalEditorialJson).join(",")}]`;
+	if (value !== null && typeof value === "object") return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalEditorialJson(value[key])}`).join(",")}}`;
+	return JSON.stringify(value);
 }
-var invalid = (message) => {
-	throw new HostedAuthoringError("invalid", message);
-};
-function assertAuthoringRecord(record) {
-	if (!record || typeof record.id !== "string" || !ID_PATTERN.test(record.id)) invalid("A record needs a safe id of at most 256 characters.");
-	if (typeof record.json !== "string" || encoder.encode(record.json).length > 19e5) invalid(`Record ${String(record?.id)} is missing or larger than ${AUTHORING_MAX_RECORD_BYTES} bytes.`);
-	try {
-		JSON.parse(record.json);
-	} catch {
-		invalid(`Record ${record.id} is not valid JSON.`);
-	}
+function sameEditorialValue(left, right) {
+	return left === void 0 || right === void 0 ? left === right : canonicalEditorialJson(left) === canonicalEditorialJson(right);
 }
-function createD1HostedAuthoringStore(db, options) {
-	const domains = Object.freeze([...options.domains]);
-	if (!domains.length || new Set(domains).size !== domains.length || domains.some((domain) => !DOMAIN_PATTERN.test(domain))) invalid("Name each authoring domain once, in lower-case letters, digits and dashes.");
-	const known = (domain) => {
-		if (!domains.includes(domain)) throw new HostedAuthoringError("not-found", `Unknown authoring domain ${JSON.stringify(domain)}.`);
-	};
-	const prepare = (sql, ...values) => values.length ? db.prepare(sql).bind(...values) : db.prepare(sql);
-	async function batch(statements) {
-		try {
-			await db.batch(statements);
-		} catch (error) {
-			const message = [error, error?.cause].map((item) => item?.message).filter((item) => typeof item === "string").join(" ");
-			if (REFUSAL.test(message)) throw new HostedAuthoringError("conflict", "The workspace changed; nothing was written. Re-read and retry.", { cause: error });
-			throw new HostedAuthoringError("failed", "D1 did not confirm the write; it may or may not have committed. Re-read before retrying.", { cause: error });
-		}
-	}
-	async function classify() {
-		const own = ((await prepare("SELECT type, name, tbl_name, sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'").all()).results ?? []).filter((object) => !String(object.tbl_name).startsWith(D1_INTERNAL_PREFIX));
-		if (!own.length) return "empty";
-		const expected = new Map(TABLES);
-		const foreign = own.filter((object) => !(object.type === "table" && expected.get(String(object.name)) === object.sql) && !(object.type === "index" && expected.has(String(object.tbl_name)) && object.sql === null));
-		if (foreign.length || own.filter((object) => object.type === "table").length !== TABLES.length) throw new HostedAuthoringError("incompatible", `This database is not a hosted authoring workspace (${foreign.map((object) => object.name).join(", ") || "tables missing"}); nothing was created or changed. Give the authoring workspace its own D1 database.`);
-		return "current";
-	}
-	async function readHead(domain) {
-		const row = await prepare("SELECT generation, token FROM authoring_head WHERE domain = ?", domain).first();
-		if (!row) throw new HostedAuthoringError("not-found", `The authoring workspace has no ${domain} domain; initialize it first.`);
-		return {
-			generation: Number(row.generation),
-			mutationToken: String(row.token)
-		};
-	}
-	return {
-		domains,
-		async initialize(seed) {
-			if (await classify() === "current") {
-				const heads = (await prepare("SELECT domain FROM authoring_head").all()).results ?? [];
-				const missing = domains.filter((domain) => !heads.some((row) => row.domain === domain));
-				if (missing.length === domains.length) throw new HostedAuthoringError("incompatible", "The authoring tables exist but hold no workspace; nothing was changed.");
-				if (missing.length) throw new HostedAuthoringError("incompatible", `The authoring workspace has no ${missing.join(", ")} domain; it is never reseeded. Recover it from its own records.`);
-				return "existing";
-			}
-			const records = await seed();
-			const statements = TABLES.map(([, sql]) => prepare(sql));
-			for (const domain of domains) {
-				const list = records[domain] ?? [];
-				if (new Set(list.map((record) => record.id)).size !== list.length) invalid(`The ${domain} seed names a record twice.`);
-				statements.push(prepare("INSERT INTO authoring_head (domain, generation, token) VALUES (?, 0, ?)", domain, randomToken()));
-				for (const record of list) {
-					assertAuthoringRecord(record);
-					statements.push(prepare("INSERT INTO authoring_record (domain, id, json, digest) VALUES (?, ?, ?, ?)", domain, record.id, record.json, await recordDigest(record.json)));
-				}
-			}
-			for (const domain of Object.keys(records)) known(domain);
-			try {
-				await batch(statements);
-			} catch (error) {
-				if (await classify() === "current") return "existing";
-				throw error;
-			}
-			return "created";
-		},
-		async head(domain) {
-			known(domain);
-			return readHead(domain);
-		},
-		async snapshot(domain) {
-			known(domain);
-			const [head, rows] = await db.batch([prepare("SELECT generation, token FROM authoring_head WHERE domain = ?", domain), prepare("SELECT id, json FROM authoring_record WHERE domain = ? ORDER BY id", domain)]);
-			const row = head?.results?.[0];
-			if (!row) throw new HostedAuthoringError("not-found", `The authoring workspace has no ${domain} domain; initialize it first.`);
-			return {
-				schemaVersion: 1,
-				generation: Number(row.generation),
-				mutationToken: String(row.token),
-				records: (rows?.results ?? []).map((item) => ({
-					id: String(item.id),
-					json: String(item.json)
-				}))
-			};
-		},
-		async commit(domain, change) {
-			known(domain);
-			if (typeof change?.expectedMutationToken !== "string" || !Array.isArray(change.upserts) || !Array.isArray(change.deletes)) invalid("A commit needs the expected token, upserts and deletes.");
-			const ids = [...change.upserts.map((record) => record.id), ...change.deletes];
-			if (new Set(ids).size !== ids.length) invalid("A commit names a record twice.");
-			for (const record of change.upserts) assertAuthoringRecord(record);
-			for (const id of change.deletes) if (typeof id !== "string" || !ID_PATTERN.test(id)) invalid("A deleted record needs a safe id.");
-			const current = await readHead(domain);
-			if (current.mutationToken !== change.expectedMutationToken) throw new HostedAuthoringError("conflict", "The workspace changed; nothing was written. Re-read and retry.");
-			const token = randomToken();
-			const statements = [prepare("UPDATE authoring_head SET generation = generation + 1, token = ? WHERE domain = ? AND token = ?", token, domain, change.expectedMutationToken), prepare("INSERT INTO authoring_guard (ok) SELECT NULL WHERE changes() <> 1")];
-			for (const record of change.upserts) statements.push(prepare("INSERT INTO authoring_record (domain, id, json, digest) VALUES (?, ?, ?, ?) ON CONFLICT (domain, id) DO UPDATE SET json = excluded.json, digest = excluded.digest", domain, record.id, record.json, await recordDigest(record.json)));
-			for (const id of change.deletes) statements.push(prepare("DELETE FROM authoring_record WHERE domain = ? AND id = ?", domain, id));
-			await batch(statements);
-			return {
-				generation: current.generation + 1,
-				mutationToken: token
-			};
-		}
-	};
-}
-// src/content/validation.ts
-function freeze(value) {
-	if (value && typeof value === "object") {
-		Object.freeze(value);
-		for (const child of Object.values(value)) freeze(child);
-	}
-	return value;
-}
-async function validateContentPolicy(policy, input, checkEpoch = true) {
-	if (!policy) return [];
-	const fields = input.model.document.fields.filter((field) => input.purpose === "publish" || !input.previous || JSON.stringify(input.entry.values[field.id]) !== JSON.stringify(input.previous.values[field.id]));
-	if (!fields.length) return [];
-	if (checkEpoch) await policy.assertCurrent?.();
-	const issues = [];
-	for (const field of fields) {
-		const value = input.entry.values[field.id], previousValue = input.previous?.values[field.id];
-		const result = policy.validateContentField(freeze(structuredClone({
-			providerId: input.providerId,
-			model: input.model,
-			entry: input.entry,
-			field,
-			value,
-			previousValue,
-			purpose: input.purpose
-		})));
-		if (result && typeof result.then === "function") {
-			Promise.resolve(result).catch(() => void 0);
-			throw new Error("Content validation module returned invalid diagnostics: async validators are unsupported.");
-		}
-		if (!Array.isArray(result) || result.some((issue) => !issue || typeof issue !== "object" || Object.keys(issue).some((key) => !["code", "message"].includes(key)) || typeof issue.code !== "string" || !issue.code.trim() || issue.code.length > 120 || typeof issue.message !== "string" || !issue.message.trim() || issue.message.length > 4e3)) throw new Error("Content validation module returned invalid diagnostics.");
-		issues.push(...result.map((issue) => ({
-			fieldId: field.id,
-			code: issue.code,
-			message: issue.message
-		})));
-	}
-	if (checkEpoch) await policy.assertCurrent?.();
-	return issues;
+/** Field-level differences in definition order, then fields the current definition no longer has. */
+function editorialDifferences(fields, before, after) {
+	const known = new Set(fields.map((field) => field.id));
+	const removed = [.../* @__PURE__ */ new Set([...Object.keys(before), ...Object.keys(after)])].filter((fieldId) => !known.has(fieldId)).sort();
+	return [...fields.map((field) => ({
+		fieldId: field.id,
+		key: field.key,
+		label: field.label,
+		removedFromDefinition: false
+	})), ...removed.map((fieldId) => ({
+		fieldId,
+		key: fieldId,
+		label: fieldId,
+		removedFromDefinition: true
+	}))].flatMap((field) => {
+		const previous = before[field.fieldId], next = after[field.fieldId];
+		if (sameEditorialValue(previous, next)) return [];
+		return [{
+			...field,
+			change: previous === void 0 ? "added" : next === void 0 ? "removed" : "changed",
+			...previous !== void 0 ? { before: previous } : {},
+			...next !== void 0 ? { after: next } : {}
+		}];
+	});
 }
 // src/content/library/entries.ts
 var CURSOR_PREFIX = "content-entry-v1:";
@@ -1419,6 +1294,320 @@ function contentEntryDigest(entry) {
 		values: entry.values
 	});
 }
+// src/content/editorial/native.ts
+var DEFAULT_LIMIT = 50;
+var MAX_LIMIT = 100;
+function createNativeContentEditorial(options) {
+	const { store } = options;
+	const provenance = {
+		actor: options.provenance.actor ? { id: options.provenance.actor.id } : null,
+		source: options.provenance.source
+	};
+	if (!provenance.source.trim()) throw new EditorialError("configuration-required", "A trusted source label is required.");
+	async function read() {
+		try {
+			return await store.readAll();
+		} catch (error) {
+			throw translate(error);
+		}
+	}
+	function own(entry) {
+		if (entry.providerId !== store.provider.id) throw new EditorialError("not-found", "Entry is unavailable.");
+	}
+	function locate(snapshot, ref) {
+		const entry = snapshot.entries.find((candidate) => candidate.id === ref.recordId && candidate.modelId === ref.modelId);
+		const model = snapshot.models.find((candidate) => candidate.id === ref.modelId);
+		return entry && model ? {
+			entry,
+			model
+		} : null;
+	}
+	const publishedEntry = (published, ref) => published?.entries.find((entry) => entry.id === ref.recordId && entry.modelId === ref.modelId);
+	async function head(ref) {
+		return (await store.listRevisions(ref.recordId, { limit: 1 }))[0]?.id ?? null;
+	}
+	async function revisionFor(ref, revisionId) {
+		const revision = await store.readRevision(revisionId);
+		if (!revision || revision.entry.recordId !== ref.recordId || revision.entry.modelId !== ref.modelId) throw new EditorialError("not-found", "Revision is unavailable.");
+		return revision;
+	}
+	function expectedToken(expected) {
+		if (!/^(0|[1-9]\d{0,15})$/.test(expected)) throw new EditorialError("invalid-request", "Malformed precondition.");
+		return Number(expected);
+	}
+	function assertCurrent(snapshot, expected) {
+		if (expectedToken(expected) !== snapshot.mutationToken) throw new EditorialError("revision-conflict", "Content changed; reload and review before reapplying.");
+	}
+	function candidate(entry, model, request) {
+		const names = [...Object.keys(request.values), ...request.clear];
+		if (new Set(names).size !== names.length) throw new EditorialError("invalid-request", "Fields may be named only once.");
+		const values = structuredClone(entry.values);
+		for (const fieldId of request.clear) delete values[fieldId];
+		for (const [fieldId, value] of Object.entries(request.values)) values[fieldId] = structuredClone(value);
+		const diagnostics = fieldDiagnostics(model, entry.values, values);
+		if (diagnostics.length) throw new EditorialError("invalid-value", "The change does not match the Content model; nothing was written.", diagnostics);
+		return values;
+	}
+	async function fingerprint(request) {
+		const bytes = new TextEncoder().encode(canonicalEditorialJson({
+			provider: store.provider.id,
+			actor: provenance.actor?.id ?? null,
+			source: provenance.source,
+			request
+		}));
+		return [...new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", bytes))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+	}
+	function receipt(value) {
+		return {
+			operationKey: value.operationKey,
+			entry: structuredClone(value.entry),
+			revisionId: value.revisionId,
+			expected: String(value.mutationToken)
+		};
+	}
+	async function view(snapshot, published, ref, perspective) {
+		own(ref);
+		const working = locate(snapshot, ref);
+		const release = publishedEntry(published, ref);
+		if (!working && !(perspective === "published" && release)) throw new EditorialError("not-found", `Entry has no ${perspective} version.`);
+		const shown = perspective === "working" ? working?.entry : release;
+		if (!shown) throw new EditorialError("not-found", `Entry has no ${perspective} version.`);
+		const workingRevisionId = await head(ref);
+		return structuredClone({
+			entry: {
+				providerId: store.provider.id,
+				modelId: ref.modelId,
+				recordId: ref.recordId
+			},
+			perspective,
+			status: !release ? "new" : working && !sameEditorialValue(working.entry.values, release.values) ? "changed" : "published",
+			lifecycle: working?.entry.lifecycle ?? shown.lifecycle,
+			updatedAt: shown.updatedAt,
+			values: shown.values,
+			workingRevisionId,
+			valuesIdentity: perspective === "working" ? {
+				perspective,
+				token: String(snapshot.mutationToken),
+				revisionId: workingRevisionId
+			} : {
+				perspective,
+				release: published.release,
+				fence: published.fence
+			},
+			expected: String(snapshot.mutationToken)
+		});
+	}
+	async function targetValues(snapshot, ref, target) {
+		if ("revisionId" in target) return (await revisionFor(ref, target.revisionId)).values;
+		if (target.perspective === "working") return locate(snapshot, ref)?.entry.values ?? {};
+		return publishedEntry(await options.readPublished(), ref)?.values ?? {};
+	}
+	async function edit(request, kind, body, values, restoredFrom) {
+		own(request.entry);
+		if (typeof request.operationKey !== "string" || !request.operationKey.trim()) throw new EditorialError("invalid-request", "An operation key is required.");
+		try {
+			return receipt((await store.editEntry({
+				entry: request.entry,
+				expectedMutationToken: expectedToken(request.expected),
+				operation: {
+					kind,
+					key: request.operationKey
+				},
+				provenance,
+				fingerprint: await fingerprint({
+					kind,
+					entry: request.entry,
+					expected: request.expected,
+					body
+				}),
+				...restoredFrom ? { restoredFrom } : {},
+				values
+			})).receipt);
+		} catch (error) {
+			throw translate(error);
+		}
+	}
+	return {
+		backend: "native",
+		async readEntry(query) {
+			const [snapshot, published] = [await read(), await options.readPublished()];
+			return view(snapshot, published, query.entry, query.perspective);
+		},
+		async readFields(query) {
+			own(query.entry);
+			const model = (await read()).models.find((candidate) => candidate.id === query.entry.modelId);
+			if (!model) throw new EditorialError("not-found", "Entry model is unavailable.");
+			return model.document.fields.map((field) => ({
+				id: field.id,
+				key: field.key,
+				label: field.label,
+				kind: field.kind,
+				required: field.required
+			}));
+		},
+		async listRevisions(query) {
+			own(query.entry);
+			const limit = query.limit ?? DEFAULT_LIMIT;
+			if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) throw new EditorialError("invalid-request", `Page limit must be an integer from 1 to ${MAX_LIMIT}.`);
+			if (query.cursor !== void 0 && !/^[1-9]\d{0,15}$/.test(query.cursor)) throw new EditorialError("invalid-request", "Malformed cursor.");
+			const revisions = (await store.listRevisions(query.entry.recordId, {
+				...query.cursor ? { beforeSequence: Number(query.cursor) } : {},
+				limit: limit + 1
+			})).filter((revision) => revision.entry.modelId === query.entry.modelId);
+			const page = revisions.slice(0, limit);
+			return {
+				revisions: structuredClone(page),
+				nextCursor: revisions.length > limit ? String(page.at(-1).sequence) : null
+			};
+		},
+		async readRevision(query) {
+			own(query.entry);
+			return structuredClone(await revisionFor(query.entry, query.revisionId));
+		},
+		async compare(query) {
+			own(query.entry);
+			const snapshot = await read();
+			const [before, after] = [await targetValues(snapshot, query.entry, query.from), await targetValues(snapshot, query.entry, query.to)];
+			const fields = snapshot.models.find((model) => model.id === query.entry.modelId)?.document.fields ?? [];
+			return structuredClone({
+				entry: query.entry,
+				from: query.from,
+				to: query.to,
+				differences: editorialDifferences(fields, before, after)
+			});
+		},
+		async validateFields(request) {
+			own(request.entry);
+			const snapshot = await read();
+			assertCurrent(snapshot, request.expected);
+			const found = locate(snapshot, request.entry);
+			if (!found) throw new EditorialError("not-found", "Entry is unavailable.");
+			const values = candidate(found.entry, found.model, request);
+			const issues = await store.validateEntryValues?.({
+				...found.entry,
+				values
+			}, found.model, found.entry);
+			if (issues?.length) throw new EditorialError("invalid-value", "The host Content policy refused this change.", issues.map((issue) => ({
+				fieldId: issue.fieldId,
+				code: "invalid-value",
+				message: issue.message
+			})));
+			return structuredClone({
+				entry: request.entry,
+				expected: request.expected,
+				values,
+				differences: editorialDifferences(found.model.document.fields, found.entry.values, values)
+			});
+		},
+		async saveFields(request) {
+			return edit(request, "set-fields", {
+				values: request.values,
+				clear: request.clear
+			}, (entry, model) => candidate(entry, model, request));
+		},
+		async restoreRevision(request) {
+			own(request.entry);
+			const revision = await revisionFor(request.entry, request.revisionId);
+			return edit(request, "restore-revision", { revisionId: request.revisionId }, (entry, model) => {
+				const diagnostics = fieldDiagnostics(model, entry.values, revision.values);
+				if (diagnostics.length) throw new EditorialError("restore-incompatible", "The revision cannot be restored under the current definition; nothing was written.", diagnostics);
+				return structuredClone(revision.values);
+			}, revision.id);
+		},
+		async readOperation(query) {
+			own(query.entry);
+			if (typeof query.operationKey !== "string" || !query.operationKey.trim()) throw new EditorialError("invalid-request", "An operation key is required.");
+			let found;
+			try {
+				found = await store.readReceipt(provenance.actor?.id ?? null, query.operationKey);
+			} catch (error) {
+				throw translate(error);
+			}
+			if (!found) return null;
+			if (found.entry.recordId !== query.entry.recordId || found.entry.modelId !== query.entry.modelId) throw new EditorialError("operation-key-reuse", "This operation key belongs to another Entry.");
+			if (found.revisionId && (await store.readRevision(found.revisionId))?.source !== provenance.source) throw new EditorialError("operation-key-reuse", "This operation key belongs to another source.");
+			return receipt(found);
+		},
+		async publicationStatus() {
+			const published = await options.readPublished();
+			return {
+				activated: {
+					release: published?.release ?? null,
+					fence: published?.fence ?? 0
+				},
+				submission: await options.readSubmission?.() ?? null,
+				artifact: null,
+				deployed: false
+			};
+		}
+	};
+}
+/** Every changed field the current definition refuses, so a refusal names each one. */
+function fieldDiagnostics(model, before, after) {
+	const diagnostics = [];
+	for (const fieldId of [.../* @__PURE__ */ new Set([...Object.keys(before), ...Object.keys(after)])].sort()) {
+		const next = after[fieldId];
+		if (sameEditorialValue(before[fieldId], next)) continue;
+		const field = model.document.fields.find((candidate) => candidate.id === fieldId);
+		if (!field) {
+			if (next !== void 0) diagnostics.push({
+				fieldId,
+				code: "field-removed",
+				message: "The current definition no longer has this field."
+			});
+			continue;
+		}
+		if (next !== void 0 && !isValueValidForField(field, next)) diagnostics.push({
+			fieldId,
+			code: "invalid-value",
+			message: `The value for "${field.label}" does not match ${field.kind}.`
+		});
+	}
+	return diagnostics;
+}
+function translate(error) {
+	if (!(error instanceof ContentPersistenceError)) return error;
+	return new EditorialError(error.code === "conflict" ? "revision-conflict" : error.code === "operation-key-reuse" ? "operation-key-reuse" : error.code === "not-found" ? "not-found" : error.code === "validation" || error.code === "field-in-use" || error.code === "reference-in-use" ? "invalid-value" : error.code === "unsupported-transaction" ? "forbidden" : "unavailable", error.message);
+}
+// src/content/validation.ts
+function freeze(value) {
+	if (value && typeof value === "object") {
+		Object.freeze(value);
+		for (const child of Object.values(value)) freeze(child);
+	}
+	return value;
+}
+async function validateContentPolicy(policy, input, checkEpoch = true) {
+	if (!policy) return [];
+	const fields = input.model.document.fields.filter((field) => input.purpose === "publish" || !input.previous || JSON.stringify(input.entry.values[field.id]) !== JSON.stringify(input.previous.values[field.id]));
+	if (!fields.length) return [];
+	if (checkEpoch) await policy.assertCurrent?.();
+	const issues = [];
+	for (const field of fields) {
+		const value = input.entry.values[field.id], previousValue = input.previous?.values[field.id];
+		const result = policy.validateContentField(freeze(structuredClone({
+			providerId: input.providerId,
+			model: input.model,
+			entry: input.entry,
+			field,
+			value,
+			previousValue,
+			purpose: input.purpose
+		})));
+		if (result && typeof result.then === "function") {
+			Promise.resolve(result).catch(() => void 0);
+			throw new Error("Content validation module returned invalid diagnostics: async validators are unsupported.");
+		}
+		if (!Array.isArray(result) || result.some((issue) => !issue || typeof issue !== "object" || Object.keys(issue).some((key) => !["code", "message"].includes(key)) || typeof issue.code !== "string" || !issue.code.trim() || issue.code.length > 120 || typeof issue.message !== "string" || !issue.message.trim() || issue.message.length > 4e3)) throw new Error("Content validation module returned invalid diagnostics.");
+		issues.push(...result.map((issue) => ({
+			fieldId: field.id,
+			code: issue.code,
+			message: issue.message
+		})));
+	}
+	if (checkEpoch) await policy.assertCurrent?.();
+	return issues;
+}
 // src/content/storage/filesystem/types.ts
 /** `model-<id>.json` and `entry-<id>.json` share one record-id namespace. */
 var CONTENT_MODEL_RECORD_PREFIX = "model-";
@@ -1489,22 +1678,22 @@ function revisionRecordId(id) {
 function entryRecordId(id) {
 	return `${CONTENT_ENTRY_RECORD_PREFIX}${id}`;
 }
-function envelope(id, value) {
+function envelope$2(id, value) {
 	return {
 		id,
 		json: `${JSON.stringify(value, null, 2)}\n`
 	};
 }
-function sameLayout(value) {
+function sameLayout$2(value) {
 	return JSON.stringify(value) === JSON.stringify(CONTENT_FILESYSTEM_LAYOUT);
 }
-function compareById(a, b) {
+function compareById$2(a, b) {
 	return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
-function rawId(raw, fallback) {
+function rawId$2(raw, fallback) {
 	return raw !== null && typeof raw === "object" && "id" in raw && typeof raw.id === "string" ? raw.id : fallback;
 }
-function assertStorableId(operation, kind, id) {
+function assertStorableId$2(operation, kind, id) {
 	if (!isSafeRecordId(id) || id.length > 122) throw contentError(operation, "validation", `A Content ${kind} id must be a path-safe id of at most 122 characters.`);
 }
 var TransactionalContentStore = class {
@@ -1562,7 +1751,7 @@ var TransactionalContentStore = class {
 			await this.records.commit((before) => {
 				if (before.records.length > 0) throw new UnchangedContent(this.strict(this.decode(before, "initialize"), "initialize"), null);
 				return {
-					records: [envelope(CONTENT_META_RECORD_ID, {
+					records: [envelope$2(CONTENT_META_RECORD_ID, {
 						layout: CONTENT_FILESYSTEM_LAYOUT,
 						mutationToken: 0,
 						activationGeneration: 0
@@ -1578,7 +1767,7 @@ var TransactionalContentStore = class {
 		const metaJson = snapshot.records.find((record) => record.id === CONTENT_META_RECORD_ID)?.json;
 		if (metaJson === void 0) throw contentError(operation, "unsupported-version", "Content storage has no layout marker. Records are preserved; explicit recovery is required.");
 		const meta = this.parse(operation, CONTENT_META_RECORD_ID, metaJson);
-		if (!isPlainObject(meta) || Object.keys(meta).sort().join(",") !== META_KEYS.slice().sort().join(",") || !sameLayout(meta.layout) || !Number.isSafeInteger(meta.mutationToken) || meta.mutationToken < 0 || !Number.isSafeInteger(meta.activationGeneration) || meta.activationGeneration < 0) throw contentError(operation, "unsupported-version", "Content storage layout marker is missing or unsupported. Records are preserved; explicit recovery is required.");
+		if (!isPlainObject(meta) || Object.keys(meta).sort().join(",") !== META_KEYS.slice().sort().join(",") || !sameLayout$2(meta.layout) || !Number.isSafeInteger(meta.mutationToken) || meta.mutationToken < 0 || !Number.isSafeInteger(meta.activationGeneration) || meta.activationGeneration < 0) throw contentError(operation, "unsupported-version", "Content storage layout marker is missing or unsupported. Records are preserved; explicit recovery is required.");
 		const models = [];
 		const entries = [];
 		const revisions = [];
@@ -1611,9 +1800,9 @@ var TransactionalContentStore = class {
 		return {
 			mutationToken: meta.mutationToken,
 			activationGeneration: meta.activationGeneration,
-			models: models.sort(compareById),
-			entries: entries.sort(compareById),
-			revisions: revisions.sort((a, b) => a.sequence - b.sequence || compareById(a, b)),
+			models: models.sort(compareById$2),
+			entries: entries.sort(compareById$2),
+			revisions: revisions.sort((a, b) => a.sequence - b.sequence || compareById$2(a, b)),
 			receipts
 		};
 	}
@@ -1695,8 +1884,8 @@ var TransactionalContentStore = class {
 				const proposed = {
 					providerId: this.provider.id,
 					mutationToken: token + 1,
-					models: [...planned.models].sort(compareById),
-					entries: [...planned.entries].sort(compareById)
+					models: [...planned.models].sort(compareById$2),
+					entries: [...planned.entries].sort(compareById$2)
 				};
 				this.validateSnapshot(proposed, operation);
 				try {
@@ -1743,21 +1932,21 @@ var TransactionalContentStore = class {
 				}
 				return {
 					records: [
-						envelope(CONTENT_META_RECORD_ID, {
+						envelope$2(CONTENT_META_RECORD_ID, {
 							layout: CONTENT_FILESYSTEM_LAYOUT,
 							mutationToken: next.mutationToken,
 							activationGeneration
 						}),
 						...next.models.map((model) => {
-							assertStorableId(operation, "model", model.id);
-							return envelope(modelRecordId(model.id), model);
+							assertStorableId$2(operation, "model", model.id);
+							return envelope$2(modelRecordId(model.id), model);
 						}),
 						...next.entries.map((entry) => {
-							assertStorableId(operation, "Entry", entry.id);
-							return envelope(entryRecordId(entry.id), entry);
+							assertStorableId$2(operation, "Entry", entry.id);
+							return envelope$2(entryRecordId(entry.id), entry);
 						}),
-						...revisions.map((revision) => envelope(revisionRecordId(revision.id), revision)),
-						...[...receipts].map(([id, receipt]) => envelope(id, receipt))
+						...revisions.map((revision) => envelope$2(revisionRecordId(revision.id), revision)),
+						...[...receipts].map(([id, receipt]) => envelope$2(id, receipt))
 					],
 					result: {
 						snapshot: next,
@@ -1975,7 +2164,7 @@ var TransactionalContentStore = class {
 				models.push(summarizeContentModel(record.loaded.record));
 				modelRecords.set(record.loaded.record.id, record.loaded.record);
 			} else if (record.loaded.status !== "not-found") failures.push({
-				id: rawId(record.raw, `model-unknown-${index + 1}`),
+				id: rawId$2(record.raw, `model-unknown-${index + 1}`),
 				status: record.loaded.status,
 				...record.loaded.status === "future-schema" ? { version: record.loaded.foundSchemaVersion } : {}
 			});
@@ -1990,7 +2179,7 @@ var TransactionalContentStore = class {
 					status: "invalid"
 				});
 			} else if (record.loaded.status !== "not-found") failures.push({
-				id: rawId(record.raw, `entry-unknown-${index + 1}`),
+				id: rawId$2(record.raw, `entry-unknown-${index + 1}`),
 				status: record.loaded.status,
 				...record.loaded.status === "future-schema" ? { version: record.loaded.foundSchemaVersion } : {}
 			});
@@ -2016,7 +2205,7 @@ var TransactionalContentStore = class {
 		const validation = validateContentModelRecord(record);
 		if (!validation.ok) throw contentError("put-model", "validation", validation.issue.message);
 		const next = structuredClone(validation.value);
-		assertStorableId("put-model", "model", next.id);
+		assertStorableId$2("put-model", "model", next.id);
 		this.assertLocalSchema(next, "put-model");
 		await this.mutate("put-model", (before) => {
 			const existing = before.models.find((model) => model.id === next.id);
@@ -2056,7 +2245,7 @@ var TransactionalContentStore = class {
 		const validation = validateContentEntryRecord(record);
 		if (!validation.ok) throw contentError("put-entry", "validation", validation.issue.message);
 		const next = structuredClone(validation.value);
-		assertStorableId("put-entry", "Entry", next.id);
+		assertStorableId$2("put-entry", "Entry", next.id);
 		await this.mutate("put-entry", (before) => {
 			const model = this.model(before, next.modelId, "put-entry");
 			assertContentEntryMatchesModel(next, model, "put-entry");
@@ -2124,7 +2313,7 @@ var TransactionalContentStore = class {
 		for (const model of seed.models) {
 			const validation = validateContentModelRecord(model);
 			if (!validation.ok) throw contentError("seed", "validation", validation.issue.message);
-			assertStorableId("seed", "model", model.id);
+			assertStorableId$2("seed", "model", model.id);
 			this.assertLocalSchema(model, "seed");
 			if (models.has(model.id)) throw contentError("seed", "validation", `Duplicate seed model id "${model.id}".`);
 			models.set(model.id, validation.value);
@@ -2134,7 +2323,7 @@ var TransactionalContentStore = class {
 		for (const entry of seed.entries) {
 			const validation = validateContentEntryRecord(entry);
 			if (!validation.ok) throw contentError("seed", "validation", validation.issue.message);
-			assertStorableId("seed", "Entry", entry.id);
+			assertStorableId$2("seed", "Entry", entry.id);
 			if (entryIds.has(entry.id)) throw contentError("seed", "validation", `Duplicate seed Entry id "${entry.id}".`);
 			entryIds.add(entry.id);
 			const model = models.get(entry.modelId);
@@ -2284,7 +2473,7 @@ var TransactionalContentStore = class {
 			if (operation.kind !== "put-model") continue;
 			const valid = validateContentModelRecord(operation.record);
 			if (!valid.ok) throw contentError("transact", "validation", valid.issue.message);
-			assertStorableId("transact", "model", operation.record.id);
+			assertStorableId$2("transact", "model", operation.record.id);
 			this.assertLocalSchema(operation.record, "transact");
 		}
 	}
@@ -2439,7 +2628,7 @@ var TransactionalContentStore = class {
 			if (scan.failures.length) return {
 				status: "recovery-required",
 				models: scan.models,
-				recovery: recovery(scan.failures)
+				recovery: recovery$2(scan.failures)
 			};
 			return {
 				status: "ready",
@@ -2506,7 +2695,7 @@ function withoutField(values, fieldId) {
 function asContentError(operation, message, error) {
 	return error instanceof ContentPersistenceError ? error : contentError(operation, "unknown", message, error);
 }
-function recovery(failures) {
+function recovery$2(failures) {
 	const future = failures.find((failure) => failure.status === "future-schema");
 	return {
 		kind: "quarantined",
@@ -2516,6 +2705,1587 @@ function recovery(failures) {
 		...future?.version === void 0 ? {} : { foundSchemaVersion: future.version },
 		message: future ? "Content storage contains records from a newer schema. The source data was preserved." : "Content storage contains malformed records. The source data was preserved."
 	};
+}
+// src/mapping/model/types.ts
+var MappingPersistenceError = class extends Error {
+	operation;
+	code;
+	retryable;
+	name = "MappingPersistenceError";
+	constructor(operation, code, message, retryable, options) {
+		super(message, options);
+		this.operation = operation;
+		this.code = code;
+		this.retryable = retryable;
+	}
+	/**
+	* Structured context the shared file-provider transport forwards verbatim.
+	* `retryable` is not derivable from the code alone, so it has to cross the
+	* wire rather than be re-guessed browser-side.
+	*/
+	get details() {
+		return { retryable: this.retryable };
+	}
+};
+var MAPPING_PROVIDERS = { filesystem: {
+	id: "mapping-filesystem",
+	label: "Project files"
+} };
+// src/mapping/model/validate.ts
+var RECORD_KEYS$1 = [
+	"id",
+	"createdAt",
+	"updatedAt",
+	"document"
+];
+var DOCUMENT_KEYS$1 = [
+	"schemaVersion",
+	"id",
+	"name",
+	"contentModel",
+	"composition",
+	"mode",
+	"bindings"
+];
+var BINDING_KEYS = [
+	"id",
+	"sourceFieldId",
+	"projection",
+	"target",
+	"transform"
+];
+function fail(code, message, path, foundSchemaVersion) {
+	return {
+		ok: false,
+		issue: {
+			code,
+			message,
+			...path ? { path } : {},
+			...foundSchemaVersion === void 0 ? {} : { foundSchemaVersion }
+		}
+	};
+}
+function exact(value, keys) {
+	return Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+}
+function timestamp(value) {
+	if (typeof value !== "string") return false;
+	const date = new Date(value);
+	return Number.isFinite(date.getTime()) && date.toISOString() === value;
+}
+function providerId(value) {
+	return typeof value === "string" && value.length > 0 && value.length <= 128 && /^[a-z0-9][a-z0-9_-]*$/.test(value);
+}
+function ref(value) {
+	return isPlainObject(value) && exact(value, ["providerId", "recordId"]) && providerId(value.providerId) && isSafeRecordId(value.recordId);
+}
+function mode(value) {
+	if (!isPlainObject(value) || typeof value.kind !== "string") return false;
+	if (value.kind === "single") return exact(value, ["kind"]);
+	if (value.kind !== "collection" || !exact(value, ["kind", "query"]) || !isPlainObject(value.query)) return false;
+	const query = value.query;
+	if (!exact(query, [
+		"publication",
+		"conditions",
+		"sort",
+		"pins",
+		"limit"
+	]) || !["published-only", "include-drafts"].includes(String(query.publication)) || !Number.isInteger(query.limit) || Number(query.limit) < 1 || Number(query.limit) > 1e3) return false;
+	if (!Array.isArray(query.conditions) || !query.conditions.every((item) => isPlainObject(item) && isSafeRecordId(item.fieldId) && [
+		"equals",
+		"not-equals",
+		"contains",
+		"exists"
+	].includes(String(item.operator)) && (item.operator === "exists" ? exact(item, ["fieldId", "operator"]) : exact(item, [
+		"fieldId",
+		"operator",
+		"value"
+	])))) return false;
+	if (!Array.isArray(query.sort) || !query.sort.every((item) => isPlainObject(item) && exact(item, ["fieldId", "direction"]) && isSafeRecordId(item.fieldId) && ["asc", "desc"].includes(String(item.direction)))) return false;
+	if (!Array.isArray(query.pins) || !query.pins.every((item) => isPlainObject(item) && exact(item, [
+		"providerId",
+		"modelId",
+		"recordId"
+	]) && providerId(item.providerId) && isSafeRecordId(item.modelId) && isSafeRecordId(item.recordId))) return false;
+	return true;
+}
+function validateMappingTransform(value) {
+	if (!isPlainObject(value) || typeof value.kind !== "string") return false;
+	if (value.kind === "prefix") return exact(value, ["kind", "prefix"]) && typeof value.prefix === "string" && Array.from(value.prefix).length <= 80;
+	return (value.kind === "identity" || value.kind === "date-medium" || value.kind === "truncate-160") && exact(value, ["kind"]);
+}
+function validateMappingSourceProjection(value) {
+	if (!isPlainObject(value) || typeof value.kind !== "string") return false;
+	if ([
+		"value",
+		"asset-url",
+		"asset-download",
+		"reference-id",
+		"route-link"
+	].includes(value.kind)) return exact(value, ["kind"]);
+	if (value.kind === "asset-text") return exact(value, ["kind", "field"]) && [
+		"alt",
+		"caption",
+		"label",
+		"title",
+		"description"
+	].includes(String(value.field));
+	return value.kind === "object-field" && exact(value, ["kind", "fieldIds"]) && Array.isArray(value.fieldIds) && value.fieldIds.length > 0 && value.fieldIds.every(isSafeRecordId);
+}
+function validateMappingRecord(value) {
+	if (!isPlainObject(value) || !exact(value, RECORD_KEYS$1)) return fail("invalid-record", "Mapping record must contain exactly its canonical envelope fields.");
+	if (!isJsonSafe(value)) return fail("not-json-safe", "Mapping record must be JSON-safe.");
+	if (!isSafeRecordId(value.id)) return fail("unsafe-id", "Mapping id must be a safe record id.", "id");
+	if (!timestamp(value.createdAt) || !timestamp(value.updatedAt)) return fail("invalid-timestamp", "Mapping timestamps must be canonical ISO timestamps.");
+	if (value.updatedAt < value.createdAt) return fail("invalid-timestamp-order", "updatedAt cannot precede createdAt.");
+	if (isPlainObject(value.document) && typeof value.document.schemaVersion === "number" && value.document.schemaVersion > 2) return fail("future-schema", "Mapping uses a newer schema version.", "document.schemaVersion", value.document.schemaVersion);
+	if (!isPlainObject(value.document) || !exact(value.document, DOCUMENT_KEYS$1)) return fail("malformed-document", "Mapping document must contain exactly its canonical fields.");
+	const document = value.document;
+	if (document.schemaVersion !== 2) return fail("malformed-document", "Mapping schema version is invalid.");
+	if (!isSafeRecordId(document.id) || document.id !== value.id) return fail("id-mismatch", "Record id must match its safe document id.");
+	if (typeof document.name !== "string" || !document.name.trim()) return fail("malformed-document", "Mapping name must be non-empty.", "document.name");
+	if (!ref(document.contentModel)) return fail("invalid-ref", "Content-model reference is malformed.", "document.contentModel");
+	if (!ref(document.composition)) return fail("invalid-ref", "Composition reference is malformed.", "document.composition");
+	if (!mode(document.mode)) return fail("malformed-document", "Mapping mode/query is malformed.", "document.mode");
+	if (!Array.isArray(document.bindings)) return fail("malformed-document", "Bindings must be an array.", "document.bindings");
+	const ids = /* @__PURE__ */ new Set();
+	for (let index = 0; index < document.bindings.length; index += 1) {
+		const binding = document.bindings[index];
+		const path = `document.bindings[${index}]`;
+		if (!isPlainObject(binding) || !isSafeRecordId(binding.id)) return fail("invalid-binding", "Binding identity is malformed.", path);
+		const identity = Object.hasOwn(binding, "source");
+		if (identity ? !exact(binding, [
+			"id",
+			"source",
+			"target",
+			"transform"
+		]) || !isPlainObject(binding.source) || !exact(binding.source, ["kind"]) || binding.source.kind !== "entry-id" : !exact(binding, BINDING_KEYS) || !isSafeRecordId(binding.sourceFieldId)) return fail("invalid-binding", "Binding must select exactly one field or entry identity source.", path);
+		if (ids.has(binding.id)) return fail("duplicate-binding-id", `Duplicate binding id "${binding.id}".`, `${path}.id`);
+		ids.add(binding.id);
+		if (!isPlainObject(binding.target) || !exact(binding.target, ["nodeId", "prop"]) || typeof binding.target.nodeId !== "string" || !binding.target.nodeId || typeof binding.target.prop !== "string" || !binding.target.prop) return fail("invalid-binding", "Binding target is malformed.", `${path}.target`);
+		if (!identity && !validateMappingSourceProjection(binding.projection)) return fail("invalid-binding", "Binding source projection is malformed.", `${path}.projection`);
+		if (!validateMappingTransform(binding.transform) || identity && binding.transform.kind !== "identity") return fail("malformed-transform", "Binding transform is malformed.", `${path}.transform`);
+	}
+	return {
+		ok: true,
+		record: value
+	};
+}
+// src/mapping/model/codec.ts
+function decodeMappingRecord(raw) {
+	const result = validateMappingRecord(raw);
+	if (result.ok) return {
+		status: "loaded",
+		record: result.record
+	};
+	if (result.issue.code === "future-schema") return {
+		status: "future-schema",
+		foundSchemaVersion: result.issue.foundSchemaVersion ?? 3,
+		raw
+	};
+	return {
+		status: "invalid",
+		issue: result.issue,
+		raw
+	};
+}
+// src/mapping/model/helpers.ts
+function summarizeMapping(record) {
+	return {
+		id: record.id,
+		name: record.document.name,
+		createdAt: record.createdAt,
+		updatedAt: record.updatedAt,
+		bindingCount: record.document.bindings.length
+	};
+}
+// src/mapping/storage/filesystem/types.ts
+/** Reserved record id for the domain metadata document; no Mapping id may use it. */
+var MAPPING_META_RECORD_ID = "meta";
+/**
+* The provider's exact-physical-shape check.
+*
+* A directory of JSON documents cannot be interrogated for its keys and
+* uniqueness, so the layout it was written with is recorded once, in the domain
+* metadata document, and compared on every open. A store whose marker differs is refused
+* with `unsupported-version`: the records are preserved exactly as found and
+* nothing is re-shaped to fit the current expectation.
+*/
+var MAPPING_FILESYSTEM_LAYOUT = Object.freeze({
+	layoutVersion: 1,
+	mappingRecordSchemaVersion: 2
+});
+// src/mapping/storage/filesystem/transactional-store.ts
+function mappingError(operation, code, message, cause) {
+	return new MappingPersistenceError(operation, code, message, code === "read-failed" || code === "write-failed" || code === "conflict" || code === "transaction-failed", cause === void 0 ? void 0 : { cause });
+}
+/**
+* Thrown by a plan that decided nothing should be written. Throwing is what
+* guarantees it: the record store writes nothing at all when a plan throws, so
+* a no-op mutation cannot advance the mutation token.
+*/
+var UnchangedMapping = class {
+	value;
+	constructor(value) {
+		this.value = value;
+	}
+};
+function envelope$1(id, value) {
+	return {
+		id,
+		json: `${JSON.stringify(value, null, 2)}\n`
+	};
+}
+function sameLayout$1(value) {
+	return JSON.stringify(value) === JSON.stringify(MAPPING_FILESYSTEM_LAYOUT);
+}
+function compareById$1(a, b) {
+	return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+function rawId$1(raw, fallback) {
+	return raw !== null && typeof raw === "object" && "id" in raw && typeof raw.id === "string" ? raw.id : fallback;
+}
+function assertStorableId$1(operation, id) {
+	if (id === "meta") throw mappingError(operation, "validation", `Mapping id "${id}" is reserved for storage metadata.`);
+}
+function field$2(payload, key) {
+	return payload === null || typeof payload !== "object" ? void 0 : payload[key];
+}
+var TransactionalMappingStore = class {
+	records;
+	provider = MAPPING_PROVIDERS.filesystem;
+	constructor(records) {
+		this.records = records;
+	}
+	static async fromRecords(records) {
+		const store = new this(records);
+		await store.open();
+		return store;
+	}
+	get root() {
+		return this.records.root;
+	}
+	/**
+	* Stamp the layout marker on a brand-new store, and refuse an existing one
+	* whose marker does not match. Refusing at open is the point: a mismatched
+	* store is never partially read, and never quietly re-shaped.
+	*/
+	async open() {
+		const snapshot = await this.records.snapshot();
+		if (snapshot.records.length > 0) {
+			this.decode(snapshot, "initialize");
+			return;
+		}
+		try {
+			await this.records.commit((before) => {
+				if (before.records.length > 0) throw new UnchangedMapping(null);
+				return {
+					records: [envelope$1(MAPPING_META_RECORD_ID, { layout: MAPPING_FILESYSTEM_LAYOUT })],
+					result: null
+				};
+			});
+		} catch (cause) {
+			if (!(cause instanceof UnchangedMapping)) throw cause;
+		}
+	}
+	decode(snapshot, operation) {
+		const metaJson = snapshot.records.find((record) => record.id === MAPPING_META_RECORD_ID)?.json;
+		if (metaJson === void 0) throw mappingError(operation, "unsupported-version", "Mapping storage has no layout marker. Records are preserved; explicit recovery is required.");
+		const meta = this.parse(operation, MAPPING_META_RECORD_ID, metaJson);
+		if (!isPlainObject(meta) || Object.keys(meta).join(",") !== "layout" || !sameLayout$1(meta.layout)) throw mappingError(operation, "unsupported-version", "Mapping storage layout marker is missing or unsupported. Records are preserved; explicit recovery is required.");
+		const records = [];
+		for (const record of snapshot.records) {
+			if (record.id === "meta") continue;
+			const raw = this.parse(operation, record.id, record.json);
+			records.push({
+				id: record.id,
+				raw,
+				loaded: decodeMappingRecord(raw)
+			});
+		}
+		return { records: records.sort(compareById$1) };
+	}
+	parse(operation, id, json) {
+		try {
+			return JSON.parse(json);
+		} catch (cause) {
+			throw mappingError(operation, "blocked", `Mapping record "${id}" is not valid JSON. It was preserved; explicit recovery is required.`, cause);
+		}
+	}
+	/** Every record must load; a snapshot is all-or-nothing. */
+	strict(decoded, operation) {
+		return decoded.records.map((record) => {
+			if (record.loaded.status !== "loaded") throw mappingError(operation, "validation", "Invalid Mapping data was preserved. Use explicit recovery.");
+			return record.loaded.record;
+		});
+	}
+	envelopes(records, operation) {
+		return [envelope$1(MAPPING_META_RECORD_ID, { layout: MAPPING_FILESYSTEM_LAYOUT }), ...[...records].sort(compareById$1).map((record) => {
+			assertStorableId$1(operation, record.id);
+			return envelope$1(record.id, record);
+		})];
+	}
+	async runCommit(operation, run) {
+		try {
+			return await run();
+		} catch (cause) {
+			if (cause instanceof UnchangedMapping) return cause.value;
+			if (cause instanceof MappingPersistenceError) throw cause;
+			throw mappingError(operation, "transaction-failed", `The Mapping ${operation} transaction did not complete.`, cause);
+		}
+	}
+	/**
+	* Run one whole mutation.
+	*
+	* `plan` sees the complete validated before-state and returns the complete
+	* after-state.
+	*/
+	mutate(operation, plan, options = {}) {
+		return this.runCommit(operation, () => this.records.commit(async (context) => {
+			const planned = await plan(this.strict(this.decode(context, operation), operation));
+			return {
+				records: this.envelopes(planned.records, operation),
+				result: planned.value
+			};
+		}, { expectedMutationToken: options.expectedMutationToken }));
+	}
+	/**
+	* Reads the current generation and no record. `snapshot()` still checks the
+	* layout marker and every record before a token is used for a save.
+	*/
+	mutationToken() {
+		return this.records.mutationToken();
+	}
+	async snapshot() {
+		const context = await this.records.snapshot();
+		return {
+			mutationToken: context.mutationToken,
+			records: this.strict(this.decode(context, "list"), "list")
+		};
+	}
+	async readAll() {
+		return (await this.snapshot()).records;
+	}
+	async list() {
+		const scan = await this.scanForInitialization("list");
+		if (scan.failures.length) throw mappingError("list", "validation", "Mapping storage contains records that cannot be listed safely.");
+		return scan.summaries;
+	}
+	async get(id) {
+		if (!isSafeRecordId(id)) return {
+			status: "not-found",
+			id
+		};
+		const record = this.decode(await this.records.snapshot(), "get").records.find((candidate) => candidate.id === id);
+		return record === void 0 ? {
+			status: "not-found",
+			id
+		} : record.loaded;
+	}
+	async scanForInitialization(operation = "initialize") {
+		const decoded = this.decode(await this.records.snapshot(), operation);
+		const summaries = [];
+		const failures = [];
+		decoded.records.forEach((record, index) => {
+			if (record.loaded.status === "loaded") summaries.push(summarizeMapping(record.loaded.record));
+			else if (record.loaded.status !== "not-found") failures.push({
+				id: rawId$1(record.raw, `unknown-${index + 1}`),
+				status: record.loaded.status,
+				...record.loaded.status === "future-schema" ? { version: record.loaded.foundSchemaVersion } : {}
+			});
+		});
+		return {
+			summaries: summaries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id)),
+			failures
+		};
+	}
+	async put(record) {
+		const validation = validateMappingRecord(record);
+		if (!validation.ok) throw mappingError("put", "validation", validation.issue.message);
+		const next = structuredClone(validation.record);
+		assertStorableId$1("put", next.id);
+		await this.mutate("put", (before) => {
+			const existing = before.find((candidate) => candidate.id === next.id);
+			if (existing && existing.createdAt !== next.createdAt) throw mappingError("put", "validation", "Mapping createdAt is immutable after persistence.");
+			return {
+				records: [...before.filter((candidate) => candidate.id !== next.id), next],
+				value: void 0
+			};
+		});
+	}
+	async delete(id) {
+		if (!isSafeRecordId(id)) return false;
+		return this.mutate("delete", (before) => {
+			if (!before.some((candidate) => candidate.id === id)) throw new UnchangedMapping(false);
+			return {
+				records: before.filter((candidate) => candidate.id !== id),
+				value: true
+			};
+		});
+	}
+	async seed(seed) {
+		if (!isPlainObject(seed) || !Array.isArray(seed.mappings)) throw mappingError("seed", "validation", "A Mapping seed requires a mappings array.");
+		const validated = [];
+		const ids = /* @__PURE__ */ new Set();
+		for (const record of seed.mappings) {
+			const validation = validateMappingRecord(record);
+			if (!validation.ok) throw mappingError("seed", "validation", validation.issue.message);
+			if (ids.has(validation.record.id)) throw mappingError("seed", "validation", `Duplicate seed Mapping id "${validation.record.id}".`);
+			ids.add(validation.record.id);
+			assertStorableId$1("seed", validation.record.id);
+			validated.push(structuredClone(validation.record));
+		}
+		await this.mutate("seed", (before) => {
+			const records = [...before];
+			for (const record of validated) if (!records.some((candidate) => candidate.id === record.id)) records.push(record);
+			return {
+				records,
+				value: void 0
+			};
+		});
+	}
+	async clear() {
+		await this.mutate("clear", (before) => {
+			if (!before.length) throw new UnchangedMapping(void 0);
+			return {
+				records: [],
+				value: void 0
+			};
+		});
+	}
+	/** Discards records the scan refused to read, so it never validates them. */
+	async forceClear() {
+		await this.runCommit("clear", () => this.records.commit((context) => {
+			if (!this.decode(context, "clear").records.length) throw new UnchangedMapping(void 0);
+			return {
+				records: [envelope$1(MAPPING_META_RECORD_ID, { layout: MAPPING_FILESYSTEM_LAYOUT })],
+				result: void 0
+			};
+		}));
+	}
+	/**
+	* Apply a whole batch of steps as one commit, protected by the record
+	* store's own opaque mutation token. Mapping has no atomic batch of its own,
+	* so this is what the shared `{expectedMutationToken, steps}` wire envelope
+	* drives instead of a bespoke `transact` operation.
+	*/
+	async applyTransaction(request) {
+		await this.mutate("transact", (before) => {
+			let current = before;
+			for (const step of request.steps) current = this.applyStep(current, step);
+			return {
+				records: current,
+				value: current
+			};
+		}, { expectedMutationToken: request.expectedMutationToken });
+		return this.snapshot();
+	}
+	applyStep(records, step) {
+		switch (step.operation) {
+			case "put": {
+				const validation = validateMappingRecord(field$2(step.payload, "record"));
+				if (!validation.ok) throw mappingError("transact", "validation", validation.issue.message);
+				const next = structuredClone(validation.record);
+				assertStorableId$1("transact", next.id);
+				const existing = records.find((candidate) => candidate.id === next.id);
+				if (existing && existing.createdAt !== next.createdAt) throw mappingError("transact", "validation", "Mapping createdAt is immutable after persistence.");
+				return [...records.filter((candidate) => candidate.id !== next.id), next];
+			}
+			case "delete": {
+				const id = field$2(step.payload, "id");
+				if (typeof id !== "string") throw mappingError("transact", "validation", "A delete step requires a Mapping id.");
+				return records.filter((candidate) => candidate.id !== id);
+			}
+			case "clear": return [];
+			default: throw mappingError("transact", "validation", `Unsupported Mapping transaction step "${step.operation}".`);
+		}
+	}
+	async initialize() {
+		try {
+			const scan = await this.scanForInitialization("initialize");
+			if (scan.failures.length) return {
+				status: "recovery-required",
+				summaries: scan.summaries,
+				recovery: recovery$1(scan.failures)
+			};
+			return {
+				status: "ready",
+				summaries: await this.list()
+			};
+		} catch (error) {
+			return {
+				status: "error",
+				error: asMappingError("initialize", "Mapping storage initialization failed.", error)
+			};
+		}
+	}
+	async startFresh() {
+		try {
+			await this.forceClear();
+			return {
+				status: "ready",
+				summaries: await this.list()
+			};
+		} catch (error) {
+			return {
+				status: "error",
+				error: asMappingError("clear", "Starting fresh Mapping storage failed.", error)
+			};
+		}
+	}
+};
+function asMappingError(operation, message, error) {
+	return error instanceof MappingPersistenceError ? error : mappingError(operation, "unknown", message, error);
+}
+function recovery$1(failures) {
+	const future = failures.find((failure) => failure.status === "future-schema");
+	return {
+		kind: "quarantined",
+		reason: future ? "future-schema" : "invalid",
+		sourcePreserved: true,
+		affectedRecordIds: failures.map((failure) => failure.id),
+		...future?.version === void 0 ? {} : { foundSchemaVersion: future.version },
+		message: future ? "Mapping storage contains records from a newer schema. The source data was preserved." : "Mapping storage contains malformed records. The source data was preserved."
+	};
+}
+// src/sitemapper/library/types.ts
+/** Operational provider failure. Decode and record validation use outcomes. */
+var SitemapPersistenceError = class extends Error {
+	operation;
+	code;
+	retryable;
+	name = "SitemapPersistenceError";
+	constructor(operation, code, message, retryable, options) {
+		super(message, options);
+		this.operation = operation;
+		this.code = code;
+		this.retryable = retryable;
+	}
+	/**
+	* Structured context the shared file-provider transport forwards verbatim.
+	* `retryable` is not derivable from the code alone, so it has to cross the
+	* wire rather than be re-guessed browser-side.
+	*/
+	get details() {
+		return { retryable: this.retryable };
+	}
+};
+var SITEMAP_PROVIDERS = { filesystem: {
+	id: "sitemap-filesystem",
+	label: "Project files"
+} };
+// src/sitemapper/library/helpers.ts
+function countPages(nodes) {
+	let count = 0;
+	for (const node of nodes) count += 1 + countPages(node.children);
+	return count;
+}
+function countSitemapPages(record) {
+	return countPages(record.document.root);
+}
+function countUnassigned(nodes) {
+	let count = 0;
+	for (const node of nodes) {
+		if (node.source.kind === "unassigned") count += 1;
+		count += countUnassigned(node.children);
+	}
+	return count;
+}
+/** Pages still waiting for a Composition or a Mapping route family. */
+function countUnassignedSitemapPages(record) {
+	return countUnassigned(record.document.root);
+}
+/** The single provider-neutral summary builder. */
+function summarizeSitemap(record) {
+	return {
+		id: record.id,
+		name: record.document.name,
+		createdAt: record.createdAt,
+		updatedAt: record.updatedAt,
+		pageCount: countSitemapPages(record),
+		unassignedCount: countUnassignedSitemapPages(record)
+	};
+}
+/** Newest updated record first; equal timestamps use ascending id order. */
+function compareSitemapSummariesNewestFirst(a, b) {
+	if (a.updatedAt !== b.updatedAt) return a.updatedAt > b.updatedAt ? -1 : 1;
+	if (a.id === b.id) return 0;
+	return a.id < b.id ? -1 : 1;
+}
+// src/sitemapper/model/validate.ts
+var DOCUMENT_KEYS = [
+	"schemaVersion",
+	"id",
+	"name",
+	"root",
+	"navigation"
+];
+var NODE_REQUIRED_KEYS = [
+	"id",
+	"title",
+	"source",
+	"children"
+];
+var NODE_OPTIONAL_KEYS = ["slug", "notes"];
+var REF_KEYS = ["providerId", "recordId"];
+function hasExactKeys(value, required, optional = []) {
+	const allowed = /* @__PURE__ */ new Set([...required, ...optional]);
+	return required.every((key) => Object.hasOwn(value, key)) && Object.keys(value).every((key) => allowed.has(key));
+}
+function failure(code, path) {
+	return {
+		ok: false,
+		code,
+		path
+	};
+}
+function validRef(value) {
+	return isPlainObject(value) && hasExactKeys(value, REF_KEYS) && typeof value.providerId === "string" && value.providerId.length > 0 && isSafeRecordId(value.recordId);
+}
+function validSitemapEntryRef(value) {
+	return isPlainObject(value) && hasExactKeys(value, [
+		"providerId",
+		"modelId",
+		"recordId"
+	]) && typeof value.providerId === "string" && value.providerId.length > 0 && isSafeRecordId(value.modelId) && isSafeRecordId(value.recordId);
+}
+function safeNavigationUrl(value) {
+	if (typeof value !== "string" || !value || value.trim() !== value || value.includes("\\") || Array.from(value).some((point) => point.charCodeAt(0) <= 32 || point.charCodeAt(0) === 127)) return false;
+	try {
+		const url = new URL(value);
+		return (url.protocol === "https:" || url.protocol === "http:") && !!url.hostname && !url.username && !url.password;
+	} catch {
+		return false;
+	}
+}
+function validSitemapNavigation(value) {
+	if (!isPlainObject(value) || !hasExactKeys(value, ["primary", "footer"])) return false;
+	return [value.primary, value.footer].every((menu) => {
+		if (!Array.isArray(menu) || menu.length > 1e4) return false;
+		const ids = /* @__PURE__ */ new Set();
+		return menu.every((item) => {
+			if (!isPlainObject(item) || !hasExactKeys(item, [
+				"id",
+				"label",
+				"visible",
+				"destination"
+			]) || !isSafeRecordId(item.id) || ids.has(item.id) || typeof item.label !== "string" || !item.label.trim() || typeof item.visible !== "boolean") return false;
+			ids.add(item.id);
+			const target = item.destination;
+			if (!isPlainObject(target)) return false;
+			if (target.kind === "external") return hasExactKeys(target, ["kind", "url"]) && safeNavigationUrl(target.url);
+			if (target.kind !== "route" || !hasExactKeys(target, ["kind", "nodeId"], ["entry", "ancestors"]) || typeof target.nodeId !== "string" || !target.nodeId) return false;
+			if (Object.hasOwn(target, "entry") && !validSitemapEntryRef(target.entry)) return false;
+			if (!Object.hasOwn(target, "ancestors")) return true;
+			if (!Array.isArray(target.ancestors) || target.ancestors.length > 128) return false;
+			const ancestors = /* @__PURE__ */ new Set();
+			return target.ancestors.every((ancestor) => {
+				if (!isPlainObject(ancestor) || !hasExactKeys(ancestor, ["nodeId", "entry"]) || typeof ancestor.nodeId !== "string" || !ancestor.nodeId || ancestors.has(ancestor.nodeId) || !validSitemapEntryRef(ancestor.entry)) return false;
+				ancestors.add(ancestor.nodeId);
+				return true;
+			});
+		});
+	});
+}
+function validSitemapSource(value) {
+	if (!isPlainObject(value) || typeof value.kind !== "string") return false;
+	if (value.kind === "unassigned") return hasExactKeys(value, ["kind"]);
+	if (value.kind === "composition") return hasExactKeys(value, ["kind", "ref"]) && validRef(value.ref);
+	if (value.kind !== "mapping" || !hasExactKeys(value, [
+		"kind",
+		"ref",
+		"route"
+	]) || !validRef(value.ref)) return false;
+	const route = value.route;
+	if (!isPlainObject(route) || typeof route.kind !== "string") return false;
+	if (route.kind === "selected-entry") return hasExactKeys(route, ["kind", "entry"]) && validSitemapEntryRef(route.entry);
+	return route.kind === "single" ? hasExactKeys(route, ["kind"]) : route.kind === "entry-field" && hasExactKeys(route, ["kind", "fieldId"], ["titleFieldId"]) && isSafeRecordId(route.fieldId) && (!Object.hasOwn(route, "titleFieldId") || isSafeRecordId(route.titleFieldId));
+}
+function validateNode(value, path, seenIds, ancestors) {
+	if (ancestors.size > 128 || seenIds.size >= 1e4) return failure("tree-limit", path);
+	if (!isPlainObject(value)) return failure("invalid-node-keys", path);
+	if (ancestors.has(value)) return failure("cycle", path);
+	ancestors.add(value);
+	try {
+		if (!hasExactKeys(value, NODE_REQUIRED_KEYS, NODE_OPTIONAL_KEYS)) return failure("invalid-node-keys", path);
+		if (typeof value.id !== "string" || value.id.length === 0) return failure("invalid-node-id", `${path}.id`);
+		if (seenIds.has(value.id)) return failure("duplicate-node-id", `${path}.id`);
+		seenIds.add(value.id);
+		if (typeof value.title !== "string") return failure("invalid-node-title", `${path}.title`);
+		if (Object.hasOwn(value, "slug") && typeof value.slug !== "string") return failure("invalid-node-slug", `${path}.slug`);
+		if (Object.hasOwn(value, "notes") && typeof value.notes !== "string") return failure("invalid-node-notes", `${path}.notes`);
+		if (!validSitemapSource(value.source)) return failure("invalid-source", `${path}.source`);
+		if (!Array.isArray(value.children)) return failure("invalid-children", `${path}.children`);
+		for (let index = 0; index < value.children.length; index += 1) {
+			const childFailure = validateNode(value.children[index], `${path}.children[${index}]`, seenIds, ancestors);
+			if (childFailure) return childFailure;
+		}
+		return;
+	} finally {
+		ancestors.delete(value);
+	}
+}
+/** Validate one untrusted value and return either the typed document or a code. */
+function isStructurallyValidDocument(value) {
+	if (!isPlainObject(value)) return failure("not-an-object", "$");
+	if (!hasExactKeys(value, DOCUMENT_KEYS)) return failure("invalid-document-keys", "$");
+	if (value.schemaVersion !== 3) return failure("unsupported-schema-version", "$.schemaVersion");
+	if (typeof value.id !== "string" || value.id.length === 0) return failure("invalid-document-id", "$.id");
+	if (typeof value.name !== "string") return failure("invalid-document-name", "$.name");
+	if (!validSitemapNavigation(value.navigation)) return failure("invalid-navigation", "$.navigation");
+	if (!Array.isArray(value.root) || value.root.length !== 1) return failure("root-cardinality", "$.root");
+	const seenIds = /* @__PURE__ */ new Set();
+	const ancestors = /* @__PURE__ */ new Set([value]);
+	for (let index = 0; index < value.root.length; index += 1) {
+		const nodeFailure = validateNode(value.root[index], `$.root[${index}]`, seenIds, ancestors);
+		if (nodeFailure) return nodeFailure;
+	}
+	if (!isJsonSafe(value)) return failure("not-json-safe", "$");
+	return {
+		ok: true,
+		document: value
+	};
+}
+// src/sitemapper/model/codec.ts
+/** Dispatch an untrusted value by integer schemaVersion only. */
+function decodeSitemapDocument(value) {
+	if (!isPlainObject(value)) return { status: "malformed" };
+	const schemaVersion = value.schemaVersion;
+	if (typeof schemaVersion !== "number" || !Number.isInteger(schemaVersion)) return { status: "malformed" };
+	if (schemaVersion === 3) return {
+		status: "current",
+		document: value
+	};
+	if (schemaVersion > 3) return {
+		status: "future-schema",
+		foundSchemaVersion: schemaVersion
+	};
+	return { status: "malformed" };
+}
+// src/sitemapper/library/validate.ts
+var RECORD_KEYS = [
+	"id",
+	"createdAt",
+	"updatedAt",
+	"document"
+];
+function isValidSitemapTimestamp(value) {
+	if (typeof value !== "string") return false;
+	const parsed = new Date(value);
+	return Number.isFinite(parsed.getTime()) && parsed.toISOString() === value;
+}
+function issue(code, message, foundSchemaVersion) {
+	return {
+		ok: false,
+		issue: {
+			code,
+			message,
+			...foundSchemaVersion === void 0 ? {} : { foundSchemaVersion }
+		}
+	};
+}
+/** Strict validation for values crossing a persistence boundary. */
+function validateSitemapRecord(value) {
+	if (!isPlainObject(value)) return issue("invalid-record", "Sitemap record must be a plain object.");
+	if (Object.keys(value).length !== RECORD_KEYS.length || !RECORD_KEYS.every((key) => Object.hasOwn(value, key))) return issue("invalid-record-keys", "Sitemap record must contain exactly its canonical envelope fields.");
+	if (!isJsonSafe(value)) return issue("not-json-safe", "Sitemap record contains data that is not JSON-safe.");
+	if (!isSafeRecordId(value.id)) return issue("unsafe-id", "Sitemap record id is not a path-safe id.");
+	if (!isValidSitemapTimestamp(value.createdAt)) return issue("invalid-created-at", "Sitemap record createdAt must be a canonical ISO timestamp.");
+	if (!isValidSitemapTimestamp(value.updatedAt)) return issue("invalid-updated-at", "Sitemap record updatedAt must be a canonical ISO timestamp.");
+	if (value.updatedAt < value.createdAt) return issue("invalid-timestamp-order", "Sitemap record updatedAt cannot precede createdAt.");
+	const decoded = decodeSitemapDocument(value.document);
+	if (decoded.status === "future-schema") return issue("future-schema", `Sitemap document schema ${decoded.foundSchemaVersion} is newer than the supported schema.`, decoded.foundSchemaVersion);
+	if (decoded.status === "malformed") return issue("malformed-document", "Sitemap document is malformed or uses an unsupported schema.");
+	const document = isStructurallyValidDocument(decoded.document);
+	if (!document.ok) return issue("malformed-document", `Sitemap document is malformed at ${document.path}.`);
+	if (document.document.id !== value.id) return issue("record-document-id-mismatch", "Sitemap record id must match its document id.");
+	return {
+		ok: true,
+		record: {
+			...value,
+			document: document.document
+		}
+	};
+}
+/** Classify unknown provider data without mutating or discarding it. */
+function loadSitemapRecord(value) {
+	const validation = validateSitemapRecord(value);
+	if (validation.ok) return {
+		status: "loaded",
+		record: validation.record
+	};
+	if (validation.issue.code === "future-schema") return {
+		status: "future-schema",
+		foundSchemaVersion: validation.issue.foundSchemaVersion,
+		raw: value
+	};
+	return {
+		status: "invalid",
+		issue: validation.issue,
+		raw: value
+	};
+}
+// src/sitemapper/storage/filesystem/types.ts
+/** Reserved record id for the domain metadata document; no Sitemap id may use it. */
+var SITEMAP_META_RECORD_ID = "meta";
+/**
+* The provider's exact-physical-shape check.
+*
+* A directory of JSON documents cannot be interrogated for its keys and
+* uniqueness, so the layout it was written with is recorded once, in the domain
+* metadata document, and compared on every open. A store whose marker differs is refused
+* with `unsupported-version`: the records are preserved exactly as found and
+* nothing is re-shaped to fit the current expectation.
+*/
+var SITEMAP_FILESYSTEM_LAYOUT = Object.freeze({
+	layoutVersion: 1,
+	sitemapRecordSchemaVersion: 3
+});
+// src/sitemapper/storage/filesystem/transactional-store.ts
+function sitemapError(operation, code, message, cause) {
+	return new SitemapPersistenceError(operation, code, message, code === "read-failed" || code === "write-failed" || code === "conflict" || code === "transaction-failed", cause === void 0 ? void 0 : { cause });
+}
+/**
+* Thrown by a plan that decided nothing should be written. Throwing is what
+* guarantees it: the record store writes nothing at all when a plan throws, so
+* a no-op mutation cannot advance the mutation token.
+*/
+var UnchangedSitemap = class {
+	value;
+	constructor(value) {
+		this.value = value;
+	}
+};
+function envelope(id, value) {
+	return {
+		id,
+		json: `${JSON.stringify(value, null, 2)}\n`
+	};
+}
+function sameLayout(value) {
+	return JSON.stringify(value) === JSON.stringify(SITEMAP_FILESYSTEM_LAYOUT);
+}
+function compareById(a, b) {
+	return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+function rawId(raw, fallback) {
+	return raw !== null && typeof raw === "object" && "id" in raw && typeof raw.id === "string" ? raw.id : fallback;
+}
+function assertStorableId(operation, id) {
+	if (id === "meta") throw sitemapError(operation, "validation", `Sitemap id "${id}" is reserved for storage metadata.`);
+}
+function field$1(payload, key) {
+	return payload === null || typeof payload !== "object" ? void 0 : payload[key];
+}
+var TransactionalSitemapStore = class {
+	records;
+	provider = SITEMAP_PROVIDERS.filesystem;
+	constructor(records) {
+		this.records = records;
+	}
+	static async fromRecords(records) {
+		const store = new this(records);
+		await store.open();
+		return store;
+	}
+	get root() {
+		return this.records.root;
+	}
+	/**
+	* Stamp the layout marker on a brand-new store, and refuse an existing one
+	* whose marker does not match. Refusing at open is the point: a mismatched
+	* store is never partially read, and never quietly re-shaped.
+	*/
+	async open() {
+		const snapshot = await this.records.snapshot();
+		if (snapshot.records.length > 0) {
+			this.decode(snapshot, "initialize");
+			return;
+		}
+		try {
+			await this.records.commit((before) => {
+				if (before.records.length > 0) throw new UnchangedSitemap(null);
+				return {
+					records: [envelope(SITEMAP_META_RECORD_ID, { layout: SITEMAP_FILESYSTEM_LAYOUT })],
+					result: null
+				};
+			});
+		} catch (cause) {
+			if (!(cause instanceof UnchangedSitemap)) throw cause;
+		}
+	}
+	/** Re-checks the layout marker on every call — never only at open. */
+	decode(snapshot, operation) {
+		const metaJson = snapshot.records.find((record) => record.id === SITEMAP_META_RECORD_ID)?.json;
+		if (metaJson === void 0) throw sitemapError(operation, "unsupported-version", "Sitemap storage has no layout marker. Records are preserved; explicit recovery is required.");
+		const meta = this.parse(operation, SITEMAP_META_RECORD_ID, metaJson);
+		if (!isPlainObject(meta) || Object.keys(meta).join(",") !== "layout" || !sameLayout(meta.layout)) throw sitemapError(operation, "unsupported-version", "Sitemap storage layout marker is missing or unsupported. Records are preserved; explicit recovery is required.");
+		const records = [];
+		for (const record of snapshot.records) {
+			if (record.id === "meta") continue;
+			const raw = this.parse(operation, record.id, record.json);
+			records.push({
+				id: record.id,
+				raw,
+				loaded: loadSitemapRecord(raw)
+			});
+		}
+		return { records: records.sort(compareById) };
+	}
+	parse(operation, id, json) {
+		try {
+			return JSON.parse(json);
+		} catch (cause) {
+			throw sitemapError(operation, "blocked", `Sitemap record "${id}" is not valid JSON. It was preserved; explicit recovery is required.`, cause);
+		}
+	}
+	/** Every record must load; a snapshot is all-or-nothing. */
+	strict(decoded, operation) {
+		return decoded.records.map((record) => {
+			if (record.loaded.status !== "loaded") throw sitemapError(operation, "validation", "Invalid Sitemap data was preserved. Use explicit recovery.");
+			return record.loaded.record;
+		});
+	}
+	envelopes(records, operation) {
+		return [envelope(SITEMAP_META_RECORD_ID, { layout: SITEMAP_FILESYSTEM_LAYOUT }), ...[...records].sort(compareById).map((record) => {
+			assertStorableId(operation, record.id);
+			return envelope(record.id, record);
+		})];
+	}
+	async runCommit(operation, run) {
+		try {
+			return await run();
+		} catch (cause) {
+			if (cause instanceof UnchangedSitemap) return cause.value;
+			if (cause instanceof SitemapPersistenceError) throw cause;
+			throw sitemapError(operation, "transaction-failed", `The Sitemap ${operation} transaction did not complete.`, cause);
+		}
+	}
+	/**
+	* Run one whole mutation. `plan` sees the complete validated before-state and
+	* returns the complete after-state.
+	*/
+	mutate(operation, plan, options = {}) {
+		return this.runCommit(operation, () => this.records.commit(async (context) => {
+			const planned = await plan(this.strict(this.decode(context, operation), operation));
+			return {
+				records: this.envelopes(planned.records, operation),
+				result: planned.value
+			};
+		}, { expectedMutationToken: options.expectedMutationToken }));
+	}
+	/**
+	* Reads the current generation and no record. `snapshot()` still checks the
+	* layout marker and every record before a token is used for a save.
+	*/
+	mutationToken() {
+		return this.records.mutationToken();
+	}
+	async snapshot() {
+		const context = await this.records.snapshot();
+		return {
+			mutationToken: context.mutationToken,
+			records: this.strict(this.decode(context, "list"), "list")
+		};
+	}
+	async readAll() {
+		return (await this.snapshot()).records;
+	}
+	async list() {
+		const scan = await this.scanForInitialization("list");
+		if (scan.failures.length) throw sitemapError("list", "validation", "Sitemapper storage contains records that cannot be listed safely.");
+		return scan.summaries;
+	}
+	async get(id) {
+		if (!isSafeRecordId(id)) return {
+			status: "not-found",
+			id
+		};
+		const record = this.decode(await this.records.snapshot(), "get").records.find((candidate) => candidate.id === id);
+		return record === void 0 ? {
+			status: "not-found",
+			id
+		} : record.loaded;
+	}
+	async scanForInitialization(operation = "initialize") {
+		const decoded = this.decode(await this.records.snapshot(), operation);
+		const summaries = [];
+		const failures = [];
+		decoded.records.forEach((record, index) => {
+			if (record.loaded.status === "loaded") summaries.push(summarizeSitemap(record.loaded.record));
+			else if (record.loaded.status !== "not-found") failures.push({
+				id: rawId(record.raw, `unknown-${index + 1}`),
+				status: record.loaded.status,
+				...record.loaded.status === "future-schema" ? { version: record.loaded.foundSchemaVersion } : {}
+			});
+		});
+		return {
+			summaries: summaries.sort(compareSitemapSummariesNewestFirst),
+			failures
+		};
+	}
+	async put(record) {
+		const validation = validateSitemapRecord(record);
+		if (!validation.ok) throw sitemapError("put", "validation", validation.issue.message);
+		const next = structuredClone(validation.record);
+		assertStorableId("put", next.id);
+		await this.mutate("put", (before) => ({
+			records: [...before.filter((candidate) => candidate.id !== next.id), next],
+			value: void 0
+		}));
+	}
+	async delete(id) {
+		if (!isSafeRecordId(id)) return false;
+		return this.mutate("delete", (before) => {
+			if (!before.some((candidate) => candidate.id === id)) throw new UnchangedSitemap(false);
+			return {
+				records: before.filter((candidate) => candidate.id !== id),
+				value: true
+			};
+		});
+	}
+	async seed(records) {
+		const validated = [];
+		const ids = /* @__PURE__ */ new Set();
+		for (const record of records) {
+			const validation = validateSitemapRecord(record);
+			if (!validation.ok) throw sitemapError("put", "validation", validation.issue.message);
+			if (ids.has(validation.record.id)) throw sitemapError("put", "validation", `Duplicate seed Sitemap id "${validation.record.id}".`);
+			ids.add(validation.record.id);
+			assertStorableId("put", validation.record.id);
+			validated.push(structuredClone(validation.record));
+		}
+		await this.mutate("put", (before) => {
+			const next = [...before];
+			for (const record of validated) if (!next.some((candidate) => candidate.id === record.id)) next.push(record);
+			return {
+				records: next,
+				value: void 0
+			};
+		});
+	}
+	async clear() {
+		await this.mutate("clear", (before) => {
+			if (!before.length) throw new UnchangedSitemap(void 0);
+			return {
+				records: [],
+				value: void 0
+			};
+		});
+	}
+	/** Discards records the scan refused to read, so it never validates them. */
+	async forceClear() {
+		await this.runCommit("clear", () => this.records.commit((context) => {
+			if (!this.decode(context, "clear").records.length) throw new UnchangedSitemap(void 0);
+			return {
+				records: [envelope(SITEMAP_META_RECORD_ID, { layout: SITEMAP_FILESYSTEM_LAYOUT })],
+				result: void 0
+			};
+		}));
+	}
+	/**
+	* Apply a whole batch of steps as one commit, protected by the record
+	* store's own opaque mutation token. Sitemapper has no atomic batch of its
+	* own, so this is what the shared `{expectedMutationToken, steps}` wire
+	* envelope drives instead of a bespoke `transact` operation.
+	*/
+	async applyTransaction(request) {
+		await this.mutate("transact", (before) => {
+			let current = before;
+			for (const step of request.steps) current = this.applyStep(current, step);
+			return {
+				records: current,
+				value: current
+			};
+		}, { expectedMutationToken: request.expectedMutationToken });
+		return this.snapshot();
+	}
+	applyStep(records, step) {
+		switch (step.operation) {
+			case "put": {
+				const validation = validateSitemapRecord(field$1(step.payload, "record"));
+				if (!validation.ok) throw sitemapError("transact", "validation", validation.issue.message);
+				const next = structuredClone(validation.record);
+				assertStorableId("transact", next.id);
+				return [...records.filter((candidate) => candidate.id !== next.id), next];
+			}
+			case "delete": {
+				const id = field$1(step.payload, "id");
+				if (typeof id !== "string") throw sitemapError("transact", "validation", "A delete step requires a Sitemap id.");
+				return records.filter((candidate) => candidate.id !== id);
+			}
+			case "clear": return [];
+			default: throw sitemapError("transact", "validation", `Unsupported Sitemap transaction step "${step.operation}".`);
+		}
+	}
+	async initialize() {
+		try {
+			const scan = await this.scanForInitialization("initialize");
+			if (scan.failures.length) return {
+				status: "recovery-required",
+				summaries: scan.summaries,
+				recovery: recovery(scan.failures)
+			};
+			return {
+				status: "ready",
+				summaries: await this.list()
+			};
+		} catch (error) {
+			return {
+				status: "error",
+				error: asSitemapError("initialize", "Sitemap storage initialization failed.", error)
+			};
+		}
+	}
+	async startFresh() {
+		try {
+			await this.forceClear();
+			return {
+				status: "ready",
+				summaries: await this.list()
+			};
+		} catch (error) {
+			return {
+				status: "error",
+				error: asSitemapError("clear", "Starting fresh Sitemap storage failed.", error)
+			};
+		}
+	}
+};
+function asSitemapError(operation, message, error) {
+	return error instanceof SitemapPersistenceError ? error : sitemapError(operation, "unknown", message, error);
+}
+function recovery(failures) {
+	const future = failures.find((failure) => failure.status === "future-schema");
+	return {
+		kind: "quarantined",
+		reason: future ? "future-schema" : "invalid",
+		sourcePreserved: true,
+		affectedRecordIds: failures.map((failure) => failure.id),
+		...future?.version === void 0 ? {} : { foundSchemaVersion: future.version },
+		message: future ? "Sitemap storage contains records from a newer schema. The source data was preserved." : "Sitemap storage contains malformed records. The source data was preserved."
+	};
+}
+// src/hosted-authoring/store.ts
+var AUTHORING_SCHEMA_VERSION = 1;
+/** One record's stored size limit, kept under D1's 2 MB row and bound-value limit with room for the other columns. */
+var AUTHORING_MAX_RECORD_BYTES = 19e5;
+var ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:@-]{0,255}$/;
+var DOMAIN_PATTERN = /^[a-z][a-z0-9-]{0,63}$/;
+var TABLES = [
+	["authoring_head", "CREATE TABLE authoring_head (domain TEXT PRIMARY KEY, generation INTEGER NOT NULL CHECK (generation >= 0), token TEXT NOT NULL)"],
+	["authoring_record", "CREATE TABLE authoring_record (domain TEXT NOT NULL, id TEXT NOT NULL, json TEXT NOT NULL CHECK (json_valid(json)), digest TEXT NOT NULL, PRIMARY KEY (domain, id))"],
+	["authoring_guard", "CREATE TABLE authoring_guard (ok INTEGER NOT NULL)"]
+];
+var AUTHORING_TABLE_DEFINITIONS = Object.freeze(Object.fromEntries(TABLES));
+var D1_INTERNAL_PREFIX = "_cf_";
+var REFUSAL = /NOT NULL constraint failed: authoring_guard\.ok\b/;
+/**
+* `conflict`: a precondition refused the batch, so nothing was written; re-read and retry.
+* `incompatible`: the database holds tables this store does not own; nothing was created or changed.
+* `invalid`: the request was refused before anything was sent. `failed`: D1 failed; the write may or may not have committed.
+*/
+var HostedAuthoringError = class extends Error {
+	code;
+	constructor(code, message, options) {
+		super(message, options);
+		this.code = code;
+		this.name = "HostedAuthoringError";
+	}
+};
+var encoder = new TextEncoder();
+var randomToken = () => [...crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(32))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+async function recordDigest(json) {
+	return [...new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(json)))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+var invalid = (message) => {
+	throw new HostedAuthoringError("invalid", message);
+};
+function assertAuthoringRecord(record) {
+	if (!record || typeof record.id !== "string" || !ID_PATTERN.test(record.id)) invalid("A record needs a safe id of at most 256 characters.");
+	if (typeof record.json !== "string" || encoder.encode(record.json).length > 19e5) invalid(`Record ${String(record?.id)} is missing or larger than ${AUTHORING_MAX_RECORD_BYTES} bytes.`);
+	try {
+		JSON.parse(record.json);
+	} catch {
+		invalid(`Record ${record.id} is not valid JSON.`);
+	}
+}
+function createD1HostedAuthoringStore(db, options) {
+	const domains = Object.freeze([...options.domains]);
+	if (!domains.length || new Set(domains).size !== domains.length || domains.some((domain) => !DOMAIN_PATTERN.test(domain))) invalid("Name each authoring domain once, in lower-case letters, digits and dashes.");
+	const known = (domain) => {
+		if (!domains.includes(domain)) throw new HostedAuthoringError("not-found", `Unknown authoring domain ${JSON.stringify(domain)}.`);
+	};
+	const prepare = (sql, ...values) => values.length ? db.prepare(sql).bind(...values) : db.prepare(sql);
+	async function batch(statements) {
+		try {
+			await db.batch(statements);
+		} catch (error) {
+			const message = [error, error?.cause].map((item) => item?.message).filter((item) => typeof item === "string").join(" ");
+			if (REFUSAL.test(message)) throw new HostedAuthoringError("conflict", "The workspace changed; nothing was written. Re-read and retry.", { cause: error });
+			throw new HostedAuthoringError("failed", "D1 did not confirm the write; it may or may not have committed. Re-read before retrying.", { cause: error });
+		}
+	}
+	async function classify() {
+		const own = ((await prepare("SELECT type, name, tbl_name, sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'").all()).results ?? []).filter((object) => !String(object.tbl_name).startsWith(D1_INTERNAL_PREFIX));
+		if (!own.length) return "empty";
+		const expected = new Map(TABLES);
+		const foreign = own.filter((object) => !(object.type === "table" && expected.get(String(object.name)) === object.sql) && !(object.type === "index" && expected.has(String(object.tbl_name)) && object.sql === null));
+		if (foreign.length || own.filter((object) => object.type === "table").length !== TABLES.length) throw new HostedAuthoringError("incompatible", `This database is not a hosted authoring workspace (${foreign.map((object) => object.name).join(", ") || "tables missing"}); nothing was created or changed. Give the authoring workspace its own D1 database.`);
+		return "current";
+	}
+	async function readHead(domain) {
+		const row = await prepare("SELECT generation, token FROM authoring_head WHERE domain = ?", domain).first();
+		if (!row) throw new HostedAuthoringError("not-found", `The authoring workspace has no ${domain} domain; initialize it first.`);
+		return {
+			generation: Number(row.generation),
+			mutationToken: String(row.token)
+		};
+	}
+	return {
+		domains,
+		async initialize(seed) {
+			if (await classify() === "current") {
+				const heads = (await prepare("SELECT domain FROM authoring_head").all()).results ?? [];
+				const missing = domains.filter((domain) => !heads.some((row) => row.domain === domain));
+				if (missing.length === domains.length) throw new HostedAuthoringError("incompatible", "The authoring tables exist but hold no workspace; nothing was changed.");
+				if (missing.length) throw new HostedAuthoringError("incompatible", `The authoring workspace has no ${missing.join(", ")} domain; it is never reseeded. Recover it from its own records.`);
+				return "existing";
+			}
+			const records = await seed();
+			const statements = TABLES.map(([, sql]) => prepare(sql));
+			for (const domain of domains) {
+				const list = records[domain] ?? [];
+				if (new Set(list.map((record) => record.id)).size !== list.length) invalid(`The ${domain} seed names a record twice.`);
+				statements.push(prepare("INSERT INTO authoring_head (domain, generation, token) VALUES (?, 0, ?)", domain, randomToken()));
+				for (const record of list) {
+					assertAuthoringRecord(record);
+					statements.push(prepare("INSERT INTO authoring_record (domain, id, json, digest) VALUES (?, ?, ?, ?)", domain, record.id, record.json, await recordDigest(record.json)));
+				}
+			}
+			for (const domain of Object.keys(records)) known(domain);
+			try {
+				await batch(statements);
+			} catch (error) {
+				if (await classify() === "current") return "existing";
+				throw error;
+			}
+			return "created";
+		},
+		async head(domain) {
+			known(domain);
+			return readHead(domain);
+		},
+		async snapshot(domain) {
+			known(domain);
+			const [head, rows] = await db.batch([prepare("SELECT generation, token FROM authoring_head WHERE domain = ?", domain), prepare("SELECT id, json FROM authoring_record WHERE domain = ? ORDER BY id", domain)]);
+			const row = head?.results?.[0];
+			if (!row) throw new HostedAuthoringError("not-found", `The authoring workspace has no ${domain} domain; initialize it first.`);
+			return {
+				schemaVersion: 1,
+				generation: Number(row.generation),
+				mutationToken: String(row.token),
+				records: (rows?.results ?? []).map((item) => ({
+					id: String(item.id),
+					json: String(item.json)
+				}))
+			};
+		},
+		async commit(domain, change) {
+			known(domain);
+			if (typeof change?.expectedMutationToken !== "string" || !Array.isArray(change.upserts) || !Array.isArray(change.deletes)) invalid("A commit needs the expected token, upserts and deletes.");
+			const ids = [...change.upserts.map((record) => record.id), ...change.deletes];
+			if (new Set(ids).size !== ids.length) invalid("A commit names a record twice.");
+			for (const record of change.upserts) assertAuthoringRecord(record);
+			for (const id of change.deletes) if (typeof id !== "string" || !ID_PATTERN.test(id)) invalid("A deleted record needs a safe id.");
+			const current = await readHead(domain);
+			if (current.mutationToken !== change.expectedMutationToken) throw new HostedAuthoringError("conflict", "The workspace changed; nothing was written. Re-read and retry.");
+			const token = randomToken();
+			const statements = [prepare("UPDATE authoring_head SET generation = generation + 1, token = ? WHERE domain = ? AND token = ?", token, domain, change.expectedMutationToken), prepare("INSERT INTO authoring_guard (ok) SELECT NULL WHERE changes() <> 1")];
+			for (const record of change.upserts) statements.push(prepare("INSERT INTO authoring_record (domain, id, json, digest) VALUES (?, ?, ?, ?) ON CONFLICT (domain, id) DO UPDATE SET json = excluded.json, digest = excluded.digest", domain, record.id, record.json, await recordDigest(record.json)));
+			for (const id of change.deletes) statements.push(prepare("DELETE FROM authoring_record WHERE domain = ? AND id = ?", domain, id));
+			await batch(statements);
+			return {
+				generation: current.generation + 1,
+				mutationToken: token
+			};
+		}
+	};
+}
+// src/hosted-authoring/providers.ts
+/** The wire domains, and the authoring-store domain each one's records live in. */
+var HOSTED_PROVIDER_DOMAINS = Object.freeze({
+	content: "content",
+	mapping: "mapping",
+	sitemapper: "sitemap"
+});
+var field = (payload, key) => payload === null || typeof payload !== "object" ? void 0 : payload[key];
+var CONTENT_OPERATIONS = {
+	"read-all": (store) => store.readAll(),
+	transact: (store, payload) => store.transact(payload),
+	"list-models": (store) => store.listModels(),
+	"get-model": (store, payload) => store.getModel(field(payload, "id")),
+	"count-entries": (store, payload) => store.countEntries(field(payload, "modelId")),
+	"get-entry": (store, payload) => store.getEntry(field(payload, "id")),
+	"page-entries": (store, payload) => store.pageEntries(field(payload, "modelId"), field(payload, "options") ?? {}),
+	"scan-entries": (store, payload) => store.scanEntries(field(payload, "modelId")),
+	"put-entry": (store, payload) => store.putEntry(field(payload, "record")),
+	"delete-entry": (store, payload) => store.deleteEntry(field(payload, "id")),
+	initialize: (store) => store.initialize()
+};
+var RECORD_OPERATIONS = {
+	list: (store) => store.list(),
+	"read-all": (store) => store.readAll(),
+	snapshot: (store) => store.snapshot(),
+	get: (store, payload) => store.get(field(payload, "id")),
+	initialize: (store) => store.initialize()
+};
+var EDITORIAL_OPERATIONS = [
+	"editorial-read",
+	"editorial-fields",
+	"editorial-revisions",
+	"editorial-revision",
+	"editorial-compare",
+	"editorial-validate",
+	"editorial-save",
+	"editorial-restore",
+	"editorial-publication",
+	"editorial-operation"
+];
+/** The only operations that write: Entry values. Models, Mapping and Sitemap are code-owned, so they are never offered. */
+var HOSTED_PROVIDER_WRITES = /* @__PURE__ */ new Set([
+	"transact",
+	"put-entry",
+	"delete-entry",
+	"editorial-save",
+	"editorial-restore"
+]);
+var OPERATIONS = {
+	content: /* @__PURE__ */ new Set([...Object.keys(CONTENT_OPERATIONS), ...EDITORIAL_OPERATIONS]),
+	mapping: new Set(Object.keys(RECORD_OPERATIONS)),
+	sitemapper: new Set(Object.keys(RECORD_OPERATIONS))
+};
+/** Whether `operation` is served on this wire domain, and whether it writes. Undefined: not served. */
+function hostedProviderAction(domain, operation) {
+	if (!Object.hasOwn(OPERATIONS, domain) || !operation || !OPERATIONS[domain].has(operation)) return void 0;
+	return HOSTED_PROVIDER_WRITES.has(operation) ? "write" : "read";
+}
+/**
+* One authoring domain as the stores' record seam. A commit plans on a fresh read and is applied only while the
+* domain is still at that read; a write that lands in between is retried on the newer read. An explicit expected
+* token that no longer matches is a conflict, never retried.
+*/
+function authoringRecordTransactions(store, domain, retries = 3) {
+	return {
+		root: `hosted-authoring:${domain}`,
+		snapshot: () => store.snapshot(domain),
+		async mutationToken() {
+			return (await store.head(domain)).mutationToken;
+		},
+		async commit(plan, { expectedMutationToken, signal } = {}) {
+			for (let attempt = 0;; attempt++) {
+				signal?.throwIfAborted();
+				const fresh = await store.snapshot(domain);
+				if (expectedMutationToken !== void 0 && expectedMutationToken !== fresh.mutationToken) throw new HostedAuthoringError("conflict", "The workspace changed since it was read. Re-read and retry.");
+				const next = await plan(structuredClone(fresh));
+				const before = new Map(fresh.records.map((record) => [record.id, record.json]));
+				const after = new Set(next.records.map((record) => record.id));
+				const upserts = next.records.filter((record) => before.get(record.id) !== record.json);
+				const deletes = fresh.records.filter((record) => !after.has(record.id)).map((record) => record.id);
+				if (!upserts.length && !deletes.length) return next.result;
+				try {
+					await store.commit(domain, {
+						expectedMutationToken: fresh.mutationToken,
+						upserts,
+						deletes
+					});
+					return next.result;
+				} catch (error) {
+					if (!(error instanceof HostedAuthoringError && error.code === "conflict") || expectedMutationToken !== void 0 || attempt >= retries) throw error;
+				}
+			}
+		}
+	};
+}
+var json$1 = (status, body) => new Response(JSON.stringify(body), {
+	status,
+	headers: {
+		"content-type": "application/json; charset=utf-8",
+		"cache-control": "no-store"
+	}
+});
+var STATUS = {
+	validation: 422,
+	"unsupported-version": 422,
+	blocked: 409,
+	conflict: 409,
+	"recovery-required": 409,
+	"commit-uncertain": 409,
+	"not-found": 404,
+	unavailable: 503,
+	"read-failed": 503,
+	"write-failed": 500,
+	"transaction-failed": 500
+};
+var DOMAIN_ERRORS = {
+	content: ContentPersistenceError,
+	mapping: MappingPersistenceError,
+	sitemapper: SitemapPersistenceError
+};
+function wireError(domain, operation, error) {
+	if (error instanceof DOMAIN_ERRORS[domain]) {
+		const { code, message, details, operation: own } = error;
+		const wireCode = typeof code === "string" ? code : "unknown";
+		return json$1(STATUS[wireCode] ?? 500, {
+			ok: false,
+			error: {
+				domain,
+				operation: typeof own === "string" ? own : operation,
+				code: wireCode,
+				message: String(message),
+				...details === void 0 ? {} : { details }
+			}
+		});
+	}
+	if (error instanceof HostedAuthoringError) {
+		const code = error.code === "conflict" ? "conflict" : error.code === "invalid" ? "validation" : "unavailable";
+		return json$1(STATUS[code] ?? 503, {
+			ok: false,
+			error: {
+				domain,
+				operation,
+				code,
+				message: error.message
+			}
+		});
+	}
+	return json$1(500, {
+		ok: false,
+		error: {
+			domain,
+			operation,
+			code: "unknown",
+			message: `The hosted ${domain} provider failed unexpectedly. Retry, or reload the workspace.`
+		}
+	});
+}
+var refuse$1 = (status, domain, operation, code, message) => json$1(status, {
+	ok: false,
+	error: {
+		domain,
+		operation,
+		code,
+		message
+	}
+});
+/** Answers one provider request. The caller has already checked the session and the action `hostedProviderAction` names. */
+async function handleHostedProviderRequest(input) {
+	const { request } = input;
+	const operation = request.headers.get("x-zudo-composer-operation") ?? "";
+	if (!Object.hasOwn(HOSTED_PROVIDER_DOMAINS, input.domain)) return refuse$1(404, input.domain, operation, "not-found", "No such provider.");
+	const domain = input.domain;
+	if (request.method !== "POST") return refuse$1(405, domain, operation, "invalid-request", "Provider requests are POST.");
+	if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return refuse$1(400, domain, operation, "invalid-request", "Send JSON with Content-Type: application/json.");
+	if (request.headers.get("x-zudo-composer-workspace") !== input.workspaceId) return refuse$1(400, domain, operation, "invalid-request", `A valid ${domain} workspace header is required.`);
+	if (!hostedProviderAction(domain, operation)) return refuse$1(403, domain, operation, "blocked", "This operation is not offered here: models, Mapping and Sitemap are owned by the site's code.");
+	const limit = input.maxBodyBytes ?? 2097152;
+	const text = await request.text();
+	if (new TextEncoder().encode(text).byteLength > limit) return refuse$1(413, domain, operation, "body-too-large", `Request body exceeds the ${limit}-byte limit.`);
+	let payload;
+	try {
+		payload = text === "" ? void 0 : JSON.parse(text);
+	} catch {
+		return refuse$1(400, domain, operation, "malformed-json", "Request body is not valid JSON.");
+	}
+	const provenance = {
+		actor: { id: input.actorId },
+		source: "hosted-authoring"
+	};
+	try {
+		const records = authoringRecordTransactions(input.store, HOSTED_PROVIDER_DOMAINS[domain]);
+		let result;
+		if (domain === "content") {
+			const store = await TransactionalContentStore.fromRecords(records, void 0, provenance);
+			result = EDITORIAL_OPERATIONS.includes(operation) ? await editorial(store, operation, payload, provenance, input.readPublished) : await CONTENT_OPERATIONS[operation](store, payload);
+		} else {
+			const store = domain === "mapping" ? await TransactionalMappingStore.fromRecords(records) : await TransactionalSitemapStore.fromRecords(records);
+			result = await RECORD_OPERATIONS[operation](store, payload);
+		}
+		return json$1(200, {
+			ok: true,
+			result: result === void 0 ? null : result
+		});
+	} catch (error) {
+		return wireError(domain, operation, error);
+	}
+}
+async function editorial(store, operation, payload, provenance, readPublished) {
+	const boundary = createNativeContentEditorial({
+		store,
+		provenance,
+		readPublished: async () => {
+			const published = await readPublished?.();
+			return published ? {
+				...published,
+				fence: await store.activationFence()
+			} : null;
+		}
+	});
+	const request = payload ?? {};
+	try {
+		switch (operation) {
+			case "editorial-read": return {
+				ok: true,
+				value: await boundary.readEntry(request)
+			};
+			case "editorial-fields": return {
+				ok: true,
+				value: await boundary.readFields(request)
+			};
+			case "editorial-revisions": return {
+				ok: true,
+				value: await boundary.listRevisions(request)
+			};
+			case "editorial-revision": return {
+				ok: true,
+				value: await boundary.readRevision(request)
+			};
+			case "editorial-compare": return {
+				ok: true,
+				value: await boundary.compare(request)
+			};
+			case "editorial-validate": return {
+				ok: true,
+				value: await boundary.validateFields(request)
+			};
+			case "editorial-save": return {
+				ok: true,
+				value: await boundary.saveFields(request)
+			};
+			case "editorial-restore": return {
+				ok: true,
+				value: await boundary.restoreRevision(request)
+			};
+			case "editorial-publication": return {
+				ok: true,
+				value: await boundary.publicationStatus()
+			};
+			default: return {
+				ok: true,
+				value: await boundary.readOperation(request)
+			};
+		}
+	} catch (error) {
+		if (!(error instanceof EditorialError)) throw error;
+		return {
+			ok: false,
+			error: {
+				code: error.code,
+				message: error.message,
+				diagnostics: error.diagnostics
+			}
+		};
+	}
 }
 // src/hosted-authoring/content-records.ts
 function memoryRecords(records = []) {
@@ -2645,12 +4415,20 @@ function createHostedAuthoringServer(options) {
 	}
 	async function route(request, path) {
 		const method = request.method;
-		const action = path[0] === "publish" && path[1] === "apply" ? "publish" : method === "GET" || method === "HEAD" || path[0] === "publish" && path[1] === "plan" ? "read" : "write";
+		const provider = path[0] === "providers" && options.providers && path.length === 2;
+		const action = provider ? hostedProviderAction(path[1], request.headers.get("x-zudo-composer-operation")) ?? "read" : path[0] === "publish" && path[1] === "apply" ? "publish" : method === "GET" || method === "HEAD" || path[0] === "publish" && path[1] === "plan" ? "read" : "write";
 		const actor = await options.authorize(request, action);
 		if (actor instanceof Response) return actor;
 		if (!actor || typeof actor.actorId !== "string" || !actor.actorId) return refuse(403, "forbidden", "This account cannot use the authoring workspace.");
 		await initialized();
 		const [area, name, verb, ...rest] = path;
+		if (provider && options.providers) return handleHostedProviderRequest({
+			...options.providers,
+			domain: name,
+			request,
+			actorId: actor.actorId,
+			store
+		});
 		if (area === "domains" && name && !rest.length) {
 			if (method === "GET" && verb === void 0) return json(200, await store.snapshot(name));
 			if (method === "GET" && verb === "head") return json(200, await store.head(name));
@@ -2736,4 +4514,4 @@ function createHostedAuthoringServer(options) {
 		}
 	};
 }
-export { AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_DEFINITIONS, HOSTED_AUTHORING_DOMAINS, HostedAuthoringError, WORKSPACE_CONTENT_PROVIDER_ID, contentRecordsFromHostedProvider, contentRecordsFromSeed, createD1HostedAuthoringStore, createHostedAuthoringServer, hostedProviderFromContentRecords, recordDigest };
+export { AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_DEFINITIONS, HOSTED_AUTHORING_DOMAINS, HOSTED_PROVIDER_DOMAINS, HOSTED_PROVIDER_WRITES, HostedAuthoringError, WORKSPACE_CONTENT_PROVIDER_ID, authoringRecordTransactions, contentRecordsFromHostedProvider, contentRecordsFromSeed, createD1HostedAuthoringStore, createHostedAuthoringServer, hostedProviderAction, hostedProviderFromContentRecords, recordDigest };

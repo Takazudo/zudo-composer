@@ -1,0 +1,191 @@
+// The hosted counterpart of the dev server's domain file-provider endpoints: the Composer app's own Content, Mapping
+// and Sitemap browser providers talk to it unchanged, with the same headers, operations and `{ok}` envelopes, while the
+// records live in the hosted authoring workspace on D1. The app runs one workspace here; structure (models, Mapping,
+// Sitemap) stays code-owned, so only Entry values are written. Portable: no Node, filesystem or credentials.
+import { ContentPersistenceError } from "../content/library/types";
+import { createNativeContentEditorial, type NativePublishedContent } from "../content/editorial";
+import { EditorialError } from "../content/editorial/types";
+import { TransactionalContentStore } from "../content/storage/filesystem/transactional-store";
+import { MappingPersistenceError } from "../mapping/model/types";
+import { TransactionalMappingStore } from "../mapping/storage/filesystem/transactional-store";
+import { SitemapPersistenceError } from "../sitemapper/library/types";
+import { TransactionalSitemapStore } from "../sitemapper/storage/filesystem/transactional-store";
+import {
+  FILE_PROVIDER_MAX_BODY_BYTES,
+  FILE_PROVIDER_OPERATION_HEADER,
+  FILE_PROVIDER_WORKSPACE_HEADER,
+} from "../shared/file-provider/protocol";
+import type { RecordTransactionStorage } from "../shared/record-transaction-storage";
+import { HostedAuthoringError, type HostedAuthoringStore } from "./store";
+
+/** The wire domains, and the authoring-store domain each one's records live in. */
+export const HOSTED_PROVIDER_DOMAINS = Object.freeze({ content: "content", mapping: "mapping", sitemapper: "sitemap" } as const);
+export type HostedProviderDomain = keyof typeof HOSTED_PROVIDER_DOMAINS;
+
+// The stores validate every argument themselves, exactly as behind the dev server's endpoints.
+const field = (payload: unknown, key: string): never => (payload === null || typeof payload !== "object" ? undefined : (payload as Record<string, unknown>)[key]) as never;
+type RecordStore = TransactionalMappingStore | TransactionalSitemapStore;
+
+const CONTENT_OPERATIONS: Record<string, (store: TransactionalContentStore, payload: unknown) => unknown> = {
+  "read-all": (store) => store.readAll(),
+  transact: (store, payload) => store.transact(payload as never),
+  "list-models": (store) => store.listModels(),
+  "get-model": (store, payload) => store.getModel(field(payload, "id")),
+  "count-entries": (store, payload) => store.countEntries(field(payload, "modelId")),
+  "get-entry": (store, payload) => store.getEntry(field(payload, "id")),
+  "page-entries": (store, payload) => store.pageEntries(field(payload, "modelId"), field(payload, "options") ?? {}),
+  "scan-entries": (store, payload) => store.scanEntries(field(payload, "modelId")),
+  "put-entry": (store, payload) => store.putEntry(field(payload, "record")),
+  "delete-entry": (store, payload) => store.deleteEntry(field(payload, "id")),
+  initialize: (store) => store.initialize(),
+};
+const RECORD_OPERATIONS: Record<string, (store: RecordStore, payload: unknown) => unknown> = {
+  list: (store) => store.list(),
+  "read-all": (store) => store.readAll(),
+  snapshot: (store) => store.snapshot(),
+  get: (store, payload) => store.get(field(payload, "id")),
+  initialize: (store) => store.initialize(),
+};
+const EDITORIAL_OPERATIONS = ["editorial-read", "editorial-fields", "editorial-revisions", "editorial-revision", "editorial-compare", "editorial-validate", "editorial-save", "editorial-restore", "editorial-publication", "editorial-operation"];
+/** The only operations that write: Entry values. Models, Mapping and Sitemap are code-owned, so they are never offered. */
+export const HOSTED_PROVIDER_WRITES: ReadonlySet<string> = new Set(["transact", "put-entry", "delete-entry", "editorial-save", "editorial-restore"]);
+const OPERATIONS: Record<HostedProviderDomain, ReadonlySet<string>> = {
+  content: new Set([...Object.keys(CONTENT_OPERATIONS), ...EDITORIAL_OPERATIONS]),
+  mapping: new Set(Object.keys(RECORD_OPERATIONS)),
+  sitemapper: new Set(Object.keys(RECORD_OPERATIONS)),
+};
+
+/** Whether `operation` is served on this wire domain, and whether it writes. Undefined: not served. */
+export function hostedProviderAction(domain: string, operation: string | null): "read" | "write" | undefined {
+  if (!Object.hasOwn(OPERATIONS, domain) || !operation || !OPERATIONS[domain as HostedProviderDomain].has(operation)) return undefined;
+  return HOSTED_PROVIDER_WRITES.has(operation) ? "write" : "read";
+}
+
+/**
+ * One authoring domain as the stores' record seam. A commit plans on a fresh read and is applied only while the
+ * domain is still at that read; a write that lands in between is retried on the newer read. An explicit expected
+ * token that no longer matches is a conflict, never retried.
+ */
+export function authoringRecordTransactions(store: HostedAuthoringStore, domain: string, retries = 3): RecordTransactionStorage {
+  return {
+    root: `hosted-authoring:${domain}`,
+    snapshot: () => store.snapshot(domain),
+    async mutationToken() { return (await store.head(domain)).mutationToken; },
+    async commit(plan, { expectedMutationToken, signal } = {}) {
+      for (let attempt = 0; ; attempt++) {
+        signal?.throwIfAborted();
+        const fresh = await store.snapshot(domain);
+        if (expectedMutationToken !== undefined && expectedMutationToken !== fresh.mutationToken) {
+          throw new HostedAuthoringError("conflict", "The workspace changed since it was read. Re-read and retry.");
+        }
+        const next = await plan(structuredClone(fresh));
+        const before = new Map(fresh.records.map(record => [record.id, record.json]));
+        const after = new Set(next.records.map(record => record.id));
+        const upserts = next.records.filter(record => before.get(record.id) !== record.json);
+        const deletes = fresh.records.filter(record => !after.has(record.id)).map(record => record.id);
+        if (!upserts.length && !deletes.length) return next.result;
+        try {
+          await store.commit(domain, { expectedMutationToken: fresh.mutationToken, upserts, deletes });
+          return next.result;
+        } catch (error) {
+          if (!(error instanceof HostedAuthoringError && error.code === "conflict") || expectedMutationToken !== undefined || attempt >= retries) throw error;
+        }
+      }
+    },
+  };
+}
+
+export interface HostedProviderRequest {
+  domain: string;
+  request: Request;
+  actorId: string;
+  store: HostedAuthoringStore;
+  /** The one workspace id the app opens in hosted mode; every request must name it. */
+  workspaceId: string;
+  /** The Content currently live, for the editor's published comparison; null before the first publish. */
+  readPublished?(): Promise<Omit<NativePublishedContent, "fence"> | null>;
+  maxBodyBytes?: number;
+}
+
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+const STATUS: Record<string, number> = { validation: 422, "unsupported-version": 422, blocked: 409, conflict: 409, "recovery-required": 409, "commit-uncertain": 409, "not-found": 404, unavailable: 503, "read-failed": 503, "write-failed": 500, "transaction-failed": 500 };
+const DOMAIN_ERRORS: Record<HostedProviderDomain, abstract new (...args: never[]) => Error> = { content: ContentPersistenceError, mapping: MappingPersistenceError, sitemapper: SitemapPersistenceError };
+
+function wireError(domain: HostedProviderDomain, operation: string, error: unknown): Response {
+  if (error instanceof DOMAIN_ERRORS[domain]) {
+    const { code, message, details, operation: own } = error as Error & { code?: unknown; details?: unknown; operation?: unknown };
+    const wireCode = typeof code === "string" ? code : "unknown";
+    return json(STATUS[wireCode] ?? 500, { ok: false, error: { domain, operation: typeof own === "string" ? own : operation, code: wireCode, message: String(message), ...(details === undefined ? {} : { details }) } });
+  }
+  if (error instanceof HostedAuthoringError) {
+    const code = error.code === "conflict" ? "conflict" : error.code === "invalid" ? "validation" : "unavailable";
+    return json(STATUS[code] ?? 503, { ok: false, error: { domain, operation, code, message: error.message } });
+  }
+  return json(500, { ok: false, error: { domain, operation, code: "unknown", message: `The hosted ${domain} provider failed unexpectedly. Retry, or reload the workspace.` } });
+}
+const refuse = (status: number, domain: string, operation: string, code: string, message: string) => json(status, { ok: false, error: { domain, operation, code, message } });
+
+/** Answers one provider request. The caller has already checked the session and the action `hostedProviderAction` names. */
+export async function handleHostedProviderRequest(input: HostedProviderRequest): Promise<Response> {
+  const { request } = input;
+  const operation = request.headers.get(FILE_PROVIDER_OPERATION_HEADER) ?? "";
+  if (!Object.hasOwn(HOSTED_PROVIDER_DOMAINS, input.domain)) return refuse(404, input.domain, operation, "not-found", "No such provider.");
+  const domain = input.domain as HostedProviderDomain;
+  if (request.method !== "POST") return refuse(405, domain, operation, "invalid-request", "Provider requests are POST.");
+  // A JSON content type cannot be sent by a cross-site form, so it doubles as the CSRF check for cookie sessions.
+  if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return refuse(400, domain, operation, "invalid-request", "Send JSON with Content-Type: application/json.");
+  if (request.headers.get(FILE_PROVIDER_WORKSPACE_HEADER) !== input.workspaceId) return refuse(400, domain, operation, "invalid-request", `A valid ${domain} workspace header is required.`);
+  const action = hostedProviderAction(domain, operation);
+  if (!action) return refuse(403, domain, operation, "blocked", "This operation is not offered here: models, Mapping and Sitemap are owned by the site's code.");
+  const limit = input.maxBodyBytes ?? FILE_PROVIDER_MAX_BODY_BYTES;
+  const text = await request.text();
+  if (new TextEncoder().encode(text).byteLength > limit) return refuse(413, domain, operation, "body-too-large", `Request body exceeds the ${limit}-byte limit.`);
+  let payload: unknown;
+  try { payload = text === "" ? undefined : JSON.parse(text); } catch { return refuse(400, domain, operation, "malformed-json", "Request body is not valid JSON."); }
+
+  const provenance = { actor: { id: input.actorId }, source: "hosted-authoring" };
+  try {
+    const records = authoringRecordTransactions(input.store, HOSTED_PROVIDER_DOMAINS[domain]);
+    let result: unknown;
+    if (domain === "content") {
+      const store = await TransactionalContentStore.fromRecords(records, undefined, provenance);
+      result = EDITORIAL_OPERATIONS.includes(operation)
+        ? await editorial(store, operation, payload, provenance, input.readPublished)
+        : await CONTENT_OPERATIONS[operation]!(store, payload);
+    } else {
+      const store = domain === "mapping" ? await TransactionalMappingStore.fromRecords(records) : await TransactionalSitemapStore.fromRecords(records);
+      result = await RECORD_OPERATIONS[operation]!(store, payload);
+    }
+    return json(200, { ok: true, result: result === undefined ? null : result });
+  } catch (error) {
+    return wireError(domain, operation, error);
+  }
+}
+
+async function editorial(store: TransactionalContentStore, operation: string, payload: unknown, provenance: { actor: { id: string }; source: string }, readPublished: HostedProviderRequest["readPublished"]) {
+  const boundary = createNativeContentEditorial({
+    store, provenance,
+    readPublished: async () => {
+      const published = await readPublished?.();
+      return published ? { ...published, fence: await store.activationFence() } : null;
+    },
+  });
+  const request = (payload ?? {}) as never;
+  try {
+    switch (operation) {
+      case "editorial-read": return { ok: true, value: await boundary.readEntry(request) };
+      case "editorial-fields": return { ok: true, value: await boundary.readFields(request) };
+      case "editorial-revisions": return { ok: true, value: await boundary.listRevisions(request) };
+      case "editorial-revision": return { ok: true, value: await boundary.readRevision(request) };
+      case "editorial-compare": return { ok: true, value: await boundary.compare(request) };
+      case "editorial-validate": return { ok: true, value: await boundary.validateFields(request) };
+      case "editorial-save": return { ok: true, value: await boundary.saveFields(request) };
+      case "editorial-restore": return { ok: true, value: await boundary.restoreRevision(request) };
+      case "editorial-publication": return { ok: true, value: await boundary.publicationStatus() };
+      default: return { ok: true, value: await boundary.readOperation(request) };
+    }
+  } catch (error) {
+    if (!(error instanceof EditorialError)) throw error;
+    return { ok: false, error: { code: error.code, message: error.message, diagnostics: error.diagnostics } };
+  }
+}
