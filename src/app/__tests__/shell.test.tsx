@@ -51,16 +51,6 @@ describe("Shell", () => {
     expect(screen.getByRole("heading", { name: "Destination" })).toBeInTheDocument();
   });
 
-  it("says when a navigation waits for saves, and why one failed", async () => {
-    const waiting = render(<ShellHarness busy />);
-    await settle();
-    expect(waiting.getByText("Saving your changes…")).toBeInTheDocument();
-    waiting.unmount();
-    render(<ShellHarness error="Content (files / about): disk full" />);
-    await settle();
-    expect(screen.getByRole("alert")).toHaveTextContent("disk full");
-  });
-
   it("keeps the demo line closed once it was dismissed, and its words in the guide", async () => {
     const first = render(<ShellHarness hostedDemo />);
     await settle();

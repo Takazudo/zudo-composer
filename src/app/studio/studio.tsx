@@ -2,6 +2,7 @@ import { computed, getScope, Show, signal, type Child, type ReadonlySignal } fro
 import { LineIcon, type LineIconName } from "../../components/icons/line-icon";
 import { Button } from "../../components/ui";
 import { AssetPicker } from "../../features/assets/asset-picker";
+import { takesFiles } from "../../features/assets/library";
 import type { ContentAssetPickerRequest } from "../../features/content/asset-use-card";
 import { readAssetCatalog } from "../../features/content/field-services";
 import type { ValueControlContext } from "../../features/content/value-control";
@@ -15,6 +16,9 @@ import { hostPresentation } from "../host-presentation";
 import type { ProductionProviderIntegration } from "../provider-integration";
 import { SearchDialog } from "../search/search-dialog";
 import type { AppServices } from "../services";
+import { AssetBrowser } from "./assets/asset-browser";
+import { EditImageDialog, FileDetailsDialog, FolderDialog, MoveFilesDialog, UseFileDialog, ViewFileDialog } from "./assets/asset-dialogs";
+import { createAssetsState, type AssetsState } from "./assets/assets-state";
 import { ContentList } from "./content-list";
 import type { EntryStore } from "./entry-actions";
 import { EntryEditor } from "./entry-editor";
@@ -47,17 +51,18 @@ export interface StudioProps {
   services: AppServices;
   location: ReadonlySignal<string>;
   hostedDemo?: boolean;
-  assetPickerCapabilities?: { readonly upload: boolean };
 }
 
-/** Sitemap, Content and Compositions: one editor over one page and its preview. */
-export function Studio({ services, location, hostedDemo = false, assetPickerCapabilities }: StudioProps): Child {
+const count = (amount: number, one: string, many: string) => `${amount} ${amount === 1 ? one : many}`;
+
+/** Every part of the editor: the lists, the one thing being edited and the page's preview. */
+export function Studio({ services: { integration, site, frame }, location, hostedDemo = false }: StudioProps): Child {
   const scope = getScope();
-  const { site, frame } = services;
-  const { contentProviders, assetProvider } = services.workspace.integration;
+  const { contentProviders, assetProvider } = integration;
   const entryStore = (providerId: string): EntryStore | undefined => contentProviders.find((provider) => provider.descriptor.id === providerId)?.store;
   site.start();
   const studio = createStudioState({ scope, site, frame, location, presentation: hostPresentation, order: createTypeOrder(), store: entryStore, hostedDemo });
+  const assets = assetProvider ? createAssetsState({ scope, studio, provider: assetProvider, integration }) : null;
   const context: ValueControlContext = {
     services: {
       references: ({ providerId, recordId }) => {
@@ -66,11 +71,13 @@ export function Studio({ services, location, hostedDemo = false, assetPickerCapa
       },
       assetAssets: (selected) => readAssetCatalog(assetProvider, selected),
     },
-    ...(assetProvider ? { renderAssetPicker: (request: ContentAssetPickerRequest) => <AssetPicker provider={assetProvider} {...request} /> } : {}),
-    upload: assetPickerCapabilities?.upload,
+    ...(assets ? { renderAssetPicker: (request: ContentAssetPickerRequest) => <AssetPicker library={assets.library} files={assets.files} refresh={assets.refresh} {...request} /> } : {}),
+    upload: assetProvider !== undefined && takesFiles(assetProvider),
   };
   const project = computed(() => site.saved.value?.name ?? "");
+  const inAssets = computed(() => studio.mode.value === "assets");
   const heading = computed((): { title: string; detail: string; icon?: LineIconName } => {
+    if (inAssets.value) return { title: "Assets", detail: assets && assets.library.state.value.phase !== "reading" ? count(assets.count("all"), "file", "files") : "" };
     if (studio.mode.value === "rules") {
       const rule = studio.rule.value;
       return rule ? { title: rule.name, detail: RULE_TEXTS[rule.kind], icon: RULE_ICONS[rule.kind] } : { title: "Content rules", detail: "", icon: "git-fork" };
@@ -78,45 +85,70 @@ export function Studio({ services, location, hostedDemo = false, assetPickerCapa
     if (studio.mode.value !== "content") return { title: studio.page.value?.title ?? "", detail: readablePath(studio.page.value?.pathname ?? "") };
     const type = studio.type.value;
     if (!type) return { title: "", detail: "", icon: "list" };
-    return { title: type.name, detail: type.single ? "Single entry" : `${type.entries.length} ${type.entries.length === 1 ? "entry" : "entries"}`, icon: typeIcon(type) };
+    return { title: type.name, detail: type.single ? "Single entry" : count(type.entries.length, "entry", "entries"), icon: typeIcon(type) };
   });
   const title = computed(() => heading.value.title);
   const float = signal<FloatBox | null>(null);
   const map = computed(() => studio.mode.value === "sitemap" && studio.view.value === "map" && studio.entryKey.value === null && !frame.full.value);
   const cards = computed(() => studio.mode.value === "sitemap" && studio.view.value === "metadata" && studio.entryKey.value === null && !frame.full.value);
   bindDocumentTitle(scope, () => [title.value, project.value]);
-  bindStudioKeys(scope, studio);
+  bindStudioKeys(scope, studio, assets);
   bindMapCommands(scope, studio);
+  const read = computed(() => site.index.value !== null);
+  // Behind Assets the page stays as it is, so coming back does not load it again.
+  let drawn = false;
+  const panes = computed(() => { drawn ||= read.value && !inAssets.value; return drawn; });
   return (
-    <WorkspaceFrame frame={frame} project={project} rail={<StudioRail studio={studio} />}>
-      <Show when={computed(() => site.index.value !== null)} fallback={() => <Opening site={site} />}>{() => <>
+    <WorkspaceFrame frame={frame} project={project} rail={<StudioRail studio={studio} assets={assets} />}>
+      <Show when={computed(() => read.value || inAssets.value)} fallback={() => <Opening site={site} />}>{() => <>
         <Keyed value={heading} by={(value) => String(value.icon !== undefined)}>{(shown) => (
           <TitleBar frame={frame} title={title} detail={computed(() => shown.value.detail)} {...(shown.value.icon ? { icon: computed(() => shown.value.icon ?? "list") } : {})}>
-            <Button variant="primary" aria-label="Open site preview" on:click={() => studio.setFull(true)}>
-              <LineIcon name="scan-eye" size={18} /><span class="cms-word-wide">Open preview</span><span class="cms-word-short">Preview</span>
-            </Button>
+            <Show when={inAssets} fallback={() => (
+              <Button variant="primary" aria-label="Open site preview" on:click={() => studio.setFull(true)}>
+                <LineIcon name="scan-eye" size={18} /><span class="cms-word-wide">Open preview</span><span class="cms-word-short">Preview</span>
+              </Button>
+            )}>{() => (assets ? <UploadButton assets={assets} /> : null)}</Show>
           </TitleBar>
         )}</Keyed>
-        <div class={computed(() => ["cms-panes", map.value && "cms-panes--map", cards.value && "cms-panes--cards", cards.value && studio.metaPreview.value && "cms-panes--cards-alone"].filter(Boolean).join(" "))}
-          style={computed(() => (frame.listWidth.value ? `--zc-list-width: ${frame.listWidth.value}` : ""))}>
-          <Middle studio={studio} context={context} />
-          <Split frame={frame} />
-          <LivePreview studio={studio} integration={services.workspace.integration} float={float}>
-            <Show when={cards}>{() => <MetadataCards studio={studio} context={context} />}</Show>
-          </LivePreview>
+        <div class="cms-workspace">
+          <Show when={panes}>{() => (
+            <div class={computed(() => ["cms-panes", inAssets.value && "cms-panes--behind", map.value && "cms-panes--map", cards.value && "cms-panes--cards", cards.value && studio.metaPreview.value && "cms-panes--cards-alone"].filter(Boolean).join(" "))}
+              style={computed(() => (frame.listWidth.value ? `--zc-list-width: ${frame.listWidth.value}` : ""))}>
+              <Middle studio={studio} context={context} />
+              <Split frame={frame} />
+              <LivePreview studio={studio} integration={integration} float={float}>
+                <Show when={cards}>{() => <MetadataCards studio={studio} context={context} />}</Show>
+              </LivePreview>
+            </div>
+          )}</Show>
+          <Show when={inAssets}>{() => (assets
+            ? <AssetBrowser assets={assets} />
+            : <div class="cms-no-hits"><p>This editor has no file library. Files are added where the project runs locally.</p></div>
+          )}</Show>
         </div>
         <FloatEditor studio={studio} context={context} box={float} />
       </>}</Show>
-      <StudioDialogs studio={studio} integration={services.workspace.integration} />
+      <StudioDialogs studio={studio} assets={assets} integration={integration} />
     </WorkspaceFrame>
   );
 }
 
-type MiddlePane = "editor" | "map" | "content-list" | "rule" | "page-content" | "page-metadata" | "page-structure" | "composition";
+function UploadButton({ assets: { library, uploads, browse } }: { assets: AssetsState }): Child {
+  const saving = computed(() => uploads.progress.value !== null);
+  const refused = computed(() => !saving.value && !library.canUpload() && !library.state.value.busy);
+  return (
+    <Button variant="primary" disabled={computed(() => saving.value || !library.canUpload())} title={computed(() => (refused.value ? "Files cannot be added here." : null))} on:click={browse}>
+      <LineIcon name="upload" size={16} />{computed(() => (saving.value ? "Saving…" : "Upload"))}
+    </Button>
+  );
+}
+
+type MiddlePane = "none" | "editor" | "map" | "content-list" | "rule" | "page-content" | "page-metadata" | "page-structure" | "composition";
 
 /** The pane beside the preview: what the rail's selection holds, or the one thing being edited. */
 function Middle({ studio, context }: { studio: StudioState; context: ValueControlContext }): Child {
   const pane = computed((): MiddlePane => {
+    if (studio.mode.value === "assets") return "none";
     if (studio.entryKey.value !== null && !studio.frame.full.value) return "editor";
     if (studio.mode.value === "content") return "content-list";
     if (studio.mode.value === "rules") return "rule";
@@ -140,6 +172,7 @@ function Middle({ studio, context }: { studio: StudioState; context: ValueContro
       )}</Show>
       <Keyed value={pane} by={(value) => value}>{(value) => {
         switch (value.value) {
+          case "none": return null;
           case "editor": return <EntryEditor studio={studio} context={context} />;
           case "map": return <MapView studio={studio} context={context} />;
           case "content-list": return <ContentList studio={studio} />;
@@ -165,7 +198,7 @@ function Opening({ site }: { site: AppServices["site"] }): Child {
   );
 }
 
-function StudioDialogs({ studio, integration }: { studio: StudioState; integration: ProductionProviderIntegration }): Child {
+function StudioDialogs({ studio, assets, integration }: { studio: StudioState; assets: AssetsState | null; integration: ProductionProviderIntegration }): Child {
   return (
     <Keyed value={studio.dialog} by={(dialog) => (dialog ? JSON.stringify(dialog) : "none")}>{(dialog) => {
       const open = dialog.value;
@@ -190,7 +223,13 @@ function StudioDialogs({ studio, integration }: { studio: StudioState; integrati
         case "mark-labels": return <MarkLabelsDialog studio={studio} onClose={close} />;
         case "template": return <TemplateDialog studio={studio} onClose={close} />;
         case "pages": return <SearchDialog site={studio.site} pagesOnly navigate={studio.go} openPage={(pathname) => studio.openPage(pathname)} onClose={close} />;
-        case "confirm": return <ConfirmStep title={open.title} message={open.message} action={open.action} onConfirm={open.run} onClose={close} />;
+        case "confirm": return <ConfirmStep title={open.title} message={open.message} action={open.action} {...(open.keep ? { keep: open.keep } : {})} onConfirm={open.run} onClose={close} />;
+        case "file-details": return assets && <FileDetailsDialog assets={assets} file={open.file} onClose={close} />;
+        case "view-file": return assets && <ViewFileDialog assets={assets} file={open.file} version={open.version} onClose={close} />;
+        case "edit-image": return assets && <EditImageDialog assets={assets} file={open.file} onClose={close} />;
+        case "use-file": return assets && <UseFileDialog assets={assets} file={open.file} onClose={close} />;
+        case "move-files": return assets && <MoveFilesDialog assets={assets} files={open.files} onClose={close} />;
+        case "folder": return assets && <FolderDialog assets={assets} folder={open.folder} parent={open.parent} onClose={close} />;
         case undefined: return null;
       }
     }}</Keyed>

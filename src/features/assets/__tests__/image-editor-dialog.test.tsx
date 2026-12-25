@@ -64,15 +64,16 @@ describe("Assets image editor dialog", () => {
   });
 
   it("refuses a cached over-ceiling image before fetch", async () => {
-    render(<ImageEditorDialog record={record()} dimensions={dimensions(() => ({ width: 10_000, height: 4_001 }))} onSave={vi.fn()} onClose={vi.fn()} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent(/40 MP limit/);
+    const measured = dimensions((url) => (url === "/uploaded-assets/sha256-a.png" ? { width: 10_000, height: 4_001 } : undefined));
+    render(<ImageEditorDialog record={record()} dimensions={measured} onSave={vi.fn()} onClose={vi.fn()} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("This image is 10000 × 4001, which is over the limit of 40 megapixels.");
     expect(fetch).not.toHaveBeenCalled();
   });
 
   it("guards encoded bytes before decode and suggests smaller dimensions", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(response(new Uint8Array(), { "content-length": String(MAX_ENCODED_BYTES + 1) }));
     render(<ImageEditorDialog record={record()} dimensions={dimensions(() => ({ width: 4_000, height: 3_000 }))} onSave={vi.fn()} onClose={vi.fn()} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Downscale to \d+ × \d+\?/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/larger than 25 MB\. Make it smaller first, for example \d+ × \d+\./);
     expect(createImageBitmap).not.toHaveBeenCalled();
   });
 
@@ -80,13 +81,13 @@ describe("Assets image editor dialog", () => {
     const close = vi.fn();
     vi.mocked(createImageBitmap).mockResolvedValueOnce({ width: 10_000, height: Math.ceil((MAX_DECODED_PIXELS + 1) / 10_000), close } as unknown as ImageBitmap);
     render(<ImageEditorDialog record={record()} dimensions={dimensions()} onSave={vi.fn()} onClose={vi.fn()} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent(/40 MP limit/);
+    expect(await screen.findByRole("alert")).toHaveTextContent("over the limit of 40 megapixels");
     expect(close).toHaveBeenCalledTimes(1);
   });
 
   it("rejects cross-origin provider URLs before starting a request", async () => {
     render(<ImageEditorDialog record={record({ url: "https://other.example/image.png" })} dimensions={dimensions()} onSave={vi.fn()} onClose={vi.fn()} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("same-origin");
+    expect(await screen.findByRole("alert")).toHaveTextContent("This image could not be read.");
     expect(fetch).not.toHaveBeenCalled();
   });
 

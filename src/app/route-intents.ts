@@ -16,7 +16,9 @@ export type RouteIntent =
     /** The Entry open beside the page, and the field to start in. */
     readonly entry?: { readonly providerId: string; readonly modelId: RecordId; readonly recordId: RecordId }; readonly fieldId?: RecordId;
   })
-  | (ProviderTarget & { readonly route: "assets"; readonly assetId: RecordId });
+  | (ProviderTarget & { readonly route: "assets"; readonly assetId: RecordId })
+  /** A file the site serves from its own source code; it has no id, only its path. */
+  | { readonly route: "assets"; readonly file: string };
 export type PageViewIntent = "map" | "metadata" | "structure";
 export type RouteIntentRoute = RouteIntent["route"];
 export type RouteIntentParseOutcome = { readonly status: "none" } | { readonly status: "matched"; readonly intent: RouteIntent } | { readonly status: "invalid"; readonly message: string };
@@ -24,13 +26,19 @@ export interface RouteIntentLocation { readonly pathname: string; readonly searc
 const PAGE_VIEWS: readonly PageViewIntent[] = ["map", "metadata", "structure"];
 const PROVIDER_PARAMS = new Set(["provider", "sitemapProvider", "contentProvider"]);
 const PATHS: Record<string, RouteIntentRoute> = { "/composer": "composer", "/content": "content", "/mapping": "mapping", "/sitemapper": "sitemapper", "/assets": "assets" };
-const PARAMS: Record<RouteIntentRoute, readonly string[]> = { composer: ["provider", "composition", "new", "native", "sitemap", "page", "visitor", "sitemapProvider"], content: ["provider", "model", "entry", "view", "field", "path"], mapping: ["provider", "mapping"], sitemapper: ["provider", "sitemap", "page", "visitor", "view", "contentProvider", "model", "entry", "field"], assets: ["provider", "asset"] };
+const PARAMS: Record<RouteIntentRoute, readonly string[]> = { composer: ["provider", "composition", "new", "native", "sitemap", "page", "visitor", "sitemapProvider"], content: ["provider", "model", "entry", "view", "field", "path"], mapping: ["provider", "mapping"], sitemapper: ["provider", "sitemap", "page", "visitor", "view", "contentProvider", "model", "entry", "field"], assets: ["provider", "asset", "file"] };
 export const isIntentProviderId = (value: unknown): value is string => typeof value === "string" && /^[a-z0-9](?:[a-z0-9_-]{0,126}[a-z0-9])?$/.test(value);
 
 /** Keep visitor URL bytes intact; route membership is checked against the captured Sitemap. */
 function isNativeVisitorUrl(value: string): boolean {
   if (!value.startsWith("/") || value.startsWith("//") || value.length > 8192 || (value.includes("\\") || [...value].some(character => character.charCodeAt(0) <= 32 || character.charCodeAt(0) === 127)) || /%(?![a-f0-9]{2})/iu.test(value)) return false;
   try { return new URL(value, "https://visitor.invalid").origin === "https://visitor.invalid"; } catch { return false; }
+}
+
+/** A path below the host's public directory, as the list of site files names it. */
+function isSiteFilePath(value: string): boolean {
+  return value.length <= 1024 && !value.includes("\\") && ![...value].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)
+    && value.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
 }
 
 /** Typed RFC6901 pointer segments: `f:` is a stable nested field id, `i:` a list index. */
@@ -63,8 +71,8 @@ export function decodeContentValuePath(pointer: string): readonly (RecordId | nu
   });
 }
 
-/** Editors publish their own accepted selection without asking the host to remount them. */
-export function notifyRouteSelection(action: "push" | "replace" = "replace"): void { window.dispatchEvent(new CustomEvent("workspace-route-selection", { detail: action })); }
+/** Tells the application that the editor changed the address itself; no browser event does. */
+export function notifyRouteSelection(): void { window.dispatchEvent(new Event("workspace-route-selection")); }
 
 /** Exact paths and single-valued query fields. No hash routes or identity fallback. */
 export function parseIntent(input?: RouteIntentLocation | URL | string): RouteIntentParseOutcome {
@@ -103,6 +111,11 @@ export function parseIntent(input?: RouteIntentLocation | URL | string): RouteIn
     if (params.has("sitemapProvider")) throw new Error("Qualified Sitemap providers require native=1.");
     if (params.has("visitor") && route !== "sitemapper") throw new Error("Visitor URLs require native=1.");
     if (route === "composer" && (params.has("sitemap") || params.has("page"))) throw new Error("Page identities require native=1.");
+    if (route === "assets" && params.has("file")) {
+      const file = params.get("file")!;
+      if (params.size !== 1 || !isSiteFilePath(file)) throw new Error("A link to a site file must name that file alone.");
+      return { status: "matched", intent: { route, file } };
+    }
     const providerId = read("provider")!;
     let intent: RouteIntent;
     switch (route) {
@@ -139,7 +152,7 @@ export function formatIntent(intent: RouteIntent): string {
   switch (intent.route) {
     case "composer": if ("mode" in intent) { params.set("native", "1"); if (intent.sitemapProviderId) params.set("sitemapProvider", intent.sitemapProviderId); if (intent.sitemapId) params.set("sitemap", intent.sitemapId); if (intent.pageId) params.set("page", intent.pageId); if (intent.visitorUrl !== undefined) params.set("visitor", intent.visitorUrl); } else if ("action" in intent) params.set("new", "1"); else params.set("composition", intent.compositionId); break;
     case "mapping": params.set("mapping", intent.mappingId); break;
-    case "assets": params.set("asset", intent.assetId); break;
+    case "assets": if ("file" in intent) params.set("file", intent.file); else params.set("asset", intent.assetId); break;
     case "sitemapper": {
       params.set("sitemap", intent.sitemapId);
       if (intent.pageId !== undefined) params.set("page", intent.pageId);

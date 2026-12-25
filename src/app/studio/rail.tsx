@@ -4,6 +4,8 @@ import { memo, read, type MaybeSignal } from "../../components/reactive";
 import { Button, CountBadge } from "../../components/ui";
 import { Keyed } from "../../runtime";
 import { IconButton } from "../frame/controls";
+import { AssetsRail } from "./assets/assets-rail";
+import type { AssetsState } from "./assets/assets-state";
 import { BranchChip } from "./map/branch-chip";
 import { PageTree } from "./page-tree";
 import { RuleList } from "./rules/rule-view";
@@ -63,9 +65,9 @@ export function DraftsRow({ count, onOpen }: { count: MaybeSignal<number>; onOpe
   );
 }
 
-/** Pages in Sitemap and Compositions, Content types in Content, rules among the Content rules. */
-export function StudioRail({ studio }: { studio: StudioState }): Child {
-  const lists = memo(() => (studio.mode.value === "content" || studio.mode.value === "rules" ? studio.mode.value : "pages"));
+/** Pages in Sitemap and Compositions, Content types in Content, rules among the Content rules, folders in Assets. */
+export function StudioRail({ studio, assets }: { studio: StudioState; assets: AssetsState | null }): Child {
+  const lists = memo(() => (studio.mode.value === "sitemap" || studio.mode.value === "compositions" ? "pages" : studio.mode.value));
   return <>
     <Keyed value={lists} by={(kind) => kind}>{(kind) => {
       switch (kind.value) {
@@ -81,6 +83,7 @@ export function StudioRail({ studio }: { studio: StudioState }): Child {
           <SearchField value={studio.railFilter} label="Filter content rules" placeholder="Filter content rules…" clearLabel="Clear filter" />
           <RuleList studio={studio} />
         </>;
+        case "assets": return assets ? <AssetsRail assets={assets} /> : <span class="cms-spacer" />;
         default: return <PageRail studio={studio} />;
       }
     }}</Keyed>

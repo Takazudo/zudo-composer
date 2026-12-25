@@ -116,7 +116,7 @@ describe("studio state", () => {
   });
 
   it("steps back with Escape, the innermost open thing first", async () => {
-    const { studio } = await open({ children: (state) => { bindStudioKeys(getScope(), state); return null; } });
+    const { studio } = await open({ children: (state) => { bindStudioKeys(getScope(), state, null); return null; } });
     const escape = () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); };
     studio.openEntry(course(1));
     studio.setFull(true);

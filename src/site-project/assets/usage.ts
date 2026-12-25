@@ -2,7 +2,7 @@ import type { ComponentCatalog } from "../../composer/model/types";
 import type { SiteProject } from "../model";
 import { serializeSiteProject } from "../model/canonical";
 import type { VersionedAssetStore } from "../../assets/library";
-import type { AssetImpactIndex, AssetImpactLocation } from "./types";
+import type { AssetImpactIndex } from "./types";
 import { inspectSiteProjectAsset } from "./capture";
 
 /**
@@ -20,9 +20,8 @@ const STABLE_PROJECT_ATTEMPTS = 3;
 export interface ProjectAssetUsageInspection {
   read(): Promise<{ index: AssetImpactIndex; revision: string }>;
   isCurrent(revision: string): Promise<boolean>;
-  href?(location: AssetImpactLocation): string | undefined;
 }
-export function createProjectAssetUsageInspection(options: { readProject(): Promise<SiteProject>; catalog: ComponentCatalog; assetStore?: VersionedAssetStore; href?(location: AssetImpactLocation): string | undefined }): ProjectAssetUsageInspection {
+export function createProjectAssetUsageInspection(options: { readProject(): Promise<SiteProject>; catalog: ComponentCatalog; assetStore?: VersionedAssetStore }): ProjectAssetUsageInspection {
   let pending: Promise<{ index: AssetImpactIndex; revision: string }> | undefined;
   return {
     read() {
@@ -46,6 +45,5 @@ export function createProjectAssetUsageInspection(options: { readProject(): Prom
       pending = run; void run.finally(() => { if (pending === run) pending = undefined; }).catch(() => undefined); return run;
     },
     async isCurrent(revision) { try { return serializeSiteProject(await options.readProject()) === revision; } catch { return false; } },
-    href: options.href,
   };
 }

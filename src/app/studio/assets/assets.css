@@ -1,0 +1,195 @@
+/*
+ * Assets: the files of the open list and the panel of the chosen one. The
+ * number of columns follows the room the list has, not the window.
+ */
+.cms-asset-screen { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+.cms-asset-view { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+
+.cms-asset-notice { display: flex; align-items: flex-start; gap: 8px; }
+.cms-asset-notice > svg { margin-top: 3px; }
+.cms-asset-notice > p { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.cms-asset-notice code { display: block; margin-top: 2px; }
+.cms-asset-notice > .cms-text-link { flex: none; margin-left: 6px; padding-inline: 4px; }
+
+/* --------------------------------------------------------------------------
+ * The list
+ * -------------------------------------------------------------------------- */
+.cms-media { display: flex; flex: 1; flex-direction: column; min-width: 0; container-type: inline-size; }
+.cms-media--receiving { outline: 2px dashed var(--color-accent); outline-offset: -9px; background: var(--color-accent-soft); }
+
+.cms-asset-bar { display: flex; flex: none; align-items: center; gap: 9px; padding: 21px var(--zc-gutter) 0; }
+.cms-asset-bar .cms-search { flex: 1; min-width: 80px; height: 36px; margin: 0; }
+.cms-asset-bar .cms-select-wrap { flex: none; width: auto; }
+.cms-asset-bar .cms-select { height: 36px; padding-right: 30px; border-color: var(--color-border); font-size: 13px; }
+
+.cms-asset-body { padding: 21px var(--zc-gutter); }
+.cms-asset-head { display: flex; align-items: center; gap: 9px; margin-bottom: 17px; }
+.cms-asset-head h2 { overflow: hidden; font-size: 17px; text-overflow: ellipsis; white-space: nowrap; }
+.cms-asset-head .cms-icon-btn { height: 28px; }
+.cms-asset-kinds { display: flex; flex: none; align-items: center; gap: 4px; }
+.cms-asset-kinds button { height: 28px; padding: 0 9px; color: var(--color-muted); font-size: 13px; font-weight: 530; }
+.cms-asset-kinds button[aria-pressed="true"] { background: var(--color-selected); color: var(--color-accent-hover); }
+
+.cms-media-files--grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.cms-media-files .cms-no-hits { grid-column: 1 / -1; }
+.cms-asset-cell { position: relative; min-width: 0; }
+.cms-asset-tile {
+  position: relative;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  text-align: left;
+}
+.cms-asset-tile:hover { border-color: var(--color-faint); }
+.cms-asset-tile[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent-soft); box-shadow: 0 0 0 1px var(--color-accent); }
+
+.cms-asset-thumb,
+.cms-asset-hero,
+.cms-asset-version__thumb { position: relative; display: grid; place-items: center; overflow: hidden; background: var(--color-surface-3); }
+.cms-asset-thumb { width: 100%; border-bottom: 1px solid var(--color-border); aspect-ratio: 1.54; }
+.cms-asset-thumb img,
+.cms-asset-hero img,
+.cms-asset-version__thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cms-asset-thumb img { object-position: 50% 36%; }
+
+.cms-asset-desc { display: grid; gap: 5px; min-width: 0; padding: 12px 13px; }
+.cms-asset-desc b { overflow: hidden; font-size: 14px; font-weight: 560; text-overflow: ellipsis; white-space: nowrap; }
+.cms-asset-desc > span { color: var(--color-muted); font-size: 12px; line-height: 1.55; }
+
+.cms-asset-usage { display: flex; align-items: center; gap: 5px; color: var(--color-muted); font-size: 11px; font-weight: 500; white-space: nowrap; }
+/* On top of a picture of any brightness, so it keeps its own colours in both themes. */
+.cms-media-files--grid .cms-asset-usage {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  min-height: 22px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #111925db;
+  color: #fafafa;
+  backdrop-filter: blur(6px);
+}
+
+.cms-media-files--list .cms-asset-tile { flex-direction: row; align-items: center; margin: 0 0 6px; padding: 5px 15px; }
+.cms-media-files--list .cms-asset-thumb { flex: none; width: 68px; border: 0; border-radius: 4px; }
+.cms-media-files--list .cms-asset-desc { padding-block: 9px; }
+.cms-media-files--list .cms-asset-usage { margin-left: auto; }
+.cms-media-files--list .cms-file-symbol b,
+.cms-asset-version__thumb .cms-file-symbol b { display: none; }
+
+/* A box to pick several files; it shows where the pointer or the focus is, and everywhere once one is picked. */
+.cms-asset-tick { position: absolute; top: 1px; left: 1px; padding: 9px; opacity: 0; }
+.cms-asset-tick .cms-check__box { box-shadow: 0 0 0 2px var(--color-surface); }
+.cms-asset-cell:hover .cms-asset-tick,
+.cms-asset-tick:focus-within,
+.cms-media--picking .cms-asset-tick { opacity: 1; }
+.cms-media-files--list .cms-asset-tick { top: 0; left: 9px; }
+
+.cms-asset-more { margin-top: 18px; color: var(--color-muted); font-size: 13px; }
+.cms-trashed-folders { margin-top: 26px; }
+.cms-trashed-folders h3 { margin-bottom: 6px; font-size: 15px; }
+.cms-trashed-folder { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--color-border); color: var(--color-muted); }
+.cms-trashed-folder > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.cms-upload-hint {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: 52px;
+  padding: 0 var(--zc-gutter);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: 12px;
+}
+.cms-upload-hint .cms-text-link { font-size: inherit; }
+.cms-upload-hint > svg { margin-right: 3px; }
+/* The status that has nothing to say takes no room, but stays announced once it has. */
+.cms-upload-hint > :empty:not(.cms-spacer) { position: absolute; }
+.cms-upload-hint--picking { flex-wrap: wrap; gap: 8px; padding-block: 8px; }
+
+/* --------------------------------------------------------------------------
+ * The chosen file
+ * -------------------------------------------------------------------------- */
+.cms-asset-view .cms-asset-back { display: none; }
+.cms-asset-view .cms-inspector__part h3 { display: flex; align-items: center; gap: 9px; }
+.cms-asset-view .cms-inspector__part p { overflow-wrap: anywhere; }
+.cms-asset-hero { width: 100%; height: clamp(150px, 26vh, 300px); margin-bottom: 15px; border-radius: 6px; background: var(--color-bg); cursor: zoom-in; }
+.cms-asset-hero img { object-fit: contain; }
+.cms-asset-hero > svg {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  box-sizing: content-box;
+  padding: 5px;
+  border-radius: 5px;
+  background: #111925cf;
+  color: white;
+}
+.cms-asset-hero:disabled { background: var(--color-surface-3); opacity: 1; }
+.cms-asset-view .cms-inspector__row span span { line-height: 1.55; }
+.cms-asset-view .cms-inspector__part p.cms-asset-place { display: flex; align-items: center; gap: 9px; margin-top: 5px; }
+
+.cms-asset-version { display: flex; align-items: center; gap: 9px; width: 100%; padding: 10px 0; color: var(--color-muted); }
+.cms-asset-version > div { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.cms-asset-version b { color: var(--color-fg); font-size: 13px; font-weight: 540; }
+.cms-asset-version code { font-size: 11px; line-height: 1.55; }
+.cms-asset-version + .cms-asset-version { border-top: 1px solid var(--color-border); }
+h3 + .cms-asset-version { margin-top: 6px; }
+.cms-asset-version__thumb { flex: none; width: 45px; height: 42px; border-radius: 5px; cursor: zoom-in; }
+.cms-asset-version__thumb:disabled { opacity: 1; }
+.cms-asset-version__thumb svg { width: 21px; }
+.cms-asset-trash { height: 32px; margin-top: 15px; font-size: 13px; }
+
+/* --------------------------------------------------------------------------
+ * Dialogs
+ * -------------------------------------------------------------------------- */
+.cms-dialog--zoom .cms-dialog__body > img { display: block; max-width: 100%; max-height: calc(86dvh - 106px); margin: auto; object-fit: contain; }
+.cms-document-view { display: block; width: 100%; height: calc(86dvh - 180px); border: 0; background: white; }
+.cms-file-form { display: grid; gap: 19px; }
+.cms-file-form:has(> .cms-field + .cms-field) { margin-bottom: 19px; }
+.cms-slot-search { margin: 16px 0 8px; }
+.cms-slot-list .cms-result { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 12px; padding-block: 9px; text-align: left; }
+.cms-slot-list .cms-result > svg { grid-row: span 2; color: var(--color-muted); }
+.cms-slot-list .cms-result > span { max-width: none; margin: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+
+@container (min-width: 1070px) {
+  .cms-media-files--grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (max-width: 628px) {
+  .cms-media-files--grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .cms-asset-bar { gap: 7px; }
+  .cms-asset-bar .cms-select-wrap { max-width: 103px; }
+  .cms-asset-kinds button { padding-inline: 7px; }
+}
+@container (max-width: 455px) {
+  .cms-asset-bar { flex-wrap: wrap; padding-top: 15px; }
+  .cms-asset-bar .cms-search { flex: 1 0 100%; }
+  .cms-asset-bar .cms-select-wrap { flex: 1; max-width: none; }
+  .cms-asset-head h2 { font-size: 15px; }
+  .cms-asset-kinds button { padding-inline: 6px; }
+  .cms-asset-desc { padding: 10px; }
+  .cms-asset-desc b { font-size: 13px; }
+  .cms-upload-hint { font-size: 11px; }
+  .cms-upload-hint > svg { display: none; }
+}
+@media (max-width: 600px) {
+  .cms-file-form { gap: 14px; }
+  .cms-file-form:has(> .cms-field + .cms-field) { margin-bottom: 14px; }
+}
+@media (max-width: 859px) {
+  .cms-asset-view .cms-inspector { display: none; }
+  .cms-asset-view--inspect .cms-inspector { display: flex; width: 100%; border: 0; }
+  .cms-asset-view--inspect .cms-media { display: none; }
+  .cms-asset-view .cms-asset-back { display: inline-flex; }
+  .cms-asset-hero { height: 33vh; }
+}

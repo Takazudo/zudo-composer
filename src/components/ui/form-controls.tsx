@@ -131,7 +131,7 @@ interface ToggleBaseProps {
 /** A toggle with no visible label must name itself through `aria-label`. */
 type ToggleProps<Extra> = ToggleBaseProps &
   Extra &
-  ({ label: Child } | { "aria-label": string; label?: undefined });
+  ({ label: Child } | { "aria-label": MaybeSignal<string>; label?: undefined });
 
 export type SwitchProps = ToggleProps<Record<never, never>>;
 

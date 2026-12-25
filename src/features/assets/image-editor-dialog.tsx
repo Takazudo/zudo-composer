@@ -5,10 +5,13 @@ import type { AssetRecord, AssetSummary } from "../../assets";
 import { Dialog } from "../../components/overlay";
 import { Button } from "../../components/ui";
 import type { AssetDimensionStore } from "./assets-dimensions";
+import "./image-editor-dialog.css";
 
 type SaveMode = "replace" | "copy";
 type EditorPhase = "loading" | "ready" | "error";
 
+const TOO_LARGE = "This image is larger than 25 MB.";
+const UNREADABLE = "This image could not be read. Try again.";
 const EDITABLE_MIME_TYPES = new Set<EditableMime>(["image/png", "image/jpeg", "image/webp"]);
 
 export interface ImageEditorDialogProps {
@@ -53,7 +56,7 @@ function safeContentLength(response: Response): number | undefined {
 async function responseBytes(response: Response, signal: AbortSignal): Promise<Uint8Array> {
   const contentLength = safeContentLength(response);
   if (contentLength !== undefined && contentLength > MAX_ENCODED_BYTES) {
-    throw new Error("Source image exceeds the 25 MiB limit.");
+    throw new Error(TOO_LARGE);
   }
   throwIfAborted(signal);
 
@@ -62,7 +65,7 @@ async function responseBytes(response: Response, signal: AbortSignal): Promise<U
   const reader = response.body?.getReader();
   if (!reader) {
     const data = new Uint8Array(await response.arrayBuffer());
-    if (data.byteLength > MAX_ENCODED_BYTES) throw new Error("Source image exceeds the 25 MiB limit.");
+    if (data.byteLength > MAX_ENCODED_BYTES) throw new Error(TOO_LARGE);
     return data;
   }
 
@@ -79,7 +82,7 @@ async function responseBytes(response: Response, signal: AbortSignal): Promise<U
       length += chunk.byteLength;
       if (length > MAX_ENCODED_BYTES) {
         cancel();
-        throw new Error("Source image exceeds the 25 MiB limit.");
+        throw new Error(TOO_LARGE);
       }
       chunks.push(chunk);
     }
@@ -114,13 +117,13 @@ function smallerSize({ width, height }: PixelSize, maximumPixels: number): Pixel
 
 function pixelLimitMessage(size: PixelSize): string {
   const suggestion = smallerSize(size, MAX_DECODED_PIXELS - 1);
-  return `This image is ${size.width} × ${size.height} and exceeds the 40 MP limit. Downscale to ${suggestion.width} × ${suggestion.height}?`;
+  return `This image is ${size.width} × ${size.height}, which is over the limit of 40 megapixels. Make it smaller first, for example ${suggestion.width} × ${suggestion.height}.`;
 }
 
 function byteLimitMessage(size: PixelSize | undefined): string {
-  if (!size || size.width * size.height < 2) return "Source image exceeds the 25 MiB limit. Downscale the image before opening it.";
+  if (!size || size.width * size.height < 2) return `${TOO_LARGE} Make it smaller first.`;
   const suggestion = smallerSize(size, Math.max(1, Math.floor(size.width * size.height * 0.75)));
-  return `Source image exceeds the 25 MiB limit. Downscale to ${suggestion.width} × ${suggestion.height}?`;
+  return `${TOO_LARGE} Make it smaller first, for example ${suggestion.width} × ${suggestion.height}.`;
 }
 
 async function loadBitmap(url: string, mimeType: EditableMime, cachedSize: PixelSize | undefined, signal: AbortSignal): Promise<ImageBitmap> {
@@ -130,15 +133,15 @@ async function loadBitmap(url: string, mimeType: EditableMime, cachedSize: Pixel
     response = await fetch(sameOriginUrl(url), { cache: "no-store", credentials: "same-origin", signal });
   } catch (error) {
     throwIfAborted(signal);
-    throw error instanceof Error ? error : new Error("Unable to fetch the source image.");
+    throw new Error(UNREADABLE, { cause: error });
   }
   throwIfAborted(signal);
-  if (!response.ok) throw new Error(`Unable to load the source image (HTTP ${response.status}).`);
+  if (!response.ok) throw new Error(UNREADABLE);
   let bytes: Uint8Array;
   try {
     bytes = await responseBytes(response, signal);
   } catch (error) {
-    if (error instanceof Error && error.message === "Source image exceeds the 25 MiB limit.") throw new Error(byteLimitMessage(cachedSize), { cause: error });
+    if (error instanceof Error && error.message === TOO_LARGE) throw new Error(byteLimitMessage(cachedSize), { cause: error });
     throw error;
   }
   throwIfAborted(signal);
@@ -148,12 +151,12 @@ async function loadBitmap(url: string, mimeType: EditableMime, cachedSize: Pixel
   try {
     bitmap = await createImageBitmap(blob, { imageOrientation: "from-image" });
   } catch (error) {
-    throw error instanceof Error ? error : new Error("Unable to decode the source image.");
+    throw new Error("This image cannot be opened.", { cause: error });
   }
   const size = { width: bitmap.width, height: bitmap.height };
   if (!Number.isSafeInteger(size.width) || !Number.isSafeInteger(size.height) || size.width < 1 || size.height < 1) {
     bitmap.close();
-    throw new Error("The source image has invalid dimensions.");
+    throw new Error("This image cannot be opened.");
   }
   if (size.width * size.height > MAX_DECODED_PIXELS) {
     bitmap.close();
@@ -233,7 +236,7 @@ export function ImageEditorDialog({ record, dimensions, previewUrl, canSaveCopy 
     const request = new AbortController();
     abort = request;
     if (!mimeType) return () => { request.abort(); };
-    const cached = dimensions.get(record.versionId);
+    const cached = dimensions.get(sourceUrl);
     if (cached && cached.width * cached.height > MAX_DECODED_PIXELS) {
       batch(() => { phase.value = "error"; error.value = pixelLimitMessage(cached); });
       return () => { request.abort(); };
@@ -252,7 +255,7 @@ export function ImageEditorDialog({ record, dimensions, previewUrl, canSaveCopy 
       batch(() => { bitmap.value = next; phase.value = "ready"; });
     }).catch((reason) => {
       if (!active || request.signal.aborted || closeRequested) return;
-      batch(() => { phase.value = "error"; error.value = reason instanceof Error ? reason.message : "Unable to load the source image."; });
+      batch(() => { phase.value = "error"; error.value = reason instanceof Error ? reason.message : UNREADABLE; });
     });
     return () => {
       active = false;
@@ -271,7 +274,7 @@ export function ImageEditorDialog({ record, dimensions, previewUrl, canSaveCopy 
     onClose();
   });
 
-  const status = computed(() => (phase.value === "loading" ? "Loading image…" : phase.value === "ready" ? "Ready" : "Unable to edit this image."));
+  const status = computed(() => (phase.value === "loading" ? "Loading image…" : phase.value === "ready" ? "Ready" : "This image cannot be edited."));
   const editorSource = computed(() => (phase.value === "ready" && bitmap.value && mimeType ? [bitmap.value] : []));
   const ids = new WeakMap<ImageBitmap, number>();
   let nextId = 0;
@@ -279,15 +282,15 @@ export function ImageEditorDialog({ record, dimensions, previewUrl, canSaveCopy 
   return <Dialog
     open
     size="full"
-    class="sg-assets-image-editor-dialog"
+    class="cms-image-editor-dialog"
     title={`Edit image: ${record.fileName}`}
     dismissOnBackdrop={computed(() => !saving.value)}
     onClose={() => close()}
     closeLabel="Close image editor"
     footer={<Show when={computed(() => phase.value === "error")}>{() => <Button on:click={() => close()}>Close</Button>}</Show>}
   >
-    <Show when={computed(() => phase.value === "loading")}>{() => <div class="sg-assets-image-editor-loading" role="status" aria-live="polite"><p>{status}</p></div>}</Show>
-    <Show when={computed(() => phase.value === "error")}>{() => <div class="sg-assets-image-editor-error"><p role="alert">{computed(() => error.value || status.value)}</p></div>}</Show>
+    <Show when={computed(() => phase.value === "loading")}>{() => <div class="cms-image-editor-note" role="status" aria-live="polite"><p>{status}</p></div>}</Show>
+    <Show when={computed(() => phase.value === "error")}>{() => <div class="cms-image-editor-note cms-image-editor-note--error"><p role="alert">{computed(() => error.value || status.value)}</p></div>}</Show>
     <For each={editorSource} by={identity}>{(source) => <EditorSurface source={source.value} mimeType={mimeType!} canSaveCopy={canSaveCopy} onSave={handleSave} onCancel={() => close()} onSavingChange={handleSavingChange} onUnmounted={disposeBitmap} />}</For>
   </Dialog>;
 }

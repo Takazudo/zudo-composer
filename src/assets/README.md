@@ -144,7 +144,7 @@ pasting. Images and PDF retain their existing Markdown references.
 
 The canonical block is `<!--zudo-asset-download:<URI-encoded JSON>-->`, where JSON
 contains `use` with the exact download shape above. Use `assetDownloadMarkdown`
-from `assets/integration/content` to construct it rather than hand-authoring it.
+from `assets/integration/download` to construct it rather than hand-authoring it.
 Only standalone top-level comment blocks are interpreted; code fences and inline
 comments remain ordinary Markdown. Separate consecutive blocks with blank lines.
 

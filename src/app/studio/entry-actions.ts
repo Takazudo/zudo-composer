@@ -50,6 +50,8 @@ export interface EntryActions {
   save(key: string, keepMine?: ReadonlySet<string>): Promise<boolean>;
   /** Saves one field right away. Whatever else is typed into the Entry stays unsaved. */
   saveField(key: string, fieldId: string, value: JsonValue | undefined): ActionResult;
+  /** The same for several fields of one Entry, in one revision. */
+  saveFields(key: string, values: EntryValues): ActionResult;
   /** Puts fields back to what visitors see; all of them unless `only` names some. */
   revert(key: string, only?: readonly string[]): ActionResult;
   remove(key: string): ActionResult;
@@ -194,6 +196,7 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
       return true;
     },
     saveField: (key, fieldId, value) => put(key, value === undefined ? {} : { [fieldId]: value }, [fieldId]),
+    saveFields: (key, values) => put(key, values, Object.keys(values)),
     async revert(key, only) {
       const record = recordOf(key);
       const original = (liveOf(key) ?? record)?.values ?? {};

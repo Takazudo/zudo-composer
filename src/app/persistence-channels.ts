@@ -5,7 +5,6 @@
 // another window may ask us to re-read, but persisted per-workspace tokens still
 // decide capture coherence and optimistic concurrency.
 
-import { subscribePersistenceChanges } from "../shared/persistence-generation";
 import { COMPOSITION_FILE_PROVIDER_CHANNEL } from "../composer/storage/file-provider";
 import { CONTENT_FILE_PROVIDER_DOMAIN } from "../content/storage/file-provider";
 import { MAPPING_FILE_PROVIDER_DOMAIN } from "../mapping/storage/file-provider";
@@ -36,11 +35,4 @@ export const STORE_CHANNELS: Readonly<Record<string, string>> = {
 
 export function isAuthoringPersistenceChannel(channel: string, dependencies: readonly string[]): boolean {
   return channel === WORKSPACE_FILE_PROVIDER_DOMAIN || dependencies.includes(channel);
-}
-
-/** Whole-project inspectors read every authoring domain, including project metadata. */
-export const PROJECT_USAGE_CHANNELS = AUTHORING_PERSISTENCE_CHANNELS;
-
-export function subscribeAuthoringPersistenceChanges(dependencies: readonly string[], listener: () => void): () => void {
-  return subscribePersistenceChanges((channel) => { if (isAuthoringPersistenceChannel(channel, dependencies)) listener(); });
 }

@@ -20,9 +20,6 @@ export interface ShellProps {
   /** The open project, once its workspace has opened; search reads it. */
   site: MaybeSignal<SiteData | null>;
   navigate: (href: string) => void;
-  /** True while a navigation waits for saves. */
-  busy?: MaybeSignal<boolean>;
-  error?: MaybeSignal<string | null>;
   /** True once the local server this page talks to was started again: it answers only a page loaded since. */
   restarted?: MaybeSignal<boolean>;
   hostedDemo?: boolean;
@@ -35,7 +32,7 @@ function occupied(event: KeyboardEvent): boolean {
 }
 
 /** The bar every destination shares, the destination under it, search and the guide. */
-export function Shell({ children, path, themeController, themeSnapshot, frame, site, navigate, busy = false, error = null, restarted = false, hostedDemo = false }: ShellProps): Child {
+export function Shell({ children, path, themeController, themeSnapshot, frame, site, navigate, restarted = false, hostedDemo = false }: ShellProps): Child {
   const layer = signal<"search" | "help" | null>(null);
   const project = computed(() => read(site));
   const close = () => { layer.value = null; };
@@ -62,8 +59,6 @@ export function Shell({ children, path, themeController, themeSnapshot, frame, s
     <div class={computed(() => ["cms-app", frame.collapsed.value && "cms-app--collapsed", frame.drawer.value && "cms-app--drawer", frame.full.value && "cms-app--full"].filter(Boolean).join(" "))}>
       <TopBar path={path} themeController={themeController} themeSnapshot={themeSnapshot} onSearch={search} onHelp={() => { layer.value = "help"; }} />
       {hostedDemo ? <DemoNotice /> : null}
-      <Show when={computed(() => read(busy))}>{() => <p role="status" class="cms-app__alert">Saving your changes…</p>}</Show>
-      <Show when={computed(() => Boolean(read(error)))}>{() => <p role="alert" class="cms-app__alert">{computed(() => read(error))}</p>}</Show>
       <Show when={computed(() => read(restarted))}>{() => <p role="alert" class="cms-app__alert">
         The local server was restarted. Reload this page to go on; what you have not saved stays in this browser. <button type="button" class="cms-text-link" on:click={() => window.location.reload()}>Reload</button>
       </p>}</Show>
