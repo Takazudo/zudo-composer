@@ -523,6 +523,11 @@ interface TeamsConsoleOptions extends HostedTeamsOptions {
     /** Mount point such as `/account`; default the origin root. The Google callback stays at `/api/auth/callback/google`. */
     basePath?: string;
     /**
+     * Where the host serves the project list, when the console's own root (`<basePath>/`) is something else, such as
+     * an editor at `/`. Links and redirects to the list go here, keeping their query; the host routes it to the console's root.
+     */
+    homePath?: string;
+    /**
      * The text of `zudo-composer/hosted-teams/console.css`. When given, the console serves it at `<basePath>/console.css`;
      * otherwise the host serves that file itself (for example from static assets) at `stylesheetHref`.
      */

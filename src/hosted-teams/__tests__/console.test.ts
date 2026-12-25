@@ -272,6 +272,19 @@ describe("teams console routes", () => {
     expect(settings.text).toContain("2027-01-15");
   });
 
+  it("sends links and redirects for the project list to homePath when the host serves something else at the root", async () => {
+    expect(() => createTeamsConsole({ homePath: "/Team" })).toThrow("homePath");
+    const t = await setup({ homePath: "/team" });
+    await t.post("/signin/code", { email: FOUNDER });
+    await Promise.all(t.pending.splice(0));
+    const verified = await t.post("/signin/verify", { code: t.mail.latestCode(FOUNDER)! });
+    expect(verified.response.headers.get("Location")).toBe("/team?notice=project-created");
+    const cookie = verified.response.headers.getSetCookie()[0].split(";")[0];
+    const settings = await t.request("/settings", { cookie });
+    expect(settings.text).toContain(`href="/team"`);
+    expect(settings.text).not.toContain(`href="/"`);
+  });
+
   it("signs in back to an OAuth request, renders consent in the console look and lists and disconnects real app grants", async () => {
     const callback = "https://agent.console.test/callback";
     const t = await setup();

@@ -382,8 +382,11 @@ Other options: `basePath` (for example `/account`), `labels` (overrides for
 the `en` or `ja` table), `views` (replace any of the `TeamViews` renderers;
 build markup with the escaping `html` template), `connectedApps` and
 `revokeConnectedApp` (default: the viewer's grants from `listConnections`
-and `revokeConnection` of `zudo-composer/hosted-teams/oauth`) and
-`editorHref`.
+and `revokeConnection` of `zudo-composer/hosted-teams/oauth`),
+`editorHref`, and `homePath` (where the host serves the project list when its
+root is something else, such as an editor at `/`: the console's links and
+redirects to the list go there with their query, and the host routes that path
+to the console's root).
 
 ### App consent in the console look
 
