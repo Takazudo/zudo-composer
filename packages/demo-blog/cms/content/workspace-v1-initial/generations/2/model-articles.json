@@ -132,13 +132,6 @@
         "use": "image"
       },
       {
-        "id": "articles-author-slug",
-        "key": "authorSlug",
-        "kind": "slug",
-        "label": "Author slug",
-        "required": true
-      },
-      {
         "id": "articles-keywords",
         "key": "keywords",
         "kind": "text",

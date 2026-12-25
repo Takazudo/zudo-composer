@@ -20,7 +20,7 @@ afterEach(() => {
 function page() {
   return render(
     <div>
-      <CommentList comments={[<Comment key="1" name="Ana" date="May 21, 2026" body="Prefilled comment." articleSlug="the-quiet-hour" />]} />
+      <CommentList comments={[<Comment key="1" name="Ana" date="May 21, 2026" body="Prefilled comment." />]} />
       <CommentForm />
     </div>,
   );

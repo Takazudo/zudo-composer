@@ -1,5 +1,5 @@
 import type { JsonValue } from "@zudo-composer/component-contract";
-import type { ContentEntryRecord, ContentFieldDefinition, ContentModelRecord } from "../../content/model";
+import type { ContentEntryRecord, ContentEntryRef, ContentFieldDefinition, ContentModelRecord } from "../../content/model";
 import { isValueValidForField } from "../../content/model";
 import { compareUnicodeCodePoints } from "../../site-project/model/canonical";
 import type { MappingCollectionEvaluation, MappingCollectionQuery, MappingCollectionDiagnostic } from "../model";
@@ -28,7 +28,27 @@ function canonicalJson(value: JsonValue | undefined): string {
   return `{${Object.keys(object).sort(compareUnicodeCodePoints).map((key) => `${JSON.stringify(key)}:${canonicalJson(object[key])}`).join(",")}}`;
 }
 
+/** The Entries a list stands in, the nearest first: those the lists around it repeat, then the ones its page and the pages above are made from. */
+export type EnclosingEntries = readonly ContentEntryRef[];
+
+/**
+ * The query as a list runs it where it stands: `refers-to-enclosing` asks for
+ * the nearest Entry of the type its field refers to. Without one the condition
+ * stays as it is, and evaluating it reports that.
+ */
+export function queryInside(query: MappingCollectionQuery, model: ContentModelRecord, enclosing: EnclosingEntries): MappingCollectionQuery {
+  return { ...query, conditions: query.conditions.map((condition) => {
+    const field = model.document.fields.find(({ id }) => id === condition.fieldId);
+    if (condition.operator !== "refers-to-enclosing" || (field?.kind !== "reference" && field?.kind !== "reference-list")) return condition;
+    const found = enclosing.find(({ providerId, modelId }) => providerId === field.target.providerId && modelId === field.target.recordId);
+    if (!found) return condition;
+    const { providerId, modelId, recordId } = found;
+    return { fieldId: field.id, operator: field.kind === "reference" ? "equals" : "contains", value: { providerId, modelId, recordId } };
+  }) };
+}
+
 export function conditionMatches(value: JsonValue | undefined, condition: MappingCollectionQuery["conditions"][number]): boolean {
+  if (condition.operator === "refers-to-enclosing") return false;
   if (condition.operator === "exists") return value !== undefined && value !== null && !(typeof value === "string" && value.trim() === "");
   if (condition.operator === "contains") {
     if (typeof value === "string" && typeof condition.value === "string") return value.includes(condition.value);
@@ -49,8 +69,11 @@ export function evaluateCollectionQuery(options: {
   providerId: string;
   entries: readonly ContentEntryRecord[];
   query: MappingCollectionQuery;
+  /** Where the list stands; nothing encloses it by default. */
+  enclosing?: EnclosingEntries;
 }): MappingCollectionEvaluation {
-  const { model, providerId, query } = options;
+  const { model, providerId } = options;
+  const query = queryInside(options.query, model, options.enclosing ?? []);
   const diagnostics: MappingCollectionDiagnostic[] = [];
   if (model.document.kind !== "collection") diagnostics.push({ code: "collection-required", severity: "blocking", message: `Content model "${model.id}" is not a collection.` });
   const fields = new Map(model.document.fields.map((field) => [field.id, field]));
@@ -63,8 +86,13 @@ export function evaluateCollectionQuery(options: {
   }
   for (const condition of query.conditions) {
     const field = fields.get(condition.fieldId);
-    const conditionField = field && condition.operator === "contains" && field.kind === "list" ? field.item : field;
-    const supported = !field || condition.operator !== "contains" || field.kind === "list" || ["text", "long-text", "markdown", "slug", "url"].includes(field.kind);
+    if (condition.operator === "refers-to-enclosing") {
+      if (field?.kind === "reference" || field?.kind === "reference-list") diagnostics.push({ code: "enclosing-entry-missing", severity: "blocking", fieldId: field.id, message: `The list stands in no Entry that field "${field.label}" can refer to.` });
+      else if (field) diagnostics.push({ code: "unsupported-query-field", severity: "blocking", fieldId: field.id, message: `Field "${field.label}" is no reference, so it cannot name the enclosing Entry.` });
+      continue;
+    }
+    const conditionField = condition.operator !== "contains" ? field : field?.kind === "list" ? field.item : field?.kind === "reference-list" ? { kind: "reference" as const, target: field.target } : field;
+    const supported = !field || condition.operator !== "contains" || field.kind === "list" || field.kind === "reference-list" || ["text", "long-text", "markdown", "slug", "url"].includes(field.kind);
     if (field && !supported) diagnostics.push({ code: "unsupported-query-field", severity: "blocking", fieldId: field.id, message: `Field "${field.label}" does not support the contains operator.` });
     else if (field && conditionField && condition.operator !== "exists" && !isValueValidForField(conditionField, condition.value)) diagnostics.push({ code: "invalid-condition-value", severity: "blocking", fieldId: field.id, message: `Condition value does not match field "${field.label}".` });
   }

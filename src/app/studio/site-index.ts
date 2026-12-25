@@ -5,8 +5,9 @@
 import type { ComponentPackManifest, JsonValue } from "@zudo-composer/component-contract";
 import { diagnoseContentEntryCompleteness } from "../../content/library";
 import type { ContentEntryRecord, ContentEntryRef, ContentFieldDefinition, ContentModelRecord } from "../../content/model";
-import { evaluateCollectionQuery, isScalarQueryField } from "../../mapping/resolver/collection";
+import { evaluateCollectionQuery, isScalarQueryField, queryInside } from "../../mapping/resolver/collection";
 import type { MappingCollectionQuery } from "../../mapping/model";
+import { enclosingEntries } from "../../site-project/compiler/enclosing";
 import type { SiteCompiledRoute, SiteCompilerDiagnostic } from "../../site-project/compiler/types";
 import type { SiteProject } from "../../site-project/model/types";
 import { indexFieldOccurrences, type FieldUse } from "../../site-project/rendered/occurrences";
@@ -125,6 +126,17 @@ export interface PageGroup {
   readonly shared: boolean;
 }
 
+/** A list that a rule fills on one page. */
+export interface PageList {
+  /** The element it fills. */
+  readonly nodeId: string;
+  /** `typeKey` of the provider and the record of the rule. */
+  readonly rule: string;
+  readonly type: string;
+  /** What the rule asks for at this very place. */
+  readonly query: MappingCollectionQuery;
+}
+
 export interface SiteIndex {
   readonly sitemap: { readonly providerId: string; readonly recordId: string } | null;
   readonly pages: readonly PageInfo[];
@@ -144,8 +156,8 @@ export interface SiteIndex {
   placementsOn(pathname: string): readonly PlaceOnPage[];
   /** Where to look at an Entry, or at one of its fields: on this page, or else on the first page that shows it. */
   mainPlacement(entry: string, pathname: string | undefined, fieldId?: string): Placement | undefined;
-  /** What the rules behind the page's lists ask of a type's Entries, in page order. */
-  listQueries(pathname: string, type: string): readonly MappingCollectionQuery[];
+  /** The lists that rules fill on a page, in page order. */
+  lists(pathname: string): readonly PageList[];
   /** The page's rendered components as a tree. */
   nodes(pathname: string): PageNodes;
   /** The same components as the sections an author would name. */
@@ -195,17 +207,26 @@ interface TypeOrder {
   readonly scope: ContentFieldDefinition | undefined;
 }
 
-/** Entries in the order the site's own lists use, grouped by the field those lists filter on. `shownAt` counts up through the pages. */
+/**
+ * Entries in the order the site's own lists use, grouped by the field that
+ * those lists filter on, unless more of them show every Entry together.
+ * `shownAt` counts up through the pages.
+ */
 function orderEntries(project: SiteProject, providerId: string, model: ContentModelRecord, entries: readonly ContentEntryRecord[], shownAt: (entry: ContentEntryRecord) => number | undefined): TypeOrder {
-  const queries = project.providers.mappings.flatMap((provider) => provider.records)
-    .filter((record) => record.document.contentModel.providerId === providerId && record.document.contentModel.recordId === model.id)
-    .flatMap((record) => record.document.mode.kind === "collection" ? [record.document.mode.query] : []);
+  const attached = new Set(project.collectionAttachments.map(({ mapping }) => typeKey(mapping.providerId, mapping.recordId)));
+  const rules = project.providers.mappings.flatMap((provider) => provider.records.flatMap(({ id, document: { contentModel, mode } }) =>
+    contentModel.providerId === providerId && contentModel.recordId === model.id && mode.kind === "collection" ? [{ query: mode.query, list: attached.has(typeKey(provider.id, id)) }] : []));
+  const queries = rules.map(({ query }) => query);
+  const lists = rules.filter(({ list }) => list).map(({ query }) => query);
   const field = (id: string | undefined) => model.document.fields.find((candidate) => candidate.id === id);
   const sortedBy = queries.flatMap((query) => query.sort[0] ? [query.sort[0].fieldId] : []);
   // A number the authors set for this purpose says more than what most lists happen to sort by.
   const chosen = model.document.fields.find((candidate) => candidate.key === "order" && candidate.kind === "number");
   const sortField = chosen && (sortedBy.length === 0 || sortedBy.includes(chosen.id)) ? chosen : field(mostUsed(sortedBy));
-  const scope = field(mostUsed(queries.flatMap((query) => query.conditions.filter((condition) => condition.operator === "equals").map((condition) => condition.fieldId))));
+  const filtered = lists.flatMap((query) => query.conditions.filter(({ operator }) => operator === "equals" || operator === "refers-to-enclosing").map((condition) => condition.fieldId));
+  const asked = mostUsed(filtered);
+  const together = lists.filter((query) => query.conditions.length === 0).length;
+  const scope = filtered.filter((id) => id === asked).length < together ? undefined : field(asked);
   const sort = queries.find((query) => query.sort[0]?.fieldId === sortField?.id)?.sort
     ?? (sortField && isScalarQueryField(sortField) ? [{ fieldId: sortField.id, direction: "asc" as const }] : []);
   const query: MappingCollectionQuery = { publication: "include-drafts", conditions: [], sort, pins: [], limit: Math.max(1, entries.length) };
@@ -400,7 +421,8 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
       const drafted = changed.length > 0 || (!offline && (record.lifecycle === "draft" || (published !== null && live?.lifecycle !== "published")));
       const incomplete = diagnoseContentEntryCompleteness(model, record).length > 0;
       const placed = placements.length > 0 || metadataEntries.has(id);
-      const state: EntryState = offline ? "draft" : incomplete || !placed ? "attention" : drafted ? "draft" : "published";
+      const leaving = record.lifecycle === "draft" && live?.lifecycle === "published";
+      const state: EntryState = offline || leaving ? "draft" : incomplete || !placed ? "attention" : drafted ? "draft" : "published";
       if (drafted) drafts += 1;
       keys.push(id);
       entries.set(id, {
@@ -525,14 +547,16 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   // --- What one page holds --------------------------------------------------
   const pagesOf = new Map([...placesByEntry].map(([key, places]) => [key, new Set(places.map((place) => place.pathname)).size]));
   const typeByKey = new Map(types.map((type) => [type.key, type]));
-  /** The lists that rules fill on a page, each at the element it fills, in page order. */
-  const listsByPage = new Map<string, readonly { readonly nodeId: string; readonly type: string; readonly query: MappingCollectionQuery }[]>();
-  const listsOn = (pathname: string) => {
+  const listsByPage = new Map<string, readonly PageList[]>();
+  const listsOn = (pathname: string): readonly PageList[] => {
     const known = listsByPage.get(pathname) ?? (nodesByPage.get(pathname)?.all ?? []).flatMap((node) => project.collectionAttachments
       .filter(({ composition, target }) => composition.providerId === node.providerId && composition.recordId === node.recordId && target.nodeId === node.nodeId)
       .flatMap(({ mapping }) => {
         const rule = project.providers.mappings.find(({ id }) => id === mapping.providerId)?.records.find(({ id }) => id === mapping.recordId)?.document;
-        return rule?.mode.kind === "collection" ? [{ nodeId: node.renderedNodeId, type: typeKey(rule.contentModel.providerId, rule.contentModel.recordId), query: rule.mode.query }] : [];
+        const type = rule && typeByKey.get(typeKey(rule.contentModel.providerId, rule.contentModel.recordId));
+        if (!type || rule.mode.kind !== "collection") return [];
+        const query = queryInside(rule.mode.query, type.model, enclosingEntries(node, routeByPage.get(pathname)!));
+        return [{ nodeId: node.renderedNodeId, rule: typeKey(mapping.providerId, mapping.recordId), type: type.key, query }];
       }));
     listsByPage.set(pathname, known);
     return known;
@@ -611,7 +635,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     heading: headingOf,
     placementsOn: (pathname) => placesByPage.get(pathname) ?? [],
     mainPlacement,
-    listQueries: (pathname, type) => listsOn(pathname).flatMap((list) => (list.type === type ? [list.query] : [])),
+    lists: listsOn,
     nodes: (pathname) => nodesByPage.get(pathname) ?? pageNodes([], manifest),
     outline: (pathname) => (outlines ??= createPageOutlines({ index, project, manifest, components }))(pathname),
     route: (pathname) => routeByPage.get(pathname),

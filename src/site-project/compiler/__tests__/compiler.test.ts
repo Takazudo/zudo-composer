@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createComponentCatalog } from "../../../composer/model/types";
+import { createComponentCatalog, type CompositionNode } from "../../../composer/model/types";
 import { isSafeRecordId } from "../../../shared";
+import type { SitemapNode } from "../../../sitemapper/model/types";
 import { compileSiteProject } from "../../index";
 import {
   componentCatalog,
@@ -136,6 +137,57 @@ describe("SiteProject compiler", () => {
     expect(children.map((node) => node.id)).toEqual(["__zudo_collection_4_feed_1_z_c_landing-leaf", "__zudo_collection_4_feed_1_a_c_landing-leaf", "__zudo_collection_4_feed_1_b_c_landing-leaf"]);
     expect(value).toEqual(before);
     expect(result.build.routes[0]!.modules.some((item) => item.code.includes("Zulu"))).toBe(true);
+  });
+
+  describe("a list of what refers to the Entry around it", () => {
+    const provider = "content-filesystem";
+    const inGroup = (id: string, group: string) => { const record = entry(id); record.values.group = { providerId: provider, modelId: "groups", recordId: group }; return record; };
+    /** Groups on a page, each with a list of its articles inside. `source` makes the page, `child` a page below it. */
+    const site = (source: SitemapNode["source"], child?: SitemapNode["source"]) => {
+      const [home, group, side] = ["home", "group", "side"].map((id) => { const record = globalTemplate(id); delete record.document.publication; return record; });
+      const groups = model(); groups.id = groups.document.id = "groups";
+      const articles = model(); articles.document.fields.push({ id: "group", key: "group", label: "Group", required: true, kind: "reference", target: { providerId: provider, recordId: "groups" } });
+      const everyGroup = mapping("group"); everyGroup.id = everyGroup.document.id = "groups"; everyGroup.document.contentModel.recordId = "groups"; everyGroup.document.bindings = [];
+      const own = mapping("landing");
+      everyGroup.document.mode = { kind: "collection", query: { publication: "published-only", conditions: [], sort: [{ fieldId: "title", direction: "asc" }], pins: [], limit: 100 } };
+      own.document.mode = { kind: "collection", query: { publication: "published-only", conditions: [{ fieldId: "group", operator: "refers-to-enclosing" }], sort: [{ fieldId: "title", direction: "asc" }], pins: [], limit: 100 } };
+      const fill = (id: string, order: number, owner: string, recordId: string) => ({ id, order, composition: { providerId: "files", recordId: owner }, target: { nodeId: `${owner}-root`, slotId: "body" }, mapping: { providerId: "mapping-filesystem", recordId } }) as const;
+      const value = project({
+        root: page("groups", "groups", source, child ? [page("side", "side", child)] : []),
+        compositions: [home!, group!, side!, composition("landing")], contentModel: articles, mappings: [everyGroup, own],
+        entries: [...["g1", "g2", "g3"].map((id) => ({ ...entry(id), modelId: "groups" })), inGroup("b", "g1"), inGroup("a", "g1"), inGroup("c", "g2")],
+        attachments: [fill("groups", 0, "home", "groups"), fill("own", 1, "group", "article-page"), fill("beside", 2, "side", "article-page")],
+      });
+      value.providers.content[0]!.models.push(groups);
+      const nestable = createComponentCatalog({ ...componentCatalog.pack, components: componentCatalog.pack.components.map((item) => ({ ...item, slots: item.slots.map((slot) => ({ ...slot, accepts: ["leaf", "shell"] })) })) });
+      return compileSiteProject(value, { componentCatalog: nestable, policy: "release" });
+    };
+    const files = (recordId: string) => ({ kind: "composition" as const, ref: { providerId: "files", recordId } });
+    const pageOfEachGroup = { kind: "mapping" as const, ref: { providerId: "mapping-filesystem", recordId: "groups" }, route: { kind: "entry-field" as const, fieldId: "slug" } };
+    const titles = (nodes: readonly CompositionNode[]) => nodes.map((node) => node.props.title);
+
+    it("shows each its own", async () => {
+      const result = await site(files("home"));
+      expect(result.status).toBe("ready");
+      if (result.status !== "ready") return;
+      const shown = result.build.routes[0]!.composition.document.root[0]!.slots.body!;
+      expect(shown.map((node) => titles(node.slots.body!))).toEqual([["a", "b"], ["c"], []]);
+    });
+
+    it("follows the Entry a page is made from, also on the pages below it", async () => {
+      const result = await site(pageOfEachGroup, files("side"));
+      expect(result.status).toBe("ready");
+      if (result.status !== "ready") return;
+      const shown = Object.fromEntries(result.build.routes.map((route) => [route.pathname, titles(route.composition.document.root[0]!.slots.body!)]));
+      expect(shown).toEqual({
+        "/groups/g1": ["a", "b"], "/groups/g2": ["c"], "/groups/g3": [],
+        "/groups/g1/side": ["a", "b"], "/groups/g2/side": ["c"], "/groups/g3/side": [],
+      });
+    });
+
+    it("blocks a page where nothing of that type is around it", async () => {
+      expect(await site(files("side"))).toMatchObject({ status: "blocked", diagnostics: [expect.objectContaining({ code: "attachment-enclosing-entry-missing", pathname: "/groups" })] });
+    });
   });
 
   it("names the authored node and every Entry behind a node repeated through nested attachments", async () => {

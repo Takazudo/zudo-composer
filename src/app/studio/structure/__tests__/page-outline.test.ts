@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { brochureIndex, brochurePresentation, brochureSite } from "../../../../test/brochure-site";
+import { topicsSite } from "../../../../test/topics-site";
 import type { ComponentPresentation } from "../../place-names";
 import type { SiteIndex } from "../../site-index";
 import { ruleSentence } from "../../rules/rule-words";
@@ -81,6 +82,15 @@ describe("page outline", () => {
     const main = await outline({ splash: { place: "Heading", labelProp: "title" }, copy: { place: "Note", propPlaces: { text: "Small print" } } });
     expect(cards(main).filter(([, icon]) => icon === "file-text")).toEqual([["Small print", "file-text", "Words"]]);
     expect(main.at(-2)).toMatchObject({ component: "copy", fields: ["Note"], parts: [{ title: "Note", count: 1 }], lists: [] });
+  });
+
+  it("names both rules where one list stands inside the Entries of another", async () => {
+    const { main } = (await brochureIndex(topicsSite(), { components: { ...brochurePresentation, splash: { name: "Topic", place: "Topics" } } })).outline("/");
+    expect(main.map(({ title, note, lists }) => [title, note, lists.map(({ name }) => name)])).toEqual([
+      ["Topics", "Questions · 2 entries", ["Every topic", "Its questions"]],
+      ["Topics", "Questions · 2 entries", ["Every topic", "Its questions"]],
+      ["Topics", "Topics", ["Every topic", "Its questions"]],
+    ]);
   });
 
   it("tells where a rule shows even when no card lists it", async () => {

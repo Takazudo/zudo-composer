@@ -20,7 +20,7 @@ function mode(value: unknown): boolean {
   if (value.kind !== "collection" || !exact(value, ["kind", "query"]) || !isPlainObject(value.query)) return false;
   const query = value.query;
   if (!exact(query, ["publication", "conditions", "sort", "pins", "limit"]) || !["published-only", "include-drafts"].includes(String(query.publication)) || !Number.isInteger(query.limit) || Number(query.limit) < 1 || Number(query.limit) > 1000) return false;
-  if (!Array.isArray(query.conditions) || !query.conditions.every((item) => isPlainObject(item) && isSafeRecordId(item.fieldId) && ["equals", "not-equals", "contains", "exists"].includes(String(item.operator)) && (item.operator === "exists" ? exact(item, ["fieldId", "operator"]) : exact(item, ["fieldId", "operator", "value"])))) return false;
+  if (!Array.isArray(query.conditions) || !query.conditions.every((item) => isPlainObject(item) && isSafeRecordId(item.fieldId) && ["equals", "not-equals", "contains", "exists", "refers-to-enclosing"].includes(String(item.operator)) && (["exists", "refers-to-enclosing"].includes(String(item.operator)) ? exact(item, ["fieldId", "operator"]) : exact(item, ["fieldId", "operator", "value"])))) return false;
   if (!Array.isArray(query.sort) || !query.sort.every((item) => isPlainObject(item) && exact(item, ["fieldId", "direction"]) && isSafeRecordId(item.fieldId) && ["asc", "desc"].includes(String(item.direction)))) return false;
   if (!Array.isArray(query.pins) || !query.pins.every((item) => isPlainObject(item) && exact(item, ["providerId", "modelId", "recordId"]) && providerId(item.providerId) && isSafeRecordId(item.modelId) && isSafeRecordId(item.recordId))) return false;
   return true;

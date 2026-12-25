@@ -2042,8 +2042,9 @@ function mode(value) {
 		"equals",
 		"not-equals",
 		"contains",
-		"exists"
-	].includes(String(item.operator)) && (item.operator === "exists" ? exact(item, ["fieldId", "operator"]) : exact(item, [
+		"exists",
+		"refers-to-enclosing"
+	].includes(String(item.operator)) && (["exists", "refers-to-enclosing"].includes(String(item.operator)) ? exact(item, ["fieldId", "operator"]) : exact(item, [
 		"fieldId",
 		"operator",
 		"value"
@@ -2881,7 +2882,34 @@ function canonicalJson(value) {
 	const object = value;
 	return `{${Object.keys(object).sort(compareUnicodeCodePoints).map((key) => `${JSON.stringify(key)}:${canonicalJson(object[key])}`).join(",")}}`;
 }
+/**
+* The query as a list runs it where it stands: `refers-to-enclosing` asks for
+* the nearest Entry of the type its field refers to. Without one the condition
+* stays as it is, and evaluating it reports that.
+*/
+function queryInside(query, model, enclosing) {
+	return {
+		...query,
+		conditions: query.conditions.map((condition) => {
+			const field = model.document.fields.find(({ id }) => id === condition.fieldId);
+			if (condition.operator !== "refers-to-enclosing" || field?.kind !== "reference" && field?.kind !== "reference-list") return condition;
+			const found = enclosing.find(({ providerId, modelId }) => providerId === field.target.providerId && modelId === field.target.recordId);
+			if (!found) return condition;
+			const { providerId, modelId, recordId } = found;
+			return {
+				fieldId: field.id,
+				operator: field.kind === "reference" ? "equals" : "contains",
+				value: {
+					providerId,
+					modelId,
+					recordId
+				}
+			};
+		})
+	};
+}
 function conditionMatches(value, condition) {
+	if (condition.operator === "refers-to-enclosing") return false;
 	if (condition.operator === "exists") return value !== void 0 && value !== null && !(typeof value === "string" && value.trim() === "");
 	if (condition.operator === "contains") {
 		if (typeof value === "string" && typeof condition.value === "string") return value.includes(condition.value);
@@ -2896,7 +2924,8 @@ function eligible(entry, query) {
 }
 /** Pure deterministic query evaluation; provider reads belong to the caller. */
 function evaluateCollectionQuery(options) {
-	const { model, providerId, query } = options;
+	const { model, providerId } = options;
+	const query = queryInside(options.query, model, options.enclosing ?? []);
 	const diagnostics = [];
 	if (model.document.kind !== "collection") diagnostics.push({
 		code: "collection-required",
@@ -2921,8 +2950,26 @@ function evaluateCollectionQuery(options) {
 	}
 	for (const condition of query.conditions) {
 		const field = fields.get(condition.fieldId);
-		const conditionField = field && condition.operator === "contains" && field.kind === "list" ? field.item : field;
-		const supported = !field || condition.operator !== "contains" || field.kind === "list" || [
+		if (condition.operator === "refers-to-enclosing") {
+			if (field?.kind === "reference" || field?.kind === "reference-list") diagnostics.push({
+				code: "enclosing-entry-missing",
+				severity: "blocking",
+				fieldId: field.id,
+				message: `The list stands in no Entry that field "${field.label}" can refer to.`
+			});
+			else if (field) diagnostics.push({
+				code: "unsupported-query-field",
+				severity: "blocking",
+				fieldId: field.id,
+				message: `Field "${field.label}" is no reference, so it cannot name the enclosing Entry.`
+			});
+			continue;
+		}
+		const conditionField = condition.operator !== "contains" ? field : field?.kind === "list" ? field.item : field?.kind === "reference-list" ? {
+			kind: "reference",
+			target: field.target
+		} : field;
+		const supported = !field || condition.operator !== "contains" || field.kind === "list" || field.kind === "reference-list" || [
 			"text",
 			"long-text",
 			"markdown",
@@ -4196,6 +4243,11 @@ function createInMemorySiteProjectAdapters(project) {
 		activeSitemap
 	});
 }
+// src/site-project/compiler/enclosing.ts
+/** What encloses the lists of one page: the Entry it is made from, then those of the pages above it. */
+function pageEntries({ selectedEntry, ancestors }) {
+	return [selectedEntry, ...ancestors.map((page) => page.selectedEntry).reverse()].flatMap((entry) => entry ?? []);
+}
 // src/site-project/compiler/compiler.ts
 function selector(domain, providerId, collection, recordId) {
 	return `$["providers"][${JSON.stringify(domain)}][?(@.id==${JSON.stringify(providerId)})][${JSON.stringify(collection)}][?(@.id==${JSON.stringify(recordId)})]`;
@@ -4506,7 +4558,7 @@ async function compileSiteProject(project, options) {
 		return promise;
 	};
 	const materializationSources = /* @__PURE__ */ new Map();
-	const materializeCollectionAttachments = async (ownerRef, sourceDocument, routeContext, stack = [], nodeBudget = MAX_MATERIALIZED_NODES) => {
+	const materializeCollectionAttachments = async (ownerRef, sourceDocument, routeContext, enclosing, stack = [], nodeBudget = MAX_MATERIALIZED_NODES) => {
 		const ownerKey = refKey(ownerRef);
 		if (stack.includes(ownerKey)) {
 			diagnostics.push({
@@ -4606,6 +4658,7 @@ async function compileSiteProject(project, options) {
 				model: prepared.content.model,
 				providerId: mapping.document.contentModel.providerId,
 				entries: prepared.content.snapshot.entries,
+				enclosing,
 				query: {
 					...mapping.document.mode.query,
 					publication: options.policy === "authoring-preview" ? mapping.document.mode.query.publication : "published-only"
@@ -4654,7 +4707,11 @@ async function compileSiteProject(project, options) {
 					});
 					return;
 				}
-				const nested = await materializeCollectionAttachments(mapping.document.composition, evaluation.document, routeContext, [...stack, ownerKey], remaining);
+				const nested = await materializeCollectionAttachments(mapping.document.composition, evaluation.document, routeContext, [{
+					providerId: mapping.document.contentModel.providerId,
+					modelId: entry.modelId,
+					recordId: entry.id
+				}, ...enclosing], [...stack, ownerKey], remaining);
 				if (!nested) return void 0;
 				const repeatedCount = countNodes(nested.root);
 				if (repeatedCount > remaining) {
@@ -4914,7 +4971,10 @@ async function compileSiteProject(project, options) {
 		localDocument = await materializeCollectionAttachments(localRef, localDocument, {
 			pathname: expanded.pathname,
 			nodeId: node.id
-		});
+		}, pageEntries({
+			ancestors: expanded.ancestors,
+			selectedEntry
+		}));
 		if (!localDocument) continue;
 		const resolvedAsset = resolveCompositionAsset(localDocument, options.componentCatalog, { lock: options.assetLock });
 		const unresolvedAsset = resolvedAsset.index.references.filter(({ ref }) => !options.assetLock || !resolvePinnedAsset(ref, options.assetLock));

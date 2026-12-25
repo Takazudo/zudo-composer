@@ -2,7 +2,7 @@
 // editor names them, shows what they pick and where it goes.
 
 import { evaluateCollectionQuery } from "../../../mapping/resolver/collection";
-import type { MappingRecord } from "../../../mapping/model";
+import type { MappingCollectionQuery, MappingRecord } from "../../../mapping/model";
 import type { SiteProject } from "../../../site-project/model/types";
 import type { SitemapNode } from "../../../sitemapper/model/types";
 import { entryKey, entryRef, typeKey } from "../entry-refs";
@@ -27,7 +27,7 @@ export interface ContentRule {
   readonly kind: RuleKind;
   readonly record: MappingRecord;
   readonly type: TypeInfo;
-  /** The Entries it picks now, in their order. */
+  /** The Entries it picks now, in their order, list by list where that depends on the place. */
   readonly entries: readonly string[];
   readonly places: readonly RulePlace[];
   /** The Entry field that holds the address of each page it makes. */
@@ -50,6 +50,9 @@ function nameByPlace(index: SiteIndex, { kind, record: { document: { mode, name 
   return `${first.label} · ${one ?? (pages === 1 ? index.page(first.pathname)!.title : `${pages} pages`)}`;
 }
 
+/** Whether a rule picks other Entries wherever its list stands inside another Entry. */
+export const dependsOnPlace = ({ conditions }: MappingCollectionQuery): boolean => conditions.some(({ operator }) => operator === "refers-to-enclosing");
+
 const nodesOf = (nodes: readonly SitemapNode[]): readonly SitemapNode[] => nodes.flatMap((node) => [node, ...nodesOf(node.children)]);
 
 /** Every rule of the project, type by type. `project` is the one the pages are made from. */
@@ -69,11 +72,12 @@ export function contentRules(index: SiteIndex, project: SiteProject, types: read
       if (!known.some((place) => place.pathname === pathname && place.nodeId === nodeId)) lists.set(key, [...known, { pathname, label: title, ...(nodeId === undefined ? {} : { nodeId }) }]);
     }
   }
-  const picked = (record: MappingRecord, type: TypeInfo): readonly string[] => {
-    const { mode, contentModel } = record.document;
+  const picked = (key: string, record: MappingRecord, type: TypeInfo): readonly string[] => {
+    const { mode, contentModel: { providerId } } = record.document;
     if (mode.kind !== "collection") return [];
-    const entries = project.providers.content.find((provider) => provider.id === contentModel.providerId)?.entries ?? [];
-    return evaluateCollectionQuery({ model: type.model, providerId: contentModel.providerId, entries, query: mode.query }).entries.map((entry) => entryKey(entryRef(contentModel.providerId, entry)));
+    const entries = project.providers.content.find((provider) => provider.id === providerId)?.entries ?? [];
+    const queries = dependsOnPlace(mode.query) ? index.pages.flatMap(({ pathname }) => index.lists(pathname).flatMap((list) => (list.rule === key ? [list.query] : []))) : [mode.query];
+    return [...new Set(queries.flatMap((query) => evaluateCollectionQuery({ model: type.model, providerId, entries, query }).entries.map((entry) => entryKey(entryRef(providerId, entry)))))];
   };
   const rules = project.providers.mappings.flatMap((provider) => provider.records.flatMap((record): ContentRule[] => {
     const key = typeKey(provider.id, record.id);
@@ -86,7 +90,7 @@ export function contentRules(index: SiteIndex, project: SiteProject, types: read
     const shown = made.flatMap(({ pathname }) => { const entry = index.route(pathname)?.selectedEntry; return entry ? [entryKey(entry)] : []; });
     const rule = {
       kind, record, type,
-      entries: kind === "list" ? picked(record, type) : [...new Set(shown)],
+      entries: kind === "list" ? picked(key, record, type) : [...new Set(shown)],
       places: [...lists.get(key) ?? [], ...made.map(({ pathname, title }) => ({ pathname, label: title }))],
       ...(addressField === undefined ? {} : { addressField }),
     };

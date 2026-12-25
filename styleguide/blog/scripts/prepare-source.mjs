@@ -37,11 +37,12 @@ const assetById = Object.fromEntries(catalog.records.map(({ id, document }) =>
 const image = (value) => value?.asset?.assetId ? assetById[value.asset.assetId] : "";
 const records = await Promise.all(contentIndex.entries.filter(({ id }) => id.startsWith("entry-"))
   .map(async ({ id }) => JSON.parse(await readFile(resolve(contentDir, `${id}.json`), "utf8"))));
+const slugs = new Map(records.map(({ id, modelId, values }) => [id, values[`${modelId}-slug`]]));
 const articles = records.filter(({ modelId }) => modelId === "articles").map(({ values: v }) => ({
   slug: v["articles-slug"], title: v["articles-title"], intro: v["articles-intro"],
   date: v["articles-date"], body: v["articles-body"], bodyLength: v["articles-body-length"],
   tag1: v["articles-tag1"], tag2: v["articles-tag2"], tag3: v["articles-tag3"],
-  authorSlug: v["articles-author-slug"], authorName: v["articles-author-name"],
+  authorSlug: slugs.get(v["articles-author"].recordId), authorName: v["articles-author-name"],
   authorBio: v["articles-author-bio"], authorAvatar: image(v["articles-author-avatar"]),
   authorAvatarAlt: v["articles-author-avatar"]?.alt ?? "", cover: image(v["articles-cover"]),
   coverAlt: v["articles-cover"]?.alt ?? "", caption: v["articles-cover"]?.caption ?? "",
@@ -51,7 +52,7 @@ const authors = records.filter(({ modelId }) => modelId === "authors").map(({ va
   src: image(v["authors-avatar"]), alt: v["authors-avatar"]?.alt ?? "",
 }));
 const comments = records.filter(({ modelId }) => modelId === "comments").map(({ values: v }) => ({
-  articleSlug: v["comments-article-slug"], name: v["comments-name"],
+  articleSlug: slugs.get(v["comments-article"].recordId), name: v["comments-name"],
   date: v["comments-date"], body: v["comments-body"], order: v["comments-order"],
 })).sort((a, b) => a.order - b.order);
 if (articles.length !== 8 || authors.length !== 2 || comments.length < 1 ||

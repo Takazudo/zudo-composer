@@ -229,7 +229,8 @@ type MappingMode = {
     kind: "collection";
     query: MappingCollectionQuery;
 };
-type MappingCollectionConditionOperator = "equals" | "not-equals" | "contains" | "exists";
+/** `refers-to-enclosing` takes no value: the reference has to name the Entry the list stands in. */
+type MappingCollectionConditionOperator = "equals" | "not-equals" | "contains" | "exists" | "refers-to-enclosing";
 interface MappingCollectionCondition {
     fieldId: RecordId;
     operator: MappingCollectionConditionOperator;
@@ -662,6 +663,7 @@ interface CollectionModeInput {
     }[];
     limit?: number;
     publication?: MappingCollectionQuery["publication"];
+    /** `refers-to-enclosing` takes no value: the field has to refer to the Entry around the list. */
     conditions?: {
         field: string;
         operator: MappingCollectionQuery["conditions"][number]["operator"];

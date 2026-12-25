@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { brochureIndex, brochureSite } from "../../../../test/brochure-site";
 import type { SiteProject } from "../../../../site-project/model/types";
+import { topicsSite } from "../../../../test/topics-site";
 import type { SiteIndex } from "../../site-index";
 import { contentRules, namedInWords, type ContentRule } from "../content-rules";
 import { ruleSentence, ruleWords } from "../rule-words";
@@ -40,6 +41,18 @@ describe("Content rules", () => {
     expect(named(({ mode }) => { if (mode.kind === "collection") mode.query.limit = 1; })).toEqual(["Home", "Our courses · Figure drawing", "Course"]);
     expect(namedInWords({ id: "a", document: { name: "home-news-list" } })).toBe(false);
     expect(namedInWords({ id: "a", document: { name: "News" } })).toBe(true);
+  });
+
+  it("picks for a list inside another Entry what each of those shows", async () => {
+    const nested = topicsSite();
+    const site = await brochureIndex(nested);
+    const own = contentRules(site, nested).find(({ record }) => record.id === "its-questions")!;
+    expect(own.entries.map((key) => site.entry(key)!.title)).toEqual(["Exams 1", "Exams 2", "Fees 1", "Fees 2"]);
+    expect([own.name, own.kind]).toEqual(["Its questions", "list"]);
+    expect(own.places.length).toBeGreaterThan(0);
+    const { mode } = own.record.document;
+    if (mode.kind !== "collection") throw new Error("Expected a list");
+    expect(ruleSentence(mode.query, own.type, String)).toBe("Published entries · Topic is the entry around the list · sorted by Order, ascending · up to 100");
   });
 
   it("follows the author's order of Content types", () => {

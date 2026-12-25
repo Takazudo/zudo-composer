@@ -5,7 +5,7 @@ import type { MappingCollectionQuery } from "../../../mapping/model";
 import { plainText } from "../entry-text";
 import type { TypeInfo } from "../site-index";
 
-const OPERATORS = { equals: "is", "not-equals": "is not", contains: "contains", exists: "is filled in" } as const;
+const OPERATORS = { equals: "is", "not-equals": "is not", contains: "contains", exists: "is filled in", "refers-to-enclosing": "is the entry around the list" } as const;
 
 export interface RuleWords {
   readonly takes: string;
@@ -23,7 +23,7 @@ export function ruleWords(query: MappingCollectionQuery, type: TypeInfo | undefi
   };
   return {
     takes: query.publication === "published-only" ? "Published entries" : "Published and draft entries",
-    conditions: query.conditions.map((row) => `${label(row.fieldId)} ${OPERATORS[row.operator]}${row.operator === "exists" ? "" : ` “${value(row.fieldId, row.value)}”`}`),
+    conditions: query.conditions.map((row) => `${label(row.fieldId)} ${OPERATORS[row.operator]}${row.value === undefined ? "" : ` “${value(row.fieldId, row.value)}”`}`),
     order: query.sort.map((row) => `${label(row.fieldId)}, ${row.direction === "asc" ? "ascending" : "descending"}`),
   };
 }

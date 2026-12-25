@@ -161,6 +161,7 @@ export interface CollectionModeInput {
   sort?: { field: string; direction: "asc" | "desc" }[];
   limit?: number;
   publication?: MappingCollectionQuery["publication"];
+  /** `refers-to-enclosing` takes no value: the field has to refer to the Entry around the list. */
   conditions?: { field: string; operator: MappingCollectionQuery["conditions"][number]["operator"]; value?: JsonValue }[];
 }
 

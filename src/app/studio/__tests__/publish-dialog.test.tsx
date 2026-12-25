@@ -103,14 +103,14 @@ describe("publishing from the drafts", () => {
     studio.dialog.value = { kind: "publish" };
     await vi.waitFor(() => expect(view.getByRole("status").textContent).toBe("2 entries change in the published content."));
     expect(rows(view)).toEqual(["Life drawingCourse · No longer published · Name", expect.stringMatching(/Course · Published again$/)]);
-    expect(view.getByText("What source code defines is new: content types, pages or rules.")).toBeTruthy();
+    expect(view.getByText("The site's code has changed: content types, pages or rules.")).toBeTruthy();
   });
 
   it("publishes new content types and pages even when no entry changes", async () => {
     const { studio, view, offered } = await open();
     offered.plan.mockResolvedValueOnce({ digest: "structure", structureChanged: true, entries: [] });
     studio.dialog.value = { kind: "publish" };
-    await vi.waitFor(() => expect(view.getByRole("status").textContent).toBe("No entry changes. What source code defines is new: content types, pages or rules."));
+    await vi.waitFor(() => expect(view.getByRole("status").textContent).toBe("No entry changes. The site's code has changed: content types, pages or rules."));
     fireEvent.click(view.getByRole("button", { name: "Publish" }));
     await vi.waitFor(() => expect(offered.apply.mock.calls).toEqual([["structure"]]));
   });

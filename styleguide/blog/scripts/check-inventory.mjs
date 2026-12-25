@@ -53,7 +53,7 @@ for (const article of articles) {
 }
 for (const author of authors) await stat(resolve(host, "public", author.src.slice(1)));
 const routeCases = [
-  ["by-route-author", articles.filter((article) => article.authorSlug === "mina-okafor")],
+  ["author", articles.filter((article) => article.authorSlug === "mina-okafor")],
   ["exclude-route", articles.filter((article) => article.slug !== "the-half-finished-list")],
   ["tag-filter", articles.filter((article) => article.tag1 === "craft" || article.tag2 === "craft" || article.tag3 === "craft")],
   ["comments", comments.filter((comment) => comment.articleSlug === "the-half-finished-list")],
@@ -61,7 +61,7 @@ const routeCases = [
 for (const [name, content] of routeCases) {
   if (!content.length || content.some((entry) => !entry.body)) throw new Error(`${name} fixture has no real content`);
 }
-for (const marker of ["history.replaceState", '"/authors/mina-okafor"', 'path="/articles/the-half-finished-list"', "data-blog-fixture-path"]) {
+for (const marker of ["history.replaceState", 'path="/articles/the-half-finished-list"', "data-blog-fixture-path"]) {
   if (!showcase.includes(marker)) throw new Error(`Missing isolated Blog fixture routing: ${marker}`);
 }
 console.log(`Blog inventory: ${expected.length} pack IDs have stories; referenced assets exist`);

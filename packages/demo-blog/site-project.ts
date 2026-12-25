@@ -119,7 +119,6 @@ const articles = site.model({
     { key: "authorName", kind: "text" },
     { key: "authorBio", kind: "long-text" },
     { key: "authorAvatar", kind: "asset-use", use: "image", label: "Author avatar", required: true },
-    { key: "authorSlug", kind: "slug" },
     ...sharingFields,
   ],
 });
@@ -133,7 +132,6 @@ const comments = site.model({
     { key: "date", kind: "date" },
     { key: "body", kind: "long-text" },
     { key: "article", kind: "reference", target: articles },
-    { key: "articleSlug", kind: "slug" },
     { key: "order", kind: "number" },
   ],
 });
@@ -258,7 +256,6 @@ const articleEntries = new Map<string, Entry>(articleInputs.map((article) => {
       authorName: author.name,
       authorBio: author.bio,
       authorAvatar: imageUse(ASSET_IDS[author.avatar], author.avatarAlt),
-      authorSlug: author.slug,
       keywords: article.tags.join(", "),
       socialImage: shareImage(article.cover),
     },
@@ -285,7 +282,7 @@ commentInputs.forEach((comment, index) => {
   if (!article) throw new Error(`Comment ${index + 1} names an unknown article "${comment.article}".`);
   site.entry(comments, {
     id: `comment-${String(index + 1).padStart(2, "0")}`,
-    values: { name: comment.name, date: comment.date, body: comment.body, article: entryRef(article), articleSlug: comment.article, order: index + 1 },
+    values: { name: comment.name, date: comment.date, body: comment.body, article: entryRef(article), order: index + 1 },
   });
 });
 
@@ -354,12 +351,12 @@ const cardMapping = (name: string, mode: Omit<CollectionModeInput, "kind">) => s
     { field: "tag1", nodeId: "article-card", prop: "tag1" },
     { field: "tag2", nodeId: "article-card", prop: "tag2" },
     { field: "tag3", nodeId: "article-card", prop: "tag3" },
-    { field: "authorSlug", nodeId: "article-card", prop: "authorSlug" },
   ],
 });
 
 const allCards = cardMapping("Article cards all", {});
 const relatedCards = cardMapping("Article cards related", { limit: 4 });
+const authorArticleCards = cardMapping("Article cards by author", { conditions: [{ field: "author", operator: "refers-to-enclosing" }] });
 const tagCards = Object.fromEntries(TAGS.map((tag) => [tag, cardMapping(`Article cards ${tag}`, { conditions: [{ field: "tags", operator: "contains", value: tag }] })])) as Record<Tag, ReturnType<typeof cardMapping>>;
 
 const authorCards = site.mapping({
@@ -380,12 +377,11 @@ const commentMapping = site.mapping({
   name: "Comments",
   model: comments,
   composition: commentItem,
-  mode: { kind: "collection", sort: [{ field: "order", direction: "asc" }], limit: 100 },
+  mode: { kind: "collection", conditions: [{ field: "article", operator: "refers-to-enclosing" }], sort: [{ field: "order", direction: "asc" }] },
   bindings: [
     { field: "name", nodeId: "comment", prop: "name" },
     { field: "date", nodeId: "comment", prop: "date", transform: { kind: "date-medium" } },
     { field: "body", nodeId: "comment", prop: "body" },
-    { field: "articleSlug", nodeId: "comment", prop: "articleSlug" },
   ],
 });
 
@@ -541,12 +537,12 @@ const authorPage = site.page({
     node("blog.section", { rule: true }, {
       content: [
         node("blog.section-heading", { eyebrow: "", heading: "Essays", as: "h2" }, {}, "author-articles-heading"),
-        node("blog.article-list", { chips: false, columns: "2", mode: "by-route-author" }, {}, "author-articles"),
+        node("blog.article-list", { chips: false, columns: "2", mode: "all" }, {}, "author-articles"),
       ],
     }, "author-articles-section"),
   ],
 });
-site.attach(allCards, { nodeId: "author-articles", slotId: "articles" });
+site.attach(authorArticleCards, { nodeId: "author-articles", slotId: "articles" });
 
 const authorPageMapping = site.mapping({
   name: "Author page",

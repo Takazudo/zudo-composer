@@ -507,7 +507,7 @@ export function createStudioState({ scope, site, frame, location, presentation, 
         const shownAt = page.value;
         const shown = at && shownAt ? at.groups(shownAt.pathname).find((group) => group.type === of.key)?.entries[0] : undefined;
         const ref = site.drafts.create(of.providerId, of.modelId, newEntryValues(of, of.entries.flatMap((key) => at?.entry(key)?.record ?? []), shown === undefined ? undefined : at?.entry(shown)?.record,
-          onPage && at && shownAt ? at.listQueries(shownAt.pathname, of.key) : []));
+          onPage && at && shownAt ? at.lists(shownAt.pathname).flatMap((list) => (list.type === of.key ? [list.query] : [])) : []));
         const key = keyOf(ref);
         place.value = null;
         query.value = "";

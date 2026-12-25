@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generation": 2,
-  "mutationToken": "81605685dfeea0d89b51fda35d24a2e848bb5eca8f2570655e408f0936643841",
+  "mutationToken": "b8d5516f5777b39f593e3b842e60537c585315465f74ab9950cf3a5dd33cf494",
   "entries": [
     {
       "id": "entry-about-margin-notes",
@@ -9,35 +9,35 @@
     },
     {
       "id": "entry-article-a-desk-with-one-thing-on-it",
-      "digest": "db7ce990aaf741ad9a1b31eb2879df46fb0d5636291bf90fb3031ed3a1ac7bf2"
+      "digest": "1fe0a5b1cb838539a7a1a574e16ba9b6e96b31ad629c902af63d2335c3f84886"
     },
     {
       "id": "entry-article-choosing-tools-you-can-repair",
-      "digest": "fe78096637f1c5a929b365686c2a09f132bb9d33f8db20717952db50afff003a"
+      "digest": "1fa87f78c0c58e0a571d3959a5b5165335cf4168f08284770b7a8f2deab3e1b7"
     },
     {
       "id": "entry-article-notes-that-survive-the-week",
-      "digest": "b69df019a4309795b75014ab75fcd723da9fec8d4ca4e6e71b76eb7096deccee"
+      "digest": "68741e2ac10699f09468af1c5e2fe520516006e022c07d414e8796f58a6e3c57"
     },
     {
       "id": "entry-article-reading-slowly-on-purpose",
-      "digest": "4b72f4d35409c24819d3a3af4a6b61fd6b0570ce00edfc19cd39654d94d8c4df"
+      "digest": "b70678510bf6fe384b421c91af7ea2d70f768e3b7b3fceb4fe63ff2373c39143"
     },
     {
       "id": "entry-article-sharpen-before-you-cut",
-      "digest": "c60e582d5000deb02c67c64a61099cb9394d50f8afe19998c2f249c20943c6e2"
+      "digest": "e9b14f4fa2b25368915de661bba9e8bf1a1e7364cfa6537a9060c9bc32818131"
     },
     {
       "id": "entry-article-the-half-finished-list",
-      "digest": "06730aa690caead67dbdcb6100b2fbe36a171e28f236e69f2bdb0d0255c6d375"
+      "digest": "e5417298006c633023b64c769f6606fff5fd3a2f329b61f4b3d032307e92ae2b"
     },
     {
       "id": "entry-article-the-quiet-hour",
-      "digest": "3d7bcba2a220cfe8e474f0f08797d96c439fcdce13a56fbaac1baaede1c9575e"
+      "digest": "8fbe244d87b7f1c475af34a0cdb321a4e910b347d950917290f813ee5e90cdc8"
     },
     {
       "id": "entry-article-why-drafts-should-look-unfinished",
-      "digest": "c0a0e9b7f45116cd376abd6f67ea1c5331998b702927ac32b30c771deab0c85c"
+      "digest": "300e78b98d7edf193affabd2e884d89684552cfcadd7c9a68472f156a438a138"
     },
     {
       "id": "entry-author-mina-okafor",
@@ -49,51 +49,51 @@
     },
     {
       "id": "entry-comment-01",
-      "digest": "183b06b686c358415afc3e119c1507f11c61810b439f676728ae9f85b520cd23"
+      "digest": "9c9597471666041b76f2d8557b77767163d99e85564d76fbcbf9ddf41ad2b1bb"
     },
     {
       "id": "entry-comment-02",
-      "digest": "d5f221d3d395fdcf1d2bf0aaba59aed6a6367eabc40895776164c65e9ca21a0f"
+      "digest": "0e190c042ea56b2d23045c985188c82f73961852a9faa08d371d2f4b22bb7dc9"
     },
     {
       "id": "entry-comment-03",
-      "digest": "f4d22c0b43755f6811c3ffc51048c8f4003aaf4787591d2a01c6b197e14a1a28"
+      "digest": "128388991817a3f1bab4cf7c8f4c422ab6f65adab25e1f77ecd97576324c1f24"
     },
     {
       "id": "entry-comment-04",
-      "digest": "7d032eeee38e0ec58a486f4656569deaceeab827c0749cb7b50a913b3e2a3d0b"
+      "digest": "25e8534cf0d00a82f188e14912aa341409e27a13edd4e87daaa08315f9c666b3"
     },
     {
       "id": "entry-comment-05",
-      "digest": "6bd3240ece9c0d857dfc9296051efcdd21e8d19632719ef659e2e9dbe4e7f3bd"
+      "digest": "8f8f508b0330593e3abc747dfe0c92addb2d139380613568a6ede30c613e3aa1"
     },
     {
       "id": "entry-comment-06",
-      "digest": "871c240d77960f89bf770787b870b974eda2ad95e052b210dca14f2e6631ae3e"
+      "digest": "cd39e435f815ee8a6096e52f5e2328ac53770a1e753fd5253eb1679938810f6e"
     },
     {
       "id": "entry-comment-07",
-      "digest": "5fb42d9f2f3a82c237cc5613cf0e7089bd496fb6bfaf1431dbe8c6b6b0cac541"
+      "digest": "2dd4d195c4cedf6ed2f6cbcc87a543e939f474cb225df9a0f5a595031348f76e"
     },
     {
       "id": "entry-comment-08",
-      "digest": "8e59cc93d4e7874640318a078e27a152f3dc848b9087f7119dd09467510b5a5e"
+      "digest": "193d02215fb3575a930141f60ad744d78418de569abe7db735138eba29480d0d"
     },
     {
       "id": "entry-comment-09",
-      "digest": "15b57011c48a1c38526ca078ffa33a0bb19815715db27414c463792e5f7e9e9f"
+      "digest": "39bf02a34f8c127f3494f68bf321df1cd08c793729f2fd6162cc501383919644"
     },
     {
       "id": "entry-comment-10",
-      "digest": "c6529ff788312f3042d5a25b13a0e05c38b0cbd25f00de2eff1b342abbc8a3d5"
+      "digest": "30ba3641ad9278c0147baacd55166ea3edaba9a31012c70f2b154a6c90647c15"
     },
     {
       "id": "entry-comment-11",
-      "digest": "53fe17feb8fffa963b2fb5c51d629d716767c3fcb3487b2e5f91fe95b3ea99b5"
+      "digest": "62b4eba1e94926511a547088afbb55b5d9a8a98851dd5d14bd8a0a750a9679c4"
     },
     {
       "id": "entry-comment-12",
-      "digest": "b8f6916b7837ff2b12002c351cf4dc61fc0f5d40cf7ecbca4b27110eb37557f6"
+      "digest": "39e753f02ff2e51334ddb56c66484bb994ee3d4413553f48b721f4d0b15ad4f4"
     },
     {
       "id": "entry-page-about",
@@ -137,7 +137,7 @@
     },
     {
       "id": "model-articles",
-      "digest": "73e3d46f979d772f199c889353a951fa582f71a29c5cc6e93f4b019b77377b18"
+      "digest": "48e33fd112f82b43d52cd6dbd0cec7cab0f6a522d1587551d3e26070a7697a5f"
     },
     {
       "id": "model-authors",
@@ -145,7 +145,7 @@
     },
     {
       "id": "model-comments",
-      "digest": "7373ba027d24af2402983dc1fda838e222d3a14dd475eaabf6096d4350a45381"
+      "digest": "069f70c899f5590a7bd3ec4b37b85fa977ee19f53b35e8ee3ffc8c839b109eeb"
     },
     {
       "id": "model-page-copy",
