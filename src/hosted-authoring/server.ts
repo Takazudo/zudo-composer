@@ -10,6 +10,7 @@ import type { D1DatabaseLike } from "../hosted-content/d1";
 import { FILE_PROVIDER_OPERATION_HEADER } from "../shared/file-provider/protocol";
 import type { RecordEnvelope } from "../shared/node-fs/record-transaction";
 import { hostedPageRequest, type HostedSitePages } from "./pages";
+import { markWorkspaceEntriesPublished, promoteNewDrafts, workspaceContent } from "./publish";
 import { handleHostedProviderRequest, hostedProviderAction, type HostedProviderRequest } from "./providers";
 import { WORKSPACE_CONTENT_PROVIDER_ID } from "./content-records";
 import { HostedAuthoringError, createD1HostedAuthoringStore, recordDigest, type AuthoringSeed, type HostedAuthoringStore } from "./store";
@@ -128,16 +129,23 @@ export function createHostedAuthoringServer(options: HostedAuthoringServerOption
       const published = options.providers.readPublished ? await options.providers.readPublished() : null;
       return json(200, { content: published ? [{ id: WORKSPACE_CONTENT_PROVIDER_ID, entries: published.entries }] : null });
     }
+    if (area === "publish" && options.publish && method === "GET" && name === "access" && !verb) {
+      // Members may plan; whether this one may apply is the host's `publish` check.
+      return json(200, { canPublish: !((await options.authorize(request, "publish")) instanceof Response) });
+    }
     if (area === "publish" && options.publish && method === "POST" && !verb) {
       const publish = options.publish;
-      const source = await publish.source(read);
       const storage = typeof publish.storage === "function" ? await publish.storage() : publish.storage;
+      const content = await workspaceContent(store);
+      const { source, promoted } = promoteNewDrafts(await publish.source(read), await storage.readHead(), await content.mutationToken());
       const common = { storage, digest: publish.digest, ...(publish.validate ? { validate: publish.validate } : {}) };
       if (name === "plan") return json(200, await planComposerPublish(source, common));
       if (name === "apply") {
         const { digest } = await jsonBody<{ digest?: unknown }>(request);
         if (typeof digest !== "string" || !digest) return refuse(400, "invalid", "Applying needs the digest of the reviewed plan.");
-        return json(200, await applyComposerPublish(source, digest, { ...common, createId: publish.createId, now: publish.now, actorId: actor.actorId }));
+        const result = await applyComposerPublish(source, digest, { ...common, createId: publish.createId, now: publish.now, actorId: actor.actorId });
+        if (result.status === "applied") await markWorkspaceEntriesPublished(content, promoted);
+        return json(200, result);
       }
     }
     if (area === "assets" && options.bucket) {

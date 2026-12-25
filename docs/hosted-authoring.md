@@ -43,6 +43,7 @@ The host owns sign-in, membership and roles (`authorize` gets `read`, `write` or
 | `POST providers/<domain>` | read or write, per operation | the app's file-provider protocol (below) |
 | `POST pages` | read | `{ pathname, entries, without }` → `{ html }` (null when the site has no such page) |
 | `GET published-content` | read | `{ content: [{ id, entries }] }` from `providers.readPublished`, or `{ content: null }` |
+| `GET publish/access` | read | `{ canPublish }`: whether the host's `publish` check passes for this member |
 | `POST publish/plan` | read | the `planComposerPublish` plan |
 | `POST publish/apply` | publish | `{ digest }` → the `applyComposerPublish` result |
 | `POST assets` | write | raw bytes with `X-Composer-Upload: 1` → `{ checksum, byteLength, mimeType }` |
@@ -130,7 +131,9 @@ so the host serves the build at `/` and answers unknown paths with its
 - The editor looks for other members' saves on focus and every 30 seconds.
 - A host with a host document gets its preview from `POST pages`, and the
   published comparison reads `GET published-content`.
-- Uploads and Publish are not wired into the app yet (`assetProvider: null`).
+- Publish is the Drafts dialog's: it asks `GET publish/access` once whether this
+  member may apply, and a server without `publish` (404) gets no Publish.
+- Uploads are not wired into the app yet (`assetProvider: null`).
 
 ## Saving: conflicts only on the same record
 
@@ -154,6 +157,13 @@ into the hosted store. `hostedProviderFromContentRecords` and
 `contentRecordsFromHostedProvider` convert through the Content store itself, and
 rename the workspace's provider id to the hosted one in references and back. A
 workspace seeded from published Content therefore plans no Entry change.
+
+The editor creates Entries as drafts. A draft Entry the hosted store has never
+held is published as published, and after the apply the workspace record is
+marked published too (`reconcilePublication`), so the next plan finds nothing
+left. The published copy carries the generation that mark writes. An Entry the
+store holds that is a draft in the workspace was unpublished on purpose and is
+published as a draft.
 
 ## Proof
 

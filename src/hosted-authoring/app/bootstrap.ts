@@ -6,7 +6,7 @@ import { computeSiteProjectRevision } from "../../app/empty-site-project";
 import { validateSiteProject } from "../../site-project";
 import { activeSiteProjectValidationContext } from "../../app/site-project-manifest";
 import { createHostedWorkspaceProviders } from "./providers";
-import { hostedHostPages, hostedPublishedContent } from "./site";
+import { hostedHostPages, hostedPublishedContent, hostedPublishing } from "./site";
 
 /** How often an open editor looks for another member's saves while it has focus. */
 export const HOSTED_WATCH_INTERVAL_MS = 30_000;
@@ -24,6 +24,7 @@ export function watchHostedChanges(listener: (stores: ReadonlySet<string> | null
 export async function createHostedAuthoringIntegration() {
   const validated = validateSiteProject(project, activeSiteProjectValidationContext);
   if (!validated.ok) throw new Error("The bundled project does not fit the configured component pack. Rebuild the editor.");
+  const publishing = await hostedPublishing(hostedAuthoring.authoringBase);
   return createProductionProviderIntegration({
     project: validated.project,
     sourceRevision: await computeSiteProjectRevision(validated.project),
@@ -34,5 +35,6 @@ export async function createHostedAuthoringIntegration() {
     // Pages drawn by the site's own renderer on the server; without a host document the app draws them itself.
     ...(hostedAuthoring.hostPages ? { hostPages: hostedHostPages(hostedAuthoring.authoringBase) } : {}),
     watchElsewhere: (listener) => watchHostedChanges(listener),
+    ...(publishing ? { publishing } : {}),
   });
 }
