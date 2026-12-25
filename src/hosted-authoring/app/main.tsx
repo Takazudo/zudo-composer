@@ -1,0 +1,45 @@
+/// <reference path="../../features/composer/pack-config.d.ts" />
+// Dedicated hosted-editor build entry; never imported by the installed local tool.
+import { mountOwned } from "../../runtime";
+import { isLivePageFrame } from "../../features/delivery/live-page-protocol";
+import { isSitePath, isWorkingPreviewPath } from "../../features/delivery/routing";
+import { bootstrapTheme, createThemeController } from "../../theme/theme";
+
+const root = document.querySelector("#app");
+if (!root) throw new Error("Missing #app mount point");
+
+const pathname = window.location.pathname;
+const failed = (error: unknown): never => {
+  root.textContent = error instanceof Error ? error.message : "The CMS editor could not start. Reload to retry.";
+  throw error;
+};
+
+if (isLivePageFrame()) {
+  const [{ mountLivePage }, { activeComponentProvider }] = await Promise.all([
+    import("../../features/delivery/visitor-entry"),
+    import("../../features/composer/active-pack"),
+  ]);
+  mountLivePage(root, activeComponentProvider.pack);
+} else if (isSitePath(pathname) || isWorkingPreviewPath(pathname)) {
+  // A visitor document of the saved workspace: the host's stylesheet and the visitor sheet only.
+  const [{ mountSitePreview }, { createHostedAuthoringIntegration }, { hostPresentation: declared }] = await Promise.all([
+    import("../../features/delivery/visitor-entry"),
+    import("./bootstrap"),
+    import("../../app/host-presentation"),
+  ]);
+  const integration = await createHostedAuthoringIntegration().catch(failed);
+  mountSitePreview(root, { kind: "working-preview", providers: integration, basePath: isSitePath(pathname) ? "/site" : "/website-preview", declared });
+} else {
+  // Synchronous and before every CSS import, as in the local editor.
+  const initialTheme = bootstrapTheme();
+  if (pathname === "/composer/preview") {
+    void import("../../features/composer/preview/preview-entry").then(({ mountComposerPreview }) => mountComposerPreview(root));
+  } else {
+    const themeController = createThemeController(initialTheme);
+    await import("../../chrome-reset.css");
+    await import("../../style.css");
+    const { App } = await import("../../App");
+    const integration = await (await import("./bootstrap")).createHostedAuthoringIntegration().catch(failed);
+    mountOwned(App, { themeController, integration }, { parent: root, name: "App" });
+  }
+}

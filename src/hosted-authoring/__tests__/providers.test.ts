@@ -98,6 +98,7 @@ describe("hosted file-provider routes", () => {
     expect((await send("workspace", "list")).status).toBe(404);
     const mapping = new FileProviderMappingStore({ config: config("mapping") as never, fetchImpl: f.fetchAs("alice"), workspace: () => WORKSPACE });
     expect(await mapping.list()).toEqual([]);
+    expect(await (await send("content", "content-ai-status")).json()).toEqual({ ok: true, result: { ok: true, value: { configured: false } } });
     expect(hostedProviderAction("content", "editorial-save")).toBe("write");
     expect(hostedProviderAction("mapping", "get")).toBe("read");
     expect(hostedProviderAction("mapping", "put")).toBeUndefined();
