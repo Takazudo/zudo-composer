@@ -116,17 +116,17 @@ describe("controlled semantic documents", () => {
     (document.querySelector("input")!).value = "Start with the question";
     await h.run({ ...h.options, ready });
   });
-  it("a same-named creation dialog cannot satisfy editor readiness", async () => {
-    document.body.innerHTML = '<div role="dialog"><label>Sitemap name<input value="Mapping journey"></label></div><div class="cms-editor__toolbar"><label>Sitemap name<input value="Previous sitemap"></label></div>';
+  it("a same-named field in a dialog cannot satisfy editor readiness", async () => {
+    document.body.innerHTML = '<div role="dialog"><label>Heading<input value="Start with the question"></label></div><section aria-label="Workspace"><label>Heading<input value="Previous record"></label></section>';
     const h = harness();
-    const toolbar = document.querySelector<HTMLElement>(".cms-editor__toolbar")!;
-    const ready = async () => { expect((within(toolbar).getByRole("textbox", { name: "Sitemap name" }) as HTMLInputElement).value).toBe("Mapping journey"); };
+    const editor = getByRole(document.body, "region", { name: "Workspace" });
+    const ready = async () => { expect((within(editor).getByRole("textbox", { name: "Heading" }) as HTMLInputElement).value).toBe("Start with the question"); };
     await expect(h.run({ ...h.options, ready })).rejects.toThrow();
-    toolbar.querySelector("input")!.value = "Mapping journey";
+    editor.querySelector("input")!.value = "Start with the question";
     await h.run({ ...h.options, ready });
   });
   it("parent-ready with an attached waiting iframe does not satisfy Hero content", async () => {
-    document.body.innerHTML = '<main><h1>Compositions</h1><iframe title="Composer preview canvas"></iframe></main>';
+    document.body.innerHTML = '<main><h1>Home</h1><iframe title="Rendered page"></iframe></main>';
     const frame = document.querySelector("iframe")!.contentDocument!;
     const h = harness();
     const ready = async () => {

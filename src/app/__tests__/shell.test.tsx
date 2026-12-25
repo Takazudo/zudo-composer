@@ -54,7 +54,7 @@ describe("Shell", () => {
   it("says when a navigation waits for saves, and why one failed", async () => {
     const waiting = render(<ShellHarness busy />);
     await settle();
-    expect(waiting.getByText("Waiting for workspace saves…")).toBeInTheDocument();
+    expect(waiting.getByText("Saving your changes…")).toBeInTheDocument();
     waiting.unmount();
     render(<ShellHarness error="Content (files / about): disk full" />);
     await settle();

@@ -42,22 +42,25 @@ describe('App', () => {
     return { host, integration };
   }
 
-  it('distinguishes invalid source from storage failures and never offers project creation', async () => {
+  it('says whether the source or the stored data keeps a project from opening', async () => {
     const { host } = await emptyHost();
     const invalid = createEmptySiteProject('Invalid');
     invalid.activeSitemap.recordId = 'missing';
     render(<App integration={createProductionProviderIntegration({ project: invalid, sourceRevision: '0'.repeat(64), createProviders: host.createProviders, assetProvider: null })} />);
-    await screen.findByText('The activated SiteProject is invalid. Fix the configured source, then retry opening.');
-    expect(screen.queryByRole('button', { name: 'Create project' })).not.toBeInTheDocument();
+    await screen.findByRole('heading', { level: 1, name: 'The site could not be opened' });
+    expect(screen.getByRole('alert')).toHaveTextContent(/activeSitemap/);
+    expect(screen.queryByRole('button', { name: 'Open a fresh copy' })).toBeNull();
     cleanup();
     const { integration } = await emptyHost();
     const retry = vi.fn(integration.initialization.retry);
     render(<App integration={{ ...integration, initialization: { ...integration.initialization, initialize: async () => { throw new Error('Disk read denied'); }, retry } }} />);
-    await screen.findByText(/The workspace could not be read or opened/);
-    expect(screen.queryByRole('button', { name: 'Create project' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry opening' }));
+    await screen.findByRole('heading', { level: 1, name: 'The project could not be opened' });
+    expect(screen.getByRole('alert')).toHaveTextContent('Disk read denied');
+    expect(screen.getByRole('button', { name: 'Open a fresh copy' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await settle();
-    await screen.findByText(/No SiteProject is activated/);
+    await screen.findByRole('heading', { level: 1, name: 'There is no site to edit yet' });
+    expect(screen.queryByRole('button', { name: 'Open a fresh copy' })).toBeNull();
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
@@ -67,7 +70,6 @@ describe('App', () => {
     const integration = createProductionProviderIntegration({ project, sourceRevision: await computeSiteProjectRevision(project), createProviders: host.createProviders, assetProvider: null });
     render(<App integration={integration} />);
     await screen.findByRole('heading', { level: 1, name: 'Home' });
-    expect(screen.queryByRole('button', { name: 'Create project' })).not.toBeInTheDocument();
     expect(await integration.getCurrentSiteProject()).toMatchObject({ status: 'ready', project: { name: 'Activated' } });
   });
 
@@ -145,7 +147,7 @@ describe('App', () => {
     for (const path of ['/site', '/site/about', '/website-preview']) {
       window.history.replaceState(null, '', path);
       await renderApp();
-      expect(await screen.findByRole('heading', { name: 'Not found' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
       cleanup();
     }
   });

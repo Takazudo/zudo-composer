@@ -53,7 +53,7 @@ it("keeps the missing activation diagnostic for a true no-active source", async 
   source.status = "no-active";
   const current = createProductionProviderIntegration({ createProviders: (await host()).createProviders });
   expect(await current.initialization.initialize()).toMatchObject({
-    status: "error", error: { message: expect.stringContaining("No development SiteProject is activated.") },
+    status: "error", error: { message: "The site of this project has not been generated." },
   });
 });
 

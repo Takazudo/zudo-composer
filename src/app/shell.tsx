@@ -23,6 +23,8 @@ export interface ShellProps {
   /** True while a navigation waits for saves. */
   busy?: MaybeSignal<boolean>;
   error?: MaybeSignal<string | null>;
+  /** True once the local server this page talks to was started again: it answers only a page loaded since. */
+  restarted?: MaybeSignal<boolean>;
   hostedDemo?: boolean;
 }
 
@@ -33,10 +35,11 @@ function occupied(event: KeyboardEvent): boolean {
 }
 
 /** The bar every destination shares, the destination under it, search and the guide. */
-export function Shell({ children, path, themeController, themeSnapshot, frame, site, navigate, busy = false, error = null, hostedDemo = false }: ShellProps): Child {
+export function Shell({ children, path, themeController, themeSnapshot, frame, site, navigate, busy = false, error = null, restarted = false, hostedDemo = false }: ShellProps): Child {
   const layer = signal<"search" | "help" | null>(null);
   const project = computed(() => read(site));
   const close = () => { layer.value = null; };
+  const search = () => { if (project.value) layer.value = "search"; };
   getScope().onActivate(() => {
     const keydown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
@@ -45,7 +48,7 @@ export function Shell({ children, path, themeController, themeSnapshot, frame, s
       const slash = event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey && !occupied(event);
       if (!chord && !slash) return;
       event.preventDefault();
-      layer.value = "search";
+      search();
     };
     document.addEventListener("keydown", keydown);
     return () => document.removeEventListener("keydown", keydown);
@@ -57,10 +60,13 @@ export function Shell({ children, path, themeController, themeSnapshot, frame, s
   ]));
   return (
     <div class={computed(() => ["cms-app", frame.collapsed.value && "cms-app--collapsed", frame.drawer.value && "cms-app--drawer", frame.full.value && "cms-app--full"].filter(Boolean).join(" "))}>
-      <TopBar path={path} themeController={themeController} themeSnapshot={themeSnapshot} onSearch={() => { layer.value = "search"; }} onHelp={() => { layer.value = "help"; }} />
+      <TopBar path={path} themeController={themeController} themeSnapshot={themeSnapshot} onSearch={search} onHelp={() => { layer.value = "help"; }} />
       {hostedDemo ? <DemoNotice /> : null}
-      <Show when={computed(() => read(busy))}>{() => <p role="status" class="cms-app__alert">Waiting for workspace saves…</p>}</Show>
+      <Show when={computed(() => read(busy))}>{() => <p role="status" class="cms-app__alert">Saving your changes…</p>}</Show>
       <Show when={computed(() => Boolean(read(error)))}>{() => <p role="alert" class="cms-app__alert">{computed(() => read(error))}</p>}</Show>
+      <Show when={computed(() => read(restarted))}>{() => <p role="alert" class="cms-app__alert">
+        The local server was restarted. Reload this page to go on; what you have not saved stays in this browser. <button type="button" class="cms-text-link" on:click={() => window.location.reload()}>Reload</button>
+      </p>}</Show>
       <div class="cms-space" id="workspace-destination" tabindex={-1}>{children}</div>
       <Show when={computed(() => layer.value === "search" && project.value !== null)}>{() => <SearchDialog site={project.value!} page={frame.page.value} navigate={navigate} onClose={close} />}</Show>
       <Show when={computed(() => layer.value === "help")}>{() => <HelpDialog themeController={themeController} themeSnapshot={themeSnapshot} hostedDemo={hostedDemo} onClose={close} />}</Show>

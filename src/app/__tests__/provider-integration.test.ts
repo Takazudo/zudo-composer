@@ -244,7 +244,7 @@ describe("SiteProject provider integration", () => {
   it("returns a recoverable unavailable state for a null development source", async () => {
     const current = createProductionProviderIntegration({ project: null, createProviders: (await host()).createProviders });
     expect(await current.initialization.initialize()).toMatchObject({ status: "error", error: { phase: "source", retryable: true } });
-    expect(await current.getCurrentSiteProject()).toMatchObject({ status: "error", error: { message: expect.stringContaining("No development SiteProject") } });
+    expect(await current.getCurrentSiteProject()).toMatchObject({ status: "error", error: { message: expect.stringContaining("The site of this project has not been generated.") } });
   });
 
   it("never reaches ready when a Single model seed contains multiple Entries", async () => {

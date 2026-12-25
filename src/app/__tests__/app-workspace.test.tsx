@@ -48,7 +48,7 @@ describe("application workspace lifetime", () => {
     const warns = () => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; };
     render(<App integration={integration as unknown as ProductionProviderIntegration} />);
     await screen.findByRole("alert"); expect(warns()).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Create fresh workspace" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open a fresh copy" }));
     await waitFor(() => expect(integration.workspace.reset).toHaveBeenCalledTimes(1)); expect(warns()).toBe(true);
     finish(workspace("replacement") as unknown as ProductionProviderIntegration); await settleTasks();
     await screen.findByRole("heading", { name: "Workspace replacement" });
@@ -163,9 +163,9 @@ describe("application workspace lifetime", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       render(<App integration={integration as unknown as ProductionProviderIntegration} />);
-      expect(await screen.findByText("Opening the selected workspace…")).toBeInTheDocument();
+      expect(await screen.findByText("Opening the project…")).toBeInTheDocument();
       await vi.advanceTimersByTimeAsync(1100); await settle();
-      expect(screen.queryByRole("button", { name: "Retry opening" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
       await vi.advanceTimersByTimeAsync(1100); await settle();
       await screen.findByRole("heading", { name: "Workspace one" });
       expect(integration.initialization.retry).toHaveBeenCalledTimes(2);
@@ -193,9 +193,9 @@ describe("application workspace lifetime", () => {
     original.workspace.reset.mockRejectedValueOnce(new Error("reset unavailable")).mockResolvedValueOnce(replacement);
     original.initialization.initialize.mockResolvedValue({ status: "error", error: new Error("Reset required") } as never);
     render(<App integration={original as unknown as ProductionProviderIntegration} />); expect(await screen.findByRole("alert")).toHaveTextContent("Reset required");
-    fireEvent.click(screen.getByRole("button", { name: "Create fresh workspace" }));
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("reset unavailable")); expect(screen.getByRole("button", { name: "Create fresh workspace" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Create fresh workspace" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open a fresh copy" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("reset unavailable")); expect(screen.getByRole("button", { name: "Open a fresh copy" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open a fresh copy" }));
     await screen.findByRole("heading", { name: "Workspace two" }); expect(original.workspace.reset).toHaveBeenCalledTimes(2);
     expect(original.initialization.retry).not.toHaveBeenCalled();
   });
@@ -216,15 +216,15 @@ describe("application workspace lifetime", () => {
   it("rejects an unavailable provider before mounting any record editor", async () => {
     window.history.replaceState(null, "", "/content?provider=other&model=people");
     render(<App integration={workspace() as unknown as ProductionProviderIntegration} />);
-    await screen.findByRole("heading", { name: "Invalid workspace link" });
+    await screen.findByRole("heading", { name: "This link does not work" });
     expect(Studio).not.toHaveBeenCalled();
   });
   it("shows only a loading status while a healthy workspace is still opening", async () => {
     const integration = workspace(); let open!: () => void;
     integration.initialization.initialize.mockReturnValue(new Promise((resolve) => { open = () => resolve({ status: "ready" }); }) as never);
     render(<App integration={integration as unknown as ProductionProviderIntegration} />);
-    expect(await screen.findByText("Opening the selected workspace…")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Retry opening" })).toBeNull(); expect(screen.queryByRole("button", { name: "Create fresh workspace" })).toBeNull();
+    expect(await screen.findByText("Opening the project…")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull(); expect(screen.queryByRole("button", { name: "Open a fresh copy" })).toBeNull();
     open(); await settleTasks();
     await screen.findByRole("heading", { name: "Workspace one" });
   });
@@ -232,7 +232,7 @@ describe("application workspace lifetime", () => {
     const integration = workspace(); integration.initialization.initialize.mockResolvedValue({ status: "error", error: new Error("Reset required") } as never);
     render(<App integration={integration as unknown as ProductionProviderIntegration} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Reset required"); expect(integration.workspace.reset).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Retry opening" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(integration.initialization.retry).toHaveBeenCalledOnce());
     await screen.findByRole("heading", { name: "Workspace one" }); expect(integration.workspace.reset).not.toHaveBeenCalled();
   });

@@ -39,9 +39,9 @@ function providerFromStore(store: CompositionStore): CompositionProvider {
 }
 
 function activate(value: unknown): { project?: SiteProject; error?: ProviderIntegrationError } {
-  if (value === null) return { error: new ProviderIntegrationError("source", "No development SiteProject is activated. Create a project, or activate a source and retry opening.", true, { sourceReason: "absent" }) };
+  if (value === null) return { error: new ProviderIntegrationError("source", "The site of this project has not been generated.", true, { sourceReason: "absent" }) };
   const result = validateSiteProject(structuredClone(value), activeSiteProjectValidationContext);
-  if (!result.ok) return { error: new ProviderIntegrationError("source", `The active SiteProject is invalid: ${result.diagnostics.map((item) => `${item.path}: ${item.message}`).join("; ")}`, false, { sourceReason: "invalid" }) };
+  if (!result.ok) return { error: new ProviderIntegrationError("source", `The generated site is not valid: ${result.diagnostics.map((item) => `${item.path}: ${item.message}`).join("; ")}`, false, { sourceReason: "invalid" }) };
   for (const provider of result.project.providers.content) for (const model of provider.models) {
     if (model.document.kind === "single" && provider.entries.filter((entry) => entry.modelId === model.id).length > 1) return { error: new ProviderIntegrationError("source", `Single Content model "${model.id}" has more than one seed Entry.`, false, { sourceReason: "invalid" }) };
   }

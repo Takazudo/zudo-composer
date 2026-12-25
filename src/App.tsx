@@ -8,6 +8,7 @@ import { bindDocumentTitle } from "./app/document-title";
 import { createFrameState } from "./app/frame/frame-state";
 import { hostPresentation } from "./app/host-presentation";
 import { parseIntent, formatIntent } from "./app/route-intents";
+import { MessagePage } from "./app/message-page";
 import { Button } from "./components/ui";
 import { PROJECT_USAGE_CHANNELS, subscribeAuthoringPersistenceChanges } from "./app/persistence-channels";
 import { publishPendingState } from "./shared/pending-broadcast";
@@ -28,23 +29,26 @@ import { bootstrapTheme, createThemeController, type ThemeController } from "./t
 const OPENING_BUSY_RETRY_MS = 1000;
 const OPENING_BUSY_DEADLINE_MS = 60_000;
 
-function NotFound() { return <main class="route-placeholder"><h1>Not found</h1><p>This standalone route does not exist.</p><a href="/">Return home</a></main>; }
-
 export interface AppProps {
   /** Main bootstrapping supplies the already-observing controller. */
   themeController?: ThemeController;
   integration?: ProductionProviderIntegration;
   hostedDemo?: boolean;
-  onIntegration?: (integration: ProductionProviderIntegration) => void;
 }
 
 type OpeningReason = "absent" | "invalid" | "storage";
 
+const OPENING_FAILED: Readonly<Record<OpeningReason, { readonly title: string; readonly text: string }>> = {
+  absent: { title: "There is no site to edit yet", text: "The site of this project has not been generated. Generate it from its source, then try again." },
+  invalid: { title: "The site could not be opened", text: "What its source generated has an error. Fix the source, generate the site again, then try again." },
+  storage: { title: "The project could not be opened", text: "Its data could not be read. Everything saved so far is still there." },
+};
+
 /** What the keyed route region shows. `key` changes exactly when the region must remount. */
 type RouteView =
   | { readonly key: string; readonly kind: "opening" }
-  | { readonly key: string; readonly kind: "opening-failed" }
-  | { readonly key: string; readonly kind: "invalid"; readonly message: string }
+  | { readonly key: string; readonly kind: "opening-failed"; readonly reason: OpeningReason }
+  | { readonly key: string; readonly kind: "broken-link" }
   | { readonly key: string; readonly kind: "route"; readonly path: string; readonly location: string };
 
 /**
@@ -86,10 +90,11 @@ function createWorkspaceResources(providers: ProductionProviderIntegration, host
   };
 }
 
-export function App({ themeController, integration, hostedDemo = false, onIntegration }: AppProps = {}): Child {
+export function App({ themeController, integration, hostedDemo = false }: AppProps = {}): Child {
   if (domainProviderConfig?.sourceOwned && sourceRecoveryBlocked(() => window.localStorage, window.location.origin, domainProviderConfig.sourceWorkspaceId)) {
-    return <main class="route-placeholder"><h1>Page recovery required</h1>
-      <p role="alert">Editing is paused. Preserve this browser profile and reconcile the earlier save in its original editor before reopening this workspace.</p></main>;
+    return <div class="cms-app"><MessagePage title="Editing is paused in this browser">
+      <p role="alert">An earlier version of the editor stopped before it finished saving a change, and this browser still holds that change. To go on, open the editor in another browser or a private window. Nothing here is deleted.</p>
+    </MessagePage></div>;
   }
   const scope = getScope();
   const operationGate = createApplicationOperationGate();
@@ -109,12 +114,12 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
   const error = signal<string | null>(null);
   const ready = signal(false);
   const openingReason = signal<OpeningReason | null>(null);
-  const nativeStale = signal(false);
+  const serverRestarted = signal(false);
   const frame = createFrameState(scope);
   const openingFailed = (cause: unknown) => {
     batch(() => {
       openingReason.value = cause instanceof ProviderIntegrationError ? cause.sourceReason ?? "storage" : "storage";
-      error.value = cause instanceof Error ? cause.message : "Workspace initialization failed.";
+      error.value = cause instanceof Error ? cause.message : null;
     });
   };
   const pageLoading = createPageLoading({ inFlight: authoringRequestsInFlight, subscribe: subscribeAuthoringActivity });
@@ -196,10 +201,6 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
     finally { busy.value = false; }
   };
 
-  scope.effect(() => {
-    const current = providers.value;
-    onIntegration?.(current);
-  });
   scope.effect(() => {
     const current = providers.value;
     let live = true, timer: ReturnType<typeof setTimeout> | undefined;
@@ -284,7 +285,7 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
       event.preventDefault(); void navigate(url.href, false, anchor);
     };
     const warn = (event: BeforeUnloadEvent) => { if (providers.value.sessions.hasPending || operationGate.kind === "replacement") { event.preventDefault(); event.returnValue = ""; } };
-    const stale = () => { nativeStale.value = true; };
+    const stale = () => { serverRestarted.value = true; };
     window.addEventListener("popstate", pop, true);
     window.addEventListener("workspace-route-selection", selection);
     document.addEventListener("click", click);
@@ -339,14 +340,11 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
     const workspaceId = publishingWorkspaceId.value ?? "opening";
     const prefix = `${workspaceId}:${routeEpoch.value}`;
     if (!ready.value && !openingReason.value) return { key: `${prefix}:opening`, kind: "opening" };
-    if (!ready.value) return { key: `${prefix}:opening-failed`, kind: "opening-failed" };
+    if (!ready.value) return { key: `${prefix}:opening-failed:${openingReason.value}`, kind: "opening-failed", reason: openingReason.value ?? "storage" };
     const intent = parseIntent(location.value);
     const target = intent.status === "matched" ? intent.intent : null;
     const providerKnown = !target || !("providerId" in target) || (target.route === "content" ? current.contentProviders.some((provider) => provider.descriptor.id === target.providerId) : target.route === "composer" ? current.compositionProviders.some((provider) => provider.descriptor.id === target.providerId) : target.route === "mapping" ? current.mappingProviders.some((provider) => provider.descriptor.id === target.providerId) : target.route === "assets" ? current.assetProvider?.descriptor.id === target.providerId : current.sitemapProvider.descriptor?.id === target.providerId);
-    if (intent.status === "invalid" || !providerKnown) {
-      const message = intent.status === "invalid" ? intent.message : "The requested provider is unavailable. No other record was selected.";
-      return { key: `${prefix}:invalid:${message}`, kind: "invalid", message };
-    }
+    if (intent.status === "invalid" || !providerKnown) return { key: `${prefix}:broken-link`, kind: "broken-link" };
     // Sitemap, Content, Compositions and the Content rules are one mounted editor that follows the address by itself,
     // so the preview and what is being typed survive a change between them.
     if (isStudioPath(path.value)) return { key: `${workspaceId}:studio`, kind: "route", path: path.value, location: location.value };
@@ -354,25 +352,30 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
     return { key: `${prefix}:route:${path.value}:${mountedKey}`, kind: "route", path: path.value, location: location.value };
   });
 
-  function OpeningFailed() {
-    const reason = openingReason;
-    return <main class="cms-opening"><h1 class="cms-opening__title">Open workspace</h1>
-      <p class="cms-opening__text">{computed(() => reason.value === "absent" ? "No SiteProject is activated. Generate the project from its source, then retry opening." : reason.value === "invalid" ? "The activated SiteProject is invalid. Fix the configured source, then retry opening." : "The workspace could not be read or opened. Retry opening after resolving the storage error. Existing drafts remain stored.")}</p>
-      <div class="cms-opening__actions">
-        <Button disabled={busy} on:click={() => void retry()}>Retry opening</Button>
-        <Button disabled={computed(() => busy.value || reason.value === "absent" || reason.value === "invalid")} on:click={() => void replaceWorkspace(() => providers.value.workspace.reset())}>Create fresh workspace</Button>
-      </div>
-    </main>;
+  function OpeningFailed({ reason }: { reason: OpeningReason }): Child {
+    // A project that is generated from source has nothing to start over from but that source.
+    const replaceable = reason === "storage" && !domainProviderConfig?.sourceOwned;
+    return <MessagePage title={OPENING_FAILED[reason].title}
+      detail={reason === "absent" ? null : <Show when={computed(() => Boolean(error.value))}>{() => <p class="cms-message__detail" role="alert">{error}</p>}</Show>}
+      actions={<>
+        <Button variant="primary" busy={busy} on:click={() => void retry()}>Try again</Button>
+        {replaceable ? <Button disabled={busy} on:click={() => void replaceWorkspace(() => providers.value.workspace.reset())}>Open a fresh copy</Button> : null}
+      </>}>
+      <p>{OPENING_FAILED[reason].text}</p>
+      {replaceable ? <p>A fresh copy starts from the site as its source defines it. The current data is kept.</p> : null}
+    </MessagePage>;
   }
+
+  const toSitemap = () => <a class="cms-act cms-btn cms-btn--primary" href="/sitemapper">Open the sitemap</a>;
 
   /** One mounted route. It reads the graph and its resources once: a change of either remounts it. */
   function RouteContent({ view }: { view: ReadonlySignal<RouteView> }): Child {
     const current = view.value;
-    if (current.kind === "opening") return <main class="cms-opening" aria-busy="true"><h1 class="cms-opening__title">Open workspace</h1>
-      <p class="cms-opening__status" role="status"><span class="cms-opening__spinner" aria-hidden="true" />Opening the selected workspace…</p>
-    </main>;
-    if (current.kind === "opening-failed") return <OpeningFailed />;
-    if (current.kind === "invalid") return <main class="route-placeholder"><h1>Invalid workspace link</h1><p role="alert">{current.message}</p></main>;
+    if (current.kind === "opening") return <MessagePage busy title="Opening the project…" />;
+    if (current.kind === "opening-failed") return <OpeningFailed reason={current.reason} />;
+    if (current.kind === "broken-link") return <MessagePage title="This link does not work" actions={toSitemap()}>
+      <p>It points to something this project does not have, or part of the link is missing.</p>
+    </MessagePage>;
     const graph = providers.value;
     const owned = resources.value;
     const services: AppServices = { workspace: workspace.value, frame, site: owned.site, pageLoading };
@@ -382,17 +385,14 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
         bindDocumentTitle(getScope(), () => ["Assets", owned.site.saved.value?.name]);
         return <main class="cms-main"><div class="cms-scroll"><AssetRouteContent services={services} provider={graph.assetProvider} contentServices={owned.assetContentServices} usageHref={({ valuePath, ...location }) => formatIntent({ route: "content", ...location, ...(valuePath.length ? { valuePath } : {}) })} /></div></main>;
       default:
-        return <NotFound />;
+        return <MessagePage title="Page not found" actions={toSitemap()}><p>The editor has no page at this address.</p></MessagePage>;
     }
   }
 
   return <>
     <Shell path={location} themeController={activeThemeController} themeSnapshot={themeSnapshot} frame={frame} site={computed(() => (ready.value ? resources.value.site : null))}
-      navigate={(href) => { void navigate(href); }} busy={busy} error={error} hostedDemo={hostedDemo}>
-      <>
-        <Show when={nativeStale}>{() => <p role="alert">This tab retains edits from an older draft revision. Keep and copy/export pending values before reopening current records. Old writes are blocked; reconnecting cannot overwrite the newer draft.</p>}</Show>
-        <Keyed value={routeView} by={(view) => view.key}>{(view) => <div class="cms-route-content"><RouteContent view={view} /></div>}</Keyed>
-      </>
+      navigate={(href) => { void navigate(href); }} busy={computed(() => ready.value && busy.value)} error={computed(() => (ready.value ? error.value : null))} restarted={serverRestarted} hostedDemo={hostedDemo}>
+      <Keyed value={routeView} by={(view) => view.key}>{(view) => <div class="cms-route-content"><RouteContent view={view} /></div>}</Keyed>
     </Shell>
     <PageLoadingOverlay loading={pageLoading} />
   </>;
