@@ -3,7 +3,7 @@ import { C as ContentPersistenceError, D as canonicalizeSiteProject, E as canoni
 import { D as assetMimeTypeForExtension, i as assetPinKey, m as validateAssetVersionRef, p as validateAssetVersionPin, v as isJsonSafe, x as assetAuthoringUrl, y as isPlainObject } from "./generated/model-DhCMpN7K.mjs";
 import { createHash } from "node:crypto";
 import { join, resolve, sep } from "node:path";
-import { a as authoringStateDigest, c as compileAuthoringWorkspaceSnapshot, d as isAuthoringWorkspaceSourceCurrent, f as resolveAuthoringPackIdentity, g as inspectSiteProjectAsset, l as identityRuntime, m as validateSnapshot, o as captureAuthoringWorkspace, p as resolveAuthoringRendererIdentity, r as renderHostDocument, s as captureAuthoringWorkspaceState, t as hostDocumentTargets, u as isAuthoringWorkspaceSnapshotCurrent } from "./generated/render-CVufb9Yq.mjs";
+import { a as authoringStateDigest, c as compileAuthoringWorkspaceSnapshot, d as isAuthoringWorkspaceSourceCurrent, f as resolveAuthoringPackIdentity, g as inspectSiteProjectAsset, l as identityRuntime, m as validateSnapshot, o as captureAuthoringWorkspace, p as resolveAuthoringRendererIdentity, r as renderHostDocument, s as captureAuthoringWorkspaceState, t as hostDocumentTargets, u as isAuthoringWorkspaceSnapshotCurrent } from "./generated/render-C4nmL2Nn.mjs";
 import { lstat, opendir, readFile } from "node:fs/promises";
 import { r as pageMetadataProblems } from "./generated/page-head-Bt6Pn9Gg.mjs";
 import { c as isContentAssetUse, l as isValueValidForField, u as validateContentEntryRecord } from "./generated/download-BpB2wXFD.mjs";

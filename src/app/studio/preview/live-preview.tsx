@@ -8,6 +8,7 @@ import type { ProductionProviderIntegration } from "../../provider-integration";
 import { entryKey } from "../entry-refs";
 import { placeBeside, windowSize, type FloatBox } from "../float-box";
 import type { PreviewDevice, PreviewVersion, StudioState } from "../studio-state";
+import { HostPageFrame } from "./host-page-frame";
 import { LivePageFrame } from "./live-page-frame";
 import { controlPreview } from "./preview-controller";
 import { fitPreview, type PreviewPage } from "./preview-page";
@@ -45,6 +46,8 @@ export function LivePreview({ studio, integration, float, children }: LivePrevie
   const sheet: Ref<HTMLDivElement> = { current: null };
   const tag: Ref<HTMLDivElement> = { current: null };
   const shown = signal<PreviewPage | null>(null);
+  const trouble = signal<string | null>(null);
+  const { hostPages } = integration;
   const measured = signal({ width: 0, height: 0 });
   const fit = memo(() => fitPreview(measured.value, studio.device.value, frame.full.value));
   const { jump } = controlPreview(scope, {
@@ -74,10 +77,11 @@ export function LivePreview({ studio, integration, float, children }: LivePrevie
           const { target, scale, width, height } = fit.value;
           return `width:${width}px;height:${height}px;--zc-page-width:${target}px;--zc-page-height:${Math.ceil(height / scale)}px;--zc-page-scale:${scale}`;
         })}>
-          <LivePageFrame studio={studio} integration={integration} shown={shown} />
+          {hostPages ? <HostPageFrame studio={studio} source={hostPages} shown={shown} trouble={trouble} /> : <LivePageFrame studio={studio} integration={integration} shown={shown} />}
         </div>
         <div ref={tag} class="cms-hover-tag" aria-hidden="true" hidden><LineIcon name="pencil" size={13} /><span data-name /><span>·</span><span data-place /></div>
-        <StageNotice studio={studio} shown={shown} />
+        <Show when={computed(() => shown.value !== null && trouble.value !== null)}>{() => <p class="cms-stage__trouble" role="status"><LineIcon name="circle-alert" size={16} /><span>{computed(() => trouble.value ?? "")}</span></p>}</Show>
+        <StageNotice studio={studio} shown={shown} trouble={trouble} />
       </div>
       <Foot studio={studio} width={computed(() => fit.value.target)} />
       {children}
@@ -163,7 +167,7 @@ function Foot({ studio, width }: { studio: StudioState; width: ReadonlySignal<nu
 }
 
 /** What stands on the stage when there is no page to look at, or nothing on it to look for. */
-function StageNotice({ studio, shown }: { studio: StudioState; shown: ReadonlySignal<PreviewPage | null> }): Child {
+function StageNotice({ studio, shown, trouble }: { studio: StudioState; shown: ReadonlySignal<PreviewPage | null>; trouble: ReadonlySignal<string | null> }): Child {
   const slow = signal(false);
   getScope().effect(() => {
     if (shown.value) { slow.value = false; return undefined; }
@@ -180,7 +184,7 @@ function StageNotice({ studio, shown }: { studio: StudioState; shown: ReadonlySi
     if (studio.version.value === "original" && studio.site.original.value && !studio.site.original.value.route(page.pathname)) return "This page is not on the site yet.";
     if (page.problem) return page.problem;
     if (shown.value) return null;
-    return slow.value ? "The page is taking longer than usual to load." : "Loading the page…";
+    return trouble.value ?? (slow.value ? "The page is taking longer than usual to load." : "Loading the page…");
   });
   return <Show when={computed(() => message.value !== null)}>{() => <p class="cms-stage__notice" role="status" title={computed(() => studio.page.value?.problemDetail ?? null)}>{computed(() => message.value ?? "")}</p>}</Show>;
 }

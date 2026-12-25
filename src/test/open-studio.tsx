@@ -40,7 +40,7 @@ export async function openStudio(project: SiteProject, { at = "/sitemapper", pac
   const location = signal(address());
   const shown: HostPresentation = { components: {}, entries: {}, pageMetadata: [], createLimits: {}, ...presentation };
   const site = createSiteData({
-    source: { getCurrentSiteProject: async () => ({ status: "ready", project }), subscribeChanges: () => () => {}, readPublishedProject: async () => published },
+    source: { getCurrentSiteProject: async () => ({ status: "ready", project }), subscribeChanges: () => () => {}, readPublishedContent: async () => published && published.providers.content },
     catalog: pack.catalog, manifest: pack.manifest, presentation: shown, draftScope: ({ id }) => id,
   });
   let studio: StudioState | undefined;

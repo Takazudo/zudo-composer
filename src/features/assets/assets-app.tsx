@@ -21,7 +21,7 @@ import { AssetUsePicker } from "./assets-use-picker";
 import { ImageEditorDialog } from "./image-editor-dialog";
 import { AssetView } from "./live";
 import { SiteFileInspector, SiteFilesPane, siteFileCount, siteFileUsesFromRoutes, type SiteFilesState, type SiteFileUsesState } from "./site-files";
-import { hostDocumentAvailable, nativeContentRead } from "../native-editing/session";
+import { hostDocumentAvailable, readNativeSite } from "../native-editing/session";
 
 export interface AssetRouteContentProps {
   /** The shell's route services; absent when the route is rendered on its own (tests, embeds). */

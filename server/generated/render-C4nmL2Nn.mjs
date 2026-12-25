@@ -2,13 +2,12 @@
 import { C as ASSET_CHECKSUM_URL_PATTERN, S as assetVersionUrl, _ as copyJson, c as isValidAssetFileName, f as validateAssetSnapshot, g as cloneJson, h as isSafeRecordId, i as assetPinKey, l as validateAssetAssetRef, m as validateAssetVersionRef, n as assetDownloadFileName, p as validateAssetVersionPin, s as isValidAssetChecksum, u as validateAssetPinManifest, x as assetAuthoringUrl } from "./model-DhCMpN7K.mjs";
 import { A as writeCanonicalJson, F as validateMappingSourceProjection, I as validateMappingTransform, L as MAPPING_ENTRY_IDENTITY_CAPABILITY, O as compareUnicodeCodePoints, T as createComponentCatalog, _ as executeAuthoringOperation, b as isSitemapDisplayTitleFieldKind, c as resolveGlobalTemplate, h as createInMemorySiteProjectAdapters, k as serializeSiteProject, l as materializeGlobalTemplateView, m as projectFromWorkspace, n as openSelectedWorkspace, s as planLinkedJsxModules, t as captureHost, v as validateSiteProject, x as discoverMappingTargets, y as safeNavigationUrl } from "./inspect-DZXZhcu5.mjs";
 import { i as downloadMarkdownProperty, l as isValueValidForField, r as assetDownloadMarkdown, t as assetDownloadBlocks } from "./download-BpB2wXFD.mjs";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { constants, lstatSync, readdirSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { parser } from "@lezer/markdown";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { z } from "zod";
 // src/mapping/resolver/collection.ts
 function scalar(value) {
 	return value === null || [
@@ -1573,6 +1572,7 @@ function evaluateResolvedMapping(definition, entry, options = {}) {
 			});
 		}
 	}
+	if (options.unfinished) for (const item of entryDiagnostics) item.severity = "nonblocking";
 	return {
 		status: entryDiagnostics.some((item) => item.severity === "blocking") ? "blocked" : "ready",
 		document,
@@ -2467,7 +2467,10 @@ async function compileSiteProject(project, options) {
 					});
 					return;
 				}
-				const evaluation = evaluateResolvedMapping(prepared.definition, entry, { routeResolver: routeProjectionResolver(routeContext.pathname) });
+				const evaluation = evaluateResolvedMapping(prepared.definition, entry, {
+					routeResolver: routeProjectionResolver(routeContext.pathname),
+					unfinished: options.unfinishedEntries
+				});
 				if (evaluation.status !== "ready" || !evaluation.document) {
 					diagnostics.push({
 						severity: "blocking",
@@ -2722,7 +2725,10 @@ async function compileSiteProject(project, options) {
 				modelId: entry.modelId,
 				recordId: entry.id
 			};
-			const evaluation = evaluateResolvedMapping(definition, entry, { routeResolver: routeProjectionResolver(expanded.pathname) });
+			const evaluation = evaluateResolvedMapping(definition, entry, {
+				routeResolver: routeProjectionResolver(expanded.pathname),
+				unfinished: options.unfinishedEntries
+			});
 			for (const item of evaluation.entryDiagnostics.filter((candidate) => candidate.severity === "blocking")) diagnostics.push({
 				severity: "blocking",
 				code: `mapping-${item.code}`,
@@ -2950,7 +2956,7 @@ function unassignedPageHasNoMaterialization(project, diagnostic) {
 * merely because they share a Sitemap node ID. */
 function authoringIncompleteCauses(project, causes, routes) {
 	const placeholders = causes.filter((diagnostic) => unassignedPageHasNoMaterialization(project, diagnostic));
-	const allowed = new Set(placeholders);
+	const allowed = /* @__PURE__ */ new Set([...placeholders, ...causes.filter(({ code }) => code === "entry-slug-missing" || code === "entry-slug-invalid")]);
 	const groups = /* @__PURE__ */ new Map();
 	for (const diagnostic of causes) {
 		if (diagnostic.code !== "route-collision" || diagnostic.pathname === void 0) continue;
@@ -2971,7 +2977,8 @@ function authoringIncompleteCauses(project, causes, routes) {
 async function inspectSiteProjectAssetWithCauses(project, catalog, snapshot, providerId, authoringSnapshot = false) {
 	const compilation = await compileSiteProject(project, {
 		componentCatalog: catalog,
-		policy: "authoring-preview"
+		policy: "authoring-preview",
+		unfinishedEntries: authoringSnapshot
 	});
 	const routes = compilation.status === "ready" ? compilation.build.routes : compilation.routes;
 	const { index } = resolveSiteProjectAsset(project, catalog, {
@@ -3422,28 +3429,6 @@ function publicDirectoryManifest(root, directory) {
 	visit(directory, "");
 	return files;
 }
-// src/shared/host-route.ts
-/** Only an exact captured path or its single directory trailing-slash alias. */
-function canonicalHostRoute(pathname, pathnames) {
-	if (pathnames.includes(pathname)) return pathname;
-	if (pathname === "/" || !pathname.startsWith("/") || pathname.endsWith("//")) return null;
-	const stem = pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
-	if (/\.[^/]+$/.test(stem)) return null;
-	const alias = pathname.endsWith("/") ? stem : `${pathname}/`;
-	return pathnames.includes(alias) ? alias : null;
-}
-// src/features/composer/preview/wire.ts
-/** Envelope discriminator — keeps Composer traffic off other message buses. */
-var COMPOSER_PREVIEW_CHANNEL = "composer-preview";
-z.literal(COMPOSER_PREVIEW_CHANNEL), z.literal(2), z.string().min(1), z.string().min(1);
-function previewEnvelopeValue(pack) {
-	return {
-		channel: COMPOSER_PREVIEW_CHANNEL,
-		v: 2,
-		packId: pack.packId,
-		packVersion: pack.packVersion
-	};
-}
 // src/site-project/rendered/targets.ts
 /** Namespace a compiled route's node IDs the way a host document renders them, and list every rendered target. */
 function renderedRoute(route) {
@@ -3511,8 +3496,6 @@ function hostRoute(route) {
 function hostDocumentTargets(route) {
 	return hostRoute(route).targets;
 }
-var scriptJson = (value) => JSON.stringify(value).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-/** Only this tool-owned bridge enters authoring output; static builds call the host renderer directly. */
 /** Project the capture lock without provider metadata, names or mutable head pointers. */
 function rendererAssetPins(source) {
 	const pins = source.map(({ providerId, assetId, versionId, checksum, byteLength, mimeType, url }) => ({
@@ -3530,45 +3513,23 @@ function rendererAssetPins(source) {
 	})) throw new Error("Invalid renderer asset pins.");
 	return pins;
 }
-async function renderHostDocument(renderer, route, identity, project, navigation, assetPins = []) {
+/** One page as the host's own renderer draws it, with every component's elements marked for the editor. */
+async function renderHostDocument(renderer, route, identity, project, assetPins = []) {
 	if (identity.pathname !== route.pathname) throw new Error("Document route identity differs from the compiled route.");
-	if (navigation) {
-		const url = new URL(navigation.url, "http://document.invalid");
-		if (!navigation.url.startsWith("/") || url.origin !== "http://document.invalid" || canonicalHostRoute(url.pathname, navigation.pathnames) !== identity.pathname) throw new Error("Visitor URL must identify the captured route.");
-		navigation = {
-			...navigation,
-			url: url.pathname + url.search + url.hash
-		};
-	}
-	const rendered = hostRoute(route);
-	const targets = rendered.targets;
+	const { route: rendered, targets } = hostRoute(route);
 	const html = await renderer.renderDocument({
 		purpose: "preview",
 		assetPins: rendererAssetPins(assetPins),
-		route: rendered.route,
+		route: rendered,
 		identity,
 		targets,
 		...project ? { project: structuredClone(project) } : {}
 	});
 	if (typeof html !== "string" || !/<\/body\s*>/i.test(html)) throw new Error("Host renderer must return a complete HTML document with a body.");
-	const frameId = randomUUID();
-	const bridge = `<script>(()=>{const navigation=${scriptJson(navigation ?? null)},coordination=${scriptJson(previewEnvelopeValue(identity))},identity=${scriptJson(identity)},frameId=${scriptJson(frameId)},targets=${scriptJson(targets.map(({ renderedNodeId, providerId, recordId, nodeId }) => ({
-		renderedNodeId,
-		providerId,
-		recordId,
-		nodeId
-	})))};const canonicalHostRoute=${canonicalHostRoute.toString()};const origin=parent.location.origin;let selecting=true;const url=()=>location.pathname+location.search+location.hash;const send=(type,payload={})=>parent.postMessage({protocol:"zudo-host-document-v1",type,identity,frameId,...(navigation?{visitorUrl:url()}:{}),...payload},origin);addEventListener("message",event=>{if(event.source!==parent||event.origin!==origin)return;const data=event.data;if(data?.type==="authoring-probe"){if(!data||Object.keys(data).length!==6||Object.keys(coordination).some(key=>data[key]!==coordination[key])||typeof data.nonce!=="string"||!/^[a-f0-9]{64}$/.test(data.nonce))return;const clean=document.readyState==="complete"&&(!navigation||url().split("#")[0]===navigation.url.split("#")[0])&&!document.querySelector('[data-zc-inline-editing], [data-zc-prose-editing], [data-zc-prose-chrome], [contenteditable]:not([contenteditable="false"])');parent.postMessage({...coordination,type:"authoring-settled",nonce:data.nonce,clean},origin);return;}if(data?.protocol!=="zudo-host-document-v1"||data.frameId!==frameId)return;if(data.type==="mode")selecting=data.selecting===true;if(data.type==="highlight"){document.querySelectorAll("[data-composer-selected]").forEach(el=>el.removeAttribute("data-composer-selected"));for(const el of document.querySelectorAll("[data-composer-target]"))if(el.getAttribute("data-composer-target")===data.renderedNodeId){el.setAttribute("data-composer-selected","");el.scrollIntoView({block:"nearest"});}}});document.addEventListener("click",event=>{if(!selecting){const link=event.target instanceof Element?event.target.closest("a[href]"):null;if(!link||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||link.hasAttribute("download")||link.target&&link.target!=="_self")return;const destination=new URL(link.href,location.href);if(navigation&&destination.origin===origin&&canonicalHostRoute(destination.pathname,navigation.pathnames)!==null){if(destination.pathname===location.pathname&&destination.search===location.search&&(destination.hash||link.href.includes("#")))return;event.preventDefault();event.stopImmediatePropagation();send("navigate",{url:destination.pathname+destination.search+destination.hash});}else send("leaving");return;}const el=event.target instanceof Element?event.target.closest("[data-composer-target]"):null;const target=targets.find(value=>value.renderedNodeId===el?.getAttribute("data-composer-target"));if(!target)return;event.preventDefault();event.stopImmediatePropagation();send("select",{target});},true);if(navigation){let previousUrl=url();const changed=()=>{const next=url(),previous=previousUrl;if(next===previous)return;previousUrl=next;if(canonicalHostRoute(location.pathname,navigation.pathnames)!==null)send("navigate",{url:next,visitorUrl:previous});else send("leaving",{visitorUrl:previous});};for(const name of ["pushState","replaceState"]){const original=history[name];history[name]=function(...args){const result=Reflect.apply(original,this,args);changed();return result;};}addEventListener("beforeunload",()=>send("leaving"));addEventListener("hashchange",changed);addEventListener("popstate",changed);}const ready=()=>send("ready");if(document.readyState==="complete")ready();else addEventListener("load",ready,{once:true});})();<\/script><style>[data-composer-selected]{outline:2px solid Highlight;outline-offset:2px}</style>`;
-	let output = html.replace(/<\/body\s*>/i, `${bridge}</body>`);
-	if (navigation) {
-		const bootstrap = `<meta name="zudo-host-document-frame" content="${frameId}"><script>history.replaceState(null,"",${scriptJson(navigation.url)});<\/script>`;
-		output = /<head(?:\s[^>]*)?>/i.test(output) ? output.replace(/<head(?:\s[^>]*)?>/i, (match) => `${match}${bootstrap}`) : output.replace(/<html(?:\s[^>]*)?>/i, (match) => `${match}<head>${bootstrap}</head>`);
-	}
 	return {
 		identity,
-		frameId,
 		targets,
-		...navigation ? { navigation } : {},
-		html: output
+		html
 	};
 }
 export { compileSiteProject as _, authoringStateDigest as a, compileAuthoringWorkspaceSnapshot as c, isAuthoringWorkspaceSourceCurrent as d, resolveAuthoringPackIdentity as f, inspectSiteProjectAsset as g, captureSiteProjectAssetLock as h, rendererAssetPins as i, identityRuntime as l, validateSnapshot as m, hostRoute as n, captureAuthoringWorkspace as o, resolveAuthoringRendererIdentity as p, renderHostDocument as r, captureAuthoringWorkspaceState as s, hostDocumentTargets as t, isAuthoringWorkspaceSnapshotCurrent as u };

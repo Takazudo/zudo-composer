@@ -1,4 +1,3 @@
-import { waitForAuthoringSessionReady } from "./session-readiness";
 import { AUTHORING_READ_HEADER, retryAuthoringRead } from "../../shared/authoring-read-retry";
 import { fileProviderConfig } from "virtual:composer-file-provider-config";
 import { createFrameInputGuard } from "./frame-input-guard";
@@ -17,12 +16,12 @@ let epoch = ownership?.owner.epoch ?? -1, connected = false, frozen = false, inp
 // Set while the server refuses binds because a coordination round is in flight;
 // readers treat that as retriable `authoring-busy`, never as a dead dev server.
 let bindBusy = false, rebindTimer: ReturnType<typeof setTimeout> | undefined;
+let missed = false;
 let isPending = () => true;
 let flushPending = async () => false;
 const waiting = new Set<(ready: boolean) => void>();
 const frameInput = coordinated ? createFrameInputGuard(() => document.getElementById("app"), window, config!.pack) : null;
 const reloadHold = createNativeReloadHold();
-export const holdNativeAuthoringReload = reloadHold.hold;
 const settle = (ready: boolean) => { for (const finish of waiting) finish(ready); waiting.clear(); };
 const freeze = (value: boolean, blockRequests = value) => {
   inputLocked = value;
@@ -46,6 +45,9 @@ if (coordinated) {
     if (ownership?.changedServer || message.clientId !== clientId || !Number.isSafeInteger(message.epoch)) return;
     if (epoch >= 0 && epoch !== message.epoch) { connected = false; settle(false); window.dispatchEvent(new CustomEvent("native-authoring-stale")); return; }
     bindBusy = false; epoch = message.epoch; ownership!.owner.epoch = epoch; connected = true; settle(true);
+    // Nothing told this tab what changed while it was away.
+    if (missed) window.dispatchEvent(new CustomEvent("native-authoring-invalidated"));
+    missed = false;
   });
   hot!.on("native:unavailable", (message: { clientId: string; reason?: string }) => {
     if (message.clientId !== clientId) return;
@@ -87,7 +89,7 @@ if (coordinated) {
       });
     } else { freeze(false); window.dispatchEvent(new CustomEvent("native-authoring-resumed")); }
   });
-  hot!.on("vite:ws:disconnect", () => { connected = false; bindBusy = false; settle(false); freeze(false); window.dispatchEvent(new CustomEvent("native-authoring-disconnected")); });
+  hot!.on("vite:ws:disconnect", () => { connected = false; missed = true; bindBusy = false; settle(false); freeze(false); window.dispatchEvent(new CustomEvent("native-authoring-disconnected")); });
   hot!.on("native:invalidated", () => window.dispatchEvent(new CustomEvent("native-authoring-invalidated")));
   hot!.on("vite:ws:connect", bind);
 }
@@ -109,10 +111,6 @@ async function ready(signal?: AbortSignal) {
   if (!online && bindBusy) throw Object.assign(new Error("Authoring coordination is settling another tab's operation. Waiting to reconnect; input is retained."), { code: "authoring-busy" });
   if (!online) throw new Error("Authoring coordination is disconnected. No write was sent.");
 }
-/** Wait for this exact browser epoch to resume; never sends or replays an operation. */
-export async function waitForNativeAuthoringReady(signal?: AbortSignal): Promise<void> {
-  await waitForAuthoringSessionReady(() => ({ coordinated, connected, epoch }), ready, signal);
-}
 const authoringFetch: typeof fetch = async (input, init) => {
   if (!coordinated) return globalThis.fetch(input, init);
   const readOnly = new Headers(init?.headers).get(AUTHORING_READ_HEADER) === "1";
@@ -131,31 +129,22 @@ if (coordinated) {
   const reset = installAuthoringFetch(authoringFetch);
   hot!.dispose(() => { hot!.send("native:unbind", { clientId, capability: config!.capability }); connected = false; settle(false); reset(); freeze(false); window.dispatchEvent(new CustomEvent("native-authoring-disconnected")); frameInput?.dispose(); });
 }
-export async function nativeEditRequest<T>(operation: string, input: unknown, approved = false, expected?: unknown): Promise<T> {
-  if (!nativeEditingAvailable) throw new Error("Native editing is unavailable in static or hosted editors.");
-  await ready();
-  const response = await globalThis.fetch(config!.endpoint, { method: "POST", credentials: "same-origin", redirect: "error", headers: { "content-type": "application/json", "x-zudo-native-client": clientId, "x-zudo-native-capability": config!.capability, ...(approved ? { "x-zudo-native-approval": config!.approvalCapability } : {}) }, body: JSON.stringify({ operation, input, ...(expected ? { expected } : {}) }) });
-  const body = await response.json();
-  if (!response.ok || body?.ok !== true) throw Object.assign(new Error(body?.error?.message ?? "Native operation response unavailable. Recover the retained receipt before retrying."), { code: body?.error?.code ?? "commit-uncertain", receipt: body?.error?.receipt });
-  return body.result as T;
-}
-
-
 export const hostDocumentAvailable = nativeEditingAvailable && config?.hostDocument === true;
 
-/** Saved-only host Content reads never challenge/flush browser drafts. */
-export async function nativeContentRead<T>(operation: "content-preview-context" | "content-document-preview" | "site-file-uses", input: unknown): Promise<T> {
-  if (!hostDocumentAvailable) throw new Error("Saved host Content preview is unavailable.");
-  await ready();
+/** Asks the local server about the site it serves. Reads only, and never disturbs what is being typed. */
+export async function readNativeSite<T>(operation: "page-document" | "published-content" | "site-file-uses", input: unknown, signal?: AbortSignal): Promise<T> {
+  if (!nativeEditingAvailable) throw new Error("This editor has no local authoring server.");
+  await ready(signal);
   const requestEpoch = epoch;
-  const init = { method: "POST", credentials: "same-origin" as const, redirect: "error" as const, headers: { "content-type": "application/json", "x-zudo-native-client": clientId, "x-zudo-native-capability": config!.capability, "x-zudo-native-epoch": String(requestEpoch), [AUTHORING_READ_HEADER]: "1" }, body: JSON.stringify({ operation, input }) };
-  const response = await retryAuthoringRead(config!.endpoint, init, async signal => {
-    await ready(signal);
-    if (!connected || epoch !== requestEpoch) throw Object.assign(new Error("Authoring session changed. Refresh saved Content context."), { code: "stale-browser" });
-    return globalThis.fetch(config!.endpoint, { ...init, signal });
+  const changed = () => Object.assign(new Error("The authoring server restarted. Reload to continue."), { code: "stale-browser" });
+  const init = { method: "POST", credentials: "same-origin" as const, redirect: "error" as const, signal: signal ?? null, headers: { "content-type": "application/json", "x-zudo-native-client": clientId, "x-zudo-native-capability": config!.capability, "x-zudo-native-epoch": String(requestEpoch), [AUTHORING_READ_HEADER]: "1" }, body: JSON.stringify({ operation, input }) };
+  const response = await retryAuthoringRead(config!.endpoint, init, async attempt => {
+    await ready(attempt);
+    if (!connected || epoch !== requestEpoch) throw changed();
+    return globalThis.fetch(config!.endpoint, { ...init, signal: attempt ?? null });
   });
   const body = await response.json();
-  if (!response.ok || body?.ok !== true) throw Object.assign(new Error(body?.error?.message ?? "Saved Content preview could not be read."), { code: body?.error?.code ?? "read-failed" });
-  if (!connected || epoch !== requestEpoch) throw Object.assign(new Error("Authoring session changed. Refresh saved Content context."), { code: "stale-browser" });
+  if (!response.ok || body?.ok !== true) throw Object.assign(new Error(body?.error?.message ?? "The authoring server did not answer."), { code: body?.error?.code ?? "read-failed" });
+  if (!connected || epoch !== requestEpoch) throw changed();
   return body.result as T;
 }

@@ -5,7 +5,7 @@ import { createDemoWorkspaceProviders } from "../../../hosted-demo/workspaces";
 import type { SiteProject } from "../../../site-project/model/types";
 import { loadSampleSiteProjectWithAssetLock } from "../../../test/sample-asset-lock";
 import { computeSiteProjectRevision } from "../../empty-site-project";
-import { createProductionProviderIntegration } from "../../provider-integration";
+import { createProductionProviderIntegration, type PublishedContent } from "../../provider-integration";
 import { createEntryActions } from "../entry-actions";
 import { entryKey } from "../entry-refs";
 import { createSiteData, type SiteData } from "../site-data";
@@ -24,10 +24,10 @@ beforeEach(async () => {
 afterEach(() => site.dispose());
 
 /** The editor's state around a real Content store in memory, as a demo has it. */
-async function open(publishedProject?: () => Promise<SiteProject | null>) {
+async function open(publishedContent?: () => Promise<PublishedContent | null>) {
   const integration = createProductionProviderIntegration({
     project: sample, sourceRevision: await computeSiteProjectRevision(sample), assetProvider: null,
-    createProviders: createDemoWorkspaceProviders(), publishedProject,
+    createProviders: createDemoWorkspaceProviders(), publishedContent,
   });
   expect(await integration.initialization.initialize()).toEqual({ status: "ready" });
   site = createSiteData({
@@ -54,7 +54,7 @@ const settled = (run: () => void) => vi.waitFor(run);
 
 describe("entry actions", () => {
   it("saves everything typed as one revision, shows the draft and says so", async () => {
-    const { actions, studio, store, notify } = await open(async () => sample);
+    const { actions, studio, store, notify } = await open(async () => sample.providers.content);
     const before = await revisions(store);
     edit({ [field("heading")]: "First" });
     edit({ [field("heading")]: "Second", [field("intro")]: "Also changed" });
@@ -69,7 +69,7 @@ describe("entry actions", () => {
   });
 
   it("keeps text typed while a save is running", async () => {
-    const { actions } = await open(async () => sample);
+    const { actions } = await open(async () => sample.providers.content);
     edit({ [field("heading")]: "Sent" });
     const saving = actions.save(key);
     expect(actions.saving.value.get(key)).toEqual({ status: "saving" });
@@ -81,7 +81,7 @@ describe("entry actions", () => {
   });
 
   it("puts saved and unsaved edits back to what visitors see, in one revision", async () => {
-    const { actions, studio, store } = await open(async () => sample);
+    const { actions, studio, store } = await open(async () => sample.providers.content);
     edit({ [field("heading")]: "Saved draft" });
     await actions.save(key);
     edit({ [field("heading")]: "Saved draft", [field("intro")]: "Unsaved" });
@@ -99,7 +99,7 @@ describe("entry actions", () => {
   });
 
   it("puts back only the named fields when asked to", async () => {
-    const { actions } = await open(async () => sample);
+    const { actions } = await open(async () => sample.providers.content);
     edit({ [field("heading")]: "Mine", [field("intro")]: "Mine too" });
     await actions.save(key);
     edit({ [field("heading")]: "Mine", [field("intro")]: "Mine too, later" });
@@ -117,7 +117,7 @@ describe("entry actions", () => {
   });
 
   it("adds a new Entry with its first save and removes it again, through the trash", async () => {
-    const { actions, notify, store } = await open(async () => sample);
+    const { actions, notify, store } = await open(async () => sample.providers.content);
     const made = site.drafts.create(ref.providerId, MODEL, { ...savedValues(), [field("heading")]: "Brand new", [field("slug")]: "brand-new" });
     const fresh = entryKey(made);
     expect(actions.discardable(fresh)).toBe("remove");
@@ -134,7 +134,7 @@ describe("entry actions", () => {
   });
 
   it("takes an Entry offline before it can go to the trash", async () => {
-    const { actions, store } = await open(async () => sample);
+    const { actions, store } = await open(async () => sample.providers.content);
     expect(await actions.trash(key)).toBe("Unpublish the entry before moving it to trash.");
     expect(await actions.unpublish(key)).toBeNull();
     expect(await store.getEntry(ref.recordId)).toMatchObject({ status: "loaded", record: { lifecycle: "draft" } });
@@ -143,7 +143,7 @@ describe("entry actions", () => {
   });
 
   it("resets every draft at once", async () => {
-    const { actions, store } = await open(async () => sample);
+    const { actions, store } = await open(async () => sample.providers.content);
     edit({ [field("heading")]: "Changed" });
     await actions.save(key);
     const kept = site.drafts.create(ref.providerId, MODEL, { [field("heading")]: "Saved new" });

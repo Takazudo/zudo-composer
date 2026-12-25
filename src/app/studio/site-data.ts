@@ -9,7 +9,7 @@ import { diagnoseContentEntryCompleteness } from "../../content/library";
 import type { ContentEntryRecord, ContentEntryRef } from "../../content/model";
 import { compileSiteProject } from "../../site-project/compiler/compiler";
 import type { SiteProject } from "../../site-project/model/types";
-import type { ProductionProviderIntegration } from "../provider-integration";
+import type { ProductionProviderIntegration, PublishedContent } from "../provider-integration";
 import type { HostPresentation } from "../host-presentation";
 import { changedFields, createEntryDrafts, withDrafts, type EntryDrafts, type EntryValues } from "./entry-drafts";
 import { entryKey, entryRef } from "./entry-refs";
@@ -44,7 +44,7 @@ export interface SiteData {
 }
 
 type SiteSource = Pick<ProductionProviderIntegration, "getCurrentSiteProject" | "subscribeChanges"> & {
-  readPublishedProject?: () => Promise<SiteProject | null>;
+  readPublishedContent?: () => Promise<PublishedContent | null>;
 };
 
 export interface SiteDataOptions {
@@ -62,6 +62,11 @@ const REFRESH_DELAY_MS = 40;
 function savedEntry(project: SiteProject, ref: ContentEntryRef): ContentEntryRecord | undefined {
   return project.providers.content.find((provider) => provider.id === ref.providerId)?.entries
     .find((entry) => entry.modelId === ref.modelId && entry.id === ref.recordId);
+}
+
+/** The site as visitors see it: only Entries change after the source is deployed. */
+function withPublished(project: SiteProject, content: PublishedContent): SiteProject {
+  return { ...project, providers: { ...project.providers, content: project.providers.content.map((provider) => ({ ...provider, entries: content.find(({ id }) => id === provider.id)?.entries ?? [] })) } };
 }
 
 /**
@@ -99,6 +104,8 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
   let run = 0;
   let cost = 0;
   let originalOf: SiteProject | null = null;
+  let publishedContent: PublishedContent | null = null;
+  let publishedUnread = source.readPublishedContent !== undefined;
   let indexing = false;
   const waiting: (() => void)[] = [];
   const stops: (() => void)[] = [];
@@ -173,7 +180,9 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
       drafts.open(draftScope(result.project));
       followSaved(result.project);
       saved.value = result.project;
+      if (publishedContent && !published.value) published.value = withPublished(result.project, publishedContent);
     });
+    if (publishedUnread) void refreshPublished();
     await reindex();
   };
   const refresh = (): Promise<void> => {
@@ -184,11 +193,13 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
     return reading;
   };
   const refreshPublished = async () => {
-    if (!source.readPublishedProject) return;
-    const next = await source.readPublishedProject().catch(() => null);
-    if (disposed) return;
-    published.value = next;
-    if (saved.value) scheduleIndex(0);
+    if (!source.readPublishedContent) return;
+    publishedUnread = false;
+    try { publishedContent = await source.readPublishedContent(); }
+    catch { publishedUnread = true; return; }
+    if (disposed || !saved.value) return;
+    published.value = publishedContent && withPublished(saved.value, publishedContent);
+    scheduleIndex(0);
   };
   return {
     phase, error, saved, working, published, index, shown, original, drafts,

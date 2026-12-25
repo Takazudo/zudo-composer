@@ -662,66 +662,7 @@ interface HostDocumentIdentity {
     rendererVersion: string;
     rendererDigest: string;
 }
-/** Informational captured provenance, never an editing capability. */
-interface HostFieldSource {
-    prop: string;
-    label: string;
-    sources: readonly {
-        entry: {
-            providerId: string;
-            modelId: string;
-            recordId: string;
-        };
-        fieldId?: string;
-        fieldLabel: string;
-        reason?: string;
-        pageCount?: number;
-        locationCount?: number;
-        coverage?: "complete" | "partial" | "stale";
-        affectedUses: readonly {
-            pathname: string;
-            renderedNodeId: string;
-            prop: string;
-        }[];
-    }[];
-    reason?: string;
-}
-interface HostDocumentTarget extends RenderedTarget {
-    fieldSources?: readonly HostFieldSource[];
-    presentation?: {
-        label: string;
-        kindTitle: string;
-        transparent: boolean;
-    };
-    capabilities?: {
-        remove?: {
-            allowed: boolean;
-            reason?: string;
-        };
-        fields: {
-            allowed: boolean;
-            reason?: string;
-        };
-        structure: {
-            allowed: boolean;
-            reason?: string;
-        };
-        placement: {
-            allowed: boolean;
-            reason?: string;
-        };
-        uses: readonly string[];
-        insertSlots: readonly {
-            slotId: string;
-            label: string;
-            reason?: string;
-            components: readonly {
-                id: string;
-                title: string;
-            }[];
-        }[];
-    };
-}
+type HostDocumentTarget = RenderedTarget;
 interface HostDocumentRenderInput {
     /** Exact referenced versions from the same capture. Never resolve a live head. */
     assetPins?: readonly AssetVersionPin[];

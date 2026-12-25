@@ -34,7 +34,7 @@ export async function createHostedDemoIntegration() {
   const assetSeed: DemoAssetSeed = handoff?.assets ?? { snapshot: bundledAsset, bytes: {} };
   if (!handoff) await Promise.all(bundledAsset.records.flatMap((r) => r.document.versions).map(async (v) => { const response = await fetch(`${v.url}?hosted-demo-seed=1`, { signal: AbortSignal.timeout(15000) }); if (!response.ok) throw new Error(`Demo assets could not load: ${v.url}`); assetSeed.bytes[v.checksum] = new Uint8Array(await response.arrayBuffer()); }));
   const assets = await createDemoAsset(assetSeed);
-  const integration = createProductionProviderIntegration({ project: validated.project, sourceRevision: await computeSiteProjectRevision(validated.project), createProviders: createDemoWorkspaceProviders(), assetProvider: assets.provider, publishedProject: async () => validated.project });
+  const integration = createProductionProviderIntegration({ project: validated.project, sourceRevision: await computeSiteProjectRevision(validated.project), createProviders: createDemoWorkspaceProviders(), assetProvider: assets.provider, publishedContent: async () => validated.project.providers.content });
   if (!("serviceWorker" in navigator)) throw new Error("The hosted demo requires service-worker support for tab-isolated assets.");
   navigator.serviceWorker.addEventListener("message", (event) => { if (event.data?.type === "hosted-demo-assets" && event.ports[0]) event.ports[0].postMessage(assets.readUrl(event.data.pathname)); });
   await Promise.race([navigator.serviceWorker.register("/hosted-demo-assets-worker.js", { scope: "/", updateViaCache: "none" }), new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error("Demo assets registration timed out. Reload to retry.")), 10000))]);

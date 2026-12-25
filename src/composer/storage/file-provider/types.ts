@@ -13,7 +13,15 @@ export const COMPOSITION_FILE_PROVIDER_CHANNEL = "compositions:files";
 
 /** Injected only into dev client bundles by the Vite file-provider plugin. */
 export interface ComposerFileProviderConfig {
-  nativeEditing?: { hostDocument?: boolean; componentPresentation?: Record<string, { labelProp?: string; transparent?: boolean }>; entryPresentation?: Record<string, { title?: string; subtitle?: string }>; endpoint: string; capability: string; approvalCapability: string; pack: { packId: string; packVersion: string }; assistant?: { endpoint: string; name: string } };
+  nativeEditing?: {
+    endpoint: string;
+    capability: string;
+    pack: { packId: string; packVersion: string };
+    /** Set where the host draws whole pages itself. */
+    hostDocument?: boolean;
+    componentPresentation?: Record<string, { name?: string; labelProp?: string; heading?: boolean; transparent?: boolean }>;
+    entryPresentation?: Record<string, { title?: string; subtitle?: string }>;
+  };
   endpoint: string;
   capability: string;
   capabilityHeader: string;

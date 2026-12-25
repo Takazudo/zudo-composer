@@ -21,7 +21,7 @@ function setup(initial = sample) {
     source: {
       getCurrentSiteProject: async () => ({ status: "ready", project: structuredClone(project) }),
       subscribeChanges: (listener) => { notify = listener; return () => {}; },
-      readPublishedProject: async () => sample,
+      readPublishedContent: async () => sample.providers.content,
     },
     catalog: activeComponentProvider.catalog, manifest: activeComponentManifest, presentation, draftScope: (value) => value.id,
   });

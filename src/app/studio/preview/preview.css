@@ -41,6 +41,11 @@
 }
 /* The page's own paper, whatever the editor's theme. */
 .cms-sheet { margin: auto; overflow: hidden; border-radius: 6px; background: #f3f4eb; box-shadow: 0 0 0 1px var(--color-border); }
+.cms-sheet__pages { position: relative; height: 100%; }
+/* The next page loads out of sight behind the one it replaces. */
+.cms-sheet__pages .cms-sheet__frame { position: absolute; inset: 0 auto auto 0; transition: opacity .15s; }
+.cms-sheet__frame.cms-sheet__frame--waiting { visibility: hidden; }
+.cms-sheet__pages--turning .cms-sheet__frame { opacity: .45; }
 .cms-sheet__frame {
   display: block;
   width: var(--zc-page-width);
@@ -62,6 +67,28 @@
   color: var(--color-muted);
   text-align: center;
 }
+
+/* The page stays readable behind a word about why it is not the latest. */
+.cms-stage__trouble {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin: 0 auto;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-fg);
+  font-size: 13px;
+}
+.cms-stage__trouble svg { flex: none; color: var(--color-draft); }
 
 .cms-hover-tag {
   position: absolute;

@@ -25,6 +25,8 @@ import { subscribePersistenceChanges } from "../shared/persistence-generation";
 import { createBulkRecordCache } from "./bulk-record-cache";
 import { createMappingAttachmentService } from "./mapping-attachment-service";
 import { discardWorkspaceSeed } from "./workspace-seeding";
+import { localHostPages, localPublishedContent } from "./local-site";
+import type { HostPageSource } from "./studio/preview/host-pages";
 
 export class ProviderIntegrationError extends Error {
   readonly name = "ProviderIntegrationError";
@@ -96,6 +98,9 @@ function resolveBrowserProviderId(domain: SiteProjectDomain, logicalId: string, 
   }
 }
 
+/** Entries by Content provider. */
+export type PublishedContent = readonly Pick<SiteProject["providers"]["content"][number], "id" | "entries">[];
+
 interface ContentSnapshotStore { readAll(): Promise<{ models: SiteProject["providers"]["content"][number]["models"]; entries: SiteProject["providers"]["content"][number]["entries"] }> }
 interface MappingSnapshotStore { readAll(): Promise<readonly MappingRecord[]> }
 
@@ -120,8 +125,10 @@ export interface ProductionProviderIntegration {
   sitemapProvider: SitemapProvider; sitemapperMappingCatalog: MappingAssignmentCatalog;
   initialization: { initialize(): Promise<ProviderIntegrationOutcome>; retry(): Promise<ProviderIntegrationOutcome>; startFresh(): Promise<ProviderIntegrationOutcome> };
   getCurrentSiteProject(options?: { flushSessions?: boolean }): Promise<SiteProjectSnapshotOutcome>;
-  /** The site as visitors see it now, on hosts that can tell. */
-  readPublishedProject?(): Promise<SiteProject | null>;
+  /** The Entries visitors see now, on hosts that can tell. */
+  readPublishedContent?(): Promise<PublishedContent | null>;
+  /** Present where the site draws its own pages, so the editor asks for them instead of drawing them itself. */
+  hostPages?: HostPageSource;
 }
 export interface WorkspaceLifecycle {
   readonly id: string | undefined;
@@ -154,8 +161,10 @@ interface ProductionProviderIntegrationCommonOptions {
   creation?: WorkspaceCreateOptions;
   saveRegistry?: WorkspaceSaveRegistry;
   assetProvider?: AssetFileProvider | null;
-  /** Reads the site as visitors see it, so drafts can be told from published values. */
-  publishedProject?: () => Promise<SiteProject | null>;
+  /** Reads the Entries visitors see, so drafts can be told from published values. Defaults to what the local host's source publishes. */
+  publishedContent?: () => Promise<PublishedContent | null>;
+  /** Draws pages with the site's own renderer. Defaults to the local authoring server where the host has one. */
+  hostPages?: HostPageSource;
   /**
    * Replaces the whole filesystem transport, registry included. It is a factory
    * rather than a value because each integration resolves its own open
@@ -628,6 +637,9 @@ export function createProductionProviderIntegration(options: ProductionProviderI
     const stopSessions = sessions.subscribe(() => { if (sessionGeneration !== sessions.generation) { sessionGeneration = sessions.generation; if (channels === undefined) listener("sessions"); } });
     return () => { stopStorage(); stopSessions(); };
   };
+  const local = options.createProviders === undefined;
+  const readPublishedContent = options.publishedContent ?? (local ? localPublishedContent(openWorkspace) : undefined);
+  const hostPages = options.hostPages ?? (local ? localHostPages(openWorkspace) : undefined);
   const mappingAttachmentService = createMappingAttachmentService({
     assetStore: assetProvider?.store,
     getCurrentSiteProject,
@@ -644,6 +656,7 @@ export function createProductionProviderIntegration(options: ProductionProviderI
       catch (cause) { return { status: "unavailable", source: "project-validation", error: integrationError("snapshot", cause, "Project validation failed.") }; }
     }, isCaptureCurrent,
     getCurrentSiteProject,
-    ...(options.publishedProject ? { readPublishedProject: options.publishedProject } : {}),
+    ...(readPublishedContent ? { readPublishedContent } : {}),
+    ...(hostPages ? { hostPages } : {}),
   });
 }
