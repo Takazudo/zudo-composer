@@ -54,9 +54,9 @@ export interface SiteHead {
   readonly trailingSlash?: boolean;
 }
 
-/** The last part of an address is a file the host serves as it is, such as `/404.html`. */
+/** The last part of an address is a file the host serves as it is, such as `/404.html`. A slug may hold a dot too: `/notes/release-2.0`. */
 export function isFilePath(pathname: string): boolean {
-  return /\.[a-z0-9]+$/i.test(pathname);
+  return /\.(?:html?|xml|json|txt|rss|atom|ics|csv|webmanifest)$/i.test(pathname);
 }
 
 /** A page's address the way the site itself links to it. */

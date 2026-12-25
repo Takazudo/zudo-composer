@@ -29,11 +29,11 @@ export interface SourceFile extends FileFacts {
 
 export type ProjectFile = LibraryFile | SourceFile;
 
-export type FileScope = "all" | "used" | "unused" | "trash" | "site" | "unfiled" | `folder:${string}`;
+export type FileScope = "all" | "used" | "unused" | "trash" | "site" | "uploads" | `folder:${string}`;
 export type FileKind = "all" | "images" | "files";
 export type FileOrder = "library" | "name" | "size" | "uses" | "updated";
 
-export const SCOPE_NAMES: Readonly<Record<string, string>> = { all: "All assets", used: "In use", unused: "Unused", trash: "Trash", site: "Site files", unfiled: "Unfiled" };
+export const SCOPE_NAMES: Readonly<Record<string, string>> = { all: "All assets", used: "In use", unused: "Unused", trash: "Trash", site: "Site files", uploads: "Uploads" };
 export const FILE_ORDERS: Readonly<Record<FileOrder, string>> = { library: "Library order", name: "Name", size: "File size", uses: "Most used", updated: "Newest" };
 
 export const libraryKey = (assetId: string) => `asset:${assetId}`;
@@ -112,13 +112,13 @@ export function folderOf(file: ProjectFile, folders: readonly AssetFolder[]): As
 /** Where the file is kept, in words. */
 export function placeName(file: ProjectFile, folders: readonly AssetFolder[]): string {
   if (file.kind === "site") return SCOPE_NAMES.site!;
-  return folderOf(file, folders) ? assetFolderPath(folders, file.record.folderId).join(" / ") : SCOPE_NAMES.unfiled!;
+  return folderOf(file, folders) ? assetFolderPath(folders, file.record.folderId).join(" / ") : SCOPE_NAMES.uploads!;
 }
 
 /** The list the file is found in without any filter. */
 export function homeScope(file: ProjectFile): FileScope {
   if (file.kind === "site") return "site";
-  return isTrashed(file) ? "trash" : file.record.folderId === null ? "unfiled" : `folder:${file.record.folderId}`;
+  return isTrashed(file) ? "trash" : file.record.folderId === null ? "uploads" : `folder:${file.record.folderId}`;
 }
 
 /** `uses` answers undefined while nobody knows yet; such a file is neither in use nor unused. */
@@ -129,7 +129,7 @@ export function inScope(file: ProjectFile, scope: FileScope, uses: (file: Projec
     case "used": return (uses(file) ?? 0) > 0;
     case "unused": return uses(file) === 0;
     case "site": return file.kind === "site";
-    case "unfiled": return file.kind === "library" && file.record.folderId === null;
+    case "uploads": return file.kind === "library" && file.record.folderId === null;
     default: return file.kind === "library" && file.record.folderId === scope.slice(7);
   }
 }

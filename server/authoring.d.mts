@@ -1421,12 +1421,18 @@ interface SiteHead {
     readonly tagline?: string;
     /** Root-relative address of the image a shared page shows unless it has its own. */
     readonly image?: string;
+    /** The site serves each page as a folder, so its addresses end with a slash: `/about/`. */
+    readonly trailingSlash?: boolean;
 }
 
 /** How authors read the host's components, by component id. */
 type HostComponentPresentation = Record<string, {
     /** What the component is called, in place of the pack's title. */
     name?: string;
+    /** What the spot on the page where it stands is called, such as "Prices". `{section}` stands for the name of the section around it. */
+    place?: string;
+    /** By prop, what the spot of one of its texts is called, such as the note under the prices. */
+    propPlaces?: Record<string, string>;
     /** The text prop that names one use of it, such as the title of a section. */
     labelProp?: string;
     /** Its label also names what follows it in the same slot, up to the next heading. Needs `labelProp`. */
@@ -1448,6 +1454,8 @@ interface HostDocumentConfig {
     entryPresentation?: HostEntryPresentation;
     /** The lists an author should see first on a page. The others follow in the order the page shows them. */
     listOrder?: HostListOrder;
+    /** Ids of the Content types in the order authors find them. The others follow. */
+    typeOrder?: readonly string[];
     /** What the site says about itself in the head of every page. */
     site?: SiteHead;
     /** Which Content fields hold each page's title, description and social fields. */

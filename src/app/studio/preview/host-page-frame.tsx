@@ -1,5 +1,6 @@
 import { computed, getScope, signal, type Child, type Ref, type Signal } from "@takazudo/zfb/zudo-react";
 import type { SiteProject } from "../../../site-project/model/types";
+import { visitorPath } from "../../../site-project/page-head";
 import { entryChanges, type HostPageSource } from "./host-pages";
 import { loadPageFrame, type LoadedPage } from "./page-frame";
 import type { PreviewFrameProps, PreviewPage } from "./preview-page";
@@ -90,7 +91,7 @@ export function HostPageFrame({ studio, source, shown, trouble }: HostPageFrameP
     const view = last?.want.pathname === want.pathname && last.frame.contentDocument === last.page ? last.page.defaultView : null;
     if (last && view && last.patch(html)) { show({ ...last, want, asOf }); return; }
     const at = view && { left: view.scrollX, top: view.scrollY };
-    const loaded = await loadPageFrame(holder.current!, markup, html, want.pathname, abort);
+    const loaded = await loadPageFrame(holder.current!, markup, html, visitorPath(want.pathname, studio.presentation.site), abort);
     const { frame } = loaded;
     const page = frame.contentDocument!;
     if (at) page.defaultView!.scrollTo({ ...at, behavior: "instant" });
@@ -143,7 +144,13 @@ export function HostPageFrame({ studio, source, shown, trouble }: HostPageFrameP
     if (drawn && settled(drawn, want, asOf)) show({ ...drawn, want });
     else if (!settled(refused, want, asOf)) void read(want, asOf);
   };
-  scope.onActivate(() => source.subscribe?.(() => { changes.value += 1; }));
+  const again = () => { changes.value += 1; };
+  scope.onActivate(() => source.subscribe?.(again));
+  scope.onActivate(() => {
+    const reconnected = () => { if (trouble.value !== null) again(); };
+    window.addEventListener("online", reconnected);
+    return () => window.removeEventListener("online", reconnected);
+  });
   scope.effect(follow);
   scope.onCleanup(() => { reading?.abort.abort(); reading = null; stopWaiting(); });
   return <div ref={holder} class="cms-sheet__pages" />;

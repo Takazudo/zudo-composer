@@ -31,7 +31,7 @@ it("human put, transaction and AI preflight refuse the same value without writes
   await expect(store.putEntry(candidate)).rejects.toThrow("Use a level two heading");
   await expect(store.transact({ expectedMutationToken: before.mutationToken, operations: [{ kind: "put-entry", record: candidate }] })).rejects.toThrow("Use a level two heading");
   const editorial = createNativeContentEditorial({ store, readPublished: async () => null, provenance: { actor: null, source: "test" } });
-  await expect(editorial.validateFields({ entry: { providerId: store.provider.id, modelId: "notes", recordId: "note" }, expected: String(before.mutationToken), values: candidate.values, clear: [] })).rejects.toThrow("host Content policy");
+  await expect(editorial.validateFields({ entry: { providerId: store.provider.id, modelId: "notes", recordId: "note" }, expected: String(before.mutationToken), values: candidate.values, clear: [] })).rejects.toThrow("The site's rules refused this change");
   expect(await store.readAll()).toEqual(before);
 });
 it("publication checks even unchanged historical values before its fence is installed", async () => {

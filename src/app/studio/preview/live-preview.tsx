@@ -5,7 +5,7 @@ import { Button, SegmentedControl, type SegmentedOption } from "../../../compone
 import { Keyed } from "../../../runtime";
 import { IconButton } from "../../frame/controls";
 import type { ProductionProviderIntegration } from "../../provider-integration";
-import { entryKey } from "../entry-refs";
+import { pageOfTexts } from "../entry-notes";
 import { placeBeside, windowSize, type FloatBox } from "../float-box";
 import type { PreviewDevice, PreviewVersion, StudioState } from "../studio-state";
 import { HostPageFrame } from "./host-page-frame";
@@ -23,7 +23,7 @@ const DEVICES: readonly SegmentedOption<PreviewDevice>[] = [
   { value: "phone", ariaLabel: "Mobile", icon: "smartphone" },
 ];
 const VERSIONS: readonly SegmentedOption<PreviewVersion>[] = [
-  { value: "original", label: "Original", title: "Show original page before local edits" },
+  { value: "original", label: "Original", title: "Show the page without your drafts" },
   { value: "draft", label: "Draft", title: "Show edits including unsaved changes" },
 ];
 
@@ -118,7 +118,15 @@ function SideBar({ studio, jump }: { studio: StudioState; jump: () => void }): C
 function FullBar({ studio }: { studio: StudioState }): Child {
   const back: Ref<HTMLButtonElement> = { current: null };
   const editing = computed(() => studio.inspect.value && studio.version.value === "draft");
-  getScope().onActivate(() => { back.current?.focus({ preventScroll: true }); });
+  getScope().onActivate(() => {
+    const opener = document.activeElement;
+    back.current?.focus({ preventScroll: true });
+    return () => requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      const buttons = [opener, document.querySelector('.cms-viewbar [aria-label="Full screen preview"]'), document.querySelector('.cms-titlebar [aria-label="Open site preview"]')];
+      buttons.find((button): button is HTMLElement => button instanceof HTMLElement && button !== document.body && button.getClientRects().length > 0)?.focus({ preventScroll: true });
+    });
+  });
   return (
     <div class="cms-viewbar">
       <Button elementRef={back} class="cms-back" aria-label="Back to CMS" on:click={() => studio.setFull(false)}><LineIcon name="chevron-left" /><span>Back to CMS</span></Button>
@@ -177,8 +185,7 @@ function StageNotice({ studio, shown, trouble }: { studio: StudioState; shown: R
     const index = studio.site.index.value;
     const key = studio.entryKey.value;
     if (!page || !index) return null;
-    if (key !== null && !studio.frame.full.value && index.entry(key)?.placements.length === 0
-      && !index.pages.some(({ metadata }) => metadata && entryKey({ providerId: metadata.providerId, modelId: metadata.modelId, recordId: metadata.recordId }) === key)) return "No rendered location for this entry";
+    if (key !== null && !studio.frame.full.value && index.entry(key)?.placements.length === 0 && !pageOfTexts(index, key)) return "No rendered location for this entry";
     if (studio.version.value === "original" && studio.site.original.value && !studio.site.original.value.route(page.pathname)) return "This page is not on the site yet.";
     if (page.problem) return page.problem;
     if (shown.value) return null;

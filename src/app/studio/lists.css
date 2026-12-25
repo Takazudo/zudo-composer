@@ -185,7 +185,7 @@
   .cms-page-text .cms-group-title { margin: 15px 0 6px; }
 }
 @media (max-width: 1200px) {
-  .cms-entry { gap: 10px; padding-inline: 11px; }
+  .cms-entry { padding-inline: 11px; }
   .cms-entry__source { display: none; }
 }
 @media (max-width: 600px) {

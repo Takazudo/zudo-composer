@@ -624,6 +624,8 @@ interface SiteHead {
     readonly tagline?: string;
     /** Root-relative address of the image a shared page shows unless it has its own. */
     readonly image?: string;
+    /** The site serves each page as a folder, so its addresses end with a slash: `/about/`. */
+    readonly trailingSlash?: boolean;
 }
 /** What a host declares about the heads of its pages. */
 interface DeclaredPageHeads {

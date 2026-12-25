@@ -16,7 +16,7 @@ export interface TopBarProps {
 
 function ProductMark(): Child {
   return (
-    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.9" stroke-linejoin="round" aria-hidden="true">
       <path d="M5 5h10L5 15h10" />
     </svg>
   );

@@ -42,6 +42,7 @@
 /* Why an answer could not be carried out. */
 .cms-refused { display: flex; align-items: flex-start; gap: 8px; margin-block-start: 12px; color: var(--color-danger); font-size: 13px; }
 .cms-refused svg { flex: none; margin-block-start: 3px; }
+.cms-refused:first-child { margin-block: 0 12px; }
 
 .cms-dialog-lead { margin-block-end: 14px; }
 .cms-meta-line--after { flex-wrap: nowrap; align-items: flex-start; margin: 12px 0 0; font-size: 13px; }

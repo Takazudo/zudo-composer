@@ -26,7 +26,9 @@ export interface BlockList {
 }
 
 export interface PageBlock {
-  /** The rendered component the block is drawn as. */
+  /** Unique on its page. */
+  readonly key: string;
+  /** The rendered component the block is drawn as, or that shows its text. */
   readonly nodeId: string;
   readonly component: string;
   readonly title: string;
@@ -40,11 +42,21 @@ export interface PageBlock {
   readonly lists: readonly BlockList[];
 }
 
+/** Where a rule's Entries show: a block, or a part without one because each of its texts has a block of its own. */
+export interface RuleSpot {
+  readonly mapping: BlockList["mapping"];
+  readonly title: string;
+  /** Missing where only the page as a whole can be pointed at. */
+  readonly nodeId?: string;
+}
+
 export interface PageOutline {
   /** Blocks other pages show as well, above and below the page's own. */
   readonly header: readonly PageBlock[];
   readonly main: readonly PageBlock[];
   readonly footer: readonly PageBlock[];
+  /** Every rule that fills a part of the page, once for each block that lists it. */
+  readonly rules: readonly RuleSpot[];
   /** The composition that lays the page out and the template around it; empty when that only repeats the page's title. */
   readonly layout: string;
 }
@@ -71,6 +83,8 @@ interface Section {
   readonly alike?: readonly RenderedTarget[];
   /** It is one of a list that has a block of its own. */
   readonly listed?: boolean;
+  /** What each of the like ones holds has a block of its own. */
+  readonly apart?: boolean;
   /** All it is made of, apart from what stands for itself. */
   readonly nodes: readonly RenderedTarget[];
 }
@@ -79,6 +93,7 @@ const CONTACT = /\b(?:cta|call to action|contact|inquiry|newsletter|sign-?up)\b/
 const PICTURE = /\b(?:art|artwork|image|illustration|photo|picture)\b/i;
 /** What a component is, in the pack's own words as well as the host's. */
 const said = (names: { title(node: RenderedTarget): string }, node: RenderedTarget) => `${names.title(node)} ${node.componentId}`;
+const sameRecord = (a: BlockList["mapping"], b: BlockList["mapping"]) => a.providerId === b.providerId && a.recordId === b.recordId;
 const ensure = <K, V>(map: Map<K, V>, key: K, empty: V): V => map.get(key) ?? (map.set(key, empty), empty);
 /** Props that hold an address or describe a picture rather than words a visitor reads. */
 const UNREAD = /^(?:alt|anchor|id)$|(?:src|href|url)$/i;
@@ -168,12 +183,15 @@ export function createPageOutlines({ index, project, manifest, components = {} }
       };
       return [{ name: mapping.name, rule: ruleSentence(mapping.mode.query, type, title), mapping: ref }];
     };
-    /** The rules that bring what a block shows, and those that bring the block's own component. */
-    const listsOf = (node: RenderedTarget, within: ReadonlySet<RenderedTarget>, listed: boolean): readonly BlockList[] => {
-      const holder = nodes.parent(node);
-      const inHolder = (row: Attachment) => !listed && holder !== undefined && !within.has(holder) && placeOf(node) !== undefined && fills(row, holder) && row.target.slotId === node.slotId;
-      const inBlock = (row: Attachment) => [...within].some((part) => fills(row, part) && nodes.children(part).every((child) => child.slotId !== row.target.slotId || within.has(child)));
-      return project.collectionAttachments.filter((row) => inHolder(row) || inBlock(row)).flatMap(listOf);
+    /** The rules that bring what a block shows, and those that bring the block's own components. */
+    const listsOf = (own: readonly RenderedTarget[], within: ReadonlySet<RenderedTarget>, { listed, apart }: Pick<Section, "listed" | "apart">): readonly BlockList[] => {
+      const inHolder = (row: Attachment) => !listed && own.some((node) => {
+        const holder = nodes.parent(node);
+        return holder !== undefined && !within.has(holder) && placeOf(node) !== undefined && fills(row, holder) && row.target.slotId === node.slotId;
+      });
+      const inBlock = (row: Attachment) => !apart && [...within].some((part) => fills(row, part) && nodes.children(part).every((child) => child.slotId !== row.target.slotId || within.has(child)));
+      const rows = new Map(project.collectionAttachments.filter((row) => inHolder(row) || inBlock(row)).map((row) => [`${row.mapping.providerId}/${row.mapping.recordId}`, row]));
+      return [...rows.values()].flatMap(listOf);
     };
 
     const partsOf = (level: readonly RenderedTarget[], within: ReadonlySet<RenderedTarget>, depth = 0): BlockPart[] => {
@@ -230,21 +248,21 @@ export function createPageOutlines({ index, project, manifest, components = {} }
       return [{ node: root, ...(heading ? { heading } : {}), ...(listed ? { listed } : {}), nodes: rest }, ...places];
     };
 
-    const block = ({ node, heading, alike = [], listed = false, nodes: all }: Section, content = contentOf(usesOf(all)), shared: { icon?: LineIconName; note?: string } = {}): PageBlock => {
+    const block = ({ node, heading, alike = [], listed, apart, nodes: all }: Section, content = contentOf(usesOf(all)), shared: { icon?: LineIconName; note?: string } = {}): PageBlock => {
       const { rows, own, fields } = content;
       const within = new Set(all);
       const picture = !rows.length && !all.some(hasWords) && all.some((part) => PICTURE.test(said(names, part)));
       const contact = CONTACT.test(said(names, node)) || (!own.length && inside(nodes, node).some((part) => within.has(part) && CONTACT.test(said(names, part))));
       const holdsList = (own[0]?.count ?? 0) > 1;
       return {
-        nodeId: node.renderedNodeId, component: node.componentId, title: titleOf(node, { heading, alike, nodes: all }, holdsList),
+        key: alike.length ? `${node.renderedNodeId} list` : node.renderedNodeId, nodeId: node.renderedNodeId, component: node.componentId, title: titleOf(node, { heading, alike, nodes: all }, holdsList),
         icon: contact ? "mail" : holdsList ? "list" : rows.length ? "file-text" : picture ? "image" : "file-code-2", note: content.note ?? (picture ? "Decoration" : "Set in source code"), decoration: picture, fields,
-        parts: partsOf([...(heading ? [heading] : []), ...(alike.length ? [node, ...alike] : inside(nodes, node))], within), lists: listsOf(node, within, listed), ...shared,
+        parts: partsOf([...(heading ? [heading] : []), ...(alike.length ? [node, ...alike] : inside(nodes, node))], within), lists: listsOf([node, ...alike], within, { listed, apart }), ...shared,
       };
     };
     const detail = ({ node, title, uses }: ReturnType<typeof detailsOf>[number]): PageBlock => {
       const { listed, note = "", fields } = contentOf(uses);
-      return { nodeId: node.renderedNodeId, component: node.componentId, title, icon: listed.length ? "list" : "file-text", note, decoration: false, fields, parts: [{ component: node.componentId, title: names.title(node), count: 1, depth: 0 }], lists: [] };
+      return { key: `${node.renderedNodeId} ${title}`, nodeId: node.renderedNodeId, component: node.componentId, title, icon: listed.length ? "list" : "file-text", note, decoration: false, fields, parts: [{ component: node.componentId, title: names.title(node), count: 1, depth: 0 }], lists: [] };
     };
 
     const level = levels.get(pathname) ?? [];
@@ -268,7 +286,7 @@ export function createPageOutlines({ index, project, manifest, components = {} }
     for (let at = 0; at < own.length; at += 1) {
       const lists = listsFrom(at), next = own[at + 1];
       if (lists.length > 1 && contentOf(usesOf(lists)).listed.length > 0) {
-        sections.push({ node: own[at], alike: lists.slice(1) }, ...lists.map((node) => ({ node, listed: true })));
+        sections.push({ node: own[at], alike: lists.slice(1), apart: true }, ...lists.map((node) => ({ node, listed: true })));
         at += lists.length - 1;
       } else if (next && names.heading(own[at]) && !inside(nodes, own[at]).length && !names.label(next) && !names.heading(next) && !entryTitles([own[at]]).has(names.heading(own[at]))) {
         // A heading and the unnamed list after it are one section to an author.
@@ -281,13 +299,15 @@ export function createPageOutlines({ index, project, manifest, components = {} }
     const spots: PageBlock[] = [], words: PageBlock[] = [];
     for (const section of sections) {
       if (section.alike) { spots.push(block({ ...section, nodes: [section.node, ...section.alike] })); continue; }
-      const parts = split(section).map((part) => ({ part, content: contentOf(usesOf(part.nodes)), details: detailsOf(part.nodes) }))
-        .filter(({ part, content, details }, _, { length }) => content.rows.length > 0 || (!details.length && (length === 1 || part.node !== section.node)));
+      const all = split(section).map((part) => ({ part, content: contentOf(usesOf(part.nodes)), details: detailsOf(part.nodes) }));
+      // Where every text has a name of its own, the names say it all.
+      const parts = all.filter(({ part, content, details }) => content.rows.length > 0 || (!details.length && (all.length === 1 || part.node !== section.node)));
       const isSaid = ({ node }: Section, { rows }: ReturnType<typeof contentOf>) => names.place(nodes, node) !== undefined && names.label(node) !== undefined && rows.every(({ count }) => count === 1);
       const main = parts.some(({ part, content }) => content.own.length > 0 && !isSaid(part, content));
-      for (const { part, content, details } of parts) {
+      for (const row of all) {
+        const { part, content, details } = row;
         const beside = isSaid(part, content) || (names.accompanies(part.node) && !content.listed.length) || (main && !content.own.length);
-        (parts.length > 1 && beside ? words : spots).push(block(part, content));
+        if (parts.includes(row)) (parts.length > 1 && beside ? words : spots).push(block(part, content));
         words.push(...details.map(detail));
       }
     }
@@ -297,12 +317,32 @@ export function createPageOutlines({ index, project, manifest, components = {} }
     const template = route?.composition.linkedSource && compositionName(route.composition.linkedSource.ref);
     const composition = route && compositionName(route.composition.local);
     const named = !template && composition === index.page(pathname)?.title;
-    return {
-      header: level.slice(0, start).map(sharedBlock("panel-top")),
-      main: [...spots, ...words, ...closing],
-      footer: level.slice(end).map(sharedBlock("panel-bottom")),
-      layout: named ? "" : [composition, template].filter(Boolean).join(" in "),
+    const header = level.slice(0, start).map(sharedBlock("panel-top"));
+    const main = [...spots, ...words, ...closing];
+    const footer = level.slice(end).map(sharedBlock("panel-bottom"));
+    const blocks = [...header, ...main, ...footer];
+    const blockAt = (node: RenderedTarget) => blocks.find(({ nodeId }) => nodeId === node.renderedNodeId);
+    const listed = blocks.flatMap(({ lists, title, nodeId }) => lists.map(({ mapping }): RuleSpot => ({ mapping, title, nodeId })));
+    /** The block of a part or of the one thing in it, else the part itself. */
+    const spotOf = (part: RenderedTarget): Omit<RuleSpot, "mapping"> => {
+      const own = blockAt(part);
+      const held = inside(nodes, part);
+      return !own && held.length === 1 ? spotOf(held[0]) : { title: own?.title ?? names.title(part), nodeId: part.renderedNodeId };
     };
+    /** The block around a part that has nothing in it now, else the page. */
+    const spotAround = (part: RenderedTarget | undefined): Omit<RuleSpot, "mapping"> => {
+      if (!part) return { title: index.page(pathname)!.title };
+      const own = blockAt(part);
+      return own ? { title: own.title, nodeId: own.nodeId } : spotAround(nodes.parent(part));
+    };
+    const unlisted = project.collectionAttachments.flatMap((row): RuleSpot[] => {
+      if (listed.some(({ mapping }) => sameRecord(mapping, row.mapping))) return [];
+      const holder = nodes.all.find((node) => fills(row, node));
+      if (!holder) return [];
+      const filled = nodes.children(holder).find(({ slotId }) => slotId === row.target.slotId);
+      return [{ mapping: row.mapping, ...(filled ? spotOf(filled) : spotAround(holder)) }];
+    });
+    return { header, main, footer, rules: [...listed, ...unlisted], layout: named ? "" : [composition, template].filter(Boolean).join(" in ") };
   };
   const known = new Map<string, PageOutline>();
   return (pathname) => {

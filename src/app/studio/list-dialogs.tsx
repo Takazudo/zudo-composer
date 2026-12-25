@@ -7,9 +7,8 @@ import { Button } from "../../components/ui";
 import { createContentEntryRecord } from "../../content/library";
 import type { ContentFieldDefinition } from "../../content/model";
 import { FIELD_KIND_LABELS } from "../../features/content/field-kinds";
-import { metadataFieldIds } from "../../site-project/page-head";
 import type { TrashedEntry } from "./entry-actions";
-import { describedPage } from "./entry-notes";
+import { describedPage, unseenMetadataFields } from "./entry-notes";
 import { typeKey } from "./entry-refs";
 import { EntryRow } from "./entry-row";
 import { entryText, entryTextFields } from "./entry-text";
@@ -156,14 +155,14 @@ export function FieldsDialog({ studio, type, onClose }: TypeDialogProps): Child 
 export function DraftsDialog({ studio, onClose, onReset }: { studio: StudioState; onClose: () => void; onReset?: () => void }): Child {
   const { site } = studio;
   const index = site.index;
-  /** An Entry that describes a page is listed by that page for its metadata, and by itself for anything else that changed. */
+  /** An Entry that describes a page is listed by that page for what only its metadata uses, and by itself for anything else that changed. */
   const drafts = memo((): readonly { readonly entry: string; readonly page?: string }[] => {
-    const at = index.value;
+    const at = index.value, project = site.working.value;
     return (at?.types ?? []).flatMap((type) => type.entries.flatMap((entry) => {
       const info = at!.entry(entry);
       if (!info || !(info.drafted || site.drafts.drafts.value.has(entry))) return [];
       const page = describedPage(at!, entry);
-      const own = page?.metadata ? metadataFieldIds(page.metadata) : [];
+      const own = page?.metadata && project ? unseenMetadataFields(project, page.metadata) : [];
       return [
         ...(info.changed.some((id) => own.includes(id)) ? [{ entry, page: page!.pathname }] : []),
         ...(info.changed.length === 0 || info.changed.some((id) => !own.includes(id)) ? [{ entry }] : []),

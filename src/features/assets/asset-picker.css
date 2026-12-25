@@ -52,3 +52,6 @@
   .cms-picker-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cms-picker-hint span { margin-inline-start: 21px; }
 }
+@media (max-width: 344px) {
+  .cms-picker-bar .cms-btn { padding-inline: 8px; }
+}

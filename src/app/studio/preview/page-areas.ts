@@ -19,7 +19,9 @@ export interface PageAreas {
   readonly areas: readonly PageArea[];
   /** The areas drawn as exactly this element, in page order. */
   at(element: Element): readonly PageArea[];
-  /** The element inside an area that shows one field, or null when it cannot be told. */
+  /** The element inside an area that shows one field and no other, or null when it cannot be told. */
+  own(area: PageArea, fieldId: string): Element | null;
+  /** The same, or else the component the field goes into. */
   field(area: PageArea, fieldId: string): Element | null;
   /** What one component of the page was drawn as. */
   elements(nodeId: string): readonly Element[];
@@ -46,21 +48,24 @@ export function readPageAreas(document: Document, index: SiteIndex, pathname: st
     areas.push(found);
     for (const element of elements) byElement.set(element, [...byElement.get(element) ?? [], found]);
   }
+  const own = ({ entry, area }: PageArea, fieldId: string): Element | null => {
+    const info = index.entry(entry);
+    const definition = info && index.type(info.type)?.model.document.fields.find((field) => field.id === fieldId);
+    if (!info || !definition) return null;
+    for (const { nodeId } of area.fields.filter((field) => field.fieldId === fieldId)) {
+      const roots = elementsOf(nodeId);
+      const alone = area.fields.every((field) => field.nodeId !== nodeId || field.fieldId === fieldId);
+      const found = fieldElement(roots, definition, info.record.values[fieldId]) ?? (alone ? roots[0] : undefined);
+      if (found) return found;
+    }
+    return null;
+  };
   return {
     areas,
     elements: elementsOf,
     at: (element) => byElement.get(element) ?? [],
-    field({ entry, area }, fieldId) {
-      const info = index.entry(entry);
-      const definition = info && index.type(info.type)?.model.document.fields.find((field) => field.id === fieldId);
-      if (!info || !definition) return null;
-      for (const { nodeId } of area.fields.filter((field) => field.fieldId === fieldId)) {
-        const roots = elementsOf(nodeId);
-        const found = fieldElement(roots, definition, info.record.values[fieldId]) ?? roots[0];
-        if (found) return found;
-      }
-      return null;
-    },
+    own,
+    field: (area, fieldId) => own(area, fieldId) ?? area.area.fields.flatMap((field) => (field.fieldId === fieldId ? elementsOf(field.nodeId) : []))[0] ?? null,
   };
 }
 
@@ -77,7 +82,7 @@ export function areasAround(areas: PageAreas, target: Element): readonly PageAre
 export function fieldUnder(areas: PageAreas, here: readonly PageArea[], target: Element): { readonly area: PageArea; readonly fieldId?: string } | null {
   let best: { area: PageArea; fieldId: string; element: Element } | undefined;
   for (const area of here) for (const { fieldId } of area.area.fields) {
-    const shown = areas.field(area, fieldId);
+    const shown = areas.own(area, fieldId);
     if (shown?.contains(target) && (!best || (best.element !== shown && best.element.contains(shown)))) best = { area, fieldId, element: shown };
   }
   if (best) return { area: best.area, fieldId: best.fieldId };

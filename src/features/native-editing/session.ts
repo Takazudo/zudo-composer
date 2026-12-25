@@ -1,4 +1,5 @@
 import { AUTHORING_READ_HEADER, retryAuthoringRead } from "../../shared/authoring-read-retry";
+import { strangeAnswerMessage, transportFailureMessage } from "../../shared/coordination-error";
 import { fileProviderConfig } from "virtual:composer-file-provider-config";
 import { createFrameInputGuard } from "./frame-input-guard";
 import { installAuthoringFetch } from "../../shared/authoring-fetch";
@@ -133,20 +134,30 @@ if (coordinated) {
 }
 export const hostDocumentAvailable = nativeEditingAvailable && config?.hostDocument === true;
 
+/** The server's own answer that it cannot do what was asked. */
+class SiteRefusal extends Error {
+  constructor(message: string, readonly code: string | undefined) { super(message); }
+}
+
 /** Asks the local server about the site it serves. Reads only, and never disturbs what is being typed. */
 export async function readNativeSite<T>(operation: "page-document" | "published-content" | "site-file-uses", input: unknown, signal?: AbortSignal): Promise<T> {
   if (!nativeEditingAvailable) throw new Error("This editor has no local authoring server.");
-  await ready(signal);
-  const requestEpoch = epoch;
-  const changed = () => Object.assign(new Error("The authoring server restarted. Reload to continue."), { code: "stale-browser" });
-  const init = { method: "POST", credentials: "same-origin" as const, redirect: "error" as const, signal: signal ?? null, headers: { "content-type": "application/json", "x-zudo-native-client": clientId, "x-zudo-native-capability": config!.capability, "x-zudo-native-epoch": String(requestEpoch), [AUTHORING_READ_HEADER]: "1" }, body: JSON.stringify({ operation, input }) };
-  const response = await retryAuthoringRead(config!.endpoint, init, async attempt => {
-    await ready(attempt);
-    if (!connected || epoch !== requestEpoch) throw changed();
-    return globalThis.fetch(config!.endpoint, { ...init, signal: attempt ?? null });
-  });
-  const body = await response.json();
-  if (!response.ok || body?.ok !== true) throw Object.assign(new Error(body?.error?.message ?? "The authoring server did not answer."), { code: body?.error?.code ?? "read-failed" });
-  if (!connected || epoch !== requestEpoch) throw changed();
-  return body.result as T;
+  try {
+    await ready(signal);
+    const requestEpoch = epoch;
+    const unchanged = () => { if (!connected || epoch !== requestEpoch) throw Object.assign(new Error("Authoring session changed."), { code: "stale-browser" }); };
+    const init = { method: "POST", credentials: "same-origin" as const, redirect: "error" as const, signal: signal ?? null, headers: { "content-type": "application/json", "x-zudo-native-client": clientId, "x-zudo-native-capability": config!.capability, "x-zudo-native-epoch": String(requestEpoch), [AUTHORING_READ_HEADER]: "1" }, body: JSON.stringify({ operation, input }) };
+    const response = await retryAuthoringRead(config!.endpoint, init, async attempt => {
+      await ready(attempt);
+      unchanged();
+      return globalThis.fetch(config!.endpoint, { ...init, signal: attempt ?? null });
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok || body?.ok !== true) throw new SiteRefusal(body?.error?.message ?? strangeAnswerMessage(response.status), body?.error?.code);
+    unchanged();
+    return body.result as T;
+  } catch (cause) {
+    signal?.throwIfAborted();
+    throw cause instanceof SiteRefusal ? cause : new Error(transportFailureMessage(cause), { cause });
+  }
 }

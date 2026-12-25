@@ -1,10 +1,13 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { brochureIndex, brochurePresentation, brochureSite } from "../../../../test/brochure-site";
+import type { ComponentPresentation } from "../../place-names";
 import type { SiteIndex } from "../../site-index";
 import { ruleSentence } from "../../rules/rule-words";
 import type { PageBlock } from "../page-outline";
+import { questionsSite } from "./questions-site";
 
 const cards = (blocks: readonly PageBlock[]) => blocks.map(({ title, icon, note }) => [title, icon, note]);
+const outline = async (components: ComponentPresentation) => (await brochureIndex(questionsSite(), { components: { ...brochurePresentation, ...components } })).outline("/").main;
 
 describe("page outline", () => {
   let site: SiteIndex;
@@ -52,6 +55,52 @@ describe("page outline", () => {
     expect(cards(plain.outline("/about").main).map(([title]) => title)).toEqual(["Section heading", "Copy", "Section heading", "Copy"]);
   });
 
+  it("gives every spot the host named its own card, and the words around them after all of them", async () => {
+    const main = await outline({ splash: { place: "Heading", labelProp: "title" }, copy: { place: "{section} note" } });
+    expect(cards(main)).toEqual([
+      ["What we teach", "list", "Question · 4 entries"],
+      ["Artwork", "image", "Decoration"],
+      ["Heading", "list", "Topics · 2 entries"],
+      ["Exams", "list", "Question · 2 entries"],
+      ["Fees", "list", "Question · 2 entries"],
+      ["What we teach note", "file-text", "Words"],
+      ["Newsletter sign-up", "mail", "Set in source code"],
+    ]);
+    // The topics are a list of their own, each one with the questions it brings.
+    expect(main.slice(2, 5).map(({ lists }) => lists.map(({ name }) => name))).toEqual([["Exams topic", "Fees topic"], ["Exams"], ["Fees"]]);
+    expect(main[2]).toMatchObject({ fields: ["Label"], parts: [{ title: "Heading", count: 2, depth: 0 }] });
+
+    expect(cards(await outline({ splash: { place: "Heading", labelProp: "title" }, copy: { place: "Note" }, "sign-up": { place: "Letters" } })).filter(([, icon]) => icon !== "list")).toEqual([
+      ["Note", "file-text", "Words"],
+      ["Artwork", "image", "Decoration"],
+      ["Letters", "mail", "Set in source code"],
+    ]);
+  });
+
+  it("gives a text the host named apart a card of its own, and none to a component with nothing else", async () => {
+    const main = await outline({ splash: { place: "Heading", labelProp: "title" }, copy: { place: "Note", propPlaces: { text: "Small print" } } });
+    expect(cards(main).filter(([, icon]) => icon === "file-text")).toEqual([["Small print", "file-text", "Words"]]);
+    expect(main.at(-2)).toMatchObject({ component: "copy", fields: ["Note"], parts: [{ title: "Note", count: 1 }], lists: [] });
+  });
+
+  it("tells where a rule shows even when no card lists it", async () => {
+    const project = questionsSite();
+    const [content] = project.providers.content;
+    const components = { ...brochurePresentation, splash: { propPlaces: { title: "Topic title" } } };
+    const spots = async () => {
+      const { rules } = (await brochureIndex(project, { components })).outline("/");
+      return Object.fromEntries(["exams-rule", "exams-list", "fees-rule", "fees-list"].map((id) => [id, rules.flatMap(({ mapping, title }) => (mapping.recordId === id ? [title] : []))]));
+    };
+    // Without its questions, the part of the exams holds one text, and that has a card of its own.
+    content!.entries = content!.entries.filter(({ id }) => !/^exams-\d$/.test(id));
+    expect(await spots()).toEqual({ "exams-rule": ["Topic title"], "exams-list": ["Topic title"], "fees-rule": ["Splash"], "fees-list": ["Splash"] });
+    // A rule that picks nothing now still belongs to its page.
+    const { mode } = project.providers.mappings[0]!.records.find(({ id }) => id === "exams-rule")!.document;
+    const label = content!.models.find(({ id }) => id === "topic")!.document.fields[0]!.id;
+    if (mode.kind === "collection") Object.assign(mode.query, { pins: [], conditions: [{ fieldId: label, operator: "equals", value: "Drawing" }] });
+    expect(await spots()).toEqual({ "exams-rule": ["Home"], "exams-list": [], "fees-rule": ["Splash"], "fees-list": ["Splash"] });
+  });
+
   it("calls nothing shared on a site of one page", async () => {
     const project = brochureSite();
     project.providers.sitemaps[0]!.records[0]!.document.root[0]!.children = [];
@@ -65,7 +114,7 @@ describe("page outline", () => {
     const project = brochureSite();
     project.providers.sitemaps[0]!.records[0]!.document.root[0]!.children[0]!.source = { kind: "unassigned" };
     const broken = await brochureIndex(project);
-    expect(broken.outline("/about")).toEqual({ header: [], main: [], footer: [], layout: "" });
+    expect(broken.outline("/about")).toEqual({ header: [], main: [], footer: [], rules: [], layout: "" });
   });
 
   it("puts every part of a rule into words", () => {

@@ -27,7 +27,7 @@ export interface HostDocumentConfig {
   entryPresentation?: HostEntryPresentation;
   /** The lists an author should see first on a page. The others follow in the order the page shows them. */
   listOrder?: HostListOrder;
-  /** Ids of the Content types in the order authors find them. Types left out follow by id. */
+  /** Ids of the Content types in the order authors find them. The others follow. */
   typeOrder?: readonly string[];
   /** What the site says about itself in the head of every page. */
   site?: SiteHead;

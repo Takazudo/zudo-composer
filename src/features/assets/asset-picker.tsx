@@ -62,7 +62,7 @@ export function AssetPicker({ library, files, refresh, kind, current, intent, ti
   /** Tells pictures of the same name apart; without folders, their type and size do. */
   const placeOf = (file: ProjectFile) => {
     if (!images || places.value.length === 0) return undefined;
-    return file.kind === "site" ? SCOPE_NAMES.site! : folders.value.find(({ id }) => id === file.record.folderId)?.name ?? SCOPE_NAMES.unfiled!;
+    return file.kind === "site" ? SCOPE_NAMES.site! : folders.value.find(({ id }) => id === file.record.folderId)?.name ?? SCOPE_NAMES.uploads!;
   };
   const shown = computed(() => listFiles(offered.value, folders.value, { scope: folder.value as FileScope, query: query.value, kind: "all", order: order.value as FileOrder }, () => undefined)
     .filter((file) => type.value === EVERY_TYPE || assetKindForMime(file.mimeType)?.kind === type.value));
@@ -130,7 +130,7 @@ export function AssetPicker({ library, files, refresh, kind, current, intent, ti
           <Rebuild value={places}>{(list) => (list.length ? (
             <Select aria-label="Folder" modelValue={folder}>
               <option value="all">All folders</option>
-              <option value="unfiled">{SCOPE_NAMES.unfiled}</option>
+              <option value="uploads">{SCOPE_NAMES.uploads}</option>
               {list.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </Select>
           ) : null)}</Rebuild>

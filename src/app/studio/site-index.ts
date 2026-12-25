@@ -49,9 +49,9 @@ export interface PageInfo {
   readonly system: boolean;
   /** The Entry a generated page was made from. */
   readonly entry?: string;
-  /** The Entry with this page's own texts. */
-  readonly text?: string;
-  /** Which fields of it hold the title, description and social fields, on a page search engines may list. */
+  /** The Entry with this page's own texts, and which of its fields hold the title, description and social fields. */
+  readonly texts?: PageMetadata;
+  /** The same on a page search engines may list. Others have no Metadata to edit. */
   readonly metadata?: PageMetadata;
   /** The title also shows on the page itself, so one edit changes both. */
   readonly metadataShared: boolean;
@@ -462,7 +462,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
       const info: PageInfo = {
         pathname, address: readablePath(visitorPath(pathname, site)), title, nodeId: node.id, parent, children, home: depth === 0 && pathname === "/", system, metadataShared: shared,
         ...(entry ? { entry: entryKey(entry) } : {}),
-        ...(metadata ? { text: entryKey(metadata) } : {}),
+        ...(metadata ? { texts: metadata } : {}),
         ...(metadata && !system ? { metadata } : {}),
         ...(route ? {} : { problem: problem && PAGE_PROBLEMS[problem.code] || CODE_PROBLEM, ...(problem ? { problemDetail: problem.message } : {}) }),
       };
@@ -499,7 +499,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     const known = groupsByPage.get(pathname);
     if (known) return known;
     const page = pageByPath.get(pathname);
-    const owner = page?.text;
+    const owner = page?.texts && entryKey(page.texts);
     const groups = new Map<string, { kind: PageGroup["kind"]; type: string; shared: boolean; entries: string[] }>();
     const add = (entry: string) => {
       const info = entries.get(entry);

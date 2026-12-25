@@ -41,5 +41,5 @@
   .cms-float .cms-edit-top, .cms-float__grip { cursor: ns-resize; }
 }
 @media (max-width: 600px) {
-  .cms-float { border-radius: 11px 11px 0 0; }
+  .cms-float .cms-edit-scroll { padding: 0 15px 16px; }
 }

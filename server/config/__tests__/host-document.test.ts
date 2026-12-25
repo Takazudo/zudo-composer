@@ -1,6 +1,8 @@
 import { checkRenderCapability } from "../define.mjs";
 import { describe, expect, it } from "vitest";
+import { defineComponent, defineComponentPack } from "@zudo-composer/component-contract";
 import { composer } from "../config";
+import { validateHostComponentPresentation } from "../host-document";
 
 describe("host document and authority configuration", () => {
   it("keeps the Content-AI provider on source hosts and out of browser settings", () => {
@@ -37,9 +39,23 @@ describe("host document and authority configuration", () => {
 });
 
 it("accepts explicit presentation hints and rejects executable or mistyped hints", () => {
-  const hostDocument = { module: "host/document", rendererId: "host", rendererVersion: "1", componentPresentation: { section: { name: "Section title", labelProp: "title", heading: true }, group: { transparent: true } } };
+  const hostDocument = { module: "host/document", rendererId: "host", rendererVersion: "1", componentPresentation: { section: { name: "Section title", labelProp: "title", heading: true }, group: { transparent: true }, prices: { place: "Prices", propPlaces: { note: "Under the prices" } } } };
   expect(composer({ pack: "host/pack", hostDocument }).hostDocument).toEqual(hostDocument);
-  for (const componentPresentation of [[], { section: { labelProp: "" } }, { section: { transparent: "yes" } }, { section: { name: "" } }, { section: { labelProp: "title", heading: "yes" } }, { section: { label: () => "Title" } }]) expect(() => composer({ pack: "host/pack", hostDocument: { ...hostDocument, componentPresentation } } as never)).toThrow();
+  for (const componentPresentation of [[], { section: { labelProp: "" } }, { section: { transparent: "yes" } }, { section: { name: "" } }, { section: { labelProp: "title", heading: "yes" } }, { section: { label: () => "Title" } }, { prices: { place: " " } }, { prices: { propPlaces: "note" } }, { prices: { propPlaces: { note: "" } } }]) expect(() => composer({ pack: "host/pack", hostDocument: { ...hostDocument, componentPresentation } } as never)).toThrow();
+});
+
+it("names components and fields the pack declares, and nothing else", () => {
+  interface Prices { note: string; count: number }
+  const { manifest } = defineComponentPack({ packId: "studio", packVersion: "1.0.0", components: [defineComponent<Prices>()((props: Prices): null => { void props; return null; }, {
+    schemaVersion: 1, id: "prices", title: "Prices", category: "Studio", description: "", source: { module: "studio/components", exportKind: "named", exportName: "Prices" }, defaults: { note: "", count: 0 },
+    fields: [{ prop: "note", label: "Note", schema: { type: "string" }, editor: { kind: "text" } }, { prop: "count", label: "Count", schema: { type: "number" }, editor: { kind: "number" } }],
+  })] });
+  const check = (presentation: Parameters<typeof validateHostComponentPresentation>[0]) => () => validateHostComponentPresentation(presentation, manifest);
+  expect(check({ prices: { place: "{section} prices", labelProp: "note", heading: true, propPlaces: { note: "Small print", count: "Places left" } } })).not.toThrow();
+  expect(check({ price: { name: "Price" } })).toThrow(/Unknown host authoring component: price/);
+  expect(check({ prices: { labelProp: "count" } })).toThrow(/prices\.count must name a declared textual field/);
+  expect(check({ prices: { propPlaces: { notes: "Small print" } } })).toThrow(/prices\.notes must name a declared field/);
+  expect(check({ prices: { heading: true } })).toThrow(/prices needs a labelProp/);
 });
 
 describe("declared page metadata", () => {
@@ -47,14 +63,14 @@ describe("declared page metadata", () => {
   const row = { sitemapProviderId: "maps", sitemapId: "main", pageId: "about", templateId: "page", providerId: "content", modelId: "copy", recordId: "about-copy", title: "title" };
   const parse = (declared: object) => composer({ pack: "studio/pack", hostDocument: { ...renderer, ...declared } } as never).hostDocument;
 
-  it("keeps the lists an author should see first on a page", () => {
-    const listOrder = { about: ["people", "dates"] };
-    expect(parse({ listOrder })).toEqual({ ...renderer, listOrder });
+  it("keeps the lists an author should see first on a page, and the order of all types", () => {
+    const declared = { listOrder: { about: ["people", "dates"] }, typeOrder: ["copy", "people"] };
+    expect(parse(declared)).toEqual({ ...renderer, ...declared });
   });
 
   it("keeps the site, the pages and the fields that name an Entry", () => {
     const declared = {
-      site: { name: "Studio", origin: "https://example.com", locale: "en_US", tagline: "Clear ideas", image: "/uploaded-assets/share.webp" },
+      site: { name: "Studio", origin: "https://example.com", locale: "en_US", tagline: "Clear ideas", image: "/uploaded-assets/share.webp", trailingSlash: true },
       pageMetadata: [{ ...row, templateName: "Standard page", suffix: " | Studio", description: "text", ogImage: "image" }, { ...row, pageId: "article", recordId: undefined }],
       entryPresentation: { copy: { title: "title", subtitle: "text" } },
     };
@@ -70,6 +86,7 @@ describe("declared page metadata", () => {
     [{ site: { name: "Studio", image: "https://example.com/share.png" } }, /site\.image/],
     [{ site: { name: "Studio", image: "//example.com/share.png" } }, /site\.image/],
     [{ site: { name: "Studio", theme: "dark" } }, /site\.theme is not supported/],
+    [{ site: { name: "Studio", trailingSlash: "yes" } }, /site\.trailingSlash must be a boolean/],
     [{ pageMetadata: row }, /must be a list/],
     [{ pageMetadata: [{ ...row, title: undefined }] }, /pageMetadata\[0\]\.title/],
     [{ pageMetadata: [{ ...row, description: " text" }] }, /pageMetadata\[0\]\.description must be a nonempty unpadded string/],
@@ -80,6 +97,8 @@ describe("declared page metadata", () => {
     [{ listOrder: ["people"] }, /listOrder must be a plain record/],
     [{ listOrder: { about: [] } }, /listOrder\.about must list each Content type id once/],
     [{ listOrder: { about: ["people", "people"] } }, /listOrder\.about must list each Content type id once/],
+    [{ typeOrder: "people" }, /typeOrder must list each Content type id once/],
+    [{ typeOrder: ["people", "people"] }, /typeOrder must list each Content type id once/],
   ])("rejects %j", (declared, message) => {
     expect(() => parse(declared)).toThrow(message);
   });

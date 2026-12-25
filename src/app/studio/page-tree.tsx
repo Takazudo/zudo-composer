@@ -2,6 +2,7 @@ import { computed, For, Show, signal, type Child, type ReadonlySignal } from "@t
 import { LineIcon, type LineIconName } from "../../components/icons/line-icon";
 import { memo } from "../../components/reactive";
 import { IconButton } from "../frame/controls";
+import { DraftDot } from "./draft-dot";
 import { pageMatches } from "./map/map-state";
 import type { PageInfo } from "./site-index";
 import { selects } from "./select-link";
@@ -98,7 +99,7 @@ function PageRow({ studio, path, toggle }: PageRowProps): Child {
           return page.value ? pageIcon(page.value) : "file";
         })} />
         <span>{title}</span>
-        <Show when={drafted}>{() => <i class="cms-draft-dot" role="img" aria-label="Local draft" title="Local draft" />}</Show>
+        <Show when={drafted}>{() => <DraftDot studio={studio} />}</Show>
         <Show when={computed(() => !home && count.value > 0)}>{() => <small>{count}</small>}</Show>
       </a>
       {home ? null : chevron}

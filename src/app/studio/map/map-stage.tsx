@@ -2,6 +2,7 @@ import { computed, For, getScope, Show, signal, type Child, type ReadonlySignal,
 import { LineIcon } from "../../../components/icons/line-icon";
 import { memo } from "../../../components/reactive";
 import { IconButton } from "../../frame/controls";
+import { DraftDot } from "../draft-dot";
 import { pageIcon } from "../page-tree";
 import { selects } from "../select-link";
 import type { StudioState } from "../studio-state";
@@ -108,7 +109,7 @@ function MapPage({ studio, node }: { studio: StudioState; node: ReadonlySignal<M
         on:click={selects(() => studio.openPage(path, map.details.value ? { view: "map" } : {}))}>
         <LineIcon size={18} name={computed(() => (page.value ? pageIcon(page.value) : "file"))} />
         <span><b>{title}</b><code>{address}</code></span>
-        <Show when={drafted}>{() => <i class="cms-draft-dot" role="img" aria-label="Local draft" title="Local draft" />}</Show>
+        <Show when={drafted}>{() => <DraftDot studio={studio} />}</Show>
       </a>
       <Show when={computed(() => marks.value.length > 0)}>{() => (
         <span class="cms-map-page__marks"><For each={marks} by={(color) => color}>{(color) => {
