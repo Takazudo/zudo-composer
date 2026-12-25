@@ -63,6 +63,22 @@ canonical JSON response on stdout).`,
                 Host revision to record or verify exactly (default: GITHUB_SHA
                 when nonempty; omitted otherwise).`,
   },
+  "build-hosted-editor": {
+    synopsis: "build-hosted-editor",
+    summary: `Build the Composer editor for a hosted CMS into dist-hosted-editor:
+the host's pack, styles and project, saving Content to the hosted
+authoring workspace. Serve it from the origin root.`,
+    options: `${ROOT_OPTION}
+--authoring <path>
+                The hosted authoring server's base path, for example
+                /projects/<id>/api/authoring (required).
+--workspace <id> The server's providers.workspaceId (required).
+--project <file> SiteProject JSON (relative to cwd; default:
+                site-project.json under the host project root).
+--out <dir>      Output directory (relative to cwd; default:
+                dist-hosted-editor under the host project root).
+--label <text>   Names where Content is saved (default: CMS workspace).`,
+  },
   assets: {
     synopsis: "assets import [manifest]",
     summary: `Import a host asset manifest, or read { "manifest": "path" } on

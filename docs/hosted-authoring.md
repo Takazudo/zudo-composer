@@ -96,12 +96,14 @@ so validation, history and conflict rules are the local ones.
 
 ## The hosted editor
 
-`node scripts/build-hosted-editor.mjs <host> --authoring /projects/<id>/api/authoring --workspace <id>`
+`zudo-composer build-hosted-editor --root <host> --authoring /projects/<id>/api/authoring --workspace <id>`
 builds the rebuilt Composer app for a hosted CMS into `<host>/dist-hosted-editor`
-(`vite.hosted-editor.config.ts`, entry `src/hosted-authoring/app/main.tsx`). It
-uses the host's pack, styles, host document and `site-project.json` (or
-`--project`), like a demo editor build, and serves from the origin root (`/`,
-`/content`, `/composer`, ...).
+from the installed package (`server/hosted-editor/`, entry
+`src/hosted-authoring/app/main.tsx`). It uses the host's pack, styles, host
+document and `site-project.json` (or `--project <file>`), like a demo editor
+build. The app serves from the origin root (`/`, `/content`, `/composer`, ...),
+so the host serves the build at `/` and answers unknown paths with its
+`index.html`.
 
 - Content goes through `createHostedWorkspaceProviders`: the app's own
   `FileProviderContentStore`, pointed at `providers/content` with the server's

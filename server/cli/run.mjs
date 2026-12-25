@@ -19,6 +19,7 @@ export const CLOSE_GRACE_MS = 2000;
 export const EDIT_ENTRY_PATH = resolve(APP_ROOT, "server/cli/edit-entry.mjs");
 export const RELEASE_ENTRY_PATH = resolve(APP_ROOT, "server/cli/release-entry.mjs");
 export const BUILD_SITE_ENTRY_PATH = resolve(APP_ROOT, "server/cli/build-site-entry.mjs");
+export const BUILD_HOSTED_EDITOR_ENTRY_PATH = resolve(APP_ROOT, "server/cli/build-hosted-editor-entry.mjs");
 export const ASSETS_IMPORT_ENTRY_PATH = resolve(APP_ROOT, "server/cli/assets-import-entry.mjs");
 export const SEED_ENTRY_PATH = resolve(APP_ROOT, "server/cli/seed-entry.mjs");
 export const GENERATE_ENTRY_PATH = resolve(APP_ROOT, "server/cli/generate-entry.mjs");
@@ -44,6 +45,7 @@ export function parseArguments(argv) {
   if (command === "release") return { command: "release", rest };
   if (command === "init") return parseInit(rest);
   if (command === "assets") return parseAssetsImport(rest);
+  if (command === "build-hosted-editor") return parseBuildHostedEditor(rest);
   if (command !== "dev" && command !== "build-site" && command !== "seed" && command !== "generate" && command !== "grammar") return { error: `Unknown command "${command}".` };
 
   /** @type {Record<string, unknown> & import("../site-build/run.d.mts").BuildSiteOptions & import("./run.d.mts").SeedOptions & import("./run.d.mts").GenerateOptions & import("./run.d.mts").GrammarOptions} */
@@ -100,6 +102,27 @@ export function parseArguments(argv) {
   }
   if (command === "seed" && options.outputRoot !== undefined && !options.readyWorkspace) return { error: "--output requires --ready-workspace." };
   return { command, options };
+}
+
+/** @param {string[]} args @returns {import("./run.d.mts").ParsedComposerCommand} */
+function parseBuildHostedEditor(args) {
+  /** @type {Partial<import("../hosted-editor/run.d.mts").BuildHostedEditorOptions>} */
+  const options = {};
+  /** @type {Record<string, "workspaceRoot" | "authoringBase" | "workspaceId" | "projectPath" | "outDir" | "label">} */
+  const keys = { "--root": "workspaceRoot", "--authoring": "authoringBase", "--workspace": "workspaceId", "--project": "projectPath", "--out": "outDir", "--label": "label" };
+  for (let index = 0; index < args.length; index++) {
+    const argument = args[index];
+    if (argument === "--help" || argument === "-h") return { command: "help" };
+    const key = keys[argument];
+    if (key === undefined) return { error: `Unknown build-hosted-editor option "${argument}".` };
+    const value = args[++index];
+    if (value === undefined || value.trim() === "" || value.startsWith("-")) return { error: `${argument} requires a value.` };
+    if (options[key] !== undefined) return { error: `${argument} may be supplied only once.` };
+    options[key] = key === "workspaceRoot" || key === "projectPath" || key === "outDir" ? resolve(value) : value;
+  }
+  if (options.authoringBase === undefined) return { error: "build-hosted-editor requires --authoring <path>." };
+  if (options.workspaceId === undefined) return { error: "build-hosted-editor requires --workspace <id>." };
+  return { command: "build-hosted-editor", options: { ...options, authoringBase: options.authoringBase, workspaceId: options.workspaceId } };
 }
 
 /** @param {string[]} args @returns {import("./run.d.mts").ParsedComposerCommand} */
@@ -285,6 +308,24 @@ export async function runComposerCli(argv, deps = {}) {
       args,
       label: "the static website builder",
       entryPath: BUILD_SITE_ENTRY_PATH,
+      ...(deps.spawn ? { spawn: deps.spawn } : {}),
+      ...(deps.exists ? { exists: deps.exists } : {}),
+      proc,
+    });
+    return;
+  }
+  if (parsed.command === "build-hosted-editor") {
+    const { workspaceRoot, authoringBase, workspaceId, projectPath, outDir, label } = parsed.options;
+    const args = [BUILD_HOSTED_EDITOR_ENTRY_PATH, "--authoring", authoringBase, "--workspace", workspaceId];
+    if (workspaceRoot !== undefined) args.push("--root", workspaceRoot);
+    if (projectPath !== undefined) args.push("--project", projectPath);
+    if (outDir !== undefined) args.push("--out", outDir);
+    if (label !== undefined) args.push("--label", label);
+    spawnSupervised({
+      command: proc.execPath,
+      args,
+      label: "the hosted editor builder",
+      entryPath: BUILD_HOSTED_EDITOR_ENTRY_PATH,
       ...(deps.spawn ? { spawn: deps.spawn } : {}),
       ...(deps.exists ? { exists: deps.exists } : {}),
       proc,
