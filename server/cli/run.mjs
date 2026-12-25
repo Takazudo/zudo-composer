@@ -322,12 +322,14 @@ export async function runComposerCli(argv, deps = {}) {
     return;
   }
   if (parsed.command === "build-hosted-editor") {
-    const { workspaceRoot, authoringBase, workspaceId, projectPath, outDir, label } = parsed.options;
+    const { workspaceRoot, authoringBase, workspaceId, projectPath, outDir, label, siteFilesDir, accountLinks = [] } = parsed.options;
     const args = [BUILD_HOSTED_EDITOR_ENTRY_PATH, "--authoring", authoringBase, "--workspace", workspaceId];
     if (workspaceRoot !== undefined) args.push("--root", workspaceRoot);
     if (projectPath !== undefined) args.push("--project", projectPath);
     if (outDir !== undefined) args.push("--out", outDir);
     if (label !== undefined) args.push("--label", label);
+    if (siteFilesDir !== undefined) args.push("--site-files", siteFilesDir);
+    for (const { label: name, href, method } of accountLinks) args.push("--account-link", `${name}=${method ? `${method}:` : ""}${href}`);
     spawnSupervised({
       command: proc.execPath,
       args,
