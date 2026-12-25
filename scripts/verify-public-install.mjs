@@ -69,9 +69,10 @@ export async function renderDocument({ project, targets, purpose, assetPins }) {
     };
     return "<html><head><title>Studio</title></head><body>" + renderImage("copy-cover") + renderImage("copy-second") + "</body></html>";
   }
-  if (assetPins.length !== 1 || assetPins[0].url !== targets[0].props.src ||
-      Object.keys(assetPins[0]).sort().join(",") !== "assetId,byteLength,checksum,mimeType,providerId,url,versionId")
-    throw new Error("Expected only the referenced capture pin matching the rendered download.");
+  const named = JSON.stringify(project.providers);
+  if (!assetPins.some(pin => pin.url === targets[0].props.src) || !assetPins.every(pin => named.includes(pin.assetId) &&
+      Object.keys(pin).sort().join(",") === "assetId,byteLength,checksum,mimeType,providerId,url,versionId"))
+    throw new Error("Expected only the pins of referenced files, the rendered download among them.");
   const copy = project.providers.content[0];
   const fieldId = copy.models[0].document.fields.find(field => field.key === "label").id;
   const metadata = resolvePageMetadata({ title: { fieldId, suffix: " | Studio" }, social: {} },

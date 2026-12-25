@@ -70,11 +70,6 @@ html[data-composer-preview-doc][data-theme="dark"] {
 .zc-canvas {
   min-height: 100vh;
   padding: 1.5rem;
-  /* The page sheet (Takazudo/zudo-sg#266): the composition floats on this tonally-distinct panel
-     surface; the quiet gray backdrop it sits over is painted host-side on
-     .sg-composer-canvas-host (src/features/composer/styles.css). panel-bg is
-     ~ΔL 0.045 lighter than the backdrop in both modes — the prototype grammar
-     (S1 Takazudo/zudo-sg#263). Light: near-white sheet on gray; dark: subtly lighter sheet. */
   background: var(--zc-preview-panel-bg);
   color: var(--zc-preview-fg);
 }

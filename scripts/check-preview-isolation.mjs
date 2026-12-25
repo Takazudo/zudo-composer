@@ -37,11 +37,10 @@ const FORBIDDEN_SOURCE_PATTERNS = [
   { label: "src/app/**/*.css", test: (id) => id.startsWith("src/app/") && id.endsWith(".css") },
   { label: "src/components/**/*.css", test: (id) => id.startsWith("src/components/") && id.endsWith(".css") },
   {
-    label: "src/features/*/styles.css",
-    // Delivery owns the visitor document itself, so its own stylesheet (were
-    // it ever to reappear) is not an editor-chrome leak the way every other
-    // feature's `styles.css` is.
-    test: (id) => /^src\/features\/[^/]+\/styles\.css$/.test(id) && id !== "src/features/delivery/styles.css",
+    label: "src/features/**/*.css",
+    // Delivery and the canvas preview are the documents themselves; the sheets
+    // of every other feature belong to the editor.
+    test: (id) => /^src\/features\/(?!delivery\/|composer\/preview\/).+\.css$/.test(id),
   },
 ];
 

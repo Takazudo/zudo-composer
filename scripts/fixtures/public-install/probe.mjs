@@ -248,7 +248,7 @@ try {
       const { execFile } = await import("node:child_process");
       const { promisify } = await import("node:util");
       const query = new globalThis.URLSearchParams({ provider: edit.entry.providerId, model: edit.entry.modelId, entry: edit.entry.recordId });
-      await promisify(execFile)(process.execPath, [process.argv[2], origin + "/content?" + query, reviewId, copyModel.fieldId("guide")]);
+      await promisify(execFile)(process.execPath, [process.argv[2], origin + "/content?" + query, reviewId]);
       assert.equal(proposal.state, "closed");
     }
     if (!process.argv[2]) assert.equal((await create(draft)).status, 200);
