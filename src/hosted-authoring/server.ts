@@ -7,7 +7,9 @@ import { ASSET_MAX_BYTE_LENGTH } from "../assets/model/types";
 import { applyComposerPublish, planComposerPublish, type ComposerPublishSource } from "../hosted-content/sync";
 import { HostedContentError, type HostedStorage } from "../hosted-content/types";
 import type { D1DatabaseLike } from "../hosted-content/d1";
+import { FILE_PROVIDER_OPERATION_HEADER } from "../shared/file-provider/protocol";
 import type { RecordEnvelope } from "../shared/node-fs/record-transaction";
+import { handleHostedProviderRequest, hostedProviderAction, type HostedProviderRequest } from "./providers";
 import { HostedAuthoringError, createD1HostedAuthoringStore, recordDigest, type AuthoringSeed, type HostedAuthoringStore } from "./store";
 
 export type HostedAuthoringAction = "read" | "write" | "publish";
@@ -43,6 +45,11 @@ export interface HostedAuthoringServerOptions {
   /** Renders one route of the site from the workspace's current records; without it the preview route answers 404. */
   preview?(input: { route: string; request: Request; read(domain: string): Promise<readonly RecordEnvelope[]> }): Promise<Response>;
   publish?: HostedAuthoringPublishOptions;
+  /**
+   * Serves the app's own Content, Mapping and Sitemap providers at `<basePath>/providers/<domain>`, speaking the dev
+   * server's file-provider protocol over the workspace records. Without it those routes answer 404.
+   */
+  providers?: Pick<HostedProviderRequest, "workspaceId" | "readPublished" | "maxBodyBytes">;
   /** Largest JSON request body. Default 16 MiB. */
   maxBodyBytes?: number;
 }
@@ -93,12 +100,16 @@ export function createHostedAuthoringServer(options: HostedAuthoringServerOption
   }
   async function route(request: Request, path: string[]): Promise<Response> {
     const method = request.method;
-    const action: HostedAuthoringAction = path[0] === "publish" && path[1] === "apply" ? "publish" : method === "GET" || method === "HEAD" || (path[0] === "publish" && path[1] === "plan") ? "read" : "write";
+    const provider = path[0] === "providers" && options.providers && path.length === 2;
+    // A provider operation that is not offered is refused by the provider handler after the session check, as a read.
+    const action: HostedAuthoringAction = provider ? hostedProviderAction(path[1]!, request.headers.get(FILE_PROVIDER_OPERATION_HEADER)) ?? "read"
+      : path[0] === "publish" && path[1] === "apply" ? "publish" : method === "GET" || method === "HEAD" || (path[0] === "publish" && path[1] === "plan") ? "read" : "write";
     const actor = await options.authorize(request, action);
     if (actor instanceof Response) return actor;
     if (!actor || typeof actor.actorId !== "string" || !actor.actorId) return refuse(403, "forbidden", "This account cannot use the authoring workspace.");
     await initialized();
     const [area, name, verb, ...rest] = path;
+    if (provider && options.providers) return handleHostedProviderRequest({ ...options.providers, domain: name!, request, actorId: actor.actorId, store });
     if (area === "domains" && name && !rest.length) {
       if (method === "GET" && verb === undefined) return json(200, await store.snapshot(name));
       if (method === "GET" && verb === "head") return json(200, await store.head(name));
@@ -154,5 +165,6 @@ export function createHostedAuthoringServer(options: HostedAuthoringServerOption
   };
 }
 export { recordDigest };
+export { HOSTED_PROVIDER_DOMAINS, HOSTED_PROVIDER_WRITES, authoringRecordTransactions, hostedProviderAction, type HostedProviderDomain } from "./providers";
 export { AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_DEFINITIONS, HostedAuthoringError, createD1HostedAuthoringStore, type AuthoringCommit, type AuthoringHead, type AuthoringSeed, type HostedAuthoringStore } from "./store";
 export { WORKSPACE_CONTENT_PROVIDER_ID, contentRecordsFromHostedProvider, contentRecordsFromSeed, hostedProviderFromContentRecords } from "./content-records";

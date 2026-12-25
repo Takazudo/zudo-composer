@@ -115,7 +115,7 @@ await writeFile(join(consumer, "verification.json"), JSON.stringify({ installedT
   hostedTeams: "passed (teams-proof.mjs: zudo-composer/hosted-teams and /testing on local workerd/D1; in-memory MAIL, simulated Google, other outbound blocked)",
   hostedOAuth: "passed (oauth-proof.mjs: zudo-composer/hosted-teams/oauth with the remote MCP core on local workerd/D1; discovery, PKCE consent subset, scoped tools, refresh rotation, replay grace, reuse and member revocation)",
   hostedRemotePublish: "passed (publish-proof.mjs: installed `zudo-composer hosted login|plan|publish|logout` against createComposerPublishEndpoint behind authorizePublish on local workerd/D1; two members, read-only grant and revoked member refused, 0600 credential file, no token in CLI output)",
-  hostedAuthoring: "passed (authoring-proof.mjs: zudo-composer/hosted-authoring/server on local workerd with its own D1, R2 uploads and a hosted D1 store; seed once across restarts, per-domain compare-and-swap, preview, reviewed publish, host sign-in)",
+  hostedAuthoring: "passed (authoring-proof.mjs: zudo-composer/hosted-authoring/server on local workerd with its own D1, R2 uploads and a hosted D1 store; seed once across restarts, per-domain compare-and-swap, the app's provider routes with Save draft, preview, reviewed publish, host sign-in)",
   headlessHost: "passed (published read API, remote MCP, editing-API review and Apply, and remote reviewed publish behind hosted-teams OAuth over local workerd/D1)",
   evidenceLanes: {
     memoryServiceConformance: "passed (worker-proof.mjs: shared runner on the in-memory fake inside workerd; no durability or D1 claim)",

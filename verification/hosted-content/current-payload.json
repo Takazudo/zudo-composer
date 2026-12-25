@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "7992f1b34c9a47cb78ec8a7bf555914a998acecc",
-  "payloadSha256": "13453873721b0209e7c64648dad164738751f19d08fca56a54a508aaedbb98be",
+  "packageOutputSha": "6cfc2b101faf0470ca690fc47721e5207592fe39",
+  "payloadSha256": "e884aba191e32959b77170002b5fa20e822409f07cb73f9a80460520c7d5a450",
   "rawPackageJsonSha256": "5df8344b9e0038c06cc29aa49cc8a2cdd24feac0fccc415431ec9f6768697691",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -48,9 +48,9 @@
     },
     {
       "path": "docs/hosted-authoring.md",
-      "bytes": 5245,
+      "bytes": 6948,
       "mode": 420,
-      "sha256": "422044d3e3a69fc2a4adc6c1f8f5a661ec6bede1f0d3532b42dc2b944aed9291"
+      "sha256": "6a888c76694cf442a85ee06cb04093ad00f33c7d2743af5280210295bbf8e744"
     },
     {
       "path": "docs/hosted-content.md",
@@ -1164,15 +1164,15 @@
     },
     {
       "path": "server/hosted-authoring/server.d.mts",
-      "bytes": 16967,
+      "bytes": 20209,
       "mode": 420,
-      "sha256": "834f7b36625634f9293eb0d775e1ed370d903da02bb90ff249835e3a3a6def7b"
+      "sha256": "cf37be197d63c414002097fddde0a5abda64423368641fa7e53ab632bbd16c5d"
     },
     {
       "path": "server/hosted-authoring/server.mjs",
-      "bytes": 120432,
+      "bytes": 190770,
       "mode": 420,
-      "sha256": "0f18d55ddc154c0d27f19dd1cd48c3a7ebaaba061a02036e3dfa9966c583ae1a"
+      "sha256": "b2472360e627d8ee75af1163dbf3fb4d375b2aaa505ba70b35bfd4e06977d346"
     },
     {
       "path": "server/hosted-content/chunks/ai-CVNO5gAb.mjs",
@@ -3911,6 +3911,12 @@
       "sha256": "4da5dccf4be19528b164930c2c97ba5c7a14afc9950402659363c404932907b6"
     },
     {
+      "path": "src/hosted-authoring/providers.ts",
+      "bytes": 13137,
+      "mode": 420,
+      "sha256": "7a80a6e78ba627ca6b5827ba000452e511ece1595da1183f6388e213551cfd6a"
+    },
+    {
       "path": "src/hosted-authoring/remote.ts",
       "bytes": 6122,
       "mode": 420,
@@ -3918,9 +3924,9 @@
     },
     {
       "path": "src/hosted-authoring/server.ts",
-      "bytes": 11241,
+      "bytes": 12390,
       "mode": 420,
-      "sha256": "803a871db4d1f3d8bf7c3ce341ad5b75d0da142f99aed75f12e5cbfef85d98db"
+      "sha256": "3fa163aa3f99c8678a3d72de5d166fcc5e2f05d24a56fd7d3de5a59d5a04adb4"
     },
     {
       "path": "src/hosted-authoring/store.ts",
