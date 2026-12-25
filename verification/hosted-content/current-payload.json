@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "b8c912890973540dea32da0b23e1914577b802f8",
-  "payloadSha256": "1fc353bf55c04f632ffcdfdb636f2e4931590b5d4e810e7bc7f9314be4ac40f2",
+  "packageOutputSha": "7e9702158f6ada073f01f80a46f69fa4959cf9de",
+  "payloadSha256": "c0cd2b2b3896130858517512f89a506711584e330a775a5d6addc0f1eccb6a3b",
   "rawPackageJsonSha256": "5df8344b9e0038c06cc29aa49cc8a2cdd24feac0fccc415431ec9f6768697691",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -450,9 +450,9 @@
     },
     {
       "path": "plugins/roots.mjs",
-      "bytes": 8223,
+      "bytes": 8391,
       "mode": 420,
-      "sha256": "eb079802454b72283e7f967fd454ad9d6a9cd612ce4e4d6a91552cee8e0d1eb6"
+      "sha256": "a721d5c9dc974a6684b427e2cf23d43dfad60e46fa7eb541f3c664427afab87c"
     },
     {
       "path": "plugins/site-files.d.mts",
