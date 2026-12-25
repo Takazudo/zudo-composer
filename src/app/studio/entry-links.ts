@@ -1,5 +1,5 @@
 import type { JsonValue } from "@zudo-composer/component-contract";
-import type { ContentEntryRef, ContentValueSchema } from "../../content/model";
+import type { ContentEntryRecord, ContentEntryRef, ContentModelRecord, ContentValueSchema } from "../../content/model";
 import { entryKey } from "./entry-refs";
 import type { SiteIndex } from "./site-index";
 
@@ -17,14 +17,18 @@ function collect(schema: ContentValueSchema, value: JsonValue | undefined, found
   }
 }
 
+/** Entries that a record names in its fields, in field order, whether or not they still exist. */
+export function namedEntries(model: ContentModelRecord, record: ContentEntryRecord): ReadonlySet<string> {
+  const found = new Set<string>();
+  for (const field of model.document.fields) collect(field, record.values[field.id], found);
+  return found;
+}
+
 /** Entries that this one names in its fields, in field order. */
 export function entryReferences(index: SiteIndex, key: string): readonly string[] {
   const info = index.entry(key);
   const type = info && index.type(info.type);
-  if (!info || !type) return [];
-  const found = new Set<string>();
-  for (const field of type.model.document.fields) collect(field, info.record.values[field.id], found);
-  return [...found].filter((other) => index.entry(other));
+  return info && type ? [...namedEntries(type.model, info.record)].filter((other) => index.entry(other)) : [];
 }
 
 /** Entries that name this one. */

@@ -1,7 +1,9 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { activeComponentManifest, activeComponentProvider } from "../../../features/composer/active-pack";
+import { defineSite, entryRef, node } from "../../../site-project/authoring";
 import { compileSiteProject } from "../../../site-project/compiler/compiler";
 import type { SiteProject } from "../../../site-project/model/types";
+import { brochureIndex, brochurePack, brochureSite } from "../../../test/brochure-site";
 import { loadSampleSiteProjectWithAssetLock } from "../../../test/sample-asset-lock";
 import { entryKey } from "../entry-refs";
 import { buildSiteIndex, type SiteIndexInput } from "../site-index";
@@ -91,6 +93,30 @@ describe("site index", () => {
       ["single", "home-content", 1, false], ["list", "journal-articles", 3, false],
     ]));
     expect(site.groups("/nowhere")).toEqual([]);
+  });
+
+  it("puts what fills a list before the Entry that only frames it", async () => {
+    const order = async (site: SiteProject) => {
+      const found = await brochureIndex(site);
+      return found.groups("/").map((group) => found.type(group.type)!.modelId);
+    };
+    const framed = brochureSite();
+    framed.collectionAttachments[0]!.target = { nodeId: "home-splash", slotId: "art" };
+    expect(await order(brochureSite())).toEqual(["home-copy", "course"]);
+    expect(await order(framed)).toEqual(["course", "home-copy"]);
+  });
+
+  it("counts what an Entry holds when it has nothing else to say", async () => {
+    const site = defineSite({ id: "questions", name: "Questions", componentPack: brochurePack });
+    const topic = site.model({ id: "topic", name: "Topic", kind: "collection", fields: [{ key: "label", kind: "text", label: "Label" }] });
+    const question = site.model({ id: "question", name: "Question", kind: "collection", fields: [{ key: "question", kind: "text", label: "Question" }, { key: "topic", kind: "reference", label: "Topic", target: topic }] });
+    const [exams, fees] = ["Exams", "Fees", "Travel"].map((label) => site.entry(topic, { id: label.toLowerCase(), values: { label } }));
+    for (const [id, about] of [["when", exams], ["where", exams], ["how-much", fees]] as const) site.entry(question, { id, values: { question: id, topic: entryRef(about!) } });
+    const home = site.page({ id: "home-page", name: "Home page", root: [node("copy", { text: "Ask away" }, {}, "copy")] });
+    site.sitemap({ id: "main", name: "Main", root: { id: "home", title: "Home", page: home } });
+    const found = await brochureIndex(site.toSiteProject());
+    const topics = found.types.find((type) => type.modelId === "topic")!.entries.map((key) => found.entry(key)!);
+    expect(new Map(topics.map((entry) => [entry.title, entry.subtitle]))).toEqual(new Map([["Exams", "2 entries"], ["Fees", "1 entry"], ["Travel", "0 entries"]]));
   });
 
   it("marks changed Entries as drafts and incomplete or unplaced ones as needing attention", async () => {

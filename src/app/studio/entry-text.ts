@@ -5,7 +5,10 @@
 import type { JsonValue } from "@zudo-composer/component-contract";
 import type { ContentEntryRecord, ContentFieldDefinition, ContentModelRecord } from "../../content/model";
 
-/** Field keys (or ids) per Content type that name its Entries. */
+/**
+ * Field keys (or ids) per Content type that name its Entries. A subtitle may
+ * also be a sentence around field keys, such as `{count} pieces`.
+ */
 export type EntryPresentation = Readonly<Record<string, { readonly title?: string; readonly subtitle?: string }>>;
 
 export interface EntryText {
@@ -45,7 +48,8 @@ function named(fields: readonly ContentFieldDefinition[], name: string | undefin
 
 export interface EntryTextFields {
   readonly title: ContentFieldDefinition | undefined;
-  readonly subtitle: ContentFieldDefinition | undefined;
+  /** One field, or a sentence with fields in it. */
+  readonly subtitle: readonly (string | ContentFieldDefinition)[];
   /** The host chose the title itself. */
   readonly named: boolean;
 }
@@ -57,8 +61,10 @@ export function entryTextFields(model: ContentModelRecord, presentation: EntryPr
   const text = fields.filter((field) => field.kind === "text" || field.kind === "long-text" || field.kind === "markdown");
   const byKey = (keys: readonly string[], skip?: ContentFieldDefinition) => keys.map((key) => text.find((field) => field.key === key && field !== skip)).find(Boolean);
   const title = named(fields, wanted?.title) ?? byKey(TITLE_KEYS) ?? text[0] ?? fields.find((field) => TEXT_KINDS.has(field.kind));
-  const subtitle = named(fields, wanted?.subtitle)
-    ?? (wanted?.subtitle === undefined ? byKey(SUBTITLE_KEYS, title) ?? text.find((field) => field !== title) : undefined);
+  const usual = () => byKey(SUBTITLE_KEYS, title) ?? text.find((field) => field !== title);
+  const subtitle = wanted?.subtitle?.includes("{")
+    ? wanted.subtitle.split(/\{([^{}]*)\}/).map((part, at) => at % 2 ? named(fields, part) ?? "" : part)
+    : [wanted?.subtitle === undefined ? usual() : named(fields, wanted.subtitle)].filter((field) => field !== undefined);
   return { title, subtitle, named: named(fields, wanted?.title) !== undefined };
 }
 
@@ -70,6 +76,7 @@ export function entryText(model: ContentModelRecord, entry: ContentEntryRecord, 
   }
   const read = (field: ContentFieldDefinition | undefined) => field ? plainText(field, entry.values[field.id], resolve) : "";
   const title = read(fields.title);
-  const subtitle = read(fields.subtitle);
+  const words = fields.subtitle.map((part) => typeof part === "string" ? part : read(part));
+  const subtitle = fields.subtitle.some((part, at) => typeof part !== "string" && words[at]) ? words.join("") : "";
   return title ? { title, subtitle } : { title: subtitle || "Untitled", subtitle: subtitle ? "" : entry.id };
 }

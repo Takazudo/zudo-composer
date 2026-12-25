@@ -15,6 +15,7 @@ import { renderedRoute, type RenderedTarget } from "../../site-project/rendered/
 import type { SitemapDocument, SitemapNode } from "../../sitemapper/model/types";
 import { authoredPath } from "../../sitemapper/routes/expand";
 import { changedFields } from "./entry-drafts";
+import { namedEntries } from "./entry-links";
 import { entryKey, entryRef, typeKey } from "./entry-refs";
 import { entryText, entryTextFields, plainText, type EntryPresentation, type EntryText, type EntryTextFields } from "./entry-text";
 import { createPlaceNames, pageNodes, type ComponentPresentation, type PageNodes } from "./place-names";
@@ -252,6 +253,16 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     return text;
   };
 
+  /** How many Entries name each Entry, such as the questions of a category, and the types this happens to. */
+  const namedBy = new Map<string, number>();
+  const holders = new Set<ContentModelRecord>();
+  for (const { model, record } of records.values()) for (const key of namedEntries(model, record)) {
+    const target = records.get(key);
+    if (!target) continue;
+    namedBy.set(key, (namedBy.get(key) ?? 0) + 1);
+    holders.add(target.model);
+  }
+
   // --- Places ---------------------------------------------------------------
   const nodesByPage = new Map(captured.map(({ route, nodes }) => [route.pathname, nodes]));
   const routeByPage = new Map(captured.map(({ route }) => [route.pathname, route]));
@@ -318,6 +329,8 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
       const ref = entryRef(providerId, record);
       const id = entryKey(ref);
       const text = textOf(id);
+      const held = namedBy.get(id) ?? 0;
+      const second = text.subtitle || (records.get(id)!.fields.subtitle.length === 0 && holders.has(model) ? `${held} ${held === 1 ? "entry" : "entries"}` : "");
       const scope = order.scope && model.document.kind === "collection" ? plainText(order.scope, record.values[order.scope.id], referenceText) : "";
       const placements = placesByEntry.get(id) ?? [];
       const live = publishedValues.get(id);
@@ -330,7 +343,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
       keys.push(id);
       entries.set(id, {
         key: id, ref, type: key, record, title: text.title,
-        subtitle: [...new Set([scope, text.subtitle])].filter((part) => part && part !== text.title).join(" · "),
+        subtitle: [...new Set([scope, second])].filter((part) => part && part !== text.title).join(" · "),
         index: order.index(record, position), state, drafted, changed, placements,
       });
     });
@@ -441,7 +454,8 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     for (const { entry } of placesByPage.get(pathname) ?? []) add(entry);
     if (owner && ![...groups.values()].some((group) => group.entries.includes(owner))) add(owner);
     const inOrder = (left: string, right: string) => (position.get(left) ?? 0) - (position.get(right) ?? 0);
-    const result = [...groups.values()].map((group) => ({ ...group, entries: group.entries.sort(inOrder) }));
+    const result = insideFirst([...groups.values()], placesByPage.get(pathname) ?? [], nodesByPage.get(pathname))
+      .map((group) => ({ ...group, entries: group.entries.sort(inOrder) }));
     groupsByPage.set(pathname, result);
     return result;
   };
@@ -460,6 +474,29 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     route: (pathname) => routeByPage.get(pathname),
   };
   return index;
+}
+
+/** Groups in page order, except that what fills a list comes before the entries that only hold it: questions before their categories. */
+function insideFirst<T extends { readonly entries: readonly string[] }>(groups: readonly T[], places: readonly { readonly entry: string; readonly placement: Placement }[], nodes: PageNodes | undefined): T[] {
+  const groupOf = new Map(groups.flatMap((group) => group.entries.map((entry) => [entry, group] as const)));
+  const holderAt = new Map(places.flatMap(({ entry, placement }) => placement.areas.map(({ nodeId }) => [nodeId, groupOf.get(entry)] as const)));
+  const holds = new Map<T, Set<T>>();
+  for (const { entry, placement } of places) for (const { nodeId } of placement.areas) {
+    const inner = groupOf.get(entry);
+    const node = nodes?.node(nodeId);
+    for (let around = node && nodes!.parent(node); inner && around; around = nodes!.parent(around)) {
+      const holder = holderAt.get(around.renderedNodeId);
+      if (holder && holder !== inner) holds.set(holder, (holds.get(holder) ?? new Set()).add(inner));
+    }
+  }
+  const ordered = new Set<T>();
+  const place = (group: T, waiting: ReadonlySet<T>) => {
+    if (ordered.has(group) || waiting.has(group)) return;
+    for (const inner of groups) if (holds.get(group)?.has(inner)) place(inner, new Set([...waiting, group]));
+    ordered.add(group);
+  };
+  for (const group of groups) place(group, new Set());
+  return [...ordered];
 }
 
 /** A file path, such as `/404.html`, is served by the host and never linked from the page tree. */
