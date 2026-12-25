@@ -8,12 +8,9 @@
  * Rules this file keeps:
  * - Every colour is a token from `src/styles/app-tokens.css`. No literals — a
  *   literal here would not follow the light/dark theme attribute.
- * - Every class carries the `cms-` prefix. Bare prototype names (`.btn`,
- *   `.table`, `.chip`) would collide with the Tailwind utilities the provider
- *   generates from the same source scan (`.table` is `display: table`).
- * - The type ladder is written as literal rem values because `--text-*` is the
- *   provider's Tailwind namespace and must not be redefined here:
- *   .75rem/12px, .8125rem/13px, and .875rem/14px, the editor's default.
+ * - Every class carries the `cms-` prefix.
+ * - Text sizes are .75rem/12px, .8125rem/13px and .875rem/14px, the editor's
+ *   default.
  * ========================================================================== */
 
 /*
@@ -64,8 +61,7 @@
 .cms-btn--danger { color: var(--color-danger); }
 
 .cms-btn:focus-visible,
-.cms-seg__option:focus-visible,
-.cms-pane__tab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.cms-seg__option:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 .cms-btn--icon { width: 32px; height: 32px; padding-inline: 0; border-radius: 5px; }
 .cms-btn--sm { height: 29px; padding-inline: 9px; gap: 6px; border-color: var(--color-border); font-size: .8125rem; font-weight: 520; }
@@ -75,6 +71,10 @@
 .cms-btn--xs { height: 24px; padding-inline: 7px; gap: 5px; border-color: var(--color-border); font-size: .75rem; font-weight: 520; }
 .cms-btn--xs.cms-btn--ghost { border-color: transparent; }
 .cms-btn--xs.cms-btn--icon { width: 24px; height: 24px; padding-inline: 0; }
+
+.cms-btn__spinner { animation: cms-spin 1s linear infinite; }
+
+@keyframes cms-spin { to { rotate: 360deg; } }
 
 /* --------------------------------------------------------------------------
  * SegmentedControl
@@ -93,7 +93,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--sp-b1);
+  gap: 6px;
   height: 26px;
   padding-inline: 10px;
   border: 0;
@@ -114,7 +114,7 @@
 }
 
 .cms-seg__option:disabled { opacity: .5; cursor: not-allowed; }
-.cms-seg--sm .cms-seg__option { height: 24px; padding-inline: var(--sp-2); font-size: .75rem; }
+.cms-seg--sm .cms-seg__option { height: 24px; padding-inline: 8px; font-size: .75rem; }
 
 /* --------------------------------------------------------------------------
  * Input, Select, Textarea
@@ -155,9 +155,6 @@
 .cms-select[aria-invalid="true"]:not(:focus),
 .cms-textarea[aria-invalid="true"]:not(:focus) { border-color: color-mix(in srgb, var(--color-danger), var(--color-border)); }
 
-.cms-input--sm,
-.cms-select--sm { height: 32px; padding-inline: 10px; border-color: var(--color-border); font-size: .8125rem; }
-
 .cms-textarea {
   height: auto;
   min-height: 80px;
@@ -168,21 +165,16 @@
 
 .cms-select { appearance: none; padding-inline: 10px 28px; }
 
-.cms-select-wrap,
-.cms-input-wrap { position: relative; display: block; }
+.cms-select-wrap { position: relative; display: block; }
 
-.cms-select__caret,
-.cms-input__icon {
+.cms-select__caret {
   position: absolute;
   inset-block-start: 50%;
+  inset-inline-end: 10px;
   translate: 0 -50%;
   color: var(--color-faint);
   pointer-events: none;
 }
-
-.cms-select__caret { inset-inline-end: 10px; }
-.cms-input__icon { inset-inline-start: 10px; }
-.cms-input-wrap > .cms-input { padding-inline-start: 32px; }
 
 /* --------------------------------------------------------------------------
  * Field
@@ -193,7 +185,7 @@
 .cms-field__label {
   display: flex;
   align-items: center;
-  gap: var(--sp-1);
+  gap: 4px;
   color: var(--color-fg);
   font-size: .8125rem;
   font-weight: 580;
@@ -204,7 +196,7 @@
 .cms-field__kind {
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-1);
+  gap: 4px;
   margin-inline-start: auto;
   color: var(--color-faint);
   font-size: .75rem;
@@ -216,7 +208,7 @@
 .cms-field__error {
   display: flex;
   align-items: center;
-  gap: var(--sp-1);
+  gap: 4px;
   margin: 0;
   color: var(--color-danger);
   font-size: .75rem;
@@ -231,7 +223,7 @@
 .cms-check {
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-2);
+  gap: 8px;
   font-size: .875rem;
   cursor: pointer;
 }
@@ -315,32 +307,8 @@
 .cms-check__input:disabled + .cms-check__box { opacity: .5; }
 
 /* --------------------------------------------------------------------------
- * Chip, CountBadge, Kbd
+ * CountBadge
  * -------------------------------------------------------------------------- */
-.cms-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-  height: 22px;
-  padding-inline: 7px;
-  /* Rectangular by contract, never a pill. */
-  border: 1px solid var(--color-border);
-  border-radius: 5px;
-  color: var(--color-muted);
-  background: var(--color-surface);
-  font-size: .75rem;
-  font-weight: 550;
-  white-space: nowrap;
-}
-
-.cms-chip__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-
-.cms-chip--ok { color: var(--color-success-fg); border-color: color-mix(in oklch, var(--color-success) 40%, var(--color-border)); background: var(--color-success-soft); }
-.cms-chip--warn { color: var(--color-warning-fg); border-color: color-mix(in oklch, var(--color-warning) 50%, var(--color-border)); background: var(--color-warning-soft); }
-.cms-chip--err { color: var(--color-danger); border-color: color-mix(in oklch, var(--color-danger) 40%, var(--color-border)); background: var(--color-danger-soft); }
-.cms-chip--accent { color: var(--color-accent); border-color: var(--color-accent-line); background: var(--color-accent-soft); }
-.cms-chip--plain { color: var(--color-muted); border-color: transparent; background: var(--color-surface-2); }
-
 .cms-count-badge {
   display: inline-flex;
   flex: none;
@@ -358,310 +326,6 @@
   line-height: 1.2;
 }
 
-.cms-kbd {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  padding: 2px 6px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-muted);
-  background: var(--color-surface);
-  font-family: var(--font-mono);
-  font-size: .75rem;
-  line-height: 16px;
-}
-
-/* --------------------------------------------------------------------------
- * StatusChip
- * -------------------------------------------------------------------------- */
-.cms-status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-b1);
-  color: var(--color-muted);
-  font-size: .8125rem;
-  white-space: nowrap;
-}
-
-.cms-status__icon { flex: 0 0 auto; }
-.cms-status--ok { color: var(--color-success-fg); }
-.cms-status--warn { color: var(--color-warning-fg); }
-.cms-status--err { color: var(--color-danger); }
-.cms-btn__spinner,
-.cms-status__spinner { animation: cms-spin 1s linear infinite; }
-
-@keyframes cms-spin { to { rotate: 360deg; } }
-
-/* --------------------------------------------------------------------------
- * Banner
- * -------------------------------------------------------------------------- */
-.cms-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--sp-2);
-  padding: 11px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: 7px;
-  background: var(--color-surface);
-  font-size: .8125rem;
-}
-
-.cms-banner__icon { margin-block-start: 1px; flex: 0 0 auto; }
-.cms-banner__text { display: grid; gap: 2px; min-width: 0; }
-.cms-banner__title { color: var(--color-fg); font-weight: 620; }
-.cms-banner__body { color: var(--color-muted); font-size: .8125rem; }
-
-.cms-banner__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  margin-inline-start: auto;
-  padding-inline-start: var(--sp-2);
-}
-
-.cms-banner--info { border-color: var(--color-accent-line); background: var(--color-accent-soft); }
-.cms-banner--info .cms-banner__icon { color: var(--color-accent); }
-.cms-banner--warn { border-color: color-mix(in oklch, var(--color-warning) 50%, var(--color-border)); background: var(--color-warning-soft); }
-.cms-banner--warn .cms-banner__icon { color: var(--color-warning-fg); }
-.cms-banner--err { border-color: color-mix(in oklch, var(--color-danger) 40%, var(--color-border)); background: var(--color-danger-soft); }
-.cms-banner--err .cms-banner__icon { color: var(--color-danger); }
-
-/* --------------------------------------------------------------------------
- * EmptyState
- * -------------------------------------------------------------------------- */
-.cms-empty {
-  display: grid;
-  justify-items: center;
-  gap: var(--sp-2);
-  padding: var(--sp-b4) var(--sp-3);
-  color: var(--color-muted);
-  text-align: center;
-}
-
-.cms-empty--inline { padding: var(--sp-b3) var(--sp-3); }
-.cms-empty__icon { color: var(--color-faint); }
-.cms-empty__title { color: var(--color-fg); font-size: .875rem; }
-.cms-empty__description { max-width: 36ch; margin: 0; font-size: .8125rem; }
-.cms-empty__actions { display: flex; align-items: center; gap: var(--sp-2); margin-block-start: var(--sp-1); }
-
-/* --------------------------------------------------------------------------
- * DataTable
- * -------------------------------------------------------------------------- */
-.cms-table-frame { display: grid; gap: var(--sp-2); min-width: 0; }
-
-.cms-table-scroll-shell { position: relative; min-width: 0; }
-
-.cms-table-scroll-shell::before,
-.cms-table-scroll-shell::after {
-  content: "";
-  position: absolute;
-  z-index: 0;
-  inset-block: 1px;
-  width: 28px;
-  pointer-events: none;
-  opacity: 0;
-}
-
-.cms-table-scroll-shell::before {
-  inset-inline-start: 1px;
-  background: linear-gradient(to right, var(--color-surface), transparent);
-}
-
-.cms-table-scroll-shell::after {
-  inset-inline-end: 1px;
-  background: linear-gradient(to left, var(--color-surface), transparent);
-}
-
-.cms-table-scroll-shell:is([data-scroll-edge="start"], [data-scroll-edge="both"])::before,
-.cms-table-scroll-shell:is([data-scroll-edge="end"], [data-scroll-edge="both"])::after { opacity: 1; }
-
-.cms-table__bulk {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  min-height: var(--row-chrome);
-  padding: var(--sp-1) var(--sp-b2);
-  border: 1px solid var(--color-accent-line);
-  border-radius: var(--radius);
-  background: var(--color-accent-soft);
-  font-size: .8125rem;
-}
-
-/*
- * The border, radius and clipping live on the scroll wrapper rather than the
- * table: `overflow: hidden` on the table would make it the sticky header's
- * scrollport and silently kill `position: sticky`.
- */
-.cms-table-wrap {
-  overflow: auto;
-  max-width: 100%;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-surface);
-}
-
-.cms-table {
-  width: 100%;
-  min-width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  font-size: .8125rem;
-}
-
-.cms-table th,
-.cms-table td {
-  height: 40px;
-  padding: 0 var(--sp-b2);
-  border-block-end: 1px solid var(--color-border);
-  text-align: start;
-  vertical-align: middle;
-  white-space: nowrap;
-}
-
-.cms-table th {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
-  height: 36px;
-  color: var(--color-muted);
-  background: var(--color-surface-2);
-  font-size: .8125rem;
-  font-weight: 570;
-}
-
-.cms-table tbody tr:last-child td { border-block-end: 0; }
-.cms-table tbody tr[aria-selected="true"] td { background: var(--color-selected); }
-
-/*
- * The name column is the one a person reads to choose a row, so it gets a floor.
- * Without it, auto table layout starves the flexible column first: at 390px the
- * names collapsed to a single letter ("A.", "J.", "J.") while a 129px column
- * still carried the word "Plain", and two rows became indistinguishable. The
- * wrapper is `overflow: auto`, so the table scrolls instead of compressing.
- */
-.cms-table__cell--name { font-weight: 600; min-width: 11rem; }
-.cms-table__cell--muted { color: var(--color-muted); }
-.cms-table__cell--num { text-align: end; font-variant-numeric: tabular-nums; }
-.cms-table th.cms-table__cell--num { text-align: end; }
-
-.cms-table__cb { width: 1%; padding-inline-end: 0; }
-.cms-table__cb .cms-check__box { display: block; width: 14px; height: 14px; }
-
-.cms-table__actions { width: 1%; text-align: end; }
-.cms-table__actions > * { opacity: 0; }
-.cms-table tbody tr:focus-within .cms-table__actions > *,
-.cms-table__actions > [aria-expanded="true"] { opacity: 1; }
-
-.cms-table__empty-row td { height: auto; padding: 0; border-block-end: 0; white-space: normal; }
-
-.cms-table--compact th { height: 30px; }
-.cms-table--compact td { height: 36px; }
-/*
- * A row's own full-width explanation, not a cell: it wraps, keeps the record
- * row above it borderless so the pair reads as one unit, and stays tone-neutral
- * so whatever the route puts in it (a `Banner`, typically) carries the colour.
- */
-.cms-table tbody tr:has(+ .cms-table__detail-row) td { border-block-end: 0; }
-.cms-table__detail-row > td { height: auto; padding: 0 var(--sp-b2) var(--sp-2); white-space: normal; }
-
-/* --------------------------------------------------------------------------
- * Pane
- * -------------------------------------------------------------------------- */
-.cms-pane {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  background: var(--color-surface);
-}
-
-.cms-pane:has(> .cms-pane__tabs) { grid-template-rows: auto auto minmax(0, 1fr); }
-.cms-pane--main { background: var(--color-bg); }
-.cms-pane--canvas { background: var(--sg-composer-canvas-backdrop); }
-
-.cms-pane__header {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  height: var(--zc-tab);
-  padding-inline: 18px 12px;
-  border-block-end: 1px solid var(--color-border);
-  color: var(--color-fg);
-  background: var(--color-surface);
-  font-size: .875rem;
-  font-weight: 620;
-}
-
-.cms-pane__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.cms-pane__header-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
-  margin-inline-start: auto;
-  padding-inline-start: var(--sp-1);
-}
-
-.cms-pane__body { min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.cms-pane__body--pad { padding: var(--sp-3); }
-
-.cms-pane__tabs {
-  display: flex;
-  gap: 22px;
-  height: var(--zc-tab);
-  padding-inline: 18px;
-  border-block-end: 1px solid var(--color-border);
-  background: var(--color-bg);
-}
-
-.cms-pane__tab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding-inline: 0;
-  border: 0;
-  color: var(--color-muted);
-  background: transparent;
-  font-size: .875rem;
-  font-weight: 570;
-  letter-spacing: .005em;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.cms-pane__tab[aria-selected="true"] { color: var(--color-fg); }
-
-.cms-pane__tab[aria-selected="true"]::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: -1px;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: var(--color-accent);
-}
-
-.cms-pane__tab:disabled { opacity: .5; cursor: not-allowed; }
-
-.cms-pane__section { padding: 16px 18px; }
-.cms-pane__section + .cms-pane__section { border-block-start: 1px solid var(--color-border); }
-
-.cms-pane__section-title {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
-  margin: 0 0 var(--sp-2);
-  color: var(--color-muted);
-  font-size: .8125rem;
-  font-weight: 620;
-}
-
-.cms-pane__section-action { margin-inline-start: auto; }
-
 /* --------------------------------------------------------------------------
  * Input modalities
  * -------------------------------------------------------------------------- */
@@ -676,8 +340,6 @@
   .cms-input:not(:disabled):hover,
   .cms-select:not(:disabled):hover,
   .cms-textarea:not(:disabled):hover { border-color: var(--color-faint); }
-  .cms-table tbody tr:hover td { background: var(--color-surface-2); }
-  .cms-table tbody tr:hover .cms-table__actions > * { opacity: 1; }
 }
 
 @media (max-width: 600px) {
@@ -692,26 +354,12 @@
 @media (pointer: coarse) {
   .cms-btn,
   .cms-seg__option,
-  .cms-pane__tab,
   .cms-input,
   .cms-select,
   .cms-switch,
   .cms-check { height: auto; min-height: 44px; }
-  /* `min-height` is inert on a non-replaced inline box, and the switch's label
-   * is the one control here that is still inline by default — so the rule
-   * above reaches it only once it stops being one. */
-  .cms-switch { display: inline-flex; align-items: center; }
   .cms-btn--icon { width: auto; min-width: 44px; }
-  .cms-pane__header,
-  .cms-pane__tabs { height: auto; min-height: 44px; }
-  /* `height` is already a minimum for table cells; `min-height` does not apply. */
-  .cms-table th,
-  .cms-table td,
-  .cms-table--compact th,
-  .cms-table--compact td { height: 44px; }
-  .cms-table__actions > * { opacity: 1; }
-  .cms-check__box,
-  .cms-table__cb .cms-check__box { width: 20px; height: 20px; }
+  .cms-check__box { width: 20px; height: 20px; }
 }
 
 @media (forced-colors: active) {
@@ -724,7 +372,5 @@
 @media (prefers-reduced-motion: reduce) {
   .cms-switch__track,
   .cms-switch__track::after { transition-duration: .01ms; }
-  .cms-btn__spinner,
-  .cms-status__spinner { animation-duration: .01ms; animation-iteration-count: 1; }
+  .cms-btn__spinner { animation-duration: .01ms; animation-iteration-count: 1; }
 }
-.cms-disclosure { border-radius: 0; }

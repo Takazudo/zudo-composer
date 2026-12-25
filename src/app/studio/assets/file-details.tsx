@@ -1,6 +1,7 @@
 import { computed, For, Show, signal, type Child, type ReadonlySignal, type Ref } from "@takazudo/zfb/zudo-react";
 import { ASSET_MAX_BYTE_LENGTH, assetKindForMime } from "../../../assets";
-import { LineIcon, type LineIconName } from "../../../components/icons/line-icon";
+import { formatMoment } from "../../../components/format-moment";
+import { LineIcon } from "../../../components/icons/line-icon";
 import { createMenu, Menu, MenuItem } from "../../../components/overlay";
 import { memo } from "../../../components/reactive";
 import { Button, CountBadge } from "../../../components/ui";
@@ -76,12 +77,6 @@ function Details({ assets, file }: DetailsProps): Child {
   </>;
 }
 
-const menuIcon = (name: LineIconName) => () => <LineIcon name={name} size={15} />;
-const UseIcon = menuIcon("plus");
-const EditIcon = menuIcon("image");
-const CopyIcon = menuIcon("copy");
-const PickIcon = menuIcon("check");
-
 /** What few authors need for a file that is not in the Trash. */
 function MoreActions({ assets, file }: DetailsProps): Child {
   const { studio, library, provider } = assets;
@@ -99,14 +94,14 @@ function MoreActions({ assets, file }: DetailsProps): Child {
   return <>
     <Button iconOnly class="cms-asset-more-actions" aria-label="More file actions" title="More file actions" elementRef={trigger} {...menu.triggerProps}><LineIcon name="ellipsis" size={17} /></Button>
     <Menu controller={menu} label="More file actions">
-      <MenuItem icon={UseIcon} disabled={computed(() => !usable.value)} onSelect={() => { studio.dialog.value = { kind: "use-file", file: key }; }}>Use in content…</MenuItem>
+      <MenuItem icon="plus" disabled={computed(() => !usable.value)} onSelect={() => { studio.dialog.value = { kind: "use-file", file: key }; }}>Use in content…</MenuItem>
       {kind === "library" ? <>
-        {isAssetImage(file.value) ? <MenuItem icon={EditIcon} disabled={computed(() => !editable || !library.can("replace") || file.value.url === "")} onSelect={() => { studio.dialog.value = { kind: "edit-image", file: key }; }}>{editable ? "Edit image…" : "GIF editing is not supported"}</MenuItem> : null}
-        <MenuItem icon={CopyIcon} onSelect={() => void copy(own().authoringUrl, "Address")}>Copy address</MenuItem>
-        <MenuItem icon={CopyIcon} onSelect={() => void copy(assetMarkdown(own(), provider.descriptor.id), "Markdown")}>Copy Markdown</MenuItem>
-        <MenuItem icon={CopyIcon} onSelect={() => void copy(own().id, "File ID")}>Copy file ID</MenuItem>
-        <MenuItem icon={PickIcon} onSelect={() => { assets.pick([file.value], true); if (studio.frame.singlePane.value) assets.back(); }}>Select several files</MenuItem>
-      </> : <MenuItem icon={CopyIcon} onSelect={() => void copy(file.value.url, "Address")}>Copy address</MenuItem>}
+        {isAssetImage(file.value) ? <MenuItem icon="image" disabled={computed(() => !editable || !library.can("replace") || file.value.url === "")} onSelect={() => { studio.dialog.value = { kind: "edit-image", file: key }; }}>{editable ? "Edit image…" : "GIF editing is not supported"}</MenuItem> : null}
+        <MenuItem icon="copy" onSelect={() => void copy(own().authoringUrl, "Address")}>Copy address</MenuItem>
+        <MenuItem icon="copy" onSelect={() => void copy(assetMarkdown(own(), provider.descriptor.id), "Markdown")}>Copy Markdown</MenuItem>
+        <MenuItem icon="copy" onSelect={() => void copy(own().id, "File ID")}>Copy file ID</MenuItem>
+        <MenuItem icon="check" onSelect={() => { assets.pick([file.value], true); if (studio.frame.singlePane.value) assets.back(); }}>Select several files</MenuItem>
+      </> : <MenuItem icon="copy" onSelect={() => void copy(file.value.url, "Address")}>Copy address</MenuItem>}
     </Menu>
   </>;
 }
@@ -146,8 +141,6 @@ function Use({ assets, file, use }: DetailsProps & { use: ReadonlySignal<FileUse
   );
 }
 
-const day = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
-
 function Versions({ assets, file }: DetailsProps): Child {
   const { library } = assets;
   const versions = memo(() => assets.versionsOf(file.value), (left, right) => JSON.stringify(left) === JSON.stringify(right));
@@ -182,7 +175,7 @@ function Version({ assets, file, version }: DetailsProps & { version: ReadonlySi
   const label = computed(() => (version.value.current ? "current file" : `version ${version.value.number}`));
   const viewable = computed(() => version.value.url !== "" && (isAssetImage(version.value) || version.value.mimeType === "application/pdf"));
   return (
-    <div class="cms-asset-version" title={computed(() => `Added ${day.format(new Date(version.value.createdAt))}`)}>
+    <div class="cms-asset-version" title={computed(() => `Added ${formatMoment(version.value.createdAt)}`)}>
       <button type="button" class="cms-asset-version__thumb" aria-label={computed(() => `View ${label.value}`)} disabled={computed(() => !viewable.value)}
         on:click={() => { studio.dialog.value = { kind: "view-file", file: file.value.key, ...(version.value.current ? {} : { version: version.value.id }) }; }}>
         <FileThumb file={computed(() => ({ name: name.value, mimeType: version.value.mimeType, url: version.value.url }))} />

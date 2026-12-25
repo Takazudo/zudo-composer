@@ -1,8 +1,8 @@
 import { computed, For, getScope, Show, signal, type Child } from "@takazudo/zfb/zudo-react";
+import { formatMoment } from "../../components/format-moment";
 import { LineIcon } from "../../components/icons/line-icon";
 import { Dialog } from "../../components/overlay";
 import { memo } from "../../components/reactive";
-import { formatLibraryTimestampFull } from "../../components/library-page";
 import { Button } from "../../components/ui";
 import { createContentEntryRecord } from "../../content/library";
 import type { ContentFieldDefinition } from "../../content/model";
@@ -79,7 +79,7 @@ export function TrashDialog({ studio, type, onClose }: TypeDialogProps): Child {
             return (
               <li>
                 <LineIcon name="archive" size={16} />
-                <span class="cms-trash__text"><b>{title}</b><small>{`Edited ${formatLibraryTimestampFull(row.value.editedAt)}`}</small></span>
+                <span class="cms-trash__text"><b>{title}</b><small>{`Edited ${formatMoment(row.value.editedAt)}`}</small></span>
                 <Button size="sm" busy={computed(() => restoring.value === row.value.recordId)} disabled={computed(() => restoring.value !== null)} on:click={() => void restore(row.value)}><LineIcon name="rotate-ccw" size={14} />Restore <span class="cms-sr-only">{title}</span></Button>
               </li>
             );

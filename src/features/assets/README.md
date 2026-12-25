@@ -1,43 +1,31 @@
-# Asset workspace
+# Files in the editor
 
-The workspace reads the configured global Asset provider. An absent provider is
-an unavailable authoring surface, never a fixture-backed library. Mutations use
-the provider's explicit capabilities and revision preconditions. Replacement
-retains stable asset identity and historical immutable versions; trash retains
-records and bytes. Uncertain acknowledgement or a failed post-commit refresh
-disables further writes until deliberate authoritative reload succeeds; this
-does not bypass any storage-level recovery lock. Uploads in either state cannot
-be blindly retried. Workspace save sessions retain pending writes after unmount
-and drain edits accepted during saves before resolving the barrier.
+What the editor knows about a project's files, apart from the Assets screen
+itself, which is `src/app/studio/assets`. The image and file fields of Content
+use the same modules.
 
-Folder insertion and movement use an exact sibling index plus the captured
-catalog mutation token. Folder IDs are logical identities, not disk paths.
+- `library.ts` reads the configured Assets provider and changes it. Changes run
+  one after another, each against the revision that was read, and the library is
+  read again after each. A refused change says why in words an author can act on.
+- When nobody knows whether a change was saved, nothing else is written until
+  `check()` has looked. A storage repair the provider asks for is not bypassed.
+- A replacement keeps the file's id and all its earlier versions. The Trash keeps
+  the record and its bytes.
+- A file goes to the Trash only when a complete reading of the saved project finds
+  no use of it, and the project is checked again right before each write. The
+  server decides once more for the files the site's source code names. Content and
+  Assets are separate stores, so this is not one transaction.
+- `files.ts` puts the library's files and the host's own `public` files into one
+  list. The host's files belong to its source code: they can be looked at,
+  downloaded and used, never changed here.
+- `transfer.ts` takes such a file into the library when Content uses it. A file
+  with the same bytes is reused instead of uploaded twice.
+- `asset-picker.tsx` hands a typed `ContentAssetUse` to the field that opened it
+  as soon as a file is chosen or uploaded. The field owns the value. Alternative
+  text, caption and labels belong to that use, not to the file's note.
 
-`createAssetContentServices` is a headless domain adapter injected by App. It
-flushes workspace sessions and scans whole Content provider snapshots, including
-nested structured uses. Trash requires a complete scan without typed uses and
-rechecks Content tokens immediately before each asset write. Content and Asset
-are separate stores, so these checks are not a cross-domain atomic transaction.
-Raw URL/Markdown references remain advisory and never establish non-use.
-The injected `subscribeChanges` shares project-usage persistence hints across
-active inspector and trash-dialog surfaces. Those scans read Content,
-Compositions, Mappings, Sitemaps, and workspace metadata, so each authoring
-domain invalidates them. No asset selected means no inspector subscription;
-the last subscriber releases the source. Hints remain wide across workspaces
-because they carry only a domain. Asset/session events do not trigger these scans. Events
-invalidate scans without polling or reading the graph. Active surfaces share
-one cached scan per asset/event, including its in-flight promise; guarded trash
-execution forces a fresh authoritative scan and rechecks mutation tokens.
+An absent provider leaves Assets unavailable; there is never a sample library in
+its place.
 
-`AssetPicker` hands a typed `ContentAssetUse` to the field that opened it as
-soon as a file is pressed or uploaded; that field owns persistence. Route insertion uses Content transactions.
-Image alternative text/caption, link labels, and card text belong to each usage,
-not the Asset note. Both insertion paths recheck current asset availability.
-
-Usage navigation is injected as `usageHref(AssetContentLocation)`. Asset supplies
-provider/model/entry/field identities and a field-relative typed `valuePath`.
-App owns URL formatting and omits an empty path for top-level fields. Content
-owns deep selection, focus, and stale-target feedback.
-
-The installed-host Assets spec (`tests/browser/source-assets.pw.ts`) uses
-synthetic real bytes and actual providers in a disposable host project.
+`tests/browser/source-assets.pw.ts` proves the screen with real files in a
+disposable host project.

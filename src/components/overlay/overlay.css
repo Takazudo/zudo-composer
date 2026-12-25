@@ -3,10 +3,7 @@
  *
  * Owned by src/components/overlay and imported from its index, not from
  * src/style.css: the module ships its own presentation so a route can adopt
- * the primitives by importing the module alone.
- *
- * Geometry mirrors _temp-resource/156-cms-ui-polish/proto.css (`.menu`,
- * `.overlay`, `.dialog`). Colour comes from tokens only.
+ * the primitives by importing the module alone. Colour comes from tokens only.
  * -------------------------------------------------------------------------- */
 
 /* The portal host only carries the fixed-position panel out of its trigger's
@@ -21,10 +18,9 @@
   position: fixed;
   z-index: var(--z-index-popover);
   display: grid;
-  /* 1px is the menu's hairline row separation; no --sp rung is within 1px. */
   gap: 1px;
   min-width: 11.25rem;
-  max-width: min(24rem, calc(100vw - var(--sp-3)));
+  max-width: min(24rem, calc(100vw - 16px));
   padding: 5px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -40,27 +36,13 @@
   outline: none;
 }
 
-.cms-menu__section {
-  display: grid;
-  /* Keep the 1px hairline separation; no --sp rung is within 1px. */
-  gap: 1px;
-}
-
-.cms-menu__title {
-  /* The 2px title trim is off the spacing ladders by more than 1px. */
-  padding: var(--sp-b1) var(--sp-2) 2px;
-  color: var(--color-muted);
-  font-size: .8125rem;
-  font-weight: 570;
-}
-
 .cms-menu__item {
   display: grid;
   grid-template-columns: 1rem minmax(0, 1fr) auto;
   align-items: center;
   min-height: 34px;
-  gap: var(--sp-2);
-  padding-inline: var(--sp-2);
+  gap: 8px;
+  padding-inline: 8px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -126,7 +108,6 @@
 }
 
 .cms-menu__separator {
-  /* Keep 3px on both sides: mapping each margin to 4px would add 2px overall. */
   margin: 3px 0;
   border: 0;
   border-top: 1px solid var(--color-border);
@@ -240,12 +221,6 @@
   overscroll-behavior: contain;
 }
 
-.cms-dialog__message {
-  margin: 0;
-  color: var(--color-muted);
-  line-height: 1.7;
-}
-
 /* The actions close the same block the question opens: no rule, no tint. */
 .cms-dialog__footer {
   display: flex;
@@ -257,39 +232,9 @@
 
 /* Actions sit at the trailing edge, whether or not the footer opens with a
  * status line. */
-.cms-dialog__footer > :first-child:not(.cms-dialog__action, .cms-btn) {
+.cms-dialog__footer > :first-child:not(.cms-btn) {
   margin-inline-end: auto;
 }
-
-.cms-dialog__action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: var(--control-h);
-  padding-inline: 13px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  color: var(--color-fg);
-  font: inherit;
-  font-weight: 550;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.cms-dialog__action:hover:not(:disabled) { background: var(--color-surface-3); }
-.cms-dialog__action:disabled { opacity: .5; cursor: default; }
-
-.cms-dialog__action--primary {
-  border-color: transparent;
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-weight: 640;
-}
-
-.cms-dialog__action--primary:hover:not(:disabled) { background: var(--color-accent-hover); }
-.cms-dialog__action--danger { color: var(--color-danger); }
-.cms-dialog__action--danger:hover:not(:disabled) { background: var(--color-danger-soft); }
 
 @media (max-width: 600px) {
   .cms-dialog__body { padding: 16px; }
@@ -325,13 +270,8 @@
 /* --- Coarse pointers ----------------------------------------------------- */
 
 @media (pointer: coarse) {
-  /* 44px is the touch-target floor; it intentionally has no nearby --sp rung. */
+  /* 44px is the touch-target floor. */
   .cms-menu__item {
-    min-height: 2.75rem;
-  }
-
-  .cms-dialog__action,
-  .cms-dialog__close {
     min-height: 2.75rem;
   }
 

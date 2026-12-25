@@ -6,14 +6,7 @@ import { describe, expect, it } from "vitest";
 const read = (path: string): string => readFileSync(resolve(path), "utf8");
 
 describe("application theme CSS contract", () => {
-  it("loads the app override after the provider stylesheet", () => {
-    const base = read("src/base.css");
-    expect(base.indexOf('@import "@zudo-composer/ui/styles/composer.css"')).toBeLessThan(
-      base.indexOf('@import "./styles/app-tokens.css"'),
-    );
-  });
-
-  it("uses higher-specificity root attributes so lazy provider chunks cannot win", () => {
+  it("declares both themes on the root attribute", () => {
     const theme = read("src/styles/app-tokens.css");
     expect(theme).toContain(':root[data-theme="light"]');
     expect(theme).toContain(':root[data-theme="dark"]');
@@ -24,20 +17,17 @@ describe("application theme CSS contract", () => {
     expect(theme).not.toMatch(/filter:\s*invert/);
   });
 
-  it("overrides structural colors and now owns the state roles the CMS chrome speaks", () => {
+  it("owns the structural colors and the state roles the editor speaks", () => {
     const theme = read("src/styles/app-tokens.css");
     for (const token of ["bg", "surface", "surface-2", "border", "fg", "muted", "accent", "accent-hover", "on-accent", "focus"]) {
       expect(theme).toContain(`--color-${token}:`);
     }
-    // Epic #156 gives every route one status vocabulary, so danger/success/
-    // warning are app roles now — declared in both themes, hue-matched to the
-    // provider rungs they supersede. Since Takazudo/zudo-composer#264 the pack's CSS is the
-    // host's to import and may ship none of these names, so `info`/`link`/
-    // `text` are declared here too, as aliases onto roles the app already owns.
+    // The pack's CSS is the host's to import and may ship none of these names
+    // (Takazudo/zudo-composer#264), so each theme declares its own.
     for (const scheme of ["light", "dark"] as const) {
       const start = theme.indexOf(`:root[data-theme="${scheme}"] {`);
       const block = theme.slice(start, theme.indexOf("\n}", start));
-      for (const state of ["danger", "success", "warning", "info", "link", "text"]) expect(block).toContain(`--color-${state}:`);
+      for (const state of ["danger", "success", "warning", "info"]) expect(block).toContain(`--color-${state}:`);
     }
   });
 

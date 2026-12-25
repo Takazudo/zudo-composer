@@ -61,7 +61,7 @@ they do for **Help** and the theme switch.
 | A number beside a name | `CountBadge` |
 | Form fields | `Field` around `Input`, `Textarea` or `Select`; `Checkbox`, `Switch` |
 | Menu | `createMenu` with `Menu`, `MenuItem`, `MenuCheckboxItem`, `MenuRadioItem`, `MenuSubmenu` |
-| Dialog | `Dialog`, `ConfirmDialog`; one at a time through `studio.dialog` |
+| Dialog | `Dialog`, and `ConfirmStep` for a question; one at a time through `studio.dialog` |
 | A short confirmation | `frame.notify(...)` |
 
 They come from `src/components/ui`, `overlay` and `icons`. Do not copy a control
@@ -260,7 +260,7 @@ belongs to one browser:
 | Marks on pages and requested changes | `zudo-composer:structure-marks:<site>`, `zudo-composer:structure-changes:<site>` | `src/app/studio/map` |
 | Small map and field ids shown or not | `zudo-composer:show-small-map`, `zudo-composer:show-entry-ids` | `src/app/studio/studio-state.ts` |
 | Which AI proposal is open | `zudo-composer.content-ai.<entry>` | `src/features/content/ai-session.ts` |
-| Assets as grid or list | `zudo-composer.assets.view` | `src/features/assets/assets-app.tsx` |
+| Assets as grid or list | `zudo-composer.assets.view` | `src/app/studio/assets/assets-state.ts` |
 
 These rules hold for all of them:
 

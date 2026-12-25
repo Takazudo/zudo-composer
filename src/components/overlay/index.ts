@@ -29,7 +29,6 @@ export {
   MenuCheckboxItem,
   MenuItem,
   MenuRadioItem,
-  MenuSection,
   MenuSeparator,
   MenuSubmenu,
   type MenuSubmenuProps,
@@ -37,11 +36,9 @@ export {
   type MenuItemProps,
   type MenuProps,
   type MenuRowProps,
-  type MenuSectionProps,
 } from "./menu";
 export { OverlayPortal, type OverlayPortalProps } from "./portal";
 export { Dialog, type DialogProps, type DialogSize } from "./dialog";
-export { ConfirmDialog, type ConfirmDialogProps } from "./confirm-dialog";
 
 /** A menu or a modal dialog is open, and a key belongs to it. */
 export const layerOpen = (): boolean => document.querySelector('[role="menu"], dialog:modal') !== null;

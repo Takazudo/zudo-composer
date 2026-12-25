@@ -2,11 +2,10 @@ import "./cleanup";
 import { describe, expect, it, vi } from "vitest";
 import { signal } from "@takazudo/zfb/zudo-react";
 import { fireEvent, render, screen, settle } from "../../../test/render";
-import { SearchIcon } from "../../icons";
 import { Checkbox, Input, Select, Switch, Textarea } from "../form-controls";
 
 describe("Input", () => {
-  it("renders at the md control height and forwards native props", () => {
+  it("forwards native props", () => {
     render(<Input aria-label="Name" placeholder="Untitled" value="Product overview" on:input={vi.fn()} />);
     const input = screen.getByRole("textbox", { name: "Name" });
     expect(input.className).toBe("cms-input");
@@ -14,17 +13,9 @@ describe("Input", () => {
     expect(input).toHaveValue("Product overview");
   });
 
-  it("switches to the 26px toolbar size", () => {
-    render(<Input aria-label="Search" size="sm" />);
-    expect(screen.getByRole("textbox", { name: "Search" }).className).toBe("cms-input cms-input--sm");
-  });
-
-  it("wraps itself when given a leading icon", () => {
-    const { container } = render(<Input aria-label="Search" icon={SearchIcon} class="lib-search" />);
-    const wrap = container.querySelector(".cms-input-wrap");
-    expect(wrap).not.toBeNull();
-    expect(wrap!.className).toContain("lib-search");
-    expect(wrap!.querySelector(".cms-input__icon")).not.toBeNull();
+  it("adds the caller's class to its own", () => {
+    render(<Input aria-label="Search" class="lib-search" />);
+    expect(screen.getByRole("textbox", { name: "Search" }).className).toBe("cms-input lib-search");
   });
 
   it("reports its disabled state", () => {

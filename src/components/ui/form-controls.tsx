@@ -1,12 +1,8 @@
 import { computed, getScope, signal, type Child, type InputProps as NativeInputProps, type ReadonlySignal, type Ref, type SelectProps as NativeSelectProps, type TextareaProps as NativeTextareaProps } from "@takazudo/zfb/zudo-react";
-import type { IconComponent } from "../icons";
 import { LineIcon } from "../icons/line-icon";
 import { read, type MaybeSignal } from "../reactive";
 import { cx } from "./class-names";
 import type { FieldControl } from "./field-context";
-
-/** `md` is the 38px form height; `sm` is the 32px toolbar height. */
-export type ControlSize = "sm" | "md";
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
@@ -36,10 +32,7 @@ function fieldAttributes(field: FieldControl | undefined, own: Record<string, un
   };
 }
 
-export type InputProps = DistributiveOmit<NativeInputProps, "size" | "ref" | "class"> & {
-  size?: ControlSize;
-  /** Decorative leading icon; the input reserves its inline start padding. */
-  icon?: IconComponent;
+export type InputProps = DistributiveOmit<NativeInputProps, "ref" | "class"> & {
   /** Ref onto the rendered `<input>` (components take no `ref` of their own). */
   elementRef?: ElementRef<HTMLInputElement>;
   /** The wrapping `<Field>`'s wiring: id, description, invalid and required. */
@@ -47,30 +40,20 @@ export type InputProps = DistributiveOmit<NativeInputProps, "size" | "ref" | "cl
   class?: string;
 };
 
-/** `class` lands on the outermost node: the input, or the wrapper an icon adds. */
 export function Input(props: InputProps) {
-  const { size = "md", icon: Icon, class: className, elementRef, field, ...rest } = props;
+  const { class: className, elementRef, field, ...rest } = props;
   const ref = useElementRef(elementRef);
-  const own = rest as Record<string, unknown>;
-  const input = (
+  return (
     <input
       {...(rest as NativeInputProps)}
       ref={ref}
-      class={cx("cms-input", size === "sm" && "cms-input--sm", !Icon && className)}
-      {...(fieldAttributes(field, own) as unknown as Record<string, never>)}
+      class={cx("cms-input", className)}
+      {...(fieldAttributes(field, rest as Record<string, unknown>) as unknown as Record<string, never>)}
     />
-  );
-  if (!Icon) return input;
-  return (
-    <span class={cx("cms-input-wrap", className)}>
-      <Icon size="sm" class="cms-input__icon" />
-      {input}
-    </span>
   );
 }
 
-export type SelectProps = Omit<NativeSelectProps, "size" | "ref" | "class"> & {
-  size?: ControlSize;
+export type SelectProps = Omit<NativeSelectProps, "ref" | "class"> & {
   field?: FieldControl;
   class?: string;
 };
@@ -83,12 +66,12 @@ export type SelectProps = Omit<NativeSelectProps, "size" | "ref" | "class"> & {
  * they change.
  */
 export function Select(props: SelectProps) {
-  const { size = "md", class: className, children, field, ...rest } = props;
+  const { class: className, children, field, ...rest } = props;
   return (
     <span class={cx("cms-select-wrap", className)}>
       <select
         {...rest}
-        class={cx("cms-select", size === "sm" && "cms-select--sm")}
+        class="cms-select"
         {...(fieldAttributes(field, rest as Record<string, unknown>) as unknown as Record<string, never>)}
       >
         {children}

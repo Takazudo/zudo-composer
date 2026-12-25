@@ -1,18 +1,10 @@
-/**
- * Roving-tabindex key math shared by SegmentedControl and PaneTabs.
- *
- * Kept as pure index arithmetic so both components can unit-test the wrapping
- * and disabled-skipping rules without a DOM.
- */
-
-export type RovingOrientation = "horizontal" | "both";
-
+/** Roving-tabindex key math for SegmentedControl, kept free of the DOM. */
 export interface RovingOptions {
   /**
-   * `"horizontal"` (tablist) answers only Left/Right; `"both"` (radio group)
-   * also answers Up/Down, as the ARIA radio-group pattern expects.
+   * `"horizontal"` (toggle buttons) answers only Left/Right; `"both"` (radio
+   * group) also answers Up/Down, as the ARIA radio-group pattern expects.
    */
-  orientation?: RovingOrientation;
+  orientation?: "horizontal" | "both";
   isDisabled?: (index: number) => boolean;
 }
 

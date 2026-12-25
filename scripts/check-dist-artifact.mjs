@@ -176,20 +176,11 @@ const css = cssFiles.map((path) => readFileSync(path, "utf8"));
 const combinedCss = css.join("\n");
 assert.ok(css.some((source) => source.includes(".cms-bar")), "local app frame CSS was not emitted");
 assert.ok(/--zc-top:\s*60px/.test(combinedCss), "frame height token was not emitted");
-// Proof that Tailwind scans THIS app's source, not just the installed
-// provider's: the icon size utilities appear in a local file and in no provider
-// component. It is a pair: this half guards the classes from drifting out of
-// the file, the size loop below proves the scan reached them. If the icons stop
-// using these classes, REPOINT both halves at another local-only utility rather
-// than deleting them, or the proof silently becomes vacuous.
-assert.ok(readFileSync(join(root, "src/components/icons/index.ts"), "utf8").includes('"w-icon-sm h-icon-sm"'), "local Tailwind source proof drifted");
+// Proof that Tailwind scans the installed pack's source: the first line guards
+// the class from drifting out of the pack, the second proves the scan reached
+// it. The editor itself writes no utility classes.
 assert.ok(readFileSync(join(root, `node_modules/${UI_PACK.packageName}/src/cards/callout/callout.tsx`), "utf8").includes("border-l-4"), "provider Tailwind source proof drifted");
 assert.ok(css.some((source) => source.includes(".border-l-4{")), "installed-provider Tailwind utility was not emitted");
-for (const [size, value] of Object.entries({ xs: ".75rem", sm: "1rem", md: "1.25rem", lg: "1.5rem" })) {
-  assert.ok(combinedCss.includes(`--spacing-icon-${size}:${value}`), `built CSS is missing local icon token ${size}`);
-  assert.ok(combinedCss.includes(`.w-icon-${size}{width:var(--spacing-icon-${size})}`), `built CSS is missing w-icon-${size}`);
-  assert.ok(combinedCss.includes(`.h-icon-${size}{height:var(--spacing-icon-${size})}`), `built CSS is missing h-icon-${size}`);
-}
 // The pack's CSS has exactly ONE importer, the host's `styles` entry behind
 // `virtual:zudo-composer-host-styles`, so it is emitted once and shared by the
 // preview and visitor documents. The editor document never loads it; the

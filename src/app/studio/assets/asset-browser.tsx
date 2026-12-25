@@ -4,7 +4,7 @@ import { LineIcon, type LineIconName } from "../../../components/icons/line-icon
 import { createMenu, layerOpen, Menu, MenuItem } from "../../../components/overlay";
 import { memo, type MaybeSignal } from "../../../components/reactive";
 import { Rebuild } from "../../../components/rebuild";
-import { Button, Checkbox, CountBadge, SegmentedControl, Select } from "../../../components/ui";
+import { Button, Checkbox, CountBadge, SegmentedControl, Select, type SegmentedOption } from "../../../components/ui";
 import { FILE_LIMIT, fileTypeLabel, formatBytes } from "../../../features/assets/assets-format";
 import { FILE_ORDERS, subfolders, type FileKind, type FileOrder, type ProjectFile } from "../../../features/assets/files";
 import { FileThumb } from "../../../features/assets/file-thumb";
@@ -16,9 +16,9 @@ import "./assets.css";
 
 const count = (amount: number, noun: string) => `${amount} ${noun}${amount === 1 ? "" : "s"}`;
 const KINDS: readonly (readonly [FileKind, string])[] = [["all", "All"], ["images", "Images"], ["files", "Files"]];
-const VIEWS: readonly { value: FileView; ariaLabel: string; icon: () => Child }[] = [
-  { value: "grid", ariaLabel: "Grid view", icon: () => <LineIcon name="grip" size={17} /> },
-  { value: "list", ariaLabel: "List view", icon: () => <LineIcon name="list" size={17} /> },
+const VIEWS: readonly SegmentedOption<FileView>[] = [
+  { value: "grid", ariaLabel: "Grid view", icon: "grip" },
+  { value: "list", ariaLabel: "List view", icon: "list" },
 ];
 
 /** The open list of files and, beside it, the one chosen from it. */
@@ -198,11 +198,6 @@ function TrashedFolders({ assets }: { assets: AssetsState }): Child {
   );
 }
 
-const menuIcon = (name: LineIconName) => () => <LineIcon name={name} size={15} />;
-const RenameIcon = menuIcon("pencil");
-const InsideIcon = menuIcon("plus");
-const TrashIcon = menuIcon("archive");
-
 /** What can be done with the folder whose files are listed. */
 function FolderActions({ assets }: { assets: AssetsState }): Child {
   const { studio, library, where } = assets;
@@ -214,9 +209,9 @@ function FolderActions({ assets }: { assets: AssetsState }): Child {
     <Show when={computed(() => folder.value !== null)}>{() => <>
       <button type="button" class="cms-icon-btn" aria-label="Folder actions" title="Folder actions" ref={trigger} {...menu.triggerProps}><LineIcon name="ellipsis" size={17} /></button>
       <Menu controller={menu} label="Folder actions">
-        <MenuItem icon={RenameIcon} onSelect={() => { studio.dialog.value = { kind: "folder", folder: folder.value!.id }; }}>Rename or move…</MenuItem>
-        <MenuItem icon={InsideIcon} onSelect={() => { studio.dialog.value = { kind: "folder", parent: folder.value!.id }; }}>New folder inside…</MenuItem>
-        <MenuItem icon={TrashIcon} tone="danger" disabled={holds} onSelect={() => assets.askTrashFolder(folder.value!)}>{computed(() => (holds.value ? "Move to Trash (empty it first)" : "Move folder to Trash"))}</MenuItem>
+        <MenuItem icon="pencil" onSelect={() => { studio.dialog.value = { kind: "folder", folder: folder.value!.id }; }}>Rename or move…</MenuItem>
+        <MenuItem icon="plus" onSelect={() => { studio.dialog.value = { kind: "folder", parent: folder.value!.id }; }}>New folder inside…</MenuItem>
+        <MenuItem icon="archive" tone="danger" disabled={holds} onSelect={() => assets.askTrashFolder(folder.value!)}>{computed(() => (holds.value ? "Move to Trash (empty it first)" : "Move folder to Trash"))}</MenuItem>
       </Menu>
     </>}</Show>
   );

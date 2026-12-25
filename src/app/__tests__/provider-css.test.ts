@@ -6,18 +6,10 @@ import { describe, expect, it } from "vitest";
 describe("host and tool CSS ownership", () => {
   it("keeps pack CSS out of the tool's own sheet and the host's stylesheet out of the editor", () => {
     // Since Takazudo/zudo-composer#264 the pack's stylesheet belongs to the HOST's `styles`
-    // entry. The tool sheet is Tailwind utilities over its own tokens, so a
-    // themeset that ships neither cannot break the editor chrome.
+    // entry. The tool sheet is plain rules over its own tokens, so a themeset
+    // that ships neither cannot break the editor chrome.
     const base = readFileSync(resolve("src/base.css"), "utf8");
-    expect(base).not.toContain("@zudo-composer/ui");
-    const positions = [
-      base.indexOf('@import "tailwindcss/utilities";'),
-      base.indexOf('@import "./styles/app-tokens.css";'),
-      base.indexOf('@source "./";'),
-      base.indexOf("* { box-sizing"),
-    ];
-    expect(positions.every((position) => position >= 0)).toBe(true);
-    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(base.match(/@import[^;]+;/g)).toEqual(['@import "./styles/app-tokens.css";']);
     expect(readFileSync(resolve("src/style.css"), "utf8")).toContain('@import "./base.css";');
 
     // One host's unlayered rules once changed the weight of every heading in
@@ -110,7 +102,7 @@ describe("host and tool CSS ownership", () => {
     expect(css).toMatch(/@layer zc-base \{\s*body \{\s*background-color: var\(--color-bg\);\s*color: var\(--color-fg\);\s*\}\s*\}/);
   });
 
-  it("keeps app tokens structural and enables the Tailwind Vite plugin", () => {
+  it("keeps app tokens structural and compiles the pack's utilities with the Tailwind Vite plugin", () => {
     const tokens = readFileSync(resolve("src/styles/app-tokens.css"), "utf8");
     expect(tokens).not.toMatch(/@import|--zd-|--palette-|syntax-highlight|prose-md/);
     const vite = readFileSync(resolve("vite.config.ts"), "utf8");

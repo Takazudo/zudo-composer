@@ -45,7 +45,7 @@ import {
   type ReadonlySignal,
   type Ref,
 } from "@takazudo/zfb/zudo-react";
-import { DragGripIcon, EllipsisIcon, PlusIcon } from "../../../components/icons";
+import { LineIcon } from "../../../components/icons/line-icon";
 import { toSignal, type MaybeSignal } from "../../../components/reactive";
 import { Keyed, nodeRenderKey } from "../../../runtime";
 import type {
@@ -846,7 +846,7 @@ export function CompositionCanvas(props: CompositionCanvasProps): Child {
           "on:click": (event: MouseEvent) =>
             onRequestAdd(item.value.target, serializeRect((event.currentTarget as HTMLElement).getBoundingClientRect())),
         },
-        h(PlusIcon, { class: "zc-insert-plus", width: 12, height: 12 }),
+        h(LineIcon, { name: "plus", size: 12, class: "zc-insert-plus" }),
         // The visible "Add component" label is END-only (issue Takazudo/zudo-sg#283) — the
         // between-children bar stays icon-only, same as before.
         h(Show, { when: isEnd, children: () => h("span", null, "Add component") }),
@@ -866,9 +866,8 @@ export function CompositionCanvas(props: CompositionCanvasProps): Child {
             onRequestInsertMenu(target, rect, insertMenuFocusToken(target));
           },
         },
-        // 12px (icon ladder xs) — matches the host kebabs and the node-chrome
-        // ellipsis below; 14 was off the 12/16/20/24 --spacing-icon-* ladder.
-        h(EllipsisIcon, { width: 12, height: 12 }),
+        // 12px, as the node-chrome ellipsis below.
+        h(LineIcon, { name: "ellipsis", size: 12 }),
       ),
     );
   }
@@ -1115,7 +1114,7 @@ export function CompositionCanvas(props: CompositionCanvasProps): Child {
           },
           "on:dragend": () => endDrag(),
         },
-        h(DragGripIcon, { width: 12, height: 12 }),
+        h(LineIcon, { name: "grip-vertical", size: 12 }),
       );
     const showGrip = computed(() => onDropNode !== undefined && !opaque.value);
     const selectedChrome = (): Child => [
@@ -1135,7 +1134,7 @@ export function CompositionCanvas(props: CompositionCanvasProps): Child {
             onRequestNodeMenu(nodeId, rect, nodeMenuFocusToken(nodeId));
           },
         },
-        h(EllipsisIcon, { width: 12, height: 12 }),
+        h(LineIcon, { name: "ellipsis", size: 12 }),
       ),
     ];
 

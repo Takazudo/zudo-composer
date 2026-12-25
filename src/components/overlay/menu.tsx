@@ -1,7 +1,5 @@
 import { computed, getScope, Show, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
-import { allocateOverlayId } from "./overlay-id";
-import type { IconComponent } from "../icons";
-import { LineIcon } from "../icons/line-icon";
+import { LineIcon, type LineIconName } from "../icons/line-icon";
 import { read, type MaybeSignal } from "../reactive";
 import { computeMenuPosition } from "./menu-position";
 import { OverlayPortal } from "./portal";
@@ -363,7 +361,7 @@ export interface MenuSubmenuProps {
   label: string;
   children: Child;
   disabled?: MaybeSignal<boolean>;
-  icon?: IconComponent;
+  icon?: LineIconName;
 }
 
 /** Nested actions such as Arrange. Escape/Left returns to this item's focus. */
@@ -390,7 +388,7 @@ export interface MenuRowProps {
   /** Runs before the menu closes. */
   onSelect?: () => void;
   /** Leading glyph in the fixed icon column; the column is reserved either way so labels line up. */
-  icon?: IconComponent;
+  icon?: LineIconName;
   /** Shortcut hint pinned to the trailing edge. Decorative — it stays out of the item's accessible name. */
   kbd?: string;
   tone?: "default" | "danger";
@@ -409,10 +407,10 @@ function rowClass(tone: MenuRowProps["tone"], className: string | undefined): st
   return ["cms-menu__item", tone === "danger" ? "cms-menu__item--danger" : null, className].filter(Boolean).join(" ");
 }
 
-function MenuRowContent({ icon: Icon, kbd, children }: Pick<MenuRowProps, "icon" | "kbd" | "children">): Child {
+function MenuRowContent({ icon, kbd, children }: Pick<MenuRowProps, "icon" | "kbd" | "children">): Child {
   return (
     <>
-      <span class="cms-menu__icon" aria-hidden="true">{Icon ? <Icon size="sm" /> : null}</span>
+      <span class="cms-menu__icon" aria-hidden="true">{icon ? <LineIcon name={icon} size={15} /> : null}</span>
       <span class="cms-menu__label">{children}</span>
       {kbd ? <span class="cms-menu__kbd" aria-hidden="true">{kbd}</span> : null}
     </>
@@ -491,20 +489,4 @@ export function MenuCheckboxItem(props: MenuCheckedItemProps): Child {
 
 export function MenuSeparator(): Child {
   return <hr class="cms-menu__separator" />;
-}
-
-export interface MenuSectionProps {
-  title: string;
-  children: Child;
-}
-
-/** A titled run of items. `role="group"` keeps the title out of the item sequence. */
-export function MenuSection({ title, children }: MenuSectionProps): Child {
-  const titleId = allocateOverlayId("menu-section");
-  return (
-    <div class="cms-menu__section" role="group" aria-labelledby={titleId}>
-      <div id={titleId} class="cms-menu__title">{title}</div>
-      {children}
-    </div>
-  );
 }
