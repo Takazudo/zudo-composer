@@ -89,6 +89,7 @@ export default tseslint.config(
     files: [
       'src/main.tsx',
       'src/hosted-demo/main.tsx',
+      'src/hosted-authoring/app/main.tsx',
       'src/features/composer/active-pack.ts',
       'src/features/composer/preview/preview-entry.ts',
       'src/features/delivery/visitor-entry.ts',

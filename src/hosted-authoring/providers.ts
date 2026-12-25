@@ -38,6 +38,8 @@ const CONTENT_OPERATIONS: Record<string, (store: TransactionalContentStore, payl
   "put-entry": (store, payload) => store.putEntry(field(payload, "record")),
   "delete-entry": (store, payload) => store.deleteEntry(field(payload, "id")),
   initialize: (store) => store.initialize(),
+  // Content-AI has no model here: say so, so the editor hides it instead of reporting a failure.
+  "content-ai-status": () => ({ ok: true, value: { configured: false } }),
 };
 const RECORD_OPERATIONS: Record<string, (store: RecordStore, payload: unknown) => unknown> = {
   list: (store) => store.list(),
