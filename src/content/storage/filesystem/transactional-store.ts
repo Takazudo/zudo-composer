@@ -144,6 +144,8 @@ interface ContentMutationPlan<T> {
   receipt?: { recordId: string; value: Omit<ContentEditReceipt, "revisionId" | "mutationToken"> };
   /** Only an explicit fresh start discards history and receipts. */
   discardHistory?: boolean;
+  /** Entries whose author asked for them to be published; any other write leaves that to a release. */
+  publishes?: ReadonlySet<string>;
   value: T;
 }
 
@@ -430,7 +432,7 @@ export class TransactionalContentStore implements ContentStore {
         // not influence any of the checks above.
         const next: ContentSnapshot = {
           ...proposed,
-          entries: this.stampGenerations(before, proposed.entries, token, operation),
+          entries: this.stampGenerations(before, proposed.entries, token, operation, planned.publishes),
         };
 
         const activationGeneration = planned.activationGeneration ?? decoded.activationGeneration;
@@ -492,14 +494,15 @@ export class TransactionalContentStore implements ContentStore {
 
   /**
    * Identity and creation time are immutable, publication is reserved to
-   * activation reconciliation, and every entry that actually changed carries
-   * the new mutation token as its generation.
+   * activation reconciliation and an explicit `publish-entry`, and every entry
+   * that actually changed carries the new mutation token as its generation.
    */
   private stampGenerations(
     before: ContentSnapshot,
     entries: readonly ContentEntryRecord[],
     token: number,
     operation: Operation,
+    publishes: ReadonlySet<string> = new Set(),
   ): ContentEntryRecord[] {
     const previous = new Map(before.entries.map((entry) => [entry.id, entry]));
     return entries.map((entry) => {
@@ -507,7 +510,7 @@ export class TransactionalContentStore implements ContentStore {
       if (old && (old.modelId !== entry.modelId || old.createdAt !== entry.createdAt)) {
         throw contentError(operation, "validation", "Entry identity and creation time are immutable.");
       }
-      if (operation !== "seed" && operation !== "reconcile-publication"
+      if (operation !== "seed" && operation !== "reconcile-publication" && !publishes.has(entry.id)
         && entry.lifecycle === "published" && old?.lifecycle !== "published") {
         throw contentError(operation, "validation", "Saving cannot publish an entry; activation reconciliation is required.");
       }
@@ -913,10 +916,12 @@ export class TransactionalContentStore implements ContentStore {
             entries = [...entries.filter((entry) => entry.id !== operation.record.id), { ...operation.record, lifecycle: old?.lifecycle ?? operation.record.lifecycle }];
             break;
           }
-          case "unpublish-entry": {
+          case "unpublish-entry":
+          case "publish-entry": {
             const old = entries.find((entry) => entry.id === operation.id);
             if (!old) throw contentError("transact", "not-found", "Content Entry was not found.");
-            entries = entries.map((entry) => entry.id === operation.id ? { ...entry, lifecycle: "draft" } : entry);
+            const lifecycle = operation.kind === "publish-entry" ? "published" : "draft";
+            entries = entries.map((entry) => entry.id === operation.id ? { ...entry, lifecycle } : entry);
             break;
           }
           case "delete-entry":
@@ -943,7 +948,7 @@ export class TransactionalContentStore implements ContentStore {
           }
         }
       }
-      return { models, entries, value: undefined };
+      return { models, entries, value: undefined, publishes: new Set(planned.operations.flatMap((step) => (step.kind === "publish-entry" ? [step.id] : []))) };
     }, { expectedMutationToken: planned.expectedMutationToken });
     return snapshot;
   }
@@ -966,7 +971,7 @@ export class TransactionalContentStore implements ContentStore {
         : operation.kind === "remove-field" ? ["kind", "modelId", "fieldId"]
           : ["kind", "id"];
       if (typeof operation.kind !== "string"
-        || !["put-model", "put-entry", "delete-model", "delete-entry", "remove-field", "unpublish-entry"].includes(operation.kind)
+        || !["put-model", "put-entry", "delete-model", "delete-entry", "remove-field", "unpublish-entry", "publish-entry"].includes(operation.kind)
         || Object.keys(operation).sort().join(",") !== keys.slice().sort().join(",")) {
         throw contentError("transact", "validation", "Unknown or malformed mutation operation.");
       }

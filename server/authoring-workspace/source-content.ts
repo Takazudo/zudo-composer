@@ -11,7 +11,7 @@ import { EditorialError, type ContentEditorialBoundary, type EditorialFieldsRequ
 import { createFilesystemContentStore } from "../../src/content/storage/filesystem/store";
 import { executeAuthoringOperation } from "../edit/authoring-lease.mjs";
 import { authoringStateDigest, captureAuthoringWorkspaceState, identityRuntime, type AuthoringWorkspaceState, type CaptureAuthoringWorkspaceOptions } from "./capture";
-import { checkedEntryRef, restoredEntry, trashableEntry, unpublishableEntry } from "../../src/site-project/source-entries";
+import { checkedEntryRef, republishableEntry, restoredEntry, trashableEntry, unpublishableEntry } from "../../src/site-project/source-entries";
 import { compareCapturedStructure, type SourceStructurePolicy } from "./source-policy";
 
 /** Trusted local host context. Only the field request may originate from the client. */
@@ -140,6 +140,15 @@ export async function unpublishSourceEntry(host: SourceContentHost, input: { ent
     const { id } = unpublishableEntry(snapshot.project, input);
     await store.transact({ expectedMutationToken: contentToken(snapshot), operations: [{ kind: "unpublish-entry", id }] });
     return { id, lifecycle: "draft" as const };
+  });
+}
+
+/** Puts an Entry that was taken offline back into the next release. */
+export async function republishSourceEntry(host: SourceContentHost, input: { entry: EditorialFieldsRequest["entry"]; expectedGeneration: number }) {
+  return guardedEdit(host, async (_editor, snapshot, store) => {
+    const { id } = republishableEntry(snapshot.project, input);
+    await store.transact({ expectedMutationToken: contentToken(snapshot), operations: [{ kind: "publish-entry", id }] });
+    return { id, lifecycle: "published" as const };
   });
 }
 

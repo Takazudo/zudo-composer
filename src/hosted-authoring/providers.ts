@@ -17,7 +17,7 @@ import {
 } from "../shared/file-provider/protocol";
 import type { RecordTransactionStorage } from "../shared/record-transaction-storage";
 import { HostedAuthoringError, type HostedAuthoringStore } from "./store";
-import { restoredEntry, trashableEntry, unpublishableEntry } from "../site-project/source-entries";
+import { republishableEntry, restoredEntry, trashableEntry, unpublishableEntry } from "../site-project/source-entries";
 import type { SiteProject } from "../site-project/model/types";
 
 /** The wire domains, and the authoring-store domain each one's records live in. */
@@ -51,10 +51,10 @@ const RECORD_OPERATIONS: Record<string, (store: RecordStore, payload: unknown) =
   initialize: (store) => store.initialize(),
 };
 /** Taking an Entry offline, into the trash and back: the same rules and wire names as the local source-host editor. */
-const LIFECYCLE_OPERATIONS = ["editorial-unpublish", "editorial-trash", "editorial-trash-list", "editorial-trash-restore"];
+const LIFECYCLE_OPERATIONS = ["editorial-unpublish", "editorial-republish", "editorial-trash", "editorial-trash-list", "editorial-trash-restore"];
 const EDITORIAL_OPERATIONS = ["editorial-read", "editorial-fields", "editorial-revisions", "editorial-revision", "editorial-compare", "editorial-validate", "editorial-save", "editorial-restore", "editorial-publication", "editorial-operation"];
 /** The only operations that write: Entry values. Models, Mapping and Sitemap are code-owned, so they are never offered. */
-export const HOSTED_PROVIDER_WRITES: ReadonlySet<string> = new Set(["transact", "put-entry", "delete-entry", "editorial-save", "editorial-restore", "editorial-unpublish", "editorial-trash", "editorial-trash-restore"]);
+export const HOSTED_PROVIDER_WRITES: ReadonlySet<string> = new Set(["transact", "put-entry", "delete-entry", "editorial-save", "editorial-restore", "editorial-unpublish", "editorial-republish", "editorial-trash", "editorial-trash-restore"]);
 const OPERATIONS: Record<HostedProviderDomain, ReadonlySet<string>> = {
   content: new Set([...Object.keys(CONTENT_OPERATIONS), ...EDITORIAL_OPERATIONS, ...LIFECYCLE_OPERATIONS]),
   mapping: new Set(Object.keys(RECORD_OPERATIONS)),
@@ -243,6 +243,11 @@ async function lifecycle(store: TransactionalContentStore, operation: string, pa
         let id = "";
         await change(project => ({ kind: "unpublish-entry", id: (id = unpublishableEntry(project, request).id) }));
         return { ok: true, value: { id, lifecycle: "draft" } };
+      }
+      case "editorial-republish": {
+        let id = "";
+        await change(project => ({ kind: "publish-entry", id: (id = republishableEntry(project, request).id) }));
+        return { ok: true, value: { id, lifecycle: "published" } };
       }
       case "editorial-trash": {
         let id = "";

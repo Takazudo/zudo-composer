@@ -107,7 +107,7 @@ export async function resolveComposerDevConfig(options = {}) {
     throw new Error("Native proposal review requires one source-bound editor.");
   }
   const review = options.nativeProposalReview ? nativeEditorReview(options.nativeProposalReview, withSource) : options.proposalReview;
-  /** @param {"saveSourceContent" | "restoreSourceRevision" | "createSourceEntry" | "unpublishSourceEntry" | "trashSourceEntry" | "listSourceTrash" | "restoreSourceEntry"} name */
+  /** @param {"saveSourceContent" | "restoreSourceRevision" | "createSourceEntry" | "unpublishSourceEntry" | "republishSourceEntry" | "trashSourceEntry" | "listSourceTrash" | "restoreSourceEntry"} name */
   const sourceEdit = (name) => /** @param {string} workspaceId @param {any} request */ async (workspaceId, request) => {
     if (!binding || workspaceId !== binding.policy.workspaceId) throw new Error("Source workspace unavailable.");
     const authoring = await import("./authoring.mjs");
@@ -183,6 +183,7 @@ export async function resolveComposerDevConfig(options = {}) {
           saveSourceFields: binding ? saveSourceFields : undefined,
           entryLifecycle: binding ? {
             "editorial-unpublish": sourceEdit("unpublishSourceEntry"),
+            "editorial-republish": sourceEdit("republishSourceEntry"),
             "editorial-trash": sourceEdit("trashSourceEntry"),
             "editorial-trash-list": sourceEdit("listSourceTrash"),
             "editorial-trash-restore": sourceEdit("restoreSourceEntry"),
