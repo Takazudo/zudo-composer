@@ -385,7 +385,7 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
     const intent = parseIntent(current.location);
     const target = intent.status === "matched" ? intent.intent : null;
     const creation = domainProviderConfig?.sourceOwned ? { limits: domainProviderConfig.createLimits, navigate } : undefined;
-    if (isStudioPath(current.path)) return <Studio services={services} location={location} mountPreviewFrame={mountPreviewFrame} assetPickerCapabilities={owned.assetPickerCapabilities} />;
+    if (isStudioPath(current.path)) return <Studio hostedDemo={hostedDemo} services={services} location={location} mountPreviewFrame={mountPreviewFrame} assetPickerCapabilities={owned.assetPickerCapabilities} />;
     switch (current.path) {
       case "/mapping":
         return <SourceStructure graph={graph} creation={creation} path={current.path} target={target} workingPreview={mountPreviewFrame} />;

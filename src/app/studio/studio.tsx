@@ -6,9 +6,14 @@ import { bindDocumentTitle } from "../document-title";
 import { Split } from "../frame/split";
 import { TitleBar } from "../frame/title-bar";
 import { WorkspaceFrame } from "../frame/workspace-frame";
+import { IconButton } from "../frame/controls";
 import { hostPresentation } from "../host-presentation";
 import type { AppServices } from "../services";
 import type { MountWorkingPreviewFrame } from "../working-page-preview";
+import { ContentList } from "./content-list";
+import { ConfirmStep, DraftsDialog, FieldsDialog, ListOptionsDialog } from "./list-dialogs";
+import { PageContent } from "./page-content";
+import { PAGE_PANEL, PageTabs } from "./page-tabs";
 import { StudioRail } from "./rail";
 import { MoveTypeDialog, TypeOrderDialog } from "./rail-dialogs";
 import { createStudioState, type StudioState } from "./studio-state";
@@ -18,16 +23,17 @@ import { typeIcon } from "./type-list";
 export interface StudioProps {
   services: AppServices;
   location: ReadonlySignal<string>;
+  hostedDemo?: boolean;
   mountPreviewFrame?: MountWorkingPreviewFrame;
   assetPickerCapabilities?: { readonly upload: boolean };
 }
 
 /** Sitemap, Content and Compositions: one editor over one page and its preview. */
-export function Studio({ services, location }: StudioProps): Child {
+export function Studio({ services, location, hostedDemo = false }: StudioProps): Child {
   const scope = getScope();
   const { site, frame } = services;
   site.start();
-  const studio = createStudioState({ scope, site, frame, location, presentation: hostPresentation, order: createTypeOrder() });
+  const studio = createStudioState({ scope, site, frame, location, presentation: hostPresentation, order: createTypeOrder(), hostedDemo });
   const project = computed(() => site.saved.value?.name ?? "");
   const content = computed(() => studio.mode.value === "content");
   const title = computed(() => (content.value ? studio.type.value?.name : studio.page.value?.title) ?? "");
@@ -48,13 +54,41 @@ export function Studio({ services, location }: StudioProps): Child {
           </TitleBar>
         )}</Keyed>
         <div class="cms-panes" style={computed(() => (frame.listWidth.value ? `--zc-list-width: ${frame.listWidth.value}` : ""))}>
-          <section class="cms-middle" aria-label={computed(() => (content.value ? "Entries" : "Page"))} />
+          <Middle studio={studio} />
           <Split frame={frame} />
           <section class="cms-viewer" aria-label="Preview" />
         </div>
       </>}</Show>
       <StudioDialogs studio={studio} />
     </WorkspaceFrame>
+  );
+}
+
+type MiddlePane = "content-list" | "page-content";
+
+/** The pane beside the preview: what the rail's selection holds, or the one thing being edited. */
+function Middle({ studio }: { studio: StudioState }): Child {
+  const pane = computed((): MiddlePane => (studio.mode.value === "content" ? "content-list" : "page-content"));
+  const tabbed = computed(() => studio.mode.value === "sitemap");
+  return (
+    <section class="cms-middle" aria-label="Workspace">
+      <Show when={tabbed}>{() => (
+        <PageTabs studio={studio}>
+          <Show when={computed(() => studio.view.value === "content")}>{() => (
+            <IconButton icon="search" label="Find content on this page" pressed={studio.searching} onClick={() => {
+              studio.query.value = "";
+              studio.searching.value = !studio.searching.value;
+            }} />
+          )}</Show>
+        </PageTabs>
+      )}</Show>
+      <Keyed value={pane} by={(value) => value}>{(value) => {
+        switch (value.value) {
+          case "content-list": return <ContentList studio={studio} />;
+          case "page-content": return <div class="cms-pane-fill" role="tabpanel" id={PAGE_PANEL} aria-labelledby="cms-tab-content"><PageContent studio={studio} /></div>;
+        }
+      }}</Keyed>
+    </section>
   );
 }
 
@@ -74,6 +108,10 @@ function StudioDialogs({ studio }: { studio: StudioState }): Child {
       switch (open?.kind) {
         case "type-order": return <TypeOrderDialog studio={studio} onClose={close} />;
         case "move-type": return <MoveTypeDialog studio={studio} type={open.type} onClose={close} />;
+        case "list-options": return <ListOptionsDialog studio={studio} type={open.type} onClose={close} />;
+        case "fields": return <FieldsDialog studio={studio} type={open.type} onClose={close} />;
+        case "drafts": return <DraftsDialog studio={studio} onClose={close} />;
+        case "confirm": return <ConfirmStep title={open.title} message={open.message} action={open.action} onConfirm={open.run} onClose={close} />;
         default: return null;
       }
     }}</Keyed>

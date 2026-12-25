@@ -1,0 +1,38 @@
+/* What the editor's own dialogs hold: facts about a type or an Entry, and lists of places. */
+.cms-ui.cms-dialog p { margin: 0; color: var(--color-muted); font-size: 14px; line-height: 1.7; }
+.cms-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+.cms-info-list, .cms-json, .cms-relations { max-height: min(61vh, 660px); overflow: auto; overscroll-behavior: contain; }
+.cms-info-list > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 13px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
+  line-height: 1.6;
+}
+.cms-info-list :is(span, small) { color: var(--color-muted); font-size: 13px; }
+.cms-info-list small { grid-column: 1 / -1; }
+.cms-info-list .cms-field__required { margin-left: 4px; font-style: normal; }
+.cms-json {
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  background: var(--color-bg);
+  font: 13px/1.7 var(--font-mono);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.cms-relations h3 { margin-top: 16px; color: var(--color-muted); font-size: 13px; }
+.cms-relations .cms-entry { min-height: 45px; padding: 10px 0; border-top: 0; }
+.cms-draft-list, .cms-location-list { max-height: 54dvh; margin-top: 12px; overflow: auto; overscroll-behavior: contain; }
+.cms-location-list h3 { margin: 14px 0 8px 6px; color: var(--color-muted); font-size: 13px; }
+.cms-location-list .cms-result--unaffected { opacity: .6; }

@@ -2,6 +2,19 @@
  * Lists of Entries: the page's content in the Sitemap, a whole type in Content,
  * and the same rows inside dialogs.
  */
+.cms-pane-fill { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.cms-page-problem {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 10px 13px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-draft) 7%, transparent);
+  color: var(--color-draft);
+  font-size: 13px;
+}
+.cms-page-problem svg { margin-top: 2px; }
 .cms-group-title { display: flex; align-items: center; gap: 9px; min-height: 31px; margin: 22px 0 12px; }
 .cms-group-title > svg { color: var(--color-muted); }
 .cms-group-title h3 {

@@ -1,0 +1,120 @@
+import { computed, For, Show, type Child } from "@takazudo/zfb/zudo-react";
+import { LineIcon } from "../../components/icons/line-icon";
+import { Dialog } from "../../components/overlay";
+import { memo } from "../../components/reactive";
+import { Button } from "../../components/ui";
+import type { ContentFieldDefinition } from "../../content/model";
+import { EntryRow } from "./entry-row";
+import { FIELD_KIND_LABELS } from "./field-kinds";
+import { selects } from "./select-link";
+import { typeKey } from "./entry-refs";
+import type { SiteIndex } from "./site-index";
+import type { StudioState } from "./studio-state";
+import { typeIcon } from "./type-list";
+import "./dialogs.css";
+
+interface TypeDialogProps {
+  studio: StudioState;
+  type: string;
+  onClose: () => void;
+}
+
+/** How a list shows, and what its Entries are made of. */
+export function ListOptionsDialog({ studio, type, onClose }: TypeDialogProps): Child {
+  const fields = studio.site.index.value?.type(type)?.model.document.fields.length ?? 0;
+  return (
+    <Dialog open class="cms-ui" title="List options" onClose={onClose}>
+      <button type="button" class="cms-result" aria-pressed={studio.showIds} on:click={() => { studio.showIds.value = !studio.showIds.value; onClose(); }}>
+        <LineIcon name="tag" size={16} /><b>Show entry IDs</b><span>{computed(() => (studio.showIds.value ? "On" : "Off"))}</span>
+      </button>
+      <button type="button" class="cms-result" on:click={() => { studio.dialog.value = { kind: "fields", type }; }}>
+        <LineIcon name="brackets" size={16} /><b>Field definitions</b><span>{`${fields} ${fields === 1 ? "field" : "fields"}`}</span>
+      </button>
+    </Dialog>
+  );
+}
+
+/** What a field points at or chooses from, in words. */
+function fieldTarget(index: SiteIndex | null, field: ContentFieldDefinition): string | null {
+  const item = field.kind === "list" ? field.item : field;
+  return item.kind === "reference" || item.kind === "reference-list" ? index?.type(typeKey(item.target.providerId, item.target.recordId))?.name ?? item.target.recordId : null;
+}
+
+/** The fields of a Content type. They are part of the source code, so nothing here can be changed. */
+export function FieldsDialog({ studio, type, onClose }: TypeDialogProps): Child {
+  const index = studio.site.index.value;
+  const info = index?.type(type);
+  if (!info) return null;
+  const { fields, description } = info.model.document;
+  return (
+    <Dialog open class="cms-ui" title={info.name} onClose={onClose}>
+      <div class="cms-meta-line">
+        <LineIcon name={typeIcon(info)} size={16} />{info.single ? "Single entry" : "Collection"}<code>{info.modelId}</code><span class="cms-spacer" /><LineIcon name="lock-keyhole" size={14} />Read only
+      </div>
+      {description ? <p>{description}</p> : null}
+      <div class="cms-info-list">
+        {fields.map((field) => {
+          const target = fieldTarget(index!, field);
+          return (
+            <div key={field.id}>
+              <b>{field.label}{field.required ? <i class="cms-field__required" aria-label="required">*</i> : null}</b><span>{FIELD_KIND_LABELS[field.kind]}</span><code>{field.key}</code>
+              {target ? <span>{`→ ${target}`}</span> : null}
+              {field.kind === "choice" ? <small>{field.options.map((option) => option.label).join(" / ")}</small> : null}
+            </div>
+          );
+        })}
+      </div>
+    </Dialog>
+  );
+}
+
+/** Every Entry whose saved or unsaved values visitors do not see yet. */
+export function DraftsDialog({ studio, onClose, onReset }: { studio: StudioState; onClose: () => void; onReset?: () => void }): Child {
+  const { site } = studio;
+  const index = site.index;
+  const drafts = memo(() => (index.value?.types ?? []).flatMap((type) => type.entries.filter((key) => {
+    const info = index.value?.entry(key);
+    return info !== undefined && (info.drafted || site.drafts.drafts.value.has(key));
+  })));
+  const only = (key: string) => {
+    const info = index.value?.entry(key);
+    const page = index.value?.pages.find((candidate) => candidate.metadata && candidate.metadata.recordId === info?.ref.recordId && candidate.metadata.modelId === info.ref.modelId);
+    const row = page?.metadata;
+    if (!info || !row || info.changed.length === 0) return undefined;
+    const own = [row.title, row.description, row.keywords, row.ogTitle, row.ogDescription, row.ogImage];
+    return info.changed.every((id) => own.includes(id)) ? page : undefined;
+  };
+  const leave = (run: () => void) => { onClose(); run(); };
+  return (
+    <Dialog open class="cms-ui" title="Local drafts" onClose={onClose} footer={
+      <Show when={computed(() => onReset !== undefined && drafts.value.length > 0)}>{() => <Button variant="danger" on:click={() => onReset?.()}>Reset all drafts</Button>}</Show>
+    }>
+      <p>{studio.hostedDemo ? "Drafts are saved in this browser only. The published site stays unchanged." : "Visitors do not see these changes until the next release."}</p>
+      <div class="cms-draft-list">
+        <Show when={computed(() => drafts.value.length > 0)} fallback={() => <p class="cms-none">No saved drafts yet.</p>}>{() => (
+          <For each={drafts} by={(key) => key}>{(key) => {
+            const page = only(key.value);
+            return page ? (
+              <a class="cms-result cms-act" href={studio.hrefForPage(page.pathname, { view: "metadata" })} on:click={selects(() => leave(() => studio.openPage(page.pathname, { view: "metadata" })))}>
+                <LineIcon name="globe" size={16} /><b>{page.title}</b><span>Page metadata</span>
+              </a>
+            ) : <EntryRow site={site} entry={key.value} context href={computed(() => studio.hrefForEntry(key.value))} onOpen={() => leave(() => studio.openEntry(key.value))} />;
+          }}</For>
+        )}</Show>
+      </div>
+    </Dialog>
+  );
+}
+
+/** One question with one destructive answer. The way out is always the first button. */
+export function ConfirmStep({ title, message, action, keep = "Keep editing", onConfirm, onClose }: { title: string; message: string; action: string; keep?: string; onConfirm: () => void; onClose: () => void }): Child {
+  const stay = { current: null as HTMLButtonElement | null };
+  return (
+    <Dialog open class="cms-ui" role="alertdialog" title={title} initialFocusRef={stay} onClose={onClose} footer={<>
+      <Button elementRef={stay} on:click={onClose}>{keep}</Button>
+      <Button variant="danger" on:click={() => { onClose(); onConfirm(); }}>{action}</Button>
+    </>}>
+      <p>{message}</p>
+    </Dialog>
+  );
+}

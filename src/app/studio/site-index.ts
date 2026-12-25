@@ -84,6 +84,9 @@ export interface TypeInfo {
   /** Entry keys in site order. */
   readonly entries: readonly string[];
   readonly drafts: number;
+  /** The number field the site's lists sort by, and the field they pick a group with. */
+  readonly orderField?: string;
+  readonly scopeField?: string;
 }
 
 export interface PageGroup {
@@ -150,6 +153,7 @@ function mostUsed(ids: readonly string[]): string | undefined {
 
 interface TypeOrder {
   readonly entries: readonly ContentEntryRecord[];
+  readonly orderField: ContentFieldDefinition | undefined;
   readonly index: (entry: ContentEntryRecord, position: number) => string;
   readonly scope: ContentFieldDefinition | undefined;
 }
@@ -191,6 +195,7 @@ function orderEntries(project: SiteProject, providerId: string, model: ContentMo
   const ordered = [...sorted].sort((left, right) => ranks.get(left.id)! - ranks.get(right.id)!);
   return {
     entries: ordered,
+    orderField: sortField?.kind === "number" ? sortField : undefined,
     scope: groupable,
     index(entry, position) {
       const value = sortField?.kind === "number" ? entry.values[sortField.id] : undefined;
@@ -337,7 +342,10 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
         index: order.index(record, position), state, drafted, changed, placements,
       });
     });
-    types.push({ key, providerId, modelId: model.id, name: model.document.name, single: model.document.kind === "single", model, entries: keys, drafts });
+    types.push({
+      key, providerId, modelId: model.id, name: model.document.name, single: model.document.kind === "single", model, entries: keys, drafts,
+      ...(order.orderField ? { orderField: order.orderField.id } : {}), ...(order.scope ? { scopeField: order.scope.id } : {}),
+    });
   }
 
   // --- Pages ----------------------------------------------------------------

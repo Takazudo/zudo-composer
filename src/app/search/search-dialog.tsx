@@ -2,12 +2,11 @@ import { computed, For, Show, signal, type Child, type Ref } from "@takazudo/zfb
 import { LineIcon } from "../../components/icons/line-icon";
 import { Dialog } from "../../components/overlay";
 import { memo } from "../../components/reactive";
-import { plainText } from "../studio/entry-text";
+import { entryMatches } from "../studio/entry-match";
 import { EntryRow } from "../studio/entry-row";
 import { pageIcon } from "../studio/page-tree";
 import { selects } from "../studio/select-link";
 import type { SiteData } from "../studio/site-data";
-import type { EntryInfo } from "../studio/site-index";
 import { contentHref, pageHref } from "../studio/studio-route";
 import { commandMatches, paletteCommands } from "../command-registry";
 import { DESTINATIONS } from "../destinations";
@@ -30,13 +29,6 @@ export interface SearchDialogProps {
   onClose: () => void;
 }
 
-/** Text an Entry can be found by: what its row shows, its id, its type and every value. */
-export function entryMatches(site: SiteData, info: EntryInfo, query: string): boolean {
-  const type = site.index.value?.type(info.type);
-  const values = type?.model.document.fields.map((field) => plainText(field, info.record.values[field.id])) ?? [];
-  return [info.title, info.subtitle, info.ref.recordId, type?.name ?? "", ...values].join(" ").toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
-}
-
 /** Finds a page, an Entry or an action from anywhere in the editor. */
 export function SearchDialog({ site, pagesOnly = false, page = null, navigate, openPage, openEntry, onClose }: SearchDialogProps): Child {
   site.start();
@@ -54,7 +46,7 @@ export function SearchDialog({ site, pagesOnly = false, page = null, navigate, o
       const shown = page ? at.groups(page).find((group) => group.kind !== "page-text")?.entries ?? [] : [];
       return shown.slice(0, FIRST_ENTRIES);
     }
-    return at.types.flatMap((type) => type.entries).filter((key) => entryMatches(site, at.entry(key)!, text.value)).slice(0, MOST_ENTRIES);
+    return at.types.flatMap((type) => type.entries).filter((key) => entryMatches(at, key, text.value)).slice(0, MOST_ENTRIES);
   });
   /** Everything else the editor can open, offered once something is typed. */
   const places = memo(() => {

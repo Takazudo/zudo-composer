@@ -1,22 +1,35 @@
 import { batch, computed, signal, type ReadonlySignal, type Scope, type Signal } from "@takazudo/zfb/zudo-react";
+import { memo } from "../../components/reactive";
 import type { FrameState } from "../frame/frame-state";
 import type { HostPresentation } from "../host-presentation";
 import { notifyRouteSelection } from "../route-intents";
+import { newEntryValues } from "./new-entry";
 import { entryKey as keyOf } from "./entry-refs";
 import type { SiteData } from "./site-data";
-import type { EntryInfo, PageInfo, Placement, SiteIndex, TypeInfo } from "./site-index";
+import type { EntryInfo, EntryState, PageInfo, Placement, SiteIndex, TypeInfo } from "./site-index";
 import { contentHref, pageHref, readStudioRoute, routePage, type PageTarget, type PageView, type StudioMode, type StudioRoute } from "./studio-route";
 import type { TypeOrder } from "./type-order";
 
 export type PreviewVersion = "original" | "draft";
 export type PreviewDevice = "desktop" | "tablet" | "phone";
 export type TypeKind = "all" | "list" | "single";
+export type EntryFilter = "all" | EntryState;
+
+/** Rows a page's list starts with, and how many more one press adds to a very long one. */
+export const FIRST_ROWS = 6;
+export const MORE_ROWS = 100;
 
 /** The one dialog the editor shows at a time. */
 export type StudioDialog =
   | { readonly kind: "type-order" }
   | { readonly kind: "move-type"; readonly type: string }
-  | { readonly kind: "drafts" };
+  | { readonly kind: "drafts" }
+  | { readonly kind: "list-options"; readonly type: string }
+  | { readonly kind: "fields"; readonly type: string }
+  | { readonly kind: "relations" | "values" | "places"; readonly entry: string }
+  | { readonly kind: "pages" }
+  | { readonly kind: "add-entry" }
+  | { readonly kind: "confirm"; readonly title: string; readonly message: string; readonly action: string; readonly run: () => void };
 
 /** A place chosen for the preview: scroll to it and outline it. */
 export interface ChosenPlace {
@@ -34,6 +47,8 @@ export interface OpenEntryOptions {
 export interface StudioState {
   readonly site: SiteData;
   readonly frame: FrameState;
+  /** A public demo keeps every change in the visitor's own browser. */
+  readonly hostedDemo: boolean;
   readonly presentation: HostPresentation;
   readonly route: ReadonlySignal<StudioRoute>;
   readonly mode: ReadonlySignal<StudioMode>;
@@ -61,6 +76,19 @@ export interface StudioState {
   typesOf(kind: TypeKind): readonly TypeInfo[];
   /** Pages whose children show in the tree. */
   readonly openBranches: Signal<ReadonlySet<string>>;
+  /** How many rows of a list show, by Content type, once the author opened or folded it. */
+  readonly rows: Signal<ReadonlyMap<string, number>>;
+  /** What the list is searched for, and whether the page's own search is open. */
+  readonly query: Signal<string>;
+  readonly searching: Signal<boolean>;
+  /** Which Entries of the open type are listed. */
+  readonly status: Signal<EntryFilter>;
+  readonly showIds: Signal<boolean>;
+  /** What the middle pane lists, so its scroll position and its rows belong to it alone. */
+  readonly listed: ReadonlySignal<string>;
+  readonly scrolled: Map<string, number>;
+  /** The Entry the editor was last open on; its row takes the focus back. */
+  readonly lastEntry: { current: string | null };
   readonly dialog: Signal<StudioDialog | null>;
   /** Entries whose saved or unsaved values visitors do not see yet. */
   readonly draftCount: ReadonlySignal<number>;
@@ -73,7 +101,9 @@ export interface StudioState {
   openType(key: string): void;
   openEntry(key: string, options?: OpenEntryOptions): void;
   closeEntry(): void;
-  addEntry(type: TypeInfo, values?: EntryInfo["record"]["values"]): void;
+  /** Why the type takes no new Entry here, or null when it does. */
+  addBlocked(type: TypeInfo): string | null;
+  addEntry(type: TypeInfo): void;
   /** Turns the preview to one place without changing what is being edited. */
   locate(entry: string, place: Pick<Placement, "pathname" | "label">): void;
 }
@@ -85,11 +115,11 @@ export interface StudioStateOptions {
   readonly location: ReadonlySignal<string>;
   readonly presentation: HostPresentation;
   readonly order: TypeOrder;
+  readonly hostedDemo?: boolean;
 }
 
-export function createStudioState({ scope, site, frame, location, presentation, order }: StudioStateOptions): StudioState {
+export function createStudioState({ scope, site, frame, location, presentation, order, hostedDemo = false }: StudioStateOptions): StudioState {
   const lastPath = signal<string | null>(null);
-  const lastType = signal<string | null>(null);
   const fieldId = signal<string | null>(null);
   const place = signal<ChosenPlace | null>(null);
   // The address leaves the studio one update before the studio unmounts; the last own one bridges it.
@@ -111,10 +141,17 @@ export function createStudioState({ scope, site, frame, location, presentation, 
   const type = computed(() => {
     const at = index.value;
     if (!at) return undefined;
-    return (route.value.type ? at.type(route.value.type) : undefined) ?? (lastType.value === null ? undefined : at.type(lastType.value)) ?? types.value[0];
+    return (route.value.type ? at.type(route.value.type) : undefined) ?? types.value[0];
   });
   const entryKey = computed(() => route.value.entry ?? null);
 
+  const go = (href: string, replace = false) => {
+    const url = new URL(href, window.location.href);
+    const next = url.pathname + url.search + url.hash;
+    if (next === location.value) return;
+    window.history[replace ? "replaceState" : "pushState"](window.history.state, "", next);
+    notifyRouteSelection(replace ? "replace" : "push");
+  };
   const typesOf = (kind: TypeKind) => {
     const query = railFilter.value.trim().toLocaleLowerCase();
     return types.value.filter((candidate) => (kind === "all" || candidate.single === (kind === "single"))
@@ -139,6 +176,15 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     for (let parent = at.page(pathname)?.parent; parent; parent = at.page(parent)?.parent) open.add(parent);
     if (open.size !== openBranches.value.size) openBranches.value = open;
   });
+  const rows = signal<ReadonlyMap<string, number>>(new Map());
+  const scrolled = new Map<string, number>();
+  const lastEntry: { current: string | null } = { current: null };
+  const version = signal<PreviewVersion>("draft");
+  const inspect = signal(true);
+  const query = signal("");
+  const searching = signal(false);
+  const status = signal<EntryFilter>("all");
+  // Another page, type or destination starts with its list untouched. Coming back from an Entry does not.
   let railMode = mode.value;
   scope.effect(() => {
     const next = mode.value;
@@ -146,21 +192,35 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     railMode = next;
     railFilter.value = "";
   });
-  scope.effect(() => { if (route.value.type) lastType.value = route.value.type; });
+  const listed = memo(() => (mode.value === "content" ? `type:${type.value?.key ?? ""}` : `page:${page.value?.pathname ?? ""}`));
+  let shownList = listed.value;
+  scope.effect(() => {
+    const next = listed.value;
+    if (next === shownList) return;
+    shownList = next;
+    scrolled.delete(next);
+    lastEntry.current = null;
+    batch(() => { rows.value = new Map(); query.value = ""; searching.value = false; status.value = "all"; });
+  });
+  scope.effect(() => { if (entryKey.value) lastEntry.current = entryKey.value; });
+  // Content opened without a type starts with what the current page is made of.
+  scope.effect(() => {
+    const at = index.value;
+    if (!at || route.value.mode !== "content" || route.value.type !== undefined) return;
+    const own = at.groups(page.value?.pathname ?? "").find((group) => group.kind !== "page-text" && !group.shared);
+    const next = (own && at.type(own.type)) ?? types.value[0];
+    if (next) go(contentHref(next, next.single ? next.entries[0] : null), true);
+  });
   scope.effect(() => { fieldId.value = route.value.fieldId ?? null; });
 
-  const go = (href: string, replace = false) => {
-    const url = new URL(href, window.location.href);
-    const next = url.pathname + url.search + url.hash;
-    if (next === location.value) return;
-    window.history[replace ? "replaceState" : "pushState"](window.history.state, "", next);
-    notifyRouteSelection(replace ? "replace" : "push");
-  };
   const pageAt = (at: SiteIndex, pathname: string) => at.page(pathname) ?? page.value;
   const hrefForPage = (pathname: string, target: PageTarget = {}) => {
     const at = index.value;
     const found = at && pageAt(at, pathname);
-    return at && found ? pageHref(mode.value === "compositions" ? "compositions" : "sitemap", at, found, target) : "/sitemapper";
+    if (!at || !found) return "/sitemapper";
+    // Metadata stays open from page to page, as long as the next page has any.
+    const view = target.view ?? (route.value.view === "metadata" && found.metadata && !target.entry ? "metadata" as const : undefined);
+    return pageHref(mode.value === "compositions" ? "compositions" : "sitemap", at, found, { ...target, ...(view ? { view } : {}) });
   };
   const placeOf = (key: string, wanted?: Pick<Placement, "pathname" | "label">): Placement | undefined => {
     const placements = index.value?.entry(key)?.placements ?? [];
@@ -173,7 +233,10 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     const typed = info && at!.type(info.type);
     if (mode.value === "content" && typed) return contentHref(typed, key, options.fieldId);
     const shown = placeOf(key, options.place);
-    const target = at && ((shown && at.page(shown.pathname)) ?? page.value);
+    const here = page.value;
+    // An Entry no page shows has no page to stay on; its type lists it.
+    if (typed && !shown && !frame.full.value && !(here && at!.groups(here.pathname).some((group) => group.entries.includes(key)))) return contentHref(typed, key, options.fieldId);
+    const target = at && ((shown && at.page(shown.pathname)) ?? here);
     return at && target ? pageHref("sitemap", at, target, { entry: key, fieldId: options.fieldId }) : typed ? contentHref(typed, key, options.fieldId) : "/content";
   };
   const show = (key: string, shown: Pick<Placement, "pathname" | "label"> | undefined) => {
@@ -182,11 +245,18 @@ export function createStudioState({ scope, site, frame, location, presentation, 
   };
   const openEntry = (key: string, options: OpenEntryOptions = {}) => batch(() => {
     const href = hrefForEntry(key, options);
+    const typed = index.value?.entry(key)?.type;
     show(key, placeOf(key, options.place));
+    version.value = "draft";
+    inspect.value = true;
+    // Closing the editor comes back to this row, so its list has to reach it.
+    const beside = index.value?.groups(page.value?.pathname ?? "").find((group) => group.type === typed && group.entries.includes(key));
+    if (typed !== undefined && beside) unfold(typed, beside.entries.indexOf(key) + 1);
     frame.drawer.value = false;
     go(href);
     fieldId.value = options.fieldId ?? null;
   });
+  const unfold = (key: string, count: number) => { rows.value = new Map(rows.value).set(key, Math.max(count, rows.value.get(key) ?? 0)); };
   const openType = (key: string) => batch(() => {
     const at = index.value;
     const next = at?.type(key);
@@ -200,14 +270,14 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     go(contentHref(next, next.single ? next.entries[0] : null));
   });
   return {
-    site, frame, presentation, route, mode, page, type, entryKey, fieldId, place,
-    view: computed(() => route.value.view),
+    site, frame, hostedDemo, presentation, route, mode, page, type, entryKey, fieldId, place,
+    view: computed(() => (route.value.view === "metadata" && !page.value?.metadata ? "content" : route.value.view)),
     hovered: signal<string | null>(null),
-    version: signal<PreviewVersion>("draft"),
+    version, inspect,
     device: signal<PreviewDevice>("desktop"),
     marks: signal(false),
-    inspect: signal(true),
-    order, types, railFilter, typeKind, typesOf, openBranches,
+    order, types, railFilter, typeKind, typesOf, openBranches, rows, query, searching, status, listed, scrolled, lastEntry,
+    showIds: storedFlag(scope, "zudo-composer:show-entry-ids"),
     dialog: signal<StudioDialog | null>(null),
     draftCount: computed(() => types.value.reduce((sum, candidate) => sum + candidate.drafts, 0)),
     go, hrefForPage, hrefForEntry, openType, openEntry,
@@ -234,16 +304,38 @@ export function createStudioState({ scope, site, frame, location, presentation, 
         if (at) go(hrefForPage(at.pathname));
       });
     },
-    addEntry(of, values = {}) {
+    addBlocked(of) {
+      if (of.single) return `${of.name} holds one entry.`;
+      const limit = presentation.createLimits[of.modelId];
+      if (limit === undefined) return `New ${of.name} entries are added in source code.`;
+      return of.entries.length >= limit ? `${of.name} holds the most entries this project shows (${limit}).` : null;
+    },
+    addEntry(of) {
       batch(() => {
-        const ref = site.drafts.create(of.providerId, of.modelId, values);
-        const key = keyOf(ref);
         const at = index.value;
         const shownAt = page.value;
+        const shown = at && shownAt ? at.groups(shownAt.pathname).find((group) => group.type === of.key)?.entries[0] : undefined;
+        const ref = site.drafts.create(of.providerId, of.modelId, newEntryValues(of, of.entries.flatMap((key) => at?.entry(key)?.record ?? []), shown === undefined ? undefined : at?.entry(shown)?.record));
+        const key = keyOf(ref);
         place.value = null;
+        query.value = "";
+        status.value = "all";
+        version.value = "draft";
+        inspect.value = true;
+        unfold(of.key, Number.POSITIVE_INFINITY);
         go(mode.value === "content" || !at || !shownAt ? contentHref(of, key) : pageHref("sitemap", at, shownAt, { entry: key }));
       });
     },
     locate(key, target) { batch(() => { show(key, target); if (mode.value !== "content") { const at = index.value; const next = at?.page(target.pathname); if (at && next) go(pageHref("sitemap", at, next, { entry: entryKey.value }), true); } }); },
   };
+}
+
+/** A yes/no kept in this browser. */
+function storedFlag(scope: Scope, key: string): Signal<boolean> {
+  const flag = signal((() => { try { return window.localStorage.getItem(key) === "1"; } catch { return false; } })());
+  scope.effect(() => {
+    const next = flag.value;
+    try { if (next) window.localStorage.setItem(key, "1"); else window.localStorage.removeItem(key); } catch { /* It lasts as long as the tab. */ }
+  });
+  return flag;
 }
