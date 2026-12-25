@@ -10,8 +10,10 @@ import type { D1DatabaseLike } from "../hosted-content/d1";
 import { FILE_PROVIDER_OPERATION_HEADER } from "../shared/file-provider/protocol";
 import type { RecordEnvelope } from "../shared/node-fs/record-transaction";
 import { hostedPageRequest, type HostedSitePages } from "./pages";
+import { applyWorkspaceStructure, type HostedWorkspaceStructure } from "./structure";
+import { TransactionalContentStore } from "../content/storage/filesystem/transactional-store";
 import { markWorkspaceEntriesPublished, promoteNewDrafts, workspaceContent } from "./publish";
-import { handleHostedProviderRequest, hostedProviderAction, type HostedProviderRequest } from "./providers";
+import { authoringRecordTransactions, handleHostedProviderRequest, hostedProviderAction, type HostedProviderRequest } from "./providers";
 import { WORKSPACE_CONTENT_PROVIDER_ID } from "./content-records";
 import { HostedAuthoringError, createD1HostedAuthoringStore, recordDigest, type AuthoringSeed, type HostedAuthoringStore } from "./store";
 
@@ -43,6 +45,12 @@ export interface HostedAuthoringServerOptions {
   domains?: readonly string[];
   /** The workspace's first records, written once when the database is empty. */
   seed(): Promise<AuthoringSeed> | AuthoringSeed;
+  /**
+   * The code-defined Content structure, applied to the workspace once per server instance after the seed: new and
+   * changed models, dropped fields and named Entries the workspace lacks arrive; values and drafts stay. Without it a
+   * workspace keeps the structure it was seeded with.
+   */
+  structure?(): Promise<HostedWorkspaceStructure> | HostedWorkspaceStructure;
   /** Signed-in member check: return the actor, or a Response (401/403) to send as is. */
   authorize(request: Request, action: HostedAuthoringAction): Promise<{ actorId: string } | Response>;
   /** Upload bytes; without it the asset routes answer 404. */
@@ -77,7 +85,10 @@ export function createHostedAuthoringServer(options: HostedAuthoringServerOption
   const store = createD1HostedAuthoringStore(options.db, { domains: options.domains ?? HOSTED_AUTHORING_DOMAINS });
   const maxBody = options.maxBodyBytes ?? 16 * 1024 * 1024;
   let ready: Promise<unknown> | null = null;
-  const initialized = () => (ready ??= store.initialize(options.seed).catch(error => { ready = null; throw error; }));
+  const initialized = () => (ready ??= (async () => {
+    await store.initialize(options.seed);
+    if (options.structure) await applyWorkspaceStructure(await TransactionalContentStore.fromRecords(authoringRecordTransactions(store, "content")), await options.structure());
+  })().catch(error => { ready = null; throw error; }));
   const read = async (domain: string) => (await store.snapshot(domain)).records;
 
   async function body(request: Request, limit: number): Promise<Uint8Array> {
@@ -187,3 +198,4 @@ export { HOSTED_PROVIDER_DOMAINS, HOSTED_PROVIDER_WRITES, authoringRecordTransac
 export { AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_DEFINITIONS, HostedAuthoringError, createD1HostedAuthoringStore, type AuthoringCommit, type AuthoringHead, type AuthoringSeed, type HostedAuthoringStore } from "./store";
 export { WORKSPACE_CONTENT_PROVIDER_ID, contentRecordsFromHostedProvider, contentRecordsFromSeed, hostedProviderFromContentRecords } from "./content-records";
 export { createHostedSitePages, hostedPageRequest, type HostedPageIdentity, type HostedPageRenderer, type HostedPageRequest, type HostedSitePages, type HostedSitePagesOptions } from "./pages";
+export { applyWorkspaceStructure, type HostedWorkspaceStructure, type StructureOutcome } from "./structure";

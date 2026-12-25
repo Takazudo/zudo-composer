@@ -288,6 +288,30 @@ interface ComposerPublishSource {
     basedOn?: HostedIdentities["baseline"];
 }
 
+type ContentValidationCode = "invalid-record" | "invalid-keys" | "unsafe-id" | "id-mismatch" | "invalid-timestamp" | "invalid-timestamp-order" | "not-json-safe" | "malformed-document" | "future-schema" | "invalid-field" | "duplicate-field-id" | "duplicate-field-key" | "invalid-value";
+interface ContentValidationIssue {
+    code: ContentValidationCode;
+    message: string;
+    path?: string;
+    foundSchemaVersion?: number;
+}
+
+type ContentLoadOutcome<T> = {
+    status: "loaded";
+    record: T;
+} | {
+    status: "not-found";
+    id: string;
+} | {
+    status: "invalid";
+    issue: ContentValidationIssue;
+    raw: unknown;
+} | {
+    status: "future-schema";
+    foundSchemaVersion: number;
+    raw: unknown;
+};
+
 /** The subset of Cloudflare's `D1Database` this adapter uses. */
 interface D1PreparedStatementLike {
     bind(...values: unknown[]): D1PreparedStatementLike;
@@ -444,6 +468,192 @@ interface CompositionRecordRef {
 }
 
 type LinkedJsxModuleKind = "standalone" | "global-template" | "linked-consumer";
+
+interface ContentModelSummary {
+    id: RecordId;
+    name: string;
+    kind: "collection" | "single";
+    fieldCount: number;
+    createdAt: string;
+    updatedAt: string;
+}
+interface ContentPageOptions {
+    limit?: number;
+    cursor?: string;
+}
+interface ContentEntryPage {
+    entries: readonly ContentEntryRecord[];
+    nextCursor?: string;
+}
+interface ContentEntrySnapshot {
+    model: ContentModelRecord;
+    count: number;
+    entries: readonly ContentEntryRecord[];
+    diagnostics: readonly ContentCompletenessDiagnostic[];
+}
+declare const CONTENT_PERSISTENCE_OPERATIONS: readonly ["read-all", "transact", "reconcile-publication", "initialize", "list-models", "get-model", "put-model", "delete-model", "count-entries", "get-entry", "page-entries", "scan-entries", "put-entry", "delete-entry", "remove-field", "seed", "clear", "edit-entry", "list-revisions", "read-revision"];
+type ContentPersistenceOperation = (typeof CONTENT_PERSISTENCE_OPERATIONS)[number];
+declare const CONTENT_PERSISTENCE_ERROR_CODES: readonly ["conflict", "reference-in-use", "dependency-in-use", "unsupported-transaction", "unavailable", "blocked", "versionchange", "unsupported-version", "validation", "not-found", "immutable-kind", "field-in-use", "field-removal-required", "single-cardinality", "read-failed", "write-failed", "transaction-failed", "invalid-cursor", "commit-uncertain", "unknown", "operation-key-reuse"];
+type ContentPersistenceErrorCode = (typeof CONTENT_PERSISTENCE_ERROR_CODES)[number];
+declare class ContentPersistenceError extends Error {
+    readonly operation: ContentPersistenceOperation;
+    readonly code: ContentPersistenceErrorCode;
+    readonly retryable: boolean;
+    readonly name = "ContentPersistenceError";
+    constructor(operation: ContentPersistenceOperation, code: ContentPersistenceErrorCode, message: string, retryable: boolean, options?: {
+        cause?: unknown;
+    });
+    /**
+     * Structured context the shared file-provider transport forwards verbatim.
+     * `retryable` is not derivable from the code alone, so it has to cross the
+     * wire rather than be re-guessed browser-side.
+     */
+    get details(): {
+        retryable: boolean;
+    };
+}
+interface ContentSeed {
+    models: readonly ContentModelRecord[];
+    entries: readonly ContentEntryRecord[];
+}
+interface ContentStore {
+    readonly provider: {
+        readonly id: string;
+        readonly label: string;
+    };
+    readonly transactionScope: "provider" | "unsupported";
+    readAll(): Promise<ContentSnapshot>;
+    transact(mutation: ContentMutation): Promise<ContentSnapshot>;
+    reconcilePublication(reconciliations: readonly ContentPublicationReconciliation[], activationGeneration: number, signal?: AbortSignal): Promise<ContentSnapshot & {
+        activationGeneration: number;
+    }>;
+    listModels(): Promise<readonly ContentModelSummary[]>;
+    getModel(id: string): Promise<ContentLoadOutcome<ContentModelRecord>>;
+    putModel(record: ContentModelRecord): Promise<void>;
+    deleteModel(id: string): Promise<boolean>;
+    countEntries(modelId: string): Promise<number>;
+    getEntry(id: string): Promise<ContentLoadOutcome<ContentEntryRecord>>;
+    pageEntries(modelId: string, options?: ContentPageOptions): Promise<ContentEntryPage>;
+    scanEntries(modelId: string): Promise<ContentEntrySnapshot>;
+    putEntry(record: ContentEntryRecord): Promise<void>;
+    deleteEntry(id: string): Promise<boolean>;
+    removeField(modelId: string, fieldId: string): Promise<void>;
+    seed(seed: ContentSeed): Promise<void>;
+    clear(): Promise<void>;
+}
+/** Who wrote a revision. Supplied by trusted server code, never by a request body. */
+interface ContentProvenance {
+    actor: {
+        id: string;
+    } | null;
+    source: string;
+}
+type ContentRevisionOperationKind = "initial" | "save" | "remove-field" | "set-fields" | "restore-revision";
+/**
+ * One immutable working revision of one Entry, committed with the Entry change
+ * that produced it. History is never pruned by an ordinary mutation.
+ */
+interface ContentRevisionRecord {
+    id: string;
+    entry: ContentEntryRef;
+    /** 1-based and contiguous per Entry; the newest revision has the highest sequence. */
+    sequence: number;
+    parentId: string | null;
+    values: Record<RecordId, JsonValue>;
+    createdAt: string;
+    actor: {
+        id: string;
+    } | null;
+    source: string;
+    operation: {
+        kind: ContentRevisionOperationKind;
+        key: string | null;
+    };
+    restoredFrom?: string;
+}
+/** The durable answer to one keyed edit; a retry with the same key and request returns it unchanged. */
+interface ContentEditReceipt {
+    actorId: string | null;
+    operationKey: string;
+    fingerprint: string;
+    entry: ContentEntryRef;
+    /** The revision the edit appended, or the unchanged head when the values already matched. */
+    revisionId: string | null;
+    mutationToken: number;
+}
+interface ContentEntryEdit {
+    entry: ContentEntryRef;
+    expectedMutationToken: number;
+    operation: {
+        kind: "set-fields" | "restore-revision";
+        key: string;
+    };
+    provenance: ContentProvenance;
+    /** Digest of the complete request, so a reused key with a different request is refused. */
+    fingerprint: string;
+    restoredFrom?: string;
+    /** Runs under the store lock against the current values; throwing refuses the edit without writing. */
+    values(current: ContentEntryRecord, model: ContentModelRecord): Record<RecordId, JsonValue>;
+}
+interface ContentEntryEditResult {
+    receipt: ContentEditReceipt;
+    replayed: boolean;
+    snapshot: ContentSnapshot;
+}
+interface ContentSnapshot extends ContentSeed {
+    providerId: string;
+    mutationToken: number;
+}
+type ContentMutationOperation = {
+    kind: "put-model";
+    record: ContentModelRecord;
+} | {
+    kind: "put-entry";
+    record: ContentEntryRecord;
+} | {
+    kind: "delete-entry";
+    id: string;
+} | {
+    kind: "unpublish-entry";
+    id: string;
+} | {
+    kind: "delete-model";
+    id: string;
+} | {
+    kind: "remove-field";
+    modelId: string;
+    fieldId: string;
+};
+interface ContentMutation {
+    expectedMutationToken: number;
+    operations: readonly ContentMutationOperation[];
+}
+interface ContentPublicationReconciliation {
+    ref: ContentEntryRef;
+    expectedGeneration: number;
+    expectedDigest: string;
+    lifecycle: ContentEntryRecord["lifecycle"];
+}
+type ContentRecoveryReason = "invalid" | "future-schema";
+interface ContentRecoveryOutcome {
+    kind: "quarantined";
+    reason: ContentRecoveryReason;
+    sourcePreserved: true;
+    affectedRecordIds: readonly string[];
+    foundSchemaVersion?: number;
+    message: string;
+}
+type ContentInitializationOutcome = {
+    status: "ready";
+    models: readonly ContentModelSummary[];
+} | {
+    status: "recovery-required";
+    models: readonly ContentModelSummary[];
+    recovery: ContentRecoveryOutcome;
+} | {
+    status: "error";
+    error: ContentPersistenceError;
+};
 
 interface ContentModelRef {
     providerId: string;
@@ -876,6 +1086,30 @@ declare function hostedPageRequest(value: unknown): HostedPageRequest;
  */
 declare function createHostedSitePages(options: HostedSitePagesOptions): HostedSitePages;
 
+/** Trusted host code. Field-local validation only; never mutates or normalizes values. */
+interface ContentFieldValidationInput {
+    providerId: string;
+    model: ContentModelRecord;
+    entry: ContentEntryRecord;
+    field: ContentFieldDefinition;
+    value: JsonValue | undefined;
+    previousValue: JsonValue | undefined;
+    purpose: "write" | "publish";
+}
+interface ContentPolicyIssue {
+    code: string;
+    message: string;
+}
+interface ContentValidationModule {
+    validateContentField(input: ContentFieldValidationInput): readonly ContentPolicyIssue[];
+}
+interface ContentValidationPolicy extends ContentValidationModule {
+    /** Attested module graph identity, persisted with proposed changes. */
+    identity?: string;
+    /** The loader refuses reuse after the attested source graph changes. */
+    assertCurrent?(): Promise<void>;
+}
+
 /** Whole-record transaction capability, independent of a filesystem transport. */
 interface RecordTransactionStorage {
     readonly root: string;
@@ -886,6 +1120,149 @@ interface RecordTransactionStorage {
         signal?: AbortSignal;
     }): Promise<T>;
 }
+
+interface ContentInitializationFailure {
+    id: string;
+    status: "invalid" | "future-schema";
+    version?: number;
+}
+interface ContentInitializationScan {
+    models: readonly ContentModelSummary[];
+    failures: readonly ContentInitializationFailure[];
+}
+declare class TransactionalContentStore implements ContentStore {
+    private readonly records;
+    private readonly now;
+    private readonly revisionProvenance;
+    private readonly validationPolicy?;
+    readonly provider: {
+        readonly id: "content-filesystem";
+        readonly label: "Project files";
+    };
+    readonly transactionScope: "provider";
+    /** Content's token at the record store's own token, which every commit replaces. */
+    private lastRead;
+    protected constructor(records: RecordTransactionStorage, now: () => string, revisionProvenance: ContentProvenance, validationPolicy?: ContentValidationPolicy | undefined);
+    static fromRecords(records: RecordTransactionStorage, now?: () => string, revisionProvenance?: ContentProvenance, validationPolicy?: ContentValidationPolicy): Promise<TransactionalContentStore>;
+    contentValidationIdentity(): Promise<string | undefined>;
+    /** Read-only preflight shared by human and AI editors. Commit repeats it inside the writer. */
+    validateEntryValues(entry: ContentEntryRecord, model: ContentModelRecord, previous?: ContentEntryRecord, purpose?: "write" | "publish"): Promise<{
+        fieldId: string;
+        code: string;
+        message: string;
+    }[]>;
+    get root(): string;
+    /**
+     * Stamp the layout marker on a brand-new store, and refuse an existing one
+     * whose marker does not match. Refusing at open is the point: a mismatched
+     * store is never partially read, and never quietly re-shaped.
+     */
+    private open;
+    private decode;
+    private parse;
+    /** Every record must load; a snapshot is all-or-nothing. */
+    private strict;
+    private read;
+    private model;
+    private validateSnapshot;
+    private assertLocalSchema;
+    /**
+     * Run one whole mutation.
+     *
+     * `plan` sees the complete validated before-state and returns the complete
+     * after-state. Both halves are validated inside the same commit, so a
+     * mutation that would leave an invalid graph — in either direction — writes
+     * nothing at all.
+     */
+    private mutate;
+    /** A nested field kind cannot change while a stored entry supplies a value at that path. */
+    private assertStoredKindsSurvive;
+    /**
+     * Identity and creation time are immutable, publication is reserved to
+     * activation reconciliation, and every entry that actually changed carries
+     * the new mutation token as its generation.
+     */
+    private stampGenerations;
+    /**
+     * The revisions one commit appends: an `initial` revision of the prior values
+     * when a changed Entry has no history yet, then one revision per Entry whose
+     * values changed. Seeding and publication reconciliation never change values
+     * through an edit, so they append nothing.
+     */
+    private revisionsFor;
+    readAll(): Promise<ContentSnapshot>;
+    /** The current token. Reads the records only when they changed since this store's last read. */
+    mutationToken(): Promise<number>;
+    listModels(): Promise<readonly ContentModelSummary[]>;
+    getModel(id: string): Promise<ContentLoadOutcome<ContentModelRecord>>;
+    countEntries(modelId: string): Promise<number>;
+    getEntry(id: string): Promise<ContentLoadOutcome<ContentEntryRecord>>;
+    pageEntries(modelId: string, options?: ContentPageOptions): Promise<ContentEntryPage>;
+    scanEntries(modelId: string): Promise<ContentEntrySnapshot>;
+    scanForInitialization(operation?: "initialize" | "list-models"): Promise<ContentInitializationScan>;
+    putModel(record: ContentModelRecord): Promise<void>;
+    deleteModel(id: string): Promise<boolean>;
+    putEntry(record: ContentEntryRecord): Promise<void>;
+    deleteEntry(id: string): Promise<boolean>;
+    removeField(modelId: string, fieldId: string): Promise<void>;
+    seed(seed: ContentSeed): Promise<void>;
+    clear(): Promise<void>;
+    /** Discards records the scan refused to read, so it never validates them. */
+    forceClear(): Promise<void>;
+    transact(mutation: ContentMutation): Promise<ContentSnapshot>;
+    /**
+     * Validate the whole mutation envelope before any state is read, so a
+     * malformed batch is rejected without ever reaching the record store — the
+     * filesystem analogue of "rejects malformed operations before writes".
+     */
+    private assertMutationShape;
+    /** The activation fence last applied by publication reconciliation. */
+    activationFence(): Promise<number>;
+    /** One Entry's revisions, newest first, below `beforeSequence` when given. */
+    listRevisions(entryId: string, page: {
+        beforeSequence?: number;
+        limit: number;
+    }): Promise<ContentRevisionRecord[]>;
+    /** Entries of one model that were removed, each as its newest revision: the values it was removed with. */
+    listRemovedEntries(modelId: string): Promise<ContentRevisionRecord[]>;
+    readRevision(revisionId: string): Promise<ContentRevisionRecord | null>;
+    readReceipt(actorId: string | null, operationKey: string): Promise<ContentEditReceipt | null>;
+    /**
+     * One keyed edit of one Entry's values: the Entry change, its revision and
+     * its receipt commit together or not at all. A repeated key with the same
+     * request returns the stored receipt before any precondition is checked, so a
+     * retry after a lost acknowledgement never appends a second revision.
+     */
+    editEntry(edit: ContentEntryEdit): Promise<ContentEntryEditResult>;
+    /**
+     * Apply an activation's publication decisions behind a monotonic fence.
+     *
+     * The fence is stored with the records it guards, so a late callback from an
+     * older activation — including one carrying no reconciliations at all — is
+     * write-free rather than merely idempotent, and can never overwrite a newer
+     * reconciled lifecycle.
+     */
+    reconcilePublication(reconciliations: readonly ContentPublicationReconciliation[], activationGeneration: number, signal?: AbortSignal): Promise<ContentSnapshot & {
+        activationGeneration: number;
+    }>;
+    initialize(): Promise<ContentInitializationOutcome>;
+    startFresh(): Promise<ContentInitializationOutcome>;
+    private clock;
+}
+
+/** What the code defines, in the workspace's own naming (`WORKSPACE_CONTENT_PROVIDER_ID` in references). */
+interface HostedWorkspaceStructure {
+    models: readonly ContentModelRecord[];
+    /** Entries the project names (a single page's copy, an Entry a rule points at), with their starting values. */
+    entries: readonly ContentEntryRecord[];
+}
+interface StructureOutcome {
+    models: string[];
+    removedFields: string[];
+    entries: string[];
+}
+/** Applies `structure` to the workspace's Content, or does nothing when it already matches. One retry on a conflict. */
+declare function applyWorkspaceStructure(content: TransactionalContentStore, structure: HostedWorkspaceStructure): Promise<StructureOutcome>;
 
 /** The activated release's Content for this provider; null before anything was activated. */
 interface NativePublishedContent {
@@ -1014,6 +1391,12 @@ interface HostedAuthoringServerOptions {
     domains?: readonly string[];
     /** The workspace's first records, written once when the database is empty. */
     seed(): Promise<AuthoringSeed> | AuthoringSeed;
+    /**
+     * The code-defined Content structure, applied to the workspace once per server instance after the seed: new and
+     * changed models, dropped fields and named Entries the workspace lacks arrive; values and drafts stay. Without it a
+     * workspace keeps the structure it was seeded with.
+     */
+    structure?(): Promise<HostedWorkspaceStructure> | HostedWorkspaceStructure;
     /** Signed-in member check: return the actor, or a Response (401/403) to send as is. */
     authorize(request: Request, action: HostedAuthoringAction): Promise<{
         actorId: string;
@@ -1042,5 +1425,5 @@ interface HostedAuthoringServer {
 declare const HOSTED_AUTHORING_DOMAINS: readonly string[];
 declare function createHostedAuthoringServer(options: HostedAuthoringServerOptions): HostedAuthoringServer;
 
-export { AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_DEFINITIONS, HOSTED_AUTHORING_DOMAINS, HOSTED_PROVIDER_DOMAINS, HOSTED_PROVIDER_WRITES, HostedAuthoringError, WORKSPACE_CONTENT_PROVIDER_ID, authoringRecordTransactions, contentRecordsFromHostedProvider, contentRecordsFromSeed, createD1HostedAuthoringStore, createHostedAuthoringServer, createHostedSitePages, hostedPageRequest, hostedProviderAction, hostedProviderFromContentRecords, recordDigest };
-export type { AuthoringCommit, AuthoringHead, AuthoringSeed, HostedAuthoringAction, HostedAuthoringPublishOptions, HostedAuthoringServer, HostedAuthoringServerOptions, HostedAuthoringStore, HostedPageIdentity, HostedPageRenderer, HostedPageRequest, HostedProviderDomain, HostedSitePages, HostedSitePagesOptions, R2BucketLike };
+export { AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_DEFINITIONS, HOSTED_AUTHORING_DOMAINS, HOSTED_PROVIDER_DOMAINS, HOSTED_PROVIDER_WRITES, HostedAuthoringError, WORKSPACE_CONTENT_PROVIDER_ID, applyWorkspaceStructure, authoringRecordTransactions, contentRecordsFromHostedProvider, contentRecordsFromSeed, createD1HostedAuthoringStore, createHostedAuthoringServer, createHostedSitePages, hostedPageRequest, hostedProviderAction, hostedProviderFromContentRecords, recordDigest };
+export type { AuthoringCommit, AuthoringHead, AuthoringSeed, HostedAuthoringAction, HostedAuthoringPublishOptions, HostedAuthoringServer, HostedAuthoringServerOptions, HostedAuthoringStore, HostedPageIdentity, HostedPageRenderer, HostedPageRequest, HostedProviderDomain, HostedSitePages, HostedSitePagesOptions, HostedWorkspaceStructure, R2BucketLike, StructureOutcome };
