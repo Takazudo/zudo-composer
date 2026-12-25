@@ -406,7 +406,6 @@ describe("failed server startup cleanup", () => {
       const timer = setInterval(() => { if (existsSync('child-pid')) { clearInterval(timer); console.error('startup-fixture-failed'); process.exit(23); } }, 10);
     `];
     await expect(startHostServer(host, { port: await freePort(), command: process.execPath, args })).rejects.toThrow("startup-fixture-failed");
-    await delay(50);
     const first = await readFile(pulse, "utf8").catch(() => "no pulse");
     await delay(75);
     expect(await readFile(pulse, "utf8").catch(() => "no pulse")).toBe(first);

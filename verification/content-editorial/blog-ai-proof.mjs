@@ -126,7 +126,11 @@ try {
   release();
   await expect(status).toContainText(READY, { timeout: 30_000 });
   await expect(apply).toBeEnabled();
-  await expect(rendered.getByRole("img", { name: "Slow figure" })).toBeVisible();
+  // The figure is lazy and below the visible part of the panel, so the page loads it only when it is scrolled to.
+  const figure = rendered.getByRole("img", { name: "Slow figure" });
+  await figure.scrollIntoViewIfNeeded();
+  await expect(figure).toHaveJSProperty("complete", true);
+  await expect(figure).toBeVisible();
   check("Apply stays disabled during a delayed render and becomes available only once that candidate has rendered");
 
   await prepare("![Broken figure](/zc-missing-figure.png)", /could not show it|Showing it on its page/);

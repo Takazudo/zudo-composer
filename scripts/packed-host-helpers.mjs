@@ -252,6 +252,20 @@ export async function waitForServer(origin, signal) {
 }
 
 /**
+ * Wait until no process of the group can run any more. An exited orphan can stay
+ * a zombie until init reaps it, so asking the kernel for the group is not enough.
+ * @param {number} group
+ */
+async function groupEnded(group) {
+  for (;;) {
+    const { stdout } = await execFile("ps", ["-A", "-o", "pgid=", "-o", "stat="], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+    const members = stdout.split("\n").map((line) => line.trim().split(/\s+/u)).filter(([id]) => Number(id) === group);
+    if (members.every(([, state]) => state?.startsWith("Z"))) return;
+    await delay(10);
+  }
+}
+
+/**
  * Keep the detached process-group ownership used by the original proof. Failed
  * startup must clean up too; no orphan server may satisfy the next host probe.
  * @param {string} hostRoot
@@ -290,14 +304,18 @@ export async function startHostServer(hostRoot, { port = 4175, env = process.env
       timeout.abort();
       try { process.kill(-child.pid, "SIGKILL"); } catch { /* Group already gone. */ }
       await stopped;
+      // A signalled process still finishes its current system call, such as creating a file.
+      await groupEnded(child.pid);
     }
   }
+  /** @type {number | null | undefined} */
+  let exitCode;
   /** @type {((code: number | null) => void) | undefined} */
   let onExit;
   /** @type {((error: Error) => void) | undefined} */
   let onError;
   const exited = new Promise((_, reject) => {
-    onExit = (code) => reject(new Error(`The installed dev server exited with ${code}:\n${output}`));
+    onExit = (code) => { exitCode = code; reject(new Error("The installed dev server exited.")); };
     onError = (error) => reject(error);
     child.once("exit", onExit).once("error", onError);
   });
@@ -306,7 +324,10 @@ export async function startHostServer(hostRoot, { port = 4175, env = process.env
     return { output: () => output, stop };
   } catch (error) {
     await stop(true);
-    throw error;
+    if (exitCode === undefined) throw error;
+    // The launcher's last output can arrive after its exit event.
+    await Promise.race([stopped, delay(1_000, undefined, { ref: false })]);
+    throw new Error(`The installed dev server exited with ${exitCode}:\n${output}`);
   } finally {
     abort.abort();
     if (onExit) child.off("exit", onExit);
