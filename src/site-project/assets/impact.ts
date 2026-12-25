@@ -1,5 +1,6 @@
 import { assetDownloadBlocks, assetDownloadMarkdown, downloadMarkdownProperty } from "../../assets/integration/download";
 import { assetDownloadFileName } from "../../assets/model";
+import { copyJson } from "../../shared/json";
 import { compareUnicodeCodePoints } from "../model/canonical";
 import type { JsonValue, ValueDefinition } from "@zudo-composer/component-contract";
 import type { ComponentCatalog, CompositionDocument, CompositionNode } from "../../composer/model/types";
@@ -112,7 +113,7 @@ function collector(options: AssetImpactOptions = {}) {
   const composition = (document: CompositionDocument, catalog: ComponentCatalog, location: Omit<AssetImpactLocation, "valuePath">) => {
     const walk = (nodes: readonly CompositionNode[]) => { for (const node of nodes) {
       const component = catalog.get(node.componentId);
-      if (component) node.props = { ...structuredClone(component.defaults), ...node.props };
+      if (component) node.props = { ...copyJson(component.defaults), ...node.props };
       if (!component) { index.complete = false; index.advisory.push({ location: { ...location, nodeId: node.id, valuePath: [] }, reason: "Component declaration is unavailable; usage cannot be proven complete." }); }
       for (const [key, value] of Object.entries(node.props)) {
         const at = { ...location, nodeId: node.id, property: key, valuePath: [key] };
@@ -127,12 +128,12 @@ function collector(options: AssetImpactOptions = {}) {
   return { index, content, composition };
 }
 export function resolveCompositionAsset(document: CompositionDocument, catalog: ComponentCatalog, options: AssetImpactOptions = {}) {
-  const output = structuredClone(document), scan = collector(options);
+  const output = copyJson(document), scan = collector(options);
   scan.composition(output, catalog, { domain: "compositions", providerId: "preview", recordId: document.id });
   return { document: output, index: scan.index };
 }
 export function resolveSiteProjectAsset(project: SiteProject, catalog: ComponentCatalog, options: AssetImpactOptions = {}) {
-  const output = structuredClone(project), scan = collector(options);
+  const output = copyJson(project), scan = collector(options);
   for (const provider of output.providers.content) for (const entry of provider.entries) {
     const model = provider.models.find(({ id }) => id === entry.modelId);
     if (!model) { scan.index.complete = false; continue; }
@@ -144,9 +145,9 @@ export function resolveSiteProjectAsset(project: SiteProject, catalog: Component
   for (const provider of output.providers.compositions) for (const record of provider.records) scan.composition(record.document, catalog, { domain: "compositions", providerId: provider.id, recordId: record.id });
   for (const route of options.routes ?? []) {
     const start = scan.index.references.length;
-    const document = structuredClone(route.composition.document);
+    const document = copyJson(route.composition.document);
     scan.composition(document, catalog, { domain: "materialization", providerId: route.composition.local.providerId, recordId: route.composition.local.recordId, sourceRecordId: route.composition.local.recordId, pathname: route.pathname });
-    if (route.composition.linkedSource) scan.composition(structuredClone(route.composition.linkedSource.document), catalog, { domain: "materialization", providerId: route.composition.linkedSource.ref.providerId, recordId: route.composition.linkedSource.ref.recordId, sourceRecordId: route.composition.linkedSource.ref.recordId, pathname: route.pathname });
+    if (route.composition.linkedSource) scan.composition(copyJson(route.composition.linkedSource.document), catalog, { domain: "materialization", providerId: route.composition.linkedSource.ref.providerId, recordId: route.composition.linkedSource.ref.recordId, sourceRecordId: route.composition.linkedSource.ref.recordId, pathname: route.pathname });
     for (const impact of scan.index.references.slice(start)) {
       const source = route.materializationSources?.find((source) => source.renderedNodeId === impact.location.nodeId);
       if (source) impact.location = { ...impact.location, providerId: source.providerId, recordId: source.recordId, sourceRecordId: source.recordId, nodeId: source.nodeId, attachmentId: source.attachmentId, entries: source.entries };

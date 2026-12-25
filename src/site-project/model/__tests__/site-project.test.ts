@@ -10,6 +10,7 @@ import {
   serializeSiteProject,
   SITE_PROJECT_SCHEMA_VERSION,
   validateSiteProject,
+  writeCanonicalJson,
 } from "../index";
 
 const timestamp = "2026-08-30T00:00:00.000Z";
@@ -160,6 +161,33 @@ describe("SiteProject contract", () => {
     expect(["\u{10000}", "\uE000"].sort(compareUnicodeCodePoints)).toEqual(["\uE000", "\u{10000}"]);
     expect(canonicalStringifyJson(JSON.parse('{"__proto__":{"safe":true},"a":1}'))).toBe('{"__proto__":{"safe":true},"a":1}\n');
     expect(canonicalStringifyJson({ "2": "two", "10": "ten", "\u{10000}": "astral", "\uE000": "private" })).toBe('{"10":"ten","2":"two","":"private","𐀀":"astral"}\n');
+  });
+
+  it("compares every pair of short strings as their code points compare, lone surrogates included", () => {
+    const units = ["a", "\uE000", "\uFFFF", "\uD83D", "\uD83E", "\uDE00"];
+    const strings = [""];
+    for (let start = 0, length = 0; length < 3; length += 1) {
+      const end = strings.length;
+      for (; start < end; start += 1) strings.push(...units.map((unit) => strings[start]! + unit));
+    }
+    const points = strings.map((text) => Array.from(text, (character) => character.codePointAt(0)!));
+    const expected = (left: number[], right: number[]) => {
+      const at = left.findIndex((point, index) => point !== right[index]);
+      return at === -1 || at >= right.length ? Math.sign(left.length - right.length) : Math.sign(left[at]! - right[at]!);
+    };
+    const wrong = strings.flatMap((left, a) => strings.filter((right, b) => compareUnicodeCodePoints(left, right) !== expected(points[a]!, points[b]!)).map((right) => [left, right]));
+    expect(strings).toHaveLength(1 + 6 + 36 + 216);
+    expect(wrong).toEqual([]);
+  });
+
+  it("hands out the canonical text in pieces that join to the whole of it", () => {
+    const value = JSON.parse('{"b":[1,[],{"z":null,"9":"\\u2028\\"","10":[true,false,-0.5e-7]}],"a":{},"":"日本語"}');
+    const pieces: string[] = [];
+    writeCanonicalJson(value, (piece) => { pieces.push(piece); });
+    expect(pieces.length).toBeGreaterThan(10);
+    expect(pieces.join("")).toBe(canonicalStringifyJson(value));
+    expect(pieces.join("")).toBe(`{"":"日本語","a":{},"b":[1,[],{"10":[true,false,-5e-8],"9":"\u2028\\"","z":null}]}\n`);
+    expect(["text", 1, true, null, []].map((scalar) => canonicalStringifyJson(scalar as never))).toEqual(['"text"\n', "1\n", "true\n", "null\n", "[]\n"]);
   });
 
   it.each([

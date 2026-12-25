@@ -27,15 +27,15 @@ export function isJsonSafe(value: unknown, ancestors: Set<unknown> = new Set()):
   ancestors.add(obj);
   let ok: boolean;
   if (Array.isArray(obj)) {
-    const expectedNames = Array.from({ length: obj.length }, (_item, index) => String(index)).concat("length");
-    ok = Object.getOwnPropertySymbols(obj).length === 0
-      && Object.getOwnPropertyNames(obj).every((name) => expectedNames.includes(name))
-      && Array.from({ length: obj.length }, (_item, index) => index)
-        .every((index) => Object.hasOwn(obj, index) && isJsonSafe(obj[index], ancestors));
+    // A dense array without other data owns its indexes and "length", nothing else.
+    ok = Reflect.ownKeys(obj).length === obj.length + 1;
+    for (let index = 0; ok && index < obj.length; index += 1) {
+      ok = Object.hasOwn(obj, index) && isJsonSafe(obj[index], ancestors);
+    }
   } else {
     const record = obj as Record<string, unknown>;
-    ok = Object.getOwnPropertySymbols(record).length === 0
-      && Reflect.ownKeys(record).length === Object.keys(record).length
+    // Symbols and non-enumerable properties are own keys that `keys` leaves out.
+    ok = Reflect.ownKeys(record).length === Object.keys(record).length
       && Object.values(record).every((child) => isJsonSafe(child, ancestors));
   }
   ancestors.delete(obj);
@@ -58,4 +58,20 @@ export function cloneJson<T extends JsonValue | object>(value: T): T {
     throw new TypeError("Cannot clone a value that does not round-trip through JSON exactly.");
   }
   return JSON.parse(JSON.stringify(value)) as T;
+}
+
+/**
+ * Deep copy of data that is already known to be plain JSON. It checks nothing,
+ * and is several times faster than `structuredClone`.
+ */
+export function copyJson<T>(value: T): T {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(copyJson) as T;
+  const copy: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(value)) {
+    // Assigning this key would replace the copy's prototype instead of adding data.
+    if (key === "__proto__") Object.defineProperty(copy, key, { value: copyJson(child), enumerable: true, configurable: true, writable: true });
+    else copy[key] = copyJson(child);
+  }
+  return copy as T;
 }

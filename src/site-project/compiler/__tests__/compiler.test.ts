@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createComponentCatalog } from "../../../composer/model/types";
 import { isSafeRecordId } from "../../../shared";
 import { compileSiteProject } from "../../index";
 import {
@@ -135,6 +136,39 @@ describe("SiteProject compiler", () => {
     expect(children.map((node) => node.id)).toEqual(["__zudo_collection_4_feed_1_z_c_landing-leaf", "__zudo_collection_4_feed_1_a_c_landing-leaf", "__zudo_collection_4_feed_1_b_c_landing-leaf"]);
     expect(value).toEqual(before);
     expect(result.build.routes[0]!.modules.some((item) => item.code.includes("Zulu"))).toBe(true);
+  });
+
+  it("names the authored node and every Entry behind a node repeated through nested attachments", async () => {
+    const [owner, group] = ["owner", "group"].map((id) => { const record = globalTemplate(id); delete record.document.publication; return record; });
+    group!.document.root[0]!.slots.body!.push({ id: "group-lead", componentId: "leaf", componentVersion: 1, props: { title: "Lead" }, slots: {} });
+    const groups = mapping("group"), items = mapping("landing");
+    groups.id = groups.document.id = "groups"; groups.document.bindings = [];
+    for (const [record, limit] of [[groups, 2], [items, 2]] as const) record.document.mode = { kind: "collection", query: { publication: "published-only", conditions: [], sort: [{ fieldId: "title", direction: "asc" }], pins: [], limit } };
+    const nestable = createComponentCatalog({ ...componentCatalog.pack, components: componentCatalog.pack.components.map((item) => ({ ...item, slots: item.slots.map((slot) => ({ ...slot, accepts: ["leaf", "shell"] })) })) });
+    const value = project({
+      root: page("home", undefined, { kind: "composition", ref: { providerId: "files", recordId: "owner" } }),
+      compositions: [owner!, group!, composition("landing")], entries: [entry("a"), entry("b")], mappings: [groups, items],
+      attachments: [
+        { id: "outer", order: 0, composition: { providerId: "files", recordId: "owner" }, target: { nodeId: "owner-root", slotId: "body" }, mapping: { providerId: "mapping-filesystem", recordId: "groups" } },
+        { id: "inner", order: 1, composition: { providerId: "files", recordId: "group" }, target: { nodeId: "group-root", slotId: "body" }, mapping: { providerId: "mapping-filesystem", recordId: "article-page" } },
+      ],
+    });
+    const result = await compileSiteProject(value, { componentCatalog: nestable, policy: "release" });
+    expect(result.status).toBe("ready");
+    if (result.status !== "ready") return;
+    const route = result.build.routes[0]!;
+    const ref = (recordId: string) => ({ providerId: "content-filesystem", modelId: "articles", recordId });
+    const sourceOf = (id: string) => route.materializationSources!.find(({ renderedNodeId }) => renderedNodeId === id);
+    const [first, second] = route.composition.document.root[0]!.slots.body!;
+    for (const [node, outer] of [[first!, "a"], [second!, "b"]] as const) {
+      expect(sourceOf(node.id)).toEqual({ renderedNodeId: node.id, providerId: "files", recordId: "group", nodeId: "group-root", attachmentId: "outer", entries: [ref(outer)] });
+      const [lead, a, b] = node.slots.body!;
+      expect(sourceOf(lead!.id)).toEqual({ renderedNodeId: lead!.id, providerId: "files", recordId: "group", nodeId: "group-lead", attachmentId: "outer", entries: [ref(outer)] });
+      for (const [item, inner] of [[a!, "a"], [b!, "b"]] as const) {
+        expect(item.props.title).toBe(inner);
+        expect(sourceOf(item.id)).toEqual({ renderedNodeId: item.id, providerId: "files", recordId: "landing", nodeId: "landing-leaf", attachmentId: "inner", entries: [ref(outer), ref(inner)] });
+      }
+    }
   });
 
   it("uses injective length-prefixed repeat identities for adversarial valid ids", async () => {
