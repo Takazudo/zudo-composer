@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "cd902dfcd35b8b6f36dd86048a80862cb5eca478",
-  "payloadSha256": "dff842848ed025915e2ba4d3da0335561389f08aba0127f5f488cd1beb26c53e",
+  "packageOutputSha": "82977ffbdaa65c88aad7b1c220640ebb28a59bc0",
+  "payloadSha256": "ce0fca6d4f113e168eeeb28453986b401e203ea1af2b72eb5594b9cb7b0bf0ec",
   "rawPackageJsonSha256": "5df8344b9e0038c06cc29aa49cc8a2cdd24feac0fccc415431ec9f6768697691",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1848,15 +1848,15 @@
     },
     {
       "path": "src/app/studio/assets/asset-browser.tsx",
-      "bytes": 18663,
+      "bytes": 18683,
       "mode": 420,
-      "sha256": "97b82ff5c76a5bcd31550ade1eddd72c5b3110706803d7da1a4b19b8cd7f334d"
+      "sha256": "ef30a39c3b34babeb01e9554dfdc7cca7fadea7cab6d11b47f58b12ff65a91fe"
     },
     {
       "path": "src/app/studio/assets/asset-dialogs.tsx",
-      "bytes": 13730,
+      "bytes": 14419,
       "mode": 420,
-      "sha256": "0735dfb78572f061cdb7a6c4817d0e53c2a9cd11af53cab5006ad3222d933fb1"
+      "sha256": "7df9b1c8ca7c80122bdb4b5eb08bb380dd50792396f8f94dcab0343e5c189ad5"
     },
     {
       "path": "src/app/studio/assets/assets-rail.tsx",
@@ -1866,9 +1866,9 @@
     },
     {
       "path": "src/app/studio/assets/assets-state.ts",
-      "bytes": 24127,
+      "bytes": 26208,
       "mode": 420,
-      "sha256": "306b97ea18449bfece95c59840718c2cd421c5920b7887fd54d698196d99fa3e"
+      "sha256": "e70b2a9c46c97139a340e5848b43c4f354c5500160cf2606d1837beb151e9f08"
     },
     {
       "path": "src/app/studio/assets/assets.css",
@@ -1878,21 +1878,21 @@
     },
     {
       "path": "src/app/studio/assets/content-slots.ts",
-      "bytes": 3362,
+      "bytes": 3552,
       "mode": 420,
-      "sha256": "d69155413179cb780c852e121482f836b0494346198902497e6d11d76c39492c"
+      "sha256": "96c389878fd11fa05201e1c39a53f7b6cb3b3c701ac8004f2329cabdf9132597"
     },
     {
       "path": "src/app/studio/assets/file-details.tsx",
-      "bytes": 13028,
+      "bytes": 13286,
       "mode": 420,
-      "sha256": "2690080ba5382016e4a7d8e7b3782efa082612063444baf19b8fb3443e391eaa"
+      "sha256": "dd55cb30f599fae8085129563bef011ed3f0cc6a35da7e0f045c06c3a2dd9fc8"
     },
     {
       "path": "src/app/studio/assets/file-uses.ts",
-      "bytes": 9429,
+      "bytes": 10022,
       "mode": 420,
-      "sha256": "66a8c785b7a41e6bba25edb6e703142bce143309a733881d36936b60ee1a12d1"
+      "sha256": "3cccc9d52387d7e7b26c87b087674b43fb2aebe9d6fbc162f5f29caa058d3d6f"
     },
     {
       "path": "src/app/studio/assets/upload-queue.ts",
@@ -2508,9 +2508,9 @@
     },
     {
       "path": "src/assets/README.md",
-      "bytes": 11804,
+      "bytes": 11840,
       "mode": 420,
-      "sha256": "faa1646fb002173e13c1abccee469a2dbb4446b60f5645ce1386b9f7e8c956ac"
+      "sha256": "b8ce4e0a8753f9de26f3de91ff27b2fb7d86eaffaaa11f1c7cb11c2bd8bcb0c1"
     },
     {
       "path": "src/assets/index.ts",
@@ -3234,9 +3234,9 @@
     },
     {
       "path": "src/features/assets/README.md",
-      "bytes": 1783,
+      "bytes": 1970,
       "mode": 420,
-      "sha256": "dab0be6104a3ff3f1f39f56b15897555c73fe901d1d94d6257d21f038da1b39e"
+      "sha256": "9d77c59d033d9135db2703314f03c2730abaeb515d058ce4585a2379f015c29e"
     },
     {
       "path": "src/features/assets/asset-picker.css",
@@ -3300,9 +3300,9 @@
     },
     {
       "path": "src/features/assets/library.ts",
-      "bytes": 15341,
+      "bytes": 15645,
       "mode": 420,
-      "sha256": "29675a7e6504ab537e1759cb4a5b0c5e8658a71927befc780ef3db96a42e6e24"
+      "sha256": "0e65287656cf344ccc05fc294b3e81f5cc5041cfd0ec51a239949694db404546"
     },
     {
       "path": "src/features/assets/transfer.ts",
