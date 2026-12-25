@@ -50,6 +50,34 @@ describe("studio state", () => {
     expect(studio.addBlocked(type())).toEqual(expect.any(String));
   });
 
+  it.each([
+    ["a page", "/sitemapper?provider=PAGES&sitemap=SITE&page=gone&view=structure", { mode: "sitemap", page: "/", view: "structure" }, "This page does not exist any more."],
+    ["an article", "/sitemapper?provider=PAGES&sitemap=SITE&page=course&visitor=%2Fcourses%2Fgone", { mode: "sitemap", page: "/", view: "content" }, "This page does not exist any more."],
+    ["a Content type", "/content?provider=CONTENT&model=gone", { mode: "content", type: "Home copy" }, "This content type does not exist any more."],
+    ["a Content rule", "/mapping?provider=RULES&mapping=gone", { mode: "rules", rule: "Home copy rule" }, "This content rule does not exist any more."],
+    ["a Composition", "/composer?provider=files&composition=gone", { mode: "compositions", page: "/" }, "No page uses this composition any more."],
+  ])("says that %s a link names is gone, and opens another one at its own address", async (_, link, shown, message) => {
+    const sitemap = project.activeSitemap;
+    const at = link.replace("PAGES", sitemap.providerId).replace("SITE", sitemap.recordId).replace("CONTENT", CONTENT).replace("RULES", project.providers.mappings[0]!.id);
+    const { studio, address } = await open({ at });
+    await settle();
+    expect(studio.frame.toast.value).toBe(message);
+    expect({ mode: studio.mode.value, page: studio.page.value?.pathname, view: studio.view.value, type: studio.type.value?.name, rule: studio.rule.value?.name }).toMatchObject(shown);
+    expect(address()).not.toContain("gone");
+  });
+
+  it("goes to the page above when the open article is deleted", async () => {
+    const { studio, address } = await open();
+    studio.openPage("/courses/oil-painting");
+    const link = address();
+    studio.site.applySaved({ providerId: CONTENT, modelId: "course", recordId: "course-2" }, null);
+    await studio.site.indexed();
+    await settle();
+    expect(studio.page.value?.pathname).toBe("/");
+    expect(address()).not.toBe(link);
+    expect(studio.frame.toast.value).toBe("");
+  });
+
   it("shows the whole page from the map and comes back to the page", async () => {
     const { studio } = await open();
     studio.setView("map");

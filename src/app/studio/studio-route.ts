@@ -63,7 +63,11 @@ export function routePage(route: StudioRoute, index: SiteIndex, project: SitePro
     const named = index.page(route.visitorUrl);
     if (named && (route.pageId === undefined || named.nodeId === route.pageId)) return named;
   }
-  if (route.pageId !== undefined) return index.pages.find((page) => page.nodeId === route.pageId);
+  if (route.pageId !== undefined) {
+    const page = index.pages.find(({ nodeId }) => nodeId === route.pageId);
+    // One of several pages made from Entries: another of them is not the page that was meant.
+    return route.visitorUrl !== undefined && page?.entry !== undefined ? undefined : page;
+  }
   if (route.compositionId !== undefined) {
     const composed = new Set(project.providers.mappings.flatMap((provider) => provider.records)
       .filter((record) => record.document.composition.recordId === route.compositionId).map((record) => record.id));

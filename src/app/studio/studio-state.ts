@@ -193,13 +193,16 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     const project = site.working.value;
     if (!at || !project) return undefined;
     const { mode: destination, visitorUrl, entry } = route.value;
-    const own = entry === undefined ? undefined : at.pages.find((candidate) => candidate.entry === entry);
-    const seen = lastPage?.entry !== undefined && lastPage.entry === entry ? lastPage : undefined;
     const path = namesPage(destination) ? visitorUrl : lastPath.value ?? undefined;
-    // An article keeps its page while its address is retyped, and while it has none.
-    if (seen && path !== undefined && !at.page(path)) return own ? lastPage = own : { ...seen, problem: NO_ADDRESS };
+    if (path !== undefined && !at.page(path)) {
+      // An article keeps its page while its address is retyped, and while it has none.
+      const subject = entry ?? lastPage?.entry;
+      const own = subject === undefined ? undefined : at.pages.find((candidate) => candidate.entry === subject);
+      if (own) return lastPage = own;
+      if (lastPage?.entry !== undefined && lastPage.entry === entry) return { ...lastPage, problem: NO_ADDRESS };
+    }
     const named = namesPage(destination) ? routePage(route.value, at, project) : undefined;
-    return lastPage = named ?? (lastPath.value === null ? undefined : at.page(lastPath.value)) ?? at.page(at.roots[0] ?? "/");
+    return lastPage = named ?? at.page(lastPath.value ?? "") ?? at.page(lastPage?.parent ?? "") ?? at.page(at.roots[0] ?? "/");
   });
   const type = computed(() => {
     const at = index.value;
@@ -316,6 +319,29 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     const view = target.view ?? (route.value.view === "metadata" && found.metadata && !target.entry ? "metadata" as const : undefined);
     return pageHref(mode.value === "compositions" && target.view === undefined ? "compositions" : "sitemap", at, found, { ...target, ...(view ? { view } : {}) });
   };
+  // A link can outlive what it names: say so, and go on with what is open instead.
+  let followed: string | undefined;
+  scope.effect(() => {
+    const at = index.value;
+    const project = site.working.value;
+    const link = location.value;
+    const shown = page.value;
+    const opened = rule.value;
+    const named = readStudioRoute(link);
+    if (!at || !project || !named) return;
+    const arrived = link !== followed;
+    followed = link;
+    const { entry, view, compositionId } = named;
+    const kept = shown?.entry !== undefined && shown.entry === entry;
+    const gone = named.type !== undefined && !at.type(named.type) ? "This content type does not exist any more."
+      : named.rule !== undefined && !opened ? "This content rule does not exist any more."
+      : (named.pageId ?? named.visitorUrl ?? compositionId) !== undefined && !kept && !routePage(named, at, project) ? compositionId === undefined ? "This page does not exist any more." : "No page uses this composition any more."
+      : null;
+    if (gone === null) return;
+    if (arrived) frame.notify(gone);
+    go(named.mode === "content" ? "/content" : named.mode === "rules" ? "/mapping"
+      : hrefForPage(shown?.pathname ?? "/", named.mode === "sitemap" ? { view, ...(entry !== undefined && at.entry(entry) ? { entry } : {}) } : {}), true);
+  });
   const openPage = (pathname: string, target: PageTarget = {}) => batch(() => {
     if (!index.value?.page(pathname)) return;
     frame.drawer.value = false;
