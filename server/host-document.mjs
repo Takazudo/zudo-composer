@@ -6,7 +6,7 @@ import { b as ASSET_MAX_BYTE_LENGTH } from "./generated/model-BQZOxzBj.mjs";
 import { resolveComponentNode } from "@zudo-composer/component-contract";
 import "@takazudo/zfb/zudo-react/client";
 import { Fragment as Fragment$1, jsx } from "@takazudo/zfb/zudo-react/jsx-runtime";
-import { i as pinnedImageUrl, n as headMarkup, t as compiledPageHead } from "./generated/page-head-D6k06yPu.mjs";
+import { i as pinnedImageUrl, n as headMarkup, t as compiledPageHead } from "./generated/page-head-Bfp2p_dI.mjs";
 // src/components/asset-download-markdown.ts
 function MarkdownChunk({ props, render }) {
 	return render(props);
