@@ -34,10 +34,10 @@
   "devDependencies": {
     "@types/node": "^22.20.7",
     "typescript": "^5.9.0",
-    "@playwright/test": "1.65.1",
-    "vite": "7.3.8",
+    "@playwright/test": "1.66.1",
+    "vite": "8.4.5",
     "@tailwindcss/vite": "^4.3.5",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "jsdom": "^29.1.1"
   },
   "engines": {
