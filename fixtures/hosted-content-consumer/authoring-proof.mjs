@@ -1,0 +1,119 @@
+/* global Response */
+// The hosted authoring server on local workerd with its own D1 database, an R2 bucket and a second D1 database holding
+// the hosted Content store it publishes to. Proves: seed once (a restart never reseeds), per-domain compare-and-swap over
+// HTTP, content-addressed uploads served without running, preview from the current records, a reviewed publish into
+// the hosted store, and host-owned sign-in. Only the loopback origin is used; nothing leaves the machine.
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { build } from "esbuild";
+import { Miniflare } from "miniflare";
+
+const WORKER = `
+import { createHostedAuthoringServer, contentRecordsFromHostedProvider, hostedProviderFromContentRecords } from "zudo-composer/hosted-authoring/server";
+import { createD1HostedStorage, initializeD1Database } from "zudo-composer/hosted-content/d1";
+import { createHostedContentConformanceSeed } from "zudo-composer/hosted-content/testing";
+const hex = bytes => Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
+const digest = async value => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+let seeds = 0;
+export default { async fetch(request, env) {
+  await initializeD1Database(env.CONTENT_DB, createHostedContentConformanceSeed()).catch(error => { if (!/already|current/i.test(String(error?.message))) throw error; });
+  const storage = createD1HostedStorage(env.CONTENT_DB);
+  const published = async () => (await storage.readHead()).baselineProviders[0];
+  const server = createHostedAuthoringServer({
+    db: env.AUTHORING_DB, bucket: env.ASSETS, basePath: "/projects/proof/api/authoring",
+    async seed() { seeds++; return { content: await contentRecordsFromHostedProvider(await published()) }; },
+    async authorize(request, action) {
+      const actor = request.headers.get("x-proof-actor");
+      if (!actor) return new Response("Sign in", { status: 401 });
+      if (action === "publish" && actor !== "admin") return new Response("Admins publish", { status: 403 });
+      return { actorId: actor };
+    },
+    async preview({ route, read }) {
+      const records = await read("content");
+      const lesson = JSON.parse(records.find(record => record.id === "entry-lesson-entry").json);
+      return new Response("<h1>" + lesson.values.title + "</h1><p>" + route + "</p>", { headers: { "content-type": "text/html; charset=utf-8" } });
+    },
+    publish: {
+      storage, digest, createId: () => crypto.randomUUID(), now: () => new Date().toISOString(),
+      async source(read) {
+        const head = await storage.readHead();
+        return { origin: { kind: "hosted-authoring", id: "proof", captureDigest: "-" }, gitSha: "2".repeat(40), definition: head.state.definition, basedOn: head.state.baseline,
+          providers: [await hostedProviderFromContentRecords(await read("content"), head.baselineProviders[0].providerId)] };
+      },
+    },
+  });
+  if (new URL(request.url).pathname === "/proof/seeds") return Response.json({ seeds });
+  return (await server.handle(request)) ?? new Response("Not here", { status: 404 });
+} };
+`;
+
+const directory = resolve(process.argv[2] ?? await mkdtemp(join(tmpdir(), "hosted-authoring-proof-")));
+await rm(directory, { recursive: true, force: true });
+await mkdir(directory, { recursive: true });
+const bundled = await build({ stdin: { contents: WORKER, resolveDir: process.cwd(), sourcefile: "authoring-worker.js" }, bundle: true, platform: "neutral", format: "esm", target: "es2022", write: false, metafile: true, mainFields: ["module", "main"], conditions: ["worker", "browser"] });
+for (const input of Object.keys(bundled.metafile.inputs)) assert.ok(!/node:|preact|zudo-react|codemirror|vite|virtual:/.test(input), `Worker graph leak ${input}`);
+const script = bundled.outputFiles[0].text;
+const blocked = [];
+const runtime = () => new Miniflare({ resourcePersistencePath: join(directory, "state"), workers: [{
+  config: { name: "hosted-authoring-proof", compatibilityDate: "2026-10-01",
+    manifest: { mainModule: "worker.mjs", modules: { "worker.mjs": { type: "esm", contents: script } } },
+    env: { AUTHORING_DB: { type: "d1", id: "hosted-authoring-workspace" }, CONTENT_DB: { type: "d1", id: "hosted-authoring-content" }, ASSETS: { type: "r2", name: "hosted-authoring-assets" } } },
+  dev: { outboundService: { type: "fetcher", handler: request => { blocked.push(request.url); return new Response("blocked", { status: 599 }); } } },
+}] });
+
+const checks = [];
+const check = (name, condition) => { assert.ok(condition, name); checks.push(name); };
+const BASE = "/projects/proof/api/authoring";
+let worker = runtime();
+const call = (path, { actor = "editor", ...init } = {}) => worker.dispatchFetch(`http://127.0.0.1${path}`, { ...init, headers: { ...(actor ? { "x-proof-actor": actor } : {}), ...init.headers } });
+const json = (path, body, actor = "editor") => call(path, { actor, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+try {
+  check("a signed-out request is answered by the host's sign-in", (await call(`${BASE}/domains/content`, { actor: null })).status === 401);
+  const seeded = await (await call(`${BASE}/domains/content`)).json();
+  check("the workspace is seeded from the hosted store's published Content", seeded.records.some(record => record.id === "entry-lesson-entry"));
+  check("the seed runs once", (await (await call("/proof/seeds")).json()).seeds === 1);
+
+  const head = await (await call(`${BASE}/domains/mapping/head`)).json();
+  const first = await json(`${BASE}/domains/mapping/commit`, { expectedMutationToken: head.mutationToken, upserts: [{ id: "binding-a", json: "{\"field\":\"title\"}" }], deletes: [] });
+  check("a commit on top of the current token is accepted", first.status === 200);
+  const stale = await json(`${BASE}/domains/mapping/commit`, { expectedMutationToken: head.mutationToken, upserts: [{ id: "binding-b", json: "{}" }], deletes: [] });
+  check("a commit on a stale token is refused with 409 and writes nothing", stale.status === 409
+    && JSON.stringify((await (await call(`${BASE}/domains/mapping`)).json()).records) === JSON.stringify([{ id: "binding-a", json: "{\"field\":\"title\"}" }]));
+  check("a form post cannot commit", (await call(`${BASE}/domains/mapping/commit`, { method: "POST", headers: { "content-type": "text/plain" }, body: "{}" })).status === 400);
+
+  const content = await (await call(`${BASE}/domains/content`)).json();
+  const lesson = content.records.find(record => record.id === "entry-lesson-entry");
+  const edited = JSON.parse(lesson.json); edited.values.title = "Workerd title";
+  const saved = await json(`${BASE}/domains/content/commit`, { expectedMutationToken: content.mutationToken, upserts: [{ id: lesson.id, json: JSON.stringify(edited) }], deletes: [] });
+  check("a Content record is saved to the workspace", saved.status === 200);
+  const preview = await call(`${BASE}/preview/lessons/one`);
+  check("the preview renders the saved, unpublished value", preview.status === 200 && (await preview.text()) === "<h1>Workerd title</h1><p>/lessons/one</p>");
+
+  const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7, 7]);
+  const upload = await (await call(`${BASE}/assets`, { method: "POST", headers: { "x-composer-upload": "1", "content-type": "image/png" }, body: png })).json();
+  check("an upload is stored in R2 under its SHA-256", upload.checksum === createHash("sha256").update(png).digest("hex") && upload.mimeType === "image/png");
+  const served = await call(`${BASE}/assets/${upload.checksum}`);
+  check("an upload is served back byte-exact, sandboxed and immutable", served.status === 200 && Buffer.from(await served.arrayBuffer()).equals(Buffer.from(png))
+    && served.headers.get("content-security-policy") === "default-src 'none'; sandbox" && /immutable/.test(served.headers.get("cache-control")));
+  check("bytes that are not a supported type are refused", (await call(`${BASE}/assets`, { method: "POST", headers: { "x-composer-upload": "1", "content-type": "text/html" }, body: "<script></script>" })).status === 415);
+
+  const plan = await (await json(`${BASE}/publish/plan`, {})).json();
+  check("the publish plan lists exactly the edited field", JSON.stringify(plan.entries.map(item => [item.entry.recordId, item.fields])) === JSON.stringify([["lesson-entry", ["title"]]]));
+  check("a member who may not publish is refused", (await json(`${BASE}/publish/apply`, { digest: plan.digest })).status === 403);
+  const applied = await (await json(`${BASE}/publish/apply`, { digest: plan.digest }, "admin")).json();
+  check("an admin applies the reviewed plan into the hosted D1 store", applied.status === "applied" && applied.publishedBy === "admin");
+  check("the same digest is recognized as already applied", (await (await json(`${BASE}/publish/apply`, { digest: plan.digest }, "admin")).json()).status === "already-applied");
+
+  await worker.dispose();
+  worker = runtime();
+  const reopened = await (await call(`${BASE}/domains/content`)).json();
+  check("after a restart the workspace keeps its saved records", JSON.parse(reopened.records.find(record => record.id === "entry-lesson-entry").json).values.title === "Workerd title");
+  check("a restart never reseeds the workspace", (await (await call("/proof/seeds")).json()).seeds === 0);
+  check("after a restart the hosted store's next plan has no Entry change", (await (await json(`${BASE}/publish/plan`, {})).json()).entries.length === 0);
+  check("no request left the machine", blocked.length === 0);
+} finally { await worker.dispose(); }
+await writeFile(join(directory, "authoring-proof-report.json"), JSON.stringify({ checks }, null, 2));
+console.log(`Hosted authoring proof passed: ${checks.length} checks on local workerd through Miniflare, D1 workspace + D1 hosted store + R2 uploads; 0 outbound requests.`);

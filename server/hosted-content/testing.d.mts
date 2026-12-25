@@ -242,20 +242,31 @@ interface HostedPublication {
     facts?: Record<string, string>;
     integratedFence?: number;
 }
+/** The identities a command left: the caller's `expected` for its next command. Commands answer these; reads answer content. */
+interface HostedStateIdentity extends HostedIdentities {
+    integrationFence: number;
+}
 interface HostedResult {
-    state: HostedState;
+    state: HostedStateIdentity;
     createdEntry?: ContentEntryRef;
     snapshot?: HostedSnapshot;
+    publication?: HostedPublication;
+}
+/** What a replay needs and nothing more: no content, so a row stays small however large the store grows. */
+interface HostedReceiptResult {
+    state: HostedStateIdentity;
+    createdEntry?: ContentEntryRef;
+    snapshotId?: string;
     publication?: HostedPublication;
     /** Composer publish receipts: the member who applied the reviewed plan, kept so a retry by anyone reports them. */
     publishedBy?: string;
 }
-/** One row per operation, sized like the scoped state. Keys never expire in this version, so none is ever recycled. */
+/** One small row per operation. Keys never expire in this version, so none is ever recycled. */
 interface HostedReceipt {
     actorId: string;
     operationKey: string;
     fingerprint: string;
-    result: HostedResult;
+    result: HostedReceiptResult;
 }
 type HostedRevisionOperation = "initial" | "set-fields" | "create-entry" | "add-entry" | "reorder" | "restore-revision" | "adopt-canonical-baseline" | "composer-publish";
 /**

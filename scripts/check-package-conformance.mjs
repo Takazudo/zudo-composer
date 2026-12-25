@@ -163,6 +163,8 @@ const expectedRootExports = {
   './hosted-content/mcp': { types: './server/hosted-content/mcp.d.mts', default: './server/hosted-content/mcp.mjs' },
   './hosted-content/d1': { types: './server/hosted-content/d1.d.mts', default: './server/hosted-content/d1.mjs' },
   './hosted-content/node': { types: './server/hosted-content/node.d.mts', default: './server/hosted-content/node.mjs' },
+  './hosted-authoring': { types: './server/hosted-authoring/index.d.mts', default: './server/hosted-authoring/index.mjs' },
+  './hosted-authoring/server': { types: './server/hosted-authoring/server.d.mts', default: './server/hosted-authoring/server.mjs' },
   './hosted-teams': { types: './server/hosted-teams/index.d.mts', default: './server/hosted-teams/index.mjs' },
   './hosted-teams/testing': { types: './server/hosted-teams/testing.d.mts', default: './server/hosted-teams/testing.mjs' },
   './hosted-teams/oauth': { types: './server/hosted-teams/oauth.d.mts', default: './server/hosted-teams/oauth.mjs' },

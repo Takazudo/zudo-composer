@@ -4,11 +4,11 @@ import type { ContentCompletenessDiagnostic } from "../content/model/types";
 import { canonicalSerialize } from "./canonical";
 import { isValueValidForField } from "../content/model/validate";
 import { assertFieldChange, assertSafeUrl, parseHostedCommand, parseHostedQuery, sameValue } from "./validation";
-import { HostedContentError } from "./types";
+import { HostedContentError, incompleteEntriesMessage, stateIdentity } from "./types";
 import type {
   ContentEntryRecord, ContentEntryRef, HostedActor, HostedAdoptionResult, HostedCollectionPermission, HostedCommand, HostedFieldOrderedCollectionPermission, HostedLifecycleChange,
   HostedCommit, HostedEditorialStatus, HostedEntryView, HostedValuesIdentity, HostedFieldDifference, HostedHead, HostedIdentities, HostedModelPermission, HostedPerspective, HostedProvider, HostedPublication,
-  HostedPublicationStage, HostedRebaseChange, HostedRebaseDropReason, HostedReceipt, HostedRestoreDiagnostic, HostedResult, HostedRevision, HostedRevisionOperation, HostedRevisionTarget,
+  HostedPublicationStage, HostedRebaseChange, HostedRebaseDropReason, HostedReceipt, HostedReceiptResult, HostedRestoreDiagnostic, HostedResult, HostedRevision, HostedRevisionOperation, HostedRevisionTarget,
   HostedService, HostedServiceOptions, HostedSnapshot, HostedState, JsonValue,
 } from "./types";
 
@@ -276,12 +276,13 @@ export function createHostedContentService(supplied: HostedServiceOptions): Host
     head.state.lifecycleChanges = next ? [...others, { entry: copy(ref), change: next }] : others;
     if (!head.state.lifecycleChanges.length) delete head.state.lifecycleChanges;
   }
-  function receipt(existing: HostedReceipt | null, fingerprint: string): HostedResult | undefined {
+  async function receipt(existing: HostedReceipt | null, fingerprint: string): Promise<HostedResult | undefined> {
     if (!existing) return;
     if (existing.fingerprint !== fingerprint) fail("operation-key-reuse", "Operation key is already bound to another immutable request.");
-    // Results were scoped before their atomic receipt commit. Recovery must preserve those exact
-    // acknowledged bytes even when a later definition or policy cannot validate a fresh mutation.
-    return copy(existing.result);
+    // A replay answers the identities the operation acknowledged, even when later writes moved the store or a later
+    // definition or policy could not validate a fresh mutation. The snapshot is immutable, so reading it back is exact.
+    const { state, createdEntry, snapshotId, publication } = existing.result;
+    return copy({ state: stateIdentity(state), ...(createdEntry ? { createdEntry } : {}), ...(snapshotId ? { snapshot: publicSnapshot(await readSnapshot(snapshotId)) } : {}), ...(publication ? { publication } : {}) });
   }
   /** Working fields that differ from the stored canonical baseline, i.e. the retained draft. */
   function authoredChanges(head: HostedHead) {
@@ -527,7 +528,7 @@ export function createHostedContentService(supplied: HostedServiceOptions): Host
       const actorId = authenticated.id;
       const fingerprint = await options.digest(canonicalSerialize({ siteId: options.siteId, actorId, command }));
       return mutate(async head => {
-        const replay = receipt(await options.storage.readReceipt(actorId, command.operationKey), fingerprint);
+        const replay = await receipt(await options.storage.readReceipt(actorId, command.operationKey), fingerprint);
         if (replay) return { value: replay };
         checkExpected(head.state, command.expected);
         assertDefinitions(head);
@@ -558,7 +559,10 @@ export function createHostedContentService(supplied: HostedServiceOptions): Host
             checkExpected(head.state, snapshot);
             const active = head.activePublicationId ? await options.storage.readPublication(head.activePublicationId) : null;
             if (active && !terminal(active)) fail("publication-busy", "A publication is already active; recover its authoritative status.");
-            if (snapshot.diagnostics.length) throw new HostedContentError("incomplete", "Complete required and accessible values before submission.", publicSnapshot(snapshot).diagnostics);
+            if (snapshot.diagnostics.length) {
+              const visible = publicSnapshot(snapshot).diagnostics;
+              throw new HostedContentError("incomplete", incompleteEntriesMessage("Complete required and accessible values before submission.", visible), visible);
+            }
             await options.validateSubmission(copy(snapshot));
             publication = { id: options.createId(), snapshotId: snapshot.id, expectedBaseline: copy(snapshot.baseline), status: "submitted", lastProvenStatus: "submitted", statusVersion: 1 };
             if (await options.storage.readPublication(publication.id)) fail("configuration-required", "Host ID factory returned an existing publication identity.");
@@ -578,8 +582,10 @@ export function createHostedContentService(supplied: HostedServiceOptions): Host
             head.state.draftRevision = options.createId();
           }
         }
-        const result: HostedResult = { state: publicState(head.state), ...(createdEntry ? { createdEntry } : {}), ...(snapshot ? { snapshot: publicSnapshot(snapshot) } : {}), ...(publication ? { publication: copy(publication) } : {}) };
-        return { value: result, write: { head, receipt: { actorId, operationKey: command.operationKey, fingerprint, result: copy(result) }, ...(captured ? { snapshot: captured } : {}), ...(publication ? { publication } : {}), ...(revisions.length ? { revisions } : {}) } };
+        const state = stateIdentity(head.state);
+        const result: HostedResult = { state, ...(createdEntry ? { createdEntry } : {}), ...(snapshot ? { snapshot: publicSnapshot(snapshot) } : {}), ...(publication ? { publication: copy(publication) } : {}) };
+        const stored: HostedReceiptResult = { state, ...(createdEntry ? { createdEntry } : {}), ...(snapshot ? { snapshotId: snapshot.id } : {}), ...(publication ? { publication: copy(publication) } : {}) };
+        return { value: result, write: { head, receipt: { actorId, operationKey: command.operationKey, fingerprint, result: copy(stored) }, ...(captured ? { snapshot: captured } : {}), ...(publication ? { publication } : {}), ...(revisions.length ? { revisions } : {}) } };
       });
     },
     async recordStatus(evidence) {

@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { r as createContentAiService } from "./chunks/ai-CVNO5gAb.mjs";
 import { t as EditorialError } from "./chunks/types-Bc-14jHP.mjs";
-import { t as createHostedContentEditorial } from "./chunks/editorial-CMuK1xBk.mjs";
-import { n as HostedContentError } from "./chunks/canonical-n5bJqeLh.mjs";
+import { t as createHostedContentEditorial } from "./chunks/editorial-DPZGkK1K.mjs";
+import { n as HostedContentError } from "./chunks/canonical-Bome4FHb.mjs";
 // src/hosted-content/mcp.ts
 /** Protocol versions this core speaks, newest first. */
 var MCP_PROTOCOL_VERSIONS = [

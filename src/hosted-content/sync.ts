@@ -4,10 +4,11 @@
 // only on top of the store head the plan was made against, so any write in between refuses. It never creates or
 // seeds a store: the first copy is the host's one-way migration. Portable: no Node, filesystem or credentials.
 import { buildContentGraphIndex } from "../content/library/graph";
+import { diagnoseContentEntryCompleteness } from "../content/library/helpers";
 import { canonicalSerialize } from "./canonical";
 import { sameValue } from "./validation";
-import { HostedContentError } from "./types";
-import type { ContentEntryRecord, ContentEntryRef, HostedHead, HostedIdentities, HostedProvider, HostedRevision, HostedState, HostedStorage } from "./types";
+import { HostedContentError, incompleteEntriesMessage, stateIdentity } from "./types";
+import type { ContentEntryRecord, ContentEntryRef, HostedHead, HostedIdentities, HostedProvider, HostedRevision, HostedState, HostedStateIdentity, HostedStorage } from "./types";
 
 /** The receipt actor for publishes; the receipt key is the approved plan digest, so a retried apply is recognized. */
 export const COMPOSER_PUBLISH_ACTOR = "composer-publish";
@@ -60,10 +61,10 @@ export interface ComposerPublishApplyOptions extends ComposerPublishOptions {
   actorId?: string;
 }
 export type ComposerPublishResult =
-  | { status: "applied"; digest: string; plan: ComposerPublishPlan; state: HostedState; publishedBy: string | null }
+  | { status: "applied"; digest: string; plan: ComposerPublishPlan; state: HostedStateIdentity; publishedBy: string | null }
   /** `publishedBy` is the member stored on the original receipt, never the retrying caller; null when none was given. */
-  | { status: "already-applied"; digest: string; state: HostedState; publishedBy: string | null }
-  | { status: "up-to-date"; digest: string; plan: ComposerPublishPlan; state: HostedState };
+  | { status: "already-applied"; digest: string; state: HostedStateIdentity; publishedBy: string | null }
+  | { status: "up-to-date"; digest: string; plan: ComposerPublishPlan; state: HostedStateIdentity };
 
 const copy = <T>(value: T): T => structuredClone(value);
 function fail(code: ConstructorParameters<typeof HostedContentError>[0], message: string): never { throw new HostedContentError(code, message); }
@@ -115,7 +116,16 @@ async function plan(source: ComposerPublishSource, options: ComposerPublishOptio
   // The same structural check the hosted service applies to every write: valid records, resolvable references.
   const graph = buildContentGraphIndex(source.providers.map(provider => ({ ...provider, mutationToken: 0 })));
   if (!graph.complete) fail("invalid-value", `The workspace content is not a complete, valid graph; nothing was written. ${graph.diagnostics.filter(issue => issue.code !== "incomplete").map(issue => `${issue.recordId}: ${issue.message}`).join(" ")}`.trim());
-  await options.validate?.(copy(source.providers));
+  try { await options.validate?.(copy(source.providers)); } catch (error) {
+    // Name the Entries a host refusal is most likely about, so one empty Entry never reads as "the site is broken".
+    const incomplete = source.providers.flatMap(provider => provider.entries.flatMap(entry => {
+      const model = provider.models.find(item => item.id === entry.modelId);
+      return model ? diagnoseContentEntryCompleteness(model, entry) : [];
+    }));
+    if (!incomplete.length) throw error;
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new HostedContentError("incomplete", incompleteEntriesMessage(`The host refused the content (${reason}); nothing was written. Incomplete Entries:`, incomplete), incomplete);
+  }
   const before = entryMap(head.baselineProviders), after = entryMap(source.providers);
   const entries: ComposerPublishEntryChange[] = [];
   let unchanged = 0;
@@ -161,11 +171,11 @@ export async function applyComposerPublish(source: ComposerPublishSource, approv
   assertSource(source);
   if (typeof approvedDigest !== "string" || !approvedDigest) fail("invalid-request", "Applying needs the digest of the reviewed plan.");
   const receipt = await options.storage.readReceipt(COMPOSER_PUBLISH_ACTOR, approvedDigest);
-  if (receipt) return { status: "already-applied", digest: approvedDigest, state: copy(receipt.result.state), publishedBy: typeof receipt.result.publishedBy === "string" && receipt.result.publishedBy ? receipt.result.publishedBy : null };
+  if (receipt) return { status: "already-applied", digest: approvedDigest, state: stateIdentity(receipt.result.state), publishedBy: typeof receipt.result.publishedBy === "string" && receipt.result.publishedBy ? receipt.result.publishedBy : null };
   const head = copy(await options.storage.readHead());
   const current = await plan(copy(source), options, head);
   if (current.digest !== approvedDigest) fail("baseline-conflict", `The workspace or the store changed since review (plan ${current.digest.slice(0, 12)}, approved ${approvedDigest.slice(0, 12)}); plan and review again. Nothing was written.`);
-  if (current.upToDate) return { status: "up-to-date", digest: approvedDigest, plan: current, state: copy(head.state) };
+  if (current.upToDate) return { status: "up-to-date", digest: approvedDigest, plan: current, state: stateIdentity(head.state) };
 
   const providers = copy(source.providers), createdAt = options.now(), revisionSource = options.source ?? "composer-publish";
   const before = entryMap(head.state.providers), revisions: HostedRevision[] = [];
@@ -186,9 +196,9 @@ export async function applyComposerPublish(source: ComposerPublishSource, approv
   const committed = await options.storage.commit({
     expectedVersion: head.version,
     head: { version, state, baselineProviders: copy(providers), activePublicationId: head.activePublicationId },
-    receipt: { actorId: COMPOSER_PUBLISH_ACTOR, operationKey: approvedDigest, fingerprint: approvedDigest, result: { state: copy(state), ...(options.actorId ? { publishedBy: options.actorId } : {}) } },
+    receipt: { actorId: COMPOSER_PUBLISH_ACTOR, operationKey: approvedDigest, fingerprint: approvedDigest, result: { state: stateIdentity(state), ...(options.actorId ? { publishedBy: options.actorId } : {}) } },
     ...(revisions.length ? { revisions } : {}),
   });
   if (!committed) fail("baseline-conflict", "The store changed after planning; nothing was written. Plan and review again.");
-  return { status: "applied", digest: approvedDigest, plan: current, state: copy(state), publishedBy: options.actorId ?? null };
+  return { status: "applied", digest: approvedDigest, plan: current, state: stateIdentity(state), publishedBy: options.actorId ?? null };
 }

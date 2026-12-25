@@ -1053,11 +1053,16 @@ export class TransactionalContentStore implements ContentStore {
         }
         throw new UnchangedContent(before, { receipt: stored, replayed: true });
       }
-      if (before.mutationToken !== edit.expectedMutationToken) {
+      if (edit.expectedMutationToken > before.mutationToken) {
         throw contentError("edit-entry", "conflict", "Content changed since the edit was prepared.");
       }
       const current = before.entries.find((entry) => entry.id === edit.entry.recordId && entry.modelId === edit.entry.modelId);
       if (!current) throw contentError("edit-entry", "not-found", "Content Entry was not found.");
+      // Only a change to this Entry conflicts: every write stamps the Entries it changed with the new token as their
+      // generation, so an Entry still at or below the caller's token is exactly what the caller edited.
+      if (current.generation > edit.expectedMutationToken) {
+        throw contentError("edit-entry", "conflict", "This Entry changed since the edit was prepared.");
+      }
       const model = this.model(before, current.modelId, "edit-entry");
       const values = edit.values(structuredClone(current), structuredClone(model));
       const receipt = { actorId, operationKey: edit.operation.key, fingerprint: edit.fingerprint, entry: structuredClone(edit.entry) };

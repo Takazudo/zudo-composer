@@ -72,6 +72,7 @@ describe("hosted Content trusted boundary", () => {
     const result = await f.service.execute(actor, f.capture("snapshot"));
     expect(result.snapshot!.diagnostics).toContainEqual(expect.objectContaining({ fieldId: "title", code: "required-value-missing" }));
     await rejectsWithoutWrite(f, f.begin("submit", result.snapshot!.id), "incomplete");
+    await expect(f.service.execute(actor, f.begin("submit-named", result.snapshot!.id))).rejects.toThrow(/home: Required field "[^"]+" is empty\./);
     expect((await f.service.readState(actor)).providers[0]!.entries.map(entry => entry.id)).not.toContain("private");
   });
 
@@ -92,14 +93,16 @@ describe("hosted Content trusted boundary", () => {
     expect(f.db().snapshots.find(item => item.id === snapshot.id)).toEqual(stored);
   });
 
-  it("recovers the exact scoped receipt across a new definition and changed collection policy", async () => {
+  it("replays a receipt across a new definition and changed collection policy, scoped by the current policy", async () => {
     const f = fixture(), command = f.capture("old-definition-snapshot");
     const committed = await f.service.execute(actor, command), receipt = await f.service.readReceipt(actor, command.operationKey);
     const newPolicy = structuredClone(f.options.policy);
     newPolicy.models = [];
     newPolicy.collections = [{ ...newPolicy.collections[0]!, owner: { ...page, recordId: "new-owner" } }];
     const reopened = createHostedContentService({ ...f.options, definition: "new-definition", policy: newPolicy });
-    expect(await reopened.execute(actor, command)).toEqual(committed);
+    const replayed = await reopened.execute(actor, command);
+    expect([replayed.state, replayed.snapshot!.id, replayed.snapshot!.digest]).toEqual([committed.state, committed.snapshot!.id, committed.snapshot!.digest]);
+    expect(Object.keys(receipt!.result).sort()).toEqual(["snapshotId", "state"]);
     expect(await reopened.readReceipt(actor, command.operationKey)).toEqual(receipt);
     expect(JSON.stringify(await reopened.readReceipt(actor, command.operationKey))).not.toContain("Never listed");
     await expect(reopened.execute(actor, f.set("fresh-after-definition-change", { title: "New" }))).rejects.toMatchObject({ code: "configuration-required" });
@@ -111,8 +114,8 @@ describe("hosted Content trusted boundary", () => {
     const f = fixture(), configured = f.db();
     for (const providers of [configured.state.providers, configured.baselineProviders]) providers[0]!.models[0]!.document.fields.find(item => item.id === "url")!.required = required;
     f.replace(configured);
-    const saved = await f.service.execute(actor, f.set("empty-url", { url: "" }));
-    expect(saved.state.providers[0]!.entries.find(entry => entry.id === "home")!.values.url).toBe("");
+    await f.service.execute(actor, f.set("empty-url", { url: "" }));
+    expect((await f.service.readState(actor)).providers[0]!.entries.find(entry => entry.id === "home")!.values.url).toBe("");
     const { snapshot } = await f.service.execute(actor, f.capture("empty-url-snapshot"));
     if (required) {
       expect(snapshot!.diagnostics).toContainEqual(expect.objectContaining({ fieldId: "url", code: "required-value-missing" }));
@@ -158,8 +161,8 @@ describe("hosted Content trusted boundary", () => {
 
   it("limits list cardinality without applying that bound to primitive item text", async () => {
     const f = fixture();
-    const result = await f.service.execute(actor, f.set("long-list-item", { results: ["A useful result"] }));
-    expect(result.state.providers[0]!.entries.find(entry => entry.id === "home")!.values.results).toEqual(["A useful result"]);
+    await f.service.execute(actor, f.set("long-list-item", { results: ["A useful result"] }));
+    expect((await f.service.readState(actor)).providers[0]!.entries.find(entry => entry.id === "home")!.values.results).toEqual(["A useful result"]);
     await f.service.execute(actor, f.set("three-results", { results: ["A useful result", "Another useful result", "日本語の長い結果"] }));
     await rejectsWithoutWrite(f, f.set("four-results", { results: ["A useful result", "Another useful result", "日本語の長い結果", "One too many"] }), "invalid-value");
   });
@@ -190,8 +193,8 @@ describe("hosted Content trusted boundary", () => {
   it("preserves approved prose that only resembles source, schemes or MDX", async () => {
     const f = fixture();
     for (const [index, body] of ["Our metadata: refreshed weekly", "Big data: trends", "Use {name} here", "{run()}", "Import duties apply.\n\nExport the report from the menu.", "`<b>` and `import x from 'x'` are code", "1 < 2 and 3 > 2", "<https://example.com/a> and <mailto:hi@example.com>", "[ref]\n\n[ref]: /about#faq \"Title\""].entries()) {
-      const saved = await f.service.execute(actor, f.set(`prose-${index}`, { body }));
-      expect(saved.state.providers[0]!.entries.find(entry => entry.id === "home")!.values.body).toBe(body);
+      await f.service.execute(actor, f.set(`prose-${index}`, { body }));
+      expect((await f.service.readState(actor)).providers[0]!.entries.find(entry => entry.id === "home")!.values.body).toBe(body);
     }
   });
 
