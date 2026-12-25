@@ -6,14 +6,14 @@ import { CopyIcon, ExternalLinkIcon, FileIcon, LibraryIcon, RefreshIcon, TrashIc
 import { Rebuild } from "../../components/rebuild";
 import { Button, Chip, Field, Input, Select, Switch, Textarea } from "../../components/ui";
 import type { ContentAssetUse } from "../../content";
-import type { ContentAssetCatalogItem, ContentAuthoringController } from "./controller";
+import type { ContentAssetCatalogItem, FieldControlServices } from "./field-services";
 import type { ContentAssetPickerRenderer } from "./structured-field-editor";
 import { externalDraft, keyedBy } from "../../components/reactive";
 
 interface AssetUseCardProps {
   kind: ContentAssetUse["kind"];
   value: ReadonlySignal<JsonValue | undefined>;
-  controller: ContentAuthoringController;
+  controller: FieldControlServices;
   renderAssetPicker?: ContentAssetPickerRenderer;
   assetPickerCapabilities?: { upload: boolean };
   commit(value: JsonValue | undefined): void;

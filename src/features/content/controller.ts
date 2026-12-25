@@ -3,7 +3,7 @@ import { createContentEntryRecord, diagnoseContentEntryCompleteness, applyConten
 import { EditorialError, sameEditorialValue, type ContentAiPrepareResult, type ContentAiProposal, type ContentEditorialBoundary, type EditorialReceipt, type RemoteContentAi } from "../../content/editorial";
 import { createUuidIdFactory, type IdFactory } from "../../shared";
 import { createSaveQueue, type SaveQueue } from "../../shared/persistence";
-import { assetAuthoringUrl, type AssetSummary, type AssetProvider } from "../../assets";
+import { readAssetCatalog, type ContentAssetCatalogItem, type ContentAssetCatalogSource } from "./field-services";
 
 export interface SourceTrashedEntry { recordId: string; revisionId: string; values: ContentEntryRecord["values"]; editedAt: string }
 interface SourceEntryLifecycle {
@@ -13,12 +13,9 @@ interface SourceEntryLifecycle {
   restoreSourceEntry(request: { entry: ContentEntryRef; revisionId: string }): Promise<unknown>;
 }
 
+export type { ContentAssetCatalogItem, ContentAssetCatalogSource } from "./field-services";
 export const CONTENT_ENTRY_PAGE_SIZE = 25;
 export type ContentSaveStatus = "pristine" | "saved" | "dirty" | "saving" | "error";
-type ContentAssetSummary = Partial<Pick<AssetSummary, "versionId">> & Pick<AssetSummary, "id" | "fileName" | "mimeType" | "byteLength" | "url" | "authoringUrl" | "createdAt" | "state">;
-export type ContentAssetCatalogItem = Omit<ContentAssetSummary, "id"> & { providerId: string; assetId: string; label: string };
-export interface ContentAssetCatalogSource { descriptor: { id: string; label: string }; store: { list(): Promise<readonly ContentAssetSummary[]>; get?: AssetProvider["store"]["get"] } }
-
 export interface ContentAuthoringState {
   viewId: string | null;
   phase: "idle" | "loading" | "ready" | "recovery" | "error";
@@ -371,27 +368,8 @@ export class ContentAuthoringController {
     return results.flatMap((result) => result.status === "fulfilled" ? result.value.models.map((model) => ({ ref: { providerId: result.value.provider.descriptor.id, recordId: model.id }, label: model.name, providerLabel: result.value.provider.descriptor.label })) : []);
   }
 
-  async assetAssets(selected?: { providerId: string; assetId: string; versionId?: string }): Promise<ContentAssetCatalogItem[]> {
-    if (!this.assetProvider) throw new Error("The Assets provider is unavailable. Open Assets after connecting a provider.");
-    const { store, descriptor } = this.assetProvider;
-    const assets = [...await store.list()];
-    if (selected?.versionId && descriptor.id === selected.providerId && store.get) {
-      const index = assets.findIndex(item => item.id === selected.assetId);
-      const listed = assets[index];
-      if (listed && listed.versionId !== selected.versionId) {
-        const result = await store.get(selected.assetId);
-        if (result.status === "loaded" && result.record.id === selected.assetId) {
-          const version = result.record.document.versions.find(item => item.id === selected.versionId);
-          if (version) assets[index] = { ...listed, versionId: version.id, byteLength: version.byteLength,
-            mimeType: version.mimeType, url: version.url, authoringUrl: assetAuthoringUrl(listed.id, version.id) };
-        }
-      }
-    }
-    return assets.map((asset) => ({
-      providerId: this.assetProvider!.descriptor.id, assetId: asset.id, label: asset.fileName, ...(asset.versionId && /^[a-f0-9]{64}$/.test(asset.versionId) ? { versionId: asset.versionId } : {}),
-      fileName: asset.fileName, mimeType: asset.mimeType, byteLength: asset.byteLength,
-      url: asset.url, authoringUrl: asset.authoringUrl, createdAt: asset.createdAt, state: asset.state,
-    }));
+  assetAssets(selected?: { providerId: string; assetId: string; versionId?: string }): Promise<ContentAssetCatalogItem[]> {
+    return readAssetCatalog(this.assetProvider, selected);
   }
 
   async applyInverse(inverseId: string, selectedOwnerIds: readonly string[]): Promise<void> {

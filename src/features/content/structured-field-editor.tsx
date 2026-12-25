@@ -6,7 +6,7 @@ import { Rebuild } from "../../components/rebuild";
 import { externalDraft, keyedBy, toSignal, type MaybeSignal } from "../../components/reactive";
 import { Button, Checkbox, Field, Select, type FieldControl } from "../../components/ui";
 import type { ContentEntryRef, ContentFieldDefinition, ContentAssetRef, ContentAssetUse, ContentValueSchema } from "../../content";
-import type { ContentAuthoringController } from "./controller";
+import type { FieldControlServices, ReferenceEntry } from "./field-services";
 import { ContentScalarControl } from "./scalar-control";
 import { AssetUseCard } from "./asset-use-card";
 
@@ -19,11 +19,9 @@ export type ContentAssetPickerRenderer = (request: {
   onClose(): void;
 }) => Child;
 
-type ReferenceOption = Awaited<ReturnType<ContentAuthoringController["referenceEntries"]>>[number];
-
-function ReferenceControl({ schema, value, path, label, multiple, controller, fieldControl, commit }: { schema: Extract<ContentValueSchema, { kind: "reference" | "reference-list" }>; value: ReadonlySignal<JsonValue | undefined>; path: readonly (string | number)[]; label: string; multiple: boolean; controller: ContentAuthoringController; fieldControl?: FieldControl; commit(value: JsonValue | undefined): void }) {
+function ReferenceControl({ schema, value, path, label, multiple, controller, fieldControl, commit }: { schema: Extract<ContentValueSchema, { kind: "reference" | "reference-list" }>; value: ReadonlySignal<JsonValue | undefined>; path: readonly (string | number)[]; label: string; multiple: boolean; controller: FieldControlServices; fieldControl?: FieldControl; commit(value: JsonValue | undefined): void }) {
   const scope = getScope();
-  const options = signal<readonly ReferenceOption[]>([]);
+  const options = signal<readonly ReferenceEntry[]>([]);
   const error = signal<string | null>(null);
   scope.onActivate(() => {
     void controller.referenceEntries(schema.target).then((items) => { if (!scope.abortSignal.aborted) options.value = items; }, (cause: unknown) => { if (!scope.abortSignal.aborted) error.value = cause instanceof Error ? cause.message : "Reference catalog unavailable."; });
@@ -61,7 +59,7 @@ function ReferenceControl({ schema, value, path, label, multiple, controller, fi
   </div>;
 }
 
-function SingleReferenceSelect({ label, field, selected, options, stale, onChange }: { label: string; field?: FieldControl; selected: ReadonlySignal<ContentEntryRef[]>; options: readonly ReferenceOption[]; stale: readonly ContentEntryRef[]; onChange(recordId: string): void }) {
+function SingleReferenceSelect({ label, field, selected, options, stale, onChange }: { label: string; field?: FieldControl; selected: ReadonlySignal<ContentEntryRef[]>; options: readonly ReferenceEntry[]; stale: readonly ContentEntryRef[]; onChange(recordId: string): void }) {
   const draft = externalDraft(getScope(), computed(() => selected.value[0]?.recordId ?? ""));
   return <Select field={field} aria-label={label} modelValue={draft} on:change={(event) => onChange(event.currentTarget.value)}><option value="">No Entry selected</option>{options.map((option) => <option value={option.ref.recordId}>{`${option.label} · ${option.lifecycle}`}</option>)}{stale.map((ref) => <option value={ref.recordId}>{`Missing Entry · ${ref.recordId}`}</option>)}</Select>;
 }
@@ -72,7 +70,7 @@ export interface StructuredValueEditorProps {
   field: ContentFieldDefinition;
   value: MaybeSignal<JsonValue | undefined>;
   path: readonly (string | number)[];
-  controller: ContentAuthoringController;
+  controller: FieldControlServices;
   run: ContentAuthorRun;
   renderAssetPicker?: ContentAssetPickerRenderer;
   assetPickerCapabilities?: { upload: boolean };
