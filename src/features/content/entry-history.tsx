@@ -49,6 +49,7 @@ export function EntryHistory({ editorial, entry, fields, refreshKey, blocked, on
   const revisions = signal<readonly EditorialRevision[]>([]);
   const cursor = signal<string | null>(null);
   const status = signal("Loading…");
+  const restored = signal("");
   const comparison = signal<{ revisionId: string; value: EditorialComparison } | null>(null);
   const refusal = signal<{ message: string; diagnostics: readonly EditorialFieldDiagnostic[] } | null>(null);
   const busy = signal<string | null>(null);
@@ -92,22 +93,23 @@ export function EntryHistory({ editorial, entry, fields, refreshKey, blocked, on
     } catch (cause) { refuse(cause); }
   };
   const restore = async (revision: EditorialRevision) => {
-    busy.value = revision.id; refusal.value = null;
+    busy.value = revision.id; refusal.value = null; restored.value = "";
     try {
       const { expected } = await editorial.readEntry({ entry, perspective: "working" });
       await editorial.restoreRevision({ entry, revisionId: revision.id, expected, operationKey: `restore-${crypto.randomUUID()}` });
       await onRestored();
       if (scope.abortSignal.aborted) return;
       comparison.value = null;
-      status.value = `Version ${revision.sequence} is restored as a new version.`;
+      restored.value = `Version ${revision.sequence} is restored as a new version.`;
       generation.value += 1;
     } catch (cause) { refuse(cause); }
     finally { if (!scope.abortSignal.aborted) busy.value = null; }
   };
 
+  const said = computed(() => restored.value || status.value);
   return (
     <div class="cms-history">
-      <Show when={computed(() => status.value !== "")}>{() => <p class="cms-history__status" role="status">{status}</p>}</Show>
+      <Show when={computed(() => said.value !== "")}>{() => <p class="cms-history__status" role="status">{said}</p>}</Show>
       <Show when={computed(() => blocked.value !== null)}>{() => <p class="cms-history__status">{computed(() => blocked.value ?? "")}</p>}</Show>
       <Rebuild value={refusal}>{(current) => current ? (
         <div class="cms-history__refusal" role="alert">
@@ -119,7 +121,7 @@ export function EntryHistory({ editorial, entry, fields, refreshKey, blocked, on
         <For each={revisions} by={(revision) => revision.id}>{(slot, index) => {
           const revision = slot.value;
           const open = computed(() => (comparison.value?.revisionId === revision.id ? comparison.value.value : null));
-          const name = <span class="cms-sr-only">{` version ${revision.sequence}`}</span>;
+          const name = <span class="cms-sr-only">{`version ${revision.sequence}`}</span>;
           return (
             <li data-revision-sequence={revision.sequence}>
               <div class="cms-history__row">
@@ -129,8 +131,8 @@ export function EntryHistory({ editorial, entry, fields, refreshKey, blocked, on
                   <span><time datetime={revision.createdAt}>{formatLibraryTimestampFull(revision.createdAt)}</time> · {SOURCE_LABELS[revision.source] ?? revision.source}</span>
                 </span>
                 <Show when={computed(() => index.value > 0)} fallback={() => <span class="cms-history__now">Current</span>}>{() => <>
-                  <Button size="sm" variant="ghost" aria-expanded={computed(() => open.value !== null)} on:click={() => void compare(revision.id)}>Compare{name}</Button>
-                  <Button size="sm" busy={computed(() => busy.value === revision.id)} disabled={computed(() => busy.value !== null || blocked.value !== null)} on:click={() => void restore(revision)}><LineIcon name="rotate-ccw" size={14} />Restore{name}</Button>
+                  <Button size="sm" variant="ghost" aria-expanded={computed(() => open.value !== null)} on:click={() => void compare(revision.id)}>Compare {name}</Button>
+                  <Button size="sm" busy={computed(() => busy.value === revision.id)} disabled={computed(() => busy.value !== null || blocked.value !== null)} on:click={() => void restore(revision)}><LineIcon name="rotate-ccw" size={14} />Restore {name}</Button>
                 </>}</Show>
               </div>
               <Rebuild value={open}>{(value) => value === null ? null : value.differences.length ? (

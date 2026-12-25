@@ -80,7 +80,7 @@ export function TrashDialog({ studio, type, onClose }: TypeDialogProps): Child {
               <li>
                 <LineIcon name="archive" size={16} />
                 <span class="cms-trash__text"><b>{title}</b><small>{`Edited ${formatLibraryTimestampFull(row.value.editedAt)}`}</small></span>
-                <Button size="sm" busy={computed(() => restoring.value === row.value.recordId)} disabled={computed(() => restoring.value !== null)} on:click={() => void restore(row.value)}><LineIcon name="rotate-ccw" size={14} />Restore<span class="cms-sr-only">{` ${title}`}</span></Button>
+                <Button size="sm" busy={computed(() => restoring.value === row.value.recordId)} disabled={computed(() => restoring.value !== null)} on:click={() => void restore(row.value)}><LineIcon name="rotate-ccw" size={14} />Restore <span class="cms-sr-only">{title}</span></Button>
               </li>
             );
           }}</For>

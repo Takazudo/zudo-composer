@@ -1,7 +1,6 @@
 import { computed, Show, type Child, type Scope } from "@takazudo/zfb/zudo-react";
 import { LineIcon } from "../../components/icons/line-icon";
 import { layerOpen } from "../../components/overlay";
-import { memo } from "../../components/reactive";
 import { Button } from "../../components/ui";
 import type { EntryForm } from "./entry-form";
 
@@ -23,12 +22,12 @@ export function SaveBar({ form, of = "entry", onCancel }: { form: EntryForm; of?
 }
 
 function SaveHint({ form, of }: { form: EntryForm; of: "entry" | "metadata" }): Child {
-  const state = memo(() => (form.writing.value?.status === "saving" ? "saving" : form.dirty.value ? "unsaved" : form.info.value?.drafted || form.record.value?.lifecycle === "draft" ? "draft" : "published"));
-  const text = { saving: "Saving…", unsaved: "Unsaved", draft: "Draft saved", published: "Published" } as const;
+  const { stage } = form;
+  const text = { saving: "Saving…", unsaved: "Unsaved", draft: "Draft saved", saved: "Saved", published: "Published" } as const;
   return (
     <span class="cms-save-hint">
-      <Show when={computed(() => state.value === "draft" || state.value === "published")} fallback={() => <i class="cms-draft-dot" />}>{() => <LineIcon name={computed(() => (state.value === "draft" || of === "metadata" ? "circle-check" : "check"))} size={15} />}</Show>
-      {computed(() => text[state.value])}
+      <Show when={computed(() => stage.value !== "saving" && stage.value !== "unsaved")} fallback={() => <i class="cms-draft-dot" />}>{() => <LineIcon name={computed(() => (stage.value === "draft" || of === "metadata" ? "circle-check" : "check"))} size={15} />}</Show>
+      {computed(() => text[stage.value])}
     </span>
   );
 }

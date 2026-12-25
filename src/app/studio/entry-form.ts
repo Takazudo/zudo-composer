@@ -41,6 +41,8 @@ export interface EntryForm {
   /** What to know before saving, the most important first. */
   readonly notes: ReadonlySignal<readonly string[]>;
   readonly writing: ReadonlySignal<SaveState | undefined>;
+  /** How far these values got. "saved": stored, in a project that cannot say what visitors see. */
+  readonly stage: ReadonlySignal<"unsaved" | "saving" | "draft" | "saved" | "published">;
   value(fieldId: string): ReadonlySignal<JsonValue | undefined>;
   /** What to say under a field. A new Entry is not blamed for being empty. */
   problem(fieldId: string): ReadonlySignal<string | undefined>;
@@ -73,6 +75,7 @@ export function createEntryForm(studio: StudioState, key: string): EntryForm | n
     return seen?.lifecycle === "published" ? seen.values : null;
   }, Object.is);
   const fresh = computed(() => record.value === undefined && draft.value?.base === null);
+  const writing = computed(() => studio.actions.saving.value.get(key));
   const changed = memo(() => (live.value === null ? [] : changedFields(live.value, values.value)));
   const unread = signal<ReadonlyMap<string, string>>(new Map());
   const problems = computed(() => {
@@ -134,10 +137,17 @@ export function createEntryForm(studio: StudioState, key: string): EntryForm | n
     }
   };
 
+  const dirty = computed(() => draft.value !== undefined || unread.value.size > 0);
+
   return {
-    key, ref, type, info, record, live, fresh, values, problems, notes, unreadable, change,
+    key, ref, type, info, record, live, fresh, values, problems, notes, writing, dirty, unreadable, change,
     missing: computed(() => record.value === undefined && draft.value === undefined),
-    dirty: computed(() => draft.value !== undefined || unread.value.size > 0),
+    stage: memo(() => {
+      if (writing.value?.status === "saving") return "saving";
+      if (dirty.value) return "unsaved";
+      if (info.value?.drafted || record.value?.lifecycle === "draft") return "draft";
+      return site.published.value ? "published" : "saved";
+    }),
     edited: computed(() => live.value === null || changed.value.length > 0),
     title: computed(() => {
       if (fresh.value) return "New entry";
@@ -145,7 +155,6 @@ export function createEntryForm(studio: StudioState, key: string): EntryForm | n
       return entryText(type.model, entry, textFields, (value) => site.index.value?.entry(entryKey(value as unknown as ContentEntryRef))?.title ?? "").title;
     }),
     affected: memo(() => affectedPlaces(current.value, info.value?.placements ?? [], changed.value)),
-    writing: computed(() => studio.actions.saving.value.get(key)),
     value: (fieldId) => computed(() => values.value[fieldId]),
     problem: (fieldId) => computed(() => {
       const own = problems.value.find((problem) => problem.fieldId === fieldId);

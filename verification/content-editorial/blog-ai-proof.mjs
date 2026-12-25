@@ -58,14 +58,31 @@ const failures = [];
 let settling = false;
 page.on("pageerror", (error) => { if (!settling) failures.push(`after check ${checks.length}: ${error.message}`); });
 try {
-  const open = async (name) => {
-    const types = page.getByRole("region", { name: "Content types" });
-    await types.waitFor({ timeout: 120_000 });
-    const article = page.getByRole("table", { name: /^Entries in / }).getByRole("button", { name });
-    const back = page.getByRole("link", { name: "Back to Content" });
-    if (await back.isVisible()) await back.click();
-    if (!(await article.isVisible())) await types.getByRole("button", { name: /^Articles/ }).click();
-    await article.click();
+  const article = (record) => `${host.origin}/content?provider=content-filesystem&model=articles&entry=${record}`;
+  const title = page.getByRole("textbox", { name: "Title", exact: true });
+  const saved = page.getByRole("region", { name: "Workspace", exact: true }).getByText("Saved", { exact: true });
+  const panel = page.getByRole("dialog", { name: "AI proposal" });
+  const status = panel.getByRole("status");
+  const apply = panel.getByRole("button", { name: "Apply", exact: true });
+  const undo = panel.getByRole("button", { name: "Undo this change" });
+  const instruction = panel.getByRole("textbox", { name: "What should change?" });
+  const rendered = panel.getByRole("group", { name: "Page with the proposal" }).frameLocator("iframe");
+  const openPanel = async () => {
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "AI proposal" }).click();
+    await expect(panel).toContainText("Changes only Title and Body.", { timeout: 30_000 });
+  };
+  const closePanel = () => panel.getByRole("button", { name: "Close" }).click();
+  const save = async (text) => {
+    await title.fill(text);
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(saved).toBeVisible({ timeout: 30_000 });
+  };
+  const versions = async (read) => {
+    await page.getByRole("button", { name: "History", exact: true }).click();
+    const history = page.getByRole("dialog", { name: "History" });
+    await read(history.getByRole("listitem"));
+    await history.getByRole("button", { name: "Close" }).click();
   };
   // A freshly started dev server may still be discovering the preview frame's dependencies; let it settle first.
   const restart = async () => { settling = true; await host.restart(); };
@@ -73,23 +90,12 @@ try {
     settling = true;
     await page.goto(`${host.origin}/composer/preview`, { waitUntil: "networkidle" });
     settling = false;
-    await page.goto(`${host.origin}/content`, { waitUntil: "networkidle" });
+    await page.goto(article("article-the-quiet-hour"), { waitUntil: "networkidle" });
   };
-  await visit();
-  await open(/The quiet hour/);
-  const title = page.getByRole("textbox", { name: "Title", exact: true });
-  await expect(title).toHaveValue("The quiet hour", { timeout: 30_000 });
-  const panel = page.getByRole("region", { name: "AI proposal" });
-  await expect(panel).toContainText("Edits only Title and Body", { timeout: 30_000 });
-  const history = page.getByRole("region", { name: "History" });
-  const items = history.getByRole("listitem");
-  const status = panel.getByRole("status");
-  const apply = panel.getByRole("button", { name: "Apply proposal" });
-  const instruction = panel.getByRole("textbox", { name: "Instruction" });
-  const rendered = panel.getByRole("group", { name: "Rendered candidate" }).frameLocator("iframe");
-  const prepare = async (text, expected = /Ready for review|Rendering the candidate/) => {
+  const RENDERING = /Showing it on its page/, READY = /Ready to review/, STALE = /The entry changed after this proposal was made/;
+  const prepare = async (text, expected = READY) => {
     await instruction.fill(text);
-    await panel.getByRole("button", { name: /Prepare (proposal|again)/ }).click();
+    await panel.getByRole("button", { name: /^Ask/ }).click();
     await expect(status).toContainText(expected, { timeout: 30_000 });
     return panel.locator("[data-proposal-id]").getAttribute("data-proposal-id");
   };
@@ -97,62 +103,79 @@ try {
     // Held for longer than any render takes: the gate, not timing, decides.
     for (let i = 0; i < 6; i++) { await expect(apply).toBeDisabled(); await expect(status).toContainText(pattern); await page.waitForTimeout(250); }
   };
+  await visit();
+  await expect(title).toHaveValue("The quiet hour", { timeout: 30_000 });
+  await openPanel();
+  await closePanel();
   check("the Article editor offers AI help scoped to Title and Body");
 
-  await title.fill("The quiet hour, saved");
-  await expect(items).toHaveCount(2, { timeout: 30_000 });
-  await expect(items.nth(0)).toContainText("#2 · Saved · Content editor");
+  await save("The quiet hour, saved");
+  await versions(async (items) => {
+    await expect(items).toHaveCount(2);
+    await expect(items.nth(0)).toContainText(/^2Edited.* · Editor/u);
+  });
   check("A is the published Article and B is a saved human revision");
 
-  const first = await prepare("Plain first", /Ready for review/);
+  await openPanel();
+  const first = await prepare("Plain first");
   hold();
-  const second = await prepare("![Slow figure](/zc-slow-figure.png)", /Rendering the candidate/);
+  const second = await prepare("![Slow figure](/zc-slow-figure.png)", RENDERING);
   if (!first || !second || first === second) throw new Error("Expected two distinct proposals.");
-  await stillDisabled(/Rendering the candidate/);
+  await stillDisabled(RENDERING);
   check("an earlier proposal's completed render cannot approve a new proposal while it renders");
   release();
-  await expect(status).toContainText("Ready for review", { timeout: 30_000 });
+  await expect(status).toContainText(READY, { timeout: 30_000 });
   await expect(apply).toBeEnabled();
   await expect(rendered.getByRole("img", { name: "Slow figure" })).toBeVisible();
   check("Apply stays disabled during a delayed render and becomes available only once that candidate has rendered");
 
-  await prepare("![Broken figure](/zc-missing-figure.png)", /Render failed|Rendering the candidate/);
-  await expect(status).toContainText("Render failed", { timeout: 30_000 });
+  await prepare("![Broken figure](/zc-missing-figure.png)", /could not show it|Showing it on its page/);
+  await expect(status).toContainText("The page could not show it, so it cannot be applied.", { timeout: 30_000 });
   await expect(apply).toBeDisabled();
   check("a failed render leaves Apply unavailable");
 
   hold();
-  await prepare("![Slow figure](/zc-slow-figure.png)", /Rendering the candidate/);
-  await open(/Reading slowly on purpose/);
+  await prepare("![Slow figure](/zc-slow-figure.png)", RENDERING);
+  await closePanel();
+  await page.getByRole("complementary", { name: "Workspace navigation" }).getByRole("link", { name: /^Articles/ }).click();
+  await page.getByRole("region", { name: "Workspace", exact: true }).getByRole("link", { name: /Reading slowly on purpose/ }).click();
   await expect(title).toHaveValue("Reading slowly on purpose", { timeout: 30_000 });
-  await open(/The quiet hour/);
+  await page.goBack();
+  await page.goBack();
   await expect(title).toHaveValue("The quiet hour, saved", { timeout: 30_000 });
-  await stillDisabled(/Rendering the candidate/);
+  await openPanel();
+  await stillDisabled(RENDERING);
   release();
-  await expect(status).toContainText("Ready for review", { timeout: 30_000 });
-  check("changing the selection during a render discards it; the candidate renders again before Apply");
+  await expect(status).toContainText(READY, { timeout: 30_000 });
+  check("leaving during a render discards it; the candidate renders again before Apply");
 
+  await closePanel();
+  await title.fill("The quiet hour, edited meanwhile");
+  await openPanel();
+  await expect(panel).toContainText("Save or cancel your changes first.");
+  await expect(apply).toBeDisabled();
+  await closePanel();
   hold();
-  await prepare("![Slow figure](/zc-slow-figure.png)", /Rendering the candidate/);
-  await title.fill("The quiet hour, edited during render");
-  await expect(status).toContainText("Stale", { timeout: 30_000 });
+  await save("The quiet hour, edited meanwhile");
+  await openPanel();
   release();
-  await stillDisabled(/Stale/);
-  await expect(panel.getByRole("button", { name: "Prepare again" })).toBeVisible();
-  await expect(items).toHaveCount(3, { timeout: 30_000 });
-  check("a local edit during a render makes the proposal stale; the late render approves nothing and re-prepare is offered");
+  await stillDisabled(STALE);
+  await closePanel();
+  await versions((items) => expect(items).toHaveCount(3));
+  check("unsaved text blocks a proposal, and saving it makes the proposal stale: its late render approves nothing");
 
+  await openPanel();
   const before = await revisionsOnDisk();
-  const proposalId = await prepare("A gentler opening", /Ready for review/);
+  const proposalId = await prepare("A gentler opening");
   await expect(rendered.getByRole("heading", { name: "Revision note" })).toBeVisible();
-  await expect(rendered.getByText("The quiet hour, edited during render — A gentler opening").first()).toBeVisible();
+  await expect(rendered.getByText("The quiet hour, edited meanwhile — A gentler opening").first()).toBeVisible();
   const changes = panel.getByRole("table", { name: "Proposed changes" });
-  await expect(changes.getByRole("row", { name: /^Title/ })).toContainText("The quiet hour, edited during render — A gentler opening");
+  await expect(changes.getByRole("row", { name: /^Title/ })).toContainText("The quiet hour, edited meanwhile — A gentler opening");
   const reviewedBody = await panel.locator("[data-candidate-field] pre").nth(1).textContent();
   if (!reviewedBody?.includes("## Revision note")) throw new Error("The raw candidate text is not shown.");
   const after = await revisionsOnDisk();
   if (after.revisions.length !== before.revisions.length || JSON.stringify(after.entry.values) !== JSON.stringify(before.entry.values)) throw new Error("Preparing or rendering wrote Content.");
-  await expect(title).toHaveValue("The quiet hour, edited during render");
+  await expect(title).toHaveValue("The quiet hour, edited meanwhile");
   check("C's Markdown renders as a visible heading through the Blog's own components, beside the diff and raw text, and nothing is written");
 
   // Step 5–7: the Apply commits but its acknowledgement is lost, then the server restarts.
@@ -169,15 +192,16 @@ try {
   check("an Apply whose acknowledgement was lost committed once before the restart");
 
   await visit();
-  await open(/The quiet hour/);
-  await expect(title).toHaveValue("The quiet hour, edited during render — A gentler opening", { timeout: 60_000 });
-  await expect(status).toContainText("recovered the committed Apply", { timeout: 30_000 });
+  await expect(title).toHaveValue("The quiet hour, edited meanwhile — A gentler opening", { timeout: 60_000 });
+  await openPanel();
+  await expect(status).toContainText("Applied as a new version. It had already been saved.", { timeout: 30_000 });
   if (await panel.locator("[data-proposal-id]").getAttribute("data-proposal-id") !== proposalId) throw new Error("The reload restored another proposal.");
   const recovered = await revisionsOnDisk();
   if (recovered.revisions.length !== committed.revisions.length) throw new Error("Recovery wrote another revision.");
   const head = recovered.revisions.at(-1);
   if (head.source !== "content-ai" || head.values["articles-body"] !== reviewedBody) throw new Error("The applied values differ from the reviewed candidate.");
-  await expect(items.nth(0)).toContainText("· Edited · AI proposal");
+  await closePanel();
+  await versions((items) => expect(items.nth(0)).toContainText(/^4Edited.* · AI proposal/u));
   check("after restart and reload the browser shows the committed Apply, applied values equal the reviewed values, and no revision was added");
 
   // Step 9–10: Undo, lose its acknowledgement, retry, then restart. A restarted dev server issues a new
@@ -186,50 +210,48 @@ try {
     if (route.request().headers()["x-zudo-composer-operation"] !== "content-ai-undo") return route.fallback();
     await commitThenDrop(route);
   });
-  await panel.getByRole("button", { name: "Undo AI change" }).click();
+  await openPanel();
+  await undo.click();
   await expect(panel.getByRole("alert")).toBeVisible({ timeout: 30_000 });
   await page.unroute("**/__zudo_composer_content_provider");
   const undone = await revisionsOnDisk();
   if (undone.revisions.length !== recovered.revisions.length + 1) throw new Error("The lost-acknowledgement Undo did not commit exactly once.");
-  await panel.getByRole("button", { name: "Undo AI change" }).click();
-  await expect(status).toContainText("recovered the committed Undo", { timeout: 60_000 });
-  await expect(title).toHaveValue("The quiet hour, edited during render", { timeout: 30_000 });
+  await undo.click();
+  await expect(status).toContainText("Undone. The earlier text was already back as a new version.", { timeout: 60_000 });
+  await expect(title).toHaveValue("The quiet hour, edited meanwhile", { timeout: 30_000 });
   if ((await revisionsOnDisk()).revisions.length !== undone.revisions.length) throw new Error("The retried Undo wrote another revision.");
   check("an Undo whose acknowledgement was lost is recovered by the retry under the same key, without a duplicate");
 
   await restart();
   await visit();
-  await open(/The quiet hour/);
-  await expect(status).toContainText("recovered the committed Undo", { timeout: 60_000 });
-  await expect(title).toHaveValue("The quiet hour, edited during render", { timeout: 30_000 });
+  await expect(title).toHaveValue("The quiet hour, edited meanwhile", { timeout: 60_000 });
+  await openPanel();
+  await expect(status).toContainText("Undone. The earlier text was already back as a new version.", { timeout: 60_000 });
   if ((await revisionsOnDisk()).revisions.length !== undone.revisions.length) throw new Error("Reading the Undo after a restart wrote a revision.");
   check("after a restart and reload the undone proposal is read back from the receipts, with no model call and no write");
 
-  hold();
-  await prepare("![Slow figure](/zc-slow-figure.png)", /Rendering the candidate/);
-  release();
-  await expect(status).toContainText("Ready for review", { timeout: 30_000 });
+  await prepare("![Slow figure](/zc-slow-figure.png)");
   hold();
   await page.reload();
-  await open(/The quiet hour/);
-  await expect(status).toContainText("Rendering the candidate", { timeout: 60_000 });
-  await stillDisabled(/Rendering the candidate/);
+  await openPanel();
+  await stillDisabled(RENDERING);
   release();
-  await expect(status).toContainText("Ready for review", { timeout: 30_000 });
+  await expect(status).toContainText(READY, { timeout: 30_000 });
   await panel.getByRole("button", { name: "Discard" }).click();
   check("after a reload an unapplied proposal needs a fresh render before Apply");
 
-  await prepare("Please refuse this one", /./).catch(() => {});
+  await instruction.fill("Please refuse this one");
+  await panel.getByRole("button", { name: /^Ask/ }).click();
   await expect(panel.getByRole("alert")).toContainText("Declined:", { timeout: 30_000 });
   check("a provider refusal is shown as a refusal and writes nothing");
 
   const { revisions, receipts } = await revisionsOnDisk();
   const shape = revisions.map((revision) => [revision.operation.kind, revision.source]);
-  const expected = [["initial", "existing-content"], ["save", "content-editor"], ["save", "content-editor"], ["set-fields", "content-ai"], ["restore-revision", "content-ai"]];
+  const expected = [["initial", "existing-content"], ["set-fields", "content-editor"], ["set-fields", "content-editor"], ["set-fields", "content-ai"], ["restore-revision", "content-ai"]];
   if (JSON.stringify(shape) !== JSON.stringify(expected)) throw new Error(`Unexpected history on disk: ${JSON.stringify(shape)}`);
-  if (receipts !== 2) throw new Error(`Expected the Apply and Undo receipts, found ${receipts}.`);
-  if (await proposalsOnDisk() < 7) throw new Error("Prepared proposals were not stored durably.");
-  check("the host's own Content files hold exactly the expected revisions, two AI receipts, and every prepared proposal");
+  if (receipts !== 4) throw new Error(`Expected a receipt for each save, the Apply and the Undo, found ${receipts}.`);
+  if (await proposalsOnDisk() !== 6) throw new Error("Prepared proposals were not stored durably.");
+  check("the host's own Content files hold exactly the expected revisions, one receipt for each, and every prepared proposal");
   if (failures.length) throw new Error(`Page errors: ${failures.join("; ")}`);
   check("no page errors");
   console.log(`Blog Content-AI proof: ${checks.length}/${checks.length} checks passed`);

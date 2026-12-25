@@ -1,7 +1,7 @@
 // The Entry editor: where the Entry shows, its fields, and one save. It sits
 // beside the page, or floats over it while the preview fills the window.
 
-import { computed, For, getScope, Show, type Child, type Ref } from "@takazudo/zfb/zudo-react";
+import { computed, For, getScope, Show, signal, type Child, type Ref } from "@takazudo/zfb/zudo-react";
 import { LineIcon, type LineIconName } from "../../components/icons/line-icon";
 import { createMenu, Menu, MenuItem } from "../../components/overlay";
 import { memo } from "../../components/reactive";
@@ -133,20 +133,21 @@ function MoreActions({ studio, form }: { studio: StudioState; form: EntryForm })
   const { key, ref } = form;
   const trigger: Ref<HTMLButtonElement> = { current: null };
   const menu = createMenu(trigger, { align: "end", side: "top" });
-  const helps = actions.store(ref.providerId)?.contentAi !== undefined;
+  const assisted = signal(false);
   const removable = actions.removable(ref.providerId);
-  if (!helps && !removable) return null;
   const online = memo(() => form.record.value?.lifecycle === "published");
-  return <>
+  const scope = getScope();
+  scope.onActivate(() => { void actions.assisted(ref).then((answer) => { if (!scope.abortSignal.aborted) assisted.value = answer; }); });
+  return <Show when={computed(() => removable || assisted.value)}>{() => <>
     <button type="button" class="cms-text-link" ref={trigger} {...menu.triggerProps}><LineIcon name="ellipsis" size={15} />More</button>
     <Menu controller={menu} label="More actions">
-      {helps ? <MenuItem icon={AiIcon} onSelect={() => { studio.dialog.value = { kind: "ai", entry: key }; }}>AI proposal</MenuItem> : null}
+      <Show when={assisted}>{() => <MenuItem icon={AiIcon} onSelect={() => { studio.dialog.value = { kind: "ai", entry: key }; }}>AI proposal</MenuItem>}</Show>
       {removable ? <>
         <MenuItem icon={OfflineIcon} disabled={computed(() => !online.value)} onSelect={() => actions.askUnpublish(key)}>Unpublish…</MenuItem>
         <MenuItem icon={TrashIcon} tone="danger" onSelect={() => actions.askTrash(key)}>Move to trash…</MenuItem>
       </> : null}
     </Menu>
-  </>;
+  </>}</Show>;
 }
 
 const samePlace = (left: Pick<Placement, "pathname" | "label"> | null, right: Placement) => left !== null && left.pathname === right.pathname && left.label === right.label;

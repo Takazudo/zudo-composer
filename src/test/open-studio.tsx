@@ -16,7 +16,8 @@ export interface OpenStudioOptions extends Partial<HostPresentation> {
   at?: string;
   /** Where the project's components come from; the demo pack without one. */
   pack?: Pick<SiteDataOptions, "catalog" | "manifest">;
-  published?: SiteProject;
+  /** What visitors see: the project itself by default, null when the project cannot say. */
+  published?: SiteProject | null;
   /** What the browser still keeps from an earlier visit. */
   stored?: Readonly<Record<string, string>>;
   children?: (studio: StudioState) => Child;
@@ -40,7 +41,7 @@ export async function openStudio(project: SiteProject, { at = "/sitemapper", pac
   const location = signal(address());
   const shown: HostPresentation = { components: {}, entries: {}, pageMetadata: [], createLimits: {}, ...presentation };
   const site = createSiteData({
-    source: { getCurrentSiteProject: async () => ({ status: "ready", project }), subscribeChanges: () => () => {}, readPublishedContent: async () => published && published.providers.content },
+    source: { getCurrentSiteProject: async () => ({ status: "ready", project }), subscribeChanges: () => () => {}, readPublishedContent: async () => published?.providers.content ?? null },
     catalog: pack.catalog, manifest: pack.manifest, presentation: shown, draftScope: ({ id }) => id,
   });
   let studio: StudioState | undefined;

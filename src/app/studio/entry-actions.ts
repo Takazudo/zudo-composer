@@ -3,13 +3,13 @@
 // why when the project refuses.
 
 import { batch, signal, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
-import type { RemoteContentAi } from "../../content/editorial";
+import { EditorialError, type RemoteContentAi } from "../../content/editorial";
 import { createContentEntryRecord } from "../../content/library";
 import type { ContentEntryRef } from "../../content/model";
 import { changedFields, type EntryDraft, type EntryValues } from "./entry-drafts";
 import { entryReferrers } from "./entry-links";
 import { entryMatches } from "./entry-match";
-import { parseEntryKey, projectEntry } from "./entry-refs";
+import { parseEntryKey, projectEntry, typeKey } from "./entry-refs";
 import { saveEntryDraft, type EditableContentStore } from "./entry-save";
 import type { TypeInfo } from "./site-index";
 import type { StudioState } from "./studio-state";
@@ -42,6 +42,8 @@ export interface EntryActions {
   store(providerId: string): EntryStore | undefined;
   /** Whether Entries can be unpublished, moved to the trash and restored here. */
   removable(providerId: string): boolean;
+  /** Whether this project has an assistant that may propose text for Entries of this type. */
+  assisted(entry: ContentEntryRef): Promise<boolean>;
   /** What "back to the original" means for an Entry, or null when nothing differs. */
   discardable(key: string): "revert" | "remove" | null;
   save(key: string, keepMine?: ReadonlySet<string>): Promise<boolean>;
@@ -126,10 +128,27 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     } catch (cause) { return reason(cause); }
   };
 
+  const assistance = new Map<string, Promise<boolean>>();
+  const askAssistant = async (entry: ContentEntryRef) => {
+    const ai = store(entry.providerId)?.contentAi;
+    return ai !== undefined && (await ai.status()).configured && (await ai.scope(entry)).length > 0;
+  };
+
   const actions: EntryActions = {
     saving,
     store,
     removable(providerId) { const target = store(providerId); return target !== undefined && hasLifecycle(target); },
+    assisted(entry) {
+      const type = typeKey(entry.providerId, entry.modelId), known = assistance.get(type);
+      if (known) return known;
+      const answer = askAssistant(entry).catch((cause: unknown) => {
+        // A refusal is an answer; anything else is asked again for the next Entry.
+        if (!(cause instanceof EditorialError) || cause.code === "unavailable") assistance.delete(type);
+        return false;
+      });
+      assistance.set(type, answer);
+      return answer;
+    },
     discardable(key) {
       const draft = site.drafts.drafts.value.get(key), record = recordOf(key), live = liveOf(key);
       if (!record) return draft ? "remove" : null;

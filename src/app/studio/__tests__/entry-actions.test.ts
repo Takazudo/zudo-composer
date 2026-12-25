@@ -6,7 +6,8 @@ import type { SiteProject } from "../../../site-project/model/types";
 import { loadSampleSiteProjectWithAssetLock } from "../../../test/sample-asset-lock";
 import { computeSiteProjectRevision } from "../../empty-site-project";
 import { createProductionProviderIntegration, type PublishedContent } from "../../provider-integration";
-import { createEntryActions } from "../entry-actions";
+import { EditorialError } from "../../../content/editorial";
+import { createEntryActions, type EntryStore } from "../entry-actions";
 import { entryKey } from "../entry-refs";
 import { createSiteData, type SiteData } from "../site-data";
 import type { EntryFilter, PreviewVersion, StudioDialog } from "../studio-state";
@@ -140,6 +141,29 @@ describe("entry actions", () => {
     expect(await store.getEntry(ref.recordId)).toMatchObject({ status: "loaded", record: { lifecycle: "draft" } });
     expect(await actions.trash(key)).toBeNull();
     expect((await store.getEntry(ref.recordId)).status).toBe("not-found");
+  });
+
+  it("knows whether an assistant helps with a type, and asks the project once", async () => {
+    const { studio } = await open();
+    const other = { ...ref, modelId: "home-content", recordId: "home-entry" };
+    const status = vi.fn(async () => ({ configured: true }));
+    const scope = vi.fn(async (entry: typeof ref) => {
+      if (entry.modelId !== MODEL) throw new EditorialError("forbidden", "Only articles.");
+      return [{ id: "title" }];
+    });
+    const actions = createEntryActions(studio, () => ({ contentAi: { status, scope } }) as unknown as EntryStore);
+    expect(await Promise.all([actions.assisted(ref), actions.assisted({ ...ref, recordId: "article-moving-parts" }), actions.assisted(other)])).toEqual([true, true, false]);
+    expect(await actions.assisted(other)).toBe(false);
+    expect(status).toHaveBeenCalledTimes(2);
+
+    status.mockRejectedValueOnce(new Error("The connection was lost."));
+    const later = createEntryActions(studio, () => ({ contentAi: { status, scope } }) as unknown as EntryStore);
+    expect(await later.assisted(ref)).toBe(false);
+    expect(await later.assisted(ref)).toBe(true);
+
+    status.mockResolvedValue({ configured: false });
+    expect(await createEntryActions(studio, () => ({ contentAi: { status, scope } }) as unknown as EntryStore).assisted(ref)).toBe(false);
+    expect(await createEntryActions(studio, () => ({}) as EntryStore).assisted(ref)).toBe(false);
   });
 
   it("resets every draft at once", async () => {
