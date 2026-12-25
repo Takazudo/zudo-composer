@@ -1,13 +1,11 @@
 /**
- * Assets on the source-authority host: uploads, versions, folders, trash,
- * downloads and the image editor. Assets stay a data domain when structure
- * moves into code, so this is the host lane's Assets proof (#1141).
+ * Assets on the source-authority host: uploads, versions, folders, the Trash,
+ * downloads, the image editor and an image put into Content. Assets stay a data
+ * domain when structure moves into code, so this is the host lane's Assets
+ * proof (#1141).
  *
- * The Sample host's models declare no asset-use field, so placing an asset into
- * Content is not exercised here; the Assets/Content unit suites cover the
- * use records and the in-use trash guard. Without a host authorizer,
- * `zudo-composer dev` authorizes trash for its single local author only when no
- * other workspace exists and no host file names the asset.
+ * Without a host authorizer, `zudo-composer dev` authorizes trash for its single
+ * local author only when no other workspace exists and no host file names the asset.
  *
  * Plain Playwright `test`, not the host-test fixture: the refused trash (409)
  * and the stale-revision save (409) are expected console resource errors.
@@ -18,18 +16,25 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import type { AssetRecord } from "../../src/assets/model/types";
 import { requireHostRoot } from "./isolated-host";
+import { assetDetails as details, assetFiles as files, assetList as list, assetTile as tile } from "./studio";
 
 const hostRoot = requireHostRoot(process.env);
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
 const REPLACEMENT = Buffer.concat([PNG, Buffer.from("synthetic-version-2")]);
 
+type NewFile = { name: string; mimeType: string; buffer: Buffer };
+
 const operation = (page: Page, kind: "upload" | "replace") =>
   page.waitForResponse((response) => response.request().headers()["x-zudo-composer-asset-operation"] === kind);
+const button = (page: Page, name: string) => details(page).getByRole("button", { name, exact: true });
+const question = (page: Page) => page.getByRole("alertdialog");
+const selectedId = (page: Page) => new URL(page.url()).searchParams.get("asset");
 
-async function openAssets(page: Page): Promise<void> {
+async function openAssets(page: Page, path = "/assets"): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/assets");
-  await expect(page.getByRole("heading", { name: "Assets", exact: true })).toBeVisible();
+  await page.goto(path);
+  await expect(page.getByRole("heading", { level: 1, name: "Assets", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upload", exact: true })).toBeEnabled();
 }
 
 async function imageBytes(page: Page, type: string, width = 800, height = 600): Promise<Buffer> {
@@ -45,18 +50,32 @@ async function imageBytes(page: Page, type: string, width = 800, height = 600): 
   }, { type, width, height }));
 }
 
+/** Adds a file, which then is the one selected. */
 async function upload(page: Page, name: string, mimeType: string, buffer: Buffer): Promise<AssetRecord> {
   const response = operation(page, "upload");
-  await page.locator('.sg-assets-upload input[type="file"]').setInputFiles({ name, mimeType, buffer });
+  await page.getByLabel("Upload files").setInputFiles({ name, mimeType, buffer });
   const saved = await response;
   expect(saved.ok()).toBe(true);
-  const record = (await saved.json()).result as AssetRecord;
-  await page.getByRole("button", { name: `Inspect ${name}`, exact: true }).click();
-  return record;
+  await expect(details(page).getByRole("heading", { name, exact: true })).toBeVisible();
+  return (await saved.json()).result as AssetRecord;
+}
+
+async function replace(page: Page, file: NewFile, inUse = false): Promise<AssetRecord> {
+  const chooser = page.waitForEvent("filechooser");
+  await button(page, "Replace").click();
+  if (inUse) await question(page).getByRole("button", { name: "Choose file" }).click();
+  const replaced = operation(page, "replace");
+  await (await chooser).setFiles(file);
+  return (await (await replaced).json()).result as AssetRecord;
+}
+
+async function more(page: Page, name: string): Promise<void> {
+  await button(page, "More file actions").click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
 }
 
 async function openEditor(page: Page) {
-  await page.getByRole("complementary", { name: "Asset details" }).getByRole("button", { name: /Edit image/ }).click();
+  await more(page, "Edit image…");
   const dialog = page.getByRole("dialog", { name: /^Edit image:/ });
   await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
   await expect.poll(() => dialog.getByRole("region", { name: "Image editor", exact: true }).evaluate((editor) => editor.getBoundingClientRect().width)).toBeGreaterThan(300);
@@ -66,68 +85,68 @@ async function openEditor(page: Page) {
 test("versioned Assets persist bytes, details, folders and replacement, and trash only what host code never names", async ({ page }) => {
   test.setTimeout(120_000);
   const suffix = `${process.pid}-${Date.now()}`;
-  const fileName = `asset-${suffix}.png`;
+  const fileName = `asset-${suffix}.png`, renamed = `renamed-${suffix}.png`;
   await openAssets(page);
   const record = await upload(page, fileName, "image/png", PNG);
   const oldUrl = record.document.versions[0]!.url;
   expect(record.document.currentVersionId).toBe(createHash("sha256").update(PNG).digest("hex"));
-  const tile = page.locator(".sg-assets-tile").filter({ hasText: fileName });
-  await expect(tile).toHaveCount(1);
-  await expect.poll(() => tile.locator("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+  await expect(tile(page, fileName)).toHaveAttribute("aria-pressed", "true");
+  await expect(tile(page, fileName)).toContainText("Unused");
+  await expect.poll(() => tile(page, fileName).locator("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
   expect(await readFile(join(hostRoot, "cms/assets/versions", oldUrl.split("/").at(-1)!))).toEqual(PNG);
 
-  const inspector = page.getByRole("complementary", { name: "Asset details" });
-  await inspector.getByLabel("Asset name", { exact: true }).fill(`renamed-${suffix}.png`);
-  await inspector.getByLabel("Internal note").fill("A library-only note");
-  await inspector.getByRole("button", { name: "Save details" }).click();
-  await expect(inspector.getByRole("heading", { name: `renamed-${suffix}.png` })).toBeVisible();
-
   await page.getByRole("button", { name: "New folder", exact: true }).click();
-  const folderDialog = page.getByRole("dialog", { name: "New folder" });
-  await folderDialog.getByLabel("Folder name").fill(`Folder ${suffix}`);
-  await folderDialog.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(folderDialog).toBeHidden();
-  await inspector.getByRole("button", { name: "Move", exact: true }).click();
-  const move = page.getByRole("dialog", { name: "Move assets" });
-  await move.getByLabel("Destination folder").selectOption({ label: `Folder ${suffix}` });
-  await move.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(move).toBeHidden();
+  const newFolder = page.getByRole("dialog", { name: "New folder" });
+  await newFolder.getByLabel("Folder name").fill(`Folder ${suffix}`);
+  await newFolder.getByRole("button", { name: "Create folder" }).click();
+  await expect(files(page).getByRole("heading", { name: `Folder ${suffix}` })).toBeVisible();
+  await list(page, "Unfiled").click();
+  await tile(page, fileName).click();
+  await button(page, "Edit file details").click();
+  const form = page.getByRole("dialog", { name: "Edit file details" });
+  await form.getByLabel("File name").fill(renamed);
+  await form.getByLabel("Internal note").fill("A library-only note");
+  await form.getByLabel("Folder").selectOption({ label: `Folder ${suffix}` });
+  await form.getByRole("button", { name: "Save details" }).click();
+  await expect(form).toBeHidden();
+  await expect(files(page).getByRole("heading", { name: `Folder ${suffix}` })).toBeVisible();
+  await expect(details(page).getByRole("heading", { name: renamed })).toBeVisible();
 
-  // The explicit Replace action captures the selected revision before the picker.
-  await inspector.getByRole("button", { name: "Replace file", exact: true }).click();
-  const replaced = operation(page, "replace");
-  await page.getByLabel("Replacement file").setInputFiles({ name: "replacement.png", mimeType: "image/png", buffer: REPLACEMENT });
-  expect((await (await replaced).json()).result.id).toBe(record.id);
+  expect((await replace(page, { name: "replacement.png", mimeType: "image/png", buffer: REPLACEMENT })).id).toBe(record.id);
+  await expect(details(page).getByText(/^Previous · /)).toBeVisible();
+  expect(selectedId(page)).toBeNull();
+  await tile(page, renamed).click();
+  expect(selectedId(page)).toBe(record.id);
   await page.reload();
-  await page.getByRole("button", { name: `Inspect renamed-${suffix}.png` }).click();
-  await expect(inspector).toContainText(record.id);
-  await expect(inspector).toContainText("Historical pin");
-  await expect(inspector.getByLabel("Internal note")).toHaveValue("A library-only note");
+  await expect(details(page).getByRole("heading", { name: renamed })).toBeVisible();
+  await expect(details(page).getByText("A library-only note", { exact: true })).toBeVisible();
+  await expect(details(page).getByText(`Folder ${suffix}`, { exact: true })).toBeVisible();
+  await expect(details(page).getByText(/^Current · /)).toBeVisible();
+  await expect(details(page).getByText(/^Previous · /)).toBeVisible();
   expect(await (await page.request.get(oldUrl)).body()).toEqual(PNG);
 
   // Template code that names the asset is a use the saved project cannot show, so the local author's trash refuses it.
   const reference = join(hostRoot, `uses-${suffix}.ts`);
   await writeFile(reference, `export const logo = "${record.id}";\n`);
-  await inspector.getByRole("button", { name: "Trash…" }).click();
-  const trash = page.getByRole("dialog", { name: "Move assets to trash?" });
-  await trash.getByRole("button", { name: "Move to trash" }).click();
-  await expect(trash.getByRole("alert")).toContainText("A filesystem safety check blocked the assets operation.", { timeout: 60_000 });
-  await trash.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(trash).toBeHidden();
-  await expect(page.getByRole("button", { name: /^Trash 0/ })).toBeVisible();
+  await button(page, "Move to Trash").click();
+  await question(page).getByRole("button", { name: "Move to Trash" }).click();
+  await expect(question(page).getByRole("alert")).toContainText("It stays in the library.", { timeout: 60_000 });
+  await question(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(question(page)).toBeHidden();
+  await expect(list(page, "Trash", 0)).toBeVisible();
 
   await rm(reference);
-  await inspector.getByRole("button", { name: "Trash…" }).click();
-  await trash.getByRole("button", { name: "Move to trash" }).click();
-  await expect(trash).toBeHidden({ timeout: 60_000 });
-  await page.getByRole("button", { name: /^Trash 1/ }).click();
-  await page.getByRole("button", { name: `Inspect renamed-${suffix}.png` }).click();
-  await page.getByRole("button", { name: "Restore selected" }).click();
-  await expect(page.getByRole("button", { name: /^Trash 0/ })).toBeVisible();
+  await button(page, "Move to Trash").click();
+  await question(page).getByRole("button", { name: "Move to Trash" }).click();
+  await expect(question(page)).toBeHidden({ timeout: 60_000 });
+  await expect(list(page, "Trash", 1)).toHaveAttribute("aria-current", "true");
+  await expect(details(page).getByRole("heading", { name: renamed })).toBeVisible();
+  await button(page, "Restore").click();
+  await expect(list(page, "Trash", 0)).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: `Inspect renamed-${suffix}.png` }).click();
-  await expect(inspector).toContainText(record.id);
-  await expect(inspector).toContainText("Replace file");
+  await tile(page, renamed).click();
+  expect(selectedId(page)).toBe(record.id);
+  await expect(button(page, "Replace")).toBeEnabled();
   expect(await (await page.request.get(oldUrl)).body()).toEqual(PNG);
 });
 
@@ -139,47 +158,36 @@ test("an upload cut off before it reaches the host can be retried into exactly o
     if (!cut && route.request().headers()["x-zudo-composer-asset-operation"] === "upload") { cut = true; await route.abort("connectionreset"); }
     else await route.fallback();
   });
-  await page.locator('.sg-assets-upload input[type="file"]').setInputFiles({ name, mimeType: "image/png", buffer: PNG });
-  const row = page.getByRole("list", { name: "Upload status" }).getByRole("listitem").filter({ hasText: name });
-  await expect(row.getByText("Failed", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: `Inspect ${name}`, exact: true })).toHaveCount(0);
+  await page.getByLabel("Upload files").setInputFiles({ name, mimeType: "image/png", buffer: PNG });
+  const notice = page.getByRole("alert").filter({ hasText: name });
+  await expect(notice).toBeVisible();
+  await expect(tile(page, name)).toHaveCount(0);
   const retried = operation(page, "upload");
-  await row.getByRole("button", { name: "Retry upload" }).click();
+  await notice.getByRole("button", { name: "Try again" }).click();
   expect((await retried).ok()).toBe(true);
-  await expect(page.getByRole("button", { name: `Inspect ${name}`, exact: true })).toHaveCount(1);
+  await expect(notice).toHaveCount(0);
+  await expect(tile(page, name)).toHaveCount(1);
   await page.reload();
-  await expect(page.getByRole("button", { name: `Inspect ${name}`, exact: true })).toHaveCount(1);
+  await expect(tile(page, name)).toHaveCount(1);
 });
 
 test("ZIP assets download with their display names and attachment headers", async ({ page }) => {
   test.setTimeout(120_000);
   await openAssets(page);
-  const uploadInput = page.locator('.sg-assets-upload input[type="file"]');
-  const imageUploaded = operation(page, "upload");
-  await uploadInput.setInputFiles({ name: "filter-image.png", mimeType: "image/png", buffer: await readFile("scripts/demo-assets/demo-sunrise.png") });
-  expect((await imageUploaded).ok()).toBe(true);
-  await expect(page.getByRole("button", { name: "Inspect filter-image.png", exact: true })).toBeVisible();
-  await expect(uploadInput).toBeEnabled();
+  await upload(page, "filter-image.png", "image/png", await readFile("scripts/demo-assets/demo-sunrise.png"));
   const bytes = await readFile("scripts/demo-assets/demo-archive.zip");
   const name = "Release.v2.zip";
-  const uploaded = operation(page, "upload");
-  await uploadInput.setInputFiles({ name, mimeType: "application/zip", buffer: bytes });
-  const response = await uploaded;
-  expect(response.ok()).toBe(true);
-  const url = ((await response.json()).result as AssetRecord).document.versions[0]!.url;
-  await page.getByRole("combobox", { name: "Asset type", exact: true }).selectOption("archive");
-  await expect(page.getByRole("button", { name: /^Inspect / })).toHaveCount(1);
-  await expect(page.locator(".sg-assets-file__label")).toHaveText("ZIP");
-  await page.getByRole("button", { name: `Inspect ${name}`, exact: true }).click();
-  const inspector = page.getByRole("complementary", { name: "Asset details" });
-  await expect(inspector.getByRole("button", { name: /Edit image/ })).toHaveCount(0);
-  await inspector.getByRole("button", { name: "Preview", exact: true }).click();
-  const preview = page.getByRole("dialog", { name, exact: true });
-  const link = preview.getByRole("link", { name: "Download", exact: true });
-  await expect(link).toHaveAttribute("download", name);
-  await expect(link).toHaveAttribute("href", url);
+  const { url } = (await upload(page, name, "application/zip", bytes)).document.versions[0]!;
+  await files(page).getByRole("button", { name: "Files", exact: true }).click();
+  await expect(tile(page, name)).toBeVisible();
+  await expect(tile(page, "filter-image.png")).toHaveCount(0);
+  await expect(tile(page, name)).toContainText("ZIP");
+  await expect(button(page, `View ${name}`)).toBeDisabled();
+  await button(page, "More file actions").click();
+  await expect(page.getByRole("menuitem", { name: "Edit image…" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   const downloading = page.waitForEvent("download");
-  await link.click();
+  await button(page, "Download").click();
   const download = await downloading;
   expect(download.suggestedFilename()).toBe(name);
   expect(await readFile((await download.path())!)).toEqual(bytes);
@@ -216,8 +224,7 @@ test("image edits persist versions and copies while a stale revision keeps the e
   expect(replacement.revision).toBeGreaterThan(record.revision);
   expect(replacement.document.currentVersionId).not.toBe(record.document.currentVersionId);
   await expect(dialog).toBeHidden();
-  const inspector = page.getByRole("complementary", { name: "Asset details" });
-  await expect.poll(() => inspector.locator("img").evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight])).toEqual([300, 300]);
+  await expect.poll(() => button(page, `View ${name}`).locator("img").evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight])).toEqual([300, 300]);
   expect(await (await page.request.get(originalVersion.url)).body()).toEqual(original);
 
   dialog = await openEditor(page);
@@ -229,14 +236,14 @@ test("image edits persist versions and copies while a stale revision keeps the e
   expect(copy.id).not.toBe(record.id);
   expect(copy.document.fileName).toBe(name.replace(/\.png$/, " (edited).png"));
   await expect(dialog).toBeHidden();
-  await expect(inspector).toContainText(copy.id);
+  await expect(details(page).getByRole("heading", { name: copy.document.fileName })).toBeVisible();
 
   // A second tab saves a newer revision while this tab's editor is still open.
-  await page.getByRole("button", { name: `Inspect ${name}`, exact: true }).click();
+  await tile(page, name).click();
   dialog = await openEditor(page);
   const other = await context.newPage();
   await openAssets(other);
-  await other.getByRole("button", { name: `Inspect ${name}`, exact: true }).click();
+  await tile(other, name).click();
   const otherDialog = await openEditor(other);
   await otherDialog.getByRole("button", { name: "Resize", exact: true }).click();
   await otherDialog.getByRole("button", { name: "50%", exact: true }).click();
@@ -248,7 +255,8 @@ test("image edits persist versions and copies while a stale revision keeps the e
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   expect((await conflicted).ok()).toBe(false);
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("alert")).toContainText(/changed|conflict|revision/i);
+  await expect(dialog.getByRole("alert")).toContainText("This changed elsewhere in the meantime.");
+  await expect(dialog.getByRole("alert")).toContainText("Your edits are still here.");
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(dialog).toBeHidden();
 });
@@ -271,7 +279,42 @@ test("JPEG and WebP editing retains MIME and GIF editing is disabled", async ({ 
   }
   const gif = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
   await upload(page, `editor-${Date.now()}.gif`, "image/gif", gif);
-  const gifEdit = page.getByRole("complementary", { name: "Asset details" }).getByRole("button", { name: /Edit image/ });
-  await expect(gifEdit).toBeDisabled();
-  await expect(gifEdit).toHaveAccessibleDescription("GIF editing is not supported");
+  await button(page, "More file actions").click();
+  await expect(page.getByRole("menuitem", { name: "GIF editing is not supported" })).toBeDisabled();
+});
+
+test("an image goes into Content as a draft, and every place that shows it follows its next version", async ({ page }) => {
+  test.setTimeout(120_000);
+  await openAssets(page);
+  const name = `shared-${Date.now()}.png`;
+  await upload(page, name, "image/png", PNG);
+  await more(page, "Use in content…");
+  const places = page.getByRole("dialog", { name: "Use in content" });
+  await places.getByLabel("Search places").fill("review in small loops");
+  await places.getByRole("button", { name: /^Review in small loops.*Social image/ }).click();
+  await expect(places).toBeHidden();
+  // The field is one of the page's own, so it opens on the page's Metadata tab.
+  const image = page.getByRole("group", { name: "Social image" });
+  await expect(image).toContainText(name);
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect(page.locator(".cms-save-hint")).toHaveText("Draft saved");
+
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Assets" }).click();
+  await list(page, "In use").click();
+  await tile(page, name).click();
+  const use = details(page).getByRole("link", { name: /^Review in small loops/ });
+  await expect(use).toHaveCount(1);
+  await expect(button(page, "Move to Trash")).toBeDisabled();
+  await button(page, "Replace").click();
+  await expect(question(page)).toContainText("This changes 1 place.");
+  await question(page).getByRole("button", { name: "Cancel" }).click();
+  const { document: { currentVersionId } } = await replace(page, { name: "next.png", mimeType: "image/png", buffer: Buffer.concat([PNG, Buffer.from(name)]) }, true);
+  await expect(page.getByRole("status").filter({ hasText: "New version saved" })).toBeVisible();
+  await expect(use).not.toContainText("Version");
+  await page.reload();
+  await expect(use).toHaveCount(1);
+  await expect(use).not.toContainText("Version");
+  await use.click();
+  await expect(image.locator("img")).toHaveAttribute("src", new RegExp(currentVersionId));
+  await expect(page.getByRole("button", { name: "Save draft", exact: true })).toBeDisabled();
 });
