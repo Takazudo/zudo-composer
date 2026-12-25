@@ -3,7 +3,7 @@
 // a running upload are still there after a look at another part of the editor.
 
 import { batch, computed, signal, type ReadonlySignal, type Ref, type Scope, type Signal } from "@takazudo/zfb/zudo-react";
-import { ASSET_ACCEPT, ASSET_TYPES, type AssetFolder, type AssetProvider, type AssetRecord, type SiteFile } from "../../../assets";
+import { ASSET_ACCEPT, ASSET_TYPES, type AssetFolder, type AssetProvider, type AssetRecord, type AssetSummary, type SiteFile } from "../../../assets";
 import { derive, memo } from "../../../components/reactive";
 import { freshUse } from "../../../features/assets/asset-use";
 import { createAssetDimensions, type AssetDimensionStore } from "../../../features/assets/assets-dimensions";
@@ -19,7 +19,7 @@ import { createProjectAssetUsageInspection } from "../../../site-project/assets/
 import { ASSET_PERSISTENCE_CHANNEL } from "../../persistence-channels";
 import type { ProductionProviderIntegration } from "../../provider-integration";
 import type { ActionResult } from "../entry-actions";
-import { changedFields, withFields } from "../entry-drafts";
+import { changedFields, type EntryValues } from "../entry-drafts";
 import { projectEntry } from "../entry-refs";
 import { createPlaceNames } from "../place-names";
 import type { StudioState } from "../studio-state";
@@ -69,6 +69,8 @@ export interface AssetsState {
   readonly uploads: UploadQueue;
   /** Something other than an upload is being written. */
   readonly busy: ReadonlySignal<boolean>;
+  /** How far a replacement is; empty when there is none. */
+  readonly replacing: ReadonlySignal<string>;
   /** Why the last action that no dialog speaks for did not work. */
   readonly problem: Signal<string | null>;
   readonly dimensions: AssetDimensionStore;
@@ -124,13 +126,32 @@ const several = (amount: number, noun: string) => `${amount} ${noun}${amount ===
 export function createAssetsState({ scope, studio, provider, integration }: AssetsStateOptions): AssetsState {
   const { frame, site } = studio;
   const providerId = provider.descriptor.id;
-  const library = createAssetLibrary(provider, createProjectAssetUsageInspection({
+  const gone = () => scope.abortSignal.aborted;
+
+  // --- What must not be cut off ------------------------------------------------
+  const underway = new Set<Promise<unknown>>();
+  const session = integration.sessions.register(
+    { feature: "Assets", providerId, ...(integration.workspace.id === undefined ? {} : { workspaceId: integration.workspace.id }) },
+    { flush: async () => { while (underway.size > 0) await Promise.allSettled(underway); } },
+  );
+  scope.onCleanup(session.detach);
+  /** Leaving the editor or opening another workspace waits for the work, and closing the tab asks first. */
+  const uncut = <T>(work: Promise<T>): Promise<T> => {
+    underway.add(work);
+    const done = () => { underway.delete(work); };
+    work.then(done, done);
+    session.changed();
+    void session.retry();
+    return work;
+  };
+
+  const own = createAssetLibrary(provider, createProjectAssetUsageInspection({
     // An upload on its way does not change what the project uses.
     readProject: async () => { const read = await integration.getCurrentSiteProject({ flushSessions: false }); if (read.status !== "ready") throw read.error; return read.project; },
     catalog: integration.componentProvider.catalog,
     assetStore: versionedAssetStore(provider),
   }));
-  const gone = () => scope.abortSignal.aborted;
+  const library: AssetLibrary = { ...own, upload: (file, folderId) => uncut(own.upload(file, folderId)) };
   const open = computed(() => studio.mode.value === "assets");
   const folders = computed(() => library.state.value.snapshot?.folders ?? NO_FOLDERS);
   const siteFiles = signal<SiteFilesState>({ status: provider.siteFiles ? "reading" : "ready", files: [], truncated: false });
@@ -241,10 +262,20 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
     if (id !== null && library.state.value.phase === "ready" && !folders.value.some((folder) => folder.id === id && folder.state === "active")) where.value = "all";
   });
   // A link names a file whatever list was open; one that is gone is said once.
-  let followed: string | undefined;
+  let followed: string | undefined, sought: string | undefined;
+  const seek = async (key: string) => {
+    if (!key.startsWith("site:")) {
+      // The list may be older than the file.
+      await library.refresh();
+      if (library.state.value.problem !== null) { sought = undefined; return; }
+    }
+    if (gone() || named.value !== key || files.value.some((file) => file.key === key)) return;
+    frame.notify("This file does not exist any more.");
+    studio.go("/assets", true);
+  };
   scope.effect(() => {
     const key = named.value;
-    if (key === undefined) { followed = undefined; return; }
+    if (key === undefined) { followed = sought = undefined; return; }
     const file = files.value.find((candidate) => candidate.key === key);
     if (file) {
       if (followed === key) return;
@@ -253,10 +284,9 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
       if (!rows.value.includes(file)) show(isTrashed(file) ? "trash" : "all");
       return;
     }
-    if (key.startsWith("site:") ? siteFiles.value.status === "reading" : library.state.value.phase !== "ready") return;
-    followed = key;
-    frame.notify("This file does not exist any more.");
-    studio.go("/assets", true);
+    if (sought === key || (key.startsWith("site:") ? siteFiles.value.status !== "ready" : library.state.value.phase !== "ready")) return;
+    sought = key;
+    queueMicrotask(() => void seek(key));
   });
 
   // --- Changes ----------------------------------------------------------------
@@ -265,8 +295,7 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
   let sentFrom: FileScope = "all";
   const uploads = createUploadQueue({
     upload: library.upload,
-    // Leaving the editor or opening another workspace waits for what is on its way.
-    onStart: () => { session.changed(); void session.retry(); },
+    onStart: () => { void uncut(uploads.idle()); },
     onDone(added, failure) {
       if (gone()) return;
       const last = added.at(-1);
@@ -275,8 +304,6 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
       else frame.notify(`${added.length ? `${added.length} saved. ` : ""}${failure}`);
     },
   });
-  const session = integration.sessions.register({ feature: "Asset upload", providerId, ...(integration.workspace.id === undefined ? {} : { workspaceId: integration.workspace.id }) }, { flush: uploads.idle });
-  scope.onCleanup(session.detach);
   const add = (chosen: readonly File[]) => {
     if (chosen.length === 0) return;
     if (!library.canUpload()) { frame.notify("Files cannot be added here."); return; }
@@ -286,36 +313,45 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
   };
 
   const latest = (file: LibraryFile) => library.state.value.records.find(({ id }) => id === file.record.id) ?? file.record;
-  const pins = (file: LibraryFile) => ({ providerId, assetId: file.record.id });
+  const replacing = signal("");
   /** Moves the places that show the version replaced just now to the new one. */
-  const follow = async (before: LibraryFile, after: AssetRecord): ActionResult => {
-    const from = before.record.versionId, to = after.document.currentVersionId;
+  const follow = async (assetId: string, from: string, to: string): ActionResult => {
+    if (from === to) return null;
     const index = site.index.value;
-    if (from === to || !index) return null;
+    if (!index) return "The pages could not be read.";
+    /** The fields that name the replaced version, as they are with the new one. */
+    const moved = (values: EntryValues | undefined): EntryValues => Object.fromEntries(Object.entries(values ?? {}).flatMap(([id, value]) => { const next = movePins(value, { providerId, assetId }, from, to); return next === value ? [] : [[id, next]]; }));
+    const entries = index.types.flatMap((type) => type.entries.filter((key) => Object.keys(moved(index.entry(key)!.record.values)).length > 0));
     let refused: string | null = null;
-    for (const type of index.types) for (const key of type.entries) {
-      const { ref, record } = index.entry(key)!;
-      const moved = Object.fromEntries(Object.entries(record.values).flatMap(([id, value]) => { const next = movePins(value, pins(before), from, to); return next === value ? [] : [[id, next]]; }));
+    for (const [at, key] of entries.entries()) {
+      replacing.value = `Updating entry ${at + 1} of ${entries.length}…`;
+      const { ref } = index.entry(key)!;
       const draft = site.drafts.get(key);
       const typed = new Set(draft ? changedFields(draft.base, draft.values) : []);
-      const settled = Object.keys(moved).filter((id) => !typed.has(id)), unsaved = Object.keys(moved).filter((id) => typed.has(id));
-      if (settled.length) refused = await studio.actions.saveFields(key, withFields({}, moved, settled)) ?? refused;
-      const now = site.drafts.get(key);
-      if (now && unsaved.length) site.drafts.edit(ref, now.base, withFields(now.values, moved, unsaved));
+      const kept = Object.entries(moved(projectEntry(site.saved.value, ref)?.values)).filter(([id]) => !typed.has(id));
+      if (kept.length > 0) refused = await studio.actions.saveFields(key, Object.fromEntries(kept)) ?? refused;
+      const unsaved = site.drafts.get(key);
+      if (unsaved) { const next = moved(unsaved.values); if (Object.keys(next).length > 0) site.drafts.edit(ref, unsaved.base, { ...unsaved.values, ...next }); }
     }
     return refused;
   };
-  const replaced = async (before: LibraryFile, after: AssetRecord) => {
-    const left = await follow(before, after);
-    if (gone()) return;
-    if (left === null) frame.notify("New version saved");
-    else problem.value = `The new version is saved, but not every place shows it yet. ${left}`;
-  };
-  let replacing: LibraryFile | null = null;
+  /** Puts a new version in the place of the one there is, wherever that one shows. */
+  const putInPlace = (current: AssetSummary, save: () => Promise<AssetRecord>) => uncut((async () => {
+    replacing.value = "Saving the new version…";
+    try {
+      const saved = await save();
+      const left = await follow(current.id, current.versionId, saved.document.currentVersionId);
+      if (gone()) return saved;
+      if (left === null) frame.notify("New version saved");
+      else problem.value = `The new version is saved, but not every place shows it yet. ${left}`;
+      return saved;
+    } finally { replacing.value = ""; }
+  })());
+  let asked: LibraryFile | null = null;
   const chooseReplacement = (file: LibraryFile) => {
     const input = replaceInput.current;
     if (!input) return;
-    replacing = file;
+    asked = file;
     input.accept = isAssetImage(file) && usesOf(file)?.length !== 0 ? IMAGE_ACCEPT : ASSET_ACCEPT;
     input.click();
   };
@@ -326,7 +362,7 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
   };
 
   const state: AssetsState = {
-    studio, provider, library, open, files, folders, siteFiles, where, query, kind, order, view, rows, selected, picking, picked, uploads, problem, uploadInput, replaceInput, scrolled,
+    studio, provider, library, open, files, folders, siteFiles, where, query, kind, order, view, rows, selected, picking, picked, uploads, replacing, problem, uploadInput, replaceInput, scrolled,
     usesOf, clearFilters, stopPicking, openScope, reveal, refresh, add,
     versionsOf: (file) => fileVersions(file, file.kind === "library" ? library.state.value.snapshot?.records.find(({ id }) => id === file.record.id)?.document : undefined, readable),
     title: computed(() => (where.value.startsWith("folder:") ? folders.value.find(({ id }) => id === where.value.slice(7))?.name ?? "" : SCOPE_NAMES[where.value]!)),
@@ -334,7 +370,7 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
     count: (of) => files.value.filter((file) => inScope(file, of, amount)).length,
     details: computed(() => named.value !== undefined),
     dimensions: createAssetDimensions(),
-    busy: computed(() => library.state.value.busy && uploads.progress.value === null),
+    busy: computed(() => replacing.value !== "" || (library.state.value.busy && uploads.progress.value === null)),
     pick(chosen, on) {
       const next = new Set(marks.value);
       for (const file of chosen) if (file.kind === "library") { if (on) next.add(file.key); else next.delete(file.key); }
@@ -357,11 +393,12 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
     },
     browse: () => uploadInput.current?.click(),
     askReplace(file) {
+      const all = usesOf(file);
+      if (!all) return;
       problem.value = null;
-      const all = usesOf(file) ?? NO_USES;
       if (all.length === 0) { chooseReplacement(file); return; }
       // Content that names the current version moves on with the file, and so does an address without a version.
-      const staying = all.filter(({ versionId, target }) => versionId !== undefined && (versionId !== file.record.versionId || target.kind === "component")).length;
+      const staying = all.filter(({ versionId, fixed }) => versionId !== undefined && (fixed || versionId !== file.record.versionId)).length;
       const moving = all.length - staying;
       studio.dialog.value = {
         kind: "confirm", title: `Replace a shared ${isAssetImage(file) ? "image" : "file"}?`, action: "Choose file", keep: "Cancel",
@@ -370,20 +407,24 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
       };
     },
     async replace(chosen) {
-      const file = replacing;
-      replacing = null;
+      const file = asked;
+      asked = null;
       if (!file) return;
       if (isAssetImage(file) && usesOf(file)?.length !== 0 && chosen.type !== "" && !isAssetImage({ mimeType: chosen.type })) {
         problem.value = `This image is in use. Choose another image: ${IMAGE_TYPES}.`;
         return;
       }
-      let after: AssetRecord | undefined;
-      if (await run(async () => { after = await library.replace(latest(file), chosen); })) await replaced(file, after!);
+      const current = latest(file);
+      problem.value = null;
+      try { await putInPlace(current, () => library.replace(current, chosen)); }
+      catch (cause) { problem.value = reasonOf(cause); }
     },
     async saveEdited(file, image, mode) {
-      const saved = await library.saveEdited(file.record, image, mode);
-      if (mode === "replace") await replaced(file, saved);
-      else if (!gone()) { reveal(libraryKey(saved.id)); frame.notify("Copy saved"); }
+      // A new name or folder is no reason to refuse the picture; another picture is.
+      const now = latest(file), record = now.versionId === file.record.versionId ? now : file.record;
+      if (mode === "replace") return putInPlace(record, () => library.saveEdited(record, image, mode));
+      const saved = await uncut(library.saveEdited(record, image, mode));
+      if (!gone()) { reveal(libraryKey(saved.id)); frame.notify("Copy saved"); }
       return saved;
     },
     askTrash(chosen) {
@@ -408,7 +449,7 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
       studio.dialog.value = {
         kind: "confirm", title: "Move folder to Trash?", message: `“${folder.name}” is empty. It can be restored from the Trash.`, action: "Move to Trash", keep: "Cancel",
         run: async () => {
-          const refused = await attempt(() => library.trashFolder(folder));
+          const refused = await attempt(() => library.trashFolder(folders.value.find(({ id }) => id === folder.id) ?? folder));
           if (refused === null) { openScope("all"); frame.notify("Moved to Trash"); }
           return refused;
         },

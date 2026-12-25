@@ -82,9 +82,9 @@ uses without a version keep that behavior. New library selections store the
 version ID (the SHA-256 of the selected bytes) alongside the provider and asset
 IDs. Their mapped URL is `/uploaded-assets/asset-<id>/sha256-<versionId>`.
 Development checks that this version belongs to the named active record. A
-missing version fails closed. Replacing a file leaves those uses pinned until
-an editor explicitly selects a different version. Alt text and captions stay
-on individual uses. Immutable URLs use
+missing version fails closed. The store changes no use when a file is replaced:
+the editor saves the new version into the Entry fields that named the replaced
+one. Alt text and captions stay on individual uses. Immutable URLs use
 `/uploaded-assets/sha256-<checksum>.<allowlisted extension>`. Renames and moves
 change neither URL. Trashed assets do not resolve through the authoring URL;
 retained exact-version URLs remain readable.

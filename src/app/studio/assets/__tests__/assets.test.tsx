@@ -6,6 +6,7 @@ import "../../../../components/overlay/__tests__/overlay-test-environment";
 import { App } from "../../../../App";
 import type { AssetSnapshot, SiteFile } from "../../../../assets";
 import type { AssetFileProvider, AssetFileProviderStore } from "../../../../assets/storage/file-provider";
+import { EditorialError, type ContentEditorialBoundary } from "../../../../content/editorial";
 import type { ContentStore } from "../../../../content/library";
 import { activeComponentProvider } from "../../../../features/composer/active-pack";
 import { createDemoAsset } from "../../../../hosted-demo/assets";
@@ -27,10 +28,17 @@ interface Opened {
   readonly phone?: boolean;
   readonly change?: (project: SiteProject) => void;
   readonly provider?: (provider: AssetFileProvider) => AssetFileProvider | null;
+  /** Holds the project back, so nobody knows yet which place shows which file. */
+  readonly pagesAfter?: Promise<void>;
+  /** Runs before each write of an Entry. */
+  readonly beforeSave?: () => Promise<void>;
 }
 
+/** `target` with some of its members put in place of its own. */
+const instead = <T extends object>(target: T, own: Partial<Record<keyof T, unknown>>): T => new Proxy(target, { get: (real, key) => (Object.hasOwn(own, key) ? own[key as keyof T] : Reflect.get(real, key)) });
+
 /** The whole editor over Sample Studio and its real files, all of it held in memory. */
-async function openAssets({ at = "/assets", phone = false, change, provider: adapt = (provider) => provider }: Opened = {}) {
+async function openAssets({ at = "/assets", phone = false, change, provider: adapt = (provider) => provider, pagesAfter, beforeSave }: Opened = {}) {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: phone && query.includes("max-width"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
   window.history.replaceState(null, "", at);
   const project = loadSampleSiteProject({ componentPack: activeComponentProvider.manifest });
@@ -44,8 +52,13 @@ async function openAssets({ at = "/assets", phone = false, change, provider: ada
     project, sourceRevision: await computeSiteProjectRevision(project), createProviders: createDemoWorkspaceProviders(), assetProvider: adapt(provider), publishedContent: async () => project.providers.content,
   });
   expect(await integration.initialization.initialize()).toEqual({ status: "ready" });
-  render(<App integration={integration} hostedDemo />);
-  await waitFor(() => { expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Assets"); expect(document.body).not.toHaveTextContent(/Reading the library|Looking for the places/); });
+  const read: typeof integration.getCurrentSiteProject = async (options) => { await pagesAfter; return integration.getCurrentSiteProject(options); };
+  const contentProviders = integration.contentProviders.map((content) => {
+    const { editorial } = content.store as unknown as { editorial: ContentEditorialBoundary };
+    return { ...content, store: instead(content.store as ContentStore & { editorial: ContentEditorialBoundary }, { editorial: instead(editorial, { saveFields: async (request: Parameters<ContentEditorialBoundary["saveFields"]>[0]) => { await beforeSave?.(); return editorial.saveFields(request); } }) }) };
+  });
+  render(<App integration={{ ...integration, getCurrentSiteProject: read, contentProviders }} hostedDemo />);
+  await waitFor(() => { expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Assets"); expect(document.body).not.toHaveTextContent(pagesAfter ? /Reading the library/ : /Reading the library|Looking for the places/); });
   return { integration, store, project };
 }
 
@@ -137,6 +150,17 @@ describe("the library", () => {
     expect(window.location.search).toBe("");
   });
 
+  it("follows a link to a file that came after the list was read", async () => {
+    const { store } = await openAssets();
+    fireEvent.click(screen.getAllByRole("link", { name: "Content" })[0]!);
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Files" })).toBeNull());
+    const { id } = await store.upload(png("added elsewhere.png"));
+    window.history.pushState(null, "", `/assets?provider=asset-files&asset=${id}`);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await waitFor(() => expect(selected()).toEqual(["added elsewhere.png"]));
+    expect(toast()).toBe("");
+  });
+
   it("shows the list or the file where there is room for one, and the focus goes along", async () => {
     await openAssets({ phone: true });
     const view = document.querySelector(".cms-asset-view")!;
@@ -198,9 +222,9 @@ describe("adding files", () => {
 
   it("offers to repeat an upload that did not arrive", async () => {
     let broken = true;
-    const { store } = await openAssets({ provider: (provider) => ({ ...provider, store: new Proxy(provider.store, { get: (target, key) => (key === "upload" && broken
-      ? async () => { throw Object.assign(new Error("offline"), { name: "AssetPersistenceError", code: "unavailable" }); }
-      : Reflect.get(target, key) as unknown) }) }) });
+    const { store } = await openAssets({ provider: (provider) => ({ ...provider, store: instead(provider.store, {
+      upload: async (...input: Parameters<AssetFileProviderStore["upload"]>) => { if (broken) throw Object.assign(new Error("offline"), { name: "AssetPersistenceError", code: "unavailable" }); return provider.store.upload(...input); },
+    }) }) });
     await choose("Upload files", png("mug.png"));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(/^mug\.png: /);
@@ -214,9 +238,7 @@ describe("adding files", () => {
   it("leaves the author where they are when they went on meanwhile", async () => {
     let go!: () => void;
     const wait = new Promise<void>((resolve) => { go = resolve; });
-    await openAssets({ provider: (provider) => ({ ...provider, store: new Proxy(provider.store, { get: (target, key) => (key === "upload"
-      ? async (...input: Parameters<AssetFileProviderStore["upload"]>) => { await wait; return target.upload(...input); }
-      : Reflect.get(target, key) as unknown) }) }) });
+    await openAssets({ provider: (provider) => ({ ...provider, store: instead(provider.store, { upload: async (...input: Parameters<AssetFileProviderStore["upload"]>) => { await wait; return provider.store.upload(...input); } }) }) });
     await choose("Upload files", png("mug.png"));
     expect(within(files()).getAllByRole("status").map(({ textContent }) => textContent)).toContain("Saving 1 of 1 file…");
     expect(button("Saving…")).toBeDisabled();
@@ -259,6 +281,17 @@ describe("changing files", () => {
     expect(await store.list({ folderId: folder.id })).toMatchObject([{ fileName: "map.webp", note: "Drawn in the first week" }]);
   });
 
+  it("puts a change on top of someone else's when it is tried again", async () => {
+    const { store } = await openAssets({ provider: overtaken("updateMetadata", noted) });
+    await press("Edit file details");
+    await type("File name", "map.webp", dialog());
+    await press("Save details", dialog());
+    expect(await dialog().findByRole("alert")).toHaveTextContent("This changed elsewhere in the meantime.");
+    await press("Save details", dialog());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect((await store.list()).find(({ fileName }) => fileName === "map.webp")).toMatchObject({ note: "Theirs" });
+  });
+
   it("keeps the dialog open and says why a change was refused", async () => {
     await openAssets();
     await press("Edit file details");
@@ -271,6 +304,18 @@ describe("changing files", () => {
     expect(tiles()).toContain("journal-map.webp");
   });
 });
+
+/** Someone else gets in just before the first change of this kind arrives. */
+const overtaken = <K extends "updateMetadata" | "updateFolder" | "trashFolder">(kind: K, elsewhere: (store: AssetFileProviderStore, id: string) => Promise<unknown>) => (provider: AssetFileProvider): AssetFileProvider => {
+  let first = true;
+  const change = async (id: string, ...rest: unknown[]) => {
+    if (first) { first = false; await elsewhere(provider.store, id); }
+    return (provider.store[kind] as (...input: unknown[]) => Promise<unknown>)(id, ...rest);
+  };
+  return { ...provider, store: instead(provider.store, { [kind]: change }) };
+};
+const revisionOf = async (store: AssetFileProviderStore, id: string) => { const { records, folders } = await store.snapshot(); return [...records, ...folders].find((item) => item.id === id)!.revision; };
+const noted = async (store: AssetFileProviderStore, id: string) => store.updateMetadata(id, { note: "Theirs" }, { expectedRevision: await revisionOf(store, id) });
 
 /** The versions an Entry's image field and the project's saved copy of it name. */
 const pinned = (project: SiteProject, entry: string, field: string) => {
@@ -343,6 +388,77 @@ describe("replacing a file", () => {
     expect(pinned(after, "article-small-loops", FIELD)).toBe(old);
     expect(pinned(after, "article-first-question", FIELD)).toBeUndefined();
     expect(typed()).toEqual(pin(next));
+  });
+
+  it("leaves the version a text names in its address, and says so", async () => {
+    const current = (await (await openAssets()).store.list()).find(({ id }) => id === MAP)!.versionId;
+    cleanup();
+    const text = `![Map](/uploaded-assets/asset-${MAP}/sha256-${current})`;
+    const opened = await openAssets({ change: ({ providers }) => { providers.content[0]!.entries.find(({ id }) => id === "article-first-question")!.values["article-body-field"] = text; } });
+    fireEvent.click(tile("journal-map.webp")); await settle();
+    await press("Replace", details());
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("This changes 3 places. 1 place keeps its own version.");
+    await press("Choose file");
+    await choose("Replacement file", png("new.png", 7));
+    await waitFor(() => expect(toast()).toBe("New version saved"));
+    expect((await saved(opened)).providers.content[0]!.entries.find(({ id }) => id === "article-first-question")!.values["article-body-field"]).toBe(text);
+    await waitFor(() => expect(uses().filter((row) => row!.includes("Version 1"))).toHaveLength(1));
+  });
+
+  it("waits until the places that show the file are known", async () => {
+    let arrive!: () => void;
+    await openAssets({ pagesAfter: new Promise<void>((resolve) => { arrive = resolve; }) });
+    expect(details().getByText("Looking for the places that show this file…")).toBeInTheDocument();
+    expect(button("Replace", details())).toBeDisabled();
+    await press("More file actions");
+    expect(screen.getByRole("menuitem", { name: "Edit image…" })).toBeDisabled();
+    arrive();
+    await waitFor(() => expect(button("Replace", details())).toBeEnabled());
+    expect(screen.getByRole("menuitem", { name: "Edit image…" })).toBeEnabled();
+  });
+
+  it("asks before the tab is closed until every place shows the new version, and says how far it is", async () => {
+    const steps: (() => void)[] = [];
+    const step = () => new Promise<void>((resolve) => { steps.push(resolve); });
+    const current = (await (await openAssets()).store.list()).find(({ id }) => id === MAP)!.versionId;
+    cleanup();
+    const opened = await openAssets({
+      change: ({ providers }) => { for (const id of ["article-moving-parts", "article-small-loops"]) providers.content[0]!.entries.find((entry) => entry.id === id)!.values[FIELD] = pin(current) as never; },
+      provider: (provider) => ({ ...provider, store: instead(provider.store, { replace: async (...input: Parameters<AssetFileProviderStore["replace"]>) => { await step(); return provider.store.replace(...input); } }) }),
+      beforeSave: step,
+    });
+    const asks = () => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; };
+    const progress = () => within(files().querySelector<HTMLElement>(".cms-upload-hint")!).getByRole("status").textContent;
+    expect(asks()).toBe(false);
+    await press("Replace", details());
+    await press("Choose file");
+    await choose("Replacement file", png("new.png", 7));
+    for (const [at, text] of ["Saving the new version…", "Updating entry 1 of 2…", "Updating entry 2 of 2…"].entries()) {
+      await waitFor(() => expect(steps).toHaveLength(at + 1));
+      expect([progress(), asks()]).toEqual([text, true]);
+      expect(button("Replace", details())).toBeDisabled();
+      steps[at]!();
+    }
+    await waitFor(() => expect(toast()).toBe("New version saved"));
+    await waitFor(() => expect([progress(), asks()]).toEqual(["", false]));
+    const { document } = (await opened.store.snapshot()).records.find(({ id }) => id === MAP)!;
+    const project = await saved(opened);
+    expect(["article-moving-parts", "article-small-loops"].map((id) => pinned(project, id, FIELD))).toEqual([document.currentVersionId, document.currentVersionId]);
+  });
+
+  it("says which part is missing when a place could not follow", async () => {
+    const current = (await (await openAssets()).store.list()).find(({ id }) => id === MAP)!.versionId;
+    cleanup();
+    await openAssets({
+      change: ({ providers }) => { providers.content[0]!.entries.find(({ id }) => id === "article-small-loops")!.values[FIELD] = pin(current) as never; },
+      beforeSave: async () => { throw new EditorialError("invalid-request", "The disk is full."); },
+    });
+    await press("Replace", details());
+    await press("Choose file");
+    await choose("Replacement file", png("new.png", 7));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The new version is saved, but not every place shows it yet. The disk is full.");
+    expect(toast()).toBe("");
+    await waitFor(() => expect(uses().filter((row) => row!.includes("Version 1"))).toHaveLength(1));
   });
 
   it("takes nothing but an image for an image that is in use", async () => {
@@ -437,6 +553,37 @@ describe("folders", () => {
     await waitFor(() => expect(folders()).toEqual(["Drawings0", "> Close-ups0", "Photos0"]));
   });
 
+  it("take a change again after someone else changed them, and keep the place that was chosen", async () => {
+    await openAssets({ provider: overtaken("updateFolder", async (store, id) => {
+      await store.updateFolder(id, { name: "Symbols" }, { expectedRevision: await revisionOf(store, id) });
+      const covers = await store.createFolder({ name: "Covers", parentId: null }, await store.mutationToken());
+      await store.updateFolder(covers.id, { index: 0 }, { expectedRevision: covers.revision, expectedMutationToken: await store.mutationToken() });
+    }) });
+    await create("Photos"); await create("Plans"); await create("Icons");
+    await openList(/^Icons/);
+    await press("Folder actions");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Rename or move…" })); await settle();
+    await pick("Position", "After Photos", dialog());
+    await press("Save folder", dialog());
+    expect(await dialog().findByRole("alert")).toHaveTextContent("This changed elsewhere in the meantime.");
+    await press("Save folder", dialog());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(folders()).toEqual(["Covers0", "Photos0", "Symbols0", "Plans0"]);
+  });
+
+  it("go to the Trash when that is asked for again", async () => {
+    await openAssets({ provider: overtaken("trashFolder", async (store, id) => store.updateFolder(id, { name: "Pictures" }, { expectedRevision: await revisionOf(store, id) })) });
+    await create("Photos");
+    await press("Folder actions");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move folder to Trash" })); await settle();
+    const question = within(screen.getByRole("alertdialog"));
+    await press("Move to Trash", question);
+    expect(await question.findByRole("alert")).toHaveTextContent("This changed elsewhere in the meantime.");
+    await press("Move to Trash", question);
+    await waitFor(() => expect(toast()).toBe("Moved to Trash"));
+    expect(folders()).toEqual([]);
+  });
+
   it("refuse a name that is taken, and go to the Trash only when they are empty", async () => {
     await openAssets();
     await create("Photos");
@@ -498,6 +645,23 @@ describe("several files at once", () => {
     await press("Restore", foot());
     await waitFor(() => expect(toast()).toBe("2 files restored"));
     expect(await store.list({ state: "trash" })).toEqual([]);
+  });
+
+  it("are moved to the end when one was refused at first", async () => {
+    const { store } = await openAssets({ provider: overtaken("updateMetadata", async (store) => noted(store, (await store.list()).find(({ fileName }) => fileName === "studio-wall.webp")!.id)) });
+    const folder = await store.createFolder({ name: "Photos", parentId: null }, await store.mutationToken());
+    window.dispatchEvent(new Event("focus"));
+    await waitFor(() => expect(rail().getByRole("button", { name: /^Photos/ })).toBeInTheDocument());
+    for (const name of ["studio-review.webp", "studio-wall.webp"]) fireEvent.click(screen.getByRole("checkbox", { name: `Select ${name}` }));
+    await settle();
+    await press("Move to…");
+    await pick("Folder", "Photos", dialog());
+    await press("Move", dialog());
+    expect(await dialog().findByRole("alert")).toHaveTextContent("This changed elsewhere in the meantime.");
+    expect(await store.list({ folderId: folder.id })).toHaveLength(1);
+    await press("Move", dialog());
+    await waitFor(() => expect(list()).toBe("Photos"));
+    expect((await store.list({ folderId: folder.id })).map(({ fileName }) => fileName).sort()).toEqual(["studio-review.webp", "studio-wall.webp"]);
   });
 
   it("are let go with Escape before anything else is", async () => {
@@ -588,14 +752,15 @@ describe("a library with limits", () => {
     expect(await store.list()).toHaveLength(5);
   });
 
-  it("says that the site's files could not be read, and reads them again when asked", async () => {
+  it("says that the site's files could not be read, and follows a link to one once they are", async () => {
     let broken = true;
-    await openAssets({ provider: (provider) => ({ ...provider, siteFiles: async () => { if (broken) throw new Error("no"); return { files: SITE, truncated: false }; } }) });
+    await openAssets({ at: "/assets?file=images%2Fportrait.jpg", provider: (provider) => ({ ...provider, siteFiles: async () => { if (broken) throw new Error("no"); return { files: SITE, truncated: false }; } }) });
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("The site's own files could not be read.");
+    expect(toast()).toBe("");
     broken = false;
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(tiles()).toContain("portrait.jpg"));
+    await waitFor(() => expect(selected()).toEqual(["portrait.jpg"]));
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

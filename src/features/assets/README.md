@@ -9,8 +9,10 @@ use the same modules.
   read again after each. A refused change says why in words an author can act on.
 - When nobody knows whether a change was saved, nothing else is written until
   `check()` has looked. A storage repair the provider asks for is not bypassed.
-- A replacement keeps the file's id and all its earlier versions. The Trash keeps
-  the record and its bytes.
+- A replacement keeps the file's id and all its earlier versions. Assets then
+  saves the new version into every Entry field that named the replaced one. An
+  older version, and a version written into a text or into source code, stays as
+  it was chosen. The Trash keeps the record and its bytes.
 - A file goes to the Trash only when a complete reading of the saved project finds
   no use of it, and the project is checked again right before each write. The
   server decides once more for the files the site's source code names. Content and

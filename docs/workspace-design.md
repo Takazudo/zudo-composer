@@ -95,13 +95,13 @@ load none of the editor's styles.
 ## Content and Assets snapshot boundary
 
 Content asset-use values carry a stable provider-qualified
-`{providerId, assetId}` identity. Working records never persist a byte version:
-replacing an asset should update draft previews without rewriting Content.
-Release capture reads one validated Assets snapshot, resolves each active asset
-head to an exact `{providerId, assetId, versionId}`, verifies retained bytes,
-builds a deterministic pin manifest, and rechecks the durable Assets mutation
-token. A changed token invalidates the capture; an older exact pin stays valid
-and immutable.
+`{providerId, assetId}` identity and, for a file chosen in the editor, the
+`versionId` it had then. Replacing a file rewrites no record by itself: Assets
+saves the new version into each Entry field that named the replaced one. Release
+capture reads one validated Assets snapshot, resolves each use without a version
+to its active head, verifies retained bytes, builds a deterministic pin
+manifest, and rechecks the durable Assets mutation token. A changed token
+invalidates the capture; an older exact pin stays valid and immutable.
 
 Content and Assets stores each expose durable mutation tokens from their
 persistence boundary. Notifications are refresh hints only. A coherent

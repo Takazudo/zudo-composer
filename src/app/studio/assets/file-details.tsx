@@ -45,6 +45,8 @@ function Details({ assets, file }: DetailsProps): Child {
   });
   const note = computed(() => (file.value.kind === "library" ? file.value.record.note : ""));
   const trashed = computed(() => isTrashed(file.value));
+  /** The places that show the file decide what a new version of it changes. */
+  const replaceable = computed(() => !assets.busy.value && assets.usesOf(file.value) !== undefined && library.can("replace"));
   return <>
     <div class="cms-inspector__head">
       <IconButton class="cms-asset-back" icon="chevron-left" label="Back to assets" onClick={assets.back} />
@@ -65,10 +67,10 @@ function Details({ assets, file }: DetailsProps): Child {
         <Show when={computed(() => note.value !== "")}>{() => <p class="cms-asset-note">{note}</p>}</Show>
         <div class="cms-inspector__actions">
           <Button disabled={computed(() => file.value.url === "")} on:click={() => void assets.download(file.value)}><LineIcon name="save" size={15} />Download</Button>
-          {kind === "site" ? null : <Show when={trashed} fallback={() => <Button disabled={computed(() => assets.busy.value || !library.can("replace"))} on:click={() => assets.askReplace(file.value as LibraryFile)}><LineIcon name="rotate-ccw" size={15} />Replace</Button>}>{() => (
+          {kind === "site" ? null : <Show when={trashed} fallback={() => <Button disabled={computed(() => !replaceable.value)} on:click={() => assets.askReplace(file.value as LibraryFile)}><LineIcon name="rotate-ccw" size={15} />Replace</Button>}>{() => (
             <Button disabled={computed(() => assets.busy.value || !library.can("restore"))} on:click={() => void assets.restore([file.value as LibraryFile])}>Restore</Button>
           )}</Show>}
-          <Show when={computed(() => !trashed.value)}>{() => <MoreActions assets={assets} file={file} />}</Show>
+          <Show when={computed(() => !trashed.value)}>{() => <MoreActions assets={assets} file={file} replaceable={replaceable} />}</Show>
         </div>
       </div>
       <Uses assets={assets} file={file} />
@@ -78,7 +80,7 @@ function Details({ assets, file }: DetailsProps): Child {
 }
 
 /** What few authors need for a file that is not in the Trash. */
-function MoreActions({ assets, file }: DetailsProps): Child {
+function MoreActions({ assets, file, replaceable }: DetailsProps & { replaceable: ReadonlySignal<boolean> }): Child {
   const { studio, library, provider } = assets;
   const { key, kind } = file.value;
   const trigger: Ref<HTMLButtonElement> = { current: null };
@@ -96,7 +98,7 @@ function MoreActions({ assets, file }: DetailsProps): Child {
     <Menu controller={menu} label="More file actions">
       <MenuItem icon="plus" disabled={computed(() => !usable.value)} onSelect={() => { studio.dialog.value = { kind: "use-file", file: key }; }}>Use in content…</MenuItem>
       {kind === "library" ? <>
-        {isAssetImage(file.value) ? <MenuItem icon="image" disabled={computed(() => !editable || !library.can("replace") || file.value.url === "")} onSelect={() => { studio.dialog.value = { kind: "edit-image", file: key }; }}>{editable ? "Edit image…" : "GIF editing is not supported"}</MenuItem> : null}
+        {isAssetImage(file.value) ? <MenuItem icon="image" disabled={computed(() => !editable || !replaceable.value || file.value.url === "")} onSelect={() => { studio.dialog.value = { kind: "edit-image", file: key }; }}>{editable ? "Edit image…" : "GIF editing is not supported"}</MenuItem> : null}
         <MenuItem icon="copy" onSelect={() => void copy(own().authoringUrl, "Address")}>Copy address</MenuItem>
         <MenuItem icon="copy" onSelect={() => void copy(assetMarkdown(own(), provider.descriptor.id), "Markdown")}>Copy Markdown</MenuItem>
         <MenuItem icon="copy" onSelect={() => void copy(own().id, "File ID")}>Copy file ID</MenuItem>

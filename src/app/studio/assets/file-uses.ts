@@ -24,8 +24,10 @@ export interface FileUse {
   readonly title: string;
   readonly detail: string;
   readonly target: UseTarget;
-  /** The use names exactly this version, so it stays the same when the file is replaced. */
+  /** The use names exactly this version. */
   readonly versionId?: string;
+  /** The version stands in a text or in source code, so the use keeps it when the file is replaced. */
+  readonly fixed?: true;
 }
 
 /** The files the markup of one drawn page refers to, and the components in whose markup each stands. */
@@ -43,6 +45,8 @@ export interface StoredFile {
 interface NamedFile {
   readonly key: string;
   readonly versionId?: string;
+  /** The version is part of a text. */
+  readonly written?: true;
 }
 
 /** A root-relative address inside a text, such as Markdown or a list of image sizes. */
@@ -61,19 +65,26 @@ export function fileFinder(providerId: string, stored: readonly StoredFile[], si
   for (const file of site) at(decoded(file.url), { key: siteKey(file.path) });
   return (value) => {
     const found = new Map<string, NamedFile>();
-    const add = (file: NamedFile) => found.set(`${file.key}\0${file.versionId ?? ""}`, file);
+    const add = (file: NamedFile) => {
+      const id = `${file.key}\0${file.versionId ?? ""}`;
+      if (!file.written || !found.has(id)) found.set(id, file);
+    };
+    const inText = ({ key, versionId }: NamedFile) => add({ key, ...(versionId === undefined ? {} : { versionId, written: true }) });
+    const own = (part: object): NamedFile | undefined => {
+      const { providerId: provider, assetId, versionId } = part as Record<string, unknown>;
+      return provider === providerId && typeof assetId === "string" ? { key: libraryKey(assetId), ...(typeof versionId === "string" ? { versionId } : {}) } : undefined;
+    };
     const visit = (part: unknown): void => {
       if (typeof part === "string") {
         // A whole address may hold characters that end one inside a text.
         const whole = byAddress.get(decoded(part.trim()));
-        if (whole) { whole.forEach(add); return; }
-        for (const [, address] of part.matchAll(ADDRESS)) for (const file of byAddress.get(decoded(address!)) ?? []) add(file);
-        for (const { block } of assetDownloadBlocks(part)) if (block) visit(block.use.asset);
+        if (whole) { whole.forEach(inText); return; }
+        for (const [, address] of part.matchAll(ADDRESS)) for (const file of byAddress.get(decoded(address!)) ?? []) inText(file);
+        for (const { block } of assetDownloadBlocks(part)) { const file = block && own(block.use.asset); if (file) inText(file); }
       } else if (Array.isArray(part)) part.forEach(visit);
       else if (part !== null && typeof part === "object") {
-        const { providerId: provider, assetId, versionId } = part as Record<string, unknown>;
-        if (provider === providerId && typeof assetId === "string") add({ key: libraryKey(assetId), ...(typeof versionId === "string" ? { versionId } : {}) });
-        else Object.values(part).forEach(visit);
+        const file = own(part);
+        if (file) add(file); else Object.values(part).forEach(visit);
       }
     };
     visit(value);
@@ -108,11 +119,11 @@ export interface FileUsesInput {
 export function findFileUses({ index, names, providerId, stored, site, drawn = [] }: FileUsesInput): ReadonlyMap<string, readonly FileUse[]> {
   const find = fileFinder(providerId, stored, site);
   const uses = new Map<string, Map<string, FileUse>>();
-  const add = (file: NamedFile, use: Omit<FileUse, "id" | "versionId">) => {
-    const id = [use.target.kind, use.title, use.detail, file.versionId ?? ""].join("\0");
-    const own = uses.get(file.key) ?? new Map<string, FileUse>();
-    if (!own.has(id)) own.set(id, { id, ...use, ...(file.versionId === undefined ? {} : { versionId: file.versionId }) });
-    uses.set(file.key, own);
+  const add = ({ key, versionId, written }: NamedFile, use: Omit<FileUse, "id" | "versionId" | "fixed">) => {
+    const id = [use.target.kind, use.title, use.detail, versionId ?? ""].join("\0");
+    const own = uses.get(key) ?? new Map<string, FileUse>();
+    if (!own.has(id)) own.set(id, { id, ...use, ...(versionId === undefined ? {} : { versionId, ...(written || use.target.kind === "component" ? { fixed: true } : {}) }) });
+    uses.set(key, own);
   };
   const order = new Map(index.pages.map(({ pathname }, at) => [pathname, at]));
   const pageTitle = (pathname: string) => index.page(pathname)?.title ?? readablePath(pathname);

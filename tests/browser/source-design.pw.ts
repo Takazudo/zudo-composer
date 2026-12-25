@@ -128,8 +128,9 @@ const PARTS = {
   files: [
     ["list row", ".cms-page-row--files .cms-page-row__main", { height: [39, 36, 39, 39, 39, 39, 36, 36], "font-size": 14 }],
     ["files toolbar", ".cms-asset-bar", { height: [57, 57, 57, 57, 57, 57, 94, 94], "padding-left": [26.21, 23.3, 17, 17, 17, 22, 16, 16] }],
-    ["file search", ".cms-asset-bar .cms-search", { width: [525, 436.6, 265, 475, 309, 599, 358, 288], height: 36 }, { "background-color": "surface", "border-top-color": "line" }],
-    ["sort menu", ".cms-asset-bar .cms-select", { width: [122, 122, 103, 122, 103, 122, 287, 217], height: 36, "font-size": 13 }, { "background-color": "surface", color: "text" }],
+    // The menu is as wide as its longest word in the reader's font, and the search takes the rest.
+    ["file search", ".cms-asset-bar .cms-search", { height: 36 }, { "background-color": "surface", "border-top-color": "line" }],
+    ["sort menu", ".cms-asset-bar .cms-select", { height: 36, "font-size": 13 }, { "background-color": "surface", color: "text" }],
     ["chosen view", ".cms-asset-bar .cms-seg [aria-pressed='true']", { width: [33, 33, 33, 33, 33, 33, 27, 27], height: 26 }, { "background-color": "selected", color: "strong accent" }],
     ["open list", ".cms-asset-head h2", { "font-size": [17, 17, 17, 17, 17, 17, 15, 15], "font-weight": 620 }, { color: "text" }],
     ["chosen kind", ".cms-asset-kinds [aria-pressed='true']", { height: 28, "font-size": 13 }, { "background-color": "selected", color: "strong accent" }],

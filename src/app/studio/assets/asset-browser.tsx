@@ -220,7 +220,7 @@ function FolderActions({ assets }: { assets: AssetsState }): Child {
 /** The row under the files: how to add some, how far they are, or what to do with those picked. */
 function Foot({ assets }: { assets: AssetsState }): Child {
   const { studio, library, uploads } = assets;
-  const saving = computed(() => { const now = uploads.progress.value; return now ? `Saving ${now.at} of ${count(now.of, "file")}…` : ""; });
+  const saving = computed(() => { const now = uploads.progress.value; return now ? `Saving ${now.at} of ${count(now.of, "file")}…` : assets.replacing.value; });
   const open = computed(() => library.canUpload() || library.state.value.phase !== "ready" || library.state.value.busy);
   return (
     <div class={computed(() => (assets.picking.value ? "cms-upload-hint cms-upload-hint--picking" : "cms-upload-hint"))}>

@@ -84,7 +84,8 @@ export function FileDetailsDialog({ assets, file: key, onClose }: FileDialogProp
     };
     return attempt(async () => {
       if (Object.keys(patch).length === 0) return;
-      await assets.library.updateDetails(record, patch);
+      // Someone else may have changed the file since the dialog opened; what was typed here goes on top.
+      await assets.library.updateDetails(owned(assets, key)?.record ?? record, patch);
       if ("folderId" in patch) assets.reveal(key);
     });
   };
@@ -106,31 +107,38 @@ export function FolderDialog({ assets, folder: id, parent, onClose }: { assets: 
   const first: Ref<HTMLInputElement> = { current: null };
   const name = signal(folder?.name ?? "");
   const inside = signal(folder ? folder.parentId ?? "" : parent ?? "");
-  const beside = (parentId: string) => subfolders(folders, parentId || null).filter((candidate) => candidate.id !== id);
-  const placeIn = (parentId: string) => String(folder && parentId === (folder.parentId ?? "") ? subfolders(folders, folder.parentId).indexOf(folder) : beside(parentId).length);
-  const position = signal(placeIn(inside.value));
+  const beside = (all: readonly AssetFolder[], parentId: string) => subfolders(all, parentId || null).filter((candidate) => candidate.id !== id);
+  /** The folder this one comes after inside `parentId`, or nothing where it is the first. */
+  const previous = (parentId: string) => {
+    const others = beside(folders, parentId);
+    const at = folder && parentId === (folder.parentId ?? "") ? subfolders(folders, folder.parentId).indexOf(folder) : others.length;
+    return others[at - 1]?.id ?? "";
+  };
+  const position = signal(previous(inside.value));
   const save = () => attempt(async () => {
     const parentId = inside.value || null;
     if (!folder) { assets.openScope(`folder:${(await library.createFolder(name.value.trim(), parentId)).id}`); return; }
+    // Someone else may have changed the folders since the dialog opened; what was chosen here goes on top.
+    const now = assets.folders.value;
     const patch: AssetFolderPatch = {
       ...(name.value.trim() === folder.name ? {} : { name: name.value.trim() }),
       ...(parentId === folder.parentId ? {} : { parentId }),
-      ...(parentId === folder.parentId && position.value === placeIn(inside.value) ? {} : { index: Number(position.value) }),
+      ...(parentId === folder.parentId && position.value === previous(inside.value) ? {} : { index: beside(now, inside.value).findIndex((candidate) => candidate.id === position.value) + 1 }),
     };
-    if (Object.keys(patch).length > 0) await library.updateFolder(folder, patch);
+    if (Object.keys(patch).length > 0) await library.updateFolder(now.find((candidate) => candidate.id === id) ?? folder, patch);
   });
   return (
     <FormDialog title={folder ? "Edit folder" : "New folder"} action={folder ? "Save folder" : "Create folder"} first={first} onSubmit={save} onClose={onClose}>
       <Field label="Folder name">{(field) => <Input field={field} elementRef={first} modelValue={name} required maxlength={Math.max(64, name.value.length)} autocomplete="off" />}</Field>
       {folders.some((candidate) => candidate.state === "active" && candidate.id !== id) ? <FolderSelect label="Inside" none="No other folder" folders={folders} value={inside} without={id} /> : null}
       {folder ? <Rebuild value={memo(() => inside.value)}>{(parentId) => {
-        const others = beside(parentId);
-        position.value = placeIn(parentId);
+        const others = beside(folders, parentId);
+        position.value = previous(parentId);
         return others.length === 0 ? null : (
           <Field label="Position">{(field) => (
             <Select field={field} modelValue={position}>
-              <option value="0">First</option>
-              {others.map((other, at) => <option key={other.id} value={String(at + 1)}>{`After ${other.name}`}</option>)}
+              <option value="">First</option>
+              {others.map((other) => <option key={other.id} value={other.id}>{`After ${other.name}`}</option>)}
             </Select>
           )}</Field>
         );
@@ -145,8 +153,9 @@ export function MoveFilesDialog({ assets, files: keys, onClose }: { assets: Asse
   const folder = signal(files[0]!.record.folderId ?? "");
   const save = () => attempt(async () => {
     const target = folder.value || null;
-    const moved = files.filter(({ record }) => record.folderId !== target);
-    if (moved.length > 0) await assets.library.move(moved.map(({ record }) => record), target);
+    // An earlier try may have moved some of them already.
+    const left = files.map(({ key, record }) => owned(assets, key)?.record ?? record).filter(({ folderId }) => folderId !== target);
+    if (left.length > 0) await assets.library.move(left, target);
     assets.reveal(files[0]!.key);
   });
   return (

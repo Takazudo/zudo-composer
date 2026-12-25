@@ -21,10 +21,14 @@ describe("the files a value names", () => {
   it("are found in every form Content can name one", () => {
     expect(find(picture("mug"))).toEqual([{ key: mug, versionId: VERSION }]);
     expect(find({ kind: "image", asset: { providerId: PROVIDER, assetId: "mug" } })).toEqual([{ key: mug }]);
-    expect(find("![A mug](/uploaded-assets/asset-mug) and [the pen](/uploaded-assets/sha256-pen-" + OLD + '.png "Pen")')).toEqual([{ key: mug }, { key: pen, versionId: OLD }]);
-    expect(find(`/uploaded-assets/asset-mug/sha256-${VERSION} 1x, /uploaded-assets/asset-pen 2x`)).toEqual([{ key: mug, versionId: VERSION }, { key: pen }]);
-    expect(find(`Before\n\n${assetDownloadMarkdown({ kind: "download", asset: picture("pen").asset, label: "The pen", showType: false, showSize: false })}\n\nAfter`)).toEqual([{ key: pen, versionId: VERSION }]);
+    expect(find("![A mug](/uploaded-assets/asset-mug) and [the pen](/uploaded-assets/sha256-pen-" + OLD + '.png "Pen")')).toEqual([{ key: mug }, { key: pen, versionId: OLD, written: true }]);
+    expect(find(`/uploaded-assets/asset-mug/sha256-${VERSION} 1x, /uploaded-assets/asset-pen 2x`)).toEqual([{ key: mug, versionId: VERSION, written: true }, { key: pen }]);
+    expect(find(`Before\n\n${assetDownloadMarkdown({ kind: "download", asset: picture("pen").asset, label: "The pen", showType: false, showSize: false })}\n\nAfter`)).toEqual([{ key: pen, versionId: VERSION, written: true }]);
     expect(find([{ rows: [picture("mug"), "/images/our%20team%20%281%29.jpg?width=200"] }, null, 4])).toEqual([{ key: mug, versionId: VERSION }, { key: siteKey(team.path) }]);
+  });
+  it("count as chosen where a field both chooses a version and writes its address", () => {
+    const address = `/uploaded-assets/asset-mug/sha256-${VERSION}`;
+    for (const value of [[address, picture("mug")], [picture("mug"), address]]) expect(find(value)).toEqual([{ key: mug, versionId: VERSION }]);
   });
   it("are found by a whole address with characters that end one inside a text", () => {
     expect(find(`/${team.path}`)).toEqual([{ key: siteKey(team.path) }]);
@@ -63,6 +67,11 @@ describe("the places that show a file", () => {
     edit({ home: values("home-copy"), course: values("course-1") }, project);
     return project;
   };
+  /** Writes the text of the About page, which stands in source code. */
+  const writeAbout = ({ providers }: SiteProject, text: string) => {
+    const visit = (nodes: readonly { id: string; props: Record<string, unknown>; slots: Record<string, readonly never[]> }[]): void => nodes.forEach((node) => { if (node.id === "about-copy") node.props.text = text; Object.values(node.slots).forEach(visit); });
+    visit(providers.compositions[0]!.records.find(({ id }) => id === "about-page")!.document.root as never);
+  };
 
   it("are the Entries themselves while no page shows the field", async () => {
     const found = await uses(brochureWithFiles());
@@ -91,12 +100,7 @@ describe("the places that show a file", () => {
   });
 
   it("include what only source code names, but not a component that shows a listed field", async () => {
-    const project = change(({ home }, { providers }) => {
-      home["home-copy-closing"] = "/images/river.jpg";
-      const about = providers.compositions[0]!.records.find(({ id }) => id === "about-page")!;
-      const visit = (nodes: readonly { id: string; props: Record<string, unknown>; slots: Record<string, readonly never[]> }[]): void => nodes.forEach((node) => { if (node.id === "about-copy") node.props.text = "/images/river.jpg"; Object.values(node.slots).forEach(visit); });
-      visit(about.document.root as never);
-    });
+    const project = change(({ home }, site) => { home["home-copy-closing"] = "/images/river.jpg"; writeAbout(site, "/images/river.jpg"); });
     const drawn = [
       { pathname: "/", references: [{ path: "/images/river.jpg", nodes: ["host-local-home-closing"] }, { path: `/${team.path}`, nodes: [] }] },
       { pathname: "/about", references: [{ path: `/${team.path}`, nodes: ["host-local-about-place"] }, { path: "/images/gone.jpg", nodes: [] }] },
@@ -105,6 +109,13 @@ describe("the places that show a file", () => {
     expect(rows(found, siteKey("images/river.jpg"))).toEqual(["Home: Closing line · /", "About: Copy · /about"]);
     expect(rows(found, siteKey(team.path))).toEqual(["Home: /", "About: Copy · /about"]);
     expect(found.get(siteKey(team.path))!.map(({ target }) => target)).toEqual([{ kind: "component", pathname: "/" }, { kind: "component", pathname: "/about", nodeId: "host-local-about-place" }]);
+  });
+
+  it("keep their version where it stands in a text or in source code", async () => {
+    const address = `/uploaded-assets/asset-mug/sha256-${VERSION}`;
+    const project = change(({ home }, site) => { home["home-copy-closing"] = `By the ![mug](${address})`; writeAbout(site, `![mug](${address})`); });
+    const found = (await uses(project)).get(libraryKey("mug"))!;
+    expect(found.map(({ detail, versionId, fixed }) => [detail, versionId, fixed])).toEqual([["Closing line · /", VERSION, true], ["Copy · /about", VERSION, true], ["Cover · Course", VERSION, undefined]]);
   });
 
   it("tell two versions of a file apart", async () => {

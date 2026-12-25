@@ -99,6 +99,24 @@ describe("while the library cannot be read", () => {
     for (const change of changes) expect(library.can(change)).toBe(true);
   });
 
+  it("ends a read that was overtaken only with what the newest one found", async () => {
+    const { filesystem, add, start, records } = await openLibrary();
+    const library = await start();
+    await add("added elsewhere.png");
+    const real = filesystem.snapshot.bind(filesystem);
+    let arrive!: () => void;
+    const late = new Promise<void>((resolve) => { arrive = resolve; });
+    vi.spyOn(filesystem, "snapshot").mockImplementationOnce(async () => ({ ...await real(), records: [] })).mockImplementationOnce(async () => { await late; return real(); });
+    let ended = false;
+    const first = library.refresh().then(() => { ended = true; });
+    const second = library.refresh();
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    expect([ended, records().length]).toEqual([false, 0]);
+    arrive();
+    await Promise.all([first, second]);
+    expect(records().map(({ fileName }) => fileName)).toEqual(["added elsewhere.png"]);
+  });
+
   it("lets a change asked for meanwhile wait for the first answer", async () => {
     const { library, records } = await openLibrary();
     const opening = library.open();

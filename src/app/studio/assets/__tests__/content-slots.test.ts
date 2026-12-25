@@ -25,6 +25,10 @@ describe("the places a file fits into", async () => {
     expect(gallery).toEqual({ ...values, gallery: [picture("pen"), picture("new")] });
     expect(portrait).toEqual({ ...values, teachers: [{ name: "Ada" }, { name: "Ben", portrait: picture("new") }] });
   });
+  it("keep what they say about the file that was there", () => {
+    const told = { ...picture("mug"), alt: "A mug on a table", caption: "Morning" };
+    expect(fillSlot({ cover: told }, { path: ["cover"], append: false }, picture("new"))).toEqual({ cover: { ...told, asset: picture("new").asset } });
+  });
   it("start lists and groups that have no value yet", () => {
     expect(fillSlot({}, { path: ["gallery"], append: true }, picture("new"))).toEqual({ gallery: [picture("new")] });
     expect(fillSlot({}, { path: ["group", "cover"], append: false }, picture("new"))).toEqual({ group: { cover: picture("new") } });

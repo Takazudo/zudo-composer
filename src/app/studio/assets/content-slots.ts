@@ -43,10 +43,13 @@ export function contentSlots(index: SiteIndex, image: boolean): readonly Content
   return slots;
 }
 
-/** The Entry's values with the file in its slot. */
+/** The Entry's values with the file in its slot. What the slot says about its file, such as the alternative text, stays. */
 export function fillSlot(values: EntryValues, { path, append }: Pick<ContentSlot, "path" | "append">, use: ContentAssetUse): EntryValues {
   const put = (value: JsonValue | undefined, [key, ...rest]: readonly (string | number)[]): JsonValue => {
-    if (key === undefined) return append ? [...(Array.isArray(value) ? value : []), use as unknown as JsonValue] : use as unknown as JsonValue;
+    if (key === undefined) {
+      if (append) return [...(Array.isArray(value) ? value : []), use as unknown as JsonValue];
+      return (child(value, "asset") === undefined ? use : { ...(value as JsonObject), asset: use.asset }) as unknown as JsonValue;
+    }
     const next = put(child(value, key), rest);
     return typeof key === "number" ? (value as readonly JsonValue[]).map((item, at) => (at === key ? next : item)) : { ...(value as JsonObject | undefined), [key]: next };
   };

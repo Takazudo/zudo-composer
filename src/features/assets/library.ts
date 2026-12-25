@@ -130,19 +130,24 @@ export function createAssetLibrary(provider: AssetProvider, usage?: ProjectAsset
   const state = signal<AssetLibraryState>({ phase: "reading", snapshot: null, records: [], problem: null, busy: false, uncertain: false });
   const set = (patch: Partial<AssetLibraryState>) => { state.value = { ...state.value, ...patch }; };
 
-  let latest = 0;
-  const read = async () => {
-    const own = ++latest;
+  let reads = 0;
+  let newest: Promise<void> = Promise.resolve();
+  const readOnce = async (own: number): Promise<void> => {
+    let found: Pick<AssetLibraryState, "snapshot" | "records">;
     try {
       const snapshot = store ? await store.snapshot() : null;
-      const records = snapshot ? snapshot.records.map(summarizeAsset) : await provider.store.list();
-      if (own === latest) set({ phase: "ready", snapshot, records, problem: null });
+      found = { snapshot, records: snapshot ? snapshot.records.map(summarizeAsset) : await provider.store.list() };
     } catch (cause) {
+      if (own !== reads) return newest;
       const failed = refusal(cause);
-      if (own === latest) set({ phase: state.value.phase === "ready" ? "ready" : "failed", problem: failed.message });
+      set({ phase: state.value.phase === "ready" ? "ready" : "failed", problem: failed.message });
       throw failed;
     }
+    if (own !== reads) return newest;
+    set({ phase: "ready", ...found, problem: null });
   };
+  /** Ends once the state holds what the newest read found, even when that one began later. */
+  const read = () => (newest = readOnce(++reads));
 
   const can = (change: LibraryChange) => {
     const { phase, problem, uncertain } = state.value;
