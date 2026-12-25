@@ -120,6 +120,8 @@ export function resolveAppWarmupFiles() {
         segments.includes("test-support") ||
         segments[0] === "test" ||
         segments[0] === "hosted-demo" ||
+        // The hosted editor build's entry imports virtual modules only its own build defines.
+        (segments[0] === "hosted-authoring" && segments[1] === "app") ||
         /\.(?:test|spec)\.[^/]+$/.test(relativePath)
       );
     },

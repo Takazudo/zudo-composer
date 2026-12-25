@@ -94,6 +94,24 @@ so validation, history and conflict rules are the local ones.
   the same Entry gets `revision-conflict`.
 - `readPublished` feeds the editor's published comparison and publication status.
 
+## The hosted editor
+
+`node scripts/build-hosted-editor.mjs <host> --authoring /projects/<id>/api/authoring --workspace <id>`
+builds the rebuilt Composer app for a hosted CMS into `<host>/dist-hosted-editor`
+(`vite.hosted-editor.config.ts`, entry `src/hosted-authoring/app/main.tsx`). It
+uses the host's pack, styles, host document and `site-project.json` (or
+`--project`), like a demo editor build, and serves from the origin root (`/`,
+`/content`, `/composer`, ...).
+
+- Content goes through `createHostedWorkspaceProviders`: the app's own
+  `FileProviderContentStore`, pointed at `providers/content` with the server's
+  workspace id. The server seeded that workspace, so the app's creation seed is
+  not applied.
+- Compositions, Mapping and Sitemap open in the tab from the bundled project, as
+  in the hosted demo. They are the site's code and are not saved anywhere.
+- The editor looks for other members' saves on focus and every 30 seconds.
+- Uploads and Publish are not wired into the app yet (`assetProvider: null`).
+
 ## Saving: conflicts only on the same record
 
 `createRemoteRecordTransactions({ base, domain })` keeps the digests of every

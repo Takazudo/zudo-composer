@@ -23,7 +23,7 @@ describe("resolveAppWarmupFiles()", () => {
     const testImport = /from\s+["'](?:vitest|@vitest\/[^"']+|@testing-library\/[^"']+)["']/;
     expect(files.filter((file) => testImport.test(readFileSync(file, "utf8"))).map((file) => relative(APP_ROOT, file))).toEqual([]);
 
-    for (const excludedTree of ["src/test", "src/hosted-demo", "server/site-build/client"]) {
+    for (const excludedTree of ["src/test", "src/hosted-demo", "src/hosted-authoring/app", "server/site-build/client"]) {
       expect(relativePaths.some((file) => file === excludedTree || file.startsWith(`${excludedTree}/`))).toBe(false);
     }
   });

@@ -1,0 +1,34 @@
+// The hosted editor's integration: the bundled project, with Content saved to the hosted workspace.
+import { project } from "virtual:demo-editor-project";
+import { hostedAuthoring } from "virtual:hosted-authoring-app";
+import { createProductionProviderIntegration } from "../../app/provider-integration";
+import { computeSiteProjectRevision } from "../../app/empty-site-project";
+import { validateSiteProject } from "../../site-project";
+import { activeSiteProjectValidationContext } from "../../app/site-project-manifest";
+import { createHostedWorkspaceProviders } from "./providers";
+
+/** How often an open editor looks for another member's saves while it has focus. */
+export const HOSTED_WATCH_INTERVAL_MS = 30_000;
+
+/** Another member's save is noticed on focus and every 30 seconds; the app compares tokens itself. */
+export function watchHostedChanges(listener: (stores: ReadonlySet<string> | null) => void, target: Pick<Window, "addEventListener" | "removeEventListener"> = window, interval = HOSTED_WATCH_INTERVAL_MS): () => void {
+  const look = () => listener(new Set(["content"]));
+  const onVisible = () => { if (document.visibilityState === "visible") look(); };
+  target.addEventListener("focus", look);
+  document.addEventListener("visibilitychange", onVisible);
+  const timer = setInterval(() => { if (document.visibilityState === "visible") look(); }, interval);
+  return () => { target.removeEventListener("focus", look); document.removeEventListener("visibilitychange", onVisible); clearInterval(timer); };
+}
+
+export async function createHostedAuthoringIntegration() {
+  const validated = validateSiteProject(project, activeSiteProjectValidationContext);
+  if (!validated.ok) throw new Error("The bundled project does not fit the configured component pack. Rebuild the editor.");
+  return createProductionProviderIntegration({
+    project: validated.project,
+    sourceRevision: await computeSiteProjectRevision(validated.project),
+    createProviders: createHostedWorkspaceProviders(hostedAuthoring),
+    // Uploads go through the authoring server's asset routes once the app has a hosted asset provider.
+    assetProvider: null,
+    watchElsewhere: (listener) => watchHostedChanges(listener),
+  });
+}

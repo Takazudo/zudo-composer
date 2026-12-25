@@ -4031,7 +4031,11 @@ var CONTENT_OPERATIONS = {
 	"scan-entries": (store, payload) => store.scanEntries(field(payload, "modelId")),
 	"put-entry": (store, payload) => store.putEntry(field(payload, "record")),
 	"delete-entry": (store, payload) => store.deleteEntry(field(payload, "id")),
-	initialize: (store) => store.initialize()
+	initialize: (store) => store.initialize(),
+	"content-ai-status": () => ({
+		ok: true,
+		value: { configured: false }
+	})
 };
 var RECORD_OPERATIONS = {
 	list: (store) => store.list(),
