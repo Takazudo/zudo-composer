@@ -67,7 +67,7 @@ export interface EntryActions {
   askTrash(key: string): void;
 }
 
-type Studio = Pick<StudioState, "site" | "frame" | "version" | "inspect" | "query" | "status" | "dialog" | "entryKey" | "closeEntry">;
+type Studio = Partial<Pick<StudioState, "publishing">> & Pick<StudioState, "site" | "frame" | "version" | "inspect" | "query" | "status" | "dialog" | "entryKey" | "closeEntry">;
 
 const reason = (cause: unknown) => (cause instanceof Error ? cause.message : "It did not work. Try again.");
 
@@ -261,7 +261,7 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     askResetAll() {
       const count = everyKey().filter(offline).length;
       const stay = count === 0 ? "" : count === 1 ? " One unpublished entry stays unpublished." : ` ${count} unpublished entries stay unpublished.`;
-      ask("Reset all drafts?", `This removes local edits and new entries. The published site stays unchanged.${stay}`, "Reset all drafts", () => actions.resetAll(), "All drafts reset");
+      ask("Reset all drafts?", `${studio.publishing ? "This takes back what everyone on the team has changed since the last publish, and removes new entries. The published content" : "This removes local edits and new entries. The published site"} stays unchanged.${stay}`, "Reset all drafts", () => actions.resetAll(), "All drafts reset");
     },
     askUnpublish: (key) => ask("Unpublish this entry?", "The next release leaves it out. It stays here as a draft and cannot be published again from here. A page or another entry that still names it stops this. Template code that names the entry directly is not checked.", "Unpublish", () => actions.unpublish(key), "Unpublished · Leaves the site with the next release"),
     askTrash(key) {

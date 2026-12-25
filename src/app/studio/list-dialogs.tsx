@@ -73,13 +73,13 @@ export function TrashDialog({ studio, type, onClose }: TypeDialogProps): Child {
       <p>Restoring brings an entry back as a draft with the values it had when it was trashed.</p>
       <Show when={computed(() => problem.value !== null)}>{() => <p class="cms-refused" role="alert"><LineIcon name="circle-alert" size={16} />{computed(() => problem.value ?? "")}</p>}</Show>
       <Show when={computed(() => (rows.value?.length ?? 0) > 0)} fallback={() => <p class="cms-none" role="status">{computed(() => (rows.value ? "The trash is empty." : problem.value === null ? "Reading the trash…" : ""))}</p>}>{() => (
-        <ul class="cms-trash">
+        <ul class="cms-rows">
           <For each={computed(() => rows.value ?? [])} by={(row) => row.recordId}>{(row) => {
             const { title } = entryText(info.model, createContentEntryRecord(info.modelId, row.value.values, { id: row.value.recordId }), textFields);
             return (
               <li>
                 <LineIcon name="archive" size={16} />
-                <span class="cms-trash__text"><b>{title}</b><small>{`Edited ${formatMoment(row.value.editedAt)}`}</small></span>
+                <span class="cms-rows__text"><b>{title}</b><small>{`Edited ${formatMoment(row.value.editedAt)}`}</small></span>
                 <Button size="sm" busy={computed(() => restoring.value === row.value.recordId)} disabled={computed(() => restoring.value !== null)} on:click={() => void restore(row.value)}><LineIcon name="rotate-ccw" size={14} />Restore <span class="cms-sr-only">{title}</span></Button>
               </li>
             );
@@ -171,11 +171,18 @@ export function DraftsDialog({ studio, onClose, onReset }: { studio: StudioState
     }));
   }, (left, right) => JSON.stringify(left) === JSON.stringify(right));
   const leave = (run: () => void) => { onClose(); run(); };
+  const { publishing } = studio;
+  const mayReset = onReset !== undefined && publishing?.canPublish !== false;
+  const explanation = publishing ? `Saved in the CMS for everyone on the team. The published content stays as it is until ${publishing.canPublish ? "you publish" : "an admin publishes"} these changes.`
+    : studio.hostedDemo ? `Drafts are saved in this browser only. ${site.saved.value?.name ?? "The site"} stays unchanged.` : "Visitors do not see these changes until the next release.";
   return (
-    <Dialog open class="cms-ui" title="Local drafts" onClose={onClose} footer={
-      <Show when={computed(() => onReset !== undefined && drafts.value.length > 0)}>{() => <Button variant="danger" on:click={() => onReset?.()}>Reset all drafts</Button>}</Show>
-    }>
-      <p>{studio.hostedDemo ? `Drafts are saved in this browser only. ${site.saved.value?.name ?? "The site"} stays unchanged.` : "Visitors do not see these changes until the next release."}</p>
+    <Dialog open class="cms-ui" title={publishing ? "Drafts" : "Local drafts"} onClose={onClose} footer={<>
+      <Show when={computed(() => mayReset && drafts.value.length > 0)}>{() => <Button variant="danger" on:click={() => onReset?.()}>Reset all drafts</Button>}</Show>
+      {publishing ? (
+        <Button variant="primary" disabled={!publishing.canPublish} title={publishing.canPublish ? null : "Only admins can publish"} on:click={() => { studio.dialog.value = { kind: "publish" }; }}>Publish…</Button>
+      ) : null}
+    </>}>
+      <p>{explanation}</p>
       <div class="cms-draft-list">
         <Show when={computed(() => drafts.value.length > 0)} fallback={() => <p class="cms-none">No saved drafts yet.</p>}>{() => (
           <For each={drafts} by={({ entry, page }) => `${entry}\n${page ?? ""}`}>{(draft) => {

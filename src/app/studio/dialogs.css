@@ -71,9 +71,9 @@
 .cms-clash__side b { display: block; font-size: 13px; font-weight: 600; }
 .cms-clash__value { display: block; max-height: 150px; margin-block-start: 3px; overflow: auto; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; white-space: pre-wrap; }
 
-.cms-trash { max-height: 54dvh; margin: 12px 0 0; padding: 0; overflow: auto; overscroll-behavior: contain; list-style: none; }
-.cms-trash li { display: flex; align-items: center; gap: 11px; padding: 10px 2px; border-top: 1px solid var(--color-border); }
-.cms-trash__text { flex: 1; min-width: 0; }
-.cms-trash__text > * { display: block; overflow-wrap: anywhere; }
-.cms-trash__text b { font-size: 14px; font-weight: 560; }
-.cms-trash__text small { color: var(--color-muted); font-size: 12px; }
+.cms-rows { max-height: 54dvh; margin: 12px 0 0; padding: 0; overflow: auto; overscroll-behavior: contain; list-style: none; }
+.cms-rows li { display: flex; align-items: center; gap: 11px; padding: 10px 2px; border-top: 1px solid var(--color-border); }
+.cms-rows__text { flex: 1; min-width: 0; }
+.cms-rows__text > * { display: block; overflow-wrap: anywhere; }
+.cms-rows__text b { font-size: 14px; font-weight: 560; }
+.cms-rows__text small { color: var(--color-muted); font-size: 12px; }
