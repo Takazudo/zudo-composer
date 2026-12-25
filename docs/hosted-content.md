@@ -250,8 +250,25 @@ the stored version equals the proposed one after the update: a reused or repeate
 version would pass that check although the update matched no row. A constraint
 failure rolls the batch back and the adapter resolves `false`.
 `fixtures/hosted-content-consumer/sqlite-storage.mjs` shows the exact static
-statement list. A receipt stores a copy of the scoped result state, so plan row
-size and retention; keys are never pruned or recycled in this version.
+statement list. A receipt stores only what a replay needs: the identities the
+command left (`draftRevision`, `baseline`, `definition`, `integrationFence`), the
+created Entry, the snapshot id and the publication. It never stores content, so a
+row stays small however large the store grows; keys are never pruned or recycled
+in this version.
+
+Commands answer those identities, not content: `execute` returns
+`{ state: HostedStateIdentity, createdEntry?, snapshot?, publication? }`, and a
+client reads content with `readState` or `readEntry`. A replay answers the
+identities the operation acknowledged even after later writes, so a client that
+continues from a replay still conflicts on anything that moved since. A replayed
+snapshot is read back by id, scoped by the current policy. Reviewed Composer
+publishes (`applyComposerPublish`) record the same identity-only receipt.
+
+A refusal over incomplete content names each Entry as `model/record: <reason>`
+(the first five, then a count) and carries the structured diagnostics, so one
+empty Entry never reads as a site-wide failure. `begin-publication` does this for
+its snapshot; a reviewed publish does it when the host's `validate` refuses
+content that has incomplete Entries, keeping the host's own reason in the message.
 
 The fixture backend uses Node's built-in disk-backed SQLite with the same statements in one
 short `BEGIN IMMEDIATE` transaction, independent connections/processes and reopen

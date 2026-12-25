@@ -75,6 +75,8 @@ run(process.execPath, ["teams-proof.mjs", join(consumer, "work/install-teams")])
 run(process.execPath, ["oauth-proof.mjs", join(consumer, "work/install-oauth")]);
 // Remote reviewed publish: the installed CLI's hosted login (loopback PKCE), plan and publish; read-only and revoked members refused.
 run(process.execPath, ["publish-proof.mjs", join(consumer, "work/install-publish")]);
+// Hosted authoring: the Composer workspace on its own D1, R2 uploads, preview and reviewed publish into a hosted D1 store.
+run(process.execPath, ["authoring-proof.mjs", join(consumer, "work/install-authoring")]);
 await rm(join(consumer, "node_modules"), { recursive: true, force: true });
 await rm(join(consumer, "renderer/node_modules"), { recursive: true, force: true });
 run("pnpm", ["install", "--frozen-lockfile"]);
@@ -97,6 +99,7 @@ run(process.execPath, ["headless/proof.mjs", join(consumer, "work/frozen-headles
 run(process.execPath, ["teams-proof.mjs", join(consumer, "work/frozen-teams")]);
 run(process.execPath, ["oauth-proof.mjs", join(consumer, "work/frozen-oauth")]);
 run(process.execPath, ["publish-proof.mjs", join(consumer, "work/frozen-publish")]);
+run(process.execPath, ["authoring-proof.mjs", join(consumer, "work/frozen-authoring")]);
 const d1Report = JSON.parse(await readFile(join(consumer, "work/frozen-d1/d1-proof-report.json"), "utf8"));
 /** @type {Record<string, string>} */
 const lockDigests = {};
@@ -112,6 +115,7 @@ await writeFile(join(consumer, "verification.json"), JSON.stringify({ installedT
   hostedTeams: "passed (teams-proof.mjs: zudo-composer/hosted-teams and /testing on local workerd/D1; in-memory MAIL, simulated Google, other outbound blocked)",
   hostedOAuth: "passed (oauth-proof.mjs: zudo-composer/hosted-teams/oauth with the remote MCP core on local workerd/D1; discovery, PKCE consent subset, scoped tools, refresh rotation, replay grace, reuse and member revocation)",
   hostedRemotePublish: "passed (publish-proof.mjs: installed `zudo-composer hosted login|plan|publish|logout` against createComposerPublishEndpoint behind authorizePublish on local workerd/D1; two members, read-only grant and revoked member refused, 0600 credential file, no token in CLI output)",
+  hostedAuthoring: "passed (authoring-proof.mjs: zudo-composer/hosted-authoring/server on local workerd with its own D1, R2 uploads and a hosted D1 store; seed once across restarts, per-domain compare-and-swap, preview, reviewed publish, host sign-in)",
   headlessHost: "passed (published read API, remote MCP, editing-API review and Apply, and remote reviewed publish behind hosted-teams OAuth over local workerd/D1)",
   evidenceLanes: {
     memoryServiceConformance: "passed (worker-proof.mjs: shared runner on the in-memory fake inside workerd; no durability or D1 claim)",

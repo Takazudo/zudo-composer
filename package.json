@@ -74,6 +74,14 @@
       "types": "./server/hosted-content/node.d.mts",
       "default": "./server/hosted-content/node.mjs"
     },
+    "./hosted-authoring": {
+      "types": "./server/hosted-authoring/index.d.mts",
+      "default": "./server/hosted-authoring/index.mjs"
+    },
+    "./hosted-authoring/server": {
+      "types": "./server/hosted-authoring/server.d.mts",
+      "default": "./server/hosted-authoring/server.mjs"
+    },
     "./hosted-teams": {
       "types": "./server/hosted-teams/index.d.mts",
       "default": "./server/hosted-teams/index.mjs"
@@ -130,6 +138,7 @@
     "!src/test",
     "!src/hosted-demo",
     "docs/hosted-content.md",
+    "docs/hosted-authoring.md",
     "docs/hosted-teams.md",
     "docs/native-editing.md",
     "docs/assistant-content-policy.md",
@@ -214,7 +223,7 @@
     "artifacts-sync:proof": "node scripts/artifacts-sync/two-checkout-proof.mjs",
     "edit:installed": "node scripts/verify-edit-install.mjs",
     "build:hosted": "node scripts/build-hosted-entries.mjs",
-    "hosted:check": "node scripts/build-hosted-entries.mjs --check && pnpm exec vitest run src/hosted-content && node scripts/check-hosted-boundary.mjs",
+    "hosted:check": "node scripts/build-hosted-entries.mjs --check && pnpm exec vitest run src/hosted-content src/hosted-authoring && node scripts/check-hosted-boundary.mjs",
     "hosted-teams:check": "pnpm exec vitest run src/hosted-teams && node fixtures/hosted-content-consumer/teams-proof.mjs && node fixtures/hosted-content-consumer/oauth-proof.mjs && node fixtures/hosted-content-consumer/publish-proof.mjs",
     "hosted:durable": "node fixtures/hosted-content-consumer/durable-proof.mjs && node fixtures/hosted-content-consumer/publication-proof.mjs",
     "hosted:install": "node scripts/install-hosted-consumer.mjs",

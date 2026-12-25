@@ -11,6 +11,29 @@ var HostedContentError = class extends Error {
 		this.name = "HostedContentError";
 	}
 };
+/** The identity part of a state; never its content. */
+function stateIdentity(state) {
+	return {
+		draftRevision: state.draftRevision,
+		baseline: {
+			gitSha: state.baseline.gitSha,
+			contentDigest: state.baseline.contentDigest
+		},
+		definition: state.definition,
+		integrationFence: state.integrationFence
+	};
+}
+/** A refusal that names every incomplete Entry (model/record), so a person can go straight to what blocks publishing. */
+function incompleteEntriesMessage(lead, diagnostics) {
+	const byEntry = /* @__PURE__ */ new Map();
+	for (const issue of diagnostics) {
+		const key = `${issue.modelId}/${issue.entryId}`;
+		byEntry.set(key, [...byEntry.get(key) ?? [], issue.message]);
+	}
+	const named = [...byEntry].slice(0, 5).map(([entry, messages]) => `${entry}: ${[...new Set(messages)].join(" ")}`);
+	const more = byEntry.size > named.length ? ` And ${byEntry.size - named.length} more Entr${byEntry.size - named.length === 1 ? "y" : "ies"}.` : "";
+	return `${lead} ${named.join(" ")}${more}`.trim();
+}
 // src/hosted-content/canonical.ts
 /** JSON canonicalization used for identities. Rejects values JSON would silently lose. */
 function canonicalSerialize(value) {
@@ -33,4 +56,4 @@ function canonicalSerialize(value) {
 	}
 	return encode(value);
 }
-export { HostedContentError as n, canonicalSerialize as t };
+export { stateIdentity as i, HostedContentError as n, incompleteEntriesMessage as r, canonicalSerialize as t };

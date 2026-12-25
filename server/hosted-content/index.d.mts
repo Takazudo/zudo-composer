@@ -301,20 +301,31 @@ type HostedCommand = HostedCommandBase & ({
     kind: "publish-entry";
     entry: ContentEntryRef;
 });
+/** The identities a command left: the caller's `expected` for its next command. Commands answer these; reads answer content. */
+interface HostedStateIdentity extends HostedIdentities {
+    integrationFence: number;
+}
 interface HostedResult {
-    state: HostedState;
+    state: HostedStateIdentity;
     createdEntry?: ContentEntryRef;
     snapshot?: HostedSnapshot;
+    publication?: HostedPublication;
+}
+/** What a replay needs and nothing more: no content, so a row stays small however large the store grows. */
+interface HostedReceiptResult {
+    state: HostedStateIdentity;
+    createdEntry?: ContentEntryRef;
+    snapshotId?: string;
     publication?: HostedPublication;
     /** Composer publish receipts: the member who applied the reviewed plan, kept so a retry by anyone reports them. */
     publishedBy?: string;
 }
-/** One row per operation, sized like the scoped state. Keys never expire in this version, so none is ever recycled. */
+/** One small row per operation. Keys never expire in this version, so none is ever recycled. */
 interface HostedReceipt {
     actorId: string;
     operationKey: string;
     fingerprint: string;
-    result: HostedResult;
+    result: HostedReceiptResult;
 }
 type HostedRevisionOperation = "initial" | "set-fields" | "create-entry" | "add-entry" | "reorder" | "restore-revision" | "adopt-canonical-baseline" | "composer-publish";
 /**
@@ -608,6 +619,10 @@ declare class HostedContentError extends Error {
     readonly restoreDiagnostics?: HostedRestoreDiagnostic[] | undefined;
     constructor(code: HostedErrorCode, message: string, diagnostics?: ContentCompletenessDiagnostic[] | undefined, restoreDiagnostics?: HostedRestoreDiagnostic[] | undefined);
 }
+/** The identity part of a state; never its content. */
+declare function stateIdentity(state: HostedStateIdentity): HostedStateIdentity;
+/** A refusal that names every incomplete Entry (model/record), so a person can go straight to what blocks publishing. */
+declare function incompleteEntriesMessage(lead: string, diagnostics: readonly ContentCompletenessDiagnostic[]): string;
 
 /** Trusted, site-bound service. Host callbacks are privileged; never expose them as client verbs. */
 declare function createHostedContentService(supplied: HostedServiceOptions): HostedService;
@@ -692,20 +707,20 @@ type ComposerPublishResult = {
     status: "applied";
     digest: string;
     plan: ComposerPublishPlan;
-    state: HostedState;
+    state: HostedStateIdentity;
     publishedBy: string | null;
 }
 /** `publishedBy` is the member stored on the original receipt, never the retrying caller; null when none was given. */
  | {
     status: "already-applied";
     digest: string;
-    state: HostedState;
+    state: HostedStateIdentity;
     publishedBy: string | null;
 } | {
     status: "up-to-date";
     digest: string;
     plan: ComposerPublishPlan;
-    state: HostedState;
+    state: HostedStateIdentity;
 };
 /** Read-only: what publishing `source` would change in the store, with the digest a reviewer approves. */
 declare function planComposerPublish(source: ComposerPublishSource, options: ComposerPublishOptions): Promise<ComposerPublishPlan>;
@@ -1822,5 +1837,5 @@ declare function createPublishedContentClient(options: PublishedContentClientOpt
     } & PublishedIdentity>;
 };
 
-export { COMPOSER_PUBLISH_ACTOR, COMPOSER_PUBLISH_DEFAULT_MAX_BYTES, CONTENT_AI_FIELD_KEYS, EditorialError, HostedContentError, PUBLISHED_CONTENT_PREFIX, applyComposerPublish, canonicalSerialize, contentAiCandidateDigest, createComposerPublishEndpoint, createContentAiService, createFakeContentAiProposer, createHostedContentEditorial, createHostedContentService, createHostedSiteProjector, createMemoryContentAiProposalStore, createPublishedContentClient, createPublishedContentReader, managedAssets, planComposerPublish, projectHostedSite, respondPublishedContent, runContentAiOperation };
-export type { ComposerPublishAction, ComposerPublishApplyOptions, ComposerPublishEndpointOptions, ComposerPublishEntryChange, ComposerPublishOptions, ComposerPublishPlan, ComposerPublishPrincipal, ComposerPublishReceipt, ComposerPublishRecord, ComposerPublishResult, ComposerPublishSource, ContentAiInference, ContentAiOperation, ContentAiOperationHost, ContentAiOutcome, ContentAiPrepareResult, ContentAiProposal, ContentAiProposalRecord, ContentAiProposalStore, ContentAiProposer, ContentAiProposerInput, ContentAiProposerOutput, ContentAiService, ContentAiServiceOptions, ContentAiStatus, ContentAiWireOperation, ContentAiWireResult, ContentEditorialBoundary, ContentEntryRecord, ContentEntryRef, ContentFieldDefinition, ContentModelRecord, EditorialEntryView, EditorialErrorCode, EditorialField, EditorialFieldDiagnostic, EditorialFieldDifference, EditorialPerspective, EditorialProvenance, EditorialReceipt, EditorialRevision, HostedActor, HostedAdoptionResult, HostedAsset, HostedCanonicalAdoption, HostedCollectionPermission, HostedCommand, HostedCommit, HostedComparison, HostedDatabase, HostedEditorialOptions, HostedEditorialStatus, HostedEntryPage, HostedEntryUsage, HostedEntryView, HostedErrorCode, HostedFieldDifference, HostedFieldOrderedCollectionPermission, HostedFieldPermission, HostedFieldPreview, HostedHead, HostedIdentities, HostedLifecycleChange, HostedListCollectionPermission, HostedModelPermission, HostedModelSummary, HostedPage, HostedPerspective, HostedPolicy, HostedProjectedRoute, HostedProjectionDiagnostic, HostedProvider, HostedPublication, HostedPublicationOverview, HostedPublicationStage, HostedRebaseChange, HostedRebaseDropReason, HostedReceipt, HostedRestoreDiagnostic, HostedRestoreDiagnosticCode, HostedResult, HostedRevision, HostedRevisionOperation, HostedRevisionPage, HostedRevisionTarget, HostedService, HostedServiceOptions, HostedSitePlan, HostedSiteProjection, HostedSnapshot, HostedState, HostedStorage, HostedValuesIdentity, PublishedAsset, PublishedAssetUse, PublishedContentClientOptions, PublishedContentReader, PublishedContentReaderOptions, PublishedContentRequest, PublishedContentResult, PublishedEntryRow, PublishedIdentity, PublishedRoute, PublishedSite };
+export { COMPOSER_PUBLISH_ACTOR, COMPOSER_PUBLISH_DEFAULT_MAX_BYTES, CONTENT_AI_FIELD_KEYS, EditorialError, HostedContentError, PUBLISHED_CONTENT_PREFIX, applyComposerPublish, canonicalSerialize, contentAiCandidateDigest, createComposerPublishEndpoint, createContentAiService, createFakeContentAiProposer, createHostedContentEditorial, createHostedContentService, createHostedSiteProjector, createMemoryContentAiProposalStore, createPublishedContentClient, createPublishedContentReader, incompleteEntriesMessage, managedAssets, planComposerPublish, projectHostedSite, respondPublishedContent, runContentAiOperation, stateIdentity };
+export type { ComposerPublishAction, ComposerPublishApplyOptions, ComposerPublishEndpointOptions, ComposerPublishEntryChange, ComposerPublishOptions, ComposerPublishPlan, ComposerPublishPrincipal, ComposerPublishReceipt, ComposerPublishRecord, ComposerPublishResult, ComposerPublishSource, ContentAiInference, ContentAiOperation, ContentAiOperationHost, ContentAiOutcome, ContentAiPrepareResult, ContentAiProposal, ContentAiProposalRecord, ContentAiProposalStore, ContentAiProposer, ContentAiProposerInput, ContentAiProposerOutput, ContentAiService, ContentAiServiceOptions, ContentAiStatus, ContentAiWireOperation, ContentAiWireResult, ContentEditorialBoundary, ContentEntryRecord, ContentEntryRef, ContentFieldDefinition, ContentModelRecord, EditorialEntryView, EditorialErrorCode, EditorialField, EditorialFieldDiagnostic, EditorialFieldDifference, EditorialPerspective, EditorialProvenance, EditorialReceipt, EditorialRevision, HostedActor, HostedAdoptionResult, HostedAsset, HostedCanonicalAdoption, HostedCollectionPermission, HostedCommand, HostedCommit, HostedComparison, HostedDatabase, HostedEditorialOptions, HostedEditorialStatus, HostedEntryPage, HostedEntryUsage, HostedEntryView, HostedErrorCode, HostedFieldDifference, HostedFieldOrderedCollectionPermission, HostedFieldPermission, HostedFieldPreview, HostedHead, HostedIdentities, HostedLifecycleChange, HostedListCollectionPermission, HostedModelPermission, HostedModelSummary, HostedPage, HostedPerspective, HostedPolicy, HostedProjectedRoute, HostedProjectionDiagnostic, HostedProvider, HostedPublication, HostedPublicationOverview, HostedPublicationStage, HostedRebaseChange, HostedRebaseDropReason, HostedReceipt, HostedReceiptResult, HostedRestoreDiagnostic, HostedRestoreDiagnosticCode, HostedResult, HostedRevision, HostedRevisionOperation, HostedRevisionPage, HostedRevisionTarget, HostedService, HostedServiceOptions, HostedSitePlan, HostedSiteProjection, HostedSnapshot, HostedState, HostedStateIdentity, HostedStorage, HostedValuesIdentity, PublishedAsset, PublishedAssetUse, PublishedContentClientOptions, PublishedContentReader, PublishedContentReaderOptions, PublishedContentRequest, PublishedContentResult, PublishedEntryRow, PublishedIdentity, PublishedRoute, PublishedSite };

@@ -1,0 +1,100 @@
+# Hosted authoring
+
+Hosted authoring runs the Composer app on a hosted CMS, with its workspace stored in
+D1 instead of project files. Pinsel is its one production host (`pinsel-cms`).
+Demo hosts keep their in-memory workspaces.
+
+Two public entries:
+
+- `zudo-composer/hosted-authoring/server` is portable Worker code. It serves the
+  workspace records, per-domain compare-and-swap, uploads, preview and the
+  reviewed publish.
+- `zudo-composer/hosted-authoring` is browser code. It exports
+  `createRemoteRecordTransactions`, the `RecordTransactionStorage` each of the
+  app's domain stores runs on in hosted mode.
+
+## Server
+
+```ts
+import { createHostedAuthoringServer, contentRecordsFromHostedProvider, hostedProviderFromContentRecords } from "zudo-composer/hosted-authoring/server";
+
+const authoring = createHostedAuthoringServer({
+  db: env.AUTHORING_DB,          // its own D1 database, never the teams or Content database
+  bucket: env.ASSETS,            // R2 bucket for upload bytes
+  basePath: "/projects/pinsel/api/authoring",
+  seed: async () => ({ content: await contentRecordsFromHostedProvider(published) }),
+  authorize: async (request, action) => /* member check; return { actorId } or a 401/403 Response */,
+  preview: async ({ route, read }) => /* render `route` from read("content") etc. with the host renderer */,
+  publish: { storage: () => openHostedStore(), digest, createId, now, source: async read => ({ ...,
+    providers: [await hostedProviderFromContentRecords(await read("content"), providerId)] }) },
+});
+const response = await authoring.handle(request); // null for paths outside basePath
+```
+
+The host owns sign-in, membership and roles (`authorize` gets `read`, `write` or
+`publish`), the page renderer and the hosted Content store. The server owns the rest.
+
+| Route (under `basePath`) | Action | Answer |
+| --- | --- | --- |
+| `GET domains/<domain>` | read | `{ schemaVersion, generation, mutationToken, records: [{ id, json }] }` |
+| `GET domains/<domain>/head` | read | `{ generation, mutationToken }` |
+| `POST domains/<domain>/commit` | write | `{ expectedMutationToken, upserts: [{ id, json }], deletes: [id] }` → the new head, or 409 |
+| `GET preview/<route>` | read | the host's `preview` response |
+| `POST publish/plan` | read | the `planComposerPublish` plan |
+| `POST publish/apply` | publish | `{ digest }` → the `applyComposerPublish` result |
+| `POST assets` | write | raw bytes with `X-Composer-Upload: 1` → `{ checksum, byteLength, mimeType }` |
+| `GET assets/<sha256>` | read | the bytes |
+
+JSON writes must be sent as `application/json` and uploads must carry
+`X-Composer-Upload: 1`. A cross-site form can send neither, so these headers are
+the CSRF check for cookie sessions.
+
+### Storage
+
+Three tables in a database of its own: `authoring_head (domain, generation, token)`,
+`authoring_record (domain, id, json, digest)` (one row per record, each under
+1.9 MB) and the always-empty `authoring_guard`. The default domains are
+`content`, `mapping`, `sitemap` and `assets`. A commit is one D1 batch. The batch
+moves the head from exactly the expected token, and a guard insert aborts it
+otherwise, so a refused commit writes nothing.
+
+The first request on an empty database creates the tables and writes `seed()` in
+the same batch. A database that already holds the tables is never reseeded; a
+database holding any other table is refused, and nothing in it is changed.
+
+### Uploads
+
+Bytes are sniffed (images, PDF, ZIP and plain-text kinds up to 25 MiB) and stored
+once under `assets/<sha256>`. They are served with `Content-Security-Policy:
+default-src 'none'; sandbox` and `nosniff`. Only images are shown inline;
+anything else downloads as an attachment.
+
+## Saving: conflicts only on the same record
+
+`createRemoteRecordTransactions({ base, domain })` keeps the digests of every
+snapshot it hands out. On commit it reads the domain afresh and runs the store's
+plan on that fresh read, so a save never undoes someone else's saved change. It
+refuses only when a record the plan changes was itself changed since the
+caller's read. Domain bookkeeping (`meta`) is rewritten from the fresh read and
+never counts. When another write lands between the fresh read and the commit,
+the commit is retried (three times by default).
+
+The Content store applies the same rule to Entry edits. `editEntry` refuses only
+when that Entry's `generation` is newer than the caller's token, so a save never
+conflicts because another Entry changed.
+
+## Publish
+
+`publish/plan` and `publish/apply` run the reviewed publish
+([hosted-content.md](hosted-content.md)) from the workspace's current Content
+into the hosted store. `hostedProviderFromContentRecords` and
+`contentRecordsFromHostedProvider` convert through the Content store itself, and
+rename the workspace's provider id to the hosted one in references and back. A
+workspace seeded from published Content therefore plans no Entry change.
+
+## Proof
+
+`fixtures/hosted-content-consumer/authoring-proof.mjs` runs the installed entry
+on local workerd through Miniflare. It uses the workspace D1, an R2 bucket and a
+second D1 database holding a hosted store. `scripts/verify-hosted-consumer.mjs`
+runs it in both the install lane and the frozen reinstall lane.

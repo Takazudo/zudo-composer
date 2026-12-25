@@ -1,7 +1,8 @@
 import { createHostedContentService } from "./service";
+import { stateIdentity } from "./types";
 import type {
   ContentEntryRef, HostedActor, HostedCommand, HostedCommit, HostedDatabase, HostedHead, HostedIdentities,
-  HostedPolicy, HostedProvider, HostedPublication, HostedReceipt, HostedResult, HostedRevision, HostedService, HostedSnapshot, HostedState, HostedStorage, JsonValue,
+  HostedPolicy, HostedProvider, HostedPublication, HostedReceipt, HostedRevision, HostedService, HostedSnapshot, HostedState, HostedStorage, JsonValue,
 } from "./types";
 
 /** These faults occur at the storage boundary, never by forging a service receipt. */
@@ -219,10 +220,10 @@ export function createHostedConformanceService(storage: HostedStorage, handleId:
     project: (providers, assets) => clone({ providers, assets }) as unknown as JsonValue, validateSubmission: () => undefined });
 }
 
-function identities(state: HostedState): HostedIdentities {
+function identities(state: HostedIdentities): HostedIdentities {
   return { draftRevision: state.draftRevision, baseline: clone(state.baseline), definition: state.definition };
 }
-function edit(state: HostedState, operationKey: string, title: string, target = lesson): HostedCommand {
+function edit(state: HostedIdentities, operationKey: string, title: string, target = lesson): HostedCommand {
   return { kind: "set-fields", operationKey, expected: identities(state), entry: target,
     values: target.modelId === "faq" ? { question: title } : { title }, clear: [] };
 }
@@ -272,7 +273,7 @@ export async function runHostedContentConformance(factory: HostedConformanceFact
     gate.release();
     await errorCode(() => first, "revision-conflict");
     const saved = await two.readState(actor);
-    equal(saved, second.state, "CAS winner is the stored state");
+    equal(stateIdentity(saved), second.state, "CAS winner is the stored state");
     equal(value(saved, lesson, "title"), "B", "CAS winner retained");
     equal(value(saved, lesson, "faqs"), [faq], "CAS keeps membership");
     equal(await two.readReceipt(actor, "cas-a"), null, "refused writer has no receipt");
@@ -324,7 +325,8 @@ export async function runHostedContentConformance(factory: HostedConformanceFact
       equal(await a.dump(), before, `${fault}: head and receipts rollback together`);
       equal(await two.readReceipt(actor, "rollback"), null, `${fault}: no successful receipt`);
       const retried = await two.execute(actor, edit(before.state, "rollback", "must-not-persist"));
-      equal(value(retried.state, lesson, "title"), "must-not-persist", `${fault}: exact retry can succeed`);
+      assert(retried.state.draftRevision !== before.state.draftRevision, `${fault}: exact retry advances the draft revision`);
+      equal(value(await two.readState(actor), lesson, "title"), "must-not-persist", `${fault}: exact retry can succeed`);
     });
   }
 
@@ -473,13 +475,12 @@ export async function runHostedContentConformance(factory: HostedConformanceFact
   for (const isNewEntry of [false, true]) {
     await scenario(isNewEntry ? "two-integrations-new-entry" : "two-integrations-existing-entry", async (backend, a, _b, one, two) => {
       let current = await one.readState(actor); let target = lesson;
-      let saved: HostedResult;
       if (isNewEntry) {
-        saved = await one.execute(actor, { kind: "create-entry", operationKey: "save-a", expected: identities(current),
+        const created = await one.execute(actor, { kind: "create-entry", operationKey: "save-a", expected: identities(current),
           collectionId: "lesson-faqs", values: { question: "A", answer: "回答" }, before: null });
-        target = saved.createdEntry!;
-      } else saved = await one.execute(actor, edit(current, "save-a", "A"));
-      current = saved.state;
+        target = created.createdEntry!;
+      } else await one.execute(actor, edit(current, "save-a", "A"));
+      current = await one.readState(actor);
       const s1 = (await one.execute(actor, { kind: "capture-snapshot", operationKey: "snapshot-a", expected: identities(current) })).snapshot!;
       const p1 = (await one.execute(actor, { kind: "begin-publication", operationKey: "publication-a", expected: identities(current), snapshotId: s1.id })).publication!;
       assert(p1, "first publication intent durably created");
@@ -494,7 +495,7 @@ export async function runHostedContentConformance(factory: HostedConformanceFact
       const savedB = await two.execute(actor, edit(current, "save-b", "B", target));
       integrationGate.release();
       const field = isNewEntry ? "question" : "title";
-      equal(value(savedB.state, target, field), "B", "later B saved during publication A");
+      equal(value(await two.readState(actor), target, field), "B", "later B saved during publication A");
       const integratedA = await pendingIntegrationA;
       equal(value(integratedA, target, field), "B", "integration A preserves latest B");
       equal(integratedA.baseline, { gitSha: "1".repeat(40), contentDigest: s1.digest }, "baseline advances to A");
@@ -580,7 +581,8 @@ export async function runHostedContentConformance(factory: HostedConformanceFact
     equal([adopted.state.definition, value(adopted.state, lesson, "title"), value(adopted.state, lesson, "price")], ["definition-v2", "保持", undefined], "definition adopted with the still-valid draft");
     await errorCode(() => one.execute(actor, edit(adopted.state, "old-definition-edit", "stale")), "configuration-required");
     const resumed = await upgraded.execute(actor, edit(adopted.state, "definition-resume", "再開"));
-    equal(value(resumed.state, lesson, "title"), "再開", "editing resumes under the adopted definition");
+    assert(resumed.state.draftRevision !== adopted.state.draftRevision, "the resumed edit advances the draft revision");
+    equal(value(await upgraded.readState(actor), lesson, "title"), "再開", "editing resumes under the adopted definition");
     const history = (await upgraded.listRevisions(actor, { entry: lesson })).revisions;
     equal(history.map(revision => [revision.operation.kind, revision.definition, revision.values.price]),
       [["set-fields", "definition-v2", undefined], ["adopt-canonical-baseline", "definition-v2", undefined], ["set-fields", "definition-v1", 300], ["initial", "definition-v1", 100]], "adoption is recorded as its own revision");
@@ -668,9 +670,10 @@ export async function runHostedContentConformance(factory: HostedConformanceFact
     equal(restoredHistory.map(revision => revision.sequence), [4, 3, 2, 1], "restore appends exactly one revision and keeps the rest");
     equal([restoredHistory[0]!.values, restoredHistory[0]!.restoredFrom, restoredHistory[0]!.parentId, restoredHistory[0]!.operation.kind],
       [revisionA!.values, revisionA!.id, revisionB!.id, "restore-revision"], "restoring A from B creates C");
-    equal([value(restored.state, lesson, "title"), restored.state.baseline.gitSha, (await two.readEntry(actor, { perspective: "published", entry: lesson })).values.title],
+    const restoredState = await two.readState(actor);
+    equal([value(restoredState, lesson, "title"), restored.state.baseline.gitSha, (await two.readEntry(actor, { perspective: "published", entry: lesson })).values.title],
       ["A", "1".repeat(40), "A"], "restore keeps the active baseline");
-    equal(restored.state.providers[0]!.entries.find(entry => entry.id === lesson.recordId)!.lifecycle, current.providers[0]!.entries.find(entry => entry.id === lesson.recordId)!.lifecycle, "restore keeps lifecycle intent");
+    equal(restoredState.providers[0]!.entries.find(entry => entry.id === lesson.recordId)!.lifecycle, current.providers[0]!.entries.find(entry => entry.id === lesson.recordId)!.lifecycle, "restore keeps lifecycle intent");
 
     const stale = await a.dump();
     await errorCode(() => two.execute(actor, edit(current, "history-stale", "lost")), "revision-conflict");

@@ -1,8 +1,8 @@
-import { n as HostedContentError, t as canonicalSerialize } from "./chunks/canonical-n5bJqeLh.mjs";
-import { a as isValueValidForField, c as isSafeRecordId, d as isPlainObject, i as isContentAssetUse, l as cloneJson, n as sameValue, o as validateContentEntryRecord, r as buildContentGraphIndex, s as validateContentModelRecord, t as createHostedContentService, u as isJsonSafe } from "./chunks/service-CQpmcEsm.mjs";
+import { i as stateIdentity, n as HostedContentError, r as incompleteEntriesMessage, t as canonicalSerialize } from "./chunks/canonical-Bome4FHb.mjs";
+import { a as isContentAssetUse, c as validateContentModelRecord, d as isJsonSafe, f as isPlainObject, i as diagnoseContentEntryCompleteness, l as isSafeRecordId, n as sameValue, o as isValueValidForField, r as buildContentGraphIndex, s as validateContentEntryRecord, t as createHostedContentService, u as cloneJson } from "./chunks/service-CKX8jJ93.mjs";
 import { ContractValidationError, RESERVED_PERSISTED_KEYS, componentPackManifestSchema, validateFieldValue } from "@zudo-composer/component-contract";
 import { parser } from "@lezer/markdown";
-import { t as createHostedContentEditorial } from "./chunks/editorial-CMuK1xBk.mjs";
+import { t as createHostedContentEditorial } from "./chunks/editorial-DPZGkK1K.mjs";
 import { t as EditorialError } from "./chunks/types-Bc-14jHP.mjs";
 import { a as createMemoryContentAiProposalStore, i as createFakeContentAiProposer, n as contentAiCandidateDigest, r as createContentAiService, t as CONTENT_AI_FIELD_KEYS } from "./chunks/ai-CVNO5gAb.mjs";
 // src/hosted-content/sync.ts
@@ -64,7 +64,17 @@ async function plan(source, options, head) {
 		mutationToken: 0
 	})));
 	if (!graph.complete) fail$1("invalid-value", `The workspace content is not a complete, valid graph; nothing was written. ${graph.diagnostics.filter((issue) => issue.code !== "incomplete").map((issue) => `${issue.recordId}: ${issue.message}`).join(" ")}`.trim());
-	await options.validate?.(copy$1(source.providers));
+	try {
+		await options.validate?.(copy$1(source.providers));
+	} catch (error) {
+		const incomplete = source.providers.flatMap((provider) => provider.entries.flatMap((entry) => {
+			const model = provider.models.find((item) => item.id === entry.modelId);
+			return model ? diagnoseContentEntryCompleteness(model, entry) : [];
+		}));
+		if (!incomplete.length) throw error;
+		const reason = error instanceof Error ? error.message : String(error);
+		throw new HostedContentError("incomplete", incompleteEntriesMessage(`The host refused the content (${reason}); nothing was written. Incomplete Entries:`, incomplete), incomplete);
+	}
 	const before = entryMap(head.baselineProviders), after = entryMap(source.providers);
 	const entries = [];
 	let unchanged = 0;
@@ -146,7 +156,7 @@ async function applyComposerPublish(source, approvedDigest, options) {
 	if (receipt) return {
 		status: "already-applied",
 		digest: approvedDigest,
-		state: copy$1(receipt.result.state),
+		state: stateIdentity(receipt.result.state),
 		publishedBy: typeof receipt.result.publishedBy === "string" && receipt.result.publishedBy ? receipt.result.publishedBy : null
 	};
 	const head = copy$1(await options.storage.readHead());
@@ -156,7 +166,7 @@ async function applyComposerPublish(source, approvedDigest, options) {
 		status: "up-to-date",
 		digest: approvedDigest,
 		plan: current,
-		state: copy$1(head.state)
+		state: stateIdentity(head.state)
 	};
 	const providers = copy$1(source.providers), createdAt = options.now(), revisionSource = options.source ?? "composer-publish";
 	const before = entryMap(head.state.providers), revisions = [];
@@ -220,7 +230,7 @@ async function applyComposerPublish(source, approvedDigest, options) {
 			operationKey: approvedDigest,
 			fingerprint: approvedDigest,
 			result: {
-				state: copy$1(state),
+				state: stateIdentity(state),
 				...options.actorId ? { publishedBy: options.actorId } : {}
 			}
 		},
@@ -230,7 +240,7 @@ async function applyComposerPublish(source, approvedDigest, options) {
 		status: "applied",
 		digest: approvedDigest,
 		plan: current,
-		state: copy$1(state),
+		state: stateIdentity(state),
 		publishedBy: options.actorId ?? null
 	};
 }
@@ -5957,4 +5967,4 @@ function createPublishedContentClient(options) {
 		assets: () => get("/assets")
 	};
 }
-export { COMPOSER_PUBLISH_ACTOR, COMPOSER_PUBLISH_DEFAULT_MAX_BYTES, CONTENT_AI_FIELD_KEYS, EditorialError, HostedContentError, PUBLISHED_CONTENT_PREFIX, applyComposerPublish, canonicalSerialize, contentAiCandidateDigest, createComposerPublishEndpoint, createContentAiService, createFakeContentAiProposer, createHostedContentEditorial, createHostedContentService, createHostedSiteProjector, createMemoryContentAiProposalStore, createPublishedContentClient, createPublishedContentReader, managedAssets, planComposerPublish, projectHostedSite, respondPublishedContent, runContentAiOperation };
+export { COMPOSER_PUBLISH_ACTOR, COMPOSER_PUBLISH_DEFAULT_MAX_BYTES, CONTENT_AI_FIELD_KEYS, EditorialError, HostedContentError, PUBLISHED_CONTENT_PREFIX, applyComposerPublish, canonicalSerialize, contentAiCandidateDigest, createComposerPublishEndpoint, createContentAiService, createFakeContentAiProposer, createHostedContentEditorial, createHostedContentService, createHostedSiteProjector, createMemoryContentAiProposalStore, createPublishedContentClient, createPublishedContentReader, incompleteEntriesMessage, managedAssets, planComposerPublish, projectHostedSite, respondPublishedContent, runContentAiOperation, stateIdentity };

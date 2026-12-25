@@ -93,7 +93,7 @@ export async function runSqliteProcessProof() {
     check(outcomes[0].status, "rejected", "held process sees CAS conflict");
     check(outcomes[0].reason.code, "revision-conflict", "cross-process typed conflict");
     check(title(await a.request("read")), "B", "cross-process CAS retains winner");
-    check(title(second.state), "B", "winner acknowledgement matches storage");
+    check(second.state.draftRevision, (await a.request("read")).draftRevision, "winner acknowledgement matches storage");
 
     initial = await b.request("read");
     const create = { kind: "create-entry", operationKey: "process-duplicate-create", expected: identity(initial),
