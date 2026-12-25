@@ -89,6 +89,12 @@ them from labels or reuse an identity after changing code. Restart a running
 renderer when its source graph changes so cached modules cannot masquerade as new
 source bytes.
 
+The editor keeps the evaluated config, component pack and Content policy while
+none of their source files changed. Host code among them that imports `node:fs`,
+or another Node module that can lead to a file, a process or the network, is
+evaluated for every request instead, because no import names what it reads. Keep
+such data in an imported JSON or TypeScript module to keep saves fast.
+
 Managed Assets are captured with their exact version lock, checksums and byte
 payloads. For committed public files, configure an explicit host-relative
 `hostDocument.publicDir`, such as `.native-public`. Capture walks only that tree,

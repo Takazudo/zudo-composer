@@ -301,6 +301,22 @@ describe("collectPackSourceGraph", () => {
     await expect(collectPackSourceGraph({ hostRoot: root, entryPath: join(root, "pack.ts"), sourceModules: [], attestExternalFiles: true })).rejects.toThrow(/dynamic import\(\)/);
   });
 
+  it.each<[string, Record<string, string>, boolean]>([
+    ["only loads what it imports", { "pack.ts": 'import "node:path";\nimport "util/types";\nimport "reader";\n' }, false],
+    ["reads a file", { "pack.ts": 'import { readFileSync } from "node:fs";\nexport { readFileSync };\n' }, true],
+    ["imports a module that reads a file", { "pack.ts": 'import "./lib";\n', "lib.ts": 'export * from "fs/promises";\n' }, true],
+    ["makes its own `require`", { "pack.ts": 'import { createRequire } from "module";\nexport { createRequire };\n' }, true],
+  ])("tells an editor when host code can read files that no import names: code that %s", async (_label, files, readsOtherFiles) => {
+    const root = await host({
+      "node_modules/reader/package.json": JSON.stringify({ name: "reader", version: "1.0.0", exports: "./index.js" }),
+      "node_modules/reader/index.js": 'import "node:fs";\n',
+      ...files,
+    });
+    const graph = await collectPackSourceGraph({ hostRoot: root, entryPath: join(root, "pack.ts"), sourceModules: [], attestExternalFiles: true });
+    expect(graph.readsOtherFiles).toBe(readsOtherFiles);
+    expect(await collect(root)).not.toHaveProperty("readsOtherFiles");
+  });
+
   it("fails closed on a CSS escape and on a symlink leaving the host", async () => {
     const cssRoot = await host({ "pack.ts": 'import "./a.css";', "a.css": '@import "../outside.css";' });
     await writeFile(join(cssRoot, "..", "outside.css"), "");

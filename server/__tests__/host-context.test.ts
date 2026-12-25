@@ -218,6 +218,21 @@ describe("reading a host again and again", () => {
     expect((await read()).composerConfig.paths.data).toBe(join(hostRoot, "elsewhere"));
   });
 
+  it("evaluates a host every time while its code reads files that no import names", async () => {
+    const read = await fixture();
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now + 60_000);
+    await writeFile(join(hostRoot, "title.ts"), `
+      import { readFileSync } from "node:fs";
+      import { join } from "node:path";
+      export const title = readFileSync(join(import.meta.dirname, "title.txt"), "utf8");
+    `);
+    await writeFile(join(hostRoot, "title.txt"), "From a file");
+    expect(component(await read()).title).toBe("From a file");
+    await writeFile(join(hostRoot, "title.txt"), "Changed in the file");
+    expect(component(await read()).title).toBe("Changed in the file");
+  });
+
   it("does not hide a broken host behind the last good context", async () => {
     const read = await fixture();
     const now = Date.now();

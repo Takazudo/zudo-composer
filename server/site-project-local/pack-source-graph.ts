@@ -25,6 +25,8 @@ export interface PackSourceGraph {
    * complete only while `enforceComputedLoadBoundary` confines what those packages load to `attestedFiles`.
    */
   readonly confinedPackages?: readonly string[];
+  /** Editing-only: a module outside `node_modules` can read files that no import names, so what it evaluates to may change without the graph. */
+  readonly readsOtherFiles?: boolean;
 }
 
 export interface CollectPackSourceGraphOptions {
@@ -39,6 +41,8 @@ export interface CollectPackSourceGraphOptions {
 }
 
 const SCRIPT_EXTENSIONS = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"]);
+/** Every other Node built-in may lead to a file, a process or the network. */
+const PURE_BUILTINS = new Set(["assert", "buffer", "crypto", "events", "path", "process", "querystring", "string_decoder", "url", "util"]);
 const ATTEST_ONLY_QUERIES = new Set(["raw", "url"]);
 const FOLLOW_QUERIES = new Set(["inline"]);
 
@@ -140,6 +144,7 @@ async function walkPackSources(options: CollectPackSourceGraphOptions, hostRoot:
   const confined = new Set<string>();
   const manifests = new Map<string, PackageManifest>();
   const queue: string[] = [];
+  let readsOtherFiles = false;
 
   function followFile(real: string): void {
     if (followed.has(real)) return;
@@ -201,7 +206,10 @@ async function walkPackSources(options: CollectPackSourceGraphOptions, hostRoot:
   }
 
   async function admitSpecifier(specifier: string, importer: string, resolver: Resolver, guarded = false): Promise<void> {
-    if (isBuiltin(specifier)) return;
+    if (isBuiltin(specifier)) {
+      readsOtherFiles ||= !importer.split(sep).includes("node_modules") && !PURE_BUILTINS.has(specifier.replace(/^node:/, "").split("/")[0]!);
+      return;
+    }
     const from = `${specifier}" in "${relative(hostRoot, importer).split(sep).join("/")}`;
     const [bare, query] = splitQuery(specifier);
     let follow = true;
@@ -326,7 +334,7 @@ async function walkPackSources(options: CollectPackSourceGraphOptions, hostRoot:
 
   return {
     files: [...files].sort(byCodePoint),
-    ...(options.attestExternalFiles ? { attestedFiles: [...attestedFiles].sort(byCodePoint), confinedPackages: [...confined].sort(byCodePoint) } : {}),
+    ...(options.attestExternalFiles ? { attestedFiles: [...attestedFiles].sort(byCodePoint), confinedPackages: [...confined].sort(byCodePoint), readsOtherFiles } : {}),
     dependencies: [...dependencies.values()].sort((a, b) => byCodePoint(a.name, b.name) || byCodePoint(a.version, b.version)),
   };
 }

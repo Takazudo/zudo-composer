@@ -12,6 +12,9 @@ import type { ContentValidationPolicy } from "../../src/content/validation";
 export interface ContentValidationIdentity { id: string; version: string; module: string; digest: string }
 interface PolicyEpoch { digest: string; policy?: Promise<ContentValidationPolicy> }
 export async function contentValidationIdentity(config: ResolvedComposerConfig): Promise<ContentValidationIdentity | undefined> {
+  return (await policySource(config))?.identity;
+}
+async function policySource(config: ResolvedComposerConfig): Promise<{ identity: ContentValidationIdentity; readsOtherFiles: boolean } | undefined> {
   if (!config.contentValidation) return undefined;
   const entry = resolveComponentPack(config.workspaceRoot, config.contentValidation.module).entryPath;
   const graph = await collectPackSourceGraph({ hostRoot: config.workspaceRoot, entryPath: entry, sourceModules: [], extraRoots: [config.configPath], attestExternalFiles: true });
@@ -19,10 +22,11 @@ export async function contentValidationIdentity(config: ResolvedComposerConfig):
   const files = await Promise.all((graph.attestedFiles ?? []).map(async path => [relative(config.workspaceRoot, path), await fileDigest(path)]));
   if (!files.length) throw new Error("Content policy graph is unavailable.");
   files.sort(([a], [b]) => a!.localeCompare(b!));
-  return { ...config.contentValidation, digest: createHash("sha256").update(JSON.stringify({ policy: config.contentValidation, files, dependencies: graph.dependencies })).digest("hex") };
+  const digest = createHash("sha256").update(JSON.stringify({ policy: config.contentValidation, files, dependencies: graph.dependencies })).digest("hex");
+  return { identity: { ...config.contentValidation, digest }, readsOtherFiles: graph.readsOtherFiles === true };
 }
 export async function loadContentValidation(config: ResolvedComposerConfig): Promise<ContentValidationPolicy | undefined> {
-  const identity = await contentValidationIdentity(config);
+  const source = await policySource(config), identity = source?.identity;
   // Native ESM caches bare dependencies across Vite evaluator instances.
   // A new loader must not attest changed bytes while executing old exports.
   const epochKey = Symbol.for("zudo-composer.content-validation-epochs.v2");
@@ -33,6 +37,7 @@ export async function loadContentValidation(config: ResolvedComposerConfig): Pro
   if (epoch.digest !== digest) throw new Error("Content validation source changed in this process. Restart authoring before loading a new policy.");
   epochs.set(root, epoch);
   if (!identity) return undefined;
+  if (source!.readsOtherFiles) return evaluatePolicy(config, identity);
   // One epoch runs one policy, so its module needs evaluating only once.
   epoch.policy ??= evaluatePolicy(config, identity).catch((error: unknown) => { delete epoch.policy; throw error; });
   return epoch.policy;
