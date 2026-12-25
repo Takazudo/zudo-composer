@@ -69,7 +69,7 @@ export function createNativeContentEditorial(options: NativeEditorialOptions): C
     return Number(expected);
   }
   function assertCurrent(snapshot: ContentSnapshot, expected: string): void {
-    if (expectedToken(expected) !== snapshot.mutationToken) throw new EditorialError("revision-conflict", "Content changed; reload and review before reapplying.");
+    if (expectedToken(expected) !== snapshot.mutationToken) throw new EditorialError("revision-conflict", "This entry was changed in the meantime. Try again.");
   }
   function candidate(entry: ContentEntryRecord, model: ContentModelRecord, request: Pick<EditorialFieldsRequest, "values" | "clear">): Record<string, JsonValue> {
     const names = [...Object.keys(request.values), ...request.clear];
@@ -78,7 +78,7 @@ export function createNativeContentEditorial(options: NativeEditorialOptions): C
     for (const fieldId of request.clear) delete values[fieldId];
     for (const [fieldId, value] of Object.entries(request.values)) values[fieldId] = structuredClone(value);
     const diagnostics = fieldDiagnostics(model, entry.values, values);
-    if (diagnostics.length) throw new EditorialError("invalid-value", "The change does not match the Content model; nothing was written.", diagnostics);
+    if (diagnostics.length) throw new EditorialError("invalid-value", "Some values do not fit their fields. Nothing was saved.", diagnostics);
     return values;
   }
   async function fingerprint(request: unknown): Promise<string> {
@@ -174,7 +174,7 @@ export function createNativeContentEditorial(options: NativeEditorialOptions): C
       if (!found) throw new EditorialError("not-found", "Entry is unavailable.");
       const values = candidate(found.entry, found.model, request);
       const issues = await store.validateEntryValues?.({ ...found.entry, values }, found.model, found.entry);
-      if (issues?.length) throw new EditorialError("invalid-value", "The host Content policy refused this change.", issues.map(issue => ({ fieldId: issue.fieldId, code: "invalid-value", message: issue.message })));
+      if (issues?.length) throw new EditorialError("invalid-value", "The site's rules refused this change. Nothing was saved.", issues.map(issue => ({ fieldId: issue.fieldId, code: "invalid-value", message: issue.message })));
       return structuredClone({ entry: request.entry, expected: request.expected, values, differences: editorialDifferences(found.model.document.fields, found.entry.values, values) });
     },
     async saveFields(request) {
@@ -186,7 +186,7 @@ export function createNativeContentEditorial(options: NativeEditorialOptions): C
       const revision = await revisionFor(request.entry, request.revisionId);
       return edit(request, "restore-revision", { revisionId: request.revisionId }, (entry, model) => {
         const diagnostics = fieldDiagnostics(model, entry.values, revision.values);
-        if (diagnostics.length) throw new EditorialError("restore-incompatible", "The revision cannot be restored under the current definition; nothing was written.", diagnostics);
+        if (diagnostics.length) throw new EditorialError("restore-incompatible", "This version no longer fits the fields of its content type. Nothing was changed.", diagnostics);
         return structuredClone(revision.values);
       }, revision.id);
     },

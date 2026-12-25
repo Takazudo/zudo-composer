@@ -3,12 +3,11 @@ import { LineIcon } from "../../../components/icons/line-icon";
 import { memo } from "../../../components/reactive";
 import { formatIntent } from "../../route-intents";
 import { ListScroll } from "../entry-list";
-import { readablePath } from "../readable-path";
 import type { StudioState } from "../studio-state";
 import type { BlockList, BlockPart, PageBlock, PageOutline } from "./page-outline";
 import "./structure.css";
 
-const EMPTY: PageOutline = { header: [], main: [], footer: [] };
+const EMPTY: PageOutline = { header: [], main: [], footer: [], rules: [], layout: "" };
 
 /** The open page as its source code lays it out: shared blocks around the page's own sections. Nothing here can be changed. */
 export function StructureView({ studio }: { studio: StudioState }): Child {
@@ -20,8 +19,8 @@ export function StructureView({ studio }: { studio: StudioState }): Child {
       <div class="cms-source-note"><LineIcon name="file-code-2" size={19} /><span><b>Managed in source code</b><span>Layout and component rules are read-only.</span></span></div>
       <Show when={computed(() => problem.value !== undefined)}>{() => <p class="cms-page-problem" role="status" title={computed(() => studio.page.value?.problemDetail ?? null)}><LineIcon name="circle-alert" size={15} /><span>{computed(() => problem.value ?? "")}</span></p>}</Show>
       <div class="cms-struct-root">
-        <LineIcon name="layout-template" size={18} /><b>Page</b><code>{computed(() => readablePath(studio.page.value?.pathname ?? ""))}</code>
-        <span class="cms-struct-root__names">{computed(() => [outline.value.composition, outline.value.template].filter(Boolean).join(" in "))}</span>
+        <LineIcon name="layout-template" size={18} /><b>Page</b><code>{computed(() => studio.page.value?.address ?? "")}</code>
+        <span class="cms-struct-root__names">{computed(() => outline.value.layout)}</span>
       </div>
       <Show when={computed(() => problem.value === undefined)}>{() => (
         <div class="cms-struct-tree">
@@ -36,7 +35,7 @@ export function StructureView({ studio }: { studio: StudioState }): Child {
 }
 
 function Blocks({ studio, blocks }: { studio: StudioState; blocks: ReadonlySignal<readonly PageBlock[]> }): Child {
-  return <For each={blocks} by={(block) => block.nodeId}>{(block) => <Block studio={studio} block={block} />}</For>;
+  return <For each={blocks} by={(block) => block.key}>{(block) => <Block studio={studio} block={block} />}</For>;
 }
 
 function Block({ studio, block }: { studio: StudioState; block: ReadonlySignal<PageBlock> }): Child {

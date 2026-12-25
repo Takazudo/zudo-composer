@@ -4,10 +4,9 @@
 import { sameEditorialValue } from "../../content/editorial/differences";
 import { conditionMatches } from "../../mapping/resolver/collection";
 import type { SiteProject } from "../../site-project";
-import { metadataFieldIds } from "../../site-project/page-head";
+import { metadataFieldIds, type PageMetadata } from "../../site-project/page-head";
 import type { EntryValues } from "./entry-drafts";
 import { entryKey } from "./entry-refs";
-import { readablePath } from "./readable-path";
 import type { EntryInfo, PageInfo, Placement, SiteIndex, TypeInfo } from "./site-index";
 
 /** The places that look different once `changed` is published. Position and group decide about all of them. */
@@ -33,7 +32,7 @@ function sameValue(left: EntryValues | undefined, right: EntryValues | undefined
 }
 
 function placeName(index: SiteIndex, place: Placement): string {
-  const page = index.page(place.pathname)?.title ?? readablePath(place.pathname);
+  const page = index.page(place.pathname)?.title ?? place.pathname;
   return page === place.label ? page : `${page} · ${place.label}`;
 }
 
@@ -47,21 +46,31 @@ function listed(names: readonly string[]): string {
   return rest.length ? `${first}, ${second} and ${rest.length} more` : `${first} and ${second}`;
 }
 
-/** The page an Entry describes: its title, description and social fields come from it. */
-export function describedPage(index: SiteIndex, key: string): PageInfo | undefined {
-  return index.pages.find((page) => page.metadata && entryKey(page.metadata) === key);
+/** The page whose own texts an Entry holds. */
+export function pageOfTexts(index: SiteIndex, key: string): PageInfo | undefined {
+  return index.pages.find(({ texts }) => texts && entryKey(texts) === key);
 }
 
-/** Fields nothing on a page reads. The page's Metadata edits them, so the form of the Entry leaves them out. */
-export function metadataOnlyFields(project: SiteProject, index: SiteIndex, key: string): readonly string[] {
-  const row = describedPage(index, key)?.metadata;
-  if (!row) return [];
+/** The same where the page has Metadata to open. */
+export function describedPage(index: SiteIndex, key: string): PageInfo | undefined {
+  const page = pageOfTexts(index, key);
+  return page?.metadata && page;
+}
+
+/** The fields of a page's metadata that nothing on a page shows, sorts or chooses by. */
+export function unseenMetadataFields(project: SiteProject, row: PageMetadata): readonly string[] {
   const read = new Set(project.providers.mappings.flatMap(({ records }) => records.flatMap(({ document: { contentModel, bindings, mode } }) => {
     if (contentModel.providerId !== row.providerId || contentModel.recordId !== row.modelId) return [];
     const query = mode.kind === "collection" ? [...mode.query.conditions, ...mode.query.sort].map(({ fieldId }) => fieldId) : [];
     return [...bindings.flatMap(({ sourceFieldId }) => sourceFieldId ?? []), ...query];
   })));
-  return [row.keywords, row.ogTitle, row.ogDescription, row.ogImage].filter((id) => id !== undefined && !read.has(id)) as string[];
+  return metadataFieldIds(row).filter((id) => !read.has(id));
+}
+
+/** Fields only the page's Metadata edits, so the form of the Entry leaves them out. */
+export function metadataOnlyFields(project: SiteProject, index: SiteIndex, key: string): readonly string[] {
+  const row = describedPage(index, key)?.metadata;
+  return row ? unseenMetadataFields(project, row).filter((id) => id !== row.title && id !== row.description) : [];
 }
 
 /** Why a new Entry stays out of lists that show others of its type. Lists of another group are no news. */
@@ -86,14 +95,14 @@ function leftOut({ index, type, entry }: EntryEdit): string | undefined {
     ?? say(fixed, "shows", "show", `entries chosen in source code. New entries appear on ${listed(placements.map((place) => placeName(index, place)))}`);
 }
 
-/** The most useful single remark about where this Entry shows, or nothing. */
-export function placementNote(edit: EntryEdit, incomplete: boolean): string | undefined {
+/** The most useful single remark about where this Entry shows, or nothing. `next` is what brings changes to visitors. */
+export function placementNote(edit: EntryEdit, incomplete: boolean, next: "release" | "publish" = "release"): string | undefined {
   const { index, original, type, entry, live, changed } = edit;
   const { placements, record } = entry;
   const values = record.values;
-  const page = describedPage(index, entry.key);
+  const page = pageOfTexts(index, entry.key);
   if (placements.length === 0 && !page) {
-    if (live !== null && record.lifecycle !== "published") return "Unpublished. It leaves the site with the next release.";
+    if (live !== null && record.lifecycle !== "published") return `Unpublished. It leaves the site with the next ${next}.`;
     return incomplete ? "It shows on the site once its required fields are filled in." : "No placement yet. This draft needs a matching section in source code.";
   }
   const order = type.orderField === undefined ? undefined : values[type.orderField];
@@ -110,7 +119,7 @@ export function placementNote(edit: EntryEdit, incomplete: boolean): string | un
     // A generated page takes its places along when its address changes.
     const own = original!.pages.find((candidate) => candidate.entry === entry.key);
     const now = index.pages.find((candidate) => candidate.entry === entry.key);
-    if (own && now && own.pathname !== now.pathname) return `Its page moves from ${readablePath(own.pathname)} to ${readablePath(now.pathname)}.`;
+    if (own && now && own.pathname !== now.pathname) return `Its page moves from ${own.address} to ${now.address}.`;
     if (left[0] && joined[0]) return `Moves from ${placeName(original!, left[0])} to ${placeName(index, joined[0])}.`;
     if (left[0]) return `No longer shows on ${listed(left.map((place) => placeName(original!, place)))}.`;
   }
@@ -118,14 +127,15 @@ export function placementNote(edit: EntryEdit, incomplete: boolean): string | un
     const owner = page ?? (live === null ? type.entries.map((key) => describedPage(index, key)).find((candidate) => candidate?.metadataShared) : undefined);
     if (owner?.metadataShared && !owner.entry) return "List preview only for this slug. A new article route requires a source change.";
   }
-  if (page && changed.some((id) => live?.[id] === page.pathname || values[id] === page.pathname)) return "Routes are defined in source. Changing this value cannot move a page.";
+  const isAddress = (value: unknown) => value === page?.pathname || value === page?.address;
+  if (page && changed.some((id) => isAddress(live?.[id]) || isAddress(values[id]))) return "Routes are defined in source. Changing this value cannot move a page.";
   return live === null && placements.length ? leftOut(edit) : undefined;
 }
 
 /** Names the edited fields that no page shows, so nobody looks for them in the preview. */
 export function unshownNote({ type, entry, changed, index }: Pick<EntryEdit, "type" | "entry" | "changed" | "index">): string | undefined {
-  const metadata = describedPage(index, entry.key)?.metadata;
-  const described = new Set(metadata ? metadataFieldIds(metadata) : []);
+  const texts = pageOfTexts(index, entry.key)?.texts;
+  const described = new Set(texts ? metadataFieldIds(texts) : []);
   const hidden = type.model.document.fields.filter((field) => changed.includes(field.id) && field.id !== type.orderField && field.id !== type.scopeField
     && !described.has(field.id) && !entry.placements.some((place) => place.fields.includes(field.id)));
   return hidden.length ? `No visual preview for ${hidden.map((field) => field.label).join(", ")}.` : undefined;

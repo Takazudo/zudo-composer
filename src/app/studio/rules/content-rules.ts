@@ -22,6 +22,7 @@ export interface RulePlace {
 export interface ContentRule {
   /** `typeKey` of the provider and the record. */
   readonly key: string;
+  /** The author's name for it, or else what it fills and with what. */
   readonly name: string;
   readonly kind: RuleKind;
   readonly record: MappingRecord;
@@ -31,6 +32,22 @@ export interface ContentRule {
   readonly places: readonly RulePlace[];
   /** The Entry field that holds the address of each page it makes. */
   readonly addressField?: string;
+}
+
+/** Whether source code names a rule or a composition in words, not by a bare key such as `home-news-list`. */
+export function namedInWords({ id, document: { name } }: { readonly id: string; readonly document: { readonly name: string } }): boolean {
+  return name !== id && !/^[a-z0-9]+(?:[-_.][a-z0-9]+)+$/.test(name);
+}
+
+/** What a rule without a name of its own is called: the part it fills, and the one Entry or the pages that tell which. */
+function nameByPlace(index: SiteIndex, { kind, record: { document: { mode, name } }, type, entries, places }: Omit<ContentRule, "key" | "name">): string {
+  if (kind === "pages") return type.name;
+  const [first] = places;
+  if (!first) return name;
+  if (kind === "page") return first.label;
+  const one = !type.single && mode.kind === "collection" && mode.query.limit === 1 && entries.length === 1 ? index.entry(entries[0]!)?.title : undefined;
+  const pages = new Set(places.map(({ pathname }) => pathname)).size;
+  return `${first.label} · ${one ?? (pages === 1 ? index.page(first.pathname)!.title : `${pages} pages`)}`;
 }
 
 const nodesOf = (nodes: readonly SitemapNode[]): readonly SitemapNode[] => nodes.flatMap((node) => [node, ...nodesOf(node.children)]);
@@ -47,10 +64,9 @@ export function contentRules(index: SiteIndex, project: SiteProject, types: read
   }
   const lists = new Map<string, RulePlace[]>();
   for (const { pathname } of index.pages) {
-    const { header, main, footer } = index.outline(pathname);
-    for (const block of [...header, ...main, ...footer]) for (const { mapping } of block.lists) {
-      const key = typeKey(mapping.providerId, mapping.recordId);
-      lists.set(key, [...lists.get(key) ?? [], { pathname, label: block.title, nodeId: block.nodeId }]);
+    for (const { mapping, title, nodeId } of index.outline(pathname).rules) {
+      const key = typeKey(mapping.providerId, mapping.recordId), known = lists.get(key) ?? [];
+      if (!known.some((place) => place.pathname === pathname && place.nodeId === nodeId)) lists.set(key, [...known, { pathname, label: title, ...(nodeId === undefined ? {} : { nodeId }) }]);
     }
   }
   const picked = (record: MappingRecord, type: TypeInfo): readonly string[] => {
@@ -68,12 +84,13 @@ export function contentRules(index: SiteIndex, project: SiteProject, types: read
     const addressField = nodes.find((row) => row.addressField !== undefined)?.addressField;
     const kind: RuleKind = addressField !== undefined ? "pages" : record.document.mode.kind === "collection" ? "list" : "page";
     const shown = made.flatMap(({ pathname }) => { const entry = index.route(pathname)?.selectedEntry; return entry ? [entryKey(entry)] : []; });
-    return [{
-      key, name: record.document.name, kind, record, type,
+    const rule = {
+      kind, record, type,
       entries: kind === "list" ? picked(record, type) : [...new Set(shown)],
       places: [...lists.get(key) ?? [], ...made.map(({ pathname, title }) => ({ pathname, label: title }))],
       ...(addressField === undefined ? {} : { addressField }),
-    }];
+    };
+    return [{ key, name: namedInWords(record) ? record.document.name : nameByPlace(index, rule), ...rule }];
   }));
   return types.flatMap((type) => rules.filter((rule) => rule.type.key === type.key));
 }

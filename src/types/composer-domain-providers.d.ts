@@ -11,7 +11,7 @@ declare module "virtual:composer-domain-providers" {
     pageMetadata?: readonly import("../site-project/page-head").PageMetadataBinding[];
     site?: import("../site-project/page-head").SiteHead;
     createLimits?: Readonly<Record<string, number>>;
-    presentation?: { components?: import("../app/studio/place-names").ComponentPresentation; entries?: import("../app/studio/entry-text").EntryPresentation; lists?: Readonly<Record<string, readonly string[]>> };
+    presentation?: { components?: import("../app/studio/place-names").ComponentPresentation; entries?: import("../app/studio/entry-text").EntryPresentation; lists?: Readonly<Record<string, readonly string[]>>; types?: readonly string[] };
     domains: Record<string, FileProviderConfig>;
   } | undefined;
 }

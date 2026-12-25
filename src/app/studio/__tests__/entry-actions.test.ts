@@ -5,7 +5,7 @@ import { createDemoWorkspaceProviders } from "../../../hosted-demo/workspaces";
 import type { SiteProject } from "../../../site-project/model/types";
 import { loadSampleSiteProjectWithAssetLock } from "../../../test/sample-asset-lock";
 import { computeSiteProjectRevision } from "../../empty-site-project";
-import { createProductionProviderIntegration, type PublishedContent } from "../../provider-integration";
+import { createProductionProviderIntegration, type ContentPublishing, type PublishedContent } from "../../provider-integration";
 import { EditorialError } from "../../../content/editorial";
 import { createEntryActions, type EntryStore } from "../entry-actions";
 import { entryKey } from "../entry-refs";
@@ -25,7 +25,7 @@ beforeEach(async () => {
 afterEach(() => site.dispose());
 
 /** The editor's state around a real Content store in memory, as a demo has it. */
-async function open(publishedContent?: () => Promise<PublishedContent | null>) {
+async function open(publishedContent?: () => Promise<PublishedContent | null>, publishing?: ContentPublishing) {
   const integration = createProductionProviderIntegration({
     project: sample, sourceRevision: await computeSiteProjectRevision(sample), assetProvider: null,
     createProviders: createDemoWorkspaceProviders(), publishedContent,
@@ -39,7 +39,7 @@ async function open(publishedContent?: () => Promise<PublishedContent | null>) {
   const { store } = integration.contentProvider;
   const studio = {
     site, frame: { notify: vi.fn() } as never, version: signal<PreviewVersion>("original"), inspect: signal(false), query: signal(""), status: signal<EntryFilter>("published"),
-    dialog: signal<StudioDialog | null>(null), entryKey: signal<string | null>(key), closeEntry: vi.fn(),
+    dialog: signal<StudioDialog | null>(null), entryKey: signal<string | null>(key), closeEntry: vi.fn(), publishing,
   };
   const actions = createEntryActions(studio, () => store);
   await vi.waitFor(() => { expect(site.phase.value).toBe("ready"); expect(site.original.value).not.toBeNull(); });
@@ -119,6 +119,17 @@ describe("entry actions", () => {
     expect(studio.closeEntry).toHaveBeenCalled();
     await settled(() => expect(site.index.value!.entry(key)!.drafted).toBe(false));
     expect(actions.discardable(key)).toBeNull();
+  });
+
+  it("calls nothing local that a CMS shares with the team", async () => {
+    const { actions, studio, notify } = await open(async () => sample.providers.content, { canPublish: true, plan: async () => ({ digest: "", entries: [], structureChanged: false }), apply: async () => undefined });
+    edit({ [field("heading")]: "Shared draft" });
+    await actions.save(key);
+    expect(notify).toHaveBeenLastCalledWith("Draft saved");
+    actions.askDiscard(key);
+    expect(studio.dialog.value).toMatchObject({ title: "Discard draft?", action: "Discard draft" });
+    actions.askUnpublish(key);
+    expect(studio.dialog.value).toMatchObject({ message: expect.stringContaining("The next publish leaves it out.") });
   });
 
   it("puts back only the named fields when asked to", async () => {

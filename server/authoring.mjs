@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { join, resolve, sep } from "node:path";
 import { a as authoringStateDigest, c as compileAuthoringWorkspaceSnapshot, d as isAuthoringWorkspaceSourceCurrent, f as resolveAuthoringPackIdentity, g as inspectSiteProjectAsset, l as identityRuntime, m as validateSnapshot, o as captureAuthoringWorkspace, p as resolveAuthoringRendererIdentity, r as renderHostDocument, s as captureAuthoringWorkspaceState, t as hostDocumentTargets, u as isAuthoringWorkspaceSnapshotCurrent } from "./generated/render-C3vjjifq.mjs";
 import { lstat, opendir, readFile } from "node:fs/promises";
-import { r as pageMetadataProblems } from "./generated/page-head-D6k06yPu.mjs";
+import { r as pageMetadataProblems } from "./generated/page-head-8KN6hylc.mjs";
 import { c as isContentAssetUse, l as isValueValidForField, u as validateContentEntryRecord } from "./generated/download-BNIWvHfb.mjs";
 // src/site-project/authoring.ts
 var COMPOSITION_PROVIDER_ID = "files";
@@ -1034,7 +1034,7 @@ function createNativeContentEditorial(options) {
 		return Number(expected);
 	}
 	function assertCurrent(snapshot, expected) {
-		if (expectedToken(expected) !== snapshot.mutationToken) throw new EditorialError("revision-conflict", "Content changed; reload and review before reapplying.");
+		if (expectedToken(expected) !== snapshot.mutationToken) throw new EditorialError("revision-conflict", "This entry was changed in the meantime. Try again.");
 	}
 	function candidate(entry, model, request) {
 		const names = [...Object.keys(request.values), ...request.clear];
@@ -1043,7 +1043,7 @@ function createNativeContentEditorial(options) {
 		for (const fieldId of request.clear) delete values[fieldId];
 		for (const [fieldId, value] of Object.entries(request.values)) values[fieldId] = structuredClone(value);
 		const diagnostics = fieldDiagnostics(model, entry.values, values);
-		if (diagnostics.length) throw new EditorialError("invalid-value", "The change does not match the Content model; nothing was written.", diagnostics);
+		if (diagnostics.length) throw new EditorialError("invalid-value", "Some values do not fit their fields. Nothing was saved.", diagnostics);
 		return values;
 	}
 	async function fingerprint(request) {
@@ -1185,7 +1185,7 @@ function createNativeContentEditorial(options) {
 				...found.entry,
 				values
 			}, found.model, found.entry);
-			if (issues?.length) throw new EditorialError("invalid-value", "The host Content policy refused this change.", issues.map((issue) => ({
+			if (issues?.length) throw new EditorialError("invalid-value", "The site's rules refused this change. Nothing was saved.", issues.map((issue) => ({
 				fieldId: issue.fieldId,
 				code: "invalid-value",
 				message: issue.message
@@ -1208,7 +1208,7 @@ function createNativeContentEditorial(options) {
 			const revision = await revisionFor(request.entry, request.revisionId);
 			return edit(request, "restore-revision", { revisionId: request.revisionId }, (entry, model) => {
 				const diagnostics = fieldDiagnostics(model, entry.values, revision.values);
-				if (diagnostics.length) throw new EditorialError("restore-incompatible", "The revision cannot be restored under the current definition; nothing was written.", diagnostics);
+				if (diagnostics.length) throw new EditorialError("restore-incompatible", "This version no longer fits the fields of its content type. Nothing was changed.", diagnostics);
 				return structuredClone(revision.values);
 			}, revision.id);
 		},

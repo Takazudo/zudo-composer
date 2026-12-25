@@ -92,7 +92,7 @@ export function FileDetailsDialog({ assets, file: key, onClose }: FileDialogProp
   return (
     <FormDialog title="Edit file details" action="Save details" first={first} onSubmit={save} onClose={onClose}>
       <Field label="File name">{(field) => <Input field={field} elementRef={first} modelValue={name} required maxlength={255} autocomplete="off" />}</Field>
-      <FolderSelect label="Folder" none="Unfiled" folders={folders.value} value={folder} />
+      <FolderSelect label="Folder" none="Uploads" folders={folders.value} value={folder} />
       <Field label="Internal note">{(field) => <Textarea field={field} modelValue={note} rows={2} maxlength={Math.max(600, record.note.length)} placeholder="Describe this file for other editors" />}</Field>
     </FormDialog>
   );
@@ -160,7 +160,7 @@ export function MoveFilesDialog({ assets, files: keys, onClose }: { assets: Asse
   });
   return (
     <FormDialog title={files.length === 1 ? "Move file" : `Move ${files.length} files`} action="Move" onSubmit={save} onClose={onClose}>
-      <FolderSelect label="Folder" none="Unfiled" folders={assets.folders.value} value={folder} />
+      <FolderSelect label="Folder" none="Uploads" folders={assets.folders.value} value={folder} />
     </FormDialog>
   );
 }

@@ -1,11 +1,12 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { activeComponentManifest, activeComponentProvider } from "../../../features/composer/active-pack";
-import { defineSite, entryRef, node } from "../../../site-project/authoring";
+import { defineSite, entryRef, node, type Model, type NodeInput } from "../../../site-project/authoring";
 import { compileSiteProject } from "../../../site-project/compiler/compiler";
 import type { SiteProject } from "../../../site-project/model/types";
 import { brochureIndex, brochurePack, brochureSite } from "../../../test/brochure-site";
 import { loadSampleSiteProjectWithAssetLock } from "../../../test/sample-asset-lock";
 import { entryKey } from "../entry-refs";
+import type { ComponentPresentation } from "../place-names";
 import { buildSiteIndex, type SiteIndexInput } from "../site-index";
 
 const PROVIDER = "content-filesystem";
@@ -44,6 +45,41 @@ function withHomeList(): SiteProject {
   });
   return value;
 }
+
+/** Shared texts and links in the header of every page, a type with the texts of each page, notes with a page of their own, and a 404 page. */
+function schoolSite(): SiteProject {
+  const site = defineSite({ id: "school", name: "School", componentPack: brochurePack });
+  const link = site.model({ id: "link", name: "Links", kind: "collection", fields: [{ key: "label", kind: "text", label: "Label" }] });
+  const common = site.model({ id: "common", name: "Common texts", kind: "collection", fields: [{ key: "brand", kind: "text", label: "Brand" }] });
+  const words = site.model({ id: "words", name: "Page texts", kind: "collection", fields: [{ key: "title", kind: "text", label: "Title" }, { key: "heading", kind: "text", label: "Heading" }] });
+  const note = site.model({ id: "note", name: "Notes", kind: "collection", fields: [{ key: "name", kind: "text", label: "Name" }, { key: "slug", kind: "slug", label: "Slug" }] });
+  for (const label of ["Lessons", "Notes"]) site.entry(link, { id: label.toLowerCase(), values: { label } });
+  site.entry(common, { id: "common", values: { brand: "School" } });
+  const texts = [["home", "Learn to draw"], ["not-found", "No such page"]].map(([id, heading]) => ({ id: id!, entry: site.entry(words, { id: id!, values: { title: `${heading} | School`, heading: heading! } }) }));
+  for (const name of ["Paper", "Pencils"]) site.entry(note, { id: name.toLowerCase(), values: { name, slug: name.toLowerCase() } });
+
+  const framed = (id: string, ...main: NodeInput[]) => site.page({ id: `${id}-page`, name: id, root: [
+    node("frame", {}, { header: [node("cards", {}, {}, `${id}-links`), node("stack", {}, {}, `${id}-brand`)], main, footer: [] }, `${id}-frame`),
+  ] });
+  const [home, missing] = texts.map(({ id }) => framed(id, node("stack", {}, {}, `${id}-lead`)));
+  const detail = framed("note", node("heading", { text: "" }, {}, "note-name"), node("cards", {}, {}, "more-notes"));
+  const row = (id: string, model: Model, field: string, component: string, one?: { pins?: { providerId: string; modelId: string; recordId: string }[] }) => site.mapping({ id, name: id, model, mode: { kind: "collection", ...(one && { limit: 1, ...one }) },
+    composition: site.page({ id: `${id}-part`, name: id, root: [node(component, { text: "" }, {}, `${id}-text`)] }), bindings: [{ field, nodeId: `${id}-text`, prop: "text" }] });
+  const links = row("links", link, "label", "card"), brand = row("brand", common, "brand", "copy", {});
+  for (const id of ["home", "not-found", "note"]) {
+    site.attach(links, { nodeId: `${id}-links`, slotId: "items" });
+    site.attach(brand, { nodeId: `${id}-brand`, slotId: "items" });
+  }
+  site.attach(row("notes", note, "name", "card"), { nodeId: "more-notes", slotId: "items" });
+  for (const { id, entry } of texts) site.attach(row(`${id}-words`, words, "heading", "heading", { pins: [entryRef(entry)] }), { nodeId: `${id}-lead`, slotId: "items" });
+  const notes = site.mapping({ id: "note-rule", name: "Note", model: note, composition: detail, mode: { kind: "collection" }, bindings: [{ field: "name", nodeId: "note-name", prop: "text" }] });
+  site.sitemap({ id: "main", name: "Main", root: { id: "home", title: "Home", page: home!, children: [
+    { id: "note", title: "Note", slug: "notes", mapping: notes, route: "entry-field", field: "slug" },
+    { id: "not-found", title: "404", slug: "404.html", page: missing! },
+  ] } });
+  return site.toSiteProject();
+}
+const pageTexts = ["home", "not-found"].map((id) => ({ sitemapProviderId: "sitemap-filesystem", sitemapId: "main", pageId: id, templateId: "page", providerId: PROVIDER, modelId: "words", recordId: id, title: "words-title" }));
 
 describe("site index", () => {
   it("lists pages as the sitemap nests them, generated pages in the site's own order", async () => {
@@ -93,6 +129,20 @@ describe("site index", () => {
       ["single", "home-content", 1, false], ["list", "journal-articles", 3, false],
     ]));
     expect(site.groups("/nowhere")).toEqual([]);
+  });
+
+  it("names a spot inside an attached fragment by its own place, not by the fragment's heading", async () => {
+    const site = defineSite({ id: "prices", name: "Prices", componentPack: brochurePack });
+    const words = site.model({ id: "words", name: "Words", kind: "collection", fields: [{ key: "title", kind: "text", label: "Title" }, { key: "note", kind: "text", label: "Note" }] });
+    site.entry(words, { id: "words", values: { title: "What it costs", note: "Paper is included" } });
+    const part = site.page({ id: "part", name: "Prices", root: [node("splash", { title: "" }, { art: [node("copy", { text: "" }, {}, "note")] }, "prices")] });
+    const home = site.page({ id: "home-page", name: "Home page", root: [node("stack", {}, {}, "place"), node("copy", { text: "See you" }, {}, "end")] });
+    site.attach(site.mapping({ id: "words-rule", name: "Words", model: words, composition: part, mode: { kind: "collection", limit: 1 }, bindings: [{ field: "title", nodeId: "prices", prop: "title" }, { field: "note", nodeId: "note", prop: "text" }] }), { nodeId: "place", slotId: "items" });
+    site.sitemap({ id: "main", name: "Main", root: { id: "home", title: "Home", page: home } });
+    const labels = async (copy: ComponentPresentation[string]) => (await brochureIndex(site.toSiteProject(), { components: { stack: { transparent: true }, splash: { labelProp: "title" }, copy } })).placementsOn("/").map(({ placement }) => placement.label);
+    expect(await labels({})).toEqual(["What it costs"]);
+    expect(await labels({ place: "{section} note" })).toEqual(["What it costs", "What it costs note"]);
+    expect(await labels({ place: "Small print" })).toEqual(["What it costs", "Small print"]);
   });
 
   it("puts what fills a list before the Entry that only frames it", async () => {
@@ -186,6 +236,72 @@ describe("site index", () => {
     const site = await index(project, { pageMetadata: [{ ...row, pageId: journal.id, recordId: "article-small-loops" }] });
     expect(site.page("/journal/review-in-small-loops")).toMatchObject({ metadataShared: true, metadata: { recordId: "article-small-loops" } });
     expect(site.page("/journal/map-the-moving-parts")!.metadata).toBeUndefined();
+  });
+
+  it("shows addresses as visitors get them", async () => {
+    const addresses = async (trailingSlash: boolean) => (await brochureIndex(schoolSite(), { site: { name: "School", trailingSlash } })).pages.map(({ pathname, address }) => [pathname, address]);
+    expect(await addresses(true)).toEqual([["/", "/"], ["/notes/paper", "/notes/paper/"], ["/notes/pencils", "/notes/pencils/"], ["/404.html", "/404.html"]]);
+    expect((await addresses(false))[1]).toEqual(["/notes/paper", "/notes/paper"]);
+  });
+
+  it("tells the texts of a page from what every page shares, shared texts before shared lists", async () => {
+    const site = await brochureIndex(schoolSite(), { pageMetadata: pageTexts });
+    const groups = (pathname: string) => site.groups(pathname).map((group) => [group.kind, site.type(group.type)!.modelId, group.shared, group.entries.length]);
+    expect(groups("/")).toEqual([["single", "common", true, 1], ["page-text", "words", false, 1], ["list", "link", true, 2]]);
+    expect(site.heading("/")).toBe("Learn to draw");
+    expect(site.page("/")).toMatchObject({ metadata: { recordId: "home" }, metadataShared: false });
+  });
+
+  it("knows the texts of a page search engines never list, without metadata for it", async () => {
+    const site = await brochureIndex(schoolSite(), { pageMetadata: pageTexts });
+    expect(site.page("/404.html")).toMatchObject({ system: true, texts: { providerId: PROVIDER, modelId: "words", recordId: "not-found" } });
+    expect(site.page("/404.html")!.metadata).toBeUndefined();
+    expect(site.groups("/404.html").map((group) => group.kind)).toContain("page-text");
+  });
+
+  it("lists only its own Entry on a page made from one", async () => {
+    const site = await brochureIndex(schoolSite());
+    const notes = (pathname: string) => site.groups(pathname).filter((group) => site.type(group.type)!.modelId === "note").map((group) => group.entries.map((key) => site.entry(key)!.title));
+    expect([notes("/notes/paper"), notes("/notes/pencils")]).toEqual([[["Paper"]], [["Pencils"]]]);
+  });
+
+  it("orders the types as the host asks and keeps the others after them", async () => {
+    const order = async (typeOrder?: readonly string[]) => (await brochureIndex(schoolSite(), typeOrder ? { typeOrder } : {})).types.map((type) => type.modelId);
+    expect(await order()).toEqual(["link", "common", "words", "note"]);
+    expect(await order(["words", "gone", "common"])).toEqual(["words", "common", "link", "note"]);
+  });
+
+  it("treats a type with one Entry as single when no rule would ever choose another", async () => {
+    const single = async (change: (project: SiteProject) => void = () => {}) => {
+      const value = schoolSite();
+      change(value);
+      return (await brochureIndex(value)).types.find((type) => type.modelId === "common")!.single;
+    };
+    const query = (value: SiteProject) => {
+      const { mode } = value.providers.mappings[0]!.records.find((record) => record.id === "brand")!.document;
+      return mode.kind === "collection" ? mode.query : undefined!;
+    };
+    const entries = (value: SiteProject) => value.providers.content[0]!.entries;
+    expect(await single()).toBe(true);
+    expect(await single((value) => { query(value).pins = [{ providerId: PROVIDER, modelId: "common", recordId: "common" }]; })).toBe(true);
+    expect(await single((value) => { query(value).limit = 2; })).toBe(false);
+    expect(await single((value) => { query(value).sort = [{ fieldId: "common-brand", direction: "asc" }]; })).toBe(false);
+    expect(await single((value) => { entries(value).push({ ...structuredClone(entries(value).find((entry) => entry.id === "common")!), id: "another" }); })).toBe(false);
+  });
+
+  it("goes by the order the authors set, whatever most lists sort by", async () => {
+    const titles = async (change: (project: SiteProject) => void = () => {}) => {
+      const value = brochureSite();
+      change(value);
+      const found = await brochureIndex(value);
+      return found.types.find((type) => type.modelId === "course")!.entries.map((key) => found.entry(key)!.title);
+    };
+    const byName = (value: SiteProject, ...rules: string[]) => {
+      for (const { id, document: { mode } } of value.providers.mappings[0]!.records) if (rules.includes(id) && mode.kind === "collection") mode.query.sort = [{ fieldId: "course-name", direction: "desc" }];
+    };
+    expect(await titles()).toEqual(["Figure drawing", "Oil painting", "Printmaking"]);
+    expect(await titles((value) => byName(value, "course-page-rule"))).toEqual(["Figure drawing", "Oil painting", "Printmaking"]);
+    expect(await titles((value) => byName(value, "course-page-rule", "open-courses"))).toEqual(["Printmaking", "Oil painting", "Figure drawing"]);
   });
 
   it("has no page for a node no Entry makes one from", async () => {

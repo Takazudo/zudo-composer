@@ -7545,7 +7545,7 @@ function createNativeContentEditorial(options) {
 		return Number(expected);
 	}
 	function assertCurrent(snapshot, expected) {
-		if (expectedToken(expected) !== snapshot.mutationToken) throw new EditorialError("revision-conflict", "Content changed; reload and review before reapplying.");
+		if (expectedToken(expected) !== snapshot.mutationToken) throw new EditorialError("revision-conflict", "This entry was changed in the meantime. Try again.");
 	}
 	function candidate(entry, model, request) {
 		const names = [...Object.keys(request.values), ...request.clear];
@@ -7554,7 +7554,7 @@ function createNativeContentEditorial(options) {
 		for (const fieldId of request.clear) delete values[fieldId];
 		for (const [fieldId, value] of Object.entries(request.values)) values[fieldId] = structuredClone(value);
 		const diagnostics = fieldDiagnostics(model, entry.values, values);
-		if (diagnostics.length) throw new EditorialError("invalid-value", "The change does not match the Content model; nothing was written.", diagnostics);
+		if (diagnostics.length) throw new EditorialError("invalid-value", "Some values do not fit their fields. Nothing was saved.", diagnostics);
 		return values;
 	}
 	async function fingerprint(request) {
@@ -7696,7 +7696,7 @@ function createNativeContentEditorial(options) {
 				...found.entry,
 				values
 			}, found.model, found.entry);
-			if (issues?.length) throw new EditorialError("invalid-value", "The host Content policy refused this change.", issues.map((issue) => ({
+			if (issues?.length) throw new EditorialError("invalid-value", "The site's rules refused this change. Nothing was saved.", issues.map((issue) => ({
 				fieldId: issue.fieldId,
 				code: "invalid-value",
 				message: issue.message
@@ -7719,7 +7719,7 @@ function createNativeContentEditorial(options) {
 			const revision = await revisionFor(request.entry, request.revisionId);
 			return edit(request, "restore-revision", { revisionId: request.revisionId }, (entry, model) => {
 				const diagnostics = fieldDiagnostics(model, entry.values, revision.values);
-				if (diagnostics.length) throw new EditorialError("restore-incompatible", "The revision cannot be restored under the current definition; nothing was written.", diagnostics);
+				if (diagnostics.length) throw new EditorialError("restore-incompatible", "This version no longer fits the fields of its content type. Nothing was changed.", diagnostics);
 				return structuredClone(revision.values);
 			}, revision.id);
 		},
@@ -8874,6 +8874,60 @@ async function editorial(store, operation, payload, provenance, readPublished) {
 		};
 	}
 }
+// src/hosted-authoring/publish.ts
+var key = (providerId, modelId, recordId) => JSON.stringify([
+	providerId,
+	modelId,
+	recordId
+]);
+/**
+* The source with every draft Entry the store has never held set to published, and the ids of those Entries.
+* `workspaceToken` is the workspace Content store's mutation token: marking an Entry published writes it at generation
+* token + 1, so the published copy carries that generation too, and the next plan finds the two equal.
+*/
+function promoteNewDrafts(source, head, workspaceToken) {
+	const known = new Set([...head.state.providers, ...head.baselineProviders].flatMap((provider) => provider.entries.map((entry) => key(provider.providerId, entry.modelId, entry.id))));
+	const promoted = [];
+	const providers = source.providers.map((provider) => ({
+		...provider,
+		entries: provider.entries.map((entry) => {
+			if (entry.lifecycle !== "draft" || known.has(key(provider.providerId, entry.modelId, entry.id))) return entry;
+			promoted.push(entry.id);
+			return {
+				...entry,
+				lifecycle: "published",
+				generation: workspaceToken + 1
+			};
+		})
+	}));
+	return {
+		source: {
+			...source,
+			providers
+		},
+		promoted
+	};
+}
+async function workspaceContent(store) {
+	return TransactionalContentStore.fromRecords(authoringRecordTransactions(store, "content"));
+}
+/** Marks these workspace Entries published, when they are still drafts. */
+async function markWorkspaceEntriesPublished(content, ids) {
+	if (!ids.length) return;
+	const wanted = new Set(ids);
+	const entries = (await content.readAll()).entries.filter((entry) => wanted.has(entry.id) && entry.lifecycle === "draft");
+	if (!entries.length) return;
+	await content.reconcilePublication(entries.map((entry) => ({
+		ref: {
+			providerId: WORKSPACE_CONTENT_PROVIDER_ID,
+			modelId: entry.modelId,
+			recordId: entry.id
+		},
+		expectedGeneration: entry.generation,
+		expectedDigest: contentEntryDigest(entry),
+		lifecycle: "published"
+	})), await content.activationFence() + 1);
+}
 // src/hosted-authoring/server.ts
 var HOSTED_AUTHORING_DOMAINS = [
 	"content",
@@ -8967,11 +9021,14 @@ function createHostedAuthoringServer(options) {
 				entries: published.entries
 			}] : null });
 		}
+		if (area === "publish" && options.publish && method === "GET" && name === "access" && !verb) return json(200, { canPublish: !(await options.authorize(request, "publish") instanceof Response) });
 		if (area === "publish" && options.publish && method === "POST" && !verb) {
 			const publish = options.publish;
-			const source = await publish.source(read);
+			const storage = typeof publish.storage === "function" ? await publish.storage() : publish.storage;
+			const content = await workspaceContent(store);
+			const { source, promoted } = promoteNewDrafts(await publish.source(read), await storage.readHead(), await content.mutationToken());
 			const common = {
-				storage: typeof publish.storage === "function" ? await publish.storage() : publish.storage,
+				storage,
 				digest: publish.digest,
 				...publish.validate ? { validate: publish.validate } : {}
 			};
@@ -8979,12 +9036,14 @@ function createHostedAuthoringServer(options) {
 			if (name === "apply") {
 				const { digest } = await jsonBody(request);
 				if (typeof digest !== "string" || !digest) return refuse(400, "invalid", "Applying needs the digest of the reviewed plan.");
-				return json(200, await applyComposerPublish(source, digest, {
+				const result = await applyComposerPublish(source, digest, {
 					...common,
 					createId: publish.createId,
 					now: publish.now,
 					actorId: actor.actorId
-				}));
+				});
+				if (result.status === "applied") await markWorkspaceEntriesPublished(content, promoted);
+				return json(200, result);
 			}
 		}
 		if (area === "assets" && options.bucket) {

@@ -31,6 +31,17 @@ describe("place names", () => {
     expect(around("splash-art", { components: { ...brochurePresentation, splash: { labelProp: "title" } } })).toEqual({ label: "Learn to draw" });
   });
 
+  it("names a spot as the host does, also after the section around it", () => {
+    const names = createPlaceNames(manifest, { ...brochurePresentation, heading: { ...brochurePresentation.heading, place: "Heading" }, copy: { place: "{section} note" }, cards: { place: "Courses" } });
+    const named = (pathname: string, nodeId: string) => { const nodes = site.nodes(pathname), node = nodes.all.find((candidate) => candidate.nodeId === nodeId)!; return [names.place(nodes, node), names.own(nodes, node), names.title(node)]; };
+    expect(named("/about", "about-heading")).toEqual(["Heading", "Heading · Who we are", "Heading"]);
+    expect(named("/about", "about-copy")).toEqual(["Who we are note", "Who we are note", "Copy"]);
+    // Nothing above the brand is a heading, so there is no section to name it after.
+    expect(named("/", "brand")).toEqual([undefined, undefined, "Copy"]);
+    const nodes = site.nodes("/");
+    expect(names.around(nodes, nodes.all.find((node) => node.nodeId === "card")!)).toEqual({ label: "Courses" });
+  });
+
   it("passes over a name that only repeats the Entry's own title", () => {
     expect(around("course-copy", { pathname: "/courses/oil-painting" })).toEqual({ label: "Oil painting" });
     expect(around("course-copy", { pathname: "/courses/oil-painting", except: "Oil painting" })).toEqual({});
@@ -52,4 +63,12 @@ it("places each Entry under the section that shows it", async () => {
     ["Oil painting", ["/ Our courses", "/courses/oil-painting Section heading"]],
     ["Printmaking", ["/courses/printmaking Section heading"]],
   ]);
+});
+
+it("places each Entry under the names the host gave its spots", async () => {
+  const site = await brochureIndex(brochureSite(), { components: { ...brochurePresentation, splash: { place: "Main picture", propPlaces: { title: "Headline" } }, copy: { place: "Closing words" }, card: { place: "Courses" }, heading: { place: "Heading", labelProp: "text", heading: true } } });
+  const places = (modelId: string) => site.placementsOn("/").filter(({ entry }) => site.type(site.entry(entry)!.type)!.modelId === modelId).map(({ placement }) => placement.label);
+  expect([places("home-copy"), places("course")]).toEqual([["Headline", "Closing words"], ["Courses", "Courses"]]);
+  // The heading repeats the course's own name, which says nothing about where it is.
+  expect(site.placementsOn("/courses/oil-painting").map(({ placement }) => placement.label)).toEqual(["Heading"]);
 });

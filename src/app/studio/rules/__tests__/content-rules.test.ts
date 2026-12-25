@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { brochureIndex, brochureSite } from "../../../../test/brochure-site";
 import type { SiteProject } from "../../../../site-project/model/types";
 import type { SiteIndex } from "../../site-index";
-import { contentRules, type ContentRule } from "../content-rules";
+import { contentRules, namedInWords, type ContentRule } from "../content-rules";
 import { ruleSentence, ruleWords } from "../rule-words";
 
 let project: SiteProject;
@@ -27,6 +27,19 @@ describe("Content rules", () => {
     expect(rule("course-page-rule").places.map(({ pathname }) => pathname)).toEqual(["/courses/figure-drawing", "/courses/oil-painting", "/courses/printmaking"]);
     expect(rule("course-page-rule").addressField).toBe(rule("course-page-rule").type.model.document.fields.find((field) => field.key === "slug")!.id);
     expect(rule("open-courses").addressField).toBeUndefined();
+  });
+
+  it("calls a rule by what it fills where the source code only has a key for it", () => {
+    expect(rules.map(({ name }) => name)).toEqual(["Home copy rule", "Open courses", "Course page rule"]);
+    const named = (change: (rule: SiteProject["providers"]["mappings"][number]["records"][number]["document"], id: string) => void) => {
+      const keyed = structuredClone(project);
+      for (const { records } of keyed.providers.mappings) for (const { id, document } of records) { document.name = id; change(document, id); }
+      return contentRules(index, keyed).map(({ name }) => name);
+    };
+    expect(named(() => {})).toEqual(["Home", "Our courses · Home", "Course"]);
+    expect(named(({ mode }) => { if (mode.kind === "collection") mode.query.limit = 1; })).toEqual(["Home", "Our courses · Figure drawing", "Course"]);
+    expect(namedInWords({ id: "a", document: { name: "home-news-list" } })).toBe(false);
+    expect(namedInWords({ id: "a", document: { name: "News" } })).toBe(true);
   });
 
   it("follows the author's order of Content types", () => {

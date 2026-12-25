@@ -1,9 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { AUTHORING_READ_HEADER, retryAuthoringRead } from "../authoring-read-retry";
-import { transportFailureMessage } from "../coordination-error";
-
-const DEV = "The development content provider is unavailable. Confirm `pnpm dev` is running and retry.";
+import { strangeAnswerMessage, transportFailureMessage } from "../coordination-error";
 
 describe("native coordination refusals after leaving a mid-round route", () => {
   it("keeps a read waiting while binds are refused as authoring-busy, then completes once bound", async () => {
@@ -14,8 +12,13 @@ describe("native coordination refusals after leaving a mid-round route", () => {
     expect(refusals).toBe(-1);
   });
   it("never reports a coordination refusal as a missing dev server", () => {
-    expect(transportFailureMessage(Object.assign(new Error("x"), { code: "authoring-busy" }), DEV)).toMatch(/coordination is settling/);
-    expect(transportFailureMessage(Object.assign(new Error("x"), { code: "stale-browser" }), DEV)).toMatch(/session changed/);
-    expect(transportFailureMessage(new TypeError("Failed to fetch"), DEV)).toBe(DEV);
+    expect(transportFailureMessage(Object.assign(new Error("x"), { code: "authoring-busy" }))).toMatch(/^Another tab is still at work/);
+    expect(transportFailureMessage(Object.assign(new Error("x"), { code: "stale-browser" }))).toMatch(/server restarted/);
+    expect(transportFailureMessage(new TypeError("Failed to fetch"))).toMatch(/does not answer.*`pnpm dev`/);
+  });
+  it("tells a lost sign-in from an answer nobody can read", () => {
+    expect(strangeAnswerMessage(401)).toMatch(/^You are signed out/);
+    expect(strangeAnswerMessage(403)).toMatch(/cannot edit here/);
+    expect(strangeAnswerMessage(200)).toMatch(/could not be read/);
   });
 });

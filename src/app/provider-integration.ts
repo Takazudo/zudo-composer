@@ -1,6 +1,7 @@
 import injectedSiteProject, { deliverySource as injectedDeliverySource, siteProjectRevision as injectedSiteProjectRevision } from "virtual:site-project-source";
 import { COMPOSITION_PROVIDERS, COMPOSITION_SCHEMA_VERSION, CompositionPersistenceError, createFileProviderCompositionStore, diagnoseDocument, isCompositionCollectionStore, type CompositionDocument, type CompositionInitializationOutcome, type CompositionProvider, type CompositionStore } from "../composer/browser";
 import { CONTENT_PROVIDERS, ContentPersistenceError, type ContentInitializationOutcome, type ContentProvider } from "../content/library";
+import type { ContentEntryRecord, ContentEntryRef } from "../content/model";
 import { createFileProviderContentProvider, readContentFileProviderConfig } from "../content/storage/file-provider";
 import { activeComponentProvider } from "../features/composer/active-pack";
 import { createFileProviderAssetProvider, type AssetFileProvider } from "../assets";
@@ -93,6 +94,30 @@ function resolveBrowserProviderId(domain: SiteProjectDomain, logicalId: string, 
 /** Entries by Content provider. */
 export type PublishedContent = readonly Pick<SiteProject["providers"]["content"][number], "id" | "entries">[];
 
+/** One Entry that publishing would change, with the ids of the fields that differ. */
+export interface PublishChange {
+  readonly entry: ContentEntryRef;
+  readonly change: "added" | "changed" | "removed";
+  readonly fields: readonly string[];
+  /** Set where publishing puts the Entry on the site or takes it off. Null where there is no such Entry. */
+  readonly lifecycle?: { readonly from: ContentEntryRecord["lifecycle"] | null; readonly to: ContentEntryRecord["lifecycle"] | null };
+}
+export interface PublishPlan {
+  /** Names exactly these changes, so nothing else can be published by it. */
+  readonly digest: string;
+  readonly entries: readonly PublishChange[];
+  /** What source code defines (content types, pages, rules) differs from what was published last, whether or not an Entry does. */
+  readonly structureChanged: boolean;
+}
+/** Puts the saved Content in place of the published one, on hosts that let the editor do that. */
+export interface ContentPublishing {
+  /** Whether the person signed in may publish. Others see that they have to ask. */
+  readonly canPublish: boolean;
+  plan(): Promise<PublishPlan>;
+  /** Rejects without writing anything when something changed since the plan was made. */
+  apply(digest: string): Promise<unknown>;
+}
+
 interface ContentSnapshotStore { readAll(): Promise<{ models: SiteProject["providers"]["content"][number]["models"]; entries: SiteProject["providers"]["content"][number]["entries"] }> }
 interface MappingSnapshotStore { readAll(): Promise<readonly MappingRecord[]> }
 
@@ -119,6 +144,8 @@ export interface ProductionProviderIntegration {
   readPublishedContent?(): Promise<PublishedContent | null>;
   /** Present where the site draws its own pages, so the editor asks for them instead of drawing them itself. */
   hostPages?: HostPageSource;
+  /** Present where the editor publishes. Without it, a release of the project does. */
+  publishing?: ContentPublishing;
 }
 export interface WorkspaceLifecycle {
   readonly id: string | undefined;
@@ -155,6 +182,7 @@ interface ProductionProviderIntegrationCommonOptions {
   publishedContent?: () => Promise<PublishedContent | null>;
   /** Draws pages with the site's own renderer. Defaults to the local authoring server where the host has one. */
   hostPages?: HostPageSource;
+  publishing?: ContentPublishing;
   /**
    * Calls back when another browser or process may have saved something: with
    * the stores it concerns, or null for any. Defaults to what the local
@@ -633,5 +661,6 @@ export function createProductionProviderIntegration(options: ProductionProviderI
     getCurrentSiteProject,
     ...(readPublishedContent ? { readPublishedContent } : {}),
     ...(hostPages ? { hostPages } : {}),
+    ...(options.publishing ? { publishing: options.publishing } : {}),
   });
 }

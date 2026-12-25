@@ -47,7 +47,7 @@ export function EntryFields({ studio, form, context, heading }: EntryFieldsProps
 
   // An address nobody chose yet follows the title until it is typed by hand.
   const slugField = declared.find((field) => field.kind === "slug" && field.id === type.addressField);
-  const { title: named } = entryTextFields(type.model, studio.presentation.entries);
+  const { title: named } = entryTextFields(type.model, type.single, studio.presentation.entries);
   const nameField = declared.find((field) => field.kind === "text" && field === named);
   const follows = signal(slugField !== undefined && nameField !== undefined && !asText(form.values.value[slugField.id]).trim());
   const offersSlug = follows.value;

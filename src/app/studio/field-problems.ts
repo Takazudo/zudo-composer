@@ -22,7 +22,7 @@ function slugOf(value: JsonValue | undefined): string {
 
 /** What the page template puts behind this field when it is the title of a page. */
 export function titleSuffix(index: SiteIndex, key: string, fieldId: string): string | undefined {
-  return index.pages.find(({ metadata }) => metadata?.suffix && metadata.title === fieldId && entryKey(metadata) === key)?.metadata?.suffix;
+  return index.pages.find(({ texts }) => texts?.suffix && texts.title === fieldId && entryKey(texts) === key)?.texts?.suffix;
 }
 
 const EXPECTED: Partial<Record<ContentValueSchema["kind"], string>> = {

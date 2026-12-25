@@ -57,10 +57,10 @@ export function SearchField({ value, label, placeholder, clearLabel, onClear, cl
 }
 
 /** The last row of the rail: the work that only this browser or this project's drafts hold. */
-export function DraftsRow({ count, onOpen }: { count: MaybeSignal<number>; onOpen: () => void }): Child {
+export function DraftsRow({ count, label = "Local drafts", onOpen }: { count: MaybeSignal<number>; label?: string; onOpen: () => void }): Child {
   return (
     <button type="button" class="cms-rail-foot" on:click={onOpen}>
-      <LineIcon name="history" size={17} /><span>Local drafts</span><span class="cms-spacer" /><CountBadge count={computed(() => read(count))} />
+      <LineIcon name="history" size={17} /><span>{label}</span><span class="cms-spacer" /><CountBadge count={computed(() => read(count))} />
     </button>
   );
 }
@@ -87,7 +87,7 @@ export function StudioRail({ studio, assets }: { studio: StudioState; assets: As
         default: return <PageRail studio={studio} />;
       }
     }}</Keyed>
-    <DraftsRow count={studio.draftCount} onOpen={() => { studio.dialog.value = { kind: "drafts" }; }} />
+    <DraftsRow count={studio.draftCount} {...(studio.publishing ? { label: "Drafts" } : {})} onOpen={() => { studio.dialog.value = { kind: "drafts" }; }} />
   </>;
 }
 

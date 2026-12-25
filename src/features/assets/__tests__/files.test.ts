@@ -32,7 +32,7 @@ describe("the files of a project", () => {
     expect(list({ scope: "all" })).toEqual(["prices 9.png", "prices 10.csv", "lamp.png", "mug.png", "anna.jpg"]);
     expect(list({ scope: "trash" })).toEqual(["gone.png"]);
     expect(list({ scope: "folder:photos" })).toEqual(["mug.png"]);
-    expect(list({ scope: "unfiled" })).toEqual(["prices 9.png"]);
+    expect(list({ scope: "uploads" })).toEqual(["prices 9.png"]);
     expect(list({ scope: "site" })).toEqual(["anna.jpg"]);
     for (const file of files) expect(inScope(file, homeScope(file), uses), file.name).toBe(true);
   });
@@ -56,7 +56,7 @@ describe("the files of a project", () => {
   });
   it("say where they are kept", () => {
     const place = (name: string) => placeName(files.find((file) => file.name === name)!, folders);
-    expect([place("lamp.png"), place("prices 9.png"), place("anna.jpg")]).toEqual(["Photos / Closeups", "Unfiled", "Site files"]);
+    expect([place("lamp.png"), place("prices 9.png"), place("anna.jpg")]).toEqual(["Photos / Closeups", "Uploads", "Site files"]);
   });
   it("have addresses the editor can follow", () => {
     expect(files.map(({ key }) => parseIntent(`http://editor.test${fileHref("asset-files", key)}`))).toEqual(files.map((file) => expect.objectContaining({

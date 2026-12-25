@@ -141,6 +141,32 @@ describe("hosted authoring server", () => {
     expect(f.hosted.dump().baselineProviders[0]!.entries.find(entry => entry.id === "lesson-entry")!.values.title).toBe("Published title");
   });
 
+  it("publishes a draft Entry the store never held and marks it published in the workspace; an unpublished one stays a draft", async () => {
+    const f = await fixture();
+    const post = (actor: string, path: string, body?: unknown) => f.fetchAs(actor)(`${BASE}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
+    expect(await (await f.fetchAs("editor")(`${BASE}/publish/access`)).json()).toEqual({ canPublish: false });
+    expect(await (await f.fetchAs("admin")(`${BASE}/publish/access`)).json()).toEqual({ canPublish: true });
+    const store = await f.contentStore("editor");
+    const before = await store.readAll();
+    const lesson = before.entries.find(entry => entry.id === "lesson-entry")!;
+    const faq = before.entries.find(entry => entry.id === "faq-initial")!;
+    expect([lesson.lifecycle, faq.lifecycle]).toEqual(["published", "published"]);
+    await store.transact({ expectedMutationToken: before.mutationToken, operations: [
+      { kind: "put-entry", record: { ...faq, id: "faq-new", lifecycle: "draft", values: { ...faq.values, question: "Made in the editor" } } },
+      { kind: "unpublish-entry", id: "lesson-entry" },
+    ] });
+    const plan = await (await post("admin", "/publish/plan")).json();
+    const changes = Object.fromEntries(plan.entries.map((item: { entry: { recordId: string }; change: string; lifecycle?: { to: string } }) => [item.entry.recordId, [item.change, item.lifecycle?.to]]));
+    expect(changes).toEqual({ "faq-new": ["added", "published"], "lesson-entry": ["changed", "draft"] });
+    expect((await (await post("admin", "/publish/apply", { digest: plan.digest })).json()).status).toBe("applied");
+    const stored = f.hosted.dump().baselineProviders[0]!.entries;
+    expect([stored.find(entry => entry.id === "faq-new")!.lifecycle, stored.find(entry => entry.id === "lesson-entry")!.lifecycle]).toEqual(["published", "draft"]);
+    const workspace = (await (await f.contentStore("reader")).readAll()).entries;
+    expect([workspace.find(entry => entry.id === "faq-new")!.lifecycle, workspace.find(entry => entry.id === "lesson-entry")!.lifecycle]).toEqual(["published", "draft"]);
+    // Nothing is left to publish: the workspace and the store agree.
+    expect(JSON.stringify((await (await post("admin", "/publish/plan")).json()).entries)).toBe("[]");
+  });
+
   it("stores uploads by their bytes and serves them without letting them run", async () => {
     const f = await fixture();
     const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);

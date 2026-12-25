@@ -2,6 +2,7 @@ import { computed, For, getScope, Show, type Child, type ReadonlySignal, type Re
 import { LineIcon } from "../../components/icons/line-icon";
 import { memo } from "../../components/reactive";
 import { CountBadge } from "../../components/ui";
+import { DraftDot } from "./draft-dot";
 import { AddEntryButton, EntryList, ListScroll } from "./entry-list";
 import { entryMatches } from "./entry-match";
 import { SearchField } from "./rail";
@@ -26,6 +27,7 @@ export function PageContent({ studio }: { studio: StudioState }): Child {
   const text = memo(() => groups.value.filter((group) => group.kind === "page-text"), sameGroups);
   const shared = memo(() => groups.value.filter((group) => group.shared && group.kind !== "page-text"), sameGroups);
   const problem = computed(() => studio.page.value?.problem);
+  const heading = computed(() => (studio.page.value ? index.value?.heading(studio.page.value.pathname) ?? studio.page.value.address : ""));
   return (
     <ListScroll studio={studio}>
       <Show when={studio.searching} fallback={() => <>
@@ -38,7 +40,7 @@ export function PageContent({ studio }: { studio: StudioState }): Child {
           <section class="cms-page-text">
             <div class="cms-group-title"><h3>Page text</h3></div>
             <For each={text} by={groupKey}>{(group) => (
-              <EntryList studio={studio} type={`text:${group.value.type}`} first={FIRST_ROWS} entries={computed(() => group.value.entries)} row={{ simple: true, title: index.value?.type(group.value.type)?.name ?? "Page text" }} />
+              <EntryList studio={studio} type={`text:${group.value.type}`} first={FIRST_ROWS} entries={computed(() => group.value.entries)} row={{ simple: true, title: index.value?.type(group.value.type)?.name ?? "Page text", subtitle: heading }} />
             )}</For>
           </section>
         )}</Show>
@@ -108,7 +110,7 @@ function SingleLink({ studio, group }: GroupProps): Child {
       <a class="cms-act" data-entry={key} href={computed(() => studio.hrefForEntry(key.value))} on:click={selects(() => studio.openEntry(key.value))}
         on:pointerenter={() => point(true)} on:pointerleave={() => point(false)} on:focus={() => point(true)} on:blur={() => point(false)}>
         <LineIcon name={typeIcon({ single: true })} size={17} /><b>{computed(() => type.value?.name ?? "")}</b>
-        <Show when={drafted}>{() => <i class="cms-draft-dot" role="img" aria-label="Local draft" title="Local draft" />}</Show>
+        <Show when={drafted}>{() => <DraftDot studio={studio} />}</Show>
         <span class="cms-spacer" /><LineIcon name="pencil" size={15} />
       </a>
     </section>

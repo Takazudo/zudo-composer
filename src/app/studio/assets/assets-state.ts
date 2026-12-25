@@ -299,7 +299,7 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
     onDone(added, failure) {
       if (gone()) return;
       const last = added.at(-1);
-      if (last && where.value === sentFrom && !picking.value) reveal(libraryKey(last.id), last.document.folderId === null ? "unfiled" : `folder:${last.document.folderId}`);
+      if (last && where.value === sentFrom && !picking.value) reveal(libraryKey(last.id), last.document.folderId === null ? "uploads" : `folder:${last.document.folderId}`);
       if (failure === null) frame.notify(`${several(added.length, "file")} added`);
       else frame.notify(`${added.length ? `${added.length} saved. ` : ""}${failure}`);
     },

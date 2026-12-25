@@ -1,4 +1,4 @@
-import { transportFailureMessage } from "../../../shared/coordination-error";
+import { strangeAnswerMessage, transportFailureMessage } from "../../../shared/coordination-error";
 import { AUTHORING_READ_HEADER } from "../../../shared/authoring-read-retry";
 import { authoringFetch } from "../../../shared/authoring-fetch";
 import { fileProviderConfig } from "virtual:composer-file-provider-config";
@@ -362,7 +362,7 @@ class BrowserFileProviderCompositionStore implements CompositionLifecycleStore {
       throw persistenceError(
         persistenceOperation(operation),
         "unavailable",
-        transportFailureMessage(cause, "The development file provider is unavailable. Confirm `pnpm dev` is running and retry."),
+        transportFailureMessage(cause),
         true,
         cause,
       );
@@ -373,7 +373,7 @@ class BrowserFileProviderCompositionStore implements CompositionLifecycleStore {
       throw persistenceError(
         persistenceOperation(operation),
         "unknown",
-        "The development file provider returned a non-JSON response.",
+        strangeAnswerMessage(response.status),
         true,
       );
     }
@@ -385,7 +385,7 @@ class BrowserFileProviderCompositionStore implements CompositionLifecycleStore {
       throw persistenceError(
         persistenceOperation(operation),
         "unknown",
-        "The development file provider returned malformed JSON.",
+        strangeAnswerMessage(response.status),
         true,
         cause,
       );
@@ -404,7 +404,7 @@ class BrowserFileProviderCompositionStore implements CompositionLifecycleStore {
       throw persistenceError(
         persistenceOperation(operation),
         "unknown",
-        "The development file provider returned an invalid response.",
+        strangeAnswerMessage(response.status),
         true,
       );
     }

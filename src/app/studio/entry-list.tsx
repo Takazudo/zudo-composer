@@ -39,7 +39,7 @@ export interface EntryListProps {
   first: number;
   /** Which list the number of open rows belongs to. */
   type: string;
-  row?: Pick<EntryRowProps, "title" | "simple" | "states" | "context" | "showId">;
+  row?: Pick<EntryRowProps, "title" | "subtitle" | "simple" | "states" | "context" | "showId">;
 }
 
 /** Entries as rows. A long list shows its first rows and opens in steps. */

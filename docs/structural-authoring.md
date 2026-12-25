@@ -45,7 +45,7 @@ reference membership selection without replacing live queries with finite pins.
 
 ## Names and order
 
-A pack names its components for developers. Three settings under `hostDocument` say how
+A pack names its components for developers. Four settings under `hostDocument` say how
 an author should read them. They change names and order only: what a component owns, where
 it sits and what may be edited stay as the source says.
 
@@ -54,13 +54,16 @@ hostDocument: {
   // …
   componentPresentation: {
     "site.section": { name: "Section", labelProp: "title", heading: true },
-    "site.course-list": { name: "Courses" },
+    "site.course-list": { place: "Courses" },
+    "site.price-cards": { place: "Prices", propPlaces: { note: "Under the prices" } },
+    "site.text-link": { name: "Link", place: "{section} link" },
     "site.stack": { transparent: true },
   },
   entryPresentation: {
     course: { title: "name", subtitle: "price" },
     year: { title: "label", subtitle: "{count} results" },
   },
+  typeOrder: ["page-copy", "course", "course-step", "year"],
   listOrder: { lessons: ["course", "course-step"] },
 },
 ```
@@ -70,20 +73,33 @@ hostDocument: {
 | Key | Meaning |
 | --- | --- |
 | `name` | What the component is called, in place of the pack's title |
+| `place` | What the spot on the page where it stands is called. `{section}` stands for the name of the section around it |
+| `propPlaces` | By prop, what the spot of one of its texts is called |
 | `labelProp` | The text prop that names one use of it, such as the title of a section |
 | `heading` | Its label also names what follows it in the same slot, up to the next heading. Needs `labelProp` |
 | `transparent` | It only arranges what it holds, so nothing is named after it and Structure leaves it out |
 
-The places an Entry shows in ("Our courses", "Hero") get their names from these. Leave
-`labelProp` out where the text only repeats the title of the page. Unknown components and
-props that hold no text are refused at startup.
+The places an Entry shows in ("Our courses", "Hero") get their names from these. A `place`
+with a `labelProp` reads as both, such as "Heading · Our courses". Without a `place`, a
+component goes by the heading above it or the section around it. Structure gives every
+`place` a card of its own; one named after its `{section}` follows the sections of the page.
+Leave `labelProp` out where the text only repeats the title of the page. Unknown components,
+unknown props and a `labelProp` that holds no text are refused at startup.
 
 **`entryPresentation`**, by Content type id, says what names an Entry in lists: `title` is
 the key of a field, `subtitle` the key of a field or a sentence with field keys in braces.
 Left out, the first text fields do it.
 
+**`typeOrder`** lists the ids of the Content types in the order authors know them. The
+sidebar and the Content list start in this order, and the types left out follow.
+
 **`listOrder`**, by sitemap page id, names the Content types whose lists come first on that
 page. The others follow in the order the page shows them.
+
+A list goes by the number field with the key `order`, unless its rules sort by something
+else. A type reads as one part of the site instead of a list when its model says so, or
+when it holds one Entry and every rule on it takes a single Entry without a condition or a
+sort.
 
 ## The live preview
 

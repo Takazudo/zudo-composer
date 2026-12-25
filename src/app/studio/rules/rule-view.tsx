@@ -6,12 +6,11 @@ import type { ValueControlContext } from "../../../features/content/value-contro
 import { Keyed } from "../../../runtime";
 import { EntryList, ListScroll } from "../entry-list";
 import { entryKey } from "../entry-refs";
-import { readablePath } from "../readable-path";
 import { selects } from "../select-link";
 import type { StudioState } from "../studio-state";
 import { contentHref, ruleHref } from "../studio-route";
 import { typeIcon } from "../type-list";
-import type { ContentRule, RuleKind, RulePlace } from "./content-rules";
+import { namedInWords, type ContentRule, type RuleKind, type RulePlace } from "./content-rules";
 import { ruleWords } from "./rule-words";
 import { RuleTrial } from "./rule-trial-form";
 import "./rules.css";
@@ -24,7 +23,7 @@ export const RULE_TEXTS: Readonly<Record<RuleKind, string>> = { list: "Fills a l
 export function RuleList({ studio }: { studio: StudioState }): Child {
   const listed = memo(() => {
     const query = studio.railFilter.value.trim().toLocaleLowerCase();
-    return studio.rules.value.filter((rule) => `${rule.name} ${rule.type.name}`.toLocaleLowerCase().includes(query));
+    return studio.rules.value.filter((rule) => `${rule.name} ${rule.type.name} ${rule.record.document.name}`.toLocaleLowerCase().includes(query));
   });
   const types = memo(() => [...new Set(listed.value.map((rule) => rule.type.key))]);
   return (
@@ -94,7 +93,7 @@ function Facts({ studio, rule }: { studio: StudioState; rule: ReadonlySignal<Con
   const query = mode.kind === "collection" ? mode.query : null;
   const titleOf = (value: unknown) => index.value?.entry(entryKey(value as Parameters<typeof entryKey>[0]))?.title ?? "";
   const words = computed(() => (query ? ruleWords(query, type, titleOf) : null));
-  const layout = studio.site.working.value?.providers.compositions.find((provider) => provider.id === composition.providerId)?.records.find((candidate) => candidate.id === composition.recordId)?.document.name;
+  const layout = studio.site.working.value?.providers.compositions.find((provider) => provider.id === composition.providerId)?.records.find((candidate) => candidate.id === composition.recordId);
   const field = addressField === undefined ? undefined : type.model.document.fields.find((candidate) => candidate.id === addressField)?.label;
   return (
     <dl class="cms-facts cms-rule-facts">
@@ -105,7 +104,8 @@ function Facts({ studio, rule }: { studio: StudioState; rule: ReadonlySignal<Con
       {query?.pins.length ? <div><dt>Always first</dt><dd><Lines of={() => query.pins.map(titleOf)} /></dd></div> : null}
       {query && rule.value.kind === "list" ? <div><dt>At most</dt><dd>{`${query.limit} ${query.limit === 1 ? "entry" : "entries"}`}</dd></div> : null}
       {field === undefined ? null : <div><dt>Address from</dt><dd>{field}</dd></div>}
-      {layout === undefined ? null : <div><dt>Shown as</dt><dd>{layout}</dd></div>}
+      {layout && namedInWords(layout) ? <div><dt>Shown as</dt><dd>{layout.document.name}</dd></div> : null}
+      {namedInWords(record) ? null : <div><dt>Name in code</dt><dd><code>{record.document.name}</code></dd></div>}
     </dl>
   );
 }
@@ -116,10 +116,11 @@ function Lines({ of }: { of: () => readonly string[] }): Child {
 
 /** One place the rule fills. Pressing it turns the preview there. */
 function Place({ studio, place }: { studio: StudioState; place: RulePlace }): Child {
-  const title = computed(() => studio.site.index.value?.page(place.pathname)?.title ?? place.pathname);
+  const page = computed(() => studio.site.index.value?.page(place.pathname));
+  const title = computed(() => page.value?.title ?? place.pathname);
   return (
     <button type="button" class="cms-result" title="Locate in preview" on:click={() => studio.pointOut(place.nodeId, place.pathname)}>
-      <LineIcon name="scan" size={16} /><b>{title}</b>{place.nodeId === undefined ? <code>{readablePath(place.pathname)}</code> : <span>{place.label}</span>}
+      <LineIcon name="scan" size={16} /><b>{title}</b>{place.nodeId === undefined ? <code>{computed(() => page.value?.address ?? place.pathname)}</code> : <span>{place.label}</span>}
     </button>
   );
 }

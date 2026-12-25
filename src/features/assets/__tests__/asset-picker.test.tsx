@@ -100,9 +100,9 @@ describe("Asset picker", () => {
     const folder = await filesystem.createFolder({ name: "Team", parentId: parent.id }, await filesystem.mutationToken());
     await filesystem.upload({ ...image("team.png"), folderId: folder.id });
     const { onSelect } = await open({ provider });
-    expect(within(screen.getByRole("combobox", { name: "Folder" })).getAllByRole("option").map((option) => option.textContent)).toEqual(["All folders", "Unfiled", "Photos", "Photos / Team"]);
+    expect(within(screen.getByRole("combobox", { name: "Folder" })).getAllByRole("option").map((option) => option.textContent)).toEqual(["All folders", "Uploads", "Photos", "Photos / Team"]);
     expect(screen.getByRole("button", { name: /team\.png/ })).toHaveTextContent("Team");
-    await pick("Folder", "unfiled");
+    await pick("Folder", "uploads");
     expect(names()).toEqual(["hero.png"]);
     await pick("Folder", `folder:${folder.id}`);
     expect(names()).toEqual(["team.png"]);
@@ -126,8 +126,8 @@ describe("Asset picker", () => {
       const { provider, filesystem } = await library();
       const { onSelect, onClose } = await open({ provider, site });
       expect(names()).toEqual(["hero.png", "logo.png"]);
-      expect(within(screen.getByRole("combobox", { name: "Folder" })).getAllByRole("option").map((option) => option.textContent)).toEqual(["All folders", "Unfiled", "Site files"]);
-      expect(screen.getByRole("button", { name: /hero\.png/ })).toHaveTextContent("Unfiled");
+      expect(within(screen.getByRole("combobox", { name: "Folder" })).getAllByRole("option").map((option) => option.textContent)).toEqual(["All folders", "Uploads", "Site files"]);
+      expect(screen.getByRole("button", { name: /hero\.png/ })).toHaveTextContent("Uploads");
       await pick("Folder", "site");
       expect(names()).toEqual(["logo.png"]);
       expect(screen.getByRole("button", { name: /logo\.png/ })).toHaveTextContent("Site files");

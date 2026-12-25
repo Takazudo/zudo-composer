@@ -100,7 +100,7 @@ test("versioned Assets persist bytes, details, folders and replacement, and tras
   await newFolder.getByLabel("Folder name").fill(`Folder ${suffix}`);
   await newFolder.getByRole("button", { name: "Create folder" }).click();
   await expect(files(page).getByRole("heading", { name: `Folder ${suffix}` })).toBeVisible();
-  await list(page, "Unfiled").click();
+  await list(page, "Uploads").click();
   await tile(page, fileName).click();
   await button(page, "Edit file details").click();
   const form = page.getByRole("dialog", { name: "Edit file details" });

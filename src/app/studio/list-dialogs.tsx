@@ -7,9 +7,8 @@ import { Button } from "../../components/ui";
 import { createContentEntryRecord } from "../../content/library";
 import type { ContentFieldDefinition } from "../../content/model";
 import { FIELD_KIND_LABELS } from "../../features/content/field-kinds";
-import { metadataFieldIds } from "../../site-project/page-head";
 import type { TrashedEntry } from "./entry-actions";
-import { describedPage } from "./entry-notes";
+import { describedPage, unseenMetadataFields } from "./entry-notes";
 import { typeKey } from "./entry-refs";
 import { EntryRow } from "./entry-row";
 import { entryText, entryTextFields } from "./entry-text";
@@ -54,7 +53,7 @@ export function TrashDialog({ studio, type, onClose }: TypeDialogProps): Child {
   const problem = signal<string | null>(null);
   const restoring = signal<string | null>(null);
   if (!info) return null;
-  const textFields = entryTextFields(info.model, studio.presentation.entries);
+  const textFields = entryTextFields(info.model, info.single, studio.presentation.entries);
   const read = async () => {
     try { const found = await studio.actions.trashed(info); if (!scope.abortSignal.aborted) rows.value = found; }
     catch (cause) { if (!scope.abortSignal.aborted) problem.value = cause instanceof Error ? cause.message : "The trash could not be read."; }
@@ -73,13 +72,13 @@ export function TrashDialog({ studio, type, onClose }: TypeDialogProps): Child {
       <p>Restoring brings an entry back as a draft with the values it had when it was trashed.</p>
       <Show when={computed(() => problem.value !== null)}>{() => <p class="cms-refused" role="alert"><LineIcon name="circle-alert" size={16} />{computed(() => problem.value ?? "")}</p>}</Show>
       <Show when={computed(() => (rows.value?.length ?? 0) > 0)} fallback={() => <p class="cms-none" role="status">{computed(() => (rows.value ? "The trash is empty." : problem.value === null ? "Reading the trash…" : ""))}</p>}>{() => (
-        <ul class="cms-trash">
+        <ul class="cms-rows">
           <For each={computed(() => rows.value ?? [])} by={(row) => row.recordId}>{(row) => {
             const { title } = entryText(info.model, createContentEntryRecord(info.modelId, row.value.values, { id: row.value.recordId }), textFields);
             return (
               <li>
                 <LineIcon name="archive" size={16} />
-                <span class="cms-trash__text"><b>{title}</b><small>{`Edited ${formatMoment(row.value.editedAt)}`}</small></span>
+                <span class="cms-rows__text"><b>{title}</b><small>{`Edited ${formatMoment(row.value.editedAt)}`}</small></span>
                 <Button size="sm" busy={computed(() => restoring.value === row.value.recordId)} disabled={computed(() => restoring.value !== null)} on:click={() => void restore(row.value)}><LineIcon name="rotate-ccw" size={14} />Restore <span class="cms-sr-only">{title}</span></Button>
               </li>
             );
@@ -156,14 +155,14 @@ export function FieldsDialog({ studio, type, onClose }: TypeDialogProps): Child 
 export function DraftsDialog({ studio, onClose, onReset }: { studio: StudioState; onClose: () => void; onReset?: () => void }): Child {
   const { site } = studio;
   const index = site.index;
-  /** An Entry that describes a page is listed by that page for its metadata, and by itself for anything else that changed. */
+  /** An Entry that describes a page is listed by that page for what only its metadata uses, and by itself for anything else that changed. */
   const drafts = memo((): readonly { readonly entry: string; readonly page?: string }[] => {
-    const at = index.value;
+    const at = index.value, project = site.working.value;
     return (at?.types ?? []).flatMap((type) => type.entries.flatMap((entry) => {
       const info = at!.entry(entry);
       if (!info || !(info.drafted || site.drafts.drafts.value.has(entry))) return [];
       const page = describedPage(at!, entry);
-      const own = page?.metadata ? metadataFieldIds(page.metadata) : [];
+      const own = page?.metadata && project ? unseenMetadataFields(project, page.metadata) : [];
       return [
         ...(info.changed.some((id) => own.includes(id)) ? [{ entry, page: page!.pathname }] : []),
         ...(info.changed.length === 0 || info.changed.some((id) => !own.includes(id)) ? [{ entry }] : []),
@@ -171,11 +170,18 @@ export function DraftsDialog({ studio, onClose, onReset }: { studio: StudioState
     }));
   }, (left, right) => JSON.stringify(left) === JSON.stringify(right));
   const leave = (run: () => void) => { onClose(); run(); };
+  const { publishing } = studio;
+  const mayReset = onReset !== undefined && publishing?.canPublish !== false;
+  const explanation = publishing ? `Saved in the CMS for everyone on the team. The published content stays as it is until ${publishing.canPublish ? "you publish" : "an admin publishes"} these changes.`
+    : studio.hostedDemo ? `Drafts are saved in this browser only. ${site.saved.value?.name ?? "The site"} stays unchanged.` : "Visitors do not see these changes until the next release.";
   return (
-    <Dialog open class="cms-ui" title="Local drafts" onClose={onClose} footer={
-      <Show when={computed(() => onReset !== undefined && drafts.value.length > 0)}>{() => <Button variant="danger" on:click={() => onReset?.()}>Reset all drafts</Button>}</Show>
-    }>
-      <p>{studio.hostedDemo ? `Drafts are saved in this browser only. ${site.saved.value?.name ?? "The site"} stays unchanged.` : "Visitors do not see these changes until the next release."}</p>
+    <Dialog open class="cms-ui" title={publishing ? "Drafts" : "Local drafts"} onClose={onClose} footer={<>
+      <Show when={computed(() => mayReset && drafts.value.length > 0)}>{() => <Button variant="danger" on:click={() => onReset?.()}>Reset all drafts</Button>}</Show>
+      {publishing ? (
+        <Button variant="primary" disabled={!publishing.canPublish} title={publishing.canPublish ? null : "Only admins can publish"} on:click={() => { studio.dialog.value = { kind: "publish" }; }}>Publish…</Button>
+      ) : null}
+    </>}>
+      <p>{explanation}</p>
       <div class="cms-draft-list">
         <Show when={computed(() => drafts.value.length > 0)} fallback={() => <p class="cms-none">No saved drafts yet.</p>}>{() => (
           <For each={drafts} by={({ entry, page }) => `${entry}\n${page ?? ""}`}>{(draft) => {

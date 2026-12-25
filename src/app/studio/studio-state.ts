@@ -2,6 +2,7 @@ import { batch, computed, signal, type ReadonlySignal, type Scope, type Signal }
 import { derive, memo } from "../../components/reactive";
 import type { FrameState } from "../frame/frame-state";
 import type { HostPresentation } from "../host-presentation";
+import type { ContentPublishing } from "../provider-integration";
 import { notifyRouteSelection } from "../route-intents";
 import { createEntryActions, type EntryActions, type EntryStore } from "./entry-actions";
 import type { EntryValues } from "./entry-drafts";
@@ -30,6 +31,7 @@ export type StudioDialog =
   | { readonly kind: "type-order" }
   | { readonly kind: "move-type"; readonly type: string }
   | { readonly kind: "drafts" }
+  | { readonly kind: "publish" }
   | { readonly kind: "list-options"; readonly type: string }
   | { readonly kind: "fields"; readonly type: string }
   | { readonly kind: "relations" | "values" | "places" | "history" | "ai"; readonly entry: string }
@@ -86,6 +88,8 @@ export interface StudioState {
   readonly frame: FrameState;
   /** A public demo keeps every change in the visitor's own browser. */
   readonly hostedDemo: boolean;
+  /** How the saved Content gets published from here, on a CMS that a team shares. */
+  readonly publishing: ContentPublishing | undefined;
   readonly presentation: HostPresentation;
   readonly route: ReadonlySignal<StudioRoute>;
   readonly mode: ReadonlySignal<StudioMode>;
@@ -173,12 +177,13 @@ export interface StudioStateOptions {
   /** Where Entries of one Content provider are written. */
   readonly store: (providerId: string) => EntryStore | undefined;
   readonly hostedDemo?: boolean;
+  readonly publishing?: ContentPublishing;
 }
 
 /** Whether an address of this mode says which page is open. The others show the last one, or one that fits what they open. */
 const namesPage = (mode: StudioMode) => mode === "sitemap" || mode === "compositions";
 
-export function createStudioState({ scope, site, frame, location, presentation, order, store, hostedDemo = false }: StudioStateOptions): StudioState {
+export function createStudioState({ scope, site, frame, location, presentation, order, store, hostedDemo = false, publishing }: StudioStateOptions): StudioState {
   const lastPath = frame.page;
   const fieldId = signal<string | null>(null);
   const focus = signal<FocusRequest | null>(null);
@@ -467,8 +472,8 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     if (path !== undefined && !open.has(path)) openBranches.value = new Set(open).add(path);
   });
   return {
-    site, frame, hostedDemo, presentation, route, mode, page, type, rules, rule, entryKey, fieldId, focus, place, spot, dialog, closeEntry, map,
-    actions: createEntryActions({ site, frame, version, inspect, query, status, dialog, entryKey, closeEntry }, store),
+    site, frame, hostedDemo, publishing, presentation, route, mode, page, type, rules, rule, entryKey, fieldId, focus, place, spot, dialog, closeEntry, map,
+    actions: createEntryActions({ site, frame, publishing, version, inspect, query, status, dialog, entryKey, closeEntry }, store),
     view: computed(() => (route.value.view === "metadata" && !page.value?.metadata ? "content" : route.value.view)),
     hovered: signal<string | null>(null),
     version, inspect, metaPreview,

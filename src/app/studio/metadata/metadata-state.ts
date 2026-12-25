@@ -10,6 +10,8 @@ import type { StudioState } from "../studio-state";
 
 export interface OpenMetadata {
   readonly pathname: string;
+  /** The page's address as people read it. */
+  readonly address: string;
   /** The Entry that describes the page. */
   readonly key: string;
   readonly fields: PageMetadata;
@@ -21,7 +23,7 @@ export interface OpenMetadata {
 export function openMetadata(studio: StudioState): ReadonlySignal<OpenMetadata | null> {
   return memo(() => {
     const page = studio.page.value;
-    return page?.metadata ? { pathname: page.pathname, key: entryKey(page.metadata), fields: page.metadata, shared: page.metadataShared } : null;
+    return page?.metadata ? { pathname: page.pathname, address: page.address, key: entryKey(page.metadata), fields: page.metadata, shared: page.metadataShared } : null;
   }, (left, right) => left === right || (left !== null && right !== null && JSON.stringify(left) === JSON.stringify(right)));
 }
 
