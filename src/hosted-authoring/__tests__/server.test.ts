@@ -167,6 +167,52 @@ describe("hosted authoring server", () => {
     expect(JSON.stringify((await (await post("admin", "/publish/plan")).json()).entries)).toBe("[]");
   });
 
+  it("brings a later code structure into an existing workspace, keeping values and drafts", async () => {
+    const f = await fixture();
+    const editor = await f.contentStore("editor");
+    await edit(editor, "lesson-entry", "Saved before the code changed", (await editor.readAll()).mutationToken, "before");
+    const current = await editor.readAll();
+    const faqModel = current.models.find(model => model.id === "faq")!;
+    const lessonModel = current.models.find(model => model.id === "lesson")!;
+    const faq = current.entries.find(entry => entry.id === "faq-initial")!;
+    const note = { ...faqModel.document.fields.find(field => field.key === "question")!, id: "note", key: "note", label: "Note" };
+    const structure = {
+      models: [
+        { ...faqModel, createdAt: "2030-01-01T00:00:00.000Z", document: { ...faqModel.document, fields: [...faqModel.document.fields.filter(field => field.key !== "answer"), note] } },
+        lessonModel,
+      ],
+      entries: [{ ...faq, id: "faq-named", values: { question: "Named by the code" }, lifecycle: "published" as const }, faq],
+    };
+    // A new server instance on the same database: the seed is not applied again, the structure is.
+    const next = createHostedAuthoringServer({ db: f.db, basePath: BASE, seed: () => { throw new Error("never reseeded"); }, structure: () => structure,
+      authorize: async request => request.headers.get("x-test-actor") ? { actorId: "x" } : new Response("sign in", { status: 401 }) });
+    const response = await next.handle(new Request(`https://cms.example${BASE}/domains/content/head`, { headers: { "x-test-actor": "editor" } }));
+    expect(response!.status).toBe(200);
+    const after = await editor.readAll();
+    const model = after.models.find(item => item.id === "faq")!;
+    expect(model.document.fields.map(field => field.key)).toEqual(["question", "note"]);
+    expect(model.createdAt).toBe(faqModel.createdAt);
+    expect(after.entries.find(entry => entry.id === "faq-initial")!.values).toEqual({ question: faq.values.question });
+    expect(after.entries.find(entry => entry.id === "faq-named")).toMatchObject({ lifecycle: "published", values: { question: "Named by the code" } });
+    expect(after.entries.find(entry => entry.id === "lesson-entry")!.values.title).toBe("Saved before the code changed");
+    // Applying again changes nothing.
+    const token = after.mutationToken;
+    await createHostedAuthoringServer({ db: f.db, basePath: BASE, seed: () => ({}), structure: () => structure, authorize: async () => ({ actorId: "x" }) })
+      .handle(new Request(`https://cms.example${BASE}/domains/content/head`));
+    expect((await editor.readAll()).mutationToken).toBe(token);
+  });
+
+  it("refuses a structure that changes a content type's kind", async () => {
+    const f = await fixture();
+    const current = await (await f.contentStore("editor")).readAll();
+    const faqModel = current.models.find(model => model.id === "faq")!;
+    const structure = { models: [{ ...faqModel, document: { ...faqModel.document, kind: faqModel.document.kind === "single" ? "collection" : "single" } as typeof faqModel.document }], entries: [] };
+    await f.fetchAs("editor")(`${BASE}/domains/content/head`);
+    const next = createHostedAuthoringServer({ db: f.db, basePath: BASE, seed: () => ({}), structure: () => structure, authorize: async () => ({ actorId: "x" }) });
+    const response = await next.handle(new Request(`https://cms.example${BASE}/domains/content/head`));
+    expect([response!.status, (await response!.json()).message]).toEqual([503, expect.stringContaining('content type "faq"')]);
+  });
+
   it("stores uploads by their bytes and serves them without letting them run", async () => {
     const f = await fixture();
     const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
