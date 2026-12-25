@@ -240,8 +240,9 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
     }
   };
   if (integration.hostPages) {
-    const readPages = createDrawnPages(integration.hostPages, site);
-    const siteRead = distinct(scope, () => site.index.value !== null);
+    const readPages = createDrawnPages(integration.hostPages, site, studio.presentation.site);
+    // Where the server draws all pages for one answer, a change that arrives meanwhile waits for the next look at the files.
+    const known = integration.hostPages.references ? distinct(scope, () => site.shown.value !== null) : site.shown;
     const look = async (signal: AbortSignal) => {
       drawing.value = true;
       try {
@@ -255,7 +256,7 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
     };
     scope.effect(() => {
       // The host draws every page to answer this, so only Assets itself asks.
-      if (!entered.value || !siteRead.value || siteFiles.value.files.length === 0) return undefined;
+      if (!entered.value || !known.value || siteFiles.value.files.length === 0) return undefined;
       const reading = new AbortController();
       queueMicrotask(() => void look(reading.signal));
       return () => reading.abort();

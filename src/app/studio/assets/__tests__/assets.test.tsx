@@ -796,6 +796,15 @@ describe("a library with limits", () => {
       expect(new Set(asked).size).toBe(asked.length);
     });
 
+    it("looks again when the site changes meanwhile", async () => {
+      const { project } = await withSiteFiles({ async read({ entries }) { return drawn(entries.length ? '<img src="/images/portrait.jpg">' : ""); } });
+      await openList(/^Site files/);
+      await show("portrait.jpg");
+      await waitFor(() => expect(details().getByText(/^No page shows this file/)).toBeInTheDocument());
+      typeElsewhere(project, "article-first-question", "article-title-field", "Another question");
+      await waitFor(() => expect(uses()).toContain("Home/"));
+    });
+
     it("calls no file unused while a page could not be drawn, and tries again", async () => {
       let broken = true;
       await withSiteFiles({ async read({ pathname }) {

@@ -28,6 +28,9 @@ export interface HostPageSource {
   subscribe?(listener: () => void): () => void;
 }
 
+/** Whether a page was refused only because this site cannot draw Entries before they are saved. */
+export const drawsSavedOnly = (cause: unknown) => cause instanceof Error && "code" in cause && cause.code === "unsupported-capability";
+
 /** What turns `from` into `to`, Entry by Entry. */
 export function entryChanges(from: SiteProject, to: SiteProject): EntryChanges {
   const entries: { providerId: string; record: ContentEntryRecord }[] = [];

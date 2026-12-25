@@ -1,7 +1,7 @@
 import { computed, getScope, signal, type Child, type Ref, type Signal } from "@takazudo/zfb/zudo-react";
 import type { SiteProject } from "../../../site-project/model/types";
 import { visitorPath } from "../../../site-project/page-head";
-import { entryChanges, type HostPageSource } from "./host-pages";
+import { drawsSavedOnly, entryChanges, type HostPageSource } from "./host-pages";
 import { loadPageFrame, type LoadedPage } from "./page-frame";
 import type { PreviewFrameProps, PreviewPage } from "./preview-page";
 
@@ -35,7 +35,6 @@ const differ = (from: SiteProject, to: SiteProject) => {
   const { entries, without } = entryChanges(from, to);
   return entries.length + without.length > 0;
 };
-const codeOf = (cause: unknown) => cause instanceof Error && "code" in cause ? cause.code : undefined;
 
 /** Shows the open page as the site itself draws it, and brings it along with every edit. */
 export function HostPageFrame({ studio, source, shown, trouble }: HostPageFrameProps): Child {
@@ -122,7 +121,7 @@ export function HostPageFrame({ studio, source, shown, trouble }: HostPageFrameP
       await draw(want, asOf, markup, abort.signal);
     } catch (cause) {
       if (abort.signal.aborted) return;
-      if (overlays.value && codeOf(cause) === "unsupported-capability") overlays.value = false;
+      if (overlays.value && drawsSavedOnly(cause)) overlays.value = false;
       else {
         refused = { want, asOf };
         stopWaiting();
