@@ -40,10 +40,17 @@ export function hostedPublishedContent(authoringBase: string, fetchImpl: typeof 
     fetchImpl(`${base(authoringBase)}/published-content`, { credentials: "same-origin" }))).content;
 }
 
-interface ServerPlan { digest: string; entries: { entry: { providerId: string; modelId: string; recordId: string }; change: "added" | "changed" | "removed"; fields: string[] }[] }
+interface ServerPlan {
+  digest: string;
+  target: { definition: string };
+  next: { definition: string };
+  models: { added: string[]; changed: string[]; removed: string[] };
+  entries: { entry: { providerId: string; modelId: string; recordId: string }; change: "added" | "changed" | "removed"; fields: string[]; lifecycle?: { from: "draft" | "published" | null; to: "draft" | "published" | null } }[];
+}
 
 /**
- * Publishing from the editor, or null when the server has no publish target. Every member plans, and the server's `publish` check decides who may apply. The plan
+ * Publishing from the editor, or null when the server has no publish target or the access check cannot be read (the
+ * editor then opens without Publish). Every member plans; the server's `publish` check decides who may apply. The plan
  * names the hosted store's provider; the editor knows the workspace's one, so each Entry is renamed to it.
  */
 export async function hostedPublishing(authoringBase: string, fetchImpl: typeof fetch = fetch): Promise<ContentPublishing | null> {
@@ -51,19 +58,27 @@ export async function hostedPublishing(authoringBase: string, fetchImpl: typeof 
   const post = (path: string, body?: unknown) => fetchImpl(`${url}/${path}`, {
     method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}),
   });
-  const access = await fetchImpl(`${url}/access`, { credentials: "same-origin" });
-  // A server without a publish target has no publish routes: the editor then offers no Publish.
-  if (access.status === 404) return null;
-  const { canPublish } = await answer<{ canPublish: boolean }>(access, "Reading publish access");
+  let canPublish: boolean;
+  try {
+    const access = await fetchImpl(`${url}/access`, { credentials: "same-origin" });
+    if (access.status === 404) return null;
+    canPublish = (await answer<{ canPublish?: unknown }>(Promise.resolve(access))).canPublish === true;
+  } catch {
+    return null;
+  }
   return {
-    canPublish: canPublish === true,
+    canPublish,
     async plan(): Promise<PublishPlan> {
-      const plan = await answer<ServerPlan>(await post("plan"), "Planning the publish");
+      const plan = await answer<ServerPlan>(post("plan"));
+      const { added, changed, removed } = plan.models;
       return {
         digest: plan.digest,
-        entries: plan.entries.map(({ entry, change, fields }) => ({ entry: { ...entry, providerId: CONTENT_PROVIDERS.filesystem.id }, change, fields })),
+        structureChanged: plan.next.definition !== plan.target.definition || added.length + changed.length + removed.length > 0,
+        entries: plan.entries.map(({ entry, change, fields, lifecycle }) => ({
+          entry: { ...entry, providerId: CONTENT_PROVIDERS.filesystem.id }, change, fields, ...(lifecycle ? { lifecycle } : {}),
+        })),
       };
     },
-    async apply(digest) { return answer(await post("apply", { digest }), "Publishing"); },
+    async apply(digest) { return answer(post("apply", { digest })); },
   };
 }
