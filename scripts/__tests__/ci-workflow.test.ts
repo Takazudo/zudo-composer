@@ -69,9 +69,9 @@ it("runs both Content browser journeys serially in their own job, prepared, on t
 });
 
 it("installs Node.js and pnpm in every job from the root mise.toml, matching zudolab/zudo-doc", async () => {
-  expect(await readFile(join(root, "mise.toml"), "utf8")).toMatch(/\[tools\]\nnode = "26\.15\.0"\npnpm = "12\.29\.0"\n/);
+  expect(await readFile(join(root, "mise.toml"), "utf8")).toMatch(/\[tools\]\nnode = "26\.15\.0"\npnpm = "12\.30\.1"\n/);
   const manifest = JSON.parse(await readFile(join(root, "package.json"), "utf8")) as { packageManager: string; engines: Record<string, string> };
-  expect(manifest.packageManager).toMatch(/^pnpm@12\.29\.0\+sha512\.[0-9a-f]{128}$/);
+  expect(manifest.packageManager).toMatch(/^pnpm@12\.30\.1\+sha512\.[0-9a-f]{128}$/);
   expect(manifest.engines).toEqual({ node: ">=26.15.0 <27", pnpm: "12.30.1" });
   const action = parse(await readFile(join(root, ".github/actions/setup-node-pnpm/action.yml"), "utf8")) as { runs: { steps: { uses?: string }[] } };
   expect(action.runs.steps.map(step => step.uses).filter(Boolean)).toEqual([

@@ -19,7 +19,7 @@
     "@types/node": "^26.6.11",
     "@zudo-composer/component-contract": "workspace:*",
     "@zudo-composer/ui": "workspace:*",
-    "vitest": "^4.1.12",
+    "vitest": "^5.1.2",
     "zudo-composer": "workspace:*"
   },
   "engines": {
