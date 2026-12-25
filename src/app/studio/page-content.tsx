@@ -29,7 +29,7 @@ export function PageContent({ studio }: { studio: StudioState }): Child {
   return (
     <ListScroll studio={studio}>
       <Show when={studio.searching} fallback={() => <>
-        <Show when={computed(() => problem.value !== undefined)}>{() => <p class="cms-page-problem" role="status"><LineIcon name="circle-alert" size={15} /><span>{computed(() => problem.value ?? "")}</span></p>}</Show>
+        <Show when={computed(() => problem.value !== undefined)}>{() => <p class="cms-page-problem" role="status" title={computed(() => studio.page.value?.problemDetail ?? null)}><LineIcon name="circle-alert" size={15} /><span>{computed(() => problem.value ?? "")}</span></p>}</Show>
         <For each={own} by={groupKey}>{(group, at) => {
           const lead = at.value === 0;
           return group.value.kind === "single" ? <SingleLink studio={studio} group={group} /> : lead ? <LeadList studio={studio} group={group} /> : <FoldedList studio={studio} group={group} />;

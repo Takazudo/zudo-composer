@@ -143,6 +143,13 @@ describe("authoring-only unassigned page capture", () => {
     expect(await compileSiteProject(value, { componentCatalog: catalog, assetLock: captured.lock })).toMatchObject({ status: "blocked", diagnostics: expect.arrayContaining([expect.objectContaining({ code: "unassigned-page" })]) });
   });
 
+  it("captures the rest of the site around an unfinished Entry, and certifies no release of it", async () => {
+    const value = assetProject();
+    value.providers.content[0]!.entries[0]!.values = {};
+    expect(await captureAuthoringProjectAssetLock(value, assetCatalog, assetStore())).toMatchObject({ status: "ready" });
+    expect(await captureSiteProjectAssetLock(value, assetCatalog, assetStore())).toMatchObject({ status: "blocked", causes: [expect.objectContaining({ code: "mapping-required-value-missing" })] });
+  });
+
   it("does not excuse another materialization error alongside an unassigned page", async () => {
     const value = withDraft();
     value.providers.sitemaps[0]!.records[0]!.document.root[0]!.children.push(page("missing", "missing", { kind: "composition", ref: { providerId: "files", recordId: "absent" } }));

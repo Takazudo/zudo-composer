@@ -3,6 +3,7 @@ import type { CompositionRecordValidation } from "../src/composer/library";
 import type { CompositionRecord } from "../src/composer/library";
 import type { FilesystemCompositionStore } from "../src/composer/storage/filesystem";
 import type { FilesystemAssetStore } from "../src/assets/storage/filesystem";
+import type { SiteProject } from "../src/site-project/model/types";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type * as fs from "node:fs/promises";
 
@@ -67,4 +68,4 @@ export function createComposerFileProviderMiddleware(options: {
 
 export function validateAssetStoreRoot(root: string | undefined): string | undefined;
 export function resolveCompositionsRoot(workspaceRoot: string, configured?: string): string;
-export default function composerFileProviderPlugin(options?: { publicAssetsRoot?: string; sourceTrash?: (id: string, revision: number) => Promise<unknown>; sourceOwned?: boolean; nativeEditing?: boolean; previewPolicy?: unknown; sourcePreview?: boolean; assetsStoreRoot?: string; compositionsRoot?: string; workspaceRoot?: string }): Plugin;
+export default function composerFileProviderPlugin(options?: { publicAssetsRoot?: string; sourceTrash?: (id: string, revision: number) => Promise<unknown>; sourceOwned?: boolean; nativeEditing?: boolean; published?: { workspaceId: string; project: SiteProject }; assetsStoreRoot?: string; compositionsRoot?: string; workspaceRoot?: string }): Plugin;

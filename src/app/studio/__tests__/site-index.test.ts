@@ -57,7 +57,7 @@ describe("site index", () => {
     const about = value.providers.sitemaps[0]!.records[0]!.document.root[0]!.children[0]!;
     about.source = { kind: "unassigned" };
     const site = await index(value);
-    expect(site.page("/about")).toMatchObject({ title: "About", problem: expect.any(String) });
+    expect(site.page("/about")).toMatchObject({ title: "About", problem: "This page is planned but not built yet.", problemDetail: "The Sitemap page has no assigned source." });
     expect(site.page("/services")!.problem).toBeUndefined();
   });
 

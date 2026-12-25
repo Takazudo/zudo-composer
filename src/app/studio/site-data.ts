@@ -105,7 +105,7 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
 
   /** `made` is what the pages are made from; the lists always read `project`. */
   const compile = async (project: SiteProject, made: SiteProject) => {
-    const compiled = await compileSiteProject(made, { componentCatalog: catalog, policy: "authoring-preview" });
+    const compiled = await compileSiteProject(made, { componentCatalog: catalog, policy: "authoring-preview", unfinishedEntries: true });
     return () => buildSiteIndex({
       project, published: published.value ?? saved.value, manifest,
       routes: compiled.status === "ready" ? compiled.build.routes : compiled.routes,

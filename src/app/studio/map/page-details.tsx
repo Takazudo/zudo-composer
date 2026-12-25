@@ -64,7 +64,7 @@ function Details({ studio, readFiles }: Omit<PageDetailsProps, "onClose">): Chil
       <p class="cms-page-details__kind"><LineIcon name={computed(() => pageIcon(page.value))} size={15} />{computed(() => kindOf(page.value))}</p>
       <h3>{computed(() => page.value.title)}</h3>
       <code>{pathname}</code>
-      <Show when={computed(() => page.value.problem !== undefined)}>{() => <p class="cms-page-problem" role="status"><LineIcon name="circle-alert" size={15} /><span>{computed(() => page.value.problem ?? "")}</span></p>}</Show>
+      <Show when={computed(() => page.value.problem !== undefined)}>{() => <p class="cms-page-problem" role="status" title={computed(() => page.value.problemDetail ?? null)}><LineIcon name="circle-alert" size={15} /><span>{computed(() => page.value.problem ?? "")}</span></p>}</Show>
       <div class="cms-inspector__actions">
         <Button size="sm" variant="primary" on:click={() => studio.setView("content")}>Open page</Button>
         {first.entry === undefined ? null : <Button size="sm" on:click={() => studio.openEntry(first.entry!)}>Open entry</Button>}

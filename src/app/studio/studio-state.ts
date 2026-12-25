@@ -12,7 +12,7 @@ import { entryKey as keyOf } from "./entry-refs";
 import { newEntryValues } from "./new-entry";
 import { contentRules, type ContentRule } from "./rules/content-rules";
 import type { SiteData } from "./site-data";
-import type { EntryState, PageInfo, Placement, SiteIndex, TypeInfo } from "./site-index";
+import { NO_ADDRESS, type EntryState, type PageInfo, type Placement, type SiteIndex, type TypeInfo } from "./site-index";
 import { contentHref, pageHref, readStudioRoute, routePage, ruleHref, type PageTarget, type PageView, type StudioMode, type StudioRoute } from "./studio-route";
 import type { TypeOrder } from "./type-order";
 
@@ -197,7 +197,7 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     const seen = lastPage?.entry !== undefined && lastPage.entry === entry ? lastPage : undefined;
     const path = namesPage(destination) ? visitorUrl : lastPath.value ?? undefined;
     // An article keeps its page while its address is retyped, and while it has none.
-    if (seen && path !== undefined && !at.page(path)) return own ? lastPage = own : { ...seen, problem: "This page has no address until its slug is filled in and valid." };
+    if (seen && path !== undefined && !at.page(path)) return own ? lastPage = own : { ...seen, problem: NO_ADDRESS };
     const named = namesPage(destination) ? routePage(route.value, at, project) : undefined;
     return lastPage = named ?? (lastPath.value === null ? undefined : at.page(lastPath.value)) ?? at.page(at.roots[0] ?? "/");
   });

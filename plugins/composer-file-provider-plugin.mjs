@@ -671,7 +671,7 @@ const VIRTUAL_CONFIG_ID = "virtual:composer-file-provider-config";
 const RESOLVED_VIRTUAL_CONFIG_ID = `\0${VIRTUAL_CONFIG_ID}`;
 
 /** Vite plugin. Each dev server closure receives an independent capability.
- * @param {{publicAssetsRoot?: string, sourceTrash?: (id: string, revision: number) => Promise<unknown>, onLease?: (lease: Awaited<ReturnType<typeof acquireAuthoringLease>>) => void, sourceOwned?: boolean, assetsStoreRoot?: string, compositionsRoot?: string, workspaceRoot?: string, nativeEditing?: boolean; previewPolicy?: unknown; sourcePreview?: boolean}} options
+ * @param {{publicAssetsRoot?: string, sourceTrash?: (id: string, revision: number) => Promise<unknown>, onLease?: (lease: Awaited<ReturnType<typeof acquireAuthoringLease>>) => void, sourceOwned?: boolean, assetsStoreRoot?: string, compositionsRoot?: string, workspaceRoot?: string, nativeEditing?: boolean, published?: {workspaceId: string, project: import("../src/site-project/model/types").SiteProject}}} options
  */
 export default function composerFileProviderPlugin(options = {}) {
   const explicitAssetRoot = validateAssetStoreRoot(options.assetsStoreRoot);
@@ -729,9 +729,9 @@ export default function composerFileProviderPlugin(options = {}) {
       installAuthoringShutdown(server, lease, coordination);
       try {
         options.onLease?.(lease);
-        if (options.nativeEditing === true || (options.sourceOwned && options.sourcePreview)) {
+        if (options.nativeEditing === true || options.sourceOwned === true) {
           const module = await server.ssrLoadModule(appModuleId("plugins/native-edit-api.ts"));
-          nativeApi = await module.installNativeEditApi(server, lease, workspaceRoot, options.sourceOwned && options.sourcePreview ? options.previewPolicy : undefined);
+          nativeApi = await module.installNativeEditApi(server, lease, workspaceRoot, options.published);
           nativeEditing = nativeApi.config;
         }
         const {

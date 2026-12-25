@@ -23,7 +23,8 @@ function unassignedPageHasNoMaterialization(project: SiteProject, diagnostic: Si
  * merely because they share a Sitemap node ID. */
 function authoringIncompleteCauses(project: SiteProject, causes: readonly SiteCompilerDiagnostic[], routes: readonly SiteCompiledRoute[]) {
   const placeholders = causes.filter(diagnostic => unassignedPageHasNoMaterialization(project, diagnostic));
-  const allowed = new Set(placeholders);
+  // An Entry without a usable address has no page to materialize; its values are scanned as Content.
+  const allowed = new Set([...placeholders, ...causes.filter(({ code }) => code === "entry-slug-missing" || code === "entry-slug-invalid")]);
   const groups = new Map<string, SiteCompilerDiagnostic[]>();
   for (const diagnostic of causes) {
     if (diagnostic.code !== "route-collision" || diagnostic.pathname === undefined) continue;
@@ -42,7 +43,7 @@ function authoringIncompleteCauses(project: SiteProject, causes: readonly SiteCo
 }
 /** Keep materialization causes separate from Asset diagnostics for strict callers. */
 async function inspectSiteProjectAssetWithCauses(project: SiteProject, catalog: ComponentCatalog, snapshot?: AssetSnapshot, providerId?: string, authoringSnapshot = false) {
-  const compilation = await compileSiteProject(project, { componentCatalog: catalog, policy: "authoring-preview" });
+  const compilation = await compileSiteProject(project, { componentCatalog: catalog, policy: "authoring-preview", unfinishedEntries: authoringSnapshot });
   const routes = compilation.status === "ready" ? compilation.build.routes : compilation.routes;
   const { index } = resolveSiteProjectAsset(project, catalog, { snapshot, routes, providerId });
   // Saved Content, every Composition (including defaults), and all materialized

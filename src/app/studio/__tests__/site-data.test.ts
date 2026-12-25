@@ -44,6 +44,19 @@ describe("site data", () => {
     data.dispose();
   });
 
+  it("keeps showing a page while a required value of it is missing", async () => {
+    const { data } = setup();
+    data.start();
+    await vi.waitFor(() => expect(data.phase.value).toBe("ready"));
+    const values = { ...saved(sample).values };
+    delete values[heading(sample)];
+    data.drafts.edit(ref, saved(sample).values, values);
+    await vi.waitFor(() => expect(data.index.value!.entry(entryKey(ref))!.state).toBe("attention"));
+    expect(data.index.value!.page("/journal/review-in-small-loops")!.problem).toBeUndefined();
+    expect(data.index.value!.route("/journal/review-in-small-loops")).toBeDefined();
+    data.dispose();
+  });
+
   it("takes another writer's change to other fields, and leaves a real clash to the save", async () => {
     const { data, change } = setup();
     data.start();

@@ -182,5 +182,5 @@ function StageNotice({ studio, shown }: { studio: StudioState; shown: ReadonlySi
     if (shown.value) return null;
     return slow.value ? "The page is taking longer than usual to load." : "Loading the page…";
   });
-  return <Show when={computed(() => message.value !== null)}>{() => <p class="cms-stage__notice" role="status">{computed(() => message.value ?? "")}</p>}</Show>;
+  return <Show when={computed(() => message.value !== null)}>{() => <p class="cms-stage__notice" role="status" title={computed(() => studio.page.value?.problemDetail ?? null)}>{computed(() => message.value ?? "")}</p>}</Show>;
 }

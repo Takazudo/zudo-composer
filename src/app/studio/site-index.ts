@@ -20,6 +20,17 @@ import { entryText, entryTextFields, plainText, type EntryPresentation, type Ent
 import { createPlaceNames, pageNodes, type ComponentPresentation, type PageNodes } from "./place-names";
 import { createPageOutlines, type PageOutline } from "./structure/page-outline";
 
+export const NO_ADDRESS = "This page has no address until its slug is filled in and valid.";
+/** What keeps a page from showing, for the person writing it, by compiler diagnostic. */
+const PAGE_PROBLEMS: Readonly<Record<string, string>> = {
+  "entry-slug-missing": NO_ADDRESS,
+  "entry-slug-invalid": NO_ADDRESS,
+  "route-collision": "Another page has the same address.",
+  "single-entry-count": "The entry this page shows is missing.",
+  "unassigned-page": "This page is planned but not built yet.",
+};
+const CODE_PROBLEM = "This page cannot be shown until its source code is fixed.";
+
 export type EntryState = "published" | "draft" | "attention";
 
 export interface PageInfo {
@@ -40,6 +51,8 @@ export interface PageInfo {
   readonly metadataShared: boolean;
   /** Why this page cannot be shown yet. */
   readonly problem?: string;
+  /** The same for whoever maintains the site's code. */
+  readonly problemDetail?: string;
 }
 
 /** One rendered element that shows an Entry, and which element inside it shows each field. */
@@ -332,10 +345,10 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   const pages: PageInfo[] = [];
   const pageByPath = new Map<string, PageInfo>();
   const roots: string[] = [];
-  const problems = new Map<string, string>();
+  const problems = new Map<string, SiteCompilerDiagnostic>();
   for (const item of diagnostics) {
-    if (item.pathname && !problems.has(item.pathname)) problems.set(item.pathname, item.message);
-    if (item.nodeId && !problems.has(`node:${item.nodeId}`)) problems.set(`node:${item.nodeId}`, item.message);
+    if (item.pathname && !problems.has(item.pathname)) problems.set(item.pathname, item);
+    if (item.nodeId && !problems.has(`node:${item.nodeId}`)) problems.set(`node:${item.nodeId}`, item);
   }
   const routesByNode = new Map<string, SiteCompiledRoute[]>();
   for (const route of input.routes) routesByNode.set(route.sitemapNode.id, [...routesByNode.get(route.sitemapNode.id) ?? [], route]);
@@ -371,12 +384,12 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
       const at = pages.length;
       pages.push({} as PageInfo);
       const children = node.children.flatMap((child) => addPages(child, slugs, route ? [route] : [], pathname, depth + 1));
-      const problem = route ? undefined : problems.get(pathname) ?? problems.get(`node:${node.id}`) ?? "This page cannot be shown yet.";
+      const problem = route ? undefined : problems.get(pathname) ?? problems.get(`node:${node.id}`);
       const info: PageInfo = {
         pathname, title, nodeId: node.id, parent, children, home: depth === 0 && pathname === "/", system: isSystemPath(pathname), metadataShared: shared,
         ...(entry ? { entry: entryKey(entry) } : {}),
         ...(metadata ? { metadata } : {}),
-        ...(problem ? { problem } : {}),
+        ...(route ? {} : { problem: problem && PAGE_PROBLEMS[problem.code] || CODE_PROBLEM, ...(problem ? { problemDetail: problem.message } : {}) }),
       };
       pages[at] = info;
       pageByPath.set(pathname, info);

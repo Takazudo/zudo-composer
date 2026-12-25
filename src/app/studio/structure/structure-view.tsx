@@ -17,7 +17,7 @@ export function StructureView({ studio }: { studio: StudioState }): Child {
   return (
     <ListScroll studio={studio} of="structure:" class="cms-structure">
       <div class="cms-source-note"><LineIcon name="file-code-2" size={19} /><span><b>Managed in source code</b><span>Layout and component rules are read-only.</span></span></div>
-      <Show when={computed(() => problem.value !== undefined)}>{() => <p class="cms-page-problem" role="status"><LineIcon name="circle-alert" size={15} /><span>{computed(() => problem.value ?? "")}</span></p>}</Show>
+      <Show when={computed(() => problem.value !== undefined)}>{() => <p class="cms-page-problem" role="status" title={computed(() => studio.page.value?.problemDetail ?? null)}><LineIcon name="circle-alert" size={15} /><span>{computed(() => problem.value ?? "")}</span></p>}</Show>
       <div class="cms-struct-root">
         <LineIcon name="layout-template" size={18} /><b>Page</b><code>{computed(() => studio.page.value?.pathname ?? "")}</code>
         <span class="cms-struct-root__names">{computed(() => [outline.value.composition, outline.value.template].filter(Boolean).join(" in "))}</span>
