@@ -2,8 +2,6 @@
 // The host owns sign-in and membership (`authorize`), the page renderer (`pages`) and the hosted Content store the
 // workspace publishes to (`publish`). This module owns the workspace records, their per-domain compare-and-swap, upload
 // bytes and the reviewed publish. Portable: no Node, filesystem or credentials.
-import { sniffAsset } from "../assets/model/sniff";
-import { ASSET_MAX_BYTE_LENGTH } from "../assets/model/types";
 import { applyComposerPublish, planComposerPublish, type ComposerPublishSource } from "../hosted-content/sync";
 import { HostedContentError, type HostedStorage } from "../hosted-content/types";
 import type { D1DatabaseLike } from "../hosted-content/d1";
@@ -15,15 +13,10 @@ import { TransactionalContentStore } from "../content/storage/filesystem/transac
 import { markWorkspaceEntriesPublished, promoteNewDrafts, workspaceContent } from "./publish";
 import { authoringRecordTransactions, handleHostedProviderRequest, hostedProviderAction, type HostedProviderRequest } from "./providers";
 import { WORKSPACE_CONTENT_PROVIDER_ID } from "./content-records";
+import { HOSTED_ASSET_HEADERS, HostedAssetStore, handleHostedAssetRequest, hostedAssetAction, type R2BucketLike } from "./assets";
 import { HostedAuthoringError, createD1HostedAuthoringStore, recordDigest, type AuthoringSeed, type HostedAuthoringStore } from "./store";
 
 export type HostedAuthoringAction = "read" | "write" | "publish";
-/** The subset of Cloudflare's R2 bucket binding the upload routes use. */
-export interface R2BucketLike {
-  head(key: string): Promise<unknown | null>;
-  get(key: string): Promise<{ body: ReadableStream | null; httpMetadata?: { contentType?: string } } | null>;
-  put(key: string, value: ArrayBuffer | Uint8Array, options?: { httpMetadata?: { contentType?: string }; sha256?: string }): Promise<unknown>;
-}
 export interface HostedAuthoringPublishOptions {
   /** The hosted Content store, or a function that opens it when a publish request arrives. */
   storage: HostedStorage | (() => Promise<HostedStorage>);
@@ -53,7 +46,11 @@ export interface HostedAuthoringServerOptions {
   structure?(): Promise<HostedWorkspaceStructure> | HostedWorkspaceStructure;
   /** Signed-in member check: return the actor, or a Response (401/403) to send as is. */
   authorize(request: Request, action: HostedAuthoringAction): Promise<{ actorId: string } | Response>;
-  /** Upload bytes; without it the asset routes answer 404. */
+  /**
+   * Upload bytes. With it the app's Assets library is served at `<basePath>/providers/assets` (the dev server's asset
+   * protocol) and the uploaded bytes at `/uploaded-assets/…` (see `HostedAuthoringServer.serveAsset`); without it both
+   * answer 404.
+   */
   bucket?: R2BucketLike;
   /**
    * Draws one page for the editor's preview (`POST <basePath>/pages`), usually `createHostedSitePages(...)`. Without it
@@ -65,7 +62,7 @@ export interface HostedAuthoringServerOptions {
    * Serves the app's own Content, Mapping and Sitemap providers at `<basePath>/providers/<domain>`, speaking the dev
    * server's file-provider protocol over the workspace records. Without it those routes answer 404.
    */
-  providers?: Pick<HostedProviderRequest, "workspaceId" | "readPublished" | "maxBodyBytes">;
+  providers?: Pick<HostedProviderRequest, "workspaceId" | "readPublished" | "sourceProject" | "createLimits" | "maxBodyBytes">;
   /** Largest JSON request body. Default 16 MiB. */
   maxBodyBytes?: number;
 }
@@ -73,10 +70,15 @@ export interface HostedAuthoringServer {
   readonly store: HostedAuthoringStore;
   /** Answers a request under `basePath`, or null for any other path. */
   handle(request: Request): Promise<Response | null>;
+  /**
+   * Answers a `GET /uploaded-assets/…` request from a signed-in member (an exact version, or an Entry's `asset-<id>`
+   * address redirecting to its current version), or null for any other path or without a bucket. Mount it at the
+   * origin root: the editor and the preview address uploads there, as they do in local dev.
+   */
+  serveAsset(request: Request): Promise<Response | null>;
 }
 
 export const HOSTED_AUTHORING_DOMAINS: readonly string[] = ["content", "mapping", "sitemap", "assets"];
-const ASSET_KEY = /^[0-9a-f]{64}$/;
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
 const refuse = (status: number, code: string, message: string, extra: Record<string, unknown> = {}) => json(status, { code, message, ...extra });
 
@@ -90,6 +92,7 @@ export function createHostedAuthoringServer(options: HostedAuthoringServerOption
     if (options.structure) await applyWorkspaceStructure(await TransactionalContentStore.fromRecords(authoringRecordTransactions(store, "content")), await options.structure());
   })().catch(error => { ready = null; throw error; }));
   const read = async (domain: string) => (await store.snapshot(domain)).records;
+  const assets = options.bucket ? new HostedAssetStore({ store, bucket: options.bucket }) : null;
 
   async function body(request: Request, limit: number): Promise<Uint8Array> {
     const declared = Number(request.headers.get("content-length") ?? "0");
@@ -119,15 +122,18 @@ export function createHostedAuthoringServer(options: HostedAuthoringServerOption
   }
   async function route(request: Request, path: string[]): Promise<Response> {
     const method = request.method;
-    const provider = path[0] === "providers" && options.providers && path.length === 2;
+    const assetRoute = path[0] === "providers" && path[1] === "assets" && path.length === 2;
+    const provider = !assetRoute && path[0] === "providers" && options.providers && path.length === 2;
     // A provider operation that is not offered is refused by the provider handler after the session check, as a read.
-    const action: HostedAuthoringAction = provider ? hostedProviderAction(path[1]!, request.headers.get(FILE_PROVIDER_OPERATION_HEADER)) ?? "read"
+    const action: HostedAuthoringAction = assetRoute ? hostedAssetAction(request.headers.get(HOSTED_ASSET_HEADERS.operation))
+      : provider ? hostedProviderAction(path[1]!, request.headers.get(FILE_PROVIDER_OPERATION_HEADER)) ?? "read"
       : path[0] === "publish" && path[1] === "apply" ? "publish" : method === "GET" || method === "HEAD" || (path[0] === "publish" && path[1] === "plan") || (path[0] === "pages" && path.length === 1) ? "read" : "write";
     const actor = await options.authorize(request, action);
     if (actor instanceof Response) return actor;
     if (!actor || typeof actor.actorId !== "string" || !actor.actorId) return refuse(403, "forbidden", "This account cannot use the authoring workspace.");
     await initialized();
     const [area, name, verb, ...rest] = path;
+    if (assetRoute) return assets ? handleHostedAssetRequest(assets, request) : refuse(404, "not-found", "This workspace has no upload storage.");
     if (provider && options.providers) return handleHostedProviderRequest({ ...options.providers, domain: name!, request, actorId: actor.actorId, store });
     if (area === "domains" && name && !rest.length) {
       if (method === "GET" && verb === undefined) return json(200, await store.snapshot(name));
@@ -161,26 +167,6 @@ export function createHostedAuthoringServer(options: HostedAuthoringServerOption
         return json(200, result);
       }
     }
-    if (area === "assets" && options.bucket) {
-      if (method === "POST" && !name) {
-        if (request.headers.get("x-composer-upload") !== "1") return refuse(400, "invalid", "Uploads need the X-Composer-Upload: 1 header.");
-        const bytes = await body(request, ASSET_MAX_BYTE_LENGTH);
-        const kind = bytes.length ? sniffAsset(bytes, request.headers.get("content-type") ?? undefined) : undefined;
-        if (!kind) return refuse(415, "unsupported", "The file is empty or not a supported image or document type.");
-        const checksum = [...new Uint8Array(await crypto.subtle.digest("SHA-256", Uint8Array.from(bytes)))].map(byte => byte.toString(16).padStart(2, "0")).join("");
-        // Content-addressed: the same bytes are stored once, and an object never changes after it is written.
-        if (!await options.bucket.head(`assets/${checksum}`)) await options.bucket.put(`assets/${checksum}`, bytes, { httpMetadata: { contentType: kind.mimeType }, sha256: checksum });
-        return json(200, { checksum, byteLength: bytes.length, mimeType: kind.mimeType });
-      }
-      if (method === "GET" && name && ASSET_KEY.test(name) && !verb) {
-        const object = await options.bucket.get(`assets/${name}`);
-        if (!object?.body) return refuse(404, "not-found", "No upload has these bytes.");
-        const contentType = object.httpMetadata?.contentType ?? "application/octet-stream";
-        // Uploads share the CMS origin: nothing served from here may run script, and only images display inline.
-        return new Response(object.body, { headers: { "content-type": contentType, "cache-control": "private, max-age=31536000, immutable", "x-content-type-options": "nosniff",
-          "content-security-policy": "default-src 'none'; sandbox", ...(contentType.startsWith("image/") ? {} : { "content-disposition": "attachment" }), etag: `"${name}"` } });
-      }
-    }
     return refuse(404, "not-found", "No authoring route here.");
   }
   return {
@@ -191,9 +177,21 @@ export function createHostedAuthoringServer(options: HostedAuthoringServerOption
       const path = pathname.slice(base.length).split("/").filter(Boolean);
       try { return await route(request, path); } catch (error) { return failure(error); }
     },
+    async serveAsset(request) {
+      const pathname = new URL(request.url).pathname;
+      if (!assets || !pathname.startsWith("/uploaded-assets/")) return null;
+      if (request.method !== "GET" && request.method !== "HEAD") return refuse(405, "invalid", "Uploads are read with GET.");
+      try {
+        const actor = await options.authorize(request, "read");
+        if (actor instanceof Response) return actor;
+        await initialized();
+        return await assets.serve(pathname) ?? refuse(404, "not-found", "No upload at this address.");
+      } catch (error) { return failure(error); }
+    },
   };
 }
 export { recordDigest };
+export { HOSTED_ASSET_HEADERS, HostedAssetStore, handleHostedAssetRequest, hostedAssetAction, hostedAssetObjectKey, type HostedAssetStoreOptions, type R2BucketLike } from "./assets";
 export { HOSTED_PROVIDER_DOMAINS, HOSTED_PROVIDER_WRITES, authoringRecordTransactions, hostedProviderAction, type HostedProviderDomain } from "./providers";
 export { AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_DEFINITIONS, HostedAuthoringError, createD1HostedAuthoringStore, type AuthoringCommit, type AuthoringHead, type AuthoringSeed, type HostedAuthoringStore } from "./store";
 export { WORKSPACE_CONTENT_PROVIDER_ID, contentRecordsFromHostedProvider, contentRecordsFromSeed, hostedProviderFromContentRecords } from "./content-records";

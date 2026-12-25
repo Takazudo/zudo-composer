@@ -22,6 +22,7 @@ export async function runHostedEditorBuild(options, deps = {}) {
     ...(options.projectPath === undefined ? {} : { projectPath: options.projectPath }),
     ...(options.outDir === undefined ? {} : { outDir: options.outDir }),
     ...(options.label === undefined ? {} : { label: options.label }),
+    ...(options.siteFilesDir === undefined ? {} : { siteFilesDir: options.siteFilesDir }),
   });
   // The editor artifact is only ever a production build; the config's own guard refuses anything else.
   const previous = process.env.NODE_ENV;

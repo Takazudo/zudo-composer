@@ -264,8 +264,8 @@ describe("runComposerCli", () => {
   });
 
   it("parses build-hosted-editor: paths relative to the caller, both server identities required", () => {
-    expect(parseArguments(["build-hosted-editor", "--root", "host", "--authoring", "/projects/p/api/authoring", "--workspace", "pinsel", "--project", "p.json", "--out", "out", "--label", "Pinsel CMS"]))
-      .toEqual({ command: "build-hosted-editor", options: { workspaceRoot: resolve("host"), authoringBase: "/projects/p/api/authoring", workspaceId: "pinsel", projectPath: resolve("p.json"), outDir: resolve("out"), label: "Pinsel CMS" } });
+    expect(parseArguments(["build-hosted-editor", "--root", "host", "--authoring", "/projects/p/api/authoring", "--workspace", "pinsel", "--project", "p.json", "--out", "out", "--label", "Pinsel CMS", "--site-files", "public"]))
+      .toEqual({ command: "build-hosted-editor", options: { workspaceRoot: resolve("host"), authoringBase: "/projects/p/api/authoring", workspaceId: "pinsel", projectPath: resolve("p.json"), outDir: resolve("out"), label: "Pinsel CMS", siteFilesDir: resolve("public") } });
     expect(parseArguments(["build-hosted-editor", "--workspace", "pinsel"])).toEqual({ error: "build-hosted-editor requires --authoring <path>." });
     expect(parseArguments(["build-hosted-editor", "--authoring", "/a"])).toEqual({ error: "build-hosted-editor requires --workspace <id>." });
     expect(parseArguments(["build-hosted-editor", "--authoring"])).toEqual({ error: "--authoring requires a value." });

@@ -48,7 +48,7 @@ export default { async fetch(request, env) {
     },
   });
   if (new URL(request.url).pathname === "/proof/seeds") return Response.json({ seeds });
-  return (await server.handle(request)) ?? new Response("Not here", { status: 404 });
+  return (await server.handle(request)) ?? (await server.serveAsset(request)) ?? new Response("Not here", { status: 404 });
 } };
 `;
 
@@ -115,12 +115,19 @@ try {
   check("the editor reads the published Content in the workspace's naming", published.content?.[0]?.id === WORKSPACE_CONTENT_PROVIDER_ID && published.content[0].entries.length > 0);
 
   const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7, 7]);
-  const upload = await (await call(`${BASE}/assets`, { method: "POST", headers: { "x-composer-upload": "1", "content-type": "image/png" }, body: png })).json();
-  check("an upload is stored in R2 under its SHA-256", upload.checksum === createHash("sha256").update(png).digest("hex") && upload.mimeType === "image/png");
-  const served = await call(`${BASE}/assets/${upload.checksum}`);
+  const assets = (operation, init = {}) => call(`${BASE}/providers/assets`, { method: "POST", ...init, headers: { "x-zudo-composer-asset-operation": operation, ...init.headers } });
+  const upload = await (await assets("upload", { headers: { "content-type": "image/png", "x-zudo-composer-asset-file-name": "proof.png" }, body: png })).json();
+  const checksum = createHash("sha256").update(png).digest("hex");
+  check("an upload is stored in R2 under its SHA-256 and named in the Assets catalog", upload.ok && upload.result.document.versions[0].checksum === checksum && upload.result.document.fileName === "proof.png");
+  const listed = await (await assets("list", { headers: { "content-type": "application/json" }, body: "{}" })).json();
+  check("the Assets library lists the upload", listed.ok && listed.result.length === 1 && listed.result[0].id === upload.result.id);
+  const served = await call(`/uploaded-assets/sha256-${checksum}.png`);
   check("an upload is served back byte-exact, sandboxed and immutable", served.status === 200 && Buffer.from(await served.arrayBuffer()).equals(Buffer.from(png))
     && served.headers.get("content-security-policy") === "default-src 'none'; sandbox" && /immutable/.test(served.headers.get("cache-control")));
-  check("bytes that are not a supported type are refused", (await call(`${BASE}/assets`, { method: "POST", headers: { "x-composer-upload": "1", "content-type": "text/html" }, body: "<script></script>" })).status === 415);
+  const reference = await call(`/uploaded-assets/asset-${upload.result.id}`, { redirect: "manual" });
+  check("an Entry's asset reference redirects to its current version", reference.status === 307 && reference.headers.get("location") === `/uploaded-assets/sha256-${checksum}.png`);
+  const refused = await (await assets("upload", { headers: { "content-type": "text/html", "x-zudo-composer-asset-file-name": "x.html" }, body: "<script></script>" })).json();
+  check("bytes that are not a supported type are refused", refused.ok === false && refused.error.code === "validation");
 
   const plan = await (await json(`${BASE}/publish/plan`, {})).json();
   check("the publish plan lists exactly the edited field", JSON.stringify(plan.entries.map(item => [item.entry.recordId, item.fields])) === JSON.stringify([["lesson-entry", ["title"]]]));

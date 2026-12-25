@@ -97,6 +97,10 @@ build-hosted-editor options:
   --out <dir>      Output directory (relative to cwd; default:
                   dist-hosted-editor under the host project root).
   --label <text>   Names where Content is saved (default: CMS workspace).
+  --site-files <dir>
+                  The site's own public files, listed read-only in Assets
+                  (relative to cwd; default: hostDocument.publicDir). The host
+                  serves them at their URLs.
 
 assets import options:
   --root <dir>     Host project root (default: the current directory).
@@ -413,6 +417,7 @@ zudo-composer build-hosted-editor --authoring /projects/<id>/api/authoring --wor
 | `--project <file>` | The SiteProject the editor opens, relative to the caller's current directory. Default `site-project.json` under the host root. |
 | `--out <dir>` | The output directory, relative to the caller's current directory. Default `dist-hosted-editor` under the host root. |
 | `--label <text>` | Names where Content is saved. Default `CMS workspace`. |
+| `--site-files <dir>` | The site's own public files, listed read-only in Assets beside the uploads, relative to the caller's current directory. Default `hostDocument.publicDir`, else the directory that holds `publicAssetsDir`. Only the list is built in; the host serves the files at their URLs. |
 
 The build uses the host's pack, styles and host document. Content loads from and
 saves to the hosted workspace; structure opens read-only from the bundled

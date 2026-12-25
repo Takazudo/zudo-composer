@@ -7,7 +7,8 @@ import { loadComponentPack } from "../../plugins/component-pack.mjs";
 import hostStylesPlugin from "../../plugins/host-styles-plugin.mjs";
 import entryGraphPlugin, { COMPOSER_PREVIEW_ENTRY_MODULE, SITE_PREVIEW_ENTRY_MODULE } from "../../plugins/entry-graph-plugin.mjs";
 import { APP_HTML_PATH, rewriteAppEntry } from "../../plugins/composer-app-html.mjs";
-import { resolveFsAllow, resolveWorkspaceRoot } from "../../plugins/roots.mjs";
+import { resolveFsAllow, resolvePublicDir, resolveWorkspaceRoot } from "../../plugins/roots.mjs";
+import { listSiteFiles } from "../../plugins/site-files.mjs";
 import { resolveComposerModules, zudoReactOxc } from "../../plugins/module-resolution.mjs";
 import zudoReactIdentityPlugin from "../../plugins/zudo-react-identity-plugin.mjs";
 import { loadHostConfig } from "../host-context.mjs";
@@ -35,6 +36,11 @@ export interface HostedEditorBuildOptions {
   outDir?: string;
   /** Names where Content is saved, for example "Pinsel CMS". */
   label?: string;
+  /**
+   * The site's own public files, listed read-only in Assets beside the uploads; default `hostDocument.publicDir`, else
+   * the directory holding `publicAssetsDir`. Only the list is built in: the host serves these files at their URLs.
+   */
+  siteFilesDir?: string;
 }
 
 /** The host owns module resolution, styles and the project; the tool owns the HTML shell. Content is saved to the hosted workspace. */
@@ -57,7 +63,10 @@ export async function resolveHostedEditorConfig(options: HostedEditorBuildOption
   if (problems.length) throw new Error(`hostDocument.pageMetadata does not fit ${projectPath}: ${problems.join(" ")}`);
   // The same read-only structure and Content-only editing as the local source-host editor.
   const domainProviderConfig = { sourceOwned: true, createLimits: sourceCreationLimits(project, pageMetadata), presentation: { components, entries, lists, types }, pageMetadata, site, domains: {} };
-  const hostedAuthoring = { authoringBase: options.authoringBase.replace(/\/+$/, ""), workspaceId: options.workspaceId, label: options.label ?? "CMS workspace", hostPages: hostDocument !== undefined };
+  const siteFilesDir = options.siteFilesDir !== undefined ? resolve(hostRoot, options.siteFilesDir)
+    : hostDocument?.publicDir !== undefined ? resolve(hostRoot, hostDocument.publicDir) : resolvePublicDir(hostRoot, paths.publicAssets);
+  const siteFiles = await listSiteFiles({ publicDir: siteFilesDir, excludeDirs: [paths.publicAssets] });
+  const hostedAuthoring = { authoringBase: options.authoringBase.replace(/\/+$/, ""), workspaceId: options.workspaceId, label: options.label ?? "CMS workspace", hostPages: hostDocument !== undefined, siteFiles };
   const outDir = resolve(hostRoot, options.outDir ?? "dist-hosted-editor");
   const htmlEntryId = normalizePath(resolve(hostRoot, "index.html"));
 

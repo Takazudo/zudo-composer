@@ -13,6 +13,8 @@ export interface BuildHostedEditorOptions {
   outDir?: string;
   /** Names where Content is saved, for example "Pinsel CMS". */
   label?: string;
+  /** Absolute directory of the site's own public files listed read-only in Assets; see `siteFilesDir` in the Vite config. */
+  siteFilesDir?: string;
 }
 
 export function runHostedEditorBuild(
