@@ -137,6 +137,13 @@ describe("Shell chrome", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
+  it("opens workspace search while the route shows an inline dialog", async () => {
+    render(<ShellHarness><main><dialog open aria-label="Page inspection">Saved page</dialog></main></ShellHarness>);
+    await settle();
+    fireEvent.keyDown(document, { key: "k", ctrlKey: true }); await settle();
+    expect(screen.getByRole("dialog", { name: "Go to" })).toBeInTheDocument();
+  });
+
   it.each([
     ["/", "Sitemap"],
     ["/content", "Content"],
