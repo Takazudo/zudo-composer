@@ -127,7 +127,7 @@
   .cms-map-details { display: none; }
 }
 @media (max-width: 340px) {
-  .cms-map-head h2 > svg { display: none; }
+  .cms-map-head { gap: 5px; }
 }
 @container (max-width: 640px) {
   .cms-minimap { display: none; }

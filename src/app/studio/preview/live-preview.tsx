@@ -23,7 +23,7 @@ const DEVICES: readonly SegmentedOption<PreviewDevice>[] = [
   { value: "phone", ariaLabel: "Mobile", icon: "smartphone" },
 ];
 const VERSIONS: readonly SegmentedOption<PreviewVersion>[] = [
-  { value: "original", label: "Original", title: "Show original page before local edits" },
+  { value: "original", label: "Original", title: "Show the page without your drafts" },
   { value: "draft", label: "Draft", title: "Show edits including unsaved changes" },
 ];
 
@@ -118,7 +118,15 @@ function SideBar({ studio, jump }: { studio: StudioState; jump: () => void }): C
 function FullBar({ studio }: { studio: StudioState }): Child {
   const back: Ref<HTMLButtonElement> = { current: null };
   const editing = computed(() => studio.inspect.value && studio.version.value === "draft");
-  getScope().onActivate(() => { back.current?.focus({ preventScroll: true }); });
+  getScope().onActivate(() => {
+    const opener = document.activeElement;
+    back.current?.focus({ preventScroll: true });
+    return () => requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      const buttons = [opener, document.querySelector('.cms-viewbar [aria-label="Full screen preview"]'), document.querySelector('.cms-titlebar [aria-label="Open site preview"]')];
+      buttons.find((button): button is HTMLElement => button instanceof HTMLElement && button !== document.body && button.getClientRects().length > 0)?.focus({ preventScroll: true });
+    });
+  });
   return (
     <div class="cms-viewbar">
       <Button elementRef={back} class="cms-back" aria-label="Back to CMS" on:click={() => studio.setFull(false)}><LineIcon name="chevron-left" /><span>Back to CMS</span></Button>

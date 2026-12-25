@@ -91,7 +91,7 @@ export function createEntryForm(studio: StudioState, key: string): EntryForm | n
       changed: live.value === null ? [] : changedFields(live.value, entry.record.values),
     };
     return [
-      edit && placementNote(edit, problems.value.some((problem) => problem.missing)),
+      edit && placementNote(edit, problems.value.some((problem) => problem.missing), studio.publishing ? "publish" : "release"),
       problemSummary(problems.value),
       edit && edit.live !== null && unshownNote(edit),
       draft.value && !site.drafts.stored.value && "This browser does not keep unsaved text. Save before you leave.",

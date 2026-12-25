@@ -29,11 +29,11 @@ export function HelpDialog({ themeController, themeSnapshot, hostedDemo = false,
         <h3>Arrange your sidebar</h3>
         <p>Drag any grip in Content or click it to choose a position. Filter to Lists or Singles to move only the matching rows. Add entry is available for lists.</p>
         <h3>Choose an image</h3>
-        <p>Assets lists the site’s own files and your uploads. A social image follows the file you choose. Clear it to use the site default.</p>
+        <p>Assets lists the site’s own files and your uploads. Upload a file there or in Metadata → Open Graph. A social image follows the file you choose. Clear it to use the site default.</p>
         <h3>Edit on the site</h3>
         <p>Open the preview and click a marked area. Drag the editor by its title or resize it from the corner. Turn Edit mode off to follow links. Compare Original and Draft.</p>
         <h3>Saving</h3>
-        <p>What you type stays in this browser until you choose Save draft. This workspace runs in your browser. Composer never sends email or other notifications; the host project owns delivery.</p>
+        <p>What you type stays in this browser until you choose Save draft. Composer never sends email or other notifications; the host project owns delivery.</p>
         <h3>Appearance</h3>
         <SegmentedControl label="Appearance" options={APPEARANCE} value={computed(() => read(themeSnapshot).preference)} onChange={(value) => themeController.setPreference(value)} />
         <div class="cms-shortcuts"><kbd>⌘ K</kbd> Search <kbd>/</kbd> Search <kbd>⌘ S</kbd> Save draft <kbd>Esc</kbd> Back</div>

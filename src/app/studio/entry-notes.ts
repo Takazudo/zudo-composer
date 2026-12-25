@@ -4,7 +4,7 @@
 import { sameEditorialValue } from "../../content/editorial/differences";
 import { conditionMatches } from "../../mapping/resolver/collection";
 import type { SiteProject } from "../../site-project";
-import { metadataFieldIds } from "../../site-project/page-head";
+import { metadataFieldIds, type PageMetadata } from "../../site-project/page-head";
 import type { EntryValues } from "./entry-drafts";
 import { entryKey } from "./entry-refs";
 import type { EntryInfo, PageInfo, Placement, SiteIndex, TypeInfo } from "./site-index";
@@ -51,16 +51,20 @@ export function describedPage(index: SiteIndex, key: string): PageInfo | undefin
   return index.pages.find((page) => page.metadata && entryKey(page.metadata) === key);
 }
 
-/** Fields nothing on a page reads. The page's Metadata edits them, so the form of the Entry leaves them out. */
-export function metadataOnlyFields(project: SiteProject, index: SiteIndex, key: string): readonly string[] {
-  const row = describedPage(index, key)?.metadata;
-  if (!row) return [];
+/** The fields of a page's metadata that nothing on a page shows, sorts or chooses by. */
+export function unseenMetadataFields(project: SiteProject, row: PageMetadata): readonly string[] {
   const read = new Set(project.providers.mappings.flatMap(({ records }) => records.flatMap(({ document: { contentModel, bindings, mode } }) => {
     if (contentModel.providerId !== row.providerId || contentModel.recordId !== row.modelId) return [];
     const query = mode.kind === "collection" ? [...mode.query.conditions, ...mode.query.sort].map(({ fieldId }) => fieldId) : [];
     return [...bindings.flatMap(({ sourceFieldId }) => sourceFieldId ?? []), ...query];
   })));
-  return [row.keywords, row.ogTitle, row.ogDescription, row.ogImage].filter((id) => id !== undefined && !read.has(id)) as string[];
+  return metadataFieldIds(row).filter((id) => !read.has(id));
+}
+
+/** Fields only the page's Metadata edits, so the form of the Entry leaves them out. */
+export function metadataOnlyFields(project: SiteProject, index: SiteIndex, key: string): readonly string[] {
+  const row = describedPage(index, key)?.metadata;
+  return row ? unseenMetadataFields(project, row).filter((id) => id !== row.title && id !== row.description) : [];
 }
 
 /** Why a new Entry stays out of lists that show others of its type. Lists of another group are no news. */
@@ -85,14 +89,14 @@ function leftOut({ index, type, entry }: EntryEdit): string | undefined {
     ?? say(fixed, "shows", "show", `entries chosen in source code. New entries appear on ${listed(placements.map((place) => placeName(index, place)))}`);
 }
 
-/** The most useful single remark about where this Entry shows, or nothing. */
-export function placementNote(edit: EntryEdit, incomplete: boolean): string | undefined {
+/** The most useful single remark about where this Entry shows, or nothing. `next` is what brings changes to visitors. */
+export function placementNote(edit: EntryEdit, incomplete: boolean, next: "release" | "publish" = "release"): string | undefined {
   const { index, original, type, entry, live, changed } = edit;
   const { placements, record } = entry;
   const values = record.values;
   const page = describedPage(index, entry.key);
   if (placements.length === 0 && !page) {
-    if (live !== null && record.lifecycle !== "published") return "Unpublished. It leaves the site with the next release.";
+    if (live !== null && record.lifecycle !== "published") return `Unpublished. It leaves the site with the next ${next}.`;
     return incomplete ? "It shows on the site once its required fields are filled in." : "No placement yet. This draft needs a matching section in source code.";
   }
   const order = type.orderField === undefined ? undefined : values[type.orderField];

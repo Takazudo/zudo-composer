@@ -2,6 +2,7 @@ import { computed, For, getScope, Show, type Child, type ReadonlySignal, type Re
 import { LineIcon } from "../../components/icons/line-icon";
 import { memo } from "../../components/reactive";
 import { CountBadge } from "../../components/ui";
+import { DraftDot } from "./draft-dot";
 import { AddEntryButton, EntryList, ListScroll } from "./entry-list";
 import { entryMatches } from "./entry-match";
 import { SearchField } from "./rail";
@@ -109,7 +110,7 @@ function SingleLink({ studio, group }: GroupProps): Child {
       <a class="cms-act" data-entry={key} href={computed(() => studio.hrefForEntry(key.value))} on:click={selects(() => studio.openEntry(key.value))}
         on:pointerenter={() => point(true)} on:pointerleave={() => point(false)} on:focus={() => point(true)} on:blur={() => point(false)}>
         <LineIcon name={typeIcon({ single: true })} size={17} /><b>{computed(() => type.value?.name ?? "")}</b>
-        <Show when={drafted}>{() => <i class="cms-draft-dot" role="img" aria-label="Local draft" title="Local draft" />}</Show>
+        <Show when={drafted}>{() => <DraftDot studio={studio} />}</Show>
         <span class="cms-spacer" /><LineIcon name="pencil" size={15} />
       </a>
     </section>

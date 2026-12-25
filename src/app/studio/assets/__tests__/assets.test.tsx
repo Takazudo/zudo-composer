@@ -180,7 +180,7 @@ describe("adding files", () => {
     await type("Search assets", "wall");
     await choose("Upload files", png("mug.png"), csv("prices.csv"));
     await waitFor(() => expect(toast()).toBe("2 files added"));
-    expect(list()).toBe("Unfiled");
+    expect(list()).toBe("Uploads");
     expect(selected()).toEqual(["prices.csv"]);
     expect(tiles()).toHaveLength(7);
     expect(details().getByText(/^CSV · /)).toBeInTheDocument();

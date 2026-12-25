@@ -104,6 +104,10 @@ test("the full preview covers the editor, and Escape comes back to the same plac
   await page.keyboard.press("Escape");
   await expect(rail(page)).toBeVisible();
   await expect(title(page)).toHaveText("About");
+  await expect(page.getByRole("button", { name: "Open site preview" })).toBeFocused();
+  await page.getByRole("button", { name: "Full screen preview" }).press("Enter");
+  await page.getByRole("button", { name: "Back to CMS" }).press("Enter");
+  await expect(page.getByRole("button", { name: "Full screen preview" })).toBeFocused();
 });
 
 test("the list pane resizes from the keyboard and by dragging, within its limits", async ({ page, documentReady }) => {

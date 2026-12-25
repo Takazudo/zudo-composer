@@ -118,7 +118,7 @@ function EditorOptions({ studio, form }: { studio: StudioState; form: EntryForm 
       </>}</Show>
     </div>
     <Show when={computed(() => reset.value !== null)}>{() => (
-      <button type="button" class="cms-text-link cms-text-link--danger cms-reset-one" on:click={() => studio.actions.askDiscard(key)}><LineIcon name="rotate-ccw" size={15} />{computed(() => (reset.value === "remove" ? "Delete local entry" : "Discard local draft"))}</button>
+      <button type="button" class="cms-text-link cms-text-link--danger cms-reset-one" on:click={() => studio.actions.askDiscard(key)}><LineIcon name="rotate-ccw" size={15} />{computed(() => `${reset.value === "remove" ? "Delete" : "Discard"} ${studio.publishing ? "" : "local "}${reset.value === "remove" ? "entry" : "draft"}`)}</button>
     )}</Show>
   </>;
 }

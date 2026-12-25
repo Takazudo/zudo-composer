@@ -230,7 +230,7 @@ function Foot({ assets }: { assets: AssetsState }): Child {
           <span role="status">{saving}</span>
           <Show when={computed(() => saving.value === "")}>{() => <><span>Drop files here or</span><button type="button" class="cms-text-link" on:click={assets.browse}>browse</button></>}</Show>
           <span class="cms-spacer" />
-          <span title={studio.hostedDemo ? "Files you add stay in this browser." : "Files you add are saved in this project."}>{`Local · ${FILE_LIMIT} per file`}</span>
+          <span title={studio.hostedDemo ? "Files you add stay in this browser." : studio.publishing ? "Files you add are saved in the CMS for everyone on the team." : "Files you add are saved in this project."}>{`${studio.publishing ? "CMS" : "Local"} · ${FILE_LIMIT} per file`}</span>
         </>}</Show>
       </>}>{() => <Picked assets={assets} />}</Show>
     </div>

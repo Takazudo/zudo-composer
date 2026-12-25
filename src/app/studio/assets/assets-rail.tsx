@@ -23,7 +23,7 @@ export function AssetsRail({ assets }: { assets: AssetsState }): Child {
         <Show when={computed(() => library.can("folders"))}>{() => <IconButton icon="plus" label="New folder" onClick={() => { studio.dialog.value = { kind: "folder" }; }} />}</Show>
       </div>
       {provider.siteFiles ? <ListRow assets={assets} scope="site" name={SCOPE_NAMES.site!} icon={folder("site")} locked /> : null}
-      <ListRow assets={assets} scope="unfiled" name={SCOPE_NAMES.unfiled!} icon={folder("unfiled")} />
+      <ListRow assets={assets} scope="uploads" name={SCOPE_NAMES.uploads!} icon={folder("uploads")} />
       <For each={folders} by={(item) => item.folder.id}>{(item) => {
         const scope: FileScope = `folder:${item.value.folder.id}`;
         return <ListRow assets={assets} scope={scope} name={computed(() => item.value.folder.name)} icon={folder(scope)} depth={computed(() => item.value.depth)} />;

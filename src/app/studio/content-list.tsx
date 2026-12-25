@@ -28,7 +28,7 @@ function Entries({ studio }: { studio: StudioState }): Child {
   });
   const inState = (filter: EntryFilter) => (filter === "all" ? found.value : found.value.filter((key) => index.value?.entry(key)?.state === filter));
   const listed = memo(() => inState(studio.status.value));
-  const empty = computed(() => (studio.query.value.trim() ? "No matching entries" : studio.status.value === "attention" ? "All entries are complete" : studio.status.value === "draft" ? "No local drafts" : "No entries in this view"));
+  const empty = computed(() => (studio.query.value.trim() ? "No matching entries" : studio.status.value === "attention" ? "All entries are complete" : studio.status.value === "draft" ? studio.publishing ? "No drafts" : "No local drafts" : "No entries in this view"));
   const narrowed = computed(() => studio.query.value.trim() !== "" || studio.status.value !== "all");
   return (
     <ListScroll studio={studio}>
