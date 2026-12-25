@@ -61,6 +61,14 @@ describe("field problems", () => {
     expect(problems([place], { place: {} })).toEqual([{ fieldId: "place", message: "Required: City", missing: true }]);
   });
 
+  it("names the part of a group or list that does not fit", () => {
+    const links = field("links", "list", { item: { kind: "object", fields: [field("label", "text"), field("address", "url")] } });
+    const only = (values: Record<string, unknown>) => problems([links], values).map((problem) => problem.message);
+    expect(only({ links: [{ label: "Shop", address: "/shop" }, { address: "javascript:alert(1)" }] })).toEqual(["Item 2: Address: Enter a site path or an HTTPS URL"]);
+    expect(only({ links: [{ label: "Shop" }] })).toEqual([]);
+    expect(problems([field("schools", "list", { item: { kind: "reference", target: SCHOOLS } })], { schools: [""] }).map((problem) => problem.message)).toEqual(["Item 1: Select an existing record"]);
+  });
+
   it("sums the form up in one line", () => {
     const missing = { fieldId: "a", message: "Required", missing: true }, wrong = { fieldId: "b", message: "Enter a date", missing: false };
     expect(problemSummary([])).toBeUndefined();

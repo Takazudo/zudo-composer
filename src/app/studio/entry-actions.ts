@@ -3,10 +3,11 @@
 // why when the project refuses.
 
 import { batch, signal, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
+import type { JsonValue } from "@zudo-composer/component-contract";
 import { EditorialError, type RemoteContentAi } from "../../content/editorial";
 import { createContentEntryRecord } from "../../content/library";
 import type { ContentEntryRef } from "../../content/model";
-import { changedFields, type EntryDraft, type EntryValues } from "./entry-drafts";
+import { changedFields, withFields, type EntryDraft, type EntryValues } from "./entry-drafts";
 import { entryReferrers } from "./entry-links";
 import { entryMatches } from "./entry-match";
 import { parseEntryKey, projectEntry, typeKey } from "./entry-refs";
@@ -47,6 +48,8 @@ export interface EntryActions {
   /** What "back to the original" means for an Entry, or null when nothing differs. */
   discardable(key: string): "revert" | "remove" | null;
   save(key: string, keepMine?: ReadonlySet<string>): Promise<boolean>;
+  /** Saves one field right away. Whatever else is typed into the Entry stays unsaved. */
+  saveField(key: string, fieldId: string, value: JsonValue | undefined): ActionResult;
   /** Puts fields back to what visitors see; all of them unless `only` names some. */
   revert(key: string, only?: readonly string[]): ActionResult;
   remove(key: string): ActionResult;
@@ -80,13 +83,18 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     return ref;
   };
   const recordOf = (key: string) => projectEntry(site.saved.value, refOf(key));
+  const everyKey = () => [...new Set([...(site.index.value?.types ?? []).flatMap((type) => type.entries), ...site.drafts.drafts.value.keys()])];
   const liveOf = (key: string) => { const live = projectEntry(site.published.value, refOf(key)); return live?.lifecycle === "published" ? live : undefined; };
+
+  /** Unpublished here while visitors still see it. Only a release can publish it again. */
+  const offline = (key: string) => liveOf(key) !== undefined && recordOf(key)?.lifecycle === "draft";
 
   const write = async (draft: EntryDraft, keepMine?: ReadonlySet<string>): Promise<boolean> => {
     const { key, ref } = draft;
     const target = store(ref.providerId);
     if (saving.value.get(key)?.status === "saving") return false;
     setState(key, { status: "saving" });
+    site.drafts.sending(key, draft.values);
     const outcome = target ? await saveEntryDraft({ store: target, draft, keepMine }) : { status: "failed" as const, message: "This project can only be read here." };
     if (outcome.status === "saved") {
       const before = recordOf(key);
@@ -96,9 +104,11 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
         site.applySaved(ref, before
           ? { ...before, values: outcome.values, generation: before.generation + 1, updatedAt: now }
           : createContentEntryRecord(ref.modelId, outcome.values, { id: ref.recordId, timestamp: now }));
+        site.drafts.sending(key, null);
       });
       return true;
     }
+    site.drafts.sending(key, null);
     if (outcome.status === "clash") {
       setState(key, null);
       studio.dialog.value = { kind: "clash", entry: key, fields: outcome.clashes.map((clash) => clash.fieldId), saved: outcome.saved };
@@ -107,7 +117,20 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     setState(key, { status: "failed", message: outcome.status === "gone" ? "This entry was removed elsewhere. Your text stays in this browser." : outcome.message });
     return false;
   };
-  const failure = (key: string) => { const state = saving.value.get(key); return state?.status === "failed" ? state.message : null; };
+  /** Saves the named fields as `from` has them and keeps what else was typed. */
+  const put = async (key: string, from: EntryValues, ids: readonly string[], keepMine?: ReadonlySet<string>): ActionResult => {
+    const record = recordOf(key);
+    if (!record) return "This entry was removed elsewhere.";
+    const values = withFields(record.values, from, ids);
+    if (changedFields(record.values, values).length && !await write({ key, ref: refOf(key), base: record.values, values, updatedAt: new Date().toISOString() }, keepMine)) {
+      const state = saving.value.get(key);
+      return state?.status === "failed" ? state.message : "It did not work. Try again.";
+    }
+    const draft = site.drafts.get(key);
+    if (draft) site.drafts.edit(draft.ref, values, withFields(draft.values, from, ids));
+    setState(key, null);
+    return null;
+  };
   const listAgain = () => { studio.status.value = "all"; studio.query.value = ""; };
   const leave = (key: string) => batch(() => {
     listAgain();
@@ -170,25 +193,14 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
       frame.notify(`${created ? "Entry added" : "Draft saved"} · ${info?.state === "attention" ? "Needs attention" : "Local only"}`);
       return true;
     },
+    saveField: (key, fieldId, value) => put(key, value === undefined ? {} : { [fieldId]: value }, [fieldId]),
     async revert(key, only) {
       const record = recordOf(key);
-      if (!record) return "This entry was removed elsewhere.";
-      const live = (liveOf(key) ?? record).values;
-      const back = (values: EntryValues): EntryValues => {
-        if (!only) return live;
-        const next = { ...values };
-        for (const id of only) { if (Object.hasOwn(live, id)) next[id] = live[id]!; else delete next[id]; }
-        return next;
-      };
-      const target = back(record.values);
-      const changed = changedFields(record.values, target);
-      if (changed.length && !await write({ key, ref: refOf(key), base: record.values, values: target, updatedAt: new Date().toISOString() }, new Set(changed))) return failure(key) ?? "It did not work. Try again.";
-      const draft = site.drafts.get(key);
-      if (!only) site.drafts.discard(key);
-      else if (draft) site.drafts.edit(draft.ref, target, back(draft.values));
-      setState(key, null);
-      if (!only) leave(key);
-      return null;
+      const original = (liveOf(key) ?? record)?.values ?? {};
+      const ids = only ?? Object.keys({ ...original, ...record?.values });
+      const refused = await put(key, original, ids, new Set(ids));
+      if (refused === null && !only) { site.drafts.discard(key); leave(key); }
+      return refused;
     },
     async remove(key) {
       const index = site.index.value;
@@ -201,8 +213,8 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
       return null;
     },
     async resetAll() {
-      const keys = new Set([...(site.index.value?.types ?? []).flatMap((type) => type.entries), ...site.drafts.drafts.value.keys()]);
-      const left = (kind: "revert" | "remove") => [...keys].filter((key) => actions.discardable(key) === kind);
+      const keys = everyKey();
+      const left = (kind: "revert" | "remove") => keys.filter((key) => actions.discardable(key) === kind);
       let refused: string | null = null;
       for (const key of left("revert")) refused = await actions.revert(key) ?? refused;
       for (const key of left("remove")) if (!recordOf(key)) site.applySaved(refOf(key), null);
@@ -241,15 +253,20 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     askDiscard(key) {
       const kind = actions.discardable(key);
       if (kind === "remove") ask("Delete local entry?", studio.site.saved.value && recordOf(key) ? "This removes the new entry. It can be restored from the trash." : "This removes the new entry from this browser.", "Delete local entry", () => actions.remove(key), "Local entry removed");
-      else if (kind === "revert") ask("Discard local draft?", "This restores the original fields and placements.", "Discard local draft", () => actions.revert(key), "Original restored");
+      else if (kind === "revert") ask("Discard local draft?", offline(key) ? "This restores the original fields. The entry stays unpublished." : "This restores the original fields and placements.", "Discard local draft", () => actions.revert(key), "Original restored");
     },
-    askResetAll: () => ask("Reset all drafts?", "This removes local edits and new entries. The published site stays unchanged.", "Reset all drafts", () => actions.resetAll(), "All drafts reset"),
-    askUnpublish: (key) => ask("Unpublish this entry?", "The next release leaves it out. It stays here as a draft. A page or another entry that still names it stops this. Template code that names the entry directly is not checked.", "Unpublish", () => actions.unpublish(key), "Unpublished · Leaves the site with the next release"),
+    askResetAll() {
+      const count = everyKey().filter(offline).length;
+      const stay = count === 0 ? "" : count === 1 ? " One unpublished entry stays unpublished." : ` ${count} unpublished entries stay unpublished.`;
+      ask("Reset all drafts?", `This removes local edits and new entries. The published site stays unchanged.${stay}`, "Reset all drafts", () => actions.resetAll(), "All drafts reset");
+    },
+    askUnpublish: (key) => ask("Unpublish this entry?", "The next release leaves it out. It stays here as a draft and cannot be published again from here. A page or another entry that still names it stops this. Template code that names the entry directly is not checked.", "Unpublish", () => actions.unpublish(key), "Unpublished · Leaves the site with the next release"),
     askTrash(key) {
-      const later = "It leaves the list and can be restored with its current values from List options → Trash.";
+      const later = `It leaves the list and can be restored ${site.drafts.get(key) ? "as it was last saved, without the text you have not saved," : "with its current values"} from List options → Trash.`;
       // The project takes only an unpublished Entry into the trash, so nothing visitors see disappears unannounced.
-      if (recordOf(key)?.lifecycle !== "published") ask("Move this entry to the trash?", later, "Move to trash", () => actions.trash(key), "Moved to trash");
-      else ask("Unpublish this entry and move it to the trash?", `Visitors still see it. The next release leaves it out. ${later}`, "Unpublish and move to trash", async () => await actions.unpublish(key) ?? await actions.trash(key), "Moved to trash · Leaves the site with the next release");
+      const online = () => recordOf(key)?.lifecycle === "published";
+      if (!online()) ask("Move this entry to the trash?", later, "Move to trash", () => actions.trash(key), "Moved to trash");
+      else ask("Unpublish this entry and move it to the trash?", `Visitors still see it. The next release leaves it out. ${later}`, "Unpublish and move to trash", async () => (online() ? await actions.unpublish(key) : null) ?? await actions.trash(key), "Moved to trash · Leaves the site with the next release");
     },
   };
   const ask = (title: string, message: string, action: string, run: () => ActionResult, done: string) => {

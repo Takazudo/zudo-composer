@@ -3,7 +3,7 @@
 
 import type { JsonValue } from "@zudo-composer/component-contract";
 import { diagnoseContentEntryCompleteness } from "../../content/library";
-import { isValueValidForField, type ContentEntryRecord, type ContentEntryRef, type ContentFieldDefinition } from "../../content/model";
+import { isValueValidForField, type ContentEntryRecord, type ContentEntryRef, type ContentFieldDefinition, type ContentValueSchema } from "../../content/model";
 import { entrySegment } from "../../sitemapper/routes/expand";
 import type { EntryValues } from "./entry-drafts";
 import { entryKey } from "./entry-refs";
@@ -25,18 +25,34 @@ export function titleSuffix(index: SiteIndex, key: string, fieldId: string): str
   return index.pages.find(({ metadata }) => metadata?.suffix && metadata.title === fieldId && entryKey(metadata) === key)?.metadata?.suffix;
 }
 
+const EXPECTED: Partial<Record<ContentValueSchema["kind"], string>> = {
+  number: "Enter a number", choice: "Choose a value", url: "Enter a site path or an HTTPS URL", date: "Enter a date",
+  reference: "Select an existing record", "reference-list": "Select existing records", "asset-use": "Choose a file",
+};
+
+/** What a value that does not fit its field should be, down to the part that is wrong. */
+function misfit(schema: ContentValueSchema, value: JsonValue): string {
+  if (schema.kind === "list" && Array.isArray(value)) {
+    const at = value.findIndex((item) => !isValueValidForField(schema.item, item));
+    if (at >= 0) return `Item ${at + 1}: ${misfit(schema.item, value[at]!)}`;
+  }
+  if (schema.kind === "object" && value !== null && typeof value === "object" && !Array.isArray(value)) {
+    const parts = value as Readonly<Record<string, JsonValue>>;
+    const part = schema.fields.find((own) => parts[own.id] !== undefined && !isValueValidForField(own, parts[own.id]));
+    if (part) return `${part.label}: ${misfit(part, parts[part.id]!)}`;
+  }
+  return EXPECTED[schema.kind] ?? "This value does not fit the field";
+}
+
 function wrongValue(index: SiteIndex, type: TypeInfo, key: string, field: ContentFieldDefinition, value: JsonValue | undefined): string | undefined {
   if (value === undefined || value === "") return undefined;
   const exists = (ref: JsonValue) => index.entry(entryKey(ref as unknown as ContentEntryRef)) !== undefined;
   switch (field.kind) {
     case "number":
       if (field.id === type.orderField) return typeof value === "number" && Number.isInteger(value) && value >= 0 ? undefined : "Enter a positive whole number";
-      return isValueValidForField(field, value) ? undefined : "Enter a number";
-    case "reference": return isValueValidForField(field, value) && exists(value) ? undefined : "Select an existing record";
-    case "reference-list": return isValueValidForField(field, value) && (value as readonly JsonValue[]).every(exists) ? undefined : "Select existing records";
-    case "choice": return isValueValidForField(field, value) ? undefined : "Choose a value";
-    case "url": return isValueValidForField(field, value) ? undefined : "Enter a site path or an HTTPS URL";
-    case "date": return isValueValidForField(field, value) ? undefined : "Enter a date";
+      return isValueValidForField(field, value) ? undefined : misfit(field, value);
+    case "reference": return isValueValidForField(field, value) && exists(value) ? undefined : EXPECTED[field.kind];
+    case "reference-list": return isValueValidForField(field, value) && (value as readonly JsonValue[]).every(exists) ? undefined : EXPECTED[field.kind];
     case "slug": {
       const slug = slugOf(value);
       const segment = entrySegment(slug);
@@ -44,7 +60,7 @@ function wrongValue(index: SiteIndex, type: TypeInfo, key: string, field: Conten
       return field.id === type.addressField && type.entries.some((other) => other !== key && slugOf(index.entry(other)?.record.values[field.id]) === slug) ? "Already in use" : undefined;
     }
     default: {
-      if (!isValueValidForField(field, value)) return "This value does not fit the field";
+      if (!isValueValidForField(field, value)) return misfit(field, value);
       const suffix = titleSuffix(index, key, field.id);
       return suffix && typeof value === "string" && value.trim().endsWith(suffix.trim()) ? `The page template already adds "${suffix.trim()}"` : undefined;
     }

@@ -4,13 +4,13 @@
 import { batch, computed, getScope, Show, signal, type Child, type ReadonlySignal, type Ref } from "@takazudo/zfb/zudo-react";
 import type { JsonValue } from "@zudo-composer/component-contract";
 import { LineIcon } from "../../../components/icons/line-icon";
-import { externalDraft, memo } from "../../../components/reactive";
+import { followExternal, memo } from "../../../components/reactive";
 import { Button, Field, Input, Textarea, type FieldControl } from "../../../components/ui";
 import type { ContentFieldDefinition } from "../../../content/model";
 import type { ValueControlContext } from "../../../features/content/value-control";
 import { Keyed } from "../../../runtime";
 import { imageUse, keywordList, metadataFieldIds, resolvePageHead, socialFieldIds, type PageMetadata } from "../../../site-project/page-head";
-import { changedFields } from "../entry-drafts";
+import { changedFields, withFields } from "../entry-drafts";
 import { createEntryForm, type EntryForm } from "../entry-form";
 import { SaveBar, saveShortcut } from "../save-bar";
 import type { StudioState } from "../studio-state";
@@ -35,6 +35,9 @@ export function MetadataForm({ studio, context }: { studio: StudioState; context
 function PageForm({ studio, context, page, form }: { studio: StudioState; context: ValueControlContext; page: OpenMetadata; form: EntryForm }): Child {
   const scope = getScope();
   const { key, fields: declared, pathname } = page;
+  const { drafts } = studio.site;
+  const ids = metadataFieldIds(declared);
+  const opened = form.values.value;
   const root: Ref<HTMLFormElement> = { current: null };
   const heading: Ref<HTMLHeadingElement> = { current: null };
   const group: Ref<HTMLElement> = { current: null };
@@ -50,29 +53,38 @@ function PageForm({ studio, context, page, form }: { studio: StudioState; contex
   /** Saved, and not what visitors see yet. */
   const drafted = memo(() => {
     const live = form.live.value, saved = form.record.value?.values;
-    return live && saved ? changedFields(live, saved).some((id) => metadataFieldIds(declared).includes(id)) : false;
+    return live && saved ? changedFields(live, saved).some((id) => ids.includes(id)) : false;
   });
 
   const save = async () => {
     const problem = await form.submit();
     if (!problem) return;
     studio.frame.notify(problem.message);
-    if (metadataFieldIds(declared).includes(problem.fieldId)) studio.focus.value = { entry: key, fieldId: problem.fieldId };
+    if (ids.includes(problem.fieldId)) studio.focus.value = { entry: key, fieldId: problem.fieldId };
     else studio.openEntry(key, { fieldId: problem.fieldId });
   };
   const cancel = () => {
     const leave = () => studio.setView("content");
-    if (!form.dirty.value) { leave(); return; }
+    const draft = drafts.get(key);
+    const before = draft?.base ?? opened;
+    const edited = draft ? changedFields(before, draft.values) : [];
+    if (!edited.some((id) => ids.includes(id))) { leave(); return; }
+    const kept = edited.every((id) => ids.includes(id)) ? "" : " Other text you typed into this entry stays.";
     studio.dialog.value = {
-      kind: "confirm", title: "Discard unsaved changes?", message: "Your saved draft will not be affected.", action: "Discard changes",
-      run: () => { studio.site.drafts.discard(key); leave(); },
+      kind: "confirm", title: "Discard unsaved changes?", action: "Discard changes",
+      message: `${draft!.base ? "Your saved draft will not be affected." : "The metadata goes back to what it was when you opened it."}${kept}`,
+      run: () => {
+        const now = drafts.get(key);
+        if (now) drafts.edit(now.ref, now.base, withFields(now.values, before, ids));
+        leave();
+      },
     };
   };
   const restore = () => {
     studio.dialog.value = {
       kind: "confirm", title: "Discard metadata draft?", message: "Restore the title, description, keywords and social fields. Other entry edits will be kept.", action: "Discard draft",
       run: async () => {
-        const refused = await studio.actions.revert(key, metadataFieldIds(declared));
+        const refused = await studio.actions.revert(key, ids);
         if (refused === null) studio.frame.notify("Original metadata restored");
         return refused;
       },
@@ -191,11 +203,16 @@ interface WordsProps {
   readonly tidy?: (text: string) => string;
 }
 
-function Words({ form, field, label, kind, placeholder, help, rows, tidy = (text) => text }: WordsProps): Child {
+function Words({ form, field, label, kind, placeholder, help, rows, tidy = (text) => (text.trim() ? text : "") }: WordsProps): Child {
   const value = form.value(field.id);
-  const draft = externalDraft(getScope(), computed(() => asText(value.value)));
+  const shown = computed(() => asText(value.value));
+  const draft = signal(shown.value);
   // Spaces alone are no text of the page's own.
-  const write = (text: string) => form.change(field.id, !text.trim() ? undefined : field.kind === "list" ? keywordList(text) as string[] : text);
+  const valueOf = (text: string) => (!text.trim() ? undefined : field.kind === "list" ? keywordList(text) as string[] : text);
+  // A list reads back differently than it was typed, so what was written here never replaces the text in the box.
+  let written = shown.value;
+  followExternal(getScope(), shown, (next) => { if (next !== written) draft.value = next; written = next; });
+  const write = (text: string) => { const next = valueOf(text); written = asText(next); form.change(field.id, next); };
   const input = (event: Event) => write((event.currentTarget as HTMLInputElement).value);
   const leave = () => {
     const next = tidy(draft.value);

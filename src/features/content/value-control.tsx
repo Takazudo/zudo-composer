@@ -42,6 +42,8 @@ export interface ValueControlProps<Schema extends ContentValueSchema = ContentVa
   suggestions?: readonly string[];
   /** A counting number: whole and from here up. */
   from?: number;
+  /** A row of a list: its value can be changed but not taken away. */
+  row?: boolean;
   onChange(next: Value): void;
   /** Told what is wrong while the box holds text that is no value yet, and null once it is one. */
   onUnreadable?(message: string | null): void;
@@ -107,29 +109,31 @@ function UrlControl(props: ValueControlProps): Child {
 }
 
 /** Inputs whose text the browser owns take no model: their text is replaced only when the value changes from elsewhere. */
-function browserOwned(value: ReadonlySignal<Value>) {
+function browserOwned({ value, onUnreadable }: ValueControlProps) {
   const element: Ref<HTMLInputElement> = { current: null };
-  let emitted = value.value;
+  let written = text(value.value);
   followExternal(getScope(), value, (next) => {
-    if (Object.is(next, emitted)) return;
-    emitted = next;
-    if (element.current) element.current.value = text(next);
+    const shown = text(next);
+    if (shown === written) return;
+    written = shown;
+    if (element.current) element.current.value = shown;
+    onUnreadable?.(null);
   });
-  return { element, emit: (next: Value) => { emitted = next; return next; } };
+  return { element, emit: (next: Value) => { written = text(next); return next; } };
 }
 
 function NumberControl(props: ValueControlProps): Child {
-  const { element, emit } = browserOwned(props.value);
+  const { element, emit } = browserOwned(props);
   return <Input {...named(props)} elementRef={element} type="number" min={props.from === undefined ? undefined : String(props.from)} step={props.from === undefined ? "any" : "1"} value={text(props.value.value)} on:input={(event) => {
     const { value: typed, valueAsNumber: number, validity } = event.currentTarget;
     const empty = typed === "" && !validity.badInput;
-    if (!empty && !Number.isFinite(number)) { props.onUnreadable?.("Enter a number"); return; }
+    if (empty ? props.row : !Number.isFinite(number)) { props.onUnreadable?.("Enter a number"); return; }
     props.onChange(emit(empty ? undefined : number));
   }} />;
 }
 
 function PickerControl(props: ValueControlProps): Child {
-  const { element, emit } = browserOwned(props.value);
+  const { element, emit } = browserOwned(props);
   return <Input {...named(props)} elementRef={element} type={props.schema.kind as "date" | "color"} value={text(props.value.value)} on:input={(event) => props.onChange(emit(event.currentTarget.value))} />;
 }
 
@@ -138,7 +142,7 @@ function BooleanControl(props: ValueControlProps): Child {
   const draft = externalDraft(getScope(), computed(() => (typeof props.value.value === "boolean" ? String(props.value.value) : "")));
   return (
     <Select {...named(props)} modelValue={draft} on:change={(event) => { const { value } = event.currentTarget; props.onChange(value === "" ? undefined : value === "true"); }}>
-      <option value="" disabled={props.field?.required}>Not set</option>
+      <option value="" disabled={props.row || props.field?.required}>Not set</option>
       <option value="true">Yes</option>
       <option value="false">No</option>
     </Select>
@@ -225,7 +229,24 @@ function ReferenceListControl({ schema, value, name, path = [], context, onChang
   );
 }
 
-function ObjectControl({ schema, value, name, field, path = [], context, onChange }: ControlOf<"object">): Child {
+/** Tells the form what is wrong with the parts of a value, one at a time. */
+function partReports(report: ValueControlProps["onUnreadable"]) {
+  const wrong = new Map<string | number, string>();
+  const tell = () => report?.([...wrong.values()][0] ?? null);
+  return {
+    say(part: string | number, name: string, message: string | null) {
+      if (message === null) wrong.delete(part); else wrong.set(part, `${name}: ${message}`);
+      tell();
+    },
+    /** After a part was written. The form takes that as the whole value being one again. */
+    written(part: string | number) { wrong.delete(part); if (wrong.size) tell(); },
+    /** The rows from here on are other ones now. */
+    forget(from: number) { for (const part of [...wrong.keys()]) if (Number(part) >= from) wrong.delete(part); if (wrong.size) tell(); },
+  };
+}
+
+function ObjectControl({ schema, value, name, field, path = [], context, onChange, onUnreadable }: ControlOf<"object">): Child {
+  const reports = partReports(onUnreadable);
   const parts = computed(() => (value.value && typeof value.value === "object" && !Array.isArray(value.value) ? value.value as Readonly<Record<string, JsonValue>> : {}));
   const prefix = field?.controlId ?? createDomId();
   return (
@@ -233,11 +254,13 @@ function ObjectControl({ schema, value, name, field, path = [], context, onChang
       {schema.fields.map((part) => (
         <div data-content-value-path={encodeContentValuePath([...path, part.id])}>
           <Field controlId={`${prefix}-${part.id}`} label={part.label} required={part.required} kind={FIELD_KIND_LABELS[part.kind]} group={isGroupedValue(part)}>{(control) => (
-            <ValueControl schema={part} name={part.label} field={control} path={[...path, part.id]} value={computed(() => parts.value[part.id])} context={context} onChange={(next) => {
-              const updated = { ...parts.value };
-              if (next === undefined || next === "") delete updated[part.id]; else updated[part.id] = next;
-              onChange(Object.keys(updated).length ? updated : undefined);
-            }} />
+            <ValueControl schema={part} name={part.label} field={control} path={[...path, part.id]} value={computed(() => parts.value[part.id])} context={context}
+              onUnreadable={(message) => reports.say(part.id, part.label, message)} onChange={(next) => {
+                const updated = { ...parts.value };
+                if (next === undefined || next === "") delete updated[part.id]; else updated[part.id] = next;
+                onChange(Object.keys(updated).length ? updated : undefined);
+                reports.written(part.id);
+              }} />
           )}</Field>
         </div>
       ))}
@@ -245,10 +268,13 @@ function ObjectControl({ schema, value, name, field, path = [], context, onChang
   );
 }
 
-function ListControl({ schema, value, name, path = [], context, onChange }: ControlOf<"list">): Child {
+function ListControl({ schema, value, name, path = [], context, onChange, onUnreadable }: ControlOf<"list">): Child {
   const box: Ref<HTMLDivElement> = { current: null };
+  const reports = partReports(onUnreadable);
   const items = computed(() => (Array.isArray(value.value) ? value.value : []));
-  const slots = keyedBy(() => items.value.map((_, index) => index), (indexes) => String(indexes.length));
+  /** How often each row was made anew, so that its boxes hold the value that moved up into it. */
+  const made: number[] = [];
+  const slots = keyedBy(() => items.value.map((_, index) => ({ index, made: made[index] ?? 0 })), JSON.stringify);
   const commit = (next: readonly JsonValue[]) => onChange(next.length ? next as JsonValue : undefined);
   /** The focus never falls out of the list when a row comes or goes. */
   const focusRow = async (index: number) => {
@@ -256,15 +282,25 @@ function ListControl({ schema, value, name, path = [], context, onChange }: Cont
     const row = index < 0 ? null : box.current?.querySelector<HTMLElement>(`[data-content-value-path="${CSS.escape(encodeContentValuePath([...path, index]))}"]`);
     (row?.querySelector<HTMLElement>("input, textarea, select, button") ?? box.current?.querySelector<HTMLElement>(":scope > button"))?.focus();
   };
+  const write = (index: number, next: Value) => {
+    commit(items.value.map((item, at) => (at === index ? next ?? emptyValue(schema.item) : item)));
+    reports.written(index);
+  };
+  const remove = (index: number) => {
+    for (let row = index; row < items.value.length; row += 1) made[row] = (made[row] ?? 0) + 1;
+    commit(items.value.filter((_, at) => at !== index));
+    reports.forget(index);
+    void focusRow(Math.min(index, items.value.length - 1));
+  };
   return (
     <div ref={box} class="cms-value-list">
-      <For each={slots} by={(index) => index}>{(slot) => {
-        const index = slot.value;
+      <For each={slots} by={(slot) => JSON.stringify(slot)}>{(slot) => {
+        const { index } = slot.value;
         return (
           <div class="cms-value-list__item" data-content-value-path={encodeContentValuePath([...path, index])}>
-            <div><ValueControl schema={schema.item} name={`${name} ${index + 1}`} path={[...path, index]} value={computed(() => items.value[index])} context={context}
-              onChange={(next) => commit(items.value.map((item, at) => (at === index ? next ?? emptyValue(schema.item) : item)))} /></div>
-            <Button variant="ghost" iconOnly aria-label={`Remove ${name} ${index + 1}`} on:click={() => { commit(items.value.filter((_, at) => at !== index)); void focusRow(Math.min(index, items.value.length - 1)); }}><LineIcon name="x" size={15} /></Button>
+            <div><ValueControl schema={schema.item} name={`${name} ${index + 1}`} row path={[...path, index]} value={computed(() => items.value[index])} context={context}
+              onUnreadable={(message) => reports.say(index, `Item ${index + 1}`, message)} onChange={(next) => write(index, next)} /></div>
+            <Button variant="ghost" iconOnly aria-label={`Remove ${name} ${index + 1}`} on:click={() => remove(index)}><LineIcon name="x" size={15} /></Button>
           </div>
         );
       }}</For>

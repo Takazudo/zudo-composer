@@ -193,7 +193,7 @@ export function compiledPageHead(project: SiteProject, route: SiteCompiledRoute,
 }
 
 /** What the head of each page holds, by pathname, for the pages whose metadata the host declares. */
-export function compiledPageHeads(project: SiteProject, routes: readonly SiteCompiledRoute[], declared: DeclaredPageHeads, pins: readonly AssetVersionPin[]): Readonly<Record<string, readonly HeadTag[]>> {
+export function compiledPageHeads(project: SiteProject, routes: readonly SiteCompiledRoute[], declared: DeclaredPageHeads, pins: readonly ImagePin[]): Readonly<Record<string, readonly HeadTag[]>> {
   const imageUrl = pinnedImageUrl(pins);
   return Object.fromEntries(routes.flatMap((route) => {
     const head = compiledPageHead(project, route, declared, imageUrl);
@@ -209,12 +209,15 @@ export function imageUse(value: JsonValue | undefined): ImageUse | undefined {
   return use?.kind === "image" && use.asset ? use as ImageUse : undefined;
 }
 
-/** Finds an image value's file among the versions a build or a saved page was made with. */
-export function pinnedImageUrl(pins: readonly Pick<AssetVersionPin, "providerId" | "assetId" | "versionId" | "url">[]): (value: JsonValue | undefined) => string | undefined {
+/** `headVersionId` is the asset's current version, where the source of the pins knows it. */
+type ImagePin = Pick<AssetVersionPin, "providerId" | "assetId" | "versionId" | "url"> & { readonly headVersionId?: string };
+
+/** Finds an image value's file among the versions a build or a saved page was made with. A value without a version means the current one. */
+export function pinnedImageUrl(pins: readonly ImagePin[]): (value: JsonValue | undefined) => string | undefined {
   return (value) => {
     const asset = imageUse(value)?.asset;
     const found = asset ? pins.filter((pin) => pin.providerId === asset.providerId && pin.assetId === asset.assetId && (!asset.versionId || pin.versionId === asset.versionId)) : [];
-    return found.length === 1 ? found[0]!.url : undefined;
+    return (found.length === 1 ? found[0] : found.find((pin) => pin.versionId === pin.headVersionId))?.url;
   };
 }
 

@@ -18,6 +18,12 @@ function show(schema: ContentValueSchema, first: JsonValue | undefined, options:
   return { value, onUnreadable, ...view };
 }
 const input = (element: Element, typed: string) => fireEvent.input(element, { target: { value: typed } });
+/** Text such as "1e", which a browser keeps in the box and hands out as nothing. */
+const mistype = (element: Element) => {
+  Object.defineProperty(element, "validity", { configurable: true, value: { badInput: true } });
+  input(element, "");
+  Object.defineProperty(element, "validity", { configurable: true, value: { badInput: false } });
+};
 const choose = (element: Element, picked: string) => fireEvent.change(element, { target: { value: picked } });
 
 describe("a control for one value", () => {
@@ -58,6 +64,24 @@ describe("a control for one value", () => {
     expect(value.value).toBe(12);
     input(box, "");
     expect(value.value).toBeUndefined();
+  });
+
+  it("leaves a date alone while the author changes one part of it", async () => {
+    const list = { kind: "list", item: { kind: "date" } } as ContentValueSchema;
+    const group = { kind: "object", fields: [field("day", { kind: "date" })] } as unknown as ContentValueSchema;
+    for (const [schema, first, emptied] of [[{ kind: "date" }, "2026-01-31", undefined], [list, ["2026-01-31"], [""]], [group, { day: "2026-01-31" }, undefined]] as const) {
+      const { value, container, unmount } = show(schema as ContentValueSchema, first as JsonValue);
+      const box = container.querySelector("input")!;
+      input(box, "");
+      // An Entry holds no empty text.
+      if (value.value === "") value.value = undefined;
+      const rewritten = vi.spyOn(HTMLInputElement.prototype, "value", "set");
+      await settle();
+      expect(value.value).toEqual(emptied);
+      expect(rewritten).not.toHaveBeenCalled();
+      rewritten.mockRestore();
+      unmount();
+    }
   });
 
   it("leaves a yes or no unset until the author chooses", () => {
@@ -121,6 +145,40 @@ describe("a control for grouped values", () => {
     input(getByRole("textbox", { name: "Address" }), "");
     input(getByRole("textbox", { name: "Label" }), "");
     expect(value.value).toBeUndefined();
+  });
+
+  it("reports a part that holds no value yet until that part is one again", () => {
+    const { value, container, onUnreadable } = show({ kind: "object", fields: [field("price", { kind: "number" }, "Price"), field("stock", { kind: "number" }, "Stock")] } as unknown as ContentValueSchema, { price: 5, stock: 1 });
+    const [price, stock] = container.querySelectorAll("input");
+    mistype(price!);
+    expect(onUnreadable).toHaveBeenLastCalledWith("Price: Enter a number");
+    input(stock!, "2");
+    expect(value.value).toEqual({ price: 5, stock: 2 });
+    expect(onUnreadable).toHaveBeenLastCalledWith("Price: Enter a number");
+    mistype(stock!);
+    onUnreadable.mockClear();
+    input(price!, "6");
+    expect(onUnreadable.mock.calls).toEqual([["Stock: Enter a number"]]);
+    onUnreadable.mockClear();
+    input(stock!, "3");
+    expect(value.value).toEqual({ price: 6, stock: 3 });
+    expect(onUnreadable).not.toHaveBeenCalled();
+  });
+
+  it("keeps the last number of a list row until another one is typed", async () => {
+    const { value, container, onUnreadable, getByRole } = show({ kind: "list", item: { kind: "number" } } as ContentValueSchema, [12, 5]);
+    const boxes = () => [...container.querySelectorAll("input")];
+    input(boxes()[1]!, "");
+    await settle();
+    expect([value.value, boxes()[1]!.value]).toEqual([[12, 5], ""]);
+    expect(onUnreadable).toHaveBeenLastCalledWith("Item 2: Enter a number");
+    fireEvent.click(getByRole("button", { name: "Remove Value 1" }));
+    await settle();
+    expect([value.value, boxes().map((box) => box.value)]).toEqual([[5], ["5"]]);
+    onUnreadable.mockClear();
+    input(boxes()[0]!, "7");
+    expect(value.value).toEqual([7]);
+    expect(onUnreadable).not.toHaveBeenCalled();
   });
 
   it("adds, edits and removes list rows and keeps the focus in the list", async () => {

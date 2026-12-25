@@ -1,8 +1,7 @@
 import { computed, getScope, signal, type Child, type Ref, type Signal } from "@takazudo/zfb/zudo-react";
 import type { SiteProject } from "../../../site-project/model/types";
 import { entryChanges, type HostPageSource } from "./host-pages";
-import { loadPageFrame } from "./page-frame";
-import { patchPage } from "./page-patch";
+import { loadPageFrame, type LoadedPage } from "./page-frame";
 import type { PreviewFrameProps, PreviewPage } from "./preview-page";
 
 /** A page that arrives sooner than this replaces the last one without a sign of waiting. */
@@ -17,11 +16,8 @@ interface WantedPage extends Omit<PreviewPage, "document"> {
   readonly behind: boolean;
 }
 
-interface DrawnPage {
-  readonly frame: HTMLIFrameElement;
+interface DrawnPage extends LoadedPage {
   readonly page: Document;
-  /** The HTML it was last brought to. */
-  readonly html: Document;
   readonly want: WantedPage;
   readonly asOf: number;
 }
@@ -92,9 +88,10 @@ export function HostPageFrame({ studio, source, shown, trouble }: HostPageFrameP
     const html = new DOMParser().parseFromString(markup, "text/html");
     const last = drawn;
     const view = last?.want.pathname === want.pathname && last.frame.contentDocument === last.page ? last.page.defaultView : null;
-    if (last && view && patchPage(last.page, last.html, html)) { show({ ...last, html, want, asOf }); return; }
+    if (last && view && last.patch(html)) { show({ ...last, want, asOf }); return; }
     const at = view && { left: view.scrollX, top: view.scrollY };
-    const frame = await loadPageFrame(holder.current!, markup, want.pathname, abort);
+    const loaded = await loadPageFrame(holder.current!, markup, html, want.pathname, abort);
+    const { frame } = loaded;
     const page = frame.contentDocument!;
     if (at) page.defaultView!.scrollTo({ ...at, behavior: "instant" });
     frame.addEventListener("load", () => {
@@ -105,7 +102,7 @@ export function HostPageFrame({ studio, source, shown, trouble }: HostPageFrameP
       follow();
     });
     frame.classList.remove("cms-sheet__frame--waiting");
-    show({ frame, page, html, want, asOf });
+    show({ ...loaded, page, want, asOf });
     if (!last) return;
     const focused = document.activeElement === last.frame;
     last.frame.remove();

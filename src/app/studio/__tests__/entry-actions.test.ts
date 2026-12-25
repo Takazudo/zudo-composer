@@ -81,6 +81,28 @@ describe("entry actions", () => {
     expect(actions.saving.value.size).toBe(0);
   });
 
+  it("keeps an edit back to the old text while a save is running", async () => {
+    const { actions } = await open(async () => sample.providers.content);
+    edit({ [field("heading")]: "Sent", [field("intro")]: "Sent too" });
+    const saving = actions.save(key);
+    edit({ [field("intro")]: "Sent too" });
+    edit({});
+    await saving;
+    const { base, values } = site.drafts.get(key)!;
+    expect([base![field("heading")], values[field("heading")]]).toEqual(["Sent", savedValues()[field("heading")]]);
+    expect(values).toEqual(savedValues());
+  });
+
+  it("saves one field and leaves the rest of the typed text unsaved", async () => {
+    const { actions, store } = await open(async () => sample.providers.content);
+    edit({ [field("intro")]: "Still typing" });
+    expect(await actions.saveField(key, field("heading"), "Set from elsewhere")).toBeNull();
+    const loaded = await store.getEntry(ref.recordId);
+    expect(loaded.status === "loaded" && loaded.record.values).toMatchObject({ [field("heading")]: "Set from elsewhere", [field("intro")]: savedValues()[field("intro")] });
+    expect(site.drafts.get(key)!.values).toMatchObject({ [field("heading")]: "Set from elsewhere", [field("intro")]: "Still typing" });
+    expect(site.drafts.get(key)!.base![field("heading")]).toBe("Set from elsewhere");
+  });
+
   it("puts saved and unsaved edits back to what visitors see, in one revision", async () => {
     const { actions, studio, store } = await open(async () => sample.providers.content);
     edit({ [field("heading")]: "Saved draft" });
@@ -141,6 +163,41 @@ describe("entry actions", () => {
     expect(await store.getEntry(ref.recordId)).toMatchObject({ status: "loaded", record: { lifecycle: "draft" } });
     expect(await actions.trash(key)).toBeNull();
     expect((await store.getEntry(ref.recordId)).status).toBe("not-found");
+  });
+
+  it("goes on where taking an Entry offline and away stopped halfway", async () => {
+    const { actions, studio, store } = await open(async () => sample.providers.content);
+    edit({ [field("intro")]: "Not saved" });
+    actions.askTrash(key);
+    const question = studio.dialog.value;
+    if (question?.kind !== "confirm") throw new Error("Expected a question.");
+    expect(question).toMatchObject({ title: "Unpublish this entry and move it to the trash?", message: expect.stringContaining("without the text you have not saved") });
+    const trash = vi.fn(async () => { throw new Error("The disk is full."); });
+    const lifecycle = store as unknown as Record<string, unknown>;
+    const failing = new Proxy(lifecycle, { get: (target, name) => (name === "trashSourceEntry" ? trash : target[name as string]) }) as unknown as EntryStore;
+    let now = failing;
+    const halfway = createEntryActions(studio, () => now);
+    halfway.askTrash(key);
+    const again = studio.dialog.value;
+    if (again?.kind !== "confirm") throw new Error("Expected a question.");
+    expect(await again.run()).toBe("The disk is full.");
+    expect(await store.getEntry(ref.recordId)).toMatchObject({ status: "loaded", record: { lifecycle: "draft" } });
+    now = store as unknown as EntryStore;
+    expect(await again.run()).toBeNull();
+    expect((await store.getEntry(ref.recordId)).status).toBe("not-found");
+    expect(site.drafts.get(key)).toBeUndefined();
+  });
+
+  it("says that an unpublished Entry stays offline when drafts are put back", async () => {
+    const { actions, studio } = await open(async () => sample.providers.content);
+    edit({ [field("heading")]: "Changed" });
+    await actions.save(key);
+    expect(await actions.unpublish(key)).toBeNull();
+    const asked = () => (studio.dialog.value?.kind === "confirm" ? studio.dialog.value.message : null);
+    actions.askDiscard(key);
+    expect(asked()).toMatch(/stays unpublished\.$/);
+    actions.askResetAll();
+    expect(asked()).toMatch(/One unpublished entry stays unpublished\.$/);
   });
 
   it("knows whether an assistant helps with a type, and asks the project once", async () => {

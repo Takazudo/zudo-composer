@@ -1,22 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
-import { patchPage } from "../page-patch";
+import { createPagePatcher } from "../page-patch";
 
 const parse = (html: string) => new DOMParser().parseFromString(html, "text/html");
 const body = (markup: string, head = "") => `<!doctype html><html><head><title>Page</title>${head}</head><body>${markup}</body></html>`;
 
-/** A page loaded from one drawing, and what brings it to the next. */
-function loaded(markup: string, head?: string) {
+/** A page loaded from one drawing, and what brings it to the next. `early` is what an inline script does while it loads. */
+function loaded(markup: string, head?: string, early?: (page: Document) => void) {
   const live = parse(body(markup, head));
-  let drawn = parse(body(markup, head));
+  early?.(live);
+  const patcher = createPagePatcher(live, parse(body(markup, head)));
   return {
     live,
     find: <E extends Element = HTMLElement>(selector: string) => live.querySelector<E>(selector)!,
-    draw(next: string, nextHead = head) {
-      const after = parse(body(next, nextHead));
-      const patched = patchPage(live, drawn, after);
-      if (patched) drawn = after;
-      return patched;
-    },
+    draw: (next: string, nextHead = head) => patcher.patch(parse(body(next, nextHead))),
   };
 }
 
@@ -79,11 +75,36 @@ describe("patching a page on screen", () => {
     expect(sheet.isConnected).toBe(true);
   });
 
-  it("draws an element again when a script took its children away", () => {
-    const page = loaded(`<div><p>One</p><p>Two</p></div><footer>Same</footer>`);
+  it("never writes into an element of the same kind that a script added", () => {
+    const page = loaded(`<main><p>Old</p><p>Two</p></main>`);
+    page.find("main").insertAdjacentHTML("afterbegin", "<p>Added</p>");
+    expect(page.draw(`<main><p>New</p><p>Two</p></main>`)).toBe(true);
+    expect(page.find("main").innerHTML).toBe("<p>Added</p><p>New</p><p>Two</p>");
+    page.find("main").insertAdjacentHTML("afterbegin", "<p>Later</p>");
+    expect(page.draw(`<main><p>Newer</p><p>Three</p><p>Four</p></main>`)).toBe(true);
+    expect(page.find("main").innerHTML).toBe("<p>Later</p><p>Added</p><p>Newer</p><p>Three</p><p>Four</p>");
+
+    const early = loaded(`<main><p>Old</p></main>`, "", (live) => live.querySelector("main")!.insertAdjacentHTML("afterbegin", "<p>Added</p>"));
+    early.draw(`<main><p>New</p></main>`);
+    expect(early.find("main").innerHTML).toBe("<p>Added</p><p>New</p>");
+  });
+
+  it("follows an element that a script moved, and leaves one away that it removed", () => {
+    const page = loaded(`<main><h1>Old</h1><dialog><b>Old</b></dialog><i>Loading</i></main>`);
+    page.live.body.append(page.find("dialog"));
+    page.find("i").remove();
+    expect(page.draw(`<main><h1>New</h1><dialog><b>New</b></dialog><i>Loading</i></main>`)).toBe(true);
+    expect(page.live.body.innerHTML).toBe("<main><h1>New</h1></main><dialog><b>New</b></dialog>");
+    expect(page.draw(`<main><h1>New</h1><i>Loading</i></main>`)).toBe(true);
+    expect(page.live.body.innerHTML).toBe("<main><h1>New</h1></main>");
+  });
+
+  it("asks for a fresh load where a script took away what differs", () => {
+    const page = loaded(`<h1>Old</h1><div><p>One</p><p>Two</p></div>`);
     page.find("div").replaceChildren();
-    page.draw(`<div><p>One</p><p>Three</p></div><footer>Same</footer>`);
-    expect(page.find("div").innerHTML).toBe("<p>One</p><p>Three</p>");
+    expect(page.draw(`<h1>New</h1><div><p>One</p><p>Two</p></div>`)).toBe(true);
+    expect(page.draw(`<h1>Newer</h1><div><p>One</p><p>Three</p></div>`)).toBe(false);
+    expect(page.live.body.innerHTML).toBe("<h1>New</h1><div></div>");
   });
 
   it("asks for a fresh load where a script or an island differs, and touches nothing then", () => {
@@ -93,6 +114,8 @@ describe("patching a page on screen", () => {
     const island = loaded(`<p>Old</p><div data-zfb-island="Menu"><b>1</b></div>`);
     expect(island.draw(`<p>New</p><div data-zfb-island="Menu"><b>2</b></div>`)).toBe(false);
     expect(island.draw(`<p>New</p><div data-zfb-island="Menu"><b>1</b></div>`)).toBe(true);
+    const template = loaded(`<p>Old</p><template><b>1</b></template>`);
+    expect(template.draw(`<p>New</p><template><b>2</b></template>`)).toBe(false);
     const data = loaded(`<script type="application/ld+json">{"name":"Old"}</script>`);
     expect(data.draw(`<script type="application/ld+json">{"name":"New"}</script>`)).toBe(true);
     expect(data.find("script").textContent).toBe(`{"name":"New"}`);

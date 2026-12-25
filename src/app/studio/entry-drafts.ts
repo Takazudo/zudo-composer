@@ -34,6 +34,8 @@ export interface EntryDrafts {
   create(providerId: string, modelId: string, values: EntryValues): ContentEntryRef;
   discard(key: string): void;
   discardAll(): void;
+  /** The values on their way to the project, until `null` ends it. An edit back to the text before them still counts then. */
+  sending(key: string, values: EntryValues | null): void;
   /** The saved values changed underneath: keep the typed fields, take the rest. */
   rebase(key: string, saved: EntryValues): void;
   /** Calls back after every change, including one made in another tab. */
@@ -46,6 +48,13 @@ const PREFIX = "zudo-composer:entry-draft:";
 export function changedFields(base: EntryValues | null, values: EntryValues): string[] {
   const before = base ?? {};
   return [...new Set([...Object.keys(before), ...Object.keys(values)])].filter((id) => !sameEditorialValue(before[id], values[id]));
+}
+
+/** `values` with the named fields as `from` has them. */
+export function withFields(values: EntryValues, from: EntryValues, ids: readonly string[]): EntryValues {
+  const next = { ...values };
+  for (const id of ids) { if (Object.hasOwn(from, id)) next[id] = from[id]!; else delete next[id]; }
+  return next;
 }
 
 function record(value: unknown): value is Record<string, JsonValue> {
@@ -68,6 +77,7 @@ export function createEntryDrafts(storage: () => Storage | null = () => window.l
   const drafts = signal<ReadonlyMap<string, EntryDraft>>(new Map());
   const stored = signal(true);
   const listeners = new Set<() => void>();
+  const sent = new Map<string, EntryValues>();
   let scope: string | null = null;
   const publish = (next: ReadonlyMap<string, EntryDraft>) => { drafts.value = next; for (const listener of listeners) listener(); };
   const area = (): Storage | null => { try { return storage(); } catch { return null; } };
@@ -121,8 +131,8 @@ export function createEntryDrafts(storage: () => Storage | null = () => window.l
     edit(ref, saved, values) {
       const key = entryKey(ref);
       const base = drafts.value.get(key)?.base ?? saved;
-      if (base !== null && changedFields(base, values).length === 0) { set(key, null); return; }
-      set(key, { key, ref, base, values, updatedAt: new Date().toISOString() });
+      const same = base !== null && !sent.has(key) && changedFields(base, values).length === 0;
+      set(key, same ? null : { key, ref, base, values, updatedAt: new Date().toISOString() });
     },
     create(providerId, modelId, values) {
       const ref = entryRef(providerId, createContentEntryRecord(modelId, {}, {}));
@@ -132,13 +142,16 @@ export function createEntryDrafts(storage: () => Storage | null = () => window.l
     },
     discard: (key) => set(key, null),
     discardAll() { for (const key of [...drafts.value.keys()]) set(key, null); },
+    sending(key, values) {
+      if (values) { sent.set(key, values); return; }
+      const draft = drafts.value.get(key);
+      sent.delete(key);
+      if (draft?.base && changedFields(draft.base, draft.values).length === 0) set(key, null);
+    },
     rebase(key, saved) {
       const draft = drafts.value.get(key);
       if (!draft) return;
-      const values = { ...saved };
-      for (const id of changedFields(draft.base, draft.values)) {
-        if (Object.hasOwn(draft.values, id)) values[id] = draft.values[id]!; else delete values[id];
-      }
+      const values = withFields(saved, draft.values, changedFields(sent.get(key) ?? draft.base, draft.values));
       set(key, changedFields(saved, values).length ? { ...draft, base: saved, values } : null);
     },
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },

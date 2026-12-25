@@ -143,5 +143,8 @@ describe("pinnedImageUrl", () => {
     expect(url(use({ providerId: "files", assetId: "three" }))).toBeUndefined();
     expect(url("one")).toBeUndefined();
     expect(url(undefined)).toBeUndefined();
+    const head = pinnedImageUrl([{ ...pin, headVersionId: "b" }, { ...pin, versionId: "b", url: "/one-b.webp", headVersionId: "b" }]);
+    expect(head(use({ providerId: "files", assetId: "one" }))).toBe("/one-b.webp");
+    expect(head(use({ providerId: "files", assetId: "one", versionId: "a" }))).toBe("/one-a.webp");
   });
 });

@@ -6,18 +6,19 @@ import { openStudio } from "../../../../test/open-studio";
 import { cleanup, settle, waitFor } from "../../../../test/render";
 import { HostPageFrame } from "../host-page-frame";
 import type { HostPageSource } from "../host-pages";
+import { createPagePatcher } from "../page-patch";
 import type { PreviewPage } from "../preview-page";
 
 // A real frame needs a browser; this one is a document to patch.
 vi.mock("../page-frame", () => ({
-  loadPageFrame: async (holder: HTMLElement, html: string, pathname: string) => {
+  loadPageFrame: async (holder: HTMLElement, html: string, drawing: Document, pathname: string) => {
     const frame = document.createElement("iframe");
     frame.dataset.pathname = pathname;
     holder.append(frame);
     const page = frame.contentDocument!;
     page.documentElement.innerHTML = new DOMParser().parseFromString(html, "text/html").documentElement.innerHTML;
     frame.contentWindow!.scrollTo = vi.fn();
-    return frame;
+    return { frame, ...createPagePatcher(page, drawing) };
   },
 }));
 

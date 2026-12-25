@@ -36,6 +36,25 @@ describe("entry drafts", () => {
     expect(drafts.get(key)).toBeUndefined();
   });
 
+  it("counts an edit back to the old text while a save is under way", () => {
+    const old = { question: "Old", answer: "Yes" }, sent = { question: "New", answer: "Yes" };
+    const drafts = opened();
+    drafts.edit(ref, old, sent);
+    drafts.sending(key, sent);
+    drafts.edit(ref, old, old);
+    drafts.rebase(key, { question: "New", answer: "Edited elsewhere" });
+    drafts.sending(key, null);
+    expect(drafts.get(key)).toMatchObject({ base: { question: "New", answer: "Edited elsewhere" }, values: { question: "Old", answer: "Edited elsewhere" } });
+
+    const refused = opened("refused");
+    refused.edit(ref, old, sent);
+    refused.sending(key, sent);
+    refused.edit(ref, old, old);
+    expect(refused.get(key)).toBeDefined();
+    refused.sending(key, null);
+    expect(refused.get(key)).toBeUndefined();
+  });
+
   it("holds a new Entry in the browser only, and shows it in the project it belongs to", () => {
     const project = createEmptySiteProject("Studio");
     const content = project.providers.content[0]!;
