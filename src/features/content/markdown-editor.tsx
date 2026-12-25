@@ -6,12 +6,10 @@ import {
   ItalicIcon,
   LinkIcon,
   ListIcon,
-  MarkdownIcon,
   QuoteIcon,
 } from "../../components/icons";
 import { read, toSignal, type MaybeSignal } from "../../components/reactive";
 import { Button, SegmentedControl } from "../../components/ui";
-import { createDomId } from "../../components/use-dom-id";
 import { Keyed } from "../../runtime";
 import type { ResolvedTheme } from "../../theme/theme";
 import { resolvedThemeSignal } from "../../theme/use-resolved-theme";
@@ -20,6 +18,7 @@ import type { MarkdownEditorController } from "./markdown-source";
 export { createMarkdownEditor } from "./markdown-source";
 export type { CreateMarkdownEditorOptions, MarkdownEditorController } from "./markdown-source";
 import { MarkdownPreview } from "./markdown-preview";
+import "./markdown-editor.css";
 
 export type MarkdownEditorMode = "edit" | "preview" | "split";
 
@@ -27,8 +26,13 @@ export interface MarkdownEditorProps {
   /** Stable Entry/field identity. Changing it creates a fresh EditorView and history. */
   identity: MaybeSignal<string>;
   value: MaybeSignal<string>;
+  /** Names the formatted view; the source is named by the element `labelledBy` points at. */
   label: string;
+  labelledBy: string;
   required?: boolean;
+  invalid?: ReadonlySignal<boolean>;
+  /** Id of the text that says what is wrong. */
+  describedBy?: ReadonlySignal<string | undefined>;
   /** A signal of the callback always reaches the newest handler. */
   onChange: MaybeSignal<(value: string) => void>;
   initialMode?: MarkdownEditorMode;
@@ -60,6 +64,8 @@ interface SourceMountProps {
   theme: ReadonlySignal<ResolvedTheme>;
   labelId: string;
   required: boolean;
+  invalid?: ReadonlySignal<boolean>;
+  describedBy?: ReadonlySignal<string | undefined>;
   /** Receives the live controller while this identity's editor exists. */
   attach(controller: MarkdownEditorController | null): void;
   onChange(value: string): void;
@@ -70,7 +76,7 @@ interface SourceMountProps {
  * visit that is left before it arrives creates nothing; otherwise the editor is
  * created exactly once and destroyed exactly once, with the scope.
  */
-function SourceMount({ value, theme, labelId, required, attach, onChange }: SourceMountProps) {
+function SourceMount({ value, theme, labelId, required, invalid, describedBy, attach, onChange }: SourceMountProps) {
   const scope = getScope();
   const parent: Ref<HTMLDivElement> = { current: null };
   let controller: MarkdownEditorController | null = null;
@@ -83,7 +89,7 @@ function SourceMount({ value, theme, labelId, required, attach, onChange }: Sour
   scope.onActivate(() => {
     void import("./markdown-source").then(({ createMarkdownEditor }) => {
       if (scope.abortSignal.aborted || !parent.current) return;
-      controller = createMarkdownEditor({ parent: parent.current, value: value.value, labelledBy: labelId, required, theme: theme.value, onChange });
+      controller = createMarkdownEditor({ parent: parent.current, value: value.value, labelledBy: labelId, required, invalid: invalid?.value, describedBy: describedBy?.value, theme: theme.value, onChange });
       attach(controller);
     });
   });
@@ -95,6 +101,10 @@ function SourceMount({ value, theme, labelId, required, attach, onChange }: Sour
     const next = theme.value;
     controller?.setTheme(next);
   });
+  scope.effect(() => {
+    const wrong = invalid?.value ?? false, described = describedBy?.value;
+    controller?.setInvalid(wrong, described);
+  });
   return <div class="sg-content-markdown-editor__mount" ref={parent} />;
 }
 
@@ -102,7 +112,10 @@ export function MarkdownEditor({
   identity,
   value: suppliedValue,
   label,
+  labelledBy,
   required = false,
+  invalid,
+  describedBy,
   onChange,
   initialMode = "split",
   theme: suppliedTheme,
@@ -111,9 +124,6 @@ export function MarkdownEditor({
   const theme = suppliedTheme === undefined ? resolvedThemeSignal(scope) : toSignal(suppliedTheme);
   const value = toSignal(suppliedValue);
   const identitySignal = toSignal(identity);
-  // Just the label, the way every `Field` in this form names its control: the
-  // kind hint beside it is a visual aid, not part of the control's name.
-  const labelId = `sg-content-markdown-label-${createDomId()}`;
   const mode = signal<MarkdownEditorMode>(initialMode);
   let controller: MarkdownEditorController | null = null;
 
@@ -122,17 +132,7 @@ export function MarkdownEditor({
   };
 
   return (
-    <section class="sg-content-markdown-editor" data-mode={mode}>
-      <div class="sg-content-markdown-editor__heading">
-        <span id={labelId} class="sg-content-markdown-editor__label">
-          {label}
-          {required ? <span class="sg-content-req" aria-hidden="true"> *</span> : null}
-        </span>
-        <span class="sg-content-markdown-editor__kind">
-          <MarkdownIcon size="xs" />
-          Rich text (Markdown)
-        </span>
-      </div>
+    <section class="sg-content-markdown-editor" data-mode={mode} data-invalid={invalid}>
       <div class="sg-content-markdown-editor__frame">
         <div class="sg-content-markdown-editor__toolbar" role="toolbar" aria-label="Format Markdown">
           {actions.map(({ format, label: actionLabel, icon: Icon }) => (
@@ -168,8 +168,10 @@ export function MarkdownEditor({
               <SourceMount
                 value={value}
                 theme={theme}
-                labelId={labelId}
+                labelId={labelledBy}
                 required={required}
+                invalid={invalid}
+                describedBy={describedBy}
                 attach={(next) => { controller = next; }}
                 onChange={(next) => read(onChange)(next)}
               />

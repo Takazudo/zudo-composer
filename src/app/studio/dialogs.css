@@ -36,3 +36,7 @@
 .cms-draft-list, .cms-location-list { max-height: 54dvh; margin-top: 12px; overflow: auto; overscroll-behavior: contain; }
 .cms-location-list h3 { margin: 14px 0 8px 6px; color: var(--color-muted); font-size: 13px; }
 .cms-location-list .cms-result--unaffected { opacity: .6; }
+
+/* Why an answer could not be carried out. */
+.cms-refused { display: flex; align-items: flex-start; gap: 8px; margin-block-start: 12px; color: var(--color-danger); font-size: 13px; }
+.cms-refused svg { margin-block-start: 2px; }

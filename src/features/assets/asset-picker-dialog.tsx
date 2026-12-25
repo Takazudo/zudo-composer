@@ -15,6 +15,7 @@ import { readSelectedAsset, versionedAssetStore } from "./controller";
 import { normalizedFilesFromTransfer } from "./upload-input";
 import { createDomId } from "../../components/use-dom-id";
 import { AssetView, LiveIcon } from "./live";
+import "./styles.css";
 
 export interface AssetPickerDialogProps {
   /** Passed by the shell with every field picker; the picker itself needs none of it. */

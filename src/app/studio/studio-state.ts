@@ -44,6 +44,14 @@ export interface ChosenPlace {
   readonly label: string;
 }
 
+/** The control an address, a click in the preview or a refused save asks for. Each request counts once. */
+export interface FocusRequest {
+  readonly entry: string;
+  readonly fieldId: string;
+  /** A part inside the field's value. */
+  readonly valuePath?: readonly (string | number)[];
+}
+
 export interface OpenEntryOptions {
   readonly fieldId?: string;
   /** Where on which page the Entry was picked; without it the current page wins, then the first page that shows it. */
@@ -64,7 +72,9 @@ export interface StudioState {
   readonly type: ReadonlySignal<TypeInfo | undefined>;
   /** The Entry open in the editor, whether saved or not yet. */
   readonly entryKey: ReadonlySignal<string | null>;
+  /** The field being edited, which the preview outlines. */
   readonly fieldId: Signal<string | null>;
+  readonly focus: Signal<FocusRequest | null>;
   readonly place: Signal<ChosenPlace | null>;
   /** The Entry under the pointer in a list. */
   readonly hovered: Signal<string | null>;
@@ -130,6 +140,7 @@ export interface StudioStateOptions {
 export function createStudioState({ scope, site, frame, location, presentation, order, store, hostedDemo = false }: StudioStateOptions): StudioState {
   const lastPath = signal<string | null>(null);
   const fieldId = signal<string | null>(null);
+  const focus = signal<FocusRequest | null>(null);
   const place = signal<ChosenPlace | null>(null);
   // The address leaves the studio one update before the studio unmounts; the last own one bridges it.
   let known: StudioRoute = readStudioRoute(location.value) ?? { mode: "sitemap", view: "content" };
@@ -220,7 +231,18 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     const next = (own && at.type(own.type)) ?? types.value[0];
     if (next) go(contentHref(next, next.single ? next.entries[0] : null), true);
   });
-  scope.effect(() => { fieldId.value = route.value.fieldId ?? null; });
+  // A link, a reload or Back names a field; turning the preview to another place leaves it alone.
+  let named: string | null = null;
+  scope.effect(() => {
+    const { entry, fieldId: field, valuePath } = route.value;
+    const next = entry !== undefined && field !== undefined ? JSON.stringify([entry, field, valuePath]) : null;
+    if (next === named) return;
+    named = next;
+    batch(() => {
+      fieldId.value = field ?? null;
+      focus.value = entry !== undefined && field !== undefined ? { entry, fieldId: field, ...(valuePath ? { valuePath } : {}) } : null;
+    });
+  });
 
   const pageAt = (at: SiteIndex, pathname: string) => at.page(pathname) ?? page.value;
   const hrefForPage = (pathname: string, target: PageTarget = {}) => {
@@ -264,6 +286,7 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     frame.drawer.value = false;
     go(href);
     fieldId.value = options.fieldId ?? null;
+    focus.value = options.fieldId === undefined ? null : { entry: key, fieldId: options.fieldId };
   });
   const unfold = (key: string, count: number) => { rows.value = new Map(rows.value).set(key, Math.max(count, rows.value.get(key) ?? 0)); };
   const openType = (key: string) => batch(() => {
@@ -282,12 +305,13 @@ export function createStudioState({ scope, site, frame, location, presentation, 
   const closeEntry = () => batch(() => {
     const at = page.value;
     fieldId.value = null;
+    focus.value = null;
     if (mode.value === "content") { if (type.value) go(contentHref(type.value)); return; }
     place.value = null;
     if (at) go(hrefForPage(at.pathname));
   });
   return {
-    site, frame, hostedDemo, presentation, route, mode, page, type, entryKey, fieldId, place, dialog, closeEntry,
+    site, frame, hostedDemo, presentation, route, mode, page, type, entryKey, fieldId, focus, place, dialog, closeEntry,
     actions: createEntryActions({ site, frame, version, inspect, query, status, dialog, entryKey, closeEntry }, store),
     view: computed(() => (route.value.view === "metadata" && !page.value?.metadata ? "content" : route.value.view)),
     hovered: signal<string | null>(null),
@@ -334,7 +358,7 @@ export function createStudioState({ scope, site, frame, location, presentation, 
         go(mode.value === "content" || !at || !shownAt ? contentHref(of, key) : pageHref("sitemap", at, shownAt, { entry: key }));
       });
     },
-    locate(key, target) { batch(() => { show(key, target); if (mode.value !== "content") { const at = index.value; const next = at?.page(target.pathname); if (at && next) go(pageHref("sitemap", at, next, { entry: entryKey.value }), true); } }); },
+    locate(key, target) { batch(() => { show(key, target); if (mode.value !== "content") { const at = index.value; const next = at?.page(target.pathname); if (at && next) go(pageHref("sitemap", at, next, { entry: entryKey.value, fieldId: route.value.fieldId }), true); } }); },
   };
 }
 

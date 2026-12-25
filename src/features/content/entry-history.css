@@ -1,0 +1,24 @@
+/* Saved versions of an Entry, and two sets of values side by side. */
+.cms-history { display: grid; gap: 13px; justify-items: start; min-width: 0; font-size: 14px; }
+.cms-history p { margin: 0; }
+.cms-history__status { color: var(--color-muted); font-size: 13px; }
+.cms-history__refusal { display: grid; gap: 6px; color: var(--color-danger); font-size: 13px; }
+.cms-history__refusal p { display: flex; align-items: flex-start; gap: 7px; }
+.cms-history__refusal svg { flex: none; margin-block-start: 2px; }
+.cms-history__refusal ul { margin: 0; padding-inline-start: 22px; }
+
+.cms-history__list { width: 100%; margin: 0; padding: 0; border-block-end: 1px solid var(--color-border); list-style: none; }
+.cms-history__list > li { display: grid; gap: 10px; min-width: 0; padding-block: 11px; border-block-start: 1px solid var(--color-border); }
+.cms-history__row { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.cms-history__number { flex: none; min-width: 22px; color: var(--color-faint); font-size: 13px; font-variant-numeric: tabular-nums; }
+.cms-history__what { flex: 1; min-width: 0; }
+.cms-history__what > * { display: block; overflow-wrap: anywhere; }
+.cms-history__what b { font-weight: 560; }
+.cms-history__what > span { color: var(--color-muted); font-size: 12px; }
+.cms-history__now { color: var(--color-muted); font-size: 13px; }
+
+.cms-diff { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+.cms-diff th,
+.cms-diff td { padding: 7px 10px; border: 1px solid var(--color-border); text-align: start; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cms-diff th { color: var(--color-muted); font-weight: 560; }
+.cms-diff th[scope="row"], .cms-diff thead th:first-child { width: 24%; }

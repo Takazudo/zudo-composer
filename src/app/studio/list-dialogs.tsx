@@ -5,7 +5,7 @@ import { memo } from "../../components/reactive";
 import { Button } from "../../components/ui";
 import type { ContentFieldDefinition } from "../../content/model";
 import { EntryRow } from "./entry-row";
-import { FIELD_KIND_LABELS } from "./field-kinds";
+import { FIELD_KIND_LABELS } from "../../features/content/field-kinds";
 import { selects } from "./select-link";
 import { typeKey } from "./entry-refs";
 import type { SiteIndex } from "./site-index";

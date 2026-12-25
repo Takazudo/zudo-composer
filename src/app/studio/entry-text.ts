@@ -37,6 +37,8 @@ function named(fields: readonly ContentFieldDefinition[], name: string | undefin
 export interface EntryTextFields {
   readonly title: ContentFieldDefinition | undefined;
   readonly subtitle: ContentFieldDefinition | undefined;
+  /** The host chose the title itself. */
+  readonly named: boolean;
 }
 
 /** The two fields that name an Entry of this type. */
@@ -48,12 +50,12 @@ export function entryTextFields(model: ContentModelRecord, presentation: EntryPr
   const title = named(fields, wanted?.title) ?? byKey(TITLE_KEYS) ?? text[0] ?? fields.find((field) => TEXT_KINDS.has(field.kind));
   const subtitle = named(fields, wanted?.subtitle)
     ?? (wanted?.subtitle === undefined ? byKey(SUBTITLE_KEYS, title) ?? text.find((field) => field !== title) : undefined);
-  return { title, subtitle };
+  return { title, subtitle, named: named(fields, wanted?.title) !== undefined };
 }
 
-/** Title and subtitle of one Entry; an Entry with no title text falls back to its own id. */
+/** Title and subtitle of one Entry; an Entry with no title text falls back to its own id, the only one of its type to the type's name. */
 export function entryText(model: ContentModelRecord, entry: ContentEntryRecord, fields: EntryTextFields, resolve?: (value: JsonValue) => string): EntryText {
-  if (model.document.kind === "single") {
+  if (model.document.kind === "single" && !fields.named) {
     const labels = model.document.fields.map((field) => field.label);
     return { title: model.document.name, subtitle: labels.slice(0, 3).join(" · ") + (labels.length > 3 ? " …" : "") };
   }

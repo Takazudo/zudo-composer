@@ -5,12 +5,11 @@
 import { batch, signal, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import type { RemoteContentAi } from "../../content/editorial";
 import { createContentEntryRecord } from "../../content/library";
-import type { ContentEntryRecord, ContentEntryRef } from "../../content/model";
-import type { SiteProject } from "../../site-project/model/types";
+import type { ContentEntryRef } from "../../content/model";
 import { changedFields, type EntryDraft, type EntryValues } from "./entry-drafts";
 import { entryReferrers } from "./entry-links";
 import { entryMatches } from "./entry-match";
-import { parseEntryKey } from "./entry-refs";
+import { parseEntryKey, projectEntry } from "./entry-refs";
 import { saveEntryDraft, type EditableContentStore } from "./entry-save";
 import type { TypeInfo } from "./site-index";
 import type { StudioState } from "./studio-state";
@@ -63,11 +62,6 @@ export interface EntryActions {
 
 type Studio = Pick<StudioState, "site" | "frame" | "version" | "inspect" | "query" | "status" | "dialog" | "entryKey" | "closeEntry">;
 
-function findEntry(project: SiteProject | null, ref: ContentEntryRef): ContentEntryRecord | undefined {
-  return project?.providers.content.find((provider) => provider.id === ref.providerId)?.entries
-    .find((entry) => entry.modelId === ref.modelId && entry.id === ref.recordId);
-}
-
 const reason = (cause: unknown) => (cause instanceof Error ? cause.message : "It did not work. Try again.");
 
 export function createEntryActions(studio: Studio, store: (providerId: string) => EntryStore | undefined): EntryActions {
@@ -83,8 +77,8 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     if (!ref) throw new Error("This entry does not exist.");
     return ref;
   };
-  const recordOf = (key: string) => findEntry(site.saved.value, refOf(key));
-  const liveOf = (key: string) => { const live = findEntry(site.published.value, refOf(key)); return live?.lifecycle === "published" ? live : undefined; };
+  const recordOf = (key: string) => projectEntry(site.saved.value, refOf(key));
+  const liveOf = (key: string) => { const live = projectEntry(site.published.value, refOf(key)); return live?.lifecycle === "published" ? live : undefined; };
 
   const write = async (draft: EntryDraft, keepMine?: ReadonlySet<string>): Promise<boolean> => {
     const { key, ref } = draft;
@@ -139,7 +133,7 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     discardable(key) {
       const draft = site.drafts.drafts.value.get(key), record = recordOf(key), live = liveOf(key);
       if (!record) return draft ? "remove" : null;
-      if (site.published.value && !findEntry(site.published.value, refOf(key))) return actions.removable(refOf(key).providerId) || !draft ? "remove" : "revert";
+      if (site.published.value && !projectEntry(site.published.value, refOf(key))) return actions.removable(refOf(key).providerId) || !draft ? "remove" : "revert";
       return changedFields((live ?? record).values, draft?.values ?? record.values).length ? "revert" : null;
     },
     async save(key, keepMine) {

@@ -1,5 +1,5 @@
 import { assetAuthoringUrl, type AssetProvider, type AssetSummary } from "../../assets";
-import type { ContentEntryRecord, ContentEntryRef, ContentRecordRef } from "../../content/model";
+import type { ContentEntryRef, ContentRecordRef } from "../../content/model";
 
 type ContentAssetSummary = Partial<Pick<AssetSummary, "versionId">> & Pick<AssetSummary, "id" | "fileName" | "mimeType" | "byteLength" | "url" | "authoringUrl" | "createdAt" | "state">;
 export type ContentAssetCatalogItem = Omit<ContentAssetSummary, "id"> & { providerId: string; assetId: string; label: string };
@@ -8,19 +8,20 @@ export interface ContentAssetCatalogSource { descriptor: { id: string; label: st
 export interface ReferenceEntry {
   readonly ref: ContentEntryRef;
   readonly label: string;
-  readonly lifecycle: ContentEntryRecord["lifecycle"];
+  /** Visitors do not see it yet. */
+  readonly draft: boolean;
 }
 
 /** What a field control needs to know beyond its own value. */
 export interface FieldControlServices {
-  /** The Entries a reference may name. */
-  referenceEntries(target: ContentRecordRef): Promise<readonly ReferenceEntry[]>;
+  /** The Entries a reference may name, in list order. Read in a computed, it follows the project. */
+  references(target: ContentRecordRef): readonly ReferenceEntry[];
   /** The files a field may show, with `selected` at the version it was chosen at. */
   assetAssets(selected?: { providerId: string; assetId: string; versionId?: string }): Promise<ContentAssetCatalogItem[]>;
 }
 
 export async function readAssetCatalog(provider: ContentAssetCatalogSource | undefined, selected?: { providerId: string; assetId: string; versionId?: string }): Promise<ContentAssetCatalogItem[]> {
-  if (!provider) throw new Error("The Assets provider is unavailable. Open Assets after connecting a provider.");
+  if (!provider) throw new Error("Files are unavailable here.");
   const { store, descriptor } = provider;
   const assets = [...await store.list()];
   if (selected?.versionId && descriptor.id === selected.providerId && store.get) {

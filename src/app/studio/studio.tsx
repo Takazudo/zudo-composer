@@ -1,6 +1,10 @@
 import { computed, getScope, Show, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import { LineIcon } from "../../components/icons/line-icon";
 import { Button } from "../../components/ui";
+import { AssetPickerDialog } from "../../features/assets/asset-picker-dialog";
+import type { ContentAssetPickerRequest } from "../../features/content/asset-use-card";
+import { readAssetCatalog } from "../../features/content/field-services";
+import type { ValueControlContext } from "../../features/content/value-control";
 import { Keyed } from "../../runtime";
 import { bindDocumentTitle } from "../document-title";
 import { Split } from "../frame/split";
@@ -12,6 +16,8 @@ import type { AppServices } from "../services";
 import type { MountWorkingPreviewFrame } from "../working-page-preview";
 import { ContentList } from "./content-list";
 import type { EntryStore } from "./entry-actions";
+import { EntryEditor } from "./entry-editor";
+import { typeKey } from "./entry-refs";
 import { ConfirmStep, DraftsDialog, FieldsDialog, ListOptionsDialog } from "./list-dialogs";
 import { PageContent } from "./page-content";
 import { PAGE_PANEL, PageTabs } from "./page-tabs";
@@ -30,13 +36,24 @@ export interface StudioProps {
 }
 
 /** Sitemap, Content and Compositions: one editor over one page and its preview. */
-export function Studio({ services, location, hostedDemo = false }: StudioProps): Child {
+export function Studio({ services, location, hostedDemo = false, assetPickerCapabilities }: StudioProps): Child {
   const scope = getScope();
   const { site, frame } = services;
-  const { contentProviders } = services.workspace.integration;
+  const { contentProviders, assetProvider } = services.workspace.integration;
   const entryStore = (providerId: string): EntryStore | undefined => contentProviders.find((provider) => provider.descriptor.id === providerId)?.store;
   site.start();
   const studio = createStudioState({ scope, site, frame, location, presentation: hostPresentation, order: createTypeOrder(), store: entryStore, hostedDemo });
+  const context: ValueControlContext = {
+    services: {
+      references: ({ providerId, recordId }) => {
+        const at = site.index.value;
+        return (at?.type(typeKey(providerId, recordId))?.entries ?? []).map((key) => { const { ref, title, state } = at!.entry(key)!; return { ref, label: title, draft: state === "draft" }; });
+      },
+      assetAssets: (selected) => readAssetCatalog(assetProvider, selected),
+    },
+    ...(assetProvider ? { renderAssetPicker: (request: ContentAssetPickerRequest) => <AssetPickerDialog provider={assetProvider} {...request} /> } : {}),
+    upload: assetPickerCapabilities?.upload,
+  };
   const project = computed(() => site.saved.value?.name ?? "");
   const content = computed(() => studio.mode.value === "content");
   const title = computed(() => (content.value ? studio.type.value?.name : studio.page.value?.title) ?? "");
@@ -57,7 +74,7 @@ export function Studio({ services, location, hostedDemo = false }: StudioProps):
           </TitleBar>
         )}</Keyed>
         <div class="cms-panes" style={computed(() => (frame.listWidth.value ? `--zc-list-width: ${frame.listWidth.value}` : ""))}>
-          <Middle studio={studio} />
+          <Middle studio={studio} context={context} />
           <Split frame={frame} />
           <section class="cms-viewer" aria-label="Preview" />
         </div>
@@ -67,12 +84,12 @@ export function Studio({ services, location, hostedDemo = false }: StudioProps):
   );
 }
 
-type MiddlePane = "content-list" | "page-content";
+type MiddlePane = "editor" | "content-list" | "page-content";
 
 /** The pane beside the preview: what the rail's selection holds, or the one thing being edited. */
-function Middle({ studio }: { studio: StudioState }): Child {
-  const pane = computed((): MiddlePane => (studio.mode.value === "content" ? "content-list" : "page-content"));
-  const tabbed = computed(() => studio.mode.value === "sitemap");
+function Middle({ studio, context }: { studio: StudioState; context: ValueControlContext }): Child {
+  const pane = computed((): MiddlePane => (studio.entryKey.value !== null && !studio.frame.full.value ? "editor" : studio.mode.value === "content" ? "content-list" : "page-content"));
+  const tabbed = computed(() => studio.mode.value === "sitemap" && pane.value !== "editor");
   return (
     <section class="cms-middle" aria-label="Workspace">
       <Show when={tabbed}>{() => (
@@ -87,6 +104,7 @@ function Middle({ studio }: { studio: StudioState }): Child {
       )}</Show>
       <Keyed value={pane} by={(value) => value}>{(value) => {
         switch (value.value) {
+          case "editor": return <EntryEditor studio={studio} context={context} />;
           case "content-list": return <ContentList studio={studio} />;
           case "page-content": return <div class="cms-pane-fill" role="tabpanel" id={PAGE_PANEL} aria-labelledby="cms-tab-content"><PageContent studio={studio} /></div>;
         }

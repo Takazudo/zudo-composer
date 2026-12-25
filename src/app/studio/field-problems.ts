@@ -20,6 +20,11 @@ function slugOf(value: JsonValue | undefined): string {
   return typeof value === "string" ? value.trim().normalize("NFC") : "";
 }
 
+/** What the page template puts behind this field when it is the title of a page. */
+export function titleSuffix(index: SiteIndex, key: string, fieldId: string): string | undefined {
+  return index.pages.find(({ metadata }) => metadata?.suffix && metadata.title === fieldId && entryKey(metadata) === key)?.metadata?.suffix;
+}
+
 function wrongValue(index: SiteIndex, type: TypeInfo, key: string, field: ContentFieldDefinition, value: JsonValue | undefined): string | undefined {
   if (value === undefined || value === "") return undefined;
   const exists = (ref: JsonValue) => index.entry(entryKey(ref as unknown as ContentEntryRef)) !== undefined;
@@ -38,7 +43,11 @@ function wrongValue(index: SiteIndex, type: TypeInfo, key: string, field: Conten
       if ((!segment.ok && !segment.missing) || /\s/.test(slug)) return "Use letters, digits, dashes or underscores";
       return type.entries.some((other) => other !== key && slugOf(index.entry(other)?.record.values[field.id]) === slug) ? "Already in use" : undefined;
     }
-    default: return isValueValidForField(field, value) ? undefined : "This value does not fit the field";
+    default: {
+      if (!isValueValidForField(field, value)) return "This value does not fit the field";
+      const suffix = titleSuffix(index, key, field.id);
+      return suffix && typeof value === "string" && value.trim().endsWith(suffix.trim()) ? `The page template already adds "${suffix.trim()}"` : undefined;
+    }
   }
 }
 

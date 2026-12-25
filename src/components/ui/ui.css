@@ -151,9 +151,9 @@
 .cms-select:disabled,
 .cms-textarea:disabled { color: var(--color-muted); background: var(--color-surface-2); cursor: not-allowed; }
 
-.cms-input[aria-invalid="true"],
-.cms-select[aria-invalid="true"],
-.cms-textarea[aria-invalid="true"] { border-color: var(--color-danger); }
+.cms-input[aria-invalid="true"]:not(:focus),
+.cms-select[aria-invalid="true"]:not(:focus),
+.cms-textarea[aria-invalid="true"]:not(:focus) { border-color: color-mix(in srgb, var(--color-danger), var(--color-border)); }
 
 .cms-input--sm,
 .cms-select--sm { height: 32px; padding-inline: 10px; border-color: var(--color-border); font-size: .8125rem; }

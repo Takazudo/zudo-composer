@@ -9,7 +9,7 @@ import { assetResolvedPreviewSnapshot } from "../composer/preview/assets-snapsho
 import { buildComposerPreviewUrl, composerPreviewFrameProps, createComposerPreviewBridge } from "../composer/preview/bridge";
 import type { ComposerPreviewSnapshot, NativeReviewIdentity } from "../composer/preview/protocol";
 import { loadWorkingPreviewSnapshot } from "../delivery/working-preview";
-import type { ContentAuthoringController } from "./controller";
+import type { EntryAi } from "./ai-session";
 
 async function sha256(text: string): Promise<string> {
   const bytes = new TextEncoder().encode(text);
@@ -40,9 +40,7 @@ type Prepared =
  * acknowledgement of this proposal's digest, route and dependencies can make
  * Apply available. One frame belongs to one proposal: a new proposal mounts a new frame.
  */
-export function ContentAiCandidateFrame({ controller, proposal, integration }: {
-  controller: ContentAuthoringController; proposal: ContentAiProposal; integration: ProductionProviderIntegration;
-}) {
+export function ContentAiCandidateFrame({ ai, proposal, integration }: { ai: EntryAi; proposal: ContentAiProposal; integration: ProductionProviderIntegration }) {
   const scope = getScope();
   const prepared = signal<Prepared>({ status: "preparing" });
   const pack = integration.componentProvider.manifest;
@@ -50,11 +48,11 @@ export function ContentAiCandidateFrame({ controller, proposal, integration }: {
     void (async (): Promise<Prepared> => {
       // The candidate rendered here must be the one the proposal's digest names.
       const digest = await contentAiCandidateDigest({ entry: proposal.entry, expected: proposal.expected, candidate: proposal.candidate, validationPolicy: proposal.validationPolicy });
-      if (digest !== proposal.candidateDigest) return { status: "failed", message: "The candidate does not match the proposal it came from." };
+      if (digest !== proposal.candidateDigest) return { status: "failed", message: "The text does not match the proposal it came from." };
       const compiled = await loadWorkingPreviewSnapshot(integration, undefined, (project) => withCandidate(project, proposal));
       if (compiled.status !== "ready") return { status: "blocked", message: compiled.message };
       const route = compiled.build.routes.find((item) => item.selectedEntry?.providerId === proposal.entry.providerId && item.selectedEntry.modelId === proposal.entry.modelId && item.selectedEntry.recordId === proposal.entry.recordId);
-      if (!route) return { status: "blocked", message: "No page of this site renders this Entry, so its candidate cannot be reviewed." };
+      if (!route) return { status: "blocked", message: "No page shows this entry on its own." };
       const { composition } = route;
       const snapshot: ComposerPreviewSnapshot = {
         document: composition.document, localRecordId: composition.document.id,
@@ -67,7 +65,7 @@ export function ContentAiCandidateFrame({ controller, proposal, integration }: {
       };
     })().then(
       (value) => { if (!scope.abortSignal.aborted) prepared.value = value; },
-      (cause: unknown) => { if (!scope.abortSignal.aborted) prepared.value = { status: "failed", message: cause instanceof Error ? cause.message : "The candidate could not be prepared for rendering." }; },
+      (cause: unknown) => { if (!scope.abortSignal.aborted) prepared.value = { status: "failed", message: cause instanceof Error ? cause.message : "The page could not be put together." }; },
     );
   });
 
@@ -86,7 +84,7 @@ export function ContentAiCandidateFrame({ controller, proposal, integration }: {
     const key = current ? `${current.status}\u0000${current.message}` : "";
     if (key === recordedProblem) return;
     recordedProblem = key;
-    if (current) controller.recordCandidateRender(controller.beginCandidateRender(proposal.id), proposal.id, current);
+    if (current) ai.recordCandidateRender(ai.beginCandidateRender(proposal.id), proposal.id, current);
   });
 
   const frame: Ref<HTMLIFrameElement> = { current: null };
@@ -99,7 +97,7 @@ export function ContentAiCandidateFrame({ controller, proposal, integration }: {
   const send = () => {
     if (problem.value) return;
     // A new render supersedes the last one before anything is posted.
-    token = controller.beginCandidateRender(proposal.id);
+    token = ai.beginCandidateRender(proposal.id);
     const expected = review.value, snapshot = resolved.value;
     if (!expected || !snapshot) return;
     bridge?.render({ ...snapshot, nativeReview: { ...expected, frameSession: session } }, { mode: "preview", theme: theme.value, selectedId: null });
@@ -112,10 +110,10 @@ export function ContentAiCandidateFrame({ controller, proposal, integration }: {
       onRendered: (message) => {
         const expected = review.value;
         if (!expected || message.nativeReview.frameSession !== session || message.nativeReview.planId !== expected.planId || message.nativeReview.digest !== expected.digest || message.nativeReview.dependencyDigest !== expected.dependencyDigest) return;
-        controller.recordCandidateRender(token, expected.planId, { status: "ready", digest: message.nativeReview.digest });
+        ai.recordCandidateRender(token, expected.planId, { status: "ready", digest: message.nativeReview.digest });
       },
-      onError: (message) => controller.recordCandidateRender(token, proposal.id, { status: "failed", message }),
-      onRejected: (reason) => controller.recordCandidateRender(token, proposal.id, { status: "failed", message: reason === "pack-mismatch" ? "The preview runs a different component pack." : "The preview refused the candidate." }),
+      onError: (message) => ai.recordCandidateRender(token, proposal.id, { status: "failed", message }),
+      onRejected: (reason) => ai.recordCandidateRender(token, proposal.id, { status: "failed", message: reason === "pack-mismatch" ? "The preview runs other components than this project." : "The preview refused the text." }),
     });
     bridge = connection;
     send();
@@ -131,13 +129,13 @@ export function ContentAiCandidateFrame({ controller, proposal, integration }: {
 
   const note = computed(() => {
     const current = ready.value;
-    if (current) return `Rendered as ${current.route.pathname} with this site's template, Mapping, components and styles. Nothing is saved.`;
-    return prepared.value.status === "preparing" ? "Compiling the page with the candidate…" : problem.value?.message ?? "";
+    if (current) return `The page ${current.route.pathname} with this text. Nothing is saved.`;
+    return prepared.value.status === "preparing" ? "Putting the page together…" : problem.value?.message ?? "";
   });
   return (
-    <div class="sg-content-ai__render">
-      <p class="sg-content-ai__note">{note}</p>
-      <iframe ref={frame} {...composerPreviewFrameProps(location, "Rendered candidate")} on:load={() => { session = crypto.randomUUID(); send(); }} />
+    <div class="cms-ai__page" role="group" aria-label="Page with the proposal">
+      <p class="cms-ai__note">{note}</p>
+      <iframe ref={frame} {...composerPreviewFrameProps(location, "Page with the proposal")} on:load={() => { session = crypto.randomUUID(); send(); }} />
     </div>
   );
 }

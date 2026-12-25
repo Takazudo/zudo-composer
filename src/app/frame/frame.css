@@ -75,6 +75,8 @@
 
 .cms-text-link { gap: 5px; color: var(--color-accent); font-weight: 540; }
 .cms-text-link:hover { background: var(--color-accent-soft); color: var(--color-accent-hover); }
+.cms-text-link--danger,
+.cms-text-link--danger:hover { color: var(--color-danger); }
 
 /* --------------------------------------------------------------------------
  * The bar

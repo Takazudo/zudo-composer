@@ -1,0 +1,17 @@
+import { getScope, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
+import { LineIcon } from "../../components/icons/line-icon";
+import { externalDraft } from "../../components/reactive";
+import { Input, type FieldControl } from "../../components/ui";
+import "./title-input.css";
+
+/** A page's title, with the part its template puts behind every title. */
+export function TitleInput({ field, value, suffix, onInput }: { field: FieldControl; value: ReadonlySignal<string>; suffix?: string; onInput: (next: string) => void }): Child {
+  const draft = externalDraft(getScope(), value);
+  const input = <Input field={field} type="text" modelValue={draft} on:input={(event) => onInput(event.currentTarget.value)} />;
+  return suffix ? (
+    <div class="cms-title-field">
+      {input}
+      <span class="cms-title-tail" title="Fixed by the page template"><LineIcon name="lock-keyhole" size={13} /><span>{suffix}</span></span>
+    </div>
+  ) : input;
+}
