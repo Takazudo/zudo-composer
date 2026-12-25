@@ -148,6 +148,10 @@ describe("entry actions", () => {
     await settled(() => expect(site.index.value!.entry(key)).toMatchObject({ drafted: true, state: "draft" }));
     await actions.save(key);
     expect(actions.discardable(key)).toBeNull();
+    await actions.unpublish(key);
+    expect(actions.offline(key)).toBe(true);
+    expect(await actions.republish(key)).toBeNull();
+    expect(actions.offline(key)).toBe(false);
   });
 
   it("adds a new Entry with its first save and removes it again, through the trash", async () => {
@@ -174,6 +178,30 @@ describe("entry actions", () => {
     expect(await store.getEntry(ref.recordId)).toMatchObject({ status: "loaded", record: { lifecycle: "draft" } });
     expect(await actions.trash(key)).toBeNull();
     expect((await store.getEntry(ref.recordId)).status).toBe("not-found");
+  });
+
+  it("puts an Entry back on the site, before and after a release took it off", async () => {
+    let published = sample.providers.content;
+    const { actions, store, notify } = await open(async () => published);
+    expect(actions.offline(key)).toBe(false);
+    await actions.unpublish(key);
+    expect(actions.offline(key)).toBe(true);
+    expect(await actions.republish(key)).toBeNull();
+    expect(notify).toHaveBeenLastCalledWith("Published again · Stays on the site");
+    expect(await store.getEntry(ref.recordId)).toMatchObject({ status: "loaded", record: { lifecycle: "published" } });
+    expect(actions.offline(key)).toBe(false);
+
+    await actions.unpublish(key);
+    published = structuredClone(published);
+    published[0]!.entries.find(({ id }) => id === ref.recordId)!.lifecycle = "draft";
+    await site.refreshPublished();
+    await settled(() => expect(site.index.value!.entry(key)).toMatchObject({ offline: true, drafted: false }));
+    expect(await actions.republish(key)).toBeNull();
+    expect(notify).toHaveBeenLastCalledWith("Published again · Goes out with the next release");
+    await settled(() => expect(site.index.value!.entry(key)).toMatchObject({ offline: false, drafted: true }));
+    expect(actions.discardable(key)).toBeNull();
+    expect(await actions.republish(key)).toBe("Entry is published already.");
+    expect(notify).toHaveBeenLastCalledWith("Entry is published already.");
   });
 
   it("goes on where taking an Entry offline and away stopped halfway", async () => {
@@ -223,8 +251,8 @@ describe("entry actions", () => {
     expect(studio.dialog.value).toMatchObject({ kind: "confirm", title: "Unpublish this entry?" });
   });
 
-  it("says that an unpublished Entry stays offline when drafts are put back", async () => {
-    const { actions, studio } = await open(async () => sample.providers.content);
+  it("leaves an Entry offline when its own text is put back, and publishes it again with a reset of everything", async () => {
+    const { actions, studio, store } = await open(async () => sample.providers.content);
     edit({ [field("heading")]: "Changed" });
     await actions.save(key);
     expect(await actions.unpublish(key)).toBeNull();
@@ -232,7 +260,29 @@ describe("entry actions", () => {
     actions.askDiscard(key);
     expect(asked()).toMatch(/stays unpublished\.$/);
     actions.askResetAll();
-    expect(asked()).toMatch(/One unpublished entry stays unpublished\.$/);
+    expect(asked()).toMatch(/One unpublished entry is published again\.$/);
+    expect(await actions.resetAll()).toBeNull();
+    const { lifecycle, values } = sample.providers.content[0]!.entries.find(({ id }) => id === ref.recordId)!;
+    expect(await store.getEntry(ref.recordId)).toMatchObject({ status: "loaded", record: { lifecycle, values } });
+  });
+
+  it("takes an Entry that was offline off the site again, once the reset has removed what names it", async () => {
+    const provider = sample.providers.content[0]!;
+    (provider.models.find(({ id }) => id === "page-copy")!.document.fields as unknown[]).push({ id: "page-article", key: "article", label: "Article", required: false, kind: "reference", target: { providerId: provider.id, recordId: MODEL } });
+    provider.entries.find(({ id }) => id === ref.recordId)!.lifecycle = "draft";
+    const { actions, studio, store } = await open(async () => sample.providers.content);
+    expect(actions.offline(key)).toBe(true);
+    expect(await actions.republish(key)).toBeNull();
+    const page = { ...ref, modelId: "page-copy", recordId: "page-home" };
+    const { values } = provider.entries.find(({ id }) => id === "page-home")!;
+    site.drafts.edit(page, values, { ...values, "page-article": ref });
+    expect(await actions.save(entryKey(page))).toBe(true);
+    expect(await actions.unpublish(key)).toMatch(/used by/);
+    actions.askResetAll();
+    expect(studio.dialog.value).toMatchObject({ kind: "confirm", message: expect.stringMatching(/ One entry is taken offline again\.$/) });
+    expect(await actions.resetAll()).toBeNull();
+    expect(await store.getEntry(ref.recordId)).toMatchObject({ status: "loaded", record: { lifecycle: "draft" } });
+    expect(await store.getEntry("page-home")).toMatchObject({ status: "loaded", record: { values } });
   });
 
   it("knows whether an assistant helps with a type, and asks the project once", async () => {

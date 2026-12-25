@@ -74,7 +74,7 @@ export function checkedEntryRef(input: { entry?: Partial<ContentEntryRef> } | un
   return { providerId, modelId, recordId } as ContentEntryRef;
 }
 
-function unusedEntry(project: SiteProject, input: EntryStep, action: string, state: ContentEntryRecord["lifecycle"], wrongState: string): ContentEntryRecord {
+function entryInState(project: SiteProject, input: EntryStep, action: string, state: ContentEntryRecord["lifecycle"], wrongState: string): ContentEntryRecord {
   const entry = checkedEntryRef(input);
   if (!Number.isSafeInteger(input.expectedGeneration)) throw new EditorialError("invalid-request", "Choose a saved entry.");
   const record = project.providers.content.find((row) => row.id === entry.providerId)
@@ -82,7 +82,12 @@ function unusedEntry(project: SiteProject, input: EntryStep, action: string, sta
   if (!record) throw new EditorialError("not-found", "Entry is unavailable.");
   if (record.generation !== input.expectedGeneration) throw new EditorialError("revision-conflict", `Entry changed. Reopen it before ${action}.`);
   if (record.lifecycle !== state) throw new EditorialError("invalid-request", wrongState);
-  const uses = sourceEntryUses(project, entry);
+  return record;
+}
+
+function unusedEntry(project: SiteProject, input: EntryStep, action: string, state: ContentEntryRecord["lifecycle"], wrongState: string): ContentEntryRecord {
+  const record = entryInState(project, input, action, state, wrongState);
+  const uses = sourceEntryUses(project, checkedEntryRef(input));
   if (uses.length) throw new EditorialError("forbidden", `Still used by ${uses.map((use) => use.label).join(", ")}. Remove those references in the site source first.`);
   return record;
 }
@@ -90,6 +95,11 @@ function unusedEntry(project: SiteProject, input: EntryStep, action: string, sta
 /** The published Entry, once nothing names it: a release never ships a dangling reference. */
 export function unpublishableEntry(project: SiteProject, input: EntryStep): ContentEntryRecord {
   return unusedEntry(project, input, "unpublishing", "published", "Entry is not published.");
+}
+
+/** The Entry that was taken offline, on its way back to the site. */
+export function republishableEntry(project: SiteProject, input: EntryStep): ContentEntryRecord {
+  return entryInState(project, input, "publishing it again", "draft", "Entry is published already.");
 }
 
 /** The unpublished, unused Entry. Its newest revision keeps the values for restore. */

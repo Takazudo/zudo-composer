@@ -18,7 +18,7 @@ import type { ContentEntryRecord } from "../../../content/model";
 import { hostPresentation } from "../../../app/host-presentation";
 import type { EntryLifecycle } from "../../../app/studio/entry-actions";
 import type { SiteProject } from "../../../site-project/model/types";
-import { restoredEntry, trashableEntry, unpublishableEntry } from "../../../site-project/source-entries";
+import { republishableEntry, restoredEntry, trashableEntry, unpublishableEntry } from "../../../site-project/source-entries";
 
 export function createInTabWorkspaceProviders(): (workspace: () => string) => WorkspaceProviderSet {
   const records = new Map<string, WorkspaceRecord>();
@@ -54,6 +54,7 @@ export function createInTabWorkspaceProviders(): (workspace: () => string) => Wo
     };
     return {
       unpublishSourceEntry: (input) => change((project) => ({ kind: "unpublish-entry", id: unpublishableEntry(project, input).id })),
+      republishSourceEntry: (input) => change((project) => ({ kind: "publish-entry", id: republishableEntry(project, input).id })),
       trashSourceEntry: (input) => change((project) => ({ kind: "delete-entry", id: trashableEntry(project, input).id })),
       restoreSourceEntry: (input) => change(async (project, content) => ({ kind: "put-entry", record: restoredEntry(project, input, await content.listRemovedEntries(input.entry.modelId), hostPresentation.createLimits) })),
       listSourceTrash: async (modelId) => (await (await domainsOf(workspace())).content.listRemovedEntries(modelId))

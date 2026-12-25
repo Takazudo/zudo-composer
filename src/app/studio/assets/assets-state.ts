@@ -4,7 +4,7 @@
 
 import { batch, computed, signal, type ReadonlySignal, type Ref, type Scope, type Signal } from "@takazudo/zfb/zudo-react";
 import { ASSET_ACCEPT, ASSET_TYPES, type AssetFolder, type AssetProvider, type AssetRecord, type AssetSummary, type SiteFile } from "../../../assets";
-import { derive, memo } from "../../../components/reactive";
+import { derive, distinct, memo } from "../../../components/reactive";
 import { freshUse } from "../../../features/assets/asset-use";
 import { createAssetDimensions, type AssetDimensionStore } from "../../../features/assets/assets-dimensions";
 import { IMAGE_TYPES, isAssetImage } from "../../../features/assets/assets-format";
@@ -14,7 +14,6 @@ import {
 } from "../../../features/assets/files";
 import { createAssetLibrary, versionedAssetStore, type AssetLibrary } from "../../../features/assets/library";
 import { adoptSiteFile, downloadFile } from "../../../features/assets/transfer";
-import { hostDocumentAvailable, readNativeSite } from "../../../features/native-editing/session";
 import { createProjectAssetUsageInspection } from "../../../site-project/assets/usage";
 import { ASSET_PERSISTENCE_CHANNEL } from "../../persistence-channels";
 import type { ProductionProviderIntegration } from "../../provider-integration";
@@ -24,7 +23,8 @@ import { projectEntry } from "../entry-refs";
 import { createPlaceNames } from "../place-names";
 import type { StudioState } from "../studio-state";
 import { fillSlot, type ContentSlot } from "./content-slots";
-import { findFileUses, movePins, type DrawnPage, type FileUse } from "./file-uses";
+import { createDrawnPages, type DrawnPages } from "./drawn-pages";
+import { findFileUses, movePins, type FileUse } from "./file-uses";
 import { createUploadQueue, type UploadQueue } from "./upload-queue";
 
 export type FileView = "grid" | "list";
@@ -57,6 +57,8 @@ export interface AssetsState {
   count(scope: FileScope): number;
   /** Where the file shows; undefined while nobody can tell. */
   usesOf(file: ProjectFile): readonly FileUse[] | undefined;
+  /** Whether the places that show the files are still being read. */
+  readonly looking: ReadonlySignal<boolean>;
   versionsOf(file: ProjectFile): readonly FileVersion[];
   readonly selected: ReadonlySignal<ProjectFile | undefined>;
   /** Where the window has room for one pane, whether the file shows instead of the list. */
@@ -111,7 +113,7 @@ export interface AssetsStateOptions {
   readonly scope: Scope;
   readonly studio: StudioState;
   readonly provider: AssetProvider;
-  readonly integration: Pick<ProductionProviderIntegration, "componentProvider" | "getCurrentSiteProject" | "sessions" | "subscribeChanges" | "workspace">;
+  readonly integration: Pick<ProductionProviderIntegration, "componentProvider" | "getCurrentSiteProject" | "hostPages" | "sessions" | "subscribeChanges" | "workspace">;
 }
 
 const VIEW_KEY = "zudo-composer.assets.view";
@@ -153,9 +155,11 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
   }));
   const library: AssetLibrary = { ...own, upload: (file, folderId) => uncut(own.upload(file, folderId)) };
   const open = computed(() => studio.mode.value === "assets");
+  const entered = distinct(scope, () => open.value);
   const folders = computed(() => library.state.value.snapshot?.folders ?? NO_FOLDERS);
   const siteFiles = signal<SiteFilesState>({ status: provider.siteFiles ? "reading" : "ready", files: [], truncated: false });
-  const drawn = signal<readonly DrawnPage[] | null>(null);
+  const drawn = signal<DrawnPages | null>(null);
+  const drawing = signal(false);
   const readable = (url: string) => readableAddress(provider, url);
   const files = derive(() => [library.state.value.records, siteFiles.value.files], (records, own) => projectFiles(records, own, readable));
 
@@ -164,11 +168,11 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
   const stored = derive(() => [library.state.value.snapshot, library.state.value.records], (snapshot, records) => (snapshot
     ? snapshot.records.map(({ id, document }) => ({ id, versions: document.versions }))
     : records.map(({ id, versionId, url }) => ({ id, versions: [{ id: versionId, url }] }))));
-  const uses = derive(() => [site.index.value, stored.value, siteFiles.value.files, drawn.value], (index, library, own, pages) => (index ? findFileUses({ index, names, providerId, stored: library, site: own, ...(pages ? { drawn: pages } : {}) }) : null));
+  const uses = derive(() => [site.index.value, stored.value, siteFiles.value.files, drawn.value], (index, library, own, read) => (index ? findFileUses({ index, names, providerId, stored: library, site: own, ...(read ? { drawn: read.pages } : {}) }) : null));
   const usesOf = (file: ProjectFile) => {
     const known = uses.value;
     // Only pages the host drew itself show every site file its components name.
-    return known === null ? undefined : known.get(file.key) ?? (file.kind === "site" && drawn.value === null ? undefined : NO_USES);
+    return known === null ? undefined : known.get(file.key) ?? (file.kind === "site" && !drawn.value?.complete ? undefined : NO_USES);
   };
   const amount = (file: ProjectFile) => usesOf(file)?.length;
 
@@ -231,15 +235,33 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
       const { files: list, truncated } = await provider.siteFiles();
       if (late()) return;
       siteFiles.value = { status: "ready", files: list, truncated };
-      // The host draws every page to answer this, so only Assets itself asks.
-      if (!open.value || !hostDocumentAvailable || list.length === 0) return;
-      const { routes } = await readNativeSite<{ routes: DrawnPage[] }>("site-file-uses", { workspaceId: integration.workspace.id }, scope.abortSignal);
-      if (!late()) drawn.value = routes;
     } catch {
-      // Without its uses a site file is still shown.
       if (!late() && siteFiles.value.status === "reading") siteFiles.value = { ...siteFiles.value, status: "failed" };
     }
   };
+  if (integration.hostPages) {
+    const readPages = createDrawnPages(integration.hostPages, site, studio.presentation.site);
+    // Where the server draws all pages for one answer, a change that arrives meanwhile waits for the next look at the files.
+    const known = integration.hostPages.references ? distinct(scope, () => site.shown.value !== null) : site.shown;
+    const look = async (signal: AbortSignal) => {
+      drawing.value = true;
+      try {
+        const pages = await readPages(signal);
+        if (!signal.aborted) drawn.value = pages;
+      } catch {
+        // Without its uses a site file is still shown.
+      } finally {
+        if (!signal.aborted) drawing.value = false;
+      }
+    };
+    scope.effect(() => {
+      // The host draws every page to answer this, so only Assets itself asks.
+      if (!entered.value || !known.value || siteFiles.value.files.length === 0) return undefined;
+      const reading = new AbortController();
+      queueMicrotask(() => void look(reading.signal));
+      return () => reading.abort();
+    });
+  }
   let started = false;
   const refresh = () => {
     if (!started) { started = true; void library.open(); }
@@ -248,7 +270,7 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
     void readSite();
   };
   scope.effect(() => {
-    if (!open.value) return undefined;
+    if (!entered.value) return undefined;
     frame.full.value = false;
     queueMicrotask(refresh);
     const changed = () => { if (!library.state.value.busy) void library.refresh(); };
@@ -363,7 +385,7 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
 
   const state: AssetsState = {
     studio, provider, library, open, files, folders, siteFiles, where, query, kind, order, view, rows, selected, picking, picked, uploads, replacing, problem, uploadInput, replaceInput, scrolled,
-    usesOf, clearFilters, stopPicking, openScope, reveal, refresh, add,
+    usesOf, looking: computed(() => site.index.value === null || drawing.value), clearFilters, stopPicking, openScope, reveal, refresh, add,
     versionsOf: (file) => fileVersions(file, file.kind === "library" ? library.state.value.snapshot?.records.find(({ id }) => id === file.record.id)?.document : undefined, readable),
     title: computed(() => (where.value.startsWith("folder:") ? folders.value.find(({ id }) => id === where.value.slice(7))?.name ?? "" : SCOPE_NAMES[where.value]!)),
     narrowed: computed(() => query.value.trim() !== "" || kind.value !== "all"),

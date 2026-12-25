@@ -116,6 +116,10 @@ describe("hosted file-provider routes", () => {
     const stale = await step();
     expect(await alice.unpublishSourceEntry(stale)).toEqual({ id: "lesson-entry", lifecycle: "draft" });
     await expect(alice.trashSourceEntry(stale)).rejects.toMatchObject({ code: "revision-conflict" });
+    await expect(alice.republishSourceEntry(stale)).rejects.toMatchObject({ code: "revision-conflict" });
+    expect(await alice.republishSourceEntry(await step())).toEqual({ id: "lesson-entry", lifecycle: "published" });
+    await expect(alice.republishSourceEntry(await step())).rejects.toMatchObject({ code: "invalid-request" });
+    await alice.unpublishSourceEntry(await step());
     expect(await alice.trashSourceEntry(await step())).toEqual({ id: "lesson-entry" });
     expect((await alice.readAll()).entries.some(entry => entry.id === "lesson-entry")).toBe(false);
     const [trashed] = await alice.listSourceTrash("lesson");
@@ -123,6 +127,7 @@ describe("hosted file-provider routes", () => {
     expect(await alice.restoreSourceEntry({ entry: { providerId: alice.provider.id, modelId: "lesson", recordId: "lesson-entry" }, revisionId: trashed!.revisionId }))
       .toEqual({ id: "lesson-entry", lifecycle: "draft" });
     expect((await alice.readAll()).entries.find(entry => entry.id === "lesson-entry")!.lifecycle).toBe("draft");
+    expect(hostedProviderAction("content", "editorial-republish")).toBe("write");
     expect(hostedProviderAction("content", "editorial-trash")).toBe("write");
     expect(hostedProviderAction("content", "editorial-trash-list")).toBe("read");
   });

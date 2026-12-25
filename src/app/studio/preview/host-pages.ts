@@ -4,6 +4,7 @@
 
 import type { ContentEntryRecord, ContentEntryRef } from "../../../content/model";
 import type { SiteProject } from "../../../site-project/model/types";
+import type { DrawnPage } from "../assets/file-uses";
 import { changedFields } from "../entry-drafts";
 import { entryRef } from "../entry-refs";
 
@@ -21,9 +22,14 @@ export interface HostPageSource {
    * draw saved Entries.
    */
   read(request: { readonly pathname: string } & EntryChanges, signal: AbortSignal): Promise<string | null>;
+  /** What every saved page refers to, where the server can tell without sending the pages. */
+  references?(signal: AbortSignal): Promise<readonly DrawnPage[]>;
   /** Calls back when a page may read differently although nothing changed here. */
   subscribe?(listener: () => void): () => void;
 }
+
+/** Whether a page was refused only because this site cannot draw Entries before they are saved. */
+export const drawsSavedOnly = (cause: unknown) => cause instanceof Error && "code" in cause && cause.code === "unsupported-capability";
 
 /** What turns `from` into `to`, Entry by Entry. */
 export function entryChanges(from: SiteProject, to: SiteProject): EntryChanges {

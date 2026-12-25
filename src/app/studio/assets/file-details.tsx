@@ -113,7 +113,7 @@ function Uses({ assets, file }: DetailsProps): Child {
   const known = computed(() => uses.value ?? []);
   const none = computed(() => {
     if (uses.value) return file.value.kind === "site" ? "No page shows this file. A stylesheet or script may still use it." : "Nothing on the site uses this file.";
-    return assets.studio.site.index.value === null ? "Looking for the places that show this file…" : "The site's code may show this file; this editor cannot tell where.";
+    return assets.looking.value ? "Looking for the places that show this file…" : "The site's code may show this file; this editor cannot tell where.";
   });
   return (
     <div class="cms-inspector__part">

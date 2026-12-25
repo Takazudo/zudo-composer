@@ -138,19 +138,23 @@ test("an entry a page is made from cannot be unpublished", async ({ page, docume
   await expect(kept).toBeVisible();
 });
 
-test("an article is unpublished, trashed and restored with its values", async ({ page, documentReady }) => {
+test("an article is unpublished, published again, trashed and restored with its values", async ({ page, documentReady }) => {
   await openEntry(page, documentReady, "journal-articles", "article-small-loops");
-  await more(page, "Unpublish…");
   const unpublish = page.getByRole("alertdialog", { name: "Unpublish this entry?" });
+  await more(page, "Unpublish…");
   await expect(unpublish).toContainText("Template code that names the entry directly is not checked.");
   await unpublish.getByRole("button", { name: "Unpublish", exact: true }).click();
   await expect(unpublish).toBeHidden();
   await openEntry(page, documentReady, "journal-articles", "article-small-loops");
   await expect(field(page, "Heading")).toHaveValue("Review in small loops");
-  await middle(page).getByRole("button", { name: "More", exact: true }).click();
-  await expect(page.getByRole("menuitem", { name: "Unpublish…" })).toBeDisabled();
+  await more(page, "Publish again");
+  await expect(state(page, "Published")).toBeVisible();
+  await expect(page.getByText("No rendered location for this entry")).toHaveCount(0);
 
-  await page.getByRole("menuitem", { name: "Move to trash…" }).click();
+  await more(page, "Unpublish…");
+  await unpublish.getByRole("button", { name: "Unpublish", exact: true }).click();
+  await expect(unpublish).toBeHidden();
+  await more(page, "Move to trash…");
   const trash = page.getByRole("alertdialog", { name: /move/i });
   await trash.getByRole("button", { name: /trash$/i }).click();
   await expect(trash).toBeHidden();

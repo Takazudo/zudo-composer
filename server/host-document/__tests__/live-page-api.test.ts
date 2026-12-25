@@ -42,6 +42,7 @@ async function openEndpoint({ preview = "overlay", bound = true }: { preview?: "
   cleanup.push(() => rm(workspaceRoot, { recursive: true }));
   const composerConfig = composer({ workspaceRoot, pack: "proof/components", hostDocument: {
     module: "proof/renderer", jsxImportSource: "@takazudo/zfb/zudo-react", rendererId: "host", rendererVersion: "1",
+    site: { name: "Courses", trailingSlash: true },
     capabilities: { version: 1, preview, metadata: false, occurrences: false },
   } }, { env: {} });
   const assets = await createFilesystemAssetStore({ assetsStoreRoot: composerConfig.paths.assets });
@@ -185,8 +186,8 @@ it("names what the host's source publishes, and nothing for a workspace it does 
 
 it("lists the files every page of the saved site refers to", async () => {
   const { call } = await openEndpoint();
-  mocks.renderDocument.mockImplementation(({ route }) => `<html><head></head><body><main data-composer-target="course"><img src="/images${route.pathname}.png"></main></body></html>`);
-  const uses = (file: string) => [{ path: `/images/${file}.png`, nodes: ["course"] }];
+  mocks.renderDocument.mockImplementation(({ route }) => `<html><head></head><body><main data-composer-target="course"><img src="/images${route.pathname}.png"><img src="photo.png"></main></body></html>`);
+  const uses = (file: string) => [`/images/${file}.png`, `/${file && `${file}/`}photo.png`].sort().map((path) => ({ path, nodes: ["course"] }));
   expect((await call("site-file-uses")).result.routes).toMatchObject([
     { pathname: "/", references: uses("") }, { pathname: "/drawing", references: uses("drawing") }, { pathname: "/painting", references: uses("painting") },
   ]);
