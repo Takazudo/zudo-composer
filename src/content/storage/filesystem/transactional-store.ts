@@ -194,6 +194,8 @@ function assertStorableId(operation: Operation, kind: "model" | "Entry", id: str
 export class TransactionalContentStore implements ContentStore {
   readonly provider = CONTENT_PROVIDERS.filesystem;
   readonly transactionScope = "provider" as const;
+  /** Content's token at the record store's own token, which every commit replaces. */
+  private lastRead: { records: string; content: number } | undefined;
 
   protected constructor(
     private readonly records: RecordTransactionStorage,
@@ -329,8 +331,11 @@ export class TransactionalContentStore implements ContentStore {
   }
 
   private async read(operation: Operation): Promise<{ decoded: DecodedContent; snapshot: ContentSnapshot }> {
-    const decoded = this.decode(await this.records.snapshot(), operation);
-    return { decoded, snapshot: this.strict(decoded, operation) };
+    const records = await this.records.snapshot();
+    const decoded = this.decode(records, operation);
+    const snapshot = this.strict(decoded, operation);
+    this.lastRead = { records: records.mutationToken, content: snapshot.mutationToken };
+    return { decoded, snapshot };
   }
 
   private model(snapshot: ContentSnapshot, id: string, operation: Operation): ContentModelRecord {
@@ -582,6 +587,12 @@ export class TransactionalContentStore implements ContentStore {
 
   async readAll(): Promise<ContentSnapshot> {
     return (await this.read("read-all")).snapshot;
+  }
+
+  /** The current token. Reads the records only when they changed since this store's last read. */
+  async mutationToken(): Promise<number> {
+    const records = await this.records.mutationToken();
+    return this.lastRead?.records === records ? this.lastRead.content : (await this.readAll()).mutationToken;
   }
 
   async listModels(): Promise<readonly ContentModelSummary[]> {

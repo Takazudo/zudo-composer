@@ -16,6 +16,8 @@ const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
 const POINTER_FILENAME = "current.json";
 const GENERATIONS_DIRECTORY = "generations";
 const MAX_GENERATION = Number.MAX_SAFE_INTEGER;
+/** The token of a store that has never been committed to. */
+const EMPTY_MUTATION_TOKEN = "0".repeat(64);
 
 /** One record as it is written: an id plus its already-serialized JSON text. */
 export interface RecordEnvelope {
@@ -193,8 +195,10 @@ export class TransactionalRecordStore<Operation extends string> {
     return this.filesystem.run(this.phases.snapshot, () => this.read(this.phases.snapshot));
   }
 
-  async mutationToken(): Promise<string> {
-    return (await this.snapshot()).mutationToken;
+  /** The live token alone. Every commit swaps the pointer, so the records it names need no read. */
+  mutationToken(): Promise<string> {
+    return this.filesystem.run(this.phases.snapshot, async () =>
+      (await this.readPointer(this.phases.snapshot))?.mutationToken ?? EMPTY_MUTATION_TOKEN);
   }
 
   /**
@@ -295,7 +299,7 @@ export class TransactionalRecordStore<Operation extends string> {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const pointer = await this.readPointer(operation);
       if (pointer === undefined) {
-        return { schemaVersion: this.schemaVersion, generation: 0, mutationToken: "0".repeat(64), records: [] };
+        return { schemaVersion: this.schemaVersion, generation: 0, mutationToken: EMPTY_MUTATION_TOKEN, records: [] };
       }
       const records = await this.readRecords(operation, pointer);
       if (records !== undefined) {
@@ -344,11 +348,15 @@ export class TransactionalRecordStore<Operation extends string> {
 
   /** Undefined when the named generation is no longer completely readable. */
   private async readRecords(operation: Operation, pointer: Pointer): Promise<RecordEnvelope[] | undefined> {
+    const files = await this.filesystem.readFilesNoFollow(
+      operation,
+      pointer.entries.map((entry) => this.recordPath(pointer.generation, entry.id)),
+    );
     const records: RecordEnvelope[] = [];
-    for (const entry of pointer.entries) {
-      const record = await this.filesystem.readFileNoFollow(operation, this.recordPath(pointer.generation, entry.id));
-      if (record === undefined || digestOf(record.text) !== entry.digest) return undefined;
-      records.push({ id: entry.id, json: record.text });
+    for (const [index, entry] of pointer.entries.entries()) {
+      const file = files[index];
+      if (file === undefined || digestOf(file.text) !== entry.digest) return undefined;
+      records.push({ id: entry.id, json: file.text });
     }
     return records;
   }

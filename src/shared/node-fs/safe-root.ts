@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { constants, type Dirent, type Stats } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, type Dirent, type Stats } from "node:fs";
 import * as nodeFs from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -79,6 +79,9 @@ const defaultOperations: SafeRootFilesystemOperations = {
   rmdir: (path) => nodeFs.rmdir(path),
 };
 
+/** The operations one read uses. A read may be synchronous only while none of them is replaced. */
+const READ_OPERATIONS = ["lstat", "open"] as const;
+
 const rootQueues = new Map<string, Promise<void>>();
 
 export function errorCode(value: unknown): string | undefined {
@@ -115,6 +118,7 @@ export class SafeRootFilesystem<Operation extends string, ExtraCode extends stri
     private readonly rootLabel: string,
     readonly ownerLabel: string,
     readonly recordLabel: string,
+    private readonly synchronousReads: boolean,
   ) {}
 
   static async create<Operation extends string, ExtraCode extends string = never>(
@@ -158,6 +162,7 @@ export class SafeRootFilesystem<Operation extends string, ExtraCode extends stri
         options.rootLabel,
         options.ownerLabel,
         options.recordLabel,
+        READ_OPERATIONS.every((name) => options.operations?.[name] === undefined),
       );
     } catch (cause) {
       options.errors.rethrow(
@@ -222,50 +227,91 @@ export class SafeRootFilesystem<Operation extends string, ExtraCode extends stri
     operation: Operation,
     path: string,
   ): Promise<SafeRootReadResult | undefined> {
-    await this.assertRoot(operation);
-    let before: Stats;
-    try {
-      before = await this.operations.lstat(path);
-    } catch (cause) {
-      if (errorCode(cause) === "ENOENT") return undefined;
-      this.errors.rethrow(operation, "read-failed", `Could not inspect ${this.ownerLabel} file: ${basename(path)}`, cause);
-    }
-    if (before.isSymbolicLink() || !before.isFile()) {
-      throw this.errors.create(
-        operation,
-        "blocked",
-        `Refusing to follow or replace non-regular ${this.ownerLabel} path: ${basename(path)}`,
-      );
-    }
+    return (await this.readFilesNoFollow(operation, [path]))[0];
+  }
 
+  /**
+   * Read owned files in one step, verifying the root before the first and after
+   * the last of them. A missing file is undefined.
+   *
+   * Records are small local files, so they are read synchronously: a
+   * thread-pool round trip costs many times the read it waits for.
+   */
+  async readFilesNoFollow(
+    operation: Operation,
+    paths: readonly string[],
+  ): Promise<(SafeRootReadResult | undefined)[]> {
+    await this.assertRoot(operation);
+    const files: (SafeRootReadResult | undefined)[] = [];
+    for (const path of paths) {
+      files.push(this.synchronousReads ? this.readSync(operation, path) : await this.read(operation, path));
+    }
+    await this.assertRoot(operation);
+    return files;
+  }
+
+  private readSync(operation: Operation, path: string): SafeRootReadResult | undefined {
+    let descriptor: number | undefined;
+    try {
+      const before = lstatSync(path, { throwIfNoEntry: false });
+      if (before === undefined) return undefined;
+      this.assertRegularFile(operation, path, before);
+      descriptor = openSync(path, constants.O_RDONLY | NO_FOLLOW);
+      const stats = fstatSync(descriptor);
+      this.assertSameOpened(operation, path, before, stats);
+      return { text: readFileSync(descriptor, "utf8"), stats };
+    } catch (cause) {
+      return this.missingOrThrow(operation, path, cause);
+    } finally {
+      if (descriptor !== undefined) closeSync(descriptor);
+    }
+  }
+
+  private async read(operation: Operation, path: string): Promise<SafeRootReadResult | undefined> {
     let handle: FileHandle | undefined;
     try {
+      const before = await this.operations.lstat(path);
+      this.assertRegularFile(operation, path, before);
       handle = await this.operations.open(path, constants.O_RDONLY | NO_FOLLOW);
-      const opened = await handle.stat();
-      if (!opened.isFile() || !sameFile(before, opened)) {
-        throw this.errors.create(
-          operation,
-          "blocked",
-          `${this.ownerLabel} file changed while it was being opened: ${basename(path)}`,
-        );
-      }
-      const text = await handle.readFile({ encoding: "utf8" });
-      await this.assertRoot(operation);
-      return { text, stats: opened };
+      const stats = await handle.stat();
+      this.assertSameOpened(operation, path, before, stats);
+      return { text: await handle.readFile({ encoding: "utf8" }), stats };
     } catch (cause) {
-      if (errorCode(cause) === "ENOENT") return undefined;
-      if (errorCode(cause) === "ELOOP") {
-        throw this.errors.create(
-          operation,
-          "blocked",
-          `Refusing to follow ${this.ownerLabel} symlink path: ${basename(path)}`,
-          cause,
-        );
-      }
-      this.errors.rethrow(operation, "read-failed", `Could not read ${this.ownerLabel} file: ${basename(path)}`, cause);
+      return this.missingOrThrow(operation, path, cause);
     } finally {
       await handle?.close().catch(() => undefined);
     }
+  }
+
+  private assertRegularFile(operation: Operation, path: string, stats: Stats): void {
+    if (!stats.isSymbolicLink() && stats.isFile()) return;
+    throw this.errors.create(
+      operation,
+      "blocked",
+      `Refusing to follow or replace non-regular ${this.ownerLabel} path: ${basename(path)}`,
+    );
+  }
+
+  private assertSameOpened(operation: Operation, path: string, before: Stats, opened: Stats): void {
+    if (opened.isFile() && sameFile(before, opened)) return;
+    throw this.errors.create(
+      operation,
+      "blocked",
+      `${this.ownerLabel} file changed while it was being opened: ${basename(path)}`,
+    );
+  }
+
+  private missingOrThrow(operation: Operation, path: string, cause: unknown): undefined {
+    if (errorCode(cause) === "ENOENT") return undefined;
+    if (errorCode(cause) === "ELOOP") {
+      throw this.errors.create(
+        operation,
+        "blocked",
+        `Refusing to follow ${this.ownerLabel} symlink path: ${basename(path)}`,
+        cause,
+      );
+    }
+    this.errors.rethrow(operation, "read-failed", `Could not read ${this.ownerLabel} file: ${basename(path)}`, cause);
   }
 
   async assertReplaceablePath(
