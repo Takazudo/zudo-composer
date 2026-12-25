@@ -92,6 +92,15 @@ describe("publishing from the drafts", () => {
     await vi.waitFor(() => expect(view.getByRole("alert").textContent).toBe("Two entries are incomplete."));
   });
 
+  it("lists every reason the site gives for refusing the content", async () => {
+    const reasons = ["Course “Etching” · Address: Required.", "Course “Oils” · Text: The site has no page at /prices/."];
+    const { studio, view } = await open({ plan: async () => { throw Object.assign(new Error(reasons.join("\n")), { code: "invalid-value" }); } });
+    studio.dialog.value = { kind: "publish" };
+    await vi.waitFor(() => expect(view.getByRole("alert")).toHaveTextContent("The site refuses this content, so nothing was published."));
+    expect([...view.getByRole("alert").querySelectorAll("li")].map((line) => line.textContent)).toEqual(reasons);
+    expect((view.getByRole("button", { name: "Publish" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("tells what leaves the site from what only changed, and leaves out what was put back", async () => {
     const { studio, view, offered, plan } = await open();
     const [renamed] = plan.entries;

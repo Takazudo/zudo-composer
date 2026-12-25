@@ -485,13 +485,25 @@ declare const CONTENT_PERSISTENCE_OPERATIONS: readonly ["read-all", "transact", 
 type ContentPersistenceOperation = (typeof CONTENT_PERSISTENCE_OPERATIONS)[number];
 declare const CONTENT_PERSISTENCE_ERROR_CODES: readonly ["conflict", "reference-in-use", "dependency-in-use", "unsupported-transaction", "unavailable", "blocked", "versionchange", "unsupported-version", "validation", "not-found", "immutable-kind", "field-in-use", "field-removal-required", "single-cardinality", "read-failed", "write-failed", "transaction-failed", "invalid-cursor", "commit-uncertain", "unknown", "operation-key-reuse"];
 type ContentPersistenceErrorCode = (typeof CONTENT_PERSISTENCE_ERROR_CODES)[number];
+/** One value the site's own rules refuse. */
+interface ContentValueIssue {
+    readonly entry: {
+        readonly modelId: string;
+        readonly recordId: string;
+    };
+    readonly fieldId: string;
+    readonly message: string;
+}
 declare class ContentPersistenceError extends Error {
     readonly operation: ContentPersistenceOperation;
     readonly code: ContentPersistenceErrorCode;
     readonly retryable: boolean;
     readonly name = "ContentPersistenceError";
-    constructor(operation: ContentPersistenceOperation, code: ContentPersistenceErrorCode, message: string, retryable: boolean, options?: {
+    /** What the site's own rules refused, value by value; empty for every other failure. */
+    readonly issues: readonly ContentValueIssue[];
+    constructor(operation: ContentPersistenceOperation, code: ContentPersistenceErrorCode, message: string, retryable: boolean, { issues, ...options }?: {
         cause?: unknown;
+        issues?: readonly ContentValueIssue[];
     });
     /**
      * Structured context the shared file-provider transport forwards verbatim.
@@ -1617,6 +1629,12 @@ declare class TransactionalContentStore implements ContentStore {
         code: string;
         message: string;
     }[]>;
+    /** What the site's rules say about values nobody saved yet; null without rules. It decides nothing, so the rules' source is not attested here. */
+    checkEntryValues(entry: ContentEntryRecord, model: ContentModelRecord, previous: ContentEntryRecord): Promise<{
+        fieldId: string;
+        code: string;
+        message: string;
+    }[] | null>;
     get root(): string;
     /**
      * Stamp the layout marker on a brand-new store, and refuse an existing one

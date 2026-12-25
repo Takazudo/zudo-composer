@@ -1,7 +1,8 @@
 /* global Response */
 // The hosted authoring server on local workerd with its own D1 database, an R2 bucket and a second D1 database holding
 // the hosted Content store it publishes to. Proves: seed once (a restart never reseeds), per-domain compare-and-swap over
-// HTTP, the app's own providers (Save draft through the editorial boundary), content-addressed uploads served without running, preview from the current records, a reviewed publish into
+// HTTP, the app's own providers (Save draft through the editorial boundary), the host's value rules and publish refusals told
+// to the editor, content-addressed uploads served without running, preview from the current records, a reviewed publish into
 // the hosted store, and host-owned sign-in. Only the loopback origin is used; nothing leaves the machine.
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -14,6 +15,7 @@ import { WORKSPACE_CONTENT_PROVIDER_ID } from "zudo-composer/hosted-authoring/se
 
 const WORKER = `
 import { createHostedAuthoringServer, contentRecordsFromHostedProvider, hostedProviderFromContentRecords } from "zudo-composer/hosted-authoring/server";
+import { HostedContentError } from "zudo-composer/hosted-content";
 import { createD1HostedStorage, initializeD1Database } from "zudo-composer/hosted-content/d1";
 import { createHostedContentConformanceSeed } from "zudo-composer/hosted-content/testing";
 const hex = bytes => Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
@@ -25,7 +27,8 @@ export default { async fetch(request, env) {
   const published = async () => (await storage.readHead()).baselineProviders[0];
   const server = createHostedAuthoringServer({
     db: env.AUTHORING_DB, bucket: env.ASSETS, basePath: "/projects/proof/api/authoring",
-    providers: { workspaceId: "proof-workspace", async readPublished() { const provider = await published(); return { release: "proof-release", entries: provider.entries }; } },
+    providers: { workspaceId: "proof-workspace", async readPublished() { const provider = await published(); return { release: "proof-release", entries: provider.entries }; },
+      validateContentField: ({ field, value }) => field.key === "title" && value === "TODO" ? [{ code: "todo", message: "Write the title." }] : [] },
     async seed() { seeds++; return { content: await contentRecordsFromHostedProvider(await published()) }; },
     async authorize(request, action) {
       const actor = request.headers.get("x-proof-actor");
@@ -40,6 +43,9 @@ export default { async fetch(request, env) {
     },
     publish: {
       storage, digest, createId: () => crypto.randomUUID(), now: () => new Date().toISOString(),
+      validate(providers) {
+        if (providers[0].entries.some(entry => entry.values.title === "Members only")) throw new HostedContentError("invalid-value", "Lesson “Members only” · Title: Visitors would see this.");
+      },
       async source(read) {
         const head = await storage.readHead();
         return { origin: { kind: "hosted-authoring", id: "proof", captureDigest: "-" }, gitSha: "2".repeat(40), definition: head.state.definition, basedOn: head.state.baseline,
@@ -107,6 +113,14 @@ try {
   check("the revision records the signed-in member", revision.result.value.actor?.id === "editor" && revision.result.value.source === "hosted-authoring");
   const staleSave = await (await provider("content", "editorial-save", { entry: ref, expected: view.result.value.expected, values: { title: "Stale" }, clear: [], operationKey: "proof-stale" })).json();
   check("a save on a stale view of the same Entry is refused", staleSave.ok && staleSave.result.ok === false && staleSave.result.error.code === "revision-conflict");
+  const checked = await (await provider("content", "editorial-check", { entry: ref, values: { ...all.result.entries.find(entry => entry.id === "lesson-entry").values, title: "TODO" } })).json();
+  check("the host's value rules answer for a value nobody saved yet", JSON.stringify(checked.result.value) === JSON.stringify([{ fieldId: "title", code: "invalid-value", message: "Write the title." }]));
+  const saveTitle = async (title, operationKey) => {
+    const { result } = await (await provider("content", "editorial-read", { entry: ref, perspective: "working" })).json();
+    return (await (await provider("content", "editorial-save", { entry: ref, expected: result.value.expected, values: { title }, clear: [], operationKey })).json()).result;
+  };
+  const ruled = await saveTitle("TODO", "proof-ruled");
+  check("a save the host's value rules refuse names the field", ruled.ok === false && ruled.error.code === "invalid-value" && JSON.stringify(ruled.error.diagnostics) === JSON.stringify(checked.result.value));
   check("structure writes are refused: models, Mapping and Sitemap stay code-owned", (await provider("content", "put-model", {})).status === 403 && (await provider("mapping", "put", {})).status === 403);
   check("a request naming another workspace is refused", (await call(`${BASE}/providers/content`, { method: "POST", body: "", headers: { "content-type": "application/json", "x-zudo-composer-operation": "read-all", "x-zudo-composer-workspace": "other" } })).status === 400);
   check("the provider routes are behind the host's sign-in", (await provider("content", "read-all", undefined, null)).status === 401);
@@ -129,6 +143,10 @@ try {
   const refused = await (await assets("upload", { headers: { "content-type": "text/html", "x-zudo-composer-asset-file-name": "x.html" }, body: "<script></script>" })).json();
   check("bytes that are not a supported type are refused", refused.ok === false && refused.error.code === "validation");
 
+  await saveTitle("Members only", "proof-unpublishable");
+  const unpublishable = await json(`${BASE}/publish/plan`, {});
+  check("the host's reason not to publish reaches the editor", unpublishable.status === 422 && JSON.stringify(await unpublishable.json()) === JSON.stringify({ code: "invalid-value", message: "Lesson “Members only” · Title: Visitors would see this." }));
+  await saveTitle("Provider title", "proof-publishable");
   const plan = await (await json(`${BASE}/publish/plan`, {})).json();
   check("the publish plan lists exactly the edited field", JSON.stringify(plan.entries.map(item => [item.entry.recordId, item.fields])) === JSON.stringify([["lesson-entry", ["title"]]]));
   check("a member who may not publish is refused", (await json(`${BASE}/publish/apply`, { digest: plan.digest })).status === 403);

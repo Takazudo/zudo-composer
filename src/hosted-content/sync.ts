@@ -147,9 +147,10 @@ async function plan(source: ComposerPublishSource, options: ComposerPublishOptio
   if (!graph.complete) fail("invalid-value", `The workspace content is not a complete, valid graph; nothing was written. ${graph.diagnostics.filter(issue => issue.code !== "incomplete").map(issue => `${issue.recordId}: ${issue.message}`).join(" ")}`.trim());
   try { await options.validate?.(copy(source.providers)); } catch (error) {
     // Name the Entries a host refusal is most likely about, so one empty Entry never reads as "the site is broken".
+    // An Entry that is not published may lack anything, so it explains no refusal.
     const incomplete = source.providers.flatMap(provider => provider.entries.flatMap(entry => {
       const model = provider.models.find(item => item.id === entry.modelId);
-      return model ? diagnoseContentEntryCompleteness(model, entry) : [];
+      return model && entry.lifecycle === "published" ? diagnoseContentEntryCompleteness(model, entry) : [];
     }));
     if (!incomplete.length) throw error;
     const reason = error instanceof Error ? error.message : String(error);

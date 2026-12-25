@@ -181,7 +181,10 @@ describe("reviewed Composer publish", () => {
     expect(refused.message).toContain('lesson/lesson-entry: Required field "Title" is empty.');
     expect(refused.message).not.toContain("faq-initial");
     expect(refused.diagnostics.map((issue: { entryId: string; fieldId: string }) => [issue.entryId, issue.fieldId])).toEqual([["lesson-entry", "title"]]);
-    entry(local, "lesson-entry").values.title = "Complete";
+    // What visitors do not see may lack anything, so it says nothing about the refusal.
+    entry(local, "lesson-entry").lifecycle = "draft";
+    await expect(planComposerPublish(source(), { ...options(), validate: refuse })).rejects.toThrow(/^content is invalid$/);
+    Object.assign(entry(local, "lesson-entry"), { lifecycle: "published", values: { ...entry(local, "lesson-entry").values, title: "Complete" } });
     await expect(planComposerPublish(source(), { ...options(), validate: refuse })).rejects.toThrow(/^content is invalid$/);
   });
 });

@@ -66,15 +66,24 @@ export function isContentPersistenceErrorCode(value: unknown): value is ContentP
   return (CONTENT_PERSISTENCE_ERROR_CODES as readonly unknown[]).includes(value);
 }
 
+/** One value the site's own rules refuse. */
+export interface ContentValueIssue {
+  readonly entry: { readonly modelId: string; readonly recordId: string };
+  readonly fieldId: string;
+  readonly message: string;
+}
+
 export class ContentPersistenceError extends Error {
   readonly name = "ContentPersistenceError";
+  /** What the site's own rules refused, value by value; empty for every other failure. */
+  readonly issues: readonly ContentValueIssue[];
   constructor(
     readonly operation: ContentPersistenceOperation,
     readonly code: ContentPersistenceErrorCode,
     message: string,
     readonly retryable: boolean,
-    options?: { cause?: unknown },
-  ) { super(message, options); }
+    { issues = [], ...options }: { cause?: unknown; issues?: readonly ContentValueIssue[] } = {},
+  ) { super(message, options); this.issues = issues; }
 
   /**
    * Structured context the shared file-provider transport forwards verbatim.

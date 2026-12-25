@@ -6,7 +6,7 @@ import { ContentPersistenceError } from "../../src/content/library";
 import { join } from "node:path";
 import { withMutationBarrier } from "../../src/shared/node-fs";
 import { workspaceDomainRoots } from "../../src/shared/workspace-scope";
-import { createNativeContentEditorial } from "../../src/content/editorial/native";
+import { createNativeContentEditorial, siteRefusal } from "../../src/content/editorial/native";
 import { EditorialError, type ContentEditorialBoundary, type EditorialFieldsRequest } from "../../src/content/editorial/types";
 import { createFilesystemContentStore } from "../../src/content/storage/filesystem/store";
 import { executeAuthoringOperation } from "../edit/authoring-lease.mjs";
@@ -185,7 +185,7 @@ export async function restoreSourceEntry(host: SourceContentHost, input: { entry
     const record = restoredEntry(snapshot.project, input, await store.listRemovedEntries(modelId), host.createLimits);
     try { await store.transact({ expectedMutationToken: contentToken(snapshot), operations: [{ kind: "put-entry", record }] }); }
     catch (error) {
-      if (error instanceof ContentPersistenceError && error.code === "validation") throw new EditorialError("invalid-value", `The entry no longer fits its content type: ${error.message}`);
+      if (error instanceof ContentPersistenceError && error.code === "validation" && !error.issues.length) throw new EditorialError("invalid-value", `The entry no longer fits its content type: ${error.message}`);
       throw error;
     }
     return { id: record.id, lifecycle: "draft" as const };
@@ -215,7 +215,8 @@ async function guardedEdit<T>(host: SourceContentHost,
         store, provenance: { actor: { id: actor }, source: "content-editor" },
         readPublished: async () => null,
       });
-      return apply(editor, snapshot, store);
+      try { return await apply(editor, snapshot, store); }
+      catch (error) { throw siteRefusal(error) ?? error; }
     };
     const lock = (index: number): ReturnType<typeof save> => index === barriers.length
       ? save() : withMutationBarrier(barriers[index]!, () => lock(index + 1), { existingOnly: true });

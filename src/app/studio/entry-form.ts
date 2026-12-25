@@ -1,7 +1,7 @@
 // The Entry open in the editor: its values while they are typed, what is
 // unfinished or wrong about them, and what the change does to the site.
 
-import { batch, computed, signal, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
+import { batch, computed, signal, type ReadonlySignal, type Scope } from "@takazudo/zfb/zudo-react";
 import type { JsonValue } from "@zudo-composer/component-contract";
 import { memo } from "../../components/reactive";
 import { sameEditorialValue } from "../../content/editorial/differences";
@@ -49,11 +49,14 @@ export interface EntryForm {
   change(fieldId: string, next: JsonValue | undefined): void;
   /** The control holds text that is no value yet, such as "1e"; saving waits until it is. */
   unreadable(fieldId: string, message: string | null): void;
+  /** While the form is on screen: asks the site's own rules about what was typed, once the typing rests. */
+  askRules(scope: Scope): void;
   /** Saves, or answers with the first problem in the way. */
   submit(): Promise<FieldProblem | null>;
 }
 
 const NOTHING: EntryValues = {};
+const TYPING_RESTS_MS = 400;
 
 /** Null while the address names no Content type of this project. */
 export function createEntryForm(studio: StudioState, key: string): EntryForm | null {
@@ -78,11 +81,22 @@ export function createEntryForm(studio: StudioState, key: string): EntryForm | n
   const writing = computed(() => studio.actions.saving.value.get(key));
   const changed = memo(() => (live.value === null ? [] : changedFields(live.value, values.value)));
   const unread = signal<ReadonlyMap<string, string>>(new Map());
-  const problems = computed(() => {
+  const inOrder = (found: ReadonlyMap<string, FieldProblem>) => current.value.model.document.fields.flatMap(({ id }) => found.get(id) ?? []);
+  /** What the editor knows by itself, before anyone asks the site's rules. */
+  const known = computed(() => {
     const index = site.index.value;
-    const found = index ? fieldProblems(index, current.value, key, values.value) : [];
-    const own = [...unread.value].map(([fieldId, message]): FieldProblem => ({ fieldId, message, missing: false }));
-    return own.length ? [...own, ...found.filter((problem) => !unread.value.has(problem.fieldId))] : found;
+    const found = new Map(index ? fieldProblems(index, current.value, key, values.value).map((problem) => [problem.fieldId, problem]) : []);
+    for (const [fieldId, message] of unread.value) found.set(fieldId, { fieldId, message, missing: false });
+    return found;
+  });
+  const problems = computed(() => {
+    const found = new Map(known.value);
+    const refusal = studio.actions.refusals.value.get(key);
+    for (const { fieldId, message } of refusal?.fields ?? []) {
+      // It holds for the value the rules were asked about, not for what was typed since.
+      if (found.get(fieldId)?.missing !== false && sameEditorialValue(values.value[fieldId], refusal!.values[fieldId])) found.set(fieldId, { fieldId, message, missing: false });
+    }
+    return inOrder(found);
   });
   const notes = memo((): readonly string[] => {
     const index = site.index.value, entry = info.value;
@@ -161,12 +175,21 @@ export function createEntryForm(studio: StudioState, key: string): EntryForm | n
       const own = problems.value.find((problem) => problem.fieldId === fieldId);
       return own === undefined || (own.missing && fresh.value) ? undefined : own.message;
     }),
+    askRules(scope) {
+      scope.effect(() => {
+        const typed = values.value;
+        if (draft.value === undefined) return;
+        const timer = setTimeout(() => void studio.actions.askRules(key, typed), TYPING_RESTS_MS);
+        return () => clearTimeout(timer);
+      });
+    },
     async submit() {
       dropEndings();
-      const wrong = problems.value.find((problem) => !problem.missing);
-      if (wrong) return wrong;
-      if (draft.value !== undefined) await studio.actions.save(key);
-      return null;
+      const first = (found: readonly FieldProblem[]) => found.find((problem) => !problem.missing) ?? null;
+      const wrong = first(inOrder(known.value));
+      if (wrong || draft.value === undefined) return wrong;
+      // What the site's rules said before stops nothing here: the save asks them again.
+      return await studio.actions.save(key) === "refused" ? first(problems.value) : null;
     },
   };
 }

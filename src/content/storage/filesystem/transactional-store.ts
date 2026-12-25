@@ -222,6 +222,11 @@ export class TransactionalContentStore implements ContentStore {
     return validateContentPolicy(this.validationPolicy, { providerId: this.provider.id, entry, model, previous, purpose });
   }
 
+  /** What the site's rules say about values nobody saved yet; null without rules. It decides nothing, so the rules' source is not attested here. */
+  async checkEntryValues(entry: ContentEntryRecord, model: ContentModelRecord, previous: ContentEntryRecord) {
+    return this.validationPolicy ? validateContentPolicy(this.validationPolicy, { providerId: this.provider.id, entry, model, previous, purpose: "write" }, false) : null;
+  }
+
   get root(): string {
     return this.records.root;
   }
@@ -419,8 +424,13 @@ export class TransactionalContentStore implements ContentStore {
             const publishing = previous?.lifecycle !== "published" && entry.lifecycle === "published";
             const priorModel = before.models.find(value => value.id === model.id);
             if (!publishing && previous && sameJson(previous.values, entry.values) && sameJson(priorModel, model)) continue;
-            const issues = await validateContentPolicy(this.validationPolicy, { providerId: this.provider.id, entry, model, previous: sameJson(priorModel, model) ? previous : undefined, purpose: publishing ? "publish" : "write" }, false);
-            if (issues.length) throw contentError(operation, "validation", issues.map(issue => `${this.provider.id}/${entry.modelId}/${entry.id}/${issue.fieldId}: ${issue.message}`).join("; "));
+            // A new Entry changes the values it comes with, so a blank one breaks no rule. A new model has every value checked.
+            const known = sameJson(priorModel, model) ? previous ?? { ...entry, values: {} } : undefined;
+            const issues = await validateContentPolicy(this.validationPolicy, { providerId: this.provider.id, entry, model, previous: known, purpose: publishing ? "publish" : "write" }, false);
+            if (issues.length) {
+              throw new ContentPersistenceError(operation, "validation", issues.map(issue => `${this.provider.id}/${entry.modelId}/${entry.id}/${issue.fieldId}: ${issue.message}`).join("; "), false,
+                { issues: issues.map(({ fieldId, message }) => ({ entry: { modelId: entry.modelId, recordId: entry.id }, fieldId, message })) });
+            }
           }
           await this.validationPolicy?.assertCurrent?.();
         } catch (error) {

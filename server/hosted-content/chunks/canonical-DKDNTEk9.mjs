@@ -11,6 +11,13 @@ var HostedContentError = class extends Error {
 		this.name = "HostedContentError";
 	}
 };
+/**
+* Recognized by name, because the installed package holds this class twice: `hosted-content`, whose copy a host throws,
+* and `hosted-authoring/server`, which reports it, are separate bundles, so `instanceof` is false between them.
+*/
+function isHostedContentError(error) {
+	return error instanceof Error && error.name === "HostedContentError" && typeof error.code === "string";
+}
 /** The identity part of a state; never its content. */
 function stateIdentity(state) {
 	return {
@@ -56,4 +63,4 @@ function canonicalSerialize(value) {
 	}
 	return encode(value);
 }
-export { stateIdentity as i, HostedContentError as n, incompleteEntriesMessage as r, canonicalSerialize as t };
+export { stateIdentity as a, isHostedContentError as i, HostedContentError as n, incompleteEntriesMessage as r, canonicalSerialize as t };

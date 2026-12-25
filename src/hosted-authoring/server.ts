@@ -3,7 +3,7 @@
 // workspace publishes to (`publish`). This module owns the workspace records, their per-domain compare-and-swap, upload
 // bytes and the reviewed publish. Portable: no Node, filesystem or credentials.
 import { applyComposerPublish, planComposerPublish, type ComposerPublishSource } from "../hosted-content/sync";
-import { HostedContentError, type HostedStorage } from "../hosted-content/types";
+import { isHostedContentError, type HostedStorage } from "../hosted-content/types";
 import type { D1DatabaseLike } from "../hosted-content/d1";
 import { FILE_PROVIDER_OPERATION_HEADER } from "../shared/file-provider/protocol";
 import type { RecordEnvelope } from "../shared/node-fs/record-transaction";
@@ -62,7 +62,7 @@ export interface HostedAuthoringServerOptions {
    * Serves the app's own Content, Mapping and Sitemap providers at `<basePath>/providers/<domain>`, speaking the dev
    * server's file-provider protocol over the workspace records. Without it those routes answer 404.
    */
-  providers?: Pick<HostedProviderRequest, "workspaceId" | "readPublished" | "sourceProject" | "createLimits" | "maxBodyBytes">;
+  providers?: Pick<HostedProviderRequest, "workspaceId" | "readPublished" | "sourceProject" | "createLimits" | "validateContentField" | "maxBodyBytes">;
   /** Largest JSON request body. Default 16 MiB. */
   maxBodyBytes?: number;
 }
@@ -114,7 +114,7 @@ export function createHostedAuthoringServer(options: HostedAuthoringServerOption
       const status = { conflict: 409, invalid: 400, "not-found": 404, incompatible: 503, failed: 503, "unsupported-capability": 422 }[error.code];
       return refuse(status, error.code, error.message);
     }
-    if (error instanceof HostedContentError) {
+    if (isHostedContentError(error)) {
       const status = error.code === "baseline-conflict" || error.code === "revision-conflict" || error.code === "publication-busy" ? 409 : error.code === "forbidden" ? 403 : 422;
       return refuse(status, error.code, error.message, error.diagnostics ? { diagnostics: error.diagnostics } : {});
     }

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { brochureIndex, brochureSite } from "../../../../test/brochure-site";
+import { brochureIndex, brochurePresentation, brochureSite } from "../../../../test/brochure-site";
 import type { SiteProject } from "../../../../site-project/model/types";
 import { topicsSite } from "../../../../test/topics-site";
 import type { SiteIndex } from "../../site-index";
@@ -53,6 +53,16 @@ describe("Content rules", () => {
     const { mode } = own.record.document;
     if (mode.kind !== "collection") throw new Error("Expected a list");
     expect(ruleSentence(mode.query, own.type, String)).toBe("Published entries · Topic is the entry around the list · sorted by Order, ascending · up to 100");
+  });
+
+  it("calls a rule by its type where the parts it fills have different names", async () => {
+    const nested = topicsSite();
+    for (const { id, document } of nested.providers.mappings[0]!.records) document.name = id;
+    const site = await brochureIndex(nested, { components: { ...brochurePresentation, splash: { name: "Topic", labelProp: "title" } } });
+    const own = contentRules(site, nested).find(({ record }) => record.id === "its-questions")!;
+    // Nobody asked about travel yet, so that part holds no list to name.
+    expect(own.places.map(({ label }) => label)).toEqual(["Exams", "Fees", "Topic"]);
+    expect(own.name).toBe("Questions · Home");
   });
 
   it("follows the author's order of Content types", () => {

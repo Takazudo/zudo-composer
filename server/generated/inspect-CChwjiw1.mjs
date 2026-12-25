@@ -2439,11 +2439,14 @@ var ContentPersistenceError = class extends Error {
 	code;
 	retryable;
 	name = "ContentPersistenceError";
-	constructor(operation, code, message, retryable, options) {
+	/** What the site's own rules refused, value by value; empty for every other failure. */
+	issues;
+	constructor(operation, code, message, retryable, { issues = [], ...options } = {}) {
 		super(message, options);
 		this.operation = operation;
 		this.code = code;
 		this.retryable = retryable;
+		this.issues = issues;
 	}
 	/**
 	* Structured context the shared file-provider transport forwards verbatim.
@@ -6136,6 +6139,16 @@ var TransactionalContentStore = class {
 			purpose
 		});
 	}
+	/** What the site's rules say about values nobody saved yet; null without rules. It decides nothing, so the rules' source is not attested here. */
+	async checkEntryValues(entry, model, previous) {
+		return this.validationPolicy ? validateContentPolicy(this.validationPolicy, {
+			providerId: this.provider.id,
+			entry,
+			model,
+			previous,
+			purpose: "write"
+		}, false) : null;
+	}
 	get root() {
 		return this.records.root;
 	}
@@ -6299,14 +6312,25 @@ var TransactionalContentStore = class {
 						const publishing = previous?.lifecycle !== "published" && entry.lifecycle === "published";
 						const priorModel = before.models.find((value) => value.id === model.id);
 						if (!publishing && previous && sameJson(previous.values, entry.values) && sameJson(priorModel, model)) continue;
+						const known = sameJson(priorModel, model) ? previous ?? {
+							...entry,
+							values: {}
+						} : void 0;
 						const issues = await validateContentPolicy(this.validationPolicy, {
 							providerId: this.provider.id,
 							entry,
 							model,
-							previous: sameJson(priorModel, model) ? previous : void 0,
+							previous: known,
 							purpose: publishing ? "publish" : "write"
 						}, false);
-						if (issues.length) throw contentError(operation, "validation", issues.map((issue) => `${this.provider.id}/${entry.modelId}/${entry.id}/${issue.fieldId}: ${issue.message}`).join("; "));
+						if (issues.length) throw new ContentPersistenceError(operation, "validation", issues.map((issue) => `${this.provider.id}/${entry.modelId}/${entry.id}/${issue.fieldId}: ${issue.message}`).join("; "), false, { issues: issues.map(({ fieldId, message }) => ({
+							entry: {
+								modelId: entry.modelId,
+								recordId: entry.id
+							},
+							fieldId,
+							message
+						})) });
 					}
 					await this.validationPolicy?.assertCurrent?.();
 				} catch (error) {

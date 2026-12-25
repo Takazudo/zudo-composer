@@ -60,7 +60,7 @@ describe("entry actions", () => {
     edit({ [field("heading")]: "First" });
     edit({ [field("heading")]: "Second", [field("intro")]: "Also changed" });
     expect(await revisions(store)).toBe(before);
-    expect(await actions.save(key)).toBe(true);
+    expect(await actions.save(key)).toBe("saved");
     expect(await revisions(store)).toBe(Math.max(before, 1) + 1);
     expect(site.drafts.get(key)).toBeUndefined();
     await settled(() => expect(site.index.value!.entry(key)).toMatchObject({ title: "Second", drafted: true }));
@@ -159,7 +159,7 @@ describe("entry actions", () => {
     const made = site.drafts.create(ref.providerId, MODEL, { ...savedValues(), [field("heading")]: "Brand new", [field("slug")]: "brand-new" });
     const fresh = entryKey(made);
     expect(actions.discardable(fresh)).toBe("remove");
-    expect(await actions.save(fresh)).toBe(true);
+    expect(await actions.save(fresh)).toBe("saved");
     expect(notify).toHaveBeenLastCalledWith(expect.stringMatching(/^Entry added · /));
     await settled(() => expect(entries()).toContain(fresh));
     expect(await actions.remove(fresh)).toBeNull();
@@ -276,7 +276,7 @@ describe("entry actions", () => {
     const page = { ...ref, modelId: "page-copy", recordId: "page-home" };
     const { values } = provider.entries.find(({ id }) => id === "page-home")!;
     site.drafts.edit(page, values, { ...values, "page-article": ref });
-    expect(await actions.save(entryKey(page))).toBe(true);
+    expect(await actions.save(entryKey(page))).toBe("saved");
     expect(await actions.unpublish(key)).toMatch(/used by/);
     actions.askResetAll();
     expect(studio.dialog.value).toMatchObject({ kind: "confirm", message: expect.stringMatching(/ One entry is taken offline again\.$/) });

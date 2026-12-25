@@ -3,8 +3,9 @@
 // records live in the hosted authoring workspace on D1. The app runs one workspace here; structure (models, Mapping,
 // Sitemap) stays code-owned, so only Entry values are written. Portable: no Node, filesystem or credentials.
 import { ContentPersistenceError } from "../content/library/types";
-import { createNativeContentEditorial, type NativePublishedContent } from "../content/editorial";
+import { createNativeContentEditorial, siteRefusal, type NativePublishedContent } from "../content/editorial";
 import { EditorialError } from "../content/editorial/types";
+import type { ContentValidationModule } from "../content/validation";
 import { TransactionalContentStore } from "../content/storage/filesystem/transactional-store";
 import { MappingPersistenceError } from "../mapping/model/types";
 import { TransactionalMappingStore } from "../mapping/storage/filesystem/transactional-store";
@@ -52,7 +53,7 @@ const RECORD_OPERATIONS: Record<string, (store: RecordStore, payload: unknown) =
 };
 /** Taking an Entry offline, into the trash and back: the same rules and wire names as the local source-host editor. */
 const LIFECYCLE_OPERATIONS = ["editorial-unpublish", "editorial-republish", "editorial-trash", "editorial-trash-list", "editorial-trash-restore"];
-const EDITORIAL_OPERATIONS = ["editorial-read", "editorial-fields", "editorial-revisions", "editorial-revision", "editorial-compare", "editorial-validate", "editorial-save", "editorial-restore", "editorial-publication", "editorial-operation"];
+const EDITORIAL_OPERATIONS = ["editorial-read", "editorial-fields", "editorial-revisions", "editorial-revision", "editorial-compare", "editorial-validate", "editorial-check", "editorial-save", "editorial-restore", "editorial-publication", "editorial-operation"];
 /** The only operations that write: Entry values. Models, Mapping and Sitemap are code-owned, so they are never offered. */
 export const HOSTED_PROVIDER_WRITES: ReadonlySet<string> = new Set(["transact", "put-entry", "delete-entry", "editorial-save", "editorial-restore", "editorial-unpublish", "editorial-republish", "editorial-trash", "editorial-trash-restore"]);
 const OPERATIONS: Record<HostedProviderDomain, ReadonlySet<string>> = {
@@ -120,6 +121,11 @@ export interface HostedProviderRequest {
   sourceProject?(): SiteProject | Promise<SiteProject>;
   /** Most Entries a collection may hold, per model id, so a restore from trash cannot exceed it. */
   createLimits?(): Readonly<Record<string, number>> | Promise<Readonly<Record<string, number>>>;
+  /**
+   * The site's own value rules: the function its `contentValidation` module exports. Every save is checked with it, as
+   * in local authoring, and the editor shows its messages under the fields while someone types.
+   */
+  validateContentField?: ContentValidationModule["validateContentField"];
   maxBodyBytes?: number;
 }
 
@@ -164,7 +170,8 @@ export async function handleHostedProviderRequest(input: HostedProviderRequest):
     const records = authoringRecordTransactions(input.store, HOSTED_PROVIDER_DOMAINS[domain]);
     let result: unknown;
     if (domain === "content") {
-      const store = await TransactionalContentStore.fromRecords(records, undefined, provenance);
+      const { validateContentField } = input;
+      const store = await TransactionalContentStore.fromRecords(records, undefined, provenance, validateContentField && { validateContentField });
       result = EDITORIAL_OPERATIONS.includes(operation)
         ? await editorial(store, operation, payload, provenance, input.readPublished)
         : LIFECYCLE_OPERATIONS.includes(operation)
@@ -197,6 +204,7 @@ async function editorial(store: TransactionalContentStore, operation: string, pa
       case "editorial-revision": return { ok: true, value: await boundary.readRevision(request) };
       case "editorial-compare": return { ok: true, value: await boundary.compare(request) };
       case "editorial-validate": return { ok: true, value: await boundary.validateFields(request) };
+      case "editorial-check": return { ok: true, value: await boundary.checkValues!(request) };
       case "editorial-save": return { ok: true, value: await boundary.saveFields(request) };
       case "editorial-restore": return { ok: true, value: await boundary.restoreRevision(request) };
       case "editorial-publication": return { ok: true, value: await boundary.publicationStatus() };
@@ -267,13 +275,14 @@ async function lifecycle(store: TransactionalContentStore, operation: string, pa
         try {
           await change(project => { const record = restoredEntry(project, request, removed, createLimits); id = record.id; return { kind: "put-entry", record }; });
         } catch (error) {
-          if (error instanceof ContentPersistenceError && error.code === "validation") throw new EditorialError("invalid-value", `The entry no longer fits its content type: ${error.message}`);
+          if (error instanceof ContentPersistenceError && error.code === "validation" && !error.issues.length) throw new EditorialError("invalid-value", `The entry no longer fits its content type: ${error.message}`);
           throw error;
         }
         return { ok: true, value: { id, lifecycle: "draft" } };
       }
     }
-  } catch (error) {
+  } catch (cause) {
+    const error = siteRefusal(cause) ?? cause;
     if (!(error instanceof EditorialError)) throw error;
     return { ok: false, error: { code: error.code, message: error.message, diagnostics: error.diagnostics } };
   }

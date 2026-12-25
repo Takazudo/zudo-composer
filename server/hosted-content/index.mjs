@@ -1,8 +1,8 @@
-import { i as stateIdentity, n as HostedContentError, r as incompleteEntriesMessage, t as canonicalSerialize } from "./chunks/canonical-Bome4FHb.mjs";
-import { a as isContentAssetUse, c as validateContentModelRecord, d as copyJson, f as isJsonSafe, i as diagnoseContentEntryCompleteness, l as isSafeRecordId, n as sameValue, o as isValueValidForField, p as isPlainObject, r as buildContentGraphIndex, s as validateContentEntryRecord, t as createHostedContentService, u as cloneJson } from "./chunks/service-B8Vz2lOw.mjs";
+import { a as stateIdentity, i as isHostedContentError, n as HostedContentError, r as incompleteEntriesMessage, t as canonicalSerialize } from "./chunks/canonical-DKDNTEk9.mjs";
+import { a as isContentAssetUse, c as validateContentModelRecord, d as copyJson, f as isJsonSafe, i as diagnoseContentEntryCompleteness, l as isSafeRecordId, n as sameValue, o as isValueValidForField, p as isPlainObject, r as buildContentGraphIndex, s as validateContentEntryRecord, t as createHostedContentService, u as cloneJson } from "./chunks/service-DgtbcPH0.mjs";
 import { ContractValidationError, RESERVED_PERSISTED_KEYS, componentPackManifestSchema, validateFieldValue } from "@zudo-composer/component-contract";
 import { parser } from "@lezer/markdown";
-import { t as createHostedContentEditorial } from "./chunks/editorial-DPZGkK1K.mjs";
+import { t as createHostedContentEditorial } from "./chunks/editorial-BZ0Fhu3C.mjs";
 import { t as EditorialError } from "./chunks/types-Bc-14jHP.mjs";
 import { a as createMemoryContentAiProposalStore, i as createFakeContentAiProposer, n as contentAiCandidateDigest, r as createContentAiService, t as CONTENT_AI_FIELD_KEYS } from "./chunks/ai-CVNO5gAb.mjs";
 // src/hosted-content/sync.ts
@@ -85,7 +85,7 @@ async function plan(source, options, head) {
 	} catch (error) {
 		const incomplete = source.providers.flatMap((provider) => provider.entries.flatMap((entry) => {
 			const model = provider.models.find((item) => item.id === entry.modelId);
-			return model ? diagnoseContentEntryCompleteness(model, entry) : [];
+			return model && entry.lifecycle === "published" ? diagnoseContentEntryCompleteness(model, entry) : [];
 		}));
 		if (!incomplete.length) throw error;
 		const reason = error instanceof Error ? error.message : String(error);
@@ -6062,4 +6062,4 @@ function createPublishedContentClient(options) {
 		assets: () => get("/assets")
 	};
 }
-export { COMPOSER_PUBLISH_ACTOR, COMPOSER_PUBLISH_DEFAULT_MAX_BYTES, CONTENT_AI_FIELD_KEYS, EditorialError, HostedContentError, PUBLISHED_CONTENT_PREFIX, applyComposerPublish, canonicalSerialize, contentAiCandidateDigest, createComposerPublishEndpoint, createContentAiService, createFakeContentAiProposer, createHostedContentEditorial, createHostedContentService, createHostedSiteProjector, createMemoryContentAiProposalStore, createPublishedContentClient, createPublishedContentReader, incompleteEntriesMessage, managedAssets, planComposerPublish, projectHostedSite, respondPublishedContent, runContentAiOperation, stateIdentity };
+export { COMPOSER_PUBLISH_ACTOR, COMPOSER_PUBLISH_DEFAULT_MAX_BYTES, CONTENT_AI_FIELD_KEYS, EditorialError, HostedContentError, PUBLISHED_CONTENT_PREFIX, applyComposerPublish, canonicalSerialize, contentAiCandidateDigest, createComposerPublishEndpoint, createContentAiService, createFakeContentAiProposer, createHostedContentEditorial, createHostedContentService, createHostedSiteProjector, createMemoryContentAiProposalStore, createPublishedContentClient, createPublishedContentReader, incompleteEntriesMessage, isHostedContentError, managedAssets, planComposerPublish, projectHostedSite, respondPublishedContent, runContentAiOperation, stateIdentity };

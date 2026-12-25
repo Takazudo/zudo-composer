@@ -160,6 +160,28 @@ describe("hosted file-provider routes", () => {
       .rejects.toMatchObject({ code: "forbidden", message: expect.stringContaining('Content rule "Home"') });
   });
 
+  it("checks every value with the site's own rules and names the fields they refuse", async () => {
+    let strict = false;
+    const f = await fixture({ validateContentField: ({ field, value }) => strict && field.key === "title" && String(value).includes("TODO") ? [{ code: "todo", message: "Write the title." }] : [] });
+    const alice = f.content("alice"), entry = lesson(alice);
+    const record = async () => (await alice.readAll()).entries.find(({ id }) => id === "lesson-entry")!;
+    const save = async (title: string, operationKey: string) => alice.editorial.saveFields({ entry, expected: (await alice.editorial.readEntry({ entry, perspective: "working" })).expected, values: { title }, clear: [], operationKey });
+    await save("TODO: lesson", "before-the-rule");
+    await alice.unpublishSourceEntry({ entry, expectedGeneration: (await record()).generation });
+    strict = true;
+    const before = await record();
+    const refused = { code: "invalid-value", message: "The site's rules refused this change. Nothing was saved.", diagnostics: [{ fieldId: "title", code: "invalid-value", message: "Write the title." }] };
+    expect(await alice.editorial.checkValues!({ entry, values: { ...before.values, title: "Another TODO" } })).toEqual(refused.diagnostics);
+    expect(await alice.editorial.checkValues!({ entry, values: before.values })).toEqual([]);
+    await expect(save("Another TODO", "after-the-rule")).rejects.toMatchObject(refused);
+    // Going back to visitors checks the whole Entry, also what was saved before there was a rule.
+    await expect(alice.republishSourceEntry({ entry, expectedGeneration: before.generation })).rejects.toMatchObject(refused);
+    expect(await record()).toEqual(before);
+    expect(hostedProviderAction("content", "editorial-check")).toBe("read");
+    const free = (await fixture()).content("alice");
+    expect(await free.editorial.checkValues!({ entry: lesson(free), values: { title: "TODO" } })).toBeNull();
+  });
+
   it("leaves sign-in to the host and needs a JSON body", async () => {
     const f = await fixture();
     await expect(f.content("").readAll()).rejects.toBeTruthy();

@@ -2,8 +2,9 @@
 // values, history and receipts belong to the Content store; published values
 // belong to the activated SiteProject release. This adapter owns neither.
 import type { JsonValue } from "@zudo-composer/component-contract";
-import { ContentPersistenceError } from "../library";
-import type { ContentEditReceipt, ContentRevisionRecord, ContentSnapshot } from "../library";
+import { isPlainObject } from "../../shared";
+import { ContentPersistenceError, createContentEntryRecord } from "../library";
+import type { ContentEditReceipt, ContentRevisionRecord, ContentSnapshot, ContentValueIssue } from "../library";
 import { isValueValidForField } from "../model/validate";
 import type { ContentEntryRecord, ContentEntryRef, ContentModelRecord } from "../model";
 import type { TransactionalContentStore } from "../storage/filesystem/transactional-store";
@@ -28,7 +29,7 @@ export interface NativePublishedContent {
   entries: readonly ContentEntryRecord[];
 }
 export interface NativeEditorialOptions {
-  store: Pick<TransactionalContentStore, "provider" | "readAll" | "editEntry" | "listRevisions" | "readRevision" | "readReceipt"> & Partial<Pick<TransactionalContentStore, "validateEntryValues">>;
+  store: Pick<TransactionalContentStore, "provider" | "readAll" | "editEntry" | "listRevisions" | "readRevision" | "readReceipt"> & Partial<Pick<TransactionalContentStore, "validateEntryValues" | "checkEntryValues">>;
   readPublished(): Promise<NativePublishedContent | null>;
   /** A submission still on its way to activation, when the host tracks one. */
   readSubmission?(): Promise<EditorialPublicationStatus["submission"]>;
@@ -174,8 +175,21 @@ export function createNativeContentEditorial(options: NativeEditorialOptions): C
       if (!found) throw new EditorialError("not-found", "Entry is unavailable.");
       const values = candidate(found.entry, found.model, request);
       const issues = await store.validateEntryValues?.({ ...found.entry, values }, found.model, found.entry);
-      if (issues?.length) throw new EditorialError("invalid-value", "The site's rules refused this change. Nothing was saved.", issues.map(issue => ({ fieldId: issue.fieldId, code: "invalid-value", message: issue.message })));
+      if (issues?.length) throw refusedBySite(issues);
       return structuredClone({ entry: request.entry, expected: request.expected, values, differences: editorialDifferences(found.model.document.fields, found.entry.values, values) });
+    },
+    async checkValues({ entry: ref, values }) {
+      own(ref);
+      if (!isPlainObject(values)) throw new EditorialError("invalid-request", "The values to check are missing.");
+      const snapshot = await read();
+      const model = snapshot.models.find((candidate) => candidate.id === ref.modelId);
+      if (!model) throw new EditorialError("not-found", "Entry model is unavailable.");
+      const saved = locate(snapshot, ref)?.entry ?? createContentEntryRecord(ref.modelId, {}, { id: ref.recordId });
+      // The site's rules only ever see values that fit their fields.
+      const misfits = fieldDiagnostics(model, saved.values, values), fitting = { ...values };
+      for (const { fieldId } of misfits) { if (Object.hasOwn(saved.values, fieldId)) fitting[fieldId] = saved.values[fieldId]!; else delete fitting[fieldId]; }
+      const issues = await store.checkEntryValues?.({ ...saved, values: fitting }, model, saved) ?? null;
+      return issues && [...misfits, ...siteDiagnostics(issues)];
     },
     async saveFields(request) {
       const body = { values: request.values, clear: request.clear };
@@ -231,8 +245,17 @@ function fieldDiagnostics(model: ContentModelRecord, before: Record<string, Json
   return diagnostics;
 }
 
+const siteDiagnostics = (issues: readonly Pick<ContentValueIssue, "fieldId" | "message">[]): EditorialFieldDiagnostic[] => issues.map(({ fieldId, message }) => ({ fieldId, code: "invalid-value", message }));
+const refusedBySite = (issues: readonly Pick<ContentValueIssue, "fieldId" | "message">[]) => new EditorialError("invalid-value", "The site's rules refused this change. Nothing was saved.", siteDiagnostics(issues));
+
+/** A store's refusal by the site's own rules, field by field; null for any other error. */
+export function siteRefusal(error: unknown): EditorialError | null {
+  return error instanceof ContentPersistenceError && error.issues.length ? refusedBySite(error.issues) : null;
+}
+
 function translate(error: unknown): unknown {
   if (!(error instanceof ContentPersistenceError)) return error;
+  if (error.issues.length) return refusedBySite(error.issues);
   const code = error.code === "conflict" ? "revision-conflict"
     : error.code === "operation-key-reuse" ? "operation-key-reuse"
       : error.code === "not-found" ? "not-found"

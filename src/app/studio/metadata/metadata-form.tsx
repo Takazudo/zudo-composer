@@ -91,6 +91,7 @@ function PageForm({ studio, context, page, form }: { studio: StudioState; contex
     };
   };
   saveShortcut(scope, form, save);
+  form.askRules(scope);
   const toggle = () => {
     customized.value = !customized.value;
     if (customized.value) requestAnimationFrame(() => group.current?.scrollIntoView?.({ block: "nearest" }));

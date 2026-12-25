@@ -115,6 +115,11 @@ export interface ContentEditorialBoundary {
   readRevision(query: { entry: ContentEntryRef; revisionId: string }): Promise<EditorialRevision>;
   compare(query: { entry: ContentEntryRef; from: EditorialRevisionTarget; to: EditorialRevisionTarget }): Promise<EditorialComparison>;
   validateFields(request: EditorialFieldsRequest): Promise<EditorialValidation>;
+  /**
+   * What saving these complete values would be refused for, asked while they are typed: nothing is written, and the
+   * Entry need not exist yet. Null when the site has no value rules of its own.
+   */
+  checkValues?(request: { entry: ContentEntryRef; values: Record<string, JsonValue> }): Promise<EditorialFieldDiagnostic[] | null>;
   saveFields(request: EditorialFieldsRequest & { operationKey: string }): Promise<EditorialReceipt>;
   /** Writes the revision's values as a new working revision; publication intent, the activated publication and history are kept. */
   restoreRevision(request: { entry: ContentEntryRef; revisionId: string; expected: string; operationKey: string }): Promise<EditorialReceipt>;

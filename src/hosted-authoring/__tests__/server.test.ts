@@ -46,7 +46,8 @@ function memoryBucket(): R2BucketLike & { objects: Map<string, { bytes: Uint8Arr
 const BASE = "/projects/demo/api/authoring";
 const digest = async (value: string) => createHash("sha256").update(value).digest("hex");
 
-async function fixture(overrides: Partial<HostedAuthoringServerOptions> = {}) {
+type Validate = NonNullable<HostedAuthoringServerOptions["publish"]>["validate"];
+async function fixture({ validate, ...overrides }: Partial<HostedAuthoringServerOptions> & { validate?: Validate } = {}) {
   const { raw, db } = sqliteD1();
   const hosted = createMemoryHostedStorage(createHostedContentConformanceSeed());
   const published = (await hosted.storage.readHead()).baselineProviders[0]!;
@@ -63,7 +64,7 @@ async function fixture(overrides: Partial<HostedAuthoringServerOptions> = {}) {
     },
     async pages({ pathname, entries, read }) { return pathname === "/missing" ? null : `<body>${pathname}:${(await read("content")).length}:${entries.length}</body>`; },
     publish: {
-      storage: async () => hosted.storage, digest, createId: () => `id-${++id}`, now: () => "2026-02-01T00:00:00.000Z",
+      storage: async () => hosted.storage, digest, createId: () => `id-${++id}`, now: () => "2026-02-01T00:00:00.000Z", ...(validate ? { validate } : {}),
       async source(read) {
         return { origin: { kind: "hosted-authoring", id: "demo", captureDigest: "-" }, gitSha: "1".repeat(40), definition: "definition-v1", basedOn: (await hosted.storage.readHead()).state.baseline,
           providers: [await hostedProviderFromContentRecords(await read("content"), published.providerId)] };
@@ -142,6 +143,19 @@ describe("hosted authoring server", () => {
     const applied = await (await post("admin", "/publish/apply", { digest: plan.digest })).json();
     expect([applied.status, applied.publishedBy]).toEqual(["applied", "admin"]);
     expect(f.hosted.dump().baselineProviders[0]!.entries.find(entry => entry.id === "lesson-entry")!.values.title).toBe("Published title");
+  });
+
+  it("tells the editor why the host refuses to publish, and leaves any other failure to the host", async () => {
+    // An installed package holds this class once per bundle, so what a host throws is never an instance of the server's copy.
+    class HostedContentError extends Error {
+      readonly name = "HostedContentError";
+      constructor(readonly code: string, message: string) { super(message); }
+    }
+    const refusal = "Lesson “Hosted title” · Title: Write another title.";
+    const plan = async (validate: Validate) => (await fixture({ validate })).fetchAs("admin")(`${BASE}/publish/plan`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    const refused = await plan(() => { throw new HostedContentError("invalid-value", refusal); });
+    expect([refused.status, await refused.json()]).toEqual([422, { code: "invalid-value", message: refusal }]);
+    await expect(plan(() => { throw new Error("The host's own bug"); })).rejects.toThrow("The host's own bug");
   });
 
   it("publishes a draft Entry the store never held and marks it published in the workspace; an unpublished one stays a draft", async () => {

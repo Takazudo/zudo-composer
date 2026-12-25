@@ -155,6 +155,6 @@ it("native AI staging uses the writer policy and fresh Undo cannot restore a for
   const service = await createNativeContentAiService(policyStore, async () => null, host);
   await service.apply({ proposalId: staged.proposal.id, renderedCandidate: staged.proposal.candidateDigest });
   const committed = await policyStore.readAll();
-  await expect(service.undo({ proposalId: staged.proposal.id })).rejects.toThrow("Body policy refusal");
+  await expect(service.undo({ proposalId: staged.proposal.id })).rejects.toMatchObject({ code: "invalid-value", diagnostics: [{ fieldId: f.fieldId, message: "Body policy refusal" }] });
   expect(await policyStore.readAll()).toEqual(committed);
 });

@@ -178,7 +178,12 @@ export function ClashDialog({ studio, dialog, onClose }: { studio: StudioState; 
     }
     site.drafts.edit(draft.ref, projectEntry(site.saved.value, draft.ref)?.values ?? draft.base, values);
     onClose();
-    void studio.actions.save(entry, mine);
+    void studio.actions.save(entry, mine).then((result) => {
+      const [refused] = result === "refused" ? studio.actions.refusals.value.get(entry)?.fields ?? [] : [];
+      if (!refused) return;
+      studio.frame.notify(refused.message);
+      studio.openEntry(entry, { fieldId: refused.fieldId });
+    });
   };
   const option = (id: string, side: Side, title: string, text: ReadonlySignal<string>) => (
     <label class="cms-clash__side">

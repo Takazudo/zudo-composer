@@ -259,6 +259,13 @@ export type HostedErrorCode = "invalid-request" | "invalid-value" | "forbidden" 
 export class HostedContentError extends Error {
   constructor(readonly code: HostedErrorCode, message: string, readonly diagnostics?: ContentCompletenessDiagnostic[], readonly restoreDiagnostics?: HostedRestoreDiagnostic[]) { super(message); this.name = "HostedContentError"; }
 }
+/**
+ * Recognized by name, because the installed package holds this class twice: `hosted-content`, whose copy a host throws,
+ * and `hosted-authoring/server`, which reports it, are separate bundles, so `instanceof` is false between them.
+ */
+export function isHostedContentError(error: unknown): error is HostedContentError {
+  return error instanceof Error && error.name === "HostedContentError" && typeof (error as { code?: unknown }).code === "string";
+}
 
 /** The identity part of a state; never its content. */
 export function stateIdentity(state: HostedStateIdentity): HostedStateIdentity {
