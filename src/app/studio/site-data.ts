@@ -5,8 +5,7 @@
 import { batch, computed, signal, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import type { ComponentPackManifest } from "@zudo-composer/component-contract";
 import type { ComponentCatalog } from "../../composer/model/types";
-import { diagnoseContentEntryCompleteness } from "../../content/library";
-import type { ContentEntryRecord, ContentEntryRef } from "../../content/model";
+import type { ContentEntryRecord, ContentEntryRef, ContentFieldDefinition, ContentModelRecord } from "../../content/model";
 import { compileSiteProject } from "../../site-project/compiler/compiler";
 import type { SiteProject } from "../../site-project/model/types";
 import type { ProductionProviderIntegration, PublishedContent } from "../provider-integration";
@@ -69,19 +68,33 @@ function withPublished(project: SiteProject, content: PublishedContent): SitePro
   return { ...project, providers: { ...project.providers, content: project.providers.content.map((provider) => ({ ...provider, entries: content.find(({ id }) => id === provider.id)?.entries ?? [] })) } };
 }
 
+const NAMED_WHILE_EMPTY: ReadonlySet<ContentFieldDefinition["kind"]> = new Set(["text", "long-text", "markdown"]);
+
+/** Empty texts as their field's name, so a new Entry shows on the page what goes where. */
+function withNames(model: ContentModelRecord, values: EntryValues, decisive: ReadonlySet<string>): EntryValues {
+  const names = model.document.fields.flatMap((field) => {
+    const value = values[field.id];
+    const empty = value === undefined || (typeof value === "string" && value.trim() === "");
+    return empty && NAMED_WHILE_EMPTY.has(field.kind) && !decisive.has(field.id) ? [[field.id, `〈${field.label}〉`]] : [];
+  });
+  return names.length ? { ...values, ...Object.fromEntries(names) } : values;
+}
+
 /**
- * The project the way it would read once published: a new, complete Entry shows
- * where the site's own lists would place it. Entries someone took offline stay out.
+ * The project the way it would read once published: a new Entry shows where the
+ * site's own lists would place it, finished or not. Entries someone took
+ * offline stay out.
  */
 export function asPublished(project: SiteProject, published: SiteProject | null, unsaved: ReadonlySet<string> = new Set()): SiteProject {
   const isNew = (ref: ContentEntryRef) => unsaved.has(entryKey(ref)) || (published !== null && !savedEntry(published, ref));
+  const decisive = new Set(project.providers.mappings.flatMap(({ records }) => records.flatMap(({ document: { mode } }) => mode.kind === "collection" ? mode.query.conditions.map(({ fieldId }) => fieldId) : [])));
   return { ...project, providers: { ...project.providers, content: project.providers.content.map((provider) => {
     if (provider.entries.every((entry) => entry.lifecycle === "published")) return provider;
     const models = new Map(provider.models.map((model) => [model.id, model]));
     return { ...provider, entries: provider.entries.map((entry) => {
       const model = models.get(entry.modelId);
       if (entry.lifecycle === "published" || !model || !isNew(entryRef(provider.id, entry))) return entry;
-      return diagnoseContentEntryCompleteness(model, entry).length ? entry : { ...entry, lifecycle: "published" as const };
+      return { ...entry, lifecycle: "published" as const, values: withNames(model, entry.values, decisive) };
     }) };
   }) } };
 }

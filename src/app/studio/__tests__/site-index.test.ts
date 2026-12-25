@@ -106,6 +106,30 @@ describe("site index", () => {
     expect(await order(framed)).toEqual(["course", "home-copy"]);
   });
 
+  it("lists the groups of a type in the order the page shows them", async () => {
+    const site = defineSite({ id: "questions", name: "Questions", componentPack: brochurePack });
+    const topic = site.model({ id: "topic", name: "Topic", kind: "collection", fields: [{ key: "label", kind: "text", label: "Label" }] });
+    const question = site.model({ id: "question", name: "Question", kind: "collection", fields: [
+      { key: "question", kind: "text", label: "Question" }, { key: "topic", kind: "reference", label: "Topic", target: topic }, { key: "order", kind: "number", label: "Order" },
+    ] });
+    const topics = ["exams", "fees", "travel"].map((id) => site.entry(topic, { id, values: { label: id } }));
+    const card = site.page({ id: "card", name: "Card", root: [node("card", { text: "" }, {}, "card")] });
+    for (const about of topics) {
+      for (const order of [1, 2]) site.entry(question, { id: `${about.id}-${order}`, values: { question: `${about.id} ${order}`, topic: entryRef(about), order } });
+    }
+    const [exams, fees] = topics;
+    const rule = (about: typeof topics[number], nodeId: string) => site.attach(site.mapping({ id: `${about.id}-questions`, name: about.id, model: question, composition: card,
+      mode: { kind: "collection", conditions: [{ field: "topic", operator: "equals", value: entryRef(about) }], sort: [{ field: "order", direction: "asc" }] },
+      bindings: [{ field: "question", nodeId: "card", prop: "text" }] }), { nodeId, slotId: "items" });
+    const home = site.page({ id: "home-page", name: "Home page", root: [node("cards", {}, {}, "first"), node("cards", {}, {}, "second")] });
+    rule(exams!, "second");
+    rule(fees!, "first");
+    site.sitemap({ id: "main", name: "Main", root: { id: "home", title: "Home", page: home } });
+    const found = await brochureIndex(site.toSiteProject());
+    const listed = found.types.find((type) => type.modelId === "question")!.entries.map((key) => found.entry(key)!.title);
+    expect(listed).toEqual(["fees 1", "fees 2", "exams 1", "exams 2", "travel 1", "travel 2"]);
+  });
+
   it("counts what an Entry holds when it has nothing else to say", async () => {
     const site = defineSite({ id: "questions", name: "Questions", componentPack: brochurePack });
     const topic = site.model({ id: "topic", name: "Topic", kind: "collection", fields: [{ key: "label", kind: "text", label: "Label" }] });

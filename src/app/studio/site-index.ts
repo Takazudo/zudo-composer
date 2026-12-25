@@ -162,8 +162,8 @@ interface TypeOrder {
   readonly scope: ContentFieldDefinition | undefined;
 }
 
-/** Entries in the order the site's own lists use, grouped by the field those lists filter on. */
-function orderEntries(project: SiteProject, providerId: string, model: ContentModelRecord, entries: readonly ContentEntryRecord[]): TypeOrder {
+/** Entries in the order the site's own lists use, grouped by the field those lists filter on. `shownAt` counts up through the pages. */
+function orderEntries(project: SiteProject, providerId: string, model: ContentModelRecord, entries: readonly ContentEntryRecord[], shownAt: (entry: ContentEntryRecord) => number | undefined): TypeOrder {
   const queries = project.providers.mappings.flatMap((provider) => provider.records)
     .filter((record) => record.document.contentModel.providerId === providerId && record.document.contentModel.recordId === model.id)
     .flatMap((record) => record.document.mode.kind === "collection" ? [record.document.mode.query] : []);
@@ -188,7 +188,9 @@ function orderEntries(project: SiteProject, providerId: string, model: ContentMo
     if (!rank.has(value)) rank.set(value, rank.size);
     return rank.get(value)!;
   };
-  // Queries name a scope in the order the site lists it, so that order ranks a referenced group.
+  // A referenced group comes where the site first shows one of its Entries, and after those in the order the rules name them.
+  if (groupable?.kind === "reference") entries.map((entry) => ({ entry, at: shownAt(entry) ?? Infinity })).sort((left, right) => left.at - right.at)
+    .forEach(({ entry, at }) => { if (at !== Infinity) rankOf(entry); });
   if (groupable?.kind === "reference") for (const candidate of queries) for (const condition of candidate.conditions) {
     if (condition.fieldId === groupable.id && condition.value !== undefined) {
       const value = JSON.stringify(condition.value);
@@ -225,12 +227,9 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   const names = createPlaceNames(manifest, components);
 
   const records = new Map<string, { record: ContentEntryRecord; model: ContentModelRecord; fields: EntryTextFields }>();
-  const orders = new Map<string, { providerId: string; model: ContentModelRecord; order: TypeOrder }>();
   for (const provider of project.providers.content) for (const model of provider.models) {
-    const own = provider.entries.filter((entry) => entry.modelId === model.id);
-    orders.set(typeKey(provider.id, model.id), { providerId: provider.id, model, order: orderEntries(project, provider.id, model, own) });
     const fields = entryTextFields(model, presentation);
-    for (const record of own) records.set(entryKey(entryRef(provider.id, record)), { record, model, fields });
+    for (const record of provider.entries) if (record.modelId === model.id) records.set(entryKey(entryRef(provider.id, record)), { record, model, fields });
   }
   const resolving = new Set<string>();
   const referenceText = (value: JsonValue): string => {
@@ -269,6 +268,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   const usesByPage = new Map<string, readonly FieldUse[]>();
   const placesByPage = new Map<string, { entry: string; placement: Placement }[]>();
   const placesByEntry = new Map<string, Placement[]>();
+  const shownAt = new Map<string, number>();
   for (const { route, nodes, targets, compiled } of captured) {
     const uses = occurrences.forPage("index", route.pathname).uses;
     usesByPage.set(route.pathname, uses);
@@ -313,7 +313,10 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
       } satisfies Placement,
     })).sort((left, right) => at(left.placement.areas[0].nodeId) - at(right.placement.areas[0].nodeId));
     placesByPage.set(route.pathname, places);
-    for (const { entry, placement } of places) placesByEntry.set(entry, [...placesByEntry.get(entry) ?? [], placement]);
+    for (const { entry, placement } of places) {
+      placesByEntry.set(entry, [...placesByEntry.get(entry) ?? [], placement]);
+      if (!shownAt.has(entry)) shownAt.set(entry, shownAt.size);
+    }
   }
 
   // --- Entries --------------------------------------------------------------
@@ -322,7 +325,9 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   const metadataEntries = new Set(pageMetadata.flatMap(({ providerId, modelId, recordId }) => (recordId === undefined ? [] : [entryKey({ providerId, modelId, recordId })])));
   const entries = new Map<string, EntryInfo>();
   const types: TypeInfo[] = [];
-  for (const [key, { providerId, model, order }] of orders) {
+  for (const { id: providerId, models, entries: all } of project.providers.content) for (const model of models) {
+    const key = typeKey(providerId, model.id);
+    const order = orderEntries(project, providerId, model, all.filter((entry) => entry.modelId === model.id), (entry) => shownAt.get(entryKey(entryRef(providerId, entry))));
     const keys: string[] = [];
     let drafts = 0;
     order.entries.forEach((record, position) => {

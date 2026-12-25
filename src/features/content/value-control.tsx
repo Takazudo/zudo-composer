@@ -97,8 +97,11 @@ function UrlControl(props: ValueControlProps): Child {
   const draft = externalDraft(getScope(), computed(() => text(props.value.value)));
   const listId = createDomId();
   const { suggestions = [] } = props;
+  const element: Ref<HTMLInputElement> = { current: null };
+  // zudo-react 10.1 accepts <datalist> but refuses the `list` attribute that points to it.
+  if (suggestions.length) getScope().onActivate(() => element.current!.setAttribute("list", listId));
   return <>
-    <Input {...named(props)} type="text" inputmode="url" placeholder="/ or https://" {...((suggestions.length ? { list: listId } : {}) as Record<string, never>)} modelValue={draft} on:input={(event) => props.onChange(event.currentTarget.value)} />
+    <Input {...named(props)} elementRef={element} type="text" inputmode="url" placeholder="/ or https://" modelValue={draft} on:input={(event) => props.onChange(event.currentTarget.value)} />
     {suggestions.length ? <datalist id={listId}>{suggestions.map((value) => <option value={value} />)}</datalist> : null}
   </>;
 }
@@ -231,8 +234,8 @@ function ObjectControl({ schema, value, name, field, path = [], context, onChang
         <div data-content-value-path={encodeContentValuePath([...path, part.id])}>
           <Field controlId={`${prefix}-${part.id}`} label={part.label} required={part.required} kind={FIELD_KIND_LABELS[part.kind]} group={isGroupedValue(part)}>{(control) => (
             <ValueControl schema={part} name={part.label} field={control} path={[...path, part.id]} value={computed(() => parts.value[part.id])} context={context} onChange={(next) => {
-              const { [part.id]: _, ...rest } = parts.value;
-              const updated = next === undefined || next === "" ? rest : { ...rest, [part.id]: next };
+              const updated = { ...parts.value };
+              if (next === undefined || next === "") delete updated[part.id]; else updated[part.id] = next;
               onChange(Object.keys(updated).length ? updated : undefined);
             }} />
           )}</Field>
@@ -248,9 +251,9 @@ function ListControl({ schema, value, name, path = [], context, onChange }: Cont
   const slots = keyedBy(() => items.value.map((_, index) => index), (indexes) => String(indexes.length));
   const commit = (next: readonly JsonValue[]) => onChange(next.length ? next as JsonValue : undefined);
   /** The focus never falls out of the list when a row comes or goes. */
-  const focusRow = (index: number) => {
-    flush();
-    const row = box.current?.querySelector<HTMLElement>(`[data-content-value-path="${CSS.escape(encodeContentValuePath([...path, index]))}"]`);
+  const focusRow = async (index: number) => {
+    await flush();
+    const row = index < 0 ? null : box.current?.querySelector<HTMLElement>(`[data-content-value-path="${CSS.escape(encodeContentValuePath([...path, index]))}"]`);
     (row?.querySelector<HTMLElement>("input, textarea, select, button") ?? box.current?.querySelector<HTMLElement>(":scope > button"))?.focus();
   };
   return (
@@ -261,11 +264,11 @@ function ListControl({ schema, value, name, path = [], context, onChange }: Cont
           <div class="cms-value-list__item" data-content-value-path={encodeContentValuePath([...path, index])}>
             <div><ValueControl schema={schema.item} name={`${name} ${index + 1}`} path={[...path, index]} value={computed(() => items.value[index])} context={context}
               onChange={(next) => commit(items.value.map((item, at) => (at === index ? next ?? emptyValue(schema.item) : item)))} /></div>
-            <Button variant="ghost" iconOnly aria-label={`Remove ${name} ${index + 1}`} on:click={() => { commit(items.value.filter((_, at) => at !== index)); focusRow(Math.min(index, items.value.length - 1)); }}><LineIcon name="x" size={15} /></Button>
+            <Button variant="ghost" iconOnly aria-label={`Remove ${name} ${index + 1}`} on:click={() => { commit(items.value.filter((_, at) => at !== index)); void focusRow(Math.min(index, items.value.length - 1)); }}><LineIcon name="x" size={15} /></Button>
           </div>
         );
       }}</For>
-      <Button size="sm" on:click={() => { commit([...items.value, emptyValue(schema.item)]); focusRow(items.value.length - 1); }}><LineIcon name="plus" size={15} />Add item</Button>
+      <Button size="sm" on:click={() => { commit([...items.value, emptyValue(schema.item)]); void focusRow(items.value.length - 1); }}><LineIcon name="plus" size={15} />Add item</Button>
     </div>
   );
 }

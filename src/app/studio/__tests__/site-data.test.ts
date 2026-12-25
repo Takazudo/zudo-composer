@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { activeComponentManifest, activeComponentProvider } from "../../../features/composer/active-pack";
 import type { SiteProject } from "../../../site-project/model/types";
+import { brochureSite } from "../../../test/brochure-site";
 import { loadSampleSiteProjectWithAssetLock } from "../../../test/sample-asset-lock";
 import { asPublished, createSiteData } from "../site-data";
 import { entryKey } from "../entry-refs";
@@ -90,15 +91,30 @@ describe("site data", () => {
     data.dispose();
   });
 
-  it("places a new, complete Entry as if published and keeps one taken offline out", () => {
+  it("places a new Entry as if published and keeps one taken offline out", () => {
     const next = structuredClone(sample);
     saved(next).lifecycle = "draft";
     entries(next).push({ ...structuredClone(saved(next)), id: "article-new", generation: 0 });
     entries(next).push({ ...structuredClone(saved(next)), id: "article-empty", generation: 0, values: {} });
     const lifecycle = (project: SiteProject, id: string) => entries(project).find((entry) => entry.id === id)!.lifecycle;
     const shown = asPublished(next, sample);
-    expect([lifecycle(shown, "article-new"), lifecycle(shown, "article-empty"), lifecycle(shown, ref.recordId)]).toEqual(["published", "draft", "draft"]);
+    expect([lifecycle(shown, "article-new"), lifecycle(shown, "article-empty"), lifecycle(shown, ref.recordId)]).toEqual(["published", "published", "draft"]);
     expect(lifecycle(asPublished(next, null), "article-new")).toBe("draft");
     expect(lifecycle(asPublished(next, null, new Set([entryKey({ ...ref, recordId: "article-new" })])), "article-new")).toBe("published");
+  });
+
+  it("shows a new Entry's empty texts by their field names, on the page only", () => {
+    const next = brochureSite();
+    const course = next.providers.content[0]!.models.find((model) => model.id === "course")!;
+    const field = (key: string) => course.document.fields.find((candidate) => candidate.key === key)!.id;
+    const fresh = { ...structuredClone(entries(next).find((entry) => entry.id === "course-1")!), id: "course-4", generation: 0, lifecycle: "draft" as const, values: { [field("open")]: true, [field("order")]: 4, [field("name")]: " " } };
+    entries(next).push(fresh);
+    const shown = entries(asPublished(next, brochureSite())).find((entry) => entry.id === "course-4")!;
+    expect(shown.values).toEqual({ [field("open")]: true, [field("order")]: 4, [field("name")]: "〈Name〉" });
+    expect(fresh.values[field("name")]).toBe(" ");
+
+    const rule = next.providers.mappings[0]!.records.find((record) => record.id === "open-courses")!.document;
+    if (rule.mode.kind === "collection") rule.mode.query.conditions = [{ fieldId: field("name"), operator: "exists" }];
+    expect(entries(asPublished(next, brochureSite())).find((entry) => entry.id === "course-4")!.values[field("name")]).toBe(" ");
   });
 });
