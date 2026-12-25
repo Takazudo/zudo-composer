@@ -57,6 +57,8 @@ await visit(resolve(root, "server/hosted-content/index.mjs"), portable);
 await visit(resolve(root, "server/hosted-content/testing.mjs"), portable);
 await visit(resolve(root, "server/hosted-content/mcp.mjs"), portable);
 await visit(resolve(root, "server/hosted-content/d1.mjs"), portable);
+await visit(resolve(root, "server/hosted-authoring/index.mjs"), portable);
+await visit(resolve(root, "server/hosted-authoring/server.mjs"), portable);
 // The Node entry may use Node built-ins and process; the graphs above prove none of it reaches them.
 const nodeOnly = new Set();
 await visit(resolve(root, "server/hosted-content/node.mjs"), nodeOnly, true);
