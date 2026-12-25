@@ -686,10 +686,18 @@ interface ComposerPublishPlan {
     };
     /** True when nothing would change; apply then writes nothing. */
     upToDate: boolean;
+    /** Present only with `supersedeStoreDrafts`: the store-side drafts and pending changes this publish drops. */
+    supersededStoreDrafts?: string[];
     digest: string;
 }
 interface ComposerPublishOptions {
     storage: HostedStorage;
+    /**
+     * Replace drafts and pending unpublish/remove changes that were made in the store itself instead of refusing. Only
+     * for a host whose store has no editor of its own any more, so those drafts can never be published or cleared there.
+     * The plan names them, so the reviewed digest covers what is dropped. A running publication still refuses.
+     */
+    supersedeStoreDrafts?: boolean;
     /** Hex digest of a string, e.g. SHA-256. */
     digest(value: string): Promise<string>;
     /** Host validation of the complete content (definition, references, contentValidation); throw to refuse. */

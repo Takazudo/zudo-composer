@@ -173,7 +173,7 @@ workspace seeded from published Content therefore plans no Entry change.
 The editor creates Entries as drafts. A draft Entry the hosted store has never
 held is published as published, and after the apply the workspace record is
 marked published too (`reconcilePublication`), so the next plan finds nothing
-left. The published copy carries the generation that mark writes. An Entry the
+left. An Entry the
 store holds that is a draft in the workspace was unpublished on purpose and is
 published as a draft.
 

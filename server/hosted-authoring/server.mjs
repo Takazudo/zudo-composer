@@ -993,14 +993,30 @@ var changedFields = (before, after) => [.../* @__PURE__ */ new Set([...Object.ke
 function assertSource(source) {
 	if (!source || typeof source !== "object" || !source.origin || typeof source.origin.kind !== "string" || typeof source.origin.id !== "string" || typeof source.origin.captureDigest !== "string" || typeof source.gitSha !== "string" || !source.gitSha || typeof source.definition !== "string" || !source.definition || !Array.isArray(source.providers)) fail$1("invalid-request", "A publish source needs its origin, gitSha, definition and complete providers.");
 }
+/**
+* Entries compared for publishing: what a visitor can tell apart (values, lifecycle, identity). `generation` and
+* `updatedAt` are the writing store's bookkeeping, restamped by seeding and saving, and never a change on their own.
+*/
+var publishedShape = (entry) => {
+	if (!entry) return entry;
+	const rest = { ...entry };
+	delete rest.generation;
+	delete rest.updatedAt;
+	return rest;
+};
+var sameEntry = (a, b) => sameValue(publishedShape(a), publishedShape(b));
+function supersededStoreDrafts(head) {
+	const working = entryMap(head.state.providers), published = entryMap(head.baselineProviders);
+	const drafts = [.../* @__PURE__ */ new Set([...working.keys(), ...published.keys()])].filter((key) => !sameEntry(working.get(key)?.entry, published.get(key)?.entry)).sort(byKey).map((key) => `draft ${label$1(working.get(key)?.ref ?? published.get(key).ref)}`);
+	const pending = (head.state.lifecycleChanges ?? []).map((item) => `${item.change} ${label$1(item.entry)}`).sort(byKey);
+	return [...drafts, ...pending];
+}
 /** The store must hold only published content: no hosted drafts, pending lifecycle changes or running publication. */
-async function assertNotDiverged(storage, head) {
-	if (!sameValue(head.state.providers, head.baselineProviders)) {
-		const working = entryMap(head.state.providers), published = entryMap(head.baselineProviders);
-		const differing = [.../* @__PURE__ */ new Set([...working.keys(), ...published.keys()])].filter((key) => !sameValue(working.get(key)?.entry, published.get(key)?.entry));
-		fail$1("baseline-conflict", `The store has ${differing.length} Entr${differing.length === 1 ? "y" : "ies"} edited there and never published (${differing.slice(0, 5).map((key) => label$1(working.get(key)?.ref ?? published.get(key).ref)).join(", ")}). Publishing from Composer never overwrites them; nothing was written.`);
-	}
-	if (head.state.lifecycleChanges?.length) fail$1("baseline-conflict", "The store has pending unpublish or remove changes made there; nothing was written.");
+async function assertNotDiverged(storage, head, supersedeStoreDrafts) {
+	const working = entryMap(head.state.providers), published = entryMap(head.baselineProviders);
+	const differing = [.../* @__PURE__ */ new Set([...working.keys(), ...published.keys()])].filter((key) => !sameEntry(working.get(key)?.entry, published.get(key)?.entry));
+	if (differing.length && !supersedeStoreDrafts) fail$1("baseline-conflict", `The store has ${differing.length} Entr${differing.length === 1 ? "y" : "ies"} edited there and never published (${differing.slice(0, 5).map((key) => label$1(working.get(key)?.ref ?? published.get(key).ref)).join(", ")}). Publishing from Composer never overwrites them; nothing was written.`);
+	if (head.state.lifecycleChanges?.length && !supersedeStoreDrafts) fail$1("baseline-conflict", "The store has pending unpublish or remove changes made there; nothing was written.");
 	if (head.activePublicationId) {
 		const publication = await storage.readPublication(head.activePublicationId);
 		if (publication && ![
@@ -1012,7 +1028,7 @@ async function assertNotDiverged(storage, head) {
 	}
 }
 async function plan$1(source, options, head) {
-	await assertNotDiverged(options.storage, head);
+	await assertNotDiverged(options.storage, head, options.supersedeStoreDrafts === true);
 	if (source.basedOn && !sameValue(source.basedOn, head.state.baseline)) fail$1("baseline-conflict", `The store moved since this workspace last published (store ${head.state.baseline.gitSha.slice(0, 12)}, workspace based on ${source.basedOn.gitSha.slice(0, 12)}); nothing was written.`);
 	const graph = buildContentGraphIndex(source.providers.map((provider) => ({
 		...provider,
@@ -1034,7 +1050,7 @@ async function plan$1(source, options, head) {
 	let unchanged = 0;
 	for (const key of [.../* @__PURE__ */ new Set([...before.keys(), ...after.keys()])].sort(byKey)) {
 		const previous = before.get(key), next = after.get(key), ref = (next ?? previous).ref;
-		if (previous && next && sameValue(previous.entry, next.entry)) {
+		if (previous && next && sameEntry(previous.entry, next.entry)) {
 			unchanged++;
 			continue;
 		}
@@ -1057,7 +1073,8 @@ async function plan$1(source, options, head) {
 		removed: [...modelsBefore.keys()].filter((key) => !modelsAfter.has(key)).sort(byKey)
 	};
 	const contentDigest = await options.digest(canonicalSerialize(source.providers));
-	const upToDate = contentDigest === head.state.baseline.contentDigest && source.definition === head.state.definition && sameValue(source.providers, head.baselineProviders);
+	const superseded = supersededStoreDrafts(head);
+	const upToDate = !entries.length && !models.added.length && !models.changed.length && !models.removed.length && source.definition === head.state.definition && !superseded.length;
 	const body = {
 		schemaVersion: 1,
 		origin: copy(source.origin),
@@ -1079,6 +1096,7 @@ async function plan$1(source, options, head) {
 		},
 		models,
 		entries,
+		...superseded.length ? { supersededStoreDrafts: superseded } : {},
 		counts: {
 			added: entries.filter((item) => item.change === "added").length,
 			changed: entries.filter((item) => item.change === "changed").length,
@@ -8962,12 +8980,8 @@ var key = (providerId, modelId, recordId) => JSON.stringify([
 	modelId,
 	recordId
 ]);
-/**
-* The source with every draft Entry the store has never held set to published, and the ids of those Entries.
-* `workspaceToken` is the workspace Content store's mutation token: marking an Entry published writes it at generation
-* token + 1, so the published copy carries that generation too, and the next plan finds the two equal.
-*/
-function promoteNewDrafts(source, head, workspaceToken) {
+/** The source with every draft Entry the store has never held set to published, and the ids of those Entries. */
+function promoteNewDrafts(source, head) {
 	const known = new Set([...head.state.providers, ...head.baselineProviders].flatMap((provider) => provider.entries.map((entry) => key(provider.providerId, entry.modelId, entry.id))));
 	const promoted = [];
 	const providers = source.providers.map((provider) => ({
@@ -8977,8 +8991,7 @@ function promoteNewDrafts(source, head, workspaceToken) {
 			promoted.push(entry.id);
 			return {
 				...entry,
-				lifecycle: "published",
-				generation: workspaceToken + 1
+				lifecycle: "published"
 			};
 		})
 	}));
@@ -9111,11 +9124,12 @@ function createHostedAuthoringServer(options) {
 			const publish = options.publish;
 			const storage = typeof publish.storage === "function" ? await publish.storage() : publish.storage;
 			const content = await workspaceContent(store);
-			const { source, promoted } = promoteNewDrafts(await publish.source(read), await storage.readHead(), await content.mutationToken());
+			const { source, promoted } = promoteNewDrafts(await publish.source(read), await storage.readHead());
 			const common = {
 				storage,
 				digest: publish.digest,
-				...publish.validate ? { validate: publish.validate } : {}
+				...publish.validate ? { validate: publish.validate } : {},
+				...publish.supersedeStoreDrafts ? { supersedeStoreDrafts: true } : {}
 			};
 			if (name === "plan") return json(200, await planComposerPublish(source, common));
 			if (name === "apply") {
