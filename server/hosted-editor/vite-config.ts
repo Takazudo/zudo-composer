@@ -1,21 +1,21 @@
-import { defineConfig, normalizePath, type InlineConfig, type Plugin } from "vite";
+import { normalizePath, type InlineConfig, type Plugin } from "vite";
 import { resolve } from "node:path";
 import { readFile } from "node:fs/promises";
-import tailwindPlugin from "./plugins/tailwind-plugin.mjs";
-import componentPackPlugin from "./plugins/component-pack-plugin.mjs";
-import { loadComponentPack } from "./plugins/component-pack.mjs";
-import hostStylesPlugin from "./plugins/host-styles-plugin.mjs";
-import entryGraphPlugin, { COMPOSER_PREVIEW_ENTRY_MODULE, SITE_PREVIEW_ENTRY_MODULE } from "./plugins/entry-graph-plugin.mjs";
-import { APP_HTML_PATH, rewriteAppEntry } from "./plugins/composer-app-html.mjs";
-import { resolveFsAllow, resolveWorkspaceRoot } from "./plugins/roots.mjs";
-import { resolveComposerModules, zudoReactOxc } from "./plugins/module-resolution.mjs";
-import zudoReactIdentityPlugin from "./plugins/zudo-react-identity-plugin.mjs";
-import { loadHostConfig } from "./server/host-context.mjs";
-import { createModuleEvaluator } from "./server/module-evaluator.mjs";
-import { validateSiteProject } from "./src/site-project/model/validation";
-import { sourceCreationLimits } from "./server/authoring-workspace/source-limits";
-import { validateHostComponentPresentation } from "./server/config/host-document";
-import { pageMetadataProblems } from "./src/site-project/page-head";
+import tailwindPlugin from "../../plugins/tailwind-plugin.mjs";
+import componentPackPlugin from "../../plugins/component-pack-plugin.mjs";
+import { loadComponentPack } from "../../plugins/component-pack.mjs";
+import hostStylesPlugin from "../../plugins/host-styles-plugin.mjs";
+import entryGraphPlugin, { COMPOSER_PREVIEW_ENTRY_MODULE, SITE_PREVIEW_ENTRY_MODULE } from "../../plugins/entry-graph-plugin.mjs";
+import { APP_HTML_PATH, rewriteAppEntry } from "../../plugins/composer-app-html.mjs";
+import { resolveFsAllow, resolveWorkspaceRoot } from "../../plugins/roots.mjs";
+import { resolveComposerModules, zudoReactOxc } from "../../plugins/module-resolution.mjs";
+import zudoReactIdentityPlugin from "../../plugins/zudo-react-identity-plugin.mjs";
+import { loadHostConfig } from "../host-context.mjs";
+import { createModuleEvaluator } from "../module-evaluator.mjs";
+import { validateSiteProject } from "../../src/site-project/model/validation";
+import { sourceCreationLimits } from "../authoring-workspace/source-limits";
+import { validateHostComponentPresentation } from "../config/host-document";
+import { pageMetadataProblems } from "../../src/site-project/page-head";
 
 export const HOSTED_EDITOR_ENTRY = "src/hosted-authoring/app/main.tsx";
 const VIRTUAL_MODULES = ["virtual:demo-editor-project", "virtual:hosted-authoring-app", "virtual:composer-file-provider-config", "virtual:composer-domain-providers", "virtual:release-config", "virtual:site-project-source"];
@@ -103,11 +103,3 @@ export async function resolveHostedEditorConfig(options: HostedEditorBuildOption
     ],
   };
 }
-
-export default defineConfig(() => {
-  const hostDir = process.env.ZUDO_HOSTED_EDITOR_HOST;
-  const authoringBase = process.env.ZUDO_HOSTED_EDITOR_AUTHORING;
-  const workspaceId = process.env.ZUDO_HOSTED_EDITOR_WORKSPACE;
-  if (!hostDir || !authoringBase || !workspaceId) throw new Error("Run through scripts/build-hosted-editor.mjs <host> --authoring <path> --workspace <id>.");
-  return resolveHostedEditorConfig({ hostDir, authoringBase, workspaceId, projectPath: process.env.ZUDO_HOSTED_EDITOR_PROJECT, outDir: process.env.ZUDO_HOSTED_EDITOR_OUT, label: process.env.ZUDO_HOSTED_EDITOR_LABEL });
-});

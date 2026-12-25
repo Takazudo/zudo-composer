@@ -6,6 +6,7 @@ import type { BuildSiteOptions } from "../site-build/run.mjs";
 export const EDIT_ENTRY_PATH: string;
 export const RELEASE_ENTRY_PATH: string;
 export const BUILD_SITE_ENTRY_PATH: string;
+export const BUILD_HOSTED_EDITOR_ENTRY_PATH: string;
 export const ASSETS_IMPORT_ENTRY_PATH: string;
 export const SEED_ENTRY_PATH: string;
 export const GENERATE_ENTRY_PATH: string;
@@ -50,6 +51,7 @@ export type ParsedComposerCommand =
   | { command: "edit"; rest: string[] }
   | { command: "sync"; rest: string[] }
   | { command: "build-site"; options: BuildSiteOptions }
+  | { command: "build-hosted-editor"; options: import("../hosted-editor/run.d.mts").BuildHostedEditorOptions }
   | { command: "assets-import"; options: { workspaceRoot?: string; manifest?: string } }
   | { command: "generate"; options: GenerateOptions }
   | { command: "grammar"; options: GrammarOptions }
