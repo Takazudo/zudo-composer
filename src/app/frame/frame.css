@@ -4,7 +4,8 @@
  * with the window is a token in `src/styles/app-tokens.css`.
  *
  * `.cms-ui` marks the surfaces drawn on these element defaults. They sit in
- * `:where()` so any class outranks them.
+ * `:where()` so any class outranks them; only a class with its own hover rule
+ * outranks the shared one.
  */
 .cms-ui {
   font-size: 14px;
@@ -33,7 +34,7 @@
   cursor: pointer;
   transition: background .12s, color .12s, border-color .12s;
 }
-:where(.cms-ui) :where(button, a.cms-act):hover { background: var(--color-surface-2); color: var(--color-fg); }
+:where(.cms-ui) :is(button, a:where(.cms-act)):hover:where(:not(:disabled, [aria-disabled="true"])) { background: var(--color-surface-2); color: var(--color-fg); }
 :where(.cms-ui) :where(button:disabled) { opacity: .5; cursor: default; }
 :where(.cms-ui) :where(button, a, summary, [tabindex]):focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 :where(.cms-ui) :where(svg, kbd) { flex: none; display: block; }
@@ -510,11 +511,16 @@
   .cms-toast { bottom: 74px; }
 }
 
+@media (max-width: 690px) {
+  .cms-topnav { margin-left: 0; }
+  .cms-topnav a { padding-inline: 6px; }
+}
+
 @media (max-width: 600px) {
   .cms-logo { margin-right: 0; }
   .cms-zmark { width: 23px; height: 23px; }
   .cms-bar { gap: 1px; padding: 0 8px; }
-  .cms-topnav a { padding-inline: 7px; font-size: 13px; letter-spacing: -.15px; }
+  .cms-topnav a { font-size: 13px; letter-spacing: -.15px; }
   .cms-topnav a[aria-current="page"]::after { right: 5px; left: 5px; }
   .cms-bar .cms-icon-btn, .cms-find { width: 29px; height: 32px; padding: 0; }
   .cms-titlebar { gap: 6px; padding-right: 12px; padding-left: 8px; }
@@ -526,15 +532,25 @@
   .cms-tabs, .cms-tabs [role="tablist"] { gap: 17px; }
 }
 
-@media (max-width: 415px) {
-  .cms-bar__help { display: none; }
-  .cms-logo { margin-right: 2px; }
-  .cms-topnav a { padding-inline: 6px; }
-  .cms-doc-title .cms-path { display: none; }
+@media (max-width: 500px) {
+  .cms-bar { padding-inline: 6px; }
+  .cms-logo { margin-right: 1px; }
+  .cms-topnav a { padding-inline: 5px; font-size: 12px; }
+  .cms-bar .cms-icon-btn, .cms-find { width: 26px; }
 }
 
-@media (max-width: 360px) {
+@media (max-width: 415px) {
+  .cms-bar__help, .cms-doc-title .cms-path { display: none; }
+}
+
+@media (max-width: 388px) {
   .cms-logo { display: none; }
+  .cms-topnav a { padding-inline: 4px; }
+}
+
+@media (max-width: 344px) {
+  .cms-bar__theme { display: none; }
+  .cms-topnav a { padding-inline: 3px; }
 }
 
 @container (max-width: 427px) {

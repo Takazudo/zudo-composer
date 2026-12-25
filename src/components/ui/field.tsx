@@ -1,5 +1,5 @@
 import { computed, Show, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
-import { ErrorIcon } from "../icons";
+import { LineIcon } from "../icons/line-icon";
 import { isSignal } from "../reactive";
 import { cx } from "./class-names";
 import type { FieldControl } from "./field-context";
@@ -42,7 +42,7 @@ export function Field({ label, required = false, kind, help, error, controlId, g
   const control: FieldControl = { controlId: id, describedBy, invalid, required };
   const errorText = (content: Child) => (
     <p class="cms-field__error" id={errorId}>
-      <ErrorIcon size="sm" class="cms-field__error-icon" />
+      <LineIcon name="circle-alert" size={15} class="cms-field__error-icon" />
       {content}
     </p>
   );

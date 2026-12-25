@@ -8,6 +8,8 @@ import type { ComponentPresentation } from "./studio/place-names";
 export interface HostPresentation {
   readonly components: ComponentPresentation;
   readonly entries: EntryPresentation;
+  /** By sitemap page id, the Content types whose lists come first on that page. */
+  readonly lists?: Readonly<Record<string, readonly string[]>>;
   readonly pageMetadata: readonly PageMetadataBinding[];
   /** What the site says about itself on every page, where source code declares it. */
   readonly site?: SiteHead;
@@ -21,6 +23,7 @@ const declared = domainProviderConfig?.presentation;
 export const hostPresentation: HostPresentation = {
   components: native?.componentPresentation ?? declared?.components ?? {},
   entries: native?.entryPresentation ?? declared?.entries ?? {},
+  lists: native?.listOrder ?? declared?.lists ?? {},
   pageMetadata: domainProviderConfig?.pageMetadata ?? [],
   ...(domainProviderConfig?.site ? { site: domainProviderConfig.site } : {}),
   createLimits: domainProviderConfig?.createLimits ?? {},

@@ -39,13 +39,13 @@ export async function resolveDemoEditorConfig(hostDir: string): Promise<InlineCo
   const validated = validateSiteProject(JSON.parse(await readFile(projectPath, "utf8")), { componentPack: pack.manifest });
   if (!validated.ok) throw new Error(`Demo editor project ${projectPath} is incompatible with ${settings.pack}:\n${validated.diagnostics.map((diagnostic) => `${diagnostic.path}: ${diagnostic.message}`).join("\n")}`);
   const project = validated.project;
-  const { componentPresentation: components, entryPresentation: entries, pageMetadata, site } = hostDocument ?? {};
+  const { componentPresentation: components, entryPresentation: entries, listOrder: lists, pageMetadata, site } = hostDocument ?? {};
   validateHostComponentPresentation(components, pack.manifest);
   const problems = pageMetadataProblems(project, pageMetadata);
   if (problems.length) throw new Error(`hostDocument.pageMetadata does not fit ${projectPath}: ${problems.join(" ")}`);
   // The editor shows the same read-only structure and Content-only editing as
   // the local editor; its saves stay in this tab.
-  const domainProviderConfig = { sourceOwned: true, createLimits: sourceCreationLimits(project), presentation: { components, entries }, pageMetadata, site, domains: {} };
+  const domainProviderConfig = { sourceOwned: true, createLimits: sourceCreationLimits(project), presentation: { components, entries, lists }, pageMetadata, site, domains: {} };
   const sourceRevision = execFileSync("git", ["rev-parse", "HEAD"], { cwd: APP_ROOT, encoding: "utf8" }).trim();
   if (!/^[a-f0-9]{40}$/.test(sourceRevision)) throw new Error("A full source Git revision is required.");
   const seed = await prepareDemoAsset(paths.assets);

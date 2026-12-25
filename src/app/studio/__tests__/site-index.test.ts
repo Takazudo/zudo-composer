@@ -106,6 +106,11 @@ describe("site index", () => {
     expect(await order(framed)).toEqual(["course", "home-copy"]);
   });
 
+  it("starts a page with the lists its host declares first", async () => {
+    const found = await brochureIndex(brochureSite(), { lists: { home: ["course", "nothing"], about: ["home-copy"] } });
+    expect(found.groups("/").map((group) => found.type(group.type)!.modelId)).toEqual(["course", "home-copy"]);
+  });
+
   it("lists the groups of a type in the order the page shows them", async () => {
     const site = defineSite({ id: "questions", name: "Questions", componentPack: brochurePack });
     const topic = site.model({ id: "topic", name: "Topic", kind: "collection", fields: [{ key: "label", kind: "text", label: "Label" }] });

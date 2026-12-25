@@ -47,6 +47,11 @@ describe("declared page metadata", () => {
   const row = { sitemapProviderId: "maps", sitemapId: "main", pageId: "about", templateId: "page", providerId: "content", modelId: "copy", recordId: "about-copy", title: "title" };
   const parse = (declared: object) => composer({ pack: "studio/pack", hostDocument: { ...renderer, ...declared } } as never).hostDocument;
 
+  it("keeps the lists an author should see first on a page", () => {
+    const listOrder = { about: ["people", "dates"] };
+    expect(parse({ listOrder })).toEqual({ ...renderer, listOrder });
+  });
+
   it("keeps the site, the pages and the fields that name an Entry", () => {
     const declared = {
       site: { name: "Studio", origin: "https://example.com", locale: "en_US", tagline: "Clear ideas", image: "/uploaded-assets/share.webp" },
@@ -72,6 +77,9 @@ describe("declared page metadata", () => {
     [{ pageMetadata: [{ ...row, description: "title" }] }, /names one Content field twice/],
     [{ pageMetadata: [row, { ...row, templateId: "other" }] }, /pageMetadata\[1\] declares page "about" again/],
     [{ entryPresentation: { copy: { label: "title" } } }, /entryPresentation\.copy\.label is not supported/],
+    [{ listOrder: ["people"] }, /listOrder must be a plain record/],
+    [{ listOrder: { about: [] } }, /listOrder\.about must list each Content type id once/],
+    [{ listOrder: { about: ["people", "people"] } }, /listOrder\.about must list each Content type id once/],
   ])("rejects %j", (declared, message) => {
     expect(() => parse(declared)).toThrow(message);
   });

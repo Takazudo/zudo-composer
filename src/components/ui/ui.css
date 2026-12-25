@@ -166,7 +166,7 @@
   resize: vertical;
 }
 
-.cms-select { appearance: none; padding-inline-end: 28px; }
+.cms-select { appearance: none; padding-inline: 10px 28px; }
 
 .cms-select-wrap,
 .cms-input-wrap { position: relative; display: block; }
@@ -669,15 +669,20 @@
   /* Every hover rule excludes the disabled forms: a later reset rule would have
    * to outrank each variant, and would repaint a disabled primary button. */
   .cms-btn:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]):hover { background: var(--color-surface-3); }
-  .cms-btn--primary:not(:disabled, [aria-disabled="true"]):hover { border-color: var(--color-accent-hover); background: var(--color-accent-hover); }
+  .cms-btn--primary:not(:disabled, [aria-disabled="true"]):hover { color: var(--color-on-accent); background: var(--color-accent-hover); }
   .cms-btn--ghost:not(:disabled, [aria-disabled="true"]):hover { color: var(--color-fg); background: var(--color-surface-3); }
-  .cms-btn--danger:not(:disabled, [aria-disabled="true"]):hover { border-color: var(--color-danger); background: var(--color-danger-soft); }
-  .cms-seg__option:not(:disabled):hover { color: var(--color-fg); }
+  .cms-btn--danger:not(:disabled, [aria-disabled="true"]):hover { color: var(--color-danger); border-color: var(--color-danger); background: var(--color-danger-soft); }
+  .cms-seg__option:not(:disabled, [aria-checked="true"], [aria-pressed="true"]):hover { color: var(--color-muted); background: var(--color-surface-2); }
   .cms-input:not(:disabled):hover,
   .cms-select:not(:disabled):hover,
   .cms-textarea:not(:disabled):hover { border-color: var(--color-faint); }
   .cms-table tbody tr:hover td { background: var(--color-surface-2); }
   .cms-table tbody tr:hover .cms-table__actions > * { opacity: 1; }
+}
+
+@media (max-width: 600px) {
+  /* iOS zooms the page into a focused control whose text is under 16px. */
+  .cms-input, .cms-select, .cms-textarea { font-size: 1rem; }
 }
 
 /*

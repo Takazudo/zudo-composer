@@ -1,5 +1,5 @@
 import { computed, getScope, Show, type Child, type Ref } from "@takazudo/zfb/zudo-react";
-import { XMarkIcon } from "../icons";
+import { LineIcon } from "../icons/line-icon";
 import { read, type MaybeSignal } from "../reactive";
 import { createDomId } from "../use-dom-id";
 
@@ -102,7 +102,7 @@ export function Dialog({
             {title !== undefined ? <h2 id={titleId} class="cms-dialog__title">{title}</h2> : null}
             {!hideCloseButton ? (
               <button type="button" class="cms-dialog__close" aria-label={closeLabel} on:click={() => onClose()}>
-                <XMarkIcon size="sm" />
+                <LineIcon name="x" />
               </button>
             ) : null}
           </div>

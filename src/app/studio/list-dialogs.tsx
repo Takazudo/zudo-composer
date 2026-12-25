@@ -175,7 +175,7 @@ export function DraftsDialog({ studio, onClose, onReset }: { studio: StudioState
     <Dialog open class="cms-ui" title="Local drafts" onClose={onClose} footer={
       <Show when={computed(() => onReset !== undefined && drafts.value.length > 0)}>{() => <Button variant="danger" on:click={() => onReset?.()}>Reset all drafts</Button>}</Show>
     }>
-      <p>{studio.hostedDemo ? "Drafts are saved in this browser only. The published site stays unchanged." : "Visitors do not see these changes until the next release."}</p>
+      <p>{studio.hostedDemo ? `Drafts are saved in this browser only. ${site.saved.value?.name ?? "The site"} stays unchanged.` : "Visitors do not see these changes until the next release."}</p>
       <div class="cms-draft-list">
         <Show when={computed(() => drafts.value.length > 0)} fallback={() => <p class="cms-none">No saved drafts yet.</p>}>{() => (
           <For each={drafts} by={({ entry, page }) => `${entry}\n${page ?? ""}`}>{(draft) => {

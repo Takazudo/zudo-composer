@@ -44,6 +44,7 @@ export function TopBar({ path, themeController, themeSnapshot, onSearch, onHelp 
       <IconButton
         icon={computed(() => (dark.value ? "moon" as const : "sun" as const))}
         label={computed(() => (dark.value ? "Switch to light mode" : "Switch to dark mode"))}
+        class="cms-bar__theme"
         onClick={() => themeController.setPreference(dark.value ? "light" : "dark")}
       />
       <IconButton icon="circle-help" label="Help" class="cms-bar__help" onClick={onHelp} />

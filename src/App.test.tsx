@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, settle } from './test/render';
+import { cleanup, fireEvent, render, screen, settle, within } from './test/render';
 import './components/overlay/__tests__/overlay-test-environment';
 import { createTemporaryWorkspaceProviders, type TemporaryWorkspaceProviders } from './test/workspace-providers';
 import { webcrypto } from 'node:crypto';
@@ -86,6 +86,19 @@ describe('App', () => {
     expect(screen.getAllByRole('main')).toHaveLength(1);
     const nav = screen.getByRole('navigation', { name: 'Main' });
     expect(Array.from(nav.querySelectorAll('a[aria-current="page"]'), (link) => link.textContent)).toEqual(destination === null ? [] : [destination]);
+  });
+
+  it('comes back from Assets to the page that was open', async () => {
+    window.history.replaceState(null, '', '/sitemapper');
+    await renderApp();
+    await screen.findByRole('heading', { level: 1, name: 'Home' });
+    fireEvent.click(screen.getByRole('link', { name: 'About' }));
+    await screen.findByRole('heading', { level: 1, name: 'About' });
+    const nav = within(screen.getByRole('navigation', { name: 'Main' }));
+    fireEvent.click(nav.getByRole('link', { name: 'Assets' }));
+    await screen.findByRole('heading', { level: 1, name: 'Assets' });
+    fireEvent.click(nav.getByRole('link', { name: 'Sitemap' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'About' })).toBeInTheDocument();
   });
 
   it('keeps the production Assets state truthful without probing a provider', async () => {

@@ -20,7 +20,7 @@ export interface SearchDialogProps {
   site: SiteData;
   /** Offers only pages, to change what the preview shows. */
   pagesOnly?: boolean;
-  /** The page whose Entries are offered before anything is typed. */
+  /** The page whose Entries are offered before anything is typed; the home page when none was open yet. */
   page?: string | null;
   navigate: (href: string) => void;
   /** Replaces the default address of a page or an Entry, for a host that opens it in place. */
@@ -38,14 +38,12 @@ export function SearchDialog({ site, pagesOnly = false, page = null, navigate, o
   const text = computed(() => query.value.trim().toLocaleLowerCase());
   const project = site.saved.value?.name ?? "this project";
   const index = site.index;
+  const shownPage = memo(() => (page !== null && index.value?.page(page) ? page : index.value?.roots[0]));
   const pages = memo(() => (index.value?.pages ?? []).filter((candidate) => `${candidate.title} ${candidate.pathname}`.toLocaleLowerCase().includes(text.value)).map((candidate) => candidate.pathname));
   const entries = memo(() => {
     const at = index.value;
     if (pagesOnly || !at) return [];
-    if (text.value === "") {
-      const shown = page ? at.groups(page).find((group) => group.kind !== "page-text")?.entries ?? [] : [];
-      return shown.slice(0, FIRST_ENTRIES);
-    }
+    if (text.value === "") return (shownPage.value ? at.groups(shownPage.value).find((group) => group.kind !== "page-text")?.entries ?? [] : []).slice(0, FIRST_ENTRIES);
     return at.types.flatMap((type) => type.entries).filter((key) => entryMatches(at, key, text.value)).slice(0, MOST_ENTRIES);
   });
   /** Everything else the editor can open, offered once something is typed. */
@@ -68,7 +66,7 @@ export function SearchDialog({ site, pagesOnly = false, page = null, navigate, o
     ].filter((item) => `${item.label} ${item.kind}`.toLocaleLowerCase().includes(text.value));
   }, (left, right) => left.length === right.length && left.every((item, at) => item.href === right[at]!.href));
   const actions = computed(() => (pagesOnly ? [] : paletteCommands.value.filter((command) => commandMatches(command, query.value))));
-  const heading = computed(() => (text.value === "" && page ? index.value?.page(page)?.title ?? "Content" : "Content"));
+  const heading = computed(() => (text.value === "" && shownPage.value ? index.value?.page(shownPage.value)?.title ?? "Content" : "Content"));
   const nothing = computed(() => index.value !== null && entries.value.length + pages.value.length + places.value.length + actions.value.length === 0);
 
   const leave = (run: () => void) => { onClose(); run(); };

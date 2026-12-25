@@ -20,6 +20,8 @@ export interface FrameState {
   readonly full: Signal<boolean>;
   /** Width of the list pane as a CSS length; empty keeps the default share. */
   readonly listWidth: Signal<string>;
+  /** Address of the page the author looked at last; a destination without pages leaves it as it was. */
+  readonly page: Signal<string | null>;
   readonly narrow: ReadonlySignal<boolean>;
   readonly singlePane: ReadonlySignal<boolean>;
   /** The last short message about a finished action. */
@@ -47,13 +49,14 @@ export function createFrameState(scope: Scope): FrameState {
   const drawer = signal(false);
   const full = signal(false);
   const listWidth = signal("");
+  const page = signal<string | null>(null);
   const toast = signal("");
   const narrow = mediaSignal(scope, DRAWER_QUERY, (matches) => { if (!matches) drawer.value = false; });
   const singlePane = mediaSignal(scope, SINGLE_PANE_QUERY);
   let timer: ReturnType<typeof setTimeout> | undefined;
   scope.onCleanup(() => clearTimeout(timer));
   return {
-    collapsed, drawer, full, listWidth, narrow, singlePane, toast,
+    collapsed, drawer, full, listWidth, page, narrow, singlePane, toast,
     openRail() {
       if (narrow.value) drawer.value = true;
       else collapsed.value = false;

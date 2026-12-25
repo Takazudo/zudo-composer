@@ -145,6 +145,8 @@ export interface SiteIndexInput {
   readonly manifest: ComponentPackManifest;
   readonly components?: ComponentPresentation;
   readonly entries?: EntryPresentation;
+  /** By sitemap page id, the ids of the types whose lists come first on that page. */
+  readonly lists?: Readonly<Record<string, readonly string[]>>;
   readonly pageMetadata?: readonly PageMetadataBinding[];
 }
 
@@ -217,7 +219,7 @@ function sitemapOf(project: SiteProject): { providerId: string; id: string; docu
 }
 
 export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
-  const { project, published, manifest, components = {}, entries: presentation = {}, pageMetadata = [], diagnostics = [] } = input;
+  const { project, published, manifest, components = {}, entries: presentation = {}, lists = {}, pageMetadata = [], diagnostics = [] } = input;
   const captured = input.routes.map((route) => {
     const rendered = renderedRoute(route);
     const nodes = pageNodes(rendered.targets, manifest);
@@ -438,6 +440,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   // --- What one page holds --------------------------------------------------
   const everyPage = captured.length;
   const pagesOf = new Map([...placesByEntry].map(([key, places]) => [key, new Set(places.map((place) => place.pathname)).size]));
+  const typeByKey = new Map(types.map((type) => [type.key, type]));
   const groupsByPage = new Map<string, readonly PageGroup[]>();
   const groupsOf = (pathname: string): readonly PageGroup[] => {
     const known = groupsByPage.get(pathname);
@@ -447,7 +450,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     const groups = new Map<string, { kind: PageGroup["kind"]; type: string; shared: boolean; entries: string[] }>();
     const add = (entry: string) => {
       const info = entries.get(entry);
-      const type = info && types.find((candidate) => candidate.key === info.type);
+      const type = info && typeByKey.get(info.type);
       if (!info || !type) return;
       const kind: PageGroup["kind"] = entry === owner && !page!.metadataShared ? "page-text" : type.single ? "single" : "list";
       const shared = kind !== "page-text" && everyPage > 1 && pagesOf.get(entry) === everyPage;
@@ -459,13 +462,18 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     for (const { entry } of placesByPage.get(pathname) ?? []) add(entry);
     if (owner && ![...groups.values()].some((group) => group.entries.includes(owner))) add(owner);
     const inOrder = (left: string, right: string) => (position.get(left) ?? 0) - (position.get(right) ?? 0);
+    const first = page && lists[page.nodeId] || [];
+    const rank = (group: PageGroup) => {
+      const at = first.indexOf(typeByKey.get(group.type)!.modelId);
+      return at < 0 ? first.length : at;
+    };
     const result = insideFirst([...groups.values()], placesByPage.get(pathname) ?? [], nodesByPage.get(pathname))
-      .map((group) => ({ ...group, entries: group.entries.sort(inOrder) }));
+      .map((group): PageGroup => ({ ...group, entries: group.entries.sort(inOrder) }))
+      .sort((left, right) => rank(left) - rank(right));
     groupsByPage.set(pathname, result);
     return result;
   };
 
-  const typeByKey = new Map(types.map((type) => [type.key, type]));
   let outlines: ReturnType<typeof createPageOutlines> | undefined;
   const index: SiteIndex = {
     sitemap: map && { providerId: map.providerId, recordId: map.id }, pages, roots, types, diagnostics, draftPages,

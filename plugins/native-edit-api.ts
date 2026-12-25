@@ -208,6 +208,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
         hostDocument: true,
         ...(hostDocument.componentPresentation ? { componentPresentation: hostDocument.componentPresentation } : {}),
         ...(hostDocument.entryPresentation ? { entryPresentation: hostDocument.entryPresentation } : {}),
+        ...(hostDocument.listOrder ? { listOrder: hostDocument.listOrder } : {}),
       } : {}),
     },
     isProvider: (req: { url?: string }) => /^\/__zudo_composer_[a-z_]*provider$/.test(req.url ?? "") || req.url === "/__zudo-release",

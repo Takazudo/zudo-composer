@@ -2,6 +2,7 @@ import { computed, getScope, Show, signal, type Child } from "@takazudo/zfb/zudo
 import { layerOpen } from "../components/overlay";
 import { read, type MaybeSignal } from "../components/reactive";
 import type { ThemeController, ThemeSnapshot } from "../theme/theme";
+import { registerCommands } from "./command-registry";
 import { DemoNotice } from "./demo-notice";
 import type { FrameState } from "./frame/frame-state";
 import { TopBar } from "./frame/top-bar";
@@ -49,6 +50,11 @@ export function Shell({ children, path, themeController, themeSnapshot, frame, s
     document.addEventListener("keydown", keydown);
     return () => document.removeEventListener("keydown", keydown);
   });
+  getScope().onActivate(() => registerCommands([
+    { id: "help.open", group: "Help", label: "Open the guide", keywords: ["shortcuts", "keyboard"], run: () => { layer.value = "help"; } },
+    { id: "appearance.toggle", group: "Appearance", label: "Switch between light and dark", keywords: ["theme", "colors"],
+      run: () => themeController.setPreference(read(themeSnapshot).resolved === "dark" ? "light" : "dark") },
+  ]));
   return (
     <div class={computed(() => ["cms-app", frame.collapsed.value && "cms-app--collapsed", frame.drawer.value && "cms-app--drawer", frame.full.value && "cms-app--full"].filter(Boolean).join(" "))}>
       <TopBar path={path} themeController={themeController} themeSnapshot={themeSnapshot} onSearch={() => { layer.value = "search"; }} onHelp={() => { layer.value = "help"; }} />
@@ -56,7 +62,7 @@ export function Shell({ children, path, themeController, themeSnapshot, frame, s
       <Show when={computed(() => read(busy))}>{() => <p role="status" class="cms-app__alert">Waiting for workspace saves…</p>}</Show>
       <Show when={computed(() => Boolean(read(error)))}>{() => <p role="alert" class="cms-app__alert">{computed(() => read(error))}</p>}</Show>
       <div class="cms-space" id="workspace-destination" tabindex={-1}>{children}</div>
-      <Show when={computed(() => layer.value === "search" && project.value !== null)}>{() => <SearchDialog site={project.value!} navigate={navigate} onClose={close} />}</Show>
+      <Show when={computed(() => layer.value === "search" && project.value !== null)}>{() => <SearchDialog site={project.value!} page={frame.page.value} navigate={navigate} onClose={close} />}</Show>
       <Show when={computed(() => layer.value === "help")}>{() => <HelpDialog themeController={themeController} themeSnapshot={themeSnapshot} hostedDemo={hostedDemo} onClose={close} />}</Show>
       <div class="cms-toast" role="status" aria-live="polite">{frame.toast}</div>
     </div>

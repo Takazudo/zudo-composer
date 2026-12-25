@@ -51,7 +51,7 @@
   flex: none;
   width: 26px;
   color: var(--color-faint);
-  font: 13px/1.55 var(--font-mono);
+  font: 13px var(--font-mono);
   letter-spacing: -.02em;
 }
 .cms-entry__tile {
@@ -81,8 +81,8 @@
   white-space: nowrap;
 }
 .cms-entry__edit { display: grid; flex: none; place-items: center; width: 21px; margin-left: auto; color: var(--color-faint); }
-.cms-entry:hover :is(.cms-entry__title, .cms-entry__edit), .cms-entry:focus-visible .cms-entry__edit { color: var(--color-accent-hover); }
-.cms-entry:hover .cms-entry__index { color: var(--color-accent); }
+.cms-entry:hover .cms-entry__title { color: var(--color-accent-hover); }
+.cms-entry:hover :is(.cms-entry__index, .cms-entry__edit), .cms-entry:focus-visible .cms-entry__edit { color: var(--color-accent); }
 
 .cms-life { display: inline-flex; flex: none; align-items: center; gap: 6px; color: var(--color-muted); font-size: 12px; white-space: nowrap; }
 .cms-life i { width: 6px; height: 6px; border-radius: 50%; background: #55bf90; }
@@ -91,7 +91,7 @@
 .cms-life--attention { color: var(--color-danger); }
 .cms-life--attention i { background: var(--color-danger); }
 
-.cms-more { gap: 11px; width: 100%; min-height: 48px; padding: 0 15px; border-radius: 0; color: var(--color-accent); font-size: 13px; }
+.cms-more { gap: 11px; width: 100%; min-height: 48px; padding: 0 15px; color: var(--color-accent); font-size: 13px; }
 .cms-more:hover { background: var(--color-accent-soft); color: var(--color-accent-hover); }
 
 /* Lists after the first stay folded; a type with one Entry is a single row. */

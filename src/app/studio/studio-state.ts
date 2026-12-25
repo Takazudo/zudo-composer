@@ -168,7 +168,7 @@ export interface StudioStateOptions {
 const namesPage = (mode: StudioMode) => mode === "sitemap" || mode === "compositions";
 
 export function createStudioState({ scope, site, frame, location, presentation, order, store, hostedDemo = false }: StudioStateOptions): StudioState {
-  const lastPath = signal<string | null>(null);
+  const lastPath = frame.page;
   const fieldId = signal<string | null>(null);
   const focus = signal<FocusRequest | null>(null);
   const spot = signal<SpotRequest | null>(null);

@@ -1,5 +1,5 @@
 import { computed, Show } from "@takazudo/zfb/zudo-react";
-import { LoadingIcon } from "../icons";
+import { LineIcon } from "../icons/line-icon";
 import { read, type MaybeSignal } from "../reactive";
 import { cx } from "./class-names";
 import type { NativeProps } from "./class-names";
@@ -15,7 +15,7 @@ interface ButtonBaseProps extends NativeButtonProps {
   /** Shows a decorative spinner and prevents activation while work is running. */
   busy?: MaybeSignal<boolean | undefined>;
   disabled?: MaybeSignal<boolean | null | undefined>;
-  /** `md` 30px (default), `sm` 26px, `xs` 22px — the chrome control ladder. */
+  /** `md` 36px (default), `sm` 29px, `xs` 24px: the chrome control ladder. */
   size?: ButtonSize;
   /**
    * Ref onto the rendered `<button>`. Components take no `ref`, so menu
@@ -53,7 +53,7 @@ export function Button(props: ButtonProps) {
       disabled={computed(() => busyNow.value || Boolean(read(disabled)))}
       aria-busy={computed(() => (busyNow.value ? true : read(ariaBusy)))}
     >
-      <Show when={busyNow}>{() => <LoadingIcon size="sm" class="cms-btn__spinner" />}</Show>
+      <Show when={busyNow}>{() => <LineIcon name="loader-circle" size={16} class="cms-btn__spinner" />}</Show>
       {children}
     </button>
   );

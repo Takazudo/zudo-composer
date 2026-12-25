@@ -16,7 +16,7 @@
   color: var(--color-muted);
   font-size: 12px;
 }
-.cms-template-pill:hover { border-color: var(--color-accent); background: var(--color-surface); color: var(--color-accent-hover); }
+.cms-template-pill:hover { border-color: var(--color-accent); color: var(--color-accent-hover); }
 .cms-meta-help { margin: 5px 0 0; color: var(--color-muted); font-size: 13px; line-height: 1.6; }
 .cms-meta-help--synced { margin: -8px 0 17px; }
 .cms-meta-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 19px; }

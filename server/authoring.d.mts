@@ -1438,12 +1438,16 @@ type HostEntryPresentation = Record<string, {
     title?: string;
     subtitle?: string;
 }>;
+/** By sitemap page id, the ids of the Content types whose lists come first on that page. */
+type HostListOrder = Record<string, readonly string[]>;
 interface HostDocumentConfig {
     /** Declares adapter support only. A template binding and provider authorization are still required. */
     capabilities?: RenderCapabilities;
     componentPresentation?: HostComponentPresentation;
     /** For each Content type, the keys of the fields that name an Entry in lists. Left out, the first text fields do. */
     entryPresentation?: HostEntryPresentation;
+    /** The lists an author should see first on a page. The others follow in the order the page shows them. */
+    listOrder?: HostListOrder;
     /** What the site says about itself in the head of every page. */
     site?: SiteHead;
     /** Which Content fields hold each page's title, description and social fields. */

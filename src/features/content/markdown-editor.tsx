@@ -1,13 +1,5 @@
 import { computed, getScope, Show, signal, type ReadonlySignal, type Ref } from "@takazudo/zfb/zudo-react";
-import {
-  BoldIcon,
-  HeadingIcon,
-  InlineCodeIcon,
-  ItalicIcon,
-  LinkIcon,
-  ListIcon,
-  QuoteIcon,
-} from "../../components/icons";
+import { LineIcon, type LineIconName } from "../../components/icons/line-icon";
 import { read, toSignal, type MaybeSignal } from "../../components/reactive";
 import { Button, SegmentedControl } from "../../components/ui";
 import { Keyed } from "../../runtime";
@@ -42,15 +34,15 @@ export interface MarkdownEditorProps {
 const actions: readonly {
   format: MarkdownFormat;
   label: string;
-  icon: typeof BoldIcon;
+  icon: LineIconName;
 }[] = [
-  { format: "bold", label: "Bold", icon: BoldIcon },
-  { format: "italic", label: "Italic", icon: ItalicIcon },
-  { format: "code", label: "Inline code", icon: InlineCodeIcon },
-  { format: "heading", label: "Heading", icon: HeadingIcon },
-  { format: "link", label: "Link", icon: LinkIcon },
-  { format: "quote", label: "Quote", icon: QuoteIcon },
-  { format: "list", label: "List", icon: ListIcon },
+  { format: "bold", label: "Bold", icon: "bold" },
+  { format: "italic", label: "Italic", icon: "italic" },
+  { format: "code", label: "Inline code", icon: "code" },
+  { format: "heading", label: "Heading", icon: "heading" },
+  { format: "link", label: "Link", icon: "link" },
+  { format: "quote", label: "Quote", icon: "quote" },
+  { format: "list", label: "List", icon: "list" },
 ];
 
 const MODE_OPTIONS = [
@@ -135,7 +127,7 @@ export function MarkdownEditor({
     <section class="sg-content-markdown-editor" data-mode={mode} data-invalid={invalid}>
       <div class="sg-content-markdown-editor__frame">
         <div class="sg-content-markdown-editor__toolbar" role="toolbar" aria-label="Format Markdown">
-          {actions.map(({ format, label: actionLabel, icon: Icon }) => (
+          {actions.map(({ format, label: actionLabel, icon }) => (
             <Button
               variant="ghost"
               size="xs"
@@ -148,7 +140,7 @@ export function MarkdownEditor({
               on:pointerdown={(event) => event.preventDefault()}
               on:click={() => runFormat(format)}
             >
-              <Icon size="sm" />
+              <LineIcon name={icon} size={15} />
             </Button>
           ))}
           <span class="sg-content-markdown-editor__toolbar-gap" />

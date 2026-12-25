@@ -11,6 +11,6 @@ export async function loadDemoHost(name: "demo-blog" | "demo-landing" | "demo-sa
   const { composerConfig: { hostDocument, paths }, pack } = await loadHostContext({ workspaceRoot: host, env: {} });
   const projectPath = join(host, "site-project.json");
   const project = JSON.parse(await readFile(projectPath, "utf8")) as SiteProject;
-  const { componentPresentation: components = {}, entryPresentation: entries = {}, pageMetadata = [], site } = hostDocument!;
-  return { project, projectPath, pack: createComposerComponentProvider(pack), assetsStoreRoot: paths.assets, presentation: { components, entries, pageMetadata, ...(site ? { site } : {}) } };
+  const { componentPresentation: components = {}, entryPresentation: entries = {}, listOrder: lists = {}, pageMetadata = [], site } = hostDocument!;
+  return { project, projectPath, pack: createComposerComponentProvider(pack), assetsStoreRoot: paths.assets, presentation: { components, entries, lists, pageMetadata, ...(site ? { site } : {}) } };
 }

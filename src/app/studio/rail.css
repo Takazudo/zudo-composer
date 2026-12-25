@@ -160,6 +160,7 @@
 
 /* Where one type goes, and how the whole list is sorted */
 .cms-move-box h3, .cms-move-shortcuts { display: flex; align-items: center; gap: 8px; }
+.cms-move-box h3 { margin-bottom: 3px; font-size: 15px; }
 .cms-move-shortcuts { flex-wrap: wrap; margin-top: 12px; }
 .cms-move-shortcuts .cms-btn { flex: auto; height: 32px; padding-inline: 10px; font-size: 13px; }
 

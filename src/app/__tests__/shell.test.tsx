@@ -9,6 +9,7 @@ import { createComposerComponentProvider } from "../../features/composer/compone
 import { createThemeController, THEME_STORAGE_KEY } from "../../theme/theme";
 import { createFrameState, type FrameState } from "../frame/frame-state";
 import { Shell, type ShellProps } from "../shell";
+import type { StudioState } from "../studio/studio-state";
 
 const root = document.documentElement;
 
@@ -160,6 +161,41 @@ describe("Search", () => {
     await settle();
     expect(navigate).toHaveBeenCalledWith(expect.stringContaining("entry=course-2"));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("offers the Content of the page that is open before anything is typed, and of the home page until one was", async () => {
+    let studio!: StudioState;
+    await openStudio(brochureSite(), {
+      at: "/content", pack: createComposerComponentProvider(brochurePack),
+      children: (state) => { studio = state; return <ShellHarness site={state.site} frame={state.frame} />; },
+    });
+    const offered = async () => {
+      press({ key: "k", ctrlKey: true });
+      await settle();
+      const dialog = within(screen.getByRole("dialog"));
+      const shown = [dialog.getAllByRole("heading", { level: 3 })[0]!.textContent, ...dialog.getAllByRole("link").map((link) => new URL(link.getAttribute("href")!, location.href).searchParams.get("entry")).filter(Boolean)];
+      fireEvent.click(dialog.getByRole("button", { name: "Close" }));
+      await settle();
+      return shown;
+    };
+    expect(await offered()).toEqual(["Home", "home-copy"]);
+    studio.openPage("/courses/oil-painting");
+    await settle();
+    expect(await offered()).toEqual(["Oil painting", "course-2"]);
+  });
+
+  it("opens the guide and changes the appearance, for windows whose bar has no room for the buttons", async () => {
+    await open();
+    const run = async (name: RegExp) => {
+      press({ key: "k", ctrlKey: true });
+      await settle();
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name }));
+      await settle();
+    };
+    await run(/^Switch between light and dark/);
+    expect(root.dataset.theme).toBe("dark");
+    await run(/^Open the guide/);
+    expect(screen.getByRole("dialog", { name: "Guide" })).toBeInTheDocument();
   });
 
   it("says when nothing matches", async () => {

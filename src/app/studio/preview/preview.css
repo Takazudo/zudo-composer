@@ -26,10 +26,11 @@
 .cms-seg--devices .cms-seg__option { width: 33px; padding: 0; }
 .cms-seg--devices .cms-seg__option[aria-pressed="true"],
 .cms-seg--devices .cms-seg__option[aria-pressed="true"]:hover { background: var(--color-selected); color: var(--color-accent-hover); }
+.cms-seg--devices .cms-seg__option:not([aria-pressed="true"], :disabled):hover { background: var(--color-surface-3); color: var(--color-fg); }
 
 .cms-crumb { gap: 8px; min-width: 0; padding: 4px 6px 4px 0; overflow: hidden; color: var(--color-muted); font-size: 13px; }
 .cms-crumb span { overflow: hidden; text-overflow: ellipsis; }
-.cms-crumb:hover { background: transparent; color: var(--color-accent); }
+.cms-crumb:hover { color: var(--color-accent); }
 
 .cms-stage {
   position: relative;
@@ -115,6 +116,7 @@
 .cms-micro { color: var(--color-muted); font-size: 13px; white-space: nowrap; }
 .cms-phone-versions { display: none; }
 .cms-preview-add { margin-right: 10px; }
+.cms-preview-add.cms-btn:not(:disabled):hover { background: var(--color-selected); }
 
 /* --------------------------------------------------------------------------
  * Over the whole window
@@ -124,7 +126,6 @@
 .cms-app--full .cms-sheet { border-radius: 0; }
 .cms-app--full .cms-viewfoot { height: 40px; }
 .cms-back.cms-btn { gap: 6px; padding: 0 5px; border: 0; background: transparent; font-size: 14px; }
-.cms-back.cms-btn:hover { background: var(--color-surface-2); }
 .cms-path-menu { min-width: 0; padding: 6px; overflow: hidden; }
 .cms-path-menu b { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .cms-tool-edit { gap: 8px; padding: 6px 8px; color: var(--color-muted); font-weight: 550; }
