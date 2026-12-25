@@ -1,29 +1,21 @@
 import injectedSiteProject, { deliverySource as injectedDeliverySource, siteProjectRevision as injectedSiteProjectRevision } from "virtual:site-project-source";
 import { COMPOSITION_PROVIDERS, COMPOSITION_SCHEMA_VERSION, CompositionPersistenceError, createFileProviderCompositionStore, diagnoseDocument, isCompositionCollectionStore, type CompositionDocument, type CompositionInitializationOutcome, type CompositionProvider, type CompositionStore } from "../composer/browser";
-import { createContentCatalog, type ContentCatalog } from "../content/catalog";
 import { CONTENT_PROVIDERS, ContentPersistenceError, type ContentInitializationOutcome, type ContentProvider } from "../content/library";
 import { createFileProviderContentProvider, readContentFileProviderConfig } from "../content/storage/file-provider";
 import { activeComponentProvider } from "../features/composer/active-pack";
-import { createContentPreviewSource, type ContentPreviewSource } from "../features/content/preview-source";
 import { createFileProviderAssetProvider, type AssetFileProvider } from "../assets";
-import type { MappingContentEntryCatalog } from "../features/mapping";
-import type { MappingAttachmentCallbacks } from "../features/mapping/attachments";
-import { MAPPING_PROVIDERS, createCompositionCatalog as createMappingCompositionCatalog, createMappingCatalog, MappingPersistenceError, resolveMappingDefinition, type CompositionCatalog as MappingCompositionCatalog, type MappingCatalog, type MappingInitializationOutcome, type MappingProvider, type MappingRecord } from "../mapping";
+import { MAPPING_PROVIDERS, MappingPersistenceError, type MappingInitializationOutcome, type MappingProvider, type MappingRecord } from "../mapping";
 import { createFileProviderMappingProvider, readMappingFileProviderConfig } from "../mapping/storage/file-provider";
 import { browserProviderIdFor, canonicalizeSiteProject, validateSiteProject, type SiteProject, type SiteProjectDomain } from "../site-project";
-import { createCompositionCatalog, createMappingAssignmentCatalog, type CompositionCatalog } from "../sitemapper/catalog";
 import { isSitemapCollectionStore, SITEMAP_PROVIDERS, SitemapPersistenceError, type SitemapInitializationOutcome, type SitemapProvider, type SitemapProviderDescriptor, type SitemapRecord } from "../sitemapper/library";
-import type { MappingAssignmentCatalog } from "../sitemapper/routes";
 import { createFileProviderSitemapProvider, readSitemapFileProviderConfig } from "../sitemapper/storage/file-provider";
 import { activeSiteProjectValidationContext } from "./site-project-manifest";
 import { createFileProviderWorkspaceStorage, withWorkspaceInitializationLock, type WorkspaceStorage } from "./workspace-storage";
-import { AUTHORING_PERSISTENCE_CHANNELS, isAuthoringPersistenceChannel, ASSET_PERSISTENCE_CHANNEL, PROJECT_USAGE_CHANNELS, subscribeAuthoringPersistenceChanges } from "./persistence-channels";
+import { AUTHORING_PERSISTENCE_CHANNELS, isAuthoringPersistenceChannel, ASSET_PERSISTENCE_CHANNEL } from "./persistence-channels";
 import { projectFromWorkspace, type WorkspaceRecord } from "./workspace-record";
 import { createWorkspaceSaveRegistry, type WorkspaceSaveRegistry } from "./workspace-sessions";
 import { captureWorkspaceSnapshot, checkWorkspaceCapture, type WorkspaceCapture, type WorkspaceCaptureOutcome, type WorkspaceSnapshotSource, type WorkspaceToken } from "./workspace-snapshot";
 import { subscribePersistenceChanges } from "../shared/persistence-generation";
-import { createBulkRecordCache } from "./bulk-record-cache";
-import { createMappingAttachmentService } from "./mapping-attachment-service";
 import { discardWorkspaceSeed } from "./workspace-seeding";
 import { localHostPages, localPublishedContent } from "./local-site";
 import type { HostPageSource } from "./studio/preview/host-pages";
@@ -116,13 +108,11 @@ export interface ProductionProviderIntegration {
   captureWorkspace(): Promise<WorkspaceProjectCaptureOutcome>;
   isCaptureCurrent(capture: WorkspaceCapture): Promise<boolean>;
   componentProvider: typeof activeComponentProvider;
-  compositionProviders: readonly CompositionProvider[]; compositionCatalog: CompositionCatalog; mappingCompositionCatalog: MappingCompositionCatalog;
-  contentProviders: readonly ContentProvider[]; contentProvider: ContentProvider; contentCatalog: ContentCatalog;
+  compositionProviders: readonly CompositionProvider[];
+  contentProviders: readonly ContentProvider[]; contentProvider: ContentProvider;
   assetProvider: AssetFileProvider | undefined;
-  createContentPreviewSource(): ContentPreviewSource;
-  mappingContentEntries: MappingContentEntryCatalog; mappingProviders: readonly MappingProvider[]; mappingProvider: MappingProvider; mappingCatalog: MappingCatalog;
-  mappingAttachmentService: MappingAttachmentCallbacks;
-  sitemapProvider: SitemapProvider; sitemapperMappingCatalog: MappingAssignmentCatalog;
+  mappingProviders: readonly MappingProvider[]; mappingProvider: MappingProvider;
+  sitemapProvider: SitemapProvider;
   initialization: { initialize(): Promise<ProviderIntegrationOutcome>; retry(): Promise<ProviderIntegrationOutcome>; startFresh(): Promise<ProviderIntegrationOutcome> };
   getCurrentSiteProject(options?: { flushSessions?: boolean }): Promise<SiteProjectSnapshotOutcome>;
   /** The Entries visitors see now, on hosts that can tell. */
@@ -476,52 +466,6 @@ export function createProductionProviderIntegration(options: ProductionProviderI
 
   const contentProviders = [contentProvider] as const; const mappingProviders = [mappingProvider] as const;
   const ensureReady = async (): Promise<void> => { const result = await lifecycle.initialize(); if (result.status === "error") throw result.error; };
-  // Catalog resolution (Mapping library, Sitemapper assignments, previews, rail)
-  // reads records one by one; serve those from one bulk read per domain burst.
-  const guardedContentProviders = contentProviders.map((provider) => { const bulkModel = provider.store.readAll ? createBulkRecordCache(async () => (await provider.store.readAll!()).models, (model) => model.id) : null; return { descriptor: provider.descriptor, store: {
-    listModels: async () => { await ensureReady(); return provider.store.listModels(); },
-    getModel: async (id: string) => { await ensureReady(); const record = await bulkModel?.(id); return record ? { status: "loaded" as const, record } : provider.store.getModel(id); },
-    scanEntries: async (id: string) => { await ensureReady(); return provider.store.scanEntries(id); },
-  } }; });
-  const guardedCompositionProviders = () => compositionProviders.map((provider) => ({ descriptor: provider.descriptor, store: {
-    list: async () => { await ensureReady(); return provider.store.list(); },
-    get: async (id: string) => { await ensureReady(); return provider.store.get(id); },
-  } }));
-  const guardedMappingProviders = mappingProviders.map((provider) => { const bulkMapping = provider.store.snapshot ? createBulkRecordCache(async () => (await provider.store.snapshot!()).records, (record) => record.id) : null; return { descriptor: provider.descriptor, store: {
-    list: async () => { await ensureReady(); return provider.store.list(); },
-    get: async (id: string) => { await ensureReady(); const record = await bulkMapping?.(id); return record ? { status: "loaded" as const, record } : provider.store.get(id); },
-    ...(provider.store.snapshot ? { snapshot: async () => { await ensureReady(); return provider.store.snapshot!(); } } : {}),
-  } }; });
-  const contentCatalog = createContentCatalog(guardedContentProviders);
-  // The Mapping and Sitemapper composition catalogs read only `record` from
-  // get, so a snapshot-served outcome without derivedOutput is exact for them.
-  // Composition providers are spliced in at initialization, so the cache is per live store, made on first use.
-  const bulkCompositions = new WeakMap<CompositionProvider["store"], ((id: string) => Promise<Awaited<ReturnType<NonNullable<CompositionProvider["store"]["snapshot"]>>>["records"][number] | undefined>) | null>();
-  const bulkComposition = (id: string, providerId: string) => {
-    const store = compositionProviders.find((provider) => provider.descriptor.id === providerId)?.store;
-    if (!store) return Promise.resolve(undefined);
-    if (!bulkCompositions.has(store)) bulkCompositions.set(store, store.snapshot ? createBulkRecordCache(async () => (await store.snapshot!()).records, (record) => record.id) : null);
-    return bulkCompositions.get(store)?.(id) ?? Promise.resolve(undefined);
-  };
-  const recordOnlyCompositionProviders = () => guardedCompositionProviders().map((provider) => ({ ...provider, store: { ...provider.store, get: async (id: string) => { await ensureReady(); const record = await bulkComposition(id, provider.descriptor.id); return record ? { status: "loaded" as const, record } : provider.store.get(id); } } }));
-  const rawMappingCompositionCatalog = () => createMappingCompositionCatalog(recordOnlyCompositionProviders());
-  const mappingCompositionCatalog: MappingCompositionCatalog = {
-    list: async () => { try { await ensureReady(); return rawMappingCompositionCatalog().list(); } catch (error) { return { status: "listed", entries: [], failures: [{ providerId: "site-project", providerLabel: "Active SiteProject", reason: error instanceof Error ? error.message : "SiteProject initialization failed." }] }; } },
-    resolve: async (ref) => { try { await ensureReady(); return rawMappingCompositionCatalog().resolve(ref); } catch (error) { return { status: "provider-error", reason: error instanceof Error ? error.message : "SiteProject initialization failed." }; } },
-  };
-  const mappingContentEntries: MappingContentEntryCatalog = {
-    async scan(ref) { if (ref.providerId !== contentProvider.descriptor.id) return { status: "provider-error", reason: `Content provider "${ref.providerId}" is unavailable.` }; const initialized = await lifecycle.initialize(); if (initialized.status !== "ready") return { status: "provider-error", reason: initialized.error.message }; try { return { status: "resolved", snapshot: await contentProvider.store.scanEntries(ref.recordId) }; } catch (error) { return { status: "provider-error", reason: error instanceof Error ? error.message : "Content snapshot failed." }; } },
-    async get(ref, id) { if (ref.providerId !== contentProvider.descriptor.id) return { status: "provider-error", reason: `Content provider "${ref.providerId}" is unavailable.` }; const initialized = await lifecycle.initialize(); if (initialized.status !== "ready") return { status: "provider-error", reason: initialized.error.message }; const result = await contentProvider.store.getEntry(id); if (result.status === "loaded") return result.record.modelId === ref.recordId ? { status: "resolved", entry: result.record } : { status: "not-found" }; if (result.status === "not-found") return { status: "not-found" }; return { status: "invalid", reason: result.status === "invalid" ? result.issue.message : `Entry uses unsupported schema version ${result.foundSchemaVersion}.` }; },
-  };
-  const mappingCatalog = createMappingCatalog(guardedMappingProviders);
-  const sitemapperMappingCatalog = createMappingAssignmentCatalog(guardedMappingProviders, guardedContentProviders, async (mapping) => { const definition = await resolveMappingDefinition(mapping, { content: contentCatalog, compositions: mappingCompositionCatalog }, activeComponentProvider.catalog); return definition.status === "ready" ? { status: "ready" } : { status: "blocked", diagnostics: definition.diagnostics.map(({ code, message }) => ({ code, message })) }; });
-  const preview = () => createContentPreviewSource({ mappings: mappingCatalog, catalogs: { content: contentCatalog, compositions: mappingCompositionCatalog }, manifest: activeComponentProvider.catalog, initializeContent: async () => { const result = await lifecycle.initialize(); return result.status === "ready" ? { status: "ready" } : { status: "error", reason: result.error.message }; }, initializeMappings: async () => { const result = await lifecycle.initialize(); return result.status === "ready" ? { status: "ready" } : { status: "error", reason: result.error.message }; } });
-
-  const initializedCompositionCatalog = () => createCompositionCatalog(recordOnlyCompositionProviders());
-  const compositionCatalog: CompositionCatalog = {
-    listCompositions: async () => { try { await ensureReady(); return initializedCompositionCatalog().listCompositions(); } catch (error) { return { entries: [], failures: [{ providerId: "site-project", providerLabel: "Active SiteProject", reason: error instanceof Error ? error.message : "SiteProject initialization failed." }] }; } },
-    resolveComposition: async (ref) => { try { await ensureReady(); return initializedCompositionCatalog().resolveComposition(ref); } catch { return { status: "provider-unavailable" }; } },
-  };
 
   const sources = (includeAssets: boolean): WorkspaceSnapshotSource[] => {
     if (!project || !workspaceId) throw new ProviderIntegrationError("snapshot", "Open a workspace before capture.");
@@ -640,14 +584,7 @@ export function createProductionProviderIntegration(options: ProductionProviderI
   const local = options.createProviders === undefined;
   const readPublishedContent = options.publishedContent ?? (local ? localPublishedContent(openWorkspace) : undefined);
   const hostPages = options.hostPages ?? (local ? localHostPages(openWorkspace) : undefined);
-  const mappingAttachmentService = createMappingAttachmentService({
-    assetStore: assetProvider?.store,
-    getCurrentSiteProject,
-    workspace,
-    componentCatalog: activeComponentProvider.catalog,
-    subscribe: (listener) => subscribeAuthoringPersistenceChanges(PROJECT_USAGE_CHANNELS, listener),
-  });
-  return Object.freeze({ componentProvider: activeComponentProvider, compositionProviders, compositionCatalog, mappingCompositionCatalog, contentProviders, contentProvider, contentCatalog, assetProvider, createContentPreviewSource: preview, mappingContentEntries, mappingProviders, mappingProvider, mappingCatalog, mappingAttachmentService, sitemapProvider, sitemapperMappingCatalog, initialization: lifecycle, workspace, sessions,
+  return Object.freeze({ componentProvider: activeComponentProvider, compositionProviders, contentProviders, contentProvider, assetProvider, mappingProviders, mappingProvider, sitemapProvider, initialization: lifecycle, workspace, sessions,
     subscribeChanges,
     captureWorkspace: async (): Promise<WorkspaceProjectCaptureOutcome> => {
       const outcome = await capture(true);

@@ -320,10 +320,6 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
     });
   });
   const path = computed(() => new URL(location.value, window.location.origin).pathname);
-  scope.effect(() => {
-    const current = providers.value;
-    if (path.value === "/sitemapper") void current.compositionCatalog.listCompositions().catch(() => undefined);
-  });
 
   const workspace = computed<WorkspaceServices>(() => {
     const current = providers.value;
@@ -382,7 +378,7 @@ export function App({ themeController, integration, hostedDemo = false, onIntegr
     if (isStudioPath(current.path)) return <Studio hostedDemo={hostedDemo} services={services} location={location} assetPickerCapabilities={owned.assetPickerCapabilities} />;
     switch (current.path) {
       case "/assets":
-        return <AssetRouteContent services={services} provider={graph.assetProvider} contentServices={owned.assetContentServices} usageHref={({ valuePath, ...location }) => formatIntent({ route: "content", ...location, ...(valuePath.length ? { valuePath } : {}) })} />;
+        return <main class="cms-main"><AssetRouteContent services={services} provider={graph.assetProvider} contentServices={owned.assetContentServices} usageHref={({ valuePath, ...location }) => formatIntent({ route: "content", ...location, ...(valuePath.length ? { valuePath } : {}) })} /></main>;
       default:
         return <NotFound />;
     }

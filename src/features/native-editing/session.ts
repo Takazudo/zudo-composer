@@ -87,7 +87,7 @@ if (coordinated) {
         freeze(false); window.dispatchEvent(new CustomEvent("native-authoring-stale"));
         return false;
       });
-    } else { freeze(false); window.dispatchEvent(new CustomEvent("native-authoring-resumed")); }
+    } else freeze(false);
   });
   hot!.on("vite:ws:disconnect", () => { connected = false; missed = true; bindBusy = false; settle(false); freeze(false); window.dispatchEvent(new CustomEvent("native-authoring-disconnected")); });
   hot!.on("native:invalidated", () => window.dispatchEvent(new CustomEvent("native-authoring-invalidated")));

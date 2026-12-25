@@ -1,15 +1,11 @@
-import * as fs from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createComponentCatalog } from "../../composer/model/types";
 import type { CompositionRecord } from "../../composer/library";
 import { createContentCatalog } from "../../content/catalog";
 import type { ContentEntryRecord, ContentFieldKind, ContentModelRecord } from "../../content/model";
 import { CONTENT_ENTRY_SCHEMA_VERSION, CONTENT_FIELD_KINDS, CONTENT_MODEL_SCHEMA_VERSION } from "../../content/model";
-import { MAPPING_PROVIDERS, createCompositionCatalog, createMappingCatalog, createMappingRecord, discoverMappingTargets, evaluateCollectionQuery, evaluateMapping, evaluateResolvedMapping, isMappingCompatible, projectContentValue, resolveMappingDefinition, resolveMappingProjectionDefinition, validateMappingRecord, validateMappingSourceProjection } from "..";
+import { createCompositionCatalog, createMappingRecord, discoverMappingTargets, evaluateCollectionQuery, evaluateMapping, evaluateResolvedMapping, isMappingCompatible, projectContentValue, resolveMappingDefinition, resolveMappingProjectionDefinition, validateMappingRecord, validateMappingSourceProjection } from "..";
 import type { MappingSeedOptions, MappingSourceProjection, MappingTransform, ScalarMappingTargetField } from "..";
-import { createFilesystemMappingStore } from "../storage/filesystem";
 
 const stamp = "2026-08-29T00:00:00.000Z";
 const fields = [
@@ -258,23 +254,4 @@ describe("Mapping model and resolver", () => {
   });
   it("validates dates, select options, and Unicode transform limits", async () => { const select = await evaluateMapping(mapping([{ id: "select", sourceFieldId: "tone", target: { nodeId: "hero", prop: "tone" }, transform: { kind: "identity" } }]), entry({ tone: "invalid" }), catalogs(), manifest); expect(select.entryDiagnostics[0]?.code).toBe("select-option-invalid"); const date = await evaluateMapping(mapping([{ id: "date", sourceFieldId: "date", target: { nodeId: "hero", prop: "subtitle" }, transform: { kind: "date-medium" } }]), entry({ date: "2026-02-30" }), catalogs(), manifest); expect(date.entryDiagnostics[0]?.code).toBe("invalid-canonical-date"); const long = "😀".repeat(161); const truncated = await evaluateMapping(mapping([{ id: "unicode", sourceFieldId: "title", target: { nodeId: "hero", prop: "title" }, transform: { kind: "truncate-160" } }]), entry({ title: long }), catalogs(), manifest); expect(Array.from(String(truncated.document?.root[0]?.props.title))).toHaveLength(161); expect(String(truncated.document?.root[0]?.props.title).endsWith("…")).toBe(true); expect(validateMappingRecord({ ...mapping(), document: { ...mapping().document, bindings: [{ id: "x", sourceFieldId: "title", projection: { kind: "value" }, target: { nodeId: "hero", prop: "title" }, transform: { kind: "prefix", prefix: "😀".repeat(81) } }] } }).ok).toBe(false); });
   it("distinguishes missing, invalid, and provider errors", async () => { const missing = createContentCatalog([{ descriptor: { id: "content", label: "Content" }, store: { listModels: async () => [], getModel: async () => ({ status: "not-found" as const, id: "articles" }) } }]); const failed = createCompositionCatalog([{ descriptor: { id: "files", label: "Compositions" }, store: { list: async () => [], get: async () => { throw new Error("offline"); } } }]); const result = await resolveMappingDefinition(mapping(), { content: missing, compositions: failed }, manifest); expect(result.diagnostics.map((item) => item.code)).toEqual(["content-model-not-found", "composition-provider-error"]); });
-});
-
-describe("Mapping catalog over the filesystem store", () => {
-  const sandboxes: string[] = [];
-  afterEach(async () => {
-    await Promise.all(sandboxes.splice(0).map((root) => fs.rm(root, { recursive: true, force: true })));
-  });
-
-  it("exposes listed/resolved Mapping catalog outcomes", async () => {
-    const mappingsRoot = await fs.realpath(await fs.mkdtemp(join(tmpdir(), "zudo-mapping-catalog-")));
-    sandboxes.push(mappingsRoot);
-    const store = await createFilesystemMappingStore({ mappingsRoot });
-    await store.put(mapping());
-    const providerId = MAPPING_PROVIDERS.filesystem.id;
-    const catalog = createMappingCatalog([{ descriptor: MAPPING_PROVIDERS.filesystem, store }]);
-    expect(await catalog.list()).toMatchObject({ status: "listed", entries: [{ ref: { providerId, recordId: "article-landing" } }], failures: [] });
-    expect(await catalog.resolve({ providerId, recordId: "article-landing" })).toMatchObject({ status: "resolved", record: { id: "article-landing" } });
-    expect(await catalog.resolve({ providerId: "missing", recordId: "article-landing" })).toEqual({ status: "not-found" });
-  });
 });
