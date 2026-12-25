@@ -34,6 +34,10 @@ they do for **Help** and the theme switch.
   **Discard local draft** drop it, and they ask first.
 - **Two people clash only over the same field.** Saves to different fields of an
   Entry join up. For the same field the author sees both texts and picks one.
+- **Publishing shows its changes first.** Where a saved draft is not yet what visitors
+  see, **Drafts** in the rail lists the differences, and **Publish…** names each Entry
+  and field before anything goes out. If somebody saves in the meantime, nothing is
+  published and the list is read again.
 - **The preview shows what is being typed**, on the page it belongs to, before
   anything is saved. A new Entry shows its field names where its texts will be.
 - **Structure is read-only.** Pages, templates, components and Content rules are

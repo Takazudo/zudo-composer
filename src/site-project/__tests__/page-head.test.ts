@@ -3,7 +3,7 @@ import { activeComponentProvider } from "../../features/composer/active-pack";
 import { loadSampleSiteProjectWithAssetLock } from "../../test/sample-asset-lock";
 import type { SiteCompiledRoute } from "../compiler";
 import type { SiteProject } from "../model/types";
-import { compiledPageHeads, findPageMetadata, headMarkup, keywordList, pageMetadataProblems, pinnedImageUrl, resolvePageHead, titlePart, type PageMetadataBinding, type SiteHead } from "../page-head";
+import { compiledPageHeads, findPageMetadata, headMarkup, keywordList, pageMetadataProblems, pinnedImageUrl, resolvePageHead, titlePart, visitorPath, type PageMetadataBinding, type SiteHead } from "../page-head";
 
 const site: SiteHead = { name: "Sample", origin: "https://example.com", locale: "en_US", image: "/uploaded-assets/card.webp" };
 const fields = { suffix: " - Sample", title: "title", description: "text", keywords: "words", ogTitle: "social-title", ogDescription: "social-text", ogImage: "social-image" };
@@ -22,6 +22,15 @@ describe("keywordList", () => {
     expect(keywordList("web, design、web，日本語, ,")).toEqual(["web", "design", "日本語"]);
     expect(keywordList(["web", "design, print"])).toEqual(["web", "design", "print"]);
     expect(keywordList(undefined)).toEqual([]);
+  });
+});
+
+describe("visitorPath", () => {
+  it("ends the address of a page with a slash where the site does, never that of a file", () => {
+    const paths = ["/", "/about", "/notes/paper/", "/404.html"];
+    expect(paths.map((path) => visitorPath(path, { trailingSlash: true }))).toEqual(["/", "/about/", "/notes/paper/", "/404.html"]);
+    expect(paths.map((path) => visitorPath(path, {}))).toEqual(paths);
+    expect(paths.map((path) => visitorPath(path))).toEqual(paths);
   });
 });
 
@@ -81,6 +90,12 @@ describe("resolvePageHead", () => {
     const head = resolvePageHead({ fields, values: { title: "About" }, site: { name: "Sample", image: "/card.webp" }, pathname: "/about" });
     expect(head.url).toBeUndefined();
     expect(headMarkup(head.tags).join("")).not.toMatch(/canonical|og:image|og:url/);
+  });
+
+  it("points search engines and shared links at the address visitors get", () => {
+    const head = resolvePageHead({ fields, values: { title: "About" }, site: { ...site, trailingSlash: true }, pathname: "/about" });
+    expect(head.url).toBe("https://example.com/about/");
+    expect(headMarkup(head.tags)).toEqual(expect.arrayContaining(['<meta property="og:url" content="https://example.com/about/">', '<link rel="canonical" href="https://example.com/about/">']));
   });
 
   it("leaves the social tags out where the template has no social fields", () => {

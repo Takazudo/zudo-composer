@@ -168,10 +168,12 @@ export function createPageOutlines({ index, project, manifest, components = {} }
       };
       return [{ name: mapping.name, rule: ruleSentence(mapping.mode.query, type, title), mapping: ref }];
     };
-    /** The rules that bring what a block shows, and those that bring the block's own component. */
-    const listsOf = (node: RenderedTarget, within: ReadonlySet<RenderedTarget>, listed: boolean): readonly BlockList[] => {
-      const holder = nodes.parent(node);
-      const inHolder = (row: Attachment) => !listed && holder !== undefined && !within.has(holder) && placeOf(node) !== undefined && fills(row, holder) && row.target.slotId === node.slotId;
+    /** The rules that bring what a block shows, and those that bring the block's own components. */
+    const listsOf = (own: readonly RenderedTarget[], within: ReadonlySet<RenderedTarget>, listed: boolean): readonly BlockList[] => {
+      const inHolder = (row: Attachment) => !listed && own.some((node) => {
+        const holder = nodes.parent(node);
+        return holder !== undefined && !within.has(holder) && placeOf(node) !== undefined && fills(row, holder) && row.target.slotId === node.slotId;
+      });
       const inBlock = (row: Attachment) => [...within].some((part) => fills(row, part) && nodes.children(part).every((child) => child.slotId !== row.target.slotId || within.has(child)));
       return project.collectionAttachments.filter((row) => inHolder(row) || inBlock(row)).flatMap(listOf);
     };
@@ -239,7 +241,7 @@ export function createPageOutlines({ index, project, manifest, components = {} }
       return {
         nodeId: node.renderedNodeId, component: node.componentId, title: titleOf(node, { heading, alike, nodes: all }, holdsList),
         icon: contact ? "mail" : holdsList ? "list" : rows.length ? "file-text" : picture ? "image" : "file-code-2", note: content.note ?? (picture ? "Decoration" : "Set in source code"), decoration: picture, fields,
-        parts: partsOf([...(heading ? [heading] : []), ...(alike.length ? [node, ...alike] : inside(nodes, node))], within), lists: listsOf(node, within, listed), ...shared,
+        parts: partsOf([...(heading ? [heading] : []), ...(alike.length ? [node, ...alike] : inside(nodes, node))], within), lists: listsOf([node, ...alike], within, listed), ...shared,
       };
     };
     const detail = ({ node, title, uses }: ReturnType<typeof detailsOf>[number]): PageBlock => {
@@ -281,13 +283,15 @@ export function createPageOutlines({ index, project, manifest, components = {} }
     const spots: PageBlock[] = [], words: PageBlock[] = [];
     for (const section of sections) {
       if (section.alike) { spots.push(block({ ...section, nodes: [section.node, ...section.alike] })); continue; }
-      const parts = split(section).map((part) => ({ part, content: contentOf(usesOf(part.nodes)), details: detailsOf(part.nodes) }))
-        .filter(({ part, content, details }, _, { length }) => content.rows.length > 0 || (!details.length && (length === 1 || part.node !== section.node)));
+      const all = split(section).map((part) => ({ part, content: contentOf(usesOf(part.nodes)), details: detailsOf(part.nodes) }));
+      // Where every text has a name of its own, the names say it all.
+      const parts = all.filter(({ part, content, details }) => content.rows.length > 0 || (!details.length && (all.length === 1 || part.node !== section.node)));
       const isSaid = ({ node }: Section, { rows }: ReturnType<typeof contentOf>) => names.place(nodes, node) !== undefined && names.label(node) !== undefined && rows.every(({ count }) => count === 1);
       const main = parts.some(({ part, content }) => content.own.length > 0 && !isSaid(part, content));
-      for (const { part, content, details } of parts) {
+      for (const row of all) {
+        const { part, content, details } = row;
         const beside = isSaid(part, content) || (names.accompanies(part.node) && !content.listed.length) || (main && !content.own.length);
-        (parts.length > 1 && beside ? words : spots).push(block(part, content));
+        if (parts.includes(row)) (parts.length > 1 && beside ? words : spots).push(block(part, content));
         words.push(...details.map(detail));
       }
     }
