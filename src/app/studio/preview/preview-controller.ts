@@ -8,9 +8,10 @@ import { memo } from "../../../components/reactive";
 import { deliveryRoutePathname } from "../../../features/delivery/routing";
 import { entryKey } from "../entry-refs";
 import type { StudioState } from "../studio-state";
-import { areasAround, fieldUnder, readPageAreas, type PageArea } from "./page-areas";
+import { TARGET_ATTRIBUTE, areasAround, fieldUnder, readPageAreas, type PageArea } from "./page-areas";
 import { FRAME_CSS } from "./frame-css";
 import type { PreviewFit, PreviewPage } from "./preview-page";
+import { createRevealer, isShown, menuButton, seenAs, shownFirst } from "./reveal";
 
 type Mark = "data-zc-edit" | "data-zc-same" | "data-zc-focus" | "data-zc-hover" | "data-zc-field";
 
@@ -51,11 +52,12 @@ function stickyHeight(page: Document): { height: number; element: Element | null
   return { height: 0, element: null };
 }
 
-/** What an element is seen as: an option of a closed list shows only as that list. */
-const seenAs = (element: Element): Element => element.closest("select") ?? element;
-/** What closed parts of a page say about themselves: the button that opens one names it. */
-const CLOSED = '[aria-controls][aria-expanded="false"]';
-const partOf = (control: Element): Element | null => control.ownerDocument.getElementById(control.getAttribute("aria-controls") ?? "");
+/** Whether an element stays where it is while the page scrolls. */
+function staysPut(element: Element): boolean {
+  const view = element.ownerDocument.defaultView!;
+  for (let around: Element | null = element; around; around = around.parentElement) if (view.getComputedStyle(around).position === "fixed") return true;
+  return stickyHeight(element.ownerDocument).element?.contains(element) === true;
+}
 
 const pathAt = (address: string) => { try { return decodeURIComponent(new URL(address, window.location.origin).pathname); } catch { return ""; } };
 
@@ -75,10 +77,14 @@ function elementsNaming(page: Document, file: string, within: readonly Element[]
 
 export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet, tag, onPick, covered = () => 0 }: PreviewControlOptions): PreviewControls {
   const editing = computed(() => studio.inspect.value && studio.version.value === "draft");
+  /** Counts how often the page's own scripts drew something anew, such as a menu that only exists while it is open. */
+  const redrawn = signal(0);
   const drawn = computed(() => {
+    void redrawn.value;
     const page = shown.value;
     return page && { page, areas: readPageAreas(page.document, page.index, page.pathname) };
   });
+  const revealer = createRevealer(scope);
   const pointed = signal<PageArea | null>(null);
 
   /** The area to look at: the open Entry's, else the one a list chose. */
@@ -135,7 +141,7 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
     const label = tag();
     const area = pointed.value;
     const at = drawn.value;
-    const [element] = area?.elements ?? [];
+    const element = shownFirst(area?.elements ?? []);
     if (!label) return;
     const box = editing.value && element ? seenAs(element).getBoundingClientRect() : undefined;
     const view = at?.page.document.defaultView;
@@ -155,56 +161,35 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
   scope.effect(() => { void pointed.value; void fit.value; void editing.value; placeTag(); });
 
   // --- Scrolling --------------------------------------------------------------
-  /** Set while the editor presses a button of the page itself. */
-  let operating = false;
-  const operate = (control: Element) => {
-    operating = true;
-    try { (control as HTMLElement).click(); } finally { operating = false; }
-  };
-  let opened: Element | null = null;
-  /** Makes an element show the way a visitor would: picks it in its list, unfolds what it is folded into, and opens the menu it is in. */
-  const reveal = (element: Element) => {
-    const page = element.ownerDocument;
-    const option = element.closest("option");
-    if (option) option.selected = true;
-    for (let around = element.parentElement?.closest("details"); around; around = around.parentElement?.closest("details")) around.open = true;
-    if (opened && !partOf(opened)?.contains(element)) {
-      if (opened.isConnected && opened.getAttribute("aria-expanded") === "true") operate(opened);
-      opened = null;
-    }
-    if (seenAs(element).getClientRects().length) return;
-    const control = [...page.querySelectorAll(CLOSED)].find((candidate) => candidate.getClientRects().length > 0 && partOf(candidate)?.contains(element));
-    if (control) { operate(control); opened = control; }
-  };
   const jump = () => {
     const at = drawn.value;
     const target = chosen.value;
     if (!at) return;
-    const page = at.page.document;
-    const view = page.defaultView!;
+    const view = at.page.document.defaultView!;
     if (!target) {
       // An Entry that only describes the page shows in what the browser and search results say, beside its top.
       const texts = at.page.index.page(at.page.pathname)?.texts;
       if (texts && entryKey(texts) === (studio.entryKey.value ?? studio.place.value?.entry)) view.scrollTo({ top: 0, behavior: "instant" });
       return;
     }
-    const [element] = target.area.elements;
-    if (!element) return;
-    if (element instanceof view.HTMLDetailsElement && !target.browsing) element.open = true;
-    reveal(element);
-    const shownAs = seenAs(element);
-    const section = target.browsing ? shownAs.closest("section, footer, aside") : null;
-    const wanted = target.field ? seenAs(target.field) : section?.getBoundingClientRect().height ? section : shownAs;
-    const { height: header, element: bar } = stickyHeight(page);
-    if (bar?.contains(wanted)) return;
-    const box = wanted.getBoundingClientRect();
-    const room = view.innerHeight - covered();
-    const offset = target.browsing ? Math.max(header + 42, Math.min(room * .26, (room - box.height) * .45)) : Math.max(header + 24, (room - box.height) / 2);
-    view.scrollTo({ top: Math.max(0, view.scrollY + box.top - offset), behavior: "instant" });
+    const [first] = target.area.elements;
+    if (first instanceof view.HTMLDetailsElement && !target.browsing) first.open = true;
+    revealer.bring(() => chosen.value?.area.elements ?? [], (element) => {
+      const { field, browsing } = chosen.value!;
+      const shownAs = seenAs(element);
+      const section = browsing ? shownAs.closest("section, footer, aside") : null;
+      const wanted = field && isShown(field) ? seenAs(field) : section?.getBoundingClientRect().height ? section : shownAs;
+      if (!isShown(wanted) || staysPut(wanted)) return;
+      const { height: header } = stickyHeight(element.ownerDocument);
+      const box = wanted.getBoundingClientRect();
+      const room = view.innerHeight - covered();
+      const offset = browsing ? Math.max(header + 42, Math.min(room * .26, (room - box.height) * .45)) : Math.max(header + 24, (room - box.height) / 2);
+      view.scrollTo({ top: Math.max(0, view.scrollY + box.top - offset), behavior: "instant" });
+    });
   };
   const outOfSight = () => {
     const target = chosen.value;
-    const element = target?.field ?? target?.area.elements[0];
+    const element = target && shownFirst([...target.field ? [target.field] : [], ...target.area.elements]);
     const view = element?.ownerDocument.defaultView;
     if (!element || !view) return false;
     const box = seenAs(element).getBoundingClientRect();
@@ -242,35 +227,45 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
     if (!request || !at || at.page.pathname !== request.pathname || !fit.value.height) return;
     studio.spot.value = null;
     unspot();
-    const component = request.nodeId === undefined ? [] : at.areas.elements(request.nodeId);
-    const naming = request.file === undefined ? [] : elementsNaming(at.page.document, request.file, component);
-    const found = naming.length ? naming : component;
-    const element = found.find((candidate) => seenAs(candidate).getBoundingClientRect().height > 0) ?? found[0];
-    if (!element) {
-      if (request.nodeId === undefined) at.page.document.defaultView!.scrollTo({ top: 0, behavior: "instant" });
+    const { nodeId, file } = request;
+    const find = () => {
+      const component = nodeId === undefined ? [] : drawn.value!.areas.elements(nodeId);
+      const naming = file === undefined ? [] : elementsNaming(at.page.document, file, component);
+      return naming.length ? naming : component;
+    };
+    const view = at.page.document.defaultView!;
+    if (!find().length) {
+      if (nodeId === undefined) view.scrollTo({ top: 0, behavior: "instant" });
       return;
     }
-    reveal(element);
-    spotted = [...new Set(found.map(seenAs))];
-    for (const candidate of spotted) candidate.setAttribute("data-zc-spot", "");
-    spotTimer = window.setTimeout(unspot, SPOT_MS);
-    const view = at.page.document.defaultView!;
-    const box = seenAs(element).getBoundingClientRect();
-    const { height: header } = stickyHeight(at.page.document);
-    view.scrollTo({ top: Math.max(0, view.scrollY + box.top - Math.max(header + 24, (view.innerHeight - box.height) / 2)), behavior: "instant" });
+    revealer.bring(find, (element) => {
+      spotted = [...new Set(find().map(seenAs))];
+      for (const candidate of spotted) candidate.setAttribute("data-zc-spot", "");
+      spotTimer = window.setTimeout(unspot, SPOT_MS);
+      if (!isShown(element) || staysPut(element)) return;
+      const box = seenAs(element).getBoundingClientRect();
+      const { height: header } = stickyHeight(at.page.document);
+      view.scrollTo({ top: Math.max(0, view.scrollY + box.top - Math.max(header + 24, (view.innerHeight - box.height) / 2)), behavior: "instant" });
+    });
   });
 
   // --- Pointer, links and keys inside the page --------------------------------
+  /** What a click here edits. A button that opens or closes a part of the page keeps doing that, unless its own words are Content. */
+  const editedBy = (target: Element) => {
+    const at = drawn.value;
+    const hit = at && editing.value ? fieldUnder(at.areas, areasAround(at.areas, target), target) : null;
+    const button = hit && menuButton(target);
+    return button && !(hit.fieldId !== undefined && button.contains(at!.areas.own(hit.area, hit.fieldId))) ? null : hit;
+  };
   const press = (event: MouseEvent, page: PreviewPage) => {
     const view = page.document.defaultView!;
-    if (operating || !(event.target instanceof view.Element)) return;
+    if (!(event.target instanceof view.Element)) return;
     const { target } = event;
+    const anchor = target.closest("a");
+    if (revealer.pressing()) { if (anchor) event.preventDefault(); return; }
     const at = drawn.value;
-    const hit = at && editing.value && !event.altKey && event.button === 0 && !target.closest("select") ? fieldUnder(at.areas, areasAround(at.areas, target), target) : null;
-    // A button that opens a part of the page keeps doing that, unless its own words are Content.
-    const opener = target.closest("[aria-controls][aria-expanded]");
-    const worded = hit?.fieldId !== undefined && opener !== null && opener.contains(at!.areas.own(hit.area, hit.fieldId));
-    if (hit && (opener === null || worded)) {
+    const hit = !event.altKey && event.button === 0 && !target.closest("select") ? editedBy(target) : null;
+    if (hit) {
       event.preventDefault();
       event.stopPropagation();
       pointed.value = null;
@@ -279,9 +274,9 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
       studio.openEntry(hit.area.entry, { place: hit.area.placement, ...(hit.fieldId === undefined ? {} : { fieldId: hit.fieldId }) });
       return;
     }
-    const anchor = target.closest("a");
     if (!anchor) return;
     event.preventDefault();
+    if (anchor === menuButton(target)) return;
     const href = anchor.getAttribute("href") ?? "";
     if (!href) return;
     const url = new URL(href, view.location.href);
@@ -341,7 +336,8 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
       const at = drawn.value;
       const picked = target instanceof view.HTMLSelectElement ? target.selectedOptions[0] : undefined;
       const here = at && editing.value && target instanceof view.Element ? areasAround(at.areas, picked ?? target) : [];
-      const area = (here.length > 1 ? fieldUnder(at!.areas, here, target as Element)?.area : here[0]) ?? null;
+      const opens = here.length > 0 && menuButton(target as Element) !== null && editedBy(target as Element) === null;
+      const area = opens ? null : (here.length > 1 ? fieldUnder(at!.areas, here, target as Element)?.area : here[0]) ?? null;
       if (area !== pointed.value) pointed.value = area;
     }, { signal, passive: true });
     page.documentElement.addEventListener("mouseleave", unpoint, { signal });
@@ -360,8 +356,14 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
       studio.frame.notify("Forms are disabled in this preview.");
     }, capture);
     page.addEventListener("keydown", (event) => forwardKey(event, now()), { signal });
+    const marked = `[${TARGET_ATTRIBUTE}]`;
+    const drawnAnew = new view.MutationObserver((changes) => {
+      const nodes = changes.flatMap(({ addedNodes, removedNodes }) => [...addedNodes, ...removedNodes]);
+      if (nodes.some((node) => node instanceof view.Element && (node.matches(marked) || node.querySelector(marked)))) redrawn.value += 1;
+    });
+    drawnAnew.observe(page.documentElement, { childList: true, subtree: true });
     void page.fonts?.ready.then(() => { if (!signal.aborted) jump(); });
-    return () => { listeners.abort(); style.remove(); pointed.value = null; };
+    return () => { listeners.abort(); drawnAnew.disconnect(); style.remove(); pointed.value = null; };
   });
   return { jump };
 }

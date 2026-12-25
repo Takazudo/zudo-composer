@@ -22,14 +22,21 @@ let scrolls: number[];
 beforeEach(() => { scrolls = []; vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true }); });
 afterEach(() => { vi.useRealTimers(); document.querySelectorAll("iframe").forEach((frame) => frame.remove()); });
 
-/** The brochure's About page in a frame, under the editor's control. */
-async function aboutPage() {
+/** A frame whose elements have a box unless they, or what they are in, are hidden. */
+function pageFrame() {
   const frame = document.createElement("iframe");
   document.body.append(frame);
   const page = frame.contentDocument!;
+  const view = frame.contentWindow as unknown as { Element: typeof Element; scrollTo: unknown };
+  view.scrollTo = (options: ScrollToOptions) => { scrolls.push(options.top!); };
+  view.Element.prototype.getClientRects = function getClientRects() { return (this.isConnected && !this.closest("[hidden]") ? [this.getBoundingClientRect()] : []) as unknown as DOMRectList; };
+  return { frame, page };
+}
+
+/** The brochure's About page in a frame, under the editor's control. */
+async function aboutPage() {
+  const { page } = pageFrame();
   page.body.innerHTML = PAGE;
-  frame.contentWindow!.scrollTo = ((options: ScrollToOptions) => { scrolls.push(options.top!); }) as typeof window.scrollTo;
-  Element.prototype.getBoundingClientRect.call(page.body);
   const shown = signal<PreviewPage | null>(null);
   const stage = document.createElement("div");
   const opened = await openStudio(brochureSite(), {
@@ -51,10 +58,7 @@ async function aboutPage() {
 
 /** The brochure's home page as `draw` makes it, with the id of the component each course is drawn as. */
 async function homePage(draw: (courses: readonly { key: string; id: string }[]) => string, prepare: (page: Document) => void = () => {}) {
-  const frame = document.createElement("iframe");
-  document.body.append(frame);
-  const page = frame.contentDocument!;
-  frame.contentWindow!.scrollTo = ((options: ScrollToOptions) => { scrolls.push(options.top!); }) as typeof window.scrollTo;
+  const { frame, page } = pageFrame();
   const shown = signal<PreviewPage | null>(null);
   const stage = document.createElement("div");
   const { studio } = await openStudio(brochureSite(), {
@@ -73,7 +77,17 @@ async function homePage(draw: (courses: readonly { key: string; id: string }[]) 
   prepare(page);
   shown.value = { document: page, pathname: "/", version: studio.version.value, index };
   await settle();
-  return { page, studio, courses, async open(key: string) { studio.openEntry(key); await settle(); } };
+  return { frame, page, studio, courses, async open(key: string) { studio.openEntry(key); await settle(); } };
+}
+
+/** Lets a button open and close what it names, and reports what happened. */
+function menu(page: Document, toggleId: string, partId: string, log: string[]) {
+  const toggle = page.getElementById(toggleId)!, part = page.getElementById(partId)!;
+  toggle.addEventListener("click", () => {
+    part.hidden = !part.hidden;
+    toggle.setAttribute("aria-expanded", String(!part.hidden));
+    log.push(`${partId} ${part.hidden ? "closed" : "open"}`);
+  });
 }
 
 describe("showing an Entry a visitor would have to look for", () => {
@@ -89,34 +103,114 @@ describe("showing an Entry a visitor would have to look for", () => {
   });
 
   it("opens the menu around an Entry with the page's own button, and closes it for one elsewhere", async () => {
-    const pressed: string[] = [];
+    const log: string[] = [];
     const { page, studio, courses, open } = await homePage(([first, second]) => `
       <button id="toggle" aria-controls="menu" aria-expanded="false">Menu</button>
       <nav id="menu" hidden><a href="/courses" data-composer-target="${first!.id}">${first!.id}</a></nav>
-      <p id="card" data-composer-target="${second!.id}">${second!.id}</p>`, (page) => {
-      const toggle = page.getElementById("toggle")!, menu = page.getElementById("menu")!;
-      toggle.addEventListener("click", () => {
-        menu.hidden = !menu.hidden;
-        toggle.setAttribute("aria-expanded", String(!menu.hidden));
-        pressed.push(menu.hidden ? "closed" : "open");
-      });
-      const rects = (element: Element) => (element.closest("[hidden]") ? [] : [element.getBoundingClientRect()]) as unknown as DOMRectList;
-      const { Element: PageElement } = page.defaultView as unknown as { Element: typeof Element };
-      PageElement.prototype.getClientRects = function getClientRects() { return rects(this); };
-    });
+      <p id="card" data-composer-target="${second!.id}">${second!.id}</p>`, (page) => menu(page, "toggle", "menu", log));
     await open(courses[0]!.key);
-    expect(pressed).toEqual(["open"]);
+    expect(log).toEqual(["menu open"]);
     await open(courses[1]!.key);
-    expect(pressed).toEqual(["open", "closed"]);
+    expect(log).toEqual(["menu open", "menu closed"]);
     await open(courses[1]!.key);
-    expect(pressed).toHaveLength(2);
+    expect(log).toHaveLength(2);
     // While editing, the visitor's button still works, and what it opens is there to be edited.
     page.getElementById("toggle")!.click();
-    expect(pressed.at(-1)).toBe("open");
+    expect(log.at(-1)).toBe("menu open");
     page.querySelector("a")!.click();
     await settle();
     expect(studio.entryKey.value).toBe(courses[0]!.key);
-    expect(pressed).toHaveLength(3);
+    expect(log).toHaveLength(3);
+  });
+
+  it("goes through a menu inside a menu, and closes both again", async () => {
+    const log: string[] = [];
+    const { courses, open } = await homePage(([first, second]) => `
+      <button id="outer-toggle" aria-controls="outer" aria-expanded="false">Menu</button>
+      <nav id="outer" hidden><button id="inner-toggle" aria-controls="inner" aria-expanded="false">Courses</button>
+        <div id="inner" hidden><a href="/courses" data-composer-target="${first!.id}">${first!.id}</a></div></nav>
+      <p data-composer-target="${second!.id}">${second!.id}</p>`, (page) => { menu(page, "outer-toggle", "outer", log); menu(page, "inner-toggle", "inner", log); });
+    await open(courses[0]!.key);
+    expect(log).toEqual(["outer open", "inner open"]);
+    await open(courses[1]!.key);
+    expect(log.slice(2)).toEqual(["inner closed", "outer closed"]);
+  });
+
+  it("opens the menu that holds a second copy of what this width hides", async () => {
+    const log: string[] = [];
+    const { page, courses, open } = await homePage(([first]) => `
+      <nav hidden><a href="/courses" data-composer-target="${first!.id}">${first!.id}</a></nav>
+      <button id="toggle" aria-controls="menu" aria-expanded="false">Menu</button>
+      <nav id="menu" hidden><a href="/courses" data-composer-target="${first!.id}">${first!.id}</a></nav>`, (page) => menu(page, "toggle", "menu", log));
+    scrolls = [];
+    await open(courses[0]!.key);
+    expect(log).toEqual(["menu open"]);
+    expect(page.querySelector("#menu a")!.hasAttribute("data-zc-focus")).toBe(true);
+    expect(scrolls).toHaveLength(1);
+  });
+
+  it("follows a menu that the page draws only while it is open", async () => {
+    const { page, studio, courses, open } = await homePage(([first, second]) => `
+      <header data-composer-target="host-source-brand"><nav id="bar" hidden><a href="/courses" data-composer-target="${first!.id}">${first!.id}</a></nav>
+        <button id="toggle" aria-controls="drawer" aria-expanded="false">Menu</button></header>
+      <p data-composer-target="${second!.id}">${second!.id}</p>`, (page) => {
+      const toggle = page.getElementById("toggle")!;
+      const link = page.querySelector("a")!.outerHTML;
+      toggle.addEventListener("click", () => queueMicrotask(() => {
+        const drawer = page.getElementById("drawer");
+        toggle.setAttribute("aria-expanded", String(!drawer));
+        if (drawer) { drawer.remove(); toggle.insertAdjacentHTML("beforebegin", `<nav id="bar" hidden>${link}</nav>`); }
+        else { page.getElementById("bar")!.remove(); toggle.insertAdjacentHTML("afterend", `<div id="drawer">${link}<button id="close">Close</button></div>`); page.getElementById("close")!.addEventListener("click", () => toggle.click()); }
+      }));
+    });
+    await open(courses[0]!.key);
+    await vi.waitFor(() => { expect(page.querySelector("#drawer a")!.hasAttribute("data-zc-focus")).toBe(true); });
+    await open(courses[1]!.key);
+    await vi.waitFor(() => { expect(page.getElementById("drawer")).toBeNull(); });
+    page.getElementById("toggle")!.click();
+    await vi.waitFor(() => { expect(page.querySelector("#drawer a")!.hasAttribute("data-zc-edit")).toBe(true); });
+    page.querySelector<HTMLElement>("#drawer a")!.click();
+    await settle();
+    expect(studio.entryKey.value).toBe(courses[0]!.key);
+    // Its close button is about the menu, not about what is written around it.
+    page.getElementById("close")!.click();
+    await settle();
+    expect(page.getElementById("drawer")).toBeNull();
+    expect(studio.entryKey.value).toBe(courses[0]!.key);
+  });
+
+  it("keeps the keyboard in the editor when a menu takes the focus", async () => {
+    const field = document.createElement("input");
+    document.body.append(field);
+    const { frame, courses, open } = await homePage(([first]) => `
+      <button id="toggle" aria-controls="menu" aria-expanded="false">Menu</button>
+      <nav id="menu" hidden><a href="/courses" data-composer-target="${first!.id}">${first!.id}</a></nav>`, (page) => {
+      menu(page, "toggle", "menu", []);
+      page.getElementById("toggle")!.addEventListener("click", () => (page.defaultView!.frameElement as HTMLElement).focus());
+    });
+    field.focus();
+    await open(courses[0]!.key);
+    expect(document.activeElement).toBe(field);
+    frame.focus();
+    expect(document.activeElement).toBe(frame);
+    field.remove();
+  });
+
+  it("does not leave the page when the button of a menu is a link", async () => {
+    const left: boolean[] = [];
+    const { page, studio, courses, open } = await homePage(([first]) => `
+      <a id="toggle" href="/menu" aria-controls="menu" aria-expanded="false">Menu</a>
+      <nav id="menu" hidden><p data-composer-target="${first!.id}">${first!.id}</p></nav>`, (page) => {
+      menu(page, "toggle", "menu", []);
+      page.body.addEventListener("click", (event) => { left.push(!event.defaultPrevented); });
+    });
+    const notify = vi.spyOn(studio.frame, "notify");
+    await open(courses[0]!.key);
+    expect(page.getElementById("menu")!.hidden).toBe(false);
+    page.getElementById("toggle")!.click();
+    expect(page.getElementById("menu")!.hidden).toBe(true);
+    expect(left).toEqual([false, false]);
+    expect(notify).not.toHaveBeenCalled();
   });
 });
 

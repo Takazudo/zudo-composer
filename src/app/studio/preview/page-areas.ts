@@ -5,7 +5,7 @@
 import type { Placement, PlacementArea, SiteIndex } from "../site-index";
 import { fieldElement } from "./field-element";
 
-const TARGET_ATTRIBUTE = "data-composer-target";
+export const TARGET_ATTRIBUTE = "data-composer-target";
 
 /** One area of one place, with the elements it is drawn as. */
 export interface PageArea {
