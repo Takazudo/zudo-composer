@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "ff9efff6ca4ef691e19775803f42b6f43ed280bf",
-  "payloadSha256": "9c72b2614770f53fb4295c1c2defbd6968fab77c9a358db086e7aa6fd33e2be7",
+  "packageOutputSha": "52882826115a08f580409851b47b26d83802ce62",
+  "payloadSha256": "72e92da8cba2800e74b0992344e07a1d80ce348de5b4c7554ee2d679f3f0c353",
   "rawPackageJsonSha256": "fbd2f9650b520101bd864de65ff832a6a1f068fa94a9cd083f191c3da6ffb48a",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -48,9 +48,9 @@
     },
     {
       "path": "docs/hosted-authoring.md",
-      "bytes": 9967,
+      "bytes": 11212,
       "mode": 420,
-      "sha256": "ad66b5d6d345b935bd345fe770bc885c2ffe14098a40f08e4d5c728b45902d4b"
+      "sha256": "54be0f1504600ef06d90c302b19569e1e78752cf1d40cc6000f525798aadfbc0"
     },
     {
       "path": "docs/hosted-content.md",
@@ -822,9 +822,9 @@
     },
     {
       "path": "server/cli/run.mjs",
-      "bytes": 19692,
+      "bytes": 19767,
       "mode": 420,
-      "sha256": "452972dab588e2eb4b24c11dc8d09bf4b11f3176ba869ea57304080dd8d08e15"
+      "sha256": "28f0e2647b3d6a19b6a850ff0e29463400994a2e8aae79b75292ea391bd05086"
     },
     {
       "path": "server/cli/seed-entry.mjs",
@@ -852,9 +852,9 @@
     },
     {
       "path": "server/cli/usage.mjs",
-      "bytes": 8077,
+      "bytes": 8288,
       "mode": 420,
-      "sha256": "df2aa71c3879c02776273e0cbdfda5c942f7c8307022e1c6c6e3726575ca42af"
+      "sha256": "d95159b90db0b1423f39535ce40232fb2d6a6d97482f22f344a0ca967c777ef9"
     },
     {
       "path": "server/config-public.d.mts",
@@ -1170,15 +1170,15 @@
     },
     {
       "path": "server/hosted-authoring/server.d.mts",
-      "bytes": 37374,
+      "bytes": 46126,
       "mode": 420,
-      "sha256": "fd8cfc12680e37d018654250d9db137a3a2768a24ff1d44a370711d4f9b2e180"
+      "sha256": "c86e5235c1127d64a1e8cd74ad5eb07592b096165671a2a97a159e9182908047"
     },
     {
       "path": "server/hosted-authoring/server.mjs",
-      "bytes": 365899,
+      "bytes": 398187,
       "mode": 420,
-      "sha256": "6f2caaebfb34bca1517424e542ed869626d0b5f7e28bee9877d2ae1c5868bd30"
+      "sha256": "7183a3be94ca08e23f071bf6b7e1adc372874665c45583c5bd9b75cb7b50e43b"
     },
     {
       "path": "server/hosted-content/chunks/ai-CVNO5gAb.mjs",
@@ -1272,21 +1272,21 @@
     },
     {
       "path": "server/hosted-editor/run.d.mts",
-      "bytes": 844,
+      "bytes": 995,
       "mode": 420,
-      "sha256": "5af9fcb12708a3fa5a1a4c37b0f2ee2d7c43263ed978a024ee873efb64c99194"
+      "sha256": "4455a07199fbb9807c547d0c02ea0853270246ccf023bdfb9368418f699da90e"
     },
     {
       "path": "server/hosted-editor/run.mjs",
-      "bytes": 1930,
+      "bytes": 2021,
       "mode": 420,
-      "sha256": "c802b5da414bbc6a4d96f38e7e6103b7759dbdffa2b0a181470a50258d0d2ffa"
+      "sha256": "400afb0a4ba9c3e8f4016be2ee9b786d52026c38f786cf7667e4fe10018bc027"
     },
     {
       "path": "server/hosted-editor/vite-config.ts",
-      "bytes": 7302,
+      "bytes": 8009,
       "mode": 420,
-      "sha256": "377c6e521b26f8c2aeac778b044d01b42fc6de41d6cfe38a622a2d969c765cc9"
+      "sha256": "787393c44bd25fda34f81304eface6e6029e28e9cb90192219460e4b3c6ce18a"
     },
     {
       "path": "server/hosted-teams/chunks/codes-B4SNil7B.mjs",
@@ -2646,15 +2646,15 @@
     },
     {
       "path": "src/assets/storage/file-provider/index.ts",
-      "bytes": 230,
+      "bytes": 281,
       "mode": 420,
-      "sha256": "efc72ed5ae8722f183b0bbfd98b228b2e7a2fd3dcc2f207217c85d99644f5f69"
+      "sha256": "6c15b2274d78a658bae247eddb03b99d458fc074243dd12da82818e47bd02497"
     },
     {
       "path": "src/assets/storage/file-provider/store.ts",
-      "bytes": 14167,
+      "bytes": 14886,
       "mode": 420,
-      "sha256": "92e4b9b416c28f16675e22f4f2e87ae1a228395443a193f9da554f1d11a87d87"
+      "sha256": "881891cb2e29864ac5f9b87d5939d78eabe6b33714665597d1c4720c832f32d0"
     },
     {
       "path": "src/assets/storage/file-provider/types.ts",
@@ -3731,10 +3731,16 @@
       "sha256": "df677f9c4e4a9128159b99ca235d70bc51983af8953b75be408ac0a762e9957f"
     },
     {
-      "path": "src/hosted-authoring/app/bootstrap.ts",
-      "bytes": 2721,
+      "path": "src/hosted-authoring/app/assets.ts",
+      "bytes": 2084,
       "mode": 420,
-      "sha256": "cf85e5b5fa0148925c10e19892991cf723507b1942fe25b5312daf2d2cba499f"
+      "sha256": "e3b83b638bb859ae23c9d5afb287c4a0c803fa8eb3d2aa4d18937255126ecfe8"
+    },
+    {
+      "path": "src/hosted-authoring/app/bootstrap.ts",
+      "bytes": 2864,
+      "mode": 420,
+      "sha256": "51144bfbc46525b5a084c41847a079784b3ca690764aad3d1319cf7ef41db7f6"
     },
     {
       "path": "src/hosted-authoring/app/main.tsx",
@@ -3771,6 +3777,18 @@
       "bytes": 11318,
       "mode": 420,
       "sha256": "cfceb1bf1036e56ea88803f0998e93fe84a8823365248bf20b8e555ad5017fc1"
+    },
+    {
+      "path": "src/hosted-authoring/asset-protocol.ts",
+      "bytes": 488,
+      "mode": 420,
+      "sha256": "1749851462c5d87f0247351655961f5cae945928c9147bff7bfb0a32982f629c"
+    },
+    {
+      "path": "src/hosted-authoring/assets.ts",
+      "bytes": 25791,
+      "mode": 420,
+      "sha256": "06c77b0135ce9b2c961b761fd2e342305c8ed0e4e76ffd83c312768a870d7131"
     },
     {
       "path": "src/hosted-authoring/content-records.ts",
@@ -3810,9 +3828,9 @@
     },
     {
       "path": "src/hosted-authoring/server.ts",
-      "bytes": 13668,
+      "bytes": 13184,
       "mode": 420,
-      "sha256": "f6b15cb706cef9b626717d715583136aa37f218328e6ac4b24b926d49cc71f7e"
+      "sha256": "ed7bbffafc93c811e3053ef552bff6ba5dd15d491a88dae535e19fe056565114"
     },
     {
       "path": "src/hosted-authoring/store.ts",
@@ -4740,9 +4758,9 @@
     },
     {
       "path": "src/types/hosted-authoring-app.d.ts",
-      "bytes": 416,
+      "bytes": 661,
       "mode": 420,
-      "sha256": "02eef1ead4f29e1a652901bc48fa3530a4b63b445b43aca6da7cb485c78a2258"
+      "sha256": "85629faf2f4c886168276f20592e8b37df516005207a4320b90a371573454744"
     },
     {
       "path": "src/types/hosted-demo.d.ts",
