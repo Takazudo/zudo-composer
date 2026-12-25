@@ -6,7 +6,7 @@ import { EditorialError, type ContentEditorialBoundary, type EditorialErrorCode,
 
 export type EditorialWireOperation =
   | "editorial-read" | "editorial-fields" | "editorial-revisions" | "editorial-revision" | "editorial-compare"
-  | "editorial-validate" | "editorial-save" | "editorial-restore" | "editorial-unpublish" | "editorial-republish" | "editorial-trash" | "editorial-trash-list" | "editorial-trash-restore" | "editorial-publication" | "editorial-operation";
+  | "editorial-validate" | "editorial-check" | "editorial-save" | "editorial-restore" | "editorial-unpublish" | "editorial-republish" | "editorial-trash" | "editorial-trash-list" | "editorial-trash-restore" | "editorial-publication" | "editorial-operation";
 export type EditorialWireCall = (operation: EditorialWireOperation, payload: unknown) => Promise<unknown>;
 
 const CODES: readonly EditorialErrorCode[] = ["invalid-request", "not-found", "forbidden", "invalid-value", "revision-conflict", "operation-key-reuse", "restore-incompatible", "configuration-required", "unavailable"];
@@ -34,6 +34,7 @@ export function createRemoteContentEditorial(call: EditorialWireCall): ContentEd
     readRevision: (query) => send("editorial-revision", query),
     compare: (query) => send("editorial-compare", query),
     validateFields: (request) => send("editorial-validate", request),
+    checkValues: (request) => send("editorial-check", request),
     saveFields: (request) => send("editorial-save", request),
     restoreRevision: (request) => send("editorial-restore", request),
     publicationStatus: () => send("editorial-publication"),

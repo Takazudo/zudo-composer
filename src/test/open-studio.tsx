@@ -7,7 +7,7 @@ import { createFrameState } from "../app/frame/frame-state";
 import type { HostPresentation } from "../app/host-presentation";
 import type { ContentPublishing } from "../app/provider-integration";
 import { createSiteData, type SiteDataOptions } from "../app/studio/site-data";
-import { createStudioState, type StudioState } from "../app/studio/studio-state";
+import { createStudioState, type StudioState, type StudioStateOptions } from "../app/studio/studio-state";
 import { createTypeOrder } from "../app/studio/type-order";
 import { activeComponentProvider } from "../features/composer/active-pack";
 import type { SiteProject } from "../site-project/model/types";
@@ -22,6 +22,8 @@ export interface OpenStudioOptions extends Partial<HostPresentation> {
   /** What the browser still keeps from an earlier visit. */
   stored?: Readonly<Record<string, string>>;
   publishing?: ContentPublishing;
+  /** Where Entries are saved to; nowhere by default. */
+  store?: StudioStateOptions["store"];
   children?: (studio: StudioState) => Child;
 }
 
@@ -36,7 +38,7 @@ export interface OpenStudio {
 
 const address = () => window.location.pathname + window.location.search;
 
-export async function openStudio(project: SiteProject, { at = "/sitemapper", pack = activeComponentProvider, published = project, stored = {}, publishing, children, ...presentation }: OpenStudioOptions = {}): Promise<OpenStudio> {
+export async function openStudio(project: SiteProject, { at = "/sitemapper", pack = activeComponentProvider, published = project, stored = {}, publishing, store = () => undefined, children, ...presentation }: OpenStudioOptions = {}): Promise<OpenStudio> {
   window.localStorage.clear();
   for (const [key, value] of Object.entries(stored)) window.localStorage.setItem(key, value);
   window.history.replaceState(null, "", at);
@@ -49,7 +51,7 @@ export async function openStudio(project: SiteProject, { at = "/sitemapper", pac
   let studio: StudioState | undefined;
   function Host(): Child {
     const scope = getScope();
-    studio = createStudioState({ scope, site, frame: createFrameState(scope), location, presentation: shown, order: createTypeOrder(), store: () => undefined, publishing });
+    studio = createStudioState({ scope, site, frame: createFrameState(scope), location, presentation: shown, order: createTypeOrder(), store, publishing });
     scope.onActivate(() => {
       const follow = () => { location.value = address(); };
       const events = ["workspace-route-selection", "popstate"];

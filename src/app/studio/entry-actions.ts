@@ -4,7 +4,7 @@
 
 import { batch, signal, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import type { JsonValue } from "@zudo-composer/component-contract";
-import { EditorialError, type RemoteContentAi } from "../../content/editorial";
+import { EditorialError, type EditorialFieldDiagnostic, type RemoteContentAi } from "../../content/editorial";
 import { createContentEntryRecord } from "../../content/library";
 import type { ContentEntryRecord, ContentEntryRef } from "../../content/model";
 import { sourceEntryUses } from "../../site-project/source-entries";
@@ -35,7 +35,15 @@ export interface EntryLifecycle {
 
 export type EntryStore = EditableContentStore & Partial<EntryLifecycle> & { readonly contentAi?: RemoteContentAi };
 
+/** Fields the site's own rules refuse, and the values they were asked about. */
+export interface Refusal {
+  readonly values: EntryValues;
+  readonly fields: readonly EditorialFieldDiagnostic[];
+}
+
 export type SaveState = { readonly status: "saving" } | { readonly status: "failed"; readonly message: string };
+/** "refused": the site's rules say why, field by field. "stopped": the save bar or a dialog says why. */
+export type SaveResult = "saved" | "refused" | "stopped";
 
 /** Null once done, else the reason it was not. */
 export type ActionResult = Promise<string | null>;
@@ -43,6 +51,8 @@ export type ActionResult = Promise<string | null>;
 export interface EntryActions {
   /** Entries being written, and why the last write of one failed. */
   readonly saving: ReadonlySignal<ReadonlyMap<string, SaveState>>;
+  /** What the site's own rules last refused about an Entry. It holds for the values it names. */
+  readonly refusals: ReadonlySignal<ReadonlyMap<string, Refusal>>;
   store(providerId: string): EntryStore | undefined;
   /** Whether Entries can be unpublished, moved to the trash and restored here. */
   removable(providerId: string): boolean;
@@ -50,7 +60,9 @@ export interface EntryActions {
   assisted(entry: ContentEntryRef): Promise<boolean>;
   /** What "back to the original" means for an Entry, or null when nothing differs. */
   discardable(key: string): "revert" | "remove" | null;
-  save(key: string, keepMine?: ReadonlySet<string>): Promise<boolean>;
+  save(key: string, keepMine?: ReadonlySet<string>): Promise<SaveResult>;
+  /** Asks the site's own rules what a save of these values would be refused for; `refusals` holds the answer. */
+  askRules(key: string, values: EntryValues): Promise<void>;
   /** Saves one field right away. Whatever else is typed into the Entry stays unsaved. */
   saveField(key: string, fieldId: string, value: JsonValue | undefined): ActionResult;
   /** The same for several fields of one Entry, in one revision. */
@@ -88,12 +100,28 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     if (state) next.set(key, state); else next.delete(key);
     saving.value = next;
   };
+  const refusals = signal<ReadonlyMap<string, Refusal>>(new Map());
+  /** The last question about each Entry. The answer to an earlier one is out of date, as is any once a save was answered. */
+  const asked = new Map<string, symbol>();
+  const setRefusal = (key: string, refusal: Refusal | null) => {
+    asked.delete(key);
+    const next = new Map(refusals.value);
+    if (refusal) next.set(key, refusal); else next.delete(key);
+    refusals.value = next;
+  };
   const refOf = (key: string): ContentEntryRef => {
     const ref = parseEntryKey(key);
     if (!ref) throw new Error("This entry does not exist.");
     return ref;
   };
   const recordOf = (key: string) => projectEntry(site.saved.value, refOf(key));
+  const fieldsOf = ({ providerId, modelId }: ContentEntryRef) => new Map(site.index.value?.type(typeKey(providerId, modelId))?.model.document.fields.map((field) => [field.id, field]));
+  /** Refused fields in one text, for places that do not show the fields themselves. */
+  const told = (key: string, fields: Refusal["fields"]) => {
+    const known = fieldsOf(refOf(key));
+    return fields.map(({ fieldId, message }) => `${known.get(fieldId)?.label ?? fieldId}: ${message}`).join(". ");
+  };
+  const reasonFor = (key: string, cause: unknown) => (cause instanceof EditorialError && cause.diagnostics.length ? told(key, cause.diagnostics) : reason(cause));
   // A CMS keeps drafts for the whole team, and what is published leaves it with the next publish, not with a release.
   const local = studio.publishing ? "" : "local ";
   const next = studio.publishing ? "publish" : "release";
@@ -107,42 +135,53 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     return before && now && before !== now ? before : null;
   };
 
-  const write = async (draft: EntryDraft, keepMine?: ReadonlySet<string>): Promise<boolean> => {
+  const write = async (draft: EntryDraft, keepMine?: ReadonlySet<string>): Promise<SaveResult> => {
     const { key, ref } = draft;
     const target = store(ref.providerId);
-    if (saving.value.get(key)?.status === "saving") return false;
+    if (saving.value.get(key)?.status === "saving") return "stopped";
     setState(key, { status: "saving" });
     site.drafts.sending(key, draft.values);
-    const outcome = target ? await saveEntryDraft({ store: target, draft, keepMine }) : { status: "failed" as const, message: "This project can only be read here." };
+    // What was typed into a field that the type has lost since can be neither shown nor saved.
+    const known = fieldsOf(ref);
+    const kept = (values: EntryValues): EntryValues => (known.size ? Object.fromEntries(Object.entries(values).filter(([id]) => known.has(id))) : values);
+    const outcome = target ? await saveEntryDraft({ store: target, draft: { ...draft, base: draft.base && kept(draft.base), values: kept(draft.values) }, keepMine })
+      : { status: "failed" as const, message: "This project can only be read here." };
     if (outcome.status === "saved") {
       const before = recordOf(key);
       const now = new Date().toISOString();
       batch(() => {
         setState(key, null);
+        setRefusal(key, null);
         site.applySaved(ref, before
           ? { ...before, values: outcome.values, generation: before.generation + 1, updatedAt: now }
           : createContentEntryRecord(ref.modelId, outcome.values, { id: ref.recordId, timestamp: now }));
         site.drafts.sending(key, null);
       });
-      return true;
+      return "saved";
     }
     site.drafts.sending(key, null);
     if (outcome.status === "clash") {
       setState(key, null);
       studio.dialog.value = { kind: "clash", entry: key, fields: outcome.clashes.map((clash) => clash.fieldId), saved: outcome.saved };
-      return false;
+      return "stopped";
+    }
+    if (outcome.status === "invalid" && outcome.diagnostics.length) {
+      batch(() => { setState(key, null); setRefusal(key, { values: draft.values, fields: outcome.diagnostics }); });
+      return "refused";
     }
     setState(key, { status: "failed", message: outcome.status === "gone" ? "This entry was removed elsewhere. Your text stays in this browser." : outcome.message });
-    return false;
+    return "stopped";
   };
   /** Saves the named fields as `from` has them and keeps what else was typed. */
   const put = async (key: string, from: EntryValues, ids: readonly string[], keepMine?: ReadonlySet<string>): ActionResult => {
     const record = recordOf(key);
     if (!record) return "This entry was removed elsewhere.";
     const values = withFields(record.values, from, ids);
-    if (changedFields(record.values, values).length && !await write({ key, ref: refOf(key), base: record.values, values, updatedAt: new Date().toISOString() }, keepMine)) {
+    if (changedFields(record.values, values).length) {
+      const result = await write({ key, ref: refOf(key), base: record.values, values, updatedAt: new Date().toISOString() }, keepMine);
+      if (result === "refused") return told(key, refusals.value.get(key)?.fields ?? []);
       const state = saving.value.get(key);
-      return state?.status === "failed" ? state.message : "It did not work. Try again.";
+      if (result === "stopped") return state?.status === "failed" ? state.message : "It did not work. Try again.";
     }
     const draft = site.drafts.get(key);
     if (draft) site.drafts.edit(draft.ref, values, withFields(draft.values, from, ids));
@@ -185,7 +224,7 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
       if (loaded.status !== "loaded") return "This entry was already removed.";
       await run(target, { entry: ref, expectedGeneration: loaded.record.generation });
       return null;
-    } catch (cause) { return reason(cause); }
+    } catch (cause) { return reasonFor(key, cause); }
   };
 
   /** Whether visitors see the Entry from the next release on. */
@@ -196,6 +235,7 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     return refused;
   };
 
+  const ruleless = new Set<string>();
   const assistance = new Map<string, Promise<boolean>>();
   const askAssistant = async (entry: ContentEntryRef) => {
     const ai = store(entry.providerId)?.contentAi;
@@ -204,6 +244,7 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
 
   const actions: EntryActions = {
     saving,
+    refusals,
     store,
     removable(providerId) { const target = store(providerId); return target !== undefined && hasLifecycle(target); },
     assisted(entry) {
@@ -225,7 +266,8 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     },
     async save(key, keepMine) {
       const draft = site.drafts.get(key);
-      if (!draft || !await write(draft, keepMine)) return false;
+      const result = draft ? await write(draft, keepMine) : "stopped";
+      if (!draft || result !== "saved") return result;
       await site.indexed();
       const info = site.index.value?.entry(key);
       const created = draft.base === null;
@@ -237,7 +279,17 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
       });
       const remark = info?.state === "attention" ? "Needs attention" : local ? "Local only" : undefined;
       frame.notify([created ? "Entry added" : "Draft saved", remark].filter(Boolean).join(" · "));
-      return true;
+      return result;
+    },
+    async askRules(key, values) {
+      const entry = refOf(key), editorial = store(entry.providerId)?.editorial;
+      if (!editorial?.checkValues || ruleless.has(entry.providerId)) return;
+      const turn = Symbol(key);
+      asked.set(key, turn);
+      // Without an answer nothing is known to be wrong, and a save asks again.
+      const fields = await editorial.checkValues({ entry, values }).catch(() => undefined);
+      if (fields === null) ruleless.add(entry.providerId);
+      if (fields !== undefined && asked.get(key) === turn) setRefusal(key, fields?.length ? { values, fields } : null);
     },
     saveField: (key, fieldId, value) => put(key, value === undefined ? {} : { [fieldId]: value }, [fieldId]),
     saveFields: (key, values) => put(key, values, Object.keys(values)),
@@ -300,7 +352,7 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
       const target = store(type.providerId);
       if (!target || !hasLifecycle(target)) return "This project keeps its entries in source code.";
       const entry = { providerId: type.providerId, modelId: type.modelId, recordId };
-      try { await target.restoreSourceEntry({ entry, revisionId }); } catch (cause) { return reason(cause); }
+      try { await target.restoreSourceEntry({ entry, revisionId }); } catch (cause) { return reasonFor(entryKey(entry), cause); }
       site.applySaved(entry, createContentEntryRecord(type.modelId, values, { id: recordId }));
       return null;
     },

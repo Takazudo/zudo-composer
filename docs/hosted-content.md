@@ -268,7 +268,8 @@ A refusal over incomplete content names each Entry as `model/record: <reason>`
 (the first five, then a count) and carries the structured diagnostics, so one
 empty Entry never reads as a site-wide failure. `begin-publication` does this for
 its snapshot; a reviewed publish does it when the host's `validate` refuses
-content that has incomplete Entries, keeping the host's own reason in the message.
+content with incomplete published Entries, keeping the host's own reason in the
+message.
 
 The fixture backend uses Node's built-in disk-backed SQLite with the same statements in one
 short `BEGIN IMMEDIATE` transaction, independent connections/processes and reopen

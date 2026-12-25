@@ -11,7 +11,7 @@ import { Keyed } from "../../runtime";
 import { IconButton } from "../frame/controls";
 import { EntryFields } from "./entry-fields";
 import { createEntryForm, type EntryForm } from "./entry-form";
-import { describedPage } from "./entry-notes";
+import { describedPage, metadataOnlyFields } from "./entry-notes";
 import { SaveBar, saveShortcut } from "./save-bar";
 import type { Placement } from "./site-index";
 import type { StudioDialog, StudioState } from "./studio-state";
@@ -59,7 +59,9 @@ function OpenEntry({ studio, form, context, grip }: EntryEditorProps & { form: E
     const problem = await form.submit();
     if (!problem) return;
     frame.notify(problem.message);
-    studio.focus.value = { entry: key, fieldId: problem.fieldId };
+    const { fieldId } = problem;
+    if (site.working.value && site.index.value && metadataOnlyFields(site.working.value, site.index.value, key).includes(fieldId)) studio.openEntry(key, { fieldId });
+    else studio.focus.value = { entry: key, fieldId };
   };
   const cancel = () => {
     if (!form.dirty.value) { studio.closeEntry(); return; }
@@ -69,7 +71,9 @@ function OpenEntry({ studio, form, context, grip }: EntryEditorProps & { form: E
       run: () => { site.drafts.discard(key); studio.closeEntry(); },
     };
   };
-  saveShortcut(getScope(), form, save);
+  const scope = getScope();
+  saveShortcut(scope, form, save);
+  form.askRules(scope);
 
   return (
     <Show when={computed(() => !form.missing.value)} fallback={() => <MissingEntry studio={studio} />}>{() => <>

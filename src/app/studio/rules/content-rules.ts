@@ -39,7 +39,7 @@ export function namedInWords({ id, document: { name } }: { readonly id: string; 
   return name !== id && !/^[a-z0-9]+(?:[-_.][a-z0-9]+)+$/.test(name);
 }
 
-/** What a rule without a name of its own is called: the part it fills, and the one Entry or the pages that tell which. */
+/** What a rule without a name of its own is called: the part it fills, or its type where the parts have several names, and the one Entry or the pages that tell which. */
 function nameByPlace(index: SiteIndex, { kind, record: { document: { mode, name } }, type, entries, places }: Omit<ContentRule, "key" | "name">): string {
   if (kind === "pages") return type.name;
   const [first] = places;
@@ -47,7 +47,8 @@ function nameByPlace(index: SiteIndex, { kind, record: { document: { mode, name 
   if (kind === "page") return first.label;
   const one = !type.single && mode.kind === "collection" && mode.query.limit === 1 && entries.length === 1 ? index.entry(entries[0]!)?.title : undefined;
   const pages = new Set(places.map(({ pathname }) => pathname)).size;
-  return `${first.label} · ${one ?? (pages === 1 ? index.page(first.pathname)!.title : `${pages} pages`)}`;
+  const part = places.some(({ label }) => label !== first.label) ? type.name : first.label;
+  return `${part} · ${one ?? (pages === 1 ? index.page(first.pathname)!.title : `${pages} pages`)}`;
 }
 
 /** Whether a rule picks other Entries wherever its list stands inside another Entry. */

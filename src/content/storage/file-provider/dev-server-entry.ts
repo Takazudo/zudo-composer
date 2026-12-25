@@ -64,6 +64,7 @@ export async function runContentEditorial(
       case "editorial-revision": return { ok: true, value: await boundary.readRevision(input) };
       case "editorial-compare": return { ok: true, value: await boundary.compare(input) };
       case "editorial-validate": return { ok: true, value: await boundary.validateFields(input) };
+      case "editorial-check": return { ok: true, value: await boundary.checkValues!(input) };
       case "editorial-save": return { ok: true, value: await boundary.saveFields(input) };
       case "editorial-restore": return { ok: true, value: await boundary.restoreRevision(input) };
       case "editorial-publication": return { ok: true, value: await boundary.publicationStatus() };

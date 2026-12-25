@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { createContentEntryRecord, createContentModelRecord, contentEntryDigest } from "../library";
 import { createFilesystemContentStore } from "../storage/filesystem/store";
-import { createNativeContentEditorial } from "../editorial/native";
+import { createNativeContentEditorial, siteRefusal } from "../editorial/native";
 import { validateContentPolicy, type ContentValidationPolicy } from "../validation";
 const roots: string[] = [];
 afterEach(async () => { for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true }); });
@@ -32,6 +32,46 @@ it("human put, transaction and AI preflight refuse the same value without writes
   await expect(store.transact({ expectedMutationToken: before.mutationToken, operations: [{ kind: "put-entry", record: candidate }] })).rejects.toThrow("Use a level two heading");
   const editorial = createNativeContentEditorial({ store, readPublished: async () => null, provenance: { actor: null, source: "test" } });
   await expect(editorial.validateFields({ entry: { providerId: store.provider.id, modelId: "notes", recordId: "note" }, expected: String(before.mutationToken), values: candidate.values, clear: [] })).rejects.toThrow("The site's rules refused this change");
+  expect(await store.readAll()).toEqual(before);
+});
+it("names the refused fields for a person, whichever way the value came in", async () => {
+  const { store, before } = await fixture();
+  const editorial = createNativeContentEditorial({ store, readPublished: async () => null, provenance: { actor: null, source: "test" } });
+  const ref = { providerId: store.provider.id, modelId: "notes", recordId: "note" };
+  const refused = { code: "invalid-value", diagnostics: [{ fieldId: "body", code: "invalid-value", message: "Use a level two heading." }] };
+  await expect(editorial.saveFields({ entry: ref, expected: String(before.mutationToken), operationKey: "save", values: { body: "# New" }, clear: [] })).rejects.toMatchObject(refused);
+  const failure: unknown = await store.putEntry({ ...before.entries[0]!, values: { body: "# New" } }).catch((error: unknown) => error);
+  expect(failure).toMatchObject({ code: "validation", issues: [{ entry: { modelId: "notes", recordId: "note" }, fieldId: "body", message: "Use a level two heading." }] });
+  expect(siteRefusal(failure)).toMatchObject(refused);
+  expect(siteRefusal(new Error("Something else"))).toBeNull();
+  expect(await store.readAll()).toEqual(before);
+});
+it("takes a blank new Entry, and refuses the value it is then given", async () => {
+  const { root } = await fixture();
+  const store = await createFilesystemContentStore({ contentRoot: root, validationPolicy: { validateContentField: ({ field, value }) => field.id === "title" && !value ? [{ code: "title", message: "Add a title." }] : [] } });
+  const blank = createContentEntryRecord("notes", {}, { id: "new-note", timestamp });
+  await store.putEntry(blank);
+  const saved = await store.getEntry("new-note");
+  expect(saved).toMatchObject({ status: "loaded", record: { values: {} } });
+  await expect(store.putEntry({ ...blank, id: "other-note", values: { title: "" } })).rejects.toThrow("Add a title.");
+});
+it("answers what a save would be refused for while someone still types, also in an Entry nobody saved", async () => {
+  const { root, before } = await fixture(); const seen: unknown[] = [];
+  const store = await createFilesystemContentStore({ contentRoot: root, validationPolicy: {
+    validateContentField: (input) => { seen.push(input.field.id); return policy.validateContentField(input); },
+    assertCurrent: async () => { throw new Error("Only a write attests the rules."); },
+  } });
+  const check = (from: typeof store, recordId: string, values: Record<string, unknown>) =>
+    createNativeContentEditorial({ store: from, readPublished: async () => null, provenance: { actor: null, source: "test" } }).checkValues!({ entry: { providerId: from.provider.id, modelId: "notes", recordId }, values: values as never });
+  const heading = { fieldId: "body", code: "invalid-value", message: "Use a level two heading." };
+  expect(await check(store, "note", { ...entry.values, title: "New" })).toEqual([]);
+  expect(await check(store, "note", { ...entry.values, body: "# New" })).toEqual([heading]);
+  expect(await check(store, "new-note", { body: "# New" })).toEqual([heading]);
+  expect(seen).toEqual(["title", "body", "body"]);
+  // A value that does not even fit its field never reaches the site's rules.
+  expect(await check(store, "note", { ...entry.values, body: 7 })).toEqual([{ fieldId: "body", code: "invalid-value", message: 'The value for "Body" does not match markdown.' }]);
+  expect(seen).toHaveLength(3);
+  expect(await check(await createFilesystemContentStore({ contentRoot: root }), "note", { body: "# New" })).toBeNull();
   expect(await store.readAll()).toEqual(before);
 });
 it("publication checks even unchanged historical values before its fence is installed", async () => {

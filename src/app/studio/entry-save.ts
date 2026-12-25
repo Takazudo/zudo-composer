@@ -36,7 +36,12 @@ export async function saveEntryDraft({ store, draft, keepMine = new Set(), opera
   const entry = draft.ref;
   let created = false;
   try {
-    if (draft.base === null) created = await createBlank(store, entry);
+    if (draft.base === null) {
+      // The blank Entry would stay behind if the site then refused its values.
+      const refused = await editorial.checkValues?.({ entry, values: draft.values });
+      if (refused?.length) return { status: "invalid", message: "The site's rules refused this entry. Nothing was saved.", diagnostics: refused };
+      created = await createBlank(store, entry);
+    }
     const mine = changedFields(draft.base, draft.values);
     for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
       const view = await editorial.readEntry({ entry, perspective: "working" });

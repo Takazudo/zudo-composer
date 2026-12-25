@@ -4,7 +4,7 @@ import { LineIcon } from "../../components/icons/line-icon";
 import { Rebuild } from "../../components/rebuild";
 import { Button, Field, Textarea } from "../../components/ui";
 import type { ContentEntryRecord, ContentFieldDefinition } from "../../content";
-import type { ContentAiInference, ContentAiProposal, EditorialField } from "../../content/editorial";
+import { EditorialError, type ContentAiInference, type ContentAiProposal, type EditorialField } from "../../content/editorial";
 import { Keyed } from "../../runtime";
 import { ContentAiCandidateFrame } from "./ai-candidate-frame";
 import { aiProposalStale, type ContentAiSession, type EntryAi } from "./ai-session";
@@ -85,10 +85,15 @@ export function ArticleAiPanel({ ai, entry, fields, integration, blocked }: Arti
   });
 
   const label = (fieldId: string) => fields.find((field) => field.id === fieldId)?.label ?? fieldId;
+  const reasonOf = (cause: unknown) => {
+    if (!(cause instanceof Error)) return "It did not work. Try again.";
+    const refused = cause instanceof EditorialError ? cause.diagnostics : [];
+    return [cause.message, ...refused.map(({ fieldId, message }) => `${label(fieldId)}: ${message}`)].join(" ");
+  };
   const act = async (kind: "prepare" | "act", work: () => Promise<unknown>) => {
     busy.value = kind; error.value = null;
     try { await work(); }
-    catch (reason) { if (!scope.abortSignal.aborted) error.value = reason instanceof Error ? reason.message : "It did not work. Try again."; }
+    catch (cause) { if (!scope.abortSignal.aborted) error.value = reasonOf(cause); }
     finally { if (!scope.abortSignal.aborted) busy.value = null; }
   };
   const proposal = computed<ContentAiProposal | null>(() => { const current = session.value; return current?.result.status === "proposed" ? current.result.proposal : null; });

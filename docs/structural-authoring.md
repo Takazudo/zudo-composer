@@ -186,6 +186,13 @@ Callbacks cannot transform data, perform inference or return promises; thrown,
 async or malformed results refuse without a canonical write. Treat the callback
 as trusted deterministic host code, not a sandbox for untrusted code.
 
+The editor asks the same callback while an author types and shows each `message`
+under its field, so a wrong value is seen before it is saved; a refused save marks
+the same fields. Write a message as one sentence for that author, without ids: the
+field's label stands above it. `code` is for the host's own tests. A hosted CMS
+gets the callback through `providers.validateContentField`
+([hosted authoring](hosted-authoring.md#the-apps-providers)).
+
 This is **field-local validation**, not a cross-field or cross-store transaction
 API. During writes, only changed values and entries affected by a model schema
 change are checked. Do not use unrelated values in the context to implement

@@ -1,7 +1,8 @@
-import { batch, computed, For, getScope, Show, signal, type Child } from "@takazudo/zfb/zudo-react";
+import { computed, For, getScope, Show, signal, type Child } from "@takazudo/zfb/zudo-react";
 import { LineIcon } from "../../components/icons/line-icon";
 import { Dialog } from "../../components/overlay";
 import { memo } from "../../components/reactive";
+import { Rebuild } from "../../components/rebuild";
 import { Button } from "../../components/ui";
 import type { ContentFieldDefinition } from "../../content/model";
 import type { ContentPublishing, PublishChange, PublishPlan } from "../provider-integration";
@@ -12,10 +13,14 @@ import type { StudioState } from "./studio-state";
 import { typeIcon } from "./type-list";
 import "./dialogs.css";
 
-const reason = (cause: unknown) => (cause instanceof Error ? cause.message : "It did not work. Try again.");
-const codeOf = (cause: unknown) => (cause as { code?: unknown } | null)?.code;
+interface Problem {
+  readonly message: string;
+  /** What the server calls it. */
+  readonly code?: unknown;
+}
+const problemOf = (cause: unknown): Problem => ({ message: cause instanceof Error ? cause.message : "It did not work. Try again.", code: (cause as { code?: unknown } | null)?.code });
 /** The refusals that only say someone else was faster. */
-const outrun = (cause: unknown) => ["baseline-conflict", "revision-conflict"].includes(String(codeOf(cause)));
+const outrun = ({ code }: Problem) => code === "baseline-conflict" || code === "revision-conflict";
 /** An Entry that was changed and put back differs from the published one only in its dates. That is nothing to review. */
 const visible = ({ change, fields, lifecycle }: PublishChange) => change !== "changed" || fields.length > 0 || lifecycle !== undefined;
 const STRUCTURE_CHANGED = "The site's code has changed: content types, pages or rules.";
@@ -27,17 +32,15 @@ export function PublishDialog({ studio, publishing, onClose }: { studio: StudioS
   const { site } = studio;
   const scope = getScope();
   const plan = signal<PublishPlan | null>(null);
-  const problem = signal<string | null>(null);
-  const incomplete = signal(false);
+  const problem = signal<Problem | null>(null);
   const busy = signal(false);
   /** Someone else may have saved or published since this page read either side. */
   const catchUp = () => Promise.all([site.refresh(), site.refreshPublished()]);
   const read = async () => {
     plan.value = null;
-    incomplete.value = false;
     const caughtUp = catchUp();
     try { const next = await publishing.plan(); if (!scope.abortSignal.aborted) plan.value = next; }
-    catch (cause) { if (!scope.abortSignal.aborted) batch(() => { incomplete.value = codeOf(cause) === "incomplete"; problem.value = reason(cause); }); }
+    catch (cause) { if (!scope.abortSignal.aborted) problem.value = problemOf(cause); }
     await caughtUp;
   };
   scope.onActivate(() => { void read(); });
@@ -46,7 +49,8 @@ export function PublishDialog({ studio, publishing, onClose }: { studio: StudioS
     problem.value = null;
     try { await publishing.apply(digest); }
     catch (cause) {
-      problem.value = outrun(cause) ? "Something changed since this list was made, so nothing was published. Check the list again." : reason(cause);
+      const refused = problemOf(cause);
+      problem.value = outrun(refused) ? { message: "Something changed since this list was made, so nothing was published. Check the list again." } : refused;
       await read();
       busy.value = false;
       return;
@@ -62,7 +66,7 @@ export function PublishDialog({ studio, publishing, onClose }: { studio: StudioS
   const unsaved = computed(() => site.drafts.drafts.value.size);
   /** What the refusal is about, once the content is refused as incomplete: one of these is enough. */
   const unfinished = memo(() => {
-    const saved = incomplete.value ? site.saved.value : null;
+    const saved = problem.value?.code === "incomplete" ? site.saved.value : null;
     if (!saved) return [];
     const gaps = unfinishedEntries(saved, site.published.value);
     return (site.index.value?.types ?? []).flatMap(({ entries }) => entries.flatMap((entry) => {
@@ -82,7 +86,7 @@ export function PublishDialog({ studio, publishing, onClose }: { studio: StudioS
       <Button disabled={busy} on:click={onClose}>Cancel</Button>
       <Button variant="primary" busy={busy} disabled={computed(() => !ready.value || (count.value === 0 && !structure.value))} on:click={() => { if (plan.value) void publish(plan.value.digest); }}>Publish</Button>
     </>}>
-      <Show when={computed(() => ready.value && problem.value !== null)}>{() => <p class="cms-refused" role="alert"><LineIcon name="circle-alert" size={16} />{computed(() => problem.value ?? "")}</p>}</Show>
+      <Rebuild value={computed(() => (ready.value ? problem.value : null))}>{(told) => (told ? <Refused problem={told} /> : null)}</Rebuild>
       <p role="status">{summary}</p>
       <Show when={computed(() => ready.value && count.value > 0 && structure.value)}>{() => <p>{STRUCTURE_CHANGED}</p>}</Show>
       <Show when={computed(() => (!ready.value || count.value > 0) && unsaved.value > 0)}>{() => <p>{computed(() => `Text you have not saved stays out: ${unsaved.value} ${unsaved.value === 1 ? "entry" : "entries"}.`)}</p>}</Show>
@@ -100,6 +104,19 @@ export function PublishDialog({ studio, publishing, onClose }: { studio: StudioS
         </ul>
       )}</Show>
     </Dialog>
+  );
+}
+
+/** Why nothing was published. The site's own rules give one reason a line. */
+function Refused({ problem: { code, message } }: { problem: Problem }): Child {
+  return (
+    <div class="cms-refused" role="alert">
+      <LineIcon name="circle-alert" size={16} />
+      {code === "invalid-value" ? <div>
+        <p>The site refuses this content, so nothing was published.</p>
+        <ul>{message.split("\n").filter((line) => line.trim()).map((line) => <li>{line}</li>)}</ul>
+      </div> : <p>{message}</p>}
+    </div>
   );
 }
 

@@ -112,6 +112,11 @@ so validation, history and conflict rules are the local ones.
 - "Save draft" (`editorial-save`) appends one revision and records the signed-in
   member as its actor, with source `hosted-authoring`. A save on a stale view of
   the same Entry gets `revision-conflict`.
+- `providers.validateContentField` is the function the host's `contentValidation`
+  module exports ([value policy](structural-authoring.md#host-content-value-policy)).
+  Every write is checked with it as in local authoring, and the editor asks it
+  while a member types (`editorial-check`, a `read`). Without it, any value that
+  fits its field is saved, and only the publish can refuse it.
 - `readPublished` feeds the editor's published comparison and publication status. It
   answers with every Entry the Content store holds, those taken offline as drafts:
   an Entry that is missing there counts as new and goes out with the next publish.
@@ -163,7 +168,9 @@ so the host serves the build at `/` and answers unknown paths with its
 - Publish is the Drafts dialog's: it asks `GET publish/access` once whether this
   member may apply, and a server without `publish` (404) gets no Publish. While an
   Entry that would go out lacks required values, the dialog lists those Entries
-  instead of the plan.
+  instead of the plan. To refuse content for a reason of its own, the host throws
+  `HostedContentError("invalid-value", message)` from `publish.validate`; once no
+  Entry is unfinished, the dialog lists the lines of `message`, one reason each.
 - Assets lists the uploads from `providers/assets` and, read-only beside them,
   the site's own public files. `build-hosted-editor` lists those files into the
   build (`--site-files`, default `hostDocument.publicDir`); the host serves them

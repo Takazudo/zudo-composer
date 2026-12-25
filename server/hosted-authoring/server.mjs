@@ -488,11 +488,14 @@ var ContentPersistenceError = class extends Error {
 	code;
 	retryable;
 	name = "ContentPersistenceError";
-	constructor(operation, code, message, retryable, options) {
+	/** What the site's own rules refused, value by value; empty for every other failure. */
+	issues;
+	constructor(operation, code, message, retryable, { issues = [], ...options } = {}) {
 		super(message, options);
 		this.operation = operation;
 		this.code = code;
 		this.retryable = retryable;
+		this.issues = issues;
 	}
 	/**
 	* Structured context the shared file-provider transport forwards verbatim.
@@ -697,6 +700,13 @@ var HostedContentError = class extends Error {
 		this.name = "HostedContentError";
 	}
 };
+/**
+* Recognized by name, because the installed package holds this class twice: `hosted-content`, whose copy a host throws,
+* and `hosted-authoring/server`, which reports it, are separate bundles, so `instanceof` is false between them.
+*/
+function isHostedContentError(error) {
+	return error instanceof Error && error.name === "HostedContentError" && typeof error.code === "string";
+}
 /** The identity part of a state; never its content. */
 function stateIdentity(state) {
 	return {
@@ -915,7 +925,7 @@ async function plan$1(source, options, head) {
 	} catch (error) {
 		const incomplete = source.providers.flatMap((provider) => provider.entries.flatMap((entry) => {
 			const model = provider.models.find((item) => item.id === entry.modelId);
-			return model ? diagnoseContentEntryCompleteness(model, entry) : [];
+			return model && entry.lifecycle === "published" ? diagnoseContentEntryCompleteness(model, entry) : [];
 		}));
 		if (!incomplete.length) throw error;
 		throw new HostedContentError("incomplete", incompleteEntriesMessage(`The host refused the content (${error instanceof Error ? error.message : String(error)}); nothing was written. Incomplete Entries:`, incomplete), incomplete);
@@ -6343,6 +6353,16 @@ var TransactionalContentStore = class {
 			purpose
 		});
 	}
+	/** What the site's rules say about values nobody saved yet; null without rules. It decides nothing, so the rules' source is not attested here. */
+	async checkEntryValues(entry, model, previous) {
+		return this.validationPolicy ? validateContentPolicy(this.validationPolicy, {
+			providerId: this.provider.id,
+			entry,
+			model,
+			previous,
+			purpose: "write"
+		}, false) : null;
+	}
 	get root() {
 		return this.records.root;
 	}
@@ -6506,14 +6526,25 @@ var TransactionalContentStore = class {
 						const publishing = previous?.lifecycle !== "published" && entry.lifecycle === "published";
 						const priorModel = before.models.find((value) => value.id === model.id);
 						if (!publishing && previous && sameJson(previous.values, entry.values) && sameJson(priorModel, model)) continue;
+						const known = sameJson(priorModel, model) ? previous ?? {
+							...entry,
+							values: {}
+						} : void 0;
 						const issues = await validateContentPolicy(this.validationPolicy, {
 							providerId: this.provider.id,
 							entry,
 							model,
-							previous: sameJson(priorModel, model) ? previous : void 0,
+							previous: known,
 							purpose: publishing ? "publish" : "write"
 						}, false);
-						if (issues.length) throw contentError(operation, "validation", issues.map((issue) => `${this.provider.id}/${entry.modelId}/${entry.id}/${issue.fieldId}: ${issue.message}`).join("; "));
+						if (issues.length) throw new ContentPersistenceError(operation, "validation", issues.map((issue) => `${this.provider.id}/${entry.modelId}/${entry.id}/${issue.fieldId}: ${issue.message}`).join("; "), false, { issues: issues.map(({ fieldId, message }) => ({
+							entry: {
+								modelId: entry.modelId,
+								recordId: entry.id
+							},
+							fieldId,
+							message
+						})) });
 					}
 					await this.validationPolicy?.assertCurrent?.();
 				} catch (error) {
@@ -7961,17 +7992,29 @@ function createNativeContentEditorial(options) {
 				...found.entry,
 				values
 			}, found.model, found.entry);
-			if (issues?.length) throw new EditorialError("invalid-value", "The site's rules refused this change. Nothing was saved.", issues.map((issue) => ({
-				fieldId: issue.fieldId,
-				code: "invalid-value",
-				message: issue.message
-			})));
+			if (issues?.length) throw refusedBySite(issues);
 			return structuredClone({
 				entry: request.entry,
 				expected: request.expected,
 				values,
 				differences: editorialDifferences(found.model.document.fields, found.entry.values, values)
 			});
+		},
+		async checkValues({ entry: ref, values }) {
+			own(ref);
+			if (!isPlainObject(values)) throw new EditorialError("invalid-request", "The values to check are missing.");
+			const snapshot = await read();
+			const model = snapshot.models.find((candidate) => candidate.id === ref.modelId);
+			if (!model) throw new EditorialError("not-found", "Entry model is unavailable.");
+			const saved = locate(snapshot, ref)?.entry ?? createContentEntryRecord(ref.modelId, {}, { id: ref.recordId });
+			const misfits = fieldDiagnostics(model, saved.values, values), fitting = { ...values };
+			for (const { fieldId } of misfits) if (Object.hasOwn(saved.values, fieldId)) fitting[fieldId] = saved.values[fieldId];
+			else delete fitting[fieldId];
+			const issues = await store.checkEntryValues?.({
+				...saved,
+				values: fitting
+			}, model, saved) ?? null;
+			return issues && [...misfits, ...siteDiagnostics(issues)];
 		},
 		async saveFields(request) {
 			return edit(request, "set-fields", {
@@ -8039,8 +8082,19 @@ function fieldDiagnostics(model, before, after) {
 	}
 	return diagnostics;
 }
+var siteDiagnostics = (issues) => issues.map(({ fieldId, message }) => ({
+	fieldId,
+	code: "invalid-value",
+	message
+}));
+var refusedBySite = (issues) => new EditorialError("invalid-value", "The site's rules refused this change. Nothing was saved.", siteDiagnostics(issues));
+/** A store's refusal by the site's own rules, field by field; null for any other error. */
+function siteRefusal(error) {
+	return error instanceof ContentPersistenceError && error.issues.length ? refusedBySite(error.issues) : null;
+}
 function translate(error) {
 	if (!(error instanceof ContentPersistenceError)) return error;
+	if (error.issues.length) return refusedBySite(error.issues);
 	return new EditorialError(error.code === "conflict" ? "revision-conflict" : error.code === "operation-key-reuse" ? "operation-key-reuse" : error.code === "not-found" ? "not-found" : error.code === "validation" || error.code === "field-in-use" || error.code === "reference-in-use" ? "invalid-value" : error.code === "unsupported-transaction" ? "forbidden" : "unavailable", error.message);
 }
 // src/mapping/storage/filesystem/types.ts
@@ -9020,6 +9074,7 @@ var EDITORIAL_OPERATIONS = [
 	"editorial-revision",
 	"editorial-compare",
 	"editorial-validate",
+	"editorial-check",
 	"editorial-save",
 	"editorial-restore",
 	"editorial-publication",
@@ -9186,7 +9241,8 @@ async function handleHostedProviderRequest(input) {
 		const records = authoringRecordTransactions(input.store, HOSTED_PROVIDER_DOMAINS[domain]);
 		let result;
 		if (domain === "content") {
-			const store = await TransactionalContentStore.fromRecords(records, void 0, provenance);
+			const { validateContentField } = input;
+			const store = await TransactionalContentStore.fromRecords(records, void 0, provenance, validateContentField && { validateContentField });
 			result = EDITORIAL_OPERATIONS.includes(operation) ? await editorial(store, operation, payload, provenance, input.readPublished) : LIFECYCLE_OPERATIONS.includes(operation) ? await lifecycle(store, operation, payload, input) : await CONTENT_OPERATIONS[operation](store, payload);
 		} else {
 			const store = domain === "mapping" ? await TransactionalMappingStore.fromRecords(records) : await TransactionalSitemapStore.fromRecords(records);
@@ -9238,6 +9294,10 @@ async function editorial(store, operation, payload, provenance, readPublished) {
 			case "editorial-validate": return {
 				ok: true,
 				value: await boundary.validateFields(request)
+			};
+			case "editorial-check": return {
+				ok: true,
+				value: await boundary.checkValues(request)
 			};
 			case "editorial-save": return {
 				ok: true,
@@ -9374,7 +9434,7 @@ async function lifecycle(store, operation, payload, input) {
 						};
 					});
 				} catch (error) {
-					if (error instanceof ContentPersistenceError && error.code === "validation") throw new EditorialError("invalid-value", `The entry no longer fits its content type: ${error.message}`);
+					if (error instanceof ContentPersistenceError && error.code === "validation" && !error.issues.length) throw new EditorialError("invalid-value", `The entry no longer fits its content type: ${error.message}`);
 					throw error;
 				}
 				return {
@@ -9386,7 +9446,8 @@ async function lifecycle(store, operation, payload, input) {
 				};
 			}
 		}
-	} catch (error) {
+	} catch (cause) {
+		const error = siteRefusal(cause) ?? cause;
 		if (!(error instanceof EditorialError)) throw error;
 		return {
 			ok: false,
@@ -10196,7 +10257,7 @@ function createHostedAuthoringServer(options) {
 			failed: 503,
 			"unsupported-capability": 422
 		}[error.code], error.code, error.message);
-		if (error instanceof HostedContentError) return refuse(error.code === "baseline-conflict" || error.code === "revision-conflict" || error.code === "publication-busy" ? 409 : error.code === "forbidden" ? 403 : 422, error.code, error.message, error.diagnostics ? { diagnostics: error.diagnostics } : {});
+		if (isHostedContentError(error)) return refuse(error.code === "baseline-conflict" || error.code === "revision-conflict" || error.code === "publication-busy" ? 409 : error.code === "forbidden" ? 403 : 422, error.code, error.message, error.diagnostics ? { diagnostics: error.diagnostics } : {});
 		throw error;
 	}
 	async function route(request, path) {

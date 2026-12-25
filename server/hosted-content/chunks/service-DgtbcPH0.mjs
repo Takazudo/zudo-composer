@@ -1,4 +1,4 @@
-import { i as stateIdentity, n as HostedContentError, r as incompleteEntriesMessage, t as canonicalSerialize } from "./canonical-Bome4FHb.mjs";
+import { a as stateIdentity, n as HostedContentError, r as incompleteEntriesMessage, t as canonicalSerialize } from "./canonical-DKDNTEk9.mjs";
 import { parser } from "@lezer/markdown";
 import { z } from "zod";
 // src/content/model/types.ts
