@@ -268,7 +268,8 @@ describe("hosted authoring server", () => {
       return f.server.serveAsset(request);
     };
     const served = (await serve(`/uploaded-assets/sha256-${checksum}.png`))!;
-    expect([served.status, served.headers.get("content-type"), served.headers.get("content-security-policy")]).toEqual([200, "image/png", "default-src 'none'; sandbox"]);
+    expect([served.status, served.headers.get("content-type"), served.headers.get("content-security-policy"), served.headers.get("cache-control")])
+      .toEqual([200, "image/png", "default-src 'none'; sandbox", "private, max-age=31536000, immutable"]);
     expect(new Uint8Array(await served.arrayBuffer())).toEqual(png);
     const current = (await serve(`/uploaded-assets/asset-${record.id}`))!;
     expect([current.status, current.headers.get("location")]).toEqual([307, `/uploaded-assets/sha256-${checksum}.png`]);

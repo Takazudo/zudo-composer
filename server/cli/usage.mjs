@@ -81,7 +81,10 @@ authoring workspace. Serve it from the origin root.`,
 --site-files <dir>
                 The site's own public files, listed read-only in Assets
                 (relative to cwd; default: hostDocument.publicDir). The host
-                serves them at their URLs.`,
+                serves them at their URLs.
+--account-link <label>=[post:]<path>
+                A link in the editor's account menu, for example Team=/team or
+                "Sign out=post:/signout" (repeatable).`,
   },
   assets: {
     synopsis: "assets import [manifest]",

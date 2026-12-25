@@ -83,8 +83,9 @@ once in R2 under `assets/<sha256>`, before the catalog names them.
 bytes of a version the catalog keeps, and `GET /uploaded-assets/asset-<id>[/sha256-<hex>]`
 (an Entry's reference) with a 307 to that version, both after the host's `read`
 check. Mount it at the origin root, where the editor and the preview address
-uploads, as in local dev. Bytes are served with `Content-Security-Policy:
-default-src 'none'; sandbox` and `nosniff`; only images are shown inline.
+uploads, as in local dev. Bytes are served `private` (members only) with
+`Content-Security-Policy: default-src 'none'; sandbox` and `nosniff`; only
+images are shown inline.
 
 Without `bucket`, `providers/assets` answers a plain 404 and the editor has no
 Assets library.
@@ -166,6 +167,9 @@ so the host serves the build at `/` and answers unknown paths with its
   the site's own public files. `build-hosted-editor` lists those files into the
   build (`--site-files`, default `hostDocument.publicDir`); the host serves them
   at their URLs.
+- The account menu shows the host's links given at build with `--account-link`,
+  such as `Team=/team` and `"Sign out=post:/signout"` (a `post:` link is sent as
+  a form, so its page must not be served with `Referrer-Policy: no-referrer`).
 
 ## Saving: conflicts only on the same record
 

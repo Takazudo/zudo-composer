@@ -37,5 +37,6 @@ export async function createHostedAuthoringIntegration() {
     ...(hostedAuthoring.hostPages ? { hostPages: hostedHostPages(hostedAuthoring.authoringBase) } : {}),
     watchElsewhere: (listener) => watchHostedChanges(listener),
     ...(publishing ? { publishing } : {}),
+    ...(hostedAuthoring.accountLinks.length ? { account: { links: hostedAuthoring.accountLinks } } : {}),
   });
 }

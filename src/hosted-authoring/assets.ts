@@ -12,7 +12,7 @@ import {
   ASSET_MAX_BYTE_LENGTH, ASSET_SCHEMA_VERSION, assetVersionUrl, isAssetRevision, isValidAssetChecksum, isValidAssetFileName, validateAssetSnapshot,
   type AssetFolder, type AssetPinManifest, type AssetSnapshot, type AssetVersionPin, type AssetVersionRef,
 } from "../assets/model";
-import { ASSET_AUTHORING_URL_PATTERN, ASSET_CONTENT_TYPE_BY_EXTENSION, ASSET_IMMUTABLE_CACHE_CONTROL, assetContentDisposition } from "../assets/model/asset-kinds.mjs";
+import { ASSET_AUTHORING_URL_PATTERN, ASSET_CONTENT_TYPE_BY_EXTENSION, assetContentDisposition } from "../assets/model/asset-kinds.mjs";
 import { isPlainObject, isSafeRecordId } from "../shared";
 import { createUuidIdFactory } from "../shared/id-factory";
 import type { HostedAuthoringStore } from "./store";
@@ -171,7 +171,8 @@ export class HostedAssetStore {
     if (!contentType || !object?.body) return new Response(null, { status: 404, headers: { "cache-control": "no-store" } });
     const disposition = assetContentDisposition(contentType, match[1]!);
     return new Response(object.body, { headers: {
-      "content-type": contentType, "cache-control": ASSET_IMMUTABLE_CACHE_CONTROL, "x-content-type-options": "nosniff",
+      // Members only: shared caches must not keep these bytes.
+      "content-type": contentType, "cache-control": "private, max-age=31536000, immutable", "x-content-type-options": "nosniff",
       "content-security-policy": "default-src 'none'; sandbox", ...(disposition ? { "content-disposition": disposition } : {}),
     } });
   }

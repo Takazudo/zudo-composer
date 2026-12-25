@@ -101,6 +101,9 @@ build-hosted-editor options:
                   The site's own public files, listed read-only in Assets
                   (relative to cwd; default: hostDocument.publicDir). The host
                   serves them at their URLs.
+  --account-link <label>=[post:]<path>
+                  A link in the editor's account menu, for example Team=/team or
+                  "Sign out=post:/signout" (repeatable).
 
 assets import options:
   --root <dir>     Host project root (default: the current directory).
@@ -418,6 +421,7 @@ zudo-composer build-hosted-editor --authoring /projects/<id>/api/authoring --wor
 | `--out <dir>` | The output directory, relative to the caller's current directory. Default `dist-hosted-editor` under the host root. |
 | `--label <text>` | Names where Content is saved. Default `CMS workspace`. |
 | `--site-files <dir>` | The site's own public files, listed read-only in Assets beside the uploads, relative to the caller's current directory. Default `hostDocument.publicDir`, else the directory that holds `publicAssetsDir`. Only the list is built in; the host serves the files at their URLs. |
+| `--account-link <label>=[post:]<path>` | Repeatable. A link of the host's in the editor's account menu, such as `Team=/team`. `post:` sends it as a form, for an address that changes something, such as `"Sign out=post:/signout"`. Paths only, on the editor's origin. |
 
 The build uses the host's pack, styles and host document. Content loads from and
 saves to the hosted workspace; structure opens read-only from the bundled

@@ -41,6 +41,8 @@ export interface HostedEditorBuildOptions {
    * the directory holding `publicAssetsDir`. Only the list is built in: the host serves these files at their URLs.
    */
   siteFilesDir?: string;
+  /** The host's pages for the signed-in person (their team, sign-out), shown in the editor's account menu. */
+  accountLinks?: readonly { label: string; href: string; method?: "get" | "post" }[];
 }
 
 /** The host owns module resolution, styles and the project; the tool owns the HTML shell. Content is saved to the hosted workspace. */
@@ -66,7 +68,12 @@ export async function resolveHostedEditorConfig(options: HostedEditorBuildOption
   const siteFilesDir = options.siteFilesDir !== undefined ? resolve(hostRoot, options.siteFilesDir)
     : hostDocument?.publicDir !== undefined ? resolve(hostRoot, hostDocument.publicDir) : resolvePublicDir(hostRoot, paths.publicAssets);
   const siteFiles = await listSiteFiles({ publicDir: siteFilesDir, excludeDirs: [paths.publicAssets] });
-  const hostedAuthoring = { authoringBase: options.authoringBase.replace(/\/+$/, ""), workspaceId: options.workspaceId, label: options.label ?? "CMS workspace", hostPages: hostDocument !== undefined, siteFiles };
+  for (const link of options.accountLinks ?? []) {
+    if (!link.label.trim() || link.label.length > 80) throw new Error("An account link needs a label of at most 80 characters.");
+    if (!SAFE_PATH.test(link.href) || link.href.startsWith("//")) throw new Error(`Account link ${link.label} must point at a path of this origin, such as /team.`);
+    if (link.method !== undefined && link.method !== "get" && link.method !== "post") throw new Error(`Account link ${link.label} has an unknown method.`);
+  }
+  const hostedAuthoring = { authoringBase: options.authoringBase.replace(/\/+$/, ""), workspaceId: options.workspaceId, label: options.label ?? "CMS workspace", hostPages: hostDocument !== undefined, siteFiles, accountLinks: options.accountLinks ?? [] };
   const outDir = resolve(hostRoot, options.outDir ?? "dist-hosted-editor");
   const htmlEntryId = normalizePath(resolve(hostRoot, "index.html"));
 

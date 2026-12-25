@@ -113,6 +113,13 @@ function parseBuildHostedEditor(args) {
   for (let index = 0; index < args.length; index++) {
     const argument = args[index];
     if (argument === "--help" || argument === "-h") return { command: "help" };
+    if (argument === "--account-link") {
+      const value = args[++index] ?? "";
+      const match = /^([^=]+)=(?:(get|post):)?(\/.*)$/.exec(value);
+      if (!match) return { error: "--account-link requires <label>=[post:]<path>, for example Team=/team or \"Sign out=post:/signout\"." };
+      (options.accountLinks ??= []).push({ label: match[1], href: match[3], ...(match[2] ? { method: /** @type {"get" | "post"} */ (match[2]) } : {}) });
+      continue;
+    }
     const key = keys[argument];
     if (key === undefined) return { error: `Unknown build-hosted-editor option "${argument}".` };
     const value = args[++index];

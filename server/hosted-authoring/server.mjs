@@ -1997,7 +1997,6 @@ new RegExp(`^${ASSET_CHECKSUM_FILE_NAME_SOURCE}$`);
 var ASSET_CHECKSUM_URL_PATTERN = new RegExp(`^${ASSET_CHECKSUM_URL_SOURCE}$`);
 new RegExp(`^asset-${ASSET_CHECKSUM_FILE_NAME_SOURCE}$`);
 var ASSET_AUTHORING_URL_PATTERN = /^\/uploaded-assets\/asset-[a-z0-9](?:[a-z0-9_-]{0,126}[a-z0-9])?$/;
-var ASSET_IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
 /** @param {string} mimeType @returns {AssetKindDescriptor | undefined} */
 function assetKindForMime(mimeType) {
 	return ASSET_KINDS[mimeType];
@@ -9775,7 +9774,7 @@ var HostedAssetStore = class {
 		const disposition = assetContentDisposition(contentType, match[1]);
 		return new Response(object.body, { headers: {
 			"content-type": contentType,
-			"cache-control": ASSET_IMMUTABLE_CACHE_CONTROL,
+			"cache-control": "private, max-age=31536000, immutable",
 			"x-content-type-options": "nosniff",
 			"content-security-policy": "default-src 'none'; sandbox",
 			...disposition ? { "content-disposition": disposition } : {}
