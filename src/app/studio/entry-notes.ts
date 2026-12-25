@@ -2,6 +2,7 @@
 // and the one thing worth saying about where the Entry shows.
 
 import { sameEditorialValue } from "../../content/editorial/differences";
+import type { SiteProject } from "../../site-project";
 import { metadataFieldIds } from "../../site-project/page-head";
 import type { EntryValues } from "./entry-drafts";
 import { entryKey } from "./entry-refs";
@@ -43,8 +44,20 @@ function listed(names: readonly string[]): string {
 }
 
 /** The page an Entry describes: its title, description and social fields come from it. */
-function describedPage(index: SiteIndex, key: string): PageInfo | undefined {
-  return index.pages.find((page) => page.metadata && entryKey({ providerId: page.metadata.providerId, modelId: page.metadata.modelId, recordId: page.metadata.recordId }) === key);
+export function describedPage(index: SiteIndex, key: string): PageInfo | undefined {
+  return index.pages.find((page) => page.metadata && entryKey(page.metadata) === key);
+}
+
+/** Fields nothing on a page reads. The page's Metadata edits them, so the form of the Entry leaves them out. */
+export function metadataOnlyFields(project: SiteProject, index: SiteIndex, key: string): readonly string[] {
+  const row = describedPage(index, key)?.metadata;
+  if (!row) return [];
+  const read = new Set(project.providers.mappings.flatMap(({ records }) => records.flatMap(({ document: { contentModel, bindings, mode } }) => {
+    if (contentModel.providerId !== row.providerId || contentModel.recordId !== row.modelId) return [];
+    const query = mode.kind === "collection" ? [...mode.query.conditions, ...mode.query.sort].map(({ fieldId }) => fieldId) : [];
+    return [...bindings.flatMap(({ sourceFieldId }) => sourceFieldId ?? []), ...query];
+  })));
+  return [row.keywords, row.ogTitle, row.ogDescription, row.ogImage].filter((id) => id !== undefined && !read.has(id)) as string[];
 }
 
 /** The most useful single remark about where this Entry shows, or nothing. */

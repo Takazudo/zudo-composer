@@ -291,6 +291,11 @@
 .cms-dialog__action--danger { color: var(--color-danger); }
 .cms-dialog__action--danger:hover:not(:disabled) { background: var(--color-danger-soft); }
 
+@media (max-width: 600px) {
+  .cms-dialog__body { padding: 16px; }
+  .cms-dialog__footer { padding: 8px 16px 16px; }
+}
+
 /* --- Motion -------------------------------------------------------------- */
 
 @media (prefers-reduced-motion: no-preference) {

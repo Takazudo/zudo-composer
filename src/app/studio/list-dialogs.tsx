@@ -7,7 +7,9 @@ import { Button } from "../../components/ui";
 import { createContentEntryRecord } from "../../content/library";
 import type { ContentFieldDefinition } from "../../content/model";
 import { FIELD_KIND_LABELS } from "../../features/content/field-kinds";
+import { metadataFieldIds } from "../../site-project/page-head";
 import type { TrashedEntry } from "./entry-actions";
+import { describedPage } from "./entry-notes";
 import { typeKey } from "./entry-refs";
 import { EntryRow } from "./entry-row";
 import { entryText, entryTextFields } from "./entry-text";
@@ -154,18 +156,20 @@ export function FieldsDialog({ studio, type, onClose }: TypeDialogProps): Child 
 export function DraftsDialog({ studio, onClose, onReset }: { studio: StudioState; onClose: () => void; onReset?: () => void }): Child {
   const { site } = studio;
   const index = site.index;
-  const drafts = memo(() => (index.value?.types ?? []).flatMap((type) => type.entries.filter((key) => {
-    const info = index.value?.entry(key);
-    return info !== undefined && (info.drafted || site.drafts.drafts.value.has(key));
-  })));
-  const only = (key: string) => {
-    const info = index.value?.entry(key);
-    const page = index.value?.pages.find((candidate) => candidate.metadata && candidate.metadata.recordId === info?.ref.recordId && candidate.metadata.modelId === info.ref.modelId);
-    const row = page?.metadata;
-    if (!info || !row || info.changed.length === 0) return undefined;
-    const own = [row.title, row.description, row.keywords, row.ogTitle, row.ogDescription, row.ogImage];
-    return info.changed.every((id) => own.includes(id)) ? page : undefined;
-  };
+  /** An Entry that describes a page is listed by that page for its metadata, and by itself for anything else that changed. */
+  const drafts = memo((): readonly { readonly entry: string; readonly page?: string }[] => {
+    const at = index.value;
+    return (at?.types ?? []).flatMap((type) => type.entries.flatMap((entry) => {
+      const info = at!.entry(entry);
+      if (!info || !(info.drafted || site.drafts.drafts.value.has(entry))) return [];
+      const page = describedPage(at!, entry);
+      const own = page?.metadata ? metadataFieldIds(page.metadata) : [];
+      return [
+        ...(info.changed.some((id) => own.includes(id)) ? [{ entry, page: page!.pathname }] : []),
+        ...(info.changed.length === 0 || info.changed.some((id) => !own.includes(id)) ? [{ entry }] : []),
+      ];
+    }));
+  }, (left, right) => JSON.stringify(left) === JSON.stringify(right));
   const leave = (run: () => void) => { onClose(); run(); };
   return (
     <Dialog open class="cms-ui" title="Local drafts" onClose={onClose} footer={
@@ -174,13 +178,13 @@ export function DraftsDialog({ studio, onClose, onReset }: { studio: StudioState
       <p>{studio.hostedDemo ? "Drafts are saved in this browser only. The published site stays unchanged." : "Visitors do not see these changes until the next release."}</p>
       <div class="cms-draft-list">
         <Show when={computed(() => drafts.value.length > 0)} fallback={() => <p class="cms-none">No saved drafts yet.</p>}>{() => (
-          <For each={drafts} by={(key) => key}>{(key) => {
-            const page = only(key.value);
-            return page ? (
-              <a class="cms-result cms-act" href={studio.hrefForPage(page.pathname, { view: "metadata" })} on:click={selects(() => leave(() => studio.openPage(page.pathname, { view: "metadata" })))}>
-                <LineIcon name="globe" size={16} /><b>{page.title}</b><span>Page metadata</span>
+          <For each={drafts} by={({ entry, page }) => `${entry}\n${page ?? ""}`}>{(draft) => {
+            const { entry, page } = draft.value;
+            return page !== undefined ? (
+              <a class="cms-result cms-act" href={studio.hrefForPage(page, { view: "metadata" })} on:click={selects(() => leave(() => studio.openPage(page, { view: "metadata" })))}>
+                <LineIcon name="globe" size={16} /><b>{computed(() => index.value?.page(page)?.title ?? page)}</b><span>Page metadata</span>
               </a>
-            ) : <EntryRow site={site} entry={key.value} context href={computed(() => studio.hrefForEntry(key.value))} onOpen={() => leave(() => studio.openEntry(key.value))} />;
+            ) : <EntryRow site={site} entry={entry} context href={computed(() => studio.hrefForEntry(entry))} onOpen={() => leave(() => studio.openEntry(entry))} />;
           }}</For>
         )}</Show>
       </div>

@@ -11,7 +11,7 @@ import { Keyed } from "../../runtime";
 import { IconButton } from "../frame/controls";
 import { EntryFields } from "./entry-fields";
 import { createEntryForm, type EntryForm } from "./entry-form";
-import { entryKey } from "./entry-refs";
+import { describedPage } from "./entry-notes";
 import { SaveBar, saveShortcut } from "./save-bar";
 import type { Placement } from "./site-index";
 import type { StudioDialog, StudioState } from "./studio-state";
@@ -53,7 +53,7 @@ function OpenEntry({ studio, form, context, grip }: EntryEditorProps & { form: E
   const { frame, site } = studio;
   const { key, type } = form;
   const heading: Ref<HTMLHeadingElement> = { current: null };
-  const page = memo(() => site.index.value?.pages.find(({ metadata }) => metadata !== undefined && entryKey(metadata) === key));
+  const page = memo(() => site.index.value && describedPage(site.index.value, key));
 
   const save = async () => {
     const problem = await form.submit();

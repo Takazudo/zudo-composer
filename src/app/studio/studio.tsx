@@ -1,7 +1,7 @@
 import { computed, getScope, Show, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import { LineIcon } from "../../components/icons/line-icon";
 import { Button } from "../../components/ui";
-import { AssetPickerDialog } from "../../features/assets/asset-picker-dialog";
+import { AssetPicker } from "../../features/assets/asset-picker";
 import type { ContentAssetPickerRequest } from "../../features/content/asset-use-card";
 import { readAssetCatalog } from "../../features/content/field-services";
 import type { ValueControlContext } from "../../features/content/value-control";
@@ -61,7 +61,7 @@ export function Studio({ services, location, hostedDemo = false, assetPickerCapa
       },
       assetAssets: (selected) => readAssetCatalog(assetProvider, selected),
     },
-    ...(assetProvider ? { renderAssetPicker: (request: ContentAssetPickerRequest) => <AssetPickerDialog provider={assetProvider} {...request} /> } : {}),
+    ...(assetProvider ? { renderAssetPicker: (request: ContentAssetPickerRequest) => <AssetPicker provider={assetProvider} {...request} /> } : {}),
     upload: assetPickerCapabilities?.upload,
   };
   const project = computed(() => site.saved.value?.name ?? "");

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ContentFieldDefinition } from "../../../content/model";
-import { affectedPlaces, placementNote, unshownNote, type EntryEdit } from "../entry-notes";
+import type { SiteProject } from "../../../site-project";
+import { affectedPlaces, metadataOnlyFields, placementNote, unshownNote, type EntryEdit } from "../entry-notes";
 import type { EntryInfo, PageInfo, Placement, SiteIndex, TypeInfo } from "../site-index";
 
 const field = (id: string, kind = "text") => ({ id, key: id, label: id[0]!.toUpperCase() + id.slice(1), required: false, kind }) as ContentFieldDefinition;
@@ -49,6 +50,19 @@ describe("what an edit does to the site", () => {
     const both = site({ a: { placements: [place("/", "Beginners"), place("/voices", "Experts")] } });
     expect(placementNote(edit(moved, { original: both, changed: ["group"] }), false)).toBe("No longer shows on Home · Beginners.");
     expect(placementNote(edit(both, { original: both, changed: ["name"] }), false)).toBeUndefined();
+  });
+
+  it("leaves to Metadata what nothing else reads", () => {
+    const metadata = { providerId: "p", modelId: "m", recordId: "r", title: "title", description: "description", keywords: "tags", ogTitle: "shareTitle", ogImage: "cover" };
+    const index = site({}, [page("/", "Home", { metadata: metadata as unknown as PageInfo["metadata"] })]);
+    const rule = (recordId: string, fields: readonly string[], conditions: readonly string[] = []) => ({ document: {
+      contentModel: { providerId: "p", recordId }, bindings: [...fields.map((sourceFieldId) => ({ sourceFieldId })), { source: { kind: "entry-id" } }],
+      mode: { kind: "collection", query: { conditions: conditions.map((fieldId) => ({ fieldId })), sort: [] } },
+    } });
+    const project = (...records: unknown[]) => ({ providers: { mappings: [{ records }] } }) as unknown as SiteProject;
+    expect(metadataOnlyFields(project(), index, "p/m/r")).toEqual(["tags", "shareTitle", "cover"]);
+    expect(metadataOnlyFields(project(rule("m", ["cover"], ["tags"]), rule("other", ["shareTitle"])), index, "p/m/r")).toEqual(["shareTitle"]);
+    expect(metadataOnlyFields(project(), index, "p/m/other")).toEqual([]);
   });
 
   it("says that a page follows its slug", () => {

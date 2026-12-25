@@ -5,6 +5,7 @@ import type { HostPresentation } from "../host-presentation";
 import { notifyRouteSelection } from "../route-intents";
 import { createEntryActions, type EntryActions, type EntryStore } from "./entry-actions";
 import type { EntryValues } from "./entry-drafts";
+import { describedPage, metadataOnlyFields } from "./entry-notes";
 import { entryKey as keyOf } from "./entry-refs";
 import { newEntryValues } from "./new-entry";
 import type { SiteData } from "./site-data";
@@ -264,8 +265,15 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     if (!at || !found) return "/sitemapper";
     // Metadata stays open from page to page, as long as the next page has any.
     const view = target.view ?? (route.value.view === "metadata" && found.metadata && !target.entry ? "metadata" as const : undefined);
-    return pageHref(mode.value === "compositions" ? "compositions" : "sitemap", at, found, { ...target, ...(view ? { view } : {}) });
+    return pageHref(mode.value === "compositions" && target.view === undefined ? "compositions" : "sitemap", at, found, { ...target, ...(view ? { view } : {}) });
   };
+  const openPage = (pathname: string, target: PageTarget = {}) => batch(() => {
+    if (!index.value?.page(pathname)) return;
+    frame.drawer.value = false;
+    place.value = null;
+    lastPath.value = pathname;
+    go(hrefForPage(pathname, target));
+  });
   const placeOf = (key: string, wanted?: Pick<Placement, "pathname" | "label">): Placement | undefined => {
     const placements = index.value?.entry(key)?.placements ?? [];
     return (wanted && placements.find((candidate) => candidate.pathname === wanted.pathname && candidate.label === wanted.label))
@@ -288,6 +296,13 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     if (shown) lastPath.value = shown.pathname;
   };
   const openEntry = (key: string, options: OpenEntryOptions = {}) => batch(() => {
+    const at = index.value, project = site.working.value;
+    const described = options.fieldId !== undefined && at && project && metadataOnlyFields(project, at, key).includes(options.fieldId) ? describedPage(at, key) : undefined;
+    if (described) {
+      openPage(described.pathname, { view: "metadata" });
+      focus.value = { entry: key, fieldId: options.fieldId! };
+      return;
+    }
     const href = hrefForEntry(key, options);
     const typed = index.value?.entry(key)?.type;
     show(key, placeOf(key, options.place));
@@ -356,17 +371,7 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     order, types, railFilter, typeKind, typesOf, openBranches, rows, query, searching, status, listed, scrolled, lastEntry,
     showIds: storedFlag(scope, "zudo-composer:show-entry-ids"),
     draftCount: computed(() => types.value.reduce((sum, candidate) => sum + candidate.drafts, 0)),
-    go, hrefForPage, hrefForEntry, openType, openEntry,
-    openPage(pathname, target = {}) {
-      batch(() => {
-        const next = index.value?.page(pathname);
-        if (!next) return;
-        frame.drawer.value = false;
-        place.value = null;
-        lastPath.value = pathname;
-        go(hrefForPage(pathname, target));
-      });
-    },
+    go, hrefForPage, hrefForEntry, openPage, openType, openEntry,
     setView(view) {
       const at = page.value;
       batch(() => {

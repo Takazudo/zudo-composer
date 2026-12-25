@@ -29,8 +29,8 @@ invalidate scans without polling or reading the graph. Active surfaces share
 one cached scan per asset/event, including its in-flight promise; guarded trash
 execution forces a fresh authoritative scan and rechecks mutation tokens.
 
-`AssetFieldPicker` emits an awaited typed `AssetUse` callback to the invoking
-field; that field owns persistence. Route insertion uses Content transactions.
+`AssetPicker` hands a typed `ContentAssetUse` to the field that opened it as
+soon as a file is pressed or uploaded; that field owns persistence. Route insertion uses Content transactions.
 Image alternative text/caption, link labels, and card text belong to each usage,
 not the Asset note. Both insertion paths recheck current asset availability.
 

@@ -6,7 +6,6 @@ import { Banner, Button, Checkbox, Field, Input, Select, SegmentedControl, Texta
 import { ASSET_MAX_BYTE_LENGTH, assetDownloadFileName, assetTypeLabel, assetByteLabel, type AssetSummary } from "../../assets";
 import type { AssetInsertionTarget, AssetUse } from "../../assets/integration/content";
 import type { AssetLibraryController } from "./controller";
-import { AssetPickerDialog, type AssetPickerDialogProps } from "./asset-picker-dialog";
 
 const targetKey = (target: AssetInsertionTarget) => JSON.stringify([target.providerId, target.modelId, target.entryId, target.fieldId, target.valuePath]);
 const targetLabel = (item: AssetInsertionTarget) => `${item.modelName} / ${item.entryTitle} / ${item.fieldLabel}${item.valuePath.length ? ` / ${item.valuePath.join(" / ")}` : ""}`;
@@ -48,12 +47,6 @@ export function AssetUsePicker({ record, controller, onClose }: { record: AssetS
       <Show when={computed(() => !loading.value && !eligible.value.length)}>{() => <p>{computed(() => `No writable ${kind.value} fields are available. Create a matching asset-use field in Content first.`)}</p>}</Show>
     </AssetUseForm>
   </Dialog>;
-}
-
-/** An explicit field integration: the caller receives a typed value and owns
- * its Content save session. No global selection or prototype state is used. */
-export function AssetFieldPicker(props: AssetPickerDialogProps): Child {
-  return <AssetPickerDialog {...props} />;
 }
 
 function AssetUseForm({ record, providerId, kind, onKindChange, onSubmit, onClose, disabled = false, children }: {

@@ -1,5 +1,5 @@
 /* What the editor's own dialogs hold: facts about a type or an Entry, and lists of places. */
-.cms-ui.cms-dialog p { margin: 0; color: var(--color-muted); font-size: 14px; line-height: 1.7; }
+:where(.cms-ui.cms-dialog) p { margin: 0; color: var(--color-muted); font-size: 14px; line-height: 1.7; }
 .cms-meta-line {
   display: flex;
   flex-wrap: wrap;
@@ -38,11 +38,11 @@
 .cms-location-list .cms-result--unaffected { opacity: .6; }
 
 /* Why an answer could not be carried out. */
-.cms-ui.cms-dialog .cms-refused { display: flex; align-items: flex-start; gap: 8px; margin-block-start: 12px; color: var(--color-danger); font-size: 13px; }
+.cms-refused { display: flex; align-items: flex-start; gap: 8px; margin-block-start: 12px; color: var(--color-danger); font-size: 13px; }
 .cms-refused svg { flex: none; margin-block-start: 3px; }
 
-.cms-ui.cms-dialog .cms-dialog-lead { margin-block-end: 14px; }
-.cms-ui.cms-dialog .cms-meta-line--after { flex-wrap: nowrap; align-items: flex-start; margin: 12px 0 0; font-size: 13px; }
+.cms-dialog-lead { margin-block-end: 14px; }
+.cms-meta-line--after { flex-wrap: nowrap; align-items: flex-start; margin: 12px 0 0; font-size: 13px; }
 .cms-meta-line--after svg { flex: none; margin-block-start: 4px; }
 .cms-relations > .cms-result { padding-inline: 0; }
 
