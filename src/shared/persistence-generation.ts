@@ -50,6 +50,10 @@ export function notifyPersistenceChange(database: string): void {
   try { changesChannel()?.postMessage(database); } catch { /* Persisted tokens remain authoritative. */ }
   if (!listeners.size) { channel?.close(); channel = undefined; }
 }
+/** A change made outside this browser. Every tab hears of those by itself, so it is not passed on. */
+export function reportPersistenceChange(database: string): void {
+  emit(database);
+}
 export function subscribePersistenceChanges(listener: (database: string) => void): () => void {
   listeners.add(listener);
   changesChannel();

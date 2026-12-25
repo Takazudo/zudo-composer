@@ -11,13 +11,13 @@ import { isSitemapCollectionStore, SITEMAP_PROVIDERS, SitemapPersistenceError, t
 import { createFileProviderSitemapProvider, readSitemapFileProviderConfig } from "../sitemapper/storage/file-provider";
 import { activeSiteProjectValidationContext } from "./site-project-manifest";
 import { createFileProviderWorkspaceStorage, withWorkspaceInitializationLock, type WorkspaceStorage } from "./workspace-storage";
-import { AUTHORING_PERSISTENCE_CHANNELS, isAuthoringPersistenceChannel, ASSET_PERSISTENCE_CHANNEL } from "./persistence-channels";
+import { AUTHORING_PERSISTENCE_CHANNELS, isAuthoringPersistenceChannel, ASSET_PERSISTENCE_CHANNEL, STORE_CHANNELS } from "./persistence-channels";
 import { projectFromWorkspace, type WorkspaceRecord } from "./workspace-record";
 import { createWorkspaceSaveRegistry, type WorkspaceSaveRegistry } from "./workspace-sessions";
 import { captureWorkspaceSnapshot, checkWorkspaceCapture, type WorkspaceCapture, type WorkspaceCaptureOutcome, type WorkspaceSnapshotSource, type WorkspaceToken } from "./workspace-snapshot";
-import { subscribePersistenceChanges } from "../shared/persistence-generation";
+import { reportPersistenceChange, subscribePersistenceChanges } from "../shared/persistence-generation";
 import { discardWorkspaceSeed } from "./workspace-seeding";
-import { localHostPages, localPublishedContent } from "./local-site";
+import { localHostPages, localPublishedContent, watchLocalChanges } from "./local-site";
 import type { HostPageSource } from "./studio/preview/host-pages";
 
 export class ProviderIntegrationError extends Error {
@@ -155,6 +155,12 @@ interface ProductionProviderIntegrationCommonOptions {
   publishedContent?: () => Promise<PublishedContent | null>;
   /** Draws pages with the site's own renderer. Defaults to the local authoring server where the host has one. */
   hostPages?: HostPageSource;
+  /**
+   * Calls back when another browser or process may have saved something: with
+   * the stores it concerns, or null for any. Defaults to what the local
+   * authoring server sees change.
+   */
+  watchElsewhere?: (listener: (stores: ReadonlySet<string> | null) => void) => () => void;
   /**
    * Replaces the whole filesystem transport, registry included. It is a factory
    * rather than a value because each integration resolves its own open
@@ -534,6 +540,29 @@ export function createProductionProviderIntegration(options: ProductionProviderI
       return create(initialProject, initialRevision);
     },
   };
+  /** The tokens this tab read last, to tell a save made elsewhere from one it already shows. */
+  const seen = new Map<string, WorkspaceToken>();
+  let reading: Promise<unknown> = Promise.resolve();
+  const remember = (read: Promise<WorkspaceCaptureOutcome>): Promise<WorkspaceCaptureOutcome> => {
+    const kept = read.then((outcome) => {
+      if (outcome.status === "ready") for (const [id, token] of Object.entries(outcome.capture.tokens)) seen.set(id, token);
+      return outcome;
+    });
+    reading = kept.catch(() => undefined);
+    return kept;
+  };
+  const lookElsewhere = async (stores: ReadonlySet<string> | null) => {
+    await reading;
+    if (!project || !workspaceId) return;
+    for (const source of sources(assetProvider !== undefined)) {
+      const store = source.id.split(":")[0]!;
+      if (stores && !stores.has(store)) continue;
+      const token = await source.token().catch(() => undefined);
+      if (token === undefined || token === seen.get(source.id)) continue;
+      seen.set(source.id, token);
+      reportPersistenceChange(STORE_CHANNELS[store]!);
+    }
+  };
   const captureWithoutSessions = async (includeAssets: boolean): Promise<WorkspaceCaptureOutcome> => {
     if (!project || !workspaceId) return { status: "unavailable", source: "workspace", error: new ProviderIntegrationError("snapshot", "Open a workspace before capture.") };
     const ready = await lifecycle.initialize();
@@ -568,20 +597,29 @@ export function createProductionProviderIntegration(options: ProductionProviderI
    */
   const STABLE_CAPTURE_ATTEMPTS = 3;
   const getCurrentSiteProject = async (captureOptions: { flushSessions?: boolean } = {}): Promise<SiteProjectSnapshotOutcome> => {
-    const once = () => captureOptions.flushSessions === false ? captureWithoutSessions(false) : capture(false);
+    const once = () => remember(captureOptions.flushSessions === false ? captureWithoutSessions(false) : capture(false));
     let value = await once();
     for (let attempt = 1; value.status === "changed" && attempt < STABLE_CAPTURE_ATTEMPTS; attempt += 1) value = await once();
     if (value.status !== "ready") return { status: "error", error: new ProviderIntegrationError("snapshot", value.status === "unavailable" ? `${value.source}: ${value.error.message}` : value.status === "save-failed" ? value.failures.map((failure) => `${failure.feature}/${failure.providerId}/${failure.recordId ?? "operation"}: ${failure.error.message}`).join("; ") : `Workspace changed during capture: ${value.sources.join(", ")}.`) };
     try { return { status: "ready", project: await snapshotNow(value.capture, true) }; }
     catch (cause) { return { status: "error", error: integrationError("snapshot", cause, "Snapshot validation failed.") }; }
   };
+  const local = options.createProviders === undefined;
+  const watchElsewhere = options.watchElsewhere ?? (local ? watchLocalChanges : undefined);
+  let listening = 0;
+  let stopWatching: (() => void) | undefined;
   const subscribeChanges = (listener: (channel?: string) => void, channels?: readonly string[]) => {
     const stopStorage = subscribePersistenceChanges((channel) => { if (isAuthoringPersistenceChannel(channel, channels ?? AUTHORING_PERSISTENCE_CHANNELS) || (channels === undefined && channel === ASSET_PERSISTENCE_CHANNEL)) listener(channel); });
     let sessionGeneration = sessions.generation;
     const stopSessions = sessions.subscribe(() => { if (sessionGeneration !== sessions.generation) { sessionGeneration = sessions.generation; if (channels === undefined) listener("sessions"); } });
-    return () => { stopStorage(); stopSessions(); };
+    listening += 1;
+    if (listening === 1) stopWatching = watchElsewhere?.((stores) => { void lookElsewhere(stores).catch(() => undefined); });
+    return () => {
+      stopStorage(); stopSessions();
+      listening -= 1;
+      if (listening === 0) { stopWatching?.(); stopWatching = undefined; }
+    };
   };
-  const local = options.createProviders === undefined;
   const readPublishedContent = options.publishedContent ?? (local ? localPublishedContent(openWorkspace) : undefined);
   const hostPages = options.hostPages ?? (local ? localHostPages(openWorkspace) : undefined);
   return Object.freeze({ componentProvider: activeComponentProvider, compositionProviders, contentProviders, contentProvider, assetProvider, mappingProviders, mappingProvider, sitemapProvider, initialization: lifecycle, workspace, sessions,

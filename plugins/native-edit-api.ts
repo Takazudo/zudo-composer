@@ -1,6 +1,6 @@
 import { validateHostComponentPresentation } from "../server/config/host-document";
-import { watch } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, watch, type FSWatcher } from "node:fs";
+import { join, sep } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { ViteDevServer, WebSocketClient } from "vite";
 import { z } from "zod";
@@ -50,17 +50,30 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
   const coordinator = createBrowserCoordinator();
   const { composerConfig, pack, packIdentity } = await loadHostContext({ workspaceRoot });
   const { hostDocument, paths } = composerConfig;
-  const watchers: ReturnType<typeof watch>[] = [];
-  let watching = false;
-  /** Tells the editor about saves made outside this browser. */
-  const watchDrafts = () => {
-    if (watching) return;
-    watching = true;
-    for (const root of [join(paths.data, "workspaces"), paths.compositions, paths.content, paths.mappings, paths.sitemaps, paths.assets]) {
-      try {
-        const watcher = watch(root, { recursive: true }, (_, name) => { if (name === null || !String(name).endsWith(".lock")) server.ws.send("native:invalidated", {}); });
-        watcher.on("error", () => server.ws.send("native:invalidated", {})); watchers.push(watcher);
-      } catch { server.ws.send("native:invalidated", {}); }
+  const watchers = new Map<string, FSWatcher>();
+  const stores = { workspace: join(paths.data, "workspaces"), compositions: paths.compositions, content: paths.content, mappings: paths.mappings, sitemaps: paths.sitemaps, assets: paths.assets };
+  /**
+   * Tells every open editor which store was saved, by whichever browser or
+   * process. A save replaces a file directly in a store's own directory or in
+   * its workspace's, so the many files below those need no watching.
+   */
+  const watchSaves = () => {
+    for (const [store, root] of Object.entries(stores)) {
+      const told = () => server.ws.send("native:invalidated", { store });
+      const follow = (directory: string, changed: () => void) => {
+        if (watchers.has(directory)) return;
+        try {
+          const watcher = watch(directory, (_, name) => { if (name === null || !String(name).endsWith(".lock")) { changed(); told(); } });
+          watcher.on("error", told);
+          watchers.set(directory, watcher);
+        } catch { /* Not created yet: the next editor that opens asks again. */ }
+      };
+      const followWorkspaces = () => {
+        for (const [directory, watcher] of watchers) if (directory.startsWith(root + sep) && !existsSync(directory)) { watcher.close(); watchers.delete(directory); }
+        if (existsSync(root)) for (const child of readdirSync(root, { withFileTypes: true })) if (child.isDirectory()) follow(join(root, child.name), () => undefined);
+      };
+      follow(root, followWorkspaces);
+      followWorkspaces();
     }
   };
   const load = <T>(id: string) => server.ssrLoadModule(appModuleId(id)) as Promise<T>;
@@ -100,7 +113,6 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
         if (changes.entries.length + changes.without.length > 0 && hostDocument.capabilities?.preview !== "overlay") throw refusal("unsupported-capability", "This renderer shows saved Entries only.");
         const [identity, render, livePages] = [await checkedRenderer(), await load<RenderModule>("server/host-document/render.ts"), await load<LivePageModule>("server/host-document/live-page.ts")];
         const options = { composerConfig, pack, renderer: identity, packIdentity: await capture.resolveAuthoringPackIdentity({ composerConfig, pack, packIdentity }) };
-        watchDrafts();
         const snapshot = await savedSnapshot(options, workspaceId);
         sites ??= livePages.createLiveSites(pack.manifest, async () => {
           const { createFilesystemAssetStore } = await load<typeof import("../src/assets/storage/filesystem/store")>("src/assets/storage/filesystem/store.ts");
@@ -133,6 +145,8 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
     },
     async "published-content"(value) {
       const { workspaceId } = workspaceInput.parse(value);
+      // Every editor asks this once its workspace exists.
+      watchSaves();
       if (published?.workspaceId !== workspaceId) return { content: null };
       return { content: published.project.providers.content.map(({ id, entries }) => ({ id, entries })) };
     },
@@ -214,7 +228,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
     isProvider: (req: { url?: string }) => /^\/__zudo_composer_[a-z_]*provider$/.test(req.url ?? "") || req.url === "/__zudo-release",
     provider: (req: { headers: Record<string, unknown> }, action: () => unknown) => coordinator.provider(String(req.headers["x-zudo-native-client"] ?? ""), Number(req.headers["x-zudo-native-epoch"]), action),
     // Awaited on shutdown so no CLI process tree outlives the authoring server.
-    close: async () => { for (const watcher of watchers) watcher.close(); coordinator.close(); },
+    close: async () => { for (const watcher of watchers.values()) watcher.close(); coordinator.close(); },
     drain: () => coordinator.drain(),
   };
 }

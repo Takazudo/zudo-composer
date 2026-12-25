@@ -147,6 +147,30 @@ describe("durable mutable workspace", () => {
     stop();
   });
 
+  it("tells its listeners what another browser or process saved, and nothing about its own saves", async () => {
+    const current = await host();
+    let elsewhere!: (stores: ReadonlySet<string> | null) => void;
+    const stopped = vi.fn();
+    const first = createProductionProviderIntegration({ ...options(current), watchElsewhere: (listener) => { elsewhere = listener; return stopped; } });
+    await first.getCurrentSiteProject();
+    const changed = vi.fn(); const stops = [first.subscribeChanges(changed), first.subscribeChanges(() => undefined, ["workspace"])];
+    const hint = async (stores: ReadonlySet<string> | null) => { changed.mockClear(); elsewhere(stores); await new Promise((done) => setTimeout(done, 50)); return changed.mock.calls.flat(); };
+
+    expect(await hint(null)).toEqual([]);
+    const other = createProductionProviderIntegration(options(current));
+    await other.initialization.initialize();
+    await other.contentProvider.store.deleteEntry("about-entry");
+    expect(await hint(new Set(["mappings"]))).toEqual([]);
+    expect(await hint(new Set(["content"]))).toEqual(["content"]);
+    expect(await hint(null)).toEqual([]);
+
+    await first.contentProvider.store.deleteEntry("services-entry");
+    await first.getCurrentSiteProject({ flushSessions: false });
+    expect(await hint(null)).toEqual([]);
+    stops.forEach((stop) => stop());
+    expect(stopped).toHaveBeenCalledOnce();
+  });
+
   it("reset selects a complete new workspace while the original stays openable with its own directories", async () => {
     const project = await host();
     const opts = options(project); const current = createProductionProviderIntegration(opts); await current.initialization.initialize();

@@ -31,6 +31,8 @@ const freeze = (value: boolean, blockRequests = value) => {
   frameInput?.lock(value);
   window.dispatchEvent(new CustomEvent("native-authoring-freeze", { detail: value }));
 };
+/** The store that was saved, "source" for the site's code, nothing when it could be anything. */
+const invalidated = (store?: string) => window.dispatchEvent(new CustomEvent("native-authoring-invalidated", { detail: store ?? null }));
 const bind = () => {
   if (!enrolled) return;
   if (ownership?.changedServer) {
@@ -46,7 +48,7 @@ if (coordinated) {
     if (epoch >= 0 && epoch !== message.epoch) { connected = false; settle(false); window.dispatchEvent(new CustomEvent("native-authoring-stale")); return; }
     bindBusy = false; epoch = message.epoch; ownership!.owner.epoch = epoch; connected = true; settle(true);
     // Nothing told this tab what changed while it was away.
-    if (missed) window.dispatchEvent(new CustomEvent("native-authoring-invalidated"));
+    if (missed) invalidated();
     missed = false;
   });
   hot!.on("native:unavailable", (message: { clientId: string; reason?: string }) => {
@@ -90,7 +92,7 @@ if (coordinated) {
     } else freeze(false);
   });
   hot!.on("vite:ws:disconnect", () => { connected = false; missed = true; bindBusy = false; settle(false); freeze(false); window.dispatchEvent(new CustomEvent("native-authoring-disconnected")); });
-  hot!.on("native:invalidated", () => window.dispatchEvent(new CustomEvent("native-authoring-invalidated")));
+  hot!.on("native:invalidated", (message: { store?: string }) => invalidated(message.store ?? "source"));
   hot!.on("vite:ws:connect", bind);
 }
 export function attachNativeAuthoringState(pending: () => boolean, flush: () => Promise<boolean>): () => void {
