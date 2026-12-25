@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "ff9efff6ca4ef691e19775803f42b6f43ed280bf",
-  "payloadSha256": "9c72b2614770f53fb4295c1c2defbd6968fab77c9a358db086e7aa6fd33e2be7",
+  "packageOutputSha": "3ba775118a1d8bf88ada0aae4e717b9904f71eef",
+  "payloadSha256": "1598ea96ba995df7fac804a00adb64e8654f38f31b30af260a51962671e522d9",
   "rawPackageJsonSha256": "fbd2f9650b520101bd864de65ff832a6a1f068fa94a9cd083f191c3da6ffb48a",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -48,9 +48,9 @@
     },
     {
       "path": "docs/hosted-authoring.md",
-      "bytes": 9967,
+      "bytes": 10679,
       "mode": 420,
-      "sha256": "ad66b5d6d345b935bd345fe770bc885c2ffe14098a40f08e4d5c728b45902d4b"
+      "sha256": "9d1493ffb190ad909c0f832cc3fd552952efa664e1a9868ae97203d97dbba997"
     },
     {
       "path": "docs/hosted-content.md",
@@ -1170,15 +1170,15 @@
     },
     {
       "path": "server/hosted-authoring/server.d.mts",
-      "bytes": 37374,
+      "bytes": 53476,
       "mode": 420,
-      "sha256": "fd8cfc12680e37d018654250d9db137a3a2768a24ff1d44a370711d4f9b2e180"
+      "sha256": "448e9257ff862eb50518353bbc3cd9ca5b7f3c9f54ec03e8e54929c7f199a9a8"
     },
     {
       "path": "server/hosted-authoring/server.mjs",
-      "bytes": 365899,
+      "bytes": 369243,
       "mode": 420,
-      "sha256": "6f2caaebfb34bca1517424e542ed869626d0b5f7e28bee9877d2ae1c5868bd30"
+      "sha256": "3af3a4bd587342d023d34cd99695ac38b617b9dcfd255209dae37b98da87d179"
     },
     {
       "path": "server/hosted-content/chunks/ai-CVNO5gAb.mjs",
@@ -3810,15 +3810,21 @@
     },
     {
       "path": "src/hosted-authoring/server.ts",
-      "bytes": 13668,
+      "bytes": 14576,
       "mode": 420,
-      "sha256": "f6b15cb706cef9b626717d715583136aa37f218328e6ac4b24b926d49cc71f7e"
+      "sha256": "9bbb4ff3746495eea3284b11e120f2d54695024a4c04b300736b62092a3a5909"
     },
     {
       "path": "src/hosted-authoring/store.ts",
       "bytes": 11498,
       "mode": 420,
       "sha256": "62a3ead5b1d0c8db3b969c3a7dbbee5935a7a894391ee5fb22fb00ba0eabc560"
+    },
+    {
+      "path": "src/hosted-authoring/structure.ts",
+      "bytes": 4899,
+      "mode": 420,
+      "sha256": "82a745cdbd37ca03359e2d696c9171441a0f23346a1b16b7e73bc72e5decd7af"
     },
     {
       "path": "src/hosted-content/canonical.ts",
