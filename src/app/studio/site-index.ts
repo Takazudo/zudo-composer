@@ -77,6 +77,8 @@ export interface Placement {
   readonly fields: readonly string[];
 }
 
+export interface PlaceOnPage { readonly entry: string; readonly placement: Placement }
+
 export interface EntryInfo {
   readonly key: string;
   readonly ref: ContentEntryRef;
@@ -136,7 +138,9 @@ export interface SiteIndex {
   /** The heading a page starts with, when that is one of its own texts. */
   heading(pathname: string): string | undefined;
   /** Every place on one page, in document order. */
-  placementsOn(pathname: string): readonly { readonly entry: string; readonly placement: Placement }[];
+  placementsOn(pathname: string): readonly PlaceOnPage[];
+  /** Where to look at an Entry, or at one of its fields: on this page, or else on the first page that shows it. */
+  mainPlacement(entry: string, pathname: string | undefined, fieldId?: string): Placement | undefined;
   /** What the rules behind the page's lists ask of a type's Entries, in page order. */
   listQueries(pathname: string, type: string): readonly MappingCollectionQuery[];
   /** The page's rendered components as a tree. */
@@ -315,7 +319,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   const nodesByPage = new Map(captured.map(({ route, nodes }) => [route.pathname, nodes]));
   const routeByPage = new Map(captured.map(({ route }) => [route.pathname, route]));
   const usesByPage = new Map<string, readonly FieldUse[]>();
-  const placesByPage = new Map<string, { entry: string; placement: Placement }[]>();
+  const placesByPage = new Map<string, readonly PlaceOnPage[]>();
   const placesByEntry = new Map<string, Placement[]>();
   const shownAt = new Map<string, number>();
   for (const { route, nodes, targets, compiled } of captured) {
@@ -490,8 +494,31 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     for (const place of info.placements) if (everywhere || place.fields.some((id) => info.changed.includes(id))) draftPages.add(place.pathname);
   }
 
-  // --- What one page holds --------------------------------------------------
+  // --- Where to look at an Entry ---------------------------------------------
   const everyPage = captured.length;
+  const insideByPage = new Map<string, ReadonlyMap<string, ReadonlySet<string>>>();
+  const insideOf = (pathname: string) => {
+    const known = insideByPage.get(pathname) ?? entriesInside(placesByPage.get(pathname) ?? [], nodesByPage.get(pathname));
+    insideByPage.set(pathname, known);
+    return known;
+  };
+  const prose = new Set(manifest.components.flatMap(({ id, fields }) => fields.flatMap(({ prop, editor }) => (editor.kind === "text" && editor.mode === "markdown-source" ? [`${id}\u0000${prop}`] : []))));
+  const holdsProse = (entry: string, { pathname, areas }: Placement) => areas.some(({ fields }) => fields.some(({ fieldId, nodeId }) => (usesByPage.get(pathname) ?? [])
+    .some((use) => use.renderedNodeId === nodeId && use.fieldId === fieldId && entryKey(use.entry) === entry && prose.has(`${use.componentId}\u0000${use.prop}`))));
+  const mainPlacement = (entry: string, wanted: string | undefined, fieldId?: string): Placement | undefined => {
+    const all = placesByEntry.get(entry) ?? [];
+    const showing = all.filter(({ fields }) => fieldId === undefined || fields.includes(fieldId));
+    const pathname = showing.some((place) => place.pathname === wanted) ? wanted : showing[0]?.pathname;
+    const places = showing.filter((place) => place.pathname === pathname);
+    // What surrounds every page, such as its header, says less about an Entry than what the page itself makes of it.
+    const own = places.filter(({ label }) => everyPage === 1 || new Set(all.flatMap((place) => (place.label === label ? [place.pathname] : []))).size < everyPage);
+    if (own.length < 2) return own[0] ?? places[0];
+    const weigh = (place: Placement) => [place.fields.length, Number(place.areas.some(({ nodeId }) => insideOf(place.pathname).has(nodeId))), Number(holdsProse(entry, place))];
+    return own.map((place) => ({ place, weight: weigh(place) }))
+      .sort((left, right) => right.weight.reduce((found, value, at) => found || value - left.weight[at]!, 0))[0]!.place;
+  };
+
+  // --- What one page holds --------------------------------------------------
   const pagesOf = new Map([...placesByEntry].map(([key, places]) => [key, new Set(places.map((place) => place.pathname)).size]));
   const typeByKey = new Map(types.map((type) => [type.key, type]));
   const groupsByPage = new Map<string, readonly PageGroup[]>();
@@ -522,7 +549,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
       const at = first.indexOf(typeByKey.get(group.type)!.modelId);
       return at < 0 ? first.length : at;
     };
-    const result = insideFirst([...groups.values()], placesByPage.get(pathname) ?? [], nodesByPage.get(pathname))
+    const result = insideFirst([...groups.values()], placesByPage.get(pathname) ?? [], insideOf(pathname))
       .map((group): PageGroup => ({ ...group, entries: group.entries.sort(inOrder) }))
       .sort((left, right) => rank(left) - rank(right) || Number(left.shared && left.kind === "list") - Number(right.shared && right.kind === "list"));
     groupsByPage.set(pathname, result);
@@ -549,6 +576,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     groups: groupsOf,
     heading: headingOf,
     placementsOn: (pathname) => placesByPage.get(pathname) ?? [],
+    mainPlacement,
     listQueries: (pathname, type) => (nodesByPage.get(pathname)?.all ?? []).flatMap((node) => project.collectionAttachments
       .filter(({ composition, target }) => composition.providerId === node.providerId && composition.recordId === node.recordId && target.nodeId === node.nodeId)
       .flatMap(({ mapping }) => {
@@ -562,18 +590,28 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   return index;
 }
 
-/** Groups in page order, except that what fills a list comes before the entries that only hold it: questions before their categories. */
-function insideFirst<T extends { readonly entries: readonly string[] }>(groups: readonly T[], places: readonly { readonly entry: string; readonly placement: Placement }[], nodes: PageNodes | undefined): T[] {
-  const groupOf = new Map(groups.flatMap((group) => group.entries.map((entry) => [entry, group] as const)));
-  const holderAt = new Map(places.flatMap(({ entry, placement }) => placement.areas.map(({ nodeId }) => [nodeId, groupOf.get(entry)] as const)));
-  const holds = new Map<T, Set<T>>();
-  for (const { entry, placement } of places) for (const { nodeId } of placement.areas) {
-    const inner = groupOf.get(entry);
+/** For each element that shows an Entry, the other Entries shown inside it. */
+function entriesInside(places: readonly PlaceOnPage[], nodes: PageNodes | undefined): ReadonlyMap<string, ReadonlySet<string>> {
+  const shownAt = new Map<string, Set<string>>();
+  for (const { entry, placement } of places) for (const { nodeId } of placement.areas) shownAt.set(nodeId, (shownAt.get(nodeId) ?? new Set()).add(entry));
+  const inside = new Map<string, Set<string>>();
+  for (const [nodeId, shown] of shownAt) {
     const node = nodes?.node(nodeId);
-    for (let around = node && nodes!.parent(node); inner && around; around = nodes!.parent(around)) {
-      const holder = holderAt.get(around.renderedNodeId);
-      if (holder && holder !== inner) holds.set(holder, (holds.get(holder) ?? new Set()).add(inner));
+    for (let around = node && nodes!.parent(node); around; around = nodes!.parent(around)) {
+      const holders = shownAt.get(around.renderedNodeId);
+      if (holders) for (const entry of shown) if (!holders.has(entry)) inside.set(around.renderedNodeId, (inside.get(around.renderedNodeId) ?? new Set()).add(entry));
     }
+  }
+  return inside;
+}
+
+/** Groups in page order, except that what fills a list comes before the entries that only hold it: questions before their categories. */
+function insideFirst<T extends { readonly entries: readonly string[] }>(groups: readonly T[], places: readonly PlaceOnPage[], inside: ReadonlyMap<string, ReadonlySet<string>>): T[] {
+  const groupOf = new Map(groups.flatMap((group) => group.entries.map((entry) => [entry, group] as const)));
+  const holds = new Map<T, Set<T>>();
+  for (const { entry, placement } of places) for (const { nodeId } of placement.areas) for (const held of inside.get(nodeId) ?? []) {
+    const holder = groupOf.get(entry), inner = groupOf.get(held);
+    if (holder && inner && holder !== inner) holds.set(holder, (holds.get(holder) ?? new Set()).add(inner));
   }
   const ordered = new Set<T>();
   const place = (group: T, waiting: ReadonlySet<T>) => {

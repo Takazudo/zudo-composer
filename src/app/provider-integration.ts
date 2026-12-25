@@ -118,6 +118,15 @@ export interface ContentPublishing {
   apply(digest: string): Promise<unknown>;
 }
 
+/** A page of the host's for the person signed in, such as their team, or the address that signs them out. */
+export interface AccountLink {
+  readonly label: string;
+  readonly href: string;
+  /** "post" for an address that changes something, like signing out. */
+  readonly method?: "get" | "post";
+}
+export interface HostAccount { readonly links: readonly AccountLink[] }
+
 interface ContentSnapshotStore { readAll(): Promise<{ models: SiteProject["providers"]["content"][number]["models"]; entries: SiteProject["providers"]["content"][number]["entries"] }> }
 interface MappingSnapshotStore { readAll(): Promise<readonly MappingRecord[]> }
 
@@ -146,6 +155,8 @@ export interface ProductionProviderIntegration {
   hostPages?: HostPageSource;
   /** Present where the editor publishes. Without it, a release of the project does. */
   publishing?: ContentPublishing;
+  /** Present where people sign in to the editor. */
+  account?: HostAccount;
 }
 export interface WorkspaceLifecycle {
   readonly id: string | undefined;
@@ -183,6 +194,7 @@ interface ProductionProviderIntegrationCommonOptions {
   /** Draws pages with the site's own renderer. Defaults to the local authoring server where the host has one. */
   hostPages?: HostPageSource;
   publishing?: ContentPublishing;
+  account?: HostAccount;
   /**
    * Calls back when another browser or process may have saved something: with
    * the stores it concerns, or null for any. Defaults to what the local
@@ -662,5 +674,6 @@ export function createProductionProviderIntegration(options: ProductionProviderI
     ...(readPublishedContent ? { readPublishedContent } : {}),
     ...(hostPages ? { hostPages } : {}),
     ...(options.publishing ? { publishing: options.publishing } : {}),
+    ...(options.account ? { account: options.account } : {}),
   });
 }

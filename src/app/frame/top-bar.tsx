@@ -3,6 +3,8 @@ import { LineIcon } from "../../components/icons/line-icon";
 import { read, type MaybeSignal } from "../../components/reactive";
 import type { ThemeController, ThemeSnapshot } from "../../theme/theme";
 import { currentDestination, primaryDestinations } from "../destinations";
+import type { AccountLink } from "../provider-integration";
+import { AccountMenu } from "./account-menu";
 import { IconButton } from "./controls";
 
 export interface TopBarProps {
@@ -10,6 +12,8 @@ export interface TopBarProps {
   path: MaybeSignal<string>;
   themeController: ThemeController;
   themeSnapshot: MaybeSignal<ThemeSnapshot>;
+  /** What the host offers the person signed in; none where nobody signs in. */
+  account?: readonly AccountLink[];
   onSearch: () => void;
   onHelp: () => void;
 }
@@ -23,7 +27,7 @@ function ProductMark(): Child {
 }
 
 /** The bar every destination shares: product, destinations, search, appearance and help. */
-export function TopBar({ path, themeController, themeSnapshot, onSearch, onHelp }: TopBarProps): Child {
+export function TopBar({ path, themeController, themeSnapshot, account = [], onSearch, onHelp }: TopBarProps): Child {
   const dark = computed(() => read(themeSnapshot).resolved === "dark");
   return (
     <header class="cms-bar cms-ui">
@@ -48,6 +52,7 @@ export function TopBar({ path, themeController, themeSnapshot, onSearch, onHelp 
         onClick={() => themeController.setPreference(dark.value ? "light" : "dark")}
       />
       <IconButton icon="circle-help" label="Help" class="cms-bar__help" onClick={onHelp} />
+      {account.length > 0 ? <AccountMenu links={account} /> : null}
     </header>
   );
 }

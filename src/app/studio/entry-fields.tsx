@@ -65,8 +65,7 @@ export function EntryFields({ studio, form, context, heading }: EntryFieldsProps
     const places = form.info.value?.placements ?? [];
     const here = studio.place.value;
     if (places.some((place) => here?.entry === key && place.pathname === here.pathname && place.label === here.label && place.fields.includes(fieldId))) return;
-    const showing = places.filter((place) => place.fields.includes(fieldId));
-    const next = showing.find((place) => place.pathname === studio.page.value?.pathname) ?? showing[0];
+    const next = index.value?.mainPlacement(key, studio.page.value?.pathname, fieldId);
     if (next) studio.turnToPlace(key, next);
   });
 

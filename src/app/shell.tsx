@@ -4,9 +4,11 @@ import { read, type MaybeSignal } from "../components/reactive";
 import type { ThemeController, ThemeSnapshot } from "../theme/theme";
 import { registerCommands } from "./command-registry";
 import { DemoNotice } from "./demo-notice";
+import { followAccountLink } from "./frame/account-menu";
 import type { FrameState } from "./frame/frame-state";
 import { TopBar } from "./frame/top-bar";
 import { HelpDialog } from "./help-dialog";
+import type { HostAccount } from "./provider-integration";
 import { SearchDialog } from "./search/search-dialog";
 import type { SiteData } from "./studio/site-data";
 import "./frame/frame.css";
@@ -23,6 +25,7 @@ export interface ShellProps {
   /** True once the local server this page talks to was started again: it answers only a page loaded since. */
   restarted?: MaybeSignal<boolean>;
   hostedDemo?: boolean;
+  account?: HostAccount;
 }
 
 /** True while the author types or a layer is open, so a single key means what they are typing. */
@@ -32,7 +35,7 @@ function occupied(event: KeyboardEvent): boolean {
 }
 
 /** The bar every destination shares, the destination under it, search and the guide. */
-export function Shell({ children, path, themeController, themeSnapshot, frame, site, navigate, restarted = false, hostedDemo = false }: ShellProps): Child {
+export function Shell({ children, path, themeController, themeSnapshot, frame, site, navigate, restarted = false, hostedDemo = false, account }: ShellProps): Child {
   const layer = signal<"search" | "help" | null>(null);
   const project = computed(() => read(site));
   const close = () => { layer.value = null; };
@@ -54,10 +57,11 @@ export function Shell({ children, path, themeController, themeSnapshot, frame, s
     { id: "help.open", group: "Help", label: "Open the guide", keywords: ["shortcuts", "keyboard"], run: () => { layer.value = "help"; } },
     { id: "appearance.toggle", group: "Appearance", label: "Switch between light and dark", keywords: ["theme", "colors"],
       run: () => themeController.setPreference(read(themeSnapshot).resolved === "dark" ? "light" : "dark") },
+    ...(account?.links ?? []).map((link) => ({ id: `account.${link.href}`, group: "Account", label: link.label, run: () => followAccountLink(link) })),
   ]));
   return (
     <div class={computed(() => ["cms-app", frame.collapsed.value && "cms-app--collapsed", frame.drawer.value && "cms-app--drawer", frame.full.value && "cms-app--full"].filter(Boolean).join(" "))}>
-      <TopBar path={path} themeController={themeController} themeSnapshot={themeSnapshot} onSearch={search} onHelp={() => { layer.value = "help"; }} />
+      <TopBar path={path} themeController={themeController} themeSnapshot={themeSnapshot} account={account?.links ?? []} onSearch={search} onHelp={() => { layer.value = "help"; }} />
       {hostedDemo ? <DemoNotice /> : null}
       <Show when={computed(() => read(restarted))}>{() => <p role="alert" class="cms-app__alert">
         The local server was restarted. Reload this page to go on; what you have not saved stays in this browser. <button type="button" class="cms-text-link" on:click={() => window.location.reload()}>Reload</button>

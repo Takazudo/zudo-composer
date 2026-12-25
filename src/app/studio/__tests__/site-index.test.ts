@@ -156,6 +156,45 @@ describe("site index", () => {
     expect(await order(framed)).toEqual(["course", "home-copy"]);
   });
 
+  it("opens an Entry where a page says most about it", async () => {
+    const site = defineSite({ id: "guide", name: "Guide", componentPack: brochurePack });
+    const field = (key: string) => ({ key, kind: "text", label: key }) as const;
+    const common = site.model({ id: "common", name: "Common texts", kind: "collection", fields: [field("brand"), field("motto")] });
+    const topic = site.model({ id: "topic", name: "Topics", kind: "collection", fields: [field("name")] });
+    const question = site.model({ id: "question", name: "Questions", kind: "collection", fields: [field("text"), field("answer")] });
+    const entries = { common: site.entry(common, { id: "common", values: { brand: "School", motto: "Come and draw" } }), topic: site.entry(topic, { id: "fees", values: { name: "Fees" } }),
+      question: site.entry(question, { id: "paper", values: { text: "Is paper included?", answer: "Yes" } }) };
+    const attach = (at: string, slotId: string, model: Model, root: NodeInput, bindings: readonly { field: string; nodeId: string; prop: string }[]) => {
+      const id = `${at}-${model.id}`;
+      site.attach(site.mapping({ id, name: id, model, mode: { kind: "collection" }, composition: site.page({ id: `${id}-part`, name: id, root: [root] }), bindings }), { nodeId: at, slotId });
+    };
+    const word = (at: string, model: Model, key: string, component: string) => attach(at, "items", model, node(component, { text: "" }, {}, `${at}-text`), [{ field: key, nodeId: `${at}-text`, prop: "text" }]);
+    const stacks = (...ids: string[]) => ids.map((id) => node("stack", {}, {}, id));
+    const home = site.page({ id: "home-page", name: "Home", root: stacks("home-header", "teaser", "motto", "topic-links", "question-links", "topics") });
+    const about = site.page({ id: "about-page", name: "About", root: stacks("about-header") });
+    for (const at of ["home-header", "about-header"]) word(at, common, "brand", "heading");
+    word("teaser", common, "motto", "card");
+    word("motto", common, "motto", "copy");
+    word("topic-links", topic, "name", "card");
+    word("question-links", question, "text", "card");
+    attach("topics", "items", topic, node("splash", { title: "" }, { art: stacks("questions") }, "topic"), [{ field: "name", nodeId: "topic", prop: "title" }]);
+    attach("questions", "items", question, node("splash", { title: "" }, { art: [node("copy", { text: "" }, {}, "answer")] }, "question"), [{ field: "text", nodeId: "question", prop: "title" }, { field: "answer", nodeId: "answer", prop: "text" }]);
+    site.sitemap({ id: "main", name: "Main", root: { id: "home", title: "Home", page: home, children: [{ id: "about", title: "About", slug: "about", page: about }] } });
+    const markdown = { ...brochurePack.manifest, components: brochurePack.manifest.components.map((component) => (component.id !== "copy" ? component
+      : { ...component, fields: component.fields.map((prop) => ({ ...prop, editor: { kind: "text" as const, multiline: true, mode: "markdown-source" as const } })) })) };
+    const found = await brochureIndex(site.toSiteProject(), { manifest: markdown, components: { heading: { place: "Header" }, card: { place: "Link" }, splash: { place: "Section" }, copy: {} } });
+    const at = (entry: keyof typeof entries, pathname?: string, fieldId?: string) => {
+      const place = found.mainPlacement(entryKey(entryRef(entries[entry])), pathname, fieldId);
+      return place && [place.pathname, place.label];
+    };
+    // All of its fields rather than one, what holds others rather than a link to it, and running text rather than a line.
+    expect([at("question", "/"), at("topic", "/"), at("common", "/")]).toEqual([["/", "Section"], ["/", "Section"], ["/", "Copy"]]);
+    // The header only where the page has nothing else, or where it is what shows the field.
+    expect([at("common", "/about"), at("common", "/", "common-brand")]).toEqual([["/about", "Header"], ["/", "Header"]]);
+    // Another page when this one does not show the Entry, or the field.
+    expect([at("topic", "/about"), at("topic"), at("common", "/about", "common-motto"), at("topic", "/", "topic-none")]).toEqual([["/", "Section"], ["/", "Section"], ["/", "Copy"], undefined]);
+  });
+
   it("knows what the rules behind a page's lists ask for", async () => {
     const index = await brochureIndex(brochureSite());
     const course = index.types.find((type) => type.modelId === "course")!;
