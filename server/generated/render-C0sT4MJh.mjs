@@ -578,6 +578,12 @@ async function filesValue(paths, kind, derive) {
 function fileValue(path, kind, derive) {
 	return filesValue([path], kind, ([bytes]) => derive(bytes));
 }
+/** Forgets the values of this kind that belong to any other file. */
+function retainFileValues(kind, paths) {
+	const memory = processState[memoryKey];
+	const prefix = `${kind}\0`;
+	for (const key of memory?.keys() ?? []) if (key.startsWith(prefix) && !paths.has(key.slice(prefix.length))) memory.delete(key);
+}
 // src/app/workspace-snapshot.ts
 /** Establishes a common read interval by checking persisted before/embedded/after tokens. */
 async function captureWorkspaceSnapshot(workspaceId, sessions, sources, maxAttempts = 3) {
@@ -3218,19 +3224,20 @@ async function captureState(options) {
 			const diagnostics = locked.status === "blocked" ? [...locked.causes, ...locked.diagnostics] : [];
 			throw new Error(`Referenced Assets could not be captured exactly. ${diagnostics.map(({ message }) => message).join(" ")}`);
 		}
-		const files = [];
+		const files = [], paths = /* @__PURE__ */ new Set();
 		for (const pin of locked.lock.pins) {
 			if (files.some(({ fileName }) => fileName === pin.url.slice(1))) continue;
 			if (!/^\/uploaded-assets\/sha256-[a-f0-9]{64}\.[a-z0-9]+$/.test(pin.url)) throw new Error("Unsafe captured asset path.");
-			const bytes = await capturedBytes(join(options.composerConfig.paths.assets, "versions", basename(pin.url)));
+			const bytes = await capturedBytes(join(options.composerConfig.paths.assets, "versions", basename(pin.url)), paths);
 			if (bytes.byteLength !== pin.byteLength || bytes.checksum !== pin.checksum) throw new Error("Captured asset bytes differ from the reviewed version.");
 			files.push({
 				fileName: pin.url.slice(1),
 				...bytes
 			});
 		}
-		const publicFiles = await capturePublicFiles(options);
+		const publicFiles = await capturePublicFiles(options, paths);
 		if (!samePublicFiles(publicFiles, await capturePublicFiles(options))) throw new Error("Public files changed during capture; retry.");
+		retainFileValues(CAPTURED_BYTES, paths);
 		if (!await checkWorkspaceCapture(capture, host.workspaceId, sessions, sources)) throw new Error("Workspace changed while capturing Assets; retry.");
 		return {
 			state: {
@@ -3256,27 +3263,23 @@ async function isAuthoringWorkspaceSnapshotCurrent(options, snapshot) {
 	validateIdentities(options);
 	return executeAuthoringOperation(options.composerConfig.workspaceRoot, async () => {
 		validateSnapshot(snapshot, options);
-		const { workspaceId, sources } = await currentSources(options, snapshot);
 		if (!samePublicFiles(await capturePublicFiles(options), snapshot.publicFiles)) return false;
-		return checkWorkspaceCapture({
+		const hasTokensOf = (workspaceId, sources) => checkWorkspaceCapture({
 			workspaceId: snapshot.workspaceId,
 			sessionGeneration: 0,
 			tokens: snapshot.tokens,
 			values: {}
 		}, workspaceId, createWorkspaceSaveRegistry(), sources);
+		const own = captured.get(snapshot);
+		if (own?.composerConfig === options.composerConfig) {
+			const { workspaceId } = await openSelectedWorkspace(options.composerConfig);
+			try {
+				return await hasTokensOf(workspaceId, own.sources);
+			} catch {}
+		}
+		const { host, sources } = await openCapture(options);
+		return hasTokensOf(host.workspaceId, sources);
 	});
-}
-async function currentSources(options, snapshot) {
-	const own = captured.get(snapshot);
-	if (own?.composerConfig === options.composerConfig) return {
-		workspaceId: (await openSelectedWorkspace(options.composerConfig)).workspaceId,
-		sources: own.sources
-	};
-	const { host, sources } = await openCapture(options);
-	return {
-		workspaceId: host.workspaceId,
-		sources
-	};
 }
 /** Migration preflight only: verifies the saved source independently of the newly
 * installed pack/renderer. This does NOT establish build compatibility or switch
@@ -3318,14 +3321,14 @@ function validateSnapshot(snapshot, options) {
 }
 /** Compiles only the captured bytes; later drafts and root source files are irrelevant. */
 async function compileAuthoringWorkspaceSnapshot(options) {
-	const own = captured.has(options.snapshot);
+	const own = captured.get(options.snapshot);
 	const snapshot = own ? options.snapshot : structuredClone(options.snapshot);
 	validateSnapshot(snapshot, options);
-	if (!own) {
+	if (!own || own.overlay) {
 		const validation = validateSiteProject(snapshot.project, { componentPack: options.pack.manifest });
 		if (!validation.ok) throw new Error(`Captured project is invalid: ${validation.diagnostics.map(({ message }) => message).join(" ")}`);
 	}
-	const intact = (file, source) => own || source.toString("base64") === file.base64 && source.byteLength === file.byteLength && hash(source) === file.checksum;
+	const intact = (file, source) => own !== void 0 || source.toString("base64") === file.base64 && source.byteLength === file.byteLength && hash(source) === file.checksum;
 	const expectedFiles = new Map(snapshot.assets.lock.pins.map((pin) => [pin.url.slice(1), pin]));
 	if (snapshot.assets.files.length !== expectedFiles.size) throw new Error("Captured asset file set differs from the lock.");
 	const assetFiles = [];
@@ -3365,9 +3368,11 @@ async function compileAuthoringWorkspaceSnapshot(options) {
 function safeRelativePath(value) {
 	return !!value && !isAbsolute(value) && !value.includes("\\") && !value.includes("\0") && value.split("/").every((part) => !!part && part !== "." && part !== "..");
 }
-/** The bytes of one regular file, read again only after the file changed. */
-function capturedBytes(path) {
-	return fileValue(path, "captured-bytes", (bytes) => ({
+var CAPTURED_BYTES = "captured-bytes";
+/** The bytes of one regular file, read again only after the file changed. A capture forgets the files it did not use. */
+function capturedBytes(path, used) {
+	used?.add(path);
+	return fileValue(path, CAPTURED_BYTES, (bytes) => ({
 		base64: bytes.toString("base64"),
 		checksum: hash(bytes),
 		byteLength: bytes.byteLength
@@ -3379,7 +3384,7 @@ function samePublicFiles(left, right) {
 		return file.fileName === other.fileName && file.checksum === other.checksum && file.byteLength === other.byteLength && file.base64 === other.base64;
 	});
 }
-async function capturePublicFiles(options) {
+async function capturePublicFiles(options, used) {
 	const result = /* @__PURE__ */ new Map();
 	const root = realpathSync.native(options.composerConfig.workspaceRoot);
 	const manifest = options.publicFiles ?? publicDirectoryManifest(root, options.composerConfig.hostDocument?.publicDir);
@@ -3389,7 +3394,7 @@ async function capturePublicFiles(options) {
 		if (relative(root, realpathSync.native(path)) !== file.sourcePath || !lstatSync(path).isFile()) throw new Error("Public file escapes the host or is not a regular file.");
 		result.set(file.fileName, {
 			fileName: file.fileName,
-			...await capturedBytes(path)
+			...await capturedBytes(path, used)
 		});
 	}
 	return [...result.values()].sort((a, b) => a.fileName < b.fileName ? -1 : a.fileName > b.fileName ? 1 : 0);
@@ -3532,7 +3537,7 @@ async function renderHostDocument(renderer, route, identity, project, navigation
 		route: rendered.route,
 		identity,
 		targets,
-		...project ? { project } : {}
+		...project ? { project: structuredClone(project) } : {}
 	});
 	if (typeof html !== "string" || !/<\/body\s*>/i.test(html)) throw new Error("Host renderer must return a complete HTML document with a body.");
 	const frameId = randomUUID();
