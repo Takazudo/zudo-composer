@@ -34,7 +34,7 @@ function Entries({ studio }: { studio: StudioState }): Child {
     <ListScroll studio={studio}>
       <div class="cms-collection-tools">
         <SearchField value={studio.query} label="Search entries" placeholder="Search entries…" clearLabel="Clear search" />
-        <AddEntryButton studio={studio} type={type} primary />
+        <AddEntryButton studio={studio} type={type} />
       </div>
       <div class="cms-list-body">
         <div class="cms-list-filters">

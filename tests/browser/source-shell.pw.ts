@@ -6,7 +6,7 @@
 
 import { expect } from "@playwright/test";
 import { test } from "./host-test";
-import { livePage, middle, openStudio, rail, title } from "./studio";
+import { assetDetails, assetList, assetTile, livePage, middle, openStudio, rail, title } from "./studio";
 import { watchRuntimeFailures } from "../runtime-failures";
 
 test("the editor brings its own reset and loads none of the host's styles", async ({ page, documentReady }) => {
@@ -161,24 +161,21 @@ for (const width of [390, 320]) {
   });
 }
 
-test("Assets lists the host's committed site files in a read-only folder", async ({ page, documentReady }) => {
+test("Assets lists the host's committed site files, which only its source code changes", async ({ page, documentReady }) => {
   await openStudio(page, documentReady, "/assets", { opens: "Assets" });
-  await page.getByRole("button", { name: /Site files/ }).click();
-  const library = page.getByRole("region", { name: "Site files" });
-  await expect(page.getByRole("region", { name: "Assets library" })).toBeHidden();
-  await expect(library.getByText("read-only here")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Upload" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "New folder" })).toBeDisabled();
-  await library.getByRole("button", { name: "Inspect images/site-photo.png" }).click();
-  const details = page.getByRole("complementary", { name: "Asset details" });
+  await assetList(page, "Site files", 1).click();
+  const photo = assetTile(page, "site-photo.png");
+  await expect.poll(() => photo.locator("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth)).toBe(1);
+  await photo.click();
+  await expect(page).toHaveURL(/\/assets\?file=images%2Fsite-photo\.png$/);
+  const details = assetDetails(page);
   await expect(details.getByRole("heading", { name: "site-photo.png" })).toBeVisible();
-  await expect(details.getByText("/images/site-photo.png", { exact: true })).toBeVisible();
-  await expect(details.getByRole("link", { name: "Download" })).toHaveAttribute("href", "/images/site-photo.png");
-  // Page uses come from rendering every saved page; no fixture page shows this file.
-  await expect(details.getByText("No saved page shows this file. Only page HTML is checked, so a stylesheet or script may still use it.")).toBeVisible({ timeout: 30_000 });
-  await expect(library.getByText("Not in pages", { exact: true })).toBeVisible();
-  const image = await library.locator("img").evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth);
-  expect(image).toBe(1);
+  // The uses come from the pages as the host draws them; no fixture page shows this file.
+  await expect(details.getByText("No page shows this file. A stylesheet or script may still use it.")).toBeVisible({ timeout: 30_000 });
+  for (const name of ["Edit file details", "Replace", "Move to Trash"]) await expect(details.getByRole("button", { name })).toHaveCount(0);
+  const download = page.waitForEvent("download");
+  await details.getByRole("button", { name: "Download", exact: true }).click();
+  expect((await download).suggestedFilename()).toBe("site-photo.png");
 });
 
 test("the preview document opens on its own without the editor, and again after a reload", async ({ page, documentReady }) => {

@@ -87,6 +87,14 @@ function authorSite(compositionOrder?: "id") {
 }
 
 describe("defineSite", () => {
+  it("names a field after its key, word by word", () => {
+    const site = defineSite({ id: "names", name: "Names", componentPack });
+    site.model({ name: "Things", kind: "collection", fields: ["name", "publishedOn", "image1", "seoTitle2", "h1"].map((key) => ({ key, kind: "text" as const })) });
+    const home = site.page({ name: "Home", root: [node("t.card", { title: "Welcome" })] });
+    site.sitemap({ name: "Site", root: { title: "Home", page: home } });
+    expect(site.toSiteProject().providers.content[0]!.models[0]!.document.fields.map(({ label }) => label)).toEqual(["Name", "Published on", "Image 1", "Seo title 2", "H1"]);
+  });
+
   it.each(["attachment", "entry-field"] as const)("compiles public identity bindings and qualified pins through %s without replacing deleted selections", async (placement) => {
     const site = defineSite({ id: "identity-site", name: "Identity", componentPack });
     const courses = site.model({ name: "Courses", kind: "collection", fields: [{ key: "label", kind: "text" }, { key: "order", kind: "number" }, { key: "slug", kind: "slug" }] });

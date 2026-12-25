@@ -1,32 +1,71 @@
-.zie-editor { color: #e8e8e8; background: #222; font: 14px/1.5 system-ui, sans-serif; display: flex; flex-direction: column; height: 100%; max-height: 100%; min-height: 0; overflow: hidden; container-type: inline-size; }
+/* Colours, corners and focus come from the app's own tokens, so the editor follows its theme. */
+.zie-editor { display: flex; flex-direction: column; height: 100%; max-height: 100%; min-height: 0; overflow: hidden; color: var(--color-fg); background: var(--color-surface); font-size: .875rem; line-height: 1.5; accent-color: var(--color-accent); container-type: inline-size; }
 .zie-editor * { box-sizing: border-box; }
-.zie-editor button, .zie-editor input, .zie-editor select { font: inherit; color: inherit; background: #333; border: 1px solid #777; border-radius: 4px; padding: 6px 10px; min-height: 36px; }
-.zie-editor button { cursor: pointer; }
-.zie-editor input[type="number"], .zie-editor select { width: 100%; }
-.zie-editor input[type="range"] { width: 100%; padding-inline: 0; }
-.zie-editor input[type="checkbox"] { min-height: auto; }
-.zie-editor button:disabled, .zie-editor fieldset:disabled { opacity: .5; cursor: default; }
-.zie-editor :focus-visible { outline: 3px solid #85c7ff; outline-offset: 2px; }
-.zie-editor button[aria-pressed="true"] { border-color: #85c7ff; background: #234563; }
-.zie-toolbar, .zie-footer, .zie-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px; }
-.zie-toolbar { flex: none; margin: 0; border: 0; border-bottom: 1px solid #555; }
-.zie-footer { flex: none; background: #222; border-top: 1px solid #555; justify-content: flex-end; z-index: 2; }
-.zie-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; grid-template-rows: minmax(0, 1fr); flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.zie-editor p { margin: 0; color: var(--color-muted); font-size: .8125rem; line-height: 1.65; }
+.zie-editor button { height: 36px; padding: 0 13px; border: 1px solid var(--color-border-strong); border-radius: var(--radius); color: var(--color-fg); background: var(--color-surface); font: inherit; font-weight: 550; white-space: nowrap; cursor: pointer; }
+.zie-editor button:disabled { opacity: .5; cursor: not-allowed; }
+.zie-editor .zie-primary { border-color: transparent; color: var(--color-on-accent); background: var(--color-accent); font-weight: 640; }
+.zie-editor input:not([type="checkbox"], [type="range"]), .zie-editor select { width: 100%; height: 38px; padding: 0 11px; border: 1px solid var(--color-border-strong); border-radius: var(--radius); color: var(--color-fg); background: var(--color-surface); font: inherit; }
+.zie-editor input[type="range"] { width: 100%; height: 24px; margin: 0; }
+.zie-editor input[type="checkbox"] { width: 16px; height: 16px; margin: 0; }
+.zie-editor :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.zie-spacer { flex: 1; }
+
+.zie-toolbar, .zie-footer, .zie-zoom { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 12px 20px; border: 0; }
+.zie-toolbar { border-bottom: 1px solid var(--color-border); }
+.zie-segment { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--color-border); border-radius: 7px; background: var(--color-bg); }
+.zie-editor .zie-segment button { height: 28px; padding: 0 12px; border: 0; border-radius: 4px; color: var(--color-muted); background: transparent; }
+.zie-editor .zie-segment button[aria-pressed="true"] { color: var(--color-accent); background: var(--color-selected); }
+
+.zie-body { display: grid; flex: 1; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) 290px; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .zie-stage-column { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.zie-stage-column > .zie-row { flex: none; }
-.zie-stage { flex: 1; min-height: 240px; min-width: 0; overflow: hidden; position: relative; background: repeating-conic-gradient(#383838 0% 25%, #303030 0% 50%) 0 0 / 16px 16px; touch-action: none; }
-.zie-image { position: absolute; left: 50%; top: 50%; transform-origin: center; }
+.zie-stage { position: relative; flex: 1; min-width: 0; min-height: 240px; overflow: hidden; background: repeating-conic-gradient(var(--color-surface-2) 0% 25%, var(--color-stage) 0% 50%) 0 0 / 16px 16px; touch-action: none; }
+.zie-stage:focus-visible { outline-offset: -2px; }
+.zie-image { position: absolute; top: 50%; left: 50%; transform-origin: center; }
 .zie-canvas { display: block; width: 100%; height: 100%; }
 .zie-crop-overlay { position: absolute; inset: 0; pointer-events: none; }
-.zie-crop-selection { position: absolute; border: 1px solid white; box-shadow: 0 0 0 10000px rgb(0 0 0 / .6); pointer-events: auto; cursor: move; touch-action: none; }
-.zie-editor .zie-crop-handle { position: absolute; transform: translate(-50%, -50%); width: 24px; height: 24px; min-height: 24px; padding: 0; border: 2px solid #222; border-radius: 2px; background: white; cursor: crosshair; touch-action: none; }
-.zie-inspector { min-width: 0; min-height: 0; overflow: auto; margin: 0; padding: 16px; border: 0; border-left: 1px solid #555; }
-.zie-controls { display: flex; flex-direction: column; gap: 12px; }
-.zie-tone { display: grid; grid-template-columns: minmax(0, 1fr) 72px; gap: 8px; align-items: center; }
-.zie-tone button { grid-column: 1 / -1; }
-.zie-dimensions { border-top: 1px solid #555; padding-top: 12px; }
-.zie-status, .zie-error { flex: none; padding: 4px 12px; margin: 0; }
-.zie-error { color: #ffc3bd; }
-@media (hover: hover) { .zie-editor button:enabled:hover { background: #4b4b4b; } }
-@container (max-width: 759px) { .zie-body { display: flex; flex-direction: column; } .zie-stage-column { flex: none; } .zie-stage { flex: none; height: clamp(200px, 34vh, 320px); min-height: 200px; } .zie-inspector { flex: none; overflow: visible; border-left: 0; border-top: 1px solid #555; } }
-@media (max-width: 759px) { .zie-body { display: flex; flex-direction: column; } .zie-stage-column { flex: none; } .zie-stage { flex: none; height: clamp(200px, 34vh, 320px); min-height: 200px; } .zie-inspector { flex: none; overflow: visible; border-left: 0; border-top: 1px solid #555; } }
+.zie-crop-selection { position: absolute; border: 1px solid #fff; box-shadow: 0 0 0 10000px #0009; pointer-events: auto; cursor: move; touch-action: none; }
+/* The square is smaller than what a finger or pointer can hit. */
+.zie-editor .zie-crop-handle { position: absolute; width: 24px; height: 24px; padding: 6px; border: 0; border-radius: 8px; background: #fff content-box; filter: drop-shadow(0 0 1px #000c); transform: translate(-50%, -50%); cursor: crosshair; touch-action: none; }
+.zie-zoom { padding-block: 8px; border-top: 1px solid var(--color-border); }
+.zie-editor .zie-zoom button { min-width: 32px; height: 32px; padding: 0 10px; border-color: var(--color-border); color: var(--color-muted); }
+.zie-zoom output { min-width: 46px; color: var(--color-muted); font-size: .8125rem; font-variant-numeric: tabular-nums; text-align: center; }
+
+.zie-inspector { min-width: 0; min-height: 0; margin: 0; padding: 20px; border: 0; border-left: 1px solid var(--color-border); overflow: auto; }
+.zie-inspector legend { float: left; width: 100%; margin-bottom: 14px; padding: 0; font-size: .9375rem; font-weight: 640; }
+.zie-inspector legend + * { clear: both; }
+.zie-controls { display: flex; flex-direction: column; gap: 14px; }
+.zie-controls label { display: grid; gap: 6px; font-size: .8125rem; font-weight: 580; }
+.zie-controls .zie-check { display: flex; align-items: center; gap: 8px; }
+.zie-presets { display: flex; gap: 8px; }
+.zie-presets button { flex: 1; }
+.zie-tone { display: grid; grid-template-columns: minmax(0, 1fr) 76px; align-items: end; gap: 8px; }
+.zie-tone label { text-transform: capitalize; }
+.zie-editor .zie-tone button { grid-column: 1 / -1; justify-self: start; height: auto; padding: 0; border: 0; color: var(--color-accent); background: none; font-size: .8125rem; font-weight: 450; }
+.zie-editor .zie-dimensions { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--color-border); }
+.zie-dimensions output { color: var(--color-fg); font-weight: 580; }
+
+.zie-footer { z-index: 1; border-top: 1px solid var(--color-border); background: var(--color-surface); }
+.zie-status { color: var(--color-muted); font-size: .8125rem; }
+.zie-editor .zie-error { flex: none; padding: 10px 20px; border-top: 1px solid var(--color-border); color: var(--color-danger); }
+
+@media (hover: hover) {
+  .zie-editor button:enabled:hover { background: var(--color-surface-3); }
+  .zie-editor .zie-primary:enabled:hover { background: var(--color-accent-hover); }
+  .zie-editor .zie-tone button:enabled:hover { background: none; text-decoration: underline; }
+  .zie-editor .zie-crop-handle:enabled:hover { background: #fff content-box; }
+}
+@media (pointer: coarse) {
+  .zie-editor button:not(.zie-crop-handle), .zie-editor .zie-segment button, .zie-editor .zie-zoom button, .zie-editor input:not([type="checkbox"], [type="range"]), .zie-editor select { height: auto; min-height: 44px; }
+  .zie-editor .zie-crop-handle { width: 36px; height: 36px; padding: 11px; }
+}
+@media (max-width: 600px) { .zie-editor input, .zie-editor select { font-size: 1rem; } }
+@container (max-width: 759px) {
+  .zie-toolbar, .zie-footer, .zie-zoom { padding-inline: 16px; }
+  .zie-toolbar .zie-spacer { flex-basis: 100%; }
+  .zie-body { display: flex; flex-direction: column; }
+  .zie-stage-column, .zie-inspector { flex: none; }
+  .zie-stage { flex: none; height: clamp(200px, 34vh, 320px); min-height: 200px; }
+  .zie-inspector { padding: 16px; border-top: 1px solid var(--color-border); border-left: 0; overflow: visible; }
+}
+@container (max-width: 340px) { .zie-footer .zie-status { flex-basis: 100%; } }

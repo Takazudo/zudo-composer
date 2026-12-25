@@ -20,13 +20,3 @@ export function CountBadge({ count, max = 999, class: className, ...rest }: Coun
     </span>
   );
 }
-
-export type KbdProps = NativeProps<HTMLElement>;
-
-export function Kbd({ class: className, children, ...rest }: KbdProps) {
-  return (
-    <kbd class={cx("cms-kbd", className)} {...rest}>
-      {children}
-    </kbd>
-  );
-}

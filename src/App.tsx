@@ -1,29 +1,20 @@
 import { domainProviderConfig } from "virtual:composer-domain-providers";
-import { sourceRecoveryBlocked } from "./features/host-document/recovery";
-import { attachNativeAuthoringState } from "./features/native-editing/session";
-import { batch, computed, flush as flushUpdates, getScope, Show, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
-import { createProductionProviderIntegration, ProviderIntegrationError, type ProductionProviderIntegration } from "./app/provider-integration";
-import type { AppServices, WorkspaceServices } from "./app/services";
-import { bindDocumentTitle } from "./app/document-title";
+import { batch, computed, getScope, Show, signal, type Child } from "@takazudo/zfb/zudo-react";
 import { createFrameState } from "./app/frame/frame-state";
 import { hostPresentation } from "./app/host-presentation";
-import { parseIntent, formatIntent } from "./app/route-intents";
 import { MessagePage } from "./app/message-page";
-import { Button } from "./components/ui";
-import { PROJECT_USAGE_CHANNELS, subscribeAuthoringPersistenceChanges } from "./app/persistence-channels";
-import { publishPendingState } from "./shared/pending-broadcast";
-import { createProjectAssetUsageInspection } from "./site-project/assets/usage";
+import { createProductionProviderIntegration, ProviderIntegrationError, type ProductionProviderIntegration } from "./app/provider-integration";
+import { parseIntent, type RouteIntent } from "./app/route-intents";
 import { Shell } from "./app/shell";
-import { createPageLoading } from "./app/page-loading/page-loading";
-import { authoringRequestsInFlight, subscribeAuthoringActivity } from "./shared/authoring-fetch";
-import { isCoordinationBusy } from "./shared/coordination-error";
-import { PageLoadingOverlay } from "./app/page-loading/page-loading-overlay";
 import { createSiteData, type SiteData } from "./app/studio/site-data";
-import { isStudioPath } from "./app/studio/studio-route";
 import { Studio } from "./app/studio/studio";
-import { AssetRouteContent, createAssetContentServices, versionedAssetStore } from "./features/assets";
-import { createApplicationOperationGate } from "./app/operation-gate";
+import { isStudioPath } from "./app/studio/studio-route";
+import { Button } from "./components/ui";
+import { sourceRecoveryBlocked } from "./features/host-document/recovery";
+import { attachNativeAuthoringState } from "./features/native-editing/session";
 import { Keyed, storeSignal } from "./runtime";
+import { isCoordinationBusy } from "./shared/coordination-error";
+import { publishPendingState } from "./shared/pending-broadcast";
 import { bootstrapTheme, createThemeController, type ThemeController } from "./theme/theme";
 
 const OPENING_BUSY_RETRY_MS = 1000;
@@ -44,50 +35,31 @@ const OPENING_FAILED: Readonly<Record<OpeningReason, { readonly title: string; r
   storage: { title: "The project could not be opened", text: "Its data could not be read. Everything saved so far is still there." },
 };
 
-/** What the keyed route region shows. `key` changes exactly when the region must remount. */
-type RouteView =
-  | { readonly key: string; readonly kind: "opening" }
-  | { readonly key: string; readonly kind: "opening-failed"; readonly reason: OpeningReason }
-  | { readonly key: string; readonly kind: "broken-link" }
-  | { readonly key: string; readonly kind: "route"; readonly path: string; readonly location: string };
+/** What the window holds under the bar. `key` changes exactly when that must be mounted anew. */
+interface View {
+  readonly key: string;
+  readonly kind: "opening" | "opening-failed" | "broken-link" | "unknown-page" | "editor";
+}
 
-/**
- * The read models and services one provider graph owns. They are created with
- * the graph and disposed when it is replaced or the App unmounts.
- */
-function createWorkspaceResources(providers: ProductionProviderIntegration, hostedDemo: boolean) {
-  // One read model for every destination, search included; it reads nothing until the first of them starts it.
-  const site: SiteData = createSiteData({
-    source: providers, catalog: providers.componentProvider.catalog, manifest: providers.componentProvider.manifest, presentation: hostPresentation,
+const address = () => window.location.pathname + window.location.search + window.location.hash;
+const pathOf = (location: string) => new URL(location, window.location.origin).pathname;
+
+/** One read model for every part of the editor, search included; it reads nothing until the first of them starts it. */
+function readSite(providers: ProductionProviderIntegration, hostedDemo: boolean): SiteData {
+  const { catalog, manifest } = providers.componentProvider;
+  return createSiteData({
+    source: providers, catalog, manifest, presentation: hostPresentation,
     // A demo opens a new workspace on every load, so its unsaved edits belong to the project.
     draftScope: (project) => (hostedDemo ? `demo:${project.id}` : providers.workspace.id ?? project.id),
   });
-  const assetContentServices = createAssetContentServices(
-    providers.contentProviders,
-    () => providers.sessions.flush(),
-    (listener) => subscribeAuthoringPersistenceChanges(PROJECT_USAGE_CHANNELS, listener),
-    createProjectAssetUsageInspection({
-      readProject: async () => { const result = await providers.getCurrentSiteProject({ flushSessions: false }); if (result.status !== "ready") throw new Error(result.error.message); return result.project; },
-      catalog: providers.componentProvider.catalog,
-      assetStore: providers.assetProvider?.store,
-      href: (location) => {
-        const path = location.selectionPath ?? location.valuePath;
-        return location.domain === "content" && location.modelId
-          ? formatIntent({ route: "content", providerId: location.providerId, modelId: location.modelId, entryId: location.recordId, ...(location.fieldId ? { fieldId: location.fieldId } : {}), ...(path.length ? { valuePath: path } : {}) })
-          : formatIntent({ route: "composer", providerId: location.providerId, compositionId: location.sourceRecordId ?? location.recordId });
-      },
-    }),
-  );
-  const assetStore = providers.assetProvider?.store ? versionedAssetStore(providers.assetProvider) : undefined;
-  const assetPickerCapabilities = { upload: assetStore?.capabilities.replace === true && typeof assetStore.upload === "function" };
-  return {
-    site,
-    assetContentServices,
-    assetPickerCapabilities,
-    dispose() {
-      site.dispose();
-    },
-  };
+}
+
+/** Whether the project has the provider a link names. */
+function providerKnown(providers: ProductionProviderIntegration, target: RouteIntent): boolean {
+  if (!("providerId" in target)) return true;
+  const { contentProviders, compositionProviders, mappingProviders, assetProvider, sitemapProvider } = providers;
+  const known = { content: contentProviders, composer: compositionProviders, mapping: mappingProviders, assets: assetProvider ? [assetProvider] : [], sitemapper: [sitemapProvider] }[target.route];
+  return known.some(({ descriptor }) => descriptor?.id === target.providerId);
 }
 
 export function App({ themeController, integration, hostedDemo = false }: AppProps = {}): Child {
@@ -97,115 +69,31 @@ export function App({ themeController, integration, hostedDemo = false }: AppPro
     </MessagePage></div>;
   }
   const scope = getScope();
-  const operationGate = createApplicationOperationGate();
   const ownedThemeController = themeController ? null : createThemeController(bootstrapTheme());
   const activeThemeController = themeController ?? ownedThemeController!;
   const themeSnapshot = storeSignal(scope, {
     getSnapshot: () => activeThemeController.getSnapshot(),
     subscribe: (listener) => activeThemeController.subscribe(() => listener()),
   });
-  scope.onCleanup(() => ownedThemeController?.dispose());
-
+  const frame = createFrameState(scope);
   const providers = signal(integration ?? createProductionProviderIntegration());
-  const resources = signal(createWorkspaceResources(providers.value, hostedDemo));
-  const location = signal(window.location.pathname + window.location.search + window.location.hash);
-  const routeEpoch = signal(0);
-  const busy = signal(false);
-  const error = signal<string | null>(null);
+  const site = signal(readSite(providers.value, hostedDemo));
+  scope.onCleanup(() => { ownedThemeController?.dispose(); site.value.dispose(); });
+
+  // --- Opening the project ----------------------------------------------------
   const ready = signal(false);
   const openingReason = signal<OpeningReason | null>(null);
-  const serverRestarted = signal(false);
-  const frame = createFrameState(scope);
-  const openingFailed = (cause: unknown) => {
-    batch(() => {
-      openingReason.value = cause instanceof ProviderIntegrationError ? cause.sourceReason ?? "storage" : "storage";
-      error.value = cause instanceof Error ? cause.message : null;
-    });
-  };
-  const pageLoading = createPageLoading({ inFlight: authoringRequestsInFlight, subscribe: subscribeAuthoringActivity });
-  let navigationTicket = 0;
-  let replacing = false;
-  let historyIndex: number = Number.isInteger(window.history.state?.workspaceIndex) ? window.history.state.workspaceIndex : 0;
-  let traversal: { phase: "restoring" | "waiting" | "committing"; target: string; targetIndex: number; delta: number; endLoading: () => void } | null = null;
-  window.history.replaceState({ ...window.history.state, workspaceIndex: historyIndex }, "");
-  scope.onCleanup(() => {
-    traversal?.endLoading();
-    operationGate.dispose();
-    resources.value.dispose();
-    pageLoading.dispose();
+  const error = signal<string | null>(null);
+  const busy = signal(false);
+  const openingFailed = (cause: unknown) => batch(() => {
+    openingReason.value = cause instanceof ProviderIntegrationError ? cause.sourceReason ?? "storage" : "storage";
+    error.value = cause instanceof Error ? cause.message : null;
   });
-
-  const flush = async () => {
-    const outcome = await providers.value.sessions.flush();
-    if (outcome.status === "failed") throw new Error(outcome.failures.map((failure) => `${failure.feature} (${failure.providerId}${failure.recordId ? ` / ${failure.recordId}` : ""}): ${failure.error.message}`).join("; "));
-    if (outcome.status === "changed") throw new Error("Edits changed while saving. Finish the edit and try navigation again.");
-  };
-  const focusDestination = () => requestAnimationFrame(() => document.getElementById("workspace-destination")?.focus());
-  const navigate = async (href: string, replace = false, source?: Element | null): Promise<boolean> => {
-    if (replacing || traversal) return false;
-    const ticket = ++navigationTicket;
-    const endLoading = pageLoading.begin(source);
-    batch(() => { busy.value = true; error.value = null; });
-    try {
-      const url = new URL(href, window.location.href);
-      if (url.origin !== window.location.origin) throw new Error("This is not a workspace destination.");
-      await flush();
-      if (ticket !== navigationTicket) return false;
-      if (url.pathname === "/composer/preview") { window.location.assign(url.href); return true; }
-      const next = url.pathname + url.search + url.hash;
-      const current = location.value;
-      if (replace || next !== current) {
-        if (!replace) historyIndex++;
-        window.history[replace ? "replaceState" : "pushState"]({ workspaceIndex: historyIndex }, "", next);
-      }
-      batch(() => {
-        if (next !== current) routeEpoch.value += 1;
-        location.value = next;
-      });
-      pageLoading.settle(source);
-      focusDestination();
-      return true;
-    } catch (cause) { if (ticket === navigationTicket) error.value = cause instanceof Error ? cause.message : "Navigation failed."; return false; }
-    finally { endLoading(); if (ticket === navigationTicket) busy.value = false; }
-  };
-  const replaceWorkspace = async (action: () => Promise<ProductionProviderIntegration>): Promise<boolean> => {
-    if (replacing || traversal || busy.value) return false;
-    const releaseGate = operationGate.claim("replacement"); if (!releaseGate) return false;
-    replacing = true;
-    const endLoading = pageLoading.begin();
-    batch(() => { busy.value = true; error.value = null; });
-    try {
-      await flush();
-      const replacement = await action();
-      if (operationGate.disposed) return false;
-      if (replacement === providers.value) { ready.value = true; return true; }
-      const previous = resources.value;
-      batch(() => {
-        providers.value = replacement;
-        resources.value = createWorkspaceResources(replacement, hostedDemo);
-        ready.value = true;
-      });
-      previous.dispose();
-      // The swap is committed once the new graph's routes have rendered.
-      await flushUpdates();
-      pageLoading.settle();
-      return true;
-    }
-    catch (cause) { error.value = cause instanceof Error ? cause.message : "Workspace could not be opened. The existing workspace remains selected."; return false; }
-    finally { endLoading(); replacing = false; busy.value = false; releaseGate(); }
-  };
-  const retry = async () => {
-    batch(() => { busy.value = true; error.value = null; });
-    try { const result = await providers.value.initialization.retry(); if (result.status !== "ready") throw result.error; ready.value = true; }
-    catch (cause) { openingFailed(cause); }
-    finally { busy.value = false; }
-  };
-
   scope.effect(() => {
     const current = providers.value;
     let live = true, timer: ReturnType<typeof setTimeout> | undefined;
     const started = Date.now();
-    ready.value = false;
+    batch(() => { ready.value = false; openingReason.value = null; });
     // Another tab's coordination round refuses this tab until it settles; that
     // is a wait, not a failed open, so keep the healthy opening state meanwhile.
     const failed = (cause: unknown) => {
@@ -215,141 +103,96 @@ export function App({ themeController, integration, hostedDemo = false }: AppPro
     };
     const attempt = (open: () => ReturnType<typeof current.initialization.initialize>) => void open().then((result) => {
       if (!live) return;
-      if (result.status === "ready") batch(() => { ready.value = true; error.value = null; });
+      if (result.status === "ready") ready.value = true;
       else failed(result.error);
     }).catch(failed);
     attempt(() => current.initialization.initialize());
     return () => { live = false; clearTimeout(timer); };
   });
+  const retry = async () => {
+    batch(() => { busy.value = true; error.value = null; });
+    try { const result = await providers.value.initialization.retry(); if (result.status !== "ready") throw result.error; ready.value = true; }
+    catch (cause) { openingFailed(cause); }
+    finally { busy.value = false; }
+  };
+  let replacing = false;
+  /** Starts from the source again and leaves the data that could not be read where it is. */
+  const openFreshCopy = async () => {
+    if (busy.value) return;
+    replacing = true;
+    batch(() => { busy.value = true; error.value = null; });
+    try {
+      const replacement = await providers.value.workspace.reset();
+      if (scope.abortSignal.aborted) return;
+      const previous = site.value;
+      batch(() => { site.value = readSite(replacement, hostedDemo); providers.value = replacement; });
+      previous.dispose();
+    } catch (cause) { error.value = cause instanceof Error ? cause.message : "A fresh copy could not be opened."; }
+    finally { replacing = false; busy.value = false; }
+  };
 
+  // --- The address --------------------------------------------------------------
+  const location = signal(address());
+  const serverRestarted = signal(false);
+  const focusDestination = () => requestAnimationFrame(() => document.getElementById("workspace-destination")?.focus());
+  /** Nothing has to be waited for: what is being typed is kept, and uploads go on. */
+  const navigate = (href: string) => {
+    const { pathname, search, hash } = new URL(href, window.location.href);
+    const next = pathname + search + hash;
+    if (next !== location.value) { window.history.pushState(null, "", next); location.value = next; }
+    focusDestination();
+  };
   scope.onActivate(() => {
-    const pop = (event: PopStateEvent) => {
-      // The shell owns browser traversal while mounted. Feature coordinators
-      // must not independently transition before the workspace save barrier.
-      event.stopImmediatePropagation();
-      const target = window.location.pathname + window.location.search + window.location.hash;
-      const transition = traversal;
-      if (transition?.phase === "committing") {
-        historyIndex = transition.targetIndex;
-        window.history.replaceState({ ...window.history.state, workspaceIndex: historyIndex }, "");
-        traversal = null; pageLoading.settle(); transition.endLoading();
-        batch(() => { routeEpoch.value += 1; location.value = target; busy.value = false; });
-        focusDestination();
-        return;
-      }
-      if (transition?.phase === "restoring") {
-        if (Number.isInteger(event.state?.workspaceIndex) && event.state.workspaceIndex !== historyIndex) { window.history.go(historyIndex - event.state.workspaceIndex); return; }
-        transition.phase = "waiting";
-        void flush().then(() => { if (traversal !== transition) return; transition.phase = "committing"; window.history.go(transition.delta); }).catch((cause: unknown) => {
-          if (traversal !== transition) return;
-          traversal = null; transition.endLoading();
-          batch(() => { busy.value = false; error.value = cause instanceof Error ? cause.message : "Navigation failed."; });
-        });
-        return;
-      }
-      const targetIndex = Number.isInteger(event.state?.workspaceIndex) ? event.state.workspaceIndex as number : historyIndex - 1;
-      const delta = targetIndex - historyIndex;
-      if (!delta) return;
-      navigationTicket++; // Supersede any pending link navigation before rolling back.
-      if (!traversal && !providers.value.sessions.hasPending) {
-        // Nothing waits for a save, so the destination can show at once.
-        historyIndex = targetIndex;
-        window.history.replaceState({ ...window.history.state, workspaceIndex: historyIndex }, "");
-        const stays = isStudioPath(new URL(target, window.location.origin).pathname) && isStudioPath(path.value);
-        batch(() => { routeEpoch.value += 1; location.value = target; error.value = null; });
-        if (!stays) focusDestination();
-        return;
-      }
-      // Restore the current entry by traversal, never by overwriting the
-      // destination. A rejected flush leaves Back/Forward history intact.
-      traversal?.endLoading();
-      traversal = { phase: "restoring", target, targetIndex, delta, endLoading: pageLoading.begin() };
-      batch(() => { busy.value = true; error.value = null; });
-      window.history.go(-delta);
-    };
-    const selection = (event: Event) => {
-      const next = window.location.pathname + window.location.search + window.location.hash;
-      if ((event as CustomEvent).detail === "push") historyIndex++;
-      window.history.replaceState({ ...window.history.state, workspaceIndex: historyIndex }, "");
-      location.value = next; pageLoading.settle();
+    const follow = () => {
+      const stays = isStudioPath(pathOf(location.value)) && isStudioPath(window.location.pathname);
+      location.value = address();
+      if (!stays) focusDestination();
     };
     const click = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
-      const anchor = event.target.closest("a[href]") as HTMLAnchorElement | null;
+      const anchor = event.target.closest<HTMLAnchorElement>("a[href]");
       if (!anchor || anchor.target || anchor.hasAttribute("download") || anchor.getAttribute("aria-disabled") === "true") return;
       const url = new URL(anchor.href);
-      // Only authoring routes. `/site*` and `/website-preview*` are separate
-      // visitor documents now, so taking one over here could only push it into a
-      // shell that no longer renders it.
-      if (url.origin !== window.location.origin || !["/", "/content", "/composer", "/mapping", "/sitemapper", "/assets"].includes(url.pathname)) return;
-      event.preventDefault(); void navigate(url.href, false, anchor);
+      // `/site*` and `/website-preview*` are documents of their own.
+      if (url.origin !== window.location.origin || !isStudioPath(url.pathname)) return;
+      event.preventDefault();
+      navigate(url.href);
     };
-    const warn = (event: BeforeUnloadEvent) => { if (providers.value.sessions.hasPending || operationGate.kind === "replacement") { event.preventDefault(); event.returnValue = ""; } };
+    const warn = (event: BeforeUnloadEvent) => { if (providers.value.sessions.hasPending || replacing) event.preventDefault(); };
     const stale = () => { serverRestarted.value = true; };
-    window.addEventListener("popstate", pop, true);
-    window.addEventListener("workspace-route-selection", selection);
+    window.addEventListener("popstate", follow);
+    window.addEventListener("workspace-route-selection", follow);
     document.addEventListener("click", click);
     window.addEventListener("beforeunload", warn);
     window.addEventListener("native-authoring-stale", stale);
     return () => {
-      window.removeEventListener("popstate", pop, true);
-      window.removeEventListener("workspace-route-selection", selection);
+      window.removeEventListener("popstate", follow);
+      window.removeEventListener("workspace-route-selection", follow);
       document.removeEventListener("click", click);
       window.removeEventListener("beforeunload", warn);
       window.removeEventListener("native-authoring-stale", stale);
     };
   });
-  scope.effect(() => {
-    const current = providers.value;
-    return attachNativeAuthoringState(() => current.sessions.hasPending || operationGate.busy, async () => !operationGate.busy && (await current.sessions.flush()).status === "ready");
-  });
-  // Hint other tabs (the working preview) whether this editor has unflushed
-  // writes. Editor documents only — the visitor documents mounted by
-  // src/main.tsx never publish.
-  // The id is undefined until `initialization.initialize()` lands, and the
-  // module publishes nothing until then; `ready` turning true is where the
-  // resolved id is re-read.
-  const publishingWorkspaceId = computed(() => {
-    void ready.value;
-    return providers.value.workspace.id;
-  });
-  scope.effect(() => {
-    const current = providers.value;
-    return publishPendingState({
-      workspaceId: publishingWorkspaceId.value,
-      getPending: () => current.sessions.hasPending,
-      subscribe: (listener) => current.sessions.subscribe(listener),
-    });
-  });
-  const path = computed(() => new URL(location.value, window.location.origin).pathname);
 
-  const workspace = computed<WorkspaceServices>(() => {
-    const current = providers.value;
-    return {
-      integration: current,
-      navigate: (href, source) => navigate(href, false, source),
-      reset: () => replaceWorkspace(() => current.workspace.reset()),
-      open: (id) => replaceWorkspace(() => current.workspace.open(id)),
-      busy,
-      error,
-    };
+  // --- What other tabs and the local server learn about this one -----------------
+  scope.effect(() => {
+    const { sessions } = providers.value;
+    return attachNativeAuthoringState(() => sessions.hasPending || replacing, async () => !replacing && (await sessions.flush()).status === "ready");
+  });
+  // The id is undefined until the project has opened, and nothing is published until then.
+  const workspaceId = computed(() => { void ready.value; return providers.value.workspace.id; });
+  scope.effect(() => {
+    const { sessions } = providers.value;
+    return publishPendingState({ workspaceId: workspaceId.value, getPending: () => sessions.hasPending, subscribe: (listener) => sessions.subscribe(listener) });
   });
 
-  const routeView = computed<RouteView>(() => {
-    const current = providers.value;
-    const workspaceId = publishingWorkspaceId.value ?? "opening";
-    const prefix = `${workspaceId}:${routeEpoch.value}`;
-    if (!ready.value && !openingReason.value) return { key: `${prefix}:opening`, kind: "opening" };
-    if (!ready.value) return { key: `${prefix}:opening-failed:${openingReason.value}`, kind: "opening-failed", reason: openingReason.value ?? "storage" };
+  const view = computed((): View => {
+    const shown = (kind: View["kind"], own = "") => ({ key: `${workspaceId.value ?? ""}:${kind}:${own}`, kind });
+    if (!ready.value) return openingReason.value === null ? shown("opening") : shown("opening-failed", openingReason.value);
     const intent = parseIntent(location.value);
-    const target = intent.status === "matched" ? intent.intent : null;
-    const providerKnown = !target || !("providerId" in target) || (target.route === "content" ? current.contentProviders.some((provider) => provider.descriptor.id === target.providerId) : target.route === "composer" ? current.compositionProviders.some((provider) => provider.descriptor.id === target.providerId) : target.route === "mapping" ? current.mappingProviders.some((provider) => provider.descriptor.id === target.providerId) : target.route === "assets" ? current.assetProvider?.descriptor.id === target.providerId : current.sitemapProvider.descriptor?.id === target.providerId);
-    if (intent.status === "invalid" || !providerKnown) return { key: `${prefix}:broken-link`, kind: "broken-link" };
-    // Sitemap, Content, Compositions and the Content rules are one mounted editor that follows the address by itself,
-    // so the preview and what is being typed survive a change between them.
-    if (isStudioPath(path.value)) return { key: `${workspaceId}:studio`, kind: "route", path: path.value, location: location.value };
-    const mountedKey = target && "providerId" in target ? String(target.providerId) : "";
-    return { key: `${prefix}:route:${path.value}:${mountedKey}`, kind: "route", path: path.value, location: location.value };
+    if (intent.status === "invalid" || (intent.status === "matched" && !providerKnown(providers.value, intent.intent))) return shown("broken-link");
+    // The editor follows the address by itself, so the preview and what is being typed survive a change of it.
+    return shown(isStudioPath(pathOf(location.value)) ? "editor" : "unknown-page");
   });
 
   function OpeningFailed({ reason }: { reason: OpeningReason }): Child {
@@ -359,7 +202,7 @@ export function App({ themeController, integration, hostedDemo = false }: AppPro
       detail={reason === "absent" ? null : <Show when={computed(() => Boolean(error.value))}>{() => <p class="cms-message__detail" role="alert">{error}</p>}</Show>}
       actions={<>
         <Button variant="primary" busy={busy} on:click={() => void retry()}>Try again</Button>
-        {replaceable ? <Button disabled={busy} on:click={() => void replaceWorkspace(() => providers.value.workspace.reset())}>Open a fresh copy</Button> : null}
+        {replaceable ? <Button disabled={busy} on:click={() => void openFreshCopy()}>Open a fresh copy</Button> : null}
       </>}>
       <p>{OPENING_FAILED[reason].text}</p>
       {replaceable ? <p>A fresh copy starts from the site as its source defines it. The current data is kept.</p> : null}
@@ -368,32 +211,21 @@ export function App({ themeController, integration, hostedDemo = false }: AppPro
 
   const toSitemap = () => <a class="cms-act cms-btn cms-btn--primary" href="/sitemapper">Open the sitemap</a>;
 
-  /** One mounted route. It reads the graph and its resources once: a change of either remounts it. */
-  function RouteContent({ view }: { view: ReadonlySignal<RouteView> }): Child {
-    const current = view.value;
-    if (current.kind === "opening") return <MessagePage busy title="Opening the project…" />;
-    if (current.kind === "opening-failed") return <OpeningFailed reason={current.reason} />;
-    if (current.kind === "broken-link") return <MessagePage title="This link does not work" actions={toSitemap()}>
-      <p>It points to something this project does not have, or part of the link is missing.</p>
-    </MessagePage>;
-    const graph = providers.value;
-    const owned = resources.value;
-    const services: AppServices = { workspace: workspace.value, frame, site: owned.site, pageLoading };
-    if (isStudioPath(current.path)) return <Studio hostedDemo={hostedDemo} services={services} location={location} assetPickerCapabilities={owned.assetPickerCapabilities} />;
-    switch (current.path) {
-      case "/assets":
-        bindDocumentTitle(getScope(), () => ["Assets", owned.site.saved.value?.name]);
-        return <main class="cms-main"><div class="cms-scroll"><AssetRouteContent services={services} provider={graph.assetProvider} contentServices={owned.assetContentServices} usageHref={({ valuePath, ...location }) => formatIntent({ route: "content", ...location, ...(valuePath.length ? { valuePath } : {}) })} /></div></main>;
-      default:
-        return <MessagePage title="Page not found" actions={toSitemap()}><p>The editor has no page at this address.</p></MessagePage>;
+  /** It reads the providers once: other providers mount it anew. */
+  function Destination({ kind }: { kind: View["kind"] }): Child {
+    switch (kind) {
+      case "opening": return <MessagePage busy title="Opening the project…" />;
+      case "opening-failed": return <OpeningFailed reason={openingReason.value ?? "storage"} />;
+      case "broken-link": return <MessagePage title="This link does not work" actions={toSitemap()}><p>It points to something this project does not have, or part of the link is missing.</p></MessagePage>;
+      case "unknown-page": return <MessagePage title="Page not found" actions={toSitemap()}><p>The editor has no page at this address.</p></MessagePage>;
+      case "editor": return <Studio services={{ integration: providers.value, frame, site: site.value }} location={location} hostedDemo={hostedDemo} />;
     }
   }
 
-  return <>
-    <Shell path={location} themeController={activeThemeController} themeSnapshot={themeSnapshot} frame={frame} site={computed(() => (ready.value ? resources.value.site : null))}
-      navigate={(href) => { void navigate(href); }} busy={computed(() => ready.value && busy.value)} error={computed(() => (ready.value ? error.value : null))} restarted={serverRestarted} hostedDemo={hostedDemo}>
-      <Keyed value={routeView} by={(view) => view.key}>{(view) => <div class="cms-route-content"><RouteContent view={view} /></div>}</Keyed>
+  return (
+    <Shell path={location} themeController={activeThemeController} themeSnapshot={themeSnapshot} frame={frame} site={computed(() => (ready.value ? site.value : null))}
+      navigate={navigate} restarted={serverRestarted} hostedDemo={hostedDemo}>
+      <Keyed value={view} by={({ key }) => key}>{({ value }) => <div class="cms-route-content"><Destination kind={value.kind} /></div>}</Keyed>
     </Shell>
-    <PageLoadingOverlay loading={pageLoading} />
-  </>;
+  );
 }

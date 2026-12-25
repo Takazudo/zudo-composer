@@ -1,6 +1,6 @@
 import { computed, getScope, signal, type ReadonlySignal } from '@takazudo/zfb/zudo-react';
-import { createEditDoc, createHistory, encode, guardWorkingSet, MAX_ENCODED_BYTES, orientedSize, validateEditDoc, validateSize } from '../index';
-import type { EditDoc, EditableMime, Rect, RgbaImage, Size } from '../index';
+import { createEditDoc, createHistory, encode, guardWorkingSet, ImageEditorError, MAX_ENCODED_BYTES, orientedSize, validateEditDoc, validateSize } from '../index';
+import type { EditDoc, EditableMime, ErrorCode, Rect, RgbaImage, Size } from '../index';
 import { createImageEditorClient } from '../worker/client';
 export type Tool = 'Crop' | 'Rotate' | 'Resize' | 'Tone';
 export type ImageEditorSource = ImageBitmap | ImageData;
@@ -17,6 +17,17 @@ export interface ImageEditorProps {
 /** One editing session: the props of a single mounted source. */
 export type EditorSessionProps = Omit<ImageEditorProps, 'source'> & { source: ImageEditorSource };
 export interface EditorView { zoom: number; x: number; y: number }
+const REASONS: Partial<Record<ErrorCode, string>> = {
+  'invalid-dimensions': 'Use whole numbers of 1 pixel or more.',
+  'pixel-limit': 'An image can have at most 40 megapixels. Choose a smaller size.',
+  'encoded-limit': 'The result is larger than 25 MB. Choose a smaller size.',
+  'memory-limit': 'This size needs more memory than the editor can use. Choose a smaller size.',
+};
+/** The reason in the author's words; a host's own refusal is passed on as it is. */
+function explain(error: unknown): string {
+  if (error instanceof ImageEditorError) return REASONS[error.code] ?? 'The image could not be processed. Try again.';
+  return error instanceof Error ? error.message : 'It did not work. Try again.';
+}
 export function documentError(doc: EditDoc, size: Size, maxEdge?: number): string {
   try {
     validateEditDoc(doc, size);
@@ -29,7 +40,7 @@ export function documentError(doc: EditDoc, size: Size, maxEdge?: number): strin
     guardWorkingSet(size.width * size.height * 8, cropPixels * cropRows * 12, outputWidth * outputHeight * 12, Math.max(outputWidth, cropPixels) * 256, 1024 * 1024 * 8);
     if (!maxEdge) guardWorkingSet(size.width * size.height * 8, doc.resize.width * doc.resize.height * 16, 1024 * 1024 * 8);
     return '';
-  } catch (error) { return `${String(error)}. Choose smaller, positive integer dimensions (maximum 40 MP).`; }
+  } catch (error) { return explain(error); }
 }
 export function withCrop(doc: EditDoc, crop: Rect): EditDoc {
   return { ...doc, crop, resize: { width: Math.max(1, Math.round(doc.resize.width * crop.width / doc.crop.width)), height: Math.max(1, Math.round(doc.resize.height * crop.height / doc.crop.height)) } };
@@ -93,7 +104,7 @@ export function createEditorState(props: EditorSessionProps) {
       void service.renderPreview(renderDoc).then(result => {
         if (alive && gen === generation) { preview.value = result; rendering.value = false; }
       }).catch(reason => {
-        if (alive && gen === generation) { error.value = error.value || String(reason); rendering.value = false; }
+        if (alive && gen === generation) { error.value = error.value || explain(reason); rendering.value = false; }
       });
     }, 120);
   }
@@ -129,11 +140,11 @@ export function createEditorState(props: EditorSessionProps) {
       if (!alive || gen !== generation) return;
       const blob = await encode(image, { type: props.mimeType, quality: props.mimeType === 'image/png' ? undefined : 0.9 });
       if (!alive || gen !== generation) return;
-      if (blob.type !== props.mimeType) throw new Error('Encoder did not preserve the source MIME');
-      if (blob.size > MAX_ENCODED_BYTES) throw new Error('Output exceeds 25 MiB. Choose smaller dimensions.');
+      if (blob.type !== props.mimeType) throw new Error('This browser cannot save the image in its own format.');
+      if (blob.size > MAX_ENCODED_BYTES) throw new ImageEditorError('encoded-limit');
       await props.onSave(blob, mode);
     } catch (reason) {
-      if (alive && gen === generation) error.value = `${String(reason)}. Edits are preserved; try smaller dimensions if the output is too large.`;
+      if (alive && gen === generation) error.value = `${explain(reason)} Your edits are still here.`;
     } finally {
       if (alive && gen === generation) { savingNow = false; saving.value = false; props.onSavingChange?.(false); schedule(current.current); }
     }
@@ -142,8 +153,8 @@ export function createEditorState(props: EditorSessionProps) {
     const service = createImageEditorClient(); client = service;
     let active = true;
     try {
-      void service.registerSource(readSource(source)).then(() => { if (active) { registered = true; ready.value = true; schedule(current.current); } }).catch(reason => { if (active) error.value = String(reason); });
-    } catch (reason) { error.value = String(reason); }
+      void service.registerSource(readSource(source)).then(() => { if (active) { registered = true; ready.value = true; schedule(current.current); } }).catch(reason => { if (active) error.value = explain(reason); });
+    } catch (reason) { error.value = explain(reason); }
     return () => { active = false; registered = false; alive = false; invalidate(); client = null; service.dispose(); };
   });
   const canUndo = computed(() => { void historyRevision.value; return history.canUndo; });

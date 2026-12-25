@@ -103,15 +103,15 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'About' })).toBeInTheDocument();
   });
 
-  it('keeps the production Assets state truthful without probing a provider', async () => {
+  it('says that a build without an Assets provider has no file library, without asking a server', async () => {
     const request = vi.fn();
     vi.stubGlobal('fetch', request);
     window.history.replaceState(null, '', '/assets');
     await renderApp();
 
     expect(await screen.findByRole('heading', { name: 'Assets' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /upload/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /new folder/i })).toBeDisabled();
+    expect(screen.getByText(/^This editor has no file library\./)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /upload|new folder/i })).toBeNull();
     expect(request).not.toHaveBeenCalled();
   });
 

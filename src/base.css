@@ -1,14 +1,10 @@
 /*
  * The tool's own chrome sheet. Component-pack CSS belongs to the host's
  * `styles` entry (`virtual:zudo-composer-host-styles`), which only the preview
- * and visitor documents load. Utilities only, with no default
- * theme: `app-tokens.css` supplies every key this chrome uses, and a base
- * `--spacing` deliberately does not exist (see `scripts/check-class-names.mjs`).
+ * and visitor documents load. The chrome writes its rules itself, so nothing
+ * here generates utility classes.
  */
-@import "tailwindcss/utilities";
 @import "./styles/app-tokens.css";
-
-@source "./";
 
 * { box-sizing: border-box; }
 html, body, #app { min-width: 20rem; min-height: 100%; margin: 0; }

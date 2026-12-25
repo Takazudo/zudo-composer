@@ -2,7 +2,7 @@
 
 /**
  * Class-name gate: every class a spec reaches for must still exist, and no
- * source file may write a utility this project's Tailwind theme cannot generate.
+ * source file may write a spacing utility, for which nothing generates CSS.
  *
  * Both failures are silent by construction, which is why they need a gate:
  *
@@ -11,9 +11,8 @@
  *    browser lane happens to run that round, or passes vacuously forever.
  *    Epic #156 rewrote five routes and left stale selectors behind four
  *    separate times, each surfacing one lane at a time.
- * 2. `src/base.css` sets no base `--spacing`, so Tailwind v4 generates NOTHING
- *    for a numeric spacing utility such as `min-w-48`. The class reaches the
- *    markup and the constraint it names does not exist.
+ * 2. No sheet of the tool imports Tailwind's utilities, so a class such as
+ *    `min-w-48` reaches the markup and the constraint it names does not exist.
  *
  * The known-name universe is deliberately broad: class selectors declared in
  * any stylesheet this app ships or installs, plus every class-shaped token
@@ -168,23 +167,21 @@ for (const path of testFiles) {
 assert.deepEqual(stale, [], `stale class names in specs:\n  ${stale.join("\n  ")}`);
 
 /* --------------------------------------------------------------------------
- * 2. Source may not write a spacing utility the theme cannot generate
+ * 2. Source may not write a spacing utility
  * -------------------------------------------------------------------------- */
 
-// Guard the premise, not the symptom: if a base `--spacing` is ever defined,
-// numeric utilities start generating and this rule must be retired rather than
-// left forbidding something that now works.
-assert.equal(
-  styleSheets.some((path) => /--spacing:\s*\S/.test(read(path))),
-  false,
-  "a base `--spacing` token now exists, so numeric spacing utilities generate CSS — delete this check instead of working around it",
+// Guard the premise, not the symptom: if a sheet of the tool ever imports the
+// utilities, or a base `--spacing` is defined, numeric utilities may start
+// generating and this rule must be reconsidered rather than left forbidding
+// something that works.
+assert.deepEqual(
+  styleSheets.filter((path) => (path.startsWith("src/") && /tailwindcss\/utilities/.test(read(path))) || /--spacing:\s*\S/.test(read(path))),
+  [],
+  "a tool sheet now generates spacing utilities; reconsider this check instead of working around it",
 );
 
 const SPACING =
   "(?:min-|max-)?[wh]|size|p[xytrbles]?|m[xytrbles]?|gap(?:-[xy])?|space-[xy]|inset(?:-[xy])?|top|right|bottom|left|start|end|basis|indent|translate-[xy]";
-// `-0` is excluded: Tailwind resolves a zero length without the scale, and
-// `min-h-0` is the local-source proof `scripts/check-provider-boundary.mjs`
-// asserts is emitted.
 const NUMERIC_SPACING = new RegExp(`^(?:${SPACING})-(?:[1-9][0-9]*(?:\\.[0-9]+)?|0\\.[0-9]+)$`);
 
 /** @type {string[]} */
@@ -194,7 +191,7 @@ for (const path of sourceFiles) {
     for (const match of code(raw).matchAll(/["'`]([^"'`\n]*)["'`]/g)) {
       for (const token of match[1].split(/\s+/)) {
         if (NUMERIC_SPACING.test(token.replace(/^(?:[a-z-]+:)+/, ""))) {
-          ungenerated.push(`${path}:${index + 1} writes \`${token}\`, which generates no CSS without a base --spacing token`);
+          ungenerated.push(`${path}:${index + 1} writes \`${token}\`, which generates no CSS`);
         }
       }
     }

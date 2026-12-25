@@ -11,10 +11,11 @@ the compositions, content, mappings, sitemaps, and assets the tool saves into
 its directories. The domain code describes those records and their rules;
 the feature code turns those rules into editors.
 
-All five are parts of one editor. Everything except Assets is a view of the same
-open site: [file: src/app/studio/](https://github.com/Takazudo/zudo-composer/tree/main/src/app/studio)
-reads the project once, indexes it by page and by content type, and shows it
-through the routes below.
+All five are parts of one editor, in
+[file: src/app/studio/](https://github.com/Takazudo/zudo-composer/tree/main/src/app/studio).
+It reads the project once, indexes it by page and by content type, and shows it
+through the routes below. The files of Assets come from their own provider, and
+the editor joins them with the places of the site that show them.
 
 | Domain and source | Responsibility | What the editor shows |
 | --- | --- | --- |
@@ -22,7 +23,7 @@ through the routes below.
 | [file: src/content/](https://github.com/Takazudo/zudo-composer/tree/main/src/content) | Content models, typed field values, entries, graph validation, and publication state. | `/content`: the Entries of every content type, and the form that edits them. |
 | [file: src/mapping/](https://github.com/Takazudo/zudo-composer/tree/main/src/mapping) | Bindings and projections from Content values into Composition fields and collection slots. | `/mapping`: "Content rules", which Entries a page takes and in what order, read-only. |
 | [file: src/sitemapper/](https://github.com/Takazudo/zudo-composer/tree/main/src/sitemapper) | Page trees, route/navigation resolution, and provider-qualified Composition or Mapping assignments. | `/sitemapper` (and `/`): the page tree, each page's texts and metadata, and the map. Pages themselves are read-only. |
-| [file: src/assets/](https://github.com/Takazudo/zudo-composer/tree/main/src/assets) | Asset metadata, logical folders, immutable versions, reference resolution, and upload/delivery boundaries. | `/assets`: the file library, from `src/features/assets/route-content.tsx`. |
+| [file: src/assets/](https://github.com/Takazudo/zudo-composer/tree/main/src/assets) | Asset metadata, logical folders, immutable versions, reference resolution, and upload/delivery boundaries. | `/assets`: the files of the library and of the host's own source, where each one shows, and its versions. |
 
 Assets is one of the five authoring products, but it remains a global provider.
 A [SiteProject](./site-project-and-static-build.mdx) aggregates the other four

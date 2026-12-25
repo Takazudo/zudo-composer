@@ -1,4 +1,4 @@
-import { AUTHORING_PERSISTENCE_CHANNELS, subscribeAuthoringPersistenceChanges, PROJECT_USAGE_CHANNELS } from "../persistence-channels";
+import { AUTHORING_PERSISTENCE_CHANNELS } from "../persistence-channels";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createWorkspaceSaveRegistry } from "../workspace-sessions";
 import { captureWorkspaceSnapshot, type WorkspaceSnapshotSource } from "../workspace-snapshot";
@@ -118,15 +118,14 @@ describe("durable mutable workspace", () => {
 
   it("dispatches project subscribers across domains and narrows metadata subscribers", async () => {
     const current = createProductionProviderIntegration(options(await host()));
-    const all = vi.fn(), metadata = vi.fn(), assetUsage = vi.fn();
-    const stops = [current.subscribeChanges(all), current.subscribeChanges(metadata, ["workspace"]), subscribeAuthoringPersistenceChanges(PROJECT_USAGE_CHANNELS, assetUsage)];
+    const all = vi.fn(), metadata = vi.fn();
+    const stops = [current.subscribeChanges(all), current.subscribeChanges(metadata, ["workspace"])];
     try {
       for (const channel of [...AUTHORING_PERSISTENCE_CHANNELS, "assets"]) {
-        all.mockClear(); metadata.mockClear(); assetUsage.mockClear();
+        all.mockClear(); metadata.mockClear();
         notifyPersistenceChange(channel);
         expect(all).toHaveBeenCalledWith(channel);
         expect(metadata).toHaveBeenCalledTimes(channel === "workspace" ? 1 : 0);
-        expect(assetUsage).toHaveBeenCalledTimes(channel === "assets" ? 0 : 1);
       }
       all.mockClear(); notifyPersistenceChange("unrelated"); expect(all).not.toHaveBeenCalled();
     } finally { stops.forEach((stop) => stop()); }

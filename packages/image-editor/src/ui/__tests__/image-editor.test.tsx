@@ -111,13 +111,13 @@ describe('image editor UI contract', () => {
   });
   it('refuses invalid dimensions and 200% above 40 MP before requesting a full render', async () => {
     const { client } = await mount({ source: { width: 4000, height: 3000, data: new Uint8ClampedArray(4) } as ImageData });
-    await click('Resize'); await click('200%'); expect(screen.getByRole('alert')).toHaveTextContent('40 MP'); expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled(); expect(client.renderFull).not.toHaveBeenCalled();
+    await click('Resize'); await click('200%'); expect(screen.getByRole('alert')).toHaveTextContent('An image can have at most 40 megapixels.'); expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled(); expect(client.renderFull).not.toHaveBeenCalled();
     await click('50%'); expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled(); fireEvent.input(screen.getByLabelText('Output width'), { target: { value: '0' } }); await settle(); expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
   it.each(['image/png', 'image/webp'] as const)('saves copy using exact %s and rejects MIME fallback or oversized blobs', async mimeType => {
     const { onSave } = await mount({ mimeType }); await click('Save as copy'); await flush(); expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ type: mimeType }), 'copy');
-    mocks.encode.mockResolvedValueOnce(new Blob(['bad'], { type: 'image/gif' })); await click('Save'); await flush(); expect(onSave).toHaveBeenCalledTimes(1); expect(screen.getByRole('alert')).toHaveTextContent('MIME');
-    mocks.encode.mockResolvedValueOnce({ type: mimeType, size: 26 * 1024 * 1024 }); await click('Save'); await flush(); expect(onSave).toHaveBeenCalledTimes(1); expect(screen.getByRole('alert')).toHaveTextContent('25 MiB');
+    mocks.encode.mockResolvedValueOnce(new Blob(['bad'], { type: 'image/gif' })); await click('Save'); await flush(); expect(onSave).toHaveBeenCalledTimes(1); expect(screen.getByRole('alert')).toHaveTextContent('This browser cannot save the image in its own format. Your edits are still here.');
+    mocks.encode.mockResolvedValueOnce({ type: mimeType, size: 26 * 1024 * 1024 }); await click('Save'); await flush(); expect(onSave).toHaveBeenCalledTimes(1); expect(screen.getByRole('alert')).toHaveTextContent('The result is larger than 25 MB.');
   });
   it('leaves native Space activation available on toolbar and save buttons', async () => {
     await mount();
@@ -171,7 +171,7 @@ describe('image editor UI contract', () => {
   });
   it('guards bitmap conversion before allocating a readback canvas', async () => {
     const bitmap = { width: 7000, height: 5000, close: vi.fn() } as unknown as ImageBitmap;
-    const { client } = await mount({ source: bitmap }); expect(screen.getByRole('alert')).toHaveTextContent('memory-limit'); expect(client.registerSource).not.toHaveBeenCalled();
+    const { client } = await mount({ source: bitmap }); expect(screen.getByRole('alert')).toHaveTextContent('needs more memory'); expect(client.registerSource).not.toHaveBeenCalled();
   });
   it('can preview a large source whose full render must be cropped before save', async () => {
     const { client } = await mount({ source: { width: 5000, height: 4000, data: new Uint8ClampedArray(4) } as ImageData });
@@ -238,6 +238,6 @@ describe('image editor UI contract', () => {
   });
   it('guards the working set for otherwise legal output sizes', () => {
     const doc: EditDoc = { crop: { x: 0, y: 0, width: 1, height: 1 }, rotate: 0, flipH: false, flipV: false, resize: { width: 6000, height: 6000 }, tone: { brightness: 0, contrast: 0, saturation: 0, hue: 0 } };
-    expect(documentError(doc, { width: 4000, height: 3000 })).toContain('memory-limit');
+    expect(documentError(doc, { width: 4000, height: 3000 })).toContain('needs more memory');
   });
 });

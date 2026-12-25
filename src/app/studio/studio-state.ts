@@ -43,8 +43,14 @@ export type StudioDialog =
   | { readonly kind: "request"; readonly op: PageRequestOp; readonly page: string }
   | { readonly kind: "requests"; readonly copy?: boolean }
   | { readonly kind: "mark-labels" }
-  /** `run` answers with the reason when it could not be done; the question then stays open. */
-  | { readonly kind: "confirm"; readonly title: string; readonly message: string; readonly action: string; readonly run: () => void | Promise<string | null> };
+  /** What can be done to one file, named by its key. */
+  | { readonly kind: "file-details" | "edit-image" | "use-file"; readonly file: string }
+  | { readonly kind: "view-file"; readonly file: string; readonly version?: string }
+  | { readonly kind: "move-files"; readonly files: readonly string[] }
+  /** A new folder, or the one named by `folder`. */
+  | { readonly kind: "folder"; readonly folder?: string; readonly parent?: string }
+  /** `run` answers with the reason when it could not be done; the question then stays open. `keep` names the way out. */
+  | { readonly kind: "confirm"; readonly title: string; readonly message: string; readonly action: string; readonly keep?: string; readonly run: () => void | Promise<string | null> };
 
 /** A place chosen for the preview: scroll to it and outline it. */
 export interface ChosenPlace {
@@ -53,10 +59,12 @@ export interface ChosenPlace {
   readonly label: string;
 }
 
-/** A component to scroll to and outline for a moment, with nothing there to edit; without one, the top of the page. */
+/** Something to scroll to and outline for a moment, with nothing there to edit; without either, the top of the page. */
 export interface SpotRequest {
   readonly pathname: string;
   readonly nodeId?: string;
+  /** The address of a file whose picture or link is meant, inside the component where one is named. */
+  readonly file?: string;
 }
 
 /** The control an address, a click in the preview or a refused save asks for. Each request counts once. */
@@ -145,11 +153,14 @@ export interface StudioState {
   closeEntry(): void;
   /** Why the type takes no new Entry here, or null when it does. */
   addBlocked(type: TypeInfo): string | null;
-  addEntry(type: TypeInfo): void;
+  /** Starts an Entry of the type; `onPage` asks for one that joins the open page's list. */
+  addEntry(type: TypeInfo, onPage?: boolean): void;
   /** Turns the preview to one place without changing what is being edited. */
+  turnToPlace(entry: string, place: Pick<Placement, "pathname" | "label">): void;
+  /** The same where the author can see it: without room beside the editor, over the whole window. */
   locate(entry: string, place: Pick<Placement, "pathname" | "label">): void;
   /** Shows where a component is, or a page from its top. Without a path it is on the open page. */
-  pointOut(nodeId: string | undefined, pathname?: string): void;
+  pointOut(nodeId: string | undefined, pathname?: string, file?: string): void;
 }
 
 export interface StudioStateOptions {
@@ -173,10 +184,10 @@ export function createStudioState({ scope, site, frame, location, presentation, 
   const focus = signal<FocusRequest | null>(null);
   const spot = signal<SpotRequest | null>(null);
   const place = signal<ChosenPlace | null>(null);
-  const turnTo = (nodeId: string | undefined, pathname: string) => batch(() => {
+  const turnTo = (nodeId: string | undefined, pathname: string, file?: string) => batch(() => {
     place.value = null;
     lastPath.value = pathname;
-    spot.value = { pathname, ...(nodeId === undefined ? {} : { nodeId }) };
+    spot.value = { pathname, ...(nodeId === undefined ? {} : { nodeId }), ...(file === undefined ? {} : { file }) };
   });
   // The address leaves the studio one update before the studio unmounts; the last own one bridges it.
   let known: StudioRoute = readStudioRoute(location.value) ?? { mode: "sitemap", view: "content" };
@@ -217,8 +228,8 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     const url = new URL(href, window.location.href);
     const next = url.pathname + url.search + url.hash;
     if (next === location.value) return;
-    window.history[replace ? "replaceState" : "pushState"](window.history.state, "", next);
-    notifyRouteSelection(replace ? "replace" : "push");
+    window.history[replace ? "replaceState" : "pushState"](null, "", next);
+    notifyRouteSelection();
   };
   const typesOf = (kind: TypeKind) => {
     const query = railFilter.value.trim().toLocaleLowerCase();
@@ -261,8 +272,10 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     railMode = next;
     railFilter.value = "";
   });
-  const listed = memo(() => (mode.value === "content" ? `type:${type.value?.key ?? ""}` : mode.value === "rules" ? `rule:${rule.value?.key ?? ""}` : `page:${page.value?.pathname ?? ""}`));
-  let shownList = listed.value;
+  // Assets has a list of its own; what was open before stays as it was.
+  let shownList = "";
+  const listed = memo(() => (mode.value === "assets" ? shownList : mode.value === "content" ? `type:${type.value?.key ?? ""}` : mode.value === "rules" ? `rule:${rule.value?.key ?? ""}` : `page:${page.value?.pathname ?? ""}`));
+  shownList = listed.value;
   scope.effect(() => {
     const next = listed.value;
     if (next === shownList) return;
@@ -404,7 +417,7 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     // A type with exactly one Entry has nothing to list; its fields open at once.
     go(contentHref(next, next.single ? next.entries[0] : null));
   });
-  const locate = (key: string, target: Pick<Placement, "pathname" | "label">) => batch(() => {
+  const turnToPlace = (key: string, target: Pick<Placement, "pathname" | "label">) => batch(() => {
     show(key, target);
     const next = index.value?.page(target.pathname);
     if (mode.value !== "content" && next) go(pageHref("sitemap", index.value!, next, { entry: entryKey.value, fieldId: route.value.fieldId }), true);
@@ -423,7 +436,7 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     const own = at.pages.find((candidate) => candidate.entry === info.key)?.pathname;
     const next = (chosen && !at.page(chosen.pathname) ? placements.find((candidate) => candidate.pathname === own) : undefined) ?? placements[0];
     if (!chosen && mode.value !== "content") return;
-    if (next) locate(info.key, next); else place.value = null;
+    if (next) turnToPlace(info.key, next); else place.value = null;
   });
   const dialog = signal<StudioDialog | null>(null);
   const closeEntry = () => batch(() => {
@@ -482,12 +495,13 @@ export function createStudioState({ scope, site, frame, location, presentation, 
       if (limit === undefined) return `New ${of.name} entries are added in source code.`;
       return of.entries.length >= limit ? `${of.name} holds the most entries this project shows (${limit}).` : null;
     },
-    addEntry(of) {
+    addEntry(of, onPage = false) {
       batch(() => {
         const at = index.value;
         const shownAt = page.value;
         const shown = at && shownAt ? at.groups(shownAt.pathname).find((group) => group.type === of.key)?.entries[0] : undefined;
-        const ref = site.drafts.create(of.providerId, of.modelId, newEntryValues(of, of.entries.flatMap((key) => at?.entry(key)?.record ?? []), shown === undefined ? undefined : at?.entry(shown)?.record));
+        const ref = site.drafts.create(of.providerId, of.modelId, newEntryValues(of, of.entries.flatMap((key) => at?.entry(key)?.record ?? []), shown === undefined ? undefined : at?.entry(shown)?.record,
+          onPage && at && shownAt ? at.listQueries(shownAt.pathname, of.key) : []));
         const key = keyOf(ref);
         place.value = null;
         query.value = "";
@@ -498,11 +512,17 @@ export function createStudioState({ scope, site, frame, location, presentation, 
         go(mode.value === "content" || !at || !shownAt ? contentHref(of, key) : pageHref("sitemap", at, shownAt, { entry: key }));
       });
     },
-    locate,
-    pointOut(nodeId, pathname = page.value?.pathname) {
+    turnToPlace,
+    locate(key, target) {
+      batch(() => {
+        turnToPlace(key, target);
+        if (frame.singlePane.value) setFull(true);
+      });
+    },
+    pointOut(nodeId, pathname = page.value?.pathname, file) {
       if (pathname === undefined) return;
       batch(() => {
-        turnTo(nodeId, pathname);
+        turnTo(nodeId, pathname, file);
         if (frame.singlePane.value) setFull(true);
       });
     },

@@ -1,5 +1,5 @@
 import { computed, getScope, Show, signal, type Child, type ReadonlySignal, type Ref, type Signal } from "@takazudo/zfb/zudo-react";
-import { LineIcon, type LineIconName } from "../../../components/icons/line-icon";
+import { LineIcon } from "../../../components/icons/line-icon";
 import { memo } from "../../../components/reactive";
 import { Button, SegmentedControl, type SegmentedOption } from "../../../components/ui";
 import { Keyed } from "../../../runtime";
@@ -7,6 +7,7 @@ import { IconButton } from "../../frame/controls";
 import type { ProductionProviderIntegration } from "../../provider-integration";
 import { entryKey } from "../entry-refs";
 import { placeBeside, windowSize, type FloatBox } from "../float-box";
+import { readablePath } from "../readable-path";
 import type { PreviewDevice, PreviewVersion, StudioState } from "../studio-state";
 import { HostPageFrame } from "./host-page-frame";
 import { LivePageFrame } from "./live-page-frame";
@@ -17,12 +18,10 @@ import "./preview.css";
 /** A page that takes longer than this has probably failed to load. */
 const SLOW_MS = 12_000;
 
-const icon = (name: LineIconName) => () => <LineIcon name={name} size={17} />;
-
 const DEVICES: readonly SegmentedOption<PreviewDevice>[] = [
-  { value: "desktop", ariaLabel: "Desktop", icon: icon("monitor") },
-  { value: "tablet", ariaLabel: "Tablet", icon: icon("tablet") },
-  { value: "phone", ariaLabel: "Mobile", icon: icon("smartphone") },
+  { value: "desktop", ariaLabel: "Desktop", icon: "monitor" },
+  { value: "tablet", ariaLabel: "Tablet", icon: "tablet" },
+  { value: "phone", ariaLabel: "Mobile", icon: "smartphone" },
 ];
 const VERSIONS: readonly SegmentedOption<PreviewVersion>[] = [
   { value: "original", label: "Original", title: "Show original page before local edits" },
@@ -126,7 +125,7 @@ function FullBar({ studio }: { studio: StudioState }): Child {
       <Button elementRef={back} class="cms-back" aria-label="Back to CMS" on:click={() => studio.setFull(false)}><LineIcon name="chevron-left" /><span>Back to CMS</span></Button>
       <span class="cms-sep" />
       <button type="button" class="cms-path-menu" aria-label="Choose preview page" on:click={() => { studio.dialog.value = { kind: "pages" }; }}>
-        <b>{computed(() => studio.page.value?.title ?? "")}</b><span class="cms-path">{computed(() => studio.page.value?.pathname ?? "")}</span><LineIcon name="chevron-down" size={15} />
+        <b>{computed(() => studio.page.value?.title ?? "")}</b><span class="cms-path">{computed(() => readablePath(studio.page.value?.pathname ?? ""))}</span><LineIcon name="chevron-down" size={15} />
       </button>
       <span class="cms-spacer" />
       <Devices studio={studio} />

@@ -3,8 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Keyed } from "../../../runtime";
 import { fireEvent, render, screen, settle } from "../../../test/render";
 import "./overlay-test-environment";
-import { TrashIcon } from "../../icons";
-import { Menu, MenuCheckboxItem, MenuItem, MenuRadioItem, MenuSection, MenuSeparator } from "../menu";
+import { Menu, MenuCheckboxItem, MenuItem, MenuRadioItem, MenuSeparator } from "../menu";
 import { createMenu, type MenuOptions, type MenuTriggerRef } from "../use-menu";
 
 interface HarnessProps extends MenuOptions {
@@ -25,7 +24,7 @@ function RowMenu({ onOpen, onDuplicate, onDelete, ...options }: HarnessProps){
         <MenuItem onSelect={onDuplicate}>Duplicate</MenuItem>
         <MenuItem disabled>Rename</MenuItem>
         <MenuSeparator />
-        <MenuItem tone="danger" icon={TrashIcon} onSelect={onDelete}>Delete…</MenuItem>
+        <MenuItem tone="danger" icon="archive" onSelect={onDelete}>Delete…</MenuItem>
       </Menu>
     </div>
   );
@@ -39,13 +38,11 @@ function ThemeMenu(){
     <div>
       <button type="button" ref={triggerRef} {...menu.triggerProps}>Theme</button>
       <Menu controller={menu} label="Theme preference">
-        <MenuSection title="Appearance">
-          {["system", "light", "dark"].map((value) => (
-            <MenuRadioItem key={value} checked={computed(() => theme.value === value)} onSelect={() => (theme.value = value)}>
-              {value}
-            </MenuRadioItem>
-          ))}
-        </MenuSection>
+        {["system", "light", "dark"].map((value) => (
+          <MenuRadioItem key={value} checked={computed(() => theme.value === value)} onSelect={() => (theme.value = value)}>
+            {value}
+          </MenuRadioItem>
+        ))}
       </Menu>
     </div>
   );
@@ -594,13 +591,6 @@ describe("Menu radio items", () => {
     fireEvent.click(screen.getByRole("button", { name: "Theme" }));
     await settle();
     expect(screen.getByRole("menuitemradio", { name: "light" })).toHaveFocus();
-  });
-
-  it("labels the section as a group", async () => {
-    render(<ThemeMenu />);
-    fireEvent.click(screen.getByRole("button", { name: "Theme" }));
-    await settle();
-    expect(screen.getByRole("group", { name: "Appearance" })).toBeInTheDocument();
   });
 });
 

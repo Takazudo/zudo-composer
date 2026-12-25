@@ -289,7 +289,7 @@ function buildField(modelId: string, input: FieldInput): ContentFieldDefinition 
 }
 
 function labelFromKey(key: string): string {
-  const spaced = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase();
+  const spaced = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([a-z]{3})(\d)/gi, "$1 $2").toLowerCase();
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 

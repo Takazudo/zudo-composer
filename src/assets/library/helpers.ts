@@ -120,6 +120,19 @@ export async function resolveCurrentAssetVersionPin(
   return pin;
 }
 
+/**
+ * The folders with `folder` moved to position `index` among the active folders
+ * of its parent. Null when that position does not exist.
+ */
+export function placeAssetFolder(folders: readonly AssetFolder[], folder: AssetFolder, index: number): AssetFolder[] | null {
+  const placed = folders.filter(({ id }) => id !== folder.id);
+  const siblings = placed.filter((item) => item.parentId === folder.parentId && item.state === "active");
+  if (!Number.isSafeInteger(index) || index < 0 || index > siblings.length) return null;
+  const before = siblings[index];
+  placed.splice(before ? placed.indexOf(before) : placed.length, 0, folder);
+  return placed;
+}
+
 /** Display segments only; providers never accept or use this as a disk path. */
 export function assetFolderPath(folders: readonly AssetFolder[], folderId: string | null): readonly string[] {
   const result: string[] = [];

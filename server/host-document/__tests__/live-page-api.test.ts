@@ -185,9 +185,10 @@ it("names what the host's source publishes, and nothing for a workspace it does 
 
 it("lists the files every page of the saved site refers to", async () => {
   const { call } = await openEndpoint();
-  mocks.renderDocument.mockImplementation(({ route }) => `<html><head></head><body><img src="/images${route.pathname}.png"></body></html>`);
+  mocks.renderDocument.mockImplementation(({ route }) => `<html><head></head><body><main data-composer-target="course"><img src="/images${route.pathname}.png"></main></body></html>`);
+  const uses = (file: string) => [{ path: `/images/${file}.png`, nodes: ["course"] }];
   expect((await call("site-file-uses")).result.routes).toMatchObject([
-    { pathname: "/", references: ["/images/.png"] }, { pathname: "/drawing", references: ["/images/drawing.png"] }, { pathname: "/painting", references: ["/images/painting.png"] },
+    { pathname: "/", references: uses("") }, { pathname: "/drawing", references: uses("drawing") }, { pathname: "/painting", references: uses("painting") },
   ]);
 });
 

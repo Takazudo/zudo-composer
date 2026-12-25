@@ -1363,7 +1363,6 @@ function assetTypeLabel(mimeType) {
 	const extension = assetKindForMime(mimeType)?.extension;
 	return extension === "jpg" ? "JPEG" : (extension ?? mimeType.slice(mimeType.indexOf("/") + 1)).toUpperCase();
 }
-Object.keys(ASSET_KINDS).map(assetTypeLabel).join(", ");
 /** A display name may already contain an extension, including a stale one after replacement. */
 function assetDownloadFileName(fileName, mimeType) {
 	const extension = assetKindForMime(mimeType)?.extension;

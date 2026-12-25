@@ -50,6 +50,22 @@ function stickyHeight(page: Document): { height: number; element: Element | null
   return { height: 0, element: null };
 }
 
+const pathAt = (address: string) => { try { return decodeURIComponent(new URL(address, window.location.origin).pathname); } catch { return ""; } };
+
+/** What shows or links to a file inside `within`, or on the whole page when that names nothing. */
+function elementsNaming(page: Document, file: string, within: readonly Element[]): readonly Element[] {
+  const path = pathAt(file);
+  const names = (element: Element) => [
+    ...["src", "href", "poster"].map((name) => element.getAttribute(name) ?? ""),
+    ...(element.getAttribute("srcset") ?? "").split(",").map((candidate) => candidate.trim().split(/\s/)[0]!),
+    ...Array.from((element.getAttribute("style") ?? "").matchAll(/url\(\s*["']?([^"')]+)/g), ([, address]) => address!),
+  ].some((address) => address !== "" && pathAt(address) === path);
+  const roots = within.length ? within : [page.body];
+  const found = roots.flatMap((root) => [root, ...root.querySelectorAll("[src], [href], [poster], [srcset], [style]")]).filter(names);
+  // A source of a picture has no box of its own.
+  return [...new Set(found.map((element) => element.closest("picture")?.querySelector("img") ?? element))];
+}
+
 export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet, tag, onPick, covered = () => 0 }: PreviewControlOptions): PreviewControls {
   const editing = computed(() => studio.inspect.value && studio.version.value === "draft");
   const drawn = computed(() => {
@@ -191,10 +207,14 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
     if (!request || !at || at.page.pathname !== request.pathname || !fit.value.height) return;
     studio.spot.value = null;
     unspot();
-    if (request.nodeId === undefined) { at.page.document.defaultView!.scrollTo({ top: 0, behavior: "instant" }); return; }
-    spotted = at.areas.elements(request.nodeId);
+    const component = request.nodeId === undefined ? [] : at.areas.elements(request.nodeId);
+    const naming = request.file === undefined ? [] : elementsNaming(at.page.document, request.file, component);
+    spotted = naming.length ? naming : component;
     const element = spotted.find((candidate) => candidate.getBoundingClientRect().height > 0) ?? spotted[0];
-    if (!element) return;
+    if (!element) {
+      if (request.nodeId === undefined) at.page.document.defaultView!.scrollTo({ top: 0, behavior: "instant" });
+      return;
+    }
     for (const candidate of spotted) candidate.setAttribute("data-zc-spot", "");
     spotTimer = window.setTimeout(unspot, SPOT_MS);
     const view = at.page.document.defaultView!;

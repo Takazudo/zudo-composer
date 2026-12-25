@@ -4,7 +4,6 @@ export function assetTypeLabel(mimeType: string): string {
   const extension = assetKindForMime(mimeType)?.extension;
   return extension === "jpg" ? "JPEG" : (extension ?? mimeType.slice(mimeType.indexOf("/") + 1)).toUpperCase();
 }
-export const ASSET_UPLOAD_HINT = Object.keys(ASSET_KINDS).map(assetTypeLabel).join(", ");
 export const ASSET_KIND_LABELS: Readonly<Record<AssetKindName, string>> = { image: "Images", document: "Documents", archive: "Archives", text: "Text" };
 /** A display name may already contain an extension, including a stale one after replacement. */
 export function assetDownloadFileName(fileName: string, mimeType: string): string {

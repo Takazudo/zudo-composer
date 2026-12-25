@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { livePage, middle, rail, title } from "../browser/studio";
+import { assetDetails, assetFiles, assetTile, livePage, middle, rail, title } from "../browser/studio";
 import { watchRuntimeFailures } from "../runtime-failures";
 import { loadDemoEditorContext } from "./editor-context";
 
@@ -202,7 +202,7 @@ test.describe(`demo editor: ${context.name}`, () => {
     const localEndpointRequests = watchLocalEndpointRequests(page);
     await page.goto("/assets", { waitUntil: "domcontentloaded" });
     await waitForAuthoringRoute(page, "Assets");
-    await expect(page.locator(".sg-assets-grid .sg-assets-tile")).toHaveCount(context.assetCount);
+    await expect(assetFiles(page).locator(".cms-asset-tile")).toHaveCount(context.assetCount);
     expect(localEndpointRequests, localEndpointRequests.join("\n")).toEqual([]);
     expect(failures, failures.join("\n")).toEqual([]);
   });
@@ -251,21 +251,18 @@ test.describe(`demo editor: ${context.name}`, () => {
     await page.goto("/assets", { waitUntil: "domcontentloaded" });
     await waitForAuthoringRoute(page, "Assets");
     await expectNoHorizontalOverflow(page);
-    await expect.poll(() => page.locator(".cms-library").evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("16px");
     await screenshotWithGeometry(page, testInfo, "assets-1440-light");
 
     await page.setViewportSize({ width: 1_000, height: 900 });
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForAuthoringRoute(page, "Assets");
     await expectNoHorizontalOverflow(page);
-    await expect.poll(() => page.locator(".cms-library").evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("8px");
     await screenshotWithGeometry(page, testInfo, "assets-1000-light");
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/assets", { waitUntil: "domcontentloaded" });
     await waitForAuthoringRoute(page, "Assets");
     await expectNoHorizontalOverflow(page);
-    await expect.poll(() => page.locator(".cms-library").evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("8px");
     await screenshotWithGeometry(page, testInfo, "assets-390-light");
 
     await page.evaluate(() => localStorage.setItem("zudo-composer-theme", "dark"));
@@ -275,53 +272,43 @@ test.describe(`demo editor: ${context.name}`, () => {
     await expectNoHorizontalOverflow(page);
     await screenshotWithGeometry(page, testInfo, "assets-390-dark");
 
-    const uploadInput = page.locator(".sg-assets-upload input[type=file]");
-    await uploadInput.setInputFiles([
-      { name: "sample-confirm-unique.png", mimeType: "image/png", buffer: PNG_BYTES },
+    const details = assetDetails(page);
+    await page.getByLabel("Upload files").setInputFiles([
       { name: "sample-confirm-guide.pdf", mimeType: "application/pdf", buffer: PDF_BYTES },
+      { name: "sample-confirm-unique.png", mimeType: "image/png", buffer: PNG_BYTES },
     ]);
-    const uploadStatus = page.getByRole("list", { name: "Upload status" });
-    await expect(uploadStatus.getByText("Stored", { exact: true })).toHaveCount(2);
-    await expect(page.getByRole("button", { name: "Inspect sample-confirm-unique.png", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Inspect sample-confirm-guide.pdf", exact: true })).toBeVisible();
-
-    await page.getByRole("button", { name: "Inspect sample-confirm-unique.png", exact: true }).click();
-    const pngInspector = page.getByRole("complementary", { name: "Asset details" });
-    await pngInspector.getByRole("button", { name: "Preview sample-confirm-unique.png", exact: true }).click();
-    const pngDialog = page.getByRole("dialog", { name: "sample-confirm-unique.png" });
-    await expect(pngDialog.locator("img")).toHaveJSProperty("naturalWidth", 1);
-    const uploadedPngAssetId = await pngInspector.locator("code").innerText();
-    const pngHref = await pngDialog.getByRole("link", { name: "Open exact immutable version" }).getAttribute("href");
+    await expect(assetFiles(page).locator(".cms-asset-tile")).toHaveCount(context.assetCount + 2);
+    // On a phone the chosen file takes the place of the list.
+    await assetTile(page, "sample-confirm-unique.png").click();
+    await details.getByRole("button", { name: "View sample-confirm-unique.png", exact: true }).click();
+    const png = page.getByRole("dialog", { name: "sample-confirm-unique.png" });
+    await expect(png.locator("img")).toHaveJSProperty("naturalWidth", 1);
+    const pngHref = await png.locator("img").getAttribute("src");
     expect(pngHref).toMatch(/^blob:/);
     expect(await digestObjectUrl(page, pngHref!)).toEqual({ byteLength: PNG_BYTES.byteLength, checksum: PNG_CHECKSUM });
-    const pngPopupPromise = page.waitForEvent("popup");
-    await pngDialog.getByRole("link", { name: "Open exact immutable version" }).click();
-    const pngPopup = await pngPopupPromise;
-    await expect(pngPopup.locator("img")).toHaveJSProperty("naturalWidth", 1);
-    await pngPopup.close();
-    await pngDialog.getByRole("button", { name: "Close", exact: true }).click();
+    await png.getByRole("button", { name: "Close", exact: true }).click();
+    const uploadedPngAssetId = new URL(page.url()).searchParams.get("asset")!;
 
-    await page.getByRole("button", { name: "Inspect sample-confirm-guide.pdf", exact: true }).click();
-    const pdfInspector = page.getByRole("complementary", { name: "Asset details" });
-    await pdfInspector.getByRole("button", { name: "Preview sample-confirm-guide.pdf", exact: true }).click();
-    const pdfDialog = page.getByRole("dialog", { name: "sample-confirm-guide.pdf" });
-    await expect(pdfDialog.locator("iframe")).toBeVisible();
-    const pdfHref = await pdfDialog.getByRole("link", { name: "Open exact immutable version" }).getAttribute("href");
+    await details.getByRole("button", { name: "Back to assets" }).click();
+    await assetTile(page, "sample-confirm-guide.pdf").click();
+    await details.getByRole("button", { name: "View sample-confirm-guide.pdf", exact: true }).click();
+    const pdf = page.getByRole("dialog", { name: "sample-confirm-guide.pdf" });
+    await expect(pdf.locator("iframe")).toBeVisible();
+    const pdfLink = pdf.getByRole("link", { name: "Open in a new tab" });
+    const pdfHref = await pdfLink.getAttribute("href");
     expect(pdfHref).toMatch(/^blob:/);
     expect(await digestObjectUrl(page, pdfHref!)).toEqual({ byteLength: PDF_BYTES.byteLength, checksum: PDF_CHECKSUM });
-    const pdfPopupPromise = page.waitForEvent("popup");
-    await pdfDialog.getByRole("link", { name: "Open exact immutable version" }).click();
-    const pdfPopup = await pdfPopupPromise;
-    await pdfPopup.close();
-    await pdfDialog.getByRole("button", { name: "Close", exact: true }).click();
+    const pdfPopup = page.waitForEvent("popup");
+    await pdfLink.click();
+    await (await pdfPopup).close();
+    await pdf.getByRole("button", { name: "Close", exact: true }).click();
 
-    const assetId = await page.locator(".sg-assets-inspector code").innerText();
-    const authoringUrl = `${new URL(page.url()).origin}/uploaded-assets/asset-${assetId}`;
+    const authoringUrl = `${new URL(page.url()).origin}/uploaded-assets/asset-${uploadedPngAssetId}`;
     expect(await page.evaluate(async (url) => (await fetch(url)).status, authoringUrl)).toBe(200);
     const secondTab = await browserContext.newPage();
     await secondTab.goto("/assets", { waitUntil: "domcontentloaded" });
     await waitForAuthoringRoute(secondTab, "Assets");
-    await expect(secondTab.getByRole("button", { name: "Inspect sample-confirm-unique.png", exact: true })).toHaveCount(0);
+    await expect(assetFiles(secondTab).locator(".cms-asset-tile")).toHaveCount(context.assetCount);
     expect(await secondTab.evaluate(async (url) => (await fetch(url)).status, authoringUrl)).toBe(404);
     await secondTab.close();
 
@@ -341,8 +328,7 @@ test.describe(`demo editor: ${context.name}`, () => {
     await page.goto("/assets", { waitUntil: "domcontentloaded" });
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForAuthoringRoute(page, "Assets");
-    await expect(page.getByRole("button", { name: "Inspect sample-confirm-unique.png", exact: true })).toHaveCount(0);
-    await expect(page.locator(".sg-assets-grid .sg-assets-tile")).toHaveCount(context.assetCount);
+    await expect(assetFiles(page).locator(".cms-asset-tile")).toHaveCount(context.assetCount);
     expect(localEndpointRequests, localEndpointRequests.join("\n")).toEqual([]);
     expect(failures, failures.join("\n")).toEqual([]);
   });

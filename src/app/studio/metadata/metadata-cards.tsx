@@ -6,6 +6,7 @@ import type { ValueControlContext } from "../../../features/content/value-contro
 import { Keyed } from "../../../runtime";
 import { headMarkup, imageUse, resolvePageHead, socialFieldIds } from "../../../site-project/page-head";
 import { IconButton } from "../../frame/controls";
+import { readablePath } from "../readable-path";
 import type { PreviewVersion, StudioState } from "../studio-state";
 import { Cover } from "./cover";
 import { findSocialImage, openMetadata, shownValues, siteHead, type OpenMetadata } from "./metadata-state";
@@ -48,7 +49,7 @@ function Cards({ studio, context, page }: { studio: StudioState; context: ValueC
           <div class="cms-search-mock">
             <div class="cms-search-domain">
               <span class="cms-preview-mark" aria-hidden="true">{Array.from(site.name)[0] ?? ""}</span>
-              <div><b>{site.name}</b><span>{`${host}${pathname}`}</span></div>
+              <div><b>{site.name}</b><span>{`${host}${readablePath(pathname)}`}</span></div>
             </div>
             <div class="cms-search-title" lang={lang}>{computed(() => head.value.title || "Untitled")}</div>
             <div class="cms-search-description" lang={lang}>{computed(() => head.value.description)}</div>

@@ -5,6 +5,7 @@
 import { computed, signal, type ReadonlySignal, type Scope, type Signal } from "@takazudo/zfb/zudo-react";
 import type { SiteProject } from "../../../site-project/model/types";
 import { derive, memo } from "../../../components/reactive";
+import { readablePath } from "../readable-path";
 import type { PageInfo, SiteIndex } from "../site-index";
 import { centreCamera, fitCamera, holdCamera, outOfView, panCamera, pinchCamera, revealCamera, zoomCamera, type Camera, type Pinch, type Point } from "./map-camera";
 import { layoutMap, type MapLayout, type MapTree, type Size } from "./map-layout";
@@ -71,7 +72,7 @@ export function pagesBelow(index: SiteIndex, path: string): number {
 }
 
 export function pageMatches(page: PageInfo, query: string): boolean {
-  return `${page.title} ${page.pathname}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
+  return `${page.title} ${readablePath(page.pathname)}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
 }
 
 function tree(index: SiteIndex, folded: ReadonlySet<string>, path: string): MapTree {

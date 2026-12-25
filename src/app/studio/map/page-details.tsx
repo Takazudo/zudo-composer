@@ -9,6 +9,7 @@ import { Keyed } from "../../../runtime";
 import { IconButton } from "../../frame/controls";
 import { formatIntent } from "../../route-intents";
 import { pageIcon } from "../page-tree";
+import { readablePath } from "../readable-path";
 import { selects } from "../select-link";
 import type { PageGroup, PageInfo } from "../site-index";
 import type { StudioState } from "../studio-state";
@@ -63,7 +64,7 @@ function Details({ studio, readFiles }: Omit<PageDetailsProps, "onClose">): Chil
     <section class="cms-inspector__part">
       <p class="cms-page-details__kind"><LineIcon name={computed(() => pageIcon(page.value))} size={15} />{computed(() => kindOf(page.value))}</p>
       <h3>{computed(() => page.value.title)}</h3>
-      <code>{pathname}</code>
+      <code>{readablePath(pathname)}</code>
       <Show when={computed(() => page.value.problem !== undefined)}>{() => <p class="cms-page-problem" role="status" title={computed(() => page.value.problemDetail ?? null)}><LineIcon name="circle-alert" size={15} /><span>{computed(() => page.value.problem ?? "")}</span></p>}</Show>
       <div class="cms-inspector__actions">
         <Button size="sm" variant="primary" on:click={() => studio.setView("content")}>Open page</Button>

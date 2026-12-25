@@ -1,13 +1,12 @@
 import { computed, type Child, type Ref } from "@takazudo/zfb/zudo-react";
-import type { IconComponent } from "../icons";
+import { LineIcon, type LineIconName } from "../icons/line-icon";
 import { read, type MaybeSignal } from "../reactive";
 import { cx } from "./class-names";
-import type { ControlSize } from "./form-controls";
 import { nextRovingIndex } from "./roving";
 
 interface SegmentedOptionBase<Value extends string> {
   value: Value;
-  icon?: IconComponent;
+  icon?: LineIconName;
   disabled?: boolean;
   /** Says more than the segment's own text. */
   title?: string;
@@ -29,7 +28,7 @@ export interface SegmentedControlProps<Value extends string> {
    * focus; `pressed` is a toggle-button group where arrows only move focus.
    */
   mode?: "radio" | "pressed";
-  size?: ControlSize;
+  size?: "sm" | "md";
   class?: string;
 }
 
@@ -67,7 +66,6 @@ export function SegmentedControl<Value extends string>({
       aria-label={label}
     >
       {options.map((option, index) => {
-        const Icon = option.icon;
         const selected = computed(() => option.value === read(value));
         return (
           <button
@@ -85,7 +83,7 @@ export function SegmentedControl<Value extends string>({
             on:keydown={(event) => handleKeyDown(event, index)}
             on:click={() => onChange(option.value)}
           >
-            {Icon ? <Icon size="sm" /> : null}
+            {option.icon ? <LineIcon name={option.icon} size={17} /> : null}
             {option.label}
           </button>
         );

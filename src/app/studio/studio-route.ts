@@ -3,11 +3,12 @@
 // copied link all land in the same place.
 
 import { formatIntent, parseIntent, type PageViewIntent } from "../route-intents";
+import { libraryKey, siteKey } from "../../features/assets/files";
 import type { SiteProject } from "../../site-project/model/types";
 import { entryKey, parseEntryKey, typeKey } from "./entry-refs";
 import type { PageInfo, SiteIndex } from "./site-index";
 
-export type StudioMode = "sitemap" | "content" | "compositions" | "rules";
+export type StudioMode = "sitemap" | "content" | "compositions" | "rules" | "assets";
 export type PageView = "content" | PageViewIntent;
 
 export interface StudioRoute {
@@ -24,9 +25,11 @@ export interface StudioRoute {
   readonly entry?: string;
   readonly fieldId?: string;
   readonly valuePath?: readonly (string | number)[];
+  /** The file open in Assets, by its key. */
+  readonly file?: string;
 }
 
-const MODES: Readonly<Record<string, StudioMode>> = { "/": "sitemap", "/sitemapper": "sitemap", "/content": "content", "/composer": "compositions", "/mapping": "rules" };
+const MODES: Readonly<Record<string, StudioMode>> = { "/": "sitemap", "/sitemapper": "sitemap", "/content": "content", "/composer": "compositions", "/mapping": "rules", "/assets": "assets" };
 const PAGE_PATHS = { sitemap: "/sitemapper", compositions: "/composer" } as const;
 
 export function isStudioPath(pathname: string): boolean {
@@ -49,6 +52,7 @@ export function readStudioRoute(location: string): StudioRoute | null {
     ...(intent.entryId === undefined ? {} : { entry: entryKey({ providerId: intent.providerId, modelId: intent.modelId, recordId: intent.entryId }) }),
     ...(intent.fieldId === undefined ? {} : { fieldId: intent.fieldId }), ...(intent.valuePath === undefined ? {} : { valuePath: intent.valuePath }),
   };
+  if (intent?.route === "assets") return { mode, view: "content", file: "file" in intent ? siteKey(intent.file) : libraryKey(intent.assetId) };
   if (intent?.route === "mapping") return { mode, view: "content", rule: typeKey(intent.providerId, intent.mappingId) };
   if (intent?.route === "composer" && "mode" in intent) return {
     mode, view: "structure", ...(intent.pageId === undefined ? {} : { pageId: intent.pageId }), ...(intent.visitorUrl === undefined ? {} : { visitorUrl: intent.visitorUrl }),

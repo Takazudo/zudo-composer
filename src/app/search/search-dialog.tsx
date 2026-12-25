@@ -5,6 +5,7 @@ import { memo } from "../../components/reactive";
 import { entryMatches } from "../studio/entry-match";
 import { EntryRow } from "../studio/entry-row";
 import { pageIcon } from "../studio/page-tree";
+import { readablePath } from "../studio/readable-path";
 import { selects } from "../studio/select-link";
 import type { SiteData } from "../studio/site-data";
 import { contentHref, pageHref } from "../studio/studio-route";
@@ -39,7 +40,7 @@ export function SearchDialog({ site, pagesOnly = false, page = null, navigate, o
   const project = site.saved.value?.name ?? "this project";
   const index = site.index;
   const shownPage = memo(() => (page !== null && index.value?.page(page) ? page : index.value?.roots[0]));
-  const pages = memo(() => (index.value?.pages ?? []).filter((candidate) => `${candidate.title} ${candidate.pathname}`.toLocaleLowerCase().includes(text.value)).map((candidate) => candidate.pathname));
+  const pages = memo(() => (index.value?.pages ?? []).filter((candidate) => `${candidate.title} ${readablePath(candidate.pathname)}`.toLocaleLowerCase().includes(text.value)).map((candidate) => candidate.pathname));
   const entries = memo(() => {
     const at = index.value;
     if (pagesOnly || !at) return [];
@@ -112,7 +113,7 @@ export function SearchDialog({ site, pagesOnly = false, page = null, navigate, o
               const found = computed(() => index.value?.page(path.value));
               return (
                 <a class="cms-result cms-act" href={computed(() => (found.value && index.value ? pageHref("sitemap", index.value, found.value) : "/sitemapper"))} on:click={selects(() => goPage(path.value))}>
-                  <LineIcon name={found.value ? pageIcon(found.value) : "file"} /><b>{computed(() => found.value?.title ?? "")}</b><code>{path}</code>
+                  <LineIcon name={found.value ? pageIcon(found.value) : "file"} /><b>{computed(() => found.value?.title ?? "")}</b><code>{computed(() => readablePath(path.value))}</code>
                 </a>
               );
             }}</For>

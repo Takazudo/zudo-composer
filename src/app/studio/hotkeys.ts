@@ -1,11 +1,13 @@
 import type { Scope } from "@takazudo/zfb/zudo-react";
 import { layerOpen } from "../../components/overlay";
+import type { AssetsState } from "./assets/assets-state";
 import type { StudioState } from "./studio-state";
 
 /** One step back towards the plain page view. False when there is nothing left to close. */
-function stepBack(studio: StudioState): boolean {
+function stepBack(studio: StudioState, assets: AssetsState | null): boolean {
   const { frame } = studio;
   if (frame.drawer.value) frame.closeRail();
+  else if (assets?.open.value) return assets.stepBack();
   else if (studio.entryKey.value !== null) studio.closeEntry();
   else if (frame.full.value) studio.setFull(false);
   else if (studio.metaPreview.value) studio.metaPreview.value = false;
@@ -18,12 +20,12 @@ function stepBack(studio: StudioState): boolean {
 }
 
 /** Escape closes the innermost open thing, and leaving warns only when unsaved text could not be kept. */
-export function bindStudioKeys(scope: Scope, studio: StudioState): void {
+export function bindStudioKeys(scope: Scope, studio: StudioState, assets: AssetsState | null): void {
   scope.onActivate(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       if (layerOpen()) return;
-      if (stepBack(studio)) event.preventDefault();
+      if (stepBack(studio, assets)) event.preventDefault();
     };
     const onLeave = (event: BeforeUnloadEvent) => {
       const { drafts, stored } = studio.site.drafts;

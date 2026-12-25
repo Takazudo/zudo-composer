@@ -372,7 +372,8 @@ export function createAssetUploadMiddleware(options) {
     }
     // The raw store cannot establish authoritative usage across host renderers.
     // Browser scan results are advisory and cannot authorize disposal.
-    if (options.sourceOwned && (["delete", "clear", "trash-folder"].includes(operation) || (operation === "trash" && !options.sourceTrash))) {
+    // A folder is only a place in the library: no page names one, and the store refuses to trash one in use.
+    if (options.sourceOwned && (["delete", "clear"].includes(operation) || (operation === "trash" && !options.sourceTrash))) {
       sendConnectResponse(res, errorResponse(403, "blocked", "Asset disposal requires complete host usage coverage.", operation));
       return;
     }

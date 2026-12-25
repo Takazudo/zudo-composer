@@ -6,6 +6,7 @@ import type { ValueControlContext } from "../../../features/content/value-contro
 import { Keyed } from "../../../runtime";
 import { EntryList, ListScroll } from "../entry-list";
 import { entryKey } from "../entry-refs";
+import { readablePath } from "../readable-path";
 import { selects } from "../select-link";
 import type { StudioState } from "../studio-state";
 import { contentHref, ruleHref } from "../studio-route";
@@ -118,7 +119,7 @@ function Place({ studio, place }: { studio: StudioState; place: RulePlace }): Ch
   const title = computed(() => studio.site.index.value?.page(place.pathname)?.title ?? place.pathname);
   return (
     <button type="button" class="cms-result" title="Locate in preview" on:click={() => studio.pointOut(place.nodeId, place.pathname)}>
-      <LineIcon name="scan" size={16} /><b>{title}</b>{place.nodeId === undefined ? <code>{place.pathname}</code> : <span>{place.label}</span>}
+      <LineIcon name="scan" size={16} /><b>{title}</b>{place.nodeId === undefined ? <code>{readablePath(place.pathname)}</code> : <span>{place.label}</span>}
     </button>
   );
 }

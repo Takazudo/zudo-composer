@@ -70,18 +70,21 @@ function withPublished(project: SiteProject, content: PublishedContent): SitePro
 
 const NAMED_WHILE_EMPTY: ReadonlySet<ContentFieldDefinition["kind"]> = new Set(["text", "long-text", "markdown"]);
 
-/** Empty texts as their field's name, so a new Entry shows on the page what goes where. */
-function withNames(model: ContentModelRecord, values: EntryValues, decisive: ReadonlySet<string>): EntryValues {
+/**
+ * Empty texts as their field's name: all of a new Entry's, so it shows on the
+ * page what goes where, and otherwise the ones it cannot be published without.
+ */
+function withNames(model: ContentModelRecord, entry: ContentEntryRecord, isNew: boolean, decisive: ReadonlySet<string>): ContentEntryRecord {
   const names = model.document.fields.flatMap((field) => {
-    const value = values[field.id];
+    const value = entry.values[field.id];
     const empty = value === undefined || (typeof value === "string" && value.trim() === "");
-    return empty && NAMED_WHILE_EMPTY.has(field.kind) && !decisive.has(field.id) ? [[field.id, `〈${field.label}〉`]] : [];
+    return empty && (isNew || field.required) && NAMED_WHILE_EMPTY.has(field.kind) && !decisive.has(field.id) ? [[field.id, `〈${field.label}〉`]] : [];
   });
-  return names.length ? { ...values, ...Object.fromEntries(names) } : values;
+  return names.length ? { ...entry, values: { ...entry.values, ...Object.fromEntries(names) } } : entry;
 }
 
 /**
- * The project the way it would read once published: a new Entry shows where the
+ * The project the way it would read once published: an Entry shows where the
  * site's own lists would place it, finished or not. Entries someone took
  * offline stay out.
  */
@@ -89,13 +92,14 @@ export function asPublished(project: SiteProject, published: SiteProject | null,
   const isNew = (ref: ContentEntryRef) => unsaved.has(entryKey(ref)) || (published !== null && !savedEntry(published, ref));
   const decisive = new Set(project.providers.mappings.flatMap(({ records }) => records.flatMap(({ document: { mode } }) => mode.kind === "collection" ? mode.query.conditions.map(({ fieldId }) => fieldId) : [])));
   return { ...project, providers: { ...project.providers, content: project.providers.content.map((provider) => {
-    if (provider.entries.every((entry) => entry.lifecycle === "published")) return provider;
     const models = new Map(provider.models.map((model) => [model.id, model]));
-    return { ...provider, entries: provider.entries.map((entry) => {
+    const entries = provider.entries.map((entry) => {
       const model = models.get(entry.modelId);
-      if (entry.lifecycle === "published" || !model || !isNew(entryRef(provider.id, entry))) return entry;
-      return { ...entry, lifecycle: "published" as const, values: withNames(model, entry.values, decisive) };
-    }) };
+      if (!model) return entry;
+      if (entry.lifecycle === "published") return withNames(model, entry, false, decisive);
+      return isNew(entryRef(provider.id, entry)) ? withNames(model, { ...entry, lifecycle: "published" }, true, decisive) : entry;
+    });
+    return entries.every((entry, at) => entry === provider.entries[at]) ? provider : { ...provider, entries };
   }) } };
 }
 

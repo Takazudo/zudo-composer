@@ -12,6 +12,7 @@ import { IconButton } from "../frame/controls";
 import { EntryFields } from "./entry-fields";
 import { createEntryForm, type EntryForm } from "./entry-form";
 import { describedPage } from "./entry-notes";
+import { readablePath } from "./readable-path";
 import { SaveBar, saveShortcut } from "./save-bar";
 import type { Placement } from "./site-index";
 import type { StudioDialog, StudioState } from "./studio-state";
@@ -89,7 +90,7 @@ function OpenEntry({ studio, form, context, grip }: EntryEditorProps & { form: E
           {grip ? null : <Show when={computed(() => page.value !== undefined)}>{() => (
             <a class="cms-meta-shortcut cms-act" href={computed(() => (page.value ? studio.hrefForPage(page.value.pathname, { view: "metadata" }) : ""))}
               on:click={selects(() => { if (page.value) studio.openPage(page.value.pathname, { view: "metadata" }); })}>
-              <LineIcon name="globe" size={15} />Page metadata<span class="cms-spacer" /><code>{computed(() => page.value?.pathname ?? "")}</code><LineIcon name="chevron-right" size={14} />
+              <LineIcon name="globe" size={15} />Page metadata<span class="cms-spacer" /><code>{computed(() => readablePath(page.value?.pathname ?? ""))}</code><LineIcon name="chevron-right" size={14} />
             </a>
           )}</Show>}
           <EntryFields studio={studio} form={form} context={context} heading={heading} />
@@ -123,9 +124,6 @@ function EditorOptions({ studio, form }: { studio: StudioState; form: EntryForm 
   </>;
 }
 
-const AiIcon = () => <LineIcon name="lightbulb" size={15} />;
-const OfflineIcon = () => <LineIcon name="cloud-off" size={15} />;
-const TrashIcon = () => <LineIcon name="archive" size={15} />;
 
 /** What few authors need: help with the text, taking the Entry offline, or away. */
 function MoreActions({ studio, form }: { studio: StudioState; form: EntryForm }): Child {
@@ -141,10 +139,10 @@ function MoreActions({ studio, form }: { studio: StudioState; form: EntryForm })
   return <Show when={computed(() => removable || assisted.value)}>{() => <>
     <button type="button" class="cms-text-link" ref={trigger} {...menu.triggerProps}><LineIcon name="ellipsis" size={15} />More</button>
     <Menu controller={menu} label="More actions">
-      <Show when={assisted}>{() => <MenuItem icon={AiIcon} onSelect={() => { studio.dialog.value = { kind: "ai", entry: key }; }}>AI proposal</MenuItem>}</Show>
+      <Show when={assisted}>{() => <MenuItem icon="lightbulb" onSelect={() => { studio.dialog.value = { kind: "ai", entry: key }; }}>AI proposal</MenuItem>}</Show>
       {removable ? <>
-        <MenuItem icon={OfflineIcon} disabled={computed(() => !online.value)} onSelect={() => actions.askUnpublish(key)}>Unpublish…</MenuItem>
-        <MenuItem icon={TrashIcon} tone="danger" onSelect={() => actions.askTrash(key)}>Move to trash…</MenuItem>
+        <MenuItem icon="cloud-off" disabled={computed(() => !online.value)} onSelect={() => actions.askUnpublish(key)}>Unpublish…</MenuItem>
+        <MenuItem icon="archive" tone="danger" onSelect={() => actions.askTrash(key)}>Move to trash…</MenuItem>
       </> : null}
     </Menu>
   </>}</Show>;
@@ -175,11 +173,11 @@ function Places({ studio, form, floating }: { studio: StudioState; form: EntryFo
           <span>{computed(() => (form.edited.value ? "Affected" : "Appears in"))} <b>{summary}</b></span>
           <Show when={more}>{() => <button type="button" class="cms-text-link" on:click={() => { studio.dialog.value = { kind: "places", entry: form.key }; }}>All locations<LineIcon name="chevron-down" size={14} /></button>}</Show>
         </div>
-        <Show when={inContent}>{() => <div class="cms-current-route"><LineIcon name="file" size={14} /><span>{computed(() => studio.page.value?.title ?? "")}</span><code>{computed(() => studio.page.value?.pathname ?? "")}</code></div>}</Show>
+        <Show when={inContent}>{() => <div class="cms-current-route"><LineIcon name="file" size={14} /><span>{computed(() => studio.page.value?.title ?? "")}</span><code>{computed(() => readablePath(studio.page.value?.pathname ?? ""))}</code></div>}</Show>
         <div class="cms-use-row">
           <For each={shown} by={(place) => JSON.stringify([place.pathname, place.label])}>{(place) => (
             <button type="button" class={computed(() => (form.affected.value.some((other) => samePlace(other, place.value)) ? "cms-occurrence" : "cms-occurrence cms-occurrence--unaffected"))}
-              title={computed(() => `${place.value.pathname} ${place.value.fields.map(labelOf).join(" · ")}`)} aria-pressed={computed(() => samePlace(chosen.value, place.value))}
+              title={computed(() => `${readablePath(place.value.pathname)} ${place.value.fields.map(labelOf).join(" · ")}`)} aria-pressed={computed(() => samePlace(chosen.value, place.value))}
               on:click={() => studio.locate(form.key, place.value)}>
               <LineIcon name="scan" size={15} />{computed(() => place.value.label)}
             </button>

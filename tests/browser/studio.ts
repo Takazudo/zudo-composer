@@ -8,6 +8,12 @@ export const middle = (page: Page) => page.getByRole("region", { name: "Workspac
 export const rail = (page: Page) => page.getByRole("complementary", { name: "Workspace navigation" });
 export const title = (page: Page) => page.getByRole("main").getByRole("heading", { level: 1 });
 
+/** The Assets screen: a list of the rail, the open list's files, one of them, and what is said about the chosen one. */
+export const assetList = (page: Page, name: string, count?: number) => page.getByRole("navigation", { name: "Files" }).getByRole("button", { name: new RegExp(`^${name}\\s*${count ?? "\\d+"}$`) });
+export const assetFiles = (page: Page) => page.getByRole("region", { name: "Files", exact: true });
+export const assetTile = (page: Page, name: string) => assetFiles(page).getByTitle(name, { exact: true });
+export const assetDetails = (page: Page) => page.getByRole("region", { name: "Asset details" });
+
 export interface StudioWindow {
   width?: number;
   height?: number;

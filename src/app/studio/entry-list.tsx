@@ -65,17 +65,17 @@ export function EntryList({ studio, entries, first, type, row = {} }: EntryListP
   );
 }
 
-/** Starts a new Entry of one list. Where the project takes none, it says why instead. */
-export function AddEntryButton({ studio, type, primary = false }: { studio: StudioState; type: ReadonlySignal<TypeInfo | undefined>; primary?: boolean }): Child {
+/** Starts a new Entry of one type, or of one list on the open page. Where the project takes none, it says why instead. */
+export function AddEntryButton({ studio, type, onPage = false }: { studio: StudioState; type: ReadonlySignal<TypeInfo | undefined>; onPage?: boolean }): Child {
   const blocked = computed(() => (type.value ? studio.addBlocked(type.value) : null));
   const add = () => {
     const of = type.value;
     if (!of) return;
     if (blocked.value) studio.frame.notify(blocked.value);
-    else studio.addEntry(of);
+    else studio.addEntry(of, onPage);
   };
   return (
-    <Button {...(primary ? { variant: "primary" as const, class: "cms-create" } : { size: "sm" as const, class: "cms-quick-add" })}
+    <Button {...(onPage ? { size: "sm" as const, class: "cms-quick-add" } : { variant: "primary" as const, class: "cms-create" })}
       aria-disabled={computed(() => (blocked.value ? "true" : undefined))} title={computed(() => blocked.value ?? `Add an entry to ${type.value?.name ?? ""}`)} on:click={add}>
       <LineIcon name="plus" size={16} /><span>Add entry</span><span class="cms-sr-only">{computed(() => ` to ${type.value?.name ?? ""}`)}</span>
     </Button>
