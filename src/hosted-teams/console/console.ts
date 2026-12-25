@@ -37,6 +37,11 @@ export interface TeamsConsoleOptions extends HostedTeamsOptions {
   /** Mount point such as `/account`; default the origin root. The Google callback stays at `/api/auth/callback/google`. */
   basePath?: string;
   /**
+   * Where the host serves the project list, when the console's own root (`<basePath>/`) is something else, such as
+   * an editor at `/`. Links and redirects to the list go here, keeping their query; the host routes it to the console's root.
+   */
+  homePath?: string;
+  /**
    * The text of `zudo-composer/hosted-teams/console.css`. When given, the console serves it at `<basePath>/console.css`;
    * otherwise the host serves that file itself (for example from static assets) at `stylesheetHref`.
    */
@@ -111,7 +116,10 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
   if (basePath !== "" && !/^(?:\/[a-z0-9][a-z0-9-]*)+$/.test(basePath)) throw new TeamsConsoleConfigurationError("basePath must be empty or a lowercase path like /account.");
   const labels = consoleLabels(options.locale ?? "en", options.labels);
   const views: TeamViews = { ...teamViews, ...options.views };
-  const href = (path: string) => basePath && /^\/(?:$|[?#])/.test(path) ? basePath + path.slice(1) : basePath + path;
+  const homePath = options.homePath;
+  if (homePath !== undefined && !/^(?:\/[a-z0-9][a-z0-9-]*)+$/.test(homePath)) throw new TeamsConsoleConfigurationError("homePath must be a lowercase path like /team.");
+  const href = (path: string) => !/^\/(?:$|[?#])/.test(path) ? basePath + path
+    : homePath !== undefined ? homePath + path.slice(1) : basePath ? basePath + path.slice(1) : path;
   const stylesheetHref = options.stylesheetHref ?? href("/console.css");
   if (!/^\/(?![/\\])\S*$/.test(stylesheetHref)) throw new TeamsConsoleConfigurationError("stylesheetHref must be a same-origin path.");
   const context: ConsoleViewContext = { labels, locale: options.locale ?? "en", href, stylesheetHref };

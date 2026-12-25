@@ -892,7 +892,9 @@ function createTeamsConsole(options = {}) {
 		...teamViews,
 		...options.views
 	};
-	const href = (path) => basePath && /^\/(?:$|[?#])/.test(path) ? basePath + path.slice(1) : basePath + path;
+	const homePath = options.homePath;
+	if (homePath !== void 0 && !/^(?:\/[a-z0-9][a-z0-9-]*)+$/.test(homePath)) throw new TeamsConsoleConfigurationError("homePath must be a lowercase path like /team.");
+	const href = (path) => !/^\/(?:$|[?#])/.test(path) ? basePath + path : homePath !== void 0 ? homePath + path.slice(1) : basePath ? basePath + path.slice(1) : path;
 	const stylesheetHref = options.stylesheetHref ?? href("/console.css");
 	if (!/^\/(?![/\\])\S*$/.test(stylesheetHref)) throw new TeamsConsoleConfigurationError("stylesheetHref must be a same-origin path.");
 	const context = {
