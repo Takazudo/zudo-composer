@@ -8,10 +8,9 @@
 // refuses to strip types under `node_modules` — which is where an installed
 // zudo-composer lives.
 
-import { resolve } from "node:path";
-import { APP_ROOT, resolveWorkspaceRoot } from "../plugins/roots.mjs";
-import { loadComponentPack } from "../plugins/component-pack.mjs";
-import { createModuleEvaluator } from "./module-evaluator.mjs";
+import { resolveWorkspaceRoot } from "../plugins/roots.mjs";
+import { assertPackSourcesResolvable, loadComponentPack } from "../plugins/component-pack.mjs";
+import { createModuleEvaluator, loadToolModule } from "./module-evaluator.mjs";
 
 /**
  * Resolve the host's `zudo-composer.config.ts`.
@@ -19,31 +18,64 @@ import { createModuleEvaluator } from "./module-evaluator.mjs";
  * @param {Record<string, string | undefined>} [env]
  */
 export async function loadHostConfig(workspaceRoot, env) {
-  const evaluateApp = createModuleEvaluator(APP_ROOT);
   const { loadComposerConfig } = /** @type {{loadComposerConfig: (options: unknown) => Promise<any>}} */ (
-    await evaluateApp(resolve(APP_ROOT, "server/config/index.ts"))
+    await loadToolModule("server/config/index.ts")
   );
   return loadComposerConfig({ workspaceRoot, env, load: createModuleEvaluator(workspaceRoot) });
+}
+
+/**
+ * @typedef {import("./host-context.mjs").HostContext} HostContext
+ * @typedef {{workspaceRoot?: string, env?: Record<string, string | undefined>}} HostContextOptions
+ */
+
+/** @param {HostContext} context */
+async function checkEditingSources({ composerConfig: config, pack, packIdentity }) {
+  if (!config.nativeEditing) return;
+  const { createEditingService } = /** @type {typeof import("./edit/service.js")} */ (await loadToolModule("server/edit/service.ts"));
+  await createEditingService({ config, pack, packIdentity }).initializeSourceEpoch();
 }
 
 /**
  * The config plus the loaded pack it names. Resolution failure and an
  * unresolvable `source.module` both throw here, naming the specifier and the
  * path they were looked for at; there is no fallback pack.
- * @param {{workspaceRoot?: string, env?: Record<string, string | undefined>}} [options]
+ * @param {HostContextOptions} [options]
+ * @returns {Promise<HostContext>}
  */
 export async function loadHostContext(options = {}) {
   const workspaceRoot = resolveWorkspaceRoot(options.workspaceRoot);
   const composerConfig = await loadHostConfig(workspaceRoot, options.env);
   const evaluateHost = createModuleEvaluator(workspaceRoot);
   const { identity, pack } = await loadComponentPack(workspaceRoot, composerConfig.settings.pack, evaluateHost);
-  if (composerConfig.nativeEditing) {
-    // The checker implementation is immutable for this process; only host inputs
-    // are re-evaluated. Share its evaluator across repeated context loads.
-    const key = Symbol.for("zudo-composer.editing-epoch-checker.v1");
-    const shared = /** @type {typeof globalThis & { [key: symbol]: Promise<typeof import("./edit/service.js")> | undefined }} */ (globalThis);
-    const module = await (shared[key] ??= createModuleEvaluator(APP_ROOT)(resolve(APP_ROOT, "server/edit/service.ts")));
-    await module.createEditingService({ config: composerConfig, pack, packIdentity: identity }).initializeSourceEpoch();
-  }
-  return { composerConfig, pack, packIdentity: identity, workspaceRoot };
+  const context = { composerConfig, pack, packIdentity: identity, workspaceRoot };
+  await checkEditingSources(context);
+  return context;
+}
+
+/**
+ * Read what `loadHostContext` would return now, again and again. Evaluating a
+ * host takes far longer than checking its files, so the last context is kept
+ * while no file it was evaluated from has changed.
+ * @param {HostContextOptions} [options]
+ * @returns {() => Promise<HostContext>}
+ */
+export function createHostContextReader(options = {}) {
+  /** @type {{state: string, context: HostContext} | undefined} */
+  let last;
+  return async () => {
+    const { hostSourceState } = /** @type {typeof import("./site-project-local/host-source-state.js")} */ (await loadToolModule("server/site-project-local/host-source-state.ts"));
+    if (last && await hostSourceState(last.context.composerConfig).catch(() => undefined) === last.state) {
+      const { composerConfig, pack, workspaceRoot } = last.context;
+      assertPackSourcesResolvable(workspaceRoot, pack.manifest, composerConfig.settings.pack);
+      await checkEditingSources(last.context);
+      return last.context;
+    }
+    last = undefined;
+    const loadedAt = Date.now();
+    const context = await loadHostContext(options);
+    const state = await hostSourceState(context.composerConfig, loadedAt).catch(() => undefined);
+    if (state !== undefined) last = { state, context };
+    return context;
+  };
 }

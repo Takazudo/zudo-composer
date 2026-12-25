@@ -1538,14 +1538,29 @@ declare function resolveAuthoringRendererIdentity(options: {
 /** Offline capture requires Save and a stopped editor. A live server must hold its
  * authoring lease. Operations claiming current editor/build state must flush browser
  * sessions first. Explicit saved-only read capabilities may omit browser flushing:
- * this capture includes persisted state only and still checks all durable tokens. */
+ * this capture includes persisted state only and still checks all durable tokens.
+ * The snapshot is frozen; copy it to derive another one. */
 declare function captureAuthoringWorkspace(options: CaptureAuthoringWorkspaceOptions): Promise<AuthoringWorkspaceSnapshot>;
-/** Reopen durable stores and compare their tokens; Content generation also rejects edit/revert. */
+/** Compare the durable tokens of the selected workspace; Content generation also rejects edit/revert. */
 declare function isAuthoringWorkspaceSnapshotCurrent(options: CaptureAuthoringWorkspaceOptions, snapshot: AuthoringWorkspaceSnapshot): Promise<boolean>;
 /** Migration preflight only: verifies the saved source independently of the newly
  * installed pack/renderer. This does NOT establish build compatibility or switch
  * authority. Keep the source fenced, and recheck after staging before activation. */
 declare function isAuthoringWorkspaceSourceCurrent(options: Pick<CaptureAuthoringWorkspaceOptions, "composerConfig" | "pack" | "publicFiles">, snapshot: AuthoringWorkspaceSnapshot): Promise<boolean>;
+
+interface AuthoringWorkspaceRecoveryOptions {
+    composerConfig: ResolvedComposerConfig;
+    workspaceId: string;
+}
+/**
+ * Whether the saved workspace can be edited now: it is the selected ready one,
+ * all its stores exist, and no reviewed page edit is left half-applied. An
+ * interrupted edit with a durable journal is completed here.
+ *
+ * This reads no records. Every edit captures the workspace under its write
+ * barriers anyway, and that capture refuses a damaged record or catalog.
+ */
+declare function authoringWorkspaceRecovery(options: AuthoringWorkspaceRecoveryOptions): Promise<"clear" | "unknown">;
 
 interface HostDocumentIdentity {
     workspaceId: string;
@@ -2047,5 +2062,5 @@ declare function projectSavedRead(options: CompileAuthoringWorkspaceSnapshotOpti
     preset?: "project-authoring" | undefined;
 }>;
 
-export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, createSourceEntry, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, listSourceTrash, localTrashAuthorizer, node, openSiteProjectSource, projectSavedRead, readSourceReceipt, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, restoreSourceEntry, restoreSourceRevision, reviewSourceFields, saveSourceContent, slugify, sourceCreationLimits, trashSourceAsset, trashSourceEntry, unpublishSourceEntry, validateSiteProject };
-export type { AuthoringPackIdentity, AuthoringPublicFile, AuthoringRendererIdentity, AuthoringWorkspaceSnapshot, CaptureAuthoringWorkspaceOptions, CapturedPublicFile, ContentFieldValidationInput, ContentPolicyIssue, ContentValidationModule, HostDocumentIdentity, HostDocumentPreview, HostDocumentRenderInput, HostDocumentRenderer, HostDocumentTarget, ReviewedSourceHost, SavedReadPolicy, SiteProjectSourceBinding, SiteProjectSourceOptions, SourceComparison, SourceContentHost, SourceStructurePolicy, SourceTrashHost };
+export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, authoringWorkspaceRecovery, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, createSourceEntry, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, listSourceTrash, localTrashAuthorizer, node, openSiteProjectSource, projectSavedRead, readSourceReceipt, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, restoreSourceEntry, restoreSourceRevision, reviewSourceFields, saveSourceContent, slugify, sourceCreationLimits, trashSourceAsset, trashSourceEntry, unpublishSourceEntry, validateSiteProject };
+export type { AuthoringPackIdentity, AuthoringPublicFile, AuthoringRendererIdentity, AuthoringWorkspaceRecoveryOptions, AuthoringWorkspaceSnapshot, CaptureAuthoringWorkspaceOptions, CapturedPublicFile, ContentFieldValidationInput, ContentPolicyIssue, ContentValidationModule, HostDocumentIdentity, HostDocumentPreview, HostDocumentRenderInput, HostDocumentRenderer, HostDocumentTarget, ReviewedSourceHost, SavedReadPolicy, SiteProjectSourceBinding, SiteProjectSourceOptions, SourceComparison, SourceContentHost, SourceStructurePolicy, SourceTrashHost };

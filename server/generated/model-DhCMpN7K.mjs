@@ -147,11 +147,11 @@ function isJsonSafe(value, ancestors = /* @__PURE__ */ new Set()) {
 	ancestors.add(obj);
 	let ok;
 	if (Array.isArray(obj)) {
-		const expectedNames = Array.from({ length: obj.length }, (_item, index) => String(index)).concat("length");
-		ok = Object.getOwnPropertySymbols(obj).length === 0 && Object.getOwnPropertyNames(obj).every((name) => expectedNames.includes(name)) && Array.from({ length: obj.length }, (_item, index) => index).every((index) => Object.hasOwn(obj, index) && isJsonSafe(obj[index], ancestors));
+		ok = Reflect.ownKeys(obj).length === obj.length + 1;
+		for (let index = 0; ok && index < obj.length; index += 1) ok = Object.hasOwn(obj, index) && isJsonSafe(obj[index], ancestors);
 	} else {
 		const record = obj;
-		ok = Object.getOwnPropertySymbols(record).length === 0 && Reflect.ownKeys(record).length === Object.keys(record).length && Object.values(record).every((child) => isJsonSafe(child, ancestors));
+		ok = Reflect.ownKeys(record).length === Object.keys(record).length && Object.values(record).every((child) => isJsonSafe(child, ancestors));
 	}
 	ancestors.delete(obj);
 	return ok;
@@ -169,6 +169,23 @@ function isPlainObject(value) {
 function cloneJson(value) {
 	if (!isJsonSafe(value)) throw new TypeError("Cannot clone a value that does not round-trip through JSON exactly.");
 	return JSON.parse(JSON.stringify(value));
+}
+/**
+* Deep copy of data that is already known to be plain JSON. It checks nothing,
+* and is several times faster than `structuredClone`.
+*/
+function copyJson(value) {
+	if (value === null || typeof value !== "object") return value;
+	if (Array.isArray(value)) return value.map(copyJson);
+	const copy = {};
+	for (const [key, child] of Object.entries(value)) if (key === "__proto__") Object.defineProperty(copy, key, {
+		value: copyJson(child),
+		enumerable: true,
+		configurable: true,
+		writable: true
+	});
+	else copy[key] = copyJson(child);
+	return copy;
 }
 // src/shared/record-identity.ts
 /**
@@ -396,4 +413,4 @@ function assetByteLabel(bytes) {
 	if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0)} KB`;
 	return `${(bytes / 1024 ** 2).toFixed(bytes < 10 * 1024 ** 2 ? 1 : 0)} MB`;
 }
-export { ASSET_IMMUTABLE_CACHE_CONTROL as C, hostedAssetHeaders as D, assetMimeTypeForExtension as E, ASSET_CHECKSUM_URL_PATTERN as S, assetKindForMime as T, isJsonSafe as _, isAssetRevision as a, assetAuthoringUrl as b, isValidAssetFileName as c, validateAssetRecord as d, validateAssetSnapshot as f, cloneJson as g, isSafeRecordId as h, assetPinKey as i, validateAssetAssetRef as l, validateAssetVersionRef as m, assetDownloadFileName as n, isValidAssetByteLength as o, validateAssetVersionPin as p, assetTypeLabel as r, isValidAssetChecksum as s, assetByteLabel as t, validateAssetPinManifest as u, isPlainObject as v, ASSET_KINDS as w, assetVersionUrl as x, ASSET_MAX_BYTE_LENGTH as y };
+export { ASSET_CHECKSUM_URL_PATTERN as C, assetMimeTypeForExtension as D, assetKindForMime as E, hostedAssetHeaders as O, assetVersionUrl as S, ASSET_KINDS as T, copyJson as _, isAssetRevision as a, ASSET_MAX_BYTE_LENGTH as b, isValidAssetFileName as c, validateAssetRecord as d, validateAssetSnapshot as f, cloneJson as g, isSafeRecordId as h, assetPinKey as i, validateAssetAssetRef as l, validateAssetVersionRef as m, assetDownloadFileName as n, isValidAssetByteLength as o, validateAssetVersionPin as p, assetTypeLabel as r, isValidAssetChecksum as s, assetByteLabel as t, validateAssetPinManifest as u, isJsonSafe as v, ASSET_IMMUTABLE_CACHE_CONTROL as w, assetAuthoringUrl as x, isPlainObject as y };

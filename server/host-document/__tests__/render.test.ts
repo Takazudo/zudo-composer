@@ -96,6 +96,14 @@ it("bridges known Browse links with query/hash, retains native fragments and rev
   expect(follow("https://outside.test/")).toBe(false); expect(posted.at(-1)).toMatchObject({ type: "leaving" });
 });
 
+it("gives the host renderer a copy of the project that it may change", async () => {
+  const pages = Object.freeze(["b", "a"]);
+  const preview = await renderHostDocument({ renderDocument: ({ project }) =>
+    `<body>${(project as unknown as { pages: string[] }).pages.sort().join()}</body>` }, route, identity, Object.freeze({ pages }) as never);
+  expect(preview.html).toContain("a,b");
+  expect(pages).toEqual(["b", "a"]);
+});
+
 it("passes only the selected capture pin to a social-image renderer", async () => {
   const versionId = "b".repeat(64);
   const ref = { providerId: "asset-files", assetId: "cover", versionId };

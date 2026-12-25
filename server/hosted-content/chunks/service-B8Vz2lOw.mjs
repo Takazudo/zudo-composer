@@ -40,11 +40,11 @@ function isJsonSafe(value, ancestors = /* @__PURE__ */ new Set()) {
 	ancestors.add(obj);
 	let ok;
 	if (Array.isArray(obj)) {
-		const expectedNames = Array.from({ length: obj.length }, (_item, index) => String(index)).concat("length");
-		ok = Object.getOwnPropertySymbols(obj).length === 0 && Object.getOwnPropertyNames(obj).every((name) => expectedNames.includes(name)) && Array.from({ length: obj.length }, (_item, index) => index).every((index) => Object.hasOwn(obj, index) && isJsonSafe(obj[index], ancestors));
+		ok = Reflect.ownKeys(obj).length === obj.length + 1;
+		for (let index = 0; ok && index < obj.length; index += 1) ok = Object.hasOwn(obj, index) && isJsonSafe(obj[index], ancestors);
 	} else {
 		const record = obj;
-		ok = Object.getOwnPropertySymbols(record).length === 0 && Reflect.ownKeys(record).length === Object.keys(record).length && Object.values(record).every((child) => isJsonSafe(child, ancestors));
+		ok = Reflect.ownKeys(record).length === Object.keys(record).length && Object.values(record).every((child) => isJsonSafe(child, ancestors));
 	}
 	ancestors.delete(obj);
 	return ok;
@@ -62,6 +62,23 @@ function isPlainObject(value) {
 function cloneJson(value) {
 	if (!isJsonSafe(value)) throw new TypeError("Cannot clone a value that does not round-trip through JSON exactly.");
 	return JSON.parse(JSON.stringify(value));
+}
+/**
+* Deep copy of data that is already known to be plain JSON. It checks nothing,
+* and is several times faster than `structuredClone`.
+*/
+function copyJson(value) {
+	if (value === null || typeof value !== "object") return value;
+	if (Array.isArray(value)) return value.map(copyJson);
+	const copy = {};
+	for (const [key, child] of Object.entries(value)) if (key === "__proto__") Object.defineProperty(copy, key, {
+		value: copyJson(child),
+		enumerable: true,
+		configurable: true,
+		writable: true
+	});
+	else copy[key] = copyJson(child);
+	return copy;
 }
 // src/shared/id-factory.ts
 /** Lower-cases a hint into an id-safe fragment (letters, digits, dashes). */
@@ -1831,4 +1848,4 @@ function createHostedContentService(supplied) {
 		}
 	};
 }
-export { isContentAssetUse as a, validateContentModelRecord as c, isJsonSafe as d, isPlainObject as f, diagnoseContentEntryCompleteness as i, isSafeRecordId as l, sameValue as n, isValueValidForField as o, buildContentGraphIndex as r, validateContentEntryRecord as s, createHostedContentService as t, cloneJson as u };
+export { isContentAssetUse as a, validateContentModelRecord as c, copyJson as d, isJsonSafe as f, diagnoseContentEntryCompleteness as i, isSafeRecordId as l, sameValue as n, isValueValidForField as o, isPlainObject as p, buildContentGraphIndex as r, validateContentEntryRecord as s, createHostedContentService as t, cloneJson as u };

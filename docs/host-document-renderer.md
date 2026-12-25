@@ -115,6 +115,15 @@ passes `sourceContent` to `startComposerDevServer` instead. Custom start scripts
 can reuse the same binding through `openSiteProjectSource` from
 `zudo-composer/authoring`.
 
+Every save asks the binding's `recovery` callback twice whether an interrupted
+edit is pending. A host with its own binding answers with
+`authoringWorkspaceRecovery({ composerConfig, workspaceId })` from
+`zudo-composer/authoring`. It completes a page edit that stopped halfway, returns
+`"unknown"` unless `workspaceId` is the selected ready workspace with all its
+stores, and throws `authoring-busy` while another writer is in the middle of such
+an edit. It reads no records, because the save captures and checks the whole
+workspace itself. Capturing it once more in the callback only makes saves slow.
+
 ## Offline rendering of an approved capture
 
 Use one trusted host renderer for preview and visitor output. Its input carries

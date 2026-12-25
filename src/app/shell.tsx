@@ -60,7 +60,7 @@ export function Shell({ children, path, themeController, themeSnapshot, summary,
   scope.onActivate(() => {
     const keyboard = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
-      if (document.querySelector('[role="menu"], dialog[open], [role="dialog"]:not(dialog)')) return;
+      if (document.querySelector('[role="menu"], dialog:modal, [role="dialog"]:not(dialog)')) return;
       if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
         searching.value = true;

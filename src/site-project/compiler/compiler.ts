@@ -16,6 +16,7 @@ import type { DerivedSitemapRoute, SitemapRouteDiagnostic } from "../../sitemapp
 import { resolveSitemapNavigation, sameSitemapEntry } from "../../sitemapper/routes/navigation";
 import { resolveSiteProjectAsset, resolveCompositionAsset } from "../assets/impact";
 import { validateAssetReferenceLock, resolvePinnedAsset, isImmutableAssetUrl } from "../../assets/references";
+import { copyJson } from "../../shared/json";
 import { compareUnicodeCodePoints } from "../model/canonical";
 import { createInMemorySiteProjectAdapters } from "../model/memory";
 import type { SiteProject, SiteProjectRecordRef } from "../model/types";
@@ -37,6 +38,9 @@ type ContentPreparation =
   | { status: "resolved"; model: ContentModelRecord; snapshot: ContentEntrySnapshot }
   | { status: "not-found" }
   | { status: "provider-error"; reason: string };
+
+type MaterializationSource = NonNullable<SiteCompiledRoute["materializationSources"]>[number];
+interface MaterializationSources { all: MaterializationSource[]; byRenderedNode: Map<string, MaterializationSource> }
 
 interface PreparedMapping {
   ref: SiteProjectRecordRef;
@@ -70,7 +74,7 @@ function findCompositionNode(nodes: readonly CompositionNode[], id: string): Com
 function repeatIdentityPart(value: string): string { return `${value.length.toString(36)}_${value}`; }
 function repeatedNodeId(attachmentId: string, entryId: string, nodeId: string): string { return `__zudo_collection_${repeatIdentityPart(attachmentId)}_${repeatIdentityPart(entryId)}_${repeatIdentityPart(nodeId)}`; }
 function cloneRepeatedNodes(nodes: readonly CompositionNode[], attachmentId: string, entryId: string): CompositionNode[] {
-  return nodes.map((node) => ({ ...structuredClone(node), id: repeatedNodeId(attachmentId, entryId, node.id), slots: Object.fromEntries(Object.entries(node.slots).map(([slotId, children]) => [slotId, cloneRepeatedNodes(children, attachmentId, entryId)])) }));
+  return nodes.map((node) => ({ ...copyJson({ ...node, slots: {} }), id: repeatedNodeId(attachmentId, entryId, node.id), slots: Object.fromEntries(Object.entries(node.slots).map(([slotId, children]) => [slotId, cloneRepeatedNodes(children, attachmentId, entryId)])) }));
 }
 function countNodes(nodes: readonly CompositionNode[]): number { return nodes.reduce((count, node) => count + 1 + Object.values(node.slots).reduce((sum, children) => sum + countNodes(children), 0), 0); }
 function nodeIds(nodes: readonly CompositionNode[]): string[] { return nodes.flatMap((node) => [node.id, ...Object.values(node.slots).flatMap(nodeIds)]); }
@@ -147,7 +151,7 @@ function routeIdentity(
 }
 
 function cloneDocument(document: CompositionDocument): CompositionDocument {
-  return structuredClone(document);
+  return copyJson(document);
 }
 
 function projectRouteDiagnostic(diagnostic: SitemapRouteDiagnostic, indexed: IndexedNode, entryProviderId?: string): SiteCompilerDiagnostic {
@@ -303,7 +307,7 @@ export async function compileSiteProject(
     return promise;
   };
 
-  const materializationSources = new Map<string, NonNullable<SiteCompiledRoute["materializationSources"]>[number][]>();
+  const materializationSources = new Map<string, MaterializationSources>();
   const materializeCollectionAttachments = async (
     ownerRef: SiteProjectRecordRef,
     sourceDocument: CompositionDocument,
@@ -360,10 +364,12 @@ export async function compileSiteProject(
         const repeatedIdSet = new Set(repeatedIds);
         if (repeatedIdSet.size !== repeatedIds.length || repeatedIds.some((id) => occupiedNodeIds.has(id))) { diagnostics.push({ severity: "blocking", code: "attachment-node-id-conflict", message: `Stable repeated node identity for Entry "${entry.id}" conflicts with an authored or generated node.`, path: attachmentPath, ...routeContext, entry: { providerId: mapping.document.contentModel.providerId, recordId: entry.id } }); return undefined; }
         for (const id of repeatedIds) occupiedNodeIds.add(id);
-        const sources = materializationSources.get(routeContext.pathname) ?? [];
+        const sources: MaterializationSources = materializationSources.get(routeContext.pathname) ?? { all: [], byRenderedNode: new Map() };
         for (const originalNodeId of nodeIds(nested.root)) {
-          const prior = sources.find((source) => source.renderedNodeId === originalNodeId);
-          sources.push({ renderedNodeId: repeatedNodeId(attachment.id, entry.id, originalNodeId), providerId: prior?.providerId ?? mapping.document.composition.providerId, recordId: prior?.recordId ?? mapping.document.composition.recordId, nodeId: prior?.nodeId ?? originalNodeId, attachmentId: prior?.attachmentId ?? attachment.id, entries: [{ providerId: mapping.document.contentModel.providerId, modelId: entry.modelId, recordId: entry.id }, ...(prior?.entries ?? [])] });
+          const prior = sources.byRenderedNode.get(originalNodeId);
+          const source: MaterializationSource = { renderedNodeId: repeatedNodeId(attachment.id, entry.id, originalNodeId), providerId: prior?.providerId ?? mapping.document.composition.providerId, recordId: prior?.recordId ?? mapping.document.composition.recordId, nodeId: prior?.nodeId ?? originalNodeId, attachmentId: prior?.attachmentId ?? attachment.id, entries: [{ providerId: mapping.document.contentModel.providerId, modelId: entry.modelId, recordId: entry.id }, ...(prior?.entries ?? [])] };
+          sources.all.push(source);
+          if (!sources.byRenderedNode.has(source.renderedNodeId)) sources.byRenderedNode.set(source.renderedNodeId, source);
         }
         materializationSources.set(routeContext.pathname, sources);
         const repeated = cloneRepeatedNodes(nested.root, attachment.id, entry.id);
@@ -584,7 +590,7 @@ export async function compileSiteProject(
     }
     const modules = batch.records.filter((plan) => plan.status === "generated").map(asModule).sort(compareModules);
     routes.push({
-      ...(materializationSources.has(expanded.pathname) ? { materializationSources: materializationSources.get(expanded.pathname)! } : {}),
+      ...(materializationSources.has(expanded.pathname) ? { materializationSources: materializationSources.get(expanded.pathname)!.all } : {}),
       pathname: expanded.pathname,
       displayTitle,
       ancestors: expanded.ancestors,

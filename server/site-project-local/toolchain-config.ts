@@ -13,13 +13,14 @@ import { contentValidationIdentity, hostContentValidationConfig } from "../conte
 // does have is a resolvable location and bytes, which is what is hashed.
 
 import { createHash } from "node:crypto";
-import { readFile, readdir, realpath } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { readFile, realpath } from "node:fs/promises";
+import { existsSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { TrustedComponentPack } from "@zudo-composer/component-contract";
 import type { ResolvedComponentPack } from "../../plugins/component-pack.d.mts";
 import type { ReleaseToolchain } from "../../src/site-project/api/types";
 import { releaseJson } from "../../src/site-project/api/review";
+import { filesValue } from "./file-values";
 import { installedContractDigest, installedPackGraphDigest, installedPackageDigest } from "./installed-identity";
 import { collectPackSourceGraph } from "./pack-source-graph";
 
@@ -58,19 +59,20 @@ export type LocalReleaseToolchainOptions =
  */
 async function compilerIdentity(): Promise<string> {
   const root = resolve(import.meta.dirname, "../../src");
-  const files: [string, string][] = [];
-  const visit = async (relativePath: string): Promise<void> => {
-    for (const entry of await readdir(join(root, relativePath), { withFileTypes: true })) {
+  const files: string[] = [];
+  const visit = (relativePath: string): void => {
+    for (const entry of readdirSync(join(root, relativePath), { withFileTypes: true })) {
       if (entry.name === "__tests__") continue;
       if (entry.isSymbolicLink()) throw new Error("Compiler identity cannot follow symlinks.");
       const path = `${relativePath}/${entry.name}`;
-      if (entry.isDirectory()) await visit(path);
-      else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts")) files.push([path, await readFile(join(root, path), "utf8")]);
+      if (entry.isDirectory()) visit(path);
+      else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts")) files.push(path);
     }
   };
-  for (const domain of ["site-project", "composer", "content", "mapping", "sitemapper", "assets", "shared"]) await visit(domain);
-  files.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return `site-project-release/2:${sha(releaseJson(files))}`;
+  for (const domain of ["site-project", "composer", "content", "mapping", "sitemapper", "assets", "shared"]) visit(domain);
+  files.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const digest = await filesValue(files.map((path) => join(root, path)), "compiler-sha256", (contents) => sha(releaseJson(files.map((path, index) => [path, contents[index]!.toString("utf8")]))));
+  return `site-project-release/2:${digest}`;
 }
 
 /**

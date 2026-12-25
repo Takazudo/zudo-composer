@@ -18,3 +18,9 @@ export function loadHostContext(options?: {
   workspaceRoot?: string;
   env?: Record<string, string | undefined>;
 }): Promise<HostContext>;
+
+/** Repeated `loadHostContext` that keeps the last context while none of its source files changed. */
+export function createHostContextReader(options?: {
+  workspaceRoot?: string;
+  env?: Record<string, string | undefined>;
+}): () => Promise<HostContext>;

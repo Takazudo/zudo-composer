@@ -5,7 +5,7 @@ import type { SitemapNode } from "../../src/sitemapper/model/types";
 import { canonicalizeSiteProject, canonicalStringifyJson } from "../../src/site-project/model/canonical";
 import { SITE_PROJECT_SCHEMA_VERSION, type SiteProject } from "../../src/site-project/model/types";
 import { validateSiteProject } from "../../src/site-project/model/validation";
-import { validateSnapshot, type CompileAuthoringWorkspaceSnapshotOptions } from "./capture";
+import { validateSnapshot, type AuthoringWorkspaceState, type CompileAuthoringWorkspaceSnapshotOptions } from "./capture";
 
 export interface SourceStructurePolicy {
   version: 1;
@@ -65,11 +65,30 @@ function valid(project: SiteProject, pack: TrustedComponentPack) {
   return validateSiteProject(project, { componentPack: pack.manifest }).ok;
 }
 
+interface SourceComparisonOptions<State extends AuthoringWorkspaceState> {
+  policy: SourceStructurePolicy;
+  recovery: "clear" | "pending" | "unknown";
+  pack: TrustedComponentPack;
+  snapshot: State;
+}
+
 /** Offline diagnostics only. The caller must obtain recovery state from its journal owner. */
 export function compareSourceStructure(options: CompileAuthoringWorkspaceSnapshotOptions & {
   policy: SourceStructurePolicy;
   recovery: "clear" | "pending" | "unknown";
 }): SourceComparison {
+  return compareStructure(options, () => {
+    validateSnapshot(options.snapshot, options);
+    return valid(options.snapshot.project, options.pack);
+  });
+}
+
+/** The same comparison for a state this operation captured itself, which that capture already validated. */
+export function compareCapturedStructure(options: SourceComparisonOptions<AuthoringWorkspaceState>): SourceComparison {
+  return compareStructure(options, () => true);
+}
+
+function compareStructure<State extends AuthoringWorkspaceState>(options: SourceComparisonOptions<State>, isValidCapture: () => boolean): SourceComparison {
   const { policy, snapshot, pack } = options;
   if (options.recovery !== "clear") return { status: "blocked", reason: "recovery" };
   if (!policy?.project) return { status: "blocked", reason: "invalid-source" };
@@ -78,8 +97,7 @@ export function compareSourceStructure(options: CompileAuthoringWorkspaceSnapsho
     || snapshot.project.schemaVersion !== SITE_PROJECT_SCHEMA_VERSION) return { status: "blocked", reason: "unsupported-version" };
   if (snapshot.workspaceId !== policy.workspaceId) return { status: "blocked", reason: "wrong-workspace" };
   try {
-    validateSnapshot(snapshot, options);
-    if (!valid(snapshot.project, pack)) return { status: "blocked", reason: "invalid-capture" };
+    if (!isValidCapture()) return { status: "blocked", reason: "invalid-capture" };
   } catch { return { status: "blocked", reason: "invalid-capture" }; }
   if (!isJsonSafe(policy.templatePolicy) || !valid(policy.project, pack)) return { status: "blocked", reason: "invalid-source" };
   const source = projection(policy.project);

@@ -12,9 +12,11 @@
 // It lives apart from `dev-server.mjs` so the `api` command can use it without
 // pulling the whole dev-server plugin graph into its process.
 
+import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { runnerImport } from "vite";
 import { resolveComposerModules, zudoReactOxc, zudoReactSsr } from "../plugins/module-resolution.mjs";
+import { APP_ROOT } from "../plugins/roots.mjs";
 
 /**
  * @param {string} root Host root for config/pack modules; APP_ROOT for tool modules.
@@ -52,4 +54,26 @@ export function createModuleEvaluator(root, options = {}) {
       }
     }
   };
+}
+
+const TOOL_MODULES = Symbol.for("zudo-composer.tool-modules.v1");
+
+/**
+ * Evaluate one of this package's own modules once per process. The installed
+ * tool does not change under a running process. Host config, packs and
+ * renderers do, so those keep `createModuleEvaluator` and a new graph per load.
+ * @param {string} modulePath Relative to APP_ROOT.
+ * @returns {Promise<Record<string, unknown>>}
+ */
+export function loadToolModule(modulePath) {
+  const shared = /** @type {typeof globalThis & { [key: symbol]: Map<string, Promise<Record<string, unknown>>> | undefined }} */ (globalThis);
+  const modules = shared[TOOL_MODULES] ??= new Map();
+  const path = resolve(APP_ROOT, modulePath);
+  let loaded = modules.get(path);
+  if (!loaded) {
+    loaded = createModuleEvaluator(APP_ROOT)(path);
+    modules.set(path, loaded);
+    loaded.catch(() => modules.delete(path));
+  }
+  return loaded;
 }

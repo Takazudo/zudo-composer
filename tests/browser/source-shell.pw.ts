@@ -218,6 +218,34 @@ test("Compositions lists pages and shows the chosen page's composition beside it
   for (const width of columns) expect(width).toBeGreaterThan(200);
 });
 
+test("Ctrl+K opens search beside a loaded page preview, but not over the full inspection", async ({ page, documentReady }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await documentReady({
+    id: "source-shell-search-beside-preview", kind: "goto",
+    transition: ({ remainingMs }) => page.goto("/composer", { timeout: remainingMs() }),
+    ready: async ({ remainingMs }) => {
+      await expect(page.getByRole("main", { name: "Source structure" }).getByRole("treeitem").first()).toBeVisible({ timeout: remainingMs() });
+    },
+    settle: "shell",
+  });
+  const preview = page.getByRole("main", { name: "Source structure" }).locator(".cms-composition-preview");
+  await expect(preview.getByText("Saved snapshot rendered")).toBeVisible();
+  const palette = page.getByRole("dialog", { name: "Go to" });
+
+  await page.keyboard.press("Control+k");
+  await expect(palette).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+
+  await preview.getByRole("button", { name: "Full inspection" }).click();
+  await expect(preview.getByRole("button", { name: "Close inspection" })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  // A palette above the inspection would make this button inert.
+  await preview.getByRole("button", { name: "Close inspection" }).click();
+  await expect(preview.getByRole("button", { name: "Full inspection" })).toBeVisible();
+  await expect(palette).toBeHidden();
+});
+
 test("narrow Compositions stacks its panes at their own height so the route scrolls, not a small inner box", async ({ page, documentReady }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await documentReady({
@@ -230,6 +258,7 @@ test("narrow Compositions stacks its panes at their own height so the route scro
   });
   const view = page.getByRole("main", { name: "Source structure" });
   await expect(view.getByRole("tree", { name: "Page composition" }).getByText("Site frame", { exact: true })).toBeVisible();
+  await expect(view.locator(".cms-composition-preview").getByText("Saved snapshot rendered")).toBeVisible();
   const panes = await view.evaluate((main) => Array.from(main.querySelectorAll<HTMLElement>(".cms-pane__body"))
     .map((body) => ({ scrolls: body.scrollHeight > body.clientHeight + 1, height: body.clientHeight })));
   expect(panes.length).toBeGreaterThan(1);

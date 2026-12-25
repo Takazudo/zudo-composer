@@ -118,6 +118,39 @@ describe("filesystem composition store safety", () => {
     await writeFile(jsonPath(value.id), "{}");
     await expect(store.snapshot()).rejects.toMatchObject({ code: "validation" });
   });
+
+  it("decodes the records again only when their files changed since the last snapshot", async () => {
+    const store = await createStore();
+    await store.put(record("a"));
+    await store.put(record("b"));
+    const { mutationToken } = await store.snapshot();
+    const parse = vi.spyOn(JSON, "parse");
+    try {
+      expect(await store.mutationToken()).toBe(mutationToken);
+      expect(parse).not.toHaveBeenCalled();
+      // The token stands for the content, so another writer's edit is seen and a revert gives the old token back.
+      const text = await readFile(jsonPath("b"), "utf8");
+      await writeFile(jsonPath("b"), JSON.stringify({ ...record("b"), document: { ...record("b").document, name: "Other" } }));
+      const edited = await store.mutationToken();
+      expect(edited).not.toBe(mutationToken);
+      expect(edited).toBe(await (await createStore()).mutationToken());
+      await writeFile(jsonPath("b"), text);
+      expect(await store.mutationToken()).toBe(mutationToken);
+      await rm(jsonPath("b"));
+      expect(await store.mutationToken()).not.toBe(mutationToken);
+      await writeFile(jsonPath("b"), "{");
+      await expect(store.mutationToken()).rejects.toMatchObject({ code: "validation" });
+    } finally { parse.mockRestore(); }
+  });
+
+  it("cannot be made to lie about its token through a returned record", async () => {
+    const store = await createStore();
+    await store.put(record("a"));
+    const first = await store.snapshot();
+    first.records[0]!.document.name = "Changed in memory only";
+    expect(await store.mutationToken()).toBe(first.mutationToken);
+    expect((await store.snapshot()).records).toEqual([record("a")]);
+  });
   it.each(["../escape", "encoded%2fslash", "with/slash", ".hidden", "CAPS"])(
     "rejects traversal-like or encoded id %s before touching files",
     async (id) => {

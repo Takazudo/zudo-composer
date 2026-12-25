@@ -190,11 +190,11 @@ function isJsonSafe(value, ancestors = /* @__PURE__ */ new Set()) {
 	ancestors.add(obj);
 	let ok;
 	if (Array.isArray(obj)) {
-		const expectedNames = Array.from({ length: obj.length }, (_item, index) => String(index)).concat("length");
-		ok = Object.getOwnPropertySymbols(obj).length === 0 && Object.getOwnPropertyNames(obj).every((name) => expectedNames.includes(name)) && Array.from({ length: obj.length }, (_item, index) => index).every((index) => Object.hasOwn(obj, index) && isJsonSafe(obj[index], ancestors));
+		ok = Reflect.ownKeys(obj).length === obj.length + 1;
+		for (let index = 0; ok && index < obj.length; index += 1) ok = Object.hasOwn(obj, index) && isJsonSafe(obj[index], ancestors);
 	} else {
 		const record = obj;
-		ok = Object.getOwnPropertySymbols(record).length === 0 && Reflect.ownKeys(record).length === Object.keys(record).length && Object.values(record).every((child) => isJsonSafe(child, ancestors));
+		ok = Reflect.ownKeys(record).length === Object.keys(record).length && Object.values(record).every((child) => isJsonSafe(child, ancestors));
 	}
 	ancestors.delete(obj);
 	return ok;
@@ -1514,6 +1514,8 @@ var TransactionalContentStore = class {
 	validationPolicy;
 	provider = CONTENT_PROVIDERS.filesystem;
 	transactionScope = "provider";
+	/** Content's token at the record store's own token, which every commit replaces. */
+	lastRead;
 	constructor(records, now, revisionProvenance, validationPolicy) {
 		this.records = records;
 		this.now = now;
@@ -1640,10 +1642,16 @@ var TransactionalContentStore = class {
 		};
 	}
 	async read(operation) {
-		const decoded = this.decode(await this.records.snapshot(), operation);
+		const records = await this.records.snapshot();
+		const decoded = this.decode(records, operation);
+		const snapshot = this.strict(decoded, operation);
+		this.lastRead = {
+			records: records.mutationToken,
+			content: snapshot.mutationToken
+		};
 		return {
 			decoded,
-			snapshot: this.strict(decoded, operation)
+			snapshot
 		};
 	}
 	model(snapshot, id, operation) {
@@ -1887,6 +1895,11 @@ var TransactionalContentStore = class {
 	}
 	async readAll() {
 		return (await this.read("read-all")).snapshot;
+	}
+	/** The current token. Reads the records only when they changed since this store's last read. */
+	async mutationToken() {
+		const records = await this.records.mutationToken();
+		return this.lastRead?.records === records ? this.lastRead.content : (await this.readAll()).mutationToken;
 	}
 	async listModels() {
 		const scan = await this.scanForInitialization("list-models");

@@ -4,7 +4,7 @@
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CONTENT_PROVIDERS,
   applyContentInverseMutation,
@@ -14,7 +14,7 @@ import {
   createContentModelRecord,
 } from "../../../library";
 import type { ContentFieldDefinition, ContentModelRecord } from "../../../model";
-import { createTransactionalRecordStore } from "../../../../shared/node-fs";
+import { TransactionalRecordStore, createTransactionalRecordStore } from "../../../../shared/node-fs";
 import { createFilesystemContentStore, type FilesystemContentStore } from "../store";
 import { CONTENT_FILESYSTEM_LAYOUT, CONTENT_META_RECORD_ID, MAX_CONTENT_ID_LENGTH } from "../types";
 
@@ -65,6 +65,28 @@ describe("Rich Content transactions on the filesystem", () => {
     expect(await store.readAll()).toEqual(before);
     expect((await pointer(root)).generation).toBe(generation);
     expect((await store.reconcilePublication([], 5)).activationGeneration).toBe(5);
+  });
+
+  it("answers the current token without reading the records again until another writer commits", async () => {
+    const { root, store } = await setup();
+    await store.putEntry(entry("a"));
+    const known = (await store.readAll()).mutationToken;
+    const snapshot = vi.spyOn(TransactionalRecordStore.prototype, "snapshot");
+    try {
+      expect(await store.mutationToken()).toBe(known);
+      expect(snapshot).not.toHaveBeenCalled();
+      const other = await createFilesystemContentStore({ contentRoot: root });
+      await other.putEntry(entry("b"));
+      snapshot.mockClear();
+      const next = await store.mutationToken();
+      expect(next).toBe(known + 1);
+      expect(snapshot).toHaveBeenCalledTimes(1);
+      expect(await store.mutationToken()).toBe(next);
+      expect(snapshot).toHaveBeenCalledTimes(1);
+      // A write that stores the same values again is still a new token.
+      await other.putEntry((await other.readAll()).entries.find(({ id }) => id === "b")!);
+      expect(await store.mutationToken()).toBe((await other.readAll()).mutationToken);
+    } finally { snapshot.mockRestore(); }
   });
 
   it("fences late activation A after empty B and makes equal/older generations write-free", async () => {

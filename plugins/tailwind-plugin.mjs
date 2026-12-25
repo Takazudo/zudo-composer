@@ -8,6 +8,9 @@ import { dirname, resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import { APP_ROOT } from "./roots.mjs";
 
+/** @type {import("vite").Alias[] | undefined} */
+let resolverAliases;
+
 /**
  * The Vite aliases that resolve `tailwindcss/*` CSS from the tool root. Shared
  * with the pack source graph so it attests the file Vite actually loads.
@@ -18,6 +21,7 @@ import { APP_ROOT } from "./roots.mjs";
  * @returns {import("vite").Alias[]}
  */
 export function tailwindResolverAliases() {
+  if (resolverAliases) return resolverAliases;
   const requireFromTool = createRequire(resolve(APP_ROOT, "package.json"));
   const manifestPath = requireFromTool.resolve("tailwindcss/package.json");
   const specifiers = Object.keys(requireFromTool(manifestPath).exports)
@@ -28,12 +32,13 @@ export function tailwindResolverAliases() {
   // tailwindcss/colors) under ordinary importer-based resolution.
   const isStylesheet = (/** @type {string} */ specifier) => requireFromTool.resolve(specifier).endsWith(".css");
   const others = specifiers.filter((specifier) => !isStylesheet(specifier)).map((specifier) => specifier.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  return [
+  resolverAliases = [
     ...specifiers.filter(isStylesheet).map((find) => ({ find, replacement: requireFromTool.resolve(find) })),
     // Any other subpath becomes a file the tool's Tailwind does not have, so a
     // misspelled import fails there even when the host could resolve it.
     { find: new RegExp(`^(?!(?:${others.join("|")})$)tailwindcss/(.+?)(?:\\.css)?$`), replacement: `${dirname(manifestPath)}/$1.css` },
   ];
+  return resolverAliases;
 }
 
 /** @returns {import("vite").Plugin[]} */

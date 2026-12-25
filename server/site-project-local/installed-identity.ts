@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { constants } from "node:fs";
-import { lstat, open, readdir, realpath } from "node:fs/promises";
+import { lstatSync, readdirSync, realpathSync } from "node:fs";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { releaseJson } from "../../src/site-project/api/review";
 import { CONTRACT_IDENTITY_ENTRIES } from "./contract-entries.mjs";
+import { fileDigest, fileSignature, fileValue } from "./file-values";
 
 /** pnpm's createExportableManifest (observed unchanged from 11.5.2 to 12.29.0) removes these unpublished fields and
  * lifecycle scripts. Normalize JSON formatting and top-level property order;
@@ -52,7 +52,7 @@ const compareCodePoints = (a: string, b: string): number => (a < b ? -1 : a > b 
 // or canonical seed identity. Preserve Git's owner-executable distinction for
 // files and use a canonical directory mode. The exact actual modes are still
 // checked below to detect changes while the tree is being read.
-const portableFileMode = (mode: number): number => mode & 0o100 ? 0o755 : 0o644;
+const portableFileMode = (mode: bigint): number => mode & 0o100n ? 0o755 : 0o644;
 
 function assertStrictlySorted(values: readonly string[], label: string): void {
   for (let index = 1; index < values.length; index += 1) if (compareCodePoints(values[index - 1]!, values[index]!) >= 0) throw new Error(`Pack source graph ${label} must be sorted and unique.`);
@@ -90,41 +90,38 @@ function hostManifestProjection(text: string): string {
   return JSON.stringify([manifest.name ?? null, manifest.type ?? null, manifest.exports ?? null, ranges("dependencies") ?? null, ranges("peerDependencies") ?? null, ranges("optionalDependencies") ?? null]);
 }
 
+const sha256 = (bytes: string | Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
+
 async function packageDigest(directory: string, mode: DigestMode): Promise<string> {
-  const root = resolve(directory), pinned = await realpath(root);
+  const root = resolve(directory), pinned = realpathSync.native(root);
   const contractOnly = mode.kind === "contract", graphOnly = mode.kind === "graph";
   const selected = mode.kind === "contract" ? [...CONTRACT_IDENTITY_ENTRIES].sort() : mode.kind === "graph" ? graphFiles(root, mode.graph) : undefined;
   const entries: [string, string, number, string][] = [];
+  const childNames = (path: string) => readdirSync(path).sort().filter((name) => contractOnly || name !== "node_modules");
+  const isPinned = (path: string, relative: string) => realpathSync.native(root) === pinned && realpathSync.native(path) === join(pinned, relative);
   const visit = async (path: string, relative: string, manifest = false): Promise<void> => {
-    const before = await lstat(path);
-    if (before.isSymbolicLink() || await realpath(root) !== pinned || await realpath(path) !== join(pinned, relative)) throw new Error("Installed package tree contains a link or changed root.");
+    const before = lstatSync(path, { bigint: true });
+    if (before.isSymbolicLink() || !isPinned(path, relative)) throw new Error("Installed package tree contains a link or changed root.");
     if (before.isDirectory() && !graphOnly) {
-      const names = (await readdir(path)).sort().filter((name) => contractOnly || name !== "node_modules"); entries.push([relative, "directory", 0o755, ""]);
+      const names = childNames(path); entries.push([relative, "directory", 0o755, ""]);
       for (const name of names) await visit(join(path, name), relative ? `${relative}/${name}` : name);
-      if (JSON.stringify((await readdir(path)).sort().filter((name) => contractOnly || name !== "node_modules")) !== JSON.stringify(names)) throw new Error("Installed package directory changed during hashing.");
+      if (JSON.stringify(childNames(path)) !== JSON.stringify(names)) throw new Error("Installed package directory changed during hashing.");
     } else if (before.isFile()) {
-      const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
-      try {
-        const opened = await handle.stat(); if (opened.ino !== before.ino || opened.dev !== before.dev || opened.mode !== before.mode) throw new Error("Installed package file changed before hashing.");
-        const hash = createHash("sha256");
-        if (!graphOnly && relative === "package.json") hash.update(exportableManifest(await handle.readFile("utf8")));
-        else if (manifest) hash.update(hostManifestProjection(await handle.readFile("utf8")));
-        else for await (const chunk of handle.createReadStream({ autoClose: false })) hash.update(chunk);
-        const after = await handle.stat(); if (after.size !== before.size || after.mtimeMs !== before.mtimeMs || after.ctimeMs !== before.ctimeMs) throw new Error("Installed package file changed during hashing.");
-        entries.push(manifest ? [relative, "manifest", 0, hash.digest("hex")] : [relative, "file", portableFileMode(before.mode), hash.digest("hex")]);
-      } finally { await handle.close(); }
+      if (manifest) entries.push([relative, "manifest", 0, await fileValue(path, "host-manifest-sha256", (bytes) => sha256(hostManifestProjection(bytes.toString("utf8"))))]);
+      else if (!graphOnly && relative === "package.json") entries.push([relative, "file", portableFileMode(before.mode), await fileValue(path, "exportable-manifest-sha256", (bytes) => sha256(exportableManifest(bytes.toString("utf8"))))]);
+      else entries.push([relative, "file", portableFileMode(before.mode), await fileDigest(path)]);
     } else throw new Error("Installed package contains a non-regular entry.");
-    const after = await lstat(path); if (after.ino !== before.ino || after.dev !== before.dev || after.mode !== before.mode || after.mtimeMs !== before.mtimeMs || after.ctimeMs !== before.ctimeMs || after.isSymbolicLink() || await realpath(path) !== join(pinned, relative)) throw new Error("Installed package entry changed during hashing.");
+    if (fileSignature(lstatSync(path, { bigint: true })) !== fileSignature(before) || !isPinned(path, relative)) throw new Error("Installed package entry changed during hashing.");
   };
   if (selected) {
-    const before = await lstat(root);
+    const before = lstatSync(root, { bigint: true });
     if (!before.isDirectory() || before.isSymbolicLink()) throw new Error("Installed package root contains a link or is not a directory.");
     for (const entry of selected) await visit(join(root, entry), entry);
     if (mode.kind === "graph") { await visit(join(root, "package.json"), "package.json", true); entries.push(...graphDependencies(mode.graph)); }
-    const after = await lstat(root);
-    if (after.ino !== before.ino || after.dev !== before.dev || after.mode !== before.mode || after.isSymbolicLink() || await realpath(root) !== pinned) throw new Error("Installed package root changed during hashing.");
+    const after = lstatSync(root, { bigint: true });
+    if (after.ino !== before.ino || after.dev !== before.dev || after.mode !== before.mode || after.isSymbolicLink() || realpathSync.native(root) !== pinned) throw new Error("Installed package root changed during hashing.");
   } else await visit(root, "");
-  return createHash("sha256").update(releaseJson(entries)).digest("hex");
+  return sha256(releaseJson(entries));
 }
 
 export const installedPackageDigest = (directory: string): Promise<string> => packageDigest(directory, { kind: "directory" });

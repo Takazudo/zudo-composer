@@ -53,9 +53,12 @@ describe("Content domain provider descriptor", () => {
     await writeFile(join(workspaceRoot, "zudo-composer.config.ts"), `export default { pack: "host/components", assistant: { provider: "fake", permission: "apply" } };`);
     const provider = { label: "Fake", inference: async () => ({ state: "ready", detail: "" }) };
     const server = { ssrLoadModule: async () => ({ createHostContentAiProvider: async () => provider, loadContentValidation: async () => undefined }) };
-    const status = (sourceOwned: boolean) => {
+    const status = async (sourceOwned: boolean) => {
       const bound = contentDomainProvider({ sourceOwned, release: { workspaceRoot } }).bind(contentEntry, join(workspaceRoot, "content"), server as never);
-      return bound.operations["content-ai-status"]!({} as never, {});
+      const result = await bound.operations["content-ai-status"]!({} as never, {});
+      // Binding also loads the host config for the validation policy; settle that before the host is removed.
+      await bound.createStore("host");
+      return result;
     };
     expect(await status(false)).toMatchObject({ ok: true, value: { configured: true, canApply: true } });
     expect(await status(true)).toEqual({ ok: true, value: { configured: false } });

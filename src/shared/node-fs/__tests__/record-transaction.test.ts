@@ -204,6 +204,29 @@ describe("transactional record store", () => {
     expect(await one.snapshot()).toEqual(current);
   });
 
+  it("answers the current token from the pointer alone", async () => {
+    const root = await sandbox();
+    const written = await store(root);
+    expect(await written.mutationToken()).toBe("0".repeat(64));
+    expect(await written.mutationToken()).toBe((await written.snapshot()).mutationToken);
+    await written.commit(() => ({ records: [record("alpha", "one"), record("beta", "two")], result: null }));
+    const { generation, mutationToken } = await written.snapshot();
+    expect(await written.mutationToken()).toBe(mutationToken);
+
+    // Another writer's commit replaces the token, also when it stores the same records.
+    await (await store(root)).commit((before) => ({ records: before.records, result: null }));
+    const next = await written.mutationToken();
+    expect(next).not.toBe(mutationToken);
+    expect(next).toBe((await written.snapshot()).mutationToken);
+
+    // A damaged record leaves the token as it is. Reading the records is what refuses it.
+    await fs.writeFile(join(root, "generations", String(generation + 1), "alpha.json"), "{}");
+    expect(await written.mutationToken()).toBe(next);
+    await expect(written.snapshot()).rejects.toMatchObject({ code: "blocked" });
+    await fs.writeFile(join(root, "current.json"), "{}");
+    await expect(written.mutationToken()).rejects.toBeInstanceOf(TestPersistenceError);
+  });
+
   it("refuses to read a record whose digest no longer matches the pointer", async () => {
     const root = await sandbox();
     const seeded = await store(root);
