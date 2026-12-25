@@ -30,6 +30,15 @@ export function plainText(field: ContentFieldDefinition, value: JsonValue | unde
   return "";
 }
 
+/** A whole value as text an author can compare: line breaks stay, and only values that have no text show as data. */
+export function valueText(field: ContentFieldDefinition, value: JsonValue | undefined, resolve?: (value: JsonValue) => string): string {
+  if (value === undefined || value === null) return "";
+  if (typeof value === "string" && field.kind !== "choice") return value;
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (field.kind === "reference-list" && Array.isArray(value)) return value.map((item) => resolve?.(item) ?? "").filter(Boolean).join(", ");
+  return plainText(field, value, resolve) || JSON.stringify(value, null, 2);
+}
+
 function named(fields: readonly ContentFieldDefinition[], name: string | undefined): ContentFieldDefinition | undefined {
   return name === undefined ? undefined : fields.find((field) => field.key === name || field.id === name);
 }

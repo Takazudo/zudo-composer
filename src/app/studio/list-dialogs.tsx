@@ -1,13 +1,17 @@
-import { computed, For, Show, signal, type Child } from "@takazudo/zfb/zudo-react";
+import { computed, For, getScope, Show, signal, type Child } from "@takazudo/zfb/zudo-react";
 import { LineIcon } from "../../components/icons/line-icon";
 import { Dialog } from "../../components/overlay";
 import { memo } from "../../components/reactive";
+import { formatLibraryTimestampFull } from "../../components/library-page";
 import { Button } from "../../components/ui";
+import { createContentEntryRecord } from "../../content/library";
 import type { ContentFieldDefinition } from "../../content/model";
-import { EntryRow } from "./entry-row";
 import { FIELD_KIND_LABELS } from "../../features/content/field-kinds";
-import { selects } from "./select-link";
+import type { TrashedEntry } from "./entry-actions";
 import { typeKey } from "./entry-refs";
+import { EntryRow } from "./entry-row";
+import { entryText, entryTextFields } from "./entry-text";
+import { selects } from "./select-link";
 import type { SiteIndex } from "./site-index";
 import type { StudioState } from "./studio-state";
 import { typeIcon } from "./type-list";
@@ -21,7 +25,8 @@ interface TypeDialogProps {
 
 /** How a list shows, and what its Entries are made of. */
 export function ListOptionsDialog({ studio, type, onClose }: TypeDialogProps): Child {
-  const fields = studio.site.index.value?.type(type)?.model.document.fields.length ?? 0;
+  const info = studio.site.index.value?.type(type);
+  const fields = info?.model.document.fields.length ?? 0;
   return (
     <Dialog open class="cms-ui" title="List options" onClose={onClose}>
       <button type="button" class="cms-result" aria-pressed={studio.showIds} on:click={() => { studio.showIds.value = !studio.showIds.value; onClose(); }}>
@@ -30,6 +35,83 @@ export function ListOptionsDialog({ studio, type, onClose }: TypeDialogProps): C
       <button type="button" class="cms-result" on:click={() => { studio.dialog.value = { kind: "fields", type }; }}>
         <LineIcon name="brackets" size={16} /><b>Field definitions</b><span>{`${fields} ${fields === 1 ? "field" : "fields"}`}</span>
       </button>
+      {info && studio.actions.removable(info.providerId) ? (
+        <button type="button" class="cms-result" on:click={() => { studio.dialog.value = { kind: "trash", type }; }}>
+          <LineIcon name="archive" size={16} /><b>Trash</b><span>Restore entries</span>
+        </button>
+      ) : null}
+    </Dialog>
+  );
+}
+
+/** Entries of one Content type that were moved to the trash. */
+export function TrashDialog({ studio, type, onClose }: TypeDialogProps): Child {
+  const scope = getScope();
+  const info = studio.site.index.value?.type(type);
+  const rows = signal<readonly TrashedEntry[] | null>(null);
+  const problem = signal<string | null>(null);
+  const restoring = signal<string | null>(null);
+  if (!info) return null;
+  const textFields = entryTextFields(info.model, studio.presentation.entries);
+  const read = async () => {
+    try { const found = await studio.actions.trashed(info); if (!scope.abortSignal.aborted) rows.value = found; }
+    catch (cause) { if (!scope.abortSignal.aborted) problem.value = cause instanceof Error ? cause.message : "The trash could not be read."; }
+  };
+  scope.onActivate(() => { void read(); });
+  const restore = async (entry: TrashedEntry) => {
+    restoring.value = entry.recordId;
+    problem.value = await studio.actions.restore(info, entry);
+    restoring.value = null;
+    if (problem.value !== null) return;
+    studio.frame.notify("Entry restored as a draft");
+    rows.value = rows.value?.filter((row) => row.recordId !== entry.recordId) ?? null;
+  };
+  return (
+    <Dialog open class="cms-ui" title={`Trash · ${info.name}`} onClose={onClose}>
+      <p>Restoring brings an entry back as a draft with the values it had when it was trashed.</p>
+      <Show when={computed(() => problem.value !== null)}>{() => <p class="cms-refused" role="alert"><LineIcon name="circle-alert" size={16} />{computed(() => problem.value ?? "")}</p>}</Show>
+      <Show when={computed(() => (rows.value?.length ?? 0) > 0)} fallback={() => <p class="cms-none" role="status">{computed(() => (rows.value ? "The trash is empty." : problem.value === null ? "Reading the trash…" : ""))}</p>}>{() => (
+        <ul class="cms-trash">
+          <For each={computed(() => rows.value ?? [])} by={(row) => row.recordId}>{(row) => {
+            const { title } = entryText(info.model, createContentEntryRecord(info.modelId, row.value.values, { id: row.value.recordId }), textFields);
+            return (
+              <li>
+                <LineIcon name="archive" size={16} />
+                <span class="cms-trash__text"><b>{title}</b><small>{`Edited ${formatLibraryTimestampFull(row.value.editedAt)}`}</small></span>
+                <Button size="sm" busy={computed(() => restoring.value === row.value.recordId)} disabled={computed(() => restoring.value !== null)} on:click={() => void restore(row.value)}><LineIcon name="rotate-ccw" size={14} />Restore<span class="cms-sr-only">{` ${title}`}</span></Button>
+              </li>
+            );
+          }}</For>
+        </ul>
+      )}</Show>
+    </Dialog>
+  );
+}
+
+/** Which list on the previewed page a new Entry joins. */
+export function AddEntryDialog({ studio, onClose }: { studio: StudioState; onClose: () => void }): Child {
+  const index = studio.site.index.value;
+  const page = studio.page.value;
+  if (!index || !page) return null;
+  const current = studio.type.value?.key;
+  const lists = index.groups(page.pathname).flatMap((group) => {
+    const type = index.type(group.type);
+    return type && !type.single && group.kind === "list" ? [{ type, shown: group.entries.length }] : [];
+  }).sort((left, right) => Number(right.type.key === current) - Number(left.type.key === current));
+  return (
+    <Dialog open class="cms-ui" title="Add entry" onClose={onClose}>
+      <p>{lists.length ? `${page.title} · Choose a collection` : `${page.title} has no lists to add to.`}</p>
+      <div class="cms-relations">
+        {lists.map(({ type, shown }) => {
+          const blocked = studio.addBlocked(type);
+          return (
+            <button key={type.key} type="button" class="cms-result" aria-disabled={blocked ? "true" : undefined} title={blocked ?? undefined}
+              on:click={() => { if (blocked) { studio.frame.notify(blocked); return; } onClose(); studio.addEntry(type); }}>
+              <LineIcon name={typeIcon(type)} /><b>{type.name}</b><span>{`${shown} on page`}</span><LineIcon name="plus" size={16} />
+            </button>
+          );
+        })}
+      </div>
     </Dialog>
   );
 }

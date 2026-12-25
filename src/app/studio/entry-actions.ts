@@ -226,7 +226,12 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     },
     askResetAll: () => ask("Reset all drafts?", "This removes local edits and new entries. The published site stays unchanged.", "Reset all drafts", () => actions.resetAll(), "All drafts reset"),
     askUnpublish: (key) => ask("Unpublish this entry?", "The next release leaves it out. It stays here as a draft. A page or another entry that still names it stops this. Template code that names the entry directly is not checked.", "Unpublish", () => actions.unpublish(key), "Unpublished · Leaves the site with the next release"),
-    askTrash: (key) => ask("Move this entry to the trash?", "It leaves the list and can be restored with its current values from List options → Trash.", "Move to trash", () => actions.trash(key), "Moved to trash"),
+    askTrash(key) {
+      const later = "It leaves the list and can be restored with its current values from List options → Trash.";
+      // The project takes only an unpublished Entry into the trash, so nothing visitors see disappears unannounced.
+      if (recordOf(key)?.lifecycle !== "published") ask("Move this entry to the trash?", later, "Move to trash", () => actions.trash(key), "Moved to trash");
+      else ask("Unpublish this entry and move it to the trash?", `Visitors still see it. The next release leaves it out. ${later}`, "Unpublish and move to trash", async () => await actions.unpublish(key) ?? await actions.trash(key), "Moved to trash · Leaves the site with the next release");
+    },
   };
   const ask = (title: string, message: string, action: string, run: () => ActionResult, done: string) => {
     studio.dialog.value = { kind: "confirm", title, message, action, run: async () => {

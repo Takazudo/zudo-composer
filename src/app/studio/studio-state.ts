@@ -151,12 +151,19 @@ export function createStudioState({ scope, site, frame, location, presentation, 
   const railFilter = signal("");
   const typeKind = signal<TypeKind>("all");
   const openBranches = signal<ReadonlySet<string>>(new Set());
-  const page = computed(() => {
+  let lastPage: PageInfo | undefined;
+  const page = computed((): PageInfo | undefined => {
     const at = index.value;
     const project = site.working.value;
     if (!at || !project) return undefined;
-    const named = route.value.mode === "content" ? undefined : routePage(route.value, at, project);
-    return named ?? (lastPath.value === null ? undefined : at.page(lastPath.value)) ?? at.page(at.roots[0] ?? "/");
+    const { mode: destination, visitorUrl, entry } = route.value;
+    const own = entry === undefined ? undefined : at.pages.find((candidate) => candidate.entry === entry);
+    const seen = lastPage?.entry !== undefined && lastPage.entry === entry ? lastPage : undefined;
+    const path = destination === "content" ? lastPath.value ?? undefined : visitorUrl;
+    // An article keeps its page while its address is retyped, and while it has none.
+    if (seen && path !== undefined && !at.page(path)) return own ? lastPage = own : { ...seen, problem: "This page has no address until its slug is filled in and valid." };
+    const named = destination === "content" ? undefined : routePage(route.value, at, project);
+    return lastPage = named ?? (lastPath.value === null ? undefined : at.page(lastPath.value)) ?? at.page(at.roots[0] ?? "/");
   });
   const type = computed(() => {
     const at = index.value;
@@ -301,6 +308,27 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     // A type with exactly one Entry has nothing to list; its fields open at once.
     go(contentHref(next, next.single ? next.entries[0] : null));
   });
+  const locate = (key: string, target: Pick<Placement, "pathname" | "label">) => batch(() => {
+    show(key, target);
+    const next = index.value?.page(target.pathname);
+    if (mode.value !== "content" && next) go(pageHref("sitemap", index.value!, next, { entry: entryKey.value, fieldId: route.value.fieldId }), true);
+  });
+  // The chosen place goes where the open Entry goes: to another group, page or address.
+  scope.effect(() => {
+    const at = index.value;
+    const key = entryKey.value;
+    const info = key === null ? undefined : at?.entry(key);
+    if (!at || !info) return;
+    const chosen = place.value?.entry === info.key ? place.value : null;
+    const { placements } = info;
+    if (chosen && placements.some((candidate) => candidate.pathname === chosen.pathname && candidate.label === chosen.label)) return;
+    const near = placements.find((candidate) => candidate.pathname === (chosen?.pathname ?? page.value?.pathname));
+    if (near) { show(info.key, near); return; }
+    const own = at.pages.find((candidate) => candidate.entry === info.key)?.pathname;
+    const next = (chosen && !at.page(chosen.pathname) ? placements.find((candidate) => candidate.pathname === own) : undefined) ?? placements[0];
+    if (!chosen && mode.value !== "content") return;
+    if (next) locate(info.key, next); else place.value = null;
+  });
   const dialog = signal<StudioDialog | null>(null);
   const closeEntry = () => batch(() => {
     const at = page.value;
@@ -358,7 +386,7 @@ export function createStudioState({ scope, site, frame, location, presentation, 
         go(mode.value === "content" || !at || !shownAt ? contentHref(of, key) : pageHref("sitemap", at, shownAt, { entry: key }));
       });
     },
-    locate(key, target) { batch(() => { show(key, target); if (mode.value !== "content") { const at = index.value; const next = at?.page(target.pathname); if (at && next) go(pageHref("sitemap", at, next, { entry: entryKey.value, fieldId: route.value.fieldId }), true); } }); },
+    locate,
   };
 }
 

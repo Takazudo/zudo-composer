@@ -12,13 +12,17 @@ import { TitleBar } from "../frame/title-bar";
 import { WorkspaceFrame } from "../frame/workspace-frame";
 import { IconButton } from "../frame/controls";
 import { hostPresentation } from "../host-presentation";
+import type { ProductionProviderIntegration } from "../provider-integration";
+import { SearchDialog } from "../search/search-dialog";
 import type { AppServices } from "../services";
 import type { MountWorkingPreviewFrame } from "../working-page-preview";
 import { ContentList } from "./content-list";
 import type { EntryStore } from "./entry-actions";
 import { EntryEditor } from "./entry-editor";
+import { AiDialog, ClashDialog, HistoryDialog, PlacesDialog, RelationsDialog, ValuesDialog } from "./entry-dialogs";
 import { typeKey } from "./entry-refs";
-import { ConfirmStep, DraftsDialog, FieldsDialog, ListOptionsDialog } from "./list-dialogs";
+import { bindStudioKeys } from "./hotkeys";
+import { AddEntryDialog, ConfirmStep, DraftsDialog, FieldsDialog, ListOptionsDialog, TrashDialog } from "./list-dialogs";
 import { PageContent } from "./page-content";
 import { PAGE_PANEL, PageTabs } from "./page-tabs";
 import { StudioRail } from "./rail";
@@ -63,6 +67,7 @@ export function Studio({ services, location, hostedDemo = false, assetPickerCapa
     return !type ? "" : type.single ? "Single entry" : `${type.entries.length} ${type.entries.length === 1 ? "entry" : "entries"}`;
   });
   bindDocumentTitle(scope, () => [title.value, project.value]);
+  bindStudioKeys(scope, studio);
   return (
     <WorkspaceFrame frame={frame} project={project} rail={<StudioRail studio={studio} />}>
       <Show when={computed(() => site.index.value !== null)} fallback={() => <Opening site={site} />}>{() => <>
@@ -79,7 +84,7 @@ export function Studio({ services, location, hostedDemo = false, assetPickerCapa
           <section class="cms-viewer" aria-label="Preview" />
         </div>
       </>}</Show>
-      <StudioDialogs studio={studio} />
+      <StudioDialogs studio={studio} integration={services.workspace.integration} />
     </WorkspaceFrame>
   );
 }
@@ -121,7 +126,7 @@ function Opening({ site }: { site: AppServices["site"] }): Child {
   );
 }
 
-function StudioDialogs({ studio }: { studio: StudioState }): Child {
+function StudioDialogs({ studio, integration }: { studio: StudioState; integration: ProductionProviderIntegration }): Child {
   return (
     <Keyed value={studio.dialog} by={(dialog) => (dialog ? JSON.stringify(dialog) : "none")}>{(dialog) => {
       const open = dialog.value;
@@ -133,8 +138,17 @@ function StudioDialogs({ studio }: { studio: StudioState }): Child {
         case "list-options": return <ListOptionsDialog studio={studio} type={open.type} onClose={close} />;
         case "fields": return <FieldsDialog studio={studio} type={open.type} onClose={close} />;
         case "drafts": return <DraftsDialog studio={studio} onClose={close} onReset={() => studio.actions.askResetAll()} />;
+        case "relations": return <RelationsDialog studio={studio} entry={open.entry} onClose={close} />;
+        case "values": return <ValuesDialog studio={studio} entry={open.entry} onClose={close} />;
+        case "places": return <PlacesDialog studio={studio} entry={open.entry} onClose={close} />;
+        case "history": return <HistoryDialog studio={studio} entry={open.entry} onClose={close} />;
+        case "ai": return <AiDialog studio={studio} entry={open.entry} integration={integration} onClose={close} />;
+        case "clash": return <ClashDialog studio={studio} dialog={open} onClose={close} />;
+        case "trash": return <TrashDialog studio={studio} type={open.type} onClose={close} />;
+        case "add-entry": return <AddEntryDialog studio={studio} onClose={close} />;
+        case "pages": return <SearchDialog site={studio.site} pagesOnly navigate={studio.go} openPage={(pathname) => studio.openPage(pathname)} onClose={close} />;
         case "confirm": return <ConfirmStep title={open.title} message={open.message} action={open.action} onConfirm={open.run} onClose={close} />;
-        default: return null;
+        case undefined: return null;
       }
     }}</Keyed>
   );

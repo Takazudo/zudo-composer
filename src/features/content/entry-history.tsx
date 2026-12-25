@@ -115,7 +115,7 @@ export function EntryHistory({ editorial, entry, fields, refreshKey, blocked, on
           {current.diagnostics.length ? <ul>{current.diagnostics.map((item) => <li><b>{label(item.fieldId)}</b>: {item.message}</li>)}</ul> : null}
         </div>
       ) : null}</Rebuild>
-      <ol class="cms-history__list">
+      <ol class="cms-history__list" hidden={computed(() => revisions.value.length === 0)}>
         <For each={revisions} by={(revision) => revision.id}>{(slot, index) => {
           const revision = slot.value;
           const open = computed(() => (comparison.value?.revisionId === revision.id ? comparison.value.value : null));
