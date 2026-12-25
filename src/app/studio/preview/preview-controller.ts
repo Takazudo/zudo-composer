@@ -6,6 +6,7 @@
 import { computed, signal, type ReadonlySignal, type Scope } from "@takazudo/zfb/zudo-react";
 import { memo } from "../../../components/reactive";
 import { deliveryRoutePathname } from "../../../features/delivery/routing";
+import { entryKey } from "../entry-refs";
 import type { StudioState } from "../studio-state";
 import { areasAround, fieldUnder, readPageAreas, type PageArea } from "./page-areas";
 import { FRAME_CSS } from "./frame-css";
@@ -49,6 +50,12 @@ function stickyHeight(page: Document): { height: number; element: Element | null
   }
   return { height: 0, element: null };
 }
+
+/** What an element is seen as: an option of a closed list shows only as that list. */
+const seenAs = (element: Element): Element => element.closest("select") ?? element;
+/** What closed parts of a page say about themselves: the button that opens one names it. */
+const CLOSED = '[aria-controls][aria-expanded="false"]';
+const partOf = (control: Element): Element | null => control.ownerDocument.getElementById(control.getAttribute("aria-controls") ?? "");
 
 const pathAt = (address: string) => { try { return decodeURIComponent(new URL(address, window.location.origin).pathname); } catch { return ""; } };
 
@@ -104,12 +111,12 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
     const wanted = new Map<Element, Set<Mark>>();
     const add = (element: Element, mark: Mark) => wanted.set(element, (wanted.get(element) ?? new Set()).add(mark));
     if (edit) {
-      for (const area of at.areas.areas) for (const element of area.elements) {
+      for (const area of at.areas.areas) for (const element of area.elements.map(seenAs)) {
         add(element, "data-zc-edit");
         if (key !== null && area.entry === key) add(element, area === focus?.area ? "data-zc-focus" : "data-zc-same");
         if (area === under) add(element, "data-zc-hover");
       }
-      if (focus?.field) add(focus.field, "data-zc-field");
+      if (focus?.field) add(seenAs(focus.field), "data-zc-field");
     }
     for (const [element, marks] of painted) for (const mark of marks) if (!wanted.get(element)?.has(mark)) element.removeAttribute(mark);
     for (const [element, marks] of wanted) for (const mark of marks) if (!element.hasAttribute(mark)) element.setAttribute(mark, "");
@@ -130,7 +137,7 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
     const at = drawn.value;
     const [element] = area?.elements ?? [];
     if (!label) return;
-    const box = editing.value && element ? element.getBoundingClientRect() : undefined;
+    const box = editing.value && element ? seenAs(element).getBoundingClientRect() : undefined;
     const view = at?.page.document.defaultView;
     const visible = box !== undefined && view != null && box.width > 0 && box.bottom >= 0 && box.top <= view.innerHeight;
     label.hidden = !visible;
@@ -148,18 +155,46 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
   scope.effect(() => { void pointed.value; void fit.value; void editing.value; placeTag(); });
 
   // --- Scrolling --------------------------------------------------------------
+  /** Set while the editor presses a button of the page itself. */
+  let operating = false;
+  const operate = (control: Element) => {
+    operating = true;
+    try { (control as HTMLElement).click(); } finally { operating = false; }
+  };
+  let opened: Element | null = null;
+  /** Makes an element show the way a visitor would: picks it in its list, unfolds what it is folded into, and opens the menu it is in. */
+  const reveal = (element: Element) => {
+    const page = element.ownerDocument;
+    const option = element.closest("option");
+    if (option) option.selected = true;
+    for (let around = element.parentElement?.closest("details"); around; around = around.parentElement?.closest("details")) around.open = true;
+    if (opened && !partOf(opened)?.contains(element)) {
+      if (opened.isConnected && opened.getAttribute("aria-expanded") === "true") operate(opened);
+      opened = null;
+    }
+    if (seenAs(element).getClientRects().length) return;
+    const control = [...page.querySelectorAll(CLOSED)].find((candidate) => candidate.getClientRects().length > 0 && partOf(candidate)?.contains(element));
+    if (control) { operate(control); opened = control; }
+  };
   const jump = () => {
     const at = drawn.value;
     const target = chosen.value;
-    if (!at || !target) return;
+    if (!at) return;
     const page = at.page.document;
     const view = page.defaultView!;
+    if (!target) {
+      // An Entry that only describes the page shows in what the browser and search results say, beside its top.
+      const texts = at.page.index.page(at.page.pathname)?.texts;
+      if (texts && entryKey(texts) === (studio.entryKey.value ?? studio.place.value?.entry)) view.scrollTo({ top: 0, behavior: "instant" });
+      return;
+    }
     const [element] = target.area.elements;
     if (!element) return;
     if (element instanceof view.HTMLDetailsElement && !target.browsing) element.open = true;
-    for (let around = element.parentElement?.closest("details"); around; around = around.parentElement?.closest("details")) around.open = true;
-    const section = target.browsing ? element.closest("section, footer, aside") : null;
-    const wanted = target.field ?? (section?.getBoundingClientRect().height ? section : element);
+    reveal(element);
+    const shownAs = seenAs(element);
+    const section = target.browsing ? shownAs.closest("section, footer, aside") : null;
+    const wanted = target.field ? seenAs(target.field) : section?.getBoundingClientRect().height ? section : shownAs;
     const { height: header, element: bar } = stickyHeight(page);
     if (bar?.contains(wanted)) return;
     const box = wanted.getBoundingClientRect();
@@ -172,7 +207,7 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
     const element = target?.field ?? target?.area.elements[0];
     const view = element?.ownerDocument.defaultView;
     if (!element || !view) return false;
-    const box = element.getBoundingClientRect();
+    const box = seenAs(element).getBoundingClientRect();
     return box.bottom < 0 || box.top > view.innerHeight - covered();
   };
   const asked = memo(() => [studio.place.value, studio.entryKey.value, studio.fieldId.value, fit.value.target, studio.frame.full.value, studio.version.value, shown.value?.document, shown.value?.pathname]);
@@ -189,7 +224,7 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
     }
     const closed = done !== null && done[1] !== null && request[1] === null && done[7] === request[7];
     done = request;
-    if (target && !closed) jump();
+    if (!closed) jump();
   });
 
   let spotted: readonly Element[] = [];
@@ -209,16 +244,18 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
     unspot();
     const component = request.nodeId === undefined ? [] : at.areas.elements(request.nodeId);
     const naming = request.file === undefined ? [] : elementsNaming(at.page.document, request.file, component);
-    spotted = naming.length ? naming : component;
-    const element = spotted.find((candidate) => candidate.getBoundingClientRect().height > 0) ?? spotted[0];
+    const found = naming.length ? naming : component;
+    const element = found.find((candidate) => seenAs(candidate).getBoundingClientRect().height > 0) ?? found[0];
     if (!element) {
       if (request.nodeId === undefined) at.page.document.defaultView!.scrollTo({ top: 0, behavior: "instant" });
       return;
     }
+    reveal(element);
+    spotted = [...new Set(found.map(seenAs))];
     for (const candidate of spotted) candidate.setAttribute("data-zc-spot", "");
     spotTimer = window.setTimeout(unspot, SPOT_MS);
     const view = at.page.document.defaultView!;
-    const box = element.getBoundingClientRect();
+    const box = seenAs(element).getBoundingClientRect();
     const { height: header } = stickyHeight(at.page.document);
     view.scrollTo({ top: Math.max(0, view.scrollY + box.top - Math.max(header + 24, (view.innerHeight - box.height) / 2)), behavior: "instant" });
   });
@@ -226,11 +263,14 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
   // --- Pointer, links and keys inside the page --------------------------------
   const press = (event: MouseEvent, page: PreviewPage) => {
     const view = page.document.defaultView!;
-    if (!(event.target instanceof view.Element)) return;
+    if (operating || !(event.target instanceof view.Element)) return;
     const { target } = event;
     const at = drawn.value;
     const hit = at && editing.value && !event.altKey && event.button === 0 && !target.closest("select") ? fieldUnder(at.areas, areasAround(at.areas, target), target) : null;
-    if (hit) {
+    // A button that opens a part of the page keeps doing that, unless its own words are Content.
+    const opener = target.closest("[aria-controls][aria-expanded]");
+    const worded = hit?.fieldId !== undefined && opener !== null && opener.contains(at!.areas.own(hit.area, hit.fieldId));
+    if (hit && (opener === null || worded)) {
       event.preventDefault();
       event.stopPropagation();
       pointed.value = null;
@@ -299,7 +339,8 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
       if (target === over) return;
       over = target;
       const at = drawn.value;
-      const here = at && editing.value && target instanceof view.Element ? areasAround(at.areas, target) : [];
+      const picked = target instanceof view.HTMLSelectElement ? target.selectedOptions[0] : undefined;
+      const here = at && editing.value && target instanceof view.Element ? areasAround(at.areas, picked ?? target) : [];
       const area = (here.length > 1 ? fieldUnder(at!.areas, here, target as Element)?.area : here[0]) ?? null;
       if (area !== pointed.value) pointed.value = area;
     }, { signal, passive: true });
