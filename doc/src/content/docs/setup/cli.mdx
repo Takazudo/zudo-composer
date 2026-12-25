@@ -36,6 +36,10 @@ Commands:
   release     Run the SiteProject release API (one JSON request on stdin, one
               canonical JSON response on stdout).
   build-site  Build and verify the host's static website in dist-site.
+  build-hosted-editor
+              Build the Composer editor for a hosted CMS into dist-hosted-editor:
+              the host's pack, styles and project, saving Content to the hosted
+              authoring workspace. Serve it from the origin root.
   assets import [manifest]
               Import a host asset manifest, or read { "manifest": "path" } on
               stdin; write one canonical JSON response on stdout.
@@ -82,6 +86,18 @@ build-site options:
                   Host revision to record or verify exactly (default: GITHUB_SHA
                   when nonempty; omitted otherwise).
 
+build-hosted-editor options:
+  --root <dir>     Host project root (default: the current directory).
+  --authoring <path>
+                  The hosted authoring server's base path, for example
+                  /projects/<id>/api/authoring (required).
+  --workspace <id> The server's providers.workspaceId (required).
+  --project <file> SiteProject JSON (relative to cwd; default:
+                  site-project.json under the host project root).
+  --out <dir>      Output directory (relative to cwd; default:
+                  dist-hosted-editor under the host project root).
+  --label <text>   Names where Content is saved (default: CMS workspace).
+
 assets import options:
   --root <dir>     Host project root (default: the current directory).
   <manifest>      JSON manifest path, relative to the host root or absolute.
@@ -125,6 +141,7 @@ package version. All of them exit 0.
 | `grammar` | Print the composition grammar for agents: what each page kind's region accepts. | The resolved component pack and the active workspace's templates. |
 | `seed` | Publish and activate a committed SiteProject, or produce a ready workspace. | `site-project.json` under the host root. |
 | `build-site` | Build and verify the host's static website in `dist-site`. | `dist-site` under the host root. |
+| `build-hosted-editor` | Build the Composer editor for a hosted CMS in `dist-hosted-editor`. | `site-project.json` under the host root. |
 | `release` | Run the SiteProject JSON-stdin release API. | The current host and its local release root. |
 | `assets import [manifest]` | Import a host asset manifest, or read its path from JSON stdin. | The resolved host config and its `assetsDir`. |
 | `edit <verb>` | Run deterministic native draft editing with one JSON request on stdin. | The current host, or `--root`. |
@@ -379,6 +396,36 @@ assets](./routes-and-assets.mdx).
 `--verify` and `--print-routes` are a supported combination, not an error.
 Parser, build, missing-artifact, manifest, checksum, route, and source-revision
 verification failures exit 1. A verified artifact or completed build exits 0.
+
+## `build-hosted-editor`
+
+Build the Composer editor for a hosted CMS from the installed package:
+
+```sh
+zudo-composer build-hosted-editor --authoring /projects/<id>/api/authoring --workspace <id>
+```
+
+| Flag | Behavior |
+| --- | --- |
+| `--root <dir>` | Use this host root instead of the current directory. |
+| `--authoring <path>` | Required. The base path of the hosted authoring server (`zudo-composer/hosted-authoring/server`). |
+| `--workspace <id>` | Required. The server's `providers.workspaceId`. |
+| `--project <file>` | The SiteProject the editor opens, relative to the caller's current directory. Default `site-project.json` under the host root. |
+| `--out <dir>` | The output directory, relative to the caller's current directory. Default `dist-hosted-editor` under the host root. |
+| `--label <text>` | Names where Content is saved. Default `CMS workspace`. |
+
+The build uses the host's pack, styles and host document. Content loads from and
+saves to the hosted workspace; structure opens read-only from the bundled
+project. The app serves from the origin root, so the host serves the output at
+`/` and answers unknown paths with its `index.html`. See [Hosted
+authoring](https://github.com/Takazudo/zudo-composer/blob/main/docs/hosted-authoring.md).
+
+| Invalid invocation | Error text |
+| --- | --- |
+| `zudo-composer build-hosted-editor --workspace w` | `build-hosted-editor requires --authoring <path>.` |
+| `zudo-composer build-hosted-editor --authoring /a` | `build-hosted-editor requires --workspace <id>.` |
+| `zudo-composer build-hosted-editor --authoring` | `--authoring requires a value.` |
+| `zudo-composer build-hosted-editor --port 4173` | `Unknown build-hosted-editor option "--port".` |
 
 ## `release`
 
