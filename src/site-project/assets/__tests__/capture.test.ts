@@ -150,6 +150,16 @@ describe("authoring-only unassigned page capture", () => {
     expect(await captureSiteProjectAssetLock(value, assetCatalog, assetStore())).toMatchObject({ status: "blocked", causes: [expect.objectContaining({ code: "mapping-required-value-missing" })] });
   });
 
+  it("says what uses a file while Entries are unfinished", async () => {
+    const value = assetProject();
+    value.providers.content[0]!.entries[0]!.values = {};
+    const elsewhere = composition("elsewhere"); elsewhere.document.root[0]!.props.src = "/uploaded-assets/asset-hero";
+    value.providers.compositions[0]!.records.push(elsewhere);
+    const store = assetStore();
+    const usage = await inspectSiteProjectAsset(value, assetCatalog, await store.snapshot(), store.provider.id);
+    expect([usage.complete, [...new Set(usage.references.map(({ ref }) => ref.assetId))]]).toEqual([true, ["hero"]]);
+  });
+
   it("does not excuse another materialization error alongside an unassigned page", async () => {
     const value = withDraft();
     value.providers.sitemaps[0]!.records[0]!.document.root[0]!.children.push(page("missing", "missing", { kind: "composition", ref: { providerId: "files", recordId: "absent" } }));
