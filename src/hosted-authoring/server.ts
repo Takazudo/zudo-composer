@@ -32,6 +32,8 @@ export interface HostedAuthoringPublishOptions {
   now(): string;
   /** Host validation of the complete content; throw to refuse. */
   validate?(providers: ComposerPublishSource["providers"]): void | Promise<void>;
+  /** See `ComposerPublishOptions.supersedeStoreDrafts`: for a store whose own editor is gone. */
+  supersedeStoreDrafts?: boolean;
 }
 export interface HostedAuthoringServerOptions {
   db: D1DatabaseLike;
@@ -137,8 +139,8 @@ export function createHostedAuthoringServer(options: HostedAuthoringServerOption
       const publish = options.publish;
       const storage = typeof publish.storage === "function" ? await publish.storage() : publish.storage;
       const content = await workspaceContent(store);
-      const { source, promoted } = promoteNewDrafts(await publish.source(read), await storage.readHead(), await content.mutationToken());
-      const common = { storage, digest: publish.digest, ...(publish.validate ? { validate: publish.validate } : {}) };
+      const { source, promoted } = promoteNewDrafts(await publish.source(read), await storage.readHead());
+      const common = { storage, digest: publish.digest, ...(publish.validate ? { validate: publish.validate } : {}), ...(publish.supersedeStoreDrafts ? { supersedeStoreDrafts: true } : {}) };
       if (name === "plan") return json(200, await planComposerPublish(source, common));
       if (name === "apply") {
         const { digest } = await jsonBody<{ digest?: unknown }>(request);

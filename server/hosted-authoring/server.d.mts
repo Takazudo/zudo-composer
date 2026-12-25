@@ -1003,6 +1003,8 @@ interface HostedAuthoringPublishOptions {
     now(): string;
     /** Host validation of the complete content; throw to refuse. */
     validate?(providers: ComposerPublishSource["providers"]): void | Promise<void>;
+    /** See `ComposerPublishOptions.supersedeStoreDrafts`: for a store whose own editor is gone. */
+    supersedeStoreDrafts?: boolean;
 }
 interface HostedAuthoringServerOptions {
     db: D1DatabaseLike;

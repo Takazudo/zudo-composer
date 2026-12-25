@@ -43,10 +43,18 @@ export interface ComposerPublishPlan {
   counts: { added: number; changed: number; removed: number; unchanged: number };
   /** True when nothing would change; apply then writes nothing. */
   upToDate: boolean;
+  /** Present only with `supersedeStoreDrafts`: the store-side drafts and pending changes this publish drops. */
+  supersededStoreDrafts?: string[];
   digest: string;
 }
 export interface ComposerPublishOptions {
   storage: HostedStorage;
+  /**
+   * Replace drafts and pending unpublish/remove changes that were made in the store itself instead of refusing. Only
+   * for a host whose store has no editor of its own any more, so those drafts can never be published or cleared there.
+   * The plan names them, so the reviewed digest covers what is dropped. A running publication still refuses.
+   */
+  supersedeStoreDrafts?: boolean;
   /** Hex digest of a string, e.g. SHA-256. */
   digest(value: string): Promise<string>;
   /** Host validation of the complete content (definition, references, contentValidation); throw to refuse. */
@@ -94,14 +102,35 @@ function assertSource(source: ComposerPublishSource): void {
   }
 }
 
+/**
+ * Entries compared for publishing: what a visitor can tell apart (values, lifecycle, identity). `generation` and
+ * `updatedAt` are the writing store's bookkeeping, restamped by seeding and saving, and never a change on their own.
+ */
+const publishedShape = (entry: ContentEntryRecord | undefined) => {
+  if (!entry) return entry;
+  const rest: Partial<ContentEntryRecord> = { ...entry };
+  delete rest.generation;
+  delete rest.updatedAt;
+  return rest;
+};
+const sameEntry = (a: ContentEntryRecord | undefined, b: ContentEntryRecord | undefined) => sameValue(publishedShape(a) as never, publishedShape(b) as never);
+
+function supersededStoreDrafts(head: HostedHead): string[] {
+  const working = entryMap(head.state.providers), published = entryMap(head.baselineProviders);
+  const drafts = [...new Set([...working.keys(), ...published.keys()])].filter(key => !sameEntry(working.get(key)?.entry, published.get(key)?.entry))
+    .sort(byKey).map(key => `draft ${label(working.get(key)?.ref ?? published.get(key)!.ref)}`);
+  const pending = (head.state.lifecycleChanges ?? []).map(item => `${item.change} ${label(item.entry)}`).sort(byKey);
+  return [...drafts, ...pending];
+}
+
 /** The store must hold only published content: no hosted drafts, pending lifecycle changes or running publication. */
-async function assertNotDiverged(storage: HostedStorage, head: HostedHead): Promise<void> {
-  if (!sameValue(head.state.providers as never, head.baselineProviders as never)) {
-    const working = entryMap(head.state.providers), published = entryMap(head.baselineProviders);
-    const differing = [...new Set([...working.keys(), ...published.keys()])].filter(key => !sameValue(working.get(key)?.entry as never, published.get(key)?.entry as never));
+async function assertNotDiverged(storage: HostedStorage, head: HostedHead, supersedeStoreDrafts: boolean): Promise<void> {
+  const working = entryMap(head.state.providers), published = entryMap(head.baselineProviders);
+  const differing = [...new Set([...working.keys(), ...published.keys()])].filter(key => !sameEntry(working.get(key)?.entry, published.get(key)?.entry));
+  if (differing.length && !supersedeStoreDrafts) {
     fail("baseline-conflict", `The store has ${differing.length} Entr${differing.length === 1 ? "y" : "ies"} edited there and never published (${differing.slice(0, 5).map(key => label(working.get(key)?.ref ?? published.get(key)!.ref)).join(", ")}). Publishing from Composer never overwrites them; nothing was written.`);
   }
-  if (head.state.lifecycleChanges?.length) fail("baseline-conflict", "The store has pending unpublish or remove changes made there; nothing was written.");
+  if (head.state.lifecycleChanges?.length && !supersedeStoreDrafts) fail("baseline-conflict", "The store has pending unpublish or remove changes made there; nothing was written.");
   if (head.activePublicationId) {
     const publication = await storage.readPublication(head.activePublicationId);
     if (publication && !["integrated", "deployed", "failed", "conflict"].includes(publication.status)) fail("publication-busy", "A hosted publication is still running in the store; nothing was written.");
@@ -109,7 +138,7 @@ async function assertNotDiverged(storage: HostedStorage, head: HostedHead): Prom
 }
 
 async function plan(source: ComposerPublishSource, options: ComposerPublishOptions, head: HostedHead): Promise<ComposerPublishPlan> {
-  await assertNotDiverged(options.storage, head);
+  await assertNotDiverged(options.storage, head, options.supersedeStoreDrafts === true);
   if (source.basedOn && !sameValue(source.basedOn as never, head.state.baseline as never)) {
     fail("baseline-conflict", `The store moved since this workspace last published (store ${head.state.baseline.gitSha.slice(0, 12)}, workspace based on ${source.basedOn.gitSha.slice(0, 12)}); nothing was written.`);
   }
@@ -131,7 +160,7 @@ async function plan(source: ComposerPublishSource, options: ComposerPublishOptio
   let unchanged = 0;
   for (const key of [...new Set([...before.keys(), ...after.keys()])].sort(byKey)) {
     const previous = before.get(key), next = after.get(key), ref = (next ?? previous)!.ref;
-    if (previous && next && sameValue(previous.entry as never, next.entry as never)) { unchanged++; continue; }
+    if (previous && next && sameEntry(previous.entry, next.entry)) { unchanged++; continue; }
     const fields = changedFields(previous?.entry.values ?? {}, next?.entry.values ?? {});
     const lifecycle = previous?.entry.lifecycle !== next?.entry.lifecycle ? { lifecycle: { from: previous?.entry.lifecycle ?? null, to: next?.entry.lifecycle ?? null } } : {};
     entries.push({ entry: copy(ref), change: !previous ? "added" : !next ? "removed" : "changed", fields, ...lifecycle });
@@ -143,12 +172,15 @@ async function plan(source: ComposerPublishSource, options: ComposerPublishOptio
     removed: [...modelsBefore.keys()].filter(key => !modelsAfter.has(key)).sort(byKey),
   };
   const contentDigest = await options.digest(canonicalSerialize(source.providers));
-  const upToDate = contentDigest === head.state.baseline.contentDigest && source.definition === head.state.definition && sameValue(source.providers as never, head.baselineProviders as never);
+  const superseded = supersededStoreDrafts(head);
+  const upToDate = !entries.length && !models.added.length && !models.changed.length && !models.removed.length && source.definition === head.state.definition && !superseded.length;
   const body = {
     schemaVersion: 1 as const, origin: copy(source.origin),
     target: { headVersion: head.version, baseline: copy(head.state.baseline), definition: head.state.definition, integrationFence: head.state.integrationFence },
     next: upToDate ? { baseline: copy(head.state.baseline), definition: head.state.definition } : { baseline: { gitSha: source.gitSha, contentDigest }, definition: source.definition },
     models, entries,
+    // Drafts and pending unpublish/remove changes made in the store itself, which this publish replaces (opt-in).
+    ...(superseded.length ? { supersededStoreDrafts: superseded } : {}),
     counts: { added: entries.filter(item => item.change === "added").length, changed: entries.filter(item => item.change === "changed").length, removed: entries.filter(item => item.change === "removed").length, unchanged },
     upToDate,
   };
