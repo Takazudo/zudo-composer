@@ -852,14 +852,30 @@ var changedFields = (before, after) => [.../* @__PURE__ */ new Set([...Object.ke
 function assertSource(source) {
 	if (!source || typeof source !== "object" || !source.origin || typeof source.origin.kind !== "string" || typeof source.origin.id !== "string" || typeof source.origin.captureDigest !== "string" || typeof source.gitSha !== "string" || !source.gitSha || typeof source.definition !== "string" || !source.definition || !Array.isArray(source.providers)) fail$2("invalid-request", "A publish source needs its origin, gitSha, definition and complete providers.");
 }
+/**
+* Entries compared for publishing: what a visitor can tell apart (values, lifecycle, identity). `generation` and
+* `updatedAt` are the writing store's bookkeeping, restamped by seeding and saving, and never a change on their own.
+*/
+var publishedShape = (entry) => {
+	if (!entry) return entry;
+	const rest = { ...entry };
+	delete rest.generation;
+	delete rest.updatedAt;
+	return rest;
+};
+var sameEntry = (a, b) => sameValue(publishedShape(a), publishedShape(b));
+function supersededStoreDrafts(head) {
+	const working = entryMap(head.state.providers), published = entryMap(head.baselineProviders);
+	const drafts = [.../* @__PURE__ */ new Set([...working.keys(), ...published.keys()])].filter((key) => !sameEntry(working.get(key)?.entry, published.get(key)?.entry)).sort(byKey).map((key) => `draft ${label$1(working.get(key)?.ref ?? published.get(key).ref)}`);
+	const pending = (head.state.lifecycleChanges ?? []).map((item) => `${item.change} ${label$1(item.entry)}`).sort(byKey);
+	return [...drafts, ...pending];
+}
 /** The store must hold only published content: no hosted drafts, pending lifecycle changes or running publication. */
-async function assertNotDiverged(storage, head) {
-	if (!sameValue(head.state.providers, head.baselineProviders)) {
-		const working = entryMap(head.state.providers), published = entryMap(head.baselineProviders);
-		const differing = [.../* @__PURE__ */ new Set([...working.keys(), ...published.keys()])].filter((key) => !sameValue(working.get(key)?.entry, published.get(key)?.entry));
-		fail$2("baseline-conflict", `The store has ${differing.length} Entr${differing.length === 1 ? "y" : "ies"} edited there and never published (${differing.slice(0, 5).map((key) => label$1(working.get(key)?.ref ?? published.get(key).ref)).join(", ")}). Publishing from Composer never overwrites them; nothing was written.`);
-	}
-	if (head.state.lifecycleChanges?.length) fail$2("baseline-conflict", "The store has pending unpublish or remove changes made there; nothing was written.");
+async function assertNotDiverged(storage, head, supersedeStoreDrafts) {
+	const working = entryMap(head.state.providers), published = entryMap(head.baselineProviders);
+	const differing = [.../* @__PURE__ */ new Set([...working.keys(), ...published.keys()])].filter((key) => !sameEntry(working.get(key)?.entry, published.get(key)?.entry));
+	if (differing.length && !supersedeStoreDrafts) fail$2("baseline-conflict", `The store has ${differing.length} Entr${differing.length === 1 ? "y" : "ies"} edited there and never published (${differing.slice(0, 5).map((key) => label$1(working.get(key)?.ref ?? published.get(key).ref)).join(", ")}). Publishing from Composer never overwrites them; nothing was written.`);
+	if (head.state.lifecycleChanges?.length && !supersedeStoreDrafts) fail$2("baseline-conflict", "The store has pending unpublish or remove changes made there; nothing was written.");
 	if (head.activePublicationId) {
 		const publication = await storage.readPublication(head.activePublicationId);
 		if (publication && ![
@@ -870,8 +886,8 @@ async function assertNotDiverged(storage, head) {
 		].includes(publication.status)) fail$2("publication-busy", "A hosted publication is still running in the store; nothing was written.");
 	}
 }
-async function plan(source, options, head) {
-	await assertNotDiverged(options.storage, head);
+async function plan$1(source, options, head) {
+	await assertNotDiverged(options.storage, head, options.supersedeStoreDrafts === true);
 	if (source.basedOn && !sameValue(source.basedOn, head.state.baseline)) fail$2("baseline-conflict", `The store moved since this workspace last published (store ${head.state.baseline.gitSha.slice(0, 12)}, workspace based on ${source.basedOn.gitSha.slice(0, 12)}); nothing was written.`);
 	const graph = buildContentGraphIndex(source.providers.map((provider) => ({
 		...provider,
@@ -893,7 +909,7 @@ async function plan(source, options, head) {
 	let unchanged = 0;
 	for (const key of [.../* @__PURE__ */ new Set([...before.keys(), ...after.keys()])].sort(byKey)) {
 		const previous = before.get(key), next = after.get(key), ref = (next ?? previous).ref;
-		if (previous && next && sameValue(previous.entry, next.entry)) {
+		if (previous && next && sameEntry(previous.entry, next.entry)) {
 			unchanged++;
 			continue;
 		}
@@ -916,7 +932,8 @@ async function plan(source, options, head) {
 		removed: [...modelsBefore.keys()].filter((key) => !modelsAfter.has(key)).sort(byKey)
 	};
 	const contentDigest = await options.digest(canonicalSerialize(source.providers));
-	const upToDate = contentDigest === head.state.baseline.contentDigest && source.definition === head.state.definition && sameValue(source.providers, head.baselineProviders);
+	const superseded = supersededStoreDrafts(head);
+	const upToDate = !entries.length && !models.added.length && !models.changed.length && !models.removed.length && source.definition === head.state.definition && !superseded.length;
 	const body = {
 		schemaVersion: 1,
 		origin: copy(source.origin),
@@ -938,6 +955,7 @@ async function plan(source, options, head) {
 		},
 		models,
 		entries,
+		...superseded.length ? { supersededStoreDrafts: superseded } : {},
 		counts: {
 			added: entries.filter((item) => item.change === "added").length,
 			changed: entries.filter((item) => item.change === "changed").length,
@@ -954,7 +972,7 @@ async function plan(source, options, head) {
 /** Read-only: what publishing `source` would change in the store, with the digest a reviewer approves. */
 async function planComposerPublish(source, options) {
 	assertSource(source);
-	return plan(copy(source), options, copy(await options.storage.readHead()));
+	return plan$1(copy(source), options, copy(await options.storage.readHead()));
 }
 /**
 * Applies a reviewed plan. The plan is recomputed from the current source and store; a different digest refuses
@@ -973,7 +991,7 @@ async function applyComposerPublish(source, approvedDigest, options) {
 		publishedBy: typeof receipt.result.publishedBy === "string" && receipt.result.publishedBy ? receipt.result.publishedBy : null
 	};
 	const head = copy(await options.storage.readHead());
-	const current = await plan(copy(source), options, head);
+	const current = await plan$1(copy(source), options, head);
 	if (current.digest !== approvedDigest) fail$2("baseline-conflict", `The workspace or the store changed since review (plan ${current.digest.slice(0, 12)}, approved ${approvedDigest.slice(0, 12)}); plan and review again. Nothing was written.`);
 	if (current.upToDate) return {
 		status: "up-to-date",
@@ -7543,6 +7561,88 @@ function createHostedSitePages(options) {
 		return html;
 	};
 }
+// src/hosted-authoring/structure.ts
+function plan(current, structure) {
+	const operations = [];
+	const outcome = {
+		models: [],
+		removedFields: [],
+		entries: []
+	};
+	for (const model of structure.models) {
+		const existing = current.models.find((item) => item.id === model.id);
+		if (existing && sameValue(existing.document, model.document)) continue;
+		if (existing) {
+			if (existing.document.kind !== model.document.kind) throw new HostedAuthoringError("incompatible", `The code changed content type "${model.id}" from ${existing.document.kind} to ${model.document.kind}; the workspace cannot follow that change.`);
+			const stored = current.entries.filter((entry) => entry.modelId === model.id);
+			for (const field of existing.document.fields) {
+				const next = model.document.fields.find((item) => item.id === field.id);
+				if (!next) {
+					operations.push({
+						kind: "remove-field",
+						modelId: model.id,
+						fieldId: field.id
+					});
+					outcome.removedFields.push(`${model.id}.${field.key}`);
+				} else if (next.kind !== field.kind && stored.some((entry) => Object.hasOwn(entry.values, field.id))) throw new HostedAuthoringError("incompatible", `The code changed field "${model.id}.${field.key}" from ${field.kind} to ${next.kind} while Entries hold values for it; the workspace cannot follow that change.`);
+			}
+		}
+		operations.push({
+			kind: "put-model",
+			record: {
+				...structuredClone(model),
+				createdAt: existing?.createdAt ?? model.createdAt
+			}
+		});
+		outcome.models.push(model.id);
+	}
+	const known = new Set(current.entries.map((entry) => entry.id));
+	for (const entry of structure.entries) {
+		if (known.has(entry.id)) continue;
+		operations.push({
+			kind: "put-entry",
+			record: {
+				...structuredClone(entry),
+				lifecycle: "draft"
+			}
+		});
+		outcome.entries.push(entry.id);
+	}
+	return {
+		operations,
+		outcome
+	};
+}
+/** Applies `structure` to the workspace's Content, or does nothing when it already matches. One retry on a conflict. */
+async function applyWorkspaceStructure(content, structure) {
+	for (let attempt = 0;; attempt++) {
+		const current = await content.readAll();
+		const { operations, outcome } = plan(current, structure);
+		if (!operations.length) return outcome;
+		try {
+			await content.transact({
+				expectedMutationToken: current.mutationToken,
+				operations
+			});
+		} catch (error) {
+			if (attempt === 0 && error.code === "conflict") continue;
+			throw error;
+		}
+		const published = new Set(structure.entries.filter((entry) => entry.lifecycle === "published").map((entry) => entry.id));
+		const added = (await content.readAll()).entries.filter((entry) => outcome.entries.includes(entry.id) && published.has(entry.id) && entry.lifecycle === "draft");
+		if (added.length) await content.reconcilePublication(added.map((entry) => ({
+			ref: {
+				providerId: WORKSPACE_CONTENT_PROVIDER_ID,
+				modelId: entry.modelId,
+				recordId: entry.id
+			},
+			expectedGeneration: entry.generation,
+			expectedDigest: contentEntryDigest(entry),
+			lifecycle: "published"
+		})), await content.activationFence() + 1);
+		return outcome;
+	}
+}
 // src/content/editorial/types.ts
 var EditorialError = class extends Error {
 	code;
@@ -8965,12 +9065,8 @@ var key = (providerId, modelId, recordId) => JSON.stringify([
 	modelId,
 	recordId
 ]);
-/**
-* The source with every draft Entry the store has never held set to published, and the ids of those Entries.
-* `workspaceToken` is the workspace Content store's mutation token: marking an Entry published writes it at generation
-* token + 1, so the published copy carries that generation too, and the next plan finds the two equal.
-*/
-function promoteNewDrafts(source, head, workspaceToken) {
+/** The source with every draft Entry the store has never held set to published, and the ids of those Entries. */
+function promoteNewDrafts(source, head) {
 	const known = new Set([...head.state.providers, ...head.baselineProviders].flatMap((provider) => provider.entries.map((entry) => key(provider.providerId, entry.modelId, entry.id))));
 	const promoted = [];
 	const providers = source.providers.map((provider) => ({
@@ -8980,8 +9076,7 @@ function promoteNewDrafts(source, head, workspaceToken) {
 			promoted.push(entry.id);
 			return {
 				...entry,
-				lifecycle: "published",
-				generation: workspaceToken + 1
+				lifecycle: "published"
 			};
 		})
 	}));
@@ -9726,7 +9821,10 @@ function createHostedAuthoringServer(options) {
 	const store = createD1HostedAuthoringStore(options.db, { domains: options.domains ?? HOSTED_AUTHORING_DOMAINS });
 	const maxBody = options.maxBodyBytes ?? 16777216;
 	let ready = null;
-	const initialized = () => ready ??= store.initialize(options.seed).catch((error) => {
+	const initialized = () => ready ??= (async () => {
+		await store.initialize(options.seed);
+		if (options.structure) await applyWorkspaceStructure(await TransactionalContentStore.fromRecords(authoringRecordTransactions(store, "content")), await options.structure());
+	})().catch((error) => {
 		ready = null;
 		throw error;
 	});
@@ -9804,11 +9902,12 @@ function createHostedAuthoringServer(options) {
 			const publish = options.publish;
 			const storage = typeof publish.storage === "function" ? await publish.storage() : publish.storage;
 			const content = await workspaceContent(store);
-			const { source, promoted } = promoteNewDrafts(await publish.source(read), await storage.readHead(), await content.mutationToken());
+			const { source, promoted } = promoteNewDrafts(await publish.source(read), await storage.readHead());
 			const common = {
 				storage,
 				digest: publish.digest,
-				...publish.validate ? { validate: publish.validate } : {}
+				...publish.validate ? { validate: publish.validate } : {},
+				...publish.supersedeStoreDrafts ? { supersedeStoreDrafts: true } : {}
 			};
 			if (name === "plan") return json(200, await planComposerPublish(source, common));
 			if (name === "apply") {
@@ -9853,4 +9952,4 @@ function createHostedAuthoringServer(options) {
 		}
 	};
 }
-export { AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_DEFINITIONS, HOSTED_ASSET_HEADERS, HOSTED_AUTHORING_DOMAINS, HOSTED_PROVIDER_DOMAINS, HOSTED_PROVIDER_WRITES, HostedAssetStore, HostedAuthoringError, WORKSPACE_CONTENT_PROVIDER_ID, authoringRecordTransactions, contentRecordsFromHostedProvider, contentRecordsFromSeed, createD1HostedAuthoringStore, createHostedAuthoringServer, createHostedSitePages, handleHostedAssetRequest, hostedAssetAction, hostedAssetObjectKey, hostedPageRequest, hostedProviderAction, hostedProviderFromContentRecords, recordDigest };
+export { AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_DEFINITIONS, HOSTED_ASSET_HEADERS, HOSTED_AUTHORING_DOMAINS, HOSTED_PROVIDER_DOMAINS, HOSTED_PROVIDER_WRITES, HostedAssetStore, HostedAuthoringError, WORKSPACE_CONTENT_PROVIDER_ID, applyWorkspaceStructure, authoringRecordTransactions, contentRecordsFromHostedProvider, contentRecordsFromSeed, createD1HostedAuthoringStore, createHostedAuthoringServer, createHostedSitePages, handleHostedAssetRequest, hostedAssetAction, hostedAssetObjectKey, hostedPageRequest, hostedProviderAction, hostedProviderFromContentRecords, recordDigest };

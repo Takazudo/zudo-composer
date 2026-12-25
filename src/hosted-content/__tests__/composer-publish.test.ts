@@ -119,6 +119,40 @@ describe("reviewed Composer publish", () => {
     await expect(planComposerPublish(fresh.source(), fresh.options(lifecycle.storage))).rejects.toThrow(/pending unpublish or remove/);
   });
 
+  it("with supersedeStoreDrafts, names the store's own drafts and pending changes in the plan and replaces them", async () => {
+    const { seed, memory, local, source, options } = fixture();
+    let id = 0;
+    const service = createHostedContentService({ siteId: "s", definition: "definition-v1", policy: createHostedContentConformancePolicy(), storage: memory.storage, authorize: () => undefined,
+      digest, createId: () => `svc-${++id}`, now: () => timestamp, project: () => null, validateSubmission: () => undefined });
+    const { draftRevision, baseline, definition } = seed.state;
+    await service.execute({ id: "editor" }, { kind: "set-fields", operationKey: "edit", expected: { draftRevision, baseline, definition }, entry: { providerId: "content", modelId: "faq", recordId: "faq-initial" }, values: { answer: "hosted" }, clear: [] });
+    entry(local, "lesson-entry").values.title = "A";
+    const replace = { ...options(), supersedeStoreDrafts: true };
+    const plan = await planComposerPublish(source(), replace);
+    expect(plan.supersededStoreDrafts).toEqual(["draft content/faq/faq-initial"]);
+    expect(plan.entries.map(item => item.entry.recordId)).toEqual(["lesson-entry"]);
+    expect((await applyComposerPublish(source(), plan.digest, replace)).status).toBe("applied");
+    const after = memory.dump();
+    expect(entry(after.state.providers, "faq-initial").values.answer).toBe(entry(local, "faq-initial").values.answer);
+    expect(after.state.providers).toEqual(after.baselineProviders);
+    // The store is plain again: a normal publish plans nothing.
+    expect((await planComposerPublish(source(), options())).upToDate).toBe(true);
+
+    const fresh = fixture();
+    const lifecycle = createMemoryHostedStorage({ ...fresh.seed, state: { ...fresh.seed.state, lifecycleChanges: [{ entry: { providerId: "content", modelId: "faq", recordId: "faq-initial" }, change: "unpublish" }] } });
+    const pending = await planComposerPublish(fresh.source(), { ...fresh.options(lifecycle.storage), supersedeStoreDrafts: true });
+    expect([pending.supersededStoreDrafts, pending.upToDate]).toEqual([["unpublish content/faq/faq-initial"], false]);
+    expect((await applyComposerPublish(fresh.source(), pending.digest, { ...fresh.options(lifecycle.storage), supersedeStoreDrafts: true })).status).toBe("applied");
+    expect(lifecycle.dump().state.lifecycleChanges ?? []).toEqual([]);
+  });
+
+  it("never counts bookkeeping (generation, updatedAt) as a change", async () => {
+    const { local, source, options } = fixture();
+    for (const item of local[0]!.entries) Object.assign(item, { generation: item.generation + 7, updatedAt: "2030-01-01T00:00:00.000Z" });
+    const plan = await planComposerPublish(source(), options());
+    expect([plan.entries, plan.counts.changed, plan.upToDate]).toEqual([[], 0, true]);
+  });
+
   it("refuses content that is not a valid graph", async () => {
     const { local, source, options } = fixture();
     entry(local, "lesson-entry").values.faqs = [{ providerId: "content", modelId: "faq", recordId: "missing" }];

@@ -12,12 +12,8 @@ import type { HostedAuthoringStore } from "./store";
 
 const key = (providerId: string, modelId: string, recordId: string) => JSON.stringify([providerId, modelId, recordId]);
 
-/**
- * The source with every draft Entry the store has never held set to published, and the ids of those Entries.
- * `workspaceToken` is the workspace Content store's mutation token: marking an Entry published writes it at generation
- * token + 1, so the published copy carries that generation too, and the next plan finds the two equal.
- */
-export function promoteNewDrafts(source: ComposerPublishSource, head: Pick<HostedHead, "state" | "baselineProviders">, workspaceToken: number): { source: ComposerPublishSource; promoted: string[] } {
+/** The source with every draft Entry the store has never held set to published, and the ids of those Entries. */
+export function promoteNewDrafts(source: ComposerPublishSource, head: Pick<HostedHead, "state" | "baselineProviders">): { source: ComposerPublishSource; promoted: string[] } {
   const known = new Set([...head.state.providers, ...head.baselineProviders]
     .flatMap(provider => provider.entries.map(entry => key(provider.providerId, entry.modelId, entry.id))));
   const promoted: string[] = [];
@@ -26,7 +22,7 @@ export function promoteNewDrafts(source: ComposerPublishSource, head: Pick<Hoste
     entries: provider.entries.map(entry => {
       if (entry.lifecycle !== "draft" || known.has(key(provider.providerId, entry.modelId, entry.id))) return entry;
       promoted.push(entry.id);
-      return { ...entry, lifecycle: "published" as const, generation: workspaceToken + 1 };
+      return { ...entry, lifecycle: "published" as const };
     }),
   }));
   return { source: { ...source, providers }, promoted };

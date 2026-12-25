@@ -168,6 +168,18 @@ The Content store applies the same rule to Entry edits. `editEntry` refuses only
 when that Entry's `generation` is newer than the caller's token, so a save never
 conflicts because another Entry changed.
 
+## Following the code
+
+A workspace is seeded once. With `structure()`, the server brings the code's
+Content structure into an existing workspace once per server instance, after the
+seed: changed models are rewritten (keeping their creation time), fields the code
+dropped are removed with their values, and Entries the project names that the
+workspace lacks are added (published ones are marked published). Values and
+drafts stay; models and Entries the code no longer names are left alone. A
+model's kind change, or a field kind change while Entries hold values for it,
+answers 503 (`incompatible`) with the content type named. Give it in the
+workspace's naming (`WORKSPACE_CONTENT_PROVIDER_ID` in references).
+
 ## Publish
 
 `publish/plan` and `publish/apply` run the reviewed publish
@@ -180,7 +192,7 @@ workspace seeded from published Content therefore plans no Entry change.
 The editor creates Entries as drafts. A draft Entry the hosted store has never
 held is published as published, and after the apply the workspace record is
 marked published too (`reconcilePublication`), so the next plan finds nothing
-left. The published copy carries the generation that mark writes. An Entry the
+left. An Entry the
 store holds that is a draft in the workspace was unpublished on purpose and is
 published as a draft.
 
