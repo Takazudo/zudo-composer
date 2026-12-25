@@ -8,9 +8,9 @@ const SCHOOLS = { providerId: "content", recordId: "schools" };
 const key = (recordId: string, modelId = "voices") => entryKey({ providerId: "content", modelId, recordId });
 const field = (id: string, kind: string, extra: Record<string, unknown> = {}) => ({ id, key: id, label: id[0]!.toUpperCase() + id.slice(1), required: false, kind, ...extra }) as ContentFieldDefinition;
 
-function problems(fields: readonly ContentFieldDefinition[], values: Record<string, unknown>, options: { orderField?: string; others?: Record<string, Record<string, unknown>>; pages?: readonly unknown[] } = {}) {
+function problems(fields: readonly ContentFieldDefinition[], values: Record<string, unknown>, options: { orderField?: string; addressField?: string; others?: Record<string, Record<string, unknown>>; pages?: readonly unknown[] } = {}) {
   const others = { [key("one", "schools")]: {}, ...options.others };
-  const type = { modelId: "voices", orderField: options.orderField, entries: [key("open"), ...Object.keys(options.others ?? {})],
+  const type = { modelId: "voices", orderField: options.orderField, addressField: options.addressField, entries: [key("open"), ...Object.keys(options.others ?? {})],
     model: { id: "voices", document: { id: "voices", kind: "collection", fields } } } as unknown as TypeInfo;
   const index = { pages: options.pages ?? [], entry: (candidate: string) => candidate in others ? { record: { values: others[candidate as keyof typeof others] } } : undefined } as unknown as SiteIndex;
   return fieldProblems(index, type, key("open"), values as never);
@@ -41,12 +41,19 @@ describe("field problems", () => {
     expect(problems(fields, { school: gone, more: [known, gone] }).map((problem) => problem.message)).toEqual(["Select an existing record", "Select existing records"]);
   });
 
-  it("keeps slugs unique within the type and usable as an address, Japanese included", () => {
+  it("keeps addresses unique within the type and usable, Japanese included", () => {
     const slug = [field("slug", "slug")];
-    const taken = { others: { [key("other")]: { slug: "first-note" } } };
+    const taken = { addressField: "slug", others: { [key("other")]: { slug: "first-note" } } };
     expect(problems(slug, { slug: "はじめての記録" }, taken)).toEqual([]);
     expect(problems(slug, { slug: "first-note" }, taken)[0]!.message).toBe("Already in use");
     for (const wrong of ["two words", "a/b"]) expect(problems(slug, { slug: wrong }, taken)[0]!.message).toBe("Use letters, digits, dashes or underscores");
+  });
+
+  it("lets several Entries carry the same slug of another Entry", () => {
+    const fields = [field("slug", "slug"), field("author", "slug")];
+    const beside = { addressField: "slug", others: { [key("other")]: { slug: "first-note", author: "aoi" } } };
+    expect(problems(fields, { slug: "second-note", author: "aoi" }, beside)).toEqual([]);
+    expect(problems(fields, { slug: "second-note", author: "a o i" }, beside)).toEqual([{ fieldId: "author", message: "Use letters, digits, dashes or underscores", missing: false }]);
   });
 
   it("points a gap inside a group at the group", () => {

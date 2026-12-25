@@ -10,6 +10,7 @@ import { isGroupedValue, ValueControl, type ValueControlContext } from "../../fe
 import { encodeContentValuePath } from "../route-intents";
 import type { EntryForm } from "./entry-form";
 import { metadataOnlyFields } from "./entry-notes";
+import { entryTextFields } from "./entry-text";
 import { titleSuffix } from "./field-problems";
 import type { StudioState } from "./studio-state";
 import { TitleInput } from "./title-input";
@@ -45,8 +46,9 @@ export function EntryFields({ studio, form, context, heading }: EntryFieldsProps
   const views = presentation?.views ?? [];
 
   // An address nobody chose yet follows the title until it is typed by hand.
-  const slugField = declared.find((field) => field.kind === "slug");
-  const nameField = declared.find((field) => field.kind === "text" && field.key === "title");
+  const slugField = declared.find((field) => field.kind === "slug" && field.id === type.addressField);
+  const { title: named } = entryTextFields(type.model, studio.presentation.entries);
+  const nameField = declared.find((field) => field.kind === "text" && field === named);
   const follows = signal(slugField !== undefined && nameField !== undefined && !asText(form.values.value[slugField.id]).trim());
   const offersSlug = follows.value;
   const change = (field: ContentFieldDefinition, next: JsonValue | undefined) => batch(() => {

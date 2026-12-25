@@ -41,7 +41,7 @@ function wrongValue(index: SiteIndex, type: TypeInfo, key: string, field: Conten
       const slug = slugOf(value);
       const segment = entrySegment(slug);
       if ((!segment.ok && !segment.missing) || /\s/.test(slug)) return "Use letters, digits, dashes or underscores";
-      return type.entries.some((other) => other !== key && slugOf(index.entry(other)?.record.values[field.id]) === slug) ? "Already in use" : undefined;
+      return field.id === type.addressField && type.entries.some((other) => other !== key && slugOf(index.entry(other)?.record.values[field.id]) === slug) ? "Already in use" : undefined;
     }
     default: {
       if (!isValueValidForField(field, value)) return "This value does not fit the field";

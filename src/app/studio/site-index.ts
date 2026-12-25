@@ -102,6 +102,8 @@ export interface TypeInfo {
   /** The number field the site's lists sort by, and the field they pick a group with. */
   readonly orderField?: string;
   readonly scopeField?: string;
+  /** The slug that gives an Entry its own address; other slugs only name another Entry's. */
+  readonly addressField?: string;
 }
 
 export interface PageGroup {
@@ -218,6 +220,23 @@ function sitemapOf(project: SiteProject): { providerId: string; id: string; docu
   return provider && record ? { providerId: provider.id, id: record.id, document: record.document } : null;
 }
 
+/** Per Content type, the field its pages take their address from. */
+function pageAddressFields(project: SiteProject): ReadonlyMap<string, string> {
+  const fields = new Map<string, string>();
+  const read = (nodes: SitemapDocument["root"]) => {
+    for (const { source, children } of nodes) {
+      if (source.kind === "mapping" && source.route.kind === "entry-field") {
+        const { ref, route } = source;
+        const rule = project.providers.mappings.find((provider) => provider.id === ref.providerId)?.records.find((record) => record.id === ref.recordId);
+        if (rule) fields.set(typeKey(rule.document.contentModel.providerId, rule.document.contentModel.recordId), route.fieldId);
+      }
+      read(children);
+    }
+  };
+  read(sitemapOf(project)?.document.root ?? []);
+  return fields;
+}
+
 export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   const { project, published, manifest, components = {}, entries: presentation = {}, lists = {}, pageMetadata = [], diagnostics = [] } = input;
   const captured = input.routes.map((route) => {
@@ -327,6 +346,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   const metadataEntries = new Set(pageMetadata.flatMap(({ providerId, modelId, recordId }) => (recordId === undefined ? [] : [entryKey({ providerId, modelId, recordId })])));
   const entries = new Map<string, EntryInfo>();
   const types: TypeInfo[] = [];
+  const addresses = pageAddressFields(project);
   for (const { id: providerId, models, entries: all } of project.providers.content) for (const model of models) {
     const key = typeKey(providerId, model.id);
     const order = orderEntries(project, providerId, model, all.filter((entry) => entry.modelId === model.id), (entry) => shownAt.get(entryKey(entryRef(providerId, entry))));
@@ -354,9 +374,10 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
         index: order.index(record, position), state, drafted, changed, placements,
       });
     });
+    const addressField = addresses.get(key) ?? model.document.fields.find((field) => field.kind === "slug" && field.key === "slug")?.id;
     types.push({
       key, providerId, modelId: model.id, name: model.document.name, single: model.document.kind === "single", model, entries: keys, drafts,
-      ...(order.orderField ? { orderField: order.orderField.id } : {}), ...(order.scope ? { scopeField: order.scope.id } : {}),
+      ...(order.orderField ? { orderField: order.orderField.id } : {}), ...(order.scope ? { scopeField: order.scope.id } : {}), ...(addressField ? { addressField } : {}),
     });
   }
 
