@@ -2,8 +2,8 @@
  * The line icons of the editor frame: 24 viewBox, 1.8 stroke, round joins.
  * Decorative by contract; a control that shows only an icon names itself.
  *
- * Kept apart from `index.ts`, whose 16-unit set also ships in the preview
- * bundle and is asserted shape by shape.
+ * Free of JSX because the page preview's bundle draws its slot controls from
+ * here too.
  *
  * Shapes are from Lucide (https://lucide.dev), ISC License,
  * Copyright (c) 2026 Lucide Icons and Contributors. Permission to use, copy,

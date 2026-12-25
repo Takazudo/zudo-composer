@@ -1,5 +1,5 @@
 import { computed, getScope, Show, signal, type Child, type ReadonlySignal, type Ref, type Signal } from "@takazudo/zfb/zudo-react";
-import { LineIcon, type LineIconName } from "../../../components/icons/line-icon";
+import { LineIcon } from "../../../components/icons/line-icon";
 import { memo } from "../../../components/reactive";
 import { Button, SegmentedControl, type SegmentedOption } from "../../../components/ui";
 import { Keyed } from "../../../runtime";
@@ -18,12 +18,10 @@ import "./preview.css";
 /** A page that takes longer than this has probably failed to load. */
 const SLOW_MS = 12_000;
 
-const icon = (name: LineIconName) => () => <LineIcon name={name} size={17} />;
-
 const DEVICES: readonly SegmentedOption<PreviewDevice>[] = [
-  { value: "desktop", ariaLabel: "Desktop", icon: icon("monitor") },
-  { value: "tablet", ariaLabel: "Tablet", icon: icon("tablet") },
-  { value: "phone", ariaLabel: "Mobile", icon: icon("smartphone") },
+  { value: "desktop", ariaLabel: "Desktop", icon: "monitor" },
+  { value: "tablet", ariaLabel: "Tablet", icon: "tablet" },
+  { value: "phone", ariaLabel: "Mobile", icon: "smartphone" },
 ];
 const VERSIONS: readonly SegmentedOption<PreviewVersion>[] = [
   { value: "original", label: "Original", title: "Show original page before local edits" },

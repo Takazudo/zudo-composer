@@ -73,21 +73,21 @@
         "id": "products-tag1",
         "key": "tag1",
         "kind": "text",
-        "label": "Tag1",
+        "label": "Tag 1",
         "required": false
       },
       {
         "id": "products-tag2",
         "key": "tag2",
         "kind": "text",
-        "label": "Tag2",
+        "label": "Tag 2",
         "required": false
       },
       {
         "id": "products-tag3",
         "key": "tag3",
         "kind": "text",
-        "label": "Tag3",
+        "label": "Tag 3",
         "required": false
       },
       {
@@ -145,7 +145,7 @@
         "id": "products-image1",
         "key": "image1",
         "kind": "asset-use",
-        "label": "Image1",
+        "label": "Image 1",
         "required": true,
         "use": "image"
       },
@@ -153,7 +153,7 @@
         "id": "products-image2",
         "key": "image2",
         "kind": "asset-use",
-        "label": "Image2",
+        "label": "Image 2",
         "required": false,
         "use": "image"
       },

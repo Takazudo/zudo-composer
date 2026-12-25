@@ -111,6 +111,22 @@ describe.each(Object.entries(DEMO_EDITOR_HOSTS))("disposable %s editor runtime",
     expect((await b.provider.store.snapshot()).records[0]!.document.note).not.toBe("Edited");
   });
 
+  it("puts a folder at a position among its own siblings, as the store on disk does", async () => {
+    const { store } = (await assets()).provider;
+    const create = async (name: string, parentId: string | null, index?: number) => store.createFolder({ name, parentId, ...(index === undefined ? {} : { index }) }, await store.mutationToken());
+    const names = async (parentId: string | null) => (await store.snapshot()).folders.filter((folder) => folder.parentId === parentId && folder.state === "active").map(({ name }) => name);
+    const photos = await create("Photos", null);
+    await create("Old", photos.id);
+    const plans = await create("Plans", null);
+    await create("New", photos.id, 0);
+    expect(await names(photos.id)).toEqual(["New", "Old"]);
+    const first = await store.updateFolder(plans.id, { index: 0 }, { expectedRevision: plans.revision, expectedMutationToken: await store.mutationToken() });
+    expect(await names(null)).toEqual(["Plans", "Photos"]);
+    await expect(store.updateFolder(plans.id, { index: 2 }, { expectedRevision: first.revision, expectedMutationToken: await store.mutationToken() })).rejects.toMatchObject({ code: "validation" });
+    const trashed = await store.trashFolder(plans.id, { expectedRevision: first.revision });
+    await expect(store.updateFolder(plans.id, { name: "Later" }, { expectedRevision: trashed.revision })).rejects.toMatchObject({ code: "validation" });
+  });
+
   it("uses separate Git and canonical project revision domains", async () => {
     expect(await computeSiteProjectRevision(project)).toMatch(/^[a-f0-9]{64}$/);
   });

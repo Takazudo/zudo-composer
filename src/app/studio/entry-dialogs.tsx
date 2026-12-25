@@ -4,8 +4,8 @@
 
 import { computed, For, Show, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import type { JsonValue } from "@zudo-composer/component-contract";
+import { formatMoment } from "../../components/format-moment";
 import { LineIcon } from "../../components/icons/line-icon";
-import { formatLibraryTimestampFull } from "../../components/library-page";
 import { Dialog } from "../../components/overlay";
 import { memo } from "../../components/reactive";
 import { Button, SegmentedControl } from "../../components/ui";
@@ -93,7 +93,7 @@ export function ValuesDialog({ studio, entry, onClose }: EntryDialogProps): Chil
       </div>
       <pre class="cms-json" tabindex={0} aria-label="Entry values">{text}</pre>
       <Show when={computed(() => form.record.value !== undefined)}>{() => (
-        <p class="cms-meta-line cms-meta-line--after"><LineIcon name="clock" size={14} /><span>{computed(() => { const record = form.record.value; return record ? `Created ${formatLibraryTimestampFull(record.createdAt)} · Updated ${formatLibraryTimestampFull(record.updatedAt)}` : ""; })}</span></p>
+        <p class="cms-meta-line cms-meta-line--after"><LineIcon name="clock" size={14} /><span>{computed(() => { const record = form.record.value; return record ? `Created ${formatMoment(record.createdAt)} · Updated ${formatMoment(record.updatedAt)}` : ""; })}</span></p>
       )}</Show>
     </Dialog>
   );

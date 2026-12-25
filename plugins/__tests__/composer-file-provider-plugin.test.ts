@@ -400,13 +400,24 @@ describe("assets upload request boundary and core integration", () => {
     return httpResponse();
   }
 
-  it.each(["delete", "clear", "trash", "trash-folder"])("blocks raw source disposal %s before opening storage", async operation => {
+  it.each(["delete", "clear", "trash"])("blocks raw source disposal %s before opening storage", async operation => {
     const createStore = vi.fn();
     const handler = createAssetUploadMiddleware({ capability: CAPABILITY, sourceOwned: true, createStore });
     const res = connectResponse();
     await handler(assetRequest([], { headers: { ...assetRequest([]).headers, "content-type": "application/json", [ASSET_FILE_PROVIDER_OPERATION_HEADER]: operation } }), res);
     expect(res.statusCode).toBe(403);
     expect(createStore).not.toHaveBeenCalled();
+  });
+
+  it("trashes an empty folder of a source-owned library", async () => {
+    const store = await createFilesystemAssetStore({ assetsStoreRoot: join(sandbox, ASSET_FILE_PROVIDER_ROOT), now: () => T1 });
+    const folder = await store.createFolder({ name: "Photos", parentId: null }, await store.mutationToken());
+    const handler = createAssetUploadMiddleware({ capability: CAPABILITY, sourceOwned: true, createStore: async () => store });
+    const res = connectResponse();
+    const body = new TextEncoder().encode(JSON.stringify({ precondition: { expectedRevision: folder.revision } }));
+    await handler(assetRequest([body], { headers: { ...assetRequest([]).headers, "content-type": "application/json", [ASSET_FILE_PROVIDER_OPERATION_HEADER]: "trash-folder", [ASSET_FILE_PROVIDER_RECORD_ID_HEADER]: folder.id } }), res);
+    expect(res.statusCode).toBe(200);
+    expect((await store.snapshot()).folders).toMatchObject([{ id: folder.id, state: "trash" }]);
   });
 
   it("streams exact bytes into the assets store and returns frozen JSON headers", async () => {

@@ -1,0 +1,8 @@
+/* The editor fills the window and scrolls inside itself. */
+.cms-image-editor-dialog .cms-dialog__panel { min-height: 0; }
+.cms-image-editor-dialog .cms-dialog__body { display: flex; min-width: 0; min-height: 0; padding: 0; overflow: hidden; }
+.cms-image-editor-dialog .cms-dialog__body > * { flex: 1; min-width: 0; min-height: 0; }
+.cms-image-editor-dialog .cms-dialog__footer:empty { display: none; }
+.cms-image-editor-note { display: grid; place-items: center; padding: 16px; text-align: center; }
+.cms-image-editor-note p { max-width: 42rem; margin: 0; }
+.cms-image-editor-note--error { color: var(--color-danger); }

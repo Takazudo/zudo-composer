@@ -47,6 +47,13 @@
 .cms-page-row--home.cms-page-row--selected .cms-page-row__main { color: var(--color-accent); }
 .cms-page-row--selected .cms-page-row__main > small { color: var(--color-accent); }
 
+/* The lists and folders of Assets */
+.cms-folder-label { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin: 5px 9px 13px; }
+.cms-folder-label h2 { font-size: 15px; }
+.cms-folder-label:not(:first-child) { margin: 18px 7px 6px; padding-top: 14px; border-top: 1px solid var(--color-border); }
+.cms-page-row--files .cms-page-row__main > svg { color: var(--color-faint); }
+.cms-page-row--files.cms-page-row--selected .cms-page-row__main > svg { color: var(--color-accent); }
+
 .cms-branch { position: relative; margin: 0 0 0 35px; padding: 0; list-style: none; }
 .cms-branch--inner .cms-page-row__main { font-size: 13px; }
 .cms-twig { position: relative; }
@@ -83,6 +90,7 @@
 
 .cms-none { padding: 28px 6px; color: var(--color-muted); font-size: 14px; text-align: center; }
 .cms-no-hits { display: grid; gap: 10px; justify-items: center; padding: 24px 0; color: var(--color-muted); text-align: center; }
+.cms-no-hits > p:not(:last-child) { margin-bottom: 10px; }
 
 /* Content types */
 .cms-type-filters {

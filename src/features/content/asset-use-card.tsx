@@ -1,12 +1,12 @@
 import { computed, getScope, Show, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import type { JsonValue } from "@zudo-composer/component-contract";
 import { formatIntent } from "../../app/route-intents";
-import { assetByteLabel, assetTypeLabel } from "../../assets/model";
 import { LineIcon } from "../../components/icons/line-icon";
 import { externalDraft, keyedBy } from "../../components/reactive";
 import { Rebuild } from "../../components/rebuild";
 import { Button, Field, Input, Switch, Textarea } from "../../components/ui";
 import type { ContentAssetRef, ContentAssetUse } from "../../content";
+import { fileTypeLabel, formatBytes, formatPixelSize } from "../assets/assets-format";
 import type { ContentAssetCatalogItem } from "./field-services";
 import type { ValueControlContext } from "./value-control";
 import "./asset-use-card.css";
@@ -78,8 +78,8 @@ export function AssetUseCard({ kind, value, context, onChange }: AssetUseCardPro
   const facts = computed(() => {
     const item = asset.value;
     if (!item) return loading.value ? "" : use.value?.asset.assetId ?? "";
-    const known = pixels.value?.url === item.url && unreadable.value !== item.url ? ` · ${pixels.value.width} × ${pixels.value.height}` : "";
-    return `${assetTypeLabel(item.mimeType)} · ${assetByteLabel(item.byteLength)}${known}`;
+    const known = pixels.value?.url === item.url && unreadable.value !== item.url ? ` · ${formatPixelSize(pixels.value)}` : "";
+    return `${fileTypeLabel(item.mimeType, item.fileName)} · ${formatBytes(item.byteLength)}${known}`;
   });
   const update = (patch: object) => { const current = use.value; if (current) onChange({ ...current, ...patch } as unknown as JsonValue); };
   const copy = async () => {

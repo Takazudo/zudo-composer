@@ -1,6 +1,6 @@
 import { computed, For, getScope, Show, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
+import { formatMoment } from "../../components/format-moment";
 import { LineIcon } from "../../components/icons/line-icon";
-import { formatLibraryTimestampFull } from "../../components/library-page";
 import { Rebuild } from "../../components/rebuild";
 import { Button } from "../../components/ui";
 import type { ContentEntryRef, ContentFieldDefinition } from "../../content";
@@ -128,7 +128,7 @@ export function EntryHistory({ editorial, entry, fields, refreshKey, blocked, on
                 <span class="cms-history__number">{revision.sequence}</span>
                 <span class="cms-history__what">
                   <b>{OPERATION_LABELS[revision.operation.kind] ?? revision.operation.kind}</b>
-                  <span><time datetime={revision.createdAt}>{formatLibraryTimestampFull(revision.createdAt)}</time> · {SOURCE_LABELS[revision.source] ?? revision.source}</span>
+                  <span><time datetime={revision.createdAt}>{formatMoment(revision.createdAt)}</time> · {SOURCE_LABELS[revision.source] ?? revision.source}</span>
                 </span>
                 <Show when={computed(() => index.value > 0)} fallback={() => <span class="cms-history__now">Current</span>}>{() => <>
                   <Button size="sm" variant="ghost" aria-expanded={computed(() => open.value !== null)} on:click={() => void compare(revision.id)}>Compare {name}</Button>

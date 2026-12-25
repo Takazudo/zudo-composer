@@ -125,6 +125,38 @@ const PARTS = {
     ["edit switch", ".cms-tool-edit", { height: [30.9, 30.9, 30.9, 30.9, 30.9, 30.9, 28, 28] }],
     ["full preview foot", ".cms-viewfoot", { height: [40, 40, 40, 40, 40, 48, 48, 48] }],
   ],
+  files: [
+    ["list row", ".cms-page-row--files .cms-page-row__main", { height: [39, 36, 39, 39, 39, 39, 36, 36], "font-size": 14 }],
+    ["files toolbar", ".cms-asset-bar", { height: [57, 57, 57, 57, 57, 57, 94, 94], "padding-left": [26.21, 23.3, 17, 17, 17, 22, 16, 16] }],
+    // The menu is as wide as its longest word in the reader's font, and the search takes the rest.
+    ["file search", ".cms-asset-bar .cms-search", { height: 36 }, { "background-color": "surface", "border-top-color": "line" }],
+    ["sort menu", ".cms-asset-bar .cms-select", { height: 36, "font-size": 13 }, { "background-color": "surface", color: "text" }],
+    ["chosen view", ".cms-asset-bar .cms-seg [aria-pressed='true']", { width: [33, 33, 33, 33, 33, 33, 27, 27], height: 26 }, { "background-color": "selected", color: "strong accent" }],
+    ["open list", ".cms-asset-head h2", { "font-size": [17, 17, 17, 17, 17, 17, 15, 15], "font-weight": 620 }, { color: "text" }],
+    ["chosen kind", ".cms-asset-kinds [aria-pressed='true']", { height: 28, "font-size": 13 }, { "background-color": "selected", color: "strong accent" }],
+    ["tile", ".cms-asset-tile", { width: [236.3, 206.9, 223, 219.7, 245, 261, 173, 138], "border-top-left-radius": 8 }, { "background-color": "soft", "border-top-color": "accent" }],
+    ["tile picture", ".cms-asset-tile .cms-asset-thumb", { height: [152.2, 133, 143.5, 141.3, 157.8, 168.2, 111, 88.3] }, { "background-color": "raised" }],
+    ["tile name", ".cms-asset-tile .cms-asset-desc b", { "font-size": [14, 14, 14, 14, 14, 14, 13, 13], "font-weight": 560 }, { color: "text" }],
+    ["tile facts", ".cms-asset-tile .cms-asset-desc > span", { "font-size": 12 }, { color: "muted" }],
+    ["tile uses", ".cms-asset-tile .cms-asset-usage", { height: 22, "font-size": 11 }],
+    ["upload hint", ".cms-upload-hint", { height: 52, "font-size": [12, 12, 12, 12, 12, 12, 11, 11] }, { color: "muted", "border-top-color": "line" }],
+  ],
+  "file details": [
+    ["details pane", ".cms-inspector", { width: [374.4, 332.8, 324, 324, 324, 859, 390, 320] }, { "background-color": "surface" }],
+    ["details head", ".cms-inspector__head", { height: [53, 49, 53, 53, 53, 49, 49, 49] }, { "border-bottom-color": "line" }],
+    ["details heading", ".cms-inspector__head h2", { "font-size": 15, "font-weight": 620 }, { color: "text" }],
+    ["large picture", ".cms-asset-hero", { width: [331.4, 289.8, 281, 281, 281, 817, 348, 278], height: [234, 187.2, 234, 234, 234, 297, 278.5, 244.2] }, { "background-color": "page" }],
+    ["file name", ".cms-inspector__part h3", { "font-size": 15, "font-weight": 620 }, { color: "text" }],
+    ["file facts", ".cms-inspector__part p", { "font-size": 13 }, { color: "muted" }],
+    ["download button", ".cms-inspector__actions .cms-btn", { height: 32, "font-size": 13 }, { "background-color": "surface", color: "text", "border-top-color": "strong line" }],
+    ["use", ".cms-inspector__row", { width: [331.4, 289.8, 281, 281, 281, 817, 348, 278], height: 59.1 }],
+    ["use title", ".cms-inspector__row b", { "font-size": 13, "font-weight": 540 }, { color: "text" }],
+    ["use place", ".cms-inspector__row span span", { "font-size": 12 }, { color: "muted" }],
+    ["version picture", ".cms-asset-version .cms-asset-version__thumb", { width: 45, height: 42 }],
+    ["version", ".cms-asset-version b", { "font-size": 13, "font-weight": 540 }, { color: "text" }],
+    ["checksum", ".cms-asset-version code", { "font-size": 11 }, { color: "muted" }],
+    ["trash button", ".cms-asset-trash", { height: 32, "font-size": 13 }],
+  ],
 } satisfies Record<string, readonly Part[]>;
 
 /** The given properties of the first match on screen, as numbers or as #rrggbb; null without a match. */
@@ -163,6 +195,8 @@ const SCREENS: Record<keyof typeof PARTS, { path: string; ready: string; rail?: 
   editor: { path: `${ARTICLES}&entry=article-small-loops`, ready: ".cms-occurrence[aria-pressed='true']" },
   search: { path: JOURNAL, ready: "dialog[open] .cms-result", open: (page) => page.keyboard.press("Control+k") },
   "full preview": { path: JOURNAL, ready: ".cms-back", open: (page) => page.getByRole("button", { name: "Open site preview" }).click() },
+  files: { path: "/assets", ready: ".cms-asset-tile", rail: true },
+  "file details": { path: "/assets?provider=asset-files&asset=assets-73126e8e-0797-47b4-b609-d260e231f234", ready: ".cms-inspector__row" },
 };
 
 for (const [name, screen] of Object.entries(SCREENS)) {

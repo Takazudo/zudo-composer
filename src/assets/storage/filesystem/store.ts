@@ -3,7 +3,7 @@ export { sniffAsset } from "../../model/sniff";
 import { createHash, randomBytes } from "node:crypto";
 import { constants, type Stats } from "node:fs";
 import { link } from "node:fs/promises";
-import { AssetPersistenceError, compareAssetSummariesNewestFirst, createAssetRecord, currentAssetVersion,
+import { AssetPersistenceError, compareAssetSummariesNewestFirst, createAssetRecord, currentAssetVersion, placeAssetFolder,
   summarizeAsset, ASSET_VERSIONED_CAPABILITIES,
   type AssetPersistenceErrorCode, type AssetPersistenceOperation, type AssetByteSource, type AssetRecord,
   type AssetInitializationOutcome, type AssetLoadOutcome, type AssetSummary, type VersionedAssetStore,
@@ -348,12 +348,9 @@ export class FilesystemAssetStore implements VersionedAssetStore {
     });
   }
   private placeFolder(snapshot: AssetSnapshot, folder: AssetFolder, index: number): void {
-    const remaining = snapshot.folders.filter(({ id }) => id !== folder.id);
-    const siblings = remaining.filter((item) => item.parentId === folder.parentId && item.state === "active");
-    if (!Number.isSafeInteger(index) || index < 0 || index > siblings.length) throw operationError("folder", "validation", "Folder insertion index is outside the current sibling list.");
-    const before = siblings[index];
-    remaining.splice(before ? remaining.indexOf(before) : remaining.length, 0, folder);
-    snapshot.folders = remaining;
+    const placed = placeAssetFolder(snapshot.folders, folder, index);
+    if (!placed) throw operationError("folder", "validation", "Folder insertion index is outside the current sibling list.");
+    snapshot.folders = placed;
   }
   trashFolder(id: string, precondition: AssetMutationPrecondition): Promise<AssetFolder> {
     return this.editFolder(id, precondition, (folder, snapshot) => {

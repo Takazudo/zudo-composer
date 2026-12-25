@@ -59,42 +59,42 @@
         "id": "tiers-feature1",
         "key": "feature1",
         "kind": "text",
-        "label": "Feature1",
+        "label": "Feature 1",
         "required": false
       },
       {
         "id": "tiers-feature2",
         "key": "feature2",
         "kind": "text",
-        "label": "Feature2",
+        "label": "Feature 2",
         "required": false
       },
       {
         "id": "tiers-feature3",
         "key": "feature3",
         "kind": "text",
-        "label": "Feature3",
+        "label": "Feature 3",
         "required": false
       },
       {
         "id": "tiers-feature4",
         "key": "feature4",
         "kind": "text",
-        "label": "Feature4",
+        "label": "Feature 4",
         "required": false
       },
       {
         "id": "tiers-feature5",
         "key": "feature5",
         "kind": "text",
-        "label": "Feature5",
+        "label": "Feature 5",
         "required": false
       },
       {
         "id": "tiers-feature6",
         "key": "feature6",
         "kind": "text",
-        "label": "Feature6",
+        "label": "Feature 6",
         "required": false
       },
       {

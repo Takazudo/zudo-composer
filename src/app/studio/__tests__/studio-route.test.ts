@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { activeComponentManifest, activeComponentProvider } from "../../../features/composer/active-pack";
 import { compileSiteProject } from "../../../site-project/compiler/compiler";
+import { fileHref, libraryKey, siteKey } from "../../../features/assets/files";
 import type { SiteProject } from "../../../site-project/model/types";
 import { loadSampleSiteProjectWithAssetLock } from "../../../test/sample-asset-lock";
 import { buildSiteIndex, type SiteIndex } from "../site-index";
@@ -49,7 +50,14 @@ describe("studio addresses", () => {
     expect(opened("/sitemapper")).toBeUndefined();
     expect(readStudioRoute("/")).toEqual({ mode: "sitemap", view: "content" });
     expect(readStudioRoute("/composer")).toEqual({ mode: "compositions", view: "structure" });
-    expect(readStudioRoute("/assets")).toBeNull();
-    expect(["/", "/content", "/composer", "/mapping", "/sitemapper"].every(isStudioPath)).toBe(true);
+    expect(readStudioRoute("/composer/preview")).toBeNull();
+    expect(["/", "/content", "/composer", "/mapping", "/sitemapper", "/assets"].every(isStudioPath)).toBe(true);
+  });
+
+  it("carries the open file, whether the library or the site's own code holds it", () => {
+    for (const key of [libraryKey("assets-1"), siteKey("illustrations/10 form & light.png")]) {
+      expect(readStudioRoute(fileHref("asset-files", key))).toEqual({ mode: "assets", view: "content", file: key });
+    }
+    expect(readStudioRoute(fileHref("asset-files"))).toEqual({ mode: "assets", view: "content" });
   });
 });

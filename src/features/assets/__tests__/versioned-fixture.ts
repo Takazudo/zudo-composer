@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach } from "vitest";
 import { createFilesystemAssetStore } from "../../../assets/storage/filesystem";
 import type { AssetFileProvider, AssetFileProviderStore } from "../../../assets/storage/file-provider";
-import type { AssetContentServices } from "../../../assets/integration/content";
+import type { ProjectAssetUsageInspection } from "../../../site-project/assets/usage";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))); });
@@ -28,6 +28,7 @@ export async function providerFixture(options: { seedFrom?: string } = {}) {
   const provider: AssetFileProvider = { descriptor: filesystem.provider, store, initialization: { initialize: () => filesystem.initialize(), retry: () => filesystem.initialize(), startFresh: async () => { throw new Error("Unavailable"); } } };
   return { provider, filesystem, root };
 }
-export function completeServices(overrides: Partial<AssetContentServices> = {}): AssetContentServices {
-  return { subscribeChanges: () => () => undefined, scan: async () => ({ status: "complete", locations: [], tokens: {}, message: "Complete structured scan; raw references may exist." }), isCurrent: async () => true, targets: async () => [], insert: async () => { throw new Error("No test insertion configured."); }, ...overrides };
+/** What the project says about its files: read completely, and none of them in use. */
+export function projectUsage(overrides: Partial<ProjectAssetUsageInspection> = {}): ProjectAssetUsageInspection {
+  return { read: async () => ({ index: { complete: true, references: [], advisory: [] }, revision: "one" }), isCurrent: async () => true, ...overrides };
 }

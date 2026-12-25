@@ -2,11 +2,11 @@
 import { createHash } from "node:crypto";
 import { lstat, readFile, readdir } from "node:fs/promises";
 import { basename, join, normalize, resolve, sep } from "node:path";
-import { T as createComponentCatalog, j as createFilesystemAssetStore, k as serializeSiteProject, v as validateSiteProject } from "./generated/inspect-DZXZhcu5.mjs";
-import { _ as compileSiteProject, c as compileAuthoringWorkspaceSnapshot, h as captureSiteProjectAssetLock, i as rendererAssetPins, n as hostRoute } from "./generated/render-C4nmL2Nn.mjs";
+import { T as createComponentCatalog, j as createFilesystemAssetStore, k as serializeSiteProject, v as validateSiteProject } from "./generated/inspect-CFzyvO04.mjs";
+import { _ as compileSiteProject, c as compileAuthoringWorkspaceSnapshot, h as captureSiteProjectAssetLock, i as rendererAssetPins, n as hostRoute } from "./generated/render-BUMZ4vHU.mjs";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
-import { C as ASSET_CHECKSUM_URL_PATTERN, O as hostedAssetHeaders, w as ASSET_IMMUTABLE_CACHE_CONTROL } from "./generated/model-DhCMpN7K.mjs";
+import { C as ASSET_CHECKSUM_URL_PATTERN, O as hostedAssetHeaders, w as ASSET_IMMUTABLE_CACHE_CONTROL } from "./generated/model-BQZOxzBj.mjs";
 // server/site-build/compile.ts
 var sha256$1 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 async function hostAssetStore(assetsStoreRoot) {

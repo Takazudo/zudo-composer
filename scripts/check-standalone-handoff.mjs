@@ -18,7 +18,6 @@ const guidance = read("CLAUDE.md");
 const packageJson = readJson("package.json");
 const contractHandoff = readJson("contract-handoff.json");
 const uiHandoff = readJson("ui-handoff.json");
-const appTokens = read("src/styles/app-tokens.css");
 
 const uiSpec = `git+https://github.com/Takazudo/zudo-composer.git#${UI_PACK.packageCommit}`;
 assert.equal(UI_PACK.rootGitSpec, uiSpec);
@@ -47,9 +46,6 @@ assert.equal(packageJson.dependencies["@zudo-composer/component-contract"], unde
 assert.equal(contractHandoff.rootGitSpec, contractSpec);
 assert.equal(packageJson.scripts["handoff:boundary"], "node scripts/check-standalone-handoff.mjs");
 assert.ok(packageJson.scripts.check.includes("pnpm handoff:boundary"));
-for (const [size, value] of Object.entries({ xs: "0.75rem", sm: "1rem", md: "1.25rem", lg: "1.5rem" })) {
-  assert.match(appTokens, new RegExp(`--spacing-icon-${size}:\\s*${value.replace(".", "\\.")};`), `missing local icon token ${size}`);
-}
 
 // The host-facing surface a breaking rename would silently drift out from
 // under the docs: the bin name, the config file a host writes, and the
@@ -221,12 +217,8 @@ const staleChecks = [
 ];
 for (const [path, stale] of staleChecks) assert.doesNotMatch(read(path), stale, `${path} retained a provisional copied/wave claim`);
 
-for (const path of [
-  "src/components/icons/index.ts",
-  "src/features/composer/preview/preview.css",
-]) assert.doesNotMatch(read(path), /src\/styles\/global\.css|src\/config\/z-index-tokens\.ts|_temp-resource|gen:z-index/, `${path} retained a broken copied-source reference`);
-
-assert.doesNotMatch(read("src/components/icons/index.ts"), /Composer\/styleguide/i, "icon ownership must remain standalone Composer/Sitemapper app chrome");
+const previewSheet = "src/features/composer/preview/preview.css";
+assert.doesNotMatch(read(previewSheet), /src\/styles\/global\.css|src\/config\/z-index-tokens\.ts|_temp-resource|gen:z-index/, `${previewSheet} retained a broken copied-source reference`);
 
 for (const forbidden of ["workspace:", "file:", "link:", "path:", "&path:", "packages/ui"]) {
   assert.ok(!uiHandoff.rootGitSpec.includes(forbidden), `ui handoff spec uses forbidden resolution: ${forbidden}`);

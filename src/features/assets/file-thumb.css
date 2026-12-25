@@ -1,0 +1,9 @@
+.cms-file-symbol {
+  display: grid;
+  gap: 6px;
+  place-content: center;
+  place-items: center;
+  color: var(--color-muted);
+  font-size: 11px;
+  letter-spacing: .08em;
+}

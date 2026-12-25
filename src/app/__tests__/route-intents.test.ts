@@ -16,6 +16,7 @@ describe("strict workspace intents", () => {
       { route: "sitemapper", providerId: "sitemap-filesystem", sitemapId: "site", pageId: "article", visitorUrl: "/journal/first", view: "metadata" },
       { route: "sitemapper", providerId: "sitemap-filesystem", sitemapId: "site", pageId: "home", entry: { providerId: "content-filesystem", modelId: "faq", recordId: "first" }, fieldId: "question" },
       { route: "assets", providerId: "asset-files", assetId: "portrait" },
+      { route: "assets", file: "assets/図版/10 form & light.png" },
     ];
     for (const intent of intents) expect(parseIntent(formatIntent(intent))).toEqual({ status: "matched", intent });
   });
@@ -39,6 +40,8 @@ describe("strict workspace intents", () => {
       "/sitemapper?provider=one&page=home", "/sitemapper?provider=one&sitemap=site&view=tree", "/sitemapper?provider=one&sitemap=site&visitor=%2Fabout",
       "/sitemapper?provider=one&sitemap=site&page=home&visitor=%2F%2Fforeign.test", "/sitemapper?provider=one&sitemap=site&page=home&entry=first",
       "/sitemapper?provider=one&sitemap=site&page=home&field=question",
+      "/assets?file=", "/assets?file=/etc/hosts", "/assets?file=a/../b.png", "/assets?file=a//b.png", "/assets?file=a%5Cb.png", "/assets?file=a%0Ab.png",
+      "/assets?file=a.png&file=b.png", "/assets?file=a.png&provider=asset-files&asset=hero",
     ]) expect(parseIntent(href), href).toMatchObject({ status: "invalid" });
   });
   it("accepts locations and URLs, and refuses invalid typed builders at runtime", () => {

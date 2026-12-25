@@ -10,7 +10,7 @@ describe("overlay module", () => {
   });
 
   it("stays independent of the core control library, which lands separately", () => {
-    for (const file of ["index.ts", "menu.tsx", "dialog.tsx", "confirm-dialog.tsx", "portal.tsx", "use-menu.ts"]) {
+    for (const file of ["index.ts", "menu.tsx", "dialog.tsx", "portal.tsx", "use-menu.ts"]) {
       const source = readFileSync(resolve("src/components/overlay", file), "utf8");
       expect(source).not.toMatch(/components\/ui|\.\.\/ui/);
     }
@@ -23,7 +23,6 @@ describe("overlay module", () => {
 
   it("exports the menu and dialog surface the routes build on", () => {
     expect(Object.keys(overlay).sort()).toEqual([
-      "ConfirmDialog",
       "Dialog",
       "MENU_GAP",
       "MENU_MIN_HEIGHT",
@@ -32,7 +31,6 @@ describe("overlay module", () => {
       "MenuCheckboxItem",
       "MenuItem",
       "MenuRadioItem",
-      "MenuSection",
       "MenuSeparator",
       "MenuSubmenu",
       "OverlayPortal",

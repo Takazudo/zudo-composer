@@ -2,7 +2,9 @@
 
 Private, source-only, zero-dependency RGBA editing service. Root packaging ships
 runtime files individually; installed Vite aliases resolve the core and worker
-without a host workspace. The UI entry is reserved for the UI package work.
+without a host workspace. `src/ui` holds the editor dialog's controls. They take
+their colors, radii and fonts from the tokens of the page they are shown in
+(`src/styles/app-tokens.css` of the editor).
 
 `createEditDoc(size)` creates normalized crop coordinates in the oriented source.
 `resizeCropRect(start, handle, delta, orientedPixelSize, {aspect, fromCenter})`

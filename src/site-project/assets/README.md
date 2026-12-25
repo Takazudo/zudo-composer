@@ -39,10 +39,10 @@ only destination spans change. Arbitrary prose/code/HTML and external URLs are
 preserved. Unsupported managed-looking text makes destructive impact incomplete;
 external/unrecognized references remain advisory. Immutable URLs never retarget.
 
-`createProjectAssetUsageInspection` supplies the injected authoritative impact
-service. It compares exact serialized project revisions and coalesces in-flight
-reads. Content-only usage cannot authorize trash. App invalidation subscribes to
-the four project domains and active workspace metadata, not Assets/session writes.
+`createProjectAssetUsageInspection` is what the editor's file library asks before
+a file goes to the Trash (`src/features/assets/library.ts`). It compares exact
+serialized project revisions and coalesces in-flight reads. Content-only usage
+cannot authorize trash.
 
 Preview hosts resolve detached snapshots before crossing the iframe boundary.
 `LiveAssetReferenceResolver` shares event invalidation and clears stale heads;

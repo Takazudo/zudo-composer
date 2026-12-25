@@ -101,7 +101,7 @@ function EditorSession(props: EditorSessionProps): Child {
     const next = text === 'free' ? undefined : Number(text);
     editor.setValidation(documentError(editor.current.current, props.source));
     if (next !== undefined) {
-      try { editor.update(withCrop(editor.current.current, fitAspectCrop(oriented.value, next))); } catch (reason) { editor.setValidation(String(reason)); }
+      try { editor.update(withCrop(editor.current.current, fitAspectCrop(oriented.value, next))); } catch { editor.setValidation('This image is too narrow for that shape.'); }
     }
   }
   const locked = computed(() => editor.saving.value || !editor.ready.value);
@@ -118,7 +118,8 @@ function EditorSession(props: EditorSessionProps): Child {
   const copyBlocked = computed(() => saveBlocked.value || props.canSaveCopy === false);
   return <section class="zie-editor" aria-label="Image editor" aria-busy={editor.saving} on:keydown={keyDown} on:keyup={e => { if (e.code === 'Space') space = false; }} on:blur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) space = false; }}>
     <fieldset class="zie-toolbar" disabled={locked} aria-label="Editing tools">
-      {TOOLS.map(tool => <button type="button" aria-pressed={isTool(tool)} on:click={() => editor.setTool(tool)}>{tool}</button>)}
+      <div class="zie-segment">{TOOLS.map(tool => <button type="button" aria-pressed={isTool(tool)} on:click={() => editor.setTool(tool)}>{tool}</button>)}</div>
+      <span class="zie-spacer" />
       <button type="button" disabled={computed(() => !editor.canUndo.value)} on:click={() => editor.undo()}>Undo</button><button type="button" disabled={computed(() => !editor.canRedo.value)} on:click={() => editor.redo()}>Redo</button><button type="button" on:click={() => { editor.reset(); aspectText.value = 'free'; }}>Reset</button>
     </fieldset>
     <div class="zie-body">
@@ -129,7 +130,7 @@ function EditorSession(props: EditorSessionProps): Child {
             <Show when={showCrop}>{() => <CropOverlay editor={editor} size={oriented} aspect={aspect} panning={() => space} />}</Show>
           </div>
         </div>
-        <div class="zie-row"><button type="button" disabled={editor.saving} on:click={() => zoom(.8)} aria-label="Zoom out">−</button><output aria-label="Zoom">{zoomText}</output><button type="button" disabled={editor.saving} on:click={() => zoom(1.25)} aria-label="Zoom in">+</button><button type="button" disabled={editor.saving} on:click={() => editor.setView({ zoom: 1, x: 0, y: 0 })}>Fit</button></div>
+        <div class="zie-zoom"><button type="button" disabled={editor.saving} on:click={() => zoom(.8)} aria-label="Zoom out">−</button><output aria-label="Zoom">{zoomText}</output><button type="button" disabled={editor.saving} on:click={() => zoom(1.25)} aria-label="Zoom in">+</button><button type="button" disabled={editor.saving} on:click={() => editor.setView({ zoom: 1, x: 0, y: 0 })}>Fit</button></div>
       </div>
       <fieldset class="zie-inspector" disabled={locked} aria-label={computed(() => `${editor.tool.value} settings`)}>
         <legend>{editor.tool}</legend>
@@ -140,8 +141,12 @@ function EditorSession(props: EditorSessionProps): Child {
         <p class="zie-dimensions"><output aria-label="Output dimensions">{outputText}</output><br />{sourceText}<br />{scaleText}</p>
       </fieldset>
     </div>
-    <div class="zie-status" role="status">{statusText}</div>
     <Show when={hasAlert}>{() => <p class="zie-error" role="alert">{alertText}</p>}</Show>
-    <footer class="zie-footer"><button type="button" disabled={saveBlocked} on:click={() => void editor.save('replace')}>Save</button><button type="button" disabled={copyBlocked} on:click={() => void editor.save('copy')}>Save as copy</button><button type="button" disabled={editor.saving} on:click={() => editor.cancel()}>Cancel</button></footer>
+    <footer class="zie-footer">
+      <span class="zie-status" role="status">{statusText}</span><span class="zie-spacer" />
+      <button type="button" disabled={editor.saving} on:click={() => editor.cancel()}>Cancel</button>
+      <button type="button" disabled={copyBlocked} on:click={() => void editor.save('copy')}>Save as copy</button>
+      <button type="button" class="zie-primary" disabled={saveBlocked} on:click={() => void editor.save('replace')}>Save</button>
+    </footer>
   </section>;
 }

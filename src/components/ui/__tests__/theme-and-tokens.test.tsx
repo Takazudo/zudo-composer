@@ -4,18 +4,11 @@ import { signal } from "@takazudo/zfb/zudo-react";
 import { render, screen } from "../../../test/render";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { ComposerIcon, SearchIcon } from "../../icons";
-import { Banner } from "../banner";
 import { Button } from "../button";
-import { Chip } from "../chip";
-import { CountBadge, Kbd } from "../badge";
-import { DataTable } from "../data-table";
-import { EmptyState } from "../empty-state";
+import { CountBadge } from "../badge";
 import { Field } from "../field";
 import { Checkbox, Input, Select, Switch, Textarea } from "../form-controls";
-import { Pane, PaneBody, PaneHeader, PaneSection, PaneTabs } from "../pane";
 import { SegmentedControl } from "../segmented-control";
-import { StatusChip } from "../status-chip";
 
 const UI_DIRECTORY = resolve("src/components/ui");
 const uiCss = readFileSync(resolve(UI_DIRECTORY, "ui.css"), "utf8");
@@ -39,68 +32,30 @@ function rootBlock(): string {
 /** One render of every control, so both themes exercise the same markup. */
 function Gallery() {
   return (
-    <Pane label="Gallery">
-      <PaneHeader title="Controls" count={12} actions={<Button size="xs">Add</Button>} />
-      <PaneTabs label="Inspector" tabs={[{ id: "page", label: "Page" }, { id: "source", label: "Source" }]} activeId="page" onSelect={vi.fn()} />
-      <PaneBody padded>
-        <PaneSection title="Buttons" action={<Button size="xs">More</Button>}>
-          <Button>Default</Button>
-          <Button variant="primary">Primary</Button>
-          <Button variant="ghost">Ghost</Button>
-          <Button variant="danger">Danger</Button>
-        </PaneSection>
-        <PaneSection title="Chips">
-          <Chip tone="ok" dot>
-            Published
-          </Chip>
-          <Chip tone="warn">Draft</Chip>
-          <Chip tone="err">Broken</Chip>
-          <Chip tone="accent">Pattern</Chip>
-          <Chip tone="plain">Local</Chip>
-          <CountBadge count={6} />
-          <Kbd>{"⌘K"}</Kbd>
-        </PaneSection>
-        <PaneSection title="Status">
-          <StatusChip state="saved" detail="Browser storage" />
-          <StatusChip state="unsaved" />
-          <StatusChip state="saving" />
-          <StatusChip state="failed" onRetry={vi.fn()} />
-        </PaneSection>
-        <PaneSection title="Forms">
-          <SegmentedControl label="View" options={[{ value: "table", label: "Table" }, { value: "cards", label: "Cards" }]} value="table" onChange={vi.fn()} />
-          <Field label="Title" required kind="Text" help="Shown in the library." >
-            {(field) => <Input field={field} icon={SearchIcon} />}
-          </Field>
-          <Field label="Kind" error="Pick a kind.">
-            {(field) => (
-              <Select field={field} modelValue={signal("page")} on:change={vi.fn()}>
-                <option value="page">Page</option>
-              </Select>
-            )}
-          </Field>
-          <Field label="Body">
-            {(field) => <Textarea field={field} />}
-          </Field>
-          <Switch checked onCheckedChange={vi.fn()} label="Auto slug" />
-          <Checkbox checked={false} onCheckedChange={vi.fn()} label="Include drafts" />
-        </PaneSection>
-        <PaneSection title="Surfaces">
-          <Banner tone="warn" title="Stored compositions need recovery." action={<Button size="sm">Retry</Button>}>
-            2 of 6 records could not be read.
-          </Banner>
-          <EmptyState icon={ComposerIcon} title="No compositions yet" description="Start from a blank document." action={<Button variant="primary">New</Button>} />
-          <DataTable
-            caption="Compositions"
-            columns={[{ key: "name", header: "Name", variant: "name", cell: (row: { name: string }) => row.name }]}
-            rows={[{ id: "c1", name: "Product overview" }]}
-            rowKey={(row: { id: string }) => row.id}
-            selection={{ selectedIds: new Set(["c1"]), rowLabel: (row: { name: string }) => row.name, onToggleRow: vi.fn(), onToggleAll: vi.fn() }}
-            rowActions={() => <Button size="sm">Open</Button>}
-            bulkBar={<span>1 selected</span>}
-          />
-        </PaneSection>
-      </PaneBody>
-    </Pane>
+    <section aria-label="Gallery">
+      <Button>Default</Button>
+      <Button variant="primary">Primary</Button>
+      <Button variant="ghost">Ghost</Button>
+      <Button variant="danger">Danger</Button>
+      <Button busy>Saving</Button>
+      <CountBadge count={6} />
+      <SegmentedControl label="View" options={[{ value: "grid", ariaLabel: "Grid", icon: "grip" }, { value: "list", label: "List" }]} value="grid" onChange={vi.fn()} />
+      <Field label="Title" required kind="Text" help="Shown in lists.">
+        {(field) => <Input field={field} />}
+      </Field>
+      <Field label="Kind" error="Pick a kind.">
+        {(field) => (
+          <Select field={field} modelValue={signal("page")} on:change={vi.fn()}>
+            <option value="page">Page</option>
+          </Select>
+        )}
+      </Field>
+      <Field label="Body">
+        {(field) => <Textarea field={field} />}
+      </Field>
+      <Switch checked onCheckedChange={vi.fn()} label="Auto slug" />
+      <Checkbox checked={false} onCheckedChange={vi.fn()} label="Include drafts" />
+    </section>
   );
 }
 
@@ -133,13 +88,8 @@ describe("both themes", () => {
       "--color-draft",
       "--color-faint",
       "--color-accent-soft",
-      "--color-accent-line",
       "--color-success",
-      "--color-success-soft",
       "--color-warning",
-      "--color-warning-soft",
-      "--color-warning-fg",
-      "--color-success-fg",
       "--color-danger",
       "--color-danger-soft",
       "--shadow-pop",
@@ -153,19 +103,9 @@ describe("both themes", () => {
 });
 
 describe("chrome geometry tokens", () => {
-  it("declares both spacing ladders and the row, control and radius sizes", () => {
+  it("declares the control and radius sizes", () => {
     const root = rootBlock();
     const expected: readonly [string, string][] = [
-      ["--sp-1", "4px"],
-      ["--sp-2", "8px"],
-      ["--sp-3", "16px"],
-      ["--sp-4", "32px"],
-      ["--sp-b1", "6px"],
-      ["--sp-b2", "12px"],
-      ["--sp-b3", "24px"],
-      ["--sp-b4", "48px"],
-      ["--row-chrome", "32px"],
-      ["--row-pick", "36px"],
       ["--control-h", "36px"],
       ["--radius", "6px"],
       ["--radius-sm", "4px"],
@@ -194,7 +134,7 @@ describe("ui.css", () => {
     expect(start).toBeGreaterThan(-1);
     const block = uiCss.slice(start, uiCss.indexOf("\n}", start));
     expect(block).toContain("44px");
-    for (const selector of [".cms-btn", ".cms-seg__option", ".cms-pane__tab", ".cms-input", ".cms-select", ".cms-switch", ".cms-check"]) {
+    for (const selector of [".cms-btn", ".cms-seg__option", ".cms-input", ".cms-select", ".cms-switch", ".cms-check"]) {
       expect(block).toContain(selector);
     }
     expect(block).toContain(".cms-check__box");

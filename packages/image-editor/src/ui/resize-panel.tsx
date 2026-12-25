@@ -46,9 +46,9 @@ export function ResizePanel({ editor, source }: { editor: EditorState; source: S
   const requestedText = computed(() => `Requested output: ${draft.value.width ?? editor.doc.value.resize.width} × ${draft.value.height ?? editor.doc.value.resize.height}`);
   return <div class="zie-controls">
     {field('width')}{field('height')}
-    <label><input type="checkbox" modelChecked={locked} on:change={e => { locked.value = e.currentTarget.checked; lockedRatio = ratio(); }} />Lock aspect ratio</label>
-    <div class="zie-row">{[0.5, 1, 2].map(scale => <button type="button" on:click={() => preset(scale)}>{scale * 100}%</button>)}</div>
+    <label class="zie-check"><input type="checkbox" modelChecked={locked} on:change={e => { locked.value = e.currentTarget.checked; lockedRatio = ratio(); }} />Lock aspect ratio</label>
+    <div class="zie-presets">{[0.5, 1, 2].map(scale => <button type="button" on:click={() => preset(scale)}>{scale * 100}%</button>)}</div>
     <Show when={requested}>{() => <p>{requestedText}</p>}</Show>
-    <p>Resampling does not create new detail. ML upscaling is not available in this editor.</p>
+    <p>A larger size does not add detail.</p>
   </div>;
 }

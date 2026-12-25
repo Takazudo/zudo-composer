@@ -68,15 +68,20 @@ try {
   await expect(add).toHaveAttribute("aria-disabled", "true");
 
   await page.goto(url.origin + "/assets");
-  const unused = page.getByRole("button", { name: "Inspect unused.txt" });
+  const files = page.getByRole("region", { name: "Files", exact: true });
+  const details = page.getByRole("region", { name: "Asset details" });
+  const trash = page.getByRole("navigation", { name: "Files" }).getByRole("button", { name: /^Trash/ });
+  const unused = files.getByTitle("unused.txt", { exact: true });
   await unused.click();
-  await page.getByRole("button", { name: "Trash…", exact: true }).last().click();
-  await page.getByRole("dialog").getByRole("button", { name: "Move to trash" }).click();
-  await expect(unused).toHaveCount(0);
-  await page.getByRole("button", { name: /^Trash 1$/ }).click();
+  await details.getByRole("button", { name: "Move to Trash", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Move to Trash", exact: true }).click();
+  await expect(files.getByRole("heading", { name: "Trash", exact: true })).toBeVisible();
+  await expect(trash).toHaveText(/1$/);
   await unused.click();
-  await page.getByRole("button", { name: "Restore asset" }).click();
-  await expect(unused).toHaveCount(0);
+  await details.getByRole("button", { name: "Restore", exact: true }).click();
+  await expect(files.getByRole("heading", { name: "All assets", exact: true })).toBeVisible();
+  await expect(trash).toHaveText(/0$/);
+  await expect(unused).toHaveCount(1);
 
   await page.context().addCookies([{ url: url.origin, name: "proof", value: "editor", httpOnly: true }]);
   await page.goto(url.origin + "/review/" + reviewId);

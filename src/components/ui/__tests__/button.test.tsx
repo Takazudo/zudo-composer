@@ -2,7 +2,7 @@ import "./cleanup";
 import { describe, expect, it, vi } from "vitest";
 import { signal } from "@takazudo/zfb/zudo-react";
 import { fireEvent, render, screen, settle } from "../../../test/render";
-import { PlusIcon } from "../../icons";
+import { LineIcon } from "../../icons/line-icon";
 import { Button } from "../button";
 
 describe("Button", () => {
@@ -59,7 +59,7 @@ describe("Button", () => {
   it("names an icon-only button from aria-label", () => {
     render(
       <Button iconOnly aria-label="Add component">
-        <PlusIcon size="sm" />
+        <LineIcon name="plus" />
       </Button>,
     );
     const button = screen.getByRole("button", { name: "Add component" });

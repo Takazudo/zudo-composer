@@ -10,7 +10,6 @@ import { describe, expect, it } from "vitest";
 import { Button } from "../button";
 import { Field } from "../field";
 import { Input } from "../form-controls";
-import { SearchIcon } from "../../icons";
 
 describe("elementRef", () => {
   it("gives Button's caller the rendered button element", () => {
@@ -26,18 +25,6 @@ describe("elementRef", () => {
     render(<Input elementRef={plain} value="a" on:input={() => undefined} />);
     expect(plain.current).toBeInstanceOf(HTMLInputElement);
     expect(plain.current?.classList.contains("cms-input")).toBe(true);
-  });
-
-  it("lands on the input and not the wrapper when an icon is present", () => {
-    // The icon variant wraps the input in a <span class="cms-input-wrap">, which
-    // is where a naive ref would end up — and a wrapper cannot be focused or read
-    // for a value, so the workaround this prop replaces would still be needed.
-    const withIcon = { current: null } as Ref<HTMLInputElement>;
-    render(<Input elementRef={withIcon} icon={SearchIcon} value="a" on:input={() => undefined} />);
-    expect(withIcon.current).toBeInstanceOf(HTMLInputElement);
-    expect(withIcon.current?.tagName).toBe("INPUT");
-    expect(withIcon.current?.classList.contains("cms-input")).toBe(true);
-    expect(withIcon.current?.parentElement?.classList.contains("cms-input-wrap")).toBe(true);
   });
 
   it("supports a callback ref and focusing through it", () => {

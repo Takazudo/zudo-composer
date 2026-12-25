@@ -1,121 +1,105 @@
 import { batch, computed, For, getScope, Show, signal, type Child, type ReadonlySignal, type Ref } from "@takazudo/zfb/zudo-react";
-import {
-  ASSET_ACCEPT, ASSET_MAX_BYTE_LENGTH, ASSET_TYPES, ASSET_UPLOAD_HINT, assetFolderPath, assetKindForMime, compareAssetSummariesNewestFirst,
-  type AssetFolder, type AssetProvider, type AssetSummary,
-} from "../../assets";
+import { ASSET_ACCEPT, ASSET_TYPES, assetFolderPath, assetKindForMime, summarizeAsset, type AssetFolder, type AssetSummary } from "../../assets";
 import { ASSET_KIND_LABELS } from "../../assets/model/presentation";
 import { LineIcon } from "../../components/icons/line-icon";
 import { Dialog } from "../../components/overlay";
 import { Rebuild } from "../../components/rebuild";
 import { Button, Select } from "../../components/ui";
-import type { ContentAssetUse } from "../../content";
 import type { ContentAssetPickerRequest } from "../content/asset-use-card";
-import { assetTypeLabel, formatBytes, isAssetImage } from "./assets-format";
-import { readSelectedAsset, versionedAssetStore } from "./controller";
+import { freshUse } from "./asset-use";
+import { FILE_LIMIT, FILE_TYPES, fileTypeLabel, formatBytes, IMAGE_TYPES, isAssetImage } from "./assets-format";
+import { FileThumb } from "./file-thumb";
+import { FILE_ORDERS, listFiles, SCOPE_NAMES, type FileOrder, type FileScope, type ProjectFile } from "./files";
+import { readSelectedAsset, takesFiles, type AssetLibrary } from "./library";
+import { adoptSiteFile } from "./transfer";
 import { normalizedFilesFromTransfer } from "./upload-input";
 import "./asset-picker.css";
 
-const IMAGE_TYPES = ASSET_TYPES.filter((mimeType) => mimeType.startsWith("image/"));
-const ORDERS: Readonly<Record<string, { readonly label: string; compare(left: AssetSummary, right: AssetSummary): number }>> = {
-  name: { label: "Name", compare: (left, right) => left.fileName.localeCompare(right.fileName) },
-  newest: { label: "Newest", compare: compareAssetSummariesNewestFirst },
-  size: { label: "File size", compare: (left, right) => right.byteLength - left.byteLength },
-};
-const EVERYWHERE = "all";
-const UNFILED = "unfiled";
-
-const failure = (cause: unknown, otherwise: string) => (cause instanceof Error ? cause.message : otherwise);
-
-/** A fresh use of the file, before the place that shows it says anything about it. */
-function freshUse(kind: ContentAssetUse["kind"], providerId: string, file: AssetSummary): ContentAssetUse {
-  const asset = { providerId, assetId: file.id, versionId: file.versionId };
-  switch (kind) {
-    case "image": return { kind, asset, alt: "", decorative: false, caption: "" };
-    case "link": return { kind, asset, label: file.fileName };
-    case "download": return { kind, asset, label: file.fileName, showSize: true, showType: true };
-    case "card": return { kind, asset, title: file.fileName, description: "" };
-  }
-}
+const NO_FOLDERS: readonly AssetFolder[] = [];
+const IMAGE_ACCEPT = ASSET_TYPES.filter((mimeType) => mimeType.startsWith("image/")).join(",");
+const ORDERS: readonly FileOrder[] = ["name", "updated", "size"];
+const EVERY_TYPE = "all";
 
 export interface AssetPickerProps extends ContentAssetPickerRequest {
-  provider: AssetProvider;
+  library: AssetLibrary;
+  /** Everything the project has; the picker shows what fits. */
+  files: ReadonlySignal<readonly ProjectFile[]>;
+  /** Reads what changed since the files were last looked at. */
+  refresh: () => void;
 }
 
 /** Chooses one file, or takes a new one from the author's computer. One press uses it. */
-export function AssetPicker({ provider, kind, current, intent, title, siteDefault, onSelect, onClose }: AssetPickerProps): Child {
+export function AssetPicker({ library, files, refresh, kind, current, intent, title, siteDefault, onSelect, onClose }: AssetPickerProps): Child {
   const scope = getScope();
+  const { provider, state } = library;
   const images = kind === "image";
   const things = images ? "images" : "files";
-  const store = versionedAssetStore(provider);
-  const canUpload = store?.capabilities.replace === true && typeof store.upload === "function";
-  const files = signal<readonly AssetSummary[] | null>(null);
-  const folders = signal<readonly AssetFolder[]>([]);
+  const uploads = takesFiles(provider);
   const query = signal("");
-  const folder = signal(EVERYWHERE);
-  const type = signal(EVERYWHERE);
-  const order = signal("name");
+  const folder = signal<string>("all");
+  const type = signal(EVERY_TYPE);
+  const order = signal<string>("name");
   const problem = signal<string | null>(null);
   const busy = signal(false);
   const dropping = signal(false);
   const search: Ref<HTMLInputElement> = { current: null };
   const upload: Ref<HTMLInputElement> = { current: null };
   const gone = () => scope.abortSignal.aborted;
-
-  const readFiles = async () => {
-    const [listed, snapshot] = await Promise.all([provider.store.list(), store?.snapshot()]);
-    if (gone()) return;
-    batch(() => {
-      files.value = listed.filter((file) => file.state === "active" && (!images || isAssetImage(file))).map((file) => ({ ...file, url: provider.previewUrl?.(file.url) ?? file.url }));
-      folders.value = snapshot?.folders ?? [];
-    });
-  };
   scope.onActivate(() => {
-    void readFiles().catch((cause: unknown) => { if (!gone()) batch(() => { files.value = []; problem.value = failure(cause, "The library could not be read."); }); });
-    if (intent === "upload" && canUpload) upload.current?.click();
+    refresh();
+    if (intent === "upload" && uploads) upload.current?.click();
   });
 
+  // A file of the site joins the library when it is chosen, so only what the library takes now is offered.
+  const fits = (file: ProjectFile) => (!images || isAssetImage(file)) && (file.kind === "library" || (library.canUpload() && assetKindForMime(file.mimeType) !== undefined));
+  const offered = computed(() => files.value.filter(fits));
+  const folders = computed(() => state.value.snapshot?.folders ?? NO_FOLDERS);
+  const places = computed(() => {
+    const own = folders.value.filter((item) => item.state === "active").map(({ id }) => ({ id: `folder:${id}`, name: assetFolderPath(folders.value, id).join(" / ") }));
+    const site = offered.value.some((file) => file.kind === "site") ? [{ id: "site", name: SCOPE_NAMES.site! }] : [];
+    return [...site, ...own.sort((left, right) => left.name.localeCompare(right.name))];
+  });
   /** Tells pictures of the same name apart; without folders, their type and size do. */
-  const folderName = (id: string | null) => (images && folders.value.length ? folders.value.find((item) => item.id === id)?.name ?? "Unfiled" : undefined);
-  const shown = computed(() => {
-    const text = query.value.trim().toLocaleLowerCase();
-    const inFolder = (file: AssetSummary) => folder.value === EVERYWHERE || (folder.value === UNFILED ? file.folderId === null : file.folderId === folder.value);
-    return (files.value ?? []).filter((file) => inFolder(file)
-      && (type.value === EVERYWHERE || assetKindForMime(file.mimeType)?.kind === type.value)
-      && `${file.fileName} ${file.note} ${assetTypeLabel(file.mimeType)}`.toLocaleLowerCase().includes(text)).sort(ORDERS[order.value]!.compare);
-  });
-  const narrowed = computed(() => query.value.trim() !== "" || folder.value !== EVERYWHERE || type.value !== EVERYWHERE);
+  const placeOf = (file: ProjectFile) => {
+    if (!images || places.value.length === 0) return undefined;
+    return file.kind === "site" ? SCOPE_NAMES.site! : folders.value.find(({ id }) => id === file.record.folderId)?.name ?? SCOPE_NAMES.unfiled!;
+  };
+  const shown = computed(() => listFiles(offered.value, folders.value, { scope: folder.value as FileScope, query: query.value, kind: "all", order: order.value as FileOrder }, () => undefined)
+    .filter((file) => type.value === EVERY_TYPE || assetKindForMime(file.mimeType)?.kind === type.value));
+  const narrowed = computed(() => query.value.trim() !== "" || folder.value !== "all" || type.value !== EVERY_TYPE);
+  const reading = computed(() => state.value.phase === "reading");
+  const issue = computed(() => problem.value ?? state.value.problem);
 
-  const once = async (run: () => Promise<void>, otherwise: string) => {
+  const once = async (run: () => Promise<Pick<AssetSummary, "id" | "versionId" | "fileName">>) => {
     if (busy.value) return;
     batch(() => { busy.value = true; problem.value = null; });
-    try { await run(); }
-    catch (cause) { if (!gone()) problem.value = failure(cause, otherwise); }
+    try {
+      const file = await run();
+      if (!gone()) batch(() => { onSelect(freshUse(kind, provider.descriptor.id, file)); onClose(); });
+    } catch (cause) { if (!gone()) problem.value = cause instanceof Error ? cause.message : "It did not work. Try again."; }
     finally { if (!gone()) busy.value = false; }
   };
-  const take = async (file: Pick<AssetSummary, "id" | "versionId" | "checksum">) => {
+  /** The file, if it is still what the author sees here. */
+  const asShown = async (file: AssetSummary) => {
     const latest = await readSelectedAsset(provider, file.id);
-    if (gone()) return;
-    if (!latest) { await readFiles(); throw new Error("This file is no longer in the library. Choose another one."); }
-    if (images && !isAssetImage(latest)) { await readFiles(); throw new Error("This file is no longer an image. Choose another one."); }
-    if (latest.versionId !== file.versionId || latest.checksum !== file.checksum) { await readFiles(); throw new Error("This file was replaced just now. Look at the new version, then choose it again."); }
-    batch(() => { onSelect(freshUse(kind, provider.descriptor.id, latest)); onClose(); });
+    if (latest?.versionId === file.versionId) return latest;
+    await library.refresh();
+    if (!latest) throw new Error("This file is no longer in the library. Choose another one.");
+    throw new Error(images && !isAssetImage(latest) ? "This file is no longer an image. Choose another one." : "This file was replaced just now. Look at the new version, then choose it again.");
   };
-  const choose = (file: AssetSummary) => once(() => take(file), "This file could not be used. Try again.");
+  const choose = (file: ProjectFile) => once(() => (file.kind === "library" ? asShown(file.record) : adoptSiteFile({ list: async () => state.value.records, upload: library.upload }, file)));
   const add = (file: File | undefined) => {
-    if (!file || !store || !canUpload) return;
+    if (!file || !uploads) return;
     const declared = assetKindForMime(file.type.split(";", 1)[0]!.trim().toLowerCase());
-    if (file.size > ASSET_MAX_BYTE_LENGTH) { problem.value = `This file is larger than ${formatBytes(ASSET_MAX_BYTE_LENGTH)}. Choose a smaller one.`; return; }
-    if (images && declared && declared.kind !== "image") { problem.value = `Choose an image: ${IMAGE_TYPES.map(assetTypeLabel).join(", ")}.`; return; }
+    if (images && declared && declared.kind !== "image") { problem.value = `Choose an image: ${IMAGE_TYPES}.`; return; }
     void once(async () => {
-      const target = folder.value === EVERYWHERE || folder.value === UNFILED ? null : folder.value;
-      const added = await store.upload(file, { folderId: target });
-      if (gone()) return;
-      const saved = await readSelectedAsset(provider, added.id);
-      if (!gone() && saved) await take(saved);
-    }, "This file could not be uploaded. Try again.");
+      const added = summarizeAsset(await library.upload(file, folder.value.startsWith("folder:") ? folder.value.slice(7) : null));
+      if (images && !isAssetImage(added)) throw new Error(`This file is in the library now, but it is no image. Choose an image: ${IMAGE_TYPES}.`);
+      return added;
+    });
   };
 
-  const carriesFiles = (event: DragEvent) => canUpload && (event.dataTransfer?.types.includes("Files") ?? false);
+  const carriesFiles = (event: DragEvent) => uploads && (event.dataTransfer?.types.includes("Files") ?? false);
   return (
     <Dialog open size="picker" class="cms-ui" title={title ?? (images ? "Choose an image" : "Choose a file")} initialFocusRef={search} onClose={onClose}>
       <div class={computed(() => (dropping.value ? "cms-picker cms-picker--drop" : "cms-picker"))}
@@ -134,7 +118,7 @@ export function AssetPicker({ provider, kind, current, intent, title, siteDefaul
         }}
         on:paste={(event) => {
           const pasted = event.clipboardData ? normalizedFilesFromTransfer(event.clipboardData)[0] : undefined;
-          if (!pasted || !canUpload) return;
+          if (!pasted || !uploads) return;
           event.preventDefault();
           add(pasted);
         }}>
@@ -143,28 +127,25 @@ export function AssetPicker({ provider, kind, current, intent, title, siteDefaul
             <LineIcon name="search" size={16} />
             <input ref={search} type="search" placeholder={`Search ${things}…`} aria-label={`Search ${things}`} autocomplete="off" modelValue={query} />
           </label>
-          <Rebuild value={folders}>{(list) => {
-            const open = list.filter((item) => item.state === "active").map((item) => ({ id: item.id, name: assetFolderPath(list, item.id).join(" / ") }));
-            return open.length ? (
-              <Select aria-label="Folder" modelValue={folder}>
-                <option value={EVERYWHERE}>All folders</option>
-                <option value={UNFILED}>Unfiled</option>
-                {open.sort((left, right) => left.name.localeCompare(right.name)).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-              </Select>
-            ) : null;
-          }}</Rebuild>
+          <Rebuild value={places}>{(list) => (list.length ? (
+            <Select aria-label="Folder" modelValue={folder}>
+              <option value="all">All folders</option>
+              <option value="unfiled">{SCOPE_NAMES.unfiled}</option>
+              {list.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </Select>
+          ) : null)}</Rebuild>
           {images ? null : (
             <Select aria-label="File type" modelValue={type}>
-              <option value={EVERYWHERE}>All types</option>
+              <option value={EVERY_TYPE}>All types</option>
               {Object.entries(ASSET_KIND_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </Select>
           )}
-          <Select aria-label="Order" modelValue={order}>{Object.entries(ORDERS).map(([id, { label }]) => <option key={id} value={id}>{label}</option>)}</Select>
-          {canUpload ? (
-            <Button variant="primary" disabled={busy} on:click={() => upload.current?.click()}><LineIcon name="upload" size={16} />{computed(() => (busy.value ? "Saving…" : "Upload"))}</Button>
+          <Select aria-label="Order" modelValue={order}>{ORDERS.map((id) => <option key={id} value={id}>{FILE_ORDERS[id]}</option>)}</Select>
+          {uploads ? (
+            <Button variant="primary" disabled={computed(() => busy.value || !library.canUpload())} on:click={() => upload.current?.click()}><LineIcon name="upload" size={16} />{computed(() => (busy.value ? "Saving…" : "Upload"))}</Button>
           ) : null}
         </div>
-        <Show when={computed(() => problem.value !== null)}>{() => <p class="cms-picker-issue" role="alert">{computed(() => problem.value ?? "")}</p>}</Show>
+        <Show when={computed(() => issue.value !== null)}>{() => <p class="cms-picker-issue" role="alert">{computed(() => issue.value ?? "")}</p>}</Show>
         <div class="cms-picker-results" role="group" aria-label={images ? "Images" : "Files"}>
           <Show when={computed(() => siteDefault !== undefined && !narrowed.value)}>{() => (
             <button type="button" class="cms-picker-choice" aria-pressed={siteDefault!.chosen} disabled={busy} on:click={() => batch(() => { siteDefault!.onSelect(); onClose(); })}>
@@ -172,22 +153,22 @@ export function AssetPicker({ provider, kind, current, intent, title, siteDefaul
               {siteDefault!.chosen ? <LineIcon name="check" size={17} /> : null}
             </button>
           )}</Show>
-          <For each={shown} by={(file) => file.id}>{(file) => (
-            <Choice file={file} folder={computed(() => folderName(file.value.folderId))} busy={busy}
-              chosen={current?.providerId === provider.descriptor.id && current.assetId === file.value.id} onChoose={() => void choose(file.value)} />
+          <For each={shown} by={(file) => file.key}>{(file) => (
+            <Choice file={file} place={computed(() => placeOf(file.value))} busy={busy}
+              chosen={file.value.kind === "library" && current?.providerId === provider.descriptor.id && current.assetId === file.value.record.id} onChoose={() => void choose(file.value)} />
           )}</For>
-          <Show when={computed(() => shown.value.length === 0 && (narrowed.value || siteDefault === undefined || files.value === null))}>{() => (
+          <Show when={computed(() => shown.value.length === 0 && (narrowed.value || siteDefault === undefined || reading.value))}>{() => (
             <p role="status">
-              {computed(() => (files.value === null ? "Reading the library…" : narrowed.value ? `No matching ${things}.` : `There are no ${things} yet.`))}
+              {computed(() => (reading.value ? "Reading the library…" : narrowed.value ? `No matching ${things}.` : `There are no ${things} yet.`))}
               <Show when={narrowed}>{() => (
-                <button type="button" class="cms-text-link" on:click={() => { batch(() => { query.value = ""; folder.value = EVERYWHERE; type.value = EVERYWHERE; }); search.current?.focus(); }}>Clear filters</button>
+                <button type="button" class="cms-text-link" on:click={() => { batch(() => { query.value = ""; folder.value = "all"; type.value = EVERY_TYPE; }); search.current?.focus(); }}>Clear filters</button>
               )}</Show>
             </p>
           )}</Show>
         </div>
-        {canUpload ? <>
-          <p class="cms-picker-hint"><LineIcon name="upload" size={14} />{`You can also drop or paste ${images ? "an image" : "a file"} here.`}<span>{`${images ? IMAGE_TYPES.map(assetTypeLabel).join(", ") : ASSET_UPLOAD_HINT} · ${formatBytes(ASSET_MAX_BYTE_LENGTH)} per file`}</span></p>
-          <input ref={upload} type="file" hidden aria-label="Upload a file" accept={images ? IMAGE_TYPES.join(",") : ASSET_ACCEPT} on:change={(event) => {
+        {uploads ? <>
+          <p class="cms-picker-hint"><LineIcon name="upload" size={14} />{`You can also drop or paste ${images ? "an image" : "a file"} here.`}<span>{`${images ? IMAGE_TYPES : FILE_TYPES} · ${FILE_LIMIT} per file`}</span></p>
+          <input ref={upload} type="file" hidden aria-label="Upload a file" accept={images ? IMAGE_ACCEPT : ASSET_ACCEPT} on:change={(event) => {
             const input = event.currentTarget;
             const file = input.files?.[0];
             input.value = "";
@@ -199,21 +180,15 @@ export function AssetPicker({ provider, kind, current, intent, title, siteDefaul
   );
 }
 
-function Choice({ file, folder, busy, chosen, onChoose }: {
-  file: ReadonlySignal<AssetSummary>; folder: ReadonlySignal<string | undefined>; busy: ReadonlySignal<boolean>; chosen: boolean; onChoose: () => void;
+function Choice({ file, place, busy, chosen, onChoose }: {
+  file: ReadonlySignal<ProjectFile>; place: ReadonlySignal<string | undefined>; busy: ReadonlySignal<boolean>; chosen: boolean; onChoose: () => void;
 }): Child {
-  const facts = computed(() => `${assetTypeLabel(file.value.mimeType)} · ${formatBytes(file.value.byteLength)}`);
-  const failed = signal("");
+  const facts = computed(() => `${fileTypeLabel(file.value.mimeType, file.value.name)} · ${formatBytes(file.value.byteLength)}`);
   return (
-    <button type="button" class="cms-picker-choice" aria-pressed={chosen} disabled={busy} title={computed(() => `${file.value.fileName} · ${facts.value}`)} on:click={onChoose}>
-      <span class="cms-picker-cover">
-        <Rebuild value={computed(() => (isAssetImage(file.value) && failed.value !== file.value.url ? file.value.url : ""))}>{(url) => (url
-          ? <img src={url} alt="" loading="lazy" on:error={() => { failed.value = url; }} />
-          : <span class="cms-picker-symbol"><LineIcon name="file-text" size={32} /><b>{computed(() => assetTypeLabel(file.value.mimeType))}</b></span>
-        )}</Rebuild>
-      </span>
-      <b>{computed(() => file.value.fileName)}</b>
-      <span>{computed(() => folder.value ?? facts.value)}</span>
+    <button type="button" class="cms-picker-choice" aria-pressed={chosen} disabled={busy} title={computed(() => `${file.value.name} · ${facts.value}`)} on:click={onChoose}>
+      <span class="cms-picker-cover"><FileThumb file={file} /></span>
+      <b>{computed(() => file.value.name)}</b>
+      <span>{computed(() => place.value ?? facts.value)}</span>
       {chosen ? <LineIcon name="check" size={17} /> : null}
     </button>
   );

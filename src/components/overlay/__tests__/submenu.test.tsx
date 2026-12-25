@@ -2,7 +2,7 @@ import "./overlay-test-environment";
 import type { Ref } from "@takazudo/zfb/zudo-react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, settle } from "../../../test/render";
-import { Menu, MenuItem, MenuSection, MenuSubmenu } from "../menu";
+import { Menu, MenuItem, MenuSubmenu } from "../menu";
 import { createMenu } from "../use-menu";
 
 function Harness({ select = () => {}, escape = () => {} }: { select?: () => void; escape?: () => void }) {
@@ -13,8 +13,8 @@ function Harness({ select = () => {}, escape = () => {} }: { select?: () => void
     <button>Outside</button>
     <Menu controller={menu} label="Actions">
       <MenuSubmenu label="Arrange">
-        <MenuSection title="Position"><MenuItem onSelect={select}>Move up</MenuItem></MenuSection>
-        <MenuSubmenu label="More"><MenuSection title="Position"><MenuItem>Move to start</MenuItem></MenuSection></MenuSubmenu>
+        <MenuItem onSelect={select}>Move up</MenuItem>
+        <MenuSubmenu label="More"><MenuItem>Move to start</MenuItem></MenuSubmenu>
       </MenuSubmenu>
       <MenuItem>Rename</MenuItem>
     </Menu>
@@ -37,13 +37,6 @@ describe("nested menu", () => {
     const labels = ["Actions", "Arrange", "More"];
     const ids = triggers.map((trigger) => trigger.getAttribute("aria-controls"));
     expect(new Set(ids).size).toBe(3);
-    const groups = screen.getAllByRole("group", { name: "Position" });
-    const titleIds = groups.map((group) => group.getAttribute("aria-labelledby"));
-    expect(new Set(titleIds).size).toBe(2);
-    for (const [index, id] of titleIds.entries()) {
-      expect(id).toBeTruthy();
-      expect(groups[index].contains(document.getElementById(id!))).toBe(true);
-    }
     for (const [index, id] of ids.entries()) {
       expect(id).toBeTruthy();
       expect(document.getElementById(id!)).toBe(screen.getByRole("menu", { name: labels[index] }));

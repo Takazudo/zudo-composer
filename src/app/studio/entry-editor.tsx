@@ -124,9 +124,6 @@ function EditorOptions({ studio, form }: { studio: StudioState; form: EntryForm 
   </>;
 }
 
-const AiIcon = () => <LineIcon name="lightbulb" size={15} />;
-const OfflineIcon = () => <LineIcon name="cloud-off" size={15} />;
-const TrashIcon = () => <LineIcon name="archive" size={15} />;
 
 /** What few authors need: help with the text, taking the Entry offline, or away. */
 function MoreActions({ studio, form }: { studio: StudioState; form: EntryForm }): Child {
@@ -142,10 +139,10 @@ function MoreActions({ studio, form }: { studio: StudioState; form: EntryForm })
   return <Show when={computed(() => removable || assisted.value)}>{() => <>
     <button type="button" class="cms-text-link" ref={trigger} {...menu.triggerProps}><LineIcon name="ellipsis" size={15} />More</button>
     <Menu controller={menu} label="More actions">
-      <Show when={assisted}>{() => <MenuItem icon={AiIcon} onSelect={() => { studio.dialog.value = { kind: "ai", entry: key }; }}>AI proposal</MenuItem>}</Show>
+      <Show when={assisted}>{() => <MenuItem icon="lightbulb" onSelect={() => { studio.dialog.value = { kind: "ai", entry: key }; }}>AI proposal</MenuItem>}</Show>
       {removable ? <>
-        <MenuItem icon={OfflineIcon} disabled={computed(() => !online.value)} onSelect={() => actions.askUnpublish(key)}>Unpublish…</MenuItem>
-        <MenuItem icon={TrashIcon} tone="danger" onSelect={() => actions.askTrash(key)}>Move to trash…</MenuItem>
+        <MenuItem icon="cloud-off" disabled={computed(() => !online.value)} onSelect={() => actions.askUnpublish(key)}>Unpublish…</MenuItem>
+        <MenuItem icon="archive" tone="danger" onSelect={() => actions.askTrash(key)}>Move to trash…</MenuItem>
       </> : null}
     </Menu>
   </>}</Show>;
