@@ -33,10 +33,12 @@ export interface LivePreviewProps {
   integration: ProductionProviderIntegration;
   /** The editor's own window over a full-window preview. */
   float: Signal<FloatBox | null>;
+  /** What stands in front of the page, which keeps its place behind it. */
+  children?: Child;
 }
 
 /** The open page beside the lists, or over the whole window. */
-export function LivePreview({ studio, integration, float }: LivePreviewProps): Child {
+export function LivePreview({ studio, integration, float, children }: LivePreviewProps): Child {
   const scope = getScope();
   const { frame } = studio;
   const stage: Ref<HTMLDivElement> = { current: null };
@@ -78,6 +80,7 @@ export function LivePreview({ studio, integration, float }: LivePreviewProps): C
         <StageNotice studio={studio} shown={shown} />
       </div>
       <Foot studio={studio} width={computed(() => fit.value.target)} />
+      {children}
     </section>
   );
 }

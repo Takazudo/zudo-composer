@@ -12,6 +12,7 @@ import { IconButton } from "../frame/controls";
 import { EntryFields } from "./entry-fields";
 import { createEntryForm, type EntryForm } from "./entry-form";
 import { entryKey } from "./entry-refs";
+import { SaveBar, saveShortcut } from "./save-bar";
 import type { Placement } from "./site-index";
 import type { StudioDialog, StudioState } from "./studio-state";
 import { selects } from "./select-link";
@@ -49,16 +50,12 @@ function MissingEntry({ studio }: { studio: StudioState }): Child {
 }
 
 function OpenEntry({ studio, form, context, grip }: EntryEditorProps & { form: EntryForm }): Child {
-  const scope = getScope();
   const { frame, site } = studio;
   const { key, type } = form;
   const heading: Ref<HTMLHeadingElement> = { current: null };
   const page = memo(() => site.index.value?.pages.find(({ metadata }) => metadata !== undefined && entryKey(metadata) === key));
-  const saving = computed(() => form.writing.value?.status === "saving");
-  const failure = computed(() => { const state = form.writing.value; return state?.status === "failed" ? state.message : null; });
 
   const save = async () => {
-    if (saving.value) return;
     const problem = await form.submit();
     if (!problem) return;
     frame.notify(problem.message);
@@ -72,15 +69,7 @@ function OpenEntry({ studio, form, context, grip }: EntryEditorProps & { form: E
       run: () => { site.drafts.discard(key); studio.closeEntry(); },
     };
   };
-  scope.onActivate(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== "s" || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-      event.preventDefault();
-      if (form.dirty.value && !document.querySelector("dialog[open]")) void save();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
+  saveShortcut(getScope(), form, save);
 
   return (
     <Show when={computed(() => !form.missing.value)} fallback={() => <MissingEntry studio={studio} />}>{() => <>
@@ -107,15 +96,7 @@ function OpenEntry({ studio, form, context, grip }: EntryEditorProps & { form: E
           <div class="cms-origin"><LineIcon name="database" size={14} /><span>{`${type.modelId} / ${form.ref.recordId}`}</span></div>
           <EditorOptions studio={studio} form={form} />
         </div>
-        <Show when={computed(() => failure.value !== null)}>{() => (
-          <p class="cms-save-error" role="alert"><LineIcon name="circle-alert" size={16} /><span>{computed(() => failure.value ?? "")}</span><Button size="sm" type="submit">Try again</Button></p>
-        )}</Show>
-        <div class="cms-save-bar">
-          <SaveHint form={form} />
-          <span class="cms-spacer" />
-          <Button on:click={cancel}>Cancel</Button>
-          <Button type="submit" variant="primary" busy={saving} disabled={computed(() => !form.dirty.value)}><LineIcon name="check" size={17} />Save draft</Button>
-        </div>
+        <SaveBar form={form} onCancel={cancel} />
       </form>
     </>}</Show>
   );
@@ -166,17 +147,6 @@ function MoreActions({ studio, form }: { studio: StudioState; form: EntryForm })
       </> : null}
     </Menu>
   </>;
-}
-
-function SaveHint({ form }: { form: EntryForm }): Child {
-  const state = memo(() => (form.writing.value?.status === "saving" ? "saving" : form.dirty.value ? "unsaved" : form.info.value?.drafted || form.record.value?.lifecycle === "draft" ? "draft" : "published"));
-  const text = { saving: "Saving…", unsaved: "Unsaved", draft: "Draft saved", published: "Published" } as const;
-  return (
-    <span class="cms-save-hint">
-      <Show when={computed(() => state.value === "draft" || state.value === "published")} fallback={() => <i class="cms-draft-dot" />}>{() => <LineIcon name={computed(() => (state.value === "draft" ? "circle-check" : "check"))} size={15} />}</Show>
-      {computed(() => text[state.value])}
-    </span>
-  );
 }
 
 const samePlace = (left: Pick<Placement, "pathname" | "label"> | null, right: Placement) => left !== null && left.pathname === right.pathname && left.label === right.label;

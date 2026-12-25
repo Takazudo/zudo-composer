@@ -1,6 +1,6 @@
 import { domainProviderConfig } from "virtual:composer-domain-providers";
 import { fileProviderConfig } from "virtual:composer-file-provider-config";
-import type { MetadataBinding } from "./page-metadata";
+import type { PageMetadataBinding, SiteHead } from "../site-project/page-head";
 import type { ComponentPresentation } from "./page-structure";
 import type { EntryPresentation } from "./studio/entry-text";
 
@@ -8,7 +8,9 @@ import type { EntryPresentation } from "./studio/entry-text";
 export interface HostPresentation {
   readonly components: ComponentPresentation;
   readonly entries: EntryPresentation;
-  readonly pageMetadata: readonly MetadataBinding[];
+  readonly pageMetadata: readonly PageMetadataBinding[];
+  /** What the site says about itself on every page, where source code declares it. */
+  readonly site?: SiteHead;
   /** Content types that accept new Entries, with the most each may hold. */
   readonly createLimits: Readonly<Record<string, number>>;
 }
@@ -20,5 +22,6 @@ export const hostPresentation: HostPresentation = {
   components: native?.componentPresentation ?? declared?.components ?? {},
   entries: native?.entryPresentation ?? declared?.entries ?? {},
   pageMetadata: domainProviderConfig?.pageMetadata ?? [],
+  ...(domainProviderConfig?.site ? { site: domainProviderConfig.site } : {}),
   createLimits: domainProviderConfig?.createLimits ?? {},
 };

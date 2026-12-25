@@ -6,12 +6,13 @@ import type { JsonValue } from "@zudo-composer/component-contract";
 import { memo } from "../../components/reactive";
 import { sameEditorialValue } from "../../content/editorial/differences";
 import type { ContentEntryRecord, ContentEntryRef } from "../../content/model";
+import { titlePart } from "../../site-project/page-head";
 import type { SaveState } from "./entry-actions";
 import { changedFields, type EntryValues } from "./entry-drafts";
 import { affectedPlaces, placementNote, unshownNote } from "./entry-notes";
 import { entryKey, parseEntryKey, projectEntry, typeKey } from "./entry-refs";
 import { entryText, entryTextFields } from "./entry-text";
-import { fieldProblems, problemSummary, type FieldProblem } from "./field-problems";
+import { fieldProblems, problemSummary, titleSuffix, type FieldProblem } from "./field-problems";
 import { nextOrder } from "./new-entry";
 import type { EntryInfo, Placement, TypeInfo } from "./site-index";
 import type { StudioState } from "./studio-state";
@@ -23,6 +24,8 @@ export interface EntryForm {
   /** What the lists and the preview know about it; a moment behind the typing. */
   readonly info: ReadonlySignal<EntryInfo | undefined>;
   readonly record: ReadonlySignal<ContentEntryRecord | undefined>;
+  /** What visitors see now; null for an Entry they do not see. */
+  readonly live: ReadonlySignal<EntryValues | null>;
   /** Neither saved nor being written: it was removed elsewhere, or the address names nothing. */
   readonly missing: ReadonlySignal<boolean>;
   /** Started here and never saved. */
@@ -110,8 +113,29 @@ export function createEntryForm(studio: StudioState, key: string): EntryForm | n
     unread.value = next;
   };
 
+  const change: EntryForm["change"] = (fieldId, value) => {
+    const next: Record<string, JsonValue> = { ...values.value };
+    if (value === undefined || (value === "" && saved.value?.[fieldId] !== "")) delete next[fieldId]; else next[fieldId] = value;
+    if (fieldId === scopeField) rankIn(next);
+    batch(() => {
+      unreadable(fieldId, null);
+      site.drafts.edit(ref, saved.value, next);
+      // What is being typed is what the preview shows, with its places marked.
+      studio.version.value = "draft";
+      studio.inspect.value = true;
+    });
+  };
+  /** A title never holds the ending its page template adds. */
+  const dropEndings = () => {
+    const index = site.index.value;
+    for (const { id } of type.model.document.fields) {
+      const suffix = index && titleSuffix(index, key, id), value = values.value[id];
+      if (suffix && typeof value === "string" && titlePart(value, suffix) !== value) change(id, titlePart(value, suffix));
+    }
+  };
+
   return {
-    key, ref, type, info, record, fresh, values, problems, notes, unreadable,
+    key, ref, type, info, record, live, fresh, values, problems, notes, unreadable, change,
     missing: computed(() => record.value === undefined && draft.value === undefined),
     dirty: computed(() => draft.value !== undefined || unread.value.size > 0),
     edited: computed(() => live.value === null || changed.value.length > 0),
@@ -127,19 +151,8 @@ export function createEntryForm(studio: StudioState, key: string): EntryForm | n
       const own = problems.value.find((problem) => problem.fieldId === fieldId);
       return own === undefined || (own.missing && fresh.value) ? undefined : own.message;
     }),
-    change(fieldId, value) {
-      const next: Record<string, JsonValue> = { ...values.value };
-      if (value === undefined || (value === "" && saved.value?.[fieldId] !== "")) delete next[fieldId]; else next[fieldId] = value;
-      if (fieldId === scopeField) rankIn(next);
-      batch(() => {
-        unreadable(fieldId, null);
-        site.drafts.edit(ref, saved.value, next);
-        // What is being typed is what the preview shows, with its places marked.
-        studio.version.value = "draft";
-        studio.inspect.value = true;
-      });
-    },
     async submit() {
+      dropEndings();
       const wrong = problems.value.find((problem) => !problem.missing);
       if (wrong) return wrong;
       if (draft.value !== undefined) await studio.actions.save(key);

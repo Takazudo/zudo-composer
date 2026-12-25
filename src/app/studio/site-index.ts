@@ -10,10 +10,10 @@ import type { MappingCollectionQuery } from "../../mapping/model";
 import type { SiteCompiledRoute, SiteCompilerDiagnostic } from "../../site-project/compiler/types";
 import type { SiteProject } from "../../site-project/model/types";
 import { indexFieldOccurrences, type FieldUse } from "../../site-project/rendered/occurrences";
+import { findPageMetadata, metadataFieldIds, type PageMetadata, type PageMetadataBinding } from "../../site-project/page-head";
 import { renderedRoute, type RenderedTarget } from "../../site-project/rendered/targets";
 import type { SitemapDocument, SitemapNode } from "../../sitemapper/model/types";
 import { authoredPath } from "../../sitemapper/routes/expand";
-import type { MetadataBinding } from "../page-metadata";
 import type { ComponentPresentation } from "../page-structure";
 import { changedFields } from "./entry-drafts";
 import { entryKey, entryRef, typeKey } from "./entry-refs";
@@ -34,7 +34,7 @@ export interface PageInfo {
   /** The Entry a generated page was made from. */
   readonly entry?: string;
   /** Which Entry fields hold this page's title, description and social fields. */
-  readonly metadata?: MetadataBinding;
+  readonly metadata?: PageMetadata;
   /** The title also shows on the page itself, so one edit changes both. */
   readonly metadataShared: boolean;
   /** Why this page cannot be shown yet. */
@@ -127,7 +127,7 @@ export interface SiteIndexInput {
   readonly manifest: ComponentPackManifest;
   readonly components?: ComponentPresentation;
   readonly entries?: EntryPresentation;
-  readonly pageMetadata?: readonly MetadataBinding[];
+  readonly pageMetadata?: readonly PageMetadataBinding[];
 }
 
 /** Rendered targets in the order a visitor meets them: siblings follow their slot's place in the component. */
@@ -300,7 +300,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   // --- Entries --------------------------------------------------------------
   const publishedValues = new Map<string, ContentEntryRecord>();
   for (const provider of published?.providers.content ?? []) for (const entry of provider.entries) publishedValues.set(entryKey(entryRef(provider.id, entry)), entry);
-  const metadataEntries = new Set(pageMetadata.map((row) => entryKey({ providerId: row.providerId, modelId: row.modelId, recordId: row.recordId })));
+  const metadataEntries = new Set(pageMetadata.flatMap(({ providerId, modelId, recordId }) => (recordId === undefined ? [] : [entryKey({ providerId, modelId, recordId })])));
   const records = new Map<string, { record: ContentEntryRecord; model: ContentModelRecord; fields: EntryTextFields }>();
   const orders = new Map<string, { providerId: string; model: ContentModelRecord; order: TypeOrder }>();
   for (const provider of project.providers.content) for (const model of provider.models) {
@@ -363,7 +363,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   }
   const routesByNode = new Map<string, SiteCompiledRoute[]>();
   for (const route of input.routes) routesByNode.set(route.sitemapNode.id, [...routesByNode.get(route.sitemapNode.id) ?? [], route]);
-  const fieldText = (row: MetadataBinding, fieldId: string | undefined) => {
+  const fieldText = (row: PageMetadata, fieldId: string | undefined) => {
     const value = fieldId ? records.get(entryKey({ providerId: row.providerId, modelId: row.modelId, recordId: row.recordId }))?.record.values[fieldId] : undefined;
     return typeof value === "string" ? value.trim() : "";
   };
@@ -374,10 +374,11 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     const routes = routesByNode.get(node.id) ?? [];
     const own = parentRoutes.length === 0 ? routes : routes.filter((route) => route.ancestors.length === 0 || route.ancestors.at(-1)!.pathname === parent);
     const rows = own.length ? [...own].sort((left, right) => generatedFrom(left) - generatedFrom(right)) : [undefined];
+    const generated = node.source.kind === "mapping" && node.source.route.kind === "entry-field";
     return rows.map((route) => {
       const pathname = route?.pathname ?? authoredPath(slugs);
-      const metadata = pageMetadata.find((row) => row.pageId === node.id && row.sitemapId === map!.id && row.sitemapProviderId === map!.providerId
-        && (!route?.selectedEntry || rowMatches(row, route.selectedEntry)));
+      const entry = generated ? route?.selectedEntry : undefined;
+      const metadata = findPageMetadata(pageMetadata, { sitemapProviderId: map!.providerId, sitemapId: map!.id, pageId: node.id }, entry);
       const uses = usesByPage.get(pathname) ?? [];
       const shared = metadata !== undefined && uses.some((use) => use.fieldId === metadata.title && use.entry.recordId === metadata.recordId && use.entry.modelId === metadata.modelId);
       const title = (shared && metadata ? fieldText(metadata, metadata.title) : "") || route?.displayTitle || node.title;
@@ -387,7 +388,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
       const problem = route ? undefined : problems.get(pathname) ?? problems.get(`node:${node.id}`) ?? "This page cannot be shown yet.";
       const info: PageInfo = {
         pathname, title, nodeId: node.id, parent, children, home: depth === 0 && pathname === "/", system: isSystemPath(pathname), metadataShared: shared,
-        ...(route?.selectedEntry && node.source.kind === "mapping" && node.source.route.kind === "entry-field" ? { entry: entryKey(route.selectedEntry) } : {}),
+        ...(entry ? { entry: entryKey(entry) } : {}),
         ...(metadata ? { metadata } : {}),
         ...(problem ? { problem } : {}),
       };
@@ -404,7 +405,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     const row = page.metadata;
     if (!row) continue;
     const key = entryKey({ providerId: row.providerId, modelId: row.modelId, recordId: row.recordId });
-    const fields = [row.title, row.description, row.keywords, row.ogTitle, row.ogDescription, row.ogImage].filter((id) => id !== undefined);
+    const fields = metadataFieldIds(row);
     ownFields.set(key, new Set([...ownFields.get(key) ?? [], ...fields]));
     const info = entries.get(key);
     if (info?.drafted && (info.changed.length === 0 || info.changed.some((id) => fields.includes(id)))) draftPages.add(page.pathname);
@@ -457,10 +458,6 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     targets: (pathname) => targetsByPage.get(pathname) ?? [],
     route: (pathname) => routeByPage.get(pathname),
   };
-}
-
-function rowMatches(row: MetadataBinding, entry: ContentEntryRef): boolean {
-  return row.providerId === entry.providerId && row.modelId === entry.modelId && row.recordId === entry.recordId;
 }
 
 /** A file path, such as `/404.html`, is served by the host and never linked from the page tree. */

@@ -5,5 +5,13 @@ declare module "virtual:composer-domain-providers" {
    * Emitted only by a development server. A production build emits `undefined`,
    * so a domain with no other provider must report that it is unavailable.
    */
-  export const domainProviderConfig: { sourceOwned?: true; sourceWorkspaceId?: string; pageMetadata?: readonly import("../app/page-metadata").MetadataBinding[]; createLimits?: Readonly<Record<string, number>>; presentation?: { components?: import("../app/page-structure").ComponentPresentation; entries?: import("../app/studio/entry-text").EntryPresentation }; domains: Record<string, FileProviderConfig> } | undefined;
+  export const domainProviderConfig: {
+    sourceOwned?: true;
+    sourceWorkspaceId?: string;
+    pageMetadata?: readonly import("../site-project/page-head").PageMetadataBinding[];
+    site?: import("../site-project/page-head").SiteHead;
+    createLimits?: Readonly<Record<string, number>>;
+    presentation?: { components?: import("../app/page-structure").ComponentPresentation; entries?: import("../app/studio/entry-text").EntryPresentation };
+    domains: Record<string, FileProviderConfig>;
+  } | undefined;
 }

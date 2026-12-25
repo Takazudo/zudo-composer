@@ -2,6 +2,7 @@
 // and the one thing worth saying about where the Entry shows.
 
 import { sameEditorialValue } from "../../content/editorial/differences";
+import { metadataFieldIds } from "../../site-project/page-head";
 import type { EntryValues } from "./entry-drafts";
 import { entryKey } from "./entry-refs";
 import type { EntryInfo, PageInfo, Placement, SiteIndex, TypeInfo } from "./site-index";
@@ -89,7 +90,7 @@ export function placementNote({ index, original, type, entry, live, changed }: E
 /** Names the edited fields that no page shows, so nobody looks for them in the preview. */
 export function unshownNote({ type, entry, changed, index }: Pick<EntryEdit, "type" | "entry" | "changed" | "index">): string | undefined {
   const metadata = describedPage(index, entry.key)?.metadata;
-  const described = new Set(metadata ? [metadata.title, metadata.description, metadata.keywords, metadata.ogTitle, metadata.ogDescription, metadata.ogImage] : []);
+  const described = new Set(metadata ? metadataFieldIds(metadata) : []);
   const hidden = type.model.document.fields.filter((field) => changed.includes(field.id) && field.id !== type.orderField && field.id !== type.scopeField
     && !described.has(field.id) && !entry.placements.some((place) => place.fields.includes(field.id)));
   return hidden.length ? `No visual preview for ${hidden.map((field) => field.label).join(", ")}.` : undefined;

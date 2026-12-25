@@ -33,6 +33,7 @@ export type StudioDialog =
   | { readonly kind: "clash"; readonly entry: string; readonly fields: readonly string[]; readonly saved: EntryValues }
   | { readonly kind: "trash"; readonly type: string }
   | { readonly kind: "pages" }
+  | { readonly kind: "template" }
   | { readonly kind: "add-entry" }
   /** `run` answers with the reason when it could not be done; the question then stays open. */
   | { readonly kind: "confirm"; readonly title: string; readonly message: string; readonly action: string; readonly run: () => void | Promise<string | null> };
@@ -82,6 +83,8 @@ export interface StudioState {
   readonly device: Signal<PreviewDevice>;
   readonly marks: Signal<boolean>;
   readonly inspect: Signal<boolean>;
+  /** Where the window has room for one pane, whether the metadata cards show instead of the fields. */
+  readonly metaPreview: Signal<boolean>;
   /** The author's own order of Content types. */
   readonly order: TypeOrder;
   /** Content types as the rail lists them, in the author's order. */
@@ -212,6 +215,7 @@ export function createStudioState({ scope, site, frame, location, presentation, 
   const inspect = signal(true);
   const query = signal("");
   const searching = signal(false);
+  const metaPreview = signal(false);
   const status = signal<EntryFilter>("all");
   // Another page, type or destination starts with its list untouched. Coming back from an Entry does not.
   let railMode = mode.value;
@@ -229,7 +233,7 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     shownList = next;
     scrolled.delete(next);
     lastEntry.current = null;
-    batch(() => { rows.value = new Map(); query.value = ""; searching.value = false; status.value = "all"; });
+    batch(() => { rows.value = new Map(); query.value = ""; searching.value = false; status.value = "all"; metaPreview.value = false; });
   });
   scope.effect(() => { if (entryKey.value) lastEntry.current = entryKey.value; });
   // Content opened without a type starts with what the current page is made of.
@@ -346,7 +350,7 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     actions: createEntryActions({ site, frame, version, inspect, query, status, dialog, entryKey, closeEntry }, store),
     view: computed(() => (route.value.view === "metadata" && !page.value?.metadata ? "content" : route.value.view)),
     hovered: signal<string | null>(null),
-    version, inspect,
+    version, inspect, metaPreview,
     device: signal<PreviewDevice>("desktop"),
     marks: signal(false),
     order, types, railFilter, typeKind, typesOf, openBranches, rows, query, searching, status, listed, scrolled, lastEntry,
@@ -365,7 +369,11 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     },
     setView(view) {
       const at = page.value;
-      if (at) go(hrefForPage(at.pathname, { view }), true);
+      batch(() => {
+        version.value = "draft";
+        metaPreview.value = false;
+        if (at) go(hrefForPage(at.pathname, { view }), true);
+      });
     },
     setFull(full) {
       batch(() => {
