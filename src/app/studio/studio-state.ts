@@ -145,8 +145,11 @@ export interface StudioState {
   closeEntry(): void;
   /** Why the type takes no new Entry here, or null when it does. */
   addBlocked(type: TypeInfo): string | null;
-  addEntry(type: TypeInfo): void;
+  /** Starts an Entry of the type; `onPage` asks for one that joins the open page's list. */
+  addEntry(type: TypeInfo, onPage?: boolean): void;
   /** Turns the preview to one place without changing what is being edited. */
+  turnToPlace(entry: string, place: Pick<Placement, "pathname" | "label">): void;
+  /** The same where the author can see it: without room beside the editor, over the whole window. */
   locate(entry: string, place: Pick<Placement, "pathname" | "label">): void;
   /** Shows where a component is, or a page from its top. Without a path it is on the open page. */
   pointOut(nodeId: string | undefined, pathname?: string): void;
@@ -404,7 +407,7 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     // A type with exactly one Entry has nothing to list; its fields open at once.
     go(contentHref(next, next.single ? next.entries[0] : null));
   });
-  const locate = (key: string, target: Pick<Placement, "pathname" | "label">) => batch(() => {
+  const turnToPlace = (key: string, target: Pick<Placement, "pathname" | "label">) => batch(() => {
     show(key, target);
     const next = index.value?.page(target.pathname);
     if (mode.value !== "content" && next) go(pageHref("sitemap", index.value!, next, { entry: entryKey.value, fieldId: route.value.fieldId }), true);
@@ -423,7 +426,7 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     const own = at.pages.find((candidate) => candidate.entry === info.key)?.pathname;
     const next = (chosen && !at.page(chosen.pathname) ? placements.find((candidate) => candidate.pathname === own) : undefined) ?? placements[0];
     if (!chosen && mode.value !== "content") return;
-    if (next) locate(info.key, next); else place.value = null;
+    if (next) turnToPlace(info.key, next); else place.value = null;
   });
   const dialog = signal<StudioDialog | null>(null);
   const closeEntry = () => batch(() => {
@@ -482,12 +485,13 @@ export function createStudioState({ scope, site, frame, location, presentation, 
       if (limit === undefined) return `New ${of.name} entries are added in source code.`;
       return of.entries.length >= limit ? `${of.name} holds the most entries this project shows (${limit}).` : null;
     },
-    addEntry(of) {
+    addEntry(of, onPage = false) {
       batch(() => {
         const at = index.value;
         const shownAt = page.value;
         const shown = at && shownAt ? at.groups(shownAt.pathname).find((group) => group.type === of.key)?.entries[0] : undefined;
-        const ref = site.drafts.create(of.providerId, of.modelId, newEntryValues(of, of.entries.flatMap((key) => at?.entry(key)?.record ?? []), shown === undefined ? undefined : at?.entry(shown)?.record));
+        const ref = site.drafts.create(of.providerId, of.modelId, newEntryValues(of, of.entries.flatMap((key) => at?.entry(key)?.record ?? []), shown === undefined ? undefined : at?.entry(shown)?.record,
+          onPage && at && shownAt ? at.listQueries(shownAt.pathname, of.key) : []));
         const key = keyOf(ref);
         place.value = null;
         query.value = "";
@@ -498,7 +502,13 @@ export function createStudioState({ scope, site, frame, location, presentation, 
         go(mode.value === "content" || !at || !shownAt ? contentHref(of, key) : pageHref("sitemap", at, shownAt, { entry: key }));
       });
     },
-    locate,
+    turnToPlace,
+    locate(key, target) {
+      batch(() => {
+        turnToPlace(key, target);
+        if (frame.singlePane.value) setFull(true);
+      });
+    },
     pointOut(nodeId, pathname = page.value?.pathname) {
       if (pathname === undefined) return;
       batch(() => {

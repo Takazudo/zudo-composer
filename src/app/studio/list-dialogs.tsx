@@ -108,7 +108,7 @@ export function AddEntryDialog({ studio, onClose }: { studio: StudioState; onClo
           const blocked = studio.addBlocked(type);
           return (
             <button key={type.key} type="button" class="cms-result" aria-disabled={blocked ? "true" : undefined} title={blocked ?? undefined}
-              on:click={() => { if (blocked) { studio.frame.notify(blocked); return; } onClose(); studio.addEntry(type); }}>
+              on:click={() => { if (blocked) { studio.frame.notify(blocked); return; } onClose(); studio.addEntry(type, true); }}>
               <LineIcon name={typeIcon(type)} /><b>{type.name}</b><span>{`${shown} on page`}</span><LineIcon name="plus" size={16} />
             </button>
           );

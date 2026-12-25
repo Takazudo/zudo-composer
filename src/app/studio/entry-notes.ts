@@ -2,10 +2,12 @@
 // and the one thing worth saying about where the Entry shows.
 
 import { sameEditorialValue } from "../../content/editorial/differences";
+import { conditionMatches } from "../../mapping/resolver/collection";
 import type { SiteProject } from "../../site-project";
 import { metadataFieldIds } from "../../site-project/page-head";
 import type { EntryValues } from "./entry-drafts";
 import { entryKey } from "./entry-refs";
+import { readablePath } from "./readable-path";
 import type { EntryInfo, PageInfo, Placement, SiteIndex, TypeInfo } from "./site-index";
 
 /** The places that look different once `changed` is published. Position and group decide about all of them. */
@@ -31,14 +33,16 @@ function sameValue(left: EntryValues | undefined, right: EntryValues | undefined
 }
 
 function placeName(index: SiteIndex, place: Placement): string {
-  return `${index.page(place.pathname)?.title ?? place.pathname} · ${place.label}`;
+  const page = index.page(place.pathname)?.title ?? readablePath(place.pathname);
+  return page === place.label ? page : `${page} · ${place.label}`;
 }
 
 const samePlace = (left: Placement, right: Placement) => left.pathname === right.pathname && left.label === right.label;
 
+const unique = <T>(values: readonly T[]): readonly T[] => [...new Set(values)];
+
 function listed(names: readonly string[]): string {
-  const unique = [...new Set(names)];
-  const [first = "", second, ...rest] = unique;
+  const [first = "", second, ...rest] = unique(names);
   if (second === undefined) return first;
   return rest.length ? `${first}, ${second} and ${rest.length} more` : `${first} and ${second}`;
 }
@@ -60,8 +64,31 @@ export function metadataOnlyFields(project: SiteProject, index: SiteIndex, key: 
   return [row.keywords, row.ogTitle, row.ogDescription, row.ogImage].filter((id) => id !== undefined && !read.has(id)) as string[];
 }
 
+/** Why a new Entry stays out of lists that show others of its type. Lists of another group are no news. */
+function leftOut({ index, type, entry }: EntryEdit): string | undefined {
+  const { placements, record: { values } } = entry;
+  const others = type.entries.filter((key) => key !== entry.key).flatMap((key) => index.entry(key)?.placements ?? []);
+  const missing = others.filter((place) => !placements.some((here) => samePlace(place, here)) && index.page(place.pathname)?.entry === undefined).map((place) => {
+    const lists = index.listQueries(place.pathname, type.key);
+    const asks = lists.flatMap(({ conditions }) => conditions.filter((condition) => !conditionMatches(values[condition.fieldId], condition)).map(({ fieldId }) => fieldId));
+    return { name: placeName(index, place), asks, limit: lists[0]?.limit };
+  }).filter(({ asks }) => !asks.includes(type.scopeField ?? ""));
+  const say = (rows: typeof missing, one: string, many: string, rest: string) => {
+    const names = unique(rows.map(({ name }) => name));
+    return names.length ? `${listed(names)} ${names.length > 1 ? many : one} ${rest}.` : undefined;
+  };
+  const byField = missing.filter(({ asks }) => asks.length > 0);
+  const labels = unique(byField.flatMap(({ asks }) => asks)).map((id) => type.model.document.fields.find((field) => field.id === id)?.label ?? id);
+  const full = missing.filter(({ asks, limit }) => asks.length === 0 && limit !== undefined);
+  const fixed = type.scopeField === undefined ? missing.filter(({ limit }) => limit === undefined) : [];
+  return say(byField, "chooses", "choose", `entries by ${listed(labels)}`)
+    ?? say(full, "shows", "show", `only the first ${full[0]?.limit} entries`)
+    ?? say(fixed, "shows", "show", `entries chosen in source code. New entries appear on ${listed(placements.map((place) => placeName(index, place)))}`);
+}
+
 /** The most useful single remark about where this Entry shows, or nothing. */
-export function placementNote({ index, original, type, entry, live, changed }: EntryEdit, incomplete: boolean): string | undefined {
+export function placementNote(edit: EntryEdit, incomplete: boolean): string | undefined {
+  const { index, original, type, entry, live, changed } = edit;
   const { placements, record } = entry;
   const values = record.values;
   const page = describedPage(index, entry.key);
@@ -83,7 +110,7 @@ export function placementNote({ index, original, type, entry, live, changed }: E
     // A generated page takes its places along when its address changes.
     const own = original!.pages.find((candidate) => candidate.entry === entry.key);
     const now = index.pages.find((candidate) => candidate.entry === entry.key);
-    if (own && now && own.pathname !== now.pathname) return `Its page moves from ${own.pathname} to ${now.pathname}.`;
+    if (own && now && own.pathname !== now.pathname) return `Its page moves from ${readablePath(own.pathname)} to ${readablePath(now.pathname)}.`;
     if (left[0] && joined[0]) return `Moves from ${placeName(original!, left[0])} to ${placeName(index, joined[0])}.`;
     if (left[0]) return `No longer shows on ${listed(left.map((place) => placeName(original!, place)))}.`;
   }
@@ -92,12 +119,7 @@ export function placementNote({ index, original, type, entry, live, changed }: E
     if (owner?.metadataShared && !owner.entry) return "List preview only for this slug. A new article route requires a source change.";
   }
   if (page && changed.some((id) => live?.[id] === page.pathname || values[id] === page.pathname)) return "Routes are defined in source. Changing this value cannot move a page.";
-  if (live === null && type.scopeField === undefined && placements.length) {
-    const others = type.entries.filter((key) => key !== entry.key).flatMap((key) => index.entry(key)?.placements ?? []);
-    const chosen = others.filter((place) => !placements.some((here) => samePlace(place, here)) && index.page(place.pathname)?.entry === undefined);
-    if (chosen.length) return `${listed(chosen.map((place) => placeName(index, place)))} shows entries chosen in source code. New entries appear on ${listed(placements.map((place) => placeName(index, place)))}.`;
-  }
-  return undefined;
+  return live === null && placements.length ? leftOut(edit) : undefined;
 }
 
 /** Names the edited fields that no page shows, so nobody looks for them in the preview. */

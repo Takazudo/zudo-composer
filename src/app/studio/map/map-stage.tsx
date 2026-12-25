@@ -3,6 +3,7 @@ import { LineIcon } from "../../../components/icons/line-icon";
 import { memo } from "../../../components/reactive";
 import { IconButton } from "../../frame/controls";
 import { pageIcon } from "../page-tree";
+import { readablePath } from "../readable-path";
 import { selects } from "../select-link";
 import type { StudioState } from "../studio-state";
 import { BranchChip } from "./branch-chip";
@@ -102,11 +103,11 @@ function MapPage({ studio, node }: { studio: StudioState; node: ReadonlySignal<M
   const foldLabel = computed(() => (folded.value ? `Show the ${node.value.hidden} pages under ${title.value}` : `Fold the pages under ${title.value}`));
   return (
     <li class={looks} data-page={path} style={computed(() => `left:${node.value.x}px;top:${node.value.y}px;width:${node.value.width}px`)}>
-      <a class="cms-map-node cms-act" href={computed(() => studio.hrefForPage(path))} draggable={false} title={computed(() => `${title.value}  ${path}`)}
+      <a class="cms-map-node cms-act" href={computed(() => studio.hrefForPage(path))} draggable={false} title={computed(() => `${title.value}  ${readablePath(path)}`)}
         aria-current={computed(() => (studio.page.value?.pathname === path ? "page" as const : undefined))}
         on:click={selects(() => studio.openPage(path, map.details.value ? { view: "map" } : {}))}>
         <LineIcon size={18} name={computed(() => (page.value ? pageIcon(page.value) : "file"))} />
-        <span><b>{title}</b><code>{path}</code></span>
+        <span><b>{title}</b><code>{readablePath(path)}</code></span>
         <Show when={drafted}>{() => <i class="cms-draft-dot" role="img" aria-label="Local draft" title="Local draft" />}</Show>
       </a>
       <Show when={computed(() => marks.value.length > 0)}>{() => (

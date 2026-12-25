@@ -106,6 +106,13 @@ describe("site index", () => {
     expect(await order(framed)).toEqual(["course", "home-copy"]);
   });
 
+  it("knows what the rules behind a page's lists ask for", async () => {
+    const index = await brochureIndex(brochureSite());
+    const course = index.types.find((type) => type.modelId === "course")!;
+    expect(index.listQueries("/", course.key).map((query) => query.conditions)).toEqual([[{ fieldId: "course-open", operator: "equals", value: true }]]);
+    expect([index.listQueries("/about", course.key), index.listQueries("/", index.types.find((type) => type.modelId === "home-copy")!.key)]).toEqual([[], []]);
+  });
+
   it("starts a page with the lists its host declares first", async () => {
     const found = await brochureIndex(brochureSite(), { lists: { home: ["course", "nothing"], about: ["home-copy"] } });
     expect(found.groups("/").map((group) => found.type(group.type)!.modelId)).toEqual(["course", "home-copy"]);

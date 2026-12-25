@@ -129,6 +129,8 @@ export interface SiteIndex {
   groups(pathname: string): readonly PageGroup[];
   /** Every place on one page, in document order. */
   placementsOn(pathname: string): readonly { readonly entry: string; readonly placement: Placement }[];
+  /** What the rules behind the page's lists ask of a type's Entries, in page order. */
+  listQueries(pathname: string, type: string): readonly MappingCollectionQuery[];
   /** The page's rendered components as a tree. */
   nodes(pathname: string): PageNodes;
   /** The same components as the sections an author would name. */
@@ -503,6 +505,12 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     entry: (key) => entries.get(key),
     groups: groupsOf,
     placementsOn: (pathname) => placesByPage.get(pathname) ?? [],
+    listQueries: (pathname, type) => (nodesByPage.get(pathname)?.all ?? []).flatMap((node) => project.collectionAttachments
+      .filter(({ composition, target }) => composition.providerId === node.providerId && composition.recordId === node.recordId && target.nodeId === node.nodeId)
+      .flatMap(({ mapping }) => {
+        const rule = project.providers.mappings.find(({ id }) => id === mapping.providerId)?.records.find(({ id }) => id === mapping.recordId)?.document;
+        return rule?.mode.kind === "collection" && typeKey(rule.contentModel.providerId, rule.contentModel.recordId) === type ? [rule.mode.query] : [];
+      })),
     nodes: (pathname) => nodesByPage.get(pathname) ?? pageNodes([], manifest),
     outline: (pathname) => (outlines ??= createPageOutlines({ index, project, manifest, components }))(pathname),
     route: (pathname) => routeByPage.get(pathname),

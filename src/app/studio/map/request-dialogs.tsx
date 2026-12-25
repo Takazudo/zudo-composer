@@ -6,6 +6,7 @@ import { Button, Field, Input, Select, Textarea } from "../../../components/ui";
 import type { SitemapDocument, SitemapNode } from "../../../sitemapper/model/types";
 import { IconButton } from "../../frame/controls";
 import { parseEntryKey } from "../entry-refs";
+import { readablePath } from "../readable-path";
 import type { StudioState } from "../studio-state";
 import { MarkdownView } from "./markdown-view";
 import { findPage, pageTrail, requestProblem, type PageRequest, type PageRequestOp } from "./page-requests";
@@ -53,7 +54,7 @@ export function RequestDialog({ studio, op, page: pathname, onClose }: { studio:
       <Button on:click={onClose}>Cancel</Button>
       <Button variant="primary" on:click={submit}>Add to requests</Button>
     </>}>
-      <p>{op === "add-page" ? "Pages are set in source code. Your request is kept in a list to hand over." : `${page.title} · ${pathname}`}</p>
+      <p>{op === "add-page" ? "Pages are set in source code. Your request is kept in a list to hand over." : `${page.title} · ${readablePath(pathname)}`}</p>
       <div class="cms-dialog-form">
         {op === "add-page" || op === "move-page" ? <Field label={op === "add-page" ? "Under" : "New place under"}>{(field) => <Select field={field} modelValue={parent}>{pageOptions(document).map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}</Select>}</Field> : null}
         {named ? <Field label="Title">{(field) => <Input field={field} modelValue={title} autocomplete="off" />}</Field> : null}

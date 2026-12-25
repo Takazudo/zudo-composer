@@ -28,7 +28,7 @@ function canonicalJson(value: JsonValue | undefined): string {
   return `{${Object.keys(object).sort(compareUnicodeCodePoints).map((key) => `${JSON.stringify(key)}:${canonicalJson(object[key])}`).join(",")}}`;
 }
 
-function conditionMatches(value: JsonValue | undefined, condition: MappingCollectionQuery["conditions"][number]): boolean {
+export function conditionMatches(value: JsonValue | undefined, condition: MappingCollectionQuery["conditions"][number]): boolean {
   if (condition.operator === "exists") return value !== undefined && value !== null && !(typeof value === "string" && value.trim() === "");
   if (condition.operator === "contains") {
     if (typeof value === "string" && typeof condition.value === "string") return value.includes(condition.value);
