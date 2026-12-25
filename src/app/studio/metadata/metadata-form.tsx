@@ -95,7 +95,7 @@ function PageForm({ studio, context, page, form }: { studio: StudioState; contex
   };
   scope.effect(() => { focusField(); });
   scope.onActivate(() => {
-    if (!focusField() && document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
+    if (!focusField() && studio.frame.used.current && document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
   });
 
   const words = (shown: ContentFieldDefinition, props: Omit<WordsProps, "form" | "field">) => <Words form={form} field={shown} {...props} />;

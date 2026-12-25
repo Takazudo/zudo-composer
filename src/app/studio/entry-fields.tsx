@@ -109,7 +109,8 @@ export function EntryFields({ studio, form, context, heading }: EntryFieldsProps
     mounted = true;
     if (answer()) return;
     const first = form.fresh.value ? fields.find((field) => TYPED.has(field.kind)) : undefined;
-    if (!first || !focusControl(first.id)) heading.current?.focus({ preventScroll: true });
+    if (first && focusControl(first.id)) return;
+    if (studio.frame.used.current) heading.current?.focus({ preventScroll: true });
   });
 
   return <>

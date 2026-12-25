@@ -26,6 +26,8 @@ export interface FrameState {
   readonly singlePane: ReadonlySignal<boolean>;
   /** The last short message about a finished action. */
   readonly toast: ReadonlySignal<string>;
+  /** Whether the author has done anything since the document opened. Until then nothing may take the focus. */
+  readonly used: { readonly current: boolean };
   openRail(): void;
   closeRail(): void;
   notify(message: string): void;
@@ -53,10 +55,18 @@ export function createFrameState(scope: Scope): FrameState {
   const toast = signal("");
   const narrow = mediaSignal(scope, DRAWER_QUERY, (matches) => { if (!matches) drawer.value = false; });
   const singlePane = mediaSignal(scope, SINGLE_PANE_QUERY);
+  const used = { current: false };
+  scope.onActivate(() => {
+    const actions = ["pointerdown", "keydown", "click"];
+    const stop = () => { for (const type of actions) window.removeEventListener(type, note, true); };
+    const note = () => { used.current = true; stop(); };
+    for (const type of actions) window.addEventListener(type, note, true);
+    return stop;
+  });
   let timer: ReturnType<typeof setTimeout> | undefined;
   scope.onCleanup(() => clearTimeout(timer));
   return {
-    collapsed, drawer, full, listWidth, page, narrow, singlePane, toast,
+    collapsed, drawer, full, listWidth, page, narrow, singlePane, toast, used,
     openRail() {
       if (narrow.value) drawer.value = true;
       else collapsed.value = false;
