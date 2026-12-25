@@ -9,7 +9,6 @@ import { Keyed } from "../../../runtime";
 import { IconButton } from "../../frame/controls";
 import { formatIntent } from "../../route-intents";
 import { pageIcon } from "../page-tree";
-import { readablePath } from "../readable-path";
 import { selects } from "../select-link";
 import type { PageGroup, PageInfo } from "../site-index";
 import type { StudioState } from "../studio-state";
@@ -56,7 +55,7 @@ function Details({ studio, readFiles }: Omit<PageDetailsProps, "onClose">): Chil
   const parent = computed(() => (page.value.parent === null ? undefined : site.index.value?.page(page.value.parent)));
   const below = computed(() => (site.index.value ? pagesBelow(site.index.value, pathname) : 0));
   const outline = memo(() => site.index.value?.outline(pathname), Object.is);
-  const layout = computed(() => [outline.value?.composition, outline.value?.template].filter(Boolean).join(" in "));
+  const layout = computed(() => outline.value?.layout ?? "");
   const groups = memo(() => site.index.value?.groups(pathname) ?? [], Object.is);
   const node = computed(() => { const tree = map.notes.document.value; return tree ? findPage(tree, page.value.nodeId) : null; });
   const ask = (op: PageRequestOp) => { studio.dialog.value = { kind: "request", op, page: pathname }; };
@@ -64,7 +63,7 @@ function Details({ studio, readFiles }: Omit<PageDetailsProps, "onClose">): Chil
     <section class="cms-inspector__part">
       <p class="cms-page-details__kind"><LineIcon name={computed(() => pageIcon(page.value))} size={15} />{computed(() => kindOf(page.value))}</p>
       <h3>{computed(() => page.value.title)}</h3>
-      <code>{readablePath(pathname)}</code>
+      <code>{computed(() => page.value.address)}</code>
       <Show when={computed(() => page.value.problem !== undefined)}>{() => <p class="cms-page-problem" role="status" title={computed(() => page.value.problemDetail ?? null)}><LineIcon name="circle-alert" size={15} /><span>{computed(() => page.value.problem ?? "")}</span></p>}</Show>
       <div class="cms-inspector__actions">
         <Button size="sm" variant="primary" on:click={() => studio.setView("content")}>Open page</Button>
@@ -172,7 +171,14 @@ function Files({ studio, pathname, readFiles }: { studio: StudioState; pathname:
   const { index } = studio.site;
   const known = signal<readonly ContentAssetCatalogItem[]>([]);
   readFiles().then((files) => { known.value = files; }, () => { /* Without the list the files go by their ids. */ });
-  const used = memo(() => filesOf((index.value?.groups(pathname) ?? []).filter((group) => !group.shared).flatMap((group) => group.entries.map((key) => index.value!.entry(key)!.record.values as JsonValue))), (left, right) => JSON.stringify(left) === JSON.stringify(right));
+  const used = memo(() => {
+    const at = index.value;
+    if (!at) return [];
+    const groups = at.groups(pathname);
+    const shared = new Set(groups.flatMap((group) => (group.shared ? group.entries : [])));
+    const own = new Set([...groups.flatMap((group) => group.entries), ...at.placementsOn(pathname).map(({ entry }) => entry)]);
+    return filesOf([...own].filter((key) => !shared.has(key)).map((key) => at.entry(key)!.record.values as JsonValue));
+  }, (left, right) => JSON.stringify(left) === JSON.stringify(right));
   return (
     <Show when={computed(() => used.value.length > 0)}>{() => (
       <section class="cms-inspector__part">

@@ -54,7 +54,7 @@ export function TrashDialog({ studio, type, onClose }: TypeDialogProps): Child {
   const problem = signal<string | null>(null);
   const restoring = signal<string | null>(null);
   if (!info) return null;
-  const textFields = entryTextFields(info.model, studio.presentation.entries);
+  const textFields = entryTextFields(info.model, info.single, studio.presentation.entries);
   const read = async () => {
     try { const found = await studio.actions.trashed(info); if (!scope.abortSignal.aborted) rows.value = found; }
     catch (cause) { if (!scope.abortSignal.aborted) problem.value = cause instanceof Error ? cause.message : "The trash could not be read."; }

@@ -10,6 +10,8 @@ export interface HostPresentation {
   readonly entries: EntryPresentation;
   /** By sitemap page id, the Content types whose lists come first on that page. */
   readonly lists?: Readonly<Record<string, readonly string[]>>;
+  /** Content type ids in the order authors find them. */
+  readonly types?: readonly string[];
   readonly pageMetadata: readonly PageMetadataBinding[];
   /** What the site says about itself on every page, where source code declares it. */
   readonly site?: SiteHead;
@@ -24,6 +26,7 @@ export const hostPresentation: HostPresentation = {
   components: native?.componentPresentation ?? declared?.components ?? {},
   entries: native?.entryPresentation ?? declared?.entries ?? {},
   lists: native?.listOrder ?? declared?.lists ?? {},
+  types: native?.typeOrder ?? declared?.types ?? [],
   pageMetadata: domainProviderConfig?.pageMetadata ?? [],
   ...(domainProviderConfig?.site ? { site: domainProviderConfig.site } : {}),
   createLimits: domainProviderConfig?.createLimits ?? {},

@@ -26,6 +26,7 @@ export function PageContent({ studio }: { studio: StudioState }): Child {
   const text = memo(() => groups.value.filter((group) => group.kind === "page-text"), sameGroups);
   const shared = memo(() => groups.value.filter((group) => group.shared && group.kind !== "page-text"), sameGroups);
   const problem = computed(() => studio.page.value?.problem);
+  const heading = computed(() => (studio.page.value ? index.value?.heading(studio.page.value.pathname) ?? studio.page.value.address : ""));
   return (
     <ListScroll studio={studio}>
       <Show when={studio.searching} fallback={() => <>
@@ -38,7 +39,7 @@ export function PageContent({ studio }: { studio: StudioState }): Child {
           <section class="cms-page-text">
             <div class="cms-group-title"><h3>Page text</h3></div>
             <For each={text} by={groupKey}>{(group) => (
-              <EntryList studio={studio} type={`text:${group.value.type}`} first={FIRST_ROWS} entries={computed(() => group.value.entries)} row={{ simple: true, title: index.value?.type(group.value.type)?.name ?? "Page text" }} />
+              <EntryList studio={studio} type={`text:${group.value.type}`} first={FIRST_ROWS} entries={computed(() => group.value.entries)} row={{ simple: true, title: index.value?.type(group.value.type)?.name ?? "Page text", subtitle: heading }} />
             )}</For>
           </section>
         )}</Show>

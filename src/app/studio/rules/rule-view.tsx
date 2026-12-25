@@ -6,7 +6,6 @@ import type { ValueControlContext } from "../../../features/content/value-contro
 import { Keyed } from "../../../runtime";
 import { EntryList, ListScroll } from "../entry-list";
 import { entryKey } from "../entry-refs";
-import { readablePath } from "../readable-path";
 import { selects } from "../select-link";
 import type { StudioState } from "../studio-state";
 import { contentHref, ruleHref } from "../studio-route";
@@ -116,10 +115,11 @@ function Lines({ of }: { of: () => readonly string[] }): Child {
 
 /** One place the rule fills. Pressing it turns the preview there. */
 function Place({ studio, place }: { studio: StudioState; place: RulePlace }): Child {
-  const title = computed(() => studio.site.index.value?.page(place.pathname)?.title ?? place.pathname);
+  const page = computed(() => studio.site.index.value?.page(place.pathname));
+  const title = computed(() => page.value?.title ?? place.pathname);
   return (
     <button type="button" class="cms-result" title="Locate in preview" on:click={() => studio.pointOut(place.nodeId, place.pathname)}>
-      <LineIcon name="scan" size={16} /><b>{title}</b>{place.nodeId === undefined ? <code>{readablePath(place.pathname)}</code> : <span>{place.label}</span>}
+      <LineIcon name="scan" size={16} /><b>{title}</b>{place.nodeId === undefined ? <code>{computed(() => page.value?.address ?? place.pathname)}</code> : <span>{place.label}</span>}
     </button>
   );
 }

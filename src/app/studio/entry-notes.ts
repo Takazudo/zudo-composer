@@ -7,7 +7,6 @@ import type { SiteProject } from "../../site-project";
 import { metadataFieldIds } from "../../site-project/page-head";
 import type { EntryValues } from "./entry-drafts";
 import { entryKey } from "./entry-refs";
-import { readablePath } from "./readable-path";
 import type { EntryInfo, PageInfo, Placement, SiteIndex, TypeInfo } from "./site-index";
 
 /** The places that look different once `changed` is published. Position and group decide about all of them. */
@@ -33,7 +32,7 @@ function sameValue(left: EntryValues | undefined, right: EntryValues | undefined
 }
 
 function placeName(index: SiteIndex, place: Placement): string {
-  const page = index.page(place.pathname)?.title ?? readablePath(place.pathname);
+  const page = index.page(place.pathname)?.title ?? place.pathname;
   return page === place.label ? page : `${page} · ${place.label}`;
 }
 
@@ -110,7 +109,7 @@ export function placementNote(edit: EntryEdit, incomplete: boolean): string | un
     // A generated page takes its places along when its address changes.
     const own = original!.pages.find((candidate) => candidate.entry === entry.key);
     const now = index.pages.find((candidate) => candidate.entry === entry.key);
-    if (own && now && own.pathname !== now.pathname) return `Its page moves from ${readablePath(own.pathname)} to ${readablePath(now.pathname)}.`;
+    if (own && now && own.pathname !== now.pathname) return `Its page moves from ${own.address} to ${now.address}.`;
     if (left[0] && joined[0]) return `Moves from ${placeName(original!, left[0])} to ${placeName(index, joined[0])}.`;
     if (left[0]) return `No longer shows on ${listed(left.map((place) => placeName(original!, place)))}.`;
   }
@@ -118,7 +117,8 @@ export function placementNote(edit: EntryEdit, incomplete: boolean): string | un
     const owner = page ?? (live === null ? type.entries.map((key) => describedPage(index, key)).find((candidate) => candidate?.metadataShared) : undefined);
     if (owner?.metadataShared && !owner.entry) return "List preview only for this slug. A new article route requires a source change.";
   }
-  if (page && changed.some((id) => live?.[id] === page.pathname || values[id] === page.pathname)) return "Routes are defined in source. Changing this value cannot move a page.";
+  const isAddress = (value: unknown) => value === page?.pathname || value === page?.address;
+  if (page && changed.some((id) => isAddress(live?.[id]) || isAddress(values[id]))) return "Routes are defined in source. Changing this value cannot move a page.";
   return live === null && placements.length ? leftOut(edit) : undefined;
 }
 

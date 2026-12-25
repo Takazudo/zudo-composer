@@ -6,7 +6,7 @@ import type { EntryInfo, PageInfo, Placement, SiteIndex, TypeInfo } from "../sit
 
 const field = (id: string, kind = "text") => ({ id, key: id, label: id[0]!.toUpperCase() + id.slice(1), required: false, kind }) as ContentFieldDefinition;
 const place = (pathname: string, label: string, ...fields: string[]) => ({ pathname, label, fields, areas: [{ nodeId: label, fields: [] }] }) as unknown as Placement;
-const page = (pathname: string, title: string, extra: Partial<PageInfo> = {}) => ({ pathname, title, ...extra }) as PageInfo;
+const page = (pathname: string, title: string, extra: Partial<PageInfo> = {}) => ({ pathname, address: pathname, title, ...extra }) as PageInfo;
 const PAGES = [page("/", "Home"), page("/voices", "Voices")];
 
 interface Row { values?: Record<string, unknown>; placements?: readonly Placement[]; lifecycle?: string }

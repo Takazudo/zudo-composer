@@ -22,6 +22,7 @@ export interface ComposerFileProviderConfig {
     componentPresentation?: Record<string, { name?: string; labelProp?: string; heading?: boolean; transparent?: boolean }>;
     entryPresentation?: Record<string, { title?: string; subtitle?: string }>;
     listOrder?: Record<string, readonly string[]>;
+    typeOrder?: readonly string[];
   };
   endpoint: string;
   capability: string;

@@ -9,6 +9,10 @@ import type { RenderedTarget } from "../../site-project/rendered/targets";
 export type ComponentPresentation = Readonly<Record<string, {
   /** What authors call the component, in place of the pack's title. */
   readonly name?: string;
+  /** What authors call the spot on the page where it stands, such as "Prices". `{section}` stands for the name of the section around it. */
+  readonly place?: string;
+  /** By prop, what authors call the spot of one of its texts, such as the note under the prices. */
+  readonly propPlaces?: Readonly<Record<string, string>>;
   /** The text prop that names one use of it, such as the title of a section. */
   readonly labelProp?: string;
   /** Its label also names what follows it in the same slot, up to the next heading. */
@@ -26,6 +30,7 @@ export interface PageNodes {
 }
 
 const NONE: readonly RenderedTarget[] = [];
+const SECTION = "{section}";
 
 /** Siblings follow their slot's place in the component, whatever order the slots were written in. */
 export function pageNodes(targets: readonly RenderedTarget[], manifest: ComponentPackManifest): PageNodes {
@@ -58,6 +63,14 @@ export interface PlaceNames {
   /** The text of a component that serves as a heading. */
   heading(node: RenderedTarget): string | undefined;
   transparent(node: RenderedTarget): boolean;
+  /** The name the host gave the spot where it stands. */
+  place(nodes: PageNodes, node: RenderedTarget): string | undefined;
+  /** That name comes from the section, so the spot is a part of it rather than one of its own. */
+  accompanies(node: RenderedTarget): boolean;
+  /** The names the host gave the spots of single props. */
+  propPlaces(node: RenderedTarget): Readonly<Record<string, string>>;
+  /** What it is called by itself: its place, the text that names it, or both. */
+  own(nodes: PageNodes, node: RenderedTarget, except?: string): string | undefined;
   /**
    * The nearest heading above an element or named section around it, else the
    * component that holds it. A name equal to `except` is passed over: a place
@@ -73,27 +86,39 @@ export function createPlaceNames(manifest: ComponentPackManifest, components: Co
     const value = prop ? node.props[prop] : undefined;
     return typeof value === "string" && value.trim() ? value.trim().slice(0, 160) : undefined;
   };
-  const title = (node: RenderedTarget) => components[node.componentId]?.name ?? titles.get(node.componentId) ?? node.componentId;
+  const accompanies = (node: RenderedTarget) => components[node.componentId]?.place?.includes(SECTION) === true;
+  const title = (node: RenderedTarget) => components[node.componentId]?.name ?? (accompanies(node) ? undefined : components[node.componentId]?.place) ?? titles.get(node.componentId) ?? node.componentId;
   const heading = (node: RenderedTarget) => components[node.componentId]?.heading ? label(node) : undefined;
   const transparent = (node: RenderedTarget) => components[node.componentId]?.transparent === true;
-  return {
-    label, title, heading, transparent,
-    around(nodes, node, except) {
-      const usable = (text: string | undefined) => (text === except ? undefined : text);
-      let holder: string | undefined;
-      for (let at = node; ;) {
-        const parent = nodes.parent(at);
-        const siblings = nodes.children(parent ?? null).filter((sibling) => sibling.slotId === at.slotId);
-        for (let before = siblings.indexOf(at) - 1; before >= 0; before--) {
-          const text = usable(heading(siblings[before]));
-          if (text) return { label: text, holder };
-        }
-        if (!parent) return { holder };
-        const text = usable(label(parent));
+  const place = (nodes: PageNodes, node: RenderedTarget): string | undefined => {
+    const name = components[node.componentId]?.place;
+    if (!name || !accompanies(node)) return name;
+    const { label: section } = around(nodes, node);
+    return section && name.replace(SECTION, section);
+  };
+  const around: PlaceNames["around"] = (nodes, node, except) => {
+    const usable = (text: string | undefined) => (text === except ? undefined : text);
+    let holder: string | undefined;
+    for (let at = node; ;) {
+      const parent = nodes.parent(at);
+      const siblings = nodes.children(parent ?? null).filter((sibling) => sibling.slotId === at.slotId);
+      for (let before = siblings.indexOf(at) - 1; before >= 0; before--) {
+        const text = usable(heading(siblings[before]));
         if (text) return { label: text, holder };
-        if (!holder && !transparent(parent)) holder = title(parent);
-        at = parent;
       }
+      if (!parent) return { holder };
+      const text = usable(label(parent)) ?? place(nodes, parent);
+      if (text) return { label: text, holder };
+      if (!holder && !transparent(parent)) holder = title(parent);
+      at = parent;
+    }
+  };
+  return {
+    label, title, heading, transparent, place, accompanies, around,
+    propPlaces: (node) => components[node.componentId]?.propPlaces ?? {},
+    own(nodes, node, except) {
+      const text = label(node);
+      return [place(nodes, node), text === except ? undefined : text].filter(Boolean).join(" · ") || undefined;
     },
   };
 }

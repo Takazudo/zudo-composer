@@ -42,11 +42,23 @@ are.
 - These values reach the browser. Keep secrets out of them.
 
 `site` holds what is the same on every page. Without `origin`, the canonical address and
-the social image are left out, since both need a full address.
+the social image are left out, since both need a full address. With `trailingSlash: true`
+the addresses end with a slash (`/about/`), in the page's head and wherever the editor
+shows one. Set it when the site serves its pages as folders.
 
-A host with its own renderer can use `resolvePageMetadata` from `zudo-composer/metadata`. It
-refuses incomplete or unversioned values, so call it for visitors and stay lenient in a
-preview.
+A host with its own renderer gets the same head from `zudo-composer/metadata`:
+
+```ts
+import { compiledPageHead, pinnedImageUrl } from "zudo-composer/metadata";
+
+const head = input.project && compiledPageHead(input.project, input.route, { site, pageMetadata }, pinnedImageUrl(input.assetPins ?? []));
+```
+
+`head.tags` lists the tags in order, and `headMarkup(head.tags)` writes them as HTML. A renderer
+that finds the Entry of a page by itself calls `resolvePageHead` with the names of the fields
+and the values of that Entry. Neither refuses anything: an empty title stays empty. Refuse
+incomplete metadata for visitors only (`input.purpose === "visitor"`), because an author sees
+the preview while the text is still being written.
 
 A host that supplies its own `sourceContent` passes the same rows as
 `policy.templatePolicy.pageMetadata`, and `site` beside them.

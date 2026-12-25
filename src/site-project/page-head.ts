@@ -50,6 +50,18 @@ export interface SiteHead {
   readonly tagline?: string;
   /** Root-relative address of the image a shared page shows unless it has its own. */
   readonly image?: string;
+  /** The site serves each page as a folder, so its addresses end with a slash: `/about/`. */
+  readonly trailingSlash?: boolean;
+}
+
+/** The last part of an address is a file the host serves as it is, such as `/404.html`. */
+export function isFilePath(pathname: string): boolean {
+  return /\.[a-z0-9]+$/i.test(pathname);
+}
+
+/** A page's address the way the site itself links to it. */
+export function visitorPath(pathname: string, site?: Pick<SiteHead, "trailingSlash">): string {
+  return site?.trailingSlash && !pathname.endsWith("/") && !isFilePath(pathname) ? `${pathname}/` : pathname;
 }
 
 export type HeadTag =
@@ -163,7 +175,7 @@ export function resolvePageHead({ fields, values, site, pathname, image }: PageH
   const socialTitle = text(fields.ogTitle) || title;
   const socialDescription = text(fields.ogDescription) || description;
   const absolute = (path: string) => (site.origin === undefined ? undefined : new URL(path, site.origin).href);
-  const url = absolute(pathname);
+  const url = absolute(visitorPath(pathname, site));
   const shared = image ?? site.image;
   const tags: HeadTag[] = [{ tag: "title", text: title }];
   const meta = (attribute: "name" | "property", key: string, content: string | undefined) => { if (content) tags.push({ tag: "meta", attribute, key, content }); };

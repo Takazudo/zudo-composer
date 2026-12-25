@@ -11,7 +11,7 @@ function model(fields: readonly ContentFieldDefinition[], kind: "collection" | "
 describe("how an Entry reads in a list", () => {
   const read = (type: ContentModelRecord, values: Record<string, string | number>, presentation?: EntryPresentation) => {
     const byId = Object.fromEntries(Object.entries(values).map(([key, value]) => [`${key}-field`, value]));
-    return entryText(type, createContentEntryRecord("result", byId, { id: "result-1", timestamp: "2026-01-01T00:00:00.000Z" }), entryTextFields(type, presentation));
+    return entryText(type, createContentEntryRecord("result", byId, { id: "result-1", timestamp: "2026-01-01T00:00:00.000Z" }), entryTextFields(type, type.document.kind === "single", presentation));
   };
 
   it("finds the name and the line under it by the keys that usually carry them", () => {

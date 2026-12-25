@@ -10,7 +10,7 @@ import type { MappingCollectionQuery } from "../../mapping/model";
 import type { SiteCompiledRoute, SiteCompilerDiagnostic } from "../../site-project/compiler/types";
 import type { SiteProject } from "../../site-project/model/types";
 import { indexFieldOccurrences, type FieldUse } from "../../site-project/rendered/occurrences";
-import { findPageMetadata, metadataFieldIds, type PageMetadata, type PageMetadataBinding } from "../../site-project/page-head";
+import { findPageMetadata, isFilePath, metadataFieldIds, visitorPath, type PageMetadata, type PageMetadataBinding, type SiteHead } from "../../site-project/page-head";
 import { renderedRoute, type RenderedTarget } from "../../site-project/rendered/targets";
 import type { SitemapDocument, SitemapNode } from "../../sitemapper/model/types";
 import { authoredPath } from "../../sitemapper/routes/expand";
@@ -19,6 +19,7 @@ import { namedEntries } from "./entry-links";
 import { entryKey, entryRef, typeKey } from "./entry-refs";
 import { entryText, entryTextFields, plainText, type EntryPresentation, type EntryText, type EntryTextFields } from "./entry-text";
 import { createPlaceNames, pageNodes, type ComponentPresentation, type PageNodes } from "./place-names";
+import { readablePath } from "./readable-path";
 import { createPageOutlines, type PageOutline } from "./structure/page-outline";
 
 export const NO_ADDRESS = "This page has no address until its slug is filled in and valid.";
@@ -37,6 +38,8 @@ export type EntryState = "published" | "draft" | "attention";
 export interface PageInfo {
   /** Visitor path, unique in the site. */
   readonly pathname: string;
+  /** The same as people read it. */
+  readonly address: string;
   readonly title: string;
   readonly nodeId: string;
   readonly parent: string | null;
@@ -46,7 +49,9 @@ export interface PageInfo {
   readonly system: boolean;
   /** The Entry a generated page was made from. */
   readonly entry?: string;
-  /** Which Entry fields hold this page's title, description and social fields. */
+  /** The Entry with this page's own texts. */
+  readonly text?: string;
+  /** Which fields of it hold the title, description and social fields, on a page search engines may list. */
   readonly metadata?: PageMetadata;
   /** The title also shows on the page itself, so one edit changes both. */
   readonly metadataShared: boolean;
@@ -94,6 +99,7 @@ export interface TypeInfo {
   readonly providerId: string;
   readonly modelId: string;
   readonly name: string;
+  /** It holds one Entry and is not a list. */
   readonly single: boolean;
   readonly model: ContentModelRecord;
   /** Entry keys in site order. */
@@ -127,6 +133,8 @@ export interface SiteIndex {
   type(key: string): TypeInfo | undefined;
   entry(key: string): EntryInfo | undefined;
   groups(pathname: string): readonly PageGroup[];
+  /** The heading a page starts with, when that is one of its own texts. */
+  heading(pathname: string): string | undefined;
   /** Every place on one page, in document order. */
   placementsOn(pathname: string): readonly { readonly entry: string; readonly placement: Placement }[];
   /** What the rules behind the page's lists ask of a type's Entries, in page order. */
@@ -151,7 +159,10 @@ export interface SiteIndexInput {
   readonly entries?: EntryPresentation;
   /** By sitemap page id, the ids of the types whose lists come first on that page. */
   readonly lists?: Readonly<Record<string, readonly string[]>>;
+  /** Ids of the types in the order authors find them; the others follow. */
+  readonly typeOrder?: readonly string[];
   readonly pageMetadata?: readonly PageMetadataBinding[];
+  readonly site?: SiteHead;
 }
 
 /** The field most queries of one type agree on, or undefined when none names one. */
@@ -159,6 +170,15 @@ function mostUsed(ids: readonly string[]): string | undefined {
   const counts = new Map<string, number>();
   for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
   return [...counts].sort((left, right) => right[1] - left[1])[0]?.[0];
+}
+
+/** Declared to hold one Entry, or used that way: there is one, and no rule would ever choose another. */
+function holdsOne(project: SiteProject, providerId: string, model: ContentModelRecord, entries: number): boolean {
+  if (model.document.kind === "single") return true;
+  const rules = project.providers.mappings.flatMap((provider) => provider.records)
+    .filter(({ document: { contentModel } }) => contentModel.providerId === providerId && contentModel.recordId === model.id);
+  return entries === 1 && rules.length > 0 && rules.every(({ document: { mode } }) => mode.kind === "collection"
+    && mode.query.limit === 1 && mode.query.conditions.length + mode.query.sort.length === 0);
 }
 
 interface TypeOrder {
@@ -174,8 +194,10 @@ function orderEntries(project: SiteProject, providerId: string, model: ContentMo
     .filter((record) => record.document.contentModel.providerId === providerId && record.document.contentModel.recordId === model.id)
     .flatMap((record) => record.document.mode.kind === "collection" ? [record.document.mode.query] : []);
   const field = (id: string | undefined) => model.document.fields.find((candidate) => candidate.id === id);
-  const sortField = field(mostUsed(queries.flatMap((query) => query.sort[0] ? [query.sort[0].fieldId] : [])))
-    ?? model.document.fields.find((candidate) => candidate.key === "order" && candidate.kind === "number");
+  const sortedBy = queries.flatMap((query) => query.sort[0] ? [query.sort[0].fieldId] : []);
+  // A number the authors set for this purpose says more than what most lists happen to sort by.
+  const chosen = model.document.fields.find((candidate) => candidate.key === "order" && candidate.kind === "number");
+  const sortField = chosen && (sortedBy.length === 0 || sortedBy.includes(chosen.id)) ? chosen : field(mostUsed(sortedBy));
   const scope = field(mostUsed(queries.flatMap((query) => query.conditions.filter((condition) => condition.operator === "equals").map((condition) => condition.fieldId))));
   const sort = queries.find((query) => query.sort[0]?.fieldId === sortField?.id)?.sort
     ?? (sortField && isScalarQueryField(sortField) ? [{ fieldId: sortField.id, direction: "asc" as const }] : []);
@@ -240,7 +262,7 @@ function pageAddressFields(project: SiteProject): ReadonlyMap<string, string> {
 }
 
 export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
-  const { project, published, manifest, components = {}, entries: presentation = {}, lists = {}, pageMetadata = [], diagnostics = [] } = input;
+  const { project, published, manifest, components = {}, entries: presentation = {}, lists = {}, typeOrder = [], pageMetadata = [], site, diagnostics = [] } = input;
   const captured = input.routes.map((route) => {
     const rendered = renderedRoute(route);
     const nodes = pageNodes(rendered.targets, manifest);
@@ -249,10 +271,14 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   const occurrences = indexFieldOccurrences(project, manifest, captured, { revision: "index", coverage: "complete", allows: () => true });
   const names = createPlaceNames(manifest, components);
 
+  const singles = new Set<string>();
   const records = new Map<string, { record: ContentEntryRecord; model: ContentModelRecord; fields: EntryTextFields }>();
   for (const provider of project.providers.content) for (const model of provider.models) {
-    const fields = entryTextFields(model, presentation);
-    for (const record of provider.entries) if (record.modelId === model.id) records.set(entryKey(entryRef(provider.id, record)), { record, model, fields });
+    const own = provider.entries.filter((entry) => entry.modelId === model.id);
+    const single = holdsOne(project, provider.id, model, own.length);
+    if (single) singles.add(typeKey(provider.id, model.id));
+    const fields = entryTextFields(model, single, presentation);
+    for (const record of own) records.set(entryKey(entryRef(provider.id, record)), { record, model, fields });
   }
   const resolving = new Set<string>();
   const referenceText = (value: JsonValue): string => {
@@ -306,9 +332,8 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
       const { title } = textOf(entry);
       const { label, holder } = names.around(nodes, target, title);
       // Many Entries attached side by side are named by the list that holds them, never by themselves.
-      if (attachment !== undefined && (attached.get(attachment)?.size ?? 0) > 1) return label ?? holder ?? names.title(target);
-      const own = names.label(target);
-      return (own === title ? undefined : own) ?? label ?? (attachment === undefined ? holder : undefined) ?? names.title(target);
+      if (attachment !== undefined && (attached.get(attachment)?.size ?? 0) > 1) return names.place(nodes, target) ?? label ?? holder ?? names.title(target);
+      return names.own(nodes, target, title) ?? label ?? (attachment === undefined ? holder : undefined) ?? names.title(target);
     };
     const found = new Map<string, { entry: string; label: string; areas: Map<string, { fieldId: string; nodeId: string }[]> }>();
     for (const use of uses) {
@@ -318,9 +343,9 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
       const attachment = attachmentOf(target);
       let root = target;
       if (attachment !== undefined) {
-        for (let parent = nodes.parent(root); parent && attachmentOf(parent) === attachment && parent.entries.some((ref) => entryKey(ref) === entry); parent = nodes.parent(root)) root = parent;
+        for (let parent = nodes.parent(root); parent && !names.place(nodes, root) && attachmentOf(parent) === attachment && parent.entries.some((ref) => entryKey(ref) === entry); parent = nodes.parent(root)) root = parent;
       }
-      const label = placeName(root, entry);
+      const label = names.propPlaces(target)[use.prop] ?? placeName(root, entry);
       const id = `${entry}\u0000${label}`;
       const place = found.get(id) ?? { entry, label, areas: new Map() };
       place.areas.set(root.renderedNodeId, [...place.areas.get(root.renderedNodeId) ?? [], { fieldId: use.fieldId, nodeId: use.renderedNodeId }]);
@@ -378,15 +403,19 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     });
     const addressField = addresses.get(key) ?? model.document.fields.find((field) => field.kind === "slug" && field.key === "slug")?.id;
     types.push({
-      key, providerId, modelId: model.id, name: model.document.name, single: model.document.kind === "single", model, entries: keys, drafts,
+      key, providerId, modelId: model.id, name: model.document.name, single: singles.has(key), model, entries: keys, drafts,
       ...(order.orderField ? { orderField: order.orderField.id } : {}), ...(order.scope ? { scopeField: order.scope.id } : {}), ...(addressField ? { addressField } : {}),
     });
   }
+
+  const ranked = new Map(typeOrder.map((id, at) => [id, at]));
+  types.sort((left, right) => (ranked.get(left.modelId) ?? ranked.size) - (ranked.get(right.modelId) ?? ranked.size));
 
   // --- Pages ----------------------------------------------------------------
   const map = sitemapOf(project);
   const pages: PageInfo[] = [];
   const pageByPath = new Map<string, PageInfo>();
+  const rowByPath = new Map<string, PageMetadata>();
   const roots: string[] = [];
   const problems = new Map<string, SiteCompilerDiagnostic>();
   for (const item of diagnostics) {
@@ -396,7 +425,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   const routesByNode = new Map<string, SiteCompiledRoute[]>();
   for (const route of input.routes) routesByNode.set(route.sitemapNode.id, [...routesByNode.get(route.sitemapNode.id) ?? [], route]);
   const fieldText = (row: PageMetadata, fieldId: string | undefined) => {
-    const value = fieldId ? records.get(entryKey({ providerId: row.providerId, modelId: row.modelId, recordId: row.recordId }))?.record.values[fieldId] : undefined;
+    const value = fieldId ? records.get(entryKey(row))?.record.values[fieldId] : undefined;
     return typeof value === "string" ? value.trim() : "";
   };
   const position = new Map(types.flatMap((type) => type.entries.map((key, at) => [key, at] as const)));
@@ -428,10 +457,13 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
       pages.push({} as PageInfo);
       const children = node.children.flatMap((child) => addPages(child, slugs, route ? [route] : [], pathname, depth + 1));
       const problem = route ? undefined : problems.get(pathname) ?? problems.get(`node:${node.id}`);
+      const system = isSystemPath(pathname);
+      if (metadata) rowByPath.set(pathname, metadata);
       const info: PageInfo = {
-        pathname, title, nodeId: node.id, parent, children, home: depth === 0 && pathname === "/", system: isSystemPath(pathname), metadataShared: shared,
+        pathname, address: readablePath(visitorPath(pathname, site)), title, nodeId: node.id, parent, children, home: depth === 0 && pathname === "/", system, metadataShared: shared,
         ...(entry ? { entry: entryKey(entry) } : {}),
-        ...(metadata ? { metadata } : {}),
+        ...(metadata ? { text: entryKey(metadata) } : {}),
+        ...(metadata && !system ? { metadata } : {}),
         ...(route ? {} : { problem: problem && PAGE_PROBLEMS[problem.code] || CODE_PROBLEM, ...(problem ? { problemDetail: problem.message } : {}) }),
       };
       pages[at] = info;
@@ -443,14 +475,12 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
 
   const draftPages = new Set<string>();
   const ownFields = new Map<string, Set<string>>();
-  for (const page of pages) {
-    const row = page.metadata;
-    if (!row) continue;
-    const key = entryKey({ providerId: row.providerId, modelId: row.modelId, recordId: row.recordId });
+  for (const [pathname, row] of rowByPath) {
+    const key = entryKey(row);
     const fields = metadataFieldIds(row);
     ownFields.set(key, new Set([...ownFields.get(key) ?? [], ...fields]));
     const info = entries.get(key);
-    if (info?.drafted && (info.changed.length === 0 || info.changed.some((id) => fields.includes(id)))) draftPages.add(page.pathname);
+    if (info?.drafted && (info.changed.length === 0 || info.changed.some((id) => fields.includes(id)))) draftPages.add(pathname);
   }
   for (const info of entries.values()) {
     if (!info.drafted) continue;
@@ -469,12 +499,14 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     const known = groupsByPage.get(pathname);
     if (known) return known;
     const page = pageByPath.get(pathname);
-    const owner = page?.metadata && entryKey({ providerId: page.metadata.providerId, modelId: page.metadata.modelId, recordId: page.metadata.recordId });
+    const owner = page?.text;
     const groups = new Map<string, { kind: PageGroup["kind"]; type: string; shared: boolean; entries: string[] }>();
     const add = (entry: string) => {
       const info = entries.get(entry);
       const type = info && typeByKey.get(info.type);
       if (!info || !type) return;
+      // A page made from an Entry is about that one. The others of its type are only links on it.
+      if (page?.entry !== undefined && entry !== page.entry && info.type === entries.get(page.entry)?.type) return;
       const kind: PageGroup["kind"] = entry === owner && !page!.metadataShared ? "page-text" : type.single ? "single" : "list";
       const shared = kind !== "page-text" && everyPage > 1 && pagesOf.get(entry) === everyPage;
       const id = `${kind}\u0000${type.key}\u0000${shared}`;
@@ -492,9 +524,20 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     };
     const result = insideFirst([...groups.values()], placesByPage.get(pathname) ?? [], nodesByPage.get(pathname))
       .map((group): PageGroup => ({ ...group, entries: group.entries.sort(inOrder) }))
-      .sort((left, right) => rank(left) - rank(right));
+      .sort((left, right) => rank(left) - rank(right) || Number(left.shared && left.kind === "list") - Number(right.shared && right.kind === "list"));
     groupsByPage.set(pathname, result);
     return result;
+  };
+
+  const headingOf = (pathname: string): string | undefined => {
+    const groups = groupsOf(pathname);
+    const first = (placesByPage.get(pathname) ?? []).find(({ entry }) => !groups.some((group) => group.shared && group.entries.includes(entry)));
+    if (!first || !groups.some((group) => group.kind === "page-text" && group.entries.includes(first.entry))) return undefined;
+    const { model, record } = records.get(first.entry)!;
+    return first.placement.areas[0].fields.flatMap(({ fieldId }) => {
+      const field = model.document.fields.find((candidate) => candidate.id === fieldId);
+      return field?.kind === "text" ? plainText(field, record.values[fieldId]) || [] : [];
+    })[0];
   };
 
   let outlines: ReturnType<typeof createPageOutlines> | undefined;
@@ -504,6 +547,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     type: (key) => typeByKey.get(key),
     entry: (key) => entries.get(key),
     groups: groupsOf,
+    heading: headingOf,
     placementsOn: (pathname) => placesByPage.get(pathname) ?? [],
     listQueries: (pathname, type) => (nodesByPage.get(pathname)?.all ?? []).flatMap((node) => project.collectionAttachments
       .filter(({ composition, target }) => composition.providerId === node.providerId && composition.recordId === node.recordId && target.nodeId === node.nodeId)
@@ -543,5 +587,5 @@ function insideFirst<T extends { readonly entries: readonly string[] }>(groups: 
 
 /** A file path, such as `/404.html`, is served by the host and never linked from the page tree. */
 function isSystemPath(pathname: string): boolean {
-  return /\/404(?:\.html)?\/?$/.test(pathname) || /\.[a-z0-9]+$/i.test(pathname);
+  return /\/404\/?$/.test(pathname) || isFilePath(pathname);
 }

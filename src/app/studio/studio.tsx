@@ -37,7 +37,6 @@ import { MetadataForm } from "./metadata/metadata-form";
 import { TemplateDialog } from "./metadata/template-dialog";
 import { PageContent } from "./page-content";
 import { PAGE_PANEL, PageTabs } from "./page-tabs";
-import { readablePath } from "./readable-path";
 import { RULE_ICONS, RULE_TEXTS, RuleView } from "./rules/rule-view";
 import { LivePreview } from "./preview/live-preview";
 import { StudioRail } from "./rail";
@@ -82,7 +81,7 @@ export function Studio({ services: { integration, site, frame }, location, hoste
       const rule = studio.rule.value;
       return rule ? { title: rule.name, detail: RULE_TEXTS[rule.kind], icon: RULE_ICONS[rule.kind] } : { title: "Content rules", detail: "", icon: "git-fork" };
     }
-    if (studio.mode.value !== "content") return { title: studio.page.value?.title ?? "", detail: readablePath(studio.page.value?.pathname ?? "") };
+    if (studio.mode.value !== "content") return { title: studio.page.value?.title ?? "", detail: studio.page.value?.address ?? "" };
     const type = studio.type.value;
     if (!type) return { title: "", detail: "", icon: "list" };
     return { title: type.name, detail: type.single ? "Single entry" : count(type.entries.length, "entry", "entries"), icon: typeIcon(type) };

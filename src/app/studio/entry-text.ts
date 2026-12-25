@@ -50,12 +50,12 @@ export interface EntryTextFields {
   readonly title: ContentFieldDefinition | undefined;
   /** One field, or a sentence with fields in it. */
   readonly subtitle: readonly (string | ContentFieldDefinition)[];
-  /** The host chose the title itself. */
-  readonly named: boolean;
+  /** The only Entry of its type goes by the type's name, unless the host chose a title for it. */
+  readonly byType: boolean;
 }
 
-/** The two fields that name an Entry of this type. */
-export function entryTextFields(model: ContentModelRecord, presentation: EntryPresentation = {}): EntryTextFields {
+/** The two fields that name an Entry of this type; `single` for a type that holds one. */
+export function entryTextFields(model: ContentModelRecord, single: boolean, presentation: EntryPresentation = {}): EntryTextFields {
   const { fields, id } = model.document;
   const wanted = presentation[id] ?? presentation[model.id];
   const text = fields.filter((field) => field.kind === "text" || field.kind === "long-text" || field.kind === "markdown");
@@ -65,12 +65,12 @@ export function entryTextFields(model: ContentModelRecord, presentation: EntryPr
   const subtitle = wanted?.subtitle?.includes("{")
     ? wanted.subtitle.split(/\{([^{}]*)\}/).map((part, at) => at % 2 ? named(fields, part) ?? "" : part)
     : [wanted?.subtitle === undefined ? usual() : named(fields, wanted.subtitle)].filter((field) => field !== undefined);
-  return { title, subtitle, named: named(fields, wanted?.title) !== undefined };
+  return { title, subtitle, byType: single && named(fields, wanted?.title) === undefined };
 }
 
-/** Title and subtitle of one Entry; an Entry with no title text falls back to its own id, the only one of its type to the type's name. */
+/** Title and subtitle of one Entry; an Entry with no title text falls back to its own id. */
 export function entryText(model: ContentModelRecord, entry: ContentEntryRecord, fields: EntryTextFields, resolve?: (value: JsonValue) => string): EntryText {
-  if (model.document.kind === "single" && !fields.named) {
+  if (fields.byType) {
     const labels = model.document.fields.map((field) => field.label);
     return { title: model.document.name, subtitle: labels.slice(0, 3).join(" · ") + (labels.length > 3 ? " …" : "") };
   }

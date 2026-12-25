@@ -16,7 +16,7 @@ describe("page outline", () => {
       expect(cards(header), pathname).toEqual([["Copy", "panel-top", "Shared · 5 pages"]]);
       expect(cards(footer), pathname).toEqual([["Copy", "panel-bottom", "Shared · 5 pages"]]);
     }
-    expect(site.outline("/")).toMatchObject({ composition: "Home page", template: "Site frame" });
+    expect(site.outline("/").layout).toBe("Home page in Site frame");
   });
 
   it("names each section by its heading and says where its content comes from", () => {
@@ -65,7 +65,7 @@ describe("page outline", () => {
     const project = brochureSite();
     project.providers.sitemaps[0]!.records[0]!.document.root[0]!.children[0]!.source = { kind: "unassigned" };
     const broken = await brochureIndex(project);
-    expect(broken.outline("/about")).toEqual({ header: [], main: [], footer: [] });
+    expect(broken.outline("/about")).toEqual({ header: [], main: [], footer: [], layout: "" });
   });
 
   it("puts every part of a rule into words", () => {

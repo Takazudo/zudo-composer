@@ -9,7 +9,6 @@ import { assetAuthoringUrl } from "../../../assets/model";
 import { libraryKey, siteKey } from "../../../features/assets/files";
 import { entryKey } from "../entry-refs";
 import type { PlaceNames } from "../place-names";
-import { readablePath } from "../readable-path";
 import type { Placement, SiteIndex } from "../site-index";
 
 export type UseTarget =
@@ -126,7 +125,8 @@ export function findFileUses({ index, names, providerId, stored, site, drawn = [
     uses.set(key, own);
   };
   const order = new Map(index.pages.map(({ pathname }, at) => [pathname, at]));
-  const pageTitle = (pathname: string) => index.page(pathname)?.title ?? readablePath(pathname);
+  const pageTitle = (pathname: string) => index.page(pathname)?.title ?? pathname;
+  const address = (pathname: string) => index.page(pathname)?.address ?? pathname;
 
   /** What each Entry's fields name, so a component that shows such a field is not listed a second time. */
   const inContent = new Map<string, ReadonlyMap<string, readonly NamedFile[]>>();
@@ -140,8 +140,8 @@ export function findFileUses({ index, names, providerId, stored, site, drawn = [
       const places = info.placements.filter((place) => place.fields.includes(field.id));
       const described = index.pages.filter(({ metadata }) => metadata?.ogImage === field.id && entryKey(metadata) === key);
       for (const file of named) {
-        for (const place of places) add(file, { title: pageTitle(place.pathname), detail: `${field.label} · ${readablePath(place.pathname)}`, target: { kind: "entry", entry: key, fieldId: field.id, place } });
-        for (const page of described) add(file, { title: page.title, detail: `Social image · ${readablePath(page.pathname)}`, target: { kind: "metadata", pathname: page.pathname } });
+        for (const place of places) add(file, { title: pageTitle(place.pathname), detail: `${field.label} · ${address(place.pathname)}`, target: { kind: "entry", entry: key, fieldId: field.id, place } });
+        for (const page of described) add(file, { title: page.title, detail: `Social image · ${page.address}`, target: { kind: "metadata", pathname: page.pathname } });
         if (!places.length && !described.length) add(file, { title: info.title, detail: `${field.label} · ${type.name}`, target: { kind: "entry", entry: key, fieldId: field.id } });
       }
     }
@@ -159,7 +159,7 @@ export function findFileUses({ index, names, providerId, stored, site, drawn = [
     const nodes = index.nodes(pathname);
     const point = (file: NamedFile, nodeId: string | undefined) => {
       const node = nodeId === undefined ? undefined : nodes.node(nodeId);
-      const place = readablePath(pathname);
+      const place = address(pathname);
       add(file, { title: pageTitle(pathname), detail: node ? `${names.title(node)} · ${place}` : place, target: { kind: "component", pathname, ...(nodeId === undefined ? {} : { nodeId }) } });
     };
     for (const node of nodes.all) for (const file of find(node.props)) if (!shownByField.get(node.renderedNodeId)?.has(file.key)) point(file, node.renderedNodeId);
