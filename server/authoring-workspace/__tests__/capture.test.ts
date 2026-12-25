@@ -1,7 +1,7 @@
 import { trashSourceAsset } from "../source-trash";
 import { readSourceReceipt, reviewSourceFields, restoreSourceRevision, saveSourceContent } from "../source-content";
 import { createNativeContentEditorial } from "../../../src/content/editorial/native";
-import { compareSourceStructure } from "../source-policy";
+import { compareCapturedStructure, compareSourceStructure } from "../source-policy";
 import { createHash } from "node:crypto";
 import { canonicalStringifyJson } from "../../../src/site-project/model/canonical";
 import { cp, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -18,7 +18,7 @@ import { defineSite, node, imageUse } from "../../../src/site-project/authoring"
 import { workspaceDomainRoots } from "../../../src/shared/workspace-scope";
 import { createFilesystemContentStore } from "../../../src/content/storage/filesystem/store";
 import { createFilesystemAssetStore } from "../../../src/assets/storage/filesystem/store";
-import { captureAuthoringWorkspace, compileAuthoringWorkspaceSnapshot, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity } from "../capture";
+import { authoringStateDigest, captureAuthoringWorkspace, captureAuthoringWorkspaceState, compileAuthoringWorkspaceSnapshot, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity } from "../capture";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
@@ -83,6 +83,55 @@ it("rejects changed snapshot data and mismatched renderer or installed pack", as
   await expect(compileAuthoringWorkspaceSnapshot({ ...options, snapshot: tampered })).rejects.toThrow("digest mismatch");
   await expect(compileAuthoringWorkspaceSnapshot({ ...options, snapshot, renderer: { ...options.renderer, id: "other" } })).rejects.toThrow("identity mismatch");
   await expect(compileAuthoringWorkspaceSnapshot({ ...options, snapshot, packIdentity: { ...options.packIdentity, digest: "b".repeat(64) } })).rejects.toThrow("identity mismatch");
+});
+
+it("hands out a frozen snapshot, and checks a copy of it in full", async () => {
+  const options = await fixture(); const snapshot = await captureAuthoringWorkspace(options);
+  const isFrozen = (value: unknown): boolean => Object.isFrozen(value) && (typeof value !== "object" || value === null || Object.values(value).every(isFrozen));
+  expect(isFrozen(snapshot)).toBe(true);
+  expect(() => { snapshot.project.providers.content[0]!.entries[0]!.id = "changed"; }).toThrow(TypeError);
+  const copy = structuredClone(snapshot);
+  expect(await compileAuthoringWorkspaceSnapshot({ ...options, snapshot: copy })).toEqual(await compileAuthoringWorkspaceSnapshot({ ...options, snapshot }));
+  expect(await isAuthoringWorkspaceSnapshotCurrent(options, copy)).toBe(true);
+  const { compositions } = workspaceDomainRoots(options.composerConfig.paths, snapshot.workspaceId);
+  await writeFile(join(compositions, "composition-home.composition.json"), "{");
+  await expect(isAuthoringWorkspaceSnapshotCurrent(options, copy)).rejects.toThrow("Invalid canonical Composition");
+  await expect(isAuthoringWorkspaceSnapshotCurrent(options, snapshot)).rejects.toThrow("Invalid canonical Composition");
+});
+
+it("checks a snapshot against the host it is asked about, not the one it came from", async () => {
+  const options = await fixture(); const snapshot = await captureAuthoringWorkspace(options);
+  const workspaceRoot = await mkdtemp(join(tmpdir(), "copied-host-")); roots.push(workspaceRoot);
+  await cp(options.composerConfig.workspaceRoot, workspaceRoot, { recursive: true });
+  const copied = { ...options, composerConfig: composer({ workspaceRoot, pack: "capture-proof/components", nativeEditing: { source: "workspace" } }, { env: {} }) };
+  expect(await isAuthoringWorkspaceSnapshotCurrent(copied, snapshot)).toBe(true);
+  const content = await createFilesystemContentStore({ contentRoot: workspaceDomainRoots(copied.composerConfig.paths, snapshot.workspaceId).content });
+  await content.putEntry({ ...(await content.readAll()).entries[0]!, lifecycle: "draft" });
+  expect(await isAuthoringWorkspaceSnapshotCurrent(copied, snapshot)).toBe(false);
+  expect(await isAuthoringWorkspaceSnapshotCurrent(options, snapshot)).toBe(true);
+});
+
+it("gives a capture without a digest the same identity and the same comparison as a snapshot", async () => {
+  const options = await fixture();
+  await mkdir(join(options.composerConfig.workspaceRoot, "public"));
+  // Longer than one piece of the hashed text.
+  await writeFile(join(options.composerConfig.workspaceRoot, "public/large.txt"), "日本語 text ".repeat(20_000));
+  const inputs = { ...options, publicFiles: [{ fileName: "large.txt", sourcePath: "public/large.txt" }] };
+  const snapshot = await captureAuthoringWorkspace(inputs), state = await captureAuthoringWorkspaceState(inputs);
+  const { digest, ...body } = snapshot;
+  expect(state).toEqual(body);
+  expect(digest).toBe(createHash("sha256").update(canonicalStringifyJson(body as never)).digest("hex"));
+  expect(authoringStateDigest(state)).toBe(digest);
+  const same = { version: 1, workspaceId: snapshot.workspaceId, project: structuredClone(snapshot.project), templatePolicy: {} } as const;
+  const edited = structuredClone(same); edited.project.providers.content[0]!.entries = [];
+  const drifted = structuredClone(same); drifted.project.providers.compositions[0]!.records[0]!.document.name = "Different source";
+  const statuses = [same, edited, drifted, { ...same, workspaceId: "other" }].map((policy) => {
+    const comparison = compareCapturedStructure({ ...options, snapshot: state, policy, recovery: "clear" });
+    expect(comparison).toEqual(compareSourceStructure({ ...options, snapshot, policy, recovery: "clear" }));
+    return comparison.status;
+  });
+  expect(statuses).toEqual(["equivalent", "content-only", "drift", "blocked"]);
+  expect(compareCapturedStructure({ ...options, snapshot: state, policy: same, recovery: "unknown" })).toEqual({ status: "blocked", reason: "recovery" });
 });
 
 it("captures only explicit shipping files and refuses traversal, then builds from captured bytes", async () => {

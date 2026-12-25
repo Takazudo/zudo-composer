@@ -69,6 +69,14 @@ bytes. Content and the transactional stores retain generation tokens across an
 edit/revert; Composition's token represents canonical record bytes. Do not use
 capture as a replacement for guarded editing receipts or operation history.
 
+The snapshot is frozen. Derive another one from a `structuredClone` of it. In
+the process that captured it, a snapshot needs no second integrity check, and
+`isAuthoringWorkspaceSnapshotCurrent` compares the durable tokens alone. A copy,
+or a snapshot read back from a file, has its digest, project, Assets lock and
+file bytes checked on every use, and that comparison reads all records again. A
+Content, Mapping or Sitemap file changed by hand, around its store, keeps the
+old token: the next capture or save refuses it, the token comparison does not.
+
 ## Renderer and public asset identity
 
 Configure `hostDocument` with its public package module, renderer ID and version.

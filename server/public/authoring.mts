@@ -32,6 +32,7 @@ export {
   type AuthoringPublicFile,
   type CapturedPublicFile,
 } from "../authoring-workspace/capture.js";
+export { authoringWorkspaceRecovery, type AuthoringWorkspaceRecoveryOptions } from "../authoring-workspace/recovery.js";
 export type { HostDocumentRenderer, HostDocumentRenderInput, HostDocumentIdentity, HostDocumentTarget, HostDocumentPreview } from "../host-document/types.js";
 export { renderHostDocument, hostDocumentTargets } from "../host-document/render.js";
 

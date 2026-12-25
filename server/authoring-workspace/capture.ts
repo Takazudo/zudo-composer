@@ -1,16 +1,16 @@
 import { createHash } from "node:crypto";
-import { constants } from "node:fs";
-import { lstat, open, readdir, realpath } from "node:fs/promises";
+import { lstatSync, readdirSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import type { JsonValue, TrustedComponentPack } from "@zudo-composer/component-contract";
 import type { ResolvedComposerConfig } from "../config/config";
 import { executeAuthoringOperation } from "../edit/authoring-lease.mjs";
-import { captureHost } from "../edit/inspect";
+import { captureHost, openSelectedWorkspace } from "../edit/inspect";
+import { fileValue } from "../site-project-local/file-values";
 import { captureWorkspaceSnapshot, checkWorkspaceCapture, type WorkspaceSnapshotSource, type WorkspaceToken } from "../../src/app/workspace-snapshot";
 import { createWorkspaceSaveRegistry } from "../../src/app/workspace-sessions";
 import { projectFromWorkspace } from "../../src/app/workspace-record";
 import { createComponentCatalog } from "../../src/composer/model/types";
-import { canonicalStringifyJson, serializeSiteProject } from "../../src/site-project/model/canonical";
+import { serializeSiteProject, writeCanonicalJson } from "../../src/site-project/model/canonical";
 import { validateSiteProject } from "../../src/site-project/model/validation";
 import type { SiteProject } from "../../src/site-project/model/types";
 import { captureAuthoringProjectAssetLock } from "../../src/site-project/assets/capture";
@@ -40,6 +40,8 @@ export interface AuthoringWorkspaceSnapshot {
     files: { fileName: string; base64: string; checksum: string; byteLength: number }[];
   };
 }
+/** A capture without its identity, for work that ends inside the operation that made it. */
+export type AuthoringWorkspaceState = Omit<AuthoringWorkspaceSnapshot, "digest">;
 export interface CaptureAuthoringWorkspaceOptions {
   composerConfig: ResolvedComposerConfig;
   /** Explicit shipping manifest. Paths are normalized, workspace-relative files. */
@@ -55,7 +57,18 @@ export interface CompileAuthoringWorkspaceSnapshotOptions {
   renderer: AuthoringRendererIdentity;
 }
 const hash = (bytes: string | Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-const digest = (value: unknown) => hash(canonicalStringifyJson(value as JsonValue));
+/** The hash of the canonical JSON text. A snapshot holds megabytes of file bytes, so that text is never built whole. */
+function digest(value: unknown): string {
+  const sha = createHash("sha256");
+  let pending = "";
+  writeCanonicalJson(value as JsonValue, (text) => {
+    pending += text;
+    if (pending.length < 65_536) return;
+    sha.update(pending);
+    pending = "";
+  });
+  return sha.update(pending).digest("hex");
+}
 const manifestIdentity = (options: Pick<CaptureAuthoringWorkspaceOptions, "pack" | "packIdentity">) => ({ ...options.packIdentity, manifestDigest: digest(options.pack.manifest) });
 export async function identityRuntime(): Promise<typeof import("./identity-runtime.mjs")> {
   const root = dirname(fileURLToPath(import.meta.resolve("zudo-composer/package.json")));
@@ -75,26 +88,52 @@ function validateIdentities(options: Pick<CaptureAuthoringWorkspaceOptions, "ren
     || !/^[a-f0-9]{64}$/.test(options.packIdentity.digest)) throw new Error("Capture requires explicit renderer and immutable component-pack identities.");
 }
 
+interface SourceRead<T> { mutationToken: WorkspaceToken; value: T }
+
 async function openCapture(options: Pick<CaptureAuthoringWorkspaceOptions, "composerConfig" | "pack">) {
   const host = await captureHost({ config: options.composerConfig, pack: options.pack });
   const { registry, compositions, content, mappings, sitemaps, assets } = host.stores;
-  const recordSource = <T>(id: string, store: { mutationToken(): Promise<WorkspaceToken>; snapshot(): Promise<{ mutationToken: WorkspaceToken; records: T }> }): WorkspaceSnapshotSource<T> => ({
-    id, token: () => store.mutationToken(), read: async () => { const snapshot = await store.snapshot(); return { mutationToken: snapshot.mutationToken, value: snapshot.records }; },
-  });
+  // captureHost has just read every store, so that is each source's first read.
+  // The token checks around it refuse a store that moved since; a retry reads again.
+  const source = <T>(id: string, token: () => Promise<WorkspaceToken>, opened: SourceRead<T>, readAgain: () => Promise<SourceRead<T>>): WorkspaceSnapshotSource<T> => {
+    let first: SourceRead<T> | undefined = opened;
+    return { id, token, read: async () => {
+      const read = first ?? await readAgain();
+      first = undefined;
+      return read;
+    } };
+  };
+  const recordSource = <T>(id: "compositions" | "mappings" | "sitemaps", store: { mutationToken(): Promise<WorkspaceToken>; snapshot(): Promise<{ mutationToken: WorkspaceToken; records: T }> }, records: T) =>
+    source(id, () => store.mutationToken(), { mutationToken: host.tokens[id], value: records }, async () => { const snapshot = await store.snapshot(); return { mutationToken: snapshot.mutationToken, value: snapshot.records }; });
   const sources: WorkspaceSnapshotSource[] = [
-    { id: "workspace", token: () => registry.generation(), read: async () => {
+    source("workspace", () => registry.generation(), { mutationToken: host.tokens.registry, value: host.workspace }, async () => {
       const before = await registry.generation();
       if (await registry.selection() !== host.workspaceId) throw new Error("Workspace selection changed during capture.");
       const value = await registry.open(host.workspaceId);
       if (!value || value.status !== "ready") throw new Error("Capture requires a ready workspace.");
       if (before !== await registry.generation()) throw new Error("Workspace metadata changed during capture.");
       return { mutationToken: before, value };
-    } },
-    recordSource("compositions", compositions), recordSource("mappings", mappings), recordSource("sitemaps", sitemaps),
-    { id: "content", token: async () => (await content.readAll()).mutationToken, read: async () => { const value = await content.readAll(); return { mutationToken: value.mutationToken, value }; } },
-    { id: "assets", token: () => assets.mutationToken(), read: async () => { const value = await assets.snapshot(); return { mutationToken: value.mutationToken, value }; } },
+    }),
+    recordSource("compositions", compositions, host.records.compositions),
+    recordSource("mappings", mappings, host.records.mappings),
+    recordSource("sitemaps", sitemaps, host.records.sitemaps),
+    source("content", () => content.mutationToken(), { mutationToken: host.tokens.content, value: host.content }, async () => { const value = await content.readAll(); return { mutationToken: value.mutationToken, value }; }),
+    source("assets", () => assets.mutationToken(), { mutationToken: host.tokens.assets, value: host.assets }, async () => { const value = await assets.snapshot(); return { mutationToken: value.mutationToken, value }; }),
   ];
   return { host, sources };
+}
+
+/**
+ * Snapshots captured and frozen here. Nothing inside one can have changed since, so its digest, project and
+ * file bytes need no second check, and its tokens can be compared with the stores it was read from.
+ */
+const captured = new WeakMap<AuthoringWorkspaceSnapshot, { composerConfig: ResolvedComposerConfig; sources: readonly WorkspaceSnapshotSource[] }>();
+
+/** Freezes every object, also those below an object that was already frozen on its own. */
+function freezeAll(value: unknown): void {
+  if (value === null || typeof value !== "object") return;
+  Object.freeze(value);
+  for (const child of Object.values(value)) freezeAll(child);
 }
 
 function nativeProject(host: Awaited<ReturnType<typeof openCapture>>["host"], values: Readonly<Record<string, unknown>>): SiteProject {
@@ -115,8 +154,25 @@ function nativeProject(host: Awaited<ReturnType<typeof openCapture>>["host"], va
 /** Offline capture requires Save and a stopped editor. A live server must hold its
  * authoring lease. Operations claiming current editor/build state must flush browser
  * sessions first. Explicit saved-only read capabilities may omit browser flushing:
- * this capture includes persisted state only and still checks all durable tokens. */
+ * this capture includes persisted state only and still checks all durable tokens.
+ * The snapshot is frozen; copy it to derive another one. */
 export async function captureAuthoringWorkspace(options: CaptureAuthoringWorkspaceOptions): Promise<AuthoringWorkspaceSnapshot> {
+  const { state, sources } = await captureState(options);
+  const snapshot = { ...state, digest: authoringStateDigest(state) };
+  freezeAll(snapshot);
+  captured.set(snapshot, { composerConfig: options.composerConfig, sources });
+  return snapshot;
+}
+
+/** The `digest` a snapshot of this state carries. */
+export function authoringStateDigest(state: AuthoringWorkspaceState): string { return digest(state); }
+
+/** Everything a snapshot holds and every check it makes, without the cost of its digest. */
+export async function captureAuthoringWorkspaceState(options: CaptureAuthoringWorkspaceOptions): Promise<AuthoringWorkspaceState> {
+  return (await captureState(options)).state;
+}
+
+async function captureState(options: CaptureAuthoringWorkspaceOptions) {
   validateIdentities(options);
   return executeAuthoringOperation(options.composerConfig.workspaceRoot, async () => {
     const { host, sources } = await openCapture(options);
@@ -137,31 +193,34 @@ export async function captureAuthoringWorkspace(options: CaptureAuthoringWorkspa
     for (const pin of locked.lock.pins) {
       if (files.some(({ fileName }) => fileName === pin.url.slice(1))) continue;
       if (!/^\/uploaded-assets\/sha256-[a-f0-9]{64}\.[a-z0-9]+$/.test(pin.url)) throw new Error("Unsafe captured asset path.");
-      const handle = await open(join(options.composerConfig.paths.assets, "versions", basename(pin.url)), constants.O_RDONLY | constants.O_NOFOLLOW);
-      try {
-        if (!(await handle.stat()).isFile()) throw new Error("Captured asset is not an immutable file.");
-        const bytes = await handle.readFile();
-        if (bytes.byteLength !== pin.byteLength || hash(bytes) !== pin.checksum) throw new Error("Captured asset bytes differ from the reviewed version.");
-        files.push({ fileName: pin.url.slice(1), base64: bytes.toString("base64"), checksum: pin.checksum, byteLength: pin.byteLength });
-      } finally { await handle.close(); }
+      const bytes = await capturedBytes(join(options.composerConfig.paths.assets, "versions", basename(pin.url)));
+      if (bytes.byteLength !== pin.byteLength || bytes.checksum !== pin.checksum) throw new Error("Captured asset bytes differ from the reviewed version.");
+      files.push({ fileName: pin.url.slice(1), ...bytes });
     }
     const publicFiles = await capturePublicFiles(options);
-    if (digest(publicFiles) !== digest(await capturePublicFiles(options))) throw new Error("Public files changed during capture; retry.");
+    if (!samePublicFiles(publicFiles, await capturePublicFiles(options))) throw new Error("Public files changed during capture; retry.");
     if (!await checkWorkspaceCapture(capture, host.workspaceId, sessions, sources)) throw new Error("Workspace changed while capturing Assets; retry.");
-    const value = { schemaVersion: 1 as const, workspaceId: host.workspaceId, tokens: capture.tokens, project, componentPack: manifestIdentity(options), renderer: { ...options.renderer }, publicFiles, assets: { snapshot, lock: locked.lock, files } };
-    return { ...value, digest: digest(value) };
+    const state: AuthoringWorkspaceState = { schemaVersion: 1, workspaceId: host.workspaceId, tokens: capture.tokens, project, componentPack: manifestIdentity(options), renderer: { ...options.renderer }, publicFiles, assets: { snapshot, lock: locked.lock, files } };
+    return { state, sources };
   });
 }
 
-/** Reopen durable stores and compare their tokens; Content generation also rejects edit/revert. */
+/** Compare the durable tokens of the selected workspace; Content generation also rejects edit/revert. */
 export async function isAuthoringWorkspaceSnapshotCurrent(options: CaptureAuthoringWorkspaceOptions, snapshot: AuthoringWorkspaceSnapshot): Promise<boolean> {
   validateIdentities(options);
   return executeAuthoringOperation(options.composerConfig.workspaceRoot, async () => {
     validateSnapshot(snapshot, options);
-    const { host, sources } = await openCapture(options);
-    if (digest(await capturePublicFiles(options)) !== digest(snapshot.publicFiles)) return false;
-    return checkWorkspaceCapture({ workspaceId: snapshot.workspaceId, sessionGeneration: 0, tokens: snapshot.tokens, values: {} }, host.workspaceId, createWorkspaceSaveRegistry(), sources);
+    const { workspaceId, sources } = await currentSources(options, snapshot);
+    if (!samePublicFiles(await capturePublicFiles(options), snapshot.publicFiles)) return false;
+    return checkWorkspaceCapture({ workspaceId: snapshot.workspaceId, sessionGeneration: 0, tokens: snapshot.tokens, values: {} }, workspaceId, createWorkspaceSaveRegistry(), sources);
   });
+}
+
+async function currentSources(options: CaptureAuthoringWorkspaceOptions, snapshot: AuthoringWorkspaceSnapshot) {
+  const own = captured.get(snapshot);
+  if (own?.composerConfig === options.composerConfig) return { workspaceId: (await openSelectedWorkspace(options.composerConfig)).workspaceId, sources: own.sources };
+  const { host, sources } = await openCapture(options);
+  return { workspaceId: host.workspaceId, sources };
 }
 
 /** Migration preflight only: verifies the saved source independently of the newly
@@ -182,7 +241,7 @@ export async function isAuthoringWorkspaceSourceCurrent(
     if (snapshot.workspaceId !== host.workspaceId || digest(snapshot.tokens) !== digest(capture.tokens)
       || digest(snapshot.project) !== digest(nativeProject(host, capture.values))
       || digest(snapshot.assets.snapshot) !== digest(capture.values.assets)
-      || digest(snapshot.publicFiles) !== digest(await capturePublicFiles(options))) return false;
+      || !samePublicFiles(snapshot.publicFiles, await capturePublicFiles(options))) return false;
     const expectedAssets = new Map(snapshot.assets.lock.pins.map(pin => [pin.url.slice(1), pin]));
     if (snapshot.assets.files.length !== expectedAssets.size) throw new Error("Captured asset file set differs from the lock.");
     for (const file of snapshot.assets.files) {
@@ -190,19 +249,16 @@ export async function isAuthoringWorkspaceSourceCurrent(
       if (!pin || file.checksum !== pin.checksum || file.byteLength !== pin.byteLength) throw new Error("Captured asset identity differs from the lock.");
       expectedAssets.delete(file.fileName);
       if (!/^uploaded-assets\/sha256-[a-f0-9]{64}\.[a-z0-9]+$/.test(file.fileName)) throw new Error("Unsafe captured asset path.");
-      const handle = await open(join(options.composerConfig.paths.assets, "versions", basename(file.fileName)), constants.O_RDONLY | constants.O_NOFOLLOW);
-      try {
-        if (!(await handle.stat()).isFile()) return false;
-        const bytes = await handle.readFile();
-        if (bytes.byteLength !== file.byteLength || hash(bytes) !== file.checksum || bytes.toString("base64") !== file.base64) return false;
-      } finally { await handle.close(); }
+      const bytes = await capturedBytes(join(options.composerConfig.paths.assets, "versions", basename(file.fileName)));
+      if (bytes.byteLength !== file.byteLength || bytes.checksum !== file.checksum || bytes.base64 !== file.base64) return false;
     }
-    if (digest(snapshot.publicFiles) !== digest(await capturePublicFiles(options))) return false;
+    if (!samePublicFiles(snapshot.publicFiles, await capturePublicFiles(options))) return false;
     return checkWorkspaceCapture(capture, host.workspaceId, sessions, sources);
   });
 }
 
 function validateSnapshotIntegrity(snapshot: AuthoringWorkspaceSnapshot) {
+  if (captured.has(snapshot)) return;
   const { digest: expected, ...body } = snapshot;
   if (snapshot.schemaVersion !== 1 || expected !== digest(body)) throw new Error("Workspace snapshot digest mismatch.");
   if (!validateAssetSnapshot(snapshot.assets.snapshot) || !validateAssetReferenceLock(snapshot.assets.lock)
@@ -217,10 +273,15 @@ export function validateSnapshot(snapshot: AuthoringWorkspaceSnapshot, options: 
 
 /** Compiles only the captured bytes; later drafts and root source files are irrelevant. */
 export async function compileAuthoringWorkspaceSnapshot(options: CompileAuthoringWorkspaceSnapshotOptions): Promise<StaticSiteCompilation> {
-  const snapshot = structuredClone(options.snapshot);
+  const own = captured.has(options.snapshot);
+  const snapshot = own ? options.snapshot : structuredClone(options.snapshot);
   validateSnapshot(snapshot, options);
-  const validation = validateSiteProject(snapshot.project, { componentPack: options.pack.manifest });
-  if (!validation.ok) throw new Error(`Captured project is invalid: ${validation.diagnostics.map(({ message }) => message).join(" ")}`);
+  if (!own) {
+    const validation = validateSiteProject(snapshot.project, { componentPack: options.pack.manifest });
+    if (!validation.ok) throw new Error(`Captured project is invalid: ${validation.diagnostics.map(({ message }) => message).join(" ")}`);
+  }
+  const intact = (file: Omit<CapturedPublicFile, "fileName">, source: Buffer) => own
+    || (source.toString("base64") === file.base64 && source.byteLength === file.byteLength && hash(source) === file.checksum);
   const expectedFiles = new Map(snapshot.assets.lock.pins.map(pin => [pin.url.slice(1), pin]));
   if (snapshot.assets.files.length !== expectedFiles.size) throw new Error("Captured asset file set differs from the lock.");
   const assetFiles: StaticSiteCompilation["assetFiles"] = [];
@@ -228,56 +289,62 @@ export async function compileAuthoringWorkspaceSnapshot(options: CompileAuthorin
     const pin = expectedFiles.get(file.fileName);
     const source = Buffer.from(file.base64, "base64");
     if (!pin || !/^uploaded-assets\/sha256-[a-f0-9]{64}\.[a-z0-9]+$/.test(file.fileName)
-      || source.toString("base64") !== file.base64 || hash(source) !== pin.checksum
-      || source.byteLength !== pin.byteLength || file.checksum !== pin.checksum || file.byteLength !== pin.byteLength) throw new Error("Captured asset bytes or path differ from the lock.");
+      || !intact(file, source) || file.checksum !== pin.checksum || file.byteLength !== pin.byteLength) throw new Error("Captured asset bytes or path differ from the lock.");
     expectedFiles.delete(file.fileName);
     assetFiles.push({ fileName: file.fileName, source });
   }
   const names = new Set(assetFiles.map(file => file.fileName));
   for (const file of snapshot.publicFiles) {
     const source = Buffer.from(file.base64, "base64");
-    if (!safeRelativePath(file.fileName) || names.has(file.fileName) || source.toString("base64") !== file.base64 || source.byteLength !== file.byteLength || hash(source) !== file.checksum) throw new Error("Captured public file path, bytes or identity are invalid.");
+    if (!safeRelativePath(file.fileName) || names.has(file.fileName) || !intact(file, source)) throw new Error("Captured public file path, bytes or identity are invalid.");
     names.add(file.fileName); assetFiles.push({ fileName: file.fileName, source });
   }
-  const compilation = await compileSiteProject(validation.project, { componentCatalog: createComponentCatalog(options.pack.manifest), policy: "release", assetLock: snapshot.assets.lock });
+  const compilation = await compileSiteProject(snapshot.project, { componentCatalog: createComponentCatalog(options.pack.manifest), policy: "release", assetLock: snapshot.assets.lock });
   if (compilation.status !== "ready") throw new Error(`Captured build is blocked: ${compilation.diagnostics.map(({ message }) => message).join(" ")}`);
-  return { project: validation.project, build: compilation.build, projectSourceRevision: hash(serializeSiteProject(validation.project)), assetFiles };
+  return { project: snapshot.project, build: compilation.build, projectSourceRevision: hash(serializeSiteProject(snapshot.project)), assetFiles };
 }
 
 function safeRelativePath(value: string): boolean {
   return !!value && !isAbsolute(value) && !value.includes("\\") && !value.includes("\0") && value.split("/").every(part => !!part && part !== "." && part !== "..");
 }
-export async function capturePublicFiles(options: Pick<CaptureAuthoringWorkspaceOptions, "composerConfig" | "publicFiles">): Promise<CapturedPublicFile[]> {
-  const result: CapturedPublicFile[] = [];
-  const root = await realpath(options.composerConfig.workspaceRoot);
-  const manifest = options.publicFiles ?? await publicDirectoryManifest(root, options.composerConfig.hostDocument?.publicDir);
-  for (const file of manifest) {
-    if (!safeRelativePath(file.fileName) || !safeRelativePath(file.sourcePath) || result.some(value => value.fileName === file.fileName)) throw new Error("Public files must have unique normalized artifact and workspace-relative paths.");
-    const path = resolve(root, file.sourcePath);
-    if (relative(root, await realpath(path)) !== file.sourcePath || !(await lstat(path)).isFile()) throw new Error("Public file escapes the host or is not a regular file.");
-    const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
-    try {
-      const before = await handle.stat(); const bytes = await handle.readFile(); const after = await handle.stat();
-      if (before.size !== after.size || before.mtimeMs !== after.mtimeMs || before.ctimeMs !== after.ctimeMs) throw new Error("Public file changed during capture.");
-      result.push({ fileName: file.fileName, base64: bytes.toString("base64"), checksum: hash(bytes), byteLength: bytes.byteLength });
-    } finally { await handle.close(); }
-  }
-  return result.sort((a, b) => a.fileName < b.fileName ? -1 : a.fileName > b.fileName ? 1 : 0);
+/** The bytes of one regular file, read again only after the file changed. */
+function capturedBytes(path: string): Promise<{ base64: string; checksum: string; byteLength: number }> {
+  return fileValue(path, "captured-bytes", (bytes) => ({ base64: bytes.toString("base64"), checksum: hash(bytes), byteLength: bytes.byteLength }));
 }
 
-async function publicDirectoryManifest(root: string, directory: string | undefined): Promise<AuthoringPublicFile[]> {
+function samePublicFiles(left: readonly CapturedPublicFile[], right: readonly CapturedPublicFile[]): boolean {
+  return left.length === right.length && left.every((file, index) => {
+    const other = right[index]!;
+    return file.fileName === other.fileName && file.checksum === other.checksum && file.byteLength === other.byteLength && file.base64 === other.base64;
+  });
+}
+
+export async function capturePublicFiles(options: Pick<CaptureAuthoringWorkspaceOptions, "composerConfig" | "publicFiles">): Promise<CapturedPublicFile[]> {
+  const result = new Map<string, CapturedPublicFile>();
+  const root = realpathSync.native(options.composerConfig.workspaceRoot);
+  const manifest = options.publicFiles ?? publicDirectoryManifest(root, options.composerConfig.hostDocument?.publicDir);
+  for (const file of manifest) {
+    if (!safeRelativePath(file.fileName) || !safeRelativePath(file.sourcePath) || result.has(file.fileName)) throw new Error("Public files must have unique normalized artifact and workspace-relative paths.");
+    const path = resolve(root, file.sourcePath);
+    if (relative(root, realpathSync.native(path)) !== file.sourcePath || !lstatSync(path).isFile()) throw new Error("Public file escapes the host or is not a regular file.");
+    result.set(file.fileName, { fileName: file.fileName, ...await capturedBytes(path) });
+  }
+  return [...result.values()].sort((a, b) => a.fileName < b.fileName ? -1 : a.fileName > b.fileName ? 1 : 0);
+}
+
+function publicDirectoryManifest(root: string, directory: string | undefined): AuthoringPublicFile[] {
   if (directory === undefined) return [];
   if (!safeRelativePath(directory)) throw new Error("Public directory must be an explicit directory inside the host root.");
   const files: AuthoringPublicFile[] = [];
-  const visit = async (path: string, artifactPath: string) => {
+  const visit = (path: string, artifactPath: string) => {
     const absolute = resolve(root, path);
-    const stat = await lstat(absolute);
-    if (stat.isSymbolicLink() || relative(root, await realpath(absolute)) !== path) throw new Error("Public directory must not contain links or escape the host.");
+    const stat = lstatSync(absolute);
+    if (stat.isSymbolicLink() || relative(root, realpathSync.native(absolute)) !== path) throw new Error("Public directory must not contain links or escape the host.");
     if (stat.isFile()) { files.push({ sourcePath: path, fileName: artifactPath }); return; }
     if (!stat.isDirectory()) throw new Error("Public directory contains a nonregular entry.");
-    for (const name of (await readdir(absolute)).sort()) await visit(`${path}/${name}`, artifactPath ? `${artifactPath}/${name}` : name);
+    for (const name of readdirSync(absolute).sort()) visit(`${path}/${name}`, artifactPath ? `${artifactPath}/${name}` : name);
   };
-  if (!(await lstat(resolve(root, directory))).isDirectory()) throw new Error("Public directory is not a directory.");
-  await visit(directory, "");
+  if (!lstatSync(resolve(root, directory)).isDirectory()) throw new Error("Public directory is not a directory.");
+  visit(directory, "");
   return files;
 }

@@ -17,7 +17,7 @@ import type {
 } from "zudo-composer/config";
 import * as authoring from "zudo-composer/authoring";
 import * as hostDocument from "zudo-composer/host-document";
-import type { HostDocumentPreview, HostDocumentTarget, HostDocumentRenderer, AuthoringWorkspaceSnapshot, AuthoringPackIdentity, AuthoringRendererIdentity, CaptureAuthoringWorkspaceOptions } from "zudo-composer/authoring";
+import type { HostDocumentPreview, HostDocumentTarget, HostDocumentRenderer, AuthoringWorkspaceRecoveryOptions, AuthoringWorkspaceSnapshot, AuthoringPackIdentity, AuthoringRendererIdentity, CaptureAuthoringWorkspaceOptions } from "zudo-composer/authoring";
 import * as siteBuild from "zudo-composer/site-build";
 import * as editing from "zudo-composer/editing";
 import type { EditRequest, EditPlan, EditReceipt } from "zudo-composer/editing";
@@ -30,7 +30,7 @@ import type { InlineConfig, Plugin, ViteDevServer } from "vite";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
 type Assert<T extends true> = T;
-export type AuthoringExports = Assert<Equal<keyof typeof authoring, "ASSET_PROVIDER_ID" | "COMPOSITION_PROVIDER_ID" | "CONTENT_PROVIDER_ID" | "DEFAULT_TIMESTAMP" | "MAPPING_PROVIDER_ID" | "SITEMAP_PROVIDER_ID" | "assetAuthoringUrl" | "assetMimeTypeForExtension" | "createFilesystemAssetStore" | "createSourceEntry" | "canonicalStringifyJson" | "captureAuthoringWorkspace" | "compareSourceStructure" | "defineSite" | "entryRef" | "hostDocumentTargets" | "imageUse" | "initializeAuthoringWorkspace" | "isAuthoringWorkspaceSnapshotCurrent" | "isAuthoringWorkspaceSourceCurrent" | "node" | "openSiteProjectSource" | "projectSavedRead" | "readSourceReceipt" | "renderHostDocument" | "resolveAuthoringPackIdentity" | "resolveAuthoringRendererIdentity" | "restoreSourceRevision" | "reviewSourceFields" | "saveSourceContent" | "slugify" | "sourceCreationLimits" | "trashSourceAsset" | "unpublishSourceEntry" | "localTrashAuthorizer" | "listSourceTrash" | "restoreSourceEntry" | "trashSourceEntry" | "validateSiteProject">>;
+export type AuthoringExports = Assert<Equal<keyof typeof authoring, "ASSET_PROVIDER_ID" | "COMPOSITION_PROVIDER_ID" | "CONTENT_PROVIDER_ID" | "DEFAULT_TIMESTAMP" | "MAPPING_PROVIDER_ID" | "SITEMAP_PROVIDER_ID" | "assetAuthoringUrl" | "assetMimeTypeForExtension" | "authoringWorkspaceRecovery" | "createFilesystemAssetStore" | "createSourceEntry" | "canonicalStringifyJson" | "captureAuthoringWorkspace" | "compareSourceStructure" | "defineSite" | "entryRef" | "hostDocumentTargets" | "imageUse" | "initializeAuthoringWorkspace" | "isAuthoringWorkspaceSnapshotCurrent" | "isAuthoringWorkspaceSourceCurrent" | "node" | "openSiteProjectSource" | "projectSavedRead" | "readSourceReceipt" | "renderHostDocument" | "resolveAuthoringPackIdentity" | "resolveAuthoringRendererIdentity" | "restoreSourceRevision" | "reviewSourceFields" | "saveSourceContent" | "slugify" | "sourceCreationLimits" | "trashSourceAsset" | "unpublishSourceEntry" | "localTrashAuthorizer" | "listSourceTrash" | "restoreSourceEntry" | "trashSourceEntry" | "validateSiteProject">>;
 export type HostDocumentExports = Assert<Equal<keyof typeof hostDocument, "createPackDocumentRenderer" | "renderPackDocument">>;
 export type PackRenderer = Assert<Equal<ReturnType<typeof hostDocument.createPackDocumentRenderer>, authoring.HostDocumentRenderer>>;
 export type SiteBuildExports = Assert<Equal<keyof typeof siteBuild, "SITE_HEADERS" | "SITE_MANIFEST" | "compileAuthoringWorkspaceSnapshot" | "compileStaticSite" | "createSiteManifest" | "renderReviewedHostSite" | "siteHeaders" | "verifySiteStaticArtifact">>;
@@ -45,6 +45,7 @@ export type DocumentTargets = Assert<Equal<ReturnType<typeof authoring.hostDocum
 export type DocumentPreview = Assert<Equal<Awaited<ReturnType<typeof authoring.renderHostDocument>>, HostDocumentPreview>>;
 export type DocumentRenderer = Assert<Equal<Parameters<typeof authoring.renderHostDocument>[0], HostDocumentRenderer>>;
 export type CaptureFreshness = Assert<Equal<Awaited<ReturnType<typeof authoring.isAuthoringWorkspaceSnapshotCurrent>>, boolean>>;
+export type WorkspaceRecovery = Assert<Equal<typeof authoring.authoringWorkspaceRecovery, (options: AuthoringWorkspaceRecoveryOptions) => Promise<"clear" | "unknown">>>;
 export async function captureConsumer(context: HostContext): Promise<StaticSiteCompilation> {
   const options: CaptureAuthoringWorkspaceOptions = { composerConfig: context.composerConfig, pack: context.pack,
     packIdentity: await authoring.resolveAuthoringPackIdentity(context),
