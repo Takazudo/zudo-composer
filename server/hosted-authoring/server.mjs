@@ -1,167 +1,6 @@
 import { parser } from "@lezer/markdown";
 import { z } from "zod";
 import { ContractValidationError, RESERVED_PERSISTED_KEYS, componentPackManifestSchema, validateFieldValue } from "@zudo-composer/component-contract";
-// src/assets/model/asset-kinds.mjs
-/** @typedef {"image" | "document" | "archive" | "text"} AssetKindName */
-/** @typedef {{ extension: string, kind: AssetKindName, previewable: boolean, inline: boolean }} AssetKindDescriptor */
-/** @type {Readonly<Record<string, AssetKindDescriptor>>} */
-var ASSET_KINDS = Object.freeze({
-	"image/png": Object.freeze({
-		extension: "png",
-		kind: "image",
-		previewable: true,
-		inline: true
-	}),
-	"image/jpeg": Object.freeze({
-		extension: "jpg",
-		kind: "image",
-		previewable: true,
-		inline: true
-	}),
-	"image/gif": Object.freeze({
-		extension: "gif",
-		kind: "image",
-		previewable: true,
-		inline: true
-	}),
-	"image/webp": Object.freeze({
-		extension: "webp",
-		kind: "image",
-		previewable: true,
-		inline: true
-	}),
-	"application/pdf": Object.freeze({
-		extension: "pdf",
-		kind: "document",
-		previewable: true,
-		inline: true
-	}),
-	"application/zip": Object.freeze({
-		extension: "zip",
-		kind: "archive",
-		previewable: false,
-		inline: false
-	}),
-	"text/plain": Object.freeze({
-		extension: "txt",
-		kind: "text",
-		previewable: false,
-		inline: false
-	}),
-	"text/csv": Object.freeze({
-		extension: "csv",
-		kind: "text",
-		previewable: false,
-		inline: false
-	}),
-	"application/json": Object.freeze({
-		extension: "json",
-		kind: "text",
-		previewable: false,
-		inline: false
-	})
-});
-/** @type {readonly string[]} */
-var ASSET_TYPES = Object.freeze(Object.keys(ASSET_KINDS));
-/** @type {Readonly<Record<string, string>>} */
-var ASSET_EXTENSION_BY_TYPE = Object.freeze(Object.fromEntries(Object.entries(ASSET_KINDS).map(([mimeType, descriptor]) => [mimeType, descriptor.extension])));
-Object.freeze(Object.fromEntries(Object.entries(ASSET_KINDS).map(([mimeType, descriptor]) => [descriptor.extension, mimeType])));
-var extensionAlternation = [...new Set(Object.values(ASSET_KINDS).map(({ extension }) => extension))].map((extension) => extension.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-ASSET_TYPES.join(",");
-/** Regex source for one checksum-derived file name, without anchors. */
-var ASSET_CHECKSUM_FILE_NAME_SOURCE = `sha256-[a-f0-9]{64}\\.(?:${extensionAlternation})`;
-/** Regex source for one checksum-derived asset URL, without anchors. */
-var ASSET_CHECKSUM_URL_SOURCE = `/uploaded-assets/${ASSET_CHECKSUM_FILE_NAME_SOURCE}`;
-new RegExp(`^${ASSET_CHECKSUM_FILE_NAME_SOURCE}$`);
-var ASSET_CHECKSUM_URL_PATTERN = new RegExp(`^${ASSET_CHECKSUM_URL_SOURCE}$`);
-new RegExp(`^asset-${ASSET_CHECKSUM_FILE_NAME_SOURCE}$`);
-/** @param {string} mimeType @returns {AssetKindDescriptor | undefined} */
-function assetKindForMime(mimeType) {
-	return ASSET_KINDS[mimeType];
-}
-// src/assets/model/sniff.ts
-function startsWith(bytes, signature) {
-	return signature.every((value, index) => bytes[index] === value);
-}
-function sniffAsset(bytes, declaredMimeType) {
-	let mimeType;
-	if (startsWith(bytes, [
-		137,
-		80,
-		78,
-		71,
-		13,
-		10,
-		26,
-		10
-	])) mimeType = "image/png";
-	else if (startsWith(bytes, [
-		255,
-		216,
-		255
-	])) mimeType = "image/jpeg";
-	else if (startsWith(bytes, [
-		71,
-		73,
-		70,
-		56,
-		55,
-		97
-	]) || startsWith(bytes, [
-		71,
-		73,
-		70,
-		56,
-		57,
-		97
-	])) mimeType = "image/gif";
-	else if (startsWith(bytes, [
-		82,
-		73,
-		70,
-		70
-	]) && startsWith(bytes.subarray(8), [
-		87,
-		69,
-		66,
-		80
-	])) mimeType = "image/webp";
-	else if (startsWith(bytes, [
-		37,
-		80,
-		68,
-		70,
-		45
-	])) mimeType = "application/pdf";
-	else if (startsWith(bytes, [
-		80,
-		75,
-		3,
-		4
-	])) mimeType = "application/zip";
-	else {
-		const declared = declaredMimeType?.split(";", 1)[0]?.trim().toLowerCase();
-		if ((declared === void 0 ? void 0 : assetKindForMime(declared))?.kind === "text") mimeType = declared;
-	}
-	if (mimeType === void 0) return void 0;
-	const descriptor = ASSET_KINDS[mimeType];
-	return descriptor === void 0 ? void 0 : {
-		mimeType,
-		extension: descriptor.extension
-	};
-}
-// src/assets/model/types.ts
-/** The upload ceiling used by the Assets transport and filesystem providers. */
-var ASSET_MAX_BYTE_LENGTH = 26214400;
-/** Lowercase hexadecimal SHA-256 digest. */
-var ASSET_CHECKSUM_PATTERN = /^[0-9a-f]{64}$/;
-function assetVersionUrl(checksum, mimeType) {
-	return `/uploaded-assets/sha256-${checksum}.${ASSET_EXTENSION_BY_TYPE[mimeType]}`;
-}
-/** Authoring references retain asset identity; release uses exact version URLs. */
-function assetAuthoringUrl(assetId, versionId) {
-	return `/uploaded-assets/asset-${assetId}` + (versionId === void 0 ? "" : "/sha256-" + versionId);
-}
 // src/content/model/types.ts
 var CONTENT_FIELD_KINDS = [
 	"text",
@@ -241,6 +80,26 @@ function copyJson(value) {
 	else copy[key] = copyJson(child);
 	return copy;
 }
+// src/shared/id-factory.ts
+/** Lower-cases a hint into an id-safe fragment (letters, digits, dashes). */
+function slugHint(hint) {
+	if (!hint) return "node";
+	return hint.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "node";
+}
+/**
+* A collision-resistant factory for production runtime use. Prefers
+* `crypto.randomUUID` when present, falling back to a timestamp+counter id in
+* environments without it.
+*/
+function createUuidIdFactory() {
+	let counter = 0;
+	return (hint) => {
+		counter += 1;
+		const cryptoObj = globalThis.crypto;
+		const unique = cryptoObj?.randomUUID ? cryptoObj.randomUUID() : `${Date.now().toString(36)}-${counter.toString(36)}`;
+		return hint ? `${slugHint(hint)}-${unique}` : unique;
+	};
+}
 // src/shared/record-identity.ts
 /**
 * Lower-case, case-stable ids safe to embed in owned filenames and URL paths.
@@ -285,7 +144,7 @@ var ENTRY_KEYS = [
 	"generation"
 ];
 var FIELD_KEY_PATTERN = /^[a-z][A-Za-z0-9]{0,63}$/;
-function fail$2(code, message, path, foundSchemaVersion) {
+function fail$3(code, message, path, foundSchemaVersion) {
 	return {
 		ok: false,
 		issue: {
@@ -308,65 +167,65 @@ function isContentFieldKey(value) {
 	return typeof value === "string" && FIELD_KEY_PATTERN.test(value);
 }
 function validateEnvelopeTimestamps(value) {
-	if (!isCanonicalContentTimestamp(value.createdAt) || !isCanonicalContentTimestamp(value.updatedAt)) return fail$2("invalid-timestamp", "createdAt and updatedAt must be canonical ISO timestamps.");
-	if (value.updatedAt < value.createdAt) return fail$2("invalid-timestamp-order", "updatedAt cannot precede createdAt.");
+	if (!isCanonicalContentTimestamp(value.createdAt) || !isCanonicalContentTimestamp(value.updatedAt)) return fail$3("invalid-timestamp", "createdAt and updatedAt must be canonical ISO timestamps.");
+	if (value.updatedAt < value.createdAt) return fail$3("invalid-timestamp-order", "updatedAt cannot precede createdAt.");
 }
 function validateField(value, index, depth = 0) {
 	const path = `document.fields[${index}]`;
-	if (!isPlainObject(value) || !validateSchema(value, FIELD_KEYS.filter((key) => key !== "kind"), depth)) return fail$2("invalid-field", "Field must contain exactly its canonical schema fields (maximum nesting 16).", path);
-	if (!isSafeRecordId(value.id)) return fail$2("unsafe-id", "Field id must be a safe record id.", `${path}.id`);
-	if (!isContentFieldKey(value.key)) return fail$2("invalid-field", "Field key must be lower-camel and 1-64 characters.", `${path}.key`);
-	if (typeof value.label !== "string" || value.label.trim().length === 0) return fail$2("invalid-field", "Field label must be non-empty.", `${path}.label`);
-	if (typeof value.required !== "boolean") return fail$2("invalid-field", "Field required must be boolean.", `${path}.required`);
-	if (typeof value.kind !== "string" || !CONTENT_FIELD_KINDS.includes(value.kind)) return fail$2("invalid-field", "Field kind is unsupported.", `${path}.kind`);
+	if (!isPlainObject(value) || !validateSchema(value, FIELD_KEYS.filter((key) => key !== "kind"), depth)) return fail$3("invalid-field", "Field must contain exactly its canonical schema fields (maximum nesting 16).", path);
+	if (!isSafeRecordId(value.id)) return fail$3("unsafe-id", "Field id must be a safe record id.", `${path}.id`);
+	if (!isContentFieldKey(value.key)) return fail$3("invalid-field", "Field key must be lower-camel and 1-64 characters.", `${path}.key`);
+	if (typeof value.label !== "string" || value.label.trim().length === 0) return fail$3("invalid-field", "Field label must be non-empty.", `${path}.label`);
+	if (typeof value.required !== "boolean") return fail$3("invalid-field", "Field required must be boolean.", `${path}.required`);
+	if (typeof value.kind !== "string" || !CONTENT_FIELD_KINDS.includes(value.kind)) return fail$3("invalid-field", "Field kind is unsupported.", `${path}.kind`);
 	return {
 		ok: true,
 		value
 	};
 }
 function validateContentModelRecord(value) {
-	if (!isPlainObject(value) || !exactKeys$1(value, MODEL_RECORD_KEYS)) return fail$2("invalid-record", "Content model record must contain exactly its canonical envelope fields.");
-	if (!isJsonSafe(value)) return fail$2("not-json-safe", "Content model record must be JSON-safe.");
-	if (!isSafeRecordId(value.id)) return fail$2("unsafe-id", "Content model id must be a safe record id.", "id");
+	if (!isPlainObject(value) || !exactKeys$1(value, MODEL_RECORD_KEYS)) return fail$3("invalid-record", "Content model record must contain exactly its canonical envelope fields.");
+	if (!isJsonSafe(value)) return fail$3("not-json-safe", "Content model record must be JSON-safe.");
+	if (!isSafeRecordId(value.id)) return fail$3("unsafe-id", "Content model id must be a safe record id.", "id");
 	const timestampFailure = validateEnvelopeTimestamps(value);
 	if (timestampFailure) return timestampFailure;
-	if (!isPlainObject(value.document) || !exactKeys$1(value.document, [...MODEL_DOCUMENT_KEYS, ...Object.hasOwn(value.document, "presentation") ? ["presentation"] : []])) return fail$2("malformed-document", "Content model document must contain exactly its canonical fields.");
+	if (!isPlainObject(value.document) || !exactKeys$1(value.document, [...MODEL_DOCUMENT_KEYS, ...Object.hasOwn(value.document, "presentation") ? ["presentation"] : []])) return fail$3("malformed-document", "Content model document must contain exactly its canonical fields.");
 	const document = value.document;
-	if (typeof document.schemaVersion === "number" && document.schemaVersion > 1) return fail$2("future-schema", "Content model uses a newer schema version.", "document.schemaVersion", document.schemaVersion);
-	if (document.schemaVersion !== 1) return fail$2("malformed-document", "Content model schema version is invalid.");
-	if (!isSafeRecordId(document.id) || document.id !== value.id) return fail$2("id-mismatch", "Record id must match its safe document id.");
-	if (typeof document.name !== "string" || document.name.trim().length === 0) return fail$2("malformed-document", "Content model name must be non-empty.", "document.name");
-	if (typeof document.description !== "string") return fail$2("malformed-document", "Content model description must be a string.", "document.description");
-	if (document.kind !== "collection" && document.kind !== "single") return fail$2("malformed-document", "Content model kind is invalid.", "document.kind");
-	if (!Array.isArray(document.fields)) return fail$2("malformed-document", "Content model fields must be an array.", "document.fields");
+	if (typeof document.schemaVersion === "number" && document.schemaVersion > 1) return fail$3("future-schema", "Content model uses a newer schema version.", "document.schemaVersion", document.schemaVersion);
+	if (document.schemaVersion !== 1) return fail$3("malformed-document", "Content model schema version is invalid.");
+	if (!isSafeRecordId(document.id) || document.id !== value.id) return fail$3("id-mismatch", "Record id must match its safe document id.");
+	if (typeof document.name !== "string" || document.name.trim().length === 0) return fail$3("malformed-document", "Content model name must be non-empty.", "document.name");
+	if (typeof document.description !== "string") return fail$3("malformed-document", "Content model description must be a string.", "document.description");
+	if (document.kind !== "collection" && document.kind !== "single") return fail$3("malformed-document", "Content model kind is invalid.", "document.kind");
+	if (!Array.isArray(document.fields)) return fail$3("malformed-document", "Content model fields must be an array.", "document.fields");
 	const ids = /* @__PURE__ */ new Set();
 	const keys = /* @__PURE__ */ new Set();
 	for (let index = 0; index < document.fields.length; index += 1) {
 		const field = validateField(document.fields[index], index);
 		if (!field.ok) return field;
-		if (ids.has(field.value.id)) return fail$2("duplicate-field-id", `Duplicate field id "${field.value.id}".`);
-		if (keys.has(field.value.key)) return fail$2("duplicate-field-key", `Duplicate field key "${field.value.key}".`);
+		if (ids.has(field.value.id)) return fail$3("duplicate-field-id", `Duplicate field id "${field.value.id}".`);
+		if (keys.has(field.value.key)) return fail$3("duplicate-field-key", `Duplicate field key "${field.value.key}".`);
 		ids.add(field.value.id);
 		keys.add(field.value.key);
 	}
-	if (document.presentation !== void 0 && !validatePresentation(document.presentation, ids)) return fail$2("malformed-document", "Presentation must use unique ids and existing field ids.", "document.presentation");
+	if (document.presentation !== void 0 && !validatePresentation(document.presentation, ids)) return fail$3("malformed-document", "Presentation must use unique ids and existing field ids.", "document.presentation");
 	return {
 		ok: true,
 		value
 	};
 }
 function validateContentEntryRecord(value) {
-	if (!isPlainObject(value) || !exactKeys$1(value, ENTRY_KEYS)) return fail$2("invalid-record", "Content Entry must contain exactly its canonical fields.");
-	if (!isJsonSafe(value)) return fail$2("not-json-safe", "Content Entry must be JSON-safe.");
-	if (typeof value.schemaVersion === "number" && value.schemaVersion > 1) return fail$2("future-schema", "Content Entry uses a newer schema version.", "schemaVersion", value.schemaVersion);
-	if (value.schemaVersion !== 1) return fail$2("invalid-record", "Content Entry schema version is invalid.");
-	if (!isSafeRecordId(value.id) || !isSafeRecordId(value.modelId)) return fail$2("unsafe-id", "Entry id and modelId must be safe record ids.");
-	if (value.lifecycle !== "draft" && value.lifecycle !== "published") return fail$2("invalid-record", "Entry lifecycle must be draft or published.");
-	if (!Number.isSafeInteger(value.generation) || value.generation < 0) return fail$2("invalid-record", "Entry generation must be a nonnegative safe integer.");
+	if (!isPlainObject(value) || !exactKeys$1(value, ENTRY_KEYS)) return fail$3("invalid-record", "Content Entry must contain exactly its canonical fields.");
+	if (!isJsonSafe(value)) return fail$3("not-json-safe", "Content Entry must be JSON-safe.");
+	if (typeof value.schemaVersion === "number" && value.schemaVersion > 1) return fail$3("future-schema", "Content Entry uses a newer schema version.", "schemaVersion", value.schemaVersion);
+	if (value.schemaVersion !== 1) return fail$3("invalid-record", "Content Entry schema version is invalid.");
+	if (!isSafeRecordId(value.id) || !isSafeRecordId(value.modelId)) return fail$3("unsafe-id", "Entry id and modelId must be safe record ids.");
+	if (value.lifecycle !== "draft" && value.lifecycle !== "published") return fail$3("invalid-record", "Entry lifecycle must be draft or published.");
+	if (!Number.isSafeInteger(value.generation) || value.generation < 0) return fail$3("invalid-record", "Entry generation must be a nonnegative safe integer.");
 	const timestampFailure = validateEnvelopeTimestamps(value);
 	if (timestampFailure) return timestampFailure;
-	if (!isPlainObject(value.values)) return fail$2("invalid-value", "Entry values must be a plain object.", "values");
-	for (const fieldId of Object.keys(value.values)) if (!isSafeRecordId(fieldId)) return fail$2("unsafe-id", "Entry value keys must be safe field ids.", `values.${fieldId}`);
+	if (!isPlainObject(value.values)) return fail$3("invalid-value", "Entry values must be a plain object.", "values");
+	for (const fieldId of Object.keys(value.values)) if (!isSafeRecordId(fieldId)) return fail$3("unsafe-id", "Entry value keys must be safe field ids.", `values.${fieldId}`);
 	return {
 		ok: true,
 		value
@@ -561,6 +420,8 @@ function traverseContentSchema(fields) {
 	for (const field of fields) visit(field, field, [field.id]);
 	return result;
 }
+// src/content/library/helpers.ts
+var defaultContentIdFactory = createUuidIdFactory();
 function summarizeContentModel(record) {
 	return {
 		id: record.id,
@@ -573,6 +434,20 @@ function summarizeContentModel(record) {
 }
 function compareContentModelsNewestFirst(a, b) {
 	return b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
+}
+function createContentEntryRecord(modelId, values, options) {
+	const id = options.id ?? (options.idFactory ?? defaultContentIdFactory)("content-entry");
+	const timestamp = options.timestamp ?? options.now?.() ?? (/* @__PURE__ */ new Date()).toISOString();
+	return {
+		schemaVersion: 1,
+		id,
+		modelId,
+		createdAt: timestamp,
+		updatedAt: timestamp,
+		values: structuredClone(values),
+		lifecycle: "draft",
+		generation: 0
+	};
 }
 function empty(value) {
 	return value === void 0 || value === null || typeof value === "string" && value.trim().length === 0 || Array.isArray(value) && value.length === 0;
@@ -964,7 +839,7 @@ var sameValue = (left, right) => left === void 0 || right === void 0 ? left === 
 /** The receipt actor for publishes; the receipt key is the approved plan digest, so a retried apply is recognized. */
 var COMPOSER_PUBLISH_ACTOR = "composer-publish";
 var copy = (value) => structuredClone(value);
-function fail$1(code, message) {
+function fail$2(code, message) {
 	throw new HostedContentError(code, message);
 }
 var refKey$1 = (ref) => `${ref.providerId}\u0000${ref.modelId}\u0000${ref.recordId}`;
@@ -978,7 +853,7 @@ function entryMap(providers) {
 			modelId: entry.modelId,
 			recordId: entry.id
 		};
-		if (map.has(refKey$1(ref))) fail$1("invalid-request", `Entry ${label$1(ref)} appears twice.`);
+		if (map.has(refKey$1(ref))) fail$2("invalid-request", `Entry ${label$1(ref)} appears twice.`);
 		map.set(refKey$1(ref), {
 			ref,
 			entry
@@ -991,7 +866,7 @@ function modelMap(providers) {
 }
 var changedFields = (before, after) => [.../* @__PURE__ */ new Set([...Object.keys(before), ...Object.keys(after)])].filter((fieldId) => !sameValue(before[fieldId], after[fieldId])).sort(byKey);
 function assertSource(source) {
-	if (!source || typeof source !== "object" || !source.origin || typeof source.origin.kind !== "string" || typeof source.origin.id !== "string" || typeof source.origin.captureDigest !== "string" || typeof source.gitSha !== "string" || !source.gitSha || typeof source.definition !== "string" || !source.definition || !Array.isArray(source.providers)) fail$1("invalid-request", "A publish source needs its origin, gitSha, definition and complete providers.");
+	if (!source || typeof source !== "object" || !source.origin || typeof source.origin.kind !== "string" || typeof source.origin.id !== "string" || typeof source.origin.captureDigest !== "string" || typeof source.gitSha !== "string" || !source.gitSha || typeof source.definition !== "string" || !source.definition || !Array.isArray(source.providers)) fail$2("invalid-request", "A publish source needs its origin, gitSha, definition and complete providers.");
 }
 /**
 * Entries compared for publishing: what a visitor can tell apart (values, lifecycle, identity). `generation` and
@@ -1015,8 +890,8 @@ function supersededStoreDrafts(head) {
 async function assertNotDiverged(storage, head, supersedeStoreDrafts) {
 	const working = entryMap(head.state.providers), published = entryMap(head.baselineProviders);
 	const differing = [.../* @__PURE__ */ new Set([...working.keys(), ...published.keys()])].filter((key) => !sameEntry(working.get(key)?.entry, published.get(key)?.entry));
-	if (differing.length && !supersedeStoreDrafts) fail$1("baseline-conflict", `The store has ${differing.length} Entr${differing.length === 1 ? "y" : "ies"} edited there and never published (${differing.slice(0, 5).map((key) => label$1(working.get(key)?.ref ?? published.get(key).ref)).join(", ")}). Publishing from Composer never overwrites them; nothing was written.`);
-	if (head.state.lifecycleChanges?.length && !supersedeStoreDrafts) fail$1("baseline-conflict", "The store has pending unpublish or remove changes made there; nothing was written.");
+	if (differing.length && !supersedeStoreDrafts) fail$2("baseline-conflict", `The store has ${differing.length} Entr${differing.length === 1 ? "y" : "ies"} edited there and never published (${differing.slice(0, 5).map((key) => label$1(working.get(key)?.ref ?? published.get(key).ref)).join(", ")}). Publishing from Composer never overwrites them; nothing was written.`);
+	if (head.state.lifecycleChanges?.length && !supersedeStoreDrafts) fail$2("baseline-conflict", "The store has pending unpublish or remove changes made there; nothing was written.");
 	if (head.activePublicationId) {
 		const publication = await storage.readPublication(head.activePublicationId);
 		if (publication && ![
@@ -1024,17 +899,17 @@ async function assertNotDiverged(storage, head, supersedeStoreDrafts) {
 			"deployed",
 			"failed",
 			"conflict"
-		].includes(publication.status)) fail$1("publication-busy", "A hosted publication is still running in the store; nothing was written.");
+		].includes(publication.status)) fail$2("publication-busy", "A hosted publication is still running in the store; nothing was written.");
 	}
 }
 async function plan$1(source, options, head) {
 	await assertNotDiverged(options.storage, head, options.supersedeStoreDrafts === true);
-	if (source.basedOn && !sameValue(source.basedOn, head.state.baseline)) fail$1("baseline-conflict", `The store moved since this workspace last published (store ${head.state.baseline.gitSha.slice(0, 12)}, workspace based on ${source.basedOn.gitSha.slice(0, 12)}); nothing was written.`);
+	if (source.basedOn && !sameValue(source.basedOn, head.state.baseline)) fail$2("baseline-conflict", `The store moved since this workspace last published (store ${head.state.baseline.gitSha.slice(0, 12)}, workspace based on ${source.basedOn.gitSha.slice(0, 12)}); nothing was written.`);
 	const graph = buildContentGraphIndex(source.providers.map((provider) => ({
 		...provider,
 		mutationToken: 0
 	})));
-	if (!graph.complete) fail$1("invalid-value", `The workspace content is not a complete, valid graph; nothing was written. ${graph.diagnostics.filter((issue) => issue.code !== "incomplete").map((issue) => `${issue.recordId}: ${issue.message}`).join(" ")}`.trim());
+	if (!graph.complete) fail$2("invalid-value", `The workspace content is not a complete, valid graph; nothing was written. ${graph.diagnostics.filter((issue) => issue.code !== "incomplete").map((issue) => `${issue.recordId}: ${issue.message}`).join(" ")}`.trim());
 	try {
 		await options.validate?.(copy(source.providers));
 	} catch (error) {
@@ -1123,7 +998,7 @@ async function planComposerPublish(source, options) {
 */
 async function applyComposerPublish(source, approvedDigest, options) {
 	assertSource(source);
-	if (typeof approvedDigest !== "string" || !approvedDigest) fail$1("invalid-request", "Applying needs the digest of the reviewed plan.");
+	if (typeof approvedDigest !== "string" || !approvedDigest) fail$2("invalid-request", "Applying needs the digest of the reviewed plan.");
 	const receipt = await options.storage.readReceipt(COMPOSER_PUBLISH_ACTOR, approvedDigest);
 	if (receipt) return {
 		status: "already-applied",
@@ -1133,7 +1008,7 @@ async function applyComposerPublish(source, approvedDigest, options) {
 	};
 	const head = copy(await options.storage.readHead());
 	const current = await plan$1(copy(source), options, head);
-	if (current.digest !== approvedDigest) fail$1("baseline-conflict", `The workspace or the store changed since review (plan ${current.digest.slice(0, 12)}, approved ${approvedDigest.slice(0, 12)}); plan and review again. Nothing was written.`);
+	if (current.digest !== approvedDigest) fail$2("baseline-conflict", `The workspace or the store changed since review (plan ${current.digest.slice(0, 12)}, approved ${approvedDigest.slice(0, 12)}); plan and review again. Nothing was written.`);
 	if (current.upToDate) return {
 		status: "up-to-date",
 		digest: approvedDigest,
@@ -1188,7 +1063,7 @@ async function applyComposerPublish(source, approvedDigest, options) {
 		providers
 	};
 	const version = options.createId();
-	if (version === head.version) fail$1("configuration-required", "The host ID factory returned the current store version.");
+	if (version === head.version) fail$2("configuration-required", "The host ID factory returned the current store version.");
 	if (!await options.storage.commit({
 		expectedVersion: head.version,
 		head: {
@@ -1207,7 +1082,7 @@ async function applyComposerPublish(source, approvedDigest, options) {
 			}
 		},
 		...revisions.length ? { revisions } : {}
-	})) fail$1("baseline-conflict", "The store changed after planning; nothing was written. Plan and review again.");
+	})) fail$2("baseline-conflict", "The store changed after planning; nothing was written. Plan and review again.");
 	return {
 		status: "applied",
 		digest: approvedDigest,
@@ -2046,11 +1921,150 @@ async function downloadAsset(event, maxBytes) {
 		anchor.removeAttribute("aria-busy");
 	}
 }
+// src/assets/model/asset-kinds.mjs
+/** @typedef {"image" | "document" | "archive" | "text"} AssetKindName */
+/** @typedef {{ extension: string, kind: AssetKindName, previewable: boolean, inline: boolean }} AssetKindDescriptor */
+/** @type {Readonly<Record<string, AssetKindDescriptor>>} */
+var ASSET_KINDS = Object.freeze({
+	"image/png": Object.freeze({
+		extension: "png",
+		kind: "image",
+		previewable: true,
+		inline: true
+	}),
+	"image/jpeg": Object.freeze({
+		extension: "jpg",
+		kind: "image",
+		previewable: true,
+		inline: true
+	}),
+	"image/gif": Object.freeze({
+		extension: "gif",
+		kind: "image",
+		previewable: true,
+		inline: true
+	}),
+	"image/webp": Object.freeze({
+		extension: "webp",
+		kind: "image",
+		previewable: true,
+		inline: true
+	}),
+	"application/pdf": Object.freeze({
+		extension: "pdf",
+		kind: "document",
+		previewable: true,
+		inline: true
+	}),
+	"application/zip": Object.freeze({
+		extension: "zip",
+		kind: "archive",
+		previewable: false,
+		inline: false
+	}),
+	"text/plain": Object.freeze({
+		extension: "txt",
+		kind: "text",
+		previewable: false,
+		inline: false
+	}),
+	"text/csv": Object.freeze({
+		extension: "csv",
+		kind: "text",
+		previewable: false,
+		inline: false
+	}),
+	"application/json": Object.freeze({
+		extension: "json",
+		kind: "text",
+		previewable: false,
+		inline: false
+	})
+});
+/** @type {readonly string[]} */
+var ASSET_TYPES = Object.freeze(Object.keys(ASSET_KINDS));
+/** @type {Readonly<Record<string, string>>} */
+var ASSET_EXTENSION_BY_TYPE = Object.freeze(Object.fromEntries(Object.entries(ASSET_KINDS).map(([mimeType, descriptor]) => [mimeType, descriptor.extension])));
+/** @type {Readonly<Record<string, string>>} */
+var ASSET_CONTENT_TYPE_BY_EXTENSION = Object.freeze(Object.fromEntries(Object.entries(ASSET_KINDS).map(([mimeType, descriptor]) => [descriptor.extension, mimeType])));
+var extensionAlternation = [...new Set(Object.values(ASSET_KINDS).map(({ extension }) => extension))].map((extension) => extension.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+ASSET_TYPES.join(",");
+/** Regex source for one checksum-derived file name, without anchors. */
+var ASSET_CHECKSUM_FILE_NAME_SOURCE = `sha256-[a-f0-9]{64}\\.(?:${extensionAlternation})`;
+/** Regex source for one checksum-derived asset URL, without anchors. */
+var ASSET_CHECKSUM_URL_SOURCE = `/uploaded-assets/${ASSET_CHECKSUM_FILE_NAME_SOURCE}`;
+new RegExp(`^${ASSET_CHECKSUM_FILE_NAME_SOURCE}$`);
+var ASSET_CHECKSUM_URL_PATTERN = new RegExp(`^${ASSET_CHECKSUM_URL_SOURCE}$`);
+new RegExp(`^asset-${ASSET_CHECKSUM_FILE_NAME_SOURCE}$`);
+var ASSET_AUTHORING_URL_PATTERN = /^\/uploaded-assets\/asset-[a-z0-9](?:[a-z0-9_-]{0,126}[a-z0-9])?$/;
+var ASSET_IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
+/** @param {string} mimeType @returns {AssetKindDescriptor | undefined} */
+function assetKindForMime(mimeType) {
+	return ASSET_KINDS[mimeType];
+}
+/**
+* Return the deterministic download name for a stored version. Inline kinds
+* intentionally have no Content-Disposition header.
+* @param {string} mimeType
+* @param {string} checksum
+* @returns {string | undefined}
+*/
+function assetContentDisposition(mimeType, checksum) {
+	const descriptor = assetKindForMime(mimeType);
+	if (!descriptor || descriptor.inline) return void 0;
+	return `attachment; filename="${checksum}.${descriptor.extension}"`;
+}
+// src/assets/model/types.ts
+/** The upload ceiling used by the Assets transport and filesystem providers. */
+var ASSET_MAX_BYTE_LENGTH = 26214400;
+/** Lowercase hexadecimal SHA-256 digest. */
+var ASSET_CHECKSUM_PATTERN = /^[0-9a-f]{64}$/;
+function assetVersionUrl(checksum, mimeType) {
+	return `/uploaded-assets/sha256-${checksum}.${ASSET_EXTENSION_BY_TYPE[mimeType]}`;
+}
+/** Authoring references retain asset identity; release uses exact version URLs. */
+function assetAuthoringUrl(assetId, versionId) {
+	return `/uploaded-assets/asset-${assetId}` + (versionId === void 0 ? "" : "/sha256-" + versionId);
+}
 // src/assets/model/validate.ts
+var RECORD_KEYS$2 = [
+	"id",
+	"revision",
+	"createdAt",
+	"updatedAt",
+	"document"
+];
+var DOCUMENT_KEYS$2 = [
+	"schemaVersion",
+	"id",
+	"fileName",
+	"folderId",
+	"note",
+	"state",
+	"currentVersionId",
+	"versions"
+];
 var FILE_NAME_SEPARATOR_PATTERN = /[\\/]/u;
 /** Exact own-key check used at every persisted object boundary. */
 function exactKeys(value, keys) {
 	return Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+}
+function fail$1(code, message, path, foundSchemaVersion) {
+	return {
+		ok: false,
+		issue: {
+			code,
+			message,
+			...path === void 0 ? {} : { path },
+			...foundSchemaVersion === void 0 ? {} : { foundSchemaVersion }
+		}
+	};
+}
+/** A canonical UTC ISO timestamp, matching the representation we persist. */
+function isCanonicalAssetTimestamp(value) {
+	if (typeof value !== "string") return false;
+	const date = new Date(value);
+	return Number.isFinite(date.getTime()) && date.toISOString() === value;
 }
 function hasControlCharacter(value) {
 	return Array.from(value).some((character) => {
@@ -2072,6 +2086,49 @@ function isValidAssetByteLength(value) {
 }
 function isValidAssetChecksum(value) {
 	return typeof value === "string" && ASSET_CHECKSUM_PATTERN.test(value);
+}
+/** Validate one canonical Assets record without mutating or upgrading it. */
+function validateAssetRecord(value) {
+	if (!isPlainObject(value)) return fail$1("invalid-record", "Assets record must be a plain object.");
+	if (!exactKeys(value, RECORD_KEYS$2)) return fail$1("invalid-record", "Assets record must contain exactly its canonical envelope fields.");
+	if (!isJsonSafe(value)) return fail$1("not-json-safe", "Assets record must be JSON-safe.");
+	if (!isSafeRecordId(value.id)) return fail$1("unsafe-id", "Assets id must be a safe record id.", "id");
+	if (!isAssetRevision(value.revision)) return fail$1("invalid-record", "Assets revision must be a positive safe integer.");
+	if (!isCanonicalAssetTimestamp(value.createdAt) || !isCanonicalAssetTimestamp(value.updatedAt)) return fail$1("invalid-timestamp", "Assets timestamps must be canonical ISO timestamps.");
+	if (value.updatedAt < value.createdAt) return fail$1("invalid-timestamp-order", "updatedAt cannot precede createdAt.");
+	if (isPlainObject(value.document) && typeof value.document.schemaVersion === "number" && value.document.schemaVersion > 1) return fail$1("future-schema", "Assets uses a newer schema version.", "document.schemaVersion", value.document.schemaVersion);
+	if (!isPlainObject(value.document) || !exactKeys(value.document, DOCUMENT_KEYS$2)) return fail$1("malformed-document", "Assets document must contain exactly its canonical fields.");
+	const document = value.document;
+	if (document.schemaVersion !== 1) return fail$1("malformed-document", "Assets schema version is invalid.", "document.schemaVersion");
+	if (!isSafeRecordId(document.id) || document.id !== value.id) return fail$1("id-mismatch", "Record id must match its safe document id.", "document.id");
+	if (!isValidAssetFileName(document.fileName)) return fail$1("invalid-file-name", "Assets fileName must be a non-empty safe display name.", "document.fileName");
+	if (document.folderId !== null && !isSafeRecordId(document.folderId)) return fail$1("malformed-document", "Assets folderId must be a logical id or null.");
+	if (typeof document.note !== "string" || document.note.length > 1e4 || document.state !== "active" && document.state !== "trash") return fail$1("malformed-document", "Assets note or state is invalid.");
+	if (!Array.isArray(document.versions) || document.versions.length === 0) return fail$1("malformed-document", "Assets requires an immutable version.");
+	const ids = /* @__PURE__ */ new Set();
+	for (const version of document.versions) {
+		if (!isPlainObject(version) || !exactKeys(version, [
+			"id",
+			"mimeType",
+			"byteLength",
+			"checksum",
+			"url",
+			"createdAt"
+		])) return fail$1("malformed-document", "Invalid immutable version fields.");
+		if (!isValidAssetType(version.mimeType)) return fail$1("invalid-mime-type", "Invalid version MIME type.");
+		if (!isValidAssetByteLength(version.byteLength) || version.byteLength === 0) return fail$1("invalid-byte-length", "Invalid version byte length.");
+		if (!isValidAssetChecksum(version.checksum) || version.id !== version.checksum || ids.has(version.checksum)) return fail$1("invalid-checksum", "Invalid or duplicate version identity.");
+		if (version.url !== assetVersionUrl(version.checksum, version.mimeType) || !isCanonicalAssetTimestamp(version.createdAt) || version.createdAt < value.createdAt || version.createdAt > value.updatedAt) return fail$1("malformed-document", "Invalid version URL or timestamp.");
+		ids.add(version.checksum);
+	}
+	if (typeof document.currentVersionId !== "string" || !ids.has(document.currentVersionId)) return fail$1("malformed-document", "Current version must exist.");
+	return {
+		ok: true,
+		value
+	};
+}
+function isAssetRevision(value) {
+	return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 function assetPinKey(ref) {
 	return JSON.stringify([
@@ -2109,6 +2166,50 @@ function validateAssetVersionPin(value, expected) {
 		versionId: value.versionId
 	};
 	return validateAssetVersionRef(ref) && value.checksum === ref.versionId && isValidAssetType(value.mimeType) && isValidAssetByteLength(value.byteLength) && value.byteLength > 0 && value.url === assetVersionUrl(ref.versionId, value.mimeType) && (expected === void 0 || validateAssetVersionRef(expected) && assetPinKey(ref) === assetPinKey(expected));
+}
+function validateAssetFolder(value) {
+	return isPlainObject(value) && exactKeys(value, [
+		"id",
+		"parentId",
+		"name",
+		"state",
+		"revision",
+		"createdAt",
+		"updatedAt"
+	]) && isSafeRecordId(value.id) && (value.parentId === null || isSafeRecordId(value.parentId)) && isValidAssetFileName(value.name) && value.name === value.name.trim() && (value.state === "active" || value.state === "trash") && isAssetRevision(value.revision) && isCanonicalAssetTimestamp(value.createdAt) && isCanonicalAssetTimestamp(value.updatedAt) && value.updatedAt >= value.createdAt;
+}
+/** Validates the complete logical graph, including trash. Active sibling names
+* collide case-insensitively after NFC normalization. Trash keeps its parent;
+* only empty folders may be trashed, and restore requires an active parent. */
+function validateAssetSnapshot(value) {
+	if (!isPlainObject(value) || !isJsonSafe(value) || !exactKeys(value, [
+		"schemaVersion",
+		"mutationToken",
+		"records",
+		"folders"
+	]) || value.schemaVersion !== 1 || !isValidAssetChecksum(value.mutationToken) || !Array.isArray(value.records) || !Array.isArray(value.folders)) return false;
+	if (!value.records.every((record) => validateAssetRecord(record).ok) || !value.folders.every(validateAssetFolder)) return false;
+	const snapshot = value;
+	const folders = new Map(snapshot.folders.map((folder) => [folder.id, folder]));
+	if (folders.size !== snapshot.folders.length || new Set(snapshot.records.map((record) => record.id)).size !== snapshot.records.length) return false;
+	const names = /* @__PURE__ */ new Set();
+	for (const folder of snapshot.folders) {
+		const visited = /* @__PURE__ */ new Set([folder.id]);
+		let parentId = folder.parentId;
+		while (parentId !== null) {
+			const parent = folders.get(parentId);
+			if (!parent || visited.has(parentId)) return false;
+			if (folder.state === "active" && parent.state !== "active") return false;
+			visited.add(parentId);
+			parentId = parent.parentId;
+		}
+		if (folder.state === "active") {
+			const key = JSON.stringify([folder.parentId, folder.name.normalize("NFC").toLowerCase()]);
+			if (names.has(key)) return false;
+			names.add(key);
+		}
+	}
+	return snapshot.records.every(({ document }) => document.folderId === null || folders.has(document.folderId) && (document.state === "trash" || folders.get(document.folderId).state === "active"));
 }
 // src/assets/model/presentation.ts
 function assetTypeLabel(mimeType) {
@@ -7200,14 +7301,14 @@ async function contentRecordsFromSeed(seed) {
 }
 /** The provider id the app's Content store gives its own models and Entries. */
 var WORKSPACE_CONTENT_PROVIDER_ID = CONTENT_PROVIDERS.filesystem.id;
-function renameProvider(value, from, to) {
-	if (Array.isArray(value)) return value.map((item) => renameProvider(item, from, to));
+function renameProvider$1(value, from, to) {
+	if (Array.isArray(value)) return value.map((item) => renameProvider$1(item, from, to));
 	if (!value || typeof value !== "object") return value;
-	return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, key === "providerId" && item === from ? to : renameProvider(item, from, to)]));
+	return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, key === "providerId" && item === from ? to : renameProvider$1(item, from, to)]));
 }
 /** The Content domain records of a new workspace seeded from one hosted provider, e.g. the store's published baseline. */
 async function contentRecordsFromHostedProvider(provider) {
-	return contentRecordsFromSeed(renameProvider({
+	return contentRecordsFromSeed(renameProvider$1({
 		models: provider.models,
 		entries: provider.entries
 	}, provider.providerId, WORKSPACE_CONTENT_PROVIDER_ID));
@@ -7215,7 +7316,7 @@ async function contentRecordsFromHostedProvider(provider) {
 /** The workspace's current models and Entries as one hosted provider, ready for `planComposerPublish`. */
 async function hostedProviderFromContentRecords(records, providerId) {
 	const snapshot = await (await TransactionalContentStore.fromRecords(memoryRecords(records))).readAll();
-	const { models, entries } = renameProvider({
+	const { models, entries } = renameProvider$1({
 		models: snapshot.models,
 		entries: snapshot.entries
 	}, WORKSPACE_CONTENT_PROVIDER_ID, providerId);
@@ -7253,7 +7354,7 @@ var HostedAuthoringError = class extends Error {
 	}
 };
 var encoder = new TextEncoder();
-var randomToken = () => [...crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(32))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+var randomToken$1 = () => [...crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(32))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 async function recordDigest(json) {
 	return [...new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(json)))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -7316,7 +7417,7 @@ function createD1HostedAuthoringStore(db, options) {
 			for (const domain of domains) {
 				const list = records[domain] ?? [];
 				if (new Set(list.map((record) => record.id)).size !== list.length) invalid(`The ${domain} seed names a record twice.`);
-				statements.push(prepare("INSERT INTO authoring_head (domain, generation, token) VALUES (?, 0, ?)", domain, randomToken()));
+				statements.push(prepare("INSERT INTO authoring_head (domain, generation, token) VALUES (?, 0, ?)", domain, randomToken$1()));
 				for (const record of list) {
 					assertAuthoringRecord(record);
 					statements.push(prepare("INSERT INTO authoring_record (domain, id, json, digest) VALUES (?, ?, ?, ?)", domain, record.id, record.json, await recordDigest(record.json)));
@@ -7359,7 +7460,7 @@ function createD1HostedAuthoringStore(db, options) {
 			for (const id of change.deletes) if (typeof id !== "string" || !ID_PATTERN.test(id)) invalid("A deleted record needs a safe id.");
 			const current = await readHead(domain);
 			if (current.mutationToken !== change.expectedMutationToken) throw new HostedAuthoringError("conflict", "The workspace changed; nothing was written. Re-read and retry.");
-			const token = randomToken();
+			const token = randomToken$1();
 			const statements = [prepare("UPDATE authoring_head SET generation = generation + 1, token = ? WHERE domain = ? AND token = ?", token, domain, change.expectedMutationToken), prepare("INSERT INTO authoring_guard (ok) SELECT NULL WHERE changes() <> 1")];
 			for (const record of change.upserts) statements.push(prepare("INSERT INTO authoring_record (domain, id, json, digest) VALUES (?, ?, ?, ?) ON CONFLICT (domain, id) DO UPDATE SET json = excluded.json, digest = excluded.digest", domain, record.id, record.json, await recordDigest(record.json)));
 			for (const id of change.deletes) statements.push(prepare("DELETE FROM authoring_record WHERE domain = ? AND id = ?", domain, id));
@@ -8695,6 +8796,101 @@ function recovery(failures) {
 		message: future ? "Sitemap storage contains records from a newer schema. The source data was preserved." : "Sitemap storage contains malformed records. The source data was preserved."
 	};
 }
+// src/site-project/source-entries.ts
+function sameRef(value, entry) {
+	if (!value || typeof value !== "object") return false;
+	const ref = value;
+	return ref.providerId === entry.providerId && ref.modelId === entry.modelId && ref.recordId === entry.recordId;
+}
+function mentions(value, entry) {
+	if (Array.isArray(value)) return value.some((item) => mentions(item, entry));
+	if (!value || typeof value !== "object") return false;
+	return sameRef(value, entry) || Object.values(value).some((item) => mentions(item, entry));
+}
+/** A single-mode Mapping renders its model's one Entry without naming it. */
+function showsSoleEntry(document, entry) {
+	const mapping = document;
+	return mapping?.mode?.kind === "single" && mapping.contentModel?.providerId === entry.providerId && mapping.contentModel.recordId === entry.modelId;
+}
+function recordLabel(record) {
+	const name = record.document?.name;
+	return typeof name === "string" && name ? name : record.id;
+}
+/**
+* Every saved record in the project that names this Entry by its exact
+* provider/model/record identity, the shape shared by Content references,
+* Mapping pins and Sitemap selections, plus single-mode Mappings of its
+* model. The Entry's own record is skipped.
+*/
+function sourceEntryUses(project, entry) {
+	const uses = [];
+	const add = (domain, recordId, label) => uses.push({
+		domain,
+		recordId,
+		label
+	});
+	for (const provider of project.providers.compositions) for (const record of provider.records) if (mentions(record, entry)) add("compositions", record.id, `Page design "${recordLabel(record)}"`);
+	for (const provider of project.providers.mappings) for (const record of provider.records) if (mentions(record, entry) || showsSoleEntry(record.document, entry)) add("mappings", record.id, `Content rule "${recordLabel(record)}"`);
+	for (const provider of project.providers.sitemaps) for (const record of provider.records) if (mentions(record, entry)) add("sitemaps", record.id, `Sitemap "${recordLabel(record)}"`);
+	for (const provider of project.providers.content) {
+		for (const model of provider.models) if (mentions(model, entry)) add("content", model.id, `Content type "${recordLabel(model)}"`);
+		for (const record of provider.entries) {
+			if (provider.id === entry.providerId && record.modelId === entry.modelId && record.id === entry.recordId) continue;
+			if (mentions(record.values, entry)) add("content", record.id, `Entry "${record.id}" in ${recordLabel(provider.models.find((model) => model.id === record.modelId) ?? { id: record.modelId })}`);
+		}
+	}
+	project.collectionAttachments.forEach((attachment, index) => {
+		if (mentions(attachment, entry)) add("collectionAttachments", String(index), `Attached list ${index + 1}`);
+	});
+	return uses;
+}
+function checkedEntryRef(input) {
+	const { providerId, modelId, recordId } = input?.entry ?? {};
+	if (![
+		providerId,
+		modelId,
+		recordId
+	].every((value) => typeof value === "string" && value)) throw new EditorialError("invalid-request", "Choose a saved entry.");
+	return {
+		providerId,
+		modelId,
+		recordId
+	};
+}
+function unusedEntry(project, input, action, state, wrongState) {
+	const entry = checkedEntryRef(input);
+	if (!Number.isSafeInteger(input.expectedGeneration)) throw new EditorialError("invalid-request", "Choose a saved entry.");
+	const record = project.providers.content.find((row) => row.id === entry.providerId)?.entries.find((row) => row.modelId === entry.modelId && row.id === entry.recordId);
+	if (!record) throw new EditorialError("not-found", "Entry is unavailable.");
+	if (record.generation !== input.expectedGeneration) throw new EditorialError("revision-conflict", `Entry changed. Reopen it before ${action}.`);
+	if (record.lifecycle !== state) throw new EditorialError("invalid-request", wrongState);
+	const uses = sourceEntryUses(project, entry);
+	if (uses.length) throw new EditorialError("forbidden", `Still used by ${uses.map((use) => use.label).join(", ")}. Remove those references in the site source first.`);
+	return record;
+}
+/** The published Entry, once nothing names it: a release never ships a dangling reference. */
+function unpublishableEntry(project, input) {
+	return unusedEntry(project, input, "unpublishing", "published", "Entry is not published.");
+}
+/** The unpublished, unused Entry. Its newest revision keeps the values for restore. */
+function trashableEntry(project, input) {
+	return unusedEntry(project, input, "moving it to trash", "draft", "Unpublish the entry before moving it to trash.");
+}
+/** The trashed Entry as a draft again, with the values it was trashed with. */
+function restoredEntry(project, input, removed, createLimits) {
+	const entry = checkedEntryRef(input);
+	if (typeof input.revisionId !== "string" || !input.revisionId) throw new EditorialError("invalid-request", "Choose a trashed entry.");
+	const provider = project.providers.content.find((row) => row.id === entry.providerId);
+	const model = provider?.models.find((row) => row.id === entry.modelId);
+	if (!provider || !model) throw new EditorialError("not-found", "The entry's content type no longer exists.");
+	if (provider.entries.some((row) => row.id === entry.recordId)) throw new EditorialError("invalid-request", "The entry is not in trash.");
+	const latest = removed.find((revision) => revision.entry.recordId === entry.recordId);
+	if (!latest || latest.id !== input.revisionId || latest.entry.providerId !== entry.providerId) throw new EditorialError("revision-conflict", "Trash changed. Reopen it before restoring.");
+	const count = provider.entries.filter((row) => row.modelId === model.id).length;
+	const limit = createLimits && Object.hasOwn(createLimits, model.id) ? createLimits[model.id] : void 0;
+	if (model.document.kind === "single" && count > 0 || limit !== void 0 && count >= limit) throw new EditorialError("forbidden", `${model.document.name} has no room for another entry.`);
+	return createContentEntryRecord(model.id, latest.values, { id: entry.recordId });
+}
 // src/hosted-authoring/providers.ts
 /** The wire domains, and the authoring-store domain each one's records live in. */
 var HOSTED_PROVIDER_DOMAINS = Object.freeze({
@@ -8727,6 +8923,13 @@ var RECORD_OPERATIONS = {
 	get: (store, payload) => store.get(field(payload, "id")),
 	initialize: (store) => store.initialize()
 };
+/** Taking an Entry offline, into the trash and back: the same rules and wire names as the local source-host editor. */
+var LIFECYCLE_OPERATIONS = [
+	"editorial-unpublish",
+	"editorial-trash",
+	"editorial-trash-list",
+	"editorial-trash-restore"
+];
 var EDITORIAL_OPERATIONS = [
 	"editorial-read",
 	"editorial-fields",
@@ -8745,10 +8948,17 @@ var HOSTED_PROVIDER_WRITES = /* @__PURE__ */ new Set([
 	"put-entry",
 	"delete-entry",
 	"editorial-save",
-	"editorial-restore"
+	"editorial-restore",
+	"editorial-unpublish",
+	"editorial-trash",
+	"editorial-trash-restore"
 ]);
 var OPERATIONS = {
-	content: /* @__PURE__ */ new Set([...Object.keys(CONTENT_OPERATIONS), ...EDITORIAL_OPERATIONS]),
+	content: /* @__PURE__ */ new Set([
+		...Object.keys(CONTENT_OPERATIONS),
+		...EDITORIAL_OPERATIONS,
+		...LIFECYCLE_OPERATIONS
+	]),
 	mapping: new Set(Object.keys(RECORD_OPERATIONS)),
 	sitemapper: new Set(Object.keys(RECORD_OPERATIONS))
 };
@@ -8801,7 +9011,7 @@ var json$1 = (status, body) => new Response(JSON.stringify(body), {
 		"cache-control": "no-store"
 	}
 });
-var STATUS = {
+var STATUS$1 = {
 	validation: 422,
 	"unsupported-version": 422,
 	blocked: 409,
@@ -8823,7 +9033,7 @@ function wireError(domain, operation, error) {
 	if (error instanceof DOMAIN_ERRORS[domain]) {
 		const { code, message, details, operation: own } = error;
 		const wireCode = typeof code === "string" ? code : "unknown";
-		return json$1(STATUS[wireCode] ?? 500, {
+		return json$1(STATUS$1[wireCode] ?? 500, {
 			ok: false,
 			error: {
 				domain,
@@ -8836,7 +9046,7 @@ function wireError(domain, operation, error) {
 	}
 	if (error instanceof HostedAuthoringError) {
 		const code = error.code === "conflict" ? "conflict" : error.code === "invalid" ? "validation" : "unavailable";
-		return json$1(STATUS[code] ?? 503, {
+		return json$1(STATUS$1[code] ?? 503, {
 			ok: false,
 			error: {
 				domain,
@@ -8893,7 +9103,7 @@ async function handleHostedProviderRequest(input) {
 		let result;
 		if (domain === "content") {
 			const store = await TransactionalContentStore.fromRecords(records, void 0, provenance);
-			result = EDITORIAL_OPERATIONS.includes(operation) ? await editorial(store, operation, payload, provenance, input.readPublished) : await CONTENT_OPERATIONS[operation](store, payload);
+			result = EDITORIAL_OPERATIONS.includes(operation) ? await editorial(store, operation, payload, provenance, input.readPublished) : LIFECYCLE_OPERATIONS.includes(operation) ? await lifecycle(store, operation, payload, input) : await CONTENT_OPERATIONS[operation](store, payload);
 		} else {
 			const store = domain === "mapping" ? await TransactionalMappingStore.fromRecords(records) : await TransactionalSitemapStore.fromRecords(records);
 			result = await RECORD_OPERATIONS[operation](store, payload);
@@ -8974,6 +9184,122 @@ async function editorial(store, operation, payload, provenance, readPublished) {
 		};
 	}
 }
+async function workspaceProject(store, sourceProject) {
+	const { models, entries } = await store.readAll();
+	const code = sourceProject ? structuredClone(await sourceProject()) : void 0;
+	const codeProviderId = code?.providers.content[0]?.id;
+	const structure = code && codeProviderId && codeProviderId !== store.provider.id ? renameProvider(code, codeProviderId, store.provider.id) : code;
+	return {
+		...structure ?? {},
+		providers: {
+			...structure?.providers ?? {
+				compositions: [],
+				mappings: [],
+				sitemaps: []
+			},
+			content: [{
+				id: store.provider.id,
+				models: [...models],
+				entries: [...entries]
+			}]
+		},
+		collectionAttachments: structure?.collectionAttachments ?? []
+	};
+}
+function renameProvider(value, from, to) {
+	if (Array.isArray(value)) return value.map((item) => renameProvider(item, from, to));
+	if (!value || typeof value !== "object") return value;
+	return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, key === "providerId" && item === from ? to : renameProvider(item, from, to)]));
+}
+async function lifecycle(store, operation, payload, input) {
+	const request = payload ?? {};
+	const change = async (decide) => {
+		const { mutationToken } = await store.readAll();
+		const step = decide(await workspaceProject(store, input.sourceProject));
+		await store.transact({
+			expectedMutationToken: mutationToken,
+			operations: [step]
+		});
+	};
+	try {
+		switch (operation) {
+			case "editorial-unpublish": {
+				let id = "";
+				await change((project) => ({
+					kind: "unpublish-entry",
+					id: id = unpublishableEntry(project, request).id
+				}));
+				return {
+					ok: true,
+					value: {
+						id,
+						lifecycle: "draft"
+					}
+				};
+			}
+			case "editorial-trash": {
+				let id = "";
+				await change((project) => ({
+					kind: "delete-entry",
+					id: id = trashableEntry(project, request).id
+				}));
+				return {
+					ok: true,
+					value: { id }
+				};
+			}
+			case "editorial-trash-list": {
+				const modelId = field(payload, "modelId");
+				if (typeof modelId !== "string" || !modelId) throw new EditorialError("invalid-request", "Choose a content type.");
+				return {
+					ok: true,
+					value: (await store.listRemovedEntries(modelId)).map((revision) => ({
+						recordId: revision.entry.recordId,
+						revisionId: revision.id,
+						values: revision.values,
+						editedAt: revision.createdAt
+					}))
+				};
+			}
+			default: {
+				const { entry } = request;
+				const removed = typeof entry?.modelId === "string" ? await store.listRemovedEntries(entry.modelId) : [];
+				const createLimits = await input.createLimits?.();
+				let id = "";
+				try {
+					await change((project) => {
+						const record = restoredEntry(project, request, removed, createLimits);
+						id = record.id;
+						return {
+							kind: "put-entry",
+							record
+						};
+					});
+				} catch (error) {
+					if (error instanceof ContentPersistenceError && error.code === "validation") throw new EditorialError("invalid-value", `The entry no longer fits its content type: ${error.message}`);
+					throw error;
+				}
+				return {
+					ok: true,
+					value: {
+						id,
+						lifecycle: "draft"
+					}
+				};
+			}
+		}
+	} catch (error) {
+		if (!(error instanceof EditorialError)) throw error;
+		return {
+			ok: false,
+			error: {
+				code: error.code,
+				message: error.message,
+				diagnostics: error.diagnostics
+			}
+		};
+	}
+}
 // src/hosted-authoring/publish.ts
 var key = (providerId, modelId, recordId) => JSON.stringify([
 	providerId,
@@ -9023,6 +9349,694 @@ async function markWorkspaceEntriesPublished(content, ids) {
 		lifecycle: "published"
 	})), await content.activationFence() + 1);
 }
+// src/assets/model/sniff.ts
+function startsWith(bytes, signature) {
+	return signature.every((value, index) => bytes[index] === value);
+}
+function sniffAsset(bytes, declaredMimeType) {
+	let mimeType;
+	if (startsWith(bytes, [
+		137,
+		80,
+		78,
+		71,
+		13,
+		10,
+		26,
+		10
+	])) mimeType = "image/png";
+	else if (startsWith(bytes, [
+		255,
+		216,
+		255
+	])) mimeType = "image/jpeg";
+	else if (startsWith(bytes, [
+		71,
+		73,
+		70,
+		56,
+		55,
+		97
+	]) || startsWith(bytes, [
+		71,
+		73,
+		70,
+		56,
+		57,
+		97
+	])) mimeType = "image/gif";
+	else if (startsWith(bytes, [
+		82,
+		73,
+		70,
+		70
+	]) && startsWith(bytes.subarray(8), [
+		87,
+		69,
+		66,
+		80
+	])) mimeType = "image/webp";
+	else if (startsWith(bytes, [
+		37,
+		80,
+		68,
+		70,
+		45
+	])) mimeType = "application/pdf";
+	else if (startsWith(bytes, [
+		80,
+		75,
+		3,
+		4
+	])) mimeType = "application/zip";
+	else {
+		const declared = declaredMimeType?.split(";", 1)[0]?.trim().toLowerCase();
+		if ((declared === void 0 ? void 0 : assetKindForMime(declared))?.kind === "text") mimeType = declared;
+	}
+	if (mimeType === void 0) return void 0;
+	const descriptor = ASSET_KINDS[mimeType];
+	return descriptor === void 0 ? void 0 : {
+		mimeType,
+		extension: descriptor.extension
+	};
+}
+// src/assets/library/types.ts
+/** Provider-neutral persistence failure. */
+var AssetPersistenceError = class extends Error {
+	operation;
+	code;
+	retryable;
+	name = "AssetPersistenceError";
+	constructor(operation, code, message, retryable, options) {
+		super(message, options);
+		this.operation = operation;
+		this.code = code;
+		this.retryable = retryable;
+	}
+};
+Object.freeze({
+	folders: true,
+	metadata: true,
+	replace: true,
+	trash: true,
+	restore: true,
+	exactVersions: true,
+	snapshot: true,
+	permanentDelete: false
+});
+// src/assets/library/helpers.ts
+var defaultAssetIdFactory = createUuidIdFactory();
+/** Build a detached canonical metadata record from upload metadata. */
+function createAssetRecord(input, options = {}) {
+	const id = options.id ?? (options.idFactory ?? defaultAssetIdFactory)("assets");
+	const timestamp = options.timestamp ?? options.now?.() ?? (/* @__PURE__ */ new Date()).toISOString();
+	const version = {
+		id: input.checksum,
+		checksum: input.checksum,
+		mimeType: input.mimeType,
+		byteLength: input.byteLength,
+		url: assetVersionUrl(input.checksum, input.mimeType),
+		createdAt: timestamp
+	};
+	const validation = validateAssetRecord({
+		id,
+		revision: 1,
+		createdAt: timestamp,
+		updatedAt: timestamp,
+		document: {
+			schemaVersion: 1,
+			id,
+			fileName: input.fileName,
+			folderId: input.folderId ?? null,
+			note: input.note ?? "",
+			state: "active",
+			currentVersionId: version.id,
+			versions: [version]
+		}
+	});
+	if (!validation.ok) throw new TypeError(validation.issue.message);
+	return validation.value;
+}
+function summarizeAsset(record) {
+	const version = currentAssetVersion(record);
+	return {
+		id: record.id,
+		fileName: record.document.fileName,
+		mimeType: version.mimeType,
+		byteLength: version.byteLength,
+		checksum: version.checksum,
+		versionId: version.id,
+		url: version.url,
+		authoringUrl: assetAuthoringUrl(record.id),
+		folderId: record.document.folderId,
+		note: record.document.note,
+		state: record.document.state,
+		revision: record.revision,
+		createdAt: record.createdAt,
+		updatedAt: record.updatedAt
+	};
+}
+function currentAssetVersion(record) {
+	const version = record.document.versions.find(({ id }) => id === record.document.currentVersionId);
+	if (!version) throw new TypeError("Assets current version is missing.");
+	return version;
+}
+/**
+* The folders with `folder` moved to position `index` among the active folders
+* of its parent. Null when that position does not exist.
+*/
+function placeAssetFolder(folders, folder, index) {
+	const placed = folders.filter(({ id }) => id !== folder.id);
+	const siblings = placed.filter((item) => item.parentId === folder.parentId && item.state === "active");
+	if (!Number.isSafeInteger(index) || index < 0 || index > siblings.length) return null;
+	const before = siblings[index];
+	placed.splice(before ? placed.indexOf(before) : placed.length, 0, folder);
+	return placed;
+}
+/** Newest updated Assets first; equal timestamps use ascending id order. */
+function compareAssetSummariesNewestFirst(a, b) {
+	if (a.updatedAt !== b.updatedAt) return a.updatedAt > b.updatedAt ? -1 : 1;
+	if (a.id === b.id) return 0;
+	return a.id < b.id ? -1 : 1;
+}
+// src/hosted-authoring/asset-protocol.ts
+/** Wire names: identical to the dev server's, so the app's file-provider asset store talks to either. */
+var HOSTED_ASSET_HEADERS = Object.freeze({
+	capability: "x-zudo-composer-capability",
+	operation: "x-zudo-composer-asset-operation",
+	fileName: "x-zudo-composer-asset-file-name",
+	recordId: "x-zudo-composer-asset-record-id",
+	metadata: "x-zudo-composer-asset-metadata"
+});
+// src/hosted-authoring/assets.ts
+var CATALOG_ID = "catalog";
+var EMPTY_TOKEN = "0".repeat(64);
+var hostedAssetObjectKey = (checksum) => `assets/${checksum}`;
+var error = (operation, code, message) => new AssetPersistenceError(operation, code, message, code === "read-failed" || code === "write-failed");
+var hex = (bytes) => [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+var randomToken = () => hex(crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(32)).buffer);
+var HostedAssetStore = class {
+	options;
+	provider = {
+		id: "asset-files",
+		label: "Project files"
+	};
+	createId;
+	now;
+	constructor(options) {
+		this.options = options;
+		this.createId = options.createId ?? createUuidIdFactory();
+		this.now = options.now ?? (() => (/* @__PURE__ */ new Date()).toISOString());
+	}
+	async snapshot() {
+		const record = (await this.options.store.snapshot("assets")).records.find((item) => item.id === CATALOG_ID);
+		if (!record) return {
+			schemaVersion: 1,
+			mutationToken: EMPTY_TOKEN,
+			records: [],
+			folders: []
+		};
+		let raw;
+		try {
+			raw = JSON.parse(record.json);
+		} catch {}
+		if (!validateAssetSnapshot(raw)) throw error("snapshot", "recovery-required", "The hosted Assets catalog is not valid. It is kept as it is for recovery.");
+		return raw;
+	}
+	async initialize() {
+		try {
+			return {
+				status: "ready",
+				summaries: await this.list()
+			};
+		} catch (cause) {
+			if (cause instanceof AssetPersistenceError && cause.code === "recovery-required") return {
+				status: "recovery-required",
+				summaries: [],
+				recovery: {
+					kind: "quarantined",
+					reason: "invalid",
+					sourcePreserved: true,
+					affectedRecordIds: [],
+					message: cause.message
+				}
+			};
+			throw cause;
+		}
+	}
+	async list(options = {}) {
+		if (!isPlainObject(options) || Object.keys(options).some((key) => !["state", "folderId"].includes(key)) || options.state !== void 0 && ![
+			"active",
+			"trash",
+			"all"
+		].includes(options.state) || options.folderId !== void 0 && options.folderId !== null && !isSafeRecordId(options.folderId)) throw error("list", "validation", "Invalid Assets list options.");
+		return (await this.snapshot()).records.filter(({ document }) => (options.state === "all" || document.state === (options.state ?? "active")) && (options.folderId === void 0 || document.folderId === options.folderId)).map(summarizeAsset).sort(compareAssetSummariesNewestFirst);
+	}
+	async get(id) {
+		if (!isSafeRecordId(id)) throw error("get", "validation", "Invalid Assets id.");
+		const record = (await this.snapshot()).records.find((item) => item.id === id);
+		if (!record) return {
+			status: "not-found",
+			id
+		};
+		return await this.options.bucket.head(hostedAssetObjectKey(currentAssetVersion(record).checksum)) ? {
+			status: "loaded",
+			record
+		} : {
+			status: "bytes-missing",
+			record,
+			reason: "missing"
+		};
+	}
+	async upload(input) {
+		if (!isValidAssetFileName(input.fileName)) throw error("put", "validation", "Assets filename must be bounded safe display metadata.");
+		if (input.note !== void 0 && (typeof input.note !== "string" || input.note.length > 1e4)) throw error("put", "validation", "Assets note must be a string of at most 10,000 characters.");
+		const staged = await this.stage(input.bytes, input.declaredMimeType);
+		return this.mutate("put", input.expectedMutationToken, (snapshot) => {
+			const record = createAssetRecord({
+				fileName: input.fileName,
+				folderId: input.folderId,
+				note: input.note,
+				mimeType: staged.mimeType,
+				checksum: staged.checksum,
+				byteLength: staged.byteLength
+			}, {
+				id: this.mintId(snapshot, "assets"),
+				timestamp: this.now()
+			});
+			snapshot.records.push(record);
+			return record;
+		});
+	}
+	async replace(id, bytes, declaredMimeType, precondition) {
+		this.assertPrecondition(precondition);
+		const staged = await this.stage(bytes, declaredMimeType);
+		return this.mutate("replace", precondition.expectedMutationToken, (snapshot) => {
+			const record = this.requireRecord(snapshot, id, precondition);
+			if (record.document.state !== "active") throw error("replace", "validation", "Restore the asset before replacing it.");
+			const version = {
+				id: staged.checksum,
+				checksum: staged.checksum,
+				byteLength: staged.byteLength,
+				mimeType: staged.mimeType,
+				url: assetVersionUrl(staged.checksum, staged.mimeType),
+				createdAt: this.timestamp(record.updatedAt)
+			};
+			if (!record.document.versions.some((item) => item.id === version.id)) record.document.versions.push(version);
+			record.document.currentVersionId = version.id;
+			this.bump(record);
+			return record;
+		});
+	}
+	updateMetadata(id, patch, precondition) {
+		if (!isPlainObject(patch) || !Object.keys(patch).length || Object.keys(patch).some((key) => ![
+			"fileName",
+			"folderId",
+			"note"
+		].includes(key))) return Promise.reject(error("metadata", "validation", "Unsupported or empty metadata patch."));
+		return this.editRecord("metadata", id, precondition, (record) => {
+			if (record.document.state !== "active") throw error("metadata", "validation", "Restore the asset before editing it.");
+			Object.assign(record.document, structuredClone(patch));
+		});
+	}
+	trash(id, precondition) {
+		return this.editRecord("trash", id, precondition, (record) => {
+			record.document.state = "trash";
+		});
+	}
+	restore(id, precondition) {
+		return this.editRecord("restore", id, precondition, (record) => {
+			record.document.state = "active";
+		});
+	}
+	createFolder(input, expectedMutationToken) {
+		if (!isPlainObject(input) || Object.keys(input).some((key) => ![
+			"name",
+			"parentId",
+			"index"
+		].includes(key)) || !("name" in input) || !("parentId" in input)) return Promise.reject(error("folder", "validation", "Folder input requires name and parentId."));
+		if (typeof expectedMutationToken !== "string") return Promise.reject(error("folder", "validation", "Folder creation requires a snapshot mutation token."));
+		return this.mutate("folder", expectedMutationToken, (snapshot) => {
+			const timestamp = this.now();
+			const folder = {
+				id: this.mintId(snapshot, "folder"),
+				name: input.name,
+				parentId: input.parentId,
+				state: "active",
+				revision: 1,
+				createdAt: timestamp,
+				updatedAt: timestamp
+			};
+			snapshot.folders.push(folder);
+			if (input.index !== void 0) this.placeFolder(snapshot, folder, input.index);
+			return folder;
+		});
+	}
+	updateFolder(id, patch, precondition) {
+		if (!isPlainObject(patch) || !Object.keys(patch).length || Object.keys(patch).some((key) => ![
+			"name",
+			"parentId",
+			"index"
+		].includes(key))) return Promise.reject(error("folder", "validation", "Unsupported or empty folder patch."));
+		if (patch.index !== void 0 && precondition?.expectedMutationToken === void 0) return Promise.reject(error("folder", "validation", "Indexed folder moves require the snapshot token."));
+		return this.editFolder(id, precondition, (folder, snapshot) => {
+			if (folder.state !== "active") throw error("folder", "validation", "Restore the folder before editing it.");
+			const { index, ...metadata } = structuredClone(patch);
+			Object.assign(folder, metadata);
+			if (index !== void 0) this.placeFolder(snapshot, folder, index);
+		});
+	}
+	trashFolder(id, precondition) {
+		return this.editFolder(id, precondition, (folder, snapshot) => {
+			if (snapshot.folders.some((child) => child.parentId === id && child.state === "active") || snapshot.records.some(({ document }) => document.folderId === id && document.state === "active")) throw error("folder", "validation", "Move or trash active children before trashing a folder.");
+			folder.state = "trash";
+		});
+	}
+	restoreFolder(id, precondition) {
+		return this.editFolder(id, precondition, (folder) => {
+			folder.state = "active";
+		});
+	}
+	async resolveVersion(ref) {
+		return this.resolve(await this.snapshot(), ref);
+	}
+	async pinManifest(refs) {
+		if (!Array.isArray(refs)) throw error("pin", "validation", "Assets manifest requires an array of exact-version references.");
+		const snapshot = await this.snapshot(), pins = /* @__PURE__ */ new Map();
+		for (const ref of refs) {
+			const pin = await this.resolve(snapshot, ref);
+			pins.set(JSON.stringify([
+				pin.providerId,
+				pin.assetId,
+				pin.versionId
+			]), pin);
+		}
+		return {
+			schemaVersion: 1,
+			pins: [...pins.entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([, pin]) => pin)
+		};
+	}
+	/** The bytes behind an `/uploaded-assets/…` address: an exact version URL, or an Entry's `asset-<id>` reference. */
+	async serve(pathname) {
+		const pin = /^(.*)\/sha256-([a-f0-9]{64})$/.exec(pathname);
+		const address = pin?.[1] ?? pathname;
+		if (ASSET_AUTHORING_URL_PATTERN.test(address)) {
+			const record = (await this.snapshot()).records.find((item) => item.id === address.slice(23));
+			const version = record?.document.state === "active" ? record.document.versions.find((item) => item.id === (pin?.[2] ?? record.document.currentVersionId)) : void 0;
+			return version ? new Response(null, {
+				status: 307,
+				headers: {
+					location: version.url,
+					"cache-control": "no-store"
+				}
+			}) : new Response(null, {
+				status: 404,
+				headers: { "cache-control": "no-store" }
+			});
+		}
+		const match = /^\/uploaded-assets\/sha256-([a-f0-9]{64})\.([a-z0-9]+)$/.exec(pathname);
+		if (!match) return null;
+		const contentType = ASSET_CONTENT_TYPE_BY_EXTENSION[match[2]];
+		const object = contentType && (await this.snapshot()).records.some((record) => record.document.versions.some((version) => version.url === pathname)) ? await this.options.bucket.get(hostedAssetObjectKey(match[1])) : null;
+		if (!contentType || !object?.body) return new Response(null, {
+			status: 404,
+			headers: { "cache-control": "no-store" }
+		});
+		const disposition = assetContentDisposition(contentType, match[1]);
+		return new Response(object.body, { headers: {
+			"content-type": contentType,
+			"cache-control": ASSET_IMMUTABLE_CACHE_CONTROL,
+			"x-content-type-options": "nosniff",
+			"content-security-policy": "default-src 'none'; sandbox",
+			...disposition ? { "content-disposition": disposition } : {}
+		} });
+	}
+	async stage(bytes, declaredMimeType) {
+		if (!bytes.length || bytes.length > 26214400) throw error("put", "validation", `An upload must be 1 to ${ASSET_MAX_BYTE_LENGTH} bytes.`);
+		const sniffed = sniffAsset(bytes, declaredMimeType || void 0);
+		if (!sniffed) throw error("put", "validation", "Assets signature is not allowed or does not match its metadata.");
+		const checksum = hex(await crypto.subtle.digest("SHA-256", Uint8Array.from(bytes)));
+		if (!await this.options.bucket.head(hostedAssetObjectKey(checksum))) await this.options.bucket.put(hostedAssetObjectKey(checksum), bytes, {
+			httpMetadata: { contentType: sniffed.mimeType },
+			sha256: checksum
+		});
+		return {
+			checksum,
+			byteLength: bytes.length,
+			mimeType: sniffed.mimeType
+		};
+	}
+	async mutate(operation, expectedToken, edit) {
+		if (expectedToken !== void 0 && !isValidAssetChecksum(expectedToken)) throw error(operation, "validation", "Expected Assets snapshot token must be a valid token.");
+		const head = await this.options.store.head("assets");
+		const snapshot = await this.snapshot();
+		if (expectedToken !== void 0 && expectedToken !== snapshot.mutationToken) throw error(operation, "conflict", "Assets snapshot changed; reload before retrying.");
+		const result = edit(snapshot);
+		snapshot.mutationToken = randomToken();
+		if (!validateAssetSnapshot(snapshot)) throw error(operation, "validation", "Invalid Assets metadata graph: check names, revisions, versions, folder parents, cycles, collisions and trash state.");
+		try {
+			await this.options.store.commit("assets", {
+				expectedMutationToken: head.mutationToken,
+				upserts: [{
+					id: CATALOG_ID,
+					json: JSON.stringify(snapshot)
+				}],
+				deletes: []
+			});
+		} catch (cause) {
+			if (cause.code === "conflict") throw error(operation, "conflict", "Assets changed while saving; reload before retrying.");
+			throw cause;
+		}
+		return structuredClone(result);
+	}
+	editRecord(operation, id, precondition, edit) {
+		this.assertPrecondition(precondition);
+		return this.mutate(operation, precondition.expectedMutationToken, (snapshot) => {
+			const record = this.requireRecord(snapshot, id, precondition);
+			edit(record);
+			this.bump(record);
+			return record;
+		});
+	}
+	editFolder(id, precondition, edit) {
+		this.assertPrecondition(precondition);
+		return this.mutate("folder", precondition.expectedMutationToken, (snapshot) => {
+			const folder = snapshot.folders.find((item) => item.id === id);
+			if (!folder) throw error("folder", "not-found", "Assets folder does not exist.");
+			if (folder.revision !== precondition.expectedRevision) throw error("folder", "conflict", "Assets folder changed; reload before retrying.");
+			edit(folder, snapshot);
+			this.bump(folder);
+			return folder;
+		});
+	}
+	placeFolder(snapshot, folder, index) {
+		const placed = placeAssetFolder(snapshot.folders, folder, index);
+		if (!placed) throw error("folder", "validation", "Folder insertion index is outside the current sibling list.");
+		snapshot.folders = placed;
+	}
+	assertPrecondition(value) {
+		if (!isPlainObject(value) || !isAssetRevision(value.expectedRevision) || Object.keys(value).some((key) => !["expectedRevision", "expectedMutationToken"].includes(key)) || value.expectedMutationToken !== void 0 && !isValidAssetChecksum(value.expectedMutationToken)) throw error("metadata", "validation", "An explicit expected metadata revision and valid optional snapshot token are required.");
+	}
+	requireRecord(snapshot, id, precondition) {
+		const record = snapshot.records.find((item) => item.id === id);
+		if (!record) throw error("metadata", "not-found", "Assets asset does not exist.");
+		if (record.revision !== precondition.expectedRevision || precondition.expectedMutationToken !== void 0 && precondition.expectedMutationToken !== snapshot.mutationToken) throw error("metadata", "conflict", "Assets changed; reload before retrying.");
+		return record;
+	}
+	async resolve(snapshot, ref) {
+		if (!ref || ref.providerId !== this.provider.id || !isSafeRecordId(ref.assetId) || !/^[a-f0-9]{64}$/.test(ref.versionId)) throw error("pin", "validation", "Invalid provider-qualified Assets version reference.");
+		const record = snapshot.records.find((item) => item.id === ref.assetId);
+		const version = record?.document.versions.find((item) => item.id === ref.versionId);
+		if (!record || !version) throw error("pin", "not-found", `Exact Assets version is not retained (asset "${ref.assetId}").`);
+		if (!await this.options.bucket.head(hostedAssetObjectKey(version.checksum))) throw error("pin", "bytes-missing", `Exact Assets version bytes are missing (asset "${record.id}").`);
+		return {
+			providerId: this.provider.id,
+			assetId: record.id,
+			versionId: version.id,
+			checksum: version.checksum,
+			byteLength: version.byteLength,
+			mimeType: version.mimeType,
+			url: version.url
+		};
+	}
+	timestamp(previous) {
+		const now = this.now();
+		return now > previous ? now : previous;
+	}
+	bump(value) {
+		value.revision += 1;
+		value.updatedAt = this.timestamp(value.updatedAt);
+	}
+	mintId(snapshot, hint) {
+		for (let attempt = 0; attempt < 16; attempt++) {
+			const id = this.createId(hint);
+			if (isSafeRecordId(id) && !snapshot.records.some((item) => item.id === id) && !snapshot.folders.some((item) => item.id === id)) return id;
+		}
+		throw error("put", "write-failed", "Could not mint an unused Assets id.");
+	}
+};
+var FIELDS = {
+	initialize: [],
+	get: [],
+	snapshot: [],
+	list: ["state", "folderId"],
+	upload: [
+		"folderId",
+		"note",
+		"expectedMutationToken"
+	],
+	replace: ["precondition"],
+	delete: ["precondition"],
+	trash: ["precondition"],
+	restore: ["precondition"],
+	metadata: ["patch", "precondition"],
+	"create-folder": ["input", "expectedMutationToken"],
+	"update-folder": ["patch", "precondition"],
+	"trash-folder": ["precondition"],
+	"restore-folder": ["precondition"],
+	"resolve-version": ["ref"],
+	"pin-manifest": ["refs"]
+};
+var READS = /* @__PURE__ */ new Set([
+	"initialize",
+	"list",
+	"get",
+	"snapshot",
+	"resolve-version",
+	"pin-manifest"
+]);
+/** Which grant an asset operation needs; anything unknown is checked as a write and then refused. */
+function hostedAssetAction(operation) {
+	return operation !== null && READS.has(operation) ? "read" : "write";
+}
+var STATUS = {
+	validation: 400,
+	"not-found": 404,
+	conflict: 409,
+	blocked: 403,
+	"bytes-missing": 409,
+	"recovery-required": 409
+};
+var answer = (status, body) => new Response(JSON.stringify(body), {
+	status,
+	headers: {
+		"content-type": "application/json; charset=utf-8",
+		"cache-control": "no-store"
+	}
+});
+/**
+* One asset protocol request (`POST`), already signed in. Deleting is trashing, and clearing is refused: the library
+* has no permanent purge.
+*/
+async function handleHostedAssetRequest(assets, request, maxBodyBytes = ASSET_MAX_BYTE_LENGTH) {
+	const operation = request.headers.get(HOSTED_ASSET_HEADERS.operation) ?? "";
+	const fail = (status, code, message) => answer(status, {
+		ok: false,
+		error: {
+			code,
+			message,
+			operation
+		}
+	});
+	if (request.method !== "POST") return fail(405, "invalid-request", "Assets requests are POST.");
+	if (operation === "clear") return fail(403, "blocked", "Permanent purge is unavailable. Trash individual assets instead.");
+	if (!Object.hasOwn(FIELDS, operation)) return fail(400, "invalid-request", "A valid assets operation header is required.");
+	const binary = operation === "upload" || operation === "replace";
+	const contentType = (request.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+	if (!binary && contentType !== "application/json") return fail(415, "invalid-request", "Send JSON with Content-Type: application/json.");
+	if (Number(request.headers.get("content-length") ?? "0") > maxBodyBytes) return fail(413, "body-too-large", `Upload exceeds the ${maxBodyBytes}-byte limit. Choose a smaller file.`);
+	try {
+		let data = {};
+		let bytes = /* @__PURE__ */ new Uint8Array();
+		if (binary) {
+			bytes = new Uint8Array(await request.arrayBuffer());
+			if (bytes.length > maxBodyBytes) return fail(413, "body-too-large", `Upload exceeds the ${maxBodyBytes}-byte limit. Choose a smaller file.`);
+			const header = request.headers.get(HOSTED_ASSET_HEADERS.metadata);
+			if (header !== null) data = JSON.parse(decodeURIComponent(header));
+		} else {
+			const text = await request.text();
+			data = text ? JSON.parse(text) : {};
+		}
+		if (!isPlainObject(data) || Object.keys(data).some((key) => !FIELDS[operation].includes(key))) return fail(400, "validation", "Unsupported Assets request field.");
+		const id = request.headers.get(HOSTED_ASSET_HEADERS.recordId) ?? "";
+		const d = data;
+		let result;
+		switch (operation) {
+			case "initialize":
+				result = await assets.initialize();
+				break;
+			case "list":
+				result = await assets.list(data);
+				break;
+			case "snapshot":
+				result = await assets.snapshot();
+				break;
+			case "get":
+				result = await assets.get(id);
+				break;
+			case "delete":
+				await assets.trash(id, d.precondition);
+				result = true;
+				break;
+			case "trash":
+				result = await assets.trash(id, d.precondition);
+				break;
+			case "restore":
+				result = await assets.restore(id, d.precondition);
+				break;
+			case "metadata":
+				result = await assets.updateMetadata(id, d.patch, d.precondition);
+				break;
+			case "create-folder":
+				result = await assets.createFolder(d.input, d.expectedMutationToken);
+				break;
+			case "update-folder":
+				result = await assets.updateFolder(id, d.patch, d.precondition);
+				break;
+			case "trash-folder":
+				result = await assets.trashFolder(id, d.precondition);
+				break;
+			case "restore-folder":
+				result = await assets.restoreFolder(id, d.precondition);
+				break;
+			case "resolve-version":
+				result = await assets.resolveVersion(d.ref);
+				break;
+			case "pin-manifest":
+				result = await assets.pinManifest(d.refs);
+				break;
+			case "replace":
+				result = await assets.replace(id, bytes, contentType, d.precondition);
+				break;
+			case "upload": {
+				let fileName;
+				try {
+					fileName = decodeURIComponent(request.headers.get(HOSTED_ASSET_HEADERS.fileName) ?? "");
+				} catch {
+					fileName = void 0;
+				}
+				if (!fileName) return fail(400, "invalid-request", "A valid encoded assets filename header is required.");
+				result = await assets.upload({
+					fileName,
+					declaredMimeType: contentType,
+					bytes,
+					folderId: d.folderId,
+					note: d.note,
+					expectedMutationToken: d.expectedMutationToken
+				});
+				break;
+			}
+		}
+		return answer(200, {
+			ok: true,
+			result
+		});
+	} catch (cause) {
+		if (cause instanceof SyntaxError || cause instanceof URIError) return fail(400, "validation", "The Assets request could not be read.");
+		if (cause instanceof AssetPersistenceError) return fail(STATUS[cause.code] ?? 500, cause.code, cause.message);
+		throw cause;
+	}
+}
 // src/hosted-authoring/server.ts
 var HOSTED_AUTHORING_DOMAINS = [
 	"content",
@@ -9030,7 +10044,6 @@ var HOSTED_AUTHORING_DOMAINS = [
 	"sitemap",
 	"assets"
 ];
-var ASSET_KEY = /^[0-9a-f]{64}$/;
 var json = (status, body, headers = {}) => new Response(JSON.stringify(body), {
 	status,
 	headers: {
@@ -9057,6 +10070,10 @@ function createHostedAuthoringServer(options) {
 		throw error;
 	});
 	const read = async (domain) => (await store.snapshot(domain)).records;
+	const assets = options.bucket ? new HostedAssetStore({
+		store,
+		bucket: options.bucket
+	}) : null;
 	async function body(request, limit) {
 		if (Number(request.headers.get("content-length") ?? "0") > limit) throw new HostedAuthoringError("invalid", `The request is larger than ${limit} bytes.`);
 		const bytes = new Uint8Array(await request.arrayBuffer());
@@ -9086,13 +10103,15 @@ function createHostedAuthoringServer(options) {
 	}
 	async function route(request, path) {
 		const method = request.method;
-		const provider = path[0] === "providers" && options.providers && path.length === 2;
-		const action = provider ? hostedProviderAction(path[1], request.headers.get("x-zudo-composer-operation")) ?? "read" : path[0] === "publish" && path[1] === "apply" ? "publish" : method === "GET" || method === "HEAD" || path[0] === "publish" && path[1] === "plan" || path[0] === "pages" && path.length === 1 ? "read" : "write";
+		const assetRoute = path[0] === "providers" && path[1] === "assets" && path.length === 2;
+		const provider = !assetRoute && path[0] === "providers" && options.providers && path.length === 2;
+		const action = assetRoute ? hostedAssetAction(request.headers.get(HOSTED_ASSET_HEADERS.operation)) : provider ? hostedProviderAction(path[1], request.headers.get("x-zudo-composer-operation")) ?? "read" : path[0] === "publish" && path[1] === "apply" ? "publish" : method === "GET" || method === "HEAD" || path[0] === "publish" && path[1] === "plan" || path[0] === "pages" && path.length === 1 ? "read" : "write";
 		const actor = await options.authorize(request, action);
 		if (actor instanceof Response) return actor;
 		if (!actor || typeof actor.actorId !== "string" || !actor.actorId) return refuse(403, "forbidden", "This account cannot use the authoring workspace.");
 		await initialized();
 		const [area, name, verb, ...rest] = path;
+		if (assetRoute) return assets ? handleHostedAssetRequest(assets, request) : refuse(404, "not-found", "This workspace has no upload storage.");
 		if (provider && options.providers) return handleHostedProviderRequest({
 			...options.providers,
 			domain: name,
@@ -9145,37 +10164,6 @@ function createHostedAuthoringServer(options) {
 				return json(200, result);
 			}
 		}
-		if (area === "assets" && options.bucket) {
-			if (method === "POST" && !name) {
-				if (request.headers.get("x-composer-upload") !== "1") return refuse(400, "invalid", "Uploads need the X-Composer-Upload: 1 header.");
-				const bytes = await body(request, ASSET_MAX_BYTE_LENGTH);
-				const kind = bytes.length ? sniffAsset(bytes, request.headers.get("content-type") ?? void 0) : void 0;
-				if (!kind) return refuse(415, "unsupported", "The file is empty or not a supported image or document type.");
-				const checksum = [...new Uint8Array(await crypto.subtle.digest("SHA-256", Uint8Array.from(bytes)))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-				if (!await options.bucket.head(`assets/${checksum}`)) await options.bucket.put(`assets/${checksum}`, bytes, {
-					httpMetadata: { contentType: kind.mimeType },
-					sha256: checksum
-				});
-				return json(200, {
-					checksum,
-					byteLength: bytes.length,
-					mimeType: kind.mimeType
-				});
-			}
-			if (method === "GET" && name && ASSET_KEY.test(name) && !verb) {
-				const object = await options.bucket.get(`assets/${name}`);
-				if (!object?.body) return refuse(404, "not-found", "No upload has these bytes.");
-				const contentType = object.httpMetadata?.contentType ?? "application/octet-stream";
-				return new Response(object.body, { headers: {
-					"content-type": contentType,
-					"cache-control": "private, max-age=31536000, immutable",
-					"x-content-type-options": "nosniff",
-					"content-security-policy": "default-src 'none'; sandbox",
-					...contentType.startsWith("image/") ? {} : { "content-disposition": "attachment" },
-					etag: `"${name}"`
-				} });
-			}
-		}
 		return refuse(404, "not-found", "No authoring route here.");
 	}
 	return {
@@ -9189,7 +10177,20 @@ function createHostedAuthoringServer(options) {
 			} catch (error) {
 				return failure(error);
 			}
+		},
+		async serveAsset(request) {
+			const pathname = new URL(request.url).pathname;
+			if (!assets || !pathname.startsWith("/uploaded-assets/")) return null;
+			if (request.method !== "GET" && request.method !== "HEAD") return refuse(405, "invalid", "Uploads are read with GET.");
+			try {
+				const actor = await options.authorize(request, "read");
+				if (actor instanceof Response) return actor;
+				await initialized();
+				return await assets.serve(pathname) ?? refuse(404, "not-found", "No upload at this address.");
+			} catch (error) {
+				return failure(error);
+			}
 		}
 	};
 }
-export { AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_DEFINITIONS, HOSTED_AUTHORING_DOMAINS, HOSTED_PROVIDER_DOMAINS, HOSTED_PROVIDER_WRITES, HostedAuthoringError, WORKSPACE_CONTENT_PROVIDER_ID, applyWorkspaceStructure, authoringRecordTransactions, contentRecordsFromHostedProvider, contentRecordsFromSeed, createD1HostedAuthoringStore, createHostedAuthoringServer, createHostedSitePages, hostedPageRequest, hostedProviderAction, hostedProviderFromContentRecords, recordDigest };
+export { AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_DEFINITIONS, HOSTED_ASSET_HEADERS, HOSTED_AUTHORING_DOMAINS, HOSTED_PROVIDER_DOMAINS, HOSTED_PROVIDER_WRITES, HostedAssetStore, HostedAuthoringError, WORKSPACE_CONTENT_PROVIDER_ID, applyWorkspaceStructure, authoringRecordTransactions, contentRecordsFromHostedProvider, contentRecordsFromSeed, createD1HostedAuthoringStore, createHostedAuthoringServer, createHostedSitePages, handleHostedAssetRequest, hostedAssetAction, hostedAssetObjectKey, hostedPageRequest, hostedProviderAction, hostedProviderFromContentRecords, recordDigest };

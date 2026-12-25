@@ -9,6 +9,9 @@ import { createHostedAuthoringServer, type HostedAuthoringServerOptions, type R2
 import { createD1HostedAuthoringStore } from "../store";
 import { createRemoteRecordTransactions } from "../remote";
 import { contentRecordsFromHostedProvider, hostedProviderFromContentRecords } from "../content-records";
+import { hostedAssets } from "../app/assets";
+import { FileProviderContentStore } from "../../content/storage/file-provider/store";
+import { FILE_PROVIDER_CAPABILITY_HEADER, FILE_PROVIDER_OPERATION_HEADER, FILE_PROVIDER_WORKSPACE_HEADER } from "../../shared/file-provider/protocol";
 
 type Bound = { sql: string; values: unknown[] };
 const run = (raw: DatabaseSync, { sql, values }: Bound) => {
@@ -213,22 +216,80 @@ describe("hosted authoring server", () => {
     expect([response!.status, (await response!.json()).message]).toEqual([503, expect.stringContaining('content type "faq"')]);
   });
 
-  it("stores uploads by their bytes and serves them without letting them run", async () => {
+  it("publishes an Entry taken offline, then its removal from the trash", async () => {
+    const f = await fixture({ providers: { workspaceId: "ws" } });
+    const post = (path: string, body?: unknown) => f.fetchAs("admin")(`${BASE}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
+    const editor = new FileProviderContentStore({ config: { endpoint: `${BASE}/providers/content`, capability: "session", capabilityHeader: FILE_PROVIDER_CAPABILITY_HEADER,
+      operationHeader: FILE_PROVIDER_OPERATION_HEADER, workspaceHeader: FILE_PROVIDER_WORKSPACE_HEADER, maxBodyBytes: 2 * 1024 * 1024 } as never, fetchImpl: f.fetchAs("editor"), workspace: () => "ws" });
+    const step = async () => {
+      const record = (await editor.readAll()).entries.find(entry => entry.id === "lesson-entry")!;
+      return { entry: { providerId: editor.provider.id, modelId: "lesson", recordId: "lesson-entry" }, expectedGeneration: record.generation };
+    };
+    const publish = async () => {
+      const plan = await (await post("/publish/plan")).json();
+      expect((await (await post("/publish/apply", { digest: plan.digest })).json()).status).toBe("applied");
+      return plan.entries.find((entry: { entry: { recordId: string } }) => entry.entry.recordId === "lesson-entry");
+    };
+    await editor.unpublishSourceEntry(await step());
+    expect(await publish()).toMatchObject({ lifecycle: { from: "published", to: "draft" } });
+    expect(f.hosted.dump().baselineProviders[0]!.entries.find(entry => entry.id === "lesson-entry")!.lifecycle).toBe("draft");
+    await editor.trashSourceEntry(await step());
+    expect(await publish()).toMatchObject({ change: "removed" });
+    expect(f.hosted.dump().baselineProviders[0]!.entries.some(entry => entry.id === "lesson-entry")).toBe(false);
+  });
+
+  it("keeps the Assets library: the app's own asset client uploads, edits and trashes, and members read the bytes", async () => {
     const f = await fixture();
     const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
-    const upload = (bytes: Uint8Array, headers: Record<string, string> = { "x-composer-upload": "1" }) => f.fetchAs("editor")(`${BASE}/assets`, { method: "POST", headers, body: new Blob([Uint8Array.from(bytes)]) });
-    const stored = await (await upload(png)).json();
-    expect(stored).toEqual({ checksum: createHash("sha256").update(png).digest("hex"), byteLength: 11, mimeType: "image/png" });
-    expect((await upload(png)).status).toBe(200);
+    const siteFiles = { files: [{ path: "assets/logo.png", url: "/assets/logo.png", mimeType: "image/png", byteLength: 4, updatedAt: "2026-01-01T00:00:00.000Z" }], truncated: false };
+    const provider = (await hostedAssets(BASE, siteFiles, f.fetchAs("editor")))!;
+    expect(await provider.initialization.initialize()).toEqual({ status: "ready", summaries: [] });
+    expect(await provider.siteFiles!()).toEqual(siteFiles);
+    const file = Object.assign(new Blob([Uint8Array.from(png)], { type: "image/png" }), { name: "hero.png" });
+    const record = await provider.store.upload(file);
+    const checksum = createHash("sha256").update(png).digest("hex");
+    expect([record.document.fileName, record.document.versions[0]!.url]).toEqual(["hero.png", `/uploaded-assets/sha256-${checksum}.png`]);
+    expect([...f.bucket.objects.keys()]).toEqual([`assets/${checksum}`]);
+    // The same bytes again are stored once; a renamed asset keeps them.
+    const again = await provider.store.upload(Object.assign(new Blob([Uint8Array.from(png)], { type: "image/png" }), { name: "copy.png" }));
     expect(f.bucket.objects.size).toBe(1);
-    expect((await upload(png, {})).status).toBe(400);
-    expect((await upload(Uint8Array.from([1, 2, 3]))).status).toBe(415);
-    const served = await f.fetchAs("editor")(`${BASE}/assets/${stored.checksum}`);
+    const renamed = await provider.store.updateMetadata(record.id, { fileName: "cover.png" }, { expectedRevision: record.revision });
+    expect(renamed.document.fileName).toBe("cover.png");
+    await expect(provider.store.updateMetadata(record.id, { fileName: "late.png" }, { expectedRevision: record.revision })).rejects.toMatchObject({ code: "conflict" });
+    await provider.store.trash(again.id, { expectedRevision: again.revision });
+    expect((await provider.store.list()).map(item => item.fileName)).toEqual(["cover.png"]);
+    // Another member sees the same catalog; it is one workspace record.
+    expect((await (await hostedAssets(BASE, siteFiles, f.fetchAs("reader")))!.store.list({ state: "all" })).length).toBe(2);
+    expect((await f.server.store.snapshot("assets")).records.map(item => item.id)).toEqual(["catalog"]);
+
+    const serve = (path: string, actor: string | null = "editor") => {
+      const request = new Request(`https://cms.example${path}`);
+      if (actor) request.headers.set("x-test-actor", actor);
+      return f.server.serveAsset(request);
+    };
+    const served = (await serve(`/uploaded-assets/sha256-${checksum}.png`))!;
     expect([served.status, served.headers.get("content-type"), served.headers.get("content-security-policy")]).toEqual([200, "image/png", "default-src 'none'; sandbox"]);
     expect(new Uint8Array(await served.arrayBuffer())).toEqual(png);
-    expect((await upload(new TextEncoder().encode("<script>alert(1)</script>"), { "x-composer-upload": "1", "content-type": "text/html" })).status).toBe(415);
-    const text = await (await upload(new TextEncoder().encode("plain notes"), { "x-composer-upload": "1", "content-type": "text/plain" })).json();
-    expect((await f.fetchAs("editor")(`${BASE}/assets/${text.checksum}`)).headers.get("content-disposition")).toBe("attachment");
+    const current = (await serve(`/uploaded-assets/asset-${record.id}`))!;
+    expect([current.status, current.headers.get("location")]).toEqual([307, `/uploaded-assets/sha256-${checksum}.png`]);
+    expect((await serve(`/uploaded-assets/asset-${again.id}`))!.status).toBe(404);
+    expect((await serve(`/uploaded-assets/sha256-${checksum}.png`, null))!.status).toBe(401);
+    expect((await serve(`/uploaded-assets/sha256-${"0".repeat(64)}.png`))!.status).toBe(404);
+    expect(await serve("/assets/logo.png")).toBeNull();
+  });
+
+  it("refuses what is not an image or document, cross-site requests and purges, and has no library without a bucket", async () => {
+    const f = await fixture();
+    const call = (operation: string, init: RequestInit = {}, actor = "editor") => f.fetchAs(actor)(`${BASE}/providers/assets`, { method: "POST", ...init, headers: { "x-zudo-composer-asset-operation": operation, ...init.headers as Record<string, string> } });
+    const script = await call("upload", { body: "<script>alert(1)</script>", headers: { "content-type": "text/html", "x-zudo-composer-asset-file-name": "x.html" } });
+    expect([script.status, (await script.json()).error.code]).toEqual([400, "validation"]);
+    expect(f.bucket.objects.size).toBe(0);
+    expect((await call("list", { body: "{}", headers: { "content-type": "application/x-www-form-urlencoded" } })).status).toBe(415);
+    expect((await call("clear", { body: "{}", headers: { "content-type": "application/json" } })).status).toBe(403);
+    expect((await call("nope", { body: "{}", headers: { "content-type": "application/json" } })).status).toBe(400);
+    const without = await fixture({ bucket: undefined });
+    expect(await hostedAssets(BASE, { files: [], truncated: false }, without.fetchAs("editor"))).toBeNull();
+    expect(await without.server.serveAsset(new Request("https://cms.example/uploaded-assets/asset-x"))).toBeNull();
   });
 
   it("leaves sign-in to the host, requires JSON for writes and ignores other paths", async () => {

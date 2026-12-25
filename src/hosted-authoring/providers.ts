@@ -17,6 +17,8 @@ import {
 } from "../shared/file-provider/protocol";
 import type { RecordTransactionStorage } from "../shared/record-transaction-storage";
 import { HostedAuthoringError, type HostedAuthoringStore } from "./store";
+import { restoredEntry, trashableEntry, unpublishableEntry } from "../site-project/source-entries";
+import type { SiteProject } from "../site-project/model/types";
 
 /** The wire domains, and the authoring-store domain each one's records live in. */
 export const HOSTED_PROVIDER_DOMAINS = Object.freeze({ content: "content", mapping: "mapping", sitemapper: "sitemap" } as const);
@@ -48,11 +50,13 @@ const RECORD_OPERATIONS: Record<string, (store: RecordStore, payload: unknown) =
   get: (store, payload) => store.get(field(payload, "id")),
   initialize: (store) => store.initialize(),
 };
+/** Taking an Entry offline, into the trash and back: the same rules and wire names as the local source-host editor. */
+const LIFECYCLE_OPERATIONS = ["editorial-unpublish", "editorial-trash", "editorial-trash-list", "editorial-trash-restore"];
 const EDITORIAL_OPERATIONS = ["editorial-read", "editorial-fields", "editorial-revisions", "editorial-revision", "editorial-compare", "editorial-validate", "editorial-save", "editorial-restore", "editorial-publication", "editorial-operation"];
 /** The only operations that write: Entry values. Models, Mapping and Sitemap are code-owned, so they are never offered. */
-export const HOSTED_PROVIDER_WRITES: ReadonlySet<string> = new Set(["transact", "put-entry", "delete-entry", "editorial-save", "editorial-restore"]);
+export const HOSTED_PROVIDER_WRITES: ReadonlySet<string> = new Set(["transact", "put-entry", "delete-entry", "editorial-save", "editorial-restore", "editorial-unpublish", "editorial-trash", "editorial-trash-restore"]);
 const OPERATIONS: Record<HostedProviderDomain, ReadonlySet<string>> = {
-  content: new Set([...Object.keys(CONTENT_OPERATIONS), ...EDITORIAL_OPERATIONS]),
+  content: new Set([...Object.keys(CONTENT_OPERATIONS), ...EDITORIAL_OPERATIONS, ...LIFECYCLE_OPERATIONS]),
   mapping: new Set(Object.keys(RECORD_OPERATIONS)),
   sitemapper: new Set(Object.keys(RECORD_OPERATIONS)),
 };
@@ -106,6 +110,13 @@ export interface HostedProviderRequest {
   workspaceId: string;
   /** The Content currently live, for the editor's published comparison; null before the first publish. */
   readPublished?(): Promise<Omit<NativePublishedContent, "fence"> | null>;
+  /**
+   * The site's code-owned structure (its pages, Mapping and Sitemap), so that unpublishing or trashing an Entry is
+   * refused while any of them names it, as in local authoring. Without it only references between Entries are checked.
+   */
+  sourceProject?(): SiteProject | Promise<SiteProject>;
+  /** Most Entries a collection may hold, per model id, so a restore from trash cannot exceed it. */
+  createLimits?(): Readonly<Record<string, number>> | Promise<Readonly<Record<string, number>>>;
   maxBodyBytes?: number;
 }
 
@@ -153,7 +164,9 @@ export async function handleHostedProviderRequest(input: HostedProviderRequest):
       const store = await TransactionalContentStore.fromRecords(records, undefined, provenance);
       result = EDITORIAL_OPERATIONS.includes(operation)
         ? await editorial(store, operation, payload, provenance, input.readPublished)
-        : await CONTENT_OPERATIONS[operation]!(store, payload);
+        : LIFECYCLE_OPERATIONS.includes(operation)
+          ? await lifecycle(store, operation, payload, input)
+          : await CONTENT_OPERATIONS[operation]!(store, payload);
     } else {
       const store = domain === "mapping" ? await TransactionalMappingStore.fromRecords(records) : await TransactionalSitemapStore.fromRecords(records);
       result = await RECORD_OPERATIONS[operation]!(store, payload);
@@ -185,6 +198,72 @@ async function editorial(store: TransactionalContentStore, operation: string, pa
       case "editorial-restore": return { ok: true, value: await boundary.restoreRevision(request) };
       case "editorial-publication": return { ok: true, value: await boundary.publicationStatus() };
       default: return { ok: true, value: await boundary.readOperation(request) };
+    }
+  } catch (error) {
+    if (!(error instanceof EditorialError)) throw error;
+    return { ok: false, error: { code: error.code, message: error.message, diagnostics: error.diagnostics } };
+  }
+}
+
+// The code's project with this workspace's Content in place of its own; the code names its provider differently, so its
+// references are renamed to the workspace provider first.
+async function workspaceProject(store: TransactionalContentStore, sourceProject: HostedProviderRequest["sourceProject"]): Promise<SiteProject> {
+  const { models, entries } = await store.readAll();
+  const code = sourceProject ? structuredClone(await sourceProject()) : undefined;
+  const codeProviderId = code?.providers.content[0]?.id;
+  const structure = code && codeProviderId && codeProviderId !== store.provider.id ? renameProvider(code, codeProviderId, store.provider.id) : code;
+  return {
+    ...(structure ?? {}),
+    providers: {
+      ...(structure?.providers ?? { compositions: [], mappings: [], sitemaps: [] }),
+      content: [{ id: store.provider.id, models: [...models], entries: [...entries] }],
+    },
+    collectionAttachments: structure?.collectionAttachments ?? [],
+  } as SiteProject;
+}
+function renameProvider<T>(value: T, from: string, to: string): T {
+  if (Array.isArray(value)) return value.map(item => renameProvider(item, from, to)) as T;
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, key === "providerId" && item === from ? to : renameProvider(item, from, to)])) as T;
+}
+
+async function lifecycle(store: TransactionalContentStore, operation: string, payload: unknown, input: HostedProviderRequest) {
+  const request = (payload ?? {}) as never;
+  const change = async (decide: (project: SiteProject) => Parameters<TransactionalContentStore["transact"]>[0]["operations"][number]) => {
+    const { mutationToken } = await store.readAll();
+    const step = decide(await workspaceProject(store, input.sourceProject));
+    await store.transact({ expectedMutationToken: mutationToken, operations: [step] });
+  };
+  try {
+    switch (operation) {
+      case "editorial-unpublish": {
+        let id = "";
+        await change(project => ({ kind: "unpublish-entry", id: (id = unpublishableEntry(project, request).id) }));
+        return { ok: true, value: { id, lifecycle: "draft" } };
+      }
+      case "editorial-trash": {
+        let id = "";
+        await change(project => ({ kind: "delete-entry", id: (id = trashableEntry(project, request).id) }));
+        return { ok: true, value: { id } };
+      }
+      case "editorial-trash-list": {
+        const modelId = field(payload, "modelId") as unknown;
+        if (typeof modelId !== "string" || !modelId) throw new EditorialError("invalid-request", "Choose a content type.");
+        return { ok: true, value: (await store.listRemovedEntries(modelId)).map(revision => ({ recordId: revision.entry.recordId, revisionId: revision.id, values: revision.values, editedAt: revision.createdAt })) };
+      }
+      default: {
+        const { entry } = request as { entry?: { modelId?: unknown } };
+        const removed = typeof entry?.modelId === "string" ? await store.listRemovedEntries(entry.modelId) : [];
+        const createLimits = await input.createLimits?.();
+        let id = "";
+        try {
+          await change(project => { const record = restoredEntry(project, request, removed, createLimits); id = record.id; return { kind: "put-entry", record }; });
+        } catch (error) {
+          if (error instanceof ContentPersistenceError && error.code === "validation") throw new EditorialError("invalid-value", `The entry no longer fits its content type: ${error.message}`);
+          throw error;
+        }
+        return { ok: true, value: { id, lifecycle: "draft" } };
+      }
     }
   } catch (error) {
     if (!(error instanceof EditorialError)) throw error;

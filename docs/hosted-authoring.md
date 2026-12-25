@@ -29,7 +29,8 @@ const authoring = createHostedAuthoringServer({
   publish: { storage: () => openHostedStore(), digest, createId, now, source: async read => ({ ...,
     providers: [await hostedProviderFromContentRecords(await read("content"), providerId)] }) },
 });
-const response = await authoring.handle(request); // null for paths outside basePath
+const response = await authoring.handle(request) // null for paths outside basePath
+  ?? await authoring.serveAsset(request);         // GET /uploaded-assets/… for members; null otherwise
 ```
 
 The host owns sign-in, membership and roles (`authorize` gets `read`, `write` or
@@ -46,12 +47,11 @@ The host owns sign-in, membership and roles (`authorize` gets `read`, `write` or
 | `GET publish/access` | read | `{ canPublish }`: whether the host's `publish` check passes for this member |
 | `POST publish/plan` | read | the `planComposerPublish` plan |
 | `POST publish/apply` | publish | `{ digest }` → the `applyComposerPublish` result |
-| `POST assets` | write | raw bytes with `X-Composer-Upload: 1` → `{ checksum, byteLength, mimeType }` |
-| `GET assets/<sha256>` | read | the bytes |
+| `POST providers/assets` | read or write, per operation | the app's asset protocol (see Uploads) |
 
-JSON writes must be sent as `application/json` and uploads must carry
-`X-Composer-Upload: 1`. A cross-site form can send neither, so these headers are
-the CSRF check for cookie sessions.
+JSON writes must be sent as `application/json`, and uploads carry the asset
+operation header. A cross-site form can send neither, so these are the CSRF check
+for cookie sessions.
 
 ### Storage
 
@@ -68,10 +68,26 @@ database holding any other table is refused, and nothing in it is changed.
 
 ### Uploads
 
+With `bucket`, `POST providers/assets` speaks the dev server's asset protocol
+(`x-zudo-composer-asset-operation` and its sibling headers; `{ ok, result }` or
+`{ ok: false, error }`), so the app's own `fileProviderAssetProvider` runs the
+Assets screen unchanged. The catalog follows the local files store's rules
+(folders, versions, metadata revisions, trash and restore, exact-version pins)
+and is one record (`catalog`) of the `assets` domain, so every change is one
+compare-and-swap. Deleting is trashing, and `clear` is refused: there is no
+permanent purge.
+
 Bytes are sniffed (images, PDF, ZIP and plain-text kinds up to 25 MiB) and stored
-once under `assets/<sha256>`. They are served with `Content-Security-Policy:
-default-src 'none'; sandbox` and `nosniff`. Only images are shown inline;
-anything else downloads as an attachment.
+once in R2 under `assets/<sha256>`, before the catalog names them.
+`serveAsset(request)` answers `GET /uploaded-assets/sha256-<hex>.<ext>` with the
+bytes of a version the catalog keeps, and `GET /uploaded-assets/asset-<id>[/sha256-<hex>]`
+(an Entry's reference) with a 307 to that version, both after the host's `read`
+check. Mount it at the origin root, where the editor and the preview address
+uploads, as in local dev. Bytes are served with `Content-Security-Policy:
+default-src 'none'; sandbox` and `nosniff`; only images are shown inline.
+
+Without `bucket`, `providers/assets` answers a plain 404 and the editor has no
+Assets library.
 
 ## The app's providers
 
@@ -86,8 +102,9 @@ so validation, history and conflict rules are the local ones.
 - The `x-zudo-composer-workspace` header must name `providers.workspaceId`; the
   app opens exactly one workspace here. The capability header is ignored: the
   host's session and the JSON content type stand in for it.
-- Only Entry values are written: `transact`, `put-entry`, `delete-entry`,
-  `editorial-save` and `editorial-restore` are `write` actions. Every other served
+- Only Entries are written: `transact`, `put-entry`, `delete-entry`,
+  `editorial-save`, `editorial-restore`, `editorial-unpublish`, `editorial-trash`
+  and `editorial-trash-restore` are `write` actions. Every other served
   operation is a `read`. Models, Mapping and Sitemap belong to the site's code,
   so their writes, seeding and start-fresh are refused with `403 blocked`, as is
   Content-AI.
@@ -95,6 +112,14 @@ so validation, history and conflict rules are the local ones.
   member as its actor, with source `hosted-authoring`. A save on a stale view of
   the same Entry gets `revision-conflict`.
 - `readPublished` feeds the editor's published comparison and publication status.
+- Unpublish, Move to trash, the trash list and Restore follow the local source
+  host's rules (`src/site-project/source-entries.ts`): only a published Entry is
+  unpublished, only a draft is trashed, a stale view gets `revision-conflict`, and
+  a restore keeps within `providers.createLimits`. Both are refused while anything
+  names the Entry. Give `providers.sourceProject()` the site's code-owned project
+  (pages, Mapping, Sitemap) so those count too; without it only references
+  between Entries are checked. Publishing then carries the unpublish or removal to
+  the hosted store.
 
 ## The preview
 
@@ -133,7 +158,10 @@ so the host serves the build at `/` and answers unknown paths with its
   published comparison reads `GET published-content`.
 - Publish is the Drafts dialog's: it asks `GET publish/access` once whether this
   member may apply, and a server without `publish` (404) gets no Publish.
-- Uploads are not wired into the app yet (`assetProvider: null`).
+- Assets lists the uploads from `providers/assets` and, read-only beside them,
+  the site's own public files. `build-hosted-editor` lists those files into the
+  build (`--site-files`, default `hostDocument.publicDir`); the host serves them
+  at their URLs.
 
 ## Saving: conflicts only on the same record
 
