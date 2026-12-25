@@ -106,15 +106,15 @@ export function asPublished(project: SiteProject, published: SiteProject | null,
   }) } };
 }
 
-/** The Entries that keep the project from being published, each with the labels of the required fields it lacks. Those taken offline stay out, so they may lack anything. */
-export function unfinishedEntries(project: SiteProject, published: SiteProject | null): ReadonlyMap<string, readonly string[]> {
-  const unfinished = new Map<string, readonly string[]>();
+/** The Entries that go out with the next publish and lack something, each with the fields to fill in. Those taken offline stay out, so they may lack anything. */
+export function unfinishedEntries(project: SiteProject, published: SiteProject | null): ReadonlyMap<string, readonly ContentFieldDefinition[]> {
+  const unfinished = new Map<string, readonly ContentFieldDefinition[]>();
   for (const { id, models, entries } of project.providers.content) for (const entry of entries) {
     const model = models.find((candidate) => candidate.id === entry.modelId);
     const ref = entryRef(id, entry);
     if (!model || !(entry.lifecycle === "published" || neverPublished(published, ref))) continue;
-    const missing = new Set(diagnoseContentEntryCompleteness(model, entry).map(({ fieldId }) => fieldId));
-    if (missing.size) unfinished.set(entryKey(ref), model.document.fields.flatMap((field) => (missing.has(field.id) ? [field.label] : [])));
+    const missing = new Set(diagnoseContentEntryCompleteness(model, entry).map(({ path, fieldId }) => path?.[0] ?? fieldId));
+    if (missing.size) unfinished.set(entryKey(ref), model.document.fields.filter(({ id }) => missing.has(id)));
   }
   return unfinished;
 }

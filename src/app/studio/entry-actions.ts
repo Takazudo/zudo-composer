@@ -11,7 +11,7 @@ import { sourceEntryUses } from "../../site-project/source-entries";
 import { changedFields, withFields, type EntryDraft, type EntryValues } from "./entry-drafts";
 import { entryReferrers } from "./entry-links";
 import { entryMatches } from "./entry-match";
-import { parseEntryKey, projectEntry, typeKey } from "./entry-refs";
+import { entryKey, parseEntryKey, projectEntry, typeKey } from "./entry-refs";
 import { saveEntryDraft, type EditableContentStore } from "./entry-save";
 import { contentRules } from "./rules/content-rules";
 import type { TypeInfo } from "./site-index";
@@ -145,16 +145,20 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
   const keeper = (key: string): string | null => {
     const project = site.saved.value, index = site.index.value;
     if (!project || !index) return null;
-    const others = entryReferrers(index, key);
-    const uses = sourceEntryUses(project, refOf(key)).filter(({ domain, recordId }) => domain !== "content" || !others.some((other) => refOf(other).recordId === recordId));
-    if (uses.length) {
-      const ruled = new Set(uses.filter(({ domain }) => domain === "mappings").map(({ recordId }) => recordId));
+    const uses = sourceEntryUses(project, refOf(key));
+    const inCode = uses.filter(({ entry }) => entry === undefined);
+    if (inCode.length) {
+      const ruled = new Set(inCode.filter(({ domain }) => domain === "mappings").map(({ recordId }) => recordId));
       const rules = ruled.size ? contentRules(index, project).filter(({ record }) => ruled.has(record.id)).map(({ name }) => name) : [];
-      const names = [...new Set([...rules, ...uses.filter(({ domain }) => domain !== "mappings").map(({ label }) => label)])];
+      const names = [...new Set([...rules, ...inCode.filter(({ domain }) => domain !== "mappings").map(({ label }) => label)])];
       return `The site's source code uses this entry${names.length ? `: ${listed(names)}` : ""}. Only a change to the source code can remove it.`;
     }
-    if (!others.length) return null;
-    return `${listed(others.map((other) => index.entry(other)?.title ?? refOf(other).recordId))} still ${others.length === 1 ? "refers" : "refer"} to it. Take it out there first.`;
+    const titles = (others: readonly string[]) => listed(others.map((other) => index.entry(other)?.title ?? refOf(other).recordId));
+    const refer = (others: readonly string[]) => `${titles(others)} still ${others.length === 1 ? "refers" : "refer"} to it.`;
+    const others = entryReferrers(index, key);
+    if (others.length) return `${refer(others)} Take it out there first.`;
+    const before = uses.flatMap(({ entry }) => (entry ? [entryKey(entry)] : []));
+    return before.length ? `${refer(before)} Save the change you made there first.` : null;
   };
   const listAgain = () => { studio.status.value = "all"; studio.query.value = ""; };
   const leave = (key: string) => batch(() => {

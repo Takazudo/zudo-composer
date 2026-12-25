@@ -123,7 +123,7 @@ describe("publishing from the drafts", () => {
     clear("course-1");
     clear("course-2", { lifecycle: "draft" });
     clear("course-4");
-    const { studio, view, offered } = await open({ published, saved, plan: async () => { throw new Error("The host refused the content (course/course-1 name: missing)."); } });
+    const { studio, view, offered } = await open({ published, saved, plan: async () => { throw Object.assign(new Error("The host refused the content (course/course-1 name: missing)."), { code: "incomplete" }); } });
     studio.dialog.value = { kind: "publish" };
     await vi.waitFor(() => expect(view.getByRole("status").textContent).toBe("2 entries are not finished. Fill in their required fields first, then publish."));
     await vi.waitFor(() => expect(offered.plan).toHaveBeenCalled());
@@ -134,6 +134,24 @@ describe("publishing from the drafts", () => {
     await settle();
     expect(studio.dialog.value).toBeNull();
     expect(studio.entryKey.value).toContain("course-4");
+    expect(studio.fieldId.value).toBe(nameField);
+  });
+
+  it("leaves it to the place it publishes to whether an entry may lack something", async () => {
+    const { published, saved, nameField } = edited();
+    for (const project of [published, saved]) project.providers.content[0]!.models.find(({ id }) => id === "course")!.document.fields.find(({ id }) => id === nameField)!.required = true;
+    const second = saved.providers.content[0]!.entries.find(({ id }) => id === "course-2")!;
+    second.values = { ...second.values, [nameField]: "" };
+    const { studio, view, offered } = await open({ published, saved });
+    studio.dialog.value = { kind: "publish" };
+    await vi.waitFor(() => expect(rows(view)).toHaveLength(3));
+    expect((view.getByRole("button", { name: "Publish" }) as HTMLButtonElement).disabled).toBe(false);
+    studio.dialog.value = null;
+    await settle();
+    offered.plan.mockRejectedValueOnce(new Error("The store is busy."));
+    studio.dialog.value = { kind: "publish" };
+    await vi.waitFor(() => expect(view.getByRole("alert").textContent).toBe("The store is busy."));
+    expect(view.container.querySelector(".cms-draft-list")).toBeNull();
   });
 
   it("names an entry another member added once the project is read again", async () => {

@@ -6,7 +6,13 @@ import { createContentEntryRecord } from "../content/library";
 import type { ContentEntryRecord, ContentEntryRef } from "../content/model";
 import type { SiteProject } from "./model";
 
-export interface SourceEntryUse { domain: "compositions" | "content" | "mappings" | "sitemaps" | "collectionAttachments"; recordId: string; label: string }
+export interface SourceEntryUse {
+  domain: "compositions" | "content" | "mappings" | "sitemaps" | "collectionAttachments";
+  recordId: string;
+  label: string;
+  /** Set when another Entry's values name it, not the site's source code. */
+  entry?: ContentEntryRef;
+}
 
 function sameRef(value: unknown, entry: ContentEntryRef): boolean {
   if (!value || typeof value !== "object") return false;
@@ -49,7 +55,11 @@ export function sourceEntryUses(project: SiteProject, entry: ContentEntryRef): S
     for (const model of provider.models) if (mentions(model, entry)) add("content", model.id, `Content type "${recordLabel(model)}"`);
     for (const record of provider.entries) {
       if (provider.id === entry.providerId && record.modelId === entry.modelId && record.id === entry.recordId) continue;
-      if (mentions(record.values, entry)) add("content", record.id, `Entry "${record.id}" in ${recordLabel(provider.models.find(model => model.id === record.modelId) ?? { id: record.modelId })}`);
+      if (!mentions(record.values, entry)) continue;
+      uses.push({
+        domain: "content", recordId: record.id, entry: { providerId: provider.id, modelId: record.modelId, recordId: record.id },
+        label: `Entry "${record.id}" in ${recordLabel(provider.models.find(model => model.id === record.modelId) ?? { id: record.modelId })}`,
+      });
     }
   }
   project.collectionAttachments.forEach((attachment, index) => { if (mentions(attachment, entry)) add("collectionAttachments", String(index), `Attached list ${index + 1}`); });

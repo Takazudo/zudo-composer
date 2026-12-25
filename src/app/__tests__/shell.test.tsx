@@ -215,6 +215,20 @@ describe("Search", () => {
     expect(await offered()).toEqual(["Oil painting", "course-2"]);
   });
 
+  it("passes over a list of the page that holds nothing yet", async () => {
+    const site = brochureSite();
+    const provider = site.providers.content[0]!;
+    provider.entries = provider.entries.filter(({ modelId }) => modelId !== "course");
+    site.collectionAttachments[0]!.target = { nodeId: "home-splash", slotId: "art" };
+    await openStudio(site, {
+      at: "/content", pack: createComposerComponentProvider(brochurePack),
+      children: (state) => <ShellHarness site={state.site} frame={state.frame} />,
+    });
+    press({ key: "k", ctrlKey: true });
+    await settle();
+    expect(within(screen.getByRole("dialog")).getAllByRole("link")[0]!.getAttribute("href")).toContain("entry=home-copy");
+  });
+
   it("opens the guide and changes the appearance, for windows whose bar has no room for the buttons", async () => {
     await open();
     const run = async (name: RegExp) => {
