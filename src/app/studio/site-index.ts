@@ -118,7 +118,7 @@ export interface SiteIndex {
 export interface SiteIndexInput {
   /** Saved values with unsaved edits laid over them. */
   readonly project: SiteProject;
-  /** What visitors see now; null where the host has nothing to compare with. */
+  /** What the drafts are compared with: the published site, or the saved records where that is unknown. */
   readonly published: SiteProject | null;
   readonly routes: readonly SiteCompiledRoute[];
   readonly diagnostics?: readonly SiteCompilerDiagnostic[];
@@ -329,8 +329,8 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
       const scope = order.scope && model.document.kind === "collection" ? plainText(order.scope, record.values[order.scope.id], referenceText) : "";
       const placements = placesByEntry.get(id) ?? [];
       const live = publishedValues.get(id);
-      const changed = published !== null && live ? changedFields(live.values, record.values) : [];
-      const drafted = published === null ? record.lifecycle === "draft" : !live || live.lifecycle !== record.lifecycle || changed.length > 0;
+      const changed = live ? changedFields(live.values, record.values) : [];
+      const drafted = record.lifecycle === "draft" || (published !== null && live?.lifecycle !== "published") || changed.length > 0;
       const incomplete = diagnoseContentEntryCompleteness(model, record).length > 0;
       const placed = placements.length > 0 || metadataEntries.has(id);
       const state: EntryState = incomplete || !placed ? "attention" : drafted ? "draft" : "published";

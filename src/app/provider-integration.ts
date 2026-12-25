@@ -120,6 +120,8 @@ export interface ProductionProviderIntegration {
   sitemapProvider: SitemapProvider; sitemapperMappingCatalog: MappingAssignmentCatalog;
   initialization: { initialize(): Promise<ProviderIntegrationOutcome>; retry(): Promise<ProviderIntegrationOutcome>; startFresh(): Promise<ProviderIntegrationOutcome> };
   getCurrentSiteProject(options?: { flushSessions?: boolean }): Promise<SiteProjectSnapshotOutcome>;
+  /** The site as visitors see it now, on hosts that can tell. */
+  readPublishedProject?(): Promise<SiteProject | null>;
 }
 export interface WorkspaceLifecycle {
   readonly id: string | undefined;
@@ -152,6 +154,8 @@ interface ProductionProviderIntegrationCommonOptions {
   creation?: WorkspaceCreateOptions;
   saveRegistry?: WorkspaceSaveRegistry;
   assetProvider?: AssetFileProvider | null;
+  /** Reads the site as visitors see it, so drafts can be told from published values. */
+  publishedProject?: () => Promise<SiteProject | null>;
   /**
    * Replaces the whole filesystem transport, registry included. It is a factory
    * rather than a value because each integration resolves its own open
@@ -640,5 +644,6 @@ export function createProductionProviderIntegration(options: ProductionProviderI
       catch (cause) { return { status: "unavailable", source: "project-validation", error: integrationError("snapshot", cause, "Project validation failed.") }; }
     }, isCaptureCurrent,
     getCurrentSiteProject,
+    ...(options.publishedProject ? { readPublishedProject: options.publishedProject } : {}),
   });
 }

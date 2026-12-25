@@ -1,0 +1,250 @@
+// What the editor can do to an Entry beyond typing: save it, put it back, take
+// it offline or away. Every action that loses something asks first, and says
+// why when the project refuses.
+
+import { batch, signal, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
+import type { RemoteContentAi } from "../../content/editorial";
+import { createContentEntryRecord } from "../../content/library";
+import type { ContentEntryRecord, ContentEntryRef } from "../../content/model";
+import type { SiteProject } from "../../site-project/model/types";
+import { changedFields, type EntryDraft, type EntryValues } from "./entry-drafts";
+import { entryReferrers } from "./entry-links";
+import { entryMatches } from "./entry-match";
+import { parseEntryKey } from "./entry-refs";
+import { saveEntryDraft, type EditableContentStore } from "./entry-save";
+import type { TypeInfo } from "./site-index";
+import type { StudioState } from "./studio-state";
+
+export interface TrashedEntry {
+  readonly recordId: string;
+  readonly revisionId: string;
+  readonly values: EntryValues;
+  readonly editedAt: string;
+}
+
+/** Taking Entries offline or away, on projects whose pages are written in code. */
+export interface EntryLifecycle {
+  unpublishSourceEntry(request: { entry: ContentEntryRef; expectedGeneration: number }): Promise<unknown>;
+  trashSourceEntry(request: { entry: ContentEntryRef; expectedGeneration: number }): Promise<unknown>;
+  listSourceTrash(modelId: string): Promise<readonly TrashedEntry[]>;
+  restoreSourceEntry(request: { entry: ContentEntryRef; revisionId: string }): Promise<unknown>;
+}
+
+export type EntryStore = EditableContentStore & Partial<EntryLifecycle> & { readonly contentAi?: RemoteContentAi };
+
+export type SaveState = { readonly status: "saving" } | { readonly status: "failed"; readonly message: string };
+
+/** Null once done, else the reason it was not. */
+export type ActionResult = Promise<string | null>;
+
+export interface EntryActions {
+  /** Entries being written, and why the last write of one failed. */
+  readonly saving: ReadonlySignal<ReadonlyMap<string, SaveState>>;
+  store(providerId: string): EntryStore | undefined;
+  /** Whether Entries can be unpublished, moved to the trash and restored here. */
+  removable(providerId: string): boolean;
+  /** What "back to the original" means for an Entry, or null when nothing differs. */
+  discardable(key: string): "revert" | "remove" | null;
+  save(key: string, keepMine?: ReadonlySet<string>): Promise<boolean>;
+  /** Puts fields back to what visitors see; all of them unless `only` names some. */
+  revert(key: string, only?: readonly string[]): ActionResult;
+  remove(key: string): ActionResult;
+  resetAll(): ActionResult;
+  unpublish(key: string): ActionResult;
+  trash(key: string): ActionResult;
+  trashed(type: TypeInfo): Promise<readonly TrashedEntry[]>;
+  restore(type: TypeInfo, entry: TrashedEntry): ActionResult;
+  /** The same actions behind the question each one asks first. */
+  askDiscard(key: string): void;
+  askResetAll(): void;
+  askUnpublish(key: string): void;
+  askTrash(key: string): void;
+}
+
+type Studio = Pick<StudioState, "site" | "frame" | "version" | "inspect" | "query" | "status" | "dialog" | "entryKey" | "closeEntry">;
+
+function findEntry(project: SiteProject | null, ref: ContentEntryRef): ContentEntryRecord | undefined {
+  return project?.providers.content.find((provider) => provider.id === ref.providerId)?.entries
+    .find((entry) => entry.modelId === ref.modelId && entry.id === ref.recordId);
+}
+
+const reason = (cause: unknown) => (cause instanceof Error ? cause.message : "It did not work. Try again.");
+
+export function createEntryActions(studio: Studio, store: (providerId: string) => EntryStore | undefined): EntryActions {
+  const { site, frame } = studio;
+  const saving = signal<ReadonlyMap<string, SaveState>>(new Map());
+  const setState = (key: string, state: SaveState | null) => {
+    const next = new Map(saving.value);
+    if (state) next.set(key, state); else next.delete(key);
+    saving.value = next;
+  };
+  const refOf = (key: string): ContentEntryRef => {
+    const ref = parseEntryKey(key);
+    if (!ref) throw new Error("This entry does not exist.");
+    return ref;
+  };
+  const recordOf = (key: string) => findEntry(site.saved.value, refOf(key));
+  const liveOf = (key: string) => { const live = findEntry(site.published.value, refOf(key)); return live?.lifecycle === "published" ? live : undefined; };
+
+  const write = async (draft: EntryDraft, keepMine?: ReadonlySet<string>): Promise<boolean> => {
+    const { key, ref } = draft;
+    const target = store(ref.providerId);
+    if (saving.value.get(key)?.status === "saving") return false;
+    setState(key, { status: "saving" });
+    const outcome = target ? await saveEntryDraft({ store: target, draft, keepMine }) : { status: "failed" as const, message: "This project can only be read here." };
+    if (outcome.status === "saved") {
+      const before = recordOf(key);
+      const now = new Date().toISOString();
+      batch(() => {
+        setState(key, null);
+        site.applySaved(ref, before
+          ? { ...before, values: outcome.values, generation: before.generation + 1, updatedAt: now }
+          : createContentEntryRecord(ref.modelId, outcome.values, { id: ref.recordId, timestamp: now }));
+      });
+      return true;
+    }
+    if (outcome.status === "clash") {
+      setState(key, null);
+      studio.dialog.value = { kind: "clash", entry: key, fields: outcome.clashes.map((clash) => clash.fieldId), saved: outcome.saved };
+      return false;
+    }
+    setState(key, { status: "failed", message: outcome.status === "gone" ? "This entry was removed elsewhere. Your text stays in this browser." : outcome.message });
+    return false;
+  };
+  const failure = (key: string) => { const state = saving.value.get(key); return state?.status === "failed" ? state.message : null; };
+  const listAgain = () => { studio.status.value = "all"; studio.query.value = ""; };
+  const leave = (key: string) => batch(() => {
+    listAgain();
+    studio.version.value = "draft";
+    if (studio.entryKey.value === key) studio.closeEntry();
+  });
+
+  /** Runs one lifecycle step against the version of the Entry the project holds now. */
+  const step = async (key: string, run: (store: EntryStore & EntryLifecycle, request: { entry: ContentEntryRef; expectedGeneration: number }) => Promise<unknown>): ActionResult => {
+    const ref = refOf(key);
+    const target = store(ref.providerId);
+    if (!target || !hasLifecycle(target)) return "This project keeps its entries in source code.";
+    try {
+      const loaded = await target.getEntry(ref.recordId);
+      if (loaded.status !== "loaded") return "This entry was already removed.";
+      await run(target, { entry: ref, expectedGeneration: loaded.record.generation });
+      return null;
+    } catch (cause) { return reason(cause); }
+  };
+
+  const actions: EntryActions = {
+    saving,
+    store,
+    removable(providerId) { const target = store(providerId); return target !== undefined && hasLifecycle(target); },
+    discardable(key) {
+      const draft = site.drafts.drafts.value.get(key), record = recordOf(key), live = liveOf(key);
+      if (!record) return draft ? "remove" : null;
+      if (site.published.value && !findEntry(site.published.value, refOf(key))) return actions.removable(refOf(key).providerId) || !draft ? "remove" : "revert";
+      return changedFields((live ?? record).values, draft?.values ?? record.values).length ? "revert" : null;
+    },
+    async save(key, keepMine) {
+      const draft = site.drafts.get(key);
+      if (!draft || !await write(draft, keepMine)) return false;
+      await site.indexed();
+      const info = site.index.value?.entry(key);
+      const created = draft.base === null;
+      batch(() => {
+        const hidden = info !== undefined && ((studio.status.value !== "all" && studio.status.value !== info.state) || !entryMatches(site.index.value!, key, studio.query.value));
+        if (created || hidden) listAgain();
+        studio.version.value = "draft";
+        studio.inspect.value = true;
+      });
+      frame.notify(`${created ? "Entry added" : "Draft saved"} · ${info?.state === "attention" ? "Needs attention" : "Local only"}`);
+      return true;
+    },
+    async revert(key, only) {
+      const record = recordOf(key);
+      if (!record) return "This entry was removed elsewhere.";
+      const live = (liveOf(key) ?? record).values;
+      const back = (values: EntryValues): EntryValues => {
+        if (!only) return live;
+        const next = { ...values };
+        for (const id of only) { if (Object.hasOwn(live, id)) next[id] = live[id]!; else delete next[id]; }
+        return next;
+      };
+      const target = back(record.values);
+      const changed = changedFields(record.values, target);
+      if (changed.length && !await write({ key, ref: refOf(key), base: record.values, values: target, updatedAt: new Date().toISOString() }, new Set(changed))) return failure(key) ?? "It did not work. Try again.";
+      const draft = site.drafts.get(key);
+      if (!only) site.drafts.discard(key);
+      else if (draft) site.drafts.edit(draft.ref, target, back(draft.values));
+      setState(key, null);
+      if (!only) leave(key);
+      return null;
+    },
+    async remove(key) {
+      const index = site.index.value;
+      if (index && entryReferrers(index, key).length) return "This entry is still referenced. Check Relationships first.";
+      if (recordOf(key)) {
+        const refused = await step(key, (target, request) => target.trashSourceEntry(request));
+        if (refused) return refused;
+      }
+      batch(() => { site.applySaved(refOf(key), null); setState(key, null); leave(key); });
+      return null;
+    },
+    async resetAll() {
+      const keys = new Set([...(site.index.value?.types ?? []).flatMap((type) => type.entries), ...site.drafts.drafts.value.keys()]);
+      const left = (kind: "revert" | "remove") => [...keys].filter((key) => actions.discardable(key) === kind);
+      let refused: string | null = null;
+      for (const key of left("revert")) refused = await actions.revert(key) ?? refused;
+      for (const key of left("remove")) if (!recordOf(key)) site.applySaved(refOf(key), null);
+      // New Entries may name each other, so each pass frees some for the next one.
+      for (let waiting = left("remove"); waiting.length;) {
+        for (const key of waiting) {
+          const answer = await step(key, (target, request) => target.trashSourceEntry(request));
+          if (answer === null) site.applySaved(refOf(key), null); else refused = answer;
+        }
+        const next = left("remove");
+        if (next.length === waiting.length) break;
+        waiting = next;
+      }
+      return left("remove").length + left("revert").length ? refused ?? "Some drafts could not be reset." : null;
+    },
+    async unpublish(key) {
+      const refused = await step(key, (target, request) => target.unpublishSourceEntry(request));
+      const record = recordOf(key);
+      if (!refused && record) site.applySaved(refOf(key), { ...record, lifecycle: "draft", generation: record.generation + 1 });
+      return refused;
+    },
+    async trash(key) {
+      const refused = await step(key, (target, request) => target.trashSourceEntry(request));
+      if (!refused) batch(() => { site.applySaved(refOf(key), null); leave(key); });
+      return refused;
+    },
+    async trashed(type) { return await store(type.providerId)?.listSourceTrash?.(type.modelId) ?? []; },
+    async restore(type, { recordId, revisionId, values }) {
+      const target = store(type.providerId);
+      if (!target || !hasLifecycle(target)) return "This project keeps its entries in source code.";
+      const entry = { providerId: type.providerId, modelId: type.modelId, recordId };
+      try { await target.restoreSourceEntry({ entry, revisionId }); } catch (cause) { return reason(cause); }
+      site.applySaved(entry, createContentEntryRecord(type.modelId, values, { id: recordId }));
+      return null;
+    },
+    askDiscard(key) {
+      const kind = actions.discardable(key);
+      if (kind === "remove") ask("Delete local entry?", studio.site.saved.value && recordOf(key) ? "This removes the new entry. It can be restored from the trash." : "This removes the new entry from this browser.", "Delete local entry", () => actions.remove(key), "Local entry removed");
+      else if (kind === "revert") ask("Discard local draft?", "This restores the original fields and placements.", "Discard local draft", () => actions.revert(key), "Original restored");
+    },
+    askResetAll: () => ask("Reset all drafts?", "This removes local edits and new entries. The published site stays unchanged.", "Reset all drafts", () => actions.resetAll(), "All drafts reset"),
+    askUnpublish: (key) => ask("Unpublish this entry?", "The next release leaves it out. It stays here as a draft. A page or another entry that still names it stops this. Template code that names the entry directly is not checked.", "Unpublish", () => actions.unpublish(key), "Unpublished · Leaves the site with the next release"),
+    askTrash: (key) => ask("Move this entry to the trash?", "It leaves the list and can be restored with its current values from List options → Trash.", "Move to trash", () => actions.trash(key), "Moved to trash"),
+  };
+  const ask = (title: string, message: string, action: string, run: () => ActionResult, done: string) => {
+    studio.dialog.value = { kind: "confirm", title, message, action, run: async () => {
+      const refused = await run();
+      if (refused === null) frame.notify(done);
+      return refused;
+    } };
+  };
+  return actions;
+}
+
+function hasLifecycle(store: EntryStore): store is EntryStore & EntryLifecycle {
+  return typeof store.unpublishSourceEntry === "function" && typeof store.trashSourceEntry === "function"
+    && typeof store.listSourceTrash === "function" && typeof store.restoreSourceEntry === "function";
+}

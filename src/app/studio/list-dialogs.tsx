@@ -1,4 +1,4 @@
-import { computed, For, Show, type Child } from "@takazudo/zfb/zudo-react";
+import { computed, For, Show, signal, type Child } from "@takazudo/zfb/zudo-react";
 import { LineIcon } from "../../components/icons/line-icon";
 import { Dialog } from "../../components/overlay";
 import { memo } from "../../components/reactive";
@@ -106,15 +106,30 @@ export function DraftsDialog({ studio, onClose, onReset }: { studio: StudioState
   );
 }
 
-/** One question with one destructive answer. The way out is always the first button. */
-export function ConfirmStep({ title, message, action, keep = "Keep editing", onConfirm, onClose }: { title: string; message: string; action: string; keep?: string; onConfirm: () => void; onClose: () => void }): Child {
+/**
+ * One question with one destructive answer; the way out is always the first
+ * button. When the answer cannot be carried out the question stays open and
+ * says why.
+ */
+export function ConfirmStep({ title, message, action, keep = "Keep editing", onConfirm, onClose }: { title: string; message: string; action: string; keep?: string; onConfirm: () => void | Promise<string | null>; onClose: () => void }): Child {
   const stay = { current: null as HTMLButtonElement | null };
+  const busy = signal(false);
+  const refused = signal<string | null>(null);
+  const leave = () => { if (!busy.value) onClose(); };
+  const confirm = async () => {
+    busy.value = true;
+    refused.value = null;
+    const answer = await onConfirm();
+    busy.value = false;
+    if (typeof answer === "string") refused.value = answer; else onClose();
+  };
   return (
-    <Dialog open class="cms-ui" role="alertdialog" title={title} initialFocusRef={stay} onClose={onClose} footer={<>
-      <Button elementRef={stay} on:click={onClose}>{keep}</Button>
-      <Button variant="danger" on:click={() => { onClose(); onConfirm(); }}>{action}</Button>
+    <Dialog open class="cms-ui" role="alertdialog" title={title} initialFocusRef={stay} onClose={leave} footer={<>
+      <Button elementRef={stay} on:click={leave}>{keep}</Button>
+      <Button variant="danger" busy={busy} on:click={() => void confirm()}>{action}</Button>
     </>}>
       <p>{message}</p>
+      <Show when={computed(() => refused.value !== null)}>{() => <p class="cms-refused" role="alert"><LineIcon name="circle-alert" size={16} />{computed(() => refused.value ?? "")}</p>}</Show>
     </Dialog>
   );
 }

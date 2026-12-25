@@ -11,6 +11,7 @@ import { hostPresentation } from "../host-presentation";
 import type { AppServices } from "../services";
 import type { MountWorkingPreviewFrame } from "../working-page-preview";
 import { ContentList } from "./content-list";
+import type { EntryStore } from "./entry-actions";
 import { ConfirmStep, DraftsDialog, FieldsDialog, ListOptionsDialog } from "./list-dialogs";
 import { PageContent } from "./page-content";
 import { PAGE_PANEL, PageTabs } from "./page-tabs";
@@ -32,8 +33,10 @@ export interface StudioProps {
 export function Studio({ services, location, hostedDemo = false }: StudioProps): Child {
   const scope = getScope();
   const { site, frame } = services;
+  const { contentProviders } = services.workspace.integration;
+  const entryStore = (providerId: string): EntryStore | undefined => contentProviders.find((provider) => provider.descriptor.id === providerId)?.store;
   site.start();
-  const studio = createStudioState({ scope, site, frame, location, presentation: hostPresentation, order: createTypeOrder(), hostedDemo });
+  const studio = createStudioState({ scope, site, frame, location, presentation: hostPresentation, order: createTypeOrder(), store: entryStore, hostedDemo });
   const project = computed(() => site.saved.value?.name ?? "");
   const content = computed(() => studio.mode.value === "content");
   const title = computed(() => (content.value ? studio.type.value?.name : studio.page.value?.title) ?? "");
@@ -101,16 +104,17 @@ function Opening({ site }: { site: AppServices["site"] }): Child {
 }
 
 function StudioDialogs({ studio }: { studio: StudioState }): Child {
-  const close = () => { studio.dialog.value = null; };
   return (
     <Keyed value={studio.dialog} by={(dialog) => (dialog ? JSON.stringify(dialog) : "none")}>{(dialog) => {
       const open = dialog.value;
+      // An answer may open the next dialog; closing this one must leave that alone.
+      const close = () => { if (studio.dialog.value === open) studio.dialog.value = null; };
       switch (open?.kind) {
         case "type-order": return <TypeOrderDialog studio={studio} onClose={close} />;
         case "move-type": return <MoveTypeDialog studio={studio} type={open.type} onClose={close} />;
         case "list-options": return <ListOptionsDialog studio={studio} type={open.type} onClose={close} />;
         case "fields": return <FieldsDialog studio={studio} type={open.type} onClose={close} />;
-        case "drafts": return <DraftsDialog studio={studio} onClose={close} />;
+        case "drafts": return <DraftsDialog studio={studio} onClose={close} onReset={() => studio.actions.askResetAll()} />;
         case "confirm": return <ConfirmStep title={open.title} message={open.message} action={open.action} onConfirm={open.run} onClose={close} />;
         default: return null;
       }

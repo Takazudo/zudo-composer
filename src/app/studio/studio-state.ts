@@ -3,8 +3,10 @@ import { memo } from "../../components/reactive";
 import type { FrameState } from "../frame/frame-state";
 import type { HostPresentation } from "../host-presentation";
 import { notifyRouteSelection } from "../route-intents";
-import { newEntryValues } from "./new-entry";
+import { createEntryActions, type EntryActions, type EntryStore } from "./entry-actions";
+import type { EntryValues } from "./entry-drafts";
 import { entryKey as keyOf } from "./entry-refs";
+import { newEntryValues } from "./new-entry";
 import type { SiteData } from "./site-data";
 import type { EntryInfo, EntryState, PageInfo, Placement, SiteIndex, TypeInfo } from "./site-index";
 import { contentHref, pageHref, readStudioRoute, routePage, type PageTarget, type PageView, type StudioMode, type StudioRoute } from "./studio-route";
@@ -26,10 +28,14 @@ export type StudioDialog =
   | { readonly kind: "drafts" }
   | { readonly kind: "list-options"; readonly type: string }
   | { readonly kind: "fields"; readonly type: string }
-  | { readonly kind: "relations" | "values" | "places"; readonly entry: string }
+  | { readonly kind: "relations" | "values" | "places" | "history" | "ai"; readonly entry: string }
+  /** Fields saved elsewhere while they were edited here; `saved` holds the values there now. */
+  | { readonly kind: "clash"; readonly entry: string; readonly fields: readonly string[]; readonly saved: EntryValues }
+  | { readonly kind: "trash"; readonly type: string }
   | { readonly kind: "pages" }
   | { readonly kind: "add-entry" }
-  | { readonly kind: "confirm"; readonly title: string; readonly message: string; readonly action: string; readonly run: () => void };
+  /** `run` answers with the reason when it could not be done; the question then stays open. */
+  | { readonly kind: "confirm"; readonly title: string; readonly message: string; readonly action: string; readonly run: () => void | Promise<string | null> };
 
 /** A place chosen for the preview: scroll to it and outline it. */
 export interface ChosenPlace {
@@ -90,6 +96,7 @@ export interface StudioState {
   /** The Entry the editor was last open on; its row takes the focus back. */
   readonly lastEntry: { current: string | null };
   readonly dialog: Signal<StudioDialog | null>;
+  readonly actions: EntryActions;
   /** Entries whose saved or unsaved values visitors do not see yet. */
   readonly draftCount: ReadonlySignal<number>;
   /** Changes the address without leaving the editor. */
@@ -115,10 +122,12 @@ export interface StudioStateOptions {
   readonly location: ReadonlySignal<string>;
   readonly presentation: HostPresentation;
   readonly order: TypeOrder;
+  /** Where Entries of one Content provider are written. */
+  readonly store: (providerId: string) => EntryStore | undefined;
   readonly hostedDemo?: boolean;
 }
 
-export function createStudioState({ scope, site, frame, location, presentation, order, hostedDemo = false }: StudioStateOptions): StudioState {
+export function createStudioState({ scope, site, frame, location, presentation, order, store, hostedDemo = false }: StudioStateOptions): StudioState {
   const lastPath = signal<string | null>(null);
   const fieldId = signal<string | null>(null);
   const place = signal<ChosenPlace | null>(null);
@@ -269,8 +278,17 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     // A type with exactly one Entry has nothing to list; its fields open at once.
     go(contentHref(next, next.single ? next.entries[0] : null));
   });
+  const dialog = signal<StudioDialog | null>(null);
+  const closeEntry = () => batch(() => {
+    const at = page.value;
+    fieldId.value = null;
+    if (mode.value === "content") { if (type.value) go(contentHref(type.value)); return; }
+    place.value = null;
+    if (at) go(hrefForPage(at.pathname));
+  });
   return {
-    site, frame, hostedDemo, presentation, route, mode, page, type, entryKey, fieldId, place,
+    site, frame, hostedDemo, presentation, route, mode, page, type, entryKey, fieldId, place, dialog, closeEntry,
+    actions: createEntryActions({ site, frame, version, inspect, query, status, dialog, entryKey, closeEntry }, store),
     view: computed(() => (route.value.view === "metadata" && !page.value?.metadata ? "content" : route.value.view)),
     hovered: signal<string | null>(null),
     version, inspect,
@@ -278,7 +296,6 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     marks: signal(false),
     order, types, railFilter, typeKind, typesOf, openBranches, rows, query, searching, status, listed, scrolled, lastEntry,
     showIds: storedFlag(scope, "zudo-composer:show-entry-ids"),
-    dialog: signal<StudioDialog | null>(null),
     draftCount: computed(() => types.value.reduce((sum, candidate) => sum + candidate.drafts, 0)),
     go, hrefForPage, hrefForEntry, openType, openEntry,
     openPage(pathname, target = {}) {
@@ -294,15 +311,6 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     setView(view) {
       const at = page.value;
       if (at) go(hrefForPage(at.pathname, { view }), true);
-    },
-    closeEntry() {
-      batch(() => {
-        const at = page.value;
-        fieldId.value = null;
-        if (mode.value === "content") { if (type.value) go(contentHref(type.value)); return; }
-        place.value = null;
-        if (at) go(hrefForPage(at.pathname));
-      });
     },
     addBlocked(of) {
       if (of.single) return `${of.name} holds one entry.`;

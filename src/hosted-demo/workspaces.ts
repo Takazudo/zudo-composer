@@ -1,17 +1,22 @@
 import type { WorkspaceProviderSet } from "../app/provider-integration";
 import type { WorkspaceStorage } from "../app/workspace-storage";
-import { workspaceProjectMetadata, type WorkspaceRecord } from "../app/workspace-record";
+import { projectFromWorkspace, workspaceProjectMetadata, type WorkspaceRecord } from "../app/workspace-record";
 import { WorkspaceRegistryError } from "../app/workspace-filesystem/types";
 import { TransactionalContentStore } from "../content/storage/filesystem/transactional-store";
 import { TransactionalMappingStore } from "../mapping/storage/filesystem/transactional-store";
 import { TransactionalSitemapStore } from "../sitemapper/storage/filesystem/transactional-store";
-import { CONTENT_PROVIDERS } from "../content/library";
+import { CONTENT_PROVIDERS, type ContentMutation } from "../content/library";
 import { MAPPING_PROVIDERS, MappingPersistenceError } from "../mapping/model";
 import { SITEMAP_PROVIDERS, SitemapPersistenceError } from "../sitemapper/library";
 import { memoryTransactions } from "./transactions";
 import { memoryCompositions } from "./compositions";
 import { notifyPersistenceChange } from "../shared/persistence-generation";
 import { createNativeContentEditorial } from "../content/editorial/native";
+import type { ContentEntryRecord } from "../content/model";
+import { hostPresentation } from "../app/host-presentation";
+import type { EntryLifecycle } from "../app/studio/entry-actions";
+import type { SiteProject } from "../site-project/model/types";
+import { restoredEntry, trashableEntry, unpublishableEntry } from "../site-project/source-entries";
 
 export function createDemoWorkspaceProviders(): (workspace: () => string) => WorkspaceProviderSet {
   const records = new Map<string, WorkspaceRecord>();
@@ -27,6 +32,32 @@ export function createDemoWorkspaceProviders(): (workspace: () => string) => Wor
     const editorial = createNativeContentEditorial({ store: content, readPublished: async () => null, provenance: { actor: { id: "demo-visitor" }, source: "content-editor" } });
     return { compositions: memoryCompositions(), content, editorial, mappings: await TransactionalMappingStore.fromRecords(memoryTransactions("mapping", () => new MappingPersistenceError("transact", "conflict", "Mapping changed. Refresh and retry.", true))), sitemaps: await TransactionalSitemapStore.fromRecords(memoryTransactions("sitemapper", () => new SitemapPersistenceError("transact", "conflict", "Sitemap changed. Refresh and retry.", true))) };
   }
+  const domainsOf = async (id: string) => await (domains.get(id) ?? fail("Demo workspace storage is missing."));
+  const projectNow = async (id: string): Promise<SiteProject> => {
+    const { compositions, content, mappings, sitemaps } = await domainsOf(id);
+    const project = projectFromWorkspace(required(id));
+    for (const provider of project.providers.compositions) provider.records = [...await compositions.readAll()];
+    for (const provider of project.providers.content) { const { models, entries } = await content.readAll(); provider.models = [...models]; provider.entries = [...entries]; }
+    for (const provider of project.providers.mappings) provider.records = [...(await mappings.snapshot()).records];
+    for (const provider of project.providers.sitemaps) provider.records = [...(await sitemaps.snapshot()).records];
+    return project;
+  };
+  /** Taking Entries offline and away follows the rules a project on disk has, here in this tab's memory. */
+  const lifecycleFor = (workspace: () => string): EntryLifecycle => {
+    const change = async (decide: (project: SiteProject, content: TransactionalContentStore) => ContentMutation["operations"][number] | Promise<ContentMutation["operations"][number]>) => {
+      const id = workspace();
+      const { content } = await domainsOf(id);
+      const { mutationToken } = await content.readAll();
+      await content.transact({ expectedMutationToken: mutationToken, operations: [await decide(await projectNow(id), content)] });
+    };
+    return {
+      unpublishSourceEntry: (input) => change((project) => ({ kind: "unpublish-entry", id: unpublishableEntry(project, input).id })),
+      trashSourceEntry: (input) => change((project) => ({ kind: "delete-entry", id: trashableEntry(project, input).id })),
+      restoreSourceEntry: (input) => change(async (project, content) => ({ kind: "put-entry", record: restoredEntry(project, input, await content.listRemovedEntries(input.entry.modelId), hostPresentation.createLimits) })),
+      listSourceTrash: async (modelId) => (await (await domainsOf(workspace())).content.listRemovedEntries(modelId))
+        .map((revision) => ({ recordId: revision.entry.recordId, revisionId: revision.id, values: revision.values as ContentEntryRecord["values"], editedAt: revision.createdAt })),
+    };
+  };
   const storage: WorkspaceStorage = {
     async list() { return structuredClone([...records.values()]); },
     async selection() { return selected; },
@@ -53,11 +84,17 @@ export function createDemoWorkspaceProviders(): (workspace: () => string) => Wor
     },
   });
   return (workspace) => {
+    const lifecycle = lifecycleFor(workspace);
     const domain = <K extends keyof Awaited<ReturnType<typeof createDomains>>>(key: K): Awaited<ReturnType<typeof createDomains>>[K] => new Proxy({}, {
       get(_target, property) {
         if (property === "then") return undefined;
         if (property === "transactionScope") return "provider";
-        if (property === "editorial" && key === "content") return editorialFor(workspace);
+        if (key === "content") {
+          if (property === "editorial") return editorialFor(workspace);
+          if (Object.hasOwn(lifecycle, property)) return lifecycle[property as keyof EntryLifecycle];
+          // No model answers in a visitor's browser.
+          if (property === "contentAi") return undefined;
+        }
         if (property === "provider") return key === "compositions" ? { id: "files", label: "Disposable demo", storageLabel: "This tab's memory" } : { id: key === "content" ? "content-filesystem" : key === "mappings" ? "mapping-filesystem" : "sitemap-filesystem", label: "Disposable demo" };
         return async (...args: unknown[]) => { const pending = domains.get(workspace()); if (!pending) fail("Demo workspace storage is missing."); const store = (await pending!)[key]; const method = Reflect.get(store, property); if (typeof method !== "function") throw new Error(`Unsupported demo operation: ${String(property)}`); return Reflect.apply(method, store, args); };
       },
