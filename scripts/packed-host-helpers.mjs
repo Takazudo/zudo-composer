@@ -252,15 +252,19 @@ export async function waitForServer(origin, signal) {
 }
 
 /**
- * Wait until no process of the group can run any more. An exited orphan can stay
- * a zombie until init reaps it, so asking the kernel for the group is not enough.
+ * Wait until no process of the group can run any more.
  * @param {number} group
  */
 async function groupEnded(group) {
   for (;;) {
-    const { stdout } = await execFile("ps", ["-A", "-o", "pgid=", "-o", "stat="], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
-    const members = stdout.split("\n").map((line) => line.trim().split(/\s+/u)).filter(([id]) => Number(id) === group);
-    if (members.every(([, state]) => state?.startsWith("Z"))) return;
+    try { process.kill(-group, 0); } catch { return; }
+    if (process.platform === "linux") {
+      // An exited orphan still counts as a member, as a zombie, until init reaps it.
+      const pids = (await readdir("/proc")).filter((name) => /^\d+$/u.test(name));
+      const stats = await Promise.all(pids.map((pid) => readFile(`/proc/${pid}/stat`, "utf8").catch(() => "")));
+      const running = new RegExp(`\\) [^ZX] \\d+ ${group} [^)]*$`, "u");
+      if (!stats.some((stat) => running.test(stat))) return;
+    }
     await delay(10);
   }
 }
