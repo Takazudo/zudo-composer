@@ -638,3 +638,6 @@ html[data-composer-preview-doc][data-theme="dark"] {
   font-size: var(--zc-preview-text-caption);
   text-align: center;
 }
+
+/* The Markdown field's formatted view: the pack's own text styles, nothing else. */
+html[data-composer-markdown-doc] body { margin: 0; padding: 14px 16px; }

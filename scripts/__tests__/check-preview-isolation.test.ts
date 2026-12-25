@@ -95,7 +95,7 @@ describe("evaluateEntry", () => {
     expect(offenders.some((message) => message.includes("editor selector"))).toBe(true);
   });
 
-  it.each(["--sp-1", "--zc-topbar-h", "--sg-header-h"])("flags the editor custom property %s", (property) => {
+  it.each(["--sp-1", "--zc-top", "--zc-side"])("flags the editor custom property %s", (property) => {
     const offenders = evaluateEntry({
       ...base,
       moduleIds: [],

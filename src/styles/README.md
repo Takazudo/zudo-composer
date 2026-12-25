@@ -7,20 +7,25 @@ never be safe. A build-time `pnpm styles:isolation` gate, part of `pnpm check`,
 fails the build if editor CSS reaches a preview or site document.
 
 **Editor chrome.** `src/style.css` is the global entry loaded by
-`src/main.tsx` for every authoring route. It imports `base.css` and
-`features/composer/styles.css`; `base.css` imports `styles/app-tokens.css` and
-Tailwind utilities. The editor document also imports the host's styles entry
-(`virtual:zudo-composer-host-styles`) directly, because the Content route
-renders the pack's `ProseMd` inline — the editor needs the pack's CSS
-available even though its own chrome never reads a pack token.
+`src/main.tsx` (and `src/hosted-demo/main.tsx`) for every authoring route. It
+imports `base.css` and `features/composer/styles.css`; `base.css` imports
+`styles/app-tokens.css` and Tailwind utilities. The editor document never loads
+the host's styles entry (`virtual:zudo-composer-host-styles`): the editor has to
+look the same on every host, and one host's unlayered rules are enough to change
+the weight of every heading in it. What a host styles is shown in documents of
+its own, the page previews and the Markdown field's formatted view
+(`/composer/preview?markdown=1`).
 
 The chrome owns its reset. `src/chrome-reset.css` imports Tailwind preflight
-into `layer(zc-chrome-preflight)` and is the first sheet `src/main.tsx` loads,
-before the host's styles entry, so that layer is declared first and sits below
-every layer the host declares. A host rule, layered or not, still beats it;
-the chrome no longer depends on the installed pack to ship a preflight. It is
-an editor-document sheet like the others and `pnpm styles:isolation` keeps it
-out of preview and visitor documents.
+into `layer(zc-chrome-preflight)` and is the first sheet the entry loads, so
+every other chrome rule sits above it. It is an editor-document sheet like the
+others and `pnpm styles:isolation` keeps it out of preview and visitor
+documents.
+
+`app/frame/frame.css` holds the element defaults of the editor's surfaces under
+`.cms-ui`, wrapped in `:where()` so any class outranks them, and the frame
+itself. Each part of the frame imports its own sheet: `app/studio/*.css`,
+`app/search/search.css`.
 
 Component barrels carry the CSS for components that own their presentation:
 `ui/index.ts`, `editor-chrome/index.ts`, `outline-tree/index.ts`,

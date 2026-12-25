@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 describe("host and tool CSS ownership", () => {
-  it("keeps pack CSS out of the tool's own sheet and loads the host's first", () => {
+  it("keeps pack CSS out of the tool's own sheet and the host's stylesheet out of the editor", () => {
     // Since Takazudo/zudo-composer#264 the pack's stylesheet belongs to the HOST's `styles`
     // entry. The tool sheet is Tailwind utilities over its own tokens, so a
     // themeset that ships neither cannot break the editor chrome.
@@ -20,11 +20,14 @@ describe("host and tool CSS ownership", () => {
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
     expect(readFileSync(resolve("src/style.css"), "utf8")).toContain('@import "./base.css";');
 
-    // Both entries pull the host sheet before their own, so the pack's cascade
-    // lands first and the chrome's own rules stay on top of it.
-    const main = readFileSync(resolve("src/main.tsx"), "utf8");
-    expect(main.indexOf('import("virtual:zudo-composer-host-styles")')).toBeGreaterThan(-1);
-    expect(main.indexOf('import("virtual:zudo-composer-host-styles")')).toBeLessThan(main.indexOf('import("./style.css")'));
+    // One host's unlayered rules once changed the weight of every heading in
+    // the editor, so no editor document loads a host's stylesheet at all.
+    for (const [entry, reset, sheet] of [["src/main.tsx", "./chrome-reset.css", "./style.css"], ["src/hosted-demo/main.tsx", "../chrome-reset.css", "../style.css"]] as const) {
+      const main = readFileSync(resolve(entry), "utf8");
+      expect(main).not.toContain("virtual:zudo-composer-host-styles");
+      expect(main.indexOf(`import("${reset}")`)).toBeGreaterThan(-1);
+      expect(main.indexOf(`import("${reset}")`)).toBeLessThan(main.indexOf(`import("${sheet}")`));
+    }
     // The preview document is a canvas for the PACK, so it takes the host sheet
     // and nothing of the editor's: `app-tokens.css` redeclares the same
     // `--color-*` names the pack declares, and would repaint the components in
@@ -129,25 +132,17 @@ describe("host and tool CSS ownership", () => {
     );
   });
 
-  it("shares one shell height contract and accessible navigation states", () => {
+  it("keeps the frame's sheet with the frame, out of every other document", () => {
     const tokens = readFileSync(resolve("src/styles/app-tokens.css"), "utf8");
-    const shell = readFileSync(resolve("src/app/shell.css"), "utf8");
-    expect(tokens).toContain("--zc-topbar-h: 48px");
-    expect(tokens).not.toMatch(/--zc-rail-w|--color-rail-|--zc-bottom-strip-h/);
-    // Untouched route editors still compute `calc(100vh - var(--sg-header-h))`.
-    expect(tokens).toContain("--sg-header-h: var(--zc-topbar-h)");
-    expect(tokens).not.toContain("--zudo-composer-header-height");
-    expect(shell).toContain("grid-template-rows: var(--zc-topbar-h) minmax(0, 1fr)");
-    expect(shell).toContain("@media (max-width: 760px)");
-    expect(shell).not.toMatch(/\.cms-rail(?!__logo)|\.cms-navigation-/);
-    expect(shell).toMatch(/\.cms-primary a\[aria-current\]/);
-    expect(shell).toMatch(/focus-visible \{ outline: 2px solid var\(--color-focus\)/);
-    expect(shell).toMatch(/@media \(pointer: coarse\)[\s\S]*min-height: 44px/);
-    expect(shell).toContain("overflow-x: clip");
-    expect(shell).toContain("@media (prefers-reduced-motion: reduce)");
-    // The shell sheet travels with `shell.tsx`, which the preview graph never
-    // imports — that isolation is the reason it is not in `src/style.css`.
-    expect(readFileSync(resolve("src/app/shell.tsx"), "utf8")).toContain('import "./shell.css";');
-    expect(readFileSync(resolve("src/style.css"), "utf8")).not.toMatch(/\.app-header|\.app-route-|\.home-/);
+    const frame = readFileSync(resolve("src/app/frame/frame.css"), "utf8");
+    expect(tokens).toMatch(/--zc-top: 60px;/);
+    expect(tokens).toMatch(/--zc-title: 82px;/);
+    expect(frame).toContain("@media (max-width: 1049px)");
+    expect(frame).toContain("@media (max-width: 859px)");
+    expect(frame).toContain("@media (prefers-reduced-motion: reduce)");
+    // The preview graph never imports the shell, which is why its sheet is not
+    // in `src/style.css`.
+    expect(readFileSync(resolve("src/app/shell.tsx"), "utf8")).toContain('import "./frame/frame.css";');
+    expect(readFileSync(resolve("src/style.css"), "utf8")).not.toMatch(/\.cms-bar|\.cms-rail|\.cms-panes/);
   });
 });

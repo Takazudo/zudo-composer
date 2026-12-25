@@ -1,4 +1,4 @@
-import { computed, getScope, signal, type ReadonlySignal, type Ref } from "@takazudo/zfb/zudo-react";
+import { computed, getScope, Show, signal, type ReadonlySignal, type Ref } from "@takazudo/zfb/zudo-react";
 import {
   BoldIcon,
   HeadingIcon,
@@ -175,10 +175,11 @@ export function MarkdownEditor({
               />
             )}</Keyed>
           </div>
-          <div class="sg-content-markdown-editor__preview" hidden={computed(() => mode.value === "edit")} aria-label={`${label} formatted preview`}>
-            <div class="sg-content-markdown-editor__preview-label">Formatted text</div>
-            <MarkdownPreview markdown={value} />
-          </div>
+          <Show when={computed(() => mode.value !== "edit")}>{() => (
+            <div class="sg-content-markdown-editor__preview" role="group" aria-label={`${label} formatted preview`}>
+              <MarkdownPreview markdown={value} theme={theme} />
+            </div>
+          )}</Show>
         </div>
       </div>
     </section>

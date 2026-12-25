@@ -38,9 +38,9 @@ if (isSitePath(pathname) || isWorkingPreviewPath(pathname)) {
   } else {
     const themeController = createThemeController(initialTheme);
     import.meta.hot?.dispose(() => themeController.dispose());
-    // The host's base sheet first: it is the only importer of the component
-    // pack's CSS, so the pack's own cascade lands before this app's chrome.
-    await import("virtual:zudo-composer-host-styles");
+    // The editor looks the same on every host: the host's stylesheet belongs to
+    // the documents that show its pages, never to this one.
+    await import("../chrome-reset.css");
     await import("../style.css");
     const { App } = await import("../App");
     const demo = await (await import("./bootstrap")).bootstrapHostedDemo().catch(failed);

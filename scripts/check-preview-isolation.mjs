@@ -56,7 +56,7 @@ const THEME_RESTRICTED_ENTRIES = new Set([SITE_PREVIEW_ENTRY_MODULE, STATIC_SITE
 // and `--zc-strip-*` are the scoped tokens the canvas chrome and the preview
 // strip own outright, so only these specific editor-chrome names are forbidden.
 const FORBIDDEN_SELECTOR_PATTERN = /\.(?:cms|sg)-[A-Za-z0-9_-]+/;
-const FORBIDDEN_CUSTOM_PROPERTIES = ["--sp-", "--zc-topbar", "--sg-header"];
+const FORBIDDEN_CUSTOM_PROPERTIES = ["--sp-", "--zc-top", "--zc-side"];
 
 /** @param {string} directory @returns {string[]} */
 function filesUnderSorted(directory) {

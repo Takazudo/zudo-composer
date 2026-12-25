@@ -11,16 +11,16 @@ const SHELL_MODULES = [
   "/src/style.css",
   "/src/App.tsx",
   "/src/app/shell",
-  "/src/app/rail",
-  "/src/app/topbar",
+  "/src/app/frame",
+  "/src/app/studio",
   "/src/components/library-page",
   "/src/components/editor-chrome",
   "/src/components/outline-tree",
 ] as const;
 
-/** The editor chrome's own height token; a document without the editor sheet resolves it to "". */
-function editorTopbarToken(page: Page): Promise<string> {
-  return page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--zc-topbar-h").trim());
+/** The editor frame's own height token; a document without the editor sheet resolves it to "". */
+function editorFrameToken(page: Page): Promise<string> {
+  return page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--zc-top").trim());
 }
 
 function readStyleSheets(page: Page): Promise<string[]> {
@@ -45,7 +45,7 @@ test("the isolated preview document loads no shell stylesheet and no shell modul
   page.on("request", (request) => requested.push(request.url()));
   await page.goto("/composer/preview");
   await expect(page.locator("html")).toHaveAttribute("data-composer-preview-doc", "");
-  expect(await editorTopbarToken(page)).toBe("");
+  expect(await editorFrameToken(page)).toBe("");
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCount(0);
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-composer-preview-doc", "");
@@ -70,7 +70,7 @@ test("/site and /website-preview answer a source host with notices that load no 
       if (load === "direct") await page.goto(path); else await page.reload();
       await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
       await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCount(0);
-      expect(await editorTopbarToken(page), `${path} (${load})`).toBe("");
+      expect(await editorFrameToken(page), `${path} (${load})`).toBe("");
     }
   }
   expectNoShell(await readStyleSheets(page), requested);

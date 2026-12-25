@@ -35,12 +35,9 @@ if (hostBoundary) {
   } else {
     const themeController = createThemeController(initialTheme);
     import.meta.hot?.dispose(() => themeController.dispose());
-    // The chrome reset precedes the host's base sheet so its cascade layer is
-    // declared first, below every layer the host declares (#1106).
+    // The editor looks the same on every host: the host's stylesheet belongs to
+    // the documents that show its pages, never to this one.
     await import("./chrome-reset.css");
-    // The host's base sheet next: it is the only importer of the component
-    // pack's CSS, so the pack's own cascade lands before this app's chrome.
-    await import("virtual:zudo-composer-host-styles");
     await import("./style.css");
     const { App } = await import("./App");
     mountOwned(App, { themeController }, { parent: root, name: "App" });

@@ -159,7 +159,7 @@ describe("MarkdownEditor authoring surface", () => {
     const { container } = render(<MarkdownEditor identity="entry-1:body" label="Story" value="## Title" onChange={() => undefined} />);
     const surface = within(container as HTMLElement);
     expect(surface.getByText("Rich text (Markdown)")).toBeInTheDocument();
-    expect(surface.getByText("Formatted text")).toBeInTheDocument();
+    expect(surface.getByTitle("Formatted text")).toHaveAttribute("src", "/composer/preview?markdown=1");
     const view = surface.getByRole("group", { name: "Markdown view" });
     expect(within(view).getAllByRole("button").map((option) => option.textContent)).toEqual(["Edit", "Split", "Preview"]);
     expect(within(view).getByRole("button", { name: "Split" })).toHaveAttribute("aria-pressed", "true");
@@ -174,7 +174,8 @@ describe("MarkdownEditor authoring surface", () => {
     fireEvent.click(within(view).getByRole("button", { name: "Edit" }));
     await settle();
     expect(container.querySelector(".sg-content-markdown-editor")).toHaveAttribute("data-mode", "edit");
-    expect(container.querySelector(".sg-content-markdown-editor__preview")).toHaveAttribute("hidden");
+    // The live page beside the form already shows the text, so nothing renders it twice.
+    expect(surface.queryByTitle("Formatted text")).not.toBeInTheDocument();
     expect(surface.getByRole("button", { name: "Bold" })).not.toBeDisabled();
 
     fireEvent.click(within(view).getByRole("button", { name: "Split" }));
