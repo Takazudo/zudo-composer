@@ -15,13 +15,13 @@ from that project root.
 | Requirement | Supported value | Why it matters |
 | --- | --- | --- |
 | Node.js | `>=26.15.0 <27` | These are the versions declared by the tool's `engines.node`; other Node major versions are outside that range. |
-| pnpm | `12.29.0` | The tool and generated hosts pin this exact version. The documented install and creator commands invoke `pnpm` from `PATH`; Node.js 26 no longer bundles Corepack. |
+| pnpm | `12.30.1` | The tool and generated hosts pin this exact version. The documented install and creator commands invoke `pnpm` from `PATH`; Node.js 26 no longer bundles Corepack. |
 
 The host should pin the same package manager in its `package.json`:
 
 ```json
 {
-  "packageManager": "pnpm@12.29.0"
+  "packageManager": "pnpm@12.30.1"
 }
 ```
 

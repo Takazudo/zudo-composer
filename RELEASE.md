@@ -40,11 +40,11 @@ cannot prove ownership.
 
 ## Rehearsal and evidence
 
-Use Node 26.15.0 with bundled npm 11.21.3 and pnpm 12.29.0 (the root mise.toml). From a clean checkout
+Use Node 26.15.0 with bundled npm 11.21.3 and pnpm 12.30.1 (the root mise.toml). From a clean checkout
 install frozen, run pnpm no-deploy:check, then run the following locally.
 
 ```sh
-pnpm exec tsc -b packages/component-contract --force
+pnpm --filter @zudo-composer/component-contract exec tsc -b --force
 node scripts/npm/verify-policy.mjs
 node scripts/npm/pack.mjs archives
 node scripts/npm/check.mjs archives/manifest.json

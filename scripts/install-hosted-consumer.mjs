@@ -13,7 +13,7 @@ const destination = process.argv[3] ? resolve(process.argv[3]) : await mkdtemp(j
 await mkdir(destination, { recursive: true });
 await cp(join(root, "fixtures/hosted-content-consumer"), destination, { recursive: true, filter: path => !path.split(/[\\/]/).includes("node_modules") && !path.split(/[\\/]/).includes("dist") });
 const manifest = {
-  name: "composer-hosted-public-consumer", version: "0.0.0", private: true, type: "module", packageManager: "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871", engines: { node: ">=26.15.0 <27" },
+  name: "composer-hosted-public-consumer", version: "0.0.0", private: true, type: "module", packageManager: "pnpm@12.30.1+sha512.d097715d3b7b03933428fe0674dbcebd8feba73d08a05d9e0280138846b4aefecf56d8bf809fca0cd7e7362f28e16cb5fdd5fcd9effd5b44269da9895d4ac7a9", engines: { node: ">=26.15.0 <27" },
   dependencies: {
     "zudo-composer": `git+https://github.com/Takazudo/zudo-composer.git#${sha}`,
     "@zudo-composer/component-contract": "git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0",
@@ -27,9 +27,9 @@ const manifest = {
     "@codemirror/state": "6.7.6", "@codemirror/view": "6.44.2",
     marked: "16.3.0", // host-only Markdown renderer; never a tool runtime dependency
   },
-  devDependencies: { esbuild: "0.28.2", "@cloudflare/workers-types": "5.20261012.1", tsx: "4.23.15", typescript: "6.0.3", miniflare: "5.20261006.1-alpha",
+  devDependencies: { esbuild: "0.28.2", "@cloudflare/workers-types": "5.20261012.1", tsx: "4.23.16", typescript: "7.1.2", miniflare: "5.20261006.1-alpha",
     // The headless reference host's cf configuration: Build Output writing and `cf deploy --prebuilt --dry-run` only.
-    cf: "1.3.0", "@cloudflare/config": "1.3.1", "@cloudflare/build-output-utils": "1.0.5" },
+    cf: "1.4.0", "@cloudflare/config": "1.3.1", "@cloudflare/build-output-utils": "1.0.5" },
 };
 await writeFile(join(destination, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
 // Exact release-age exclusions this install needs; prune each once it is older than pnpm's default minimum release age.

@@ -113,7 +113,7 @@ describe("published contract attestation", () => {
     const { root, digest } = await contract();
     const published = { name: "contract", version: "1.0.0", scripts: { build: "tsc -b", install: "node install.mjs" } };
     await writeFile(join(root, "package.json"), JSON.stringify({
-      ...published, packageManager: "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871", pnpm: { overrides: {} },
+      ...published, packageManager: "pnpm@12.30.1+sha512.d097715d3b7b03933428fe0674dbcebd8feba73d08a05d9e0280138846b4aefecf56d8bf809fca0cd7e7362f28e16cb5fdd5fcd9effd5b44269da9895d4ac7a9", pnpm: { overrides: {} },
       scripts: { ...published.scripts, prepare: "pnpm run build", prepublishOnly: "prepublish", prepack: "prepack", postpack: "postpack", publish: "publish", postpublish: "postpublish" },
     }, null, 2));
     const checkout = await digest(), pack = await installedPackageDigest(root);

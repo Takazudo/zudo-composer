@@ -5,7 +5,7 @@ import { releaseJson } from "../../src/site-project/api/review";
 import { CONTRACT_IDENTITY_ENTRIES } from "./contract-entries.mjs";
 import { fileDigest, fileSignature, fileValue } from "./file-values";
 
-/** pnpm's createExportableManifest (observed unchanged from 11.5.2 to 12.29.0) removes these unpublished fields and
+/** pnpm's createExportableManifest (observed unchanged from 11.5.2 to 12.30.1) removes these unpublished fields and
  * lifecycle scripts. Normalize JSON formatting and top-level property order;
  * nested order (notably export conditions) can change resolution and is kept.
  * Every remaining manifest value is still attested. `pnpm pack` writes this

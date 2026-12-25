@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { SITE_PROJECT_LOCAL_ROOT_NAME } from "../../../plugins/roots.mjs";
 import { siteProjectSourcePlugin, RESOLVED_SITE_PROJECT_SOURCE_ID } from "../../../plugins/site-project-source-plugin.mjs";
-import { hookHandler, strictFixture } from "../../../plugins/__tests__/test-helpers";
+import { loadWith } from "../../../plugins/__tests__/test-helpers";
 import { composer } from "../../../server/config/config";
 import { produceReadyWorkspace } from "../../../server/cli/ready-workspace";
 import { readActivatedSiteRelease } from "../../../server/site-project-local/dev-reader";
@@ -85,7 +85,7 @@ it("opens generated committed CMS ready and populated when the real dev source i
     workspaceRoot: currentHost.root,
     readDevRelease: () => readActivatedSiteRelease({ workspaceRoot: currentHost.root, stylesPath: config.paths.styles }),
   });
-  const serialized = await hookHandler(sourcePlugin.load).call(strictFixture({}), RESOLVED_SITE_PROJECT_SOURCE_ID);
+  const serialized = await loadWith(sourcePlugin, RESOLVED_SITE_PROJECT_SOURCE_ID);
   if (typeof serialized !== "string") throw new Error("Expected the real dev-source module text.");
   expect(serialized).toContain('"status":"no-active"');
   expect(serialized).toContain("export const siteProject = null;");

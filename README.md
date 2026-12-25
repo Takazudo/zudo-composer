@@ -46,7 +46,7 @@ immutable builds, diagnostics) is specified in
 
 There is no stable npm release yet. Install the tool, the component contract
 (a peer dependency) and, if the host uses it, the owned UI pack from exact Git
-commits, with pnpm 12.29.0 and Node.js 26.15.0:
+commits, with pnpm 12.30.1 and Node.js 26.15.0:
 
 ```sh
 pnpm add -D \

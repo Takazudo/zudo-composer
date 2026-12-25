@@ -106,6 +106,14 @@ describe("creator templates and written-version parity", () => {
     expect(() => assertCreatorVersionParity(manifest, metadata)).toThrow(`Creator version mismatch: devDependencies.${name}`);
   });
 
+  it("gives a host the TypeScript compiler under its own name, not the tool's version 6 alias", async () => {
+    const metadata = await readCreatorMetadata();
+    expect(createHostManifest("creator-example", metadata).devDependencies.typescript).toMatch(/^\^\d+\.\d+\.\d+$/);
+    const devDependencies = { ...metadata.tool.devDependencies };
+    delete devDependencies["@typescript/native"];
+    expect(() => createHostManifest("creator-example", { ...metadata, tool: { ...metadata.tool, devDependencies } })).toThrow("@typescript/native");
+  });
+
   it("detects a new tool version against retained generated output", async () => {
     const metadata = await readCreatorMetadata();
     const manifest = createHostManifest("creator-example", metadata);

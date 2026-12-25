@@ -7,11 +7,11 @@ export default defineConfig({
   plugins: [tailwind()],
   // A second zudo-react copy would split signals and roots silently.
   resolve: { dedupe: ["@takazudo/zfb"] },
-  esbuild: { jsx: "automatic", jsxImportSource: "@takazudo/zfb/zudo-react" },
+  oxc: { jsx: { runtime: "automatic", importSource: "@takazudo/zfb/zudo-react" } },
   build: {
     outDir: resolve(import.meta.dirname, "../public/_blog-preview"),
     emptyOutDir: true,
-    rollupOptions: {
+    rolldownOptions: {
       input: resolve(import.meta.dirname, "main.tsx"),
       output: {
         entryFileNames: "preview.js",

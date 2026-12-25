@@ -68,7 +68,7 @@ export function installAuthoringShutdown(server, lease, coordination) {
   const stack = /** @type {{handle: Function}[]} */ (middleware.stack ?? []);
   for (const layer of stack) layer.handle = wrap(layer.handle);
   const use = middleware.use;
-  middleware.use = /** @type {typeof middleware.use} */ (function (/** @type {unknown[]} */ ...args) {
+  middleware.use = /** @type {typeof middleware.use} */ (/** @this {unknown} */ function (/** @type {unknown[]} */ ...args) {
     return Reflect.apply(use, this, args.map(argument => typeof argument === "function" ? wrap(argument) : argument));
   });
   const close = server.close.bind(server);

@@ -42,7 +42,7 @@ jobs:
           cache: "false"
       - run: pnpm install --frozen-lockfile
       - run: pnpm no-deploy:check
-      - run: pnpm exec tsc -b packages/component-contract --force
+      - run: pnpm --filter @zudo-composer/component-contract exec tsc -b --force
       - run: node scripts/npm/pack.mjs archives
       - run: node scripts/npm/verify-policy.mjs
       - run: node scripts/npm/check.mjs archives/manifest.json

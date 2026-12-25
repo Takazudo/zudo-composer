@@ -52,7 +52,7 @@ const server = createServer((req, res) => {
   const record = records.find(r => r.name === key || r.path === key);
   if (req.method !== "GET") return res.writeHead(405).end();
   if (!record) {
-    if (!/^@takazudo\/zfb(?:-[a-z0-9-]+)?$/.test(key)) return res.writeHead(404).end();
+    if (!/^@takazudo\/(?:zfb(?:-[a-z0-9-]+)?|zudo-artifacts-store)$/.test(key)) return res.writeHead(404).end();
     return res.writeHead(302, { location: "https://registry.npmjs.org" + req.url }).end();
   }
   const { name, version, pkg, path, bytes, integrity } = record;
@@ -108,14 +108,15 @@ try {
       for (let i = 0; i < 60; i++) {
         assert.equal(child.exitCode, null);
         try {
-          await page.goto("http://localhost:5173/", { waitUntil: "domcontentloaded" });
+          await page.goto("http://localhost:5173/assets", { waitUntil: "domcontentloaded" });
           break;
         } catch {
           await page.waitForTimeout(1000);
         }
       }
       await page.getByText("starter.png", { exact: true }).first().waitFor({ timeout: 60000 });
-      assert((await page.locator("body").innerText()).includes("Welcome"));
+      await page.goto("http://localhost:5173/content", { waitUntil: "domcontentloaded" });
+      await page.getByRole("heading", { level: 1, name: "Welcome", exact: true }).waitFor({ timeout: 60000 });
       assert.deepEqual(errors, []);
       assert.equal(child.exitCode, null);
     } finally { await browser.close(); }

@@ -180,11 +180,12 @@ Article's title, summary and body. It leaves out the author byline.
 
 ## Cloudflare configuration
 
-`headless/cloudflare.config.ts` is the Worker's cf configuration (the pinned
-`cf` 1.3.0). It sets the name, the compatibility date, the bundled entrypoint
-and two D1 bindings, `DB` (hosted teams) and `CONTENT_DB` (Hosted Content). `headless/package.mjs` bundles the Worker and writes
-it as Build Output (`headless/.cloudflare/output/v1/`). It parses the config
-with `@cloudflare/config` and writes the tree with
+`headless/cloudflare.config.ts` is the Worker's configuration for the pinned
+`cf`. It sets the name, the compatibility date, the bundled entrypoint and two
+D1 bindings, `DB` (hosted teams) and `CONTENT_DB` (Hosted Content).
+`headless/package.mjs` bundles the Worker and writes it as Build Output
+(`headless/.cloudflare/output/v1/`). It parses the config with
+`@cloudflare/config` and writes the tree with
 `@cloudflare/build-output-utils`. cf cannot build this Worker itself, because
 cf hands builds to Vite or Wrangler.
 

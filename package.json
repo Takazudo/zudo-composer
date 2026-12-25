@@ -8,7 +8,7 @@
     "url": "git+https://github.com/Takazudo/zudo-composer.git"
   },
   "type": "module",
-  "packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871",
+  "packageManager": "pnpm@12.30.1+sha512.d097715d3b7b03933428fe0674dbcebd8feba73d08a05d9e0280138846b4aefecf56d8bf809fca0cd7e7362f28e16cb5fdd5fcd9effd5b44269da9895d4ac7a9",
   "bin": {
     "zudo-composer": "./bin/zudo-composer.mjs"
   },
@@ -153,7 +153,7 @@
   ],
   "engines": {
     "node": ">=26.15.0 <27",
-    "pnpm": "12.29.0"
+    "pnpm": "12.30.1"
   },
   "scripts": {
     "dev": "pnpm -C packages/demo-sample dev",
@@ -167,9 +167,9 @@
     "doc:check": "pnpm -C doc check",
     "assets:seed-demo": "tsx scripts/seed-demo-assets.ts",
     "demo:images": "node scripts/demo/optimise-images.mjs",
-    "build": "tsc -b && vite build",
+    "build": "pnpm contract:build && tsc -b && vite build",
     "lint": "eslint .",
-    "typecheck": "tsc -b --verbose --pretty false && tsc -p packages/component-contract/tsconfig.type-tests.json --pretty false && tsc -p tsconfig.ui.json --pretty false && pnpm typecheck:public",
+    "typecheck": "pnpm contract:build && tsc -b --verbose --pretty false && tsc -p packages/component-contract/tsconfig.type-tests.json --pretty false && tsc -p tsconfig.ui.json --pretty false && pnpm typecheck:public",
     "typecheck:public": "tsc -p tsconfig.public-types.json --pretty false && node scripts/check-public-types.mjs",
     "typecheck:scripts": "tsc -p tsconfig.scripts.json --pretty false",
     "test": "vitest run",
@@ -179,6 +179,7 @@
     "cms:regenerate": "tsx scripts/cms-fixtures.ts --regenerate",
     "headless:negative-scan": "node scripts/check-headless-boundary.mjs",
     "runtime:negative-scan": "node scripts/check-runtime-boundary.mjs",
+    "contract:build": "pnpm --filter @zudo-composer/component-contract build",
     "contract:conformance": "node scripts/check-package-conformance.mjs",
     "contract:negative-scan": "node scripts/check-contract-boundary.mjs",
     "consumer:boundary": "node scripts/check-consumer-boundary.mjs && node scripts/check-creator.mjs",
@@ -247,32 +248,33 @@
     "@tailwindcss/vite": "^4.3.5",
     "@takazudo/zudo-artifacts-store": "0.1.1",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.0",
+    "vite": "^8.4.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.66.1",
     "@takazudo/zfb": "10.1.0",
     "@testing-library/dom": "^10.4.2",
-    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/jest-dom": "^8.0.0",
     "@types/jsdom": "28.0.3",
     "@types/node": "^26.6.11",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "@zudo-composer/component-contract": "workspace:*",
     "@zudo-composer/fixture-themeset": "workspace:*",
     "@zudo-composer/image-editor": "workspace:*",
     "@zudo-composer/ui": "workspace:*",
-    "cf": "1.3.0",
+    "cf": "1.4.0",
     "eslint": "^10.16.0",
     "jsdom": "^29.1.1",
     "miniflare": "5.20261217.1",
     "rollup": "4.69.1",
     "rollup-plugin-dts": "6.5.1",
     "sharp": "^0.35.6",
-    "tsx": "^4.23.15",
-    "typescript": "~6.0.3",
+    "tsx": "^4.23.16",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.74.0",
-    "vitest": "^4.1.12",
+    "vitest": "^5.1.2",
     "yaml": "2.9.1"
   }
 }
