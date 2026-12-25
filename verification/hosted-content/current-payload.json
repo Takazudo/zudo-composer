@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "7ffecc098e7d8f2a89abcc27fbd9f764f64e26b7",
-  "payloadSha256": "f904328c3b474c26c4ef062a288848a5f149baa3ec8d2bebb9ac64e8096f6b25",
+  "packageOutputSha": "0d4e34ef611498b48feb9c1a33164dcc06d7d927",
+  "payloadSha256": "e670e29762e64188bb72b26115d72a703092f095515f73ec4b5119d16913c9ba",
   "rawPackageJsonSha256": "fbd2f9650b520101bd864de65ff832a6a1f068fa94a9cd083f191c3da6ffb48a",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -60,9 +60,9 @@
     },
     {
       "path": "docs/hosted-teams.md",
-      "bytes": 28735,
+      "bytes": 28973,
       "mode": 420,
-      "sha256": "4b7d04a9603a90ce8513b23e993bfdc02d7c5840afb817acc836ded6bc16f0d9"
+      "sha256": "f88e34db201f8827d64781e1a5478024a452a8d8fce75ae5f24b2b643b6687d5"
     },
     {
       "path": "docs/mapping-entry-identity.md",
@@ -1314,15 +1314,15 @@
     },
     {
       "path": "server/hosted-teams/console.d.mts",
-      "bytes": 20803,
+      "bytes": 21089,
       "mode": 420,
-      "sha256": "78091784d62c11b4bafe01fe06896bc3f8db46621ebb3e71636301ad1cdde8b7"
+      "sha256": "e2ed008c69e643e39ac558ceb84a6b76148f7cd65bf53442211317602f3a7de1"
     },
     {
       "path": "server/hosted-teams/console.mjs",
-      "bytes": 62977,
+      "bytes": 63235,
       "mode": 420,
-      "sha256": "a67f53c1488ccf4e3a3d1013eb547e795d1118afa2b1f7ce82bedfccfa145c5a"
+      "sha256": "aa5f360bf1927462aba678d70dc49d702a75cc4bf5b87c296d3f7f8f14417050"
     },
     {
       "path": "server/hosted-teams/index.d.mts",
@@ -3948,9 +3948,9 @@
     },
     {
       "path": "src/hosted-teams/console/console.ts",
-      "bytes": 27283,
+      "bytes": 27829,
       "mode": 420,
-      "sha256": "8af39ad339236194dd2c3e3ae5ffde83330d0dc32748f8db931d37403bb05847"
+      "sha256": "a3bb7135bbce38cf95de7296dc495e0913777f48bc255ec55a52bb85246179e9"
     },
     {
       "path": "src/hosted-teams/console/html.ts",
