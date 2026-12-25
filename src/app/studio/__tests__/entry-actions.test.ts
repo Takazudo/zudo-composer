@@ -148,6 +148,10 @@ describe("entry actions", () => {
     await settled(() => expect(site.index.value!.entry(key)).toMatchObject({ drafted: true, state: "draft" }));
     await actions.save(key);
     expect(actions.discardable(key)).toBeNull();
+    await actions.unpublish(key);
+    expect(actions.offline(key)).toBe(true);
+    expect(await actions.republish(key)).toBeNull();
+    expect(actions.offline(key)).toBe(false);
   });
 
   it("adds a new Entry with its first save and removes it again, through the trash", async () => {
@@ -260,6 +264,25 @@ describe("entry actions", () => {
     expect(await actions.resetAll()).toBeNull();
     const { lifecycle, values } = sample.providers.content[0]!.entries.find(({ id }) => id === ref.recordId)!;
     expect(await store.getEntry(ref.recordId)).toMatchObject({ status: "loaded", record: { lifecycle, values } });
+  });
+
+  it("takes an Entry that was offline off the site again, once the reset has removed what names it", async () => {
+    const provider = sample.providers.content[0]!;
+    (provider.models.find(({ id }) => id === "page-copy")!.document.fields as unknown[]).push({ id: "page-article", key: "article", label: "Article", required: false, kind: "reference", target: { providerId: provider.id, recordId: MODEL } });
+    provider.entries.find(({ id }) => id === ref.recordId)!.lifecycle = "draft";
+    const { actions, studio, store } = await open(async () => sample.providers.content);
+    expect(actions.offline(key)).toBe(true);
+    expect(await actions.republish(key)).toBeNull();
+    const page = { ...ref, modelId: "page-copy", recordId: "page-home" };
+    const { values } = provider.entries.find(({ id }) => id === "page-home")!;
+    site.drafts.edit(page, values, { ...values, "page-article": ref });
+    expect(await actions.save(entryKey(page))).toBe(true);
+    expect(await actions.unpublish(key)).toMatch(/used by/);
+    actions.askResetAll();
+    expect(studio.dialog.value).toMatchObject({ kind: "confirm", message: expect.stringMatching(/ One entry is taken offline again\.$/) });
+    expect(await actions.resetAll()).toBeNull();
+    expect(await store.getEntry(ref.recordId)).toMatchObject({ status: "loaded", record: { lifecycle: "draft" } });
+    expect(await store.getEntry("page-home")).toMatchObject({ status: "loaded", record: { values } });
   });
 
   it("knows whether an assistant helps with a type, and asks the project once", async () => {
