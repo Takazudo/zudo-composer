@@ -1794,6 +1794,14 @@ declare function unpublishSourceEntry(host: SourceContentHost, input: {
     id: string;
     lifecycle: "draft";
 }>;
+/** Puts an Entry that was taken offline back into the next release. */
+declare function republishSourceEntry(host: SourceContentHost, input: {
+    entry: EditorialFieldsRequest["entry"];
+    expectedGeneration: number;
+}): Promise<{
+    id: string;
+    lifecycle: "published";
+}>;
 /** Moves an unpublished, unused Entry to trash. Its newest revision keeps the values for restore. */
 declare function trashSourceEntry(host: SourceContentHost, input: {
     entry: EditorialFieldsRequest["entry"];
@@ -2062,5 +2070,5 @@ declare function projectSavedRead(options: CompileAuthoringWorkspaceSnapshotOpti
     preset?: "project-authoring" | undefined;
 }>;
 
-export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, authoringWorkspaceRecovery, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, createSourceEntry, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, listSourceTrash, localTrashAuthorizer, node, openSiteProjectSource, projectSavedRead, readSourceReceipt, renderHostDocument, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, restoreSourceEntry, restoreSourceRevision, reviewSourceFields, saveSourceContent, slugify, sourceCreationLimits, trashSourceAsset, trashSourceEntry, unpublishSourceEntry, validateSiteProject };
+export { ASSET_PROVIDER_ID, COMPOSITION_PROVIDER_ID, CONTENT_PROVIDER_ID, DEFAULT_TIMESTAMP, MAPPING_PROVIDER_ID, SITEMAP_PROVIDER_ID, assetAuthoringUrl, assetMimeTypeForExtension, authoringWorkspaceRecovery, canonicalStringifyJson, captureAuthoringWorkspace, compareSourceStructure, createFilesystemAssetStore, createSourceEntry, defineSite, entryRef, hostDocumentTargets, imageUse, initializeAuthoringWorkspace, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, listSourceTrash, localTrashAuthorizer, node, openSiteProjectSource, projectSavedRead, readSourceReceipt, renderHostDocument, republishSourceEntry, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity, restoreSourceEntry, restoreSourceRevision, reviewSourceFields, saveSourceContent, slugify, sourceCreationLimits, trashSourceAsset, trashSourceEntry, unpublishSourceEntry, validateSiteProject };
 export type { AuthoringPackIdentity, AuthoringPublicFile, AuthoringRendererIdentity, AuthoringWorkspaceRecoveryOptions, AuthoringWorkspaceSnapshot, CaptureAuthoringWorkspaceOptions, CapturedPublicFile, ContentFieldValidationInput, ContentPolicyIssue, ContentValidationModule, HostDocumentIdentity, HostDocumentPreview, HostDocumentRenderInput, HostDocumentRenderer, HostDocumentTarget, ReviewedSourceHost, SavedReadPolicy, SiteProjectSourceBinding, SiteProjectSourceOptions, SourceComparison, SourceContentHost, SourceStructurePolicy, SourceTrashHost };

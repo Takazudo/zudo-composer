@@ -260,7 +260,12 @@ describe("Rich Content transactions on the filesystem", () => {
 
     const current = await store.readAll();
     await store.transact({ expectedMutationToken: current.mutationToken, operations: [{ kind: "unpublish-entry", id: "a" }] });
-    expect((await store.readAll()).entries[0]!.lifecycle).toBe("draft");
+    const offline = await store.readAll();
+    expect(offline.entries[0]!.lifecycle).toBe("draft");
+    await store.transact({ expectedMutationToken: offline.mutationToken, operations: [{ kind: "publish-entry", id: "a" }] });
+    const again = await store.readAll();
+    expect(again.entries[0]!.lifecycle).toBe("published");
+    await expect(store.transact({ expectedMutationToken: again.mutationToken, operations: [{ kind: "publish-entry", id: "missing" }] })).rejects.toMatchObject({ code: "not-found" });
   });
 
   it("rejects immutable identity changes and singleton conflicts across batch operations", async () => {

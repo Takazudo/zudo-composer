@@ -285,6 +285,15 @@ describe("runComposerCli", () => {
     expect(proc.exits).toEqual([0]);
   });
 
+  it("hands the build-hosted-editor child every option", async () => {
+    const spawn = vi.fn(() => fakeChild());
+    const asked = ["build-hosted-editor", "--root", "host", "--authoring", "/a", "--workspace", "w", "--project", "p.json", "--out", "out", "--label", "Pinsel CMS", "--site-files", "public", "--account-link", "Team=/team", "--account-link", "Sign out=post:/signout"];
+    await runComposerCli(asked, { proc: fakeProcess(), spawn: spawn as never, exists: () => true });
+    const [, [entry, ...handed]] = spawn.mock.calls[0] as unknown as [string, string[]];
+    expect(entry).toBe(BUILD_HOSTED_EDITOR_ENTRY_PATH);
+    expect(parseArguments(["build-hosted-editor", ...handed])).toEqual(parseArguments(asked));
+  });
+
   it("supervises asset import and preserves the manifest path for resolution by the host", async () => {
     const proc = fakeProcess();
     const child = fakeChild();

@@ -6463,7 +6463,7 @@ var TransactionalContentStore = class {
 				this.assertStoredKindsSurvive(before, proposed, operation);
 				const next = {
 					...proposed,
-					entries: this.stampGenerations(before, proposed.entries, token, operation)
+					entries: this.stampGenerations(before, proposed.entries, token, operation, planned.publishes)
 				};
 				const activationGeneration = planned.activationGeneration ?? decoded.activationGeneration;
 				const appended = planned.discardHistory ? [] : this.revisionsFor(decoded, before, next.entries, operation, planned.revision);
@@ -6530,15 +6530,15 @@ var TransactionalContentStore = class {
 	}
 	/**
 	* Identity and creation time are immutable, publication is reserved to
-	* activation reconciliation, and every entry that actually changed carries
-	* the new mutation token as its generation.
+	* activation reconciliation and an explicit `publish-entry`, and every entry
+	* that actually changed carries the new mutation token as its generation.
 	*/
-	stampGenerations(before, entries, token, operation) {
+	stampGenerations(before, entries, token, operation, publishes = /* @__PURE__ */ new Set()) {
 		const previous = new Map(before.entries.map((entry) => [entry.id, entry]));
 		return entries.map((entry) => {
 			const old = previous.get(entry.id);
 			if (old && (old.modelId !== entry.modelId || old.createdAt !== entry.createdAt)) throw contentError(operation, "validation", "Entry identity and creation time are immutable.");
-			if (operation !== "seed" && operation !== "reconcile-publication" && entry.lifecycle === "published" && old?.lifecycle !== "published") throw contentError(operation, "validation", "Saving cannot publish an entry; activation reconciliation is required.");
+			if (operation !== "seed" && operation !== "reconcile-publication" && !publishes.has(entry.id) && entry.lifecycle === "published" && old?.lifecycle !== "published") throw contentError(operation, "validation", "Saving cannot publish an entry; activation reconciliation is required.");
 			return JSON.stringify(old) === JSON.stringify(entry) ? entry : {
 				...entry,
 				generation: token + 1
@@ -6952,12 +6952,15 @@ var TransactionalContentStore = class {
 					break;
 				}
 				case "unpublish-entry":
+				case "publish-entry": {
 					if (!entries.find((entry) => entry.id === operation.id)) throw contentError("transact", "not-found", "Content Entry was not found.");
+					const lifecycle = operation.kind === "publish-entry" ? "published" : "draft";
 					entries = entries.map((entry) => entry.id === operation.id ? {
 						...entry,
-						lifecycle: "draft"
+						lifecycle
 					} : entry);
 					break;
+				}
 				case "delete-entry":
 					entries = entries.filter((entry) => entry.id !== operation.id);
 					break;
@@ -6989,7 +6992,8 @@ var TransactionalContentStore = class {
 			return {
 				models,
 				entries,
-				value: void 0
+				value: void 0,
+				publishes: new Set(planned.operations.flatMap((step) => step.kind === "publish-entry" ? [step.id] : []))
 			};
 		}, { expectedMutationToken: planned.expectedMutationToken });
 		return snapshot;
@@ -7014,7 +7018,8 @@ var TransactionalContentStore = class {
 				"delete-model",
 				"delete-entry",
 				"remove-field",
-				"unpublish-entry"
+				"unpublish-entry",
+				"publish-entry"
 			].includes(operation.kind) || Object.keys(operation).sort().join(",") !== keys.slice().sort().join(",")) throw contentError("transact", "validation", "Unknown or malformed mutation operation.");
 			if (operation.kind === "put-entry" && !validateContentEntryRecord(operation.record).ok) throw contentError("transact", "validation", "Invalid entry mutation.");
 			if ("id" in operation && !isSafeRecordId(operation.id) || operation.kind === "remove-field" && (!isSafeRecordId(operation.modelId) || !isSafeRecordId(operation.fieldId))) throw contentError("transact", "validation", "Mutation identities must be safe record ids.");
@@ -8866,20 +8871,28 @@ function checkedEntryRef(input) {
 		recordId
 	};
 }
-function unusedEntry(project, input, action, state, wrongState) {
+function entryInState(project, input, action, state, wrongState) {
 	const entry = checkedEntryRef(input);
 	if (!Number.isSafeInteger(input.expectedGeneration)) throw new EditorialError("invalid-request", "Choose a saved entry.");
 	const record = project.providers.content.find((row) => row.id === entry.providerId)?.entries.find((row) => row.modelId === entry.modelId && row.id === entry.recordId);
 	if (!record) throw new EditorialError("not-found", "Entry is unavailable.");
 	if (record.generation !== input.expectedGeneration) throw new EditorialError("revision-conflict", `Entry changed. Reopen it before ${action}.`);
 	if (record.lifecycle !== state) throw new EditorialError("invalid-request", wrongState);
-	const uses = sourceEntryUses(project, entry);
+	return record;
+}
+function unusedEntry(project, input, action, state, wrongState) {
+	const record = entryInState(project, input, action, state, wrongState);
+	const uses = sourceEntryUses(project, checkedEntryRef(input));
 	if (uses.length) throw new EditorialError("forbidden", `Still used by ${uses.map((use) => use.label).join(", ")}. Remove those references in the site source first.`);
 	return record;
 }
 /** The published Entry, once nothing names it: a release never ships a dangling reference. */
 function unpublishableEntry(project, input) {
 	return unusedEntry(project, input, "unpublishing", "published", "Entry is not published.");
+}
+/** The Entry that was taken offline, on its way back to the site. */
+function republishableEntry(project, input) {
+	return entryInState(project, input, "publishing it again", "draft", "Entry is published already.");
 }
 /** The unpublished, unused Entry. Its newest revision keeps the values for restore. */
 function trashableEntry(project, input) {
@@ -8935,6 +8948,7 @@ var RECORD_OPERATIONS = {
 /** Taking an Entry offline, into the trash and back: the same rules and wire names as the local source-host editor. */
 var LIFECYCLE_OPERATIONS = [
 	"editorial-unpublish",
+	"editorial-republish",
 	"editorial-trash",
 	"editorial-trash-list",
 	"editorial-trash-restore"
@@ -8959,6 +8973,7 @@ var HOSTED_PROVIDER_WRITES = /* @__PURE__ */ new Set([
 	"editorial-save",
 	"editorial-restore",
 	"editorial-unpublish",
+	"editorial-republish",
 	"editorial-trash",
 	"editorial-trash-restore"
 ]);
@@ -9243,6 +9258,20 @@ async function lifecycle(store, operation, payload, input) {
 					value: {
 						id,
 						lifecycle: "draft"
+					}
+				};
+			}
+			case "editorial-republish": {
+				let id = "";
+				await change((project) => ({
+					kind: "publish-entry",
+					id: id = republishableEntry(project, request).id
+				}));
+				return {
+					ok: true,
+					value: {
+						id,
+						lifecycle: "published"
 					}
 				};
 			}

@@ -607,6 +607,9 @@ type ContentMutationOperation = {
     kind: "unpublish-entry";
     id: string;
 } | {
+    kind: "publish-entry";
+    id: string;
+} | {
     kind: "delete-model";
     id: string;
 } | {
@@ -1641,8 +1644,8 @@ declare class TransactionalContentStore implements ContentStore {
     private assertStoredKindsSurvive;
     /**
      * Identity and creation time are immutable, publication is reserved to
-     * activation reconciliation, and every entry that actually changed carries
-     * the new mutation token as its generation.
+     * activation reconciliation and an explicit `publish-entry`, and every entry
+     * that actually changed carries the new mutation token as its generation.
      */
     private stampGenerations;
     /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { documentReferences } from "../site-file-uses";
+import { documentReferences } from "../references";
 
 const paths = (html: string, pathname = "/") => documentReferences(html, pathname).map(({ path }) => path);
 

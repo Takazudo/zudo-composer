@@ -159,6 +159,7 @@ export type ContentMutationOperation =
   | { kind: "put-entry"; record: ContentEntryRecord }
   | { kind: "delete-entry"; id: string }
   | { kind: "unpublish-entry"; id: string }
+  | { kind: "publish-entry"; id: string }
   | { kind: "delete-model"; id: string }
   | { kind: "remove-field"; modelId: string; fieldId: string };
 export interface ContentMutation {

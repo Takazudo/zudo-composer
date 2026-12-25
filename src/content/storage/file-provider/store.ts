@@ -171,6 +171,11 @@ export class FileProviderContentStore implements ContentFileProviderStore {
     return unwrapEditorial(await this.client.call("editorial-unpublish", request, { mutates: true }));
   }
 
+  /** Source hosts only: puts an Entry that was taken offline back into the next release. */
+  async republishSourceEntry(request: { entry: ContentEntryRef; expectedGeneration: number }): Promise<{ id: string; lifecycle: "published" }> {
+    return unwrapEditorial(await this.client.call("editorial-republish", request, { mutates: true }));
+  }
+
   /** Source hosts only: drafts that nothing else names. Restore brings back the values it was trashed with. */
   async trashSourceEntry(request: { entry: ContentEntryRef; expectedGeneration: number }): Promise<{ id: string }> {
     return unwrapEditorial(await this.client.call("editorial-trash", request, { mutates: true }));

@@ -6315,7 +6315,7 @@ var TransactionalContentStore = class {
 				this.assertStoredKindsSurvive(before, proposed, operation);
 				const next = {
 					...proposed,
-					entries: this.stampGenerations(before, proposed.entries, token, operation)
+					entries: this.stampGenerations(before, proposed.entries, token, operation, planned.publishes)
 				};
 				const activationGeneration = planned.activationGeneration ?? decoded.activationGeneration;
 				const appended = planned.discardHistory ? [] : this.revisionsFor(decoded, before, next.entries, operation, planned.revision);
@@ -6382,15 +6382,15 @@ var TransactionalContentStore = class {
 	}
 	/**
 	* Identity and creation time are immutable, publication is reserved to
-	* activation reconciliation, and every entry that actually changed carries
-	* the new mutation token as its generation.
+	* activation reconciliation and an explicit `publish-entry`, and every entry
+	* that actually changed carries the new mutation token as its generation.
 	*/
-	stampGenerations(before, entries, token, operation) {
+	stampGenerations(before, entries, token, operation, publishes = /* @__PURE__ */ new Set()) {
 		const previous = new Map(before.entries.map((entry) => [entry.id, entry]));
 		return entries.map((entry) => {
 			const old = previous.get(entry.id);
 			if (old && (old.modelId !== entry.modelId || old.createdAt !== entry.createdAt)) throw contentError(operation, "validation", "Entry identity and creation time are immutable.");
-			if (operation !== "seed" && operation !== "reconcile-publication" && entry.lifecycle === "published" && old?.lifecycle !== "published") throw contentError(operation, "validation", "Saving cannot publish an entry; activation reconciliation is required.");
+			if (operation !== "seed" && operation !== "reconcile-publication" && !publishes.has(entry.id) && entry.lifecycle === "published" && old?.lifecycle !== "published") throw contentError(operation, "validation", "Saving cannot publish an entry; activation reconciliation is required.");
 			return JSON.stringify(old) === JSON.stringify(entry) ? entry : {
 				...entry,
 				generation: token + 1
@@ -6804,12 +6804,15 @@ var TransactionalContentStore = class {
 					break;
 				}
 				case "unpublish-entry":
+				case "publish-entry": {
 					if (!entries.find((entry) => entry.id === operation.id)) throw contentError("transact", "not-found", "Content Entry was not found.");
+					const lifecycle = operation.kind === "publish-entry" ? "published" : "draft";
 					entries = entries.map((entry) => entry.id === operation.id ? {
 						...entry,
-						lifecycle: "draft"
+						lifecycle
 					} : entry);
 					break;
+				}
 				case "delete-entry":
 					entries = entries.filter((entry) => entry.id !== operation.id);
 					break;
@@ -6841,7 +6844,8 @@ var TransactionalContentStore = class {
 			return {
 				models,
 				entries,
-				value: void 0
+				value: void 0,
+				publishes: new Set(planned.operations.flatMap((step) => step.kind === "publish-entry" ? [step.id] : []))
 			};
 		}, { expectedMutationToken: planned.expectedMutationToken });
 		return snapshot;
@@ -6866,7 +6870,8 @@ var TransactionalContentStore = class {
 				"delete-model",
 				"delete-entry",
 				"remove-field",
-				"unpublish-entry"
+				"unpublish-entry",
+				"publish-entry"
 			].includes(operation.kind) || Object.keys(operation).sort().join(",") !== keys.slice().sort().join(",")) throw contentError("transact", "validation", "Unknown or malformed mutation operation.");
 			if (operation.kind === "put-entry" && !validateContentEntryRecord(operation.record).ok) throw contentError("transact", "validation", "Invalid entry mutation.");
 			if ("id" in operation && !isSafeRecordId(operation.id) || operation.kind === "remove-field" && (!isSafeRecordId(operation.modelId) || !isSafeRecordId(operation.fieldId))) throw contentError("transact", "validation", "Mutation identities must be safe record ids.");

@@ -104,21 +104,22 @@ so validation, history and conflict rules are the local ones.
   app opens exactly one workspace here. The capability header is ignored: the
   host's session and the JSON content type stand in for it.
 - Only Entries are written: `transact`, `put-entry`, `delete-entry`,
-  `editorial-save`, `editorial-restore`, `editorial-unpublish`, `editorial-trash`
-  and `editorial-trash-restore` are `write` actions. Every other served
-  operation is a `read`. Models, Mapping and Sitemap belong to the site's code,
-  so their writes, seeding and start-fresh are refused with `403 blocked`, as is
-  Content-AI.
+  `editorial-save`, `editorial-restore`, `editorial-unpublish`,
+  `editorial-republish`, `editorial-trash` and `editorial-trash-restore` are
+  `write` actions. Every other served operation is a `read`. Models, Mapping and
+  Sitemap belong to the site's code, so their writes, seeding and start-fresh are
+  refused with `403 blocked`, as is Content-AI.
 - "Save draft" (`editorial-save`) appends one revision and records the signed-in
   member as its actor, with source `hosted-authoring`. A save on a stale view of
   the same Entry gets `revision-conflict`.
 - `readPublished` feeds the editor's published comparison and publication status. It
   answers with every Entry the Content store holds, those taken offline as drafts:
   an Entry that is missing there counts as new and goes out with the next publish.
-- Unpublish, Move to trash, the trash list and Restore follow the local source
-  host's rules (`src/site-project/source-entries.ts`): only a published Entry is
-  unpublished, only a draft is trashed, a stale view gets `revision-conflict`, and
-  a restore keeps within `providers.createLimits`. Both are refused while anything
+- Unpublish, Publish again, Move to trash, the trash list and Restore follow the
+  local source host's rules (`src/site-project/source-entries.ts`): only a
+  published Entry is unpublished, only a draft is published again or trashed, a
+  stale view gets `revision-conflict`, and a restore keeps within
+  `providers.createLimits`. Unpublish and Move to trash are refused while anything
   names the Entry. Give `providers.sourceProject()` the site's code-owned project
   (pages, Mapping, Sitemap) so those count too; without it only references
   between Entries are checked. Publishing then carries the unpublish or removal to

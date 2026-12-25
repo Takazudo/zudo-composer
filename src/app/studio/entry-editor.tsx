@@ -133,6 +133,7 @@ function MoreActions({ studio, form }: { studio: StudioState; form: EntryForm })
   const assisted = signal(false);
   const removable = actions.removable(ref.providerId);
   const online = memo(() => form.record.value?.lifecycle === "published");
+  const offline = memo(() => actions.offline(key));
   const scope = getScope();
   scope.onActivate(() => { void actions.assisted(ref).then((answer) => { if (!scope.abortSignal.aborted) assisted.value = answer; }); });
   return <Show when={computed(() => removable || assisted.value)}>{() => <>
@@ -140,7 +141,8 @@ function MoreActions({ studio, form }: { studio: StudioState; form: EntryForm })
     <Menu controller={menu} label="More actions">
       <Show when={assisted}>{() => <MenuItem icon="lightbulb" onSelect={() => { studio.dialog.value = { kind: "ai", entry: key }; }}>AI proposal</MenuItem>}</Show>
       {removable ? <>
-        <MenuItem icon="cloud-off" disabled={computed(() => !online.value)} onSelect={() => actions.askUnpublish(key)}>Unpublish…</MenuItem>
+        <Show when={offline} fallback={() => <MenuItem icon="cloud-off" disabled={computed(() => !online.value)} onSelect={() => actions.askUnpublish(key)}>Unpublish…</MenuItem>}>{() =>
+          <MenuItem icon="cloud-upload" onSelect={() => { void actions.republish(key); }}>Publish again</MenuItem>}</Show>
         <MenuItem icon="archive" tone="danger" onSelect={() => actions.askTrash(key)}>Move to trash…</MenuItem>
       </> : null}
     </Menu>

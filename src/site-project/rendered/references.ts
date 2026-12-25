@@ -18,7 +18,7 @@ function decodeEntities(value: string): string {
     : ENTITY[name.toLowerCase()]!);
 }
 
-/** Same-site URL pathnames a rendered page references through attributes or CSS `url()`. */
+/** Same-site URL pathnames that a page, rendered at `pathname` as visitors open it, references through attributes or CSS `url()`. */
 export function documentReferences(html: string, pathname: string): DocumentReference[] {
   const found = new Map<string, Set<string>>();
   const open: { readonly name: string; readonly node: string | undefined }[] = [];
@@ -40,7 +40,7 @@ export function documentReferences(html: string, pathname: string): DocumentRefe
     const name = tag[2]?.toLowerCase();
     if (name === undefined) continue;
     if (tag[1]) {
-      const at = open.findLastIndex((element) => element.name === name);
+      const at = open.map((element) => element.name).lastIndexOf(name);
       if (at >= 0) open.length = at;
       continue;
     }
