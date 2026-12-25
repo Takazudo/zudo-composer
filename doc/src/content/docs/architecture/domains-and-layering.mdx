@@ -60,15 +60,15 @@ The directory names express responsibilities, not a mandatory identical tree
 in every domain. `model/` defines serializable types and validation; `library/`
 defines record/provider operations; `storage/` implements persistence adapters.
 Specialized subdirectories hold work such as Composer's `source/` and `reuse/`,
-Mapping's `resolver/`, and Sitemapper's `routes/` and `catalog/`.
+Mapping's `resolver/`, and Sitemapper's `routes/`.
 
-Cross-domain consumers use catalogs and provider interfaces. For example,
-Sitemapper's `createCompositionCatalog` lists and resolves records across
-Composition providers, and `createMappingAssignmentCatalog` supplies Mapping
-assignments. The application wires those catalogs to the selected workspace
-in [file: src/app/provider-integration.ts](https://github.com/Takazudo/zudo-composer/blob/main/src/app/provider-integration.ts).
-The domain models do not reach upward into the application to find an editor
-or choose a provider.
+Cross-domain consumers use catalogs and provider interfaces. For example, the
+Mapping resolver evaluates a rule against a Content catalog and a Composition
+catalog, and never asks which store they come from. The application wires the
+providers to the selected workspace in
+[file: src/app/provider-integration.ts](https://github.com/Takazudo/zudo-composer/blob/main/src/app/provider-integration.ts)
+and reads all of them as one SiteProject. The domain models do not reach upward
+into the application to find an editor or choose a provider.
 
 The component pack is another explicit dependency. Headless validation and
 generation consume its serializable manifest; preview rendering consumes its

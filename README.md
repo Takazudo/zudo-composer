@@ -9,8 +9,8 @@ over a shared filesystem storage engine:
   preview renderer, and same-origin iframe protocol.
 - Content owns its model, Entry library, and authoring UI.
 - Mapping owns its binding model, resolver, preview handoff, and authoring UI.
-- Sitemapper owns its page-tree model, library, authoring UI, and the catalog
-  integration that resolves saved Composer records.
+- Sitemapper owns its page-tree model, library, authoring UI, and route
+  resolution.
 - Assets owns its metadata model, library route, and upload/delivery boundaries.
 
 **Documentation: <https://zudo-composer.zudolab.dev>**

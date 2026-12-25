@@ -28,7 +28,7 @@ catalog and immutable bytes.
 | Composer | Composition document model, source generation, reuse rules, editor chrome, preview renderer, and the same-origin iframe protocol | Composition records and the component pack they reference |
 | Content / Entry | Content model, Entry library, and authoring UI | Content models and Entry records |
 | Mapping | Binding model, resolver, preview handoff, and authoring UI | Mapping records in the host's CMS tree |
-| Sitemapper | Page-tree model, library, authoring UI, and the catalog integration that resolves saved Composer records | Sitemap records and the host's authored page tree |
+| Sitemapper | Page-tree model, library, authoring UI, and route resolution | Sitemap records and the host's authored page tree |
 | Assets | Asset metadata model, library route, upload and delivery boundaries, and the content-addressed store | Asset bytes and metadata under the configured `assetsDir`, plus committed delivery bytes under `publicAssetsDir` |
 | Components | The component-pack contract and the loader for the configured `pack` module specifier | Component code, reached through the host package's `exports` self-reference or an installed themeset package; a component path is not a valid pack |
 | Templates | The Composition and reuse semantics for a global template | Templates authored in the host's `site-project.ts` and stored as Compositions with `publication.kind: "global-template"` under `compositionsDir`; there is no templates directory or template file format |
