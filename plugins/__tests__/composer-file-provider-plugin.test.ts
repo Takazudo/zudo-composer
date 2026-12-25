@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { IncomingMessage, type ServerResponse } from "node:http";
 import type { ViteDevServer, ResolvedConfig } from "vite";
-import { hookHandler, strictFixture, httpRequest, httpResponse } from "./test-helpers";
+import { hookHandler, loadWith, resolveWith, strictFixture, httpRequest, httpResponse } from "./test-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createFilesystemCompositionStore } from "../../src/composer/storage/filesystem";
 import { createWorkspaceScopedCompositionStore } from "../../src/composer/storage/file-provider/dev-server-entry";
@@ -596,10 +596,10 @@ describe("dev/build registration boundary", () => {
   function setupSource(command: "serve" | "build", assetsStoreRoot?: string, workspaceRoot = sandbox) {
     const instance = plugin({ assetsStoreRoot, workspaceRoot });
     hookHandler(instance.configResolved).call(strictFixture({}), strictFixture<ResolvedConfig>({ command }));
-    const resolved = hookHandler(instance.resolveId).call(strictFixture({}), "virtual:composer-file-provider-config", undefined, { isEntry: false });
+    const resolved = resolveWith(instance, "virtual:composer-file-provider-config");
     expect(resolved).toBe("\0virtual:composer-file-provider-config");
     if (typeof resolved !== "string") throw new Error("Expected synchronous resolved id");
-    const source = hookHandler(instance.load).call(strictFixture({}), resolved);
+    const source = loadWith(instance, resolved);
     if (typeof source !== "string") throw new Error("expected synchronous virtual module");
     return { instance, source };
   }

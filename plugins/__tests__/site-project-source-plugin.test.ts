@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { hookHandler, strictFixture } from "./test-helpers";
+import { loadWith, resolveWith } from "./test-helpers";
 import { loadSampleSiteProject } from "../../src/test/site-project-fixture";
 import { activeSiteProjectValidationContext } from "../../src/app/site-project-manifest";
 import type { SiteProjectSourcePluginOptions } from "../site-project-source-plugin.mjs";
@@ -14,8 +14,8 @@ describe("siteProjectSourcePlugin", () => {
     const identity = { projectId: "demo", revision: "e".repeat(64), buildId: "f".repeat(64) };
     const readDevRelease = vi.fn().mockResolvedValue({ project: { id: "demo", marker: "activated-only" }, release: { identity, build: { projectId: "demo" }, completionDigest: "d".repeat(64), files: { "build.json": "1".repeat(64) }, stage: { assetLock: null, toolchain } } });
     const plugin = siteProjectSourcePlugin({ readDevRelease });
-    expect(hookHandler(plugin.resolveId).call(strictFixture({}), SITE_PROJECT_SOURCE_ID, undefined, { isEntry: false })).toBe(RESOLVED_SITE_PROJECT_SOURCE_ID);
-    const source = await hookHandler(plugin.load).call(strictFixture({}), RESOLVED_SITE_PROJECT_SOURCE_ID);
+    expect(resolveWith(plugin, SITE_PROJECT_SOURCE_ID)).toBe(RESOLVED_SITE_PROJECT_SOURCE_ID);
+    const source = await loadWith(plugin, RESOLVED_SITE_PROJECT_SOURCE_ID);
     expect(source).toContain('"activated-only"');
     expect(source).toContain(`siteProjectRevision = "${identity.revision}"`);
     for (const forbidden of [".zudo-site-project", "virtual:site-project-source", "node:fs", "node:path", "readActivatedSiteProject", "readActivatedSiteRelease", "readActivatedSiteAssets"]) {
@@ -27,7 +27,7 @@ describe("siteProjectSourcePlugin", () => {
 
   it("reports an unavailable activated release instead of falling back to any other source", async () => {
     const plugin = siteProjectSourcePlugin({ readDevRelease: vi.fn().mockRejectedValue(new Error("reader offline")) });
-    const source = await hookHandler(plugin.load).call(strictFixture({}), RESOLVED_SITE_PROJECT_SOURCE_ID);
+    const source = await loadWith(plugin, RESOLVED_SITE_PROJECT_SOURCE_ID);
     expect(source).toContain('"error"');
     expect(source).toContain("reader offline");
     expect(source).toContain("siteProject = null");
@@ -49,7 +49,7 @@ describe("siteProjectSourcePlugin", () => {
     expect(watcher.add).toHaveBeenCalledWith("/repo/.zudo-site-project");
     await vi.waitFor(() => expect(watcher.add).toHaveBeenCalledWith(`/repo/.zudo-site-project/projects/demo/${identity.revision}.json`));
     for (const name of ["stage.json", "build.json", "complete.json", "module-0000.mjs", `asset-sha256-${"4".repeat(64)}.png`]) expect(watcher.add).toHaveBeenCalledWith(`/repo/.zudo-site-project/builds/${identity.buildId}/${name}`);
-    const source = await hookHandler(plugin.load).call(strictFixture({}), RESOLVED_SITE_PROJECT_SOURCE_ID);
+    const source = await loadWith(plugin, RESOLVED_SITE_PROJECT_SOURCE_ID);
     expect(source).toContain('"id":"demo"');
     expect(source).toContain(`siteProjectRevision = "${identity.revision}"`);
     watcher.emit("change", `/repo/.zudo-site-project/builds/${identity.buildId}/module-0000.mjs`);

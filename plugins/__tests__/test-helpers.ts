@@ -1,6 +1,7 @@
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { PassThrough } from "node:stream";
+import type { Plugin } from "vite";
 import { vi } from "vitest";
 
 /** Tests provide only used properties; unexpected access fails instead of lying silently. */
@@ -17,6 +18,18 @@ export function strictFixture<T extends object>(members: Partial<T>): T {
 export function hookHandler<T extends (...args: never[]) => unknown>(hook: T | { handler: T } | undefined): T {
   if (!hook) throw new Error("Expected plugin hook to be registered");
   return typeof hook === "function" ? hook : hook.handler;
+}
+
+/** Resolves an import without an importer or attributes, with every option that Vite passes. */
+export function resolveWith(plugin: Plugin, id: string) {
+  return hookHandler(plugin.resolveId).call(strictFixture({}), id, undefined, {
+    isEntry: false, attributes: {}, importerRawId: undefined, importerAttributes: {}, importerPhase: "evaluation",
+  });
+}
+
+/** Loads a module without import attributes, with every option that Vite passes. */
+export function loadWith(plugin: Plugin, id: string) {
+  return hookHandler(plugin.load).call(strictFixture({}), id, { rawId: id, attributes: {}, phase: "evaluation" });
 }
 
 export function httpRequest(chunks: readonly Uint8Array[] = []): IncomingMessage {
