@@ -335,7 +335,54 @@ interface RecordTransactionSnapshot {
 
 declare const ASSET_TYPES: readonly ["image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf", "application/zip", "text/plain", "text/csv", "application/json"];
 
+/** The only Assets document schema understood by this build. */
+declare const ASSET_SCHEMA_VERSION: 1;
+type AssetSchemaVersion = typeof ASSET_SCHEMA_VERSION;
 type AssetType = (typeof ASSET_TYPES)[number];
+/** Persisted Assets metadata. Binary bytes are stored by providers separately. */
+interface AssetDocument {
+    schemaVersion: AssetSchemaVersion;
+    id: RecordId;
+    fileName: string;
+    folderId: string | null;
+    note: string;
+    state: "active" | "trash";
+    currentVersionId: string;
+    versions: AssetVersion[];
+}
+interface AssetVersion {
+    /** SHA-256 identifies immutable bytes, independently of the mutable head. */
+    id: string;
+    mimeType: AssetType;
+    byteLength: number;
+    checksum: string;
+    url: string;
+    createdAt: string;
+}
+/** The canonical record envelope persisted by a Assets provider. */
+interface AssetRecord {
+    id: RecordId;
+    revision: number;
+    createdAt: string;
+    updatedAt: string;
+    document: AssetDocument;
+}
+interface AssetFolder {
+    id: string;
+    parentId: string | null;
+    name: string;
+    state: "active" | "trash";
+    revision: number;
+    createdAt: string;
+    updatedAt: string;
+}
+/** One atomic global metadata snapshot, separate from SiteProject providers. */
+interface AssetSnapshot {
+    schemaVersion: AssetSchemaVersion;
+    mutationToken: string;
+    records: AssetRecord[];
+    folders: AssetFolder[];
+}
 /** Stable provider-qualified identity used by authoring references. */
 interface AssetAssetRef {
     providerId: string;
@@ -351,6 +398,108 @@ interface AssetVersionPin extends AssetVersionRef {
     mimeType: AssetType;
     url: string;
 }
+interface AssetPinManifest {
+    schemaVersion: 1;
+    pins: AssetVersionPin[];
+}
+
+type AssetValidationCode = "invalid-record" | "unsafe-id" | "id-mismatch" | "invalid-timestamp" | "invalid-timestamp-order" | "not-json-safe" | "malformed-document" | "future-schema" | "invalid-file-name" | "invalid-mime-type" | "invalid-byte-length" | "invalid-checksum";
+interface AssetValidationIssue {
+    code: AssetValidationCode;
+    message: string;
+    path?: string;
+    foundSchemaVersion?: number;
+}
+
+type AssetBytesMissingReason = "missing" | "checksum-mismatch";
+type AssetLoadOutcome<T = AssetRecord> = {
+    status: "loaded";
+    record: T;
+} | {
+    status: "not-found";
+    id: string;
+} | {
+    status: "invalid";
+    issue: AssetValidationIssue;
+    raw: unknown;
+} | {
+    status: "future-schema";
+    foundSchemaVersion: number;
+    raw: unknown;
+} | {
+    status: "bytes-missing";
+    record: T;
+    reason?: AssetBytesMissingReason;
+};
+
+/** The inexpensive representation used by library listings. */
+interface AssetSummary {
+    id: RecordId;
+    fileName: string;
+    mimeType: AssetType;
+    byteLength: number;
+    checksum: string;
+    createdAt: string;
+    updatedAt: string;
+    revision: number;
+    folderId: string | null;
+    note: string;
+    state: "active" | "trash";
+    versionId: string;
+    url: string;
+    authoringUrl: string;
+}
+type AssetPersistenceOperation = "initialize" | "list" | "get" | "put" | "delete" | "seed" | "snapshot" | "replace" | "metadata" | "folder" | "trash" | "restore" | "pin" | "clear";
+type AssetPersistenceErrorCode = "unavailable" | "blocked" | "versionchange" | "unsupported-version" | "validation" | "conflict" | "recovery-required" | "commit-uncertain" | "not-found" | "bytes-missing" | "read-failed" | "write-failed" | "transaction-failed" | "unknown";
+/** Provider-neutral persistence failure. */
+declare class AssetPersistenceError extends Error {
+    readonly operation: AssetPersistenceOperation;
+    readonly code: AssetPersistenceErrorCode;
+    readonly retryable: boolean;
+    readonly name = "AssetPersistenceError";
+    constructor(operation: AssetPersistenceOperation, code: AssetPersistenceErrorCode, message: string, retryable: boolean, options?: {
+        cause?: unknown;
+    });
+}
+interface AssetMutationPrecondition {
+    expectedRevision: number;
+    /** Optional provider-wide CAS in addition to mandatory record/folder CAS. */
+    expectedMutationToken?: string;
+}
+interface AssetMetadataPatch {
+    fileName?: string;
+    folderId?: string | null;
+    note?: string;
+}
+interface AssetFolderPatch {
+    name?: string;
+    parentId?: string | null;
+    index?: number;
+}
+interface AssetListOptions {
+    state?: "active" | "trash" | "all";
+    folderId?: string | null;
+}
+type AssetRecoveryReason = "invalid" | "future-schema";
+interface AssetRecoveryOutcome {
+    kind: "quarantined";
+    reason: AssetRecoveryReason;
+    sourcePreserved: true;
+    affectedRecordIds: readonly string[];
+    foundSchemaVersion?: number;
+    message: string;
+}
+type AssetInitializationOutcome = {
+    status: "ready";
+    summaries: readonly AssetSummary[];
+} | {
+    status: "recovery-required";
+    summaries: readonly AssetSummary[];
+    recovery: AssetRecoveryOutcome;
+} | {
+    status: "error";
+    error: AssetPersistenceError;
+};
 
 /** A JSON object — the shape of a node's `props`. */
 type JsonObject = {
@@ -964,20 +1113,16 @@ interface HostedProviderRequest {
     maxBodyBytes?: number;
 }
 
-/** The Content domain records of a new workspace holding exactly these models and Entries (lifecycles kept). */
-declare function contentRecordsFromSeed(seed: {
-    models: readonly ContentModelRecord[];
-    entries: readonly ContentEntryRecord[];
-}): Promise<RecordEnvelope[]>;
-/** The provider id the app's Content store gives its own models and Entries. */
-declare const WORKSPACE_CONTENT_PROVIDER_ID: string;
-/** The Content domain records of a new workspace seeded from one hosted provider, e.g. the store's published baseline. */
-declare function contentRecordsFromHostedProvider(provider: HostedProvider): Promise<RecordEnvelope[]>;
-/** The workspace's current models and Entries as one hosted provider, ready for `planComposerPublish`. */
-declare function hostedProviderFromContentRecords(records: readonly RecordEnvelope[], providerId: string): Promise<HostedProvider>;
+/** Wire names: identical to the dev server's, so the app's file-provider asset store talks to either. */
+declare const HOSTED_ASSET_HEADERS: Readonly<{
+    capability: "x-zudo-composer-capability";
+    operation: "x-zudo-composer-asset-operation";
+    fileName: "x-zudo-composer-asset-file-name";
+    recordId: "x-zudo-composer-asset-record-id";
+    metadata: "x-zudo-composer-asset-metadata";
+}>;
 
-type HostedAuthoringAction = "read" | "write" | "publish";
-/** The subset of Cloudflare's R2 bucket binding the upload routes use. */
+/** Upload bytes (Cloudflare R2's binding shape). */
 interface R2BucketLike {
     head(key: string): Promise<unknown | null>;
     get(key: string): Promise<{
@@ -993,6 +1138,84 @@ interface R2BucketLike {
         sha256?: string;
     }): Promise<unknown>;
 }
+declare const hostedAssetObjectKey: (checksum: string) => string;
+interface HostedAssetStoreOptions {
+    store: HostedAuthoringStore;
+    bucket: R2BucketLike;
+    /** Default: the local files store's ids (a hint plus a random UUID). */
+    createId?(hint: string): string;
+    now?(): string;
+}
+declare class HostedAssetStore {
+    private readonly options;
+    readonly provider: {
+        readonly id: "asset-files";
+        readonly label: "Project files";
+    };
+    private readonly createId;
+    private readonly now;
+    constructor(options: HostedAssetStoreOptions);
+    snapshot(): Promise<AssetSnapshot>;
+    initialize(): Promise<AssetInitializationOutcome>;
+    list(options?: AssetListOptions): Promise<readonly AssetSummary[]>;
+    get(id: string): Promise<AssetLoadOutcome>;
+    upload(input: {
+        fileName: string;
+        declaredMimeType: string;
+        bytes: Uint8Array;
+        folderId?: string | null;
+        note?: string;
+        expectedMutationToken?: string;
+    }): Promise<AssetRecord>;
+    replace(id: string, bytes: Uint8Array, declaredMimeType: string, precondition: AssetMutationPrecondition): Promise<AssetRecord>;
+    updateMetadata(id: string, patch: AssetMetadataPatch, precondition: AssetMutationPrecondition): Promise<AssetRecord>;
+    trash(id: string, precondition: AssetMutationPrecondition): Promise<AssetRecord>;
+    restore(id: string, precondition: AssetMutationPrecondition): Promise<AssetRecord>;
+    createFolder(input: {
+        name: string;
+        parentId: string | null;
+        index?: number;
+    }, expectedMutationToken: string): Promise<AssetFolder>;
+    updateFolder(id: string, patch: AssetFolderPatch, precondition: AssetMutationPrecondition): Promise<AssetFolder>;
+    trashFolder(id: string, precondition: AssetMutationPrecondition): Promise<AssetFolder>;
+    restoreFolder(id: string, precondition: AssetMutationPrecondition): Promise<AssetFolder>;
+    resolveVersion(ref: AssetVersionRef): Promise<AssetVersionPin>;
+    pinManifest(refs: readonly AssetVersionRef[]): Promise<AssetPinManifest>;
+    /** The bytes behind an `/uploaded-assets/…` address: an exact version URL, or an Entry's `asset-<id>` reference. */
+    serve(pathname: string): Promise<Response | null>;
+    private stage;
+    private mutate;
+    private editRecord;
+    private editFolder;
+    private placeFolder;
+    private assertPrecondition;
+    private requireRecord;
+    private resolve;
+    private timestamp;
+    private bump;
+    private mintId;
+}
+/** Which grant an asset operation needs; anything unknown is checked as a write and then refused. */
+declare function hostedAssetAction(operation: string | null): "read" | "write";
+/**
+ * One asset protocol request (`POST`), already signed in. Deleting is trashing, and clearing is refused: the library
+ * has no permanent purge.
+ */
+declare function handleHostedAssetRequest(assets: HostedAssetStore, request: Request, maxBodyBytes?: number): Promise<Response>;
+
+/** The Content domain records of a new workspace holding exactly these models and Entries (lifecycles kept). */
+declare function contentRecordsFromSeed(seed: {
+    models: readonly ContentModelRecord[];
+    entries: readonly ContentEntryRecord[];
+}): Promise<RecordEnvelope[]>;
+/** The provider id the app's Content store gives its own models and Entries. */
+declare const WORKSPACE_CONTENT_PROVIDER_ID: string;
+/** The Content domain records of a new workspace seeded from one hosted provider, e.g. the store's published baseline. */
+declare function contentRecordsFromHostedProvider(provider: HostedProvider): Promise<RecordEnvelope[]>;
+/** The workspace's current models and Entries as one hosted provider, ready for `planComposerPublish`. */
+declare function hostedProviderFromContentRecords(records: readonly RecordEnvelope[], providerId: string): Promise<HostedProvider>;
+
+type HostedAuthoringAction = "read" | "write" | "publish";
 interface HostedAuthoringPublishOptions {
     /** The hosted Content store, or a function that opens it when a publish request arrives. */
     storage: HostedStorage | (() => Promise<HostedStorage>);
@@ -1016,7 +1239,11 @@ interface HostedAuthoringServerOptions {
     authorize(request: Request, action: HostedAuthoringAction): Promise<{
         actorId: string;
     } | Response>;
-    /** Upload bytes; without it the asset routes answer 404. */
+    /**
+     * Upload bytes. With it the app's Assets library is served at `<basePath>/providers/assets` (the dev server's asset
+     * protocol) and the uploaded bytes at `/uploaded-assets/…` (see `HostedAuthoringServer.serveAsset`); without it both
+     * answer 404.
+     */
     bucket?: R2BucketLike;
     /**
      * Draws one page for the editor's preview (`POST <basePath>/pages`), usually `createHostedSitePages(...)`. Without it
@@ -1036,9 +1263,15 @@ interface HostedAuthoringServer {
     readonly store: HostedAuthoringStore;
     /** Answers a request under `basePath`, or null for any other path. */
     handle(request: Request): Promise<Response | null>;
+    /**
+     * Answers a `GET /uploaded-assets/…` request from a signed-in member (an exact version, or an Entry's `asset-<id>`
+     * address redirecting to its current version), or null for any other path or without a bucket. Mount it at the
+     * origin root: the editor and the preview address uploads there, as they do in local dev.
+     */
+    serveAsset(request: Request): Promise<Response | null>;
 }
 declare const HOSTED_AUTHORING_DOMAINS: readonly string[];
 declare function createHostedAuthoringServer(options: HostedAuthoringServerOptions): HostedAuthoringServer;
 
-export { AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_DEFINITIONS, HOSTED_AUTHORING_DOMAINS, HOSTED_PROVIDER_DOMAINS, HOSTED_PROVIDER_WRITES, HostedAuthoringError, WORKSPACE_CONTENT_PROVIDER_ID, authoringRecordTransactions, contentRecordsFromHostedProvider, contentRecordsFromSeed, createD1HostedAuthoringStore, createHostedAuthoringServer, createHostedSitePages, hostedPageRequest, hostedProviderAction, hostedProviderFromContentRecords, recordDigest };
-export type { AuthoringCommit, AuthoringHead, AuthoringSeed, HostedAuthoringAction, HostedAuthoringPublishOptions, HostedAuthoringServer, HostedAuthoringServerOptions, HostedAuthoringStore, HostedPageIdentity, HostedPageRenderer, HostedPageRequest, HostedProviderDomain, HostedSitePages, HostedSitePagesOptions, R2BucketLike };
+export { AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_DEFINITIONS, HOSTED_ASSET_HEADERS, HOSTED_AUTHORING_DOMAINS, HOSTED_PROVIDER_DOMAINS, HOSTED_PROVIDER_WRITES, HostedAssetStore, HostedAuthoringError, WORKSPACE_CONTENT_PROVIDER_ID, authoringRecordTransactions, contentRecordsFromHostedProvider, contentRecordsFromSeed, createD1HostedAuthoringStore, createHostedAuthoringServer, createHostedSitePages, handleHostedAssetRequest, hostedAssetAction, hostedAssetObjectKey, hostedPageRequest, hostedProviderAction, hostedProviderFromContentRecords, recordDigest };
+export type { AuthoringCommit, AuthoringHead, AuthoringSeed, HostedAssetStoreOptions, HostedAuthoringAction, HostedAuthoringPublishOptions, HostedAuthoringServer, HostedAuthoringServerOptions, HostedAuthoringStore, HostedPageIdentity, HostedPageRenderer, HostedPageRequest, HostedProviderDomain, HostedSitePages, HostedSitePagesOptions, R2BucketLike };

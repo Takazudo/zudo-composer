@@ -6,5 +6,7 @@ declare module "virtual:hosted-authoring-app" {
     label: string;
     /** The host has a document renderer, so the server draws the preview pages (`POST <authoringBase>/pages`). */
     hostPages: boolean;
+    /** The site's own public files, listed read-only in Assets; the host serves them at their URLs. */
+    siteFiles: { files: Array<{ path: string; url: string; mimeType: string; byteLength: number; updatedAt: string }>; truncated: boolean };
   };
 }

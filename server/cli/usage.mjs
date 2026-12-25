@@ -77,7 +77,11 @@ authoring workspace. Serve it from the origin root.`,
                 site-project.json under the host project root).
 --out <dir>      Output directory (relative to cwd; default:
                 dist-hosted-editor under the host project root).
---label <text>   Names where Content is saved (default: CMS workspace).`,
+--label <text>   Names where Content is saved (default: CMS workspace).
+--site-files <dir>
+                The site's own public files, listed read-only in Assets
+                (relative to cwd; default: hostDocument.publicDir). The host
+                serves them at their URLs.`,
   },
   assets: {
     synopsis: "assets import [manifest]",

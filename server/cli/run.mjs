@@ -108,8 +108,8 @@ export function parseArguments(argv) {
 function parseBuildHostedEditor(args) {
   /** @type {Partial<import("../hosted-editor/run.d.mts").BuildHostedEditorOptions>} */
   const options = {};
-  /** @type {Record<string, "workspaceRoot" | "authoringBase" | "workspaceId" | "projectPath" | "outDir" | "label">} */
-  const keys = { "--root": "workspaceRoot", "--authoring": "authoringBase", "--workspace": "workspaceId", "--project": "projectPath", "--out": "outDir", "--label": "label" };
+  /** @type {Record<string, "workspaceRoot" | "authoringBase" | "workspaceId" | "projectPath" | "outDir" | "label" | "siteFilesDir">} */
+  const keys = { "--root": "workspaceRoot", "--authoring": "authoringBase", "--workspace": "workspaceId", "--project": "projectPath", "--out": "outDir", "--label": "label", "--site-files": "siteFilesDir" };
   for (let index = 0; index < args.length; index++) {
     const argument = args[index];
     if (argument === "--help" || argument === "-h") return { command: "help" };
@@ -118,7 +118,7 @@ function parseBuildHostedEditor(args) {
     const value = args[++index];
     if (value === undefined || value.trim() === "" || value.startsWith("-")) return { error: `${argument} requires a value.` };
     if (options[key] !== undefined) return { error: `${argument} may be supplied only once.` };
-    options[key] = key === "workspaceRoot" || key === "projectPath" || key === "outDir" ? resolve(value) : value;
+    options[key] = key === "workspaceRoot" || key === "projectPath" || key === "outDir" || key === "siteFilesDir" ? resolve(value) : value;
   }
   if (options.authoringBase === undefined) return { error: "build-hosted-editor requires --authoring <path>." };
   if (options.workspaceId === undefined) return { error: "build-hosted-editor requires --workspace <id>." };

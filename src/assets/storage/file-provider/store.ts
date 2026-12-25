@@ -157,24 +157,32 @@ async function fetchSiteFiles(config: AssetFileProviderConfig, endpoint: string,
   return payload.result;
 }
 
-export interface CreateFileProviderAssetStoreOptions { fetch?: typeof fetch }
+export interface CreateFileProviderAssetStoreOptions {
+  fetch?: typeof fetch;
+  /** Lists the host's own public files instead of asking `siteFilesEndpoint`, e.g. a list baked into a hosted build. */
+  siteFiles?: () => Promise<SiteFileList>;
+}
 export function createFileProviderAssetStore(options: CreateFileProviderAssetStoreOptions = {}): AssetFileProviderStore | undefined {
-  if (fileProviderConfig === undefined) return undefined;
-  const config = fileProviderConfig as AssetFileProviderConfig;
-  if (typeof config.assetEndpoint !== "string") return undefined;
-  return new BrowserFileProviderAssetStore(config, options.fetch ?? authoringFetch);
+  return fileProviderAssetStore(fileProviderConfig as AssetFileProviderConfig | undefined, options);
+}
+export function createFileProviderAssetProvider(options: CreateFileProviderAssetStoreOptions = {}): AssetFileProvider | undefined {
+  return fileProviderAssetProvider(fileProviderConfig as AssetFileProviderConfig | undefined, options);
 }
 
-export function createFileProviderAssetProvider(options: CreateFileProviderAssetStoreOptions = {}): AssetFileProvider | undefined {
-  const store = createFileProviderAssetStore(options);
-  if (store === undefined) return undefined;
+/** The asset store for an explicit protocol config, such as a hosted workspace's `<base>/providers/assets`. */
+export function fileProviderAssetStore(config: AssetFileProviderConfig | undefined, options: CreateFileProviderAssetStoreOptions = {}): AssetFileProviderStore | undefined {
+  if (config === undefined || typeof config.assetEndpoint !== "string") return undefined;
+  return new BrowserFileProviderAssetStore(config, options.fetch ?? authoringFetch);
+}
+export function fileProviderAssetProvider(config: AssetFileProviderConfig | undefined, options: CreateFileProviderAssetStoreOptions = {}): AssetFileProvider | undefined {
+  const store = fileProviderAssetStore(config, options);
+  if (store === undefined || config === undefined) return undefined;
   const initialize = async (): Promise<AssetInitializationOutcome> => {
     try { return await store.initialize(); }
     catch (error) { return { status: "error", error: error instanceof AssetPersistenceError ? error : persistenceError("initialize", "unknown", "Assets storage initialization failed.", error) }; }
   };
-  const config = fileProviderConfig as AssetFileProviderConfig;
   const fetchImpl = options.fetch ?? authoringFetch;
-  const siteFiles = config.siteFilesEndpoint ? () => fetchSiteFiles(config, config.siteFilesEndpoint!, fetchImpl) : undefined;
+  const siteFiles = options.siteFiles ?? (config.siteFilesEndpoint ? () => fetchSiteFiles(config, config.siteFilesEndpoint!, fetchImpl) : undefined);
   return { descriptor: ASSET_PROVIDERS.files, store, ...(siteFiles ? { siteFiles } : {}), initialization: { initialize, retry: initialize,
     startFresh: async () => ({ status: "error", error: persistenceError("clear", "blocked", "Automatic reset is unavailable. Assets source and all versions are preserved for recovery.") }),
   } };
