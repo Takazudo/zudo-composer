@@ -1,8 +1,5 @@
-import { join } from "node:path";
-import { createTransactionalRecordStore } from "../../shared/node-fs";
-import { workspaceScopedRoot } from "../../shared/workspace-scope";
 import { createHash } from "node:crypto";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { ContentPersistenceError } from "../../content/library";
 import { compileSiteProject } from "../../site-project/compiler";
 import { serializeSiteProject } from "../../site-project/model/canonical";
@@ -10,11 +7,8 @@ import { loadSampleSiteProject } from "../../test/site-project-fixture";
 import { activeComponentProvider } from "../../features/composer/active-pack";
 import { activeSiteProjectValidationContext } from "../site-project-manifest";
 import { createProductionProviderIntegration, type WorkspaceProviderSet } from "../provider-integration";
-import { createWorkspaceSummary } from "../workspace-summary";
 import { createTemporaryWorkspaceProviders, type TemporaryWorkspaceProviders } from "../../test/workspace-providers";
-import { providerFixture } from "../../features/assets/__tests__/versioned-fixture";
-import { captureSampleAssetLock, SAMPLE_ASSETS_STORE_ROOT } from "../../test/sample-asset-lock";
-import type { AssetFileProvider } from "../../assets";
+import { captureSampleAssetLock } from "../../test/sample-asset-lock";
 
 const sample = () => loadSampleSiteProject(activeSiteProjectValidationContext);
 const revision = (project: ReturnType<typeof sample>) => createHash("sha256").update(serializeSiteProject(project), "utf8").digest("hex");
@@ -29,18 +23,11 @@ async function host(): Promise<TemporaryWorkspaceProviders> {
   return value;
 }
 
-/** A real, writable Assets provider seeded with Sample Studio's own committed
- * images, so its own pinned references (#695) stay resolvable. */
-async function sampleAssetProvider(): Promise<AssetFileProvider> {
-  return (await providerFixture({ seedFrom: SAMPLE_ASSETS_STORE_ROOT })).provider;
-}
-
-async function integration(project = sample(), current?: TemporaryWorkspaceProviders, assetProvider?: AssetFileProvider) {
+async function integration(project = sample(), current?: TemporaryWorkspaceProviders) {
   return createProductionProviderIntegration({
     project,
     sourceRevision: revision(project),
     createProviders: (current ?? await host()).createProviders,
-    ...(assetProvider ? { assetProvider } : {}),
   });
 }
 
@@ -80,14 +67,13 @@ function failFirstInitialization(
 describe("SiteProject provider integration", () => {
   it("seeds the exact provider graph and compiles the provider-backed snapshot to seven routes", async () => {
     const current = await integration();
-    expect((await current.compositionCatalog.listCompositions()).entries).toHaveLength(6);
     expect(await current.initialization.initialize()).toEqual({ status: "ready" });
     const snapshot = await current.getCurrentSiteProject();
     expect(snapshot.status).toBe("ready");
     if (snapshot.status !== "ready") return;
     expect(snapshot.project.providers.compositions[0]!.records).toHaveLength(6);
-    expect(snapshot.project.providers.content[0]!.models).toHaveLength(4);
-    expect(snapshot.project.providers.content[0]!.entries).toHaveLength(6);
+    expect(snapshot.project.providers.content[0]!.models).toHaveLength(5);
+    expect(snapshot.project.providers.content[0]!.entries).toHaveLength(10);
     expect(snapshot.project.providers.mappings[0]!.records).toHaveLength(4);
     expect(snapshot.project.providers.sitemaps[0]!.records).toHaveLength(1);
     // Sample Studio's own project pins its real seeded images (#695); the
@@ -97,110 +83,6 @@ describe("SiteProject provider integration", () => {
     const compiled = await compileSiteProject(snapshot.project, { componentCatalog: activeComponentProvider.catalog, assetLock: lock });
     expect(compiled.status).toBe("ready");
     if (compiled.status === "ready") expect(compiled.build.routes).toHaveLength(7);
-  });
-
-  it("does not turn Mapping save-session generation changes into attachment notifications", async () => {
-    const current = await integration();
-    await current.initialization.initialize();
-    const changed = vi.fn();
-    const stop = current.mappingAttachmentService.subscribe?.(changed);
-    const session = current.sessions.register({ feature: "test", providerId: "mapping-filesystem" }, { flush: async () => undefined });
-    session.changed();
-    await Promise.resolve();
-    expect(changed).not.toHaveBeenCalled();
-    session.detach();
-    await current.sessions.flush();
-    stop?.();
-  });
-
-  it("provides a real provider-qualified attachment aggregate with CAS persistence and materialized preview", async () => {
-    const current = await integration(sample(), undefined, await sampleAssetProvider());
-    expect(await current.initialization.initialize()).toEqual({ status: "ready" });
-    const linked = await current.compositionProviders[0]!.store.get("journal-entry-page");
-    if (linked.status !== "loaded") throw new Error("Expected the sample journal Composition.");
-    const detachedDocument = structuredClone(linked.record.document);
-    delete detachedDocument.binding;
-    await current.compositionProviders[0]!.store.put({ ...linked.record, document: detachedDocument });
-
-    const before = await current.mappingAttachmentService.list();
-    const target = before.targets.find((candidate) => candidate.composition.recordId === "home-page" && candidate.nodeId === "home-copy-stack" && candidate.slotId === "content");
-    if (!target) throw new Error("Expected the sample home stack named slot.");
-    expect(before.attachments).toEqual([]);
-
-    await current.mappingAttachmentService.attach({ composition: target.composition, target: { nodeId: target.nodeId, slotId: target.slotId }, mapping: { providerId: "mapping-filesystem", recordId: "journal-entry-mapping" } });
-    const metadata = await current.workspace.metadata();
-    expect(metadata.metadata.collectionAttachments).toHaveLength(1);
-    const attachment = metadata.metadata.collectionAttachments[0]!;
-    expect(attachment).toMatchObject({ composition: target.composition, target: { nodeId: target.nodeId, slotId: target.slotId }, mapping: { providerId: "mapping-filesystem", recordId: "journal-entry-mapping" } });
-
-    const after = await current.mappingAttachmentService.list();
-    expect(after.attachments).toHaveLength(1);
-    expect(after.attachments[0]!.effectiveEntries.map((entry) => entry.id)).toEqual(["article-small-loops", "article-moving-parts", "article-first-question"]);
-    expect(JSON.stringify(after.attachments[0]!.materializedDocument)).toContain("__zudo_collection_");
-    const preview = await current.mappingAttachmentService.preview(attachment);
-    expect(preview.status).toBe("ready");
-    let mutated = false;
-    await expect(current.mappingAttachmentService.withMappingMutation({ providerId: "mapping-filesystem", recordId: "journal-entry-mapping" }, async () => { mutated = true; })).rejects.toThrow(/attached/);
-    expect(mutated).toBe(false);
-    await expect(current.mappingAttachmentService.assertMappingDeletable({ providerId: "mapping-filesystem", recordId: "journal-entry-mapping" })).rejects.toThrow(/attached/);
-
-    await current.mappingAttachmentService.detach(attachment);
-    expect((await current.workspace.metadata()).metadata.collectionAttachments).toEqual([]);
-    await expect(current.mappingAttachmentService.assertMappingDeletable({ providerId: "mapping-filesystem", recordId: "journal-entry-mapping" })).resolves.toBeUndefined();
-  });
-
-  it("keeps stale attachment records detachable and scopes compiler diagnostics to their own edge", async () => {
-    const current = await integration();
-    await current.initialization.initialize();
-    const linked = await current.compositionProviders[0]!.store.get("journal-entry-page");
-    if (linked.status !== "loaded") throw new Error("Expected the sample journal Composition.");
-    const detachedDocument = structuredClone(linked.record.document);
-    delete detachedDocument.binding;
-    await current.compositionProviders[0]!.store.put({ ...linked.record, document: detachedDocument });
-
-    const attachments = [
-      { id: "valid-attachment", order: 0, composition: { providerId: "files" as const, recordId: "home-page" }, target: { nodeId: "home-copy-stack", slotId: "content" }, mapping: { providerId: "mapping-filesystem" as const, recordId: "journal-entry-mapping" } },
-      { id: "stale-attachment", order: 1, composition: { providerId: "files" as const, recordId: "home-page" }, target: { nodeId: "home-copy-stack", slotId: "missing-slot" }, mapping: { providerId: "mapping-filesystem" as const, recordId: "journal-entry-mapping" } },
-    ];
-    const metadata = await current.workspace.metadata();
-    await current.workspace.updateMetadata(metadata.mutationToken, { collectionAttachments: attachments });
-
-    const snapshot = await current.mappingAttachmentService.list();
-    const valid = snapshot.attachments.find((item) => item.attachment.id === "valid-attachment");
-    const stale = snapshot.attachments.find((item) => item.attachment.id === "stale-attachment");
-    expect(valid?.diagnostics.map((diagnostic) => diagnostic.code)).not.toContain("attachment-target-invalid");
-    expect(stale).toMatchObject({ target: { slotLabel: "Missing named slot", nodeId: "home-copy-stack", slotId: "missing-slot" } });
-    expect(stale?.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ severity: "blocking" })]));
-
-    await current.mappingAttachmentService.detach(stale!.attachment);
-    expect((await current.workspace.metadata()).metadata.collectionAttachments).toHaveLength(1);
-    await current.mappingAttachmentService.detach(valid!.attachment);
-    expect((await current.workspace.metadata()).metadata.collectionAttachments).toEqual([]);
-  });
-
-  it("serializes attachment writes from two integrations sharing one workspace", async () => {
-    const project = await host();
-    // Both clients of the shared workspace resolve managed Assets through
-    // the same seeded store, like they already share compositions/content.
-    const assetProvider = await sampleAssetProvider();
-    const first = await integration(sample(), project, assetProvider);
-    await first.initialization.initialize();
-    const linked = await first.compositionProviders[0]!.store.get("journal-entry-page");
-    if (linked.status !== "loaded") throw new Error("Expected the sample journal Composition.");
-    const detachedDocument = structuredClone(linked.record.document);
-    delete detachedDocument.binding;
-    await first.compositionProviders[0]!.store.put({ ...linked.record, document: detachedDocument });
-    const second = await integration(sample(), project, assetProvider);
-    await second.initialization.initialize();
-    const target = (await first.mappingAttachmentService.list()).targets.find((candidate) => candidate.composition.recordId === "home-page" && candidate.nodeId === "home-copy-stack" && candidate.slotId === "content");
-    if (!target) throw new Error("Expected the sample home stack named slot.");
-    const request = { composition: target.composition, target: { nodeId: target.nodeId, slotId: target.slotId }, mapping: { providerId: "mapping-filesystem", recordId: "journal-entry-mapping" } };
-
-    const outcomes = await Promise.allSettled([first.mappingAttachmentService.attach(request), second.mappingAttachmentService.attach(request)]);
-    expect(outcomes.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(1);
-    expect(outcomes.filter((outcome) => outcome.status === "rejected")).toHaveLength(1);
-    expect((await first.workspace.metadata()).metadata.collectionAttachments).toHaveLength(1);
-    await first.mappingAttachmentService.detach((await first.mappingAttachmentService.list()).attachments[0]!.attachment);
   });
 
   it("is idempotent, preserves an authoring edit, and detaches snapshots from the checked-in sample", async () => {
@@ -327,31 +209,16 @@ describe("SiteProject provider integration", () => {
     expect(await current.getCurrentSiteProject()).toMatchObject({ status: "ready" });
   });
 
-  // Against the real integration, not a fake, because two things must hold at once
-  // and neither is visible from a summary-level fake. `retry()` has to re-open the
-  // backing that failed the first time and re-seed it coherently; and the mapping
-  // loader reads through `mappingCatalog`/`contentCatalog`, which are built over
-  // `ensureReady()`-guarded stores that call `lifecycle.initialize()` again — so
-  // that follow-up initialize must be idempotent against the graph retry just
-  // seeded. (The composition, content and sitemap loaders read their raw stores
-  // directly and never re-enter the lifecycle.)
-  it("recovers a workspace summary through retry after the first initialization failed", async () => {
+  it("opens the whole site through retry after the first initialization failed", async () => {
     const project = await host();
     const current = createProductionProviderIntegration({ project: sample(), sourceRevision: revision(sample()), createProviders: failFirstInitialization(project.createProviders, "compositions") });
-    const retry = vi.spyOn(current.initialization, "retry");
-    const summary = createWorkspaceSummary(current);
-
-    const failed = await summary.counts();
-    for (const source of [failed.compositions, failed.mappings, failed.sitemaps, failed.content]) expect(source.status).toBe("unavailable");
-
-    summary.refresh();
-    const recovered = await summary.counts();
-
-    expect(recovered.compositions).toMatchObject({ status: "ok", value: { compositions: 6 } });
-    expect(recovered.content).toMatchObject({ status: "ok", value: { models: 4, entries: 6 } });
-    expect(recovered.mappings).toMatchObject({ status: "ok", value: { mappings: 4 } });
-    expect(recovered.sitemaps).toMatchObject({ status: "ok", value: { sitemaps: 1 } });
-    expect(retry).toHaveBeenCalledTimes(1);
+    expect(await current.initialization.initialize()).toMatchObject({ status: "error" });
+    expect(await current.initialization.retry()).toEqual({ status: "ready" });
+    const snapshot = await current.getCurrentSiteProject();
+    expect(snapshot).toMatchObject({ status: "ready" });
+    if (snapshot.status !== "ready") return;
+    const { compositions, content, mappings, sitemaps } = snapshot.project.providers;
+    expect([compositions[0]!.records.length, content[0]!.models.length, content[0]!.entries.length, mappings[0]!.records.length, sitemaps[0]!.records.length]).toEqual([6, 5, 10, 4, 1]);
   });
 
   it.each(["composer", "content", "mapping", "sitemapper"] as const)("converges when %s boots first", async (first) => {
@@ -377,14 +244,7 @@ describe("SiteProject provider integration", () => {
   it("returns a recoverable unavailable state for a null development source", async () => {
     const current = createProductionProviderIntegration({ project: null, createProviders: (await host()).createProviders });
     expect(await current.initialization.initialize()).toMatchObject({ status: "error", error: { phase: "source", retryable: true } });
-    expect(await current.compositionCatalog.listCompositions()).toMatchObject({ entries: [], failures: [expect.objectContaining({ reason: expect.stringContaining("No development SiteProject") })] });
-    expect(await current.compositionCatalog.resolveComposition({ providerId: "files", recordId: "home-page" })).toEqual({ status: "provider-unavailable" });
-    expect(await current.contentCatalog.listModels()).toMatchObject({ entries: [], failures: [expect.objectContaining({ reason: expect.stringContaining("No development SiteProject") })] });
-    expect(await current.contentCatalog.resolveModel({ providerId: "content-filesystem", recordId: "articles" })).toMatchObject({ status: "provider-error", reason: expect.stringContaining("No development SiteProject") });
-    expect(await current.mappingCompositionCatalog.list()).toMatchObject({ entries: [], failures: [expect.objectContaining({ reason: expect.stringContaining("No development SiteProject") })] });
-    expect(await current.mappingCompositionCatalog.resolve({ providerId: "files", recordId: "home-page" })).toMatchObject({ status: "provider-error", reason: expect.stringContaining("No development SiteProject") });
-    expect(await current.mappingCatalog.list()).toMatchObject({ entries: [], failures: [expect.objectContaining({ reason: expect.stringContaining("No development SiteProject") })] });
-    expect(await current.sitemapperMappingCatalog.list()).toMatchObject({ entries: [], failures: [expect.objectContaining({ reason: expect.stringContaining("No development SiteProject") })] });
+    expect(await current.getCurrentSiteProject()).toMatchObject({ status: "error", error: { message: expect.stringContaining("The site of this project has not been generated.") } });
   });
 
   it("never reaches ready when a Single model seed contains multiple Entries", async () => {
@@ -448,46 +308,4 @@ describe("SiteProject provider integration", () => {
     expect(await current.contentProvider.initialization.initialize()).toMatchObject({ status: "error", error: { retryable: false, message: expect.stringContaining("newer") } });
     expect(await current.contentProvider.initialization.retry()).toMatchObject({ status: "error", error: { retryable: false, message: expect.stringContaining("newer") } });
   });
-});
-
-it("wires native Mapping inventory and Content summary batching through real provider integration",async()=>{
- const current=await integration();expect((await current.initialization.initialize()).status).toBe("ready");
- const mappingSnapshot=vi.spyOn(current.mappingProvider.store,"snapshot"),mappingGet=vi.spyOn(current.mappingProvider.store,"get"),mappingList=vi.spyOn(current.mappingProvider.store,"list");
- const inventory=await current.mappingCatalog.readInventory!();expect(inventory.failures).toEqual([]);expect(inventory.snapshots).toHaveLength(1);expect(inventory.entries).toHaveLength(4);expect(mappingSnapshot).toHaveBeenCalledTimes(1);expect(mappingGet).not.toHaveBeenCalled();expect(mappingList).not.toHaveBeenCalled();
- const readAll=vi.spyOn(current.contentProvider.store,"readAll"),scanEntries=vi.spyOn(current.contentProvider.store,"scanEntries");const counts=await createWorkspaceSummary(current).counts();expect(counts.content).toMatchObject({status:"ok",value:{models:4,entries:6}});expect(readAll).toHaveBeenCalledTimes(1);expect(scanEntries).not.toHaveBeenCalled();
-});
-
-
-it.each(["orphan", "dangling-reference", "single-cardinality"])("retains native listModels failure after ready initialization and refreshed %s corruption", async problem => {
- const project = await host(), current = await integration(sample(), project);
- expect((await current.initialization.initialize()).status).toBe("ready");
- const summary = createWorkspaceSummary(current);
- expect((await summary.counts()).content.status).toBe("ok");
- const snapshot = await current.contentProvider.store.readAll();
- const model = structuredClone(snapshot.models[0]!);
- const entry = structuredClone(snapshot.entries.find(entry => entry.modelId === model.id)!);
- const additions: {id: string; json: string}[] = [];
- if (problem === "orphan") {
-  entry.id = "orphan-proof"; entry.modelId = "absent-model";
- } else if (problem === "dangling-reference") {
-  model.document.fields.push({ id: "proof-reference", key: "proofReference", label: "Proof reference", kind: "reference", required: false, target: { providerId: snapshot.providerId, recordId: model.id } });
-  entry.values["proof-reference"] = { providerId: snapshot.providerId, modelId: model.id, recordId: "absent-entry" };
- } else {
-  model.document.kind = "single";
-  additions.push({id: "entry-cardinality-proof", json: JSON.stringify({...entry, id: "cardinality-proof"})});
- }
- additions.push({id: `model-${model.id}`, json: JSON.stringify(model)}, {id: `entry-${entry.id}`, json: JSON.stringify(entry)});
- // Deliberately import malformed canonical state through the underlying record
- // store, exactly as the native persistence corruption tests do. No UI mutation.
- const records = await createTransactionalRecordStore({root: workspaceScopedRoot(join(project.root, "cms/content"), current.workspace.id!), schemaVersion: 1,
-  errors: {isError: value => value instanceof Error, create: (_operation, code, message) => Object.assign(new Error(message), {code}), rethrow: (_operation, code, message, cause): never => {throw Object.assign(new Error(message), {code, cause});}},
-  rootLabel: "Test Content root", ownerLabel: "Content", recordLabel: "record", phases: {initialize: "initialize", snapshot: "read-all", commit: "transact"}});
- await records.commit(before => ({records: [...before.records.filter(record => !additions.some(added => added.id === record.id)), ...additions], result: null}));
- await expect(current.contentProvider.store.listModels()).rejects.toMatchObject({code: "validation"});
- // readAll still accepts envelopes; the summary must not trust cached readiness.
- await expect(current.contentProvider.store.readAll()).resolves.toBeDefined();
- const scan = vi.spyOn(current.contentProvider.store, "scanEntries"), read = vi.spyOn(current.contentProvider.store, "readAll");
- summary.refresh();
- expect((await summary.counts()).content).toMatchObject({status: "unavailable", error: "Content storage contains records that cannot be listed safely."});
- expect(read).toHaveBeenCalledTimes(1); expect(scan).not.toHaveBeenCalled();
 });

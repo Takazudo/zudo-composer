@@ -1,0 +1,14 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "page-about",
+  "lifecycle": "published",
+  "modelId": "page-copy",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "page-copy-description": "Why a small shop for late hours sells twelve objects and no more.",
+    "page-copy-keywords": "about, workshops",
+    "page-copy-title": "About the shop"
+  }
+}

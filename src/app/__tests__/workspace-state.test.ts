@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createWorkspaceSaveRegistry } from "../workspace-sessions";
 import { captureWorkspaceSnapshot, type WorkspaceSnapshotSource } from "../workspace-snapshot";
 import { createProductionProviderIntegration } from "../provider-integration";
-import { createWorkspaceSummary } from "../workspace-summary";
 import { activeSiteProjectValidationContext } from "../site-project-manifest";
 import { loadSampleSiteProject } from "../../test/site-project-fixture";
 import { createTemporaryWorkspaceProviders, type TemporaryWorkspaceProviders } from "../../test/workspace-providers";
@@ -119,34 +118,57 @@ describe("durable mutable workspace", () => {
 
   it("dispatches project subscribers across domains and narrows metadata subscribers", async () => {
     const current = createProductionProviderIntegration(options(await host()));
-    const all = vi.fn(), metadata = vi.fn(), attachments = vi.fn(), assetUsage = vi.fn();
-    const stops = [current.subscribeChanges(all), current.subscribeChanges(metadata, ["workspace"]), current.mappingAttachmentService.subscribe!(attachments), subscribeAuthoringPersistenceChanges(PROJECT_USAGE_CHANNELS, assetUsage)];
+    const all = vi.fn(), metadata = vi.fn(), assetUsage = vi.fn();
+    const stops = [current.subscribeChanges(all), current.subscribeChanges(metadata, ["workspace"]), subscribeAuthoringPersistenceChanges(PROJECT_USAGE_CHANNELS, assetUsage)];
     try {
       for (const channel of [...AUTHORING_PERSISTENCE_CHANNELS, "assets"]) {
-        all.mockClear(); metadata.mockClear(); attachments.mockClear(); assetUsage.mockClear();
+        all.mockClear(); metadata.mockClear(); assetUsage.mockClear();
         notifyPersistenceChange(channel);
         expect(all).toHaveBeenCalledWith(channel);
         expect(metadata).toHaveBeenCalledTimes(channel === "workspace" ? 1 : 0);
-        expect(attachments).toHaveBeenCalledTimes(channel === "assets" ? 0 : 1);
         expect(assetUsage).toHaveBeenCalledTimes(channel === "assets" ? 0 : 1);
       }
       all.mockClear(); notifyPersistenceChange("unrelated"); expect(all).not.toHaveBeenCalled();
     } finally { stops.forEach((stop) => stop()); }
   });
 
-  it("refreshes summary from committed provider writes across integrations and does not emit on failed writes", async () => {
+  it("reads committed writes of another integration and does not emit on failed writes", async () => {
     const opts = options(await host()); const first = createProductionProviderIntegration(opts); const other = createProductionProviderIntegration(opts);
     await first.initialization.initialize(); await other.initialization.initialize();
-    const summary = createWorkspaceSummary(first);
-    expect(await summary.counts()).toMatchObject({ content: { value: { entries: 6 } } });
-    const listCompositions = vi.spyOn(first.compositionProviders[0]!.store, "list");
-    await other.contentProvider.store.deleteEntry("about-entry");
-    expect(await summary.counts()).toMatchObject({ content: { value: { entries: 5 } } });
-    expect(listCompositions).not.toHaveBeenCalled();
+    const entries = async () => { const snapshot = await first.getCurrentSiteProject(); return snapshot.status === "ready" ? snapshot.project.providers.content[0]!.entries.length : -1; };
+    expect(await entries()).toBe(10);
     const changed = vi.fn(); const stop = first.subscribeChanges(changed);
+    await other.contentProvider.store.deleteEntry("about-entry");
+    expect(changed).toHaveBeenCalledWith("content");
+    expect(await entries()).toBe(9);
+    changed.mockClear();
     await expect(other.mappingProvider.store.put({} as never)).rejects.toThrow();
     expect(changed).not.toHaveBeenCalled();
-    stop(); summary.dispose?.();
+    stop();
+  });
+
+  it("tells its listeners what another browser or process saved, and nothing about its own saves", async () => {
+    const current = await host();
+    let elsewhere!: (stores: ReadonlySet<string> | null) => void;
+    const stopped = vi.fn();
+    const first = createProductionProviderIntegration({ ...options(current), watchElsewhere: (listener) => { elsewhere = listener; return stopped; } });
+    await first.getCurrentSiteProject();
+    const changed = vi.fn(); const stops = [first.subscribeChanges(changed), first.subscribeChanges(() => undefined, ["workspace"])];
+    const hint = async (stores: ReadonlySet<string> | null) => { changed.mockClear(); elsewhere(stores); await new Promise((done) => setTimeout(done, 50)); return changed.mock.calls.flat(); };
+
+    expect(await hint(null)).toEqual([]);
+    const other = createProductionProviderIntegration(options(current));
+    await other.initialization.initialize();
+    await other.contentProvider.store.deleteEntry("about-entry");
+    expect(await hint(new Set(["mappings"]))).toEqual([]);
+    expect(await hint(new Set(["content"]))).toEqual(["content"]);
+    expect(await hint(null)).toEqual([]);
+
+    await first.contentProvider.store.deleteEntry("services-entry");
+    await first.getCurrentSiteProject({ flushSessions: false });
+    expect(await hint(null)).toEqual([]);
+    stops.forEach((stop) => stop());
+    expect(stopped).toHaveBeenCalledOnce();
   });
 
   it("reset selects a complete new workspace while the original stays openable with its own directories", async () => {
@@ -193,7 +215,6 @@ describe("durable mutable workspace", () => {
     const opts = options(await host()); const current = createProductionProviderIntegration(opts); await current.initialization.initialize();
     const reload = createProductionProviderIntegration({ ...opts, project: null, sourceRevision: null });
     expect(await reload.getCurrentSiteProject()).toMatchObject({ status: "ready" });
-    expect((await reload.compositionCatalog.listCompositions()).entries).toHaveLength(6);
-    expect(await reload.mappingCompositionCatalog.resolve({ providerId: "files", recordId: "services-page" })).toMatchObject({ status: "resolved" });
+    expect(await reload.compositionProviders[0]!.store.list()).toHaveLength(6);
   });
 });

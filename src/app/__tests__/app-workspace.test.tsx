@@ -4,11 +4,10 @@ import { App } from "../../App";
 import { notifyRouteSelection } from "../route-intents";
 import type { ProductionProviderIntegration } from "../provider-integration";
 import { createWorkspaceSaveRegistry } from "../workspace-sessions";
-import { harness } from "../../features/mapping/__tests__/harness";
 import { activeComponentProvider } from "../../features/composer/active-pack";
 import { createAssetContentServices } from "../../features/assets";
-import { AssetFieldPicker, AssetRouteContent } from "../../features/assets";
-import { ContentRouteContent } from "../../features/content";
+import { AssetRouteContent } from "../../features/assets";
+import { Studio, type StudioProps } from "../studio/studio";
 import { notifyPersistenceChange } from "../../shared/persistence-generation";
 import { AUTHORING_PERSISTENCE_CHANNELS } from "../persistence-channels";
 import { authoringFetch, installAuthoringFetch } from "../../shared/authoring-fetch";
@@ -17,17 +16,11 @@ vi.mock("../provider-integration", async (importOriginal) => ({
   ...await importOriginal<typeof import("../provider-integration")>(),
   createProductionProviderIntegration: () => { throw new Error("Inject the test workspace."); },
 }));
-vi.mock("../source-structure", async (importOriginal) => ({
-  ...await importOriginal<typeof import("../source-structure")>(),
-  SourceStructure: ({ graph }: { graph: ProductionProviderIntegration }) => <main><h1>Workspace {graph.workspace.id}</h1><input aria-label="Draft" value="draft" /></main>,
-}));
-vi.mock("../workspace-summary", () => ({ createWorkspaceSummary: () => ({ counts: async () => ({ content: { status: "unavailable" }, compositions: { status: "unavailable" }, mappings: { status: "unavailable" }, sitemaps: { status: "unavailable" }, assets: { status: "absent" } }), dispose: () => undefined }) }));
-vi.mock("../../features/content", () => ({ ContentRouteContent: vi.fn(() => <h1>Content editor</h1>) }));
+vi.mock("../studio/studio", () => ({ Studio: vi.fn(({ services, location }: StudioProps) => <main><h1>Workspace {services.workspace.integration.workspace.id}</h1><p data-testid="address">{location}</p><input aria-label="Draft" value="draft" /></main>) }));
 vi.mock("../../features/assets", async () => {
   const { createAssetContentServices } = await import("../../assets/integration/content");
   return {
     AssetRouteContent: vi.fn(() => <h1>Asset editor</h1>),
-    AssetFieldPicker: vi.fn(() => <div>Asset field picker</div>),
     versionedAssetStore: (provider: { store?: { capabilities?: { snapshot?: boolean }; snapshot?: unknown } }) => provider.store?.capabilities?.snapshot && typeof provider.store.snapshot === "function" ? provider.store : undefined,
     createAssetContentServices: vi.fn(createAssetContentServices),
   };
@@ -43,26 +36,10 @@ function workspace(id = "one") {
     subscribeChanges: () => () => undefined,
     compositionProviders: [{ descriptor: { id: "files" } }], contentProviders: [contentProvider],
     mappingProviders: [{ descriptor: { id: "mapping-filesystem" } }], sitemapProvider: { descriptor: { id: "sitemap-filesystem" } },
-    contentCatalog: { listModels: async () => ({ entries: [], failures: [] }) }, compositionCatalog: { listCompositions: async () => ({ entries: [], failures: [] }) },
   };
 }
 afterEach(() => { cleanup(); localStorage.clear(); window.history.replaceState(null, "", "/"); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 describe("application workspace lifetime", () => {
-  it("shows the hosted demo notice on authoring routes and leaves local mode unchanged", async () => {
-    render(<App integration={workspace() as unknown as ProductionProviderIntegration} hostedDemo />);
-    await screen.findByRole("heading", { name: "Workspace one" });
-    expect(screen.getByText("Public demo of zudo-composer")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent(/edits and uploads stay in this browser tab and reset on reload/i);
-    expect(screen.getByRole("status")).toHaveTextContent(/nothing is published/i);
-    expect(screen.getByRole("status")).toHaveTextContent(/real authoring runs locally with pnpm dev/i);
-    expect(screen.getByRole("status")).toHaveTextContent("Export JSON to keep your project.");
-
-    cleanup();
-    render(<App integration={workspace() as unknown as ProductionProviderIntegration} />);
-    await screen.findByRole("heading", { name: "Workspace one" });
-    expect(screen.queryByText("Public demo of zudo-composer")).not.toBeInTheDocument();
-  });
-
   it("warns on closing throughout a workspace replacement and stops warning after the committed swap", async () => {
     let finish!: (value: ProductionProviderIntegration) => void;
     const integration = { ...workspace(), assetProvider: { descriptor: { id: "asset-files" } } };
@@ -71,37 +48,30 @@ describe("application workspace lifetime", () => {
     const warns = () => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; };
     render(<App integration={integration as unknown as ProductionProviderIntegration} />);
     await screen.findByRole("alert"); expect(warns()).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Create fresh workspace" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open a fresh copy" }));
     await waitFor(() => expect(integration.workspace.reset).toHaveBeenCalledTimes(1)); expect(warns()).toBe(true);
     finish(workspace("replacement") as unknown as ProductionProviderIntegration); await settleTasks();
     await screen.findByRole("heading", { name: "Workspace replacement" });
     expect(warns()).toBe(false);
   });
-  it("adapts Content field picking and exact Asset usage locations without feature globals", async () => {
+  it("tells the editor whether it can upload, and Assets where a file is used", async () => {
     const assetProvider = { descriptor: { id: "asset-files" }, store: { capabilities: { replace: true, snapshot: true }, snapshot: vi.fn(), upload: vi.fn() } };
-    const integration = { ...workspace(), assetProvider };
-    window.history.replaceState(null, "", "/content?provider=content-filesystem&model=articles");
-    render(<App integration={integration as unknown as ProductionProviderIntegration} />);
-    await screen.findByRole("heading", { name: "Content editor" });
-    const contentProps = vi.mocked(ContentRouteContent).mock.lastCall![0];
-    const picker = contentProps.renderAssetPicker!({ kind: "card", current: { providerId: "asset-files", assetId: "hero" }, intent: "upload", onSelect: vi.fn(), onClose: vi.fn() }) as unknown as { type: unknown; props: { provider?: unknown; kind: string; current?: unknown; intent?: unknown } };
-    expect(picker.type).toBe(AssetFieldPicker);
-    expect(picker.props).toMatchObject({ provider: assetProvider, kind: "card", current: { providerId: "asset-files", assetId: "hero" }, intent: "upload" });
-    expect(contentProps.assetPickerCapabilities).toEqual({ upload: true });
+    render(<App integration={{ ...workspace(), assetProvider } as unknown as ProductionProviderIntegration} />);
+    await screen.findByRole("heading", { name: "Workspace one" });
+    expect(vi.mocked(Studio).mock.lastCall![0].assetPickerCapabilities).toEqual({ upload: true });
 
     fireEvent.click(screen.getByRole("link", { name: "Assets" }));
     await screen.findByRole("heading", { name: "Asset editor" });
-    const assetProps = vi.mocked(AssetRouteContent).mock.lastCall![0];
-    expect(assetProps.usageHref!({ providerId: "content-filesystem", modelId: "articles", entryId: "entry-1", fieldId: "body", valuePath: ["cards", 2] }))
+    const { usageHref } = vi.mocked(AssetRouteContent).mock.lastCall![0];
+    expect(usageHref!({ providerId: "content-filesystem", modelId: "articles", entryId: "entry-1", fieldId: "body", valuePath: ["cards", 2] }))
       .toBe("/content?provider=content-filesystem&model=articles&entry=entry-1&field=body&path=%2Ff%3Acards%2Fi%3A2");
-    expect(assetProps.usageHref!({ providerId: "content-filesystem", modelId: "articles", entryId: "entry-1", fieldId: "hero", valuePath: [] }))
+    expect(usageHref!({ providerId: "content-filesystem", modelId: "articles", entryId: "entry-1", fieldId: "hero", valuePath: [] }))
       .toBe("/content?provider=content-filesystem&model=articles&entry=entry-1&field=hero");
   });
-  it("disables picker uploads when the workspace has no Asset provider", async () => {
-    window.history.replaceState(null, "", "/content?provider=content-filesystem&model=articles");
+  it("offers no uploads when the workspace has no Asset provider", async () => {
     render(<App integration={workspace() as unknown as ProductionProviderIntegration} />);
-    await screen.findByRole("heading", { name: "Content editor" });
-    expect(vi.mocked(ContentRouteContent).mock.lastCall![0].assetPickerCapabilities).toEqual({ upload: false });
+    await screen.findByRole("heading", { name: "Workspace one" });
+    expect(vi.mocked(Studio).mock.lastCall![0].assetPickerCapabilities).toEqual({ upload: false });
   });
   it("invalidates Asset usage on every authoring channel and on nothing else", async () => {
     const integration = workspace();
@@ -125,7 +95,7 @@ describe("application workspace lifetime", () => {
     render(<App integration={integration as unknown as ProductionProviderIntegration} />); await screen.findByRole("heading", { name: "Workspace one" });
     fireEvent.click(screen.getByRole("link", { name: "Assets" })); await screen.findByRole("heading", { name: "Asset editor" });
     let fail = true;
-    integration.sessions.register({ feature: "Asset", providerId: "asset-files" }, { flush: async () => { if (fail) throw new Error("pending upload failed"); } });
+    integration.sessions.register({ feature: "Asset", providerId: "asset-files" }, { flush: async () => { if (fail) throw new Error("pending upload failed"); } }).changed();
     const length = history.length;
     history.back(); await settle();
     expect(await screen.findByRole("alert")).toHaveTextContent("pending upload failed");
@@ -140,10 +110,10 @@ describe("application workspace lifetime", () => {
     render(<App integration={integration as unknown as ProductionProviderIntegration} />);
     await screen.findByRole("heading", { name: "Workspace one" });
     const input = screen.getByRole("textbox");
-    fireEvent.click(screen.getByRole("link", { name: "Content" }));
+    fireEvent.click(screen.getByRole("link", { name: "Assets" }));
     expect(window.location.pathname).toBe("/"); expect(screen.getByRole("textbox")).toBe(input);
     finish(); await settleTasks();
-    await screen.findByRole("heading", { name: "Content editor" }); expect(window.location.pathname).toBe("/content");
+    await screen.findByRole("heading", { name: "Asset editor" }); expect(window.location.pathname).toBe("/assets");
   });
   it("keeps navigation on the current route and surfaces provider/record save failure", async () => {
     const integration = workspace();
@@ -157,13 +127,13 @@ describe("application workspace lifetime", () => {
     const integration = workspace(); let finish!: () => void;
     integration.sessions.register({ feature: "Content", providerId: "content-filesystem", recordId: "draft" }, { flush: () => new Promise<void>((resolve) => { finish = resolve; }) });
     render(<App integration={integration as unknown as ProductionProviderIntegration} />); await screen.findByRole("heading", { name: "Workspace one" });
-    const overlay = screen.getByTestId("page-loading-overlay"); const link = screen.getByRole("link", { name: "Content" });
+    const overlay = screen.getByTestId("page-loading-overlay"); const link = screen.getByRole("link", { name: "Assets" });
     expect(overlay).not.toHaveAttribute("data-visible");
     fireEvent.click(link);
     await waitFor(() => expect(overlay).toHaveAttribute("data-visible"));
     expect(overlay).toHaveAttribute("aria-hidden", "false"); expect(link).toHaveAttribute("data-cms-nav-pending");
     finish(); await settleTasks();
-    await screen.findByRole("heading", { name: "Content editor" });
+    await screen.findByRole("heading", { name: "Asset editor" });
     await waitFor(() => expect(screen.getByTestId("page-loading-overlay")).not.toHaveAttribute("data-visible")); expect(link).not.toHaveAttribute("data-cms-nav-pending");
   });
   it("keeps the overlay and link mark until the destination route's data requests drain", async () => {
@@ -173,9 +143,9 @@ describe("application workspace lifetime", () => {
     const transport = vi.fn(() => new Promise<Response>((resolve) => { finishRead = resolve; }));
     const reset = installAuthoringFetch(transport as unknown as typeof fetch);
     try {
-      const link = screen.getByRole("link", { name: "Content" });
+      const link = screen.getByRole("link", { name: "Assets" });
       fireEvent.click(link);
-      await screen.findByRole("heading", { name: "Content editor" });
+      await screen.findByRole("heading", { name: "Asset editor" });
       const read = authoringFetch("/__zudo-read");
       await waitFor(() => expect(screen.getByTestId("page-loading-overlay")).toHaveAttribute("data-visible"));
       expect(link).toHaveAttribute("data-cms-nav-pending");
@@ -185,7 +155,7 @@ describe("application workspace lifetime", () => {
     } finally { reset(); }
   });
   it("keeps opening (no failure screen) while coordination is busy, then opens once it settles", async () => {
-    const integration = { ...workspace(), contentCatalog: harness().content };
+    const integration = workspace();
     let opened = false;
     const busy = { status: "error", error: Object.assign(new Error("Workspace could not be opened."), { cause: Object.assign(new Error("settling"), { code: "authoring-busy" }) }) };
     integration.initialization.initialize.mockImplementation(async () => opened ? { status: "ready" } : busy);
@@ -193,9 +163,9 @@ describe("application workspace lifetime", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       render(<App integration={integration as unknown as ProductionProviderIntegration} />);
-      expect(await screen.findByRole("status")).toHaveTextContent("Opening the selected workspace…");
+      expect(await screen.findByText("Opening the project…")).toBeInTheDocument();
       await vi.advanceTimersByTimeAsync(1100); await settle();
-      expect(screen.queryByRole("button", { name: "Retry opening" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
       await vi.advanceTimersByTimeAsync(1100); await settle();
       await screen.findByRole("heading", { name: "Workspace one" });
       expect(integration.initialization.retry).toHaveBeenCalledTimes(2);
@@ -223,44 +193,38 @@ describe("application workspace lifetime", () => {
     original.workspace.reset.mockRejectedValueOnce(new Error("reset unavailable")).mockResolvedValueOnce(replacement);
     original.initialization.initialize.mockResolvedValue({ status: "error", error: new Error("Reset required") } as never);
     render(<App integration={original as unknown as ProductionProviderIntegration} />); expect(await screen.findByRole("alert")).toHaveTextContent("Reset required");
-    fireEvent.click(screen.getByRole("button", { name: "Create fresh workspace" }));
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("reset unavailable")); expect(screen.getByRole("button", { name: "Create fresh workspace" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Create fresh workspace" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open a fresh copy" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("reset unavailable")); expect(screen.getByRole("button", { name: "Open a fresh copy" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open a fresh copy" }));
     await screen.findByRole("heading", { name: "Workspace two" }); expect(original.workspace.reset).toHaveBeenCalledTimes(2);
     expect(original.initialization.retry).not.toHaveBeenCalled();
   });
-  it("keeps the active Content editor when selection qualifies its own provider and switches for a different provider", async () => {
-    const integration = workspace();
-    const other = { descriptor: { id: "other" }, store: {} };
-    integration.contentProviders.push(other);
-    window.history.replaceState(null, "", "/content");
-    render(<App integration={integration as unknown as ProductionProviderIntegration} />);
-    const initial = await screen.findByRole("heading", { name: "Content editor" });
-
-    window.history.replaceState(null, "", "/content?provider=content-filesystem&model=articles");
-    notifyRouteSelection();
-    await settleTasks();
-    expect(screen.getByRole("heading", { name: "Content editor" })).toBe(initial);
-    expect(ContentRouteContent).toHaveBeenCalledTimes(1);
-
-    window.history.replaceState(null, "", "/content?provider=other&model=articles");
-    notifyRouteSelection();
-    await settleTasks();
-    expect(screen.getByRole("heading", { name: "Content editor" })).not.toBe(initial);
-    expect(vi.mocked(ContentRouteContent).mock.lastCall![0].provider).toBe(other);
+  it("keeps one editor mounted across Sitemap, Content, Compositions and the content rules", async () => {
+    render(<App integration={workspace() as unknown as ProductionProviderIntegration} />);
+    const mounted = await screen.findByRole("textbox", { name: "Draft" });
+    for (const [name, path] of [["Content", "/content"], ["Compositions", "/composer"], ["Sitemap", "/sitemapper"]] as const) {
+      fireEvent.click(screen.getByRole("link", { name })); await settleTasks();
+      expect(screen.getByTestId("address")).toHaveTextContent(path);
+      expect(screen.getByRole("textbox", { name: "Draft" })).toBe(mounted);
+    }
+    window.history.replaceState(null, "", "/mapping?provider=mapping-filesystem&mapping=articles");
+    notifyRouteSelection(); await settleTasks();
+    expect(screen.getByTestId("address")).toHaveTextContent("mapping=articles");
+    expect(screen.getByRole("textbox", { name: "Draft" })).toBe(mounted);
+    expect(Studio).toHaveBeenCalledTimes(1);
   });
   it("rejects an unavailable provider before mounting any record editor", async () => {
     window.history.replaceState(null, "", "/content?provider=other&model=people");
     render(<App integration={workspace() as unknown as ProductionProviderIntegration} />);
-    await screen.findByRole("heading", { name: "Invalid workspace link" });
-    expect(screen.queryByRole("heading", { name: "Content editor" })).toBeNull();
+    await screen.findByRole("heading", { name: "This link does not work" });
+    expect(Studio).not.toHaveBeenCalled();
   });
   it("shows only a loading status while a healthy workspace is still opening", async () => {
     const integration = workspace(); let open!: () => void;
     integration.initialization.initialize.mockReturnValue(new Promise((resolve) => { open = () => resolve({ status: "ready" }); }) as never);
     render(<App integration={integration as unknown as ProductionProviderIntegration} />);
-    expect(await screen.findByRole("status")).toHaveTextContent("Opening the selected workspace…");
-    expect(screen.queryByRole("button", { name: "Retry opening" })).toBeNull(); expect(screen.queryByRole("button", { name: "Create fresh workspace" })).toBeNull();
+    expect(await screen.findByText("Opening the project…")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull(); expect(screen.queryByRole("button", { name: "Open a fresh copy" })).toBeNull();
     open(); await settleTasks();
     await screen.findByRole("heading", { name: "Workspace one" });
   });
@@ -268,7 +232,7 @@ describe("application workspace lifetime", () => {
     const integration = workspace(); integration.initialization.initialize.mockResolvedValue({ status: "error", error: new Error("Reset required") } as never);
     render(<App integration={integration as unknown as ProductionProviderIntegration} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Reset required"); expect(integration.workspace.reset).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Retry opening" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(integration.initialization.retry).toHaveBeenCalledOnce());
     await screen.findByRole("heading", { name: "Workspace one" }); expect(integration.workspace.reset).not.toHaveBeenCalled();
   });

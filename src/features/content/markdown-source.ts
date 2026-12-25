@@ -18,18 +18,18 @@ const semanticHighlightStyle = HighlightStyle.define([
 
 const editorTheme = EditorView.theme({
   "&": {
-    minHeight: "12rem",
+    maxHeight: "420px",
     color: "var(--sg-content-markdown-editor-fg)",
     backgroundColor: "var(--sg-content-markdown-editor-bg)",
-    fontSize: "var(--text-sm)",
+    fontSize: "15px",
   },
-  "&.cm-focused": { outline: "2px solid var(--color-focus)", outlineOffset: "-2px" },
+  // The frame around the editor marks the focus.
+  "&.cm-focused": { outline: "none" },
+  ".cm-scroller": { overflow: "auto", fontFamily: "inherit", lineHeight: "1.8" },
   ".cm-content": {
-    minHeight: "12rem",
-    padding: "var(--spacing-vsp-xs) var(--spacing-hsp-md)",
+    minHeight: "240px",
+    padding: "8px 6px",
     caretColor: "var(--sg-content-markdown-editor-caret)",
-    fontFamily: "var(--font-mono, ui-monospace, monospace)",
-    lineHeight: "var(--leading-relaxed, 1.6)",
   },
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": {
     backgroundColor: "var(--sg-content-markdown-editor-selection)",

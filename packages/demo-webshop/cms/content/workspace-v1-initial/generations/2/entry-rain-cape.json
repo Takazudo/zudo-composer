@@ -26,9 +26,20 @@
       "decorative": false,
       "kind": "image"
     },
+    "products-keywords": "rain, outerwear, travel",
     "products-name": "Packable Rain Cape",
     "products-price": 96,
     "products-slug": "rain-cape",
+    "products-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-e6a710b3-480d-4b62-8e8b-da45c4f29cd7",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
     "products-spec": {
       "products-spec-care": "Rinse and hang to dry; do not tumble",
       "products-spec-dimensions": "One size; 110 cm back length",

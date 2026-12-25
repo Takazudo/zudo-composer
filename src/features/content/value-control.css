@@ -1,0 +1,39 @@
+/* Values made of parts: groups, lists and links to other Entries. */
+.cms-value-group {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 12px 13px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+}
+
+.cms-value-list { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.cms-value-list__item { display: flex; align-items: flex-start; gap: 4px; width: 100%; min-width: 0; }
+.cms-value-list__item > :first-child { flex: 1; min-width: 0; }
+.cms-value-list__item > .cms-btn { flex: none; margin-block-start: 3px; }
+
+.cms-value-links { display: grid; gap: 10px; min-width: 0; }
+.cms-value-links__choices {
+  display: grid;
+  gap: 9px;
+  max-height: 214px;
+  padding: 11px 12px;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+}
+.cms-value-links__chosen { display: grid; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.cms-value-links__chosen:empty { display: none; }
+.cms-value-links__chosen li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 37px;
+  border-block-end: 1px solid var(--color-border);
+}
+.cms-value-links__chosen li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+@media (max-height: 850px) {
+  .cms-textarea--tall { height: 145px; }
+}

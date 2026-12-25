@@ -114,13 +114,16 @@ async function convertToSourceHost(hostRoot) {
   writeFileSync(manifestFile, `${JSON.stringify({ ...manifest, exports: { "./renderer": "./renderer.mjs" } }, null, 2)}\n`);
   cpSync(join(root, "fixtures/source-host/renderer.mjs"), join(hostRoot, "renderer.mjs"));
   cpSync(join(root, "fixtures/source-host/base.css"), join(hostRoot, "styles/base.css"));
+  cpSync(join(root, "packages/demo-sample/page-metadata.ts"), join(hostRoot, "page-metadata.ts"));
   const configFile = join(hostRoot, "zudo-composer.config.ts");
   const config = readFileSync(configFile, "utf8");
-  const source = config.replace("  pack:", `  nativeEditing: { source: "workspace" },
+  const source = config.replace("export default", `import { pageMetadata, site } from "./page-metadata";
+
+export default`).replace("  pack:", `  nativeEditing: { source: "workspace" },
   hostDocument: { module: "${HOST_PACKAGE}/renderer", rendererId: "source-host", rendererVersion: "1",
-    capabilities: { version: 1, preview: "overlay", metadata: true, occurrences: true } },
+    capabilities: { version: 1, preview: "overlay", metadata: true, occurrences: true }, site, pageMetadata },
   pack:`);
-  if (source === config) throw new Error("Unexpected host fixture config");
+  if (!source.includes("page-metadata") || !source.includes("nativeEditing")) throw new Error("Unexpected host fixture config");
   writeFileSync(configFile, source);
   // A committed site file for the read-only Site files folder in Assets.
   mkdirSync(join(hostRoot, "public/images"), { recursive: true });

@@ -55,44 +55,27 @@ async function expectRouteContent(page: Page, route: string) {
   if (route === "/site/journal/start-with-the-question") await expect(page.getByText("Begin with purpose", { exact: true })).toBeVisible();
 }
 
-test("the activated graph appears in every authoring library", async ({ page }) => {
+test("the activated site opens in every part of the editor", async ({ page }) => {
   const failures = watchRuntimeFailures(page);
-  await page.goto("/composer");
-  // The first unbundled Composer route loads the full provider module graph.
-  // Match the established dev-route readiness contract without inflating the
-  // warm library assertions that follow.
-  // Compositions are structure and live in code (#1141): the route is the read-only source view.
-  const compositions = page.getByRole("main", { name: "Source structure" });
-  await expect(compositions.getByRole("heading", { name: /^Compositions/ })).toBeVisible({ timeout: 60_000 });
-  for (const [page, source] of [["Home", "home-page-mapping"], ["About", "about-page-mapping"], ["Services", "services-page-mapping"], ["Journal", "journal-index-page"], ["Review in small loops", "journal-entry-mapping"]]) {
-    await expect(compositions.getByRole("treeitem", { name: new RegExp(`^${page} ${source}\\b`) })).toBeVisible();
-  }
-  await expect(compositions.getByRole("treeitem", { name: "Site frame Global template" })).toBeVisible();
+  const rail = page.getByRole("complementary", { name: "Workspace navigation" });
+  const title = page.getByRole("main").getByRole("heading", { level: 1 });
+  await page.goto("/sitemapper");
+  // The first unbundled editor route loads the whole module graph.
+  await expect(title).toHaveText("Home", { timeout: 60_000 });
+  await expect(page.frameLocator(".cms-sheet__frame").getByRole("heading", { name: "Clear ideas, carefully shaped" })).toBeVisible();
+  for (const name of ["About", "Services", "Journal 3"]) await expect(rail.getByRole("link", { name, exact: true })).toBeVisible();
+  await expect(rail.getByRole("heading", { name: "Pages" })).toBeVisible();
 
   await page.goto("/content");
-  // Content models live in code (#1141): the navigator lists them without schema controls.
-  const contentTypes = page.getByRole("region", { name: "Content types" });
-  await expect(contentTypes).toBeVisible();
-  await expect(contentTypes.getByRole("button", { name: /^About content/ })).toBeVisible();
-  await expect(contentTypes.getByRole("button", { name: /^Journal articles/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add model" })).toHaveCount(0);
+  await expect(title).toHaveText("Home content");
+  for (const name of ["About content", "Journal articles 3", "Page copy 4", "Services content"]) await expect(rail.getByRole("link", { name, exact: true })).toBeVisible();
+
+  await page.goto("/composer");
+  await expect(title).toHaveText("Home");
+  await expect(page.getByRole("heading", { level: 2, name: "Page composition" })).toBeVisible();
 
   await page.goto("/mapping");
-  // Bindings live in code (#1141): the route is the read-only rules view.
-  const rules = page.getByRole("main", { name: "Source structure" });
-  await expect(rules.getByRole("heading", { name: "Mapping rules" })).toBeVisible();
-  for (const name of ["About page mapping", "Journal entry mapping"]) {
-    await expect(rules.getByRole("treeitem", { name: new RegExp(`^${name}`) })).toBeVisible();
-  }
-
-  await page.goto("/sitemapper");
-  // Pages are structure and live in code (#1141): the route is the read-only source view.
-  const structure = page.getByRole("main", { name: "Source structure" });
-  const pages = structure.locator(".cms-source-navigation");
-  await expect(pages.getByRole("heading", { name: "Pages", exact: true })).toBeVisible();
-  await expect(pages.getByText("5", { exact: true }).first()).toBeVisible();
-  await expect(structure.getByText("Sample Studio sitemap", { exact: true })).toBeVisible();
-  await expect(structure.getByRole("tree", { name: "Sitemap" }).getByRole("treeitem", { name: /^Home home-page-mapping/ })).toBeVisible();
+  for (const name of [/^About page mapping/, /^Journal entry mapping/]) await expect(rail.getByRole("link", { name })).toBeVisible();
   expect(failures).toEqual([]);
 });
 

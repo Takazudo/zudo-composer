@@ -7,13 +7,24 @@ export type RouteIntent =
   | (ProviderTarget & { readonly route: "composer"; readonly compositionId: RecordId })
   | (ProviderTarget & { readonly route: "content"; readonly modelId: RecordId; readonly entryId?: RecordId; readonly viewId?: string; readonly fieldId?: RecordId; readonly valuePath?: readonly (RecordId | number)[] })
   | (ProviderTarget & { readonly route: "mapping"; readonly mappingId: RecordId })
-  | (ProviderTarget & { readonly route: "sitemapper"; readonly sitemapId: RecordId; readonly pageId?: RecordId })
+  | (ProviderTarget & {
+    readonly route: "sitemapper"; readonly sitemapId: RecordId; readonly pageId?: RecordId;
+    /** Tells apart the pages one Sitemap node makes from its Entries. */
+    readonly visitorUrl?: string;
+    /** What the page shows besides its Content. */
+    readonly view?: PageViewIntent;
+    /** The Entry open beside the page, and the field to start in. */
+    readonly entry?: { readonly providerId: string; readonly modelId: RecordId; readonly recordId: RecordId }; readonly fieldId?: RecordId;
+  })
   | (ProviderTarget & { readonly route: "assets"; readonly assetId: RecordId });
+export type PageViewIntent = "map" | "metadata" | "structure";
 export type RouteIntentRoute = RouteIntent["route"];
 export type RouteIntentParseOutcome = { readonly status: "none" } | { readonly status: "matched"; readonly intent: RouteIntent } | { readonly status: "invalid"; readonly message: string };
 export interface RouteIntentLocation { readonly pathname: string; readonly search: string; readonly hash?: string }
+const PAGE_VIEWS: readonly PageViewIntent[] = ["map", "metadata", "structure"];
+const PROVIDER_PARAMS = new Set(["provider", "sitemapProvider", "contentProvider"]);
 const PATHS: Record<string, RouteIntentRoute> = { "/composer": "composer", "/content": "content", "/mapping": "mapping", "/sitemapper": "sitemapper", "/assets": "assets" };
-const PARAMS: Record<RouteIntentRoute, readonly string[]> = { composer: ["provider", "composition", "new", "native", "sitemap", "page", "visitor", "sitemapProvider"], content: ["provider", "model", "entry", "view", "field", "path"], mapping: ["provider", "mapping"], sitemapper: ["provider", "sitemap", "page"], assets: ["provider", "asset"] };
+const PARAMS: Record<RouteIntentRoute, readonly string[]> = { composer: ["provider", "composition", "new", "native", "sitemap", "page", "visitor", "sitemapProvider"], content: ["provider", "model", "entry", "view", "field", "path"], mapping: ["provider", "mapping"], sitemapper: ["provider", "sitemap", "page", "visitor", "view", "contentProvider", "model", "entry", "field"], assets: ["provider", "asset"] };
 export const isIntentProviderId = (value: unknown): value is string => typeof value === "string" && /^[a-z0-9](?:[a-z0-9_-]{0,126}[a-z0-9])?$/.test(value);
 
 /** Keep visitor URL bytes intact; route membership is checked against the captured Sitemap. */
@@ -69,7 +80,7 @@ export function parseIntent(input?: RouteIntentLocation | URL | string): RouteIn
       if (optional && !params.has(key)) return undefined;
       const values = params.getAll(key);
       if (values.length !== 1 || !values[0]) throw new Error(`This link must include one ${key} id.`);
-      if (!((key === "provider" || key === "sitemapProvider") ? isIntentProviderId(values[0]) : isSafeRecordId(values[0]))) throw new Error(`The ${key} id is malformed.`);
+      if (!(PROVIDER_PARAMS.has(key) ? isIntentProviderId(values[0]) : isSafeRecordId(values[0]))) throw new Error(`The ${key} id is malformed.`);
       return values[0];
     };
     if (route === "composer" && params.has("new")) {
@@ -90,7 +101,7 @@ export function parseIntent(input?: RouteIntentLocation | URL | string): RouteIn
       }
     }
     if (params.has("sitemapProvider")) throw new Error("Qualified Sitemap providers require native=1.");
-    if (params.has("visitor")) throw new Error("Visitor URLs require native=1.");
+    if (params.has("visitor") && route !== "sitemapper") throw new Error("Visitor URLs require native=1.");
     if (route === "composer" && (params.has("sitemap") || params.has("page"))) throw new Error("Page identities require native=1.");
     const providerId = read("provider")!;
     let intent: RouteIntent;
@@ -99,8 +110,14 @@ export function parseIntent(input?: RouteIntentLocation | URL | string): RouteIn
       case "mapping": intent = { route, providerId, mappingId: read("mapping")! }; break;
       case "assets": intent = { route, providerId, assetId: read("asset")! }; break;
       case "sitemapper": {
-        const pageId = read("page", true);
-        intent = { route, providerId, sitemapId: read("sitemap")!, ...(pageId === undefined ? {} : { pageId }) }; break;
+        const pageId = read("page", true), view = params.get("view"), visitorUrl = params.get("visitor");
+        if (params.getAll("view").length > 1 || (view !== null && !PAGE_VIEWS.includes(view as PageViewIntent))) throw new Error("This link names an unknown page view.");
+        if (params.getAll("visitor").length > 1 || (visitorUrl !== null && (pageId === undefined || !isNativeVisitorUrl(visitorUrl)))) throw new Error("A page address must be a valid same-origin root-relative URL of the named page.");
+        const contentProviderId = read("contentProvider", true), modelId = read("model", true), recordId = read("entry", true), fieldId = read("field", true);
+        const named = [contentProviderId, modelId, recordId].filter((value) => value !== undefined).length;
+        if ((named !== 0 && named !== 3) || (fieldId !== undefined && named === 0)) throw new Error("An open Entry needs its provider, Content type and id.");
+        intent = { route, providerId, sitemapId: read("sitemap")!, ...(pageId === undefined ? {} : { pageId }), ...(visitorUrl === null ? {} : { visitorUrl }), ...(view === null ? {} : { view: view as PageViewIntent }),
+          ...(contentProviderId && modelId && recordId ? { entry: { providerId: contentProviderId, modelId, recordId } } : {}), ...(fieldId === undefined ? {} : { fieldId }) }; break;
       }
       case "content": {
         const entryId = read("entry", true), viewId = read("view", true), fieldId = read("field", true);
@@ -123,7 +140,15 @@ export function formatIntent(intent: RouteIntent): string {
     case "composer": if ("mode" in intent) { params.set("native", "1"); if (intent.sitemapProviderId) params.set("sitemapProvider", intent.sitemapProviderId); if (intent.sitemapId) params.set("sitemap", intent.sitemapId); if (intent.pageId) params.set("page", intent.pageId); if (intent.visitorUrl !== undefined) params.set("visitor", intent.visitorUrl); } else if ("action" in intent) params.set("new", "1"); else params.set("composition", intent.compositionId); break;
     case "mapping": params.set("mapping", intent.mappingId); break;
     case "assets": params.set("asset", intent.assetId); break;
-    case "sitemapper": params.set("sitemap", intent.sitemapId); if (intent.pageId !== undefined) params.set("page", intent.pageId); break;
+    case "sitemapper": {
+      params.set("sitemap", intent.sitemapId);
+      if (intent.pageId !== undefined) params.set("page", intent.pageId);
+      if (intent.visitorUrl !== undefined) params.set("visitor", intent.visitorUrl);
+      if (intent.view !== undefined) params.set("view", intent.view);
+      if (intent.entry) { params.set("contentProvider", intent.entry.providerId); params.set("model", intent.entry.modelId); params.set("entry", intent.entry.recordId); }
+      if (intent.fieldId !== undefined) params.set("field", intent.fieldId);
+      break;
+    }
     case "content": {
       params.set("model", intent.modelId);
       if (intent.entryId !== undefined) params.set("entry", intent.entryId);

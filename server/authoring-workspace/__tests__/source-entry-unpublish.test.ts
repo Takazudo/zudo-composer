@@ -11,7 +11,7 @@ import type { SiteProject } from "../../../src/site-project/model";
 import { captureAuthoringWorkspace } from "../capture";
 import { compareSourceStructure } from "../source-policy";
 import { listSourceTrash, restoreSourceEntry, trashSourceEntry, unpublishSourceEntry } from "../source-content";
-import { sourceEntryUses } from "../source-entry-uses";
+import { sourceEntryUses } from "../../../src/site-project/source-entries";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
@@ -96,7 +96,7 @@ it("names every saved record that still points at the Entry, and skips the Entry
     collectionAttachments: [{ entries: [ref] }],
   } as unknown as SiteProject;
   expect(sourceEntryUses(project, ref).map(use => use.label)).toEqual([
-    'Composition "Landing"', 'Mapping "Spotlight"', 'Mapping "Product page"', 'Sitemap "Main"', 'Entry "desk" in Products', "Collection attachment 1",
+    'Page design "Landing"', 'Content rule "Spotlight"', 'Content rule "Product page"', 'Sitemap "Main"', 'Entry "desk" in Products', "Attached list 1",
   ]);
   expect(sourceEntryUses(project, { ...ref, providerId: "other" })).toEqual([]);
 });

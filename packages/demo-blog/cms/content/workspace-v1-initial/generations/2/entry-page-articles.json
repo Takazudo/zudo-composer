@@ -1,0 +1,14 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "page-articles",
+  "lifecycle": "published",
+  "modelId": "page-copy",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "page-copy-description": "Every Margin Notes essay, newest first. Follow one thread: craft, attention or tools.",
+    "page-copy-keywords": "essays, archive",
+    "page-copy-title": "All articles"
+  }
+}

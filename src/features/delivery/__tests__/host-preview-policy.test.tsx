@@ -12,8 +12,8 @@ it("detects trusted host configuration on legacy visitor paths without an author
 });
 it("does not offer current workspace as the activated-release boundary's output", () => {
   const view = render(<HostPreviewBoundary kind="activated" />);
-  expect(screen.getByRole("heading").textContent).toBe("Activated release preview unavailable");
+  expect(screen.getByRole("heading").textContent).toBe("The released site is not shown here");
   expect(view.container.querySelector("a")).toBeNull();
   view.unmount(); render(<HostPreviewBoundary kind="working" />);
-  expect(screen.getByRole("link", { name: "Open saved host page preview" }).getAttribute("href")).toBe("/sitemapper");
+  expect(screen.getByRole("link", { name: "Open the editor" }).getAttribute("href")).toBe("/sitemapper");
 });

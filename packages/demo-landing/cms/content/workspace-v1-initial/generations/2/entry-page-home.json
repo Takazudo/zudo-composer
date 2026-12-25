@@ -1,0 +1,14 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "page-home",
+  "lifecycle": "published",
+  "modelId": "page-copy",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "page-copy-description": "Team scheduling that puts meetings, focus time and deadlines on one calendar, so planning the week takes minutes.",
+    "page-copy-keywords": "team calendar, scheduling, weekly planning, focus time",
+    "page-copy-title": "Orrery: every moving part of your week, in one view"
+  }
+}

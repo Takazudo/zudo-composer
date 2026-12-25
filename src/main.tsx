@@ -1,6 +1,7 @@
 /// <reference path="./features/composer/pack-config.d.ts" />
 import { mountOwned } from "./runtime";
 import { hostDocumentPreviewConfigured, hostPreviewBoundary } from "./features/delivery/host-preview-policy";
+import { isLivePageFrame } from "./features/delivery/live-page-protocol";
 import { isSitePath, isWorkingPreviewPath } from "./features/delivery/routing";
 import { bootstrapTheme, createThemeController } from "./theme/theme";
 
@@ -13,18 +14,25 @@ const hostBoundary = hostPreviewBoundary(pathname, hostDocumentPreviewConfigured
 if (hostBoundary) {
   const { HostPreviewBoundary } = await import("./features/delivery/host-preview-unavailable");
   mountOwned(HostPreviewBoundary, { kind: hostBoundary }, { parent: root, name: "HostPreviewBoundary" });
+} else if (isLivePageFrame()) {
+  const [{ mountLivePage }, { activeComponentProvider }] = await Promise.all([
+    import("./features/delivery/visitor-entry"),
+    import("./features/composer/active-pack"),
+  ]);
+  mountLivePage(root, activeComponentProvider.pack);
 } else if (isSitePath(pathname) || isWorkingPreviewPath(pathname)) {
   // A visitor document: the host's stylesheet and the visitor sheet only, and
   // no theme bootstrap, so the preview matches what a visitor is served.
-  const [{ mountSitePreview }, { activatedDeliverySource }, { activeComponentProvider }, { createProductionProviderIntegration }] = await Promise.all([
+  const [{ mountSitePreview }, { activatedDeliverySource }, { activeComponentProvider }, { createProductionProviderIntegration }, { hostPresentation: declared }] = await Promise.all([
     import("./features/delivery/visitor-entry"),
     import("./features/delivery/activated-source"),
     import("./features/composer/active-pack"),
     import("./app/provider-integration"),
+    import("./app/host-presentation"),
   ]);
   mountSitePreview(root, isSitePath(pathname)
-    ? activatedDeliverySource(activeComponentProvider)
-    : { kind: "working-preview", providers: createProductionProviderIntegration(), basePath: "/website-preview" });
+    ? { ...activatedDeliverySource(activeComponentProvider), declared }
+    : { kind: "working-preview", providers: createProductionProviderIntegration(), basePath: "/website-preview", declared });
 } else {
   // This is deliberately synchronous and precedes every CSS import, including
   // direct route refreshes. The isolated preview later accepts only its host's
@@ -35,12 +43,9 @@ if (hostBoundary) {
   } else {
     const themeController = createThemeController(initialTheme);
     import.meta.hot?.dispose(() => themeController.dispose());
-    // The chrome reset precedes the host's base sheet so its cascade layer is
-    // declared first, below every layer the host declares (#1106).
+    // The editor looks the same on every host: the host's stylesheet belongs to
+    // the documents that show its pages, never to this one.
     await import("./chrome-reset.css");
-    // The host's base sheet next: it is the only importer of the component
-    // pack's CSS, so the pack's own cascade lands before this app's chrome.
-    await import("virtual:zudo-composer-host-styles");
     await import("./style.css");
     const { App } = await import("./App");
     mountOwned(App, { themeController }, { parent: root, name: "App" });

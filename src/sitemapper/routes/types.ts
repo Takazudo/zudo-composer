@@ -1,5 +1,5 @@
 import type { ContentEntrySnapshot, ContentModelRecord } from "../../content";
-import type { MappingCatalog, MappingCatalogEntry, MappingRecord } from "../../mapping";
+import type { MappingRecord } from "../../mapping";
 import type { MappingCollectionDiagnosticCode } from "../../mapping";
 import type { MappingRef, SitemapDocument, SitemapEntryRef } from "../model";
 
@@ -64,10 +64,7 @@ export type MappingDefinitionReadiness =
   | { status: "ready" }
   | { status: "blocked"; diagnostics: readonly { code: string; message: string }[] };
 
-export type MappingDefinitionReadinessResolver = (mapping: MappingRecord) => Promise<MappingDefinitionReadiness>;
-
 export interface MappingRouteCatalog {
-  list(): ReturnType<MappingCatalog["list"]>;
   resolveMapping(ref: MappingRef): Promise<
     | { status: "resolved"; record: MappingRecord }
     | { status: "not-found" }
@@ -83,13 +80,8 @@ export interface MappingRouteCatalog {
   >;
 }
 
-export interface MappingAssignmentCatalog {
-  list(): Promise<{ entries: readonly MappingCatalogEntry[]; failures: readonly { providerId: string; providerLabel: string; reason: string }[] }>;
-  routes: MappingRouteCatalog;
-}
-
 export interface ExpandSitemapRoutesOptions {
   policy?: SitemapPublicationPolicy;
   document: SitemapDocument;
-  catalog: Pick<MappingRouteCatalog, "resolveMapping" | "resolveDefinitionReadiness" | "resolveContentSnapshot">;
+  catalog: MappingRouteCatalog;
 }

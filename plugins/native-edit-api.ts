@@ -1,11 +1,6 @@
-import { overlayHostContent, describeHostContent, selectHostContentUse, hostContentContextInput, hostContentDocumentInput } from "../server/host-document/content-preview";
-import { describeHostFieldSources } from "../server/host-document/field-sources";
-import { describeHostDocumentTargets } from "../server/host-document/capabilities";
 import { validateHostComponentPresentation } from "../server/config/host-document";
-import { hostDocumentEditAuthority } from "../server/host-document/edit-authority";
-import { selectHostDocumentRoute } from "../server/host-document/route-selection";
-import { watch } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, watch, type FSWatcher } from "node:fs";
+import { join, sep } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { ViteDevServer, WebSocketClient } from "vite";
 import { z } from "zod";
@@ -15,67 +10,156 @@ import { readBody, isSameOriginDevRequest } from "./file-provider-http.mjs";
 import { createBrowserCoordinator } from "../server/edit/browser-coordinator.mjs";
 import { createModuleEvaluator } from "../server/module-evaluator.mjs";
 import { resolveComponentPack } from "./component-pack.mjs";
-import { createHostDocumentCache } from "../server/host-document/document-cache";
 import { loadHostContext } from "../server/host-context.mjs";
-import { editDigest, createEditingService, type EditPlan, type EditReceipt } from "../server/edit/service";
+import { editDigest, createEditingService } from "../server/edit/service";
+import type { HostDocumentRenderer } from "../server/host-document/types";
+import type { SiteCompiledRoute } from "../src/site-project/compiler/types";
+import type { SiteProject } from "../src/site-project/model/types";
 
-const command = z.object({ operation: z.enum(["inspect", "resolve", "plan", "review", "apply", "receipt", "discard", "supersede", "undo", "document-preview", "document-edit", "content-preview-context", "content-document-preview", "site-file-uses"]), input: z.unknown(), expected: z.object({ revision: z.string().regex(/^[a-f0-9]{64}$/), identity: z.object({ workspaceId: z.string(), sitemapId: z.string(), pageId: z.string(), providerId: z.literal("files"), recordId: z.string() }).strict() }).strict().optional() }).strict();
+type CaptureModule = typeof import("../server/authoring-workspace/capture");
+type CaptureOptions = import("../server/authoring-workspace/capture").CaptureAuthoringWorkspaceOptions;
+type Snapshot = import("../server/authoring-workspace/capture").AuthoringWorkspaceSnapshot;
+type RenderModule = typeof import("../server/host-document/render");
+type LivePageModule = typeof import("../server/host-document/live-page");
+type LiveSite = import("../server/host-document/live-page").LiveSite;
+type EntryChanges = import("../server/host-document/live-page").EntryChanges;
+
+/** Reads only: nothing here writes to the project. */
+const command = z.object({ operation: z.enum(["page-document", "published-content", "site-file-uses"]), input: z.unknown() }).strict();
+const workspaceInput = z.object({ workspaceId: z.string().min(1) }).strict();
+/** A page request carries every Entry that differs from the saved one. */
+const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const bindSchema = z.object({ clientId: z.uuid(), capability: z.string(), epoch: z.number().int().nonnegative().nullable() }).strict();
 const answerSchema = z.object({ clientId: z.uuid(), challenge: z.uuid(), epoch: z.number().int().nonnegative(), clean: z.boolean() }).strict();
 const unbindSchema = z.object({ clientId: z.uuid(), capability: z.string() }).strict();
-const browserErrorCodes = new Set(["already-applied", "approval-mismatch", "authoring-busy", "browser-dirty", "browser-unavailable", "stale-browser", "component-invalid", "document-edit-not-accepted", "document-edit-authority-unproven", "conflict", "effect-invalid", "inactive-plan", "invalid-asset", "invalid-request", "invalid-table", "not-applied", "not-found", "stale-asset", "stale-config", "stale-plan", "tampered-plan", "undo-conflict", "unsupported-capability", "unsupported-scope", "unsupported-source", "unsupported-target", "wrong-host", "wrong-target", "wrong-workspace", "commit-uncertain", "write-failed", "read-failed", "unavailable", "blocked"]);
-const planProjection = (plan: EditPlan) => ({ id: plan.id, digest: plan.digest, request: plan.request, identity: plan.identity, before: plan.before, candidate: plan.candidate, dependencyDigest: editDigest(plan.revisions), createdAt: plan.createdAt });
-const receiptProjection = (receipt: EditReceipt | null) => receipt && ({ schemaVersion: receipt.schemaVersion, operationId: receipt.operationId, planId: receipt.planId, reviewDigest: receipt.reviewDigest, kind: receipt.kind, identity: receipt.identity, beforeDigest: receipt.beforeDigest, afterDigest: receipt.afterDigest, committedAt: receipt.committedAt });
+const browserErrorCodes = new Set(["authoring-busy", "browser-unavailable", "stale-browser", "component-invalid", "conflict", "invalid-asset", "invalid-request", "not-found", "stale-asset", "stale-config", "stale-plan", "unsupported-capability", "wrong-host", "wrong-workspace", "read-failed", "unavailable", "blocked"]);
+const BROWSER_MESSAGES: Readonly<Record<string, string>> = {
+  "authoring-busy": "Another authoring operation is active.",
+  "stale-plan": "The site's source changed. Restart the authoring server to see it.",
+  "unsupported-capability": "This site's renderer shows saved Entries only.",
+};
+const refusal = (code: string, message: string) => Object.assign(new Error(message), { code });
+const rendersDocuments = (module: Record<string, unknown>): module is Record<string, unknown> & HostDocumentRenderer => typeof module.renderDocument === "function";
 
-/** Finite local operator adapter. No release operations or source text escape. */
-export async function installNativeEditApi(server: ViteDevServer, lease: { execute<T>(action: () => Promise<T>): Promise<T> }, workspaceRoot: string, previewPolicy?: unknown) {
-  const watchers: ReturnType<typeof watch>[] = [];
-  let watching = false;
+/** What the host's source publishes, for telling drafts from what visitors see. */
+export interface PublishedSite { readonly workspaceId: string; readonly project: SiteProject }
+
+/** The read-only channel between a local dev server and the editor in its own browser. No source text or path escapes. */
+export async function installNativeEditApi(server: ViteDevServer, lease: { execute<T>(action: () => Promise<T>): Promise<T> }, workspaceRoot: string, published?: PublishedSite) {
   const capability = randomBytes(32).toString("hex");
-  const approvalCapability = randomBytes(32).toString("hex");
   const coordinator = createBrowserCoordinator();
-  const documentCache = createHostDocumentCache();
-  // A Content preview asks for context, then the page; page switches repeat both. Reuse the last
-  // saved capture while every durable token and public file still matches it.
-  let previewCapture: { key: string; snapshot: import("../server/authoring-workspace/capture").AuthoringWorkspaceSnapshot; compiled: Awaited<ReturnType<typeof import("../server/authoring-workspace/capture").compileAuthoringWorkspaceSnapshot>> } | undefined;
-  const savedCapture = async (captureModule: typeof import("../server/authoring-workspace/capture"), options: import("../server/authoring-workspace/capture").CaptureAuthoringWorkspaceOptions, workspaceId: string) => {
-    const key = editDigest({ renderer: options.renderer, packIdentity: options.packIdentity });
-    const reused = previewCapture?.key === key && previewCapture.snapshot.workspaceId === workspaceId
-      && await captureModule.isAuthoringWorkspaceSnapshotCurrent(options, previewCapture.snapshot) ? previewCapture : undefined;
-    if (!reused) previewCapture = undefined;
-    const snapshot = reused?.snapshot ?? await captureModule.captureAuthoringWorkspace(options);
-    if (snapshot.workspaceId !== workspaceId) throw Object.assign(new Error("Workspace changed."), { code: "wrong-workspace" });
-    const compiled = reused?.compiled ?? await captureModule.compileAuthoringWorkspaceSnapshot({ ...options, snapshot });
-    previewCapture = { key, snapshot, compiled };
-    return { snapshot, compiled, reused: !!reused };
-  };
-  const context = await loadHostContext({ workspaceRoot });
-  const watchDrafts = () => {
-    if (watching) return;
-    watching = true;
-    const paths = context.composerConfig.paths;
-    for (const root of [join(paths.data, "workspaces"), paths.compositions, paths.content, paths.mappings, paths.sitemaps, paths.assets]) {
-      try {
-        const watcher = watch(root, { recursive: true }, (_, name) => { if (name === null || !String(name).endsWith(".lock")) server.ws.send("native:invalidated", {}); });
-        watcher.on("error", () => server.ws.send("native:invalidated", {})); watchers.push(watcher);
-      } catch { server.ws.send("native:invalidated", {}); }
+  const { composerConfig, pack, packIdentity } = await loadHostContext({ workspaceRoot });
+  const { hostDocument, paths } = composerConfig;
+  const watchers = new Map<string, FSWatcher>();
+  const stores = { workspace: join(paths.data, "workspaces"), compositions: paths.compositions, content: paths.content, mappings: paths.mappings, sitemaps: paths.sitemaps, assets: paths.assets };
+  /**
+   * Tells every open editor which store was saved, by whichever browser or
+   * process. A save replaces a file directly in a store's own directory or in
+   * its workspace's, so the many files below those need no watching.
+   */
+  const watchSaves = () => {
+    for (const [store, root] of Object.entries(stores)) {
+      const told = () => server.ws.send("native:invalidated", { store });
+      const follow = (directory: string, changed: () => void) => {
+        if (watchers.has(directory)) return;
+        try {
+          const watcher = watch(directory, (_, name) => { if (name === null || !String(name).endsWith(".lock")) { changed(); told(); } });
+          watcher.on("error", told);
+          watchers.set(directory, watcher);
+        } catch { /* Not created yet: the next editor that opens asks again. */ }
+      };
+      const followWorkspaces = () => {
+        for (const [directory, watcher] of watchers) if (directory.startsWith(root + sep) && !existsSync(directory)) { watcher.close(); watchers.delete(directory); }
+        if (existsSync(root)) for (const child of readdirSync(root, { withFileTypes: true })) if (child.isDirectory()) follow(join(root, child.name), () => undefined);
+      };
+      follow(root, followWorkspaces);
+      followWorkspaces();
     }
   };
-  const module = await server.ssrLoadModule(appModuleId("server/edit/service.ts"));
-  const service = module.createEditingService({ config: context.composerConfig, pack: context.pack, packIdentity: context.packIdentity }) as ReturnType<typeof createEditingService>;
+  const load = <T>(id: string) => server.ssrLoadModule(appModuleId(id)) as Promise<T>;
+  const editing = await load<{ createEditingService: typeof createEditingService }>("server/edit/service.ts");
+  const service = editing.createEditingService({ config: composerConfig, pack, packIdentity });
   await service.initializeSourceEpoch();
-  const hostDocument = context.composerConfig.hostDocument;
-  validateHostComponentPresentation(hostDocument?.componentPresentation, context.pack.manifest);
-  const hostCapture = hostDocument ? await server.ssrLoadModule(appModuleId("server/authoring-workspace/capture.ts")) : null;
-  const hostRendererIdentity = hostCapture ? await hostCapture!.resolveAuthoringRendererIdentity({ composerConfig: context.composerConfig }) : null;
-  const hostRenderer = hostDocument ? await createModuleEvaluator(context.composerConfig.workspaceRoot, { jsxImportSource: hostDocument.jsxImportSource })(resolveComponentPack(context.composerConfig.workspaceRoot, hostDocument.module).entryPath) : null;
-  const checkedDocumentRendererIdentity = async (capture = hostCapture) => {
-    await service.initializeSourceEpoch();
-    const renderer = await capture?.resolveAuthoringRendererIdentity({ composerConfig: context.composerConfig });
-    if (!renderer || !hostRendererIdentity || editDigest(renderer) !== editDigest(hostRendererIdentity)) throw Object.assign(new Error("Host renderer source changed. Restart authoring before preview or save."), { code: "stale-plan" });
-    return renderer;
+  validateHostComponentPresentation(hostDocument?.componentPresentation, pack.manifest);
+
+  const openHostPages = async () => {
+    if (!hostDocument) return null;
+    const capture = await load<CaptureModule>("server/authoring-workspace/capture.ts");
+    const startedWith = editDigest(await capture.resolveAuthoringRendererIdentity({ composerConfig }));
+    const evaluate = createModuleEvaluator(composerConfig.workspaceRoot, { jsxImportSource: hostDocument.jsxImportSource });
+    const renderer = await evaluate(resolveComponentPack(composerConfig.workspaceRoot, hostDocument.module).entryPath);
+    const checkedRenderer = async () => {
+      await service.initializeSourceEpoch();
+      const identity = await capture.resolveAuthoringRendererIdentity({ composerConfig });
+      if (editDigest(identity) !== startedWith) throw refusal("stale-plan", "Host renderer source changed. Restart authoring before preview or save.");
+      return identity;
+    };
+    await checkedRenderer();
+    let saved: { key: string; snapshot: Snapshot } | undefined;
+    let sites: ReturnType<LivePageModule["createLiveSites"]> | undefined;
+    /** The saved workspace, read again only after something in it changed. */
+    const savedSnapshot = async (options: CaptureOptions, workspaceId: string): Promise<Snapshot> => {
+      const key = editDigest({ renderer: options.renderer, packIdentity: options.packIdentity });
+      const last = saved;
+      const current = last?.key === key && last.snapshot.workspaceId === workspaceId && await capture.isAuthoringWorkspaceSnapshotCurrent(options, last.snapshot);
+      const snapshot = current ? last.snapshot : await capture.captureAuthoringWorkspace(options);
+      if (snapshot.workspaceId !== workspaceId) throw refusal("wrong-workspace", "Workspace changed.");
+      saved = { key, snapshot };
+      return snapshot;
+    };
+    return {
+      async open(workspaceId: string, changes: EntryChanges) {
+        if (!rendersDocuments(renderer)) throw new Error("Host document module has no renderDocument export.");
+        if (changes.entries.length + changes.without.length > 0 && hostDocument.capabilities?.preview !== "overlay") throw refusal("unsupported-capability", "This renderer shows saved Entries only.");
+        const [identity, render, livePages] = [await checkedRenderer(), await load<RenderModule>("server/host-document/render.ts"), await load<LivePageModule>("server/host-document/live-page.ts")];
+        const options = { composerConfig, pack, renderer: identity, packIdentity: await capture.resolveAuthoringPackIdentity({ composerConfig, pack, packIdentity }) };
+        const snapshot = await savedSnapshot(options, workspaceId);
+        sites ??= livePages.createLiveSites(pack.manifest, async () => {
+          const { createFilesystemAssetStore } = await load<typeof import("../src/assets/storage/filesystem/store")>("src/assets/storage/filesystem/store.ts");
+          return createFilesystemAssetStore({ assetsStoreRoot: paths.assets });
+        });
+        const site: LiveSite = await sites(snapshot, changes);
+        return {
+          routes: site.routes,
+          draw: async (route: SiteCompiledRoute) => (await render.renderHostDocument(renderer, route, {
+            workspaceId, revision: site.revision, pathname: route.pathname, packId: pack.manifest.packId, packVersion: pack.manifest.packVersion,
+            rendererId: hostDocument.rendererId, rendererVersion: hostDocument.rendererVersion, rendererDigest: snapshot.renderer.digest,
+          }, site.project, site.pins)).html,
+        };
+      },
+    };
   };
-  if (hostDocument) await checkedDocumentRendererIdentity();
+  const hostPages = await openHostPages();
+  const openSite = (workspaceId: string, changes: EntryChanges = { entries: [], without: [] }) => {
+    if (!hostPages) throw refusal("unsupported-capability", "Host document renderer is not configured.");
+    return hostPages.open(workspaceId, changes);
+  };
+
+  const reads: Record<z.infer<typeof command>["operation"], (input: unknown) => Promise<unknown>> = {
+    async "page-document"(value) {
+      const { pageDocumentInput } = await load<LivePageModule>("server/host-document/live-page.ts");
+      const { workspaceId, pathname, entries, without } = pageDocumentInput.parse(value);
+      const site = await openSite(workspaceId, { entries, without });
+      const route = site.routes.find((candidate) => candidate.pathname === pathname);
+      return { html: route ? await site.draw(route) : null };
+    },
+    async "published-content"(value) {
+      const { workspaceId } = workspaceInput.parse(value);
+      // Every editor asks this once its workspace exists.
+      watchSaves();
+      if (published?.workspaceId !== workspaceId) return { content: null };
+      return { content: published.project.providers.content.map(({ id, entries }) => ({ id, entries })) };
+    },
+    async "site-file-uses"(value) {
+      const { workspaceId } = workspaceInput.parse(value);
+      const { documentReferences } = await load<typeof import("../server/host-document/site-file-uses")>("server/host-document/site-file-uses.ts");
+      const site = await openSite(workspaceId);
+      const routes = [];
+      for (const route of site.routes) routes.push({ pathname: route.pathname, title: route.displayTitle, pageId: route.sitemapNode.id, references: documentReferences(await site.draw(route), route.pathname) });
+      return { workspaceId, routes };
+    },
+  };
+
   for (const event of ["add", "change", "unlink"] as const) server.watcher.on(event, () => server.ws.send("native:invalidated", {}));
   const peers = new Map<string, { client: WebSocketClient; send(data: unknown): void; resume(data: unknown): void; close(): void }>();
   let activeRequests = 0;
@@ -106,13 +190,6 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
     coordinator.answer(parsed.data.clientId, peer, parsed.data.challenge, parsed.data.epoch, parsed.data.clean);
   });
   server.middlewares.use(async (req, res, next) => {
-    if (req.url && new URL(req.url, "http://document.invalid").searchParams.has("__zudo_host_document")) {
-      const html = req.method === "GET" ? documentCache.get(req.url) : undefined;
-      res.statusCode = html === undefined ? 404 : 200;
-      res.setHeader("Content-Type", "text/html; charset=utf-8"); res.setHeader("Cache-Control", "no-store");
-      res.setHeader("Referrer-Policy", "no-referrer"); res.setHeader("X-Content-Type-Options", "nosniff");
-      res.end(html ?? "Captured page expired. Refresh the saved page in Composer."); return;
-    }
     if (req.url !== "/__zudo-native-edit") return next();
     const respond = (status: number, value: unknown) => { if (res.destroyed || res.writableEnded) return; res.statusCode = status; res.setHeader("Content-Type", "application/json"); res.setHeader("Cache-Control", "no-store"); res.end(JSON.stringify(value)); };
     if (!trustedLoopbackRequest(req, !!server.config.server.https) || req.method !== "POST" || req.headers["x-zudo-native-capability"] !== capability || req.headers["content-type"] !== "application/json") return respond(403, { ok: false, error: { code: "operator-required", message: "Direct loopback operator channel required." } });
@@ -125,149 +202,33 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
     res.once("close", () => { disconnected = !res.writableEnded; release(); });
     const timer = setTimeout(() => req.destroy(), 5000);
     try {
-      const request = command.parse(JSON.parse(await readBody(req, 256 * 1024) as string)); clearTimeout(timer);
-      if (!["content-preview-context", "content-document-preview", "site-file-uses"].includes(request.operation))
-        return respond(403, { ok: false, error: { code: "unsupported-scope", message: "The dev server allows Content previews only." } });
-      if (["apply", "undo", "document-edit"].includes(request.operation) && req.headers["x-zudo-native-approval"] !== approvalCapability) return respond(403, { ok: false, error: { code: "approval-required", message: "Explicit operator approval required." } });
-      const execute = async () => {
-        if (disconnected) throw Object.assign(new Error("The requesting page went away."), { code: "authoring-busy" });
-        if (["plan", "resolve"].includes(request.operation)) {
-          const input = request.input as { workspaceId: string; page: string; sitemapId?: string };
-          const page = await service.inspect({ workspaceId: input.workspaceId, page: input.page, ...(input.sitemapId ? { sitemapId: input.sitemapId } : {}) });
-          if (!request.expected || editDigest(page.record) !== request.expected.revision || editDigest(page.identity) !== editDigest(request.expected.identity)) throw Object.assign(new Error("Wrong target revision"), { code: "stale-plan" });
-        }
-        switch (request.operation) {
-          case "document-edit": {
-            const host = context.composerConfig.hostDocument;
-            if (!host) throw Object.assign(new Error("Host renderer is not configured."), { code: "unsupported-capability" });
-            const captureModule = await server.ssrLoadModule(appModuleId("server/authoring-workspace/capture.ts"));
-            const editModule = await server.ssrLoadModule(appModuleId("server/host-document/edit.ts"));
-            const renderer = await checkedDocumentRendererIdentity(captureModule);
-            return editModule.editHostDocument({ composerConfig: context.composerConfig, pack: context.pack, renderer, packIdentity: await captureModule.resolveAuthoringPackIdentity({ composerConfig: context.composerConfig, pack: context.pack, packIdentity: context.packIdentity }) }, request.input);
-          }
-          case "content-preview-context":
-          case "content-document-preview":
-          case "document-preview": {
-            const host = context.composerConfig.hostDocument;
-            if (!host) throw Object.assign(new Error("Host document renderer is not configured."), { code: "unsupported-capability" });
-            const input = request.operation === "content-preview-context" ? hostContentContextInput.parse(request.input) : request.operation === "content-document-preview" ? hostContentDocumentInput.parse(request.input) : z.object({ workspaceId: z.string().min(1), pathname: z.string().startsWith("/").optional(), visitorUrl: z.string().startsWith("/").max(8192).optional(), pageId: z.string().min(1).optional(), sitemapId: z.string().min(1).optional(), sitemapProviderId: z.string().min(1).optional() }).strict().parse(request.input);
-            const captureModule = await server.ssrLoadModule(appModuleId("server/authoring-workspace/capture.ts"));
-            const renderModule = await server.ssrLoadModule(appModuleId("server/host-document/render.ts"));
-            const renderer = hostRenderer;
-            if (typeof renderer?.renderDocument !== "function") throw new Error("Host document module has no renderDocument export.");
-            const rendererIdentity = await checkedDocumentRendererIdentity(captureModule);
-            const options = { composerConfig: context.composerConfig, pack: context.pack, renderer: rendererIdentity, packIdentity: await captureModule.resolveAuthoringPackIdentity({ composerConfig: context.composerConfig, pack: context.pack, packIdentity: context.packIdentity }) };
-            const saved = await savedCapture(captureModule as typeof import("../server/authoring-workspace/capture"), options, input.workspaceId);
-            const { snapshot, reused } = saved;
-            let compiled = saved.compiled;
-            const content = request.operation === "document-preview" ? undefined : describeHostContent(snapshot, compiled, context.pack.manifest, hostContentContextInput.parse({ workspaceId: input.workspaceId, entry: (input as { entry?: unknown }).entry }), previewPolicy);
-            if (content) watchDrafts();
-            if (request.operation === "content-preview-context") {
-              // A reused capture was proven current just before this in-memory discovery.
-              if (!reused && !await captureModule.isAuthoringWorkspaceSnapshotCurrent(options, snapshot)) throw Object.assign(new Error("Saved workspace changed during Content discovery."), { code: "stale-plan" });
-              return content;
-            }
-            let display = snapshot;
-            if (content) {
-              const selected = hostContentDocumentInput.parse(input);
-              selectHostContentUse(content, selected);
-              if (selected.draft) {
-                if (host.capabilities?.version !== 1 || host.capabilities.preview !== "overlay")
-                  throw Object.assign(new Error("Renderer does not support overlays."), { code: "unsupported-capability" });
-                display = overlayHostContent(snapshot, selected);
-                compiled = await captureModule.compileAuthoringWorkspaceSnapshot({ ...options, snapshot: display });
-              }
-            }
-            const selection = input as { pathname?: string; visitorUrl?: string; pageId?: string; sitemapId?: string; sitemapProviderId?: string };
-            const routes = compiled.build.routes.map((route: { pathname: string; displayTitle: string; sitemapNode: { id: string } }) => ({ pathname: route.pathname, title: route.displayTitle, pageId: route.sitemapNode.id }));
-            const route = selectHostDocumentRoute(compiled.build.routes, compiled.build.activeSitemap, selection);
-            const preview = await renderModule.renderHostDocument(renderer, route, { workspaceId: snapshot.workspaceId, revision: display.digest, pathname: route.pathname, packId: context.pack.manifest.packId, packVersion: context.pack.manifest.packVersion, rendererId: host.rendererId, rendererVersion: host.rendererVersion, rendererDigest: snapshot.renderer.digest }, display.project, { url: selection.visitorUrl ?? route.pathname, pathnames: routes.map((value: { pathname: string }) => value.pathname) }, display.assets.lock.pins);
-            const capturedRoutes = compiled.build.routes.map((route: import("../src/site-project/compiler/types").SiteCompiledRoute) => ({ route, targets: renderModule.hostDocumentTargets(route) }));
-            const fieldSources = describeHostFieldSources(display.project, context.pack.manifest, capturedRoutes, display.digest);
-            const uses = new Map<string, string[]>();
-            for (const compiledRoute of compiled.build.routes) for (const target of renderModule.hostDocumentTargets(compiledRoute)) {
-              const key = `${target.providerId}/${target.recordId}`, paths = uses.get(key) ?? [];
-              if (!paths.includes(compiledRoute.pathname)) paths.push(compiledRoute.pathname);
-              uses.set(key, paths);
-            }
-            if (content && !await captureModule.isAuthoringWorkspaceSnapshotCurrent(options, snapshot)) throw Object.assign(new Error("Saved workspace changed while rendering Content."), { code: "stale-plan" });
-            const editAuthority = request.operation === "document-preview" ? await hostDocumentEditAuthority(context.composerConfig, snapshot.workspaceId) : undefined;
-            return { ...preview, ...(content ? { content, occurrences: host.capabilities?.occurrences === true } : {}), ...(display !== snapshot ? {
-              draftRevision: display.digest,
-              draftTargets: describeHostContent(display, compiled, context.pack.manifest, content!, previewPolicy).uses
-                .find(use => use.pathname === route.pathname && use.pageId === route.sitemapNode.id)?.targets ?? [],
-            } : {}), ...(editAuthority ? { editAuthority } : {}), targets: describeHostDocumentTargets(preview.targets, display.project, context.pack.manifest, host.componentPresentation, uses).map(target => ({ ...target, fieldSources: fieldSources(route, target) })), documentUrl: documentCache.put(preview.html, preview.navigation.url), routes };
-          }
-          case "site-file-uses": {
-            const host = context.composerConfig.hostDocument;
-            if (!host) throw Object.assign(new Error("Host document renderer is not configured."), { code: "unsupported-capability" });
-            const input = z.object({ workspaceId: z.string().min(1) }).strict().parse(request.input);
-            const captureModule = await server.ssrLoadModule(appModuleId("server/authoring-workspace/capture.ts"));
-            const renderModule = await server.ssrLoadModule(appModuleId("server/host-document/render.ts"));
-            const { documentReferences } = await server.ssrLoadModule(appModuleId("server/host-document/site-file-uses.ts"));
-            const renderer = hostRenderer;
-            if (typeof renderer?.renderDocument !== "function") throw new Error("Host document module has no renderDocument export.");
-            const rendererIdentity = await checkedDocumentRendererIdentity(captureModule);
-            const options = { composerConfig: context.composerConfig, pack: context.pack, renderer: rendererIdentity, packIdentity: await captureModule.resolveAuthoringPackIdentity({ composerConfig: context.composerConfig, pack: context.pack, packIdentity: context.packIdentity }) };
-            const { snapshot, compiled, reused } = await savedCapture(captureModule as typeof import("../server/authoring-workspace/capture"), options, input.workspaceId);
-            const pathnames = compiled.build.routes.map((route: { pathname: string }) => route.pathname);
-            const routes: { pathname: string; title: string; pageId: string; references: string[] }[] = [];
-            for (const route of compiled.build.routes as import("../src/site-project/compiler/types").SiteCompiledRoute[]) {
-              const rendered = await renderModule.renderHostDocument(renderer, route, { workspaceId: snapshot.workspaceId, revision: snapshot.digest, pathname: route.pathname, packId: context.pack.manifest.packId, packVersion: context.pack.manifest.packVersion, rendererId: host.rendererId, rendererVersion: host.rendererVersion, rendererDigest: snapshot.renderer.digest }, snapshot.project, { url: route.pathname, pathnames }, snapshot.assets.lock.pins);
-              routes.push({ pathname: route.pathname, title: route.displayTitle, pageId: route.sitemapNode.id, references: documentReferences(rendered.html, route.pathname) });
-            }
-            if (!reused && !await captureModule.isAuthoringWorkspaceSnapshotCurrent(options, snapshot)) throw Object.assign(new Error("Saved workspace changed while finding site file uses."), { code: "stale-plan" });
-            return { workspaceId: snapshot.workspaceId, revision: snapshot.digest, routes };
-          }
-          case "plan": {
-            const plan = await service.plan(request.input);
-            const { page } = await service.inspectBrowserReview({ planId: plan.id });
-            return { ...planProjection(plan), ...(page.linked ? { linked: page.linked } : {}) };
-          }
-          case "review": {
-            const { plan, page } = await service.inspectBrowserReview(request.input);
-            return { ...planProjection(plan), ...(page.linked ? { linked: page.linked } : {}) };
-          }
-          case "inspect": {
-            const result = await service.inspect(request.input);
-            watchDrafts();
-            return { identity: result.identity, record: result.record, ...(result.linked ? { linked: result.linked } : {}), targets: result.targets.map(target => ({ nodeId: target.nodeId, kind: target.kind, componentId: target.componentId, ordinal: target.ordinal })), allTargets: result.allTargets, writeBlockers: result.writeBlockers, capabilities: result.capabilities, revision: editDigest(result.record) };
-          }
-          case "resolve": {
-            const result = await service.resolve(request.input);
-            return { identity: result.identity, target: result.target, writeBlockers: result.writeBlockers };
-          }
-          case "apply": return receiptProjection(await service.apply(request.input));
-          case "undo": return receiptProjection(await service.undo(request.input));
-          case "receipt": {
-            const result = await service.receipt(request.input);
-            return { applied: receiptProjection(result.applied), undone: receiptProjection(result.undone) };
-          }
-          case "discard": return service.discard(request.input);
-          case "supersede": return service.supersede(request.input);
-        }
-      };
-      const result = ["content-preview-context", "content-document-preview", "site-file-uses"].includes(request.operation)
-        ? await coordinator.provider(clientId, Number(req.headers["x-zudo-native-epoch"]), () => lease.execute(execute))
-        : ["inspect", "review", "receipt"].includes(request.operation)
-        ? await execute()
-        : await coordinator.run(clientId, () => lease.execute(execute), ["apply", "undo", "document-edit"].includes(request.operation));
+      const { operation, input } = command.parse(JSON.parse(await readBody(req, MAX_BODY_BYTES) as string)); clearTimeout(timer);
+      const result = await coordinator.provider(clientId, Number(req.headers["x-zudo-native-epoch"]), () => lease.execute(async () => {
+        if (disconnected) throw refusal("authoring-busy", "The requesting page went away.");
+        return reads[operation](input);
+      }));
       respond(200, { ok: true, result });
     } catch (error) {
       const internalCode = error && typeof error === "object" && "code" in error && typeof error.code === "string" ? error.code : "invalid-request";
       const code = browserErrorCodes.has(internalCode) ? internalCode : "invalid-request";
       // Native/provider diagnostics may name absolute source paths. Project a safe operator message.
-      const known = { "document-edit-authority-unproven": "Open the original saved workspace. The saved operation needs a matching receipt or proof it came from this store.", "document-edit-not-accepted": "The saved workspace changed before this page edit was accepted. Refresh the saved page before making a new edit.", "browser-dirty": "Save all authoring tabs and finish or cancel inline editing before retrying. Pending input is retained.", "stale-plan": "Draft or dependencies changed. Review a fresh plan; source changes require a process restart.", "undo-conflict": "A later edit changed this draft; undo cannot overwrite it.", "unsupported-scope": "This page is source-authored, mapped, shared or unsupported. Use Structure or its owning source.", "authoring-busy": "Another authoring operation is active.", "already-applied": "This operation committed. Recover its receipt; use guarded Undo.", "invalid-table": "Supply one cell per column in every row." };
-      const receipt = code === "document-edit-not-accepted" && error && typeof error === "object" && "refusalReceipt" in error ? error.refusalReceipt : undefined;
-      respond(409, { ok: false, error: { code, message: known[code as keyof typeof known] ?? "Native editing refused this operation. Inspect the page, retained plan and receipt before retrying; restart the server if source changed.", ...(receipt ? { receipt } : {}) } });
+      respond(409, { ok: false, error: { code, message: BROWSER_MESSAGES[code] ?? "The page could not be rendered. Restart the authoring server if its source changed." } });
     } finally { clearTimeout(timer); release(); }
   });
   return {
-    config: { endpoint: "/__zudo-native-edit", capability, approvalCapability, pack: { packId: context.pack.manifest.packId, packVersion: context.pack.manifest.packVersion }, ...(context.composerConfig.hostDocument ? { hostDocument: true, ...(context.composerConfig.hostDocument.componentPresentation ? { componentPresentation: context.composerConfig.hostDocument.componentPresentation } : {}) } : {}) },
+    config: {
+      endpoint: "/__zudo-native-edit", capability, pack: { packId: pack.manifest.packId, packVersion: pack.manifest.packVersion },
+      ...(hostDocument ? {
+        hostDocument: true,
+        ...(hostDocument.componentPresentation ? { componentPresentation: hostDocument.componentPresentation } : {}),
+        ...(hostDocument.entryPresentation ? { entryPresentation: hostDocument.entryPresentation } : {}),
+        ...(hostDocument.listOrder ? { listOrder: hostDocument.listOrder } : {}),
+      } : {}),
+    },
     isProvider: (req: { url?: string }) => /^\/__zudo_composer_[a-z_]*provider$/.test(req.url ?? "") || req.url === "/__zudo-release",
     provider: (req: { headers: Record<string, unknown> }, action: () => unknown) => coordinator.provider(String(req.headers["x-zudo-native-client"] ?? ""), Number(req.headers["x-zudo-native-epoch"]), action),
     // Awaited on shutdown so no CLI process tree outlives the authoring server.
-    close: async () => { for (const watcher of watchers) watcher.close(); coordinator.close(); },
+    close: async () => { for (const watcher of watchers.values()) watcher.close(); coordinator.close(); },
     drain: () => coordinator.drain(),
   };
 }

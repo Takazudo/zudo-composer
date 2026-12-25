@@ -15,7 +15,7 @@ async function fixture() {
   temporary.push(directory);
   const host = join(directory, "packages/demo-sample");
   await mkdir(host, { recursive: true });
-  for (const file of ["package.json", "zudo-composer.config.ts", "site-project.ts", "site-project.json", "content", "styles"]) {
+  for (const file of ["package.json", "zudo-composer.config.ts", "page-metadata.ts", "site-project.ts", "site-project.json", "content", "styles"]) {
     await cp(join(root, "packages/demo-sample", file), join(host, file), { recursive: true });
   }
   await symlink(join(root, "packages/demo-sample/node_modules"), join(host, "node_modules"), "dir");

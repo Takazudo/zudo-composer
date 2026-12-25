@@ -7,5 +7,5 @@ it.each(["/site/notes/example", "/website-preview/lessons"])("guards direct %s b
   document.body.innerHTML = '<div id="app"></div>';
   window.history.replaceState(null, "", pathname);
   await import("../../../main");
-  expect(document.querySelector("h1")?.textContent).toBe(pathname.startsWith("/site/") ? "Activated release preview unavailable" : "Use the saved host page preview");
+  expect(document.querySelector("h1")?.textContent).toBe(pathname.startsWith("/site/") ? "The released site is not shown here" : "Pages are shown in the editor");
 });

@@ -80,6 +80,44 @@ interface CliAssistantConfig extends AssistantCommonConfig {
 }
 type AssistantConfig = AnthropicAssistantConfig | FakeAssistantConfig | CliAssistantConfig;
 
+/** Which Content fields hold each part of a page's metadata. */
+interface PageMetadataFields {
+    /** What the page template puts behind every title it draws. */
+    readonly suffix?: string;
+    readonly title: string;
+    readonly description?: string;
+    readonly keywords?: string;
+    readonly ogTitle?: string;
+    readonly ogDescription?: string;
+    readonly ogImage?: string;
+}
+/** One page of the site and the Entry that describes it, as declared in source code. */
+interface PageMetadataBinding extends PageMetadataFields {
+    readonly sitemapProviderId: string;
+    readonly sitemapId: string;
+    readonly pageId: string;
+    readonly templateId: string;
+    /** How authors know the template. */
+    readonly templateName?: string;
+    readonly providerId: string;
+    readonly modelId: string;
+    /** Left out for pages generated from Entries: each one is described by its own. */
+    readonly recordId?: string;
+    /** Exact HTTPS URL of a site-owned raster served at the same public path. */
+    readonly publicSocialImage?: string;
+}
+/** What the site puts around the metadata of each of its pages. */
+interface SiteHead {
+    readonly name: string;
+    /** Where visitors find the site, such as `https://example.com`. */
+    readonly origin?: string;
+    readonly locale?: string;
+    /** One line about the site, for places that show it without a page. */
+    readonly tagline?: string;
+    /** Root-relative address of the image a shared page shows unless it has its own. */
+    readonly image?: string;
+}
+
 interface RenderCapabilities {
     version: 1;
     preview: "saved" | "overlay";
@@ -87,14 +125,35 @@ interface RenderCapabilities {
     metadata: boolean;
 }
 
+/** How authors read the host's components, by component id. */
 type HostComponentPresentation = Record<string, {
+    /** What the component is called, in place of the pack's title. */
+    name?: string;
+    /** The text prop that names one use of it, such as the title of a section. */
     labelProp?: string;
+    /** Its label also names what follows it in the same slot, up to the next heading. Needs `labelProp`. */
+    heading?: boolean;
+    /** It only arranges what it holds, so nothing is ever named after it. */
     transparent?: boolean;
 }>;
+type HostEntryPresentation = Record<string, {
+    title?: string;
+    subtitle?: string;
+}>;
+/** By sitemap page id, the ids of the Content types whose lists come first on that page. */
+type HostListOrder = Record<string, readonly string[]>;
 interface HostDocumentConfig {
     /** Declares adapter support only. A template binding and provider authorization are still required. */
     capabilities?: RenderCapabilities;
     componentPresentation?: HostComponentPresentation;
+    /** For each Content type, the keys of the fields that name an Entry in lists. Left out, the first text fields do. */
+    entryPresentation?: HostEntryPresentation;
+    /** The lists an author should see first on a page. The others follow in the order the page shows them. */
+    listOrder?: HostListOrder;
+    /** What the site says about itself in the head of every page. */
+    site?: SiteHead;
+    /** Which Content fields hold each page's title, description and social fields. */
+    pageMetadata?: readonly PageMetadataBinding[];
     module: string;
     rendererId: string;
     rendererVersion: string;
@@ -251,4 +310,4 @@ declare function checkRenderCapability(
 };
 
 export { checkRenderCapability, defineComposerConfig };
-export type { AssistantConfig, ComposerConfig, ComposerConfigInput, ComposerConfigOverrides, ComposerPaths, ComposerRuntime, ComposerSettingDefaults, ComposerSettings, ContentValidationConfig, HostDocumentConfig, NativeEditingConfig, RenderCapabilities, ResolvedComposerConfig };
+export type { AssistantConfig, ComposerConfig, ComposerConfigInput, ComposerConfigOverrides, ComposerPaths, ComposerRuntime, ComposerSettingDefaults, ComposerSettings, ContentValidationConfig, HostDocumentConfig, NativeEditingConfig, PageMetadataBinding, RenderCapabilities, ResolvedComposerConfig, SiteHead };

@@ -1,7 +1,7 @@
 /*
- * The tool's own chrome sheet. It never imports component-pack CSS — that is
- * the host's `styles` entry (`virtual:zudo-composer-host-styles`), which is
- * also the pack's Tailwind `@source` point. Utilities only, with no default
+ * The tool's own chrome sheet. Component-pack CSS belongs to the host's
+ * `styles` entry (`virtual:zudo-composer-host-styles`), which only the preview
+ * and visitor documents load. Utilities only, with no default
  * theme: `app-tokens.css` supplies every key this chrome uses, and a base
  * `--spacing` deliberately does not exist (see `scripts/check-class-names.mjs`).
  */
@@ -15,9 +15,10 @@ html, body, #app { min-width: 20rem; min-height: 100%; margin: 0; }
 body {
   min-height: 100vh;
   font-family: var(--font-sans);
+  /* A Japanese face without a bold keeps its own strokes instead of smeared ones. */
+  font-synthesis: none;
   color: var(--color-fg);
   background: var(--color-bg);
 }
-button, input, select, textarea { font: inherit; }
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }

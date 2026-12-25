@@ -1,15 +1,11 @@
-import * as fs from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createComponentCatalog } from "../../composer/model/types";
 import type { CompositionRecord } from "../../composer/library";
 import { createContentCatalog } from "../../content/catalog";
 import type { ContentEntryRecord, ContentFieldKind, ContentModelRecord } from "../../content/model";
 import { CONTENT_ENTRY_SCHEMA_VERSION, CONTENT_FIELD_KINDS, CONTENT_MODEL_SCHEMA_VERSION } from "../../content/model";
-import { MAPPING_PROVIDERS, createCompositionCatalog, createMappingCatalog, createMappingRecord, discoverMappingTargets, evaluateCollectionQuery, evaluateMapping, evaluateResolvedMapping, isMappingCompatible, projectContentValue, resolveMappingDefinition, resolveMappingProjectionDefinition, validateMappingRecord, validateMappingSourceProjection } from "..";
+import { createCompositionCatalog, createMappingRecord, discoverMappingTargets, evaluateCollectionQuery, evaluateMapping, evaluateResolvedMapping, isMappingCompatible, projectContentValue, resolveMappingDefinition, resolveMappingProjectionDefinition, validateMappingRecord, validateMappingSourceProjection } from "..";
 import type { MappingSeedOptions, MappingSourceProjection, MappingTransform, ScalarMappingTargetField } from "..";
-import { createFilesystemMappingStore } from "../storage/filesystem";
 
 const stamp = "2026-08-29T00:00:00.000Z";
 const fields = [
@@ -246,25 +242,16 @@ describe("Mapping model and resolver", () => {
   it("synchronously reevaluates a resolved definition with exact Markdown identity and no mutation", async () => { const markdownModel: ContentModelRecord = { ...model, document: { ...model.document, fields: [{ id: "body", key: "body", label: "Body", required: true, kind: "markdown" }] } }; const record = mapping([{ id: "markdown", sourceFieldId: "body", target: { nodeId: "nested", prop: "text" }, transform: { kind: "identity" } }]); const definition = await resolveMappingDefinition(record, catalogs(markdownModel), manifest); const draft = entry({ body: "## Unsaved\n\n**exact** markdown" }); const beforeDefinition = structuredClone(definition); const beforeDraft = structuredClone(draft); const result = evaluateResolvedMapping(definition, draft); expect(result.document?.root[0]?.slots.body?.[0]?.props.text).toBe("## Unsaved\n\n**exact** markdown"); expect(definition).toEqual(beforeDefinition); expect(draft).toEqual(beforeDraft); expect(result.document).not.toBe(definition.composition?.document); });
   it("reports optional and required missing independently", async () => { const record = mapping([{ id: "required", sourceFieldId: "title", target: { nodeId: "hero", prop: "title" }, transform: { kind: "identity" } }, { id: "optional", sourceFieldId: "date", target: { nodeId: "hero", prop: "subtitle" }, transform: { kind: "date-medium" } }]); const result = await evaluateMapping(record, entry({}), catalogs(), manifest); expect(result.status).toBe("blocked"); expect(result.entryDiagnostics.map((item) => [item.code, item.severity])).toEqual([["required-value-missing", "blocking"], ["optional-value-missing", "nonblocking"]]); expect(result.document?.root[0]?.props).toMatchObject({ title: "Static", subtitle: "Keep" }); });
   it("uses Content whitespace semantics and treats null as an invalid present value", async () => { const whitespace = await evaluateMapping(mapping(), entry({ title: "  \n" }), catalogs(), manifest); expect(whitespace.entryDiagnostics[0]?.code).toBe("required-value-missing"); const invalid = await evaluateMapping(mapping(), entry({ title: null }), catalogs(), manifest); expect(invalid.entryDiagnostics[0]?.code).toBe("invalid-source-value"); });
+  it("leaves out what is missing or does not fit while an Entry is unfinished", async () => {
+    const record = mapping([
+      { id: "title", sourceFieldId: "title", target: { nodeId: "hero", prop: "title" }, transform: { kind: "identity" } },
+      { id: "tone", sourceFieldId: "tone", target: { nodeId: "hero", prop: "tone" }, transform: { kind: "identity" } },
+    ]);
+    const result = await evaluateMapping(record, entry({ title: "", tone: "invalid" }), catalogs(), manifest, { unfinished: true });
+    expect(result.status).toBe("ready");
+    expect(result.entryDiagnostics.map(({ code, severity }) => [code, severity])).toEqual([["required-value-missing", "nonblocking"], [expect.any(String), "nonblocking"]]);
+    expect(result.document?.root[0]?.props).toEqual(composition.document.root[0]!.props);
+  });
   it("validates dates, select options, and Unicode transform limits", async () => { const select = await evaluateMapping(mapping([{ id: "select", sourceFieldId: "tone", target: { nodeId: "hero", prop: "tone" }, transform: { kind: "identity" } }]), entry({ tone: "invalid" }), catalogs(), manifest); expect(select.entryDiagnostics[0]?.code).toBe("select-option-invalid"); const date = await evaluateMapping(mapping([{ id: "date", sourceFieldId: "date", target: { nodeId: "hero", prop: "subtitle" }, transform: { kind: "date-medium" } }]), entry({ date: "2026-02-30" }), catalogs(), manifest); expect(date.entryDiagnostics[0]?.code).toBe("invalid-canonical-date"); const long = "😀".repeat(161); const truncated = await evaluateMapping(mapping([{ id: "unicode", sourceFieldId: "title", target: { nodeId: "hero", prop: "title" }, transform: { kind: "truncate-160" } }]), entry({ title: long }), catalogs(), manifest); expect(Array.from(String(truncated.document?.root[0]?.props.title))).toHaveLength(161); expect(String(truncated.document?.root[0]?.props.title).endsWith("…")).toBe(true); expect(validateMappingRecord({ ...mapping(), document: { ...mapping().document, bindings: [{ id: "x", sourceFieldId: "title", projection: { kind: "value" }, target: { nodeId: "hero", prop: "title" }, transform: { kind: "prefix", prefix: "😀".repeat(81) } }] } }).ok).toBe(false); });
   it("distinguishes missing, invalid, and provider errors", async () => { const missing = createContentCatalog([{ descriptor: { id: "content", label: "Content" }, store: { listModels: async () => [], getModel: async () => ({ status: "not-found" as const, id: "articles" }) } }]); const failed = createCompositionCatalog([{ descriptor: { id: "files", label: "Compositions" }, store: { list: async () => [], get: async () => { throw new Error("offline"); } } }]); const result = await resolveMappingDefinition(mapping(), { content: missing, compositions: failed }, manifest); expect(result.diagnostics.map((item) => item.code)).toEqual(["content-model-not-found", "composition-provider-error"]); });
-});
-
-describe("Mapping catalog over the filesystem store", () => {
-  const sandboxes: string[] = [];
-  afterEach(async () => {
-    await Promise.all(sandboxes.splice(0).map((root) => fs.rm(root, { recursive: true, force: true })));
-  });
-
-  it("exposes listed/resolved Mapping catalog outcomes", async () => {
-    const mappingsRoot = await fs.realpath(await fs.mkdtemp(join(tmpdir(), "zudo-mapping-catalog-")));
-    sandboxes.push(mappingsRoot);
-    const store = await createFilesystemMappingStore({ mappingsRoot });
-    await store.put(mapping());
-    const providerId = MAPPING_PROVIDERS.filesystem.id;
-    const catalog = createMappingCatalog([{ descriptor: MAPPING_PROVIDERS.filesystem, store }]);
-    expect(await catalog.list()).toMatchObject({ status: "listed", entries: [{ ref: { providerId, recordId: "article-landing" } }], failures: [] });
-    expect(await catalog.resolve({ providerId, recordId: "article-landing" })).toMatchObject({ status: "resolved", record: { id: "article-landing" } });
-    expect(await catalog.resolve({ providerId: "missing", recordId: "article-landing" })).toEqual({ status: "not-found" });
-  });
 });

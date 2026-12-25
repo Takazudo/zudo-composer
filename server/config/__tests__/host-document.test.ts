@@ -37,9 +37,52 @@ describe("host document and authority configuration", () => {
 });
 
 it("accepts explicit presentation hints and rejects executable or mistyped hints", () => {
-  const hostDocument = { module: "host/document", rendererId: "host", rendererVersion: "1", componentPresentation: { section: { labelProp: "title" }, group: { transparent: true } } };
+  const hostDocument = { module: "host/document", rendererId: "host", rendererVersion: "1", componentPresentation: { section: { name: "Section title", labelProp: "title", heading: true }, group: { transparent: true } } };
   expect(composer({ pack: "host/pack", hostDocument }).hostDocument).toEqual(hostDocument);
-  for (const componentPresentation of [[], { section: { labelProp: "" } }, { section: { transparent: "yes" } }, { section: { label: () => "Title" } }]) expect(() => composer({ pack: "host/pack", hostDocument: { ...hostDocument, componentPresentation } } as never)).toThrow();
+  for (const componentPresentation of [[], { section: { labelProp: "" } }, { section: { transparent: "yes" } }, { section: { name: "" } }, { section: { labelProp: "title", heading: "yes" } }, { section: { label: () => "Title" } }]) expect(() => composer({ pack: "host/pack", hostDocument: { ...hostDocument, componentPresentation } } as never)).toThrow();
+});
+
+describe("declared page metadata", () => {
+  const renderer = { module: "studio/document", rendererId: "studio", rendererVersion: "1" };
+  const row = { sitemapProviderId: "maps", sitemapId: "main", pageId: "about", templateId: "page", providerId: "content", modelId: "copy", recordId: "about-copy", title: "title" };
+  const parse = (declared: object) => composer({ pack: "studio/pack", hostDocument: { ...renderer, ...declared } } as never).hostDocument;
+
+  it("keeps the lists an author should see first on a page", () => {
+    const listOrder = { about: ["people", "dates"] };
+    expect(parse({ listOrder })).toEqual({ ...renderer, listOrder });
+  });
+
+  it("keeps the site, the pages and the fields that name an Entry", () => {
+    const declared = {
+      site: { name: "Studio", origin: "https://example.com", locale: "en_US", tagline: "Clear ideas", image: "/uploaded-assets/share.webp" },
+      pageMetadata: [{ ...row, templateName: "Standard page", suffix: " | Studio", description: "text", ogImage: "image" }, { ...row, pageId: "article", recordId: undefined }],
+      entryPresentation: { copy: { title: "title", subtitle: "text" } },
+    };
+    const parsed = parse(declared);
+    expect(parsed).toEqual({ ...renderer, ...declared });
+    expect(parsed!.pageMetadata![1]).not.toHaveProperty("recordId");
+  });
+
+  it.each([
+    [{ site: { origin: "https://example.com" } }, /site\.name/],
+    [{ site: { name: "Studio", origin: "http://example.com" } }, /site\.origin must be an HTTPS origin/],
+    [{ site: { name: "Studio", origin: "https://example.com/" } }, /site\.origin must be an HTTPS origin/],
+    [{ site: { name: "Studio", image: "https://example.com/share.png" } }, /site\.image/],
+    [{ site: { name: "Studio", image: "//example.com/share.png" } }, /site\.image/],
+    [{ site: { name: "Studio", theme: "dark" } }, /site\.theme is not supported/],
+    [{ pageMetadata: row }, /must be a list/],
+    [{ pageMetadata: [{ ...row, title: undefined }] }, /pageMetadata\[0\]\.title/],
+    [{ pageMetadata: [{ ...row, description: " text" }] }, /pageMetadata\[0\]\.description must be a nonempty unpadded string/],
+    [{ pageMetadata: [{ ...row, robots: "noindex" }] }, /pageMetadata\[0\]\.robots is not supported/],
+    [{ pageMetadata: [{ ...row, description: "title" }] }, /names one Content field twice/],
+    [{ pageMetadata: [row, { ...row, templateId: "other" }] }, /pageMetadata\[1\] declares page "about" again/],
+    [{ entryPresentation: { copy: { label: "title" } } }, /entryPresentation\.copy\.label is not supported/],
+    [{ listOrder: ["people"] }, /listOrder must be a plain record/],
+    [{ listOrder: { about: [] } }, /listOrder\.about must list each Content type id once/],
+    [{ listOrder: { about: ["people", "people"] } }, /listOrder\.about must list each Content type id once/],
+  ])("rejects %j", (declared, message) => {
+    expect(() => parse(declared)).toThrow(message);
+  });
 });
 
 describe("declared renderer capabilities", () => {

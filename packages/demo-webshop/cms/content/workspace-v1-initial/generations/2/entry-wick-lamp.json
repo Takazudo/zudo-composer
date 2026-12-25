@@ -36,9 +36,20 @@
       "decorative": false,
       "kind": "image"
     },
+    "products-keywords": "brass, lamp, oil",
     "products-name": "Wick Lamp",
     "products-price": 148,
     "products-slug": "wick-lamp",
+    "products-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-7e6a524b-3b9a-4f89-a763-6949cd5c84bc",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
     "products-spec": {
       "products-spec-care": "Trim the wick flat; burn only clear lamp oil",
       "products-spec-dimensions": "110 mm base, 240 mm tall with chimney",

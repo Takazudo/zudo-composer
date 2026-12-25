@@ -113,7 +113,7 @@ must preserve it.
 
 [file: src/main.tsx](https://github.com/Takazudo/zudo-composer/blob/main/src/main.tsx)
 chooses `/composer/preview` before importing the application. That entry loads
-the configured component pack, host styles, base CSS, and preview code. It does
+the configured component pack, host styles and preview code. It does
 not initialize the consuming application's shell or file-provider stores.
 Package modules and the configured pack are deliberately reachable, while the
 preview receives authoring state only through its

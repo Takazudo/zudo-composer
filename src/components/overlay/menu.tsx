@@ -1,6 +1,7 @@
 import { computed, getScope, Show, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import { allocateOverlayId } from "./overlay-id";
-import { CheckIcon, type IconComponent } from "../icons";
+import type { IconComponent } from "../icons";
+import { LineIcon } from "../icons/line-icon";
 import { read, type MaybeSignal } from "../reactive";
 import { computeMenuPosition } from "./menu-position";
 import { OverlayPortal } from "./portal";
@@ -471,7 +472,7 @@ function CheckedItem({ role, checked, children, onSelect, kbd, tone, disabled, c
       {...keepOpen(closeOnSelect)}
       on:click={(event) => select(event, onSelect)}
     >
-      <span class="cms-menu__icon" aria-hidden="true"><Show when={on}>{() => <CheckIcon size="sm" />}</Show></span>
+      <span class="cms-menu__icon" aria-hidden="true"><Show when={on}>{() => <LineIcon name="check" size={16} />}</Show></span>
       <span class="cms-menu__label">{children}</span>
       {kbd ? <span class="cms-menu__kbd" aria-hidden="true">{kbd}</span> : null}
     </button>

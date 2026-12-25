@@ -26,9 +26,20 @@
       "decorative": false,
       "kind": "image"
     },
+    "products-keywords": "canvas, bag, everyday",
     "products-name": "Sling Pouch",
     "products-price": 64,
     "products-slug": "sling-pouch",
+    "products-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-27d2cd6e-0874-455b-91a5-784bf79c8d14",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
     "products-spec": {
       "products-spec-care": "Brush off dirt; re-wax once a year",
       "products-spec-dimensions": "220 × 150 × 60 mm, strap 70–130 cm",

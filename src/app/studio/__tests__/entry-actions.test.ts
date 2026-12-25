@@ -1,0 +1,239 @@
+import { signal } from "@takazudo/zfb/zudo-react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { activeComponentManifest, activeComponentProvider } from "../../../features/composer/active-pack";
+import { createDemoWorkspaceProviders } from "../../../hosted-demo/workspaces";
+import type { SiteProject } from "../../../site-project/model/types";
+import { loadSampleSiteProjectWithAssetLock } from "../../../test/sample-asset-lock";
+import { computeSiteProjectRevision } from "../../empty-site-project";
+import { createProductionProviderIntegration, type PublishedContent } from "../../provider-integration";
+import { EditorialError } from "../../../content/editorial";
+import { createEntryActions, type EntryStore } from "../entry-actions";
+import { entryKey } from "../entry-refs";
+import { createSiteData, type SiteData } from "../site-data";
+import type { EntryFilter, PreviewVersion, StudioDialog } from "../studio-state";
+
+const MODEL = "journal-articles";
+const ref = { providerId: "content-filesystem", modelId: MODEL, recordId: "article-small-loops" };
+const key = entryKey(ref);
+
+let sample: SiteProject;
+let site: SiteData;
+beforeEach(async () => {
+  window.localStorage.clear();
+  sample = (await loadSampleSiteProjectWithAssetLock(activeComponentProvider.catalog)).project;
+});
+afterEach(() => site.dispose());
+
+/** The editor's state around a real Content store in memory, as a demo has it. */
+async function open(publishedContent?: () => Promise<PublishedContent | null>) {
+  const integration = createProductionProviderIntegration({
+    project: sample, sourceRevision: await computeSiteProjectRevision(sample), assetProvider: null,
+    createProviders: createDemoWorkspaceProviders(), publishedContent,
+  });
+  expect(await integration.initialization.initialize()).toEqual({ status: "ready" });
+  site = createSiteData({
+    source: integration, catalog: activeComponentProvider.catalog, manifest: activeComponentManifest,
+    presentation: { components: {}, entries: {}, pageMetadata: [], createLimits: {} }, draftScope: (project) => project.id,
+  });
+  site.start();
+  const { store } = integration.contentProvider;
+  const studio = {
+    site, frame: { notify: vi.fn() } as never, version: signal<PreviewVersion>("original"), inspect: signal(false), query: signal(""), status: signal<EntryFilter>("published"),
+    dialog: signal<StudioDialog | null>(null), entryKey: signal<string | null>(key), closeEntry: vi.fn(),
+  };
+  const actions = createEntryActions(studio, () => store);
+  await vi.waitFor(() => { expect(site.phase.value).toBe("ready"); expect(site.original.value).not.toBeNull(); });
+  return { actions, studio, store, notify: (studio.frame as { notify: ReturnType<typeof vi.fn> }).notify };
+}
+const field = (name: string) => sample.providers.content[0]!.models.find((model) => model.id === MODEL)!.document.fields.find((candidate) => candidate.key === name)!.id;
+const savedValues = () => sample.providers.content[0]!.entries.find((entry) => entry.id === ref.recordId)!.values;
+const type = (id: string) => site.index.value!.type(id)!;
+const entries = () => type(`content-filesystem/${MODEL}`).entries;
+const revisions = async (store: Awaited<ReturnType<typeof open>>["store"]) => (await (store as unknown as { editorial: { listRevisions(input: unknown): Promise<{ revisions: readonly unknown[] }> } }).editorial.listRevisions({ entry: ref, limit: 50 })).revisions.length;
+const edit = (values: Record<string, unknown>) => site.drafts.edit(ref, savedValues(), { ...savedValues(), ...values } as never);
+const settled = (run: () => void) => vi.waitFor(run);
+
+describe("entry actions", () => {
+  it("saves everything typed as one revision, shows the draft and says so", async () => {
+    const { actions, studio, store, notify } = await open(async () => sample.providers.content);
+    const before = await revisions(store);
+    edit({ [field("heading")]: "First" });
+    edit({ [field("heading")]: "Second", [field("intro")]: "Also changed" });
+    expect(await revisions(store)).toBe(before);
+    expect(await actions.save(key)).toBe(true);
+    expect(await revisions(store)).toBe(Math.max(before, 1) + 1);
+    expect(site.drafts.get(key)).toBeUndefined();
+    await settled(() => expect(site.index.value!.entry(key)).toMatchObject({ title: "Second", drafted: true }));
+    expect([studio.version.value, studio.inspect.value, studio.status.value]).toEqual(["draft", true, "all"]);
+    expect(notify).toHaveBeenCalledWith("Draft saved · Local only");
+    expect(actions.discardable(key)).toBe("revert");
+  });
+
+  it("keeps text typed while a save is running", async () => {
+    const { actions } = await open(async () => sample.providers.content);
+    edit({ [field("heading")]: "Sent" });
+    const saving = actions.save(key);
+    expect(actions.saving.value.get(key)).toEqual({ status: "saving" });
+    edit({ [field("heading")]: "Typed later" });
+    await saving;
+    expect(site.drafts.get(key)!.values[field("heading")]).toBe("Typed later");
+    expect(site.drafts.get(key)!.base![field("heading")]).toBe("Sent");
+    expect(actions.saving.value.size).toBe(0);
+  });
+
+  it("keeps an edit back to the old text while a save is running", async () => {
+    const { actions } = await open(async () => sample.providers.content);
+    edit({ [field("heading")]: "Sent", [field("intro")]: "Sent too" });
+    const saving = actions.save(key);
+    edit({ [field("intro")]: "Sent too" });
+    edit({});
+    await saving;
+    const { base, values } = site.drafts.get(key)!;
+    expect([base![field("heading")], values[field("heading")]]).toEqual(["Sent", savedValues()[field("heading")]]);
+    expect(values).toEqual(savedValues());
+  });
+
+  it("saves one field and leaves the rest of the typed text unsaved", async () => {
+    const { actions, store } = await open(async () => sample.providers.content);
+    edit({ [field("intro")]: "Still typing" });
+    expect(await actions.saveField(key, field("heading"), "Set from elsewhere")).toBeNull();
+    const loaded = await store.getEntry(ref.recordId);
+    expect(loaded.status === "loaded" && loaded.record.values).toMatchObject({ [field("heading")]: "Set from elsewhere", [field("intro")]: savedValues()[field("intro")] });
+    expect(site.drafts.get(key)!.values).toMatchObject({ [field("heading")]: "Set from elsewhere", [field("intro")]: "Still typing" });
+    expect(site.drafts.get(key)!.base![field("heading")]).toBe("Set from elsewhere");
+  });
+
+  it("puts saved and unsaved edits back to what visitors see, in one revision", async () => {
+    const { actions, studio, store } = await open(async () => sample.providers.content);
+    edit({ [field("heading")]: "Saved draft" });
+    await actions.save(key);
+    edit({ [field("heading")]: "Saved draft", [field("intro")]: "Unsaved" });
+    const before = await revisions(store);
+    actions.askDiscard(key);
+    const question = studio.dialog.value;
+    expect(question).toMatchObject({ kind: "confirm", title: "Discard local draft?" });
+    if (question?.kind !== "confirm") throw new Error("Expected a question.");
+    expect(await question.run()).toBeNull();
+    expect(await revisions(store)).toBe(before + 1);
+    expect(site.drafts.get(key)).toBeUndefined();
+    expect(studio.closeEntry).toHaveBeenCalled();
+    await settled(() => expect(site.index.value!.entry(key)!.drafted).toBe(false));
+    expect(actions.discardable(key)).toBeNull();
+  });
+
+  it("puts back only the named fields when asked to", async () => {
+    const { actions } = await open(async () => sample.providers.content);
+    edit({ [field("heading")]: "Mine", [field("intro")]: "Mine too" });
+    await actions.save(key);
+    edit({ [field("heading")]: "Mine", [field("intro")]: "Mine too, later" });
+    expect(await actions.revert(key, [field("heading")])).toBeNull();
+    expect(site.drafts.get(key)!.values).toMatchObject({ [field("heading")]: savedValues()[field("heading")], [field("intro")]: "Mine too, later" });
+  });
+
+  it("knows only unsaved edits as drafts where the published site is unknown", async () => {
+    const { actions } = await open();
+    edit({ [field("heading")]: "Typed" });
+    expect(actions.discardable(key)).toBe("revert");
+    await settled(() => expect(site.index.value!.entry(key)).toMatchObject({ drafted: true, state: "draft" }));
+    await actions.save(key);
+    expect(actions.discardable(key)).toBeNull();
+  });
+
+  it("adds a new Entry with its first save and removes it again, through the trash", async () => {
+    const { actions, notify, store } = await open(async () => sample.providers.content);
+    const made = site.drafts.create(ref.providerId, MODEL, { ...savedValues(), [field("heading")]: "Brand new", [field("slug")]: "brand-new" });
+    const fresh = entryKey(made);
+    expect(actions.discardable(fresh)).toBe("remove");
+    expect(await actions.save(fresh)).toBe(true);
+    expect(notify).toHaveBeenLastCalledWith(expect.stringMatching(/^Entry added · /));
+    await settled(() => expect(entries()).toContain(fresh));
+    expect(await actions.remove(fresh)).toBeNull();
+    await settled(() => expect(entries()).not.toContain(fresh));
+    expect((await store.getEntry(made.recordId)).status).toBe("not-found");
+    const [trashed] = await actions.trashed(type(`content-filesystem/${MODEL}`));
+    expect(trashed).toMatchObject({ recordId: made.recordId, values: { [field("heading")]: "Brand new" } });
+    expect(await actions.restore(type(`content-filesystem/${MODEL}`), trashed!)).toBeNull();
+    expect((await store.getEntry(made.recordId)).status).toBe("loaded");
+  });
+
+  it("takes an Entry offline before it can go to the trash", async () => {
+    const { actions, store } = await open(async () => sample.providers.content);
+    expect(await actions.trash(key)).toBe("Unpublish the entry before moving it to trash.");
+    expect(await actions.unpublish(key)).toBeNull();
+    expect(await store.getEntry(ref.recordId)).toMatchObject({ status: "loaded", record: { lifecycle: "draft" } });
+    expect(await actions.trash(key)).toBeNull();
+    expect((await store.getEntry(ref.recordId)).status).toBe("not-found");
+  });
+
+  it("goes on where taking an Entry offline and away stopped halfway", async () => {
+    const { actions, studio, store } = await open(async () => sample.providers.content);
+    edit({ [field("intro")]: "Not saved" });
+    actions.askTrash(key);
+    const question = studio.dialog.value;
+    if (question?.kind !== "confirm") throw new Error("Expected a question.");
+    expect(question).toMatchObject({ title: "Unpublish this entry and move it to the trash?", message: expect.stringContaining("without the text you have not saved") });
+    const trash = vi.fn(async () => { throw new Error("The disk is full."); });
+    const lifecycle = store as unknown as Record<string, unknown>;
+    const failing = new Proxy(lifecycle, { get: (target, name) => (name === "trashSourceEntry" ? trash : target[name as string]) }) as unknown as EntryStore;
+    let now = failing;
+    const halfway = createEntryActions(studio, () => now);
+    halfway.askTrash(key);
+    const again = studio.dialog.value;
+    if (again?.kind !== "confirm") throw new Error("Expected a question.");
+    expect(await again.run()).toBe("The disk is full.");
+    expect(await store.getEntry(ref.recordId)).toMatchObject({ status: "loaded", record: { lifecycle: "draft" } });
+    now = store as unknown as EntryStore;
+    expect(await again.run()).toBeNull();
+    expect((await store.getEntry(ref.recordId)).status).toBe("not-found");
+    expect(site.drafts.get(key)).toBeUndefined();
+  });
+
+  it("says that an unpublished Entry stays offline when drafts are put back", async () => {
+    const { actions, studio } = await open(async () => sample.providers.content);
+    edit({ [field("heading")]: "Changed" });
+    await actions.save(key);
+    expect(await actions.unpublish(key)).toBeNull();
+    const asked = () => (studio.dialog.value?.kind === "confirm" ? studio.dialog.value.message : null);
+    actions.askDiscard(key);
+    expect(asked()).toMatch(/stays unpublished\.$/);
+    actions.askResetAll();
+    expect(asked()).toMatch(/One unpublished entry stays unpublished\.$/);
+  });
+
+  it("knows whether an assistant helps with a type, and asks the project once", async () => {
+    const { studio } = await open();
+    const other = { ...ref, modelId: "home-content", recordId: "home-entry" };
+    const status = vi.fn(async () => ({ configured: true }));
+    const scope = vi.fn(async (entry: typeof ref) => {
+      if (entry.modelId !== MODEL) throw new EditorialError("forbidden", "Only articles.");
+      return [{ id: "title" }];
+    });
+    const actions = createEntryActions(studio, () => ({ contentAi: { status, scope } }) as unknown as EntryStore);
+    expect(await Promise.all([actions.assisted(ref), actions.assisted({ ...ref, recordId: "article-moving-parts" }), actions.assisted(other)])).toEqual([true, true, false]);
+    expect(await actions.assisted(other)).toBe(false);
+    expect(status).toHaveBeenCalledTimes(2);
+
+    status.mockRejectedValueOnce(new Error("The connection was lost."));
+    const later = createEntryActions(studio, () => ({ contentAi: { status, scope } }) as unknown as EntryStore);
+    expect(await later.assisted(ref)).toBe(false);
+    expect(await later.assisted(ref)).toBe(true);
+
+    status.mockResolvedValue({ configured: false });
+    expect(await createEntryActions(studio, () => ({ contentAi: { status, scope } }) as unknown as EntryStore).assisted(ref)).toBe(false);
+    expect(await createEntryActions(studio, () => ({}) as EntryStore).assisted(ref)).toBe(false);
+  });
+
+  it("resets every draft at once", async () => {
+    const { actions, store } = await open(async () => sample.providers.content);
+    edit({ [field("heading")]: "Changed" });
+    await actions.save(key);
+    const kept = site.drafts.create(ref.providerId, MODEL, { [field("heading")]: "Saved new" });
+    await actions.save(entryKey(kept));
+    site.drafts.create(ref.providerId, MODEL, { [field("heading")]: "Never saved" });
+    await settled(() => expect(entries()).toHaveLength(5));
+    expect(await actions.resetAll()).toBeNull();
+    expect(site.drafts.drafts.value.size).toBe(0);
+    expect((await store.getEntry(kept.recordId)).status).toBe("not-found");
+    await settled(() => { expect(entries()).toHaveLength(3); expect(site.index.value!.entry(key)!.drafted).toBe(false); });
+  });
+});

@@ -12,6 +12,8 @@ export type {
   NativeEditingConfig,
   AssistantConfig,
   HostDocumentConfig,
+  PageMetadataBinding,
+  SiteHead,
   ContentValidationConfig,
 } from "./config";
 export type { ComposerSettingDefaults, ComposerSettings } from "./settings";

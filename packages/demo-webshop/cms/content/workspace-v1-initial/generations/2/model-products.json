@@ -174,6 +174,35 @@
           "providerId": "content-filesystem",
           "recordId": "categories"
         }
+      },
+      {
+        "id": "products-keywords",
+        "key": "keywords",
+        "kind": "text",
+        "label": "Keywords",
+        "required": false
+      },
+      {
+        "id": "products-social-title",
+        "key": "socialTitle",
+        "kind": "text",
+        "label": "Social title",
+        "required": false
+      },
+      {
+        "id": "products-social-description",
+        "key": "socialDescription",
+        "kind": "long-text",
+        "label": "Social description",
+        "required": false
+      },
+      {
+        "id": "products-social-image",
+        "key": "socialImage",
+        "kind": "asset-use",
+        "label": "Social image",
+        "required": false,
+        "use": "image"
       }
     ],
     "id": "products",

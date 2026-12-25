@@ -1,7 +1,8 @@
 /* global console, process */
 // Browser proof: an ordinary Article workflow in the Blog host's own Content
 // editor, against a disposable copy of the host served by `zudo-composer dev`.
-// Edit, history, compare, restore, reload; then the bytes on disk.
+// Edit, save, history, compare, restore, reload; then the bytes on disk, a save
+// from another browser and a save whose answer never arrives.
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, expect } from "@playwright/test";
@@ -22,101 +23,126 @@ let failed = false;
 try {
   const failures = [];
   page.on("pageerror", (error) => failures.push(error.message));
-  // The Blog host is source-owned: its Content editor opens one entry by URL.
   const entry = `${host.origin}/content?provider=content-filesystem&model=articles&entry=article-the-quiet-hour`;
+  const editor = (tab) => ({
+    title: tab.getByRole("textbox", { name: "Title", exact: true }),
+    state: (text) => tab.getByRole("region", { name: "Workspace", exact: true }).getByText(text, { exact: true }),
+    save: () => tab.getByRole("button", { name: "Save draft" }).click(),
+    versions: tab.getByRole("dialog", { name: "History" }).getByRole("listitem"),
+    async history(read) {
+      await tab.getByRole("button", { name: "History", exact: true }).click();
+      const dialog = tab.getByRole("dialog", { name: "History" });
+      await read(dialog);
+      await dialog.getByRole("button", { name: "Close" }).click();
+    },
+  });
+  const { title, state, save, versions, history } = editor(page);
   await page.goto(entry);
-  const title = page.getByRole("textbox", { name: "Title", exact: true });
   await expect(title).toHaveValue("The quiet hour", { timeout: 120_000 });
-  const history = page.getByRole("region", { name: "History" });
-  await expect(history.getByRole("status")).toHaveText("No revisions yet. History begins with the first save.");
+  await history(async (dialog) => { await expect(dialog.getByRole("status")).toHaveText("No saved versions yet. The first save starts the history."); });
   check("an existing Blog Article opens with no history and nothing rewritten");
 
+  const root = join(host.host, "cms/content/workspace-v1-initial");
+  const stored = async () => {
+    const { generation } = JSON.parse(await readFile(join(root, "current.json"), "utf8"));
+    const directory = join(root, "generations", String(generation));
+    const files = await readdir(directory);
+    const read = (kind) => Promise.all(files.filter((name) => name.startsWith(`${kind}-`)).map((name) => readFile(join(directory, name), "utf8")));
+    return { generation, revisions: (await read("revision")).map((text) => JSON.parse(text)).sort((a, b) => a.sequence - b.sequence), receipts: await read("receipt") };
+  };
+
+  const untouched = (await stored()).generation;
   await title.fill("The quiet hour, revisited");
-  const items = history.getByRole("listitem");
-  await expect(items).toHaveCount(2, { timeout: 30_000 });
-  await expect(items.nth(0)).toContainText("#2 · Edited · Content editor");
-  await expect(items.nth(1)).toContainText("#1 · Values before history began · Existing content");
-  check("the first save records the existing values, then the edit");
+  await expect(state("Unsaved")).toBeVisible();
+  // Longer than the pause after which the editor once saved by itself.
+  await page.waitForTimeout(1_500);
+  if ((await stored()).generation !== untouched) throw new Error("Typing wrote to the project.");
+  await save();
+  await expect(state("Draft saved")).toBeVisible({ timeout: 30_000 });
+  check("typing writes nothing; Save draft writes once");
 
-  await items.nth(1).getByRole("button", { name: "Compare #1 with current" }).click();
-  const diff = items.nth(1).getByRole("table");
-  await expect(diff.getByRole("row", { name: /Title/ })).toContainText("The quiet hourThe quiet hour, revisited");
-  check("compare shows the field difference against the working values");
-
-  await items.nth(1).getByRole("button", { name: "Restore #1" }).click();
-  await expect(history.getByRole("status")).toHaveText("Restored revision 1 as a new revision.", { timeout: 30_000 });
+  await history(async (dialog) => {
+    await expect(versions).toHaveCount(2);
+    await expect(versions.nth(0)).toContainText(/^2Edited.* · Editor/u);
+    await expect(versions.nth(0)).toContainText("Current");
+    await expect(versions.nth(1)).toContainText(/^1Before history began.* · Project/u);
+    await dialog.getByRole("button", { name: "Compare version 1" }).click();
+    await expect(versions.nth(1).getByRole("row", { name: /^Title/u }).getByRole("cell")).toHaveText(["The quiet hour", "The quiet hour, revisited"]);
+    await dialog.getByRole("button", { name: "Restore version 1" }).click();
+    await expect(dialog.getByRole("status")).toHaveText("Version 1 is restored as a new version.", { timeout: 30_000 });
+    await expect(versions).toHaveCount(3);
+    await expect(versions.nth(0)).toContainText(/^3Restored.* · Editor/u);
+  });
   await expect(title).toHaveValue("The quiet hour");
-  await expect(items).toHaveCount(3);
-  await expect(items.nth(0)).toContainText("#3 · Restored · Content editor");
-  await expect(items.nth(0).getByRole("button", { name: "Restore #3" })).toBeDisabled();
-  check("restore appends a new revision and the editor shows the restored values");
+  check("the first save records the values from before it, compare shows the difference, and restore adds a version");
 
   await page.reload();
-  await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("The quiet hour", { timeout: 30_000 });
-  await expect(page.getByRole("region", { name: "History" }).getByRole("listitem")).toHaveCount(3);
+  await expect(title).toHaveValue("The quiet hour", { timeout: 30_000 });
+  await history(async () => { await expect(versions).toHaveCount(3); });
   check("values and history persist across a reload");
 
-  const root = join(host.host, "cms/content/workspace-v1-initial");
-  const pointer = JSON.parse(await readFile(join(root, "current.json"), "utf8"));
-  const files = await readdir(join(root, "generations", String(pointer.generation)));
-  const revisions = await Promise.all(files.filter((name) => name.startsWith("revision-")).map(async (name) => JSON.parse(await readFile(join(root, "generations", String(pointer.generation), name), "utf8"))));
-  revisions.sort((a, b) => a.sequence - b.sequence);
+  const { revisions, receipts } = await stored();
   if (JSON.stringify(revisions.map((revision) => [revision.sequence, revision.operation.kind, revision.source, revision.actor?.id ?? null, revision.values["articles-title"]]))
     !== JSON.stringify([[1, "initial", "existing-content", null, "The quiet hour"], [2, "set-fields", "content-editor", "local-owner", "The quiet hour, revisited"], [3, "restore-revision", "content-editor", "local-owner", "The quiet hour"]])) {
     throw new Error(`Unexpected history on disk: ${JSON.stringify(revisions)}`);
   }
   if (revisions[2].restoredFrom !== revisions[0].id) throw new Error("The restore does not name its source revision.");
-  // Source-owned saves are keyed operations too, so the edit and the restore each leave one receipt.
-  const receipts = await Promise.all(files.filter((name) => name.startsWith("receipt-")).map((name) => readFile(join(root, "generations", String(pointer.generation), name), "utf8")));
+  // Every save is a keyed operation, so the edit and the restore each leave one receipt.
   const keys = [revisions[1].operation.key, revisions[2].operation.key];
   if (receipts.length !== 2 || !keys.every((key) => receipts.some((receipt) => receipt.includes(key)))) {
     throw new Error(`Expected one receipt each for ${keys.join(" and ")}, found ${receipts.length}.`);
   }
   check("the host's own Content files hold the three revisions and their edit and restore receipts");
 
-  // #996 on a source-owned host: browser-epoch recovery covers data edits only.
-  // A second tab opened on the same saved entry is refused once the first tab saves.
-  const other = await context.newPage();
-  other.on("pageerror", (error) => failures.push(error.message));
-  await other.goto(entry);
-  const otherTitle = other.getByRole("textbox", { name: "Title", exact: true });
-  await expect(otherTitle).toHaveValue("The quiet hour", { timeout: 30_000 });
-  await page.getByRole("textbox", { name: "Title", exact: true }).fill("Saved in the first tab");
-  await expect(page.getByRole("region", { name: "History" }).getByRole("listitem")).toHaveCount(4, { timeout: 30_000 });
-  await otherTitle.fill("Stale edit in the second tab");
-  await expect(other.getByText("Entry changed. Reopen it before editing.").first()).toBeVisible({ timeout: 30_000 });
-  await expect(otherTitle).toHaveValue("Stale edit in the second tab");
-  await other.close();
-  check("a second tab's stale save is refused and keeps its draft");
+  // Another person's browser: the two share nothing but the project.
+  const elsewhere = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  const otherPage = await elsewhere.newPage();
+  otherPage.on("pageerror", (error) => failures.push(error.message));
+  const other = editor(otherPage);
+  await otherPage.goto(entry);
+  await expect(other.title).toHaveValue("The quiet hour", { timeout: 30_000 });
+  await other.title.fill("Typed in the second browser");
+  await title.fill("Saved in the first browser");
+  await save();
+  await expect(state("Draft saved")).toBeVisible({ timeout: 30_000 });
+  await other.save();
+  const clash = otherPage.getByRole("dialog", { name: "Changed in two places" });
+  await expect(clash.getByRole("radio", { name: "Your text Typed in the second browser" })).toBeChecked({ timeout: 30_000 });
+  await expect(clash.getByRole("radio", { name: "Saved elsewhere Saved in the first browser" })).toBeVisible();
+  await clash.getByRole("button", { name: "Keep editing" }).click();
+  await expect(other.title).toHaveValue("Typed in the second browser");
+  if ((await stored()).revisions.length !== 4) throw new Error("The refused save wrote a revision.");
+  check("a field saved elsewhere since asks which text to keep, and the typed one stays");
 
-  // A committed save whose response is lost keeps its exact request; Retry save replays
-  // the same operation key and receives the committed receipt instead of writing twice.
-  let lost = 0;
+  await other.save();
+  await clash.getByRole("radio", { name: "Your text Typed in the second browser" }).check();
+  await clash.getByRole("button", { name: "Save draft" }).click();
+  await expect(other.state("Draft saved")).toBeVisible({ timeout: 30_000 });
+  await elsewhere.close();
+  await expect(title).toHaveValue("Typed in the second browser", { timeout: 30_000 });
+  check("the kept text is saved over the other one, and the first browser shows it");
+
+  // A committed save whose answer is lost is found again by its operation key instead of being written twice.
+  let saves = 0;
   await page.route(`${host.origin}/**`, async (route) => {
     const request = route.request();
-    if (request.headers()["x-zudo-composer-operation"] !== "editorial-save" || lost++) return route.continue();
+    if (request.headers()["x-zudo-composer-operation"] !== "editorial-save" || saves++) return route.continue();
     // route.fetch() re-issues the request outside the page, so it restates the same-origin headers the dev server requires.
     const response = await route.fetch({ headers: { ...(await request.allHeaders()), origin: host.origin, "sec-fetch-site": "same-origin" } });
     if (response.status() !== 200) throw new Error(`The withheld save did not commit: ${response.status()}`);
     await route.abort("failed");
   });
-  await page.getByRole("textbox", { name: "Title", exact: true }).fill("Saved before the response was lost");
-  const retry = page.getByRole("button", { name: "Retry save" });
-  await expect(retry).toBeVisible({ timeout: 30_000 });
-  await retry.click();
-  await expect(retry).toHaveCount(0, { timeout: 30_000 });
+  await title.fill("Saved before the answer was lost");
+  await save();
+  await expect(state("Draft saved")).toBeVisible({ timeout: 30_000 });
   await page.unroute(`${host.origin}/**`);
   await page.reload();
-  await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Saved before the response was lost", { timeout: 30_000 });
-  await expect(page.getByRole("region", { name: "History" }).getByRole("listitem")).toHaveCount(5);
-  const after = JSON.parse(await readFile(join(root, "current.json"), "utf8"));
-  const latest = await readdir(join(root, "generations", String(after.generation)));
-  const revisionCount = latest.filter((name) => name.startsWith("revision-")).length;
-  const receiptCount = latest.filter((name) => name.startsWith("receipt-")).length;
-  if (lost !== 2 || revisionCount !== 5 || receiptCount !== 4) {
-    throw new Error(`Expected one withheld save, one replay, five revisions and four receipts; saw ${lost} saves, ${revisionCount} revisions and ${receiptCount} receipts.`);
+  await expect(title).toHaveValue("Saved before the answer was lost", { timeout: 30_000 });
+  const after = await stored();
+  if (saves !== 1 || after.revisions.length !== 6 || after.receipts.length !== 5) {
+    throw new Error(`Expected one save request, six revisions and five receipts; saw ${saves}, ${after.revisions.length} and ${after.receipts.length}.`);
   }
-  check("a lost save response replays once: one revision and one receipt for the operation");
+  check("a save whose answer is lost is written once: one revision and one receipt for the operation");
   if (failures.length) throw new Error(`Page errors: ${failures.join("; ")}`);
   check("no page errors");
   console.log(`Blog Content history proof: ${checks.length}/${checks.length} checks passed`);

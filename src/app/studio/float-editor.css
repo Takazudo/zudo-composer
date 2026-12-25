@@ -1,0 +1,45 @@
+/* The Entry editor in its own window over the full-window preview. */
+.cms-float {
+  position: fixed;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 11px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-fg);
+}
+.cms-float .cms-edit-top { gap: 7px; background: var(--color-surface-2); cursor: move; touch-action: none; user-select: none; }
+.cms-float .cms-edit-scroll { padding: 0 19px 18px; }
+.cms-float .cms-edit-form :is(.cms-input, .cms-textarea, .cms-select) { background-color: var(--color-bg); }
+.cms-float__grip,
+.cms-float__grip:hover { flex: none; background: transparent; color: var(--color-faint); cursor: move; }
+
+.cms-float__corner,
+.cms-float__left,
+.cms-float__top { position: absolute; touch-action: none; }
+.cms-float__corner,
+.cms-float__corner:hover {
+  right: 0;
+  bottom: 0;
+  width: 19px;
+  height: 19px;
+  border-radius: 0;
+  background: repeating-linear-gradient(-45deg, transparent 0 3px, var(--color-faint) 3px 4px);
+  clip-path: polygon(100% 12%, 100% 100%, 12% 100%);
+  cursor: nwse-resize;
+}
+.cms-float__corner:focus-visible { background: var(--color-focus); outline: none; }
+.cms-float__left { top: 8px; bottom: 8px; left: 0; width: 6px; cursor: ew-resize; }
+.cms-float__top { top: 0; right: 8px; left: 8px; height: 6px; cursor: ns-resize; }
+
+@media (max-width: 700px) {
+  .cms-float { border-radius: 12px 12px 0 0; }
+  .cms-float__left, .cms-float__corner { display: none; }
+  .cms-float .cms-edit-top, .cms-float__grip { cursor: ns-resize; }
+}
+@media (max-width: 600px) {
+  .cms-float { border-radius: 11px 11px 0 0; }
+}

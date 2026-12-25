@@ -26,9 +26,20 @@
       "decorative": false,
       "kind": "image"
     },
+    "products-keywords": "leather, wallet, everyday",
     "products-name": "Card Wallet",
     "products-price": 58,
     "products-slug": "card-wallet",
+    "products-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-eba643be-cd55-48f9-b7ce-7290ce2062d0",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
     "products-spec": {
       "products-spec-care": "Condition twice a year with a neutral balm",
       "products-spec-dimensions": "105 × 75 × 6 mm",

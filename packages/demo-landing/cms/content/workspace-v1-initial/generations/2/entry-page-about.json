@@ -1,0 +1,24 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "page-about",
+  "lifecycle": "published",
+  "modelId": "page-copy",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "page-copy-description": "Eleven people in Lisbon, Toronto and remote, building one calendar for the people who make everyone else's calendar work.",
+    "page-copy-keywords": "team, company, contact",
+    "page-copy-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-55d857f5-fce8-4c86-827e-1de0a811a209",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
+    "page-copy-title": "About the team"
+  }
+}

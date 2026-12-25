@@ -63,6 +63,14 @@ export function normalizeDeliveryLinks(root: ParentNode, basePath: DeliveryBaseP
   for (const anchor of root.querySelectorAll<HTMLAnchorElement>(".zc-prose-md a[href]")) normalizeDeliveryLink(anchor, basePath);
 }
 
+/** Keeps authored links on their delivery path, including those of content drawn later. */
+export function followDeliveryLinks(root: Element, basePath: DeliveryBasePath): () => void {
+  normalizeDeliveryLinks(root, basePath);
+  const observer = new MutationObserver(() => normalizeDeliveryLinks(root, basePath));
+  observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["href"] });
+  return () => observer.disconnect();
+}
+
 export function matchSiteRoute(routes: readonly SiteCompiledRoute[], pathname: string): SiteCompiledRoute | undefined {
   const routePath = deliveryRoutePathname(pathname, "/site");
   return routePath === null ? undefined : routes.find((route) => route.pathname === routePath);

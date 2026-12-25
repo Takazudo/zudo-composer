@@ -4,7 +4,7 @@ import { EditorView } from "@codemirror/view";
 import { signal } from "@takazudo/zfb/zudo-react";
 import { fireEvent, render, settle, settleTasks, waitFor, within } from "../../../test/render";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { MarkdownEditor, createMarkdownEditor } from "../markdown-editor";
+import { MarkdownEditor, createMarkdownEditor, type MarkdownEditorProps } from "../markdown-editor";
 
 beforeAll(() => {
   Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value: () => [] });
@@ -28,10 +28,15 @@ async function mountedEditor(container: Element): Promise<EditorView> {
   return editorFrom(container);
 }
 
+/** As a form shows it: the visible label sits outside the editor. */
+function Labelled(props: Omit<MarkdownEditorProps, "labelledBy">) {
+  return <><span id="body-label">{props.label}</span><MarkdownEditor {...props} labelledBy="body-label" /></>;
+}
+
 describe("MarkdownEditor lifecycle", () => {
   it("labels the multiline editor and does not echo the initial value", async () => {
     const onChange = vi.fn();
-    const { container } = render(<MarkdownEditor identity="entry-1:body" label="Body" required value={"exact\n🙂"} onChange={onChange} />);
+    const { container } = render(<Labelled identity="entry-1:body" label="Body" required value={"exact\n🙂"} onChange={onChange} />);
     await mountedEditor(container);
     const content = container.querySelector(".cm-content");
     expect(content).toHaveAttribute("aria-multiline", "true");
@@ -47,7 +52,7 @@ describe("MarkdownEditor lifecycle", () => {
     const second = vi.fn();
     const destroy = vi.spyOn(EditorView.prototype, "destroy");
     const identity = signal("entry-1:body"), value = signal("a"), onChange = signal<(next: string) => void>(first);
-    const rendered = render(<MarkdownEditor identity={identity} label="Body" value={value} onChange={onChange} />);
+    const rendered = render(<Labelled identity={identity} label="Body" value={value} onChange={onChange} />);
     const initial = await mountedEditor(rendered.container);
 
     onChange.value = second; await settle();
@@ -65,10 +70,22 @@ describe("MarkdownEditor lifecycle", () => {
     destroy.mockRestore();
   });
 
+  it("marks the source invalid while its field says what is wrong", async () => {
+    const invalid = signal(true), describedBy = signal<string | undefined>("body-error");
+    const { container } = render(<Labelled identity="entry-1:body" label="Body" value="" invalid={invalid} describedBy={describedBy} onChange={() => undefined} />);
+    await mountedEditor(container);
+    const content = container.querySelector(".cm-content");
+    expect(content).toHaveAttribute("aria-invalid", "true");
+    expect(content).toHaveAttribute("aria-describedby", "body-error");
+    invalid.value = false; describedBy.value = undefined; await settle();
+    expect(content).not.toHaveAttribute("aria-invalid");
+    expect(content).not.toHaveAttribute("aria-describedby");
+  });
+
   it("creates nothing when it is unmounted before the editor module arrives", async () => {
     const destroy = vi.spyOn(EditorView.prototype, "destroy");
     const onChange = vi.fn();
-    const rendered = render(<MarkdownEditor identity="entry-1:body" label="Body" value="a" onChange={onChange} />);
+    const rendered = render(<Labelled identity="entry-1:body" label="Body" value="a" onChange={onChange} />);
     const mount = rendered.container.querySelector(".sg-content-markdown-editor__mount");
     expect(mount).not.toBeNull();
     rendered.unmount();
@@ -126,7 +143,7 @@ describe("MarkdownEditor lifecycle", () => {
 describe("MarkdownEditor authoring surface", () => {
   it("preserves the editor selection on toolbar pointer-down and formats on click", async () => {
     const onChange = vi.fn();
-    const { container } = render(<MarkdownEditor identity="entry-1:body" label="Body" value="word" onChange={onChange} />);
+    const { container } = render(<Labelled identity="entry-1:body" label="Body" value="word" onChange={onChange} />);
     const view = await mountedEditor(container);
     view.dispatch({ selection: EditorSelection.single(0, 4) });
     const bold = within(container as HTMLElement).getByRole("button", { name: "Bold" });
@@ -140,14 +157,14 @@ describe("MarkdownEditor authoring surface", () => {
   });
 
   it("leaves Tab available for ordinary focus navigation", async () => {
-    const { container } = render(<MarkdownEditor identity="entry-1:body" label="Body" value="" onChange={() => undefined} />);
+    const { container } = render(<Labelled identity="entry-1:body" label="Body" value="" onChange={() => undefined} />);
     await mountedEditor(container);
     const content = container.querySelector<HTMLElement>(".cm-content")!;
     expect(fireEvent.keyDown(content, { key: "Tab", code: "Tab" })).toBe(true);
   });
 
   it("continues Markdown list markup on Enter", async () => {
-    const { container } = render(<MarkdownEditor identity="entry-1:body" label="Body" value="- item" onChange={() => undefined} />);
+    const { container } = render(<Labelled identity="entry-1:body" label="Body" value="- item" onChange={() => undefined} />);
     const view = await mountedEditor(container);
     view.dispatch({ selection: EditorSelection.cursor(view.state.doc.length) });
     view.focus();
@@ -156,10 +173,9 @@ describe("MarkdownEditor authoring surface", () => {
   });
 
   it("offers Edit, Preview, and responsive Split views on the shared segmented control", async () => {
-    const { container } = render(<MarkdownEditor identity="entry-1:body" label="Story" value="## Title" onChange={() => undefined} />);
+    const { container } = render(<Labelled identity="entry-1:body" label="Story" value="## Title" onChange={() => undefined} />);
     const surface = within(container as HTMLElement);
-    expect(surface.getByText("Rich text (Markdown)")).toBeInTheDocument();
-    expect(surface.getByText("Formatted text")).toBeInTheDocument();
+    expect(surface.getByTitle("Formatted text")).toHaveAttribute("src", "/composer/preview?markdown=1");
     const view = surface.getByRole("group", { name: "Markdown view" });
     expect(within(view).getAllByRole("button").map((option) => option.textContent)).toEqual(["Edit", "Split", "Preview"]);
     expect(within(view).getByRole("button", { name: "Split" })).toHaveAttribute("aria-pressed", "true");
@@ -174,7 +190,8 @@ describe("MarkdownEditor authoring surface", () => {
     fireEvent.click(within(view).getByRole("button", { name: "Edit" }));
     await settle();
     expect(container.querySelector(".sg-content-markdown-editor")).toHaveAttribute("data-mode", "edit");
-    expect(container.querySelector(".sg-content-markdown-editor__preview")).toHaveAttribute("hidden");
+    // The live page beside the form already shows the text, so nothing renders it twice.
+    expect(surface.queryByTitle("Formatted text")).not.toBeInTheDocument();
     expect(surface.getByRole("button", { name: "Bold" })).not.toBeDisabled();
 
     fireEvent.click(within(view).getByRole("button", { name: "Split" }));

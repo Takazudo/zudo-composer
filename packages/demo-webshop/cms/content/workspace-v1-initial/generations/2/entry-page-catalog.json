@@ -1,0 +1,14 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "page-catalog",
+  "lifecycle": "published",
+  "modelId": "page-copy",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "page-copy-description": "Twelve objects for quiet work. Filter by shelf, sort by price or search by name.",
+    "page-copy-keywords": "notebooks, pens, lamps, pouches",
+    "page-copy-title": "All products"
+  }
+}

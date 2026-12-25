@@ -8,15 +8,18 @@ it does not establish rendering compatibility between zudo-react and another run
 
 ## Primary model
 
-Page templates, structure and components are host code. Composer renders the
-host's code-owned structure read-only and edits only data — Content values,
-Mapping bindings, Assets, sitemap visibility — with preview through the trusted
-host-document renderer. The `workspace` authority was removed
-([#1141](https://github.com/Takazudo/zudo-composer/issues/1141)). Native
-structural editing (Composition insert, move and remove) described below is
-available only to a host that declares `nativeEditing`; it is not an acceptance
-requirement, because structural changes are reviewed code changes ([#1139](https://github.com/Takazudo/zudo-composer/issues/1139),
-[#1127](https://github.com/Takazudo/zudo-composer/issues/1127)).
+Page templates, page structure, components and Content rules are host code. Composer
+shows them read-only and edits only data: Content values and Assets. The page an author
+sees while editing is drawn by the host's own renderer. The `workspace` authority was
+removed ([#1141](https://github.com/Takazudo/zudo-composer/issues/1141)): a structural
+change is a reviewed code change
+([#1139](https://github.com/Takazudo/zudo-composer/issues/1139),
+[#1127](https://github.com/Takazudo/zudo-composer/issues/1127)). Authors write down what
+they want changed on the map, as requests that are copied as text.
+
+Tools can still insert a paragraph, list, image or table into an isolated page of a host
+that declares `nativeEditing`, through the CLI described in
+[native editing](native-editing.md). The editor itself never does.
 
 ## Ownership before editing
 
@@ -39,6 +42,68 @@ See [Mapping entry identity and explicit pins](mapping-entry-identity.md) for
 read-only record identity bindings and strict pinned selection semantics.
 [Qualified reference query filters](mapping-reference-queries.md) describes typed
 reference membership selection without replacing live queries with finite pins.
+
+## Names and order
+
+A pack names its components for developers. Three settings under `hostDocument` say how
+an author should read them. They change names and order only: what a component owns, where
+it sits and what may be edited stay as the source says.
+
+```ts
+hostDocument: {
+  // …
+  componentPresentation: {
+    "site.section": { name: "Section", labelProp: "title", heading: true },
+    "site.course-list": { name: "Courses" },
+    "site.stack": { transparent: true },
+  },
+  entryPresentation: {
+    course: { title: "name", subtitle: "price" },
+    year: { title: "label", subtitle: "{count} results" },
+  },
+  listOrder: { lessons: ["course", "course-step"] },
+},
+```
+
+**`componentPresentation`**, by component id:
+
+| Key | Meaning |
+| --- | --- |
+| `name` | What the component is called, in place of the pack's title |
+| `labelProp` | The text prop that names one use of it, such as the title of a section |
+| `heading` | Its label also names what follows it in the same slot, up to the next heading. Needs `labelProp` |
+| `transparent` | It only arranges what it holds, so nothing is named after it and Structure leaves it out |
+
+The places an Entry shows in ("Our courses", "Hero") get their names from these. Leave
+`labelProp` out where the text only repeats the title of the page. Unknown components and
+props that hold no text are refused at startup.
+
+**`entryPresentation`**, by Content type id, says what names an Entry in lists: `title` is
+the key of a field, `subtitle` the key of a field or a sentence with field keys in braces.
+Left out, the first text fields do it.
+
+**`listOrder`**, by sitemap page id, names the Content types whose lists come first on that
+page. The others follow in the order the page shows them.
+
+## The live preview
+
+The preview is the page itself: the host's renderer draws it with whatever is being typed,
+and nothing is written for it. What the renderer gets, what it must mark, and what the
+preview does with links, scripts and errors is in
+[the renderer's contract](host-document-renderer.md).
+
+- **Draft** shows the saved values with the unsaved ones on top. **Original** shows what
+  the site publishes now, for hosts that can tell.
+- An Entry need not be complete to be shown. A new one joins its lists at once, and each of
+  its empty text fields shows the name of the field until something is typed. Building a
+  release stays strict.
+- An Entry that no rule takes is kept, marked **Needs attention**, and shown nowhere.
+- The places an Entry shows in come from the Content rules, never from names or guesses,
+  so a shared value lists every page it changes. What a host's renderer reads on its own,
+  without a rule or a metadata declaration, cannot be found this way.
+
+When another browser or process saves something, open editors read it and keep the unsaved
+text on top. If the same field changed in both, the author chooses between the two texts.
 
 ## Native authority and capture
 
@@ -85,145 +150,6 @@ the staged authority. Refusal leaves the original authority intact. Normal captu
 and renderer identities. A source check alone is never an activation transaction
 or proof that a migrated project renders correctly.
 
-## Host document preview
-
-A trusted host document adapter renders the entire compiled route with the host's
-production renderer. Composer does not acquire a dependency on that application
-runtime and does not require a handwritten zudo-react duplicate. Keep preview CSS and
-assets in the isolated document. Bind render acknowledgements and selected owners
-to the exact workspace revision, route, component pack and renderer identity.
-Check the iframe sender and origin and reject stale or foreign messages.
-
-### Semantic tree and explicit local edits
-
-Trusted `hostDocument.componentPresentation` maps installed component IDs to
-`{ labelProp?: string, transparent?: boolean }`. For example, a host may declare
-`section: { labelProp: "title" }` and `group: { transparent: true }`. Unknown
-components, undeclared/nontextual label properties and arbitrary callbacks are
-rejected. Text and string-enum labels use captured rendered values, are escaped
-by the UI and bounded to 160 characters; blank values fall back to the component
-title. This display configuration is part of the attested host config graph.
-
-Transparency only projects the displayed tree. Canonical parents, named slots,
-owner coordinates and placement targets remain unchanged. Empty wrappers stay
-visible for insertion, selected wrappers reveal themselves, and **Show structural
-wrappers** exposes the complete tree. Keyboard parent navigation follows visible
-parents. Repeated placements and duplicate titles retain independent identities.
-
-The host Inspector uses the installed field schema and label order for typed
-controls. One top-level field is staged at a time; **Save field** submits the
-complete value through the validated owner operation. Keystrokes never write
-canonical state. **Discard local draft** is explicit. Pending drafts block page
-refresh, selection changes and workspace-session flush/navigation. Stale preview
-invalidation disables Save while retaining the draft for inspection/discard.
-Invalid numeric input cannot accidentally save its previous valid value. Optional
-top-level omission remains read-only here; it is never converted to JSON null.
-Local unsaved drafts are memory state with an unload warning, not a durable draft
-store. Once submitted, the exact operation is durably retained for receipt-based
-recovery across reload/restart; another operation's recovery cannot clear a local
-draft silently. The initiating tab records an authoritative edit response before
-applying the coordinator’s automatic reload. A matching committed receipt is
-returned without replaying the write. A new request includes the local Composition
-store identity alongside its original revision. After the journal is reconciled,
-an exact request with a stale revision and matching store identity records a
-durable refusal against its UUID. That UUID remains unavailable for any future
-write. Reload or refresh the saved page to make a separately reviewed edit.
-Older retained requests can recover an exact existing receipt. With no matching
-receipt and no original store identity, preserve the request for investigation.
-Moving or copying a store changes its local identity. Filesystems that do not
-provide a usable directory identity support existing receipt lookup only.
-
-Server-derived capabilities distinguish local Composition fields/arrangement,
-shared Mapping/global sources, and page-owned placement. The Inspector shows
-captured affected routes and real Content source links. **Arrangement owner uses**
-refers to the selected Composition owner. **Bound field sources** separately lists
-each declared bound property's qualified Content record and field, plus its uses
-across the captured active Sitemap. For example, a shared course price can affect
-Home and Lessons even when the selected presentation occurs only on Lessons.
-Discovery follows the actual Mapping/attachment provenance; an unused Mapping
-cannot add a source or affected use. These informational details are independent
-of Content-AI field policy and do not grant editing capabilities. Transformed values,
-entry identity and unavailable sources have explicit explanations. Source links
-are withheld when the preview is stale or editing is otherwise blocked; retained
-source details describe the saved capture. Shared bound fields are
-never copied into local props. Local insertion offers declared named slots and
-components whose defaults yield a complete valid Composition; Mapping-populated
-slots are unavailable. The server revalidates the exact revision, owner, slot,
-component defaults and whole project before writing. A new UUID is retained with
-the request so lost-response retries cannot insert a second child. Insertion is
-at the start of the canonical slot. Page creation, root insertion and root removal are
-not offered in this panel; unsupported operations are stated rather than inferred
-from a flattened display parent.
-
-## AI uses the same ownership and validation
-
-In-product AI (Content-AI) must receive the current selection, owners, references,
-architectural constraints and supported capabilities through its actual provider
-context/tool path. This Markdown is development guidance, not proof that a
-restricted model receives it. Proposals do not mutate canonical data before
-explicit Apply. Human and AI edits use the same validators and owner domains.
-Refuse stale proposals, recover lost responses through receipts, and guard Undo
-against subsequent edits. Mixed-domain requests require proven atomicity or
-separate clearly reviewed operations; never silently apply only half a request.
-Unsupported requests must explain the missing capability.
-
-## Cross-repository acceptance workflow
-
-1. Specify a Pinsel scenario and reproduce the generic limitation.
-2. Implement and document the smallest justified generic capability in Composer.
-3. Review it, generate public façades, and run focused and current-head gates.
-4. The integration manager pins the exact immutable package and contract revisions
-   in Pinsel, updates its lockfile and compatibility ledger, and frozen-installs.
-5. Verify the same Pinsel scenario through its renderer, persistence, restart and
-   exact static output. Independent review follows executable docs without chat.
-6. Merge eligible reviewed work under repository policy, confirm integration and
-   record actual source/package/workspace/scenario/check evidence in task issues.
-
-The manager owns root manifests, lockfiles, dependency pins and shared public
-exports. Parallel workers own disjoint files; shared schema changes are serialized.
-Preserve demo regeneration and installed boundary gates. Historical fixtures stay
-as historical migration proof while newly authored states use stronger current
-contracts. Never weaken a test merely to obtain green CI.
-
-## Data and delivery holds
-
-Composer demo clean-break authority does not authorize deletion of consumer data.
-Pinsel's Git baseline is not the owner's current local D1 draft. Actual cutover
-needs the exact export and an authorized reachable host: rehearse, fence legacy
-writes, capture final revision, stage and validate, then switch one authority.
-Retain original stores/history/snapshots as read-only recovery and restore original
-authority on failure. Cloud implementation does not imply owner-data cutover.
-
-Fake providers prove deterministic integration, not authenticated inference.
-Record unavailable live-provider acceptance as NOT_RUN with the exact missing
-configuration; preserve the owner's model, effort and service tier. Current work
-authorizes no deployment, package publication, remote D1 changes, domain changes
-or real inquiry delivery. Production delivery remains stopped.
-
-## Host preview destinations
-
-When a trusted host document renderer is configured, **Saved host page preview**
-opens the existing native page authoring view. Its iframe renders a captured saved
-workspace through the host renderer; it does not promise unsaved live output.
-Existing session flush and dirty-input refusal still precede capture.
-
-The active Sitemap Inspector offers **Open page authoring** when the selected page
-has exactly one resolved concrete route. The link qualifies Sitemap provider,
-Sitemap record, page ID and visitor path; the server checks that tuple against the
-captured active Sitemap. Inactive, unresolved and multi-route families explain why
-this shortcut is unavailable rather than guessing a route or Content entry. The
-source Composition link remains a separate provider-qualified source action.
-Deliberately choosing a different page in native authoring clears the original
-handoff constraint while retaining normal exact-snapshot capture validation.
-
-Local release compilation/activation remains available, but **activated-release
-preview is unavailable** for host document rendering until an exact-release adapter
-exists. It must never show newer working state under the immutable release label.
-Direct `/site` and `/website-preview` bookmarks show this boundary before loading
-the zudo-react visitor renderer. Use the host's independently verified exact-snapshot
-static build for release rendering evidence. Ordinary zudo-react hosts and static
-builds retain their existing visitor routes.
-
 ## Host Content value policy
 
 A host can configure `contentValidation: { module: "my-site/content-policy",
@@ -255,9 +181,9 @@ refuses and preserves history rather than silently changing the stored revision.
 Existing records, revisions, receipts, captures and immutable releases remain
 readable. Editorial published-value reads use verified immutable Content data
 without requiring the current visitor runtime to match an older release; visitor
-rendering retains its strict runtime compatibility check. Explicit initialization/import can preserve known historical inputs;
-startup never rewrites, rejects or reseeds a whole store because of the new
-policy. Unchanged historical values may remain while unrelated fields are edited.
+rendering retains its strict runtime compatibility check. Explicit
+initialization/import can preserve known historical inputs; startup never
+rewrites, rejects or reseeds a whole store because of the new policy. Unchanged historical values may remain while unrelated fields are edited.
 Before a new publication, all values of the selected published entries are
 checked, even if their draft values were imported unchanged. Correct an invalid
 selected value explicitly before publishing it. Retained unselected published
@@ -278,142 +204,19 @@ Apply/Undo receipts and already active release retries remain recovery-first.
 A fresh activation of an older release with a different policy identity refuses;
 retain that release as recovery evidence and review a new candidate explicitly.
 
-### Workspace summary inventory
+## AI uses the same ownership and validation
 
-The dashboard and shell use an optional Composition store `snapshot()` capability
-for canonical metadata and their own Mapping source diagnostics. This snapshot
-must return validated records and the real mutation token; it does not generate,
-repair, or attest derived JSX. Qualified provider identity is preserved, and the
-inventory cache is discarded on Composition persistence changes, workspace changes,
-or an explicit summary refresh. Failed/invalid snapshots remain visible failures;
-they do not fall back to a derived write. Providers without this capability retain
-their existing catalog behavior. Composition editors and their derived-output
-validation still use the normal `list`/`get` APIs. This keeps read-only workspace
-chrome from initiating JSX repair while an exact host preview freezes admission.
+In-product AI (Content-AI) must receive the current selection, owners, references,
+architectural constraints and supported capabilities through its actual provider
+context/tool path. This Markdown is development guidance, not proof that a
+restricted model receives it. Proposals do not mutate canonical data before
+explicit Apply. Human and AI edits use the same validators and owner domains.
+Refuse stale proposals, recover lost responses through receipts, and guard Undo
+against subsequent edits. Mixed-domain requests require proven atomicity or
+separate clearly reviewed operations; never silently apply only half a request.
+Unsupported requests must explain the missing capability.
 
-
-The summary also accepts the complete configured Mapping provider inventory.
-Snapshot-capable providers supply both metadata and diagnostic records from the
-same validated canonical snapshot; unsupported providers retain catalog behavior.
-A failed snapshot is a visible error, never a reason to fall back to per-record
-reads. Mapping snapshots refresh on Mapping or workspace changes. Each Mapping
-summary evaluation memoizes Content-model resolution by full provider/model
-identity, preserving missing/invalid/provider-error outcomes and dropping the memo
-after that evaluation. Content persistence changes recompute those diagnostics;
-Content completeness and semantic-error checks are preserved when deriving summaries
-from a single Content snapshot, as described below.
-
-
-The summary can also use its Content store's optional `readAll()` capability.
-Each summary refresh reads one provider-qualified snapshot with its durable token,
-validates the record envelopes and known-model values, and derives model ordering,
-entry ordering/labels, counts and completeness diagnostics using the same model
-helpers as `scanEntries`. Invalid snapshots and semantic-invalid model members
-remain unavailable; failures never trigger a per-model fallback. The snapshot is
-also checked with the same graph diagnostics as native `listModels`: orphan entries,
-dangling local references, invalid inverses and cardinality errors are unavailable;
-`incomplete` and `missing-provider` diagnostics remain non-fatal, as before. This
-validation runs on each refreshed snapshot even if initialization is already ready. Stores
-without `readAll` retain their `listModels`/`scanEntries` path. Content persistence,
-workspace changes and explicit refresh discard the summary cache; an old pending
-read cannot repopulate a newer cache.
-
-### Content preview discovery
-
-Mapping catalogs may expose `readInventory()`. `createMappingCatalog` builds it
-from optional provider `snapshot()` capabilities, retaining each provider's real
-mutation token and validated canonical records. Snapshot-capable provider entries
-use the native updated-at descending / ID ascending ordering; provider order is
-preserved. Providers without snapshots retain their own list order and normal
-resolve behavior. Snapshot failure/invalid records remain visible provider failures,
-never a reason to silently fall back to individual reads.
-
-Content preview uses that per-load inventory to filter qualified Content-model
-owners before definition resolution. It memoizes each qualified Content-model
-resolution, including missing/error outcomes, only for that load. Compatible
-Composition targets still use their actual provider resolution and derived-output
-challenge path. Draft typing still evaluates the already-resolved definition
-without provider I/O. Each new entry/model load obtains a new inventory and model
-memo; late results cannot replace a newer selection. Custom Mapping catalogs with
-only list/resolve continue to work. These independent provider snapshots do not
-establish cross-domain atomicity and are never mutation preconditions or exact
-static-build captures. Pinsel must verify the same retained readonly Content
-scenario after an independently installed immutable package before acceptance.
-
-### Saved affected-page previews for host-rendered Content
-
-When `hostDocument` is configured, the Content inspector does not send the host's
-components to the zudo-react fragment renderer. It offers **Saved page preview** through
-the same trusted `renderDocument` module as native pages. Mapping definitions and
-model Usage remain visible; they are not proof that a fragment is placed on a page.
-The ordinary zudo-react Content preview continues to evaluate local drafts.
-
-The readonly native operations `content-preview-context` and
-`content-document-preview` require the connected client/capability/epoch. They use
-provider admission and the server's live authoring lease, without a browser
-prepare challenge or queue flush. Each reads one coherent persisted workspace and
-compiles it once. Durable tokens/assets/public files are rechecked before returning;
-this is a saved-state read, not permission to omit flush guards for edits or builds.
-No draft is saved to obtain a preview. A stale context revision or foreign owner,
-Sitemap, page or route refuses before publishing a document.
-
-Context discovery resolves the complete provider/model/entry identity and follows
-actual compiled Mapping materialization and field-source provenance. It does not
-infer routes from record names or from unused Mapping definitions. The selector
-requires an explicit captured affected page, even when only one is available.
-Multiple uses retain qualified Sitemap/page and rendered owner identities. The
-inventory covers compiled bindings, not arbitrary dependencies read privately by
-the host renderer (such as metadata-only lookups); no-use entries report that limit.
-
-The frame's ready state requires its original window, origin, revision, route,
-pack/renderer identity and document marker. Workspace/session invalidation or
-navigation away clears that state. Pending or different Content input is labelled
-as excluded from the saved snapshot; refresh never substitutes an unsaved candidate.
-Standalone host fragment and unsaved host Content preview are explicitly unsupported
-by this capability. Saved authoring state is also distinct from an activated release
-or deployed site. These reads grant no Content or Composition mutation authority.
-
-Installed acceptance must use a real host renderer and an actual bound Content use,
-check the qualified context and original frame acknowledgement, preserve the entire
-workspace across reload/restart, and verify the rendered production semantics.
-Source/unit tests alone do not complete a consumer scenario.
-
-### Qualified Mapping navigation
-
-Opening a provider-qualified Mapping deep link resolves the selected definition
-after loading catalogs and Mapping summaries. It does not wait for every unrelated
-library definition before opening the editor. Attachment checks still precede
-the deep-link handoff. The selected
-editor still performs its normal Content and Composition resolution and validation.
-Returning to the library resolves its complete diagnostics; pending rows are shown
-as checking rather than incorrectly reporting missing sources.
-
-Within one library refresh, qualified Content-model and Composition reads are
-shared across definitions and scheduled with bounded concurrency. Failed reads
-retain their diagnostic outcomes, admitted work settles before an error returns,
-and caches are discarded after that refresh. Selected-editor reads never reuse
-this library cache. Creation and duplication retain their existing durable-write
-and navigation order. These reads do not establish a coherent build snapshot.
-
-### Mapping save and editor destinations
-
-A selected Mapping Save joins that edit's in-flight definition resolution and
-awaits its actual store write. It does not await unrelated library-row diagnostics.
-After acknowledgement, only that record's summary is updated; library readiness
-is invalidated and marked for a complete refresh on the next library visit. No
-background library reads are detached from the caller. New edits arriving during
-a write remain dirty and drain through the shared save operation; selected-source
-or write errors remain visible rather than reporting Saved early.
-
-Create and Duplicate similarly return their editor destination only after the
-new record has been durably written. Opening it still resolves its own qualified
-sources and validation afresh. Returning to the library, deleting a Mapping and
-clearing the library retain complete inventory/diagnostic reads. A stale earlier
-library pass cannot restore obsolete readiness after a newer save. Deferred rows
-remain Checking, never implicitly Ready. This affects authoring responsiveness,
-not storage validation, attachment guards or cross-domain transaction semantics.
-
-### Local proposal review
+## Local proposal review
 
 Configure `nativeProposalReview` on the source dev server with the private proposal directory and
 the original grant binding. Check grant expiry and revocation in `current()`. Resolve an independent
@@ -430,3 +233,35 @@ A stale proposal can be rejected. Prepare a fresh proposal against the new revis
 Only an explicit editor decision can apply a single existing native entry. Creation, multiple owners
 and staged media promotion remain unsupported. Removing the review configuration disables this
 endpoint without modifying saved entries or proposal receipts.
+
+## Cross-repository acceptance workflow
+
+1. Specify a Pinsel scenario and reproduce the generic limitation.
+2. Implement and document the smallest justified generic capability in Composer.
+3. Review it, generate public façades, and run focused and current-head gates.
+4. The integration manager pins the exact immutable package and contract revisions
+   in Pinsel, updates its lockfile and compatibility ledger, and frozen-installs.
+5. Verify the same Pinsel scenario through its renderer, persistence, restart and
+   exact static output. Independent review follows executable docs without chat.
+6. Merge eligible reviewed work under repository policy, confirm integration and
+   record actual source/package/workspace/scenario/check evidence in task issues.
+
+The manager owns root manifests, lockfiles, dependency pins and shared public
+exports. Parallel workers own disjoint files; shared schema changes are serialized.
+Preserve demo regeneration and installed boundary gates. Historical fixtures stay
+as historical migration proof while newly authored states use stronger current
+contracts. Never weaken a test merely to obtain green CI.
+
+## Data and delivery holds
+
+Composer's clean-break authority covers its own demos, never a consumer's data. Moving
+that data needs its exact export and an authorized reachable host: rehearse, fence the
+old writer, capture the final revision, stage and validate, then switch one authority.
+Keep the original stores, history and snapshots as read-only recovery, and restore the
+original authority on failure. An implementation in Composer implies no move of owner data.
+
+Fake providers prove deterministic integration, not authenticated inference. Record
+live-provider acceptance that could not run as NOT_RUN with the exact missing
+configuration, and preserve the owner's model, effort and service tier. Work in this
+repository authorizes no package publication, remote D1 change, domain change or real
+inquiry delivery in a consumer.

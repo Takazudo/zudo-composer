@@ -126,7 +126,11 @@ describe("both themes", () => {
 
   it("declares every themed token in both theme blocks", () => {
     const themed = [
+      "--color-rail",
+      "--color-stage",
       "--color-surface-3",
+      "--color-selected",
+      "--color-draft",
       "--color-faint",
       "--color-accent-soft",
       "--color-accent-line",
@@ -162,9 +166,9 @@ describe("chrome geometry tokens", () => {
       ["--sp-b4", "48px"],
       ["--row-chrome", "32px"],
       ["--row-pick", "36px"],
-      ["--control-h", "30px"],
-      ["--radius", "5px"],
-      ["--radius-sm", "3px"],
+      ["--control-h", "36px"],
+      ["--radius", "6px"],
+      ["--radius-sm", "4px"],
     ];
     for (const [token, value] of expected) expect(root).toContain(`${token}: ${value};`);
   });

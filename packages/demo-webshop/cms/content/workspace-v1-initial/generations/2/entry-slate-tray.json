@@ -26,9 +26,20 @@
       "decorative": false,
       "kind": "image"
     },
+    "products-keywords": "stone, storage, tray",
     "products-name": "Slate Desk Tray",
     "products-price": 56,
     "products-slug": "slate-tray",
+    "products-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-84599af4-0d54-4bbb-bae1-a4c74ccea928",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
     "products-spec": {
       "products-spec-care": "Wipe with a damp cloth; a drop of oil deepens the colour",
       "products-spec-dimensions": "240 × 120 × 18 mm",

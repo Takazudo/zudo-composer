@@ -1,0 +1,14 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "page-newsletter",
+  "lifecycle": "published",
+  "modelId": "page-copy",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "page-copy-description": "One short letter a week: the newest essay, a passage worth reading slowly and one small thing to try.",
+    "page-copy-keywords": "newsletter, weekly letter",
+    "page-copy-title": "The Sunday note"
+  }
+}

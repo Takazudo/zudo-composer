@@ -11,13 +11,18 @@ the compositions, content, mappings, sitemaps, and assets the tool saves into
 its directories. The domain code describes those records and their rules;
 the feature code turns those rules into editors.
 
-| Domain and source | Responsibility | Feature mounted by the application |
+All five are parts of one editor. Everything except Assets is a view of the same
+open site: [file: src/app/studio/](https://github.com/Takazudo/zudo-composer/tree/main/src/app/studio)
+reads the project once, indexes it by page and by content type, and shows it
+through the routes below.
+
+| Domain and source | Responsibility | What the editor shows |
 | --- | --- | --- |
-| [file: src/composer/](https://github.com/Takazudo/zudo-composer/tree/main/src/composer) | Versioned component trees, commands, composition records, JSX generation, and reusable templates/patterns. | `/composer` mounts the read-only Compositions view in `src/app/source-structure.tsx`. |
-| [file: src/content/](https://github.com/Takazudo/zudo-composer/tree/main/src/content) | Content models, typed field values, entries, graph validation, and publication state. | `/content` mounts `ContentRouteContent` from `src/features/content/route-content.tsx`. |
-| [file: src/mapping/](https://github.com/Takazudo/zudo-composer/tree/main/src/mapping) | Bindings and projections from Content values into Composition fields and collection slots. | `/mapping` mounts the read-only rules view in `src/app/source-structure.tsx`, with the collection impact preview from `src/features/mapping/`. |
-| [file: src/sitemapper/](https://github.com/Takazudo/zudo-composer/tree/main/src/sitemapper) | Page trees, route/navigation resolution, and provider-qualified Composition or Mapping assignments. | `/sitemapper` mounts the read-only Sitemap view in `src/app/source-structure.tsx`, with the map and planner tools from `src/features/sitemapper/source/`. |
-| [file: src/assets/](https://github.com/Takazudo/zudo-composer/tree/main/src/assets) | Asset metadata, logical folders, immutable versions, reference resolution, and upload/delivery boundaries. | `/assets` mounts `AssetRouteContent` from `src/features/assets/route-content.tsx`. |
+| [file: src/composer/](https://github.com/Takazudo/zudo-composer/tree/main/src/composer) | Versioned component trees, commands, composition records, JSX generation, and reusable templates/patterns. | `/composer`: which component draws which part of a page, read-only. |
+| [file: src/content/](https://github.com/Takazudo/zudo-composer/tree/main/src/content) | Content models, typed field values, entries, graph validation, and publication state. | `/content`: the Entries of every content type, and the form that edits them. |
+| [file: src/mapping/](https://github.com/Takazudo/zudo-composer/tree/main/src/mapping) | Bindings and projections from Content values into Composition fields and collection slots. | `/mapping`: "Content rules", which Entries a page takes and in what order, read-only. |
+| [file: src/sitemapper/](https://github.com/Takazudo/zudo-composer/tree/main/src/sitemapper) | Page trees, route/navigation resolution, and provider-qualified Composition or Mapping assignments. | `/sitemapper` (and `/`): the page tree, each page's texts and metadata, and the map. Pages themselves are read-only. |
+| [file: src/assets/](https://github.com/Takazudo/zudo-composer/tree/main/src/assets) | Asset metadata, logical folders, immutable versions, reference resolution, and upload/delivery boundaries. | `/assets`: the file library, from `src/features/assets/route-content.tsx`. |
 
 Assets is one of the five authoring products, but it remains a global provider.
 A [SiteProject](./site-project-and-static-build.mdx) aggregates the other four
@@ -32,12 +37,13 @@ src/main.tsx
   |
   +-- other routes --> src/App.tsx
                         |
-                        +-- src/app/         shell, workspace, dashboard
+                        +-- src/app/         shell, workspace, search
+                        |     studio/        pages, content, rules, preview
                         +-- src/components/  shared UI
                         |
                         v
-                  src/features/<domain>/
-                  controllers, editors, route content
+                  src/features/<area>/
+                  field controls, assets, delivery
                         |
                         v
                   src/<domain>/
@@ -54,34 +60,40 @@ The directory names express responsibilities, not a mandatory identical tree
 in every domain. `model/` defines serializable types and validation; `library/`
 defines record/provider operations; `storage/` implements persistence adapters.
 Specialized subdirectories hold work such as Composer's `source/` and `reuse/`,
-Mapping's `resolver/`, and Sitemapper's `routes/` and `catalog/`.
+Mapping's `resolver/`, and Sitemapper's `routes/`.
 
-Cross-domain consumers use catalogs and provider interfaces. For example,
-Sitemapper's `createCompositionCatalog` lists and resolves records across
-Composition providers, and `createMappingAssignmentCatalog` supplies Mapping
-assignments. The application wires those catalogs to the selected workspace
-in [file: src/app/provider-integration.ts](https://github.com/Takazudo/zudo-composer/blob/main/src/app/provider-integration.ts).
-The domain models do not reach upward into the application to find an editor
-or choose a provider.
+Cross-domain consumers use catalogs and provider interfaces. For example, the
+Mapping resolver evaluates a rule against a Content catalog and a Composition
+catalog, and never asks which store they come from. The application wires the
+providers to the selected workspace in
+[file: src/app/provider-integration.ts](https://github.com/Takazudo/zudo-composer/blob/main/src/app/provider-integration.ts)
+and reads all of them as one SiteProject. The domain models do not reach upward
+into the application to find an editor or choose a provider.
 
 The component pack is another explicit dependency. Headless validation and
 generation consume its serializable manifest; preview rendering consumes its
 trusted runtime entries. See [Component Packs and Contract](./component-packs-and-contract.mdx)
 and [Storage Engine](./storage-engine.mdx) for those boundaries.
 
-## Application routes and the dashboard
+## Application routes
 
 [file: src/App.tsx](https://github.com/Takazudo/zudo-composer/blob/main/src/App.tsx)
-owns route selection, provider integration, workspace replacement, and the save
-barrier before navigation. `src/app/shell.tsx` supplies the navigation rail and
-topbar. Shared controls live under `src/components/`.
+owns route selection, provider integration, workspace replacement, and the wait
+for running saves before navigation. `src/app/shell.tsx` supplies the top bar,
+the search, the guide and the messages around every route. Shared controls live
+under `src/components/`.
 
-The `/` route opens the read-only Sitemap view, so Home is the site's page
-structure as the host's source defines it.
+The `/` route opens the Sitemap at the page that was open last, or at the home
+page. Choosing another page, Entry or view inside the editor changes the address
+without loading a new screen, so every view can be linked to; the addresses are
+listed in the
+[editor design guide](https://github.com/Takazudo/zudo-composer/blob/main/docs/workspace-design.md).
 
 The exact core authoring route list lives in
 [file: scripts/routes.mjs](https://github.com/Takazudo/zudo-composer/blob/main/scripts/routes.mjs).
-There are additional application surfaces: `/website-preview` renders the current working project, and `/site` renders an
-activated local release. `/composer/preview` is special: `src/main.tsx` selects
+There are additional application surfaces: `/website-preview` renders the current
+working project, and `/site` renders an activated local release. The page beside
+the editor is drawn in a frame of its own, by the same delivery code.
+`/composer/preview` is special: `src/main.tsx` selects
 its [iframe entry](./composer-preview-protocol.mdx) before importing `App`, so it
 does not mount the shell or initialize workspace persistence.

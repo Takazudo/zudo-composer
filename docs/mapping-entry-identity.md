@@ -57,10 +57,10 @@ older installed Composer versions do not understand the new metadata branch and
 must not be used to open newly authored identity bindings. Pin the verified
 Composer revision with the consumer's workspace compatibility record.
 
-Identity bindings are authored in the host's source. The read-only Mapping rules
+Identity bindings are authored in the host's source. The read-only "Content rules"
 view lists them like any other binding; the source is record metadata, never a
 Content field, and rebinding to a field removes the metadata source entirely.
-Content preview shows the qualified source. The generated grammar includes the same
+The generated grammar includes the same
 source, transform, target-kind, and ownership rules. This does not add an AI
 mutation operation: providers must still declare their supported operations, and
 neither human nor AI editing may shadow bound metadata in Composition props.

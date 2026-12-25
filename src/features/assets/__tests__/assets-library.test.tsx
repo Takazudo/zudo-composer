@@ -4,7 +4,6 @@ import { notifyPersistenceChange } from "../../../shared/persistence-generation"
 import { cleanup, fireEvent, render, screen, settle, waitFor, within } from "../../../test/render";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AssetApp } from "../assets-app";
-import { AssetFieldPicker } from "../assets-use-picker";
 import { createAssetLibraryController } from "../controller";
 import { ASSET_ACCEPT } from "../../../assets/model";
 import { providerFixture, completeServices, PNG, PDF } from "./versioned-fixture";
@@ -276,35 +275,5 @@ describe("Asset workspace", () => {
     await fire.click(await screen.findByRole("button", { name: "Inspect hero.png" }));
     await fire.click(screen.getByRole("button", { name: "Restore asset" }));
     await waitFor(async () => expect(await filesystem.get(asset.id)).toMatchObject({ record: { document: { state: "active" } } }));
-  });
-  it("chooses an image and returns fresh field text separate from asset notes", async () => {
-    const { provider, filesystem } = await providerFixture();
-    const record = await filesystem.upload({ fileName: "hero.png", declaredMimeType: "image/png", bytes: PNG, note: "Asset note" });
-    const choose = vi.fn(); const close = vi.fn();
-    render(<AssetFieldPicker provider={provider} kind="image" onSelect={choose} onClose={close} />);
-    const dialog = screen.getByRole("dialog", { name: "Choose an image" });
-    expect(within(dialog).getByRole("complementary", { name: "Library" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("complementary", { name: "Asset details" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("searchbox", { name: "Search assets" })).toHaveFocus();
-    await fire.click(await within(dialog).findByRole("button", { name: "hero.png" }));
-    expect(within(dialog).queryByLabelText("Alternative text for this usage")).toBeNull();
-    await fire.click(within(dialog).getByRole("button", { name: "Use this image" }));
-    await waitFor(() => expect(choose).toHaveBeenCalledWith({ kind: "image", asset: { providerId: provider.descriptor.id, assetId: record.id, versionId: record.document.currentVersionId }, alt: "", decorative: false, caption: "" }));
-    expect(await filesystem.get(record.id)).toMatchObject({ record: { document: { note: "Asset note" } } });
-    expect(close).toHaveBeenCalledTimes(1);
-  });
-  it("hides non-images and marks the current image as preselected", async () => {
-    const { provider, filesystem } = await providerFixture();
-    const record = await filesystem.upload({ fileName: "hero.png", declaredMimeType: "image/png", bytes: PNG });
-    await filesystem.upload({ fileName: "guide.pdf", declaredMimeType: "application/pdf", bytes: PDF });
-    const choose = vi.fn();
-    render(<AssetFieldPicker provider={provider} kind="image" current={{ providerId: provider.descriptor.id, assetId: record.id }} onSelect={choose} onClose={vi.fn()} />);
-    const item = await screen.findByRole("button", { name: "hero.png" });
-    expect(item).toHaveAttribute("aria-pressed", "true");
-    expect(within(item).getByText("Current")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "guide.pdf" })).toBeNull();
-    expect(screen.queryByRole("combobox", { name: "Asset type" })).toBeNull();
-    await fire.click(screen.getByRole("button", { name: "Keep this image" }));
-    await waitFor(() => expect(choose).toHaveBeenCalledWith({ kind: "image", asset: { providerId: provider.descriptor.id, assetId: record.id, versionId: record.document.currentVersionId }, alt: "", decorative: false, caption: "" }));
   });
 });

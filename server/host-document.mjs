@@ -4,7 +4,9 @@ import { renderToString } from "@takazudo/zfb/zudo-react/server";
 import { a as splitAssetDownloadMarkdown, f as validateNodeProps, i as downloadMarkdownProperty, n as assetDownloadLabel, o as downloadAsset } from "./generated/download-BpB2wXFD.mjs";
 import { b as ASSET_MAX_BYTE_LENGTH } from "./generated/model-DhCMpN7K.mjs";
 import { resolveComponentNode } from "@zudo-composer/component-contract";
+import "@takazudo/zfb/zudo-react/client";
 import { Fragment as Fragment$1, jsx } from "@takazudo/zfb/zudo-react/jsx-runtime";
+import { i as pinnedImageUrl, n as headMarkup, t as compiledPageHead } from "./generated/page-head-D6k06yPu.mjs";
 // src/components/asset-download-markdown.ts
 function MarkdownChunk({ props, render }) {
 	return render(props);
@@ -150,29 +152,18 @@ function RuntimeInvocation({ runtime, props }) {
 	if (runtime.status !== "resolved") return null;
 	return renderAssetDownloadMarkdown(runtime.definition, props, (chunk) => runtime.runtime.adapters?.render ? runtime.runtime.adapters.render(chunk) : h(runtime.runtime.component, chunk));
 }
-function RuntimeNode({ node, pack, outlet, report, basePath, decorate }) {
+function RuntimeNode({ node, pack, onComponentError, basePath, decorateNode, drawChild }) {
 	const resolved = resolveComponentNode(node, pack);
 	if (resolved.status !== "resolved") return /* @__PURE__ */ jsx(BlockedNode, { message: "An unavailable page component was blocked." });
 	const props = projectTrustedProps(node, resolved.definition, basePath);
 	if (!props) return /* @__PURE__ */ jsx(BlockedNode, { message: "An invalid page component was blocked." });
 	const slots = new Map(resolved.definition.slots.map((slot) => [slot.id, slot]));
-	if (Object.keys(node.slots).some((slotId) => !slots.has(slotId))) return /* @__PURE__ */ jsx(BlockedNode, { message: "An invalid page component was blocked." });
 	for (const [slotId, children] of Object.entries(node.slots)) {
 		const slot = slots.get(slotId);
-		if (slot.cardinality === "single" && children.length > 1 || slot.accepts && children.some((child) => !slot.accepts.includes(child.componentId))) return /* @__PURE__ */ jsx(BlockedNode, { message: "An invalid page component was blocked." });
+		if (!slot || slot.cardinality === "single" && children.length > 1 || slot.accepts && children.some((child) => !slot.accepts.includes(child.componentId))) return /* @__PURE__ */ jsx(BlockedNode, { message: "An invalid page component was blocked." });
 	}
 	for (const slot of resolved.definition.slots) {
-		const projected = outlet?.parentId === node.id && outlet.slotId === slot.id;
-		const source = projected ? outlet.children : node.slots[slot.id] ?? [];
-		if (slot.cardinality === "single" && source.length > 1 || slot.accepts && source.some((child) => !slot.accepts.includes(child.componentId))) return /* @__PURE__ */ jsx(BlockedNode, { message: "An invalid page component was blocked." });
-		const children = source.map((child) => /* @__PURE__ */ jsx(RuntimeNode, {
-			node: child,
-			pack,
-			outlet: projected ? void 0 : outlet,
-			report,
-			basePath,
-			decorate
-		}));
+		const children = (node.slots[slot.id] ?? []).map((child, index) => drawChild(child, slot.id, index));
 		props[slot.prop] = slot.cardinality === "single" ? children[0] : children;
 	}
 	const rendered = /* @__PURE__ */ jsx(NodeErrorBoundary, {
@@ -180,49 +171,52 @@ function RuntimeNode({ node, pack, outlet, report, basePath, decorate }) {
 			nodeId: node.id,
 			componentId: node.componentId
 		},
-		report,
+		report: onComponentError,
 		children: () => /* @__PURE__ */ jsx(RuntimeInvocation, {
 			runtime: resolved,
 			props
 		})
 	});
-	return decorate ? decorate(rendered, node) : rendered;
+	return decorateNode ? decorateNode(rendered, node) : rendered;
 }
-function verifiedLinkedView(composition, pack) {
-	if (!composition.linkedSource) return { document: composition.document };
+/** The page as one tree, with its own nodes in the outlet of a linked template; null when that link cannot be verified. */
+function deliveryTree(composition, pack) {
 	const linked = composition.linkedSource;
+	if (!linked) return composition.document.root;
+	const { parentId, slotId } = linked.outlet.target;
 	const publication = linked.document.publication;
 	const binding = composition.document.binding;
 	const owners = [];
-	const visit = (nodes) => {
-		for (const node of nodes) {
-			if (node.id === linked.outlet.target.parentId) owners.push(node);
-			Object.values(node.slots).forEach(visit);
-		}
-	};
-	visit(linked.document.root);
-	const target = owners[0];
-	const targetResolution = target ? resolveComponentNode(target, pack) : void 0;
-	if (publication?.kind !== "global-template" || publication.outlet.id !== linked.outlet.id || publication.outlet.target.parentId !== linked.outlet.target.parentId || publication.outlet.target.slotId !== linked.outlet.target.slotId || binding?.sourceRecordId !== linked.ref.recordId || binding.outletId !== linked.outlet.id || owners.length !== 1 || targetResolution?.status !== "resolved" || !targetResolution.definition.slots.some(({ id }) => id === linked.outlet.target.slotId) || composition.local.providerId !== linked.ref.providerId) return null;
-	return {
-		document: linked.document,
-		outlet: {
-			...linked.outlet.target,
-			children: composition.document.root
-		}
-	};
+	const fill = (nodes) => nodes.map((node) => {
+		const slots = Object.fromEntries(Object.entries(node.slots).map(([id, children]) => [id, fill(children)]));
+		if (node.id !== parentId) return {
+			...node,
+			slots
+		};
+		owners.push(node);
+		return {
+			...node,
+			slots: {
+				...slots,
+				[slotId]: composition.document.root
+			}
+		};
+	});
+	const root = fill(linked.document.root);
+	const targetResolution = owners[0] ? resolveComponentNode(owners[0], pack) : void 0;
+	if (publication?.kind !== "global-template" || publication.outlet.id !== linked.outlet.id || publication.outlet.target.parentId !== parentId || publication.outlet.target.slotId !== slotId || binding?.sourceRecordId !== linked.ref.recordId || binding.outletId !== linked.outlet.id || owners.length !== 1 || targetResolution?.status !== "resolved" || !targetResolution.definition.slots.some(({ id }) => id === slotId) || composition.local.providerId !== linked.ref.providerId) return null;
+	return root;
 }
-function DeliveryRuntime({ composition, pack, onComponentError, basePath = "/site", decorateNode }) {
-	const view = verifiedLinkedView(composition, pack);
-	if (!view) return /* @__PURE__ */ jsx(BlockedNode, { message: "This page template could not be verified." });
-	return /* @__PURE__ */ jsx(Fragment$1, { children: view.document.root.map((node) => /* @__PURE__ */ jsx(RuntimeNode, {
+function DeliveryRuntime({ composition, basePath = "/site", ...options }) {
+	const root = deliveryTree(composition, options.pack);
+	if (!root) return /* @__PURE__ */ jsx(BlockedNode, { message: "This page template could not be verified." });
+	const draw = (node) => /* @__PURE__ */ jsx(RuntimeNode, {
+		...options,
 		node,
-		pack,
-		outlet: view.outlet,
-		report: onComponentError,
 		basePath,
-		decorate: decorateNode
-	})) });
+		drawChild: draw
+	});
+	return /* @__PURE__ */ jsx(Fragment$1, { children: root.map(draw) });
 }
 // server/host-document/pack-document.tsx
 var MARK = "data-zc-pack-target";
@@ -238,23 +232,6 @@ function applyTargetMarks(html) {
 	}).replace(new RegExp(`<template ${MARK}="[^"]*"></template>`, "g"), "");
 }
 /**
-* `hostRoute` namespaces a linked template's node IDs ("host-source-…") and its
-* outlet target, but not the template's own publication record. Follow that
-* one exact rename so delivery still verifies the outlet against the template.
-*/
-function hostComposition(composition) {
-	const linked = composition.linkedSource;
-	const publication = linked?.document.publication;
-	if (!linked || publication?.kind !== "global-template" || linked.outlet.target.parentId !== `host-source-${publication.outlet.target.parentId}`) return composition;
-	const copy = structuredClone(composition);
-	const outlet = copy.linkedSource.document.publication.outlet;
-	outlet.target = {
-		...outlet.target,
-		parentId: linked.outlet.target.parentId
-	};
-	return copy;
-}
-/**
 * A complete server-rendered document for one compiled route, rendered with the
 * host's pack exactly like the static site's delivery runtime. Preview output
 * marks every target's real root element; visitor output carries no marks.
@@ -264,15 +241,20 @@ function renderPackDocument(options, input) {
 	const targets = new Set(input.targets.map((target) => target.renderedNodeId));
 	const decorateNode = preview ? (rendered, node) => targets.has(node.id) ? [h("template", { [MARK]: node.id }), rendered] : rendered : void 0;
 	const body = renderToString(h(DeliveryRuntime, {
-		composition: hostComposition(input.route.composition),
+		composition: input.route.composition,
 		pack: options.pack,
 		basePath: "/",
 		...decorateNode ? { decorateNode } : {}
 	}));
-	const siteName = options.siteName ?? input.project?.name;
-	const title = siteName ? `${input.route.displayTitle} — ${siteName}` : input.route.displayTitle;
+	const siteName = options.siteName ?? options.site?.name ?? input.project?.name;
+	const fallback = siteName ? `${input.route.displayTitle} — ${siteName}` : input.route.displayTitle;
+	const declared = input.project && compiledPageHead(input.project, input.route, options, pinnedImageUrl(input.assetPins ?? []));
+	const head = headMarkup(declared?.title ? declared.tags : [{
+		tag: "title",
+		text: fallback
+	}, ...declared?.tags.slice(1) ?? []]).join("");
 	const links = (options.stylesheets ?? []).map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`).join("");
-	return `<!doctype html>\n<html lang="${escapeHtml(options.lang ?? "en")}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title>${links}</head><body>${preview ? applyTargetMarks(body) : body}</body></html>`;
+	return `<!doctype html>\n<html lang="${escapeHtml(options.lang ?? "en")}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head}${links}</head><body>${preview ? applyTargetMarks(body) : body}</body></html>`;
 }
 /** The whole `hostDocument` module for a pack-rendered host: `export const { renderDocument } = createPackDocumentRenderer(...)`. */
 function createPackDocumentRenderer(options) {

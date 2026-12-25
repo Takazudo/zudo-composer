@@ -401,7 +401,8 @@ renders just the skip link, `<main id="main-content">` and the not-found
 state. Nav links are static `shop.nav-link` props (labels + hrefs); the
 product-page breadcrumb uses static props plus the mapped `name`. Unknown
 routes show the tool-rendered not-found state, so no 404 page is authored.
-`/site` and `/website-preview` keep the full tool chrome.
+`/site` and `/website-preview` render the same shape; see
+[Chrome at `/`](./README.md#static-website-build).
 
 ## 11. Canonical page
 

@@ -1,0 +1,5 @@
+.cms-palette { font-size: 14px; }
+.cms-palette > .cms-search { height: 42px; margin: 0; background: var(--color-bg); }
+.cms-matches { max-height: 54dvh; margin-top: 12px; overflow: auto; overscroll-behavior: contain; }
+.cms-matches h3 { margin: 14px 0 8px 6px; color: var(--color-muted); font-size: 13px; font-weight: 620; }
+.cms-matches .cms-entry, .cms-draft-list .cms-entry { gap: 11px; min-height: 57px; padding: 10px 9px; border-top: 0; }

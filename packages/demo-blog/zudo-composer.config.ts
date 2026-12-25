@@ -5,12 +5,21 @@
 // (`site-project.ts`, generated to `site-project.json`); the editor saves
 // Content values only and previews saved pages through `host-document.ts`.
 import { defineComposerConfig } from "zudo-composer/config";
+import { pageMetadata, site } from "./page-metadata";
 
 export default defineComposerConfig({
   pack: "demo-blog/components",
   nativeEditing: { source: "workspace" },
   hostDocument: {
     module: "demo-blog/host-document", rendererId: "demo-blog-pack", rendererVersion: "1",
-    capabilities: { version: 1, preview: "overlay", occurrences: true, metadata: false },
+    capabilities: { version: 1, preview: "overlay", occurrences: true, metadata: true },
+    componentPresentation: {
+      "blog.container": { transparent: true },
+      "blog.stack": { transparent: true },
+      "blog.section-heading": { labelProp: "heading", heading: true },
+      "blog.page-heading": { labelProp: "heading", heading: true },
+      "blog.related-articles": { labelProp: "heading" },
+    },
+    site, pageMetadata,
   },
 });

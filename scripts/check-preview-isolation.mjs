@@ -37,11 +37,10 @@ const FORBIDDEN_SOURCE_PATTERNS = [
   { label: "src/app/**/*.css", test: (id) => id.startsWith("src/app/") && id.endsWith(".css") },
   { label: "src/components/**/*.css", test: (id) => id.startsWith("src/components/") && id.endsWith(".css") },
   {
-    label: "src/features/*/styles.css",
-    // Delivery owns the visitor document itself, so its own stylesheet (were
-    // it ever to reappear) is not an editor-chrome leak the way every other
-    // feature's `styles.css` is.
-    test: (id) => /^src\/features\/[^/]+\/styles\.css$/.test(id) && id !== "src/features/delivery/styles.css",
+    label: "src/features/**/*.css",
+    // Delivery and the canvas preview are the documents themselves; the sheets
+    // of every other feature belong to the editor.
+    test: (id) => /^src\/features\/(?!delivery\/|composer\/preview\/).+\.css$/.test(id),
   },
 ];
 
@@ -56,7 +55,7 @@ const THEME_RESTRICTED_ENTRIES = new Set([SITE_PREVIEW_ENTRY_MODULE, STATIC_SITE
 // and `--zc-strip-*` are the scoped tokens the canvas chrome and the preview
 // strip own outright, so only these specific editor-chrome names are forbidden.
 const FORBIDDEN_SELECTOR_PATTERN = /\.(?:cms|sg)-[A-Za-z0-9_-]+/;
-const FORBIDDEN_CUSTOM_PROPERTIES = ["--sp-", "--zc-topbar", "--sg-header"];
+const FORBIDDEN_CUSTOM_PROPERTIES = ["--sp-", "--zc-top", "--zc-side"];
 
 /** @param {string} directory @returns {string[]} */
 function filesUnderSorted(directory) {

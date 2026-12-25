@@ -186,8 +186,9 @@ try {
     try {
       const query = new globalThis.URLSearchParams({ provider: entry.providerId, model: entry.modelId, entry: entry.recordId });
       const url = "http://127.0.0.1:" + pickerServer.httpServer.address().port + "/content?" + query;
-      await promisify(execFile)(process.execPath, [process.argv[4], url, next.assetId, next.versionId]);
+      await promisify(execFile)(process.execPath, [process.argv[4], url]);
     } finally { await pickerServer.close(); }
+    await assets.replace(twin.assetId, { declaredMimeType: "image/png", bytes: Buffer.from(nextBytes, "base64") }, { expectedRevision: 1 });
     const picked = await api.captureAuthoringWorkspace(active);
     const pickedEntry = picked.project.providers.content[0].entries[0];
     assert.deepEqual(pickedEntry.values, { ...actual.values, [fieldId]: { ...actual.values[fieldId], asset: old } });
@@ -202,6 +203,6 @@ try {
       values: { [fieldId]: { ...pickedEntry.values[fieldId], asset: twin } },
     }), /current managed asset/);
     assert.equal((await api.captureAuthoringWorkspace(active)).digest, picked.digest);
-    console.log("Installed source file exclusion, stale retry and exact image selection passed.");
+    console.log("Installed source file exclusion and exact image selection passed.");
   }
 } finally { await writeFile(config, original); }

@@ -23,7 +23,7 @@ export async function retryAuthoringRead(
       try {
         const response = await attempt(signal);
         signal.throwIfAborted();
-        if (response.status === 409) {
+        if (response.status === 409 || response.status === 429) {
           const value = await response.clone().json().catch(() => null);
           busy = value?.ok === false && value?.error?.code === "authoring-busy";
         }

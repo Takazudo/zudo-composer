@@ -24,6 +24,16 @@ export const AUTHORING_PERSISTENCE_CHANNELS: readonly string[] = Object.freeze([
   SITEMAP_FILE_PROVIDER_DOMAIN,
 ]);
 
+/** The channel that announces a change, by the kind of store it was made in. */
+export const STORE_CHANNELS: Readonly<Record<string, string>> = {
+  workspace: WORKSPACE_FILE_PROVIDER_DOMAIN,
+  compositions: COMPOSITION_FILE_PROVIDER_CHANNEL,
+  content: CONTENT_FILE_PROVIDER_DOMAIN,
+  mappings: MAPPING_FILE_PROVIDER_DOMAIN,
+  sitemaps: SITEMAP_FILE_PROVIDER_DOMAIN,
+  assets: ASSET_PERSISTENCE_CHANNEL,
+};
+
 export function isAuthoringPersistenceChannel(channel: string, dependencies: readonly string[]): boolean {
   return channel === WORKSPACE_FILE_PROVIDER_DOMAIN || dependencies.includes(channel);
 }

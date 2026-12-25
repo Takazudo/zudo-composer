@@ -32,7 +32,7 @@ describe("installed static build identity", () => {
     // Dependency bytes are reused for this bounded unit lane. The manager's
     // packed-install gate independently verifies the real dependency closure.
     await symlink(join(APP_ROOT, "node_modules"), join(toolRoot, "node_modules"), "dir");
-    for (const name of ["package.json", "zudo-composer.config.ts", "components", "styles", "site-project.json", "cms/assets"]) {
+    for (const name of ["package.json", "zudo-composer.config.ts", "page-metadata.ts", "components", "styles", "site-project.json", "cms/assets"]) {
       await cp(join(demo, name), join(host, name), { recursive: true });
     }
     await mkdir(join(host, "node_modules/@zudo-composer"));

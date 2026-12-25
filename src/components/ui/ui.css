@@ -13,7 +13,7 @@
  *   generates from the same source scan (`.table` is `display: table`).
  * - The type ladder is written as literal rem values because `--text-*` is the
  *   provider's Tailwind namespace and must not be redefined here:
- *   .6875rem/11px, .75rem/12px, .8125rem/13px chrome default, .875rem/14px forms.
+ *   .75rem/12px, .8125rem/13px, and .875rem/14px, the editor's default.
  * ========================================================================== */
 
 /*
@@ -37,27 +37,29 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--sp-b1);
+  gap: 8px;
   height: var(--control-h);
-  padding-inline: var(--sp-b2);
-  border: 1px solid var(--color-border);
+  padding-inline: 13px;
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius);
   color: var(--color-fg);
   background: var(--color-surface);
-  font-size: .8125rem;
+  font-size: .875rem;
   font-weight: 550;
+  line-height: 1.35;
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
+  transition: background .12s, color .12s, border-color .12s;
 }
 
 .cms-btn:disabled,
 .cms-btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 /* Scoped away from --primary: the attribute selector would otherwise outrank
  * the variant class and strip a pressed primary button of its accent fill. */
-.cms-btn:not(.cms-btn--primary)[aria-pressed="true"] { color: var(--color-fg); border-color: var(--color-border-strong); background: var(--color-surface-2); }
+.cms-btn:not(.cms-btn--primary)[aria-pressed="true"] { color: var(--color-accent); background: var(--color-accent-soft); }
 
-.cms-btn--primary { color: var(--color-on-accent); border-color: var(--color-accent); background: var(--color-accent); }
+.cms-btn--primary { color: var(--color-on-accent); border-color: transparent; background: var(--color-accent); font-weight: 640; }
 .cms-btn--ghost { color: var(--color-muted); border-color: transparent; background: transparent; }
 .cms-btn--danger { color: var(--color-danger); }
 
@@ -65,35 +67,40 @@
 .cms-seg__option:focus-visible,
 .cms-pane__tab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
-.cms-btn--icon { width: var(--control-h); padding-inline: 0; }
-.cms-btn--sm { height: 26px; padding-inline: var(--sp-2); font-size: .75rem; }
-.cms-btn--sm.cms-btn--icon { width: 26px; }
-.cms-btn--xs { height: 22px; padding-inline: var(--sp-b1); font-size: .6875rem; }
-.cms-btn--xs.cms-btn--icon { width: 22px; }
+.cms-btn--icon { width: 32px; height: 32px; padding-inline: 0; border-radius: 5px; }
+.cms-btn--sm { height: 29px; padding-inline: 9px; gap: 6px; border-color: var(--color-border); font-size: .8125rem; font-weight: 520; }
+.cms-btn--sm:where(:not(.cms-btn--primary, .cms-btn--danger)) { color: var(--color-muted); }
+.cms-btn--sm.cms-btn--ghost { border-color: transparent; }
+.cms-btn--sm.cms-btn--icon { width: 29px; height: 29px; padding-inline: 0; }
+.cms-btn--xs { height: 24px; padding-inline: 7px; gap: 5px; border-color: var(--color-border); font-size: .75rem; font-weight: 520; }
+.cms-btn--xs.cms-btn--ghost { border-color: transparent; }
+.cms-btn--xs.cms-btn--icon { width: 24px; height: 24px; padding-inline: 0; }
 
 /* --------------------------------------------------------------------------
  * SegmentedControl
  * -------------------------------------------------------------------------- */
 .cms-seg {
   display: inline-flex;
+  flex: none;
   gap: 2px;
-  padding: 2px;
+  padding: 3px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-surface);
+  border-radius: 7px;
+  background: var(--color-bg);
 }
 
 .cms-seg__option {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--sp-b1);
-  height: calc(var(--control-h) - 6px);
-  padding-inline: var(--sp-2);
+  height: 26px;
+  padding-inline: 10px;
   border: 0;
   border-radius: var(--radius-sm);
   color: var(--color-muted);
   background: transparent;
-  font-size: .75rem;
+  font-size: .8125rem;
   font-weight: 550;
   white-space: nowrap;
   cursor: pointer;
@@ -102,12 +109,12 @@
 .cms-seg__option[aria-checked="true"],
 .cms-seg__option[aria-pressed="true"] {
   color: var(--color-fg);
-  background: var(--color-surface-2);
-  box-shadow: inset 0 0 0 1px var(--color-border);
+  background: var(--color-surface-3);
+  box-shadow: var(--shadow-segment);
 }
 
 .cms-seg__option:disabled { opacity: .5; cursor: not-allowed; }
-.cms-seg--sm .cms-seg__option { height: 22px; padding-inline: var(--sp-b1); }
+.cms-seg--sm .cms-seg__option { height: 24px; padding-inline: var(--sp-2); font-size: .75rem; }
 
 /* --------------------------------------------------------------------------
  * Input, Select, Textarea
@@ -116,22 +123,25 @@
 .cms-select,
 .cms-textarea {
   width: 100%;
-  height: var(--control-h);
-  padding-inline: var(--sp-2);
-  border: 1px solid var(--color-border);
+  min-width: 0;
+  height: 38px;
+  padding-inline: 11px;
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius);
   color: var(--color-fg);
   background: var(--color-surface);
-  font-size: .875rem;
+  font-size: .9375rem;
+  line-height: 1.65;
 }
 
-/* The ring sits inside the border so a focused control never nudges its row. */
+/* The accent border marks focus; the soft ring around it never nudges the row. */
 .cms-input:focus,
 .cms-select:focus,
 .cms-textarea:focus {
-  outline: 2px solid var(--color-focus);
-  outline-offset: -1px;
-  border-color: var(--color-focus);
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent-soft);
 }
 
 .cms-input::placeholder,
@@ -141,22 +151,22 @@
 .cms-select:disabled,
 .cms-textarea:disabled { color: var(--color-muted); background: var(--color-surface-2); cursor: not-allowed; }
 
-.cms-input[aria-invalid="true"],
-.cms-select[aria-invalid="true"],
-.cms-textarea[aria-invalid="true"] { border-color: var(--color-danger); }
+.cms-input[aria-invalid="true"]:not(:focus),
+.cms-select[aria-invalid="true"]:not(:focus),
+.cms-textarea[aria-invalid="true"]:not(:focus) { border-color: color-mix(in srgb, var(--color-danger), var(--color-border)); }
 
 .cms-input--sm,
-.cms-select--sm { height: 26px; font-size: .75rem; }
+.cms-select--sm { height: 32px; padding-inline: 10px; border-color: var(--color-border); font-size: .8125rem; }
 
 .cms-textarea {
   height: auto;
-  min-height: 84px;
-  padding-block: var(--sp-b1);
-  line-height: 1.5;
+  min-height: 80px;
+  padding-block: 8px;
+  line-height: 1.8;
   resize: vertical;
 }
 
-.cms-select { appearance: none; padding-inline-end: 28px; }
+.cms-select { appearance: none; padding-inline: 10px 28px; }
 
 .cms-select-wrap,
 .cms-input-wrap { position: relative; display: block; }
@@ -170,25 +180,26 @@
   pointer-events: none;
 }
 
-.cms-select__caret { inset-inline-end: var(--sp-2); }
-.cms-input__icon { inset-inline-start: var(--sp-2); }
-.cms-input-wrap > .cms-input { padding-inline-start: 30px; }
+.cms-select__caret { inset-inline-end: 10px; }
+.cms-input__icon { inset-inline-start: 10px; }
+.cms-input-wrap > .cms-input { padding-inline-start: 32px; }
 
 /* --------------------------------------------------------------------------
  * Field
  * -------------------------------------------------------------------------- */
-.cms-field { display: grid; gap: var(--sp-1); }
+.cms-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cms-field:focus-within > .cms-field__label { color: var(--color-accent); }
 
 .cms-field__label {
   display: flex;
   align-items: center;
   gap: var(--sp-1);
   color: var(--color-fg);
-  font-size: .75rem;
-  font-weight: 600;
+  font-size: .8125rem;
+  font-weight: 580;
 }
 
-.cms-field__required { color: var(--color-danger); }
+.cms-field__required { color: var(--color-danger); font-weight: 500; }
 
 .cms-field__kind {
   display: inline-flex;
@@ -196,11 +207,11 @@
   gap: var(--sp-1);
   margin-inline-start: auto;
   color: var(--color-faint);
-  font-size: .6875rem;
-  font-weight: 500;
+  font-size: .75rem;
+  font-weight: 450;
 }
 
-.cms-field__help { margin: 0; color: var(--color-muted); font-size: .75rem; }
+.cms-field__help { margin: 0; color: var(--color-muted); font-size: .75rem; line-height: 1.5; }
 
 .cms-field__error {
   display: flex;
@@ -235,25 +246,25 @@
   position: relative;
   width: 30px;
   height: 18px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  background: var(--color-surface-3);
+  border: 0;
+  border-radius: 12px;
+  background: var(--color-border-strong);
   transition: background .15s;
 }
 
 .cms-switch__track::after {
   content: "";
   position: absolute;
-  inset-block-start: 2px;
-  inset-inline-start: 2px;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--color-surface);
+  background: var(--color-bg);
   transition: translate .15s;
 }
 
-.cms-switch__input:checked + .cms-switch__track { border-color: var(--color-accent); background: var(--color-accent); }
+.cms-switch__input:checked + .cms-switch__track { background: var(--color-accent); }
 .cms-switch__input:checked + .cms-switch__track::after { translate: 12px 0; }
 .cms-switch__input:focus-visible + .cms-switch__track { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .cms-switch__input:disabled + .cms-switch__track { opacity: .5; }
@@ -268,7 +279,7 @@
   flex: 0 0 auto;
   width: 15px;
   height: 15px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   color: var(--color-on-accent);
   background: var(--color-surface);
@@ -310,53 +321,55 @@
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
-  height: 20px;
+  height: 22px;
   padding-inline: 7px;
-  /* Rectangular by contract: 3px, never a pill. */
+  /* Rectangular by contract, never a pill. */
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: 5px;
   color: var(--color-muted);
   background: var(--color-surface);
-  font-size: .6875rem;
-  font-weight: 650;
-  letter-spacing: .01em;
+  font-size: .75rem;
+  font-weight: 550;
   white-space: nowrap;
 }
 
 .cms-chip__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
-.cms-chip--ok { color: var(--color-success); border-color: color-mix(in oklch, var(--color-success) 40%, var(--color-border)); background: var(--color-success-soft); }
+.cms-chip--ok { color: var(--color-success-fg); border-color: color-mix(in oklch, var(--color-success) 40%, var(--color-border)); background: var(--color-success-soft); }
 .cms-chip--warn { color: var(--color-warning-fg); border-color: color-mix(in oklch, var(--color-warning) 50%, var(--color-border)); background: var(--color-warning-soft); }
 .cms-chip--err { color: var(--color-danger); border-color: color-mix(in oklch, var(--color-danger) 40%, var(--color-border)); background: var(--color-danger-soft); }
 .cms-chip--accent { color: var(--color-accent); border-color: var(--color-accent-line); background: var(--color-accent-soft); }
 .cms-chip--plain { color: var(--color-muted); border-color: transparent; background: var(--color-surface-2); }
 
 .cms-count-badge {
-  display: inline-grid;
-  place-items: center;
-  min-width: 18px;
-  height: 18px;
-  padding-inline: 5px;
-  border-radius: 999px;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 21px;
+  padding-inline: 6px;
+  border-radius: 5px;
   color: var(--color-muted);
-  background: var(--color-surface-2);
-  font-size: .6875rem;
-  font-weight: 650;
+  background: var(--color-surface-3);
+  font-size: .75rem;
+  font-weight: 570;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
 }
 
 .cms-kbd {
   display: inline-flex;
   align-items: center;
-  height: 18px;
-  padding-inline: 5px;
+  flex: none;
+  padding: 2px 6px;
   border: 1px solid var(--color-border);
-  border-block-end-width: 2px;
   border-radius: var(--radius-sm);
   color: var(--color-muted);
   background: var(--color-surface);
-  font-family: inherit;
-  font-size: .6875rem;
-  font-weight: 600;
+  font-family: var(--font-mono);
+  font-size: .75rem;
+  line-height: 16px;
 }
 
 /* --------------------------------------------------------------------------
@@ -367,7 +380,7 @@
   align-items: center;
   gap: var(--sp-b1);
   color: var(--color-muted);
-  font-size: .75rem;
+  font-size: .8125rem;
   white-space: nowrap;
 }
 
@@ -387,17 +400,17 @@
   display: flex;
   align-items: flex-start;
   gap: var(--sp-2);
-  padding: var(--sp-2) var(--sp-b2);
+  padding: 11px 14px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: 7px;
   background: var(--color-surface);
   font-size: .8125rem;
 }
 
 .cms-banner__icon { margin-block-start: 1px; flex: 0 0 auto; }
 .cms-banner__text { display: grid; gap: 2px; min-width: 0; }
-.cms-banner__title { color: var(--color-fg); font-weight: 650; }
-.cms-banner__body { color: var(--color-muted); font-size: .75rem; }
+.cms-banner__title { color: var(--color-fg); font-weight: 620; }
+.cms-banner__body { color: var(--color-muted); font-size: .8125rem; }
 
 .cms-banner__actions {
   display: flex;
@@ -484,7 +497,7 @@
   overflow: auto;
   max-width: 100%;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: 8px;
   background: var(--color-surface);
 }
 
@@ -510,17 +523,15 @@
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
-  height: 34px;
+  height: 36px;
   color: var(--color-muted);
   background: var(--color-surface-2);
-  font-size: .6875rem;
-  font-weight: 700;
-  letter-spacing: .05em;
-  text-transform: uppercase;
+  font-size: .8125rem;
+  font-weight: 570;
 }
 
 .cms-table tbody tr:last-child td { border-block-end: 0; }
-.cms-table tbody tr[aria-selected="true"] td { background: var(--color-accent-soft); }
+.cms-table tbody tr[aria-selected="true"] td { background: var(--color-selected); }
 
 /*
  * The name column is the one a person reads to choose a row, so it gets a floor.
@@ -574,16 +585,14 @@
 .cms-pane__header {
   display: flex;
   align-items: center;
-  gap: var(--sp-1);
-  height: 36px;
-  padding-inline: var(--sp-b2) var(--sp-b1);
+  gap: 9px;
+  height: var(--zc-tab);
+  padding-inline: 18px 12px;
   border-block-end: 1px solid var(--color-border);
-  color: var(--color-muted);
+  color: var(--color-fg);
   background: var(--color-surface);
-  font-size: .75rem;
-  font-weight: 650;
-  letter-spacing: .02em;
-  text-transform: uppercase;
+  font-size: .875rem;
+  font-weight: 620;
 }
 
 .cms-pane__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -601,23 +610,25 @@
 
 .cms-pane__tabs {
   display: flex;
-  height: 36px;
-  padding-inline: var(--sp-2);
+  gap: 22px;
+  height: var(--zc-tab);
+  padding-inline: 18px;
   border-block-end: 1px solid var(--color-border);
-  background: var(--color-surface);
+  background: var(--color-bg);
 }
 
 .cms-pane__tab {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-b1);
-  padding-inline: var(--sp-2);
+  gap: 7px;
+  padding-inline: 0;
   border: 0;
   color: var(--color-muted);
   background: transparent;
-  font-size: .75rem;
-  font-weight: 600;
+  font-size: .875rem;
+  font-weight: 570;
+  letter-spacing: .005em;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -627,15 +638,16 @@
 .cms-pane__tab[aria-selected="true"]::after {
   content: "";
   position: absolute;
-  inset-inline: var(--sp-2);
+  inset-inline: 0;
   inset-block-end: -1px;
   height: 2px;
+  border-radius: 2px 2px 0 0;
   background: var(--color-accent);
 }
 
 .cms-pane__tab:disabled { opacity: .5; cursor: not-allowed; }
 
-.cms-pane__section { padding: var(--sp-b2) var(--sp-3); }
+.cms-pane__section { padding: 16px 18px; }
 .cms-pane__section + .cms-pane__section { border-block-start: 1px solid var(--color-border); }
 
 .cms-pane__section-title {
@@ -644,10 +656,8 @@
   gap: var(--sp-1);
   margin: 0 0 var(--sp-2);
   color: var(--color-muted);
-  font-size: .6875rem;
-  font-weight: 700;
-  letter-spacing: .06em;
-  text-transform: uppercase;
+  font-size: .8125rem;
+  font-weight: 620;
 }
 
 .cms-pane__section-action { margin-inline-start: auto; }
@@ -658,16 +668,21 @@
 @media (hover: hover) {
   /* Every hover rule excludes the disabled forms: a later reset rule would have
    * to outrank each variant, and would repaint a disabled primary button. */
-  .cms-btn:not(:disabled, [aria-disabled="true"]):hover { background: var(--color-surface-2); }
-  .cms-btn--primary:not(:disabled, [aria-disabled="true"]):hover { border-color: var(--color-accent-hover); background: var(--color-accent-hover); }
-  .cms-btn--ghost:not(:disabled, [aria-disabled="true"]):hover { color: var(--color-fg); background: var(--color-surface-2); }
-  .cms-btn--danger:not(:disabled, [aria-disabled="true"]):hover { border-color: var(--color-danger); background: var(--color-danger-soft); }
-  .cms-seg__option:not(:disabled):hover { color: var(--color-fg); }
+  .cms-btn:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]):hover { background: var(--color-surface-3); }
+  .cms-btn--primary:not(:disabled, [aria-disabled="true"]):hover { color: var(--color-on-accent); background: var(--color-accent-hover); }
+  .cms-btn--ghost:not(:disabled, [aria-disabled="true"]):hover { color: var(--color-fg); background: var(--color-surface-3); }
+  .cms-btn--danger:not(:disabled, [aria-disabled="true"]):hover { color: var(--color-danger); border-color: var(--color-danger); background: var(--color-danger-soft); }
+  .cms-seg__option:not(:disabled, [aria-checked="true"], [aria-pressed="true"]):hover { color: var(--color-muted); background: var(--color-surface-2); }
   .cms-input:not(:disabled):hover,
   .cms-select:not(:disabled):hover,
-  .cms-textarea:not(:disabled):hover { border-color: var(--color-border-strong); }
-  .cms-table tbody tr:hover td { background: color-mix(in oklch, var(--color-fg) 3%, var(--color-surface)); }
+  .cms-textarea:not(:disabled):hover { border-color: var(--color-faint); }
+  .cms-table tbody tr:hover td { background: var(--color-surface-2); }
   .cms-table tbody tr:hover .cms-table__actions > * { opacity: 1; }
+}
+
+@media (max-width: 600px) {
+  /* iOS zooms the page into a focused control whose text is under 16px. */
+  .cms-input, .cms-select, .cms-textarea { font-size: 1rem; }
 }
 
 /*

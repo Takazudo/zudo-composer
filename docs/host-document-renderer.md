@@ -1,81 +1,72 @@
 # Trusted host document renderer
 
-A host whose production components use a runtime other than zudo-react can opt into
-whole-document preview. Per-component `adapters.render` remains zudo-react-specific.
-The host document adapter is trusted installed code; model responses cannot
-select modules or supply executable HTML.
+A host draws its own pages in the editor. It names one trusted module, and the
+editor shows what that module returns as the live preview. Hosts whose components
+use zudo-react need no renderer of their own: see [Pack-rendered hosts](#pack-rendered-hosts).
 
 ```ts
 hostDocument: {
   module: "my-site/renderer",
   rendererId: "my-site-production",
   rendererVersion: "1",
+  capabilities: { version: 1, preview: "overlay", occurrences: true, metadata: true },
 },
 nativeEditing: { source: "workspace" },
 ```
 
-The public/self-export module exports `renderDocument(input)`, returning a complete
-HTML document. Input contains the compiled `route`, coherent captured `project`,
-`identity`, and `targets`. Use the same production route renderer and stylesheet
-as the static build. Annotate existing semantic roots with
-`data-composer-target="<rendered node id>"`; do not introduce layout wrappers.
-A fragment may mark multiple existing roots with the same target. Route-aware and
-position-dependent behavior remains the host renderer's responsibility.
+The module is installed host code, exported through the host's own `exports` or a
+package. Model responses cannot select it or supply HTML. What else `hostDocument`
+can declare is in [names and order](structural-authoring.md#names-and-order) and
+[metadata](source-metadata.md).
 
-Preview identity binds workspace, capture revision, route, pack, renderer version
-and renderer source digest. Only the current iframe source/origin and exact frame
-identity can acknowledge the document or select an owner. The tool adds its
-selection bridge only to authoring output. Static rendering must call the host
-adapter without adding that bridge. Host CSS stays inside the iframe.
+## What `renderDocument` gets and returns
 
-Open **Edit page** from Composer or **Open page** from Sitemap routes. The saved
-snapshot is captured only after the native browser coordinator checks authoring
-sessions and holds the authoring lease. The tree and inspector use the same
-qualified `{providerId, recordId, nodeId}` target as the rendered element.
-Linked template/local IDs are namespaced in a detached render copy; canonical IDs
-are preserved. A changed workspace invalidates the preview.
+The module exports `renderDocument(input)`, which returns one complete HTML
+document. Use the same production page renderer and stylesheets as the static
+build, and read nothing but the input: working files could already hold a later
+draft.
 
-The host inspector supports explicit typed property saves and same-slot sibling
-reordering for local compositions. It validates through Composition commands,
-recompiles the complete project, and commits canonical JSON/derived source/receipt
-through the reviewed-edit journal with an exact snapshot token. Mapping-owned
-source compositions and linked/global template structure are refused here. Bound
-values link to their Content owners instead of becoming shadow props. Pending
-requests are retained in browser-profile local storage before transmission, scoped
-by origin, browser actor, workspace and renderer/pack identity. Each operation has
-its own immutable pointer so tabs cannot overwrite one another. A new browser
-session can explicitly recover an earlier request with the same operation ID;
-recovery is never automatic. A later guard refusal does not erase an uncertain
-original request. Receipt storage precedes pointer removal. Unavailable storage
-disables saving. This survives browser restart when that profile retains local
-storage; clearing browser data removes its recovery pointers, not server receipts.
+| Input | Meaning |
+| --- | --- |
+| `purpose` | `"preview"` in the editor, `"visitor"` for the site itself |
+| `route` | The compiled page |
+| `project` | The site it was compiled from, with the edits the page should show |
+| `targets` | What the page is made of: one item for each rendered component, with its `renderedNodeId` and owner |
+| `assetPins` | The exact file versions this page may use |
+| `identity` | Workspace, revision, page, component pack and renderer |
 
-This initial host document route does not yet implement structural insertion,
-guarded Undo or mixed-domain proposals.
-Those must be accepted separately before claiming full authoring adoption.
+In a preview, put `data-composer-target="<renderedNodeId>"` on the elements a
+component already draws. The marks are how a click on the page opens the right field,
+how a list row points at its place, and how Structure outlines a component. Do not add
+wrapper elements for them; a component that draws several elements may mark each of
+them. Leave the marks out for visitors.
 
-A mapped root can expose a separate **page placement** when its immediate
-unmaterialized parent is a placeholder in the route's local Composition. The
-`reorder-placement` operation moves that entire local placeholder within its
-parent slot. The server derives the placement from the reviewed route and source
-target; callers cannot supply arbitrary placement coordinates. The inspector
-names the placement owner separately from the shared source. Nested shared
-children have no such local placement, and shared Content, Mapping templates and
-shared Composition bytes retain their existing mutation guards.
+A preview also draws work in progress. An Entry may lack a title, a description or an
+image, and an image may be named without a version. Draw the page with what is there and
+keep strict checks for `purpose: "visitor"`.
 
-### Host JSX runtime
+## The live preview
 
-Set `hostDocument.jsxImportSource` to the host framework’s public JSX runtime prefix when its renderer imports TSX. The default is `@takazudo/zfb/zudo-react`, the runtime Composer itself uses. Composer evaluates this trusted server renderer in a separate module graph with the declared runtime, so the editor’s graph and previously loaded component pack cannot rewrite or cache its component output. The configured runtime is covered by the attested configuration file in renderer identity. This does not change Composer’s own UI or component-pack runtime.
+The editor asks for a page together with the Entries whose values differ from the saved
+ones. Unsaved text therefore shows on the real page within moments, and nothing is
+written for it. `capabilities.preview: "overlay"` says that the renderer draws such
+Entries from its input alone. With `"saved"`, or without `capabilities`, the page shows
+saved Entries only, and the editor says so.
 
-### Component hierarchy
+- The document runs in a frame of its own under the page's address, with the host's
+  scripts and styles. A further edit changes the page in place; only when that is not
+  possible does the page load again, at the same scroll position.
+- A link to another page of the site opens that page in the editor. External links and
+  forms are switched off, and a click on one says so.
+- A page that cannot be drawn says so and offers no editing until it can.
+- Renderer source is read once. After changing it, restart the authoring server.
+- `/website-preview` and `/site` are not available for these hosts and say so. Look at
+  released pages in the host's own static build.
 
-The page tree follows rendered parent and named-slot relationships, including local page roots inside a linked template outlet. Labels use the installed component manifest’s titles; canonical IDs and qualified owners remain available in inspector details. Expand contextual containers to reach their children, or select a rendered component to reveal all of its ancestors automatically. Arrow keys navigate and expand the tree; Enter or Space selects the exact owner. No component is omitted by a guessed prominence rule. Packs without semantic prominence metadata still expose their wrappers as contextual, initially collapsed branches; reducing excessive wrappers and mapping fragments remains part of the Pinsel T4 model normalization.
-
-### Visitor navigation inside authoring
-
-Captured previews are served at their actual route paths with short-lived opaque token queries with `Cache-Control: no-store`. The in-memory cache is bounded and performs no live canonical reads on GET. Before any host script runs, a trusted head bootstrap restores the real visitor pathname, query and fragment using the History API, removing only the transport token added to the request. The real request pathname also preserves relative asset resolution during speculative browser preloads; no synthetic `<base>` is inserted. The initial frame URL also carries the fragment so native anchor scrolling remains available. Host scripts therefore read their normal `location` values, including stable `?course=` references.
-
-In Browse mode, same-origin links to captured routes request a fresh exact route capture through the guarded bridge. Same-page fragments scroll normally. The native-page editor URL retains the visited path/query/fragment in its validated `visitor` parameter so an authoring reload reopens that route. Ordinary Composition links reject this parameter. The source, origin, frame, full capture identity and current visitor URL are checked; destinations must belong to the captured route inventory. A single trailing slash may identify the same captured directory route (for example, `/lessons/` resolves to `/lessons`); explicit exact matches win and file outputs such as `/404.html` do not gain directory aliases. The visitor URL itself retains its slash, query and fragment. Unexpected loads, external navigation and programmatic departures revoke the old selection. Only the issued document marker, expected full URL and exact ready acknowledgement can restore editing. Refresh the saved page after leaving the captured preview. External delivery and form submission are not authorized by this navigation feature.
+Set `hostDocument.jsxImportSource` to the JSX runtime of the host's framework when its
+renderer imports TSX. The default is `@takazudo/zfb/zudo-react`. The renderer runs in a
+module graph of its own, so this does not touch Composer's interface or the component
+pack.
 
 ## Pack-rendered hosts
 
@@ -89,31 +80,33 @@ elements, and visitor output has no marks.
 // host-document.ts, exported as "my-site/host-document"
 import { createPackDocumentRenderer } from "zudo-composer/host-document";
 import { componentPack } from "my-site/components";
+import { pageMetadata, site } from "./page-metadata";
 
 export const { renderDocument } = createPackDocumentRenderer({
   pack: componentPack,
   stylesheets: ["/styles/base.css"],
+  site, pageMetadata,
 });
 ```
 
 `stylesheets` are root-relative URLs. The editor serves the host's `styles`
-entry from its root, so naming that entry is enough for the saved page
-preview. `siteName` defaults to the captured project's name and `lang` to `en`.
-Client-only behaviour (for example a cart store) is not hydrated in the preview.
+entry from its root, so naming that entry is enough. `site` and `pageMetadata` are the
+declarations of [`hostDocument`](source-metadata.md); without them the title is the page
+name followed by `siteName`, which defaults to the project's name. `lang` defaults to
+`en`. Client-only behaviour (for example a cart store) is not hydrated in the preview.
 
-### Source binding for a generated SiteProject
+## Source binding for a generated SiteProject
 
 When a source-authority host with a `hostDocument` keeps a generated root
 `site-project.json`, `zudo-composer dev` opens a Content binding for it with no
 start script. That JSON is the reviewed structure policy, and the selected saved
 workspace is its workspace. The editor starts only when the workspace differs
 from the policy in Content values alone. Otherwise it stops with the drifted
-records; regenerate the workspace from source. Blank drafts are offered only for
-collection models that every Mapping lists without conditions or pins, sorted and
-limited, up to the smallest limit. A host with its own structure source (Pinsel)
-passes `sourceContent` to `startComposerDevServer` instead. Custom start scripts
-can reuse the same binding through `openSiteProjectSource` from
-`zudo-composer/authoring`.
+records; regenerate the workspace from source. How many Entries an author may
+add is in [Adding Entries](source-entry-creation.md). A host with its own
+structure source (Pinsel) passes `sourceContent` to `startComposerDevServer`
+instead. Custom start scripts can reuse the same binding through
+`openSiteProjectSource` from `zudo-composer/authoring`.
 
 Every save asks the binding's `recovery` callback twice whether an interrupted
 edit is pending. A host with its own binding answers with

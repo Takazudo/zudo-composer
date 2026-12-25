@@ -1,0 +1,262 @@
+// One read of the whole project for everything the editor shows: the page
+// tree, the lists, the map, search and the preview. Unsaved edits are laid
+// over the saved records here, once, so every view agrees while someone types.
+
+import { batch, computed, signal, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
+import type { ComponentPackManifest } from "@zudo-composer/component-contract";
+import type { ComponentCatalog } from "../../composer/model/types";
+import type { ContentEntryRecord, ContentEntryRef, ContentFieldDefinition, ContentModelRecord } from "../../content/model";
+import { compileSiteProject } from "../../site-project/compiler/compiler";
+import type { SiteProject } from "../../site-project/model/types";
+import type { ProductionProviderIntegration, PublishedContent } from "../provider-integration";
+import type { HostPresentation } from "../host-presentation";
+import { changedFields, createEntryDrafts, withDrafts, type EntryDrafts, type EntryValues } from "./entry-drafts";
+import { entryKey, entryRef } from "./entry-refs";
+import { buildSiteIndex, type SiteIndex } from "./site-index";
+
+export interface SiteData {
+  readonly phase: ReadonlySignal<"loading" | "ready" | "failed">;
+  /** Why the last read or compile failed; the last good data stays up. */
+  readonly error: ReadonlySignal<string | null>;
+  /** Records as the project holds them. */
+  readonly saved: ReadonlySignal<SiteProject | null>;
+  /** Saved records with unsaved edits in place. */
+  readonly working: ReadonlySignal<SiteProject | null>;
+  /** What visitors see now; null where the host has no published site to compare with. */
+  readonly published: ReadonlySignal<SiteProject | null>;
+  readonly index: ReadonlySignal<SiteIndex | null>;
+  /** The project the pages of `index` were made from. */
+  readonly shown: ReadonlySignal<SiteProject | null>;
+  /** The same for the site before any draft: what visitors see, or the saved records where that is unknown. */
+  readonly original: ReadonlySignal<SiteIndex | null>;
+  readonly drafts: EntryDrafts;
+  /** Reads the project and follows later changes. Later calls do nothing. */
+  start(): void;
+  refresh(): Promise<void>;
+  /** Resolves once the lists and pages show the values held now. */
+  indexed(): Promise<void>;
+  /** Shows a finished save at once, ahead of the next read. */
+  applySaved(ref: ContentEntryRef, entry: ContentEntryRecord | null): void;
+  /** Reads the published site again, after a publish. */
+  refreshPublished(): Promise<void>;
+  dispose(): void;
+}
+
+type SiteSource = Pick<ProductionProviderIntegration, "getCurrentSiteProject" | "subscribeChanges"> & {
+  readPublishedContent?: () => Promise<PublishedContent | null>;
+};
+
+export interface SiteDataOptions {
+  readonly source: SiteSource;
+  readonly catalog: ComponentCatalog;
+  readonly manifest: ComponentPackManifest;
+  readonly presentation: HostPresentation;
+  /** Names the browser storage that holds this workspace's unsaved edits. */
+  readonly draftScope: (project: SiteProject) => string;
+  readonly drafts?: EntryDrafts;
+}
+
+const REFRESH_DELAY_MS = 40;
+
+function savedEntry(project: SiteProject, ref: ContentEntryRef): ContentEntryRecord | undefined {
+  return project.providers.content.find((provider) => provider.id === ref.providerId)?.entries
+    .find((entry) => entry.modelId === ref.modelId && entry.id === ref.recordId);
+}
+
+/** The site as visitors see it: only Entries change after the source is deployed. */
+function withPublished(project: SiteProject, content: PublishedContent): SiteProject {
+  return { ...project, providers: { ...project.providers, content: project.providers.content.map((provider) => ({ ...provider, entries: content.find(({ id }) => id === provider.id)?.entries ?? [] })) } };
+}
+
+const NAMED_WHILE_EMPTY: ReadonlySet<ContentFieldDefinition["kind"]> = new Set(["text", "long-text", "markdown"]);
+
+/** Empty texts as their field's name, so a new Entry shows on the page what goes where. */
+function withNames(model: ContentModelRecord, values: EntryValues, decisive: ReadonlySet<string>): EntryValues {
+  const names = model.document.fields.flatMap((field) => {
+    const value = values[field.id];
+    const empty = value === undefined || (typeof value === "string" && value.trim() === "");
+    return empty && NAMED_WHILE_EMPTY.has(field.kind) && !decisive.has(field.id) ? [[field.id, `〈${field.label}〉`]] : [];
+  });
+  return names.length ? { ...values, ...Object.fromEntries(names) } : values;
+}
+
+/**
+ * The project the way it would read once published: a new Entry shows where the
+ * site's own lists would place it, finished or not. Entries someone took
+ * offline stay out.
+ */
+export function asPublished(project: SiteProject, published: SiteProject | null, unsaved: ReadonlySet<string> = new Set()): SiteProject {
+  const isNew = (ref: ContentEntryRef) => unsaved.has(entryKey(ref)) || (published !== null && !savedEntry(published, ref));
+  const decisive = new Set(project.providers.mappings.flatMap(({ records }) => records.flatMap(({ document: { mode } }) => mode.kind === "collection" ? mode.query.conditions.map(({ fieldId }) => fieldId) : [])));
+  return { ...project, providers: { ...project.providers, content: project.providers.content.map((provider) => {
+    if (provider.entries.every((entry) => entry.lifecycle === "published")) return provider;
+    const models = new Map(provider.models.map((model) => [model.id, model]));
+    return { ...provider, entries: provider.entries.map((entry) => {
+      const model = models.get(entry.modelId);
+      if (entry.lifecycle === "published" || !model || !isNew(entryRef(provider.id, entry))) return entry;
+      return { ...entry, lifecycle: "published" as const, values: withNames(model, entry.values, decisive) };
+    }) };
+  }) } };
+}
+
+export function createSiteData({ source, catalog, manifest, presentation, draftScope, drafts = createEntryDrafts() }: SiteDataOptions): SiteData {
+  const phase = signal<"loading" | "ready" | "failed">("loading");
+  const error = signal<string | null>(null);
+  const saved = signal<SiteProject | null>(null);
+  const published = signal<SiteProject | null>(null);
+  const index = signal<SiteIndex | null>(null);
+  const shown = signal<SiteProject | null>(null);
+  const original = signal<SiteIndex | null>(null);
+  const working = computed(() => saved.value && withDrafts(saved.value, drafts.drafts.value));
+  let started = false;
+  let disposed = false;
+  let reading: Promise<void> | null = null;
+  let again = false;
+  let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+  let indexTimer: ReturnType<typeof setTimeout> | undefined;
+  let run = 0;
+  let cost = 0;
+  let originalOf: SiteProject | null = null;
+  let publishedContent: PublishedContent | null = null;
+  let publishedUnread = source.readPublishedContent !== undefined;
+  let indexing = false;
+  const waiting: (() => void)[] = [];
+  const stops: (() => void)[] = [];
+
+  /** `made` is what the pages are made from; the lists always read `project`. */
+  const compile = async (project: SiteProject, made: SiteProject) => {
+    const compiled = await compileSiteProject(made, { componentCatalog: catalog, policy: "authoring-preview", unfinishedEntries: true });
+    return () => buildSiteIndex({
+      project, published: published.value ?? saved.value, manifest,
+      routes: compiled.status === "ready" ? compiled.build.routes : compiled.routes,
+      diagnostics: compiled.status === "ready" ? [] : compiled.diagnostics,
+      components: presentation.components, entries: presentation.entries, lists: presentation.lists, pageMetadata: presentation.pageMetadata,
+    });
+  };
+  const indexOriginal = async () => {
+    const project = published.value ?? saved.value;
+    if (!project || project === originalOf) return;
+    originalOf = project;
+    const build = await compile(project, project).catch(() => null);
+    if (disposed || originalOf !== project) return;
+    if (build) original.value = build(); else originalOf = null;
+  };
+  const reindex = async () => {
+    const ticket = ++run;
+    const project = working.value;
+    if (!project) return;
+    indexing = true;
+    const began = performance.now();
+    try {
+      const unsaved = new Set([...drafts.drafts.value.values()].filter((draft) => draft.base === null).map((draft) => draft.key));
+      const made = asPublished(project, published.value, unsaved);
+      const build = await compile(project, made);
+      if (ticket !== run || disposed) return;
+      const next = build();
+      cost = performance.now() - began;
+      batch(() => { index.value = next; shown.value = made; phase.value = "ready"; error.value = null; });
+      void indexOriginal();
+    } catch (cause) {
+      if (ticket !== run || disposed) return;
+      batch(() => {
+        error.value = cause instanceof Error ? cause.message : "The pages could not be read.";
+        if (!index.value) phase.value = "failed";
+      });
+    } finally {
+      if (ticket === run && indexTimer === undefined) { indexing = false; for (const done of waiting.splice(0)) done(); }
+    }
+  };
+  // Typing waits a little longer on a large site, so the compile never competes with the keyboard.
+  const scheduleIndex = (delay: number) => {
+    indexing = true;
+    clearTimeout(indexTimer);
+    indexTimer = setTimeout(() => { indexTimer = undefined; void reindex(); }, delay);
+  };
+  const followSaved = (project: SiteProject) => {
+    for (const draft of drafts.drafts.value.values()) {
+      const entry = draft.base === null ? undefined : savedEntry(project, draft.ref);
+      if (!entry) continue;
+      const elsewhere = new Set(changedFields(draft.base, entry.values));
+      if (elsewhere.size === 0) continue;
+      const clash = changedFields(draft.base, draft.values).some((id) => elsewhere.has(id) && changedFields(pick(entry.values, id), pick(draft.values, id)).length > 0);
+      if (!clash) drafts.rebase(draft.key, entry.values);
+    }
+  };
+  const read = async () => {
+    const result = await source.getCurrentSiteProject({ flushSessions: false });
+    if (disposed) return;
+    if (result.status !== "ready") {
+      batch(() => { error.value = result.error.message; if (!saved.value) phase.value = "failed"; });
+      return;
+    }
+    batch(() => {
+      drafts.open(draftScope(result.project));
+      followSaved(result.project);
+      saved.value = result.project;
+      if (publishedContent && !published.value) published.value = withPublished(result.project, publishedContent);
+    });
+    if (publishedUnread) void refreshPublished();
+    await reindex();
+  };
+  const refresh = (): Promise<void> => {
+    if (reading) { again = true; return reading; }
+    reading = (async () => {
+      do { again = false; await read(); } while (again && !disposed);
+    })().finally(() => { reading = null; });
+    return reading;
+  };
+  const refreshPublished = async () => {
+    if (!source.readPublishedContent) return;
+    publishedUnread = false;
+    try { publishedContent = await source.readPublishedContent(); }
+    catch { publishedUnread = true; return; }
+    if (disposed || !saved.value) return;
+    published.value = publishedContent && withPublished(saved.value, publishedContent);
+    scheduleIndex(0);
+  };
+  return {
+    phase, error, saved, working, published, index, shown, original, drafts,
+    start() {
+      if (started || disposed) return;
+      started = true;
+      stops.push(drafts.subscribe(() => { if (saved.value) scheduleIndex(Math.min(600, Math.max(30, cost * 3))); }));
+      stops.push(source.subscribeChanges((channel) => {
+        if (channel === "sessions") return;
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(() => void refresh(), REFRESH_DELAY_MS);
+      }));
+      void refreshPublished();
+      void refresh();
+    },
+    refresh,
+    refreshPublished,
+    indexed: () => new Promise((resolve) => { if (indexing) waiting.push(resolve); else resolve(); }),
+    applySaved(ref, entry) {
+      const project = saved.value;
+      if (!project) return;
+      batch(() => {
+        saved.value = { ...project, providers: { ...project.providers, content: project.providers.content.map((provider) => {
+          if (provider.id !== ref.providerId) return provider;
+          const others = provider.entries.filter((candidate) => candidate.modelId !== ref.modelId || candidate.id !== ref.recordId);
+          if (!entry) return { ...provider, entries: others };
+          const at = provider.entries.findIndex((candidate) => candidate.modelId === ref.modelId && candidate.id === ref.recordId);
+          return { ...provider, entries: at === -1 ? [...others, entry] : provider.entries.map((candidate, position) => position === at ? entry : candidate) };
+        }) } };
+        if (entry) drafts.rebase(entryKey(ref), entry.values); else drafts.discard(entryKey(ref));
+      });
+      scheduleIndex(0);
+    },
+    dispose() {
+      disposed = true;
+      for (const done of waiting.splice(0)) done();
+      clearTimeout(refreshTimer);
+      clearTimeout(indexTimer);
+      for (const stop of stops) stop();
+      drafts.dispose();
+    },
+  };
+}
+
+function pick(values: EntryValues, id: string): EntryValues {
+  return Object.hasOwn(values, id) ? { [id]: values[id]! } : {};
+}

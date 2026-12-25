@@ -18,7 +18,7 @@ export const test = base.extend<{ documentReady: DocumentReady; hostRuntime: Doc
     };
     const documentReady = createDocumentReady({
       now: () => performance.now(), url: () => page.url(), failures, report, record: append,
-      settleShell: ({ remainingMs }) => expect(page.locator('.cms-shell-main [aria-busy="true"]'))
+      settleShell: ({ remainingMs }) => expect(page.locator('main[aria-busy="true"], main [aria-busy="true"]'))
         .toHaveCount(0, { timeout: remainingMs() }),
     });
     let primary = false;

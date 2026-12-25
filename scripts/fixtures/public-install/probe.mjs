@@ -114,9 +114,8 @@ const preview = await authoring.renderHostDocument(hostRenderer, route, {
   workspaceId: nativeSnapshot.workspaceId, revision: nativeSnapshot.digest, pathname: route.pathname,
   packId: pack.manifest.packId, packVersion: pack.manifest.packVersion,
   rendererId: captureOptions.renderer.id, rendererVersion: captureOptions.renderer.version, rendererDigest: captureOptions.renderer.digest,
-}, exact.project, undefined, nativeSnapshot.assets.lock.pins);
+}, exact.project, nativeSnapshot.assets.lock.pins);
 assert.equal(preview.identity.revision, nativeSnapshot.digest);
-assert.ok(preview.html.includes("zudo-host-document-v1"));
 assert.ok(preview.html.includes("<title>Original | Studio</title>"));
 assert.ok(preview.html.includes('<meta property="og:title" content="Original | Studio">'));
 assert.deepEqual(preview.targets, authoring.hostDocumentTargets(route));
@@ -249,7 +248,7 @@ try {
       const { execFile } = await import("node:child_process");
       const { promisify } = await import("node:util");
       const query = new globalThis.URLSearchParams({ provider: edit.entry.providerId, model: edit.entry.modelId, entry: edit.entry.recordId });
-      await promisify(execFile)(process.execPath, [process.argv[2], origin + "/content?" + query, reviewId, copyModel.fieldId("guide")]);
+      await promisify(execFile)(process.execPath, [process.argv[2], origin + "/content?" + query, reviewId]);
       assert.equal(proposal.state, "closed");
     }
     if (!process.argv[2]) assert.equal((await create(draft)).status, 200);

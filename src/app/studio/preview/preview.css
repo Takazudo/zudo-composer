@@ -1,0 +1,198 @@
+/* The page being edited: beside the lists, or over the whole window. */
+.cms-viewer {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--color-stage);
+}
+
+.cms-viewbar,
+.cms-viewfoot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: var(--zc-tab);
+  padding: 0 18px 0 21px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.cms-viewbar__heading { display: flex; flex: none; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; }
+.cms-viewbar__heading svg { color: var(--color-muted); }
+.cms-viewbar .cms-sep { margin: 0 2px; }
+
+.cms-seg--devices .cms-seg__option { width: 33px; padding: 0; }
+.cms-seg--devices .cms-seg__option[aria-pressed="true"],
+.cms-seg--devices .cms-seg__option[aria-pressed="true"]:hover { background: var(--color-selected); color: var(--color-accent-hover); }
+.cms-seg--devices .cms-seg__option:not([aria-pressed="true"], :disabled):hover { background: var(--color-surface-3); color: var(--color-fg); }
+
+.cms-crumb { gap: 8px; min-width: 0; padding: 4px 6px 4px 0; overflow: hidden; color: var(--color-muted); font-size: 13px; }
+.cms-crumb span { overflow: hidden; text-overflow: ellipsis; }
+.cms-crumb:hover { color: var(--color-accent); }
+
+.cms-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: clamp(14px, 1.4vw, 28px);
+  overflow: hidden;
+  border-radius: 6px;
+}
+/* The page's own paper, whatever the editor's theme. */
+.cms-sheet { margin: auto; overflow: hidden; border-radius: 6px; background: #f3f4eb; box-shadow: 0 0 0 1px var(--color-border); }
+.cms-sheet__pages { position: relative; height: 100%; }
+/* The next page loads out of sight behind the one it replaces. */
+.cms-sheet__pages .cms-sheet__frame { position: absolute; inset: 0 auto auto 0; transition: opacity .15s; }
+.cms-sheet__frame.cms-sheet__frame--waiting { visibility: hidden; }
+.cms-sheet__pages--turning .cms-sheet__frame { opacity: .45; }
+.cms-sheet__frame {
+  display: block;
+  width: var(--zc-page-width);
+  height: var(--zc-page-height);
+  border: 0;
+  background: #f3f4eb;
+  transform: scale(var(--zc-page-scale));
+  transform-origin: left top;
+}
+.cms-stage__notice {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  border: 1px dashed var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg);
+  color: var(--color-muted);
+  text-align: center;
+}
+
+/* The page stays readable behind a word about why it is not the latest. */
+.cms-stage__trouble {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin: 0 auto;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-fg);
+  font-size: 13px;
+}
+.cms-stage__trouble svg { flex: none; color: var(--color-draft); }
+
+.cms-hover-tag {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(100% - 12px);
+  padding: 4px 9px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #185fc1;
+  box-shadow: 0 1px 4px #0002;
+  color: white;
+  font-size: 12px;
+  font-weight: 570;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.cms-viewfoot { height: 56px; border-top: 1px solid var(--color-border); border-bottom: 0; }
+.cms-mark-button { gap: 7px; height: 32px; margin-left: -6px; padding: 0 7px; color: var(--color-muted); font-size: 13px; }
+.cms-mark-button[aria-pressed="true"],
+.cms-mark-button[aria-pressed="true"]:hover { color: var(--color-accent); }
+.cms-micro { color: var(--color-muted); font-size: 13px; white-space: nowrap; }
+.cms-phone-versions { display: none; }
+.cms-preview-add { margin-right: 10px; }
+.cms-preview-add.cms-btn:not(:disabled):hover { background: var(--color-selected); }
+
+/* --------------------------------------------------------------------------
+ * Over the whole window
+ * -------------------------------------------------------------------------- */
+.cms-app--full .cms-viewbar { gap: 14px; height: 58px; padding: 0 19px; }
+.cms-app--full .cms-stage { margin: 0; border-radius: 0; }
+.cms-app--full .cms-sheet { border-radius: 0; }
+.cms-app--full .cms-viewfoot { height: 40px; }
+.cms-back.cms-btn { gap: 6px; padding: 0 5px; border: 0; background: transparent; font-size: 14px; }
+.cms-path-menu { min-width: 0; padding: 6px; overflow: hidden; }
+.cms-path-menu b { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.cms-tool-edit { gap: 8px; padding: 6px 8px; color: var(--color-muted); font-weight: 550; }
+.cms-tool-edit[aria-pressed="true"],
+.cms-tool-edit[aria-pressed="true"]:hover { color: var(--color-accent); }
+.cms-toggle { width: 30px; height: 18px; padding: 3px; border-radius: 12px; background: var(--color-border-strong); }
+.cms-toggle::after { content: ""; display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--color-bg); }
+.cms-tool-edit[aria-pressed="true"] .cms-toggle { background: var(--color-accent); }
+.cms-tool-edit[aria-pressed="true"] .cms-toggle::after { margin-left: 12px; }
+
+/* --------------------------------------------------------------------------
+ * Steps
+ * -------------------------------------------------------------------------- */
+@media (min-width: 860px) {
+  .cms-viewer { container-type: inline-size; }
+  @container (max-width: 473px) {
+    .cms-crumb { display: none; }
+  }
+  @container (max-width: 395px) {
+    .cms-viewbar__heading > svg, .cms-mark-button > svg { display: none; }
+    .cms-viewbar__heading { font-size: 13px; }
+    .cms-viewfoot { padding: 0 9px; }
+    .cms-seg--versions .cms-seg__option { padding: 0 7px; }
+    .cms-mark-button { font-size: 12px; }
+  }
+}
+
+@media (max-width: 1200px) {
+  .cms-viewbar, .cms-viewfoot { gap: 6px; padding: 0 12px; }
+  .cms-path-menu .cms-path { display: none; }
+}
+
+@media (max-width: 1049px) {
+  .cms-app--full .cms-viewbar { gap: 8px; padding: 0 10px; }
+  .cms-app--full .cms-viewbar .cms-sep { display: none; }
+}
+
+@media (max-width: 859px) {
+  .cms-app:not(.cms-app--full) .cms-viewer { display: none; }
+  .cms-viewbar .cms-seg--versions, .cms-micro { display: none; }
+  .cms-phone-versions { display: block; }
+  .cms-app--full .cms-viewbar { height: 54px; }
+  .cms-app--full .cms-viewfoot { height: 48px; }
+}
+
+@media (max-width: 600px) {
+  .cms-back span, .cms-tool-edit > svg { display: none; }
+  .cms-tool-edit { gap: 6px; padding: 5px; font-size: 13px; }
+  .cms-path-menu { gap: 4px; padding: 3px; font-size: 14px; }
+  .cms-seg--devices .cms-seg__option { width: 27px; }
+  .cms-app--full .cms-viewbar { gap: 4px; padding: 0 8px; }
+  .cms-app--full .cms-viewfoot { gap: 5px; padding: 0 10px; }
+  .cms-mark-button { gap: 5px; }
+  .cms-app--full .cms-mark-button { font-size: 12px; }
+  .cms-preview-add span { display: none; }
+  .cms-preview-add.cms-btn { width: 29px; height: 29px; margin-right: 7px; padding: 0; }
+}
+
+@media (max-width: 415px) {
+  .cms-path-menu { max-width: 90px; }
+}
+
+@media (max-width: 380px) {
+  .cms-app--full .cms-mark-button svg { display: none; }
+}
+
+@media (max-width: 360px) {
+  .cms-seg--versions .cms-seg__option { padding: 0 7px; }
+  .cms-tool-edit span { display: none; }
+}

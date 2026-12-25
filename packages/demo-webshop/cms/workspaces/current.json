@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "generation": 3,
-  "mutationToken": "c71522004b439b00fe97a0847a05a9cad44fcb74574856491faa0fd4337876db",
+  "mutationToken": "b271a434589d6553a7b4787cf0530137baed282e3e99f686ddaf8708891165b0",
   "entries": [
     {
       "id": "initial",
-      "digest": "3bb15d24ba58c403fb7eb23e9ccebf81a4448a4ec2df8a035635ffe1bc5c7398"
+      "digest": "b1c9354813fcd1a929875fdce2fb786d26a04cfebcde86997ff7ec6bdaaf05ab"
     },
     {
       "id": "meta",

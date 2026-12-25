@@ -39,7 +39,18 @@
     },
     "articles-date": "2026-05-20",
     "articles-intro": "An hour before the day begins, with no task attached to it. It is the most productive hour I have, and I do almost nothing in it.",
+    "articles-keywords": "attention",
     "articles-slug": "the-quiet-hour",
+    "articles-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-ec164add-dbb0-47ae-b50f-e54f783f1a2e",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
     "articles-tag1": "attention",
     "articles-tag2": "",
     "articles-tag3": "",

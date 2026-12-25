@@ -12,6 +12,9 @@ describe("strict workspace intents", () => {
       { route: "content", providerId: "catalog", modelId: "people", entryId: "person", fieldId: "gallery", valuePath: [2, "caption"] },
       { route: "mapping", providerId: "mapping-filesystem", mappingId: "card" },
       { route: "sitemapper", providerId: "sitemap-filesystem", sitemapId: "site", pageId: "home" },
+      { route: "sitemapper", providerId: "sitemap-filesystem", sitemapId: "site", view: "map" },
+      { route: "sitemapper", providerId: "sitemap-filesystem", sitemapId: "site", pageId: "article", visitorUrl: "/journal/first", view: "metadata" },
+      { route: "sitemapper", providerId: "sitemap-filesystem", sitemapId: "site", pageId: "home", entry: { providerId: "content-filesystem", modelId: "faq", recordId: "first" }, fieldId: "question" },
       { route: "assets", providerId: "asset-files", assetId: "portrait" },
     ];
     for (const intent of intents) expect(parseIntent(formatIntent(intent))).toEqual({ status: "matched", intent });
@@ -33,7 +36,9 @@ describe("strict workspace intents", () => {
       "/content?provider=one&model=people&entry=person&field=title&path=title", "/content?provider=one&model=people&entry=person&field=title&path=%2Fi%3A-1",
       "/content?provider=one&model=people&entry=person&field=title&path=%2Ff%3Atitle&path=%2Ff%3Aother",
       "/composer?provider=files", "/composer#/composition/files/page", "/mapping?provider=one&mapping=x&mapping=y", "/assets?provider=one&asset=",
-      "/sitemapper?provider=one&page=home",
+      "/sitemapper?provider=one&page=home", "/sitemapper?provider=one&sitemap=site&view=tree", "/sitemapper?provider=one&sitemap=site&visitor=%2Fabout",
+      "/sitemapper?provider=one&sitemap=site&page=home&visitor=%2F%2Fforeign.test", "/sitemapper?provider=one&sitemap=site&page=home&entry=first",
+      "/sitemapper?provider=one&sitemap=site&page=home&field=question",
     ]) expect(parseIntent(href), href).toMatchObject({ status: "invalid" });
   });
   it("accepts locations and URLs, and refuses invalid typed builders at runtime", () => {

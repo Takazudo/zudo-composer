@@ -1,0 +1,120 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { activeComponentManifest, activeComponentProvider } from "../../../features/composer/active-pack";
+import type { SiteProject } from "../../../site-project/model/types";
+import { brochureSite } from "../../../test/brochure-site";
+import { loadSampleSiteProjectWithAssetLock } from "../../../test/sample-asset-lock";
+import { asPublished, createSiteData } from "../site-data";
+import { entryKey } from "../entry-refs";
+
+const ref = { providerId: "content-filesystem", modelId: "journal-articles", recordId: "article-small-loops" };
+const presentation = { components: {}, entries: {}, pageMetadata: [], createLimits: {} };
+
+let sample: SiteProject;
+beforeEach(async () => {
+  window.localStorage.clear();
+  sample = (await loadSampleSiteProjectWithAssetLock(activeComponentProvider.catalog)).project;
+});
+
+function setup(initial = sample) {
+  let project = initial;
+  let notify: (channel?: string) => void = () => {};
+  const data = createSiteData({
+    source: {
+      getCurrentSiteProject: async () => ({ status: "ready", project: structuredClone(project) }),
+      subscribeChanges: (listener) => { notify = listener; return () => {}; },
+      readPublishedContent: async () => sample.providers.content,
+    },
+    catalog: activeComponentProvider.catalog, manifest: activeComponentManifest, presentation, draftScope: (value) => value.id,
+  });
+  return { data, change(next: SiteProject) { project = next; notify("content"); } };
+}
+const entries = (project: SiteProject) => project.providers.content[0]!.entries;
+const heading = (project: SiteProject) => project.providers.content[0]!.models.find((model) => model.id === ref.modelId)!.document.fields.find((field) => field.key === "heading")!.id;
+const saved = (project: SiteProject) => entries(project).find((entry) => entry.id === ref.recordId)!;
+
+describe("site data", () => {
+  it("shows unsaved edits everywhere at once without touching the saved project", async () => {
+    const { data } = setup();
+    data.start();
+    await vi.waitFor(() => expect(data.phase.value).toBe("ready"));
+    const field = heading(sample);
+    data.drafts.edit(ref, saved(sample).values, { ...saved(sample).values, [field]: "Typed just now" });
+    await vi.waitFor(() => expect(data.index.value!.entry(entryKey(ref))).toMatchObject({ title: "Typed just now", state: "draft" }));
+    expect(saved(data.saved.value!).values[field]).not.toBe("Typed just now");
+    expect(saved(data.working.value!).values[field]).toBe("Typed just now");
+    data.dispose();
+  });
+
+  it("keeps showing a page while a required value of it is missing", async () => {
+    const { data } = setup();
+    data.start();
+    await vi.waitFor(() => expect(data.phase.value).toBe("ready"));
+    const values = { ...saved(sample).values };
+    delete values[heading(sample)];
+    data.drafts.edit(ref, saved(sample).values, values);
+    await vi.waitFor(() => expect(data.index.value!.entry(entryKey(ref))!.state).toBe("attention"));
+    expect(data.index.value!.page("/journal/review-in-small-loops")!.problem).toBeUndefined();
+    expect(data.index.value!.route("/journal/review-in-small-loops")).toBeDefined();
+    data.dispose();
+  });
+
+  it("takes another writer's change to other fields, and leaves a real clash to the save", async () => {
+    const { data, change } = setup();
+    data.start();
+    await vi.waitFor(() => expect(data.phase.value).toBe("ready"));
+    const field = heading(sample);
+    const other = sample.providers.content[0]!.models.find((model) => model.id === ref.modelId)!.document.fields.find((candidate) => candidate.key === "intro")!.id;
+    data.drafts.edit(ref, saved(sample).values, { ...saved(sample).values, [field]: "Mine" });
+    const next = structuredClone(sample);
+    saved(next).values[other] = "Changed elsewhere";
+    change(next);
+    await vi.waitFor(() => expect(data.drafts.get(entryKey(ref))!.values).toMatchObject({ [field]: "Mine", [other]: "Changed elsewhere" }));
+    const clash = structuredClone(next);
+    saved(clash).values[field] = "Theirs";
+    change(clash);
+    await vi.waitFor(() => expect(saved(data.saved.value!).values[field]).toBe("Theirs"));
+    expect(data.drafts.get(entryKey(ref))).toMatchObject({ values: { [field]: "Mine" } });
+    expect(data.drafts.get(entryKey(ref))!.base![field]).not.toBe("Theirs");
+    data.dispose();
+  });
+
+  it("clears a draft once its values are saved, and keeps the last good pages when a read fails", async () => {
+    const { data } = setup();
+    data.start();
+    await vi.waitFor(() => expect(data.phase.value).toBe("ready"));
+    const field = heading(sample);
+    data.drafts.edit(ref, saved(sample).values, { ...saved(sample).values, [field]: "Saved now" });
+    data.applySaved(ref, { ...saved(sample), generation: 2, values: data.drafts.get(entryKey(ref))!.values });
+    expect(data.drafts.drafts.value.size).toBe(0);
+    expect(saved(data.saved.value!)).toMatchObject({ generation: 2 });
+    await vi.waitFor(() => expect(data.index.value!.entry(entryKey(ref))!.title).toBe("Saved now"));
+    data.dispose();
+  });
+
+  it("places a new Entry as if published and keeps one taken offline out", () => {
+    const next = structuredClone(sample);
+    saved(next).lifecycle = "draft";
+    entries(next).push({ ...structuredClone(saved(next)), id: "article-new", generation: 0 });
+    entries(next).push({ ...structuredClone(saved(next)), id: "article-empty", generation: 0, values: {} });
+    const lifecycle = (project: SiteProject, id: string) => entries(project).find((entry) => entry.id === id)!.lifecycle;
+    const shown = asPublished(next, sample);
+    expect([lifecycle(shown, "article-new"), lifecycle(shown, "article-empty"), lifecycle(shown, ref.recordId)]).toEqual(["published", "published", "draft"]);
+    expect(lifecycle(asPublished(next, null), "article-new")).toBe("draft");
+    expect(lifecycle(asPublished(next, null, new Set([entryKey({ ...ref, recordId: "article-new" })])), "article-new")).toBe("published");
+  });
+
+  it("shows a new Entry's empty texts by their field names, on the page only", () => {
+    const next = brochureSite();
+    const course = next.providers.content[0]!.models.find((model) => model.id === "course")!;
+    const field = (key: string) => course.document.fields.find((candidate) => candidate.key === key)!.id;
+    const fresh = { ...structuredClone(entries(next).find((entry) => entry.id === "course-1")!), id: "course-4", generation: 0, lifecycle: "draft" as const, values: { [field("open")]: true, [field("order")]: 4, [field("name")]: " " } };
+    entries(next).push(fresh);
+    const shown = entries(asPublished(next, brochureSite())).find((entry) => entry.id === "course-4")!;
+    expect(shown.values).toEqual({ [field("open")]: true, [field("order")]: 4, [field("name")]: "〈Name〉" });
+    expect(fresh.values[field("name")]).toBe(" ");
+
+    const rule = next.providers.mappings[0]!.records.find((record) => record.id === "open-courses")!.document;
+    if (rule.mode.kind === "collection") rule.mode.query.conditions = [{ fieldId: field("name"), operator: "exists" }];
+    expect(entries(asPublished(next, brochureSite())).find((entry) => entry.id === "course-4")!.values[field("name")]).toBe(" ");
+  });
+});

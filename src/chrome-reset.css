@@ -1,9 +1,7 @@
 /*
- * The editor chrome's own reset (#1106). It is the first stylesheet the editor
- * document loads, so `zc-chrome-preflight` is declared before any layer the
- * host's `styles` entry declares and therefore sits below all of them: a host
- * layer, or any unlayered host rule, still wins. It gives the chrome a defined
- * baseline when the installed pack ships no preflight. Editor document only:
- * `pnpm styles:isolation` keeps it out of preview and visitor documents.
+ * The editor chrome's own reset. The host's stylesheet is never loaded in the
+ * editor document, so this is the whole baseline: a layer of its own keeps every
+ * chrome rule above it. Editor document only: `pnpm styles:isolation` keeps it
+ * out of preview and visitor documents.
  */
 @import "tailwindcss/preflight" layer(zc-chrome-preflight);

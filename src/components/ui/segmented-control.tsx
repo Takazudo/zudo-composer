@@ -9,6 +9,8 @@ interface SegmentedOptionBase<Value extends string> {
   value: Value;
   icon?: IconComponent;
   disabled?: boolean;
+  /** Says more than the segment's own text. */
+  title?: string;
 }
 
 /** An icon-only segment carries no text, so it must name itself. */
@@ -77,6 +79,7 @@ export function SegmentedControl<Value extends string>({
             aria-checked={mode === "radio" ? selected : undefined}
             aria-pressed={mode === "pressed" ? selected : undefined}
             aria-label={"ariaLabel" in option ? option.ariaLabel : undefined}
+            title={option.title ?? ("ariaLabel" in option ? option.ariaLabel : undefined)}
             disabled={option.disabled}
             tabindex={computed(() => (index === tabStopIndex.value ? 0 : -1))}
             on:keydown={(event) => handleKeyDown(event, index)}

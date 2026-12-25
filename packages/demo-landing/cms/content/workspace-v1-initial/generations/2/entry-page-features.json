@@ -1,0 +1,24 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "page-features",
+  "lifecycle": "published",
+  "modelId": "page-copy",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "page-copy-description": "One zoomable timeline, team overlays, protected focus time and quiet reminders: six things nobody on your team has to do by hand.",
+    "page-copy-keywords": "team calendar, focus time, workload view",
+    "page-copy-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-c0782606-10cc-42f1-a223-ff461548f313",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
+    "page-copy-title": "Features"
+  }
+}

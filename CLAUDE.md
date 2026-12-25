@@ -14,9 +14,8 @@ authoring **tool**, not an application with its own content. It owns the
 Composer document model, source generation, reuse rules, chrome, preview
 renderer and same-origin iframe protocol; the Content model, Entry library and
 authoring UI; the Mapping binding model, resolver and authoring UI; the
-Sitemapper page-tree model, library, authoring UI and Composer-catalog
-integration; and the Assets metadata model, library route and upload/delivery
-boundaries.
+Sitemapper page-tree model, library, authoring UI and route resolution; and the
+Assets metadata model, library route and upload/delivery boundaries.
 
 A host project installs this tool, writes one `zudo-composer.config.ts` at its
 own root, and owns everything the tool authors into that host: its

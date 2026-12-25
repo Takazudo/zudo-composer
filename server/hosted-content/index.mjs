@@ -2795,6 +2795,7 @@ function evaluateResolvedMapping(definition, entry, options = {}) {
 			});
 		}
 	}
+	if (options.unfinished) for (const item of entryDiagnostics) item.severity = "nonblocking";
 	return {
 		status: entryDiagnostics.some((item) => item.severity === "blocking") ? "blocked" : "ready",
 		document,
@@ -4618,7 +4619,10 @@ async function compileSiteProject(project, options) {
 					});
 					return;
 				}
-				const evaluation = evaluateResolvedMapping(prepared.definition, entry, { routeResolver: routeProjectionResolver(routeContext.pathname) });
+				const evaluation = evaluateResolvedMapping(prepared.definition, entry, {
+					routeResolver: routeProjectionResolver(routeContext.pathname),
+					unfinished: options.unfinishedEntries
+				});
 				if (evaluation.status !== "ready" || !evaluation.document) {
 					diagnostics.push({
 						severity: "blocking",
@@ -4873,7 +4877,10 @@ async function compileSiteProject(project, options) {
 				modelId: entry.modelId,
 				recordId: entry.id
 			};
-			const evaluation = evaluateResolvedMapping(definition, entry, { routeResolver: routeProjectionResolver(expanded.pathname) });
+			const evaluation = evaluateResolvedMapping(definition, entry, {
+				routeResolver: routeProjectionResolver(expanded.pathname),
+				unfinished: options.unfinishedEntries
+			});
 			for (const item of evaluation.entryDiagnostics.filter((candidate) => candidate.severity === "blocking")) diagnostics.push({
 				severity: "blocking",
 				code: `mapping-${item.code}`,

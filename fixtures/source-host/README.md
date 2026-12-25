@@ -4,9 +4,10 @@
 every installed-host browser spec (`tests/browser/source-*.pw.ts`). It starts
 from `fixtures/host`, then
 
-- sets `nativeEditing` and a `hostDocument`
-  renderer (`renderer.mjs`), so `/sitemapper`, `/composer` and the page view
-  render the read-only source structure with its saved page preview;
+- sets `nativeEditing` and a `hostDocument` whose renderer (`renderer.mjs`)
+  draws a page as its title and one marked section per component, with `site`
+  and `pageMetadata` from the sample, so the live preview, the page's Metadata
+  tab and clicking a part of the page all work;
 - points `styles` at `base.css`, a pack-level entry with **no preflight** and
   one host-declared cascade layer, so the lane proves the editor chrome's own
   reset and that it stays below every host layer (#1106);

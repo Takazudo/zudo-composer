@@ -159,10 +159,11 @@ pin and 12-component runtime/CSS/WASM gates, or the repository's other checks.
 
 `node scripts/verify-public-install.mjs --source-browser` (under the heavy guard,
 after a frozen install and Playwright Chromium setup) adds the installed
-source-save and source-image browser drivers to the public install check: a
-source-only file the host serves without a catalog record is never offered by
-`/assets` or the Content image picker, and replacing a Content cover keeps each
-image use's own alt text. Failure reports must keep session cookies, capability
+source-save and source-image browser drivers to the public install check: typing
+and choosing a file write nothing until **Save draft**, which writes one
+revision; a type stops offering **Add entry** at the host's limit; a file the
+host serves without a catalog record is never offered by the image picker; and
+choosing another cover keeps each image use's own alt text. Failure reports must keep session cookies, capability
 headers and private workspace files out.
 
 ## Deployment assertion

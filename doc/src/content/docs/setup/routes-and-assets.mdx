@@ -17,12 +17,12 @@ The installed tool's authoring routes are the exact entries in
 
 | Path | Surface |
 | --- | --- |
-| `/` | Standalone authoring product landing page. |
-| `/composer` | Composer library and editor. |
+| `/` | The Sitemap, at the page that was open last or the home page. |
+| `/composer` | Page composition: which component draws which part, read-only. |
 | `/composer/preview` | Isolated, same-origin Composer preview document. |
-| `/content` | Content model and Entry authoring. |
-| `/mapping` | Content-to-Composition Mapping authoring. |
-| `/sitemapper` | Sitemapper library and editor. |
+| `/content` | Entries by content type. |
+| `/mapping` | Content rules: which Entries a page takes, read-only. |
+| `/sitemapper` | Page tree with each page's texts, metadata and structure, and the map. |
 | `/assets` | Assets library and upload/delivery status. |
 
 `/composer/preview` is an implementation boundary for the Composer iframe

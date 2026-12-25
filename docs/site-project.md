@@ -428,9 +428,11 @@ delivery resolves `/site` only from the currently activated, completed local
 release. It verifies the active project/revision/build triple and serves only that
 build's copied checksum-addressed Assets bytes; missing or corrupt release state is
 unavailable and never falls back to a working draft. In contrast,
-`/website-preview` flushes and compiles the current live authoring snapshot,
-delivered as a visitor document outside the authoring shell — the same visitor
-client the static build ships, opened in a new tab. A release
+`/website-preview` compiles the saved authoring snapshot and delivers it as a
+visitor document outside the editor — the same visitor client the static build
+ships, opened in a new tab. A host that renders its own documents
+([`hostDocument`](./host-document-renderer.md)) shows its pages in the editor's
+live preview instead, and `/website-preview` says so. A release
 is stamped with the toolchain that built it, so after a component-pack swap an already
 activated release no longer matches the installed runtime and becomes unavailable
 rather than being served against different components. Local activation is not deployment.

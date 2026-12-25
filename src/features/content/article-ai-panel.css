@@ -1,0 +1,26 @@
+/* Asking for a change to an Entry's text, and reviewing the answer. */
+.cms-ai { display: grid; gap: 14px; min-width: 0; font-size: 14px; }
+.cms-ai p { margin: 0; }
+.cms-ai__note { margin: 0; color: var(--color-muted); font-size: 13px; }
+.cms-ai__warning,
+.cms-ai__error { display: flex; align-items: flex-start; gap: 7px; color: var(--color-draft); font-size: 13px; }
+.cms-ai__error { color: var(--color-danger); }
+.cms-ai__warning svg,
+.cms-ai__error svg { flex: none; margin-block-start: 2px; }
+.cms-ai__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cms-ai__proposal { display: grid; gap: 14px; min-width: 0; padding-block-start: 14px; border-block-start: 1px solid var(--color-border); }
+.cms-ai__page { display: grid; gap: 7px; min-width: 0; }
+.cms-ai__page iframe { width: 100%; height: 448px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface); }
+.cms-ai__text { min-width: 0; }
+.cms-ai__text summary { justify-content: flex-start; color: var(--color-muted); font-size: 13px; }
+.cms-ai__text b { font-size: 13px; }
+.cms-ai__text pre {
+  margin: 5px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg);
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

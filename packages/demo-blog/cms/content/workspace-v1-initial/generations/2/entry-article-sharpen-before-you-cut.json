@@ -39,7 +39,18 @@
     },
     "articles-date": "2026-03-18",
     "articles-intro": "The first lesson at a woodworking bench was an afternoon at the whetstone. It is still the lesson I use most, and rarely on steel.",
+    "articles-keywords": "craft, tools",
     "articles-slug": "sharpen-before-you-cut",
+    "articles-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-7db0ed41-a622-4acf-ac08-e8b1a888d9a4",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
     "articles-tag1": "craft",
     "articles-tag2": "tools",
     "articles-tag3": "",

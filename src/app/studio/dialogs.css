@@ -1,0 +1,79 @@
+/* What the editor's own dialogs hold: facts about a type or an Entry, and lists of places. */
+:where(.cms-ui.cms-dialog) p { margin: 0; color: var(--color-muted); font-size: 14px; line-height: 1.7; }
+.cms-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+.cms-info-list, .cms-json, .cms-relations { max-height: min(61vh, 660px); overflow: auto; overscroll-behavior: contain; }
+.cms-info-list > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 13px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
+  line-height: 1.6;
+}
+.cms-info-list :is(span, small) { color: var(--color-muted); font-size: 13px; }
+.cms-info-list small { grid-column: 1 / -1; }
+.cms-info-list .cms-field__required { margin-left: 4px; font-style: normal; }
+.cms-json {
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  background: var(--color-bg);
+  font: 13px/1.7 var(--font-mono);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.cms-relations h3 { margin-top: 16px; color: var(--color-muted); font-size: 13px; }
+.cms-relations .cms-entry { min-height: 45px; padding: 10px 0; border-top: 0; }
+.cms-draft-list, .cms-location-list { max-height: 54dvh; margin-top: 12px; overflow: auto; overscroll-behavior: contain; }
+.cms-location-list h3 { margin: 14px 0 8px 6px; color: var(--color-muted); font-size: 13px; }
+.cms-location-list .cms-result--unaffected { opacity: .6; }
+
+.cms-dialog-form { display: grid; gap: 14px; margin-top: 16px; }
+
+/* Why an answer could not be carried out. */
+.cms-refused { display: flex; align-items: flex-start; gap: 8px; margin-block-start: 12px; color: var(--color-danger); font-size: 13px; }
+.cms-refused svg { flex: none; margin-block-start: 3px; }
+
+.cms-dialog-lead { margin-block-end: 14px; }
+.cms-meta-line--after { flex-wrap: nowrap; align-items: flex-start; margin: 12px 0 0; font-size: 13px; }
+.cms-meta-line--after svg { flex: none; margin-block-start: 4px; }
+.cms-relations > .cms-result { padding-inline: 0; }
+
+/* Links other Entries hold, edited from this side. */
+.cms-inverse { display: grid; gap: 8px; justify-items: start; }
+.cms-inverse h3 { margin-block-end: 0; }
+
+/* One field with two values to choose from. */
+.cms-clash { display: grid; gap: 8px; min-width: 0; margin: 18px 0 0; padding: 0; border: 0; }
+.cms-clash legend { margin-block-end: 8px; padding: 0; font-weight: 600; }
+.cms-clash__side {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.cms-clash__side:hover { background: var(--color-surface-2); }
+.cms-clash__side:has(:checked) { border-color: var(--color-accent); background: var(--color-accent-soft); }
+.cms-clash__side input { flex: none; margin: 4px 0 0; accent-color: var(--color-accent); }
+.cms-clash__side > span { min-width: 0; }
+.cms-clash__side b { display: block; font-size: 13px; font-weight: 600; }
+.cms-clash__value { display: block; max-height: 150px; margin-block-start: 3px; overflow: auto; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; white-space: pre-wrap; }
+
+.cms-trash { max-height: 54dvh; margin: 12px 0 0; padding: 0; overflow: auto; overscroll-behavior: contain; list-style: none; }
+.cms-trash li { display: flex; align-items: center; gap: 11px; padding: 10px 2px; border-top: 1px solid var(--color-border); }
+.cms-trash__text { flex: 1; min-width: 0; }
+.cms-trash__text > * { display: block; overflow-wrap: anywhere; }
+.cms-trash__text b { font-size: 14px; font-weight: 560; }
+.cms-trash__text small { color: var(--color-muted); font-size: 12px; }

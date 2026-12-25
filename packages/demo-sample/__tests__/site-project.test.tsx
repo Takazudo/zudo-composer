@@ -16,7 +16,7 @@ const projectPath = resolve(packageRoot, "site-project.json");
 // SHA-256 of the committed Sample Studio fixture. This exact-byte assertion
 // keeps the host self-contained, without a second JSON input or a dependency
 // on the tool repository's test files.
-const projectDigest = "59bd3d29b5308512fea47987c8f35746878b799f6eb634f10a31cbf79ae88ee0";
+const projectDigest = "62cda2ed305a57bdbf6616420088552321c5cdcd124382f7186deed8e3d12628";
 const headings: Record<string, string> = {
   "/": "Clear ideas, carefully shaped",
   "/about": "A studio built around useful clarity",
@@ -68,15 +68,15 @@ describe("Sample Studio host", () => {
     expect(compiled.project.name).toBe("Sample Studio");
   });
 
-  it("keeps the six compositions, four models, four mappings and five sitemap rows", () => {
+  it("keeps the six compositions, five models, four mappings and five sitemap rows", () => {
     const { providers } = compiled.project;
     expect(providers.compositions[0]!.records.map(({ document }) => document.name)).toEqual([
       "About page", "Home page", "Journal entry page", "Journal index page", "Services page", "Site frame",
     ]);
     expect(providers.content[0]!.models.map(({ document }) => [document.name, document.kind])).toEqual([
-      ["About content", "single"], ["Home content", "single"], ["Journal articles", "collection"], ["Services content", "single"],
+      ["About content", "single"], ["Home content", "single"], ["Journal articles", "collection"], ["Page copy", "collection"], ["Services content", "single"],
     ]);
-    expect(providers.content[0]!.entries).toHaveLength(6);
+    expect(providers.content[0]!.entries).toHaveLength(10);
     expect(providers.content[0]!.entries.every((entry) => entry.lifecycle === "published")).toBe(true);
     expect(providers.mappings[0]!.records.map(({ document }) => document.name)).toEqual(["About page mapping", "Home page mapping", "Journal entry mapping", "Services page mapping"]);
     const sitemap = providers.sitemaps[0]!.records[0]!.document;

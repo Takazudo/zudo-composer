@@ -1,7 +1,6 @@
 import { downloadAsset } from "../../browser/asset-download.mjs";
 import { batch, computed, For, getScope, Show, signal, type Child, type ReadonlySignal, type Ref } from "@takazudo/zfb/zudo-react";
 import type { AppServices } from "../../app/services";
-import { bindBreadcrumb, type BreadcrumbItem } from "../../app/chrome-context";
 import { parseIntent, type RouteIntentParseOutcome } from "../../app/route-intents";
 import { OutlineTree, type OutlineNode, type OutlineInsertSession } from "../../components/outline-tree";
 import { LibraryPage, RowMenu, type RowMenuAction } from "../../components/library-page";
@@ -21,7 +20,7 @@ import { AssetUsePicker } from "./assets-use-picker";
 import { ImageEditorDialog } from "./image-editor-dialog";
 import { AssetView } from "./live";
 import { SiteFileInspector, SiteFilesPane, siteFileCount, siteFileUsesFromRoutes, type SiteFilesState, type SiteFileUsesState } from "./site-files";
-import { hostDocumentAvailable, nativeContentRead } from "../native-editing/session";
+import { hostDocumentAvailable, readNativeSite } from "../native-editing/session";
 
 export interface AssetRouteContentProps {
   /** The shell's route services; absent when the route is rendered on its own (tests, embeds). */
@@ -97,7 +96,7 @@ function ConnectedAsset({ services, provider, controller: supplied, controllerOp
     if (!hostDocumentAvailable || !integration) return;
     const epoch = ++usesEpoch;
     siteUses.value = { status: "loading" };
-    void nativeContentRead<{ workspaceId: string; routes: { pathname: string; title: string; references: string[] }[] }>("site-file-uses", { workspaceId: integration.workspace.id }).then(
+    void readNativeSite<{ workspaceId: string; routes: { pathname: string; title: string; references: string[] }[] }>("site-file-uses", { workspaceId: integration.workspace.id }).then(
       (value) => { if (epoch === usesEpoch && !scopeHandle.abortSignal.aborted) siteUses.value = { status: "ready", byPath: siteFileUsesFromRoutes(value.routes) }; },
       (error) => { if (epoch === usesEpoch && !scopeHandle.abortSignal.aborted) siteUses.value = { status: "error", message: error instanceof Error ? error.message : "Page uses could not be found." }; },
     );
@@ -244,10 +243,6 @@ function ConnectedAsset({ services, provider, controller: supplied, controllerOp
   const actionKey = objectIdentity<Action>();
   const editorKey = (record: AssetSummary | null) => (record ? `${record.id}:${record.revision}:${record.versionId}` : "none");
   const activeKey = computed(() => (inSite.value ? `site:${siteFile.value?.path ?? ""}` : activeId.value ?? "empty"));
-  bindBreadcrumb(scopeHandle, services?.chrome ?? null, computed<readonly BreadcrumbItem[]>(() => {
-    const open = inSite.value ? siteFile.value?.path : active.value?.fileName;
-    return [{ label: "Assets", href: "/assets" }, ...(open ? [{ label: open }] : [])];
-  }));
   return <LibraryPage class="sg-assets-route" title="Assets" icon={FolderIcon} purpose="Organize reusable files, inspect their uses, and connect them to content." primaryAction={<Button variant="primary" disabled={computed(() => !canUpload.value || busy.value || upload.state.value.busy)} on:click={upload.openPicker}><UploadIcon size="sm" /> Upload</Button>} actions={<Button disabled={computed(() => !writable.value || busy.value || inSite.value)} on:click={newFolder}>New folder</Button>}>
     {!controller.store ? <Banner tone="info">This provider is read-only. Folder editing, uploads, replacement and trash are unavailable.</Banner> : null}
     <Show when={computed(() => Boolean(intentError.value))}>{() => <Banner tone="err" action={<Button disabled={busy} on:click={() => run(async () => { await controller.reload(); intentRetry.value += 1; })}>Retry asset link</Button>}>{computed(() => intentError.value ?? "")}</Banner>}</Show>

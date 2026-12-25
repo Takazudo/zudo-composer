@@ -8,6 +8,8 @@ import type { SitemapPublicationPolicy, SitemapRouteAncestor, ResolvedSitemapNav
 export interface CompileSiteProjectOptions {
   assetLock?: import("../../assets/references").AssetReferenceLock;
   policy?: SitemapPublicationPolicy;
+  /** Shows the pages of an Entry someone is still writing, without the values that are missing or do not fit. */
+  unfinishedEntries?: boolean;
   /** Manifest-only catalog used by Mapping, reuse, and JSX generation. */
   componentCatalog: ComponentCatalog;
 }

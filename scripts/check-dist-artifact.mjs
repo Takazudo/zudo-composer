@@ -174,19 +174,15 @@ for (const source of jsFiles.map((path) => readFileSync(path, "utf8"))) {
 const cssFiles = assetFiles.filter((path) => extname(path) === ".css");
 const css = cssFiles.map((path) => readFileSync(path, "utf8"));
 const combinedCss = css.join("\n");
-assert.ok(css.some((source) => source.includes(".cms-primary")), "local app shell CSS was not emitted");
-assert.ok(/--zc-topbar-h:\s*48px/.test(combinedCss), "shell topbar height contract was not emitted");
-assert.ok(/--sg-header-h:\s*var\(\s*--zc-topbar-h\s*\)/.test(combinedCss), "editor height alias was not emitted");
+assert.ok(css.some((source) => source.includes(".cms-bar")), "local app frame CSS was not emitted");
+assert.ok(/--zc-top:\s*60px/.test(combinedCss), "frame height token was not emitted");
 // Proof that Tailwind scans THIS app's source, not just the installed
-// provider's: one utility that appears in a local file and in no provider
-// component. It is a pair — the source half guards the class from drifting out
-// of the file, the CSS half proves the scan reached it. If the source structure
-// view stops using this class, REPOINT both halves at another local-only
-// utility rather than deleting them, or the proof silently becomes vacuous.
-// `sr-only` is verified local-only: no file under node_modules/@zudo-composer/ui/src
-// uses it and no app stylesheet declares it.
-assert.ok(readFileSync(join(root, "src/app/source-structure.tsx"), "utf8").includes('class="sr-only"'), "local Tailwind source proof drifted");
-assert.ok(css.some((source) => source.includes(".sr-only{")), "local-source Tailwind utility was not emitted");
+// provider's: the icon size utilities appear in a local file and in no provider
+// component. It is a pair: this half guards the classes from drifting out of
+// the file, the size loop below proves the scan reached them. If the icons stop
+// using these classes, REPOINT both halves at another local-only utility rather
+// than deleting them, or the proof silently becomes vacuous.
+assert.ok(readFileSync(join(root, "src/components/icons/index.ts"), "utf8").includes('"w-icon-sm h-icon-sm"'), "local Tailwind source proof drifted");
 assert.ok(readFileSync(join(root, `node_modules/${UI_PACK.packageName}/src/cards/callout/callout.tsx`), "utf8").includes("border-l-4"), "provider Tailwind source proof drifted");
 assert.ok(css.some((source) => source.includes(".border-l-4{")), "installed-provider Tailwind utility was not emitted");
 for (const [size, value] of Object.entries({ xs: ".75rem", sm: "1rem", md: "1.25rem", lg: "1.5rem" })) {
@@ -194,11 +190,10 @@ for (const [size, value] of Object.entries({ xs: ".75rem", sm: "1rem", md: "1.25
   assert.ok(combinedCss.includes(`.w-icon-${size}{width:var(--spacing-icon-${size})}`), `built CSS is missing w-icon-${size}`);
   assert.ok(combinedCss.includes(`.h-icon-${size}{height:var(--spacing-icon-${size})}`), `built CSS is missing h-icon-${size}`);
 }
-// The pack's CSS has exactly ONE importer now — the host's `styles` entry,
-// reached through `virtual:zudo-composer-host-styles` — so it is emitted once
-// and shared by both entries rather than copied into each. Both still receive
-// it — `main.tsx` imports it before `./style.css`, `visitor-entry.ts` before its
-// own sheet — and Vite hoists the link for that shared chunk into the entry.
+// The pack's CSS has exactly ONE importer, the host's `styles` entry behind
+// `virtual:zudo-composer-host-styles`, so it is emitted once and shared by the
+// preview and visitor documents. The editor document never loads it; the
+// application entry only names it in the preload list of those documents.
 const canonicalCss = cssFiles.filter((path) => readFileSync(path, "utf8").includes(".hi-kw{"));
 assert.equal(canonicalCss.length, 1, "canonical pack CSS must be emitted exactly once");
 assert.equal(count(readFileSync(canonicalCss[0], "utf8"), ".hi-kw{"), 1, "canonical pack CSS must not be duplicated inside its own asset");
@@ -206,7 +201,7 @@ const entryJs = jsFiles.filter((path) => basename(path).startsWith("index-"));
 assert.equal(entryJs.length, 1, "exactly one application entry chunk must be emitted");
 assert.ok(
   readFileSync(entryJs[0], "utf8").includes(basename(canonicalCss[0])),
-  "the shared application entry must reference the canonical pack CSS, so host and preview both receive it",
+  "the application entry must preload the canonical pack CSS for the preview and visitor documents",
 );
 
 console.log(`Dist artifact boundary passed: ${assetFiles.length} assets, ${wasm.length} WASM, ${glue.length} glue.`);

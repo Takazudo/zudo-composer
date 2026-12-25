@@ -19,20 +19,18 @@ host's config. The builder loads the tool's shared HTML under a host-rooted
 module ID; no host `index.html` is required or changed. The deployed demo needs
 no filesystem. It never reads an activated local SiteProject, arbitrary host
 directories, or browser databases. Content, Mapping,
-Sitemap and Composition records live in this tab's memory. Reloading resets them;
-new independent tabs start from the selected host's project. Export working JSON
-to retain edits.
+Sitemap and Composition records live in this tab's memory. Reloading resets them,
+and every new tab starts from the selected host's project. Text that was typed but
+not saved yet is kept by the browser, as in the local editor.
 
 Every demo host binds its `site-project.json` source, so the build emits the
-source-owned domain configuration (`sourceOwned` plus the host's blank-draft
-limits from `sourceCreationLimits`) and the editor opens the source shell:
-Sitemap, Compositions and Mapping are read-only, and Content and Assets are
-editable. Content saves go through the same editorial boundary as the local
-editor, backed by this tab's in-memory store, so each save is a revision with
-history, compare and restore. With no host renderer to ask, the Sitemap and
-Compositions previews mount a same-origin `/website-preview` frame for the
-selected page through the `#demoPreview` handoff.
-Review inspection/export works; local staging, build and activation remain disabled.
+source-owned domain configuration (`sourceOwned` plus the host's limits for new
+Entries from `sourceCreationLimits`). The editor is the local one: page structure
+is read-only, Content and Assets are editable. Content saves go through the same
+editorial boundary, backed by this tab's in-memory store, so each save is a
+revision with history, compare and restore. The live preview beside the editor
+renders the open page in a same-origin frame from this tab's values, unsaved ones
+included. Building and activating a release need a local host and are not offered.
 
 The test fixture helper and isolated browser seed lanes use the sample host's JSON.
 `pnpm sample:check`, included in `check` and both editor build commands, rejects
@@ -60,14 +58,9 @@ immutable uploads fail closed; the four immutable bundled assets remain public.
 The isolated Composer iframe forwards asset requests only to its matching host.
 Setup waits at most ten seconds for control and reports initialization failures.
 
-Same-tab working preview is gone: `/website-preview` and `/site` always open in
-their own new tab as a separate visitor document, and the one-use, random-token
-handoff is the only path that feeds it. The opener validates both origin and
-window identity, flushes sessions and captures a coherent current project plus
-all asset bytes; other tabs cannot request it. Reloading that tab without a
-token falls back to the public bundled sample. The bootstrap also exposes
-`mountPreviewFrame(frame, url)` for the same scoped handoff into an attached
-working-preview iframe.
+`/website-preview` and `/site` are visitor documents. Opened directly, both show
+the public bundled sample: what a visitor edits in an editor tab stays in that
+tab.
 
 Build output includes `demo-editor-manifest.json` with the full **40-character
 Git sourceRevision**, the separate **64-character projectSourceRevision**, and
@@ -86,11 +79,10 @@ Verification for the deployment/acceptance lane:
 - `pnpm test:browser:demo-editor`
 - Serve the selected host's `dist-editor` with SPA fallback and correct asset MIME types on HTTPS
   (or loopback for testing), then verify all manifest hashes including `index.html`.
-- Check `/composer`, `/assets`, `/website-preview`, `/site` and nested site
-  routes at desktop/narrow widths and light/dark themes. Confirm four images, image
-  inspector/preview, upload/replace, snapshots, new-window changed project/assets,
-  unrelated-tab isolation and reload reset. The browser runner must use the
-  machine-wide Playwright guard.
+- Check `/`, `/content`, `/composer`, `/assets`, `/website-preview`, `/site` and
+  nested site routes at desktop/narrow widths and light/dark themes. Confirm the
+  host's images, upload and replace, isolation between tabs and the reset on
+  reload. The browser runner must use the machine-wide Playwright guard.
 - Run ordinary `pnpm build && pnpm dist:boundary`; ordinary output must contain no
   demo editor seed, Worker, manifest or uploaded demo exports.
 

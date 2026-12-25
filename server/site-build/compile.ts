@@ -5,6 +5,7 @@ import type { TrustedComponentPack } from "@zudo-composer/component-contract";
 import { createComponentCatalog } from "../../src/composer/model/types";
 import { createFilesystemAssetStore } from "../../src/assets/storage/filesystem";
 import type { VersionedAssetStore } from "../../src/assets/library";
+import type { AssetVersionPin } from "../../src/assets/model";
 import { captureSiteProjectAssetLock } from "../../src/site-project/assets/capture";
 import { compileSiteProject, type SiteBuildPlan } from "../../src/site-project/compiler";
 import { validateSiteProject } from "../../src/site-project/model/validation";
@@ -18,6 +19,8 @@ export interface StaticSiteCompilation {
   projectSourceRevision: string;
   /** Exact pinned asset versions, at their immutable `uploaded-assets/sha256-…` delivery paths. */
   assetFiles: { fileName: string; source: Uint8Array }[];
+  /** The asset versions the pages were built with. */
+  assetPins: readonly AssetVersionPin[];
 }
 
 const sha256 = (bytes: string | Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -39,11 +42,11 @@ export async function compileStaticSite(options: { projectPath: string; pack: Tr
   if (captured.status !== "ready") throw new Error(`Assets capture blocked: ${[...captured.causes, ...captured.diagnostics].map(({ message }) => message).join(" ")}`);
   const compilation = await compileSiteProject(validated.project, { componentCatalog: catalog, policy: "release", assetLock: captured.lock });
   if (compilation.status === "blocked") throw new Error(`Site compilation blocked: ${compilation.diagnostics.map(({ message }) => message).join(" ")}`);
-  const assetFiles: StaticSiteCompilation["assetFiles"] = [];
-  for (const pin of captured.lock?.pins ?? []) {
+  const assetFiles: StaticSiteCompilation["assetFiles"] = [], assetPins = captured.lock?.pins ?? [];
+  for (const pin of assetPins) {
     const source = await readFile(join(options.assetsStoreRoot, "versions", basename(pin.url)));
     if (source.byteLength !== pin.byteLength || sha256(source) !== pin.checksum) throw new Error(`Pinned asset bytes differ from the lock: ${pin.url}`);
     assetFiles.push({ fileName: pin.url.slice(1), source });
   }
-  return { project: validated.project, build: compilation.build, projectSourceRevision: sha256(serializeSiteProject(parsed)), assetFiles };
+  return { project: validated.project, build: compilation.build, projectSourceRevision: sha256(serializeSiteProject(parsed)), assetFiles, assetPins };
 }

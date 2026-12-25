@@ -1,70 +1,170 @@
 /**
- * Content entry lifecycle on the source-authority host (#1030). Entries are
- * data, so authors can unpublish, trash and restore one, but never while the
- * saved project still needs it. Runs serially on its own disposable host: the
- * later tests build on the lifecycle the earlier ones leave behind.
+ * Editing Content: what is typed shows on the page at once and is written only
+ * by "Save draft"; two tabs meet only over the same field; an Entry can be
+ * added, unpublished, trashed and restored, but never taken from a page that
+ * needs it. Runs serially on its own disposable host: later tests find what the
+ * earlier ones saved.
  */
-import { expect, test, type Page } from "@playwright/test";
-import { requireHostRoot } from "./isolated-host";
 
-requireHostRoot(process.env);
+import { expect, type Page } from "@playwright/test";
+import { test, type DocumentReady } from "./host-test";
+import { livePage, middle, openStudio, rail, title } from "./studio";
 
-const heading$ = (page: Page) => page.getByRole("textbox", { name: /^Heading/ });
+const field = (page: Page, name: string) => middle(page).getByRole("textbox", { name, exact: true });
+const saveDraft = (page: Page) => middle(page).getByRole("button", { name: "Save draft" });
+const state = (page: Page, text: "Published" | "Unsaved" | "Draft saved") => middle(page).getByText(text, { exact: true });
 
-async function openEntry(page: Page, model: string, entry: string, heading: string) {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto(`/content?${new URLSearchParams({ provider: "content-filesystem", model, entry })}`);
-  await expect(heading$(page)).toHaveValue(heading, { timeout: 60_000 });
-  return page;
+const openEntry = (page: Page, documentReady: DocumentReady, model: string, entry: string) =>
+  openStudio(page, documentReady, `/content?${new URLSearchParams({ provider: "content-filesystem", model, entry })}`, { height: 900 });
+
+/** Every write into an Entry carries the key of its operation. */
+function watchSaves(page: Page): readonly string[] {
+  const saves: string[] = [];
+  page.on("request", (request) => {
+    const body = request.method() === "POST" ? request.postData() ?? "" : "";
+    if (body.includes('"operationKey"')) saves.push(body);
+  });
+  return saves;
 }
 
-async function confirmUnpublish(page: Page, editor: Page) {
-  await editor.getByRole("button", { name: "Unpublish…" }).click();
-  const dialog = page.getByRole("alertdialog", { name: "Unpublish this entry?" });
-  await expect(dialog).toContainText("Template code that names the entry directly is not checked.");
-  await dialog.getByRole("button", { name: "Unpublish", exact: true }).click();
-  await expect(dialog).toBeHidden();
+/** The number of the newest saved version. */
+async function newestVersion(page: Page): Promise<number> {
+  await middle(page).getByRole("button", { name: "History" }).click();
+  const history = page.getByRole("dialog", { name: "History" });
+  const newest = parseInt(await history.getByRole("listitem").first().innerText(), 10);
+  await history.getByRole("button", { name: "Close" }).click();
+  return newest;
 }
 
-test("unpublishing is refused while a single-entry page mapping shows the entry", async ({ page }) => {
-  const editor = await openEntry(page, "about-content", "about-entry", "A studio built around useful clarity");
-  await confirmUnpublish(page, editor);
-  await expect(page.getByText('Still used by Mapping "About page mapping". Remove those references in the site source first.')).toBeVisible({ timeout: 60_000 });
-  await page.reload();
-  await expect(editor.getByRole("button", { name: "Unpublish…" })).toBeVisible({ timeout: 60_000 });
+test("typing shows on the page at once, and only Save draft writes, once", async ({ page, documentReady }) => {
+  await openEntry(page, documentReady, "home-content", "home-entry");
+  const heading = livePage(page).getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText("Home");
+  const live = page.getByRole("region", { name: "Preview", exact: true });
+  const published = await field(page, "Heading").inputValue();
+  const saves = watchSaves(page);
+
+  await field(page, "Heading").fill("");
+  await field(page, "Heading").pressSequentially("Clear work for small teams");
+  await expect(livePage(page).getByText("Clear work for small teams")).toBeVisible();
+  await expect(state(page, "Unsaved")).toBeVisible();
+  await live.getByRole("button", { name: "Original" }).click();
+  await expect(livePage(page).getByText(published)).toBeVisible();
+  expect(saves).toHaveLength(0);
+
+  await openEntry(page, documentReady, "home-content", "home-entry");
+  await expect(field(page, "Heading")).toHaveValue("Clear work for small teams");
+  await expect(state(page, "Unsaved")).toBeVisible();
+  await expect(rail(page).getByRole("button", { name: "Local drafts 1" })).toBeVisible();
+  await saveDraft(page).click();
+  await expect(state(page, "Draft saved")).toBeVisible();
+  await expect(saveDraft(page)).toBeDisabled();
+  expect(saves).toHaveLength(1);
+  const version = await newestVersion(page);
+  await field(page, "Lead").pressSequentially(" And a little more.");
+  await saveDraft(page).click();
+  await expect(state(page, "Draft saved")).toBeVisible();
+  expect(saves).toHaveLength(2);
+  expect(await newestVersion(page)).toBe(version + 1);
 });
 
-test("an unused journal article is unpublished, stays a draft after reload and keeps its values", async ({ page }) => {
-  const editor = await openEntry(page, "journal-articles", "article-small-loops", "Review in small loops");
-  await confirmUnpublish(page, editor);
-  await expect(page.getByText("Entry unpublished. The next release leaves it out.")).toBeVisible({ timeout: 60_000 });
-  await expect(editor.getByRole("button", { name: "Unpublish…" })).toHaveCount(0);
-  await page.reload();
-  await expect(heading$(page)).toHaveValue("Review in small loops", { timeout: 60_000 });
-  await expect(editor.getByText("Draft", { exact: true })).toBeVisible();
-  await expect(editor.getByRole("button", { name: "Unpublish…" })).toHaveCount(0);
+test("a click on the page opens the field it shows", async ({ page, documentReady }) => {
+  await openStudio(page, documentReady, "/sitemapper", { width: 1440, height: 900, opens: "Home" });
+  await rail(page).getByRole("link", { name: "Services" }).click();
+  await expect(livePage(page).getByRole("heading", { level: 1 })).toHaveText("Services");
+  await page.getByRole("button", { name: "Show editable areas" }).click();
+  await livePage(page).getByText(/^We bill a fixed fee per cycle/).click();
+  await expect(middle(page).getByRole("button", { name: "Back to content" })).toBeVisible();
+  await expect(field(page, "Billing")).toBeFocused();
+  await page.goBack();
+  await expect(middle(page).getByRole("tab", { name: "Content" })).toHaveAttribute("aria-selected", "true");
+  await expect(title(page)).toHaveText("Services");
 });
 
-test("the unpublished article moves to trash and comes back as a draft with its values", async ({ page }) => {
-  await openEntry(page, "journal-articles", "article-small-loops", "Review in small loops");
-  await page.getByRole("button", { name: "Move to trash…" }).click();
-  const dialog = page.getByRole("alertdialog", { name: "Move this entry to trash?" });
-  await dialog.getByRole("button", { name: "Move to trash", exact: true }).click();
-  await expect(dialog).toBeHidden();
-  await expect(page.getByText("Entry moved to trash.")).toBeVisible({ timeout: 60_000 });
-  const table = page.getByRole("table", { name: /^Entries in / });
-  await expect(table.getByRole("button", { name: /Map the moving parts/ })).toBeVisible();
-  await expect(table.getByRole("button", { name: /Review in small loops/ })).toHaveCount(0);
-  const trash = page.getByRole("region", { name: "Trash" });
-  await expect(trash.getByText("Review in small loops")).toBeVisible();
-  await page.reload();
-  await expect(trash.getByText("Review in small loops")).toBeVisible({ timeout: 60_000 });
-  await trash.getByRole("button", { name: "Restore" }).click();
-  await expect(heading$(page)).toHaveValue("Review in small loops", { timeout: 60_000 });
-  await expect(page.getByText("Draft", { exact: true })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: /^Introduction/ })).toHaveValue("Small reviews turn abstract agreement into specific, timely feedback.");
-  await page.getByRole("link", { name: "Back to Content" }).click();
-  await page.getByRole("region", { name: "Content types" }).getByRole("button", { name: /^Journal articles/ }).click();
-  await expect(page.getByRole("table", { name: /^Entries in / }).getByRole("button", { name: /Review in small loops/ })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole("region", { name: "Trash" })).toHaveCount(0);
+test("another author's save only asks something where both changed the same field", async ({ page, context, documentReady }) => {
+  await openEntry(page, documentReady, "services-content", "services-entry");
+  await field(page, "Heading").fill("How we help");
+  // Tabs of one browser share its unsaved edits, so the other author works in a browser of their own.
+  const author = await context.browser()!.newContext({ baseURL: new URL(page.url()).origin, viewport: { width: 1280, height: 900 } });
+  const elsewhere = await author.newPage();
+  const saveElsewhere = async (model: string, entry: string, name: string, value: string) => {
+    await elsewhere.goto(`/content?${new URLSearchParams({ provider: "content-filesystem", model, entry })}`);
+    await field(elsewhere, name).fill(value);
+    await saveDraft(elsewhere).click();
+    await expect(state(elsewhere, "Draft saved")).toBeVisible();
+  };
+  await saveElsewhere("about-content", "about-entry", "Heading", "Four people and a kettle");
+  await saveDraft(page).click();
+  await expect(state(page, "Draft saved")).toBeVisible();
+
+  await field(page, "Heading").fill("What we do for you");
+  await saveElsewhere("services-content", "services-entry", "Heading", "What we offer");
+  await saveDraft(page).click();
+  const clash = page.getByRole("dialog", { name: "Changed in two places" });
+  await expect(clash.getByRole("radio", { name: /What we do for you/ })).toBeChecked();
+  await clash.getByRole("radio", { name: /What we offer/ }).check();
+  await clash.getByRole("button", { name: "Save draft" }).click();
+  await expect(clash).toBeHidden();
+  await expect(field(page, "Heading")).toHaveValue("What we offer");
+  await author.close();
+});
+
+test("a new entry gets its page at once and its place in the list", async ({ page, documentReady }) => {
+  await openStudio(page, documentReady, "/content?provider=content-filesystem&model=journal-articles", { height: 900, opens: "Journal articles" });
+  await middle(page).getByRole("button", { name: /^Add entry/ }).click();
+  await expect(field(page, "Heading")).toBeFocused();
+  await field(page, "Heading").fill("Write the ending first");
+  await field(page, "Slug").fill("write-the-ending-first");
+  await expect(livePage(page).getByRole("heading", { level: 1 })).toHaveText("Write the ending first");
+  await saveDraft(page).click();
+  await expect(state(page, "Draft saved")).toBeVisible();
+  await middle(page).getByRole("button", { name: "Back to content" }).click();
+  await expect(middle(page).getByRole("link", { name: /Write the ending first/ })).toBeVisible();
+  await expect(rail(page).getByRole("link", { name: /^Journal articles .*4$/ })).toBeVisible();
+});
+
+const more = async (page: Page, action: string) => {
+  await middle(page).getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: action }).click();
+};
+
+test("an entry a page is made from cannot be unpublished", async ({ page, documentReady }) => {
+  await openEntry(page, documentReady, "about-content", "about-entry");
+  await more(page, "Unpublish…");
+  const ask = page.getByRole("alertdialog", { name: "Unpublish this entry?" });
+  await expect(ask).toContainText("Template code that names the entry directly is not checked.");
+  await ask.getByRole("button", { name: "Unpublish", exact: true }).click();
+  await expect(ask.getByRole("alert")).toHaveText('Still used by Content rule "About page mapping". Remove those references in the site source first.');
+  await ask.getByRole("button", { name: "Keep editing" }).click();
+  await more(page, "Unpublish…");
+  await expect(ask).toBeVisible();
+});
+
+test("an article is unpublished, trashed and restored with its values", async ({ page, documentReady }) => {
+  await openEntry(page, documentReady, "journal-articles", "article-small-loops");
+  await more(page, "Unpublish…");
+  const unpublish = page.getByRole("alertdialog", { name: "Unpublish this entry?" });
+  await unpublish.getByRole("button", { name: "Unpublish", exact: true }).click();
+  await expect(unpublish).toBeHidden();
+  await openEntry(page, documentReady, "journal-articles", "article-small-loops");
+  await expect(field(page, "Heading")).toHaveValue("Review in small loops");
+  await middle(page).getByRole("button", { name: "More", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Unpublish…" })).toBeDisabled();
+
+  await page.getByRole("menuitem", { name: "Move to trash…" }).click();
+  const trash = page.getByRole("alertdialog", { name: /move/i });
+  await trash.getByRole("button", { name: /trash$/i }).click();
+  await expect(trash).toBeHidden();
+  await openStudio(page, documentReady, "/content?provider=content-filesystem&model=journal-articles", { height: 900, opens: "Journal articles" });
+  await expect(middle(page).getByRole("link", { name: /Map the moving parts/ })).toBeVisible();
+  await expect(middle(page).getByRole("link", { name: /Review in small loops/ })).toHaveCount(0);
+
+  await middle(page).getByRole("button", { name: "List options and field definitions" }).click();
+  await page.getByRole("dialog", { name: "List options" }).getByRole("button", { name: /^Trash/ }).click();
+  const trashed = page.getByRole("dialog", { name: "Trash · Journal articles" });
+  await trashed.getByRole("listitem").filter({ hasText: "Review in small loops" }).getByRole("button", { name: /^Restore/ }).click();
+  await expect(middle(page).getByRole("link", { name: /Review in small loops/ })).toBeVisible();
+  await openEntry(page, documentReady, "journal-articles", "article-small-loops");
+  await expect(field(page, "Heading")).toHaveValue("Review in small loops");
+  await expect(field(page, "Introduction")).toHaveValue("Small reviews turn abstract agreement into specific, timely feedback.");
 });

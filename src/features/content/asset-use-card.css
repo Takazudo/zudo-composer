@@ -1,0 +1,58 @@
+/* A chosen file, and what this place says about it. */
+.cms-file-use { display: grid; gap: 10px; min-width: 0; }
+.cms-file-use p { margin: 0; }
+
+.cms-file-use__empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px 12px;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 7px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+.cms-file-use__empty > div { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
+
+.cms-file-use__card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  background: var(--color-surface);
+}
+.cms-file-use__card[data-warning] { border-color: color-mix(in srgb, var(--color-draft) 55%, var(--color-border)); }
+.cms-file-use__card > .cms-btn { flex: none; }
+
+.cms-file-use__thumb {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 85px;
+  aspect-ratio: 1.54;
+  overflow: hidden;
+  border-radius: 4px;
+  color: var(--color-muted);
+  background: var(--color-surface-2);
+}
+.cms-file-use__thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.cms-file-use__name { flex: 1; min-width: 0; font-size: 13px; }
+.cms-file-use__name > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cms-file-use__name b { font-weight: 560; }
+.cms-file-use__name span { margin-block-start: 4px; color: var(--color-muted); font-size: 12px; }
+
+.cms-file-use__links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 13px; }
+.cms-file-use__warning { display: flex; align-items: flex-start; gap: 7px; color: var(--color-draft); font-size: 13px; }
+.cms-file-use__warning svg { flex: none; margin-block-start: 2px; }
+.cms-file-use__text { display: grid; gap: 13px; min-width: 0; }
+
+@container (max-width: 350px) {
+  .cms-file-use__card { flex-wrap: wrap; }
+  .cms-file-use__name { flex-basis: calc(100% - 97px); }
+}

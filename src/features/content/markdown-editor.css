@@ -1,0 +1,52 @@
+/* Markdown source under its formatting bar, beside or instead of the text as the site shows it. */
+.sg-content-markdown-editor {
+  --sg-content-markdown-editor-bg: transparent;
+  --sg-content-markdown-editor-fg: var(--color-fg);
+  --sg-content-markdown-editor-caret: var(--color-fg);
+  --sg-content-markdown-editor-selection: color-mix(in oklch, var(--color-accent) 25%, transparent);
+  --sg-content-markdown-syntax-heading: var(--color-accent-hover);
+  --sg-content-markdown-syntax-emphasis: var(--color-fg);
+  --sg-content-markdown-syntax-link: var(--color-accent);
+  --sg-content-markdown-syntax-code: var(--color-draft);
+  --sg-content-markdown-syntax-quote: var(--color-muted);
+  min-width: 0;
+  container-type: inline-size;
+}
+.sg-content-markdown-editor__frame {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  overflow: clip;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.sg-content-markdown-editor[data-invalid="true"] .sg-content-markdown-editor__frame { border-color: color-mix(in srgb, var(--color-danger), var(--color-border)); }
+.sg-content-markdown-editor__frame:has(.cm-focused) { border-color: var(--color-accent); box-shadow: 0 0 0 2px var(--color-accent-soft); }
+
+.sg-content-markdown-editor__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 5px;
+  border-block-end: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+}
+.sg-content-markdown-editor__toolbar-gap { flex: 1; }
+
+.sg-content-markdown-editor__workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-width: 0; }
+.sg-content-markdown-editor:not([data-mode="split"]) .sg-content-markdown-editor__workspace { grid-template-columns: minmax(0, 1fr); }
+.sg-content-markdown-editor__source,
+.sg-content-markdown-editor__preview { min-width: 0; }
+.sg-content-markdown-editor[data-mode="split"] .sg-content-markdown-editor__source { border-inline-end: 1px solid var(--color-border); }
+.sg-content-markdown-editor__preview { height: 420px; overflow: auto; overscroll-behavior: contain; }
+.sg-content-markdown-editor__document { display: block; width: 100%; height: 100%; border: 0; }
+/* The site has no component of its own for formatted text. */
+.sg-content-markdown-editor__plain { margin: 0; padding: 10px 11px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 13px; }
+
+/* Two columns stop being useful once neither can hold a line of prose. */
+@container (max-width: 560px) {
+  .sg-content-markdown-editor__workspace { grid-template-columns: minmax(0, 1fr); }
+  .sg-content-markdown-editor[data-mode="split"] .sg-content-markdown-editor__source { border-inline-end: 0; border-block-end: 1px solid var(--color-border); }
+}

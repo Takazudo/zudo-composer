@@ -6,8 +6,10 @@ import type { ProductionProviderIntegration } from "../../app/provider-integrati
 import { type SiteBuildPlan, type SiteCompiledRoute } from "../../site-project/compiler";
 import type { WorkspaceCapture } from "../../app/workspace-snapshot";
 import { validateSiteProject, type SiteProject } from "../../site-project";
+import { compiledPageHead, pinnedImageUrl, type HeadTag } from "../../site-project/page-head";
+import { applyPageHead } from "./page-head";
 import type { SitemapDocument } from "../../sitemapper/model/types";
-import { normalizeDeliveryLink, normalizeDeliveryLinks, type DeliveryBasePath } from "./routing";
+import { followDeliveryLinks, normalizeDeliveryLink, type DeliveryBasePath } from "./routing";
 import { DeliveryRuntime, type DeliveryComponentError } from "./runtime";
 import { matchDeliveryRoute } from "./routing";
 import { deliveryBasePath, validateActivatedDeliveryArtifact, type DeliverySourceContract } from "./source";
@@ -105,12 +107,7 @@ function DeliveryChrome({ route, pack, report, focus, onFocused, basePath }: { r
   const content: Ref<HTMLElement> = { current: null };
   scope.effect(() => {
     void route.value;
-    const root = content.current;
-    if (!root) return;
-    normalizeDeliveryLinks(root, basePath);
-    const observer = new MutationObserver(() => normalizeDeliveryLinks(root, basePath));
-    observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["href"] });
-    return () => { observer.disconnect(); };
+    return content.current ? followDeliveryLinks(content.current, basePath) : undefined;
   });
   scope.onActivate(() => { if (focus) { content.current?.focus(); onFocused?.(); } });
   const guardLink = (event: MouseEvent): void => {
@@ -270,11 +267,20 @@ export function SiteDelivery({ source, pathname: pathnameProp = window.location.
             ? "Site data blocked — Site delivery"
             : "Site build blocked — Site delivery";
   });
-  scope.effect(() => {
-    const prior = document.title;
-    document.title = pageTitle.value;
-    return () => { document.title = prior; };
+  const headTags = computed((): readonly HeadTag[] => {
+    const current = state.value, matched = route.value;
+    if (current.status !== "ready" || !matched) return [];
+    if (source.kind === "static") return source.heads?.[matched.pathname] ?? [];
+    const selected = source.kind === "activated" ? source.read() : undefined;
+    const imageUrl = pinnedImageUrl(selected?.status === "ready" ? selected.artifact.assetPins : []);
+    return source.declared ? compiledPageHead(current.project, matched, source.declared, imageUrl)?.tags ?? [] : [];
   });
+  const prior = document.title;
+  scope.effect(() => {
+    applyPageHead(document, headTags.value);
+    if (!headTags.value.some((tag) => tag.tag === "title" && tag.text)) document.title = pageTitle.value;
+  });
+  scope.onCleanup(() => { applyPageHead(document, []); document.title = prior; });
   const completeRetryFocus = (): void => { focusAfterRetry = false; };
   const retry = (): void => {
     const current = ++request;

@@ -36,9 +36,20 @@
       "decorative": false,
       "kind": "image"
     },
+    "products-keywords": "pen, writing, aluminium",
     "products-name": "Field Pen",
     "products-price": 42,
     "products-slug": "field-pen",
+    "products-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-58a10ab3-1341-4693-bd6a-ca94c766fd4f",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    },
     "products-spec": {
       "products-spec-care": "Flush with cool water between ink colours",
       "products-spec-dimensions": "118 mm capped, 145 mm posted, 12 mm diameter",

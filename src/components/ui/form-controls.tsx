@@ -1,11 +1,11 @@
 import { computed, getScope, signal, type Child, type InputProps as NativeInputProps, type ReadonlySignal, type Ref, type SelectProps as NativeSelectProps, type TextareaProps as NativeTextareaProps } from "@takazudo/zfb/zudo-react";
-import { ChevronDownIcon } from "../icons";
 import type { IconComponent } from "../icons";
+import { LineIcon } from "../icons/line-icon";
 import { read, type MaybeSignal } from "../reactive";
 import { cx } from "./class-names";
 import type { FieldControl } from "./field-context";
 
-/** `md` is the 30px chrome control height; `sm` is the 26px toolbar height. */
+/** `md` is the 38px form height; `sm` is the 32px toolbar height. */
 export type ControlSize = "sm" | "md";
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
@@ -93,7 +93,7 @@ export function Select(props: SelectProps) {
       >
         {children}
       </select>
-      <ChevronDownIcon size="sm" class="cms-select__caret" />
+      <LineIcon name="chevron-down" size={16} class="cms-select__caret" />
     </span>
   );
 }

@@ -318,7 +318,7 @@ export async function compileAuthoringWorkspaceSnapshot(options: CompileAuthorin
   }
   const compilation = await compileSiteProject(snapshot.project, { componentCatalog: createComponentCatalog(options.pack.manifest), policy: "release", assetLock: snapshot.assets.lock });
   if (compilation.status !== "ready") throw new Error(`Captured build is blocked: ${compilation.diagnostics.map(({ message }) => message).join(" ")}`);
-  return { project: snapshot.project, build: compilation.build, projectSourceRevision: hash(serializeSiteProject(snapshot.project)), assetFiles };
+  return { project: snapshot.project, build: compilation.build, projectSourceRevision: hash(serializeSiteProject(snapshot.project)), assetFiles, assetPins: snapshot.assets.lock.pins };
 }
 
 function safeRelativePath(value: string): boolean {

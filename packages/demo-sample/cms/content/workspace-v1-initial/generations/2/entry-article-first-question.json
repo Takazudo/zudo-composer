@@ -11,6 +11,17 @@
     "article-date-field": "2026-08-05",
     "article-heading-field": "Start with the question",
     "article-intro-field": "Before choosing a format or feature, name the question the work must answer.",
-    "article-slug-field": "start-with-the-question"
+    "article-keywords-field": "project briefs, questions, planning",
+    "article-slug-field": "start-with-the-question",
+    "article-social-image-field": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-2a0d4438-ed77-4f52-8c3b-1a79e0a49af2",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    }
   }
 }

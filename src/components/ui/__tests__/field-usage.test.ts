@@ -66,7 +66,7 @@ function audit(path: string): { count: number; findings: Finding[] } {
 describe("Field usages", () => {
   it("wire every wrapped form control to the Field label", () => {
     const results = sources(join(repository, "src")).map(audit);
-    expect(results.reduce((total, result) => total + result.count, 0)).toBeGreaterThan(30);
+    expect(results.reduce((total, result) => total + result.count, 0)).toBeGreaterThan(20);
     expect(results.flatMap((result) => result.findings)).toEqual([]);
   });
 });

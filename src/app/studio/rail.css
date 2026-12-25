@@ -1,0 +1,179 @@
+/*
+ * What the rail lists: the page tree in Sitemap and Compositions, and the
+ * Content types in Content. The rail itself is in `src/app/frame/frame.css`.
+ */
+.cms-rail-tree {
+  flex: 1;
+  min-height: 0;
+  padding: 16px 12px 30px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.cms-rail-tree--types { padding: 8px 9px 30px; }
+
+.cms-page-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 39px;
+  margin-bottom: 3px;
+  border-radius: 6px;
+  color: var(--color-muted);
+}
+.cms-page-row:hover { background: var(--color-surface); color: var(--color-fg); }
+.cms-page-row > :is(a, button), .cms-page-row > :is(a, button):hover { background: none; color: inherit; }
+.cms-page-row--selected,
+.cms-page-row--selected:hover { background: var(--color-selected); color: var(--color-accent-hover); font-weight: 610; }
+.cms-page-row > .cms-icon-btn { width: 26px; margin-right: 3px; }
+.cms-page-row--home > .cms-icon-btn { margin: 0 -3px 0 1px; }
+
+.cms-page-row__main {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 10px;
+  font-size: 14px;
+}
+.cms-page-row__main > span, .cms-type-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cms-page-row__main > small, .cms-type-row > small {
+  margin-left: auto;
+  color: var(--color-faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.cms-page-row--home .cms-page-row__main { padding-left: 4px; color: var(--color-fg); }
+.cms-page-row--home.cms-page-row--selected .cms-page-row__main { color: var(--color-accent); }
+.cms-page-row--selected .cms-page-row__main > small { color: var(--color-accent); }
+
+.cms-branch { position: relative; margin: 0 0 0 35px; padding: 0; list-style: none; }
+.cms-branch--inner .cms-page-row__main { font-size: 13px; }
+.cms-twig { position: relative; }
+.cms-twig::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: -20px;
+  border-left: 1px dashed var(--color-tree-line);
+}
+.cms-twig:last-child::before { bottom: calc(100% - 20px); }
+.cms-twig::after {
+  content: "";
+  position: absolute;
+  top: 19px;
+  left: -20px;
+  width: 14px;
+  border-top: 1px dashed var(--color-tree-line);
+}
+
+.cms-branch__more { height: 30px; margin-left: 6px; padding: 0 6px; font-size: 13px; }
+
+.cms-rail-caption {
+  margin: 20px 6px 6px;
+  padding: 18px 4px 4px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-faint);
+  font-size: 12px;
+  font-weight: 570;
+  letter-spacing: .055em;
+  text-transform: uppercase;
+}
+
+.cms-none { padding: 28px 6px; color: var(--color-muted); font-size: 14px; text-align: center; }
+.cms-no-hits { display: grid; gap: 10px; justify-items: center; padding: 24px 0; color: var(--color-muted); text-align: center; }
+
+/* Content types */
+.cms-type-filters {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin: 12px 15px 3px;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+}
+.cms-type-filters button {
+  flex: auto;
+  gap: 5px;
+  min-width: 0;
+  height: 27px;
+  padding: 0 3px;
+  border-radius: 4px;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 540;
+}
+.cms-type-filters button span { color: var(--color-faint); font-size: 11px; font-variant-numeric: tabular-nums; }
+.cms-type-filters button[aria-pressed="true"],
+.cms-type-filters button[aria-pressed="true"]:hover { background: var(--color-selected); color: var(--color-accent-hover); }
+.cms-type-filters button[aria-pressed="true"] span { color: var(--color-accent); }
+
+.cms-type-line { position: relative; display: flex; align-items: center; margin: 2px 0; border-radius: 6px; }
+.cms-type-line:hover { background: var(--color-surface); }
+.cms-type-line--selected, .cms-type-line--selected:hover { background: var(--color-selected); }
+.cms-type-line--moving { opacity: .32; }
+.cms-type-row {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  height: 37px;
+  padding: 0 9px 0 3px;
+  color: var(--color-muted);
+  font-size: 14px;
+}
+.cms-type-row:hover { background: transparent; color: var(--color-fg); }
+.cms-type-row > svg { color: var(--color-faint); }
+.cms-type-line--selected .cms-type-row { color: var(--color-accent-hover); font-weight: 610; }
+.cms-type-line--selected .cms-type-row > :is(svg, small) { color: var(--color-accent); }
+
+.cms-handle {
+  flex: none;
+  width: 21px;
+  height: 31px;
+  border-radius: 4px;
+  color: var(--color-faint);
+  opacity: .62;
+  cursor: grab;
+  touch-action: none;
+}
+.cms-type-line:hover .cms-handle, .cms-handle:focus-visible, .cms-type-line--selected .cms-handle { opacity: 1; }
+.cms-handle:hover, .cms-handle:focus-visible { background: var(--color-surface-3); color: var(--color-accent); }
+.cms-handle:disabled { opacity: .25; cursor: default; }
+
+.cms-type-ghost, .cms-type-marker { position: fixed; z-index: var(--z-index-popover); margin: 0; pointer-events: none; }
+.cms-type-ghost { border: 1px solid var(--color-accent); background: var(--color-accent-soft); box-shadow: 0 6px 20px #0004; }
+.cms-type-marker { height: 2px; background: var(--color-accent); }
+.cms-type-marker::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+.cms-type-dragging, .cms-type-dragging * { cursor: grabbing !important; user-select: none !important; }
+
+/* Where one type goes, and how the whole list is sorted */
+.cms-move-box h3, .cms-move-shortcuts { display: flex; align-items: center; gap: 8px; }
+.cms-move-box h3 { margin-bottom: 3px; font-size: 15px; }
+.cms-move-shortcuts { flex-wrap: wrap; margin-top: 12px; }
+.cms-move-shortcuts .cms-btn { flex: auto; height: 32px; padding-inline: 10px; font-size: 13px; }
+
+@media (min-width: 1750px) {
+  .cms-page-row__main, .cms-type-row { font-size: 15px; }
+}
+@media (max-height: 850px) {
+  .cms-page-row { height: 36px; }
+  .cms-twig::after { top: 18px; }
+}
+@media (max-height: 815px) {
+  .cms-type-row { height: 33px; font-size: 13px; }
+}
+@media (pointer: coarse) {
+  .cms-handle { width: 30px; height: 38px; }
+}

@@ -47,9 +47,15 @@ export async function resolveMappingDefinition(mapping: MappingRecord, catalogs:
 
 function findNode(nodes: readonly CompositionNode[], id: string): CompositionNode | undefined { for (const node of nodes) { if (node.id === id) return node; for (const children of Object.values(node.slots)) { const found = findNode(children, id); if (found) return found; } } return undefined; }
 
-export async function evaluateMapping(mapping: MappingRecord, entry: ContentEntryRecord, catalogs: { content: ContentCatalog; compositions: CompositionCatalog }, manifest: ComponentCatalog, options: { routeResolver?: MappingRouteProjectionResolver } = {}): Promise<MappingEvaluationResult> {
+export async function evaluateMapping(mapping: MappingRecord, entry: ContentEntryRecord, catalogs: { content: ContentCatalog; compositions: CompositionCatalog }, manifest: ComponentCatalog, options: MappingEvaluationOptions = {}): Promise<MappingEvaluationResult> {
   const definition = await resolveMappingDefinition(mapping, catalogs, manifest);
   return evaluateResolvedMapping(definition, entry, options);
+}
+
+export interface MappingEvaluationOptions {
+  routeResolver?: MappingRouteProjectionResolver;
+  /** Someone is still writing the Entry: a value that is missing or does not fit is left out instead of refused. */
+  unfinished?: boolean;
 }
 
 /**
@@ -59,7 +65,7 @@ export async function evaluateMapping(mapping: MappingRecord, entry: ContentEntr
  * and synchronous so authoring surfaces can render every current draft
  * revision without rereading either Content or Mapping storage.
  */
-export function evaluateResolvedMapping(definition: MappingDefinitionResolution, entry: ContentEntryRecord, options: { routeResolver?: MappingRouteProjectionResolver } = {}): MappingEvaluationResult {
+export function evaluateResolvedMapping(definition: MappingDefinitionResolution, entry: ContentEntryRecord, options: MappingEvaluationOptions = {}): MappingEvaluationResult {
   const mapping = definition.mapping;
   const document = definition.composition ? cloneJson(definition.composition.document) : undefined;
   if (definition.status === "blocked" || !document) return { status: "blocked", ...(document ? { document } : {}), definitionDiagnostics: definition.diagnostics, entryDiagnostics: [], appliedBindings: [], appliedBindingCount: 0, unchangedStaticCount: mapping.document.bindings.length };
@@ -88,5 +94,6 @@ export function evaluateResolvedMapping(definition: MappingDefinitionResolution,
     if (target.kind === "select" && !target.options?.includes(transformed as string)) { entryDiagnostics.push({ scope: "entry", severity: "blocking", code: "select-option-invalid", entryId: entry.id, bindingId: binding.id, sourceFieldId: source.id, target: binding.target, message: `Value "${String(transformed)}" is not a current option for "${target.fieldLabel}".` }); continue; }
     const node = findNode(document.root, target.target.nodeId); if (node) { node.props[target.target.prop] = transformed; appliedBindings.push({ bindingId: binding.id, sourceFieldId: source.id, target: { ...target.target }, value: transformed }); }
   }
+  if (options.unfinished) for (const item of entryDiagnostics) item.severity = "nonblocking";
   return { status: entryDiagnostics.some((item) => item.severity === "blocking") ? "blocked" : "ready", document, definitionDiagnostics: definition.diagnostics, entryDiagnostics, appliedBindings, appliedBindingCount: appliedBindings.length, unchangedStaticCount: mapping.document.bindings.length - appliedBindings.length };
 }

@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { notifyPersistenceChange } from "../../../../shared/persistence-generation";
 import { providerFixture, PNG } from "../../../assets/__tests__/versioned-fixture";
 import { activeComponentProvider } from "../../active-pack";
-import { CompositionPreviewHost } from "../composition-preview-host";
 import type { CompositionDocument } from "../../../../composer/model/types";
 import { assetResolvedPreviewSnapshot, resolvePreviewAssetSnapshot } from "../assets-snapshot";
 import { LiveAssetReferenceResolver } from "../../../../assets/references";
@@ -20,22 +19,24 @@ describe("host-only draft Asset resolution", () => {
   it.each(["/uploaded-assets/asset-bad?query", "raw /uploaded-assets/asset-asset"])("never sends malformed or unsupported managed text: %s", async (href) => {
     const { provider } = await providerFixture();
     const document: CompositionDocument = { schemaVersion: 2, id: "preview", name: "Preview", root: [{ id: "link", componentId: "ui.cta-button", componentVersion: 1, props: { href, children: "Download" }, slots: {} }] };
-    const send = vi.fn(), error = vi.fn();
-    const view = render(<CompositionPreviewHost componentProvider={activeComponentProvider} assetStore={provider.store} document={document} onError={error} createBridge={(() => ({ ready: true, render: send, dispose() {}, updateSession() {} })) as never} location={{ src: "/composer/preview", targetOrigin: "https://example.test" }} hostWindow={{ addEventListener() {}, removeEventListener() {} }} />);
-    await waitFor(() => expect(error).toHaveBeenCalled());
-    expect(send).not.toHaveBeenCalled();
-    expect(view.container.querySelector("iframe")?.style.display).toBe("none");
+    const result = await resolvePreviewAssetSnapshot(localPreviewSnapshot(document, "preview"), activeComponentProvider.catalog, new LiveAssetReferenceResolver(provider.store));
+    expect(result.status).toBe("blocked");
   });
   it("sends immutable URLs and refreshes after replacement without editing authoring JSON", async () => {
     const { provider, filesystem } = await providerFixture();
     const record = await filesystem.upload({ fileName: "preview.png", declaredMimeType: "image/png", bytes: PNG });
     const document: CompositionDocument = { schemaVersion: 2, id: "preview", name: "Preview", root: [{ id: "link", componentId: "ui.cta-button", componentVersion: 1, props: { href: `/uploaded-assets/asset-${record.id}`, children: "Download" }, slots: {} }] };
-    const renderSnapshot = vi.fn(); const createBridge = vi.fn(() => ({ ready: true, render: renderSnapshot, dispose: vi.fn(), updateSession: vi.fn() }));
-    render(<CompositionPreviewHost componentProvider={activeComponentProvider} assetStore={provider.store} document={document} createBridge={createBridge as never} location={{ src: "/composer/preview", targetOrigin: "https://example.test" }} hostWindow={{ addEventListener() {}, removeEventListener() {} }} />);
-    await waitFor(() => expect(renderSnapshot).toHaveBeenCalledWith(expect.objectContaining({ document: expect.objectContaining({ root: [expect.objectContaining({ props: expect.objectContaining({ href: record.document.versions[0]!.url }) })] }) }), expect.anything()));
+    const shown: (string | undefined)[] = [];
+    function Probe() {
+      const resolved = assetResolvedPreviewSnapshot(getScope(), signal(localPreviewSnapshot(document, "preview")), activeComponentProvider.catalog, { store: provider.store });
+      getScope().effect(() => { shown.push(resolved.value.snapshot?.document.root[0]!.props.href as string | undefined); });
+      return null;
+    }
+    render(<Probe />);
+    await waitFor(() => expect(shown.at(-1)).toBe(record.document.versions[0]!.url));
     const next = await filesystem.replace(record.id, { bytes: new Uint8Array([...PNG, 9]) }, { expectedRevision: record.revision });
     notifyPersistenceChange("assets");
-    await waitFor(() => expect(renderSnapshot.mock.lastCall?.[0].document.root[0].props.href).toBe(next.document.versions.at(-1)!.url));
+    await waitFor(() => expect(shown.at(-1)).toBe(next.document.versions.at(-1)!.url));
     expect(document.root[0]!.props.href).toBe(`/uploaded-assets/asset-${record.id}`);
   });
   it("subscribes to Asset changes once per managed span, not once per snapshot", async () => {

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { boundarySource } from "../../../scripts/boundary-source.mjs";
 
 const repositoryRoot = resolve(process.cwd());
-const roots = [resolve(repositoryRoot, "src/sitemapper"), resolve(repositoryRoot, "src/features/sitemapper")];
+const roots = [resolve(repositoryRoot, "src/sitemapper")];
 const composerDomainImport = /(?:from\s+|import\s*\(\s*)["'][^"']*\/composer(?:\/[^"']*)?["']/;
 
 function files(directory: string): string[] {
@@ -31,10 +31,7 @@ describe("standalone Sitemapper boundary", () => {
       if (/\b(?:legacy|migrat(?:e|ion)|compatibility|alias|adapter|SITEMAP_SCHEMA_V0|ready-with-recovery)\b/i.test(code)) {
         violations.push(`${name}: compatibility branch`);
       }
-      if (composerDomainImport.test(source)
-        && !name.startsWith("src/sitemapper/catalog/")) {
-        violations.push(`${name}: Composer domain import outside catalog`);
-      }
+      if (composerDomainImport.test(source)) violations.push(`${name}: Composer domain import`);
     }
     expect(violations).toEqual([]);
   });

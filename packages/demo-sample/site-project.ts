@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { componentPack } from "@zudo-composer/ui/composer-pack";
-import { assetAuthoringUrl, defineSite, node } from "zudo-composer/authoring";
+import { assetAuthoringUrl, defineSite, imageUse, node } from "zudo-composer/authoring";
 import type { RouteInput } from "zudo-composer/site-project";
 
 const readContent = (file: string): string => readFileSync(resolve(import.meta.dirname, "content", file), "utf8").trim();
@@ -19,6 +19,8 @@ const ASSET_IDS = {
 };
 
 const imageMarkdown = (alt: string, assetKey: keyof typeof ASSET_IDS): string => `![${alt}](${assetAuthoringUrl(ASSET_IDS[assetKey])})`;
+
+const shareImage = (assetKey: keyof typeof ASSET_IDS) => imageUse(ASSET_IDS[assetKey], "", { decorative: true });
 
 const withImageAfterFirstSection = (markdown: string, image: string): string => {
   const [firstSection, ...rest] = markdown.split(/\n\n(?=## )/);
@@ -280,6 +282,25 @@ const journalArticles = site.model({
     { id: "article-date-field", key: "publishedOn", kind: "date", label: "Published on" },
     { id: "article-body-field", key: "body", kind: "markdown", label: "Body" },
     { id: "article-slug-field", key: "slug", kind: "slug", label: "Slug" },
+    { id: "article-keywords-field", key: "keywords", kind: "text", label: "Keywords", required: false },
+    { id: "article-social-title-field", key: "socialTitle", kind: "text", label: "Social title", required: false },
+    { id: "article-social-description-field", key: "socialDescription", kind: "long-text", label: "Social description", required: false },
+    { id: "article-social-image-field", key: "socialImage", kind: "asset-use", use: "image", label: "Social image", required: false },
+  ],
+});
+
+// What a page without its own content type says in search results and shared
+// links. `page-metadata.ts` ties these fields to the pages.
+const pageCopy = site.model({
+  name: "Page copy",
+  kind: "collection",
+  fields: [
+    { id: "page-title-field", key: "title", kind: "text", label: "Page title" },
+    { id: "page-description-field", key: "description", kind: "long-text", label: "Description", required: false },
+    { id: "page-keywords-field", key: "keywords", kind: "text", label: "Keywords", required: false },
+    { id: "page-social-title-field", key: "socialTitle", kind: "text", label: "Social title", required: false },
+    { id: "page-social-description-field", key: "socialDescription", kind: "long-text", label: "Social description", required: false },
+    { id: "page-social-image-field", key: "socialImage", kind: "asset-use", use: "image", label: "Social image", required: false },
   ],
 });
 
@@ -316,6 +337,8 @@ site.entry(journalArticles, {
     heading: "Start with the question",
     intro: "Before choosing a format or feature, name the question the work must answer.",
     slug: "start-with-the-question",
+    keywords: "project briefs, questions, planning",
+    socialImage: shareImage("question"),
   },
 });
 
@@ -331,6 +354,8 @@ site.entry(journalArticles, {
     heading: "Map the moving parts",
     intro: "A lightweight map can reveal where timing, ownership, and information need attention.",
     slug: "map-the-moving-parts",
+    keywords: "mapping, ownership, planning",
+    socialImage: shareImage("map"),
   },
 });
 
@@ -342,6 +367,7 @@ site.entry(journalArticles, {
     heading: "Review in small loops",
     intro: "Small reviews turn abstract agreement into specific, timely feedback.",
     slug: "review-in-small-loops",
+    keywords: "design reviews, feedback, drafts",
   },
 });
 
@@ -369,6 +395,45 @@ site.entry(servicesContent, {
     length: "Most engagements last between two and twelve weeks.",
     billing: "We bill a fixed fee per cycle, agreed before each cycle starts.",
     callout: "Not sure which offer fits? Start with a single Direction sprint. It stands on its own, and nothing after it is assumed.",
+  },
+});
+
+site.entry(pageCopy, {
+  id: "page-home",
+  values: {
+    title: "Sample Studio: clear ideas, carefully shaped",
+    description: "A four-person studio that helps small teams shape websites, tools and content in short, visible cycles.",
+    keywords: "design studio, websites, content design, small teams",
+  },
+});
+
+site.entry(pageCopy, {
+  id: "page-about",
+  values: {
+    title: "About the studio",
+    description: "Who we are, how we work, and when to call us if you are not yet sure what you need.",
+    keywords: "design studio, team, office hours",
+    socialImage: shareImage("wall"),
+  },
+});
+
+site.entry(pageCopy, {
+  id: "page-services",
+  values: {
+    title: "Services",
+    description: "A two-week framing sprint, weekly design cycles or a steady delivery rhythm, each for a fixed fee per cycle.",
+    keywords: "framing sprint, interface design, delivery",
+    socialTitle: "Three ways to work with Sample Studio",
+    socialDescription: "Direction, Design and Delivery: three offers with a fixed shape and a fixed fee.",
+  },
+});
+
+site.entry(pageCopy, {
+  id: "page-journal",
+  values: {
+    title: "Journal",
+    description: "Short essays on how we frame, map and review work, each drawn from a real kind of project.",
+    keywords: "essays, process, design reviews",
   },
 });
 

@@ -20,7 +20,7 @@ describe("Button", () => {
     const button = screen.getByRole("button", { name: "Retry" }) as HTMLButtonElement;
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute("aria-busy", "true");
-    expect(button.querySelector(".cms-btn__spinner svg")).toHaveAttribute("aria-hidden", "true");
+    expect(button.querySelector("svg.cms-btn__spinner")).toHaveAttribute("aria-hidden", "true");
     button.click();
     expect(onClick).not.toHaveBeenCalled();
     busy.value = false;

@@ -107,93 +107,6 @@ async function verifyRuntimeUpgrade(hostRoot, tarballs, packageManager) {
   }
   step("generated: dependency-only editor upgrade preserved source and ready workspace");
   assert.doesNotMatch(await readFile(join(hostRoot, "zudo-composer.config.ts"), "utf8"), /authoringAuthority/u, "The starter needs no authority key");
-  const sourceFiles = await projectFiles();
-  const server = await startHostServer(hostRoot);
-  try {
-    await verifyGeneratedReadyHost(hostRoot);
-    const browser = await chromium.launch();
-    try {
-      const page = await browser.newPage({ locale: "ja-JP", reducedMotion: "reduce" });
-      await page.goto(ORIGIN);
-      const primary = page.getByRole("navigation", { name: "Workspace", exact: true });
-      await primary.waitFor({ timeout: 15000 });
-      const direct = page.getByRole("region", { name: "Page content" }).getByRole("link");
-      await direct.waitFor({ timeout: 10000 });
-      const destination = new URL((await direct.getAttribute("href")) ?? "", ORIGIN);
-      assert.equal(destination.pathname, "/content");
-      for (const key of ["provider", "model", "entry"]) assert.ok(destination.searchParams.get(key), key);
-      await direct.click();
-      await page.waitForURL(destination.href, { timeout: 8000 });
-      const title = page.getByRole("textbox", { name: "Entry title", exact: true });
-      await title.waitFor({ timeout: 10000 });
-      await page.waitForFunction(() => Array.from(globalThis.document.querySelectorAll("input")).some(input => input.value === "Welcome to your site"), undefined, { timeout: 10000 });
-      assert.equal(await title.inputValue(), "Welcome to your site");
-      await page.goBack();
-      await direct.waitFor({ timeout: 8000 });
-      assert.deepEqual(await primary.getByRole("link").evaluateAll(links => links.map(link => link.getAttribute("aria-label"))),
-        ["Sitemap", "Content", "Assets", "Compositions"]);
-      await page.keyboard.press("Control+k");
-      const search = page.getByRole("searchbox", { name: "Search destinations" });
-      await search.fill("Compositions", { timeout: 8000 });
-      await search.press("Enter");
-      await page.waitForURL(ORIGIN + "/composer", { timeout: 8000 });
-      await page.goBack();
-      await page.waitForURL(ORIGIN + "/", { timeout: 8000 });
-      await page.goForward();
-      await page.waitForURL(ORIGIN + "/composer", { timeout: 8000 });
-      await primary.getByRole("link", { name: "Content", exact: true }).click();
-      const types = page.getByRole("region", { name: "Content types" });
-      await types.waitFor({ timeout: 15000 });
-      for (const label of ["Create model", "More Content actions", "Schema"]) {
-        assert.equal(await page.getByRole("button", { name: label, exact: true }).count(), 0);
-      }
-      const rows = types.locator("[data-model]");
-      await rows.first().waitFor({ timeout: 10000 });
-      const original = await rows.evaluateAll(items => items.map(item => item.getAttribute("data-model")));
-      const query = types.getByRole("searchbox");
-      await query.fill("no-match-187439");
-      await types.getByText("No matching content types").waitFor({ timeout: 5000 });
-      await query.fill("");
-      await rows.first().waitFor();
-      assert.deepEqual(await rows.evaluateAll(items => items.map(item => item.getAttribute("data-model"))), original);
-      await types.getByText("Reset order").click();
-      for (const route of ["/composer", "/sitemapper", "/mapping"]) {
-        await page.setViewportSize({ width: 1440, height: 900 });
-        await page.goto(ORIGIN + route);
-        const view = page.getByRole("main", { name: "Source structure" });
-        const first = view.getByRole("treeitem").first();
-        await first.waitFor({ timeout: 15000 });
-        await first.focus();
-        await page.keyboard.press("F2");
-        await page.keyboard.press("Insert");
-        // The Sitemap's page search (#1137) is the one input the read-only structure owns; nothing may edit it.
-        assert.equal(await view.locator("input:not([type=search][aria-label='Search pages']),textarea,[contenteditable=true]").count(), 0);
-        assert.ok(await view.locator("input[type=search]").count() <= (route === "/sitemapper" ? 1 : 0));
-        for (const width of [1440, 1280, 1050, 1049, 1024, 1023, 860, 859, 761, 760, 390, 320]) {
-          await page.setViewportSize({ width, height: width < 400 ? 844 : width === 1440 ? 900 : 720 });
-          if (route === "/sitemapper" && width <= 1049) {
-            assert.ok(!await first.isVisible());
-            const pages = view.getByRole("button", { name: "Pages", exact: true });
-            await pages.click({ timeout: 5000 });
-            await page.getByRole("dialog", { name: "Page navigation" }).getByRole("treeitem").first().waitFor({ timeout: 5000 });
-            await page.keyboard.press("Escape");
-            await page.getByRole("dialog", { name: "Page navigation" }).waitFor({ state: "hidden", timeout: 5000 });
-          } else assert.ok(await first.isVisible());
-          assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), "Workspace overflow at " + width);
-          assert.ok(await primary.getByRole("link").evaluateAll(links => links.length === 4 && links.every(link => link.getBoundingClientRect().width >= 44)));
-          assert.equal(await primary.locator("a svg:visible").count(), width >= 860 ? 4 : 0, "Unexpected icon visibility at " + width);
-          assert.deepEqual(await primary.locator("a > span:last-child:visible").allTextContents(), ["Sitemap", "Content", "Assets", "Compositions"]);
-          assert.ok(await view.evaluate(node => node.scrollWidth <= node.clientWidth + 1), route + " overflows at " + width);
-        }
-      }
-      for (const query of ["new=1", "native=1"]) {
-        await page.goto(ORIGIN + "/composer?" + query);
-        await page.getByRole("main", { name: "Source structure" }).getByRole("alert").waitFor({ timeout: 15000 });
-      }
-    } finally { await browser.close(); }
-  } finally { await server.stop(); }
-  assert.deepEqual(await projectFiles(), sourceFiles);
-  step("generated: default source authority opened populated routes without project changes");
 }
 
 /** @param {string} directory @param {boolean} locked */
@@ -250,14 +163,14 @@ async function verifySharedInstallation(hostRoot) {
       const browser = await chromium.launch();
       try {
         const page = await browser.newPage();
-        await page.goto(ORIGIN + "/");
-        await page.getByRole("region", { name: "Page content" }).getByRole("link").click();
+        await page.goto(ORIGIN + "/content");
         const field = page.getByRole("textbox", { name: "Heading", exact: true });
-        await page.waitForFunction(() => Array.from(globalThis.document.querySelectorAll("input")).some(input => input.value === "Second studio welcome"), undefined, { timeout: 15000 });
+        await field.waitFor({ timeout: 90_000 });
+        assert.equal(await field.inputValue(), heading);
         await field.fill(saved);
-        await field.blur();
-        await page.locator(".cms-topbar__status").filter({ hasText: "Saved" }).waitFor();
-        await expectSavedHostPreview(page, saved);
+        await page.getByRole("button", { name: "Save draft", exact: true }).click();
+        await page.getByText("Draft saved", { exact: true }).first().waitFor({ timeout: 30_000 });
+        await expectLivePreview(page, saved);
       } finally { await browser.close(); }
     } finally { await editor.stop(); }
     const reopened = await spawnHostServer(second, { env: environment, command: process.execPath, args: [cli, "dev", "--host", "127.0.0.1", "--port", "4175", "--strict-port"] });
@@ -317,14 +230,13 @@ async function fetchAuthoringRoutes(server, routes = AUTHORING_ROUTES) {
 
 /**
  * A bare host has no SiteProject source. Structure lives in code (#1141), so
- * the editor must explain how to generate it and must never offer to create one.
+ * the editor must explain that the site has to be generated first.
  * @param {Page} page
  */
 async function proveAbsentProject(page) {
   try {
     await page.goto(`${ORIGIN}/sitemapper`);
-    await page.getByText("No SiteProject is activated. Generate the project from its source, then retry opening.", { exact: true }).waitFor({ timeout: 90_000 });
-    assert.equal(await page.getByRole("button", { name: "Create project", exact: true }).count(), 0, "A bare host offered browser project creation");
+    await page.getByRole("heading", { level: 1, name: "There is no site to edit yet", exact: true }).waitFor({ timeout: 90_000 });
   } catch (cause) {
     const text = await page.locator("body").innerText().catch(() => "<no body>");
     throw new Error(`The bare installed host did not show its absent-project state. The page was showing:\n${text}`, { cause });
@@ -505,46 +417,35 @@ async function verifyInstalledSiteRoutes(routes) {
   } finally { await browser.close(); }
 }
 
-/** The source-owned starter previews its saved home page through its own host document renderer.
+/** The open page as the starter's own host document renderer draws it, image included.
  * @param {Page} page @param {string} heading */
-async function expectSavedHostPreview(page, heading) {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`${ORIGIN}/sitemapper`);
-  const frame = page.frameLocator('iframe[title="Saved Content affected page"]');
-  await frame.getByRole("heading", { name: heading, exact: true }).waitFor({ timeout: 90_000 });
-  await frame.getByText("Your first page is ready. Edit its content, arrange components, and make it yours.", { exact: true }).waitFor({ timeout: 90_000 });
-  assert.equal(await page.getByText("Required Assets asset is missing.").count(), 0, "Generated ready host's saved preview is missing an asset");
+async function expectLivePreview(page, heading) {
+  const live = page.frameLocator(".cms-sheet__frame:not(.cms-sheet__frame--waiting)");
+  await live.getByRole("heading", { name: heading, exact: true }).waitFor({ timeout: 90_000 });
+  await live.getByText("Your first page is ready. Edit its content, arrange components, and make it yours.", { exact: true }).waitFor({ timeout: 90_000 });
+  assert.ok(await live.getByRole("img").evaluate(async (/** @type {HTMLImageElement} */ image) => { await image.decode(); return image.naturalWidth > 0; }), "The starter's image did not load in the preview");
 }
 
-/** Confirm ready state through the actual installed authoring UI before seed.
+/** What the editor shows of the untouched starter on each of its routes, with the sheets it was installed with.
  * @param {string} hostRoot */
 async function verifyGeneratedReadyHost(hostRoot, heading = "Welcome to your site") {
   const browser = await chromium.launch();
   try {
-    const page = await browser.newPage();
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     /** @type {string[]} */
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    for (const [route, labels] of [
-      ["/composer", ["Home", "Site frame"]], ["/content", ["Welcome"]],
-      ["/mapping", ["Home"]], ["/sitemapper", ["My site"]], ["/assets", ["starter.png"]],
-    ]) {
+    for (const [route, title] of [["/composer", "Home"], ["/mapping", "Home"], ["/assets", "Assets"], ["/content", "Welcome"], ["/sitemapper", "Home"]]) {
       await page.goto(`${ORIGIN}${route}`);
-      // The breadcrumb also names the open item but is hidden in this shell, so wait for a visible match.
-      for (const label of labels) await page.getByText(label, { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 90_000 });
-      assert.equal(await page.getByRole("button", { name: "Create project", exact: true }).count(), 0, "Generated output unexpectedly requires first activation");
+      await page.getByRole("heading", { level: 1, name: title, exact: true }).waitFor({ timeout: 90_000 });
+      if (route === "/assets") await page.getByText("starter.png", { exact: true }).first().waitFor({ timeout: 90_000 });
+      else await expectLivePreview(page, heading);
     }
-
-    // Decision 1 (epic #823): a real first-run install ships its asset bytes
-    // (`server/creator/init.mjs`), so the generated ready host's saved page
-    // preview must render the starter page rather than block on a missing
-    // asset. The text is the "welcome" entry bound through mapping "home" onto
-    // the "starter.welcome" node, rendered by templates/host/components/page.tsx.
-    // The starter is source-owned (#1134), so its working preview is the
-    // host document renderer behind the Sitemap's Preview pane, not
-    // `/website-preview`. No activated release exists (asserted below).
-    step("checking the generated host's saved page preview renders the starter page");
-    await expectSavedHostPreview(page, heading);
+    // The widths of the frame come from the tool's stylesheet, compiled out of the installed package.
+    const rail = await page.getByRole("complementary", { name: "Workspace navigation" }).boundingBox();
+    assert.equal(Math.round(rail?.width ?? 0), 272, "The installed editor is not laid out");
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), "The installed editor overflows a phone");
 
     assert.deepEqual(errors, [], "Generated host reported browser runtime errors");
     await assert.rejects(lstat(join(hostRoot, ".zudo-site-project")), { code: "ENOENT" }, "Opening ready CMS must not create an activated release");

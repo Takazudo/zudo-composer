@@ -40,9 +40,9 @@ describe("evaluateEntry", () => {
     ["src/base.css", "src/base.css"],
     ["src/style.css", "src/style.css"],
     ["src/styles/app-tokens.css", "src/styles/app-tokens.css"],
-    ["src/app/shell.css", "src/app/**/*.css"],
+    ["src/app/frame/frame.css", "src/app/**/*.css"],
     ["src/components/ui/ui.css", "src/components/**/*.css"],
-    ["src/features/content/styles.css", "src/features/*/styles.css"],
+    ["src/features/content/value-control.css", "src/features/**/*.css"],
   ])("flags a reached %s", (id, label) => {
     const offenders = evaluateEntry({
       ...base,
@@ -53,10 +53,10 @@ describe("evaluateEntry", () => {
     expect(offenders.some((message) => message.includes(id) && message.includes(label))).toBe(true);
   });
 
-  it("does not flag delivery's own styles.css", () => {
+  it("does not flag the visitor document's own sheets", () => {
     const offenders = evaluateEntry({
       ...base,
-      moduleIds: ["src/features/delivery/styles.css"],
+      moduleIds: ["src/features/delivery/visitor.css", "src/features/delivery/preview-strip.css"],
       cssFileNames: ["assets/entry.css"],
       readCss: css({ "assets/entry.css": CLEAN_CSS }),
     });
@@ -95,7 +95,7 @@ describe("evaluateEntry", () => {
     expect(offenders.some((message) => message.includes("editor selector"))).toBe(true);
   });
 
-  it.each(["--sp-1", "--zc-topbar-h", "--sg-header-h"])("flags the editor custom property %s", (property) => {
+  it.each(["--sp-1", "--zc-top", "--zc-side"])("flags the editor custom property %s", (property) => {
     const offenders = evaluateEntry({
       ...base,
       moduleIds: [],

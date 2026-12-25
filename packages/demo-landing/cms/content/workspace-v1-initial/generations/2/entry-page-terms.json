@@ -1,0 +1,14 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "page-terms",
+  "lifecycle": "published",
+  "modelId": "page-copy",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "page-copy-description": "The sample terms of a fictional service: accounts, plans, billing and your data.",
+    "page-copy-keywords": "terms, billing",
+    "page-copy-title": "Terms"
+  }
+}
