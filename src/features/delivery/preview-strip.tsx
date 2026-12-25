@@ -25,14 +25,7 @@ export interface PreviewStripProps {
 export const PREVIEW_PENDING_COPY = "The editor has unsaved changes — this preview updates when they are saved.";
 export const PREVIEW_REFRESHING_COPY = "Updating…";
 
-/**
- * A picked page is an in-place navigation, never a reload: the hosted demo's
- * preview document receives its project through a one-use `#demoPreview` token
- * that is consumed and stripped on arrival, so reloading this document would
- * silently drop the authored snapshot and fall back to the bundled public
- * sample. `installVisitorNavigation` owns the `popstate` re-mount for exactly
- * the routes this picker offers.
- */
+/** A picked page is an in-place navigation; `installVisitorNavigation` re-mounts for the routes this picker offers. */
 function pickRoute(href: string): void {
   if (!href || href === window.location.pathname) return;
   window.history.pushState(null, "", href);

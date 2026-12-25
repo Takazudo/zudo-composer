@@ -91,7 +91,7 @@ describe.each(Object.entries(DEMO_EDITOR_HOSTS))("disposable %s editor runtime",
     expect((await a.captureWorkspace()).status).toBe("ready");
   });
 
-  it("serves this host's bytes and validates assets CAS, cloning and handoff", async () => {
+  it("serves this host's files, refuses a change to an older revision and hands out copies", async () => {
     const a = await assets();
     const before = await a.provider.store.snapshot();
     expect(before.records).toHaveLength(seed.snapshot.records.length);
@@ -107,8 +107,6 @@ describe.each(Object.entries(DEMO_EDITOR_HOSTS))("disposable %s editor runtime",
     const snapshot = await a.provider.store.snapshot();
     snapshot.records[0]!.document.note = "mutation leak";
     expect((await a.provider.store.snapshot()).records[0]!.document.note).toBe("Edited");
-    const handoff = await createDemoAsset(a.exportSeed());
-    expect(await handoff.provider.store.snapshot()).toEqual(await a.provider.store.snapshot());
     const b = await assets();
     expect((await b.provider.store.snapshot()).records[0]!.document.note).not.toBe("Edited");
   });
@@ -120,15 +118,13 @@ describe.each(Object.entries(DEMO_EDITOR_HOSTS))("disposable %s editor runtime",
   it("uploads new bytes, preserves versions and enforces folder graph/CAS", async () => {
     const a = await assets();
     const b = await assets();
-    const original = Object.values(a.exportSeed().bytes)[0]!;
+    const original = new Uint8Array(seed.files[0]!.source);
     const bytes = new Uint8Array([...original, 1]);
     const file = { name: "new-demo.webp", type: "image/webp", arrayBuffer: async () => bytes.buffer } as unknown as Blob & { name: string };
     const uploaded = await a.provider.store.upload(file);
     const url = uploaded.document.versions[0]!.url;
     expect(a.readUrl(url)?.bytes).toEqual(bytes);
     expect(b.readUrl(url)).toBeNull();
-    const handoff = await createDemoAsset(a.exportSeed());
-    expect(handoff.readUrl(url)?.bytes).toEqual(bytes);
     const folder = await a.provider.store.createFolder({ name: "Images", parentId: null }, await a.provider.store.mutationToken());
     const moved = await a.provider.store.updateMetadata(uploaded.id, { folderId: folder.id }, { expectedRevision: uploaded.revision });
     await expect(a.provider.store.trashFolder(folder.id, { expectedRevision: folder.revision })).rejects.toMatchObject({ code: "validation" });

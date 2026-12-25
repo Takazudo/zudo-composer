@@ -62,7 +62,6 @@ async function waitForDeliveryRoute(page: Page): Promise<void> {
   await expect(page.locator(".zc-preview-strip")).toBeAttached();
 }
 
-/** The authoring document every new-tab preview is opened from. */
 async function openSitemap(page: Page): Promise<void> {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await waitForAuthoringRoute(page, "Sitemap");
@@ -112,30 +111,6 @@ async function screenshotWithGeometry(page: Page, testInfo: TestInfo, name: stri
   expect(bytes.byteLength, `${name} screenshot should contain rendered UI`).toBeGreaterThan(5_000);
 }
 
-/**
- * The hosted demo's capturing handler takes over every same-origin
- * `target="_blank"` anchor to a delivery path: it prevents the default and
- * re-opens the URL itself so the preview keeps a `window.opener` to read its
- * one-use snapshot from. The source shell has no such link of its own, so the
- * spec places one in the authoring document and clicks it.
- */
-async function openDeliveryPopup(page: Page, href: string): Promise<Page> {
-  const popupPromise = page.waitForEvent("popup");
-  await page.evaluate((target) => {
-    document.querySelector("a[data-spec-delivery-link]")?.remove();
-    const anchor = document.createElement("a");
-    anchor.href = target; anchor.target = "_blank"; anchor.textContent = "Open delivery preview";
-    anchor.dataset.specDeliveryLink = "";
-    document.body.append(anchor);
-  }, href);
-  await page.getByRole("link", { name: "Open delivery preview", exact: true }).click();
-  return popupPromise;
-}
-
-async function openWorkingPreview(page: Page): Promise<Page> {
-  return openDeliveryPopup(page, "/website-preview");
-}
-
 /** A compiled site route below the root, used for the nested-reload checks. */
 const nestedRoute = context.manifest.routes.find((route) => route.startsWith("/site/"))?.slice("/site".length);
 
@@ -163,25 +138,13 @@ test.describe(`demo editor: ${context.name}`, () => {
     expect(failures, failures.join("\n")).toEqual([]);
   });
 
-  test("opens the working and site previews in a new tab through the snapshot handoff", async ({ page }) => {
-    const failures = watchRuntimeFailures(page);
-    await openSitemap(page);
-    for (const href of ["/website-preview", "/site"]) {
-      const popup = await openDeliveryPopup(page, href);
-      await waitForDeliveryRoute(popup);
-      await expectDeliveryDemoNotice(popup);
-      await popup.close();
-    }
-    expect(failures, failures.join("\n")).toEqual([]);
-  });
-
   test("names what is open, shows it live, and keeps the demo line closed once dismissed", async ({ page }) => {
     const failures = watchRuntimeFailures(page);
     await page.setViewportSize({ width: 1_280, height: 800 });
     await openSitemap(page);
     const open = await title(page).innerText();
     await expect(page).toHaveTitle(`${open} · ${context.project.name} · zudo-composer`);
-    // The page fills the stage and carries none of the notices a preview in its own tab needs.
+    // The page fills the stage and carries none of the notices the public documents need.
     await expect(livePage(page).locator("main#main-content")).toBeVisible({ timeout: 20_000 });
     await expect(livePage(page).locator(".zc-preview-strip")).toHaveCount(0);
     const stage = (await page.locator(".cms-stage").boundingBox())!;
@@ -232,56 +195,6 @@ test.describe(`demo editor: ${context.name}`, () => {
       await expectDeliveryDemoNotice(page);
     }
     expect(failures, failures.join("\n")).toEqual([]);
-  });
-
-  test("reports a blocked preview pop-up in the authoring document", async ({ page }) => {
-    const failures = watchRuntimeFailures(page);
-    await openSitemap(page);
-    await page.evaluate(() => {
-      window.open = () => null;
-      const anchor = document.createElement("a");
-      anchor.href = "/website-preview"; anchor.target = "_blank"; anchor.textContent = "Open delivery preview";
-      document.body.append(anchor);
-    });
-    await page.getByRole("link", { name: "Open delivery preview", exact: true }).click();
-    await expect(page.locator('#hosted-demo-error[role="alert"]')).toContainText("blocked");
-    expect(failures, failures.join("\n")).toEqual([]);
-  });
-
-  test("falls back to the bundled sample when the preview reloads without its token", async ({ page }) => {
-    const failures = watchRuntimeFailures(page);
-    await openSitemap(page);
-    const popup = await openWorkingPreview(page);
-    await waitForDeliveryRoute(popup);
-    // The preview strips `#demoPreview` before the exchange, so the reload
-    // carries no token and must land on the bundled public sample.
-    expect(new URL(popup.url()).hash).toBe("");
-    await popup.reload({ waitUntil: "domcontentloaded" });
-    await waitForDeliveryRoute(popup);
-    await expectDeliveryDemoNotice(popup);
-    await popup.close();
-    expect(failures, failures.join("\n")).toEqual([]);
-  });
-
-  test("reports a handoff that never answers and survives a preview closed mid-handoff", async ({ page }) => {
-    await openSitemap(page);
-    // An unknown token is never in the owner's ticket map, so no response ever
-    // comes and the preview document reports the 10s handoff timeout.
-    const orphanPromise = page.waitForEvent("popup");
-    await page.evaluate(() => { window.open("/website-preview#demoPreview=never-issued", "_blank"); });
-    const orphan = await orphanPromise;
-    await expect(orphan.getByText("Demo preview handoff timed out. Open it again from the owning tab.", { exact: true })).toBeVisible({ timeout: 20_000 });
-    await orphan.close();
-
-    const closedEarly = await openWorkingPreview(page);
-    await closedEarly.close();
-
-    // The dropped ticket must not poison the owner: a later preview still
-    // receives its snapshot.
-    const reopened = await openWorkingPreview(page);
-    await waitForDeliveryRoute(reopened);
-    await expectDeliveryDemoNotice(reopened);
-    await reopened.close();
   });
 
   test("seeds exactly the editor manifest assets", async ({ page }) => {

@@ -29,9 +29,8 @@ limits from `sourceCreationLimits`) and the editor opens the source shell:
 Sitemap, Compositions and Mapping are read-only, and Content and Assets are
 editable. Content saves go through the same editorial boundary as the local
 editor, backed by this tab's in-memory store, so each save is a revision with
-history, compare and restore. With no host renderer to ask, the Sitemap and
-Compositions previews mount a same-origin `/website-preview` frame for the
-selected page through the `#demoPreview` handoff.
+history, compare and restore. The live preview beside the editor renders the
+open page in a same-origin frame from this tab's values, unsaved ones included.
 Review inspection/export works; local staging, build and activation remain disabled.
 
 The test fixture helper and isolated browser seed lanes use the sample host's JSON.
@@ -60,14 +59,9 @@ immutable uploads fail closed; the four immutable bundled assets remain public.
 The isolated Composer iframe forwards asset requests only to its matching host.
 Setup waits at most ten seconds for control and reports initialization failures.
 
-Same-tab working preview is gone: `/website-preview` and `/site` always open in
-their own new tab as a separate visitor document, and the one-use, random-token
-handoff is the only path that feeds it. The opener validates both origin and
-window identity, flushes sessions and captures a coherent current project plus
-all asset bytes; other tabs cannot request it. Reloading that tab without a
-token falls back to the public bundled sample. The bootstrap also exposes
-`mountPreviewFrame(frame, url)` for the same scoped handoff into an attached
-working-preview iframe.
+`/website-preview` and `/site` are visitor documents. Opened directly, both show
+the public bundled sample: what a visitor edits in an editor tab stays in that
+tab.
 
 Build output includes `demo-editor-manifest.json` with the full **40-character
 Git sourceRevision**, the separate **64-character projectSourceRevision**, and
@@ -88,9 +82,8 @@ Verification for the deployment/acceptance lane:
   (or loopback for testing), then verify all manifest hashes including `index.html`.
 - Check `/composer`, `/assets`, `/website-preview`, `/site` and nested site
   routes at desktop/narrow widths and light/dark themes. Confirm four images, image
-  inspector/preview, upload/replace, snapshots, new-window changed project/assets,
-  unrelated-tab isolation and reload reset. The browser runner must use the
-  machine-wide Playwright guard.
+  inspector/preview, upload/replace, unrelated-tab isolation and reload reset. The
+  browser runner must use the machine-wide Playwright guard.
 - Run ordinary `pnpm build && pnpm dist:boundary`; ordinary output must contain no
   demo editor seed, Worker, manifest or uploaded demo exports.
 

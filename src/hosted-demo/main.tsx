@@ -4,7 +4,6 @@ import { mountOwned } from "../runtime";
 import { isLivePageFrame } from "../features/delivery/live-page-protocol";
 import { isSitePath, isWorkingPreviewPath } from "../features/delivery/routing";
 import { bootstrapTheme, createThemeController } from "../theme/theme";
-import { framedBySameOriginEditor } from "./framing";
 
 const root = document.querySelector("#app");
 if (!root) throw new Error("Missing #app mount point");
@@ -25,17 +24,15 @@ if (isLivePageFrame()) {
 } else if (isSitePath(pathname) || isWorkingPreviewPath(pathname)) {
   // A visitor document: the host's stylesheet and the visitor sheet only, and
   // no theme bootstrap, so the preview matches what a visitor is served.
-  // Both base paths deliver the working preview because the hosted demo has no
-  // activated release, and a reload — which has no `#demoPreview` token, the
-  // preview document strips it before the exchange — falls back to the
-  // bundled public sample.
+  // Both base paths show the bundled public sample: the demo has no activated
+  // release, and an editor tab keeps its own edits to itself.
   const [{ mountSitePreview }, { createHostedDemoIntegration }, { hostPresentation: declared }] = await Promise.all([
     import("../features/delivery/visitor-entry"),
     import("./bootstrap"),
     import("../app/host-presentation"),
   ]);
   const { integration } = await createHostedDemoIntegration().catch(failed);
-  mountSitePreview(root, { kind: "working-preview", providers: integration, basePath: isSitePath(pathname) ? "/site" : "/website-preview", declared }, { hostedDemo: !framedBySameOriginEditor() });
+  mountSitePreview(root, { kind: "working-preview", providers: integration, basePath: isSitePath(pathname) ? "/site" : "/website-preview", declared }, { hostedDemo: true });
 } else {
   // This is deliberately synchronous and precedes every CSS import, including
   // direct route refreshes. The isolated preview later accepts only its host's
@@ -52,7 +49,7 @@ if (isLivePageFrame()) {
     await import("../chrome-reset.css");
     await import("../style.css");
     const { App } = await import("../App");
-    const demo = await (await import("./bootstrap")).bootstrapHostedDemo().catch(failed);
-    mountOwned(App, { themeController, integration: demo?.integration, hostedDemo: Boolean(demo), onIntegration: demo?.onIntegration }, { parent: root, name: "App" });
+    const integration = await (await import("./bootstrap")).bootstrapHostedDemo().catch(failed);
+    mountOwned(App, { themeController, integration, hostedDemo: true }, { parent: root, name: "App" });
   }
 }
