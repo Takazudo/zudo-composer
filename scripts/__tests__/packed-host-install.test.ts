@@ -45,7 +45,7 @@ it("preserves a location-dependent CI package-manager launcher without exposing 
   const root = await temporary();
   const actionBin = join(root, "action's tools/node_modules/.bin");
   await mkdir(actionBin, { recursive: true });
-  await writeFile(join(actionBin, "version"), "12.29.0\n");
+  await writeFile(join(actionBin, "version"), "12.30.1\n");
   await writeFile(join(actionBin, "pnpm"), '#!/bin/sh\ncat "$(dirname "$0")/version"\nprintf "%s\\n" "$@"\n', { mode: 0o755 });
   const pathFile = join(root, "github-path");
   const bin = await preparePackedPnpm({ RUNNER_TEMP: root, PATH: [actionBin, process.env.PATH].join(delimiter), GITHUB_PATH: pathFile });
@@ -54,7 +54,7 @@ it("preserves a location-dependent CI package-manager launcher without exposing 
   expect(env.PATH?.split(delimiter)).toContain(bin);
   expect(await readFile(pathFile, "utf8")).toBe(`${bin}\n`);
   expect((await run("pnpm", ["--version", "argument with spaces"], root, { env })).stdout)
-    .toBe("12.29.0\n--version\nargument with spaces\n");
+    .toBe("12.30.1\n--version\nargument with spaces\n");
 });
 
 describe("packed host discovery and manifest isolation", () => {

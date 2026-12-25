@@ -47,7 +47,7 @@ it("keeps every validation command, each after its own preparation, within valid
   for (const failing of ["", "success failure", "success skipped", "cancelled success"]) expect(check(failing), failing).toBe(1);
 });
 
-it("runs both Content browser journeys serially in their own job, prepared, on the mise.toml Node 26.15.0 and pnpm 12.29.0, with failure artifacts", async () => {
+it("runs both Content browser journeys serially in their own job, prepared, on the mise.toml Node 26.15.0 and pnpm 12.30.1, with failure artifacts", async () => {
   const workflow = parse(await readFile(join(root, ".github/workflows/ci.yml"), "utf8")) as { jobs: Record<string, Job> };
   const all = Object.values(workflow.jobs).flatMap(runs);
   for (const command of ["pnpm test:browser:content-history", "pnpm test:browser:content-ai"]) expect(all.filter(run => run === command)).toHaveLength(1);
@@ -72,7 +72,7 @@ it("installs Node.js and pnpm in every job from the root mise.toml, matching zud
   expect(await readFile(join(root, "mise.toml"), "utf8")).toMatch(/\[tools\]\nnode = "26\.15\.0"\npnpm = "12\.29\.0"\n/);
   const manifest = JSON.parse(await readFile(join(root, "package.json"), "utf8")) as { packageManager: string; engines: Record<string, string> };
   expect(manifest.packageManager).toMatch(/^pnpm@12\.29\.0\+sha512\.[0-9a-f]{128}$/);
-  expect(manifest.engines).toEqual({ node: ">=26.15.0 <27", pnpm: "12.29.0" });
+  expect(manifest.engines).toEqual({ node: ">=26.15.0 <27", pnpm: "12.30.1" });
   const action = parse(await readFile(join(root, ".github/actions/setup-node-pnpm/action.yml"), "utf8")) as { runs: { steps: { uses?: string }[] } };
   expect(action.runs.steps.map(step => step.uses).filter(Boolean)).toEqual([
     expect.stringMatching(/^jdx\/mise-action@[0-9a-f]{40}$/), expect.stringMatching(/^actions\/cache@[0-9a-f]{40}$/),

@@ -40,7 +40,7 @@ The portable entry compiles the pure Site Project compiler into its projection
 helper, but it compiles no source and reads no files.
 
 Use a reachable full Composer package-root Git SHA and install the independent
-contract peer separately. The reproducibility fixture uses Node 26.15.0, pnpm 12.29.0,
+contract peer separately. The reproducibility fixture uses Node 26.15.0, pnpm 12.30.1,
 contract root SHA `c0b452da075b66757c60bd0d721a47062d4354d0` (package 1.0.0,
 protocol 2) and `@takazudo/zfb` 10.1.0. ZFB/zudo-sg belong to the host's own independently
 locked projects, never the tool's runtime dependency list. Keep the generated

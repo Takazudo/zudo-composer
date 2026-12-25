@@ -40,7 +40,7 @@ cannot prove ownership.
 
 ## Rehearsal and evidence
 
-Use Node 26.15.0 with bundled npm 11.21.3 and pnpm 12.29.0 (the root mise.toml). From a clean checkout
+Use Node 26.15.0 with bundled npm 11.21.3 and pnpm 12.30.1 (the root mise.toml). From a clean checkout
 install frozen, run pnpm no-deploy:check, then run the following locally.
 
 ```sh

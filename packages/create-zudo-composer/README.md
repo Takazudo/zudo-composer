@@ -4,7 +4,7 @@ Creates a new project through the matching installed Composer CLI. Existing proj
 
 ## Preview from local archives
 
-Use Node 26.15.0 and pnpm 12.29.0 (the repository `mise.toml`). These packages are unpublished. From the Composer repository after a frozen install, build the three packages in a fresh temporary directory.
+Use Node 26.15.0 and pnpm 12.30.1 (the repository `mise.toml`). These packages are unpublished. From the Composer repository after a frozen install, build the three packages in a fresh temporary directory.
 
 ```sh
 proof=$(mktemp -d)
