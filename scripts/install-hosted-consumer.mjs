@@ -27,9 +27,9 @@ const manifest = {
     "@codemirror/state": "6.7.6", "@codemirror/view": "6.44.2",
     marked: "16.3.0", // host-only Markdown renderer; never a tool runtime dependency
   },
-  devDependencies: { esbuild: "0.28.2", "@cloudflare/workers-types": "5.20261012.1", tsx: "4.23.15", typescript: "6.0.3", miniflare: "5.20261006.1-alpha",
+  devDependencies: { esbuild: "0.28.2", "@cloudflare/workers-types": "5.20261012.1", tsx: "4.23.16", typescript: "7.1.2", miniflare: "5.20261006.1-alpha",
     // The headless reference host's cf configuration: Build Output writing and `cf deploy --prebuilt --dry-run` only.
-    cf: "1.3.0", "@cloudflare/config": "1.3.1", "@cloudflare/build-output-utils": "1.0.5" },
+    cf: "1.4.0", "@cloudflare/config": "1.3.1", "@cloudflare/build-output-utils": "1.0.5" },
 };
 await writeFile(join(destination, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
 // Exact release-age exclusions this install needs; prune each once it is older than pnpm's default minimum release age.

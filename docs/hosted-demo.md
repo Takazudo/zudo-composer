@@ -217,7 +217,7 @@ Local `cf auth login` sessions are useful for read-only checks and must never
 be copied into GitHub secrets.
 
 All thirteen Workers are configured by the one root `cloudflare.config.ts`
-(the pinned `cf` 1.3.0 CLI), which selects a target by `cf --mode <target key>`
+(the pinned `cf` CLI), which selects a target by `cf --mode <target key>`
 and takes every value from `scripts/hosted-demo/targets.mjs`. Each target keeps
 `workersDev: false`, `previewUrls: false`, its own `domains` entry and its asset
 `notFoundHandling` (`404-page` for the doc and styleguide sites,
