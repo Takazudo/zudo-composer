@@ -152,7 +152,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
     },
     async "site-file-uses"(value) {
       const { workspaceId } = workspaceInput.parse(value);
-      const { documentReferences } = await load<typeof import("../server/host-document/site-file-uses")>("server/host-document/site-file-uses.ts");
+      const { documentReferences } = await load<typeof import("../src/site-project/rendered/references")>("src/site-project/rendered/references.ts");
       const site = await openSite(workspaceId);
       const routes = [];
       for (const route of site.routes) routes.push({ pathname: route.pathname, title: route.displayTitle, pageId: route.sitemapNode.id, references: documentReferences(await site.draw(route), route.pathname) });

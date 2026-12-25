@@ -3,6 +3,7 @@
 
 import { hostDocumentAvailable, nativeEditingAvailable, readNativeSite } from "../features/native-editing/session";
 import type { PublishedContent } from "./provider-integration";
+import type { DrawnPage } from "./studio/assets/file-uses";
 import type { HostPageSource } from "./studio/preview/host-pages";
 
 /** One save reaches the server's watcher as a burst of file events. */
@@ -28,6 +29,7 @@ export function localHostPages(workspaceId: () => string): HostPageSource | unde
     async read({ pathname, entries, without }, signal) {
       return (await readNativeSite<{ html: string | null }>("page-document", { workspaceId: workspaceId(), pathname, entries, without }, signal)).html;
     },
+    references: async (signal) => (await readNativeSite<{ routes: readonly DrawnPage[] }>("site-file-uses", { workspaceId: workspaceId() }, signal)).routes,
     subscribe: (listener) => watchLocalChanges(() => listener()),
   };
 }

@@ -4,6 +4,7 @@
 
 import type { ContentEntryRecord, ContentEntryRef } from "../../../content/model";
 import type { SiteProject } from "../../../site-project/model/types";
+import type { DrawnPage } from "../assets/file-uses";
 import { changedFields } from "../entry-drafts";
 import { entryRef } from "../entry-refs";
 
@@ -21,6 +22,8 @@ export interface HostPageSource {
    * draw saved Entries.
    */
   read(request: { readonly pathname: string } & EntryChanges, signal: AbortSignal): Promise<string | null>;
+  /** What every saved page refers to, where the server can tell without sending the pages. */
+  references?(signal: AbortSignal): Promise<readonly DrawnPage[]>;
   /** Calls back when a page may read differently although nothing changed here. */
   subscribe?(listener: () => void): () => void;
 }

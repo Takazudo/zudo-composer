@@ -17,6 +17,7 @@ import { SAMPLE_ASSETS_STORE_ROOT } from "../../../../test/sample-asset-lock";
 import { loadSampleSiteProject } from "../../../../test/site-project-fixture";
 import { computeSiteProjectRevision } from "../../../empty-site-project";
 import { createProductionProviderIntegration } from "../../../provider-integration";
+import type { HostPageSource } from "../../preview/host-pages";
 
 const PNG = [137, 80, 78, 71, 13, 10, 26, 10];
 const png = (name: string, ...more: number[]) => new File([Uint8Array.from([...PNG, ...more, name.length])], name, { type: "image/png" });
@@ -32,13 +33,15 @@ interface Opened {
   readonly pagesAfter?: Promise<void>;
   /** Runs before each write of an Entry. */
   readonly beforeSave?: () => Promise<void>;
+  /** Draws the site's pages where the site has a renderer of its own. */
+  readonly hostPages?: HostPageSource;
 }
 
 /** `target` with some of its members put in place of its own. */
 const instead = <T extends object>(target: T, own: Partial<Record<keyof T, unknown>>): T => new Proxy(target, { get: (real, key) => (Object.hasOwn(own, key) ? own[key as keyof T] : Reflect.get(real, key)) });
 
 /** The whole editor over Sample Studio and its real files, all of it held in memory. */
-async function openAssets({ at = "/assets", phone = false, change, provider: adapt = (provider) => provider, pagesAfter, beforeSave }: Opened = {}) {
+async function openAssets({ at = "/assets", phone = false, change, provider: adapt = (provider) => provider, pagesAfter, beforeSave, hostPages }: Opened = {}) {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: phone && query.includes("max-width"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
   window.history.replaceState(null, "", at);
   const project = loadSampleSiteProject({ componentPack: activeComponentProvider.manifest });
@@ -50,6 +53,7 @@ async function openAssets({ at = "/assets", phone = false, change, provider: ada
   const { store } = provider;
   const integration = createProductionProviderIntegration({
     project, sourceRevision: await computeSiteProjectRevision(project), createProviders: createDemoWorkspaceProviders(), assetProvider: adapt(provider), publishedContent: async () => project.providers.content,
+    ...(hostPages ? { hostPages } : {}),
   });
   expect(await integration.initialization.initialize()).toEqual({ status: "ready" });
   const read: typeof integration.getCurrentSiteProject = async (options) => { await pagesAfter; return integration.getCurrentSiteProject(options); };
@@ -750,6 +754,74 @@ describe("a library with limits", () => {
     expect(details().getByText("The site's code may show this file; this editor cannot tell where.")).toBeInTheDocument();
     await waitFor(() => expect(details().getByText("SHA-256 · 039058c6f2")).toBeInTheDocument());
     expect(await store.list()).toHaveLength(5);
+  });
+
+  describe("where the site draws its own pages", () => {
+    const UNKNOWN = "The site's code may show this file; this editor cannot tell where.";
+    const LOOKING = "Looking for the places that show this file…";
+    const siteFiles = vi.fn(async () => ({ files: SITE, truncated: false }));
+    const withSiteFiles = (hostPages: HostPageSource) => openAssets({ hostPages, provider: (provider) => ({ ...provider, siteFiles }) });
+    const drawn = (body: string) => `<!doctype html><html><head></head><body><main>${body}</main></body></html>`;
+    const show = async (name: string) => { fireEvent.click(tile(name)); await settle(); };
+
+    beforeEach(() => { siteFiles.mockClear(); });
+
+    it("finds the files its code shows in the pages, and draws each page once", async () => {
+      const asked: string[] = [];
+      let arrive!: () => void;
+      const ready = new Promise<void>((resolve) => { arrive = resolve; });
+      await withSiteFiles({ async read({ pathname, entries, without }) {
+        asked.push(pathname);
+        expect([entries, without]).toEqual([[], []]);
+        await ready;
+        return drawn(pathname === "/journal" ? '<img src="/images/portrait.jpg">' : "");
+      } });
+      await openList(/^Site files/);
+      await show("portrait.jpg");
+      expect(details().getByText(LOOKING)).toBeInTheDocument();
+      expect(rail().getByRole("button", { name: /^In use/ })).toHaveTextContent("4");
+      expect(asked).toHaveLength(3);
+      arrive();
+      await waitFor(() => expect(uses()).toEqual(["Journal/journal"]));
+      expect(tile("portrait.jpg")).toHaveTextContent("1 use");
+      expect(rail().getByRole("button", { name: /^In use/ })).toHaveTextContent("5");
+      await show("guide.pdf");
+      expect(details().getByText("No page shows this file. A stylesheet or script may still use it.")).toBeInTheDocument();
+      await openList(/^Unused/);
+      expect(tiles()).toContain("guide.pdf");
+      expect(siteFiles).toHaveBeenCalledOnce();
+      fireEvent.focus(window);
+      await waitFor(() => expect(siteFiles).toHaveBeenCalledTimes(2));
+      await settle();
+      expect(new Set(asked).size).toBe(asked.length);
+    });
+
+    it("calls no file unused while a page could not be drawn, and tries again", async () => {
+      let broken = true;
+      await withSiteFiles({ async read({ pathname }) {
+        if (broken && pathname === "/journal") throw new Error("This page cannot be drawn.");
+        return drawn(pathname === "/" ? '<img src="/images/portrait.jpg">' : "");
+      } });
+      await openList(/^Site files/);
+      await show("portrait.jpg");
+      await waitFor(() => expect(uses()).toEqual(["Home/"]));
+      await show("guide.pdf");
+      expect(details().getByText(UNKNOWN)).toBeInTheDocument();
+      broken = false;
+      fireEvent.focus(window);
+      await waitFor(() => expect(details().getByText(/^No page shows this file/)).toBeInTheDocument());
+    });
+
+    it("asks a server that can tell for all pages at once", async () => {
+      const read = vi.fn();
+      await withSiteFiles({ read, references: async () => [{ pathname: "/", references: [{ path: "/docs/guide.pdf", nodes: [] }] }] });
+      await openList(/^Site files/);
+      await show("guide.pdf");
+      await waitFor(() => expect(uses()).toEqual(["Home/"]));
+      await show("portrait.jpg");
+      expect(details().getByText(/^No page shows this file/)).toBeInTheDocument();
+      expect(read).not.toHaveBeenCalled();
+    });
   });
 
   it("says that the site's files could not be read, and follows a link to one once they are", async () => {

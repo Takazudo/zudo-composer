@@ -40,7 +40,7 @@ export function documentReferences(html: string, pathname: string): DocumentRefe
     const name = tag[2]?.toLowerCase();
     if (name === undefined) continue;
     if (tag[1]) {
-      const at = open.findLastIndex((element) => element.name === name);
+      const at = open.map((element) => element.name).lastIndexOf(name);
       if (at >= 0) open.length = at;
       continue;
     }

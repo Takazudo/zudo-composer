@@ -69,6 +69,13 @@ export function derive<const I extends readonly unknown[], O>(inputs: () => I, b
   });
 }
 
+/** The value of `read` as a signal of its own: an effect on it runs when the value differs, not after every write behind it. */
+export function distinct<T>(scope: Scope, read: () => T): ReadonlySignal<T> {
+  const own = signal(read());
+  scope.effect(() => { own.value = read(); });
+  return own;
+}
+
 /** A computed whose identity changes only when `key` of its value does. */
 export function keyedBy<T>(read: () => T, key: (value: T) => string): ReadonlySignal<T> {
   let last: { key: string; value: T } | null = null;
