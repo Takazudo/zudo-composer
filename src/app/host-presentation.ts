@@ -1,8 +1,8 @@
 import { domainProviderConfig } from "virtual:composer-domain-providers";
 import { fileProviderConfig } from "virtual:composer-file-provider-config";
 import type { PageMetadataBinding, SiteHead } from "../site-project/page-head";
-import type { ComponentPresentation } from "./page-structure";
 import type { EntryPresentation } from "./studio/entry-text";
+import type { ComponentPresentation } from "./studio/place-names";
 
 /** How the host asks for its components, Entries and page fields to be named and matched. */
 export interface HostPresentation {

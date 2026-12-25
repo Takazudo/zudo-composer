@@ -22,7 +22,7 @@ export function PageTabs({ studio, children }: { studio: StudioState; children?:
     requestAnimationFrame(() => list.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus());
   };
   return (
-    <div class="cms-tabs">
+    <div class="cms-tabs cms-tabs--page">
       <div ref={list} role="tablist" aria-label="Page" on:keydown={keydown}>
         <For each={tabs} by={(tab) => tab}>{(tab) => {
           const selected = computed(() => studio.view.value === tab.value);

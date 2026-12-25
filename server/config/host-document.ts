@@ -1,7 +1,17 @@
 import type { ComponentPackManifest } from "@zudo-composer/component-contract";
 import { parsePageMetadata, parseSiteHead, type PageMetadataBinding, type SiteHead } from "./page-metadata";
 import { parseRenderCapabilities, type RenderCapabilities } from "./render-capabilities";
-export type HostComponentPresentation = Record<string, { labelProp?: string; transparent?: boolean }>;
+/** How authors read the host's components, by component id. */
+export type HostComponentPresentation = Record<string, {
+  /** What the component is called, in place of the pack's title. */
+  name?: string;
+  /** The text prop that names one use of it, such as the title of a section. */
+  labelProp?: string;
+  /** Its label also names what follows it in the same slot, up to the next heading. Needs `labelProp`. */
+  heading?: boolean;
+  /** It only arranges what it holds, so nothing is ever named after it. */
+  transparent?: boolean;
+}>;
 export type HostEntryPresentation = Record<string, { title?: string; subtitle?: string }>;
 export interface HostDocumentConfig {
   /** Declares adapter support only. A template binding and provider authorization are still required. */
@@ -35,7 +45,7 @@ export function parseHostDocument(value: unknown): HostDocumentConfig | undefine
     || (input.module as string).split("/").includes("src")) throw new Error("hostDocument.module must be a public package module specifier.");
   if (input.jsxImportSource !== undefined && (typeof input.jsxImportSource !== "string" || !/^(?:@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*|[a-z0-9][a-z0-9._-]*)(?:\/[A-Za-z0-9._~-]+)*$/u.test(input.jsxImportSource))) throw new Error("hostDocument.jsxImportSource must be a package module specifier.");
   if (input.publicDir !== undefined && (typeof input.publicDir !== "string" || !input.publicDir || input.publicDir !== input.publicDir.trim() || input.publicDir.startsWith("/") || input.publicDir.includes("\\") || input.publicDir.split("/").some(part => !part || part === "." || part === ".."))) throw new Error("hostDocument.publicDir must be an explicit directory inside the host root.");
-  const componentPresentation = presentation<{ labelProp?: string; transparent?: boolean }>(input.componentPresentation, "componentPresentation", { labelProp: "string", transparent: "boolean" });
+  const componentPresentation = presentation<HostComponentPresentation[string]>(input.componentPresentation, "componentPresentation", { name: "string", labelProp: "string", heading: "boolean", transparent: "boolean" });
   const entryPresentation = presentation<{ title?: string; subtitle?: string }>(input.entryPresentation, "entryPresentation", { title: "string", subtitle: "string" });
   const capabilities = parseRenderCapabilities(input.capabilities);
   const site = parseSiteHead(input.site), pageMetadata = parsePageMetadata(input.pageMetadata);
@@ -62,5 +72,6 @@ export function validateHostComponentPresentation(config: HostComponentPresentat
     const component = manifest.components.find(value => value.id === id);
     if (!component) throw new Error(`Unknown host authoring component: ${id}`);
     if (presentation.labelProp && !component.fields.some(field => field.prop === presentation.labelProp && field.schema.type === "string" && (field.editor.kind === "text" || field.editor.kind === "select"))) throw new Error(`Host authoring label ${id}.${presentation.labelProp} must name a declared textual field.`);
+    if (presentation.heading && !presentation.labelProp) throw new Error(`Host authoring heading ${id} needs a labelProp.`);
   }
 }

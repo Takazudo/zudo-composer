@@ -165,9 +165,9 @@ it("preserves uncertain legacy or foreign-store operations and recognizes an exa
 it("describes semantic labels and supported defaults while distinguishing shared owners and local placement", async () => {
   const options = await fixture(false, true, true), snapshot = await captureAuthoringWorkspace(options);
   const compiled = await compileAuthoringWorkspaceSnapshot({ ...options, snapshot });
-  const targets = describeHostDocumentTargets(hostDocumentTargets(compiled.build.routes[0]!), snapshot.project, options.pack.manifest, { group: { transparent: true }, paragraph: { labelProp: "text" } }, new Map([["files/lessons-consultation", ["/", "/lessons"]]]));
+  const targets = describeHostDocumentTargets(hostDocumentTargets(compiled.build.routes[0]!), snapshot.project, options.pack.manifest, { group: { transparent: true }, paragraph: { name: "Body text", labelProp: "text" } }, new Map([["files/lessons-consultation", ["/", "/lessons"]]]));
   const first = targets.find(target => target.nodeId === "first")!;
-  expect(first.presentation).toEqual({ label: "First", kindTitle: "Paragraph", transparent: false });
+  expect(first.presentation).toEqual({ label: "First", kindTitle: "Body text", transparent: false });
   const local = targets.find(target => target.nodeId === "local-group")!;
   expect(local.capabilities?.insertSlots[0]?.components.map(value => value.id)).toContain("paragraph");
   expect(local.presentation?.transparent).toBe(true);
@@ -179,6 +179,8 @@ it("describes semantic labels and supported defaults while distinguishing shared
   expect(targets.find(target => target.nodeId === "consultation")?.capabilities?.insertSlots[0]?.reason).toContain("Mapping/Content");
   expect(() => validateHostComponentPresentation({ missing: {} }, options.pack.manifest)).toThrow("Unknown");
   expect(() => validateHostComponentPresentation({ paragraph: { labelProp: "invented" } }, options.pack.manifest)).toThrow("textual field");
+  expect(() => validateHostComponentPresentation({ paragraph: { heading: true } }, options.pack.manifest)).toThrow("needs a labelProp");
+  expect(() => validateHostComponentPresentation({ paragraph: { name: "Body text", labelProp: "text", heading: true } }, options.pack.manifest)).not.toThrow();
 });
 it("removes an inserted local child with a replayable receipt and refuses roots/shared sources without writes", async () => {
   const options = await fixture(false, true, true), before = await captureAuthoringWorkspace(options);

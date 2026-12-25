@@ -15,6 +15,8 @@ type Mark = "data-zc-edit" | "data-zc-same" | "data-zc-focus" | "data-zc-hover" 
 
 /** Below this scale a thin outline would disappear. */
 const SMALL_SCALE = .75;
+/** How long a component stays outlined after something pointed at it. */
+const SPOT_MS = 2400;
 
 export interface PreviewElements {
   readonly stage: () => HTMLElement | null;
@@ -172,6 +174,32 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
     const closed = done !== null && done[1] !== null && request[1] === null && done[7] === request[7];
     done = request;
     if (target && !closed) jump();
+  });
+
+  let spotted: readonly Element[] = [];
+  let spotTimer = 0;
+  const unspot = () => {
+    window.clearTimeout(spotTimer);
+    for (const element of spotted) element.removeAttribute("data-zc-spot");
+    spotted = [];
+  };
+  scope.onCleanup(unspot);
+  scope.effect(() => {
+    const request = studio.spot.value;
+    const at = drawn.value;
+    // The stage has no size until its pane shows.
+    if (!request || !at || at.page.pathname !== request.pathname || !fit.value.height) return;
+    studio.spot.value = null;
+    unspot();
+    spotted = at.areas.elements(request.nodeId);
+    const element = spotted.find((candidate) => candidate.getBoundingClientRect().height > 0) ?? spotted[0];
+    if (!element) return;
+    for (const candidate of spotted) candidate.setAttribute("data-zc-spot", "");
+    spotTimer = window.setTimeout(unspot, SPOT_MS);
+    const view = at.page.document.defaultView!;
+    const box = element.getBoundingClientRect();
+    const { height: header } = stickyHeight(at.page.document);
+    view.scrollTo({ top: Math.max(0, view.scrollY + box.top - Math.max(header + 24, (view.innerHeight - box.height) / 2)), behavior: "instant" });
   });
 
   // --- Pointer, links and keys inside the page --------------------------------

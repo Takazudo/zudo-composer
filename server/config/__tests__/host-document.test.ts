@@ -37,9 +37,9 @@ describe("host document and authority configuration", () => {
 });
 
 it("accepts explicit presentation hints and rejects executable or mistyped hints", () => {
-  const hostDocument = { module: "host/document", rendererId: "host", rendererVersion: "1", componentPresentation: { section: { labelProp: "title" }, group: { transparent: true } } };
+  const hostDocument = { module: "host/document", rendererId: "host", rendererVersion: "1", componentPresentation: { section: { name: "Section title", labelProp: "title", heading: true }, group: { transparent: true } } };
   expect(composer({ pack: "host/pack", hostDocument }).hostDocument).toEqual(hostDocument);
-  for (const componentPresentation of [[], { section: { labelProp: "" } }, { section: { transparent: "yes" } }, { section: { label: () => "Title" } }]) expect(() => composer({ pack: "host/pack", hostDocument: { ...hostDocument, componentPresentation } } as never)).toThrow();
+  for (const componentPresentation of [[], { section: { labelProp: "" } }, { section: { transparent: "yes" } }, { section: { name: "" } }, { section: { labelProp: "title", heading: "yes" } }, { section: { label: () => "Title" } }]) expect(() => composer({ pack: "host/pack", hostDocument: { ...hostDocument, componentPresentation } } as never)).toThrow();
 });
 
 describe("declared page metadata", () => {

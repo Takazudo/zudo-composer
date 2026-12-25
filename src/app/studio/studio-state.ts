@@ -46,6 +46,12 @@ export interface ChosenPlace {
   readonly label: string;
 }
 
+/** A component to scroll to and outline for a moment, with nothing there to edit. */
+export interface SpotRequest {
+  readonly pathname: string;
+  readonly nodeId: string;
+}
+
 /** The control an address, a click in the preview or a refused save asks for. Each request counts once. */
 export interface FocusRequest {
   readonly entry: string;
@@ -78,6 +84,7 @@ export interface StudioState {
   readonly fieldId: Signal<string | null>;
   readonly focus: Signal<FocusRequest | null>;
   readonly place: Signal<ChosenPlace | null>;
+  readonly spot: Signal<SpotRequest | null>;
   /** The Entry under the pointer in a list. */
   readonly hovered: Signal<string | null>;
   readonly version: Signal<PreviewVersion>;
@@ -129,6 +136,8 @@ export interface StudioState {
   addEntry(type: TypeInfo): void;
   /** Turns the preview to one place without changing what is being edited. */
   locate(entry: string, place: Pick<Placement, "pathname" | "label">): void;
+  /** Shows where one component of the open page is. */
+  pointOut(nodeId: string): void;
 }
 
 export interface StudioStateOptions {
@@ -360,8 +369,15 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     place.value = null;
     if (at) go(hrefForPage(at.pathname));
   });
+  const spot = signal<SpotRequest | null>(null);
+  const setFull = (full: boolean) => batch(() => {
+    frame.full.value = full;
+    frame.drawer.value = false;
+    if (!full && entryKey.value !== null) version.value = "draft";
+    if (!full || version.value === "draft") inspect.value = true;
+  });
   return {
-    site, frame, hostedDemo, presentation, route, mode, page, type, entryKey, fieldId, focus, place, dialog, closeEntry,
+    site, frame, hostedDemo, presentation, route, mode, page, type, entryKey, fieldId, focus, place, spot, dialog, closeEntry,
     actions: createEntryActions({ site, frame, version, inspect, query, status, dialog, entryKey, closeEntry }, store),
     view: computed(() => (route.value.view === "metadata" && !page.value?.metadata ? "content" : route.value.view)),
     hovered: signal<string | null>(null),
@@ -380,14 +396,7 @@ export function createStudioState({ scope, site, frame, location, presentation, 
         if (at) go(hrefForPage(at.pathname, { view }), true);
       });
     },
-    setFull(full) {
-      batch(() => {
-        frame.full.value = full;
-        frame.drawer.value = false;
-        if (!full && entryKey.value !== null) version.value = "draft";
-        if (!full || version.value === "draft") inspect.value = true;
-      });
-    },
+    setFull,
     addBlocked(of) {
       if (of.single) return `${of.name} holds one entry.`;
       const limit = presentation.createLimits[of.modelId];
@@ -411,6 +420,14 @@ export function createStudioState({ scope, site, frame, location, presentation, 
       });
     },
     locate,
+    pointOut(nodeId) {
+      const pathname = page.value?.pathname;
+      if (pathname === undefined) return;
+      batch(() => {
+        spot.value = { pathname, nodeId };
+        if (frame.singlePane.value) setFull(true);
+      });
+    },
   };
 }
 

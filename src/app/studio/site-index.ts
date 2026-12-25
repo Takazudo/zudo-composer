@@ -14,10 +14,11 @@ import { findPageMetadata, metadataFieldIds, type PageMetadata, type PageMetadat
 import { renderedRoute, type RenderedTarget } from "../../site-project/rendered/targets";
 import type { SitemapDocument, SitemapNode } from "../../sitemapper/model/types";
 import { authoredPath } from "../../sitemapper/routes/expand";
-import type { ComponentPresentation } from "../page-structure";
 import { changedFields } from "./entry-drafts";
 import { entryKey, entryRef, typeKey } from "./entry-refs";
-import { entryText, entryTextFields, plainText, type EntryPresentation, type EntryTextFields } from "./entry-text";
+import { entryText, entryTextFields, plainText, type EntryPresentation, type EntryText, type EntryTextFields } from "./entry-text";
+import { createPlaceNames, pageNodes, type ComponentPresentation, type PageNodes } from "./place-names";
+import { createPageOutlines, type PageOutline } from "./structure/page-outline";
 
 export type EntryState = "published" | "draft" | "attention";
 
@@ -112,7 +113,10 @@ export interface SiteIndex {
   groups(pathname: string): readonly PageGroup[];
   /** Every place on one page, in document order. */
   placementsOn(pathname: string): readonly { readonly entry: string; readonly placement: Placement }[];
-  targets(pathname: string): readonly RenderedTarget[];
+  /** The page's rendered components as a tree. */
+  nodes(pathname: string): PageNodes;
+  /** The same components as the sections an author would name. */
+  outline(pathname: string): PageOutline;
   /** The compiled page itself, with the node ids the places above use. */
   route(pathname: string): SiteCompiledRoute | undefined;
 }
@@ -128,22 +132,6 @@ export interface SiteIndexInput {
   readonly components?: ComponentPresentation;
   readonly entries?: EntryPresentation;
   readonly pageMetadata?: readonly PageMetadataBinding[];
-}
-
-/** Rendered targets in the order a visitor meets them: siblings follow their slot's place in the component. */
-function documentOrder(targets: readonly RenderedTarget[], manifest: ComponentPackManifest): readonly RenderedTarget[] {
-  const slots = new Map(manifest.components.map((component) => [component.id, component.slots.map((slot) => slot.id)]));
-  const children = new Map<string | null, RenderedTarget[]>();
-  for (const target of targets) children.set(target.parentRenderedNodeId, [...children.get(target.parentRenderedNodeId) ?? [], target]);
-  const ordered: RenderedTarget[] = [];
-  const visit = (target: RenderedTarget) => {
-    ordered.push(target);
-    const names = slots.get(target.componentId) ?? [];
-    const at = (child: RenderedTarget) => { const index = names.indexOf(child.slotId ?? ""); return index === -1 ? names.length : index; };
-    for (const child of [...children.get(target.renderedNodeId) ?? []].sort((left, right) => at(left) - at(right))) visit(child);
-  };
-  for (const root of children.get(null) ?? []) visit(root);
-  return ordered.length === targets.length ? ordered : targets;
 }
 
 /** The field most queries of one type agree on, or undefined when none names one. */
@@ -206,19 +194,6 @@ function orderEntries(project: SiteProject, providerId: string, model: ContentMo
   };
 }
 
-/** Names the place an Entry shows: its section when that has a name, else what holds it. */
-function createPlaceNames(manifest: ComponentPackManifest, components: ComponentPresentation) {
-  const titles = new Map(manifest.components.map((component) => [component.id, component.title]));
-  const own = (target: RenderedTarget) => {
-    const prop = components[target.componentId]?.labelProp;
-    const value = prop ? target.props[prop] : undefined;
-    return typeof value === "string" && value.trim() ? value.trim().slice(0, 160) : undefined;
-  };
-  const title = (target: RenderedTarget) => titles.get(target.componentId) ?? target.componentId;
-  const transparent = (target: RenderedTarget) => components[target.componentId]?.transparent === true;
-  return { own, title, transparent };
-}
-
 function sitemapOf(project: SiteProject): { providerId: string; id: string; document: SitemapDocument } | null {
   const provider = project.providers.sitemaps.find((candidate) => candidate.id === project.activeSitemap.providerId);
   const record = provider?.records.find((candidate) => candidate.id === project.activeSitemap.recordId);
@@ -229,56 +204,76 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   const { project, published, manifest, components = {}, entries: presentation = {}, pageMetadata = [], diagnostics = [] } = input;
   const captured = input.routes.map((route) => {
     const rendered = renderedRoute(route);
-    return { route: rendered.route, targets: documentOrder(rendered.targets, manifest), compiled: route };
+    const nodes = pageNodes(rendered.targets, manifest);
+    return { route: rendered.route, nodes, targets: nodes.all, compiled: route };
   });
   const occurrences = indexFieldOccurrences(project, manifest, captured, { revision: "index", coverage: "complete", allows: () => true });
   const names = createPlaceNames(manifest, components);
 
+  const records = new Map<string, { record: ContentEntryRecord; model: ContentModelRecord; fields: EntryTextFields }>();
+  const orders = new Map<string, { providerId: string; model: ContentModelRecord; order: TypeOrder }>();
+  for (const provider of project.providers.content) for (const model of provider.models) {
+    const own = provider.entries.filter((entry) => entry.modelId === model.id);
+    orders.set(typeKey(provider.id, model.id), { providerId: provider.id, model, order: orderEntries(project, provider.id, model, own) });
+    const fields = entryTextFields(model, presentation);
+    for (const record of own) records.set(entryKey(entryRef(provider.id, record)), { record, model, fields });
+  }
+  const resolving = new Set<string>();
+  const referenceText = (value: JsonValue): string => {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) return "";
+    const { providerId, modelId, recordId } = value as Partial<ContentEntryRef>;
+    if (!providerId || !modelId || !recordId) return "";
+    const key = entryKey({ providerId, modelId, recordId });
+    const target = records.get(key);
+    if (!target || resolving.has(key)) return "";
+    resolving.add(key);
+    try { return entryText(target.model, target.record, target.fields, referenceText).title; } finally { resolving.delete(key); }
+  };
+  const texts = new Map<string, EntryText>();
+  const textOf = (key: string): EntryText => {
+    const known = texts.get(key);
+    if (known) return known;
+    const { model, record, fields } = records.get(key)!;
+    const text = entryText(model, record, fields, referenceText);
+    texts.set(key, text);
+    return text;
+  };
+
   // --- Places ---------------------------------------------------------------
-  const targetsByPage = new Map(captured.map(({ route, targets }) => [route.pathname, targets]));
+  const nodesByPage = new Map(captured.map(({ route, nodes }) => [route.pathname, nodes]));
   const routeByPage = new Map(captured.map(({ route }) => [route.pathname, route]));
   const usesByPage = new Map<string, readonly FieldUse[]>();
   const placesByPage = new Map<string, { entry: string; placement: Placement }[]>();
   const placesByEntry = new Map<string, Placement[]>();
-  for (const { route, targets, compiled } of captured) {
+  for (const { route, nodes, targets, compiled } of captured) {
     const uses = occurrences.forPage("index", route.pathname).uses;
     usesByPage.set(route.pathname, uses);
-    const byId = new Map(targets.map((target) => [target.renderedNodeId, target]));
     const position = new Map(targets.map((target, at) => [target.renderedNodeId, at]));
     const prefixed = route.composition.linkedSource !== undefined;
     const attachments = new Map((compiled.materializationSources ?? []).map((source) => [source.renderedNodeId, source.attachmentId]));
     const attachmentOf = (target: RenderedTarget) => attachments.get(prefixed ? target.renderedNodeId.replace(/^host-(?:local|source)-/, "") : target.renderedNodeId);
     const attached = new Map<string, Set<string>>();
     for (const source of compiled.materializationSources ?? []) for (const ref of source.entries) attached.set(source.attachmentId, (attached.get(source.attachmentId) ?? new Set()).add(entryKey(ref)));
-    const parentOf = (target: RenderedTarget) => target.parentRenderedNodeId === null ? undefined : byId.get(target.parentRenderedNodeId);
-    /** The nearest named section around an element, else the component that holds it. */
-    const around = (target: RenderedTarget): { label?: string; holder?: string } => {
-      let holder: string | undefined;
-      for (let at = parentOf(target); at; at = parentOf(at)) {
-        const label = names.own(at);
-        if (label) return { label, holder };
-        if (!holder && !names.transparent(at)) holder = names.title(at);
-      }
-      return { holder };
-    };
-    const placeName = (target: RenderedTarget): string => {
+    const placeName = (target: RenderedTarget, entry: string): string => {
       const attachment = attachmentOf(target);
-      const { label, holder } = around(target);
+      const { title } = textOf(entry);
+      const { label, holder } = names.around(nodes, target, title);
       // Many Entries attached side by side are named by the list that holds them, never by themselves.
       if (attachment !== undefined && (attached.get(attachment)?.size ?? 0) > 1) return label ?? holder ?? names.title(target);
-      return names.own(target) ?? label ?? (attachment === undefined ? holder : undefined) ?? names.title(target);
+      const own = names.label(target);
+      return (own === title ? undefined : own) ?? label ?? (attachment === undefined ? holder : undefined) ?? names.title(target);
     };
     const found = new Map<string, { entry: string; label: string; areas: Map<string, { fieldId: string; nodeId: string }[]> }>();
     for (const use of uses) {
-      const target = byId.get(use.renderedNodeId);
+      const target = nodes.node(use.renderedNodeId);
       if (!target || use.fieldId === undefined) continue;
       const entry = entryKey(use.entry);
       const attachment = attachmentOf(target);
       let root = target;
       if (attachment !== undefined) {
-        for (let parent = parentOf(root); parent && attachmentOf(parent) === attachment && parent.entries.some((ref) => entryKey(ref) === entry); parent = parentOf(root)) root = parent;
+        for (let parent = nodes.parent(root); parent && attachmentOf(parent) === attachment && parent.entries.some((ref) => entryKey(ref) === entry); parent = nodes.parent(root)) root = parent;
       }
-      const label = placeName(root);
+      const label = placeName(root, entry);
       const id = `${entry}\u0000${label}`;
       const place = found.get(id) ?? { entry, label, areas: new Map() };
       place.areas.set(root.renderedNodeId, [...place.areas.get(root.renderedNodeId) ?? [], { fieldId: use.fieldId, nodeId: use.renderedNodeId }]);
@@ -301,25 +296,6 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   const publishedValues = new Map<string, ContentEntryRecord>();
   for (const provider of published?.providers.content ?? []) for (const entry of provider.entries) publishedValues.set(entryKey(entryRef(provider.id, entry)), entry);
   const metadataEntries = new Set(pageMetadata.flatMap(({ providerId, modelId, recordId }) => (recordId === undefined ? [] : [entryKey({ providerId, modelId, recordId })])));
-  const records = new Map<string, { record: ContentEntryRecord; model: ContentModelRecord; fields: EntryTextFields }>();
-  const orders = new Map<string, { providerId: string; model: ContentModelRecord; order: TypeOrder }>();
-  for (const provider of project.providers.content) for (const model of provider.models) {
-    const own = provider.entries.filter((entry) => entry.modelId === model.id);
-    orders.set(typeKey(provider.id, model.id), { providerId: provider.id, model, order: orderEntries(project, provider.id, model, own) });
-    const fields = entryTextFields(model, presentation);
-    for (const record of own) records.set(entryKey(entryRef(provider.id, record)), { record, model, fields });
-  }
-  const resolving = new Set<string>();
-  const referenceText = (value: JsonValue): string => {
-    if (value === null || typeof value !== "object" || Array.isArray(value)) return "";
-    const { providerId, modelId, recordId } = value as Partial<ContentEntryRef>;
-    if (!providerId || !modelId || !recordId) return "";
-    const key = entryKey({ providerId, modelId, recordId });
-    const target = records.get(key);
-    if (!target || resolving.has(key)) return "";
-    resolving.add(key);
-    try { return entryText(target.model, target.record, target.fields, referenceText).title; } finally { resolving.delete(key); }
-  };
   const entries = new Map<string, EntryInfo>();
   const types: TypeInfo[] = [];
   for (const [key, { providerId, model, order }] of orders) {
@@ -328,7 +304,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
     order.entries.forEach((record, position) => {
       const ref = entryRef(providerId, record);
       const id = entryKey(ref);
-      const text = entryText(model, record, records.get(id)!.fields, referenceText);
+      const text = textOf(id);
       const scope = order.scope && model.document.kind === "collection" ? plainText(order.scope, record.values[order.scope.id], referenceText) : "";
       const placements = placesByEntry.get(id) ?? [];
       const live = publishedValues.get(id);
@@ -448,16 +424,19 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   };
 
   const typeByKey = new Map(types.map((type) => [type.key, type]));
-  return {
+  let outlines: ReturnType<typeof createPageOutlines> | undefined;
+  const index: SiteIndex = {
     sitemap: map && { providerId: map.providerId, recordId: map.id }, pages, roots, types, diagnostics, draftPages,
     page: (pathname) => pageByPath.get(pathname),
     type: (key) => typeByKey.get(key),
     entry: (key) => entries.get(key),
     groups: groupsOf,
     placementsOn: (pathname) => placesByPage.get(pathname) ?? [],
-    targets: (pathname) => targetsByPage.get(pathname) ?? [],
+    nodes: (pathname) => nodesByPage.get(pathname) ?? pageNodes([], manifest),
+    outline: (pathname) => (outlines ??= createPageOutlines({ index, project, manifest, components }))(pathname),
     route: (pathname) => routeByPage.get(pathname),
   };
+  return index;
 }
 
 /** A file path, such as `/404.html`, is served by the host and never linked from the page tree. */

@@ -13,6 +13,12 @@ export default defineComposerConfig({
   hostDocument: {
     module: "demo-landing/host-document", rendererId: "demo-landing-pack", rendererVersion: "1",
     capabilities: { version: 1, preview: "overlay", occurrences: true, metadata: true },
+    componentPresentation: {
+      "land.container": { transparent: true },
+      "land.stack": { transparent: true },
+      "land.section-heading": { labelProp: "heading", heading: true },
+      "land.split": { name: "Picture and text" },
+    },
     site, pageMetadata,
   },
 });

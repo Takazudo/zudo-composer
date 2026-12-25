@@ -7,10 +7,11 @@ import type { TypeInfo } from "./site-index";
 import { MORE_ROWS, type StudioState } from "./studio-state";
 
 /** The scrolling part of the middle pane. It keeps its position while an Entry is open and hands the focus back to that Entry's row. */
-export function ListScroll({ studio, children }: { studio: StudioState; children?: Child }): Child {
+export function ListScroll({ studio, of = "", class: className = "cms-list-scroll", children }: { studio: StudioState; of?: string; class?: string; children?: Child }): Child {
   const scope = getScope();
   const box: Ref<HTMLDivElement> = { current: null };
-  let shown = studio.listed.value;
+  const listed = () => of + studio.listed.value;
+  let shown = listed();
   scope.onActivate(() => {
     const element = box.current;
     if (!element) return;
@@ -23,12 +24,12 @@ export function ListScroll({ studio, children }: { studio: StudioState; children
     row?.scrollIntoView?.({ block: "nearest" });
   });
   scope.effect(() => {
-    const next = studio.listed.value;
+    const next = listed();
     if (next === shown) return;
     shown = next;
     if (box.current) box.current.scrollTop = 0;
   });
-  return <div ref={box} class="cms-list-scroll cms-scroll" on:scroll={() => { studio.scrolled.set(shown, box.current?.scrollTop ?? 0); }}>{children}</div>;
+  return <div ref={box} class={`${className} cms-scroll`} on:scroll={() => { studio.scrolled.set(shown, box.current?.scrollTop ?? 0); }}>{children}</div>;
 }
 
 export interface EntryListProps {

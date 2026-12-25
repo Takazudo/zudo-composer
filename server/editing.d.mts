@@ -2500,8 +2500,15 @@ interface SiteHead {
     readonly image?: string;
 }
 
+/** How authors read the host's components, by component id. */
 type HostComponentPresentation = Record<string, {
+    /** What the component is called, in place of the pack's title. */
+    name?: string;
+    /** The text prop that names one use of it, such as the title of a section. */
     labelProp?: string;
+    /** Its label also names what follows it in the same slot, up to the next heading. Needs `labelProp`. */
+    heading?: boolean;
+    /** It only arranges what it holds, so nothing is ever named after it. */
     transparent?: boolean;
 }>;
 type HostEntryPresentation = Record<string, {

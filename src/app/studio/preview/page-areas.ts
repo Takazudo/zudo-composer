@@ -21,6 +21,8 @@ export interface PageAreas {
   at(element: Element): readonly PageArea[];
   /** The element inside an area that shows one field, or null when it cannot be told. */
   field(area: PageArea, fieldId: string): Element | null;
+  /** What one component of the page was drawn as. */
+  elements(nodeId: string): readonly Element[];
 }
 
 export function readPageAreas(document: Document, index: SiteIndex, pathname: string): PageAreas {
@@ -29,12 +31,12 @@ export function readPageAreas(document: Document, index: SiteIndex, pathname: st
     const id = element.getAttribute(TARGET_ATTRIBUTE)!;
     drawn.set(id, [...drawn.get(id) ?? [], element]);
   }
-  const children = new Map<string, string[]>();
-  for (const target of index.targets(pathname)) {
-    if (target.parentRenderedNodeId !== null) children.set(target.parentRenderedNodeId, [...children.get(target.parentRenderedNodeId) ?? [], target.renderedNodeId]);
-  }
+  const nodes = index.nodes(pathname);
   /** A component without an element of its own shows as what its children drew. */
-  const elementsOf = (nodeId: string): readonly Element[] => drawn.get(nodeId) ?? (children.get(nodeId) ?? []).flatMap(elementsOf);
+  const elementsOf = (nodeId: string): readonly Element[] => {
+    const node = nodes.node(nodeId);
+    return drawn.get(nodeId) ?? (node ? nodes.children(node).flatMap((child) => elementsOf(child.renderedNodeId)) : []);
+  };
   const areas: PageArea[] = [];
   const byElement = new Map<Element, PageArea[]>();
   for (const { entry, placement } of index.placementsOn(pathname)) for (const area of placement.areas) {
@@ -46,6 +48,7 @@ export function readPageAreas(document: Document, index: SiteIndex, pathname: st
   }
   return {
     areas,
+    elements: elementsOf,
     at: (element) => byElement.get(element) ?? [],
     field({ entry, area }, fieldId) {
       const info = index.entry(entry);

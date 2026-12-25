@@ -13,6 +13,14 @@ export default defineComposerConfig({
   hostDocument: {
     module: "demo-webshop/host-document", rendererId: "demo-webshop-pack", rendererVersion: "1",
     capabilities: { version: 1, preview: "overlay", occurrences: true, metadata: true },
+    componentPresentation: {
+      "shop.container": { transparent: true },
+      "shop.stack": { transparent: true },
+      "shop.category-body": { transparent: true },
+      "shop.section-heading": { labelProp: "heading", heading: true },
+      "shop.split": { name: "Two columns" },
+      "shop.related-products": { labelProp: "heading" },
+    },
     site, pageMetadata,
   },
 });

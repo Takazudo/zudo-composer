@@ -33,6 +33,7 @@ import { PAGE_PANEL, PageTabs } from "./page-tabs";
 import { LivePreview } from "./preview/live-preview";
 import { StudioRail } from "./rail";
 import { MoveTypeDialog, TypeOrderDialog } from "./rail-dialogs";
+import { StructureView } from "./structure/structure-view";
 import { createStudioState, type StudioState } from "./studio-state";
 import { createTypeOrder } from "./type-order";
 import { typeIcon } from "./type-list";
@@ -101,14 +102,15 @@ export function Studio({ services, location, hostedDemo = false, assetPickerCapa
   );
 }
 
-type MiddlePane = "editor" | "content-list" | "page-content" | "page-metadata";
+type MiddlePane = "editor" | "content-list" | "page-content" | "page-metadata" | "page-structure" | "composition";
 
 /** The pane beside the preview: what the rail's selection holds, or the one thing being edited. */
 function Middle({ studio, context }: { studio: StudioState; context: ValueControlContext }): Child {
   const pane = computed((): MiddlePane => {
     if (studio.entryKey.value !== null && !studio.frame.full.value) return "editor";
     if (studio.mode.value === "content") return "content-list";
-    return studio.view.value === "metadata" ? "page-metadata" : "page-content";
+    if (studio.mode.value === "compositions") return "composition";
+    return studio.view.value === "metadata" ? "page-metadata" : studio.view.value === "structure" ? "page-structure" : "page-content";
   });
   const tabbed = computed(() => studio.mode.value === "sitemap" && pane.value !== "editor");
   return (
@@ -129,6 +131,11 @@ function Middle({ studio, context }: { studio: StudioState; context: ValueContro
           case "editor": return <EntryEditor studio={studio} context={context} />;
           case "content-list": return <ContentList studio={studio} />;
           case "page-content": return <div class="cms-pane-fill" role="tabpanel" id={PAGE_PANEL} aria-labelledby="cms-tab-content"><PageContent studio={studio} /></div>;
+          case "page-structure": return <div class="cms-pane-fill" role="tabpanel" id={PAGE_PANEL} aria-labelledby="cms-tab-structure"><StructureView studio={studio} /></div>;
+          case "composition": return <>
+            <div class="cms-tabs"><h2 class="cms-tabs__title"><LineIcon name="layers" />Page composition</h2><span class="cms-spacer" /><span class="cms-locked"><LineIcon name="lock-keyhole" size={14} />Read only</span></div>
+            <StructureView studio={studio} />
+          </>;
           case "page-metadata": return <div class="cms-pane-fill" role="tabpanel" id={PAGE_PANEL} aria-labelledby="cms-tab-metadata"><MetadataForm studio={studio} context={context} /></div>;
         }
       }}</Keyed>

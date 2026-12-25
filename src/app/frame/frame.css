@@ -496,6 +496,16 @@
   .cms-logo { display: none; }
 }
 
+@container (max-width: 427px) {
+  .cms-tabs--page { padding-inline: 17px; }
+  .cms-tabs--page, .cms-tabs--page [role="tablist"] { gap: 16px; }
+  .cms-tabs--page [role="tab"] { gap: 5px; font-size: 13px; }
+}
+@container (max-width: 355px) {
+  .cms-tabs--page { padding-inline: 11px; }
+  .cms-tabs--page, .cms-tabs--page [role="tablist"] { gap: 10px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   :where(.cms-ui) :where(button, a.cms-act) { transition: none; }
 }

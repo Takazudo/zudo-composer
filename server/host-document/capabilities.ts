@@ -45,7 +45,7 @@ export function describeHostDocumentTargets(targets: readonly HostDocumentTarget
   return targets.map(target => {
     const component = catalog.get(target.componentId), display = presentation?.[target.componentId];
     const rawLabel = display?.labelProp ? target.props[display.labelProp] : undefined;
-    const kindTitle = component?.title ?? target.componentId;
+    const kindTitle = display?.name ?? component?.title ?? target.componentId;
     const label = typeof rawLabel === "string" && rawLabel.trim() ? rawLabel.trim().slice(0, 160) : kindTitle;
     const reason = localOwnerReason(project, target), placementReason = localOwnerReason(project, target.placement);
     const record = project.providers.compositions.find(provider => provider.id === target.providerId)?.records.find(record => record.id === target.recordId);

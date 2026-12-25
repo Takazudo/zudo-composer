@@ -7,6 +7,7 @@ import type { ContentEntryRecord } from "../content/model";
 import type { MappingDocument } from "../mapping/model";
 import { evaluateCollectionQuery } from "../mapping/resolver/collection";
 import type { PageSourceLabel } from "../features/sitemapper/ui/canvas/page-source";
+import type { ComponentPresentation } from "./studio/place-names";
 
 const key = (...parts: string[]) => JSON.stringify(parts);
 
@@ -46,8 +47,6 @@ function attachedEntries(project: SiteProject, mapping: MappingDocument): readon
  * template shows that template's frame, with the page's own nodes placed in
  * the template's outlet slot.
  */
-export type ComponentPresentation = Readonly<Record<string, { readonly labelProp?: string; readonly transparent?: boolean }>>;
-
 export function pageStructure(project: SiteProject, page: SitemapNode, route: string, presentation: ComponentPresentation = {}): OutlineNode[] {
   const owner = compositionOwner(project, page);
   const records = owner && project.providers.compositions.find(row => row.id === owner.providerId)?.records;

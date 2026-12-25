@@ -78,7 +78,7 @@ describe("site index", () => {
     const listed = site.entry(article("article-small-loops"))!.placements;
     expect(listed.map((place) => place.pathname)).toEqual(["/", "/journal/review-in-small-loops"]);
     expect(listed[0]!.areas).toHaveLength(1);
-    expect(site.targets("/").some((target) => target.renderedNodeId === listed[0]!.areas[0].nodeId)).toBe(true);
+    expect(site.nodes("/").all.some((target) => target.renderedNodeId === listed[0]!.areas[0].nodeId)).toBe(true);
     const home = site.types.find((type) => type.modelId === "home-content")!.entries[0];
     const own = site.placementsOn("/").filter((row) => row.entry === home).map((row) => row.placement);
     expect(own.length).toBeGreaterThan(0);
