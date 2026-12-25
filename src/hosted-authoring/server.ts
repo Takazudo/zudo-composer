@@ -62,7 +62,7 @@ export interface HostedAuthoringServerOptions {
    * Serves the app's own Content, Mapping and Sitemap providers at `<basePath>/providers/<domain>`, speaking the dev
    * server's file-provider protocol over the workspace records. Without it those routes answer 404.
    */
-  providers?: Pick<HostedProviderRequest, "workspaceId" | "readPublished" | "maxBodyBytes">;
+  providers?: Pick<HostedProviderRequest, "workspaceId" | "readPublished" | "sourceProject" | "createLimits" | "maxBodyBytes">;
   /** Largest JSON request body. Default 16 MiB. */
   maxBodyBytes?: number;
 }

@@ -420,6 +420,8 @@ function traverseContentSchema(fields) {
 	for (const field of fields) visit(field, field, [field.id]);
 	return result;
 }
+// src/content/library/helpers.ts
+var defaultContentIdFactory = createUuidIdFactory();
 function summarizeContentModel(record) {
 	return {
 		id: record.id,
@@ -432,6 +434,20 @@ function summarizeContentModel(record) {
 }
 function compareContentModelsNewestFirst(a, b) {
 	return b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
+}
+function createContentEntryRecord(modelId, values, options) {
+	const id = options.id ?? (options.idFactory ?? defaultContentIdFactory)("content-entry");
+	const timestamp = options.timestamp ?? options.now?.() ?? (/* @__PURE__ */ new Date()).toISOString();
+	return {
+		schemaVersion: 1,
+		id,
+		modelId,
+		createdAt: timestamp,
+		updatedAt: timestamp,
+		values: structuredClone(values),
+		lifecycle: "draft",
+		generation: 0
+	};
 }
 function empty(value) {
 	return value === void 0 || value === null || typeof value === "string" && value.trim().length === 0 || Array.isArray(value) && value.length === 0;
@@ -7285,14 +7301,14 @@ async function contentRecordsFromSeed(seed) {
 }
 /** The provider id the app's Content store gives its own models and Entries. */
 var WORKSPACE_CONTENT_PROVIDER_ID = CONTENT_PROVIDERS.filesystem.id;
-function renameProvider(value, from, to) {
-	if (Array.isArray(value)) return value.map((item) => renameProvider(item, from, to));
+function renameProvider$1(value, from, to) {
+	if (Array.isArray(value)) return value.map((item) => renameProvider$1(item, from, to));
 	if (!value || typeof value !== "object") return value;
-	return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, key === "providerId" && item === from ? to : renameProvider(item, from, to)]));
+	return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, key === "providerId" && item === from ? to : renameProvider$1(item, from, to)]));
 }
 /** The Content domain records of a new workspace seeded from one hosted provider, e.g. the store's published baseline. */
 async function contentRecordsFromHostedProvider(provider) {
-	return contentRecordsFromSeed(renameProvider({
+	return contentRecordsFromSeed(renameProvider$1({
 		models: provider.models,
 		entries: provider.entries
 	}, provider.providerId, WORKSPACE_CONTENT_PROVIDER_ID));
@@ -7300,7 +7316,7 @@ async function contentRecordsFromHostedProvider(provider) {
 /** The workspace's current models and Entries as one hosted provider, ready for `planComposerPublish`. */
 async function hostedProviderFromContentRecords(records, providerId) {
 	const snapshot = await (await TransactionalContentStore.fromRecords(memoryRecords(records))).readAll();
-	const { models, entries } = renameProvider({
+	const { models, entries } = renameProvider$1({
 		models: snapshot.models,
 		entries: snapshot.entries
 	}, WORKSPACE_CONTENT_PROVIDER_ID, providerId);
@@ -8780,6 +8796,101 @@ function recovery(failures) {
 		message: future ? "Sitemap storage contains records from a newer schema. The source data was preserved." : "Sitemap storage contains malformed records. The source data was preserved."
 	};
 }
+// src/site-project/source-entries.ts
+function sameRef(value, entry) {
+	if (!value || typeof value !== "object") return false;
+	const ref = value;
+	return ref.providerId === entry.providerId && ref.modelId === entry.modelId && ref.recordId === entry.recordId;
+}
+function mentions(value, entry) {
+	if (Array.isArray(value)) return value.some((item) => mentions(item, entry));
+	if (!value || typeof value !== "object") return false;
+	return sameRef(value, entry) || Object.values(value).some((item) => mentions(item, entry));
+}
+/** A single-mode Mapping renders its model's one Entry without naming it. */
+function showsSoleEntry(document, entry) {
+	const mapping = document;
+	return mapping?.mode?.kind === "single" && mapping.contentModel?.providerId === entry.providerId && mapping.contentModel.recordId === entry.modelId;
+}
+function recordLabel(record) {
+	const name = record.document?.name;
+	return typeof name === "string" && name ? name : record.id;
+}
+/**
+* Every saved record in the project that names this Entry by its exact
+* provider/model/record identity, the shape shared by Content references,
+* Mapping pins and Sitemap selections, plus single-mode Mappings of its
+* model. The Entry's own record is skipped.
+*/
+function sourceEntryUses(project, entry) {
+	const uses = [];
+	const add = (domain, recordId, label) => uses.push({
+		domain,
+		recordId,
+		label
+	});
+	for (const provider of project.providers.compositions) for (const record of provider.records) if (mentions(record, entry)) add("compositions", record.id, `Page design "${recordLabel(record)}"`);
+	for (const provider of project.providers.mappings) for (const record of provider.records) if (mentions(record, entry) || showsSoleEntry(record.document, entry)) add("mappings", record.id, `Content rule "${recordLabel(record)}"`);
+	for (const provider of project.providers.sitemaps) for (const record of provider.records) if (mentions(record, entry)) add("sitemaps", record.id, `Sitemap "${recordLabel(record)}"`);
+	for (const provider of project.providers.content) {
+		for (const model of provider.models) if (mentions(model, entry)) add("content", model.id, `Content type "${recordLabel(model)}"`);
+		for (const record of provider.entries) {
+			if (provider.id === entry.providerId && record.modelId === entry.modelId && record.id === entry.recordId) continue;
+			if (mentions(record.values, entry)) add("content", record.id, `Entry "${record.id}" in ${recordLabel(provider.models.find((model) => model.id === record.modelId) ?? { id: record.modelId })}`);
+		}
+	}
+	project.collectionAttachments.forEach((attachment, index) => {
+		if (mentions(attachment, entry)) add("collectionAttachments", String(index), `Attached list ${index + 1}`);
+	});
+	return uses;
+}
+function checkedEntryRef(input) {
+	const { providerId, modelId, recordId } = input?.entry ?? {};
+	if (![
+		providerId,
+		modelId,
+		recordId
+	].every((value) => typeof value === "string" && value)) throw new EditorialError("invalid-request", "Choose a saved entry.");
+	return {
+		providerId,
+		modelId,
+		recordId
+	};
+}
+function unusedEntry(project, input, action, state, wrongState) {
+	const entry = checkedEntryRef(input);
+	if (!Number.isSafeInteger(input.expectedGeneration)) throw new EditorialError("invalid-request", "Choose a saved entry.");
+	const record = project.providers.content.find((row) => row.id === entry.providerId)?.entries.find((row) => row.modelId === entry.modelId && row.id === entry.recordId);
+	if (!record) throw new EditorialError("not-found", "Entry is unavailable.");
+	if (record.generation !== input.expectedGeneration) throw new EditorialError("revision-conflict", `Entry changed. Reopen it before ${action}.`);
+	if (record.lifecycle !== state) throw new EditorialError("invalid-request", wrongState);
+	const uses = sourceEntryUses(project, entry);
+	if (uses.length) throw new EditorialError("forbidden", `Still used by ${uses.map((use) => use.label).join(", ")}. Remove those references in the site source first.`);
+	return record;
+}
+/** The published Entry, once nothing names it: a release never ships a dangling reference. */
+function unpublishableEntry(project, input) {
+	return unusedEntry(project, input, "unpublishing", "published", "Entry is not published.");
+}
+/** The unpublished, unused Entry. Its newest revision keeps the values for restore. */
+function trashableEntry(project, input) {
+	return unusedEntry(project, input, "moving it to trash", "draft", "Unpublish the entry before moving it to trash.");
+}
+/** The trashed Entry as a draft again, with the values it was trashed with. */
+function restoredEntry(project, input, removed, createLimits) {
+	const entry = checkedEntryRef(input);
+	if (typeof input.revisionId !== "string" || !input.revisionId) throw new EditorialError("invalid-request", "Choose a trashed entry.");
+	const provider = project.providers.content.find((row) => row.id === entry.providerId);
+	const model = provider?.models.find((row) => row.id === entry.modelId);
+	if (!provider || !model) throw new EditorialError("not-found", "The entry's content type no longer exists.");
+	if (provider.entries.some((row) => row.id === entry.recordId)) throw new EditorialError("invalid-request", "The entry is not in trash.");
+	const latest = removed.find((revision) => revision.entry.recordId === entry.recordId);
+	if (!latest || latest.id !== input.revisionId || latest.entry.providerId !== entry.providerId) throw new EditorialError("revision-conflict", "Trash changed. Reopen it before restoring.");
+	const count = provider.entries.filter((row) => row.modelId === model.id).length;
+	const limit = createLimits && Object.hasOwn(createLimits, model.id) ? createLimits[model.id] : void 0;
+	if (model.document.kind === "single" && count > 0 || limit !== void 0 && count >= limit) throw new EditorialError("forbidden", `${model.document.name} has no room for another entry.`);
+	return createContentEntryRecord(model.id, latest.values, { id: entry.recordId });
+}
 // src/hosted-authoring/providers.ts
 /** The wire domains, and the authoring-store domain each one's records live in. */
 var HOSTED_PROVIDER_DOMAINS = Object.freeze({
@@ -8812,6 +8923,13 @@ var RECORD_OPERATIONS = {
 	get: (store, payload) => store.get(field(payload, "id")),
 	initialize: (store) => store.initialize()
 };
+/** Taking an Entry offline, into the trash and back: the same rules and wire names as the local source-host editor. */
+var LIFECYCLE_OPERATIONS = [
+	"editorial-unpublish",
+	"editorial-trash",
+	"editorial-trash-list",
+	"editorial-trash-restore"
+];
 var EDITORIAL_OPERATIONS = [
 	"editorial-read",
 	"editorial-fields",
@@ -8830,10 +8948,17 @@ var HOSTED_PROVIDER_WRITES = /* @__PURE__ */ new Set([
 	"put-entry",
 	"delete-entry",
 	"editorial-save",
-	"editorial-restore"
+	"editorial-restore",
+	"editorial-unpublish",
+	"editorial-trash",
+	"editorial-trash-restore"
 ]);
 var OPERATIONS = {
-	content: /* @__PURE__ */ new Set([...Object.keys(CONTENT_OPERATIONS), ...EDITORIAL_OPERATIONS]),
+	content: /* @__PURE__ */ new Set([
+		...Object.keys(CONTENT_OPERATIONS),
+		...EDITORIAL_OPERATIONS,
+		...LIFECYCLE_OPERATIONS
+	]),
 	mapping: new Set(Object.keys(RECORD_OPERATIONS)),
 	sitemapper: new Set(Object.keys(RECORD_OPERATIONS))
 };
@@ -8978,7 +9103,7 @@ async function handleHostedProviderRequest(input) {
 		let result;
 		if (domain === "content") {
 			const store = await TransactionalContentStore.fromRecords(records, void 0, provenance);
-			result = EDITORIAL_OPERATIONS.includes(operation) ? await editorial(store, operation, payload, provenance, input.readPublished) : await CONTENT_OPERATIONS[operation](store, payload);
+			result = EDITORIAL_OPERATIONS.includes(operation) ? await editorial(store, operation, payload, provenance, input.readPublished) : LIFECYCLE_OPERATIONS.includes(operation) ? await lifecycle(store, operation, payload, input) : await CONTENT_OPERATIONS[operation](store, payload);
 		} else {
 			const store = domain === "mapping" ? await TransactionalMappingStore.fromRecords(records) : await TransactionalSitemapStore.fromRecords(records);
 			result = await RECORD_OPERATIONS[operation](store, payload);
@@ -9046,6 +9171,121 @@ async function editorial(store, operation, payload, provenance, readPublished) {
 				ok: true,
 				value: await boundary.readOperation(request)
 			};
+		}
+	} catch (error) {
+		if (!(error instanceof EditorialError)) throw error;
+		return {
+			ok: false,
+			error: {
+				code: error.code,
+				message: error.message,
+				diagnostics: error.diagnostics
+			}
+		};
+	}
+}
+async function workspaceProject(store, sourceProject) {
+	const { models, entries } = await store.readAll();
+	const code = sourceProject ? structuredClone(await sourceProject()) : void 0;
+	const codeProviderId = code?.providers.content[0]?.id;
+	const structure = code && codeProviderId && codeProviderId !== store.provider.id ? renameProvider(code, codeProviderId, store.provider.id) : code;
+	return {
+		...structure ?? {},
+		providers: {
+			...structure?.providers ?? {
+				compositions: [],
+				mappings: [],
+				sitemaps: []
+			},
+			content: [{
+				id: store.provider.id,
+				models: [...models],
+				entries: [...entries]
+			}]
+		},
+		collectionAttachments: structure?.collectionAttachments ?? []
+	};
+}
+function renameProvider(value, from, to) {
+	if (Array.isArray(value)) return value.map((item) => renameProvider(item, from, to));
+	if (!value || typeof value !== "object") return value;
+	return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, key === "providerId" && item === from ? to : renameProvider(item, from, to)]));
+}
+async function lifecycle(store, operation, payload, input) {
+	const request = payload ?? {};
+	const change = async (decide) => {
+		const { mutationToken } = await store.readAll();
+		const step = decide(await workspaceProject(store, input.sourceProject));
+		await store.transact({
+			expectedMutationToken: mutationToken,
+			operations: [step]
+		});
+	};
+	try {
+		switch (operation) {
+			case "editorial-unpublish": {
+				let id = "";
+				await change((project) => ({
+					kind: "unpublish-entry",
+					id: id = unpublishableEntry(project, request).id
+				}));
+				return {
+					ok: true,
+					value: {
+						id,
+						lifecycle: "draft"
+					}
+				};
+			}
+			case "editorial-trash": {
+				let id = "";
+				await change((project) => ({
+					kind: "delete-entry",
+					id: id = trashableEntry(project, request).id
+				}));
+				return {
+					ok: true,
+					value: { id }
+				};
+			}
+			case "editorial-trash-list": {
+				const modelId = field(payload, "modelId");
+				if (typeof modelId !== "string" || !modelId) throw new EditorialError("invalid-request", "Choose a content type.");
+				return {
+					ok: true,
+					value: (await store.listRemovedEntries(modelId)).map((revision) => ({
+						recordId: revision.entry.recordId,
+						revisionId: revision.id,
+						values: revision.values,
+						editedAt: revision.createdAt
+					}))
+				};
+			}
+			default: {
+				const { entry } = request;
+				const removed = typeof entry?.modelId === "string" ? await store.listRemovedEntries(entry.modelId) : [];
+				let id = "";
+				try {
+					await change((project) => {
+						const record = restoredEntry(project, request, removed, input.createLimits);
+						id = record.id;
+						return {
+							kind: "put-entry",
+							record
+						};
+					});
+				} catch (error) {
+					if (error instanceof ContentPersistenceError && error.code === "validation") throw new EditorialError("invalid-value", `The entry no longer fits its content type: ${error.message}`);
+					throw error;
+				}
+				return {
+					ok: true,
+					value: {
+						id,
+						lifecycle: "draft"
+					}
+				};
+			}
 		}
 	} catch (error) {
 		if (!(error instanceof EditorialError)) throw error;

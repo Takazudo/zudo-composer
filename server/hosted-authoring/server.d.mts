@@ -1487,6 +1487,13 @@ interface HostedProviderRequest {
     workspaceId: string;
     /** The Content currently live, for the editor's published comparison; null before the first publish. */
     readPublished?(): Promise<Omit<NativePublishedContent, "fence"> | null>;
+    /**
+     * The site's code-owned structure (its pages, Mapping and Sitemap), so that unpublishing or trashing an Entry is
+     * refused while any of them names it, as in local authoring. Without it only references between Entries are checked.
+     */
+    sourceProject?(): SiteProject | Promise<SiteProject>;
+    /** Most Entries a collection may hold, per model id, so a restore from trash cannot exceed it. */
+    createLimits?: Readonly<Record<string, number>>;
     maxBodyBytes?: number;
 }
 
@@ -1640,7 +1647,7 @@ interface HostedAuthoringServerOptions {
      * Serves the app's own Content, Mapping and Sitemap providers at `<basePath>/providers/<domain>`, speaking the dev
      * server's file-provider protocol over the workspace records. Without it those routes answer 404.
      */
-    providers?: Pick<HostedProviderRequest, "workspaceId" | "readPublished" | "maxBodyBytes">;
+    providers?: Pick<HostedProviderRequest, "workspaceId" | "readPublished" | "sourceProject" | "createLimits" | "maxBodyBytes">;
     /** Largest JSON request body. Default 16 MiB. */
     maxBodyBytes?: number;
 }

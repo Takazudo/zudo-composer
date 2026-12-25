@@ -10,6 +10,8 @@ import { createD1HostedAuthoringStore } from "../store";
 import { createRemoteRecordTransactions } from "../remote";
 import { contentRecordsFromHostedProvider, hostedProviderFromContentRecords } from "../content-records";
 import { hostedAssets } from "../app/assets";
+import { FileProviderContentStore } from "../../content/storage/file-provider/store";
+import { FILE_PROVIDER_CAPABILITY_HEADER, FILE_PROVIDER_OPERATION_HEADER, FILE_PROVIDER_WORKSPACE_HEADER } from "../../shared/file-provider/protocol";
 
 type Bound = { sql: string; values: unknown[] };
 const run = (raw: DatabaseSync, { sql, values }: Bound) => {
@@ -212,6 +214,28 @@ describe("hosted authoring server", () => {
     const next = createHostedAuthoringServer({ db: f.db, basePath: BASE, seed: () => ({}), structure: () => structure, authorize: async () => ({ actorId: "x" }) });
     const response = await next.handle(new Request(`https://cms.example${BASE}/domains/content/head`));
     expect([response!.status, (await response!.json()).message]).toEqual([503, expect.stringContaining('content type "faq"')]);
+  });
+
+  it("publishes an Entry taken offline, then its removal from the trash", async () => {
+    const f = await fixture({ providers: { workspaceId: "ws" } });
+    const post = (path: string, body?: unknown) => f.fetchAs("admin")(`${BASE}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
+    const editor = new FileProviderContentStore({ config: { endpoint: `${BASE}/providers/content`, capability: "session", capabilityHeader: FILE_PROVIDER_CAPABILITY_HEADER,
+      operationHeader: FILE_PROVIDER_OPERATION_HEADER, workspaceHeader: FILE_PROVIDER_WORKSPACE_HEADER, maxBodyBytes: 2 * 1024 * 1024 } as never, fetchImpl: f.fetchAs("editor"), workspace: () => "ws" });
+    const step = async () => {
+      const record = (await editor.readAll()).entries.find(entry => entry.id === "lesson-entry")!;
+      return { entry: { providerId: editor.provider.id, modelId: "lesson", recordId: "lesson-entry" }, expectedGeneration: record.generation };
+    };
+    const publish = async () => {
+      const plan = await (await post("/publish/plan")).json();
+      expect((await (await post("/publish/apply", { digest: plan.digest })).json()).status).toBe("applied");
+      return plan.entries.find((entry: { entry: { recordId: string } }) => entry.entry.recordId === "lesson-entry");
+    };
+    await editor.unpublishSourceEntry(await step());
+    expect(await publish()).toMatchObject({ lifecycle: { from: "published", to: "draft" } });
+    expect(f.hosted.dump().baselineProviders[0]!.entries.find(entry => entry.id === "lesson-entry")!.lifecycle).toBe("draft");
+    await editor.trashSourceEntry(await step());
+    expect(await publish()).toMatchObject({ change: "removed" });
+    expect(f.hosted.dump().baselineProviders[0]!.entries.some(entry => entry.id === "lesson-entry")).toBe(false);
   });
 
   it("keeps the Assets library: the app's own asset client uploads, edits and trashes, and members read the bytes", async () => {

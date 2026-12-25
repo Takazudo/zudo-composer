@@ -38,7 +38,7 @@ const config = (domain: string) => ({
   operationHeader: FILE_PROVIDER_OPERATION_HEADER, workspaceHeader: FILE_PROVIDER_WORKSPACE_HEADER, maxBodyBytes: 2 * 1024 * 1024,
 });
 
-async function fixture() {
+async function fixture(extra: Partial<Parameters<typeof createHostedAuthoringServer>[0]["providers"] & object> = {}) {
   const db = sqliteD1();
   const hosted = createMemoryHostedStorage(createHostedContentConformanceSeed());
   const published = (await hosted.storage.readHead()).baselineProviders[0]!;
@@ -49,7 +49,7 @@ async function fixture() {
       const who = request.headers.get("x-test-actor");
       return who ? { actorId: who } : new Response(JSON.stringify({ code: "unauthenticated" }), { status: 401 });
     },
-    providers: { workspaceId: WORKSPACE, readPublished: async () => ({ release: "release-1", entries: published.entries }) },
+    providers: { workspaceId: WORKSPACE, readPublished: async () => ({ release: "release-1", entries: published.entries }), ...extra },
   });
   const fetchAs = (actor: string | null) => (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(new URL(String(input), "https://cms.example"), init);
@@ -102,6 +102,42 @@ describe("hosted file-provider routes", () => {
     expect(hostedProviderAction("content", "editorial-save")).toBe("write");
     expect(hostedProviderAction("mapping", "get")).toBe("read");
     expect(hostedProviderAction("mapping", "put")).toBeUndefined();
+  });
+
+  it("takes an Entry offline, into the trash and back, with the local editor's rules", async () => {
+    const f = await fixture();
+    const alice = f.content("alice");
+    const step = async (recordId = "lesson-entry") => {
+      const record = (await alice.readAll()).entries.find(entry => entry.id === recordId)!;
+      return { entry: { providerId: alice.provider.id, modelId: record.modelId, recordId }, expectedGeneration: record.generation };
+    };
+    expect((await alice.readAll()).entries.find(entry => entry.id === "lesson-entry")!.lifecycle).toBe("published");
+    await expect(alice.trashSourceEntry(await step())).rejects.toMatchObject({ code: "invalid-request" });
+    const stale = await step();
+    expect(await alice.unpublishSourceEntry(stale)).toEqual({ id: "lesson-entry", lifecycle: "draft" });
+    await expect(alice.trashSourceEntry(stale)).rejects.toMatchObject({ code: "revision-conflict" });
+    expect(await alice.trashSourceEntry(await step())).toEqual({ id: "lesson-entry" });
+    expect((await alice.readAll()).entries.some(entry => entry.id === "lesson-entry")).toBe(false);
+    const [trashed] = await alice.listSourceTrash("lesson");
+    expect(trashed).toMatchObject({ recordId: "lesson-entry" });
+    expect(await alice.restoreSourceEntry({ entry: { providerId: alice.provider.id, modelId: "lesson", recordId: "lesson-entry" }, revisionId: trashed!.revisionId }))
+      .toEqual({ id: "lesson-entry", lifecycle: "draft" });
+    expect((await alice.readAll()).entries.find(entry => entry.id === "lesson-entry")!.lifecycle).toBe("draft");
+    expect(hostedProviderAction("content", "editorial-trash")).toBe("write");
+    expect(hostedProviderAction("content", "editorial-trash-list")).toBe("read");
+  });
+
+  it("refuses to take away an Entry the site's code still names", async () => {
+    const codeProvider = "content-code";
+    const f = await fixture({ sourceProject: () => ({
+      providers: { compositions: [], content: [{ id: codeProvider, models: [], entries: [] }], sitemaps: [],
+        mappings: [{ id: "mappings", records: [{ id: "home", document: { name: "Home", pin: { providerId: codeProvider, modelId: "lesson", recordId: "lesson-entry" } } }] }] },
+      collectionAttachments: [],
+    }) as never });
+    const alice = f.content("alice");
+    const record = (await alice.readAll()).entries.find(entry => entry.id === "lesson-entry")!;
+    await expect(alice.unpublishSourceEntry({ entry: { providerId: alice.provider.id, modelId: "lesson", recordId: "lesson-entry" }, expectedGeneration: record.generation }))
+      .rejects.toMatchObject({ code: "forbidden", message: expect.stringContaining('Content rule "Home"') });
   });
 
   it("leaves sign-in to the host and needs a JSON body", async () => {
