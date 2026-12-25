@@ -1,10 +1,18 @@
 import type { ComponentPackManifest } from "@zudo-composer/component-contract";
+import { parsePageMetadata, parseSiteHead, type PageMetadataBinding, type SiteHead } from "./page-metadata";
 import { parseRenderCapabilities, type RenderCapabilities } from "./render-capabilities";
 export type HostComponentPresentation = Record<string, { labelProp?: string; transparent?: boolean }>;
+export type HostEntryPresentation = Record<string, { title?: string; subtitle?: string }>;
 export interface HostDocumentConfig {
   /** Declares adapter support only. A template binding and provider authorization are still required. */
   capabilities?: RenderCapabilities;
   componentPresentation?: HostComponentPresentation;
+  /** For each Content type, the keys of the fields that name an Entry in lists. Left out, the first text fields do. */
+  entryPresentation?: HostEntryPresentation;
+  /** What the site says about itself in the head of every page. */
+  site?: SiteHead;
+  /** Which Content fields hold each page's title, description and social fields. */
+  pageMetadata?: readonly PageMetadataBinding[];
   module: string;
   rendererId: string;
   rendererVersion: string;
@@ -19,7 +27,7 @@ export function parseHostDocument(value: unknown): HostDocumentConfig | undefine
   if (!value || typeof value !== "object" || Array.isArray(value)
     || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) throw new Error("hostDocument must be a plain object.");
   const input = value as Record<string, unknown>;
-  for (const key of Object.keys(input)) if (!["module", "rendererId", "rendererVersion", "publicDir", "jsxImportSource", "componentPresentation", "capabilities"].includes(key)) throw new Error(`hostDocument.${key} is not supported.`);
+  for (const key of Object.keys(input)) if (!["module", "rendererId", "rendererVersion", "publicDir", "jsxImportSource", "componentPresentation", "entryPresentation", "site", "pageMetadata", "capabilities"].includes(key)) throw new Error(`hostDocument.${key} is not supported.`);
   for (const key of ["module", "rendererId", "rendererVersion"]) {
     if (typeof input[key] !== "string" || !input[key].trim() || input[key] !== input[key].trim()) throw new Error(`hostDocument.${key} must be a nonempty unpadded string.`);
   }
@@ -27,19 +35,25 @@ export function parseHostDocument(value: unknown): HostDocumentConfig | undefine
     || (input.module as string).split("/").includes("src")) throw new Error("hostDocument.module must be a public package module specifier.");
   if (input.jsxImportSource !== undefined && (typeof input.jsxImportSource !== "string" || !/^(?:@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*|[a-z0-9][a-z0-9._-]*)(?:\/[A-Za-z0-9._~-]+)*$/u.test(input.jsxImportSource))) throw new Error("hostDocument.jsxImportSource must be a package module specifier.");
   if (input.publicDir !== undefined && (typeof input.publicDir !== "string" || !input.publicDir || input.publicDir !== input.publicDir.trim() || input.publicDir.startsWith("/") || input.publicDir.includes("\\") || input.publicDir.split("/").some(part => !part || part === "." || part === ".."))) throw new Error("hostDocument.publicDir must be an explicit directory inside the host root.");
-  let componentPresentation: HostComponentPresentation | undefined;
-  if (input.componentPresentation !== undefined) {
-    const entries = input.componentPresentation;
-    if (!entries || typeof entries !== "object" || Array.isArray(entries) || ![Object.prototype, null].includes(Object.getPrototypeOf(entries))) throw new Error("hostDocument.componentPresentation must be a plain record.");
-    componentPresentation = Object.fromEntries(Object.entries(entries).map(([id, raw]) => {
-      if (!id || !raw || typeof raw !== "object" || Array.isArray(raw) || ![Object.prototype, null].includes(Object.getPrototypeOf(raw))) throw new Error("Invalid component presentation entry.");
-      const value = raw as Record<string, unknown>;
-      if (Object.keys(value).some(key => !["labelProp", "transparent"].includes(key)) || (value.labelProp !== undefined && (typeof value.labelProp !== "string" || !value.labelProp.trim())) || (value.transparent !== undefined && typeof value.transparent !== "boolean")) throw new Error("Invalid component presentation properties.");
-      return [id, { ...(value.labelProp === undefined ? {} : { labelProp: value.labelProp as string }), ...(value.transparent === undefined ? {} : { transparent: value.transparent as boolean }) }];
-    }));
-  }
+  const componentPresentation = presentation<{ labelProp?: string; transparent?: boolean }>(input.componentPresentation, "componentPresentation", { labelProp: "string", transparent: "boolean" });
+  const entryPresentation = presentation<{ title?: string; subtitle?: string }>(input.entryPresentation, "entryPresentation", { title: "string", subtitle: "string" });
   const capabilities = parseRenderCapabilities(input.capabilities);
-  return { ...(capabilities === undefined ? {} : { capabilities }), ...(componentPresentation === undefined ? {} : { componentPresentation }), module: input.module as string, rendererId: input.rendererId as string, rendererVersion: input.rendererVersion as string, ...(input.jsxImportSource === undefined ? {} : { jsxImportSource: input.jsxImportSource as string }), ...(input.publicDir === undefined ? {} : { publicDir: input.publicDir as string }) };
+  const site = parseSiteHead(input.site), pageMetadata = parsePageMetadata(input.pageMetadata);
+  return { ...(capabilities === undefined ? {} : { capabilities }), ...(componentPresentation === undefined ? {} : { componentPresentation }), ...(entryPresentation === undefined ? {} : { entryPresentation }), ...(site === undefined ? {} : { site }), ...(pageMetadata === undefined ? {} : { pageMetadata }), module: input.module as string, rendererId: input.rendererId as string, rendererVersion: input.rendererVersion as string, ...(input.jsxImportSource === undefined ? {} : { jsxImportSource: input.jsxImportSource as string }), ...(input.publicDir === undefined ? {} : { publicDir: input.publicDir as string }) };
+}
+
+function presentation<T extends object>(input: unknown, name: string, shape: Readonly<Record<string, "string" | "boolean">>): Record<string, T> | undefined {
+  if (input === undefined) return undefined;
+  const plain = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value) && [Object.prototype, null].includes(Object.getPrototypeOf(value));
+  if (!plain(input)) throw new Error(`hostDocument.${name} must be a plain record.`);
+  return Object.fromEntries(Object.entries(input).map(([id, value]) => {
+    if (!id || !plain(value)) throw new Error(`hostDocument.${name} has an invalid entry${id ? ` for ${id}` : ""}.`);
+    for (const [key, setting] of Object.entries(value)) {
+      if (!Object.hasOwn(shape, key)) throw new Error(`hostDocument.${name}.${id}.${key} is not supported.`);
+      if (setting !== undefined && (typeof setting !== shape[key] || (typeof setting === "string" && !setting.trim()))) throw new Error(`hostDocument.${name}.${id}.${key} must be a ${shape[key] === "string" ? "nonempty string" : "boolean"}.`);
+    }
+    return [id, Object.fromEntries(Object.entries(value).filter(([, setting]) => setting !== undefined)) as T];
+  }));
 }
 
 /** Config can choose display metadata only from the installed pack, never guess prop ownership. */

@@ -23,15 +23,16 @@ if (hostBoundary) {
 } else if (isSitePath(pathname) || isWorkingPreviewPath(pathname)) {
   // A visitor document: the host's stylesheet and the visitor sheet only, and
   // no theme bootstrap, so the preview matches what a visitor is served.
-  const [{ mountSitePreview }, { activatedDeliverySource }, { activeComponentProvider }, { createProductionProviderIntegration }] = await Promise.all([
+  const [{ mountSitePreview }, { activatedDeliverySource }, { activeComponentProvider }, { createProductionProviderIntegration }, { hostPresentation: declared }] = await Promise.all([
     import("./features/delivery/visitor-entry"),
     import("./features/delivery/activated-source"),
     import("./features/composer/active-pack"),
     import("./app/provider-integration"),
+    import("./app/host-presentation"),
   ]);
   mountSitePreview(root, isSitePath(pathname)
-    ? activatedDeliverySource(activeComponentProvider)
-    : { kind: "working-preview", providers: createProductionProviderIntegration(), basePath: "/website-preview" });
+    ? { ...activatedDeliverySource(activeComponentProvider), declared }
+    : { kind: "working-preview", providers: createProductionProviderIntegration(), basePath: "/website-preview", declared });
 } else {
   // This is deliberately synchronous and precedes every CSS import, including
   // direct route refreshes. The isolated preview later accepts only its host's

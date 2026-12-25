@@ -1,7 +1,7 @@
 // Visitor entry for static site builds; separate from the authoring application.
 import { signal } from "@takazudo/zfb/zudo-react";
 import { mountOwned } from "../../../src/runtime";
-import { build, project } from "virtual:site-static-project";
+import { build, heads, project } from "virtual:site-static-project";
 import { activeComponentProvider } from "../../../src/features/composer/active-pack";
 import { SiteDelivery } from "../../../src/features/delivery/site-delivery";
 import type { DeliverySourceContract } from "../../../src/features/delivery/source";
@@ -12,7 +12,7 @@ import "../../../src/features/delivery/visitor.css";
 const root = document.querySelector("#app");
 if (!root) throw new Error("Missing #app mount point");
 
-const source: DeliverySourceContract = { kind: "static", componentProvider: activeComponentProvider, project, build };
+const source: DeliverySourceContract = { kind: "static", componentProvider: activeComponentProvider, project, build, heads };
 
 // One root for the document's life: in-place navigation moves the address
 // signal instead of re-rendering the page from scratch.

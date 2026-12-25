@@ -20,7 +20,7 @@ export async function contentPreviewFixture(multiple = false) {
   site.sitemap({ id: "main", name: "Main", root: { id: "home", title: "Home", page: home, ...(multiple ? { children: [{id:"lessons",title:"Lessons",slug:"lessons",page:home}] } : {}) } });
   const project = site.toSiteProject(), result = await compileSiteProject(project, { componentCatalog: createComponentCatalog(pack.manifest), policy: "release" });
   if (result.status !== "ready") throw new Error(JSON.stringify(result.diagnostics));
-  const compiled: Awaited<ReturnType<typeof compileAuthoringWorkspaceSnapshot>> = { project, build: result.build, projectSourceRevision: "a".repeat(64), assetFiles: [] };
+  const compiled: Awaited<ReturnType<typeof compileAuthoringWorkspaceSnapshot>> = { project, build: result.build, projectSourceRevision: "a".repeat(64), assetFiles: [], assetPins: [] };
   const snapshot: AuthoringWorkspaceSnapshot = {
     schemaVersion: 1, digest: "a".repeat(64), workspaceId: "proof", project, tokens: {}, publicFiles: [],
     componentPack: { specifier: "proof/components", source: "self", compiler: "proof",

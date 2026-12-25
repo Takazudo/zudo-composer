@@ -3,8 +3,9 @@ import { C as ContentPersistenceError, D as canonicalizeSiteProject, E as canoni
 import { D as assetMimeTypeForExtension, i as assetPinKey, m as validateAssetVersionRef, p as validateAssetVersionPin, v as isJsonSafe, x as assetAuthoringUrl, y as isPlainObject } from "./generated/model-DhCMpN7K.mjs";
 import { createHash } from "node:crypto";
 import { join, resolve, sep } from "node:path";
-import { a as authoringStateDigest, c as compileAuthoringWorkspaceSnapshot, d as isAuthoringWorkspaceSourceCurrent, f as resolveAuthoringPackIdentity, g as inspectSiteProjectAsset, l as identityRuntime, m as validateSnapshot, o as captureAuthoringWorkspace, p as resolveAuthoringRendererIdentity, r as renderHostDocument, s as captureAuthoringWorkspaceState, t as hostDocumentTargets, u as isAuthoringWorkspaceSnapshotCurrent } from "./generated/render-C0sT4MJh.mjs";
+import { a as authoringStateDigest, c as compileAuthoringWorkspaceSnapshot, d as isAuthoringWorkspaceSourceCurrent, f as resolveAuthoringPackIdentity, g as inspectSiteProjectAsset, l as identityRuntime, m as validateSnapshot, o as captureAuthoringWorkspace, p as resolveAuthoringRendererIdentity, r as renderHostDocument, s as captureAuthoringWorkspaceState, t as hostDocumentTargets, u as isAuthoringWorkspaceSnapshotCurrent } from "./generated/render-CVufb9Yq.mjs";
 import { lstat, opendir, readFile } from "node:fs/promises";
+import { r as pageMetadataProblems } from "./generated/page-head-Bt6Pn9Gg.mjs";
 import { c as isContentAssetUse, l as isValueValidForField, u as validateContentEntryRecord } from "./generated/download-BpB2wXFD.mjs";
 // src/site-project/authoring.ts
 var COMPOSITION_PROVIDER_ID = "files";
@@ -743,6 +744,13 @@ async function openSiteProjectSource(options) {
 	const sourcePath = join(composerConfig.workspaceRoot, "site-project.json");
 	const validated = validateSiteProject(options.project ?? JSON.parse(await readFile(sourcePath, "utf8")), { componentPack: pack.manifest });
 	if (!validated.ok) throw new Error(`The source SiteProject is invalid: ${validated.diagnostics.map(({ path, message }) => `${path}: ${message}`).join("; ")}`);
+	const { site, pageMetadata } = composerConfig.hostDocument;
+	const problems = pageMetadataProblems(validated.project, pageMetadata);
+	if (problems.length) throw new Error(`hostDocument.pageMetadata does not fit the site: ${problems.join(" ")}`);
+	const templatePolicy = JSON.parse(JSON.stringify({
+		site,
+		pageMetadata
+	}));
 	const inputs = {
 		composerConfig,
 		pack,
@@ -759,7 +767,7 @@ async function openSiteProjectSource(options) {
 		version: 1,
 		workspaceId: snapshot.workspaceId,
 		project: validated.project,
-		templatePolicy: {}
+		templatePolicy
 	};
 	const recovery = () => authoringWorkspaceRecovery({
 		composerConfig,
@@ -1255,7 +1263,7 @@ function translate(error) {
 	if (!(error instanceof ContentPersistenceError)) return error;
 	return new EditorialError(error.code === "conflict" ? "revision-conflict" : error.code === "operation-key-reuse" ? "operation-key-reuse" : error.code === "not-found" ? "not-found" : error.code === "validation" || error.code === "field-in-use" || error.code === "reference-in-use" ? "invalid-value" : error.code === "unsupported-transaction" ? "forbidden" : "unavailable", error.message);
 }
-// server/authoring-workspace/source-entry-uses.ts
+// src/site-project/source-entries.ts
 function sameRef(value, entry) {
 	if (!value || typeof value !== "object") return false;
 	const ref = value;
@@ -1288,20 +1296,67 @@ function sourceEntryUses(project, entry) {
 		recordId,
 		label
 	});
-	for (const provider of project.providers.compositions) for (const record of provider.records) if (mentions(record, entry)) add("compositions", record.id, `Composition "${recordLabel(record)}"`);
-	for (const provider of project.providers.mappings) for (const record of provider.records) if (mentions(record, entry) || showsSoleEntry(record.document, entry)) add("mappings", record.id, `Mapping "${recordLabel(record)}"`);
+	for (const provider of project.providers.compositions) for (const record of provider.records) if (mentions(record, entry)) add("compositions", record.id, `Page design "${recordLabel(record)}"`);
+	for (const provider of project.providers.mappings) for (const record of provider.records) if (mentions(record, entry) || showsSoleEntry(record.document, entry)) add("mappings", record.id, `Content rule "${recordLabel(record)}"`);
 	for (const provider of project.providers.sitemaps) for (const record of provider.records) if (mentions(record, entry)) add("sitemaps", record.id, `Sitemap "${recordLabel(record)}"`);
 	for (const provider of project.providers.content) {
-		for (const model of provider.models) if (mentions(model, entry)) add("content", model.id, `Content model "${recordLabel(model)}"`);
+		for (const model of provider.models) if (mentions(model, entry)) add("content", model.id, `Content type "${recordLabel(model)}"`);
 		for (const record of provider.entries) {
 			if (provider.id === entry.providerId && record.modelId === entry.modelId && record.id === entry.recordId) continue;
 			if (mentions(record.values, entry)) add("content", record.id, `Entry "${record.id}" in ${recordLabel(provider.models.find((model) => model.id === record.modelId) ?? { id: record.modelId })}`);
 		}
 	}
 	project.collectionAttachments.forEach((attachment, index) => {
-		if (mentions(attachment, entry)) add("collectionAttachments", String(index), `Collection attachment ${index + 1}`);
+		if (mentions(attachment, entry)) add("collectionAttachments", String(index), `Attached list ${index + 1}`);
 	});
 	return uses;
+}
+function checkedEntryRef(input) {
+	const { providerId, modelId, recordId } = input?.entry ?? {};
+	if (![
+		providerId,
+		modelId,
+		recordId
+	].every((value) => typeof value === "string" && value)) throw new EditorialError("invalid-request", "Choose a saved entry.");
+	return {
+		providerId,
+		modelId,
+		recordId
+	};
+}
+function unusedEntry(project, input, action, state, wrongState) {
+	const entry = checkedEntryRef(input);
+	if (!Number.isSafeInteger(input.expectedGeneration)) throw new EditorialError("invalid-request", "Choose a saved entry.");
+	const record = project.providers.content.find((row) => row.id === entry.providerId)?.entries.find((row) => row.modelId === entry.modelId && row.id === entry.recordId);
+	if (!record) throw new EditorialError("not-found", "Entry is unavailable.");
+	if (record.generation !== input.expectedGeneration) throw new EditorialError("revision-conflict", `Entry changed. Reopen it before ${action}.`);
+	if (record.lifecycle !== state) throw new EditorialError("invalid-request", wrongState);
+	const uses = sourceEntryUses(project, entry);
+	if (uses.length) throw new EditorialError("forbidden", `Still used by ${uses.map((use) => use.label).join(", ")}. Remove those references in the site source first.`);
+	return record;
+}
+/** The published Entry, once nothing names it: a release never ships a dangling reference. */
+function unpublishableEntry(project, input) {
+	return unusedEntry(project, input, "unpublishing", "published", "Entry is not published.");
+}
+/** The unpublished, unused Entry. Its newest revision keeps the values for restore. */
+function trashableEntry(project, input) {
+	return unusedEntry(project, input, "moving it to trash", "draft", "Unpublish the entry before moving it to trash.");
+}
+/** The trashed Entry as a draft again, with the values it was trashed with. */
+function restoredEntry(project, input, removed, createLimits) {
+	const entry = checkedEntryRef(input);
+	if (typeof input.revisionId !== "string" || !input.revisionId) throw new EditorialError("invalid-request", "Choose a trashed entry.");
+	const provider = project.providers.content.find((row) => row.id === entry.providerId);
+	const model = provider?.models.find((row) => row.id === entry.modelId);
+	if (!provider || !model) throw new EditorialError("not-found", "The entry's content type no longer exists.");
+	if (provider.entries.some((row) => row.id === entry.recordId)) throw new EditorialError("invalid-request", "The entry is not in trash.");
+	const latest = removed.find((revision) => revision.entry.recordId === entry.recordId);
+	if (!latest || latest.id !== input.revisionId || latest.entry.providerId !== entry.providerId) throw new EditorialError("revision-conflict", "Trash changed. Reopen it before restoring.");
+	const count = provider.entries.filter((row) => row.modelId === model.id).length;
+	const limit = createLimits && Object.hasOwn(createLimits, model.id) ? createLimits[model.id] : void 0;
+	if (model.document.kind === "single" && count > 0 || limit !== void 0 && count >= limit) throw new EditorialError("forbidden", `${model.document.name} has no room for another entry.`);
+	return createContentEntryRecord(model.id, latest.values, { id: entry.recordId });
 }
 // server/authoring-workspace/source-content.ts
 /** Save through the existing history and receipt owner. No structural operations. */
@@ -1388,10 +1443,8 @@ async function createSourceEntry(host, input) {
 		const limits = host.createLimits;
 		const limit = limits && Object.hasOwn(limits, record.modelId) ? limits[record.modelId] : void 0;
 		if (!provider || model?.document.kind !== "collection" || !limit || !Number.isSafeInteger(limit) || provider.entries.filter((row) => row.modelId === record.modelId).length >= limit || provider.entries.some((row) => row.id === record.id)) throw new Error("Entry creation unavailable.");
-		const expectedMutationToken = snapshot.tokens.content;
-		if (typeof expectedMutationToken !== "number") throw new Error("Missing content token.");
 		await store.transact({
-			expectedMutationToken,
+			expectedMutationToken: contentToken(snapshot),
 			operations: [{
 				kind: "put-entry",
 				record
@@ -1400,79 +1453,41 @@ async function createSourceEntry(host, input) {
 		return { id: record.id };
 	});
 }
-/**
-* Takes a published Entry out of the next release. Refused while any saved
-* page, Mapping, Composition or other Entry names it, so a release never ships
-* a dangling reference.
-*/
+/** Takes a published Entry out of the next release. Refused while any saved record names it. */
 async function unpublishSourceEntry(host, input) {
-	const entry = {
-		providerId: input?.entry?.providerId,
-		modelId: input?.entry?.modelId,
-		recordId: input?.entry?.recordId
-	};
-	if (![
-		entry.providerId,
-		entry.modelId,
-		entry.recordId
-	].every((value) => typeof value === "string" && value) || !Number.isSafeInteger(input?.expectedGeneration)) throw new EditorialError("invalid-request", "Choose a saved entry to unpublish.");
 	return guardedEdit(host, async (_editor, snapshot, store) => {
-		const record = snapshot.project.providers.content.find((row) => row.id === entry.providerId)?.entries.find((row) => row.modelId === entry.modelId && row.id === entry.recordId);
-		if (!record) throw new EditorialError("not-found", "Entry is unavailable.");
-		if (record.generation !== input.expectedGeneration) throw new EditorialError("revision-conflict", "Entry changed. Reopen it before unpublishing.");
-		if (record.lifecycle !== "published") throw new EditorialError("invalid-request", "Entry is not published.");
-		const uses = sourceEntryUses(snapshot.project, entry);
-		if (uses.length) throw new EditorialError("forbidden", `Still used by ${uses.map((use) => use.label).join(", ")}. Remove those references in the site source first.`);
-		const expectedMutationToken = snapshot.tokens.content;
-		if (typeof expectedMutationToken !== "number") throw new Error("Missing content token.");
+		const { id } = unpublishableEntry(snapshot.project, input);
 		await store.transact({
-			expectedMutationToken,
+			expectedMutationToken: contentToken(snapshot),
 			operations: [{
 				kind: "unpublish-entry",
-				id: record.id
+				id
 			}]
 		});
 		return {
-			id: record.id,
+			id,
 			lifecycle: "draft"
 		};
 	});
 }
-function entryRef$1(input) {
-	const entry = {
-		providerId: input?.entry?.providerId,
-		modelId: input?.entry?.modelId,
-		recordId: input?.entry?.recordId
-	};
-	if (![
-		entry.providerId,
-		entry.modelId,
-		entry.recordId
-	].every((value) => typeof value === "string" && value)) throw new EditorialError("invalid-request", "Choose a saved entry.");
-	return entry;
-}
 /** Moves an unpublished, unused Entry to trash. Its newest revision keeps the values for restore. */
 async function trashSourceEntry(host, input) {
-	const entry = entryRef$1(input);
-	if (!Number.isSafeInteger(input?.expectedGeneration)) throw new EditorialError("invalid-request", "Choose a saved entry.");
 	return guardedEdit(host, async (_editor, snapshot, store) => {
-		const record = snapshot.project.providers.content.find((row) => row.id === entry.providerId)?.entries.find((row) => row.modelId === entry.modelId && row.id === entry.recordId);
-		if (!record) throw new EditorialError("not-found", "Entry is unavailable.");
-		if (record.generation !== input.expectedGeneration) throw new EditorialError("revision-conflict", "Entry changed. Reopen it before moving it to trash.");
-		if (record.lifecycle !== "draft") throw new EditorialError("invalid-request", "Unpublish the entry before moving it to trash.");
-		const uses = sourceEntryUses(snapshot.project, entry);
-		if (uses.length) throw new EditorialError("forbidden", `Still used by ${uses.map((use) => use.label).join(", ")}. Remove those references in the site source first.`);
-		const expectedMutationToken = snapshot.tokens.content;
-		if (typeof expectedMutationToken !== "number") throw new Error("Missing content token.");
+		const { id } = trashableEntry(snapshot.project, input);
 		await store.transact({
-			expectedMutationToken,
+			expectedMutationToken: contentToken(snapshot),
 			operations: [{
 				kind: "delete-entry",
-				id: record.id
+				id
 			}]
 		});
-		return { id: record.id };
+		return { id };
 	});
+}
+function contentToken(snapshot) {
+	const token = snapshot.tokens.content;
+	if (typeof token !== "number") throw new Error("Missing content token.");
+	return token;
 }
 /** Trashed Entries of one model, newest first, each with the values it can be restored with. */
 async function listSourceTrash(host, input) {
@@ -1490,31 +1505,19 @@ async function listSourceTrash(host, input) {
 }
 /** Puts a trashed Entry back as a draft with the values it was trashed with. */
 async function restoreSourceEntry(host, input) {
-	const entry = entryRef$1(input);
-	if (typeof input?.revisionId !== "string" || !input.revisionId) throw new EditorialError("invalid-request", "Choose a trashed entry.");
+	const { modelId } = checkedEntryRef(input);
 	return guardedEdit(host, async (_editor, snapshot, store) => {
-		const provider = snapshot.project.providers.content.find((row) => row.id === entry.providerId);
-		const model = provider?.models.find((row) => row.id === entry.modelId);
-		if (!provider || !model) throw new EditorialError("not-found", "The entry's content type no longer exists.");
-		if (provider.entries.some((row) => row.id === entry.recordId)) throw new EditorialError("invalid-request", "The entry is not in trash.");
-		const latest = (await store.listRemovedEntries(entry.modelId)).find((revision) => revision.entry.recordId === entry.recordId);
-		if (!latest || latest.id !== input.revisionId || latest.entry.providerId !== entry.providerId) throw new EditorialError("revision-conflict", "Trash changed. Reopen it before restoring.");
-		const count = provider.entries.filter((row) => row.modelId === model.id).length;
-		const limit = host.createLimits && Object.hasOwn(host.createLimits, model.id) ? host.createLimits[model.id] : void 0;
-		if (model.document.kind === "single" && count > 0 || limit !== void 0 && count >= limit) throw new EditorialError("forbidden", `${model.document.name} has no room for another entry.`);
-		const record = createContentEntryRecord(model.id, latest.values, { id: entry.recordId });
-		const expectedMutationToken = snapshot.tokens.content;
-		if (typeof expectedMutationToken !== "number") throw new Error("Missing content token.");
+		const record = restoredEntry(snapshot.project, input, await store.listRemovedEntries(modelId), host.createLimits);
 		try {
 			await store.transact({
-				expectedMutationToken,
+				expectedMutationToken: contentToken(snapshot),
 				operations: [{
 					kind: "put-entry",
 					record
 				}]
 			});
 		} catch (error) {
-			if (error instanceof ContentPersistenceError && error.code === "validation") throw new EditorialError("invalid-value", `The entry no longer fits ${model.document.name}: ${error.message}`);
+			if (error instanceof ContentPersistenceError && error.code === "validation") throw new EditorialError("invalid-value", `The entry no longer fits its content type: ${error.message}`);
 			throw error;
 		}
 		return {
@@ -1560,9 +1563,9 @@ async function guardedEdit(host, apply, actor = "local-owner") {
 		return lock(0);
 	});
 }
-// server/host-document/field-bindings.ts
+// src/site-project/rendered/bindings.ts
 /** Captured provenance only: unused Mappings never establish a rendered value's owner. */
-function createHostSourceBindings(project) {
+function createSourceBindings(project) {
 	const mappings = project.providers.mappings.flatMap((provider) => provider.records.map((record) => ({
 		providerId: provider.id,
 		...record
@@ -1581,7 +1584,7 @@ function createHostSourceBindings(project) {
 		})));
 	});
 }
-// server/host-document/occurrences.ts
+// src/site-project/rendered/occurrences.ts
 var identity = (entry, fieldId) => JSON.stringify([
 	entry.providerId,
 	entry.modelId,
@@ -1590,7 +1593,7 @@ var identity = (entry, fieldId) => JSON.stringify([
 ]);
 /** A per-capture index of body bindings. It never authorizes deletion or implies head or asset coverage. */
 function indexFieldOccurrences(project, manifest, routes, access) {
-	const bindings = createHostSourceBindings(project);
+	const bindings = createSourceBindings(project);
 	const byField = /* @__PURE__ */ new Map();
 	const byPage = /* @__PURE__ */ new Map();
 	const paths = /* @__PURE__ */ new Set();

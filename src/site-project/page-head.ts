@@ -3,7 +3,11 @@
 // cannot disagree.
 
 import type { JsonValue } from "@zudo-composer/component-contract";
-import type { ContentEntryRef } from "../content/model";
+import type { AssetVersionPin } from "../assets/model";
+import type { ContentAssetUse, ContentEntryRef } from "../content/model";
+import type { SitemapNode } from "../sitemapper/model/types";
+import type { SiteCompiledRoute } from "./compiler/types";
+import type { SiteProject } from "./model/types";
 
 /** Which Content fields hold each part of a page's metadata. */
 export interface PageMetadataFields {
@@ -102,6 +106,40 @@ export function findPageMetadata(
   return row && found.length === 1 ? { ...row, recordId: row.recordId ?? generatedFrom!.recordId } : undefined;
 }
 
+/** What a host declares about the heads of its pages. */
+export interface DeclaredPageHeads {
+  readonly site?: SiteHead;
+  readonly pageMetadata?: readonly PageMetadataBinding[];
+}
+
+const activeSitemap = (project: SiteProject) => project.providers.sitemaps.find(({ id }) => id === project.activeSitemap.providerId)?.records.find(({ id }) => id === project.activeSitemap.recordId)?.document;
+
+function findNode(nodes: readonly SitemapNode[], id: string): SitemapNode | undefined {
+  for (const node of nodes) {
+    const found = node.id === id ? node : findNode(node.children, id);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+const generatesPages = ({ source }: SitemapNode) => source.kind === "mapping" && source.route.kind === "entry-field";
+
+/** Declarations that no page can use, each with its reason. A misspelled one would otherwise only make the metadata disappear. */
+export function pageMetadataProblems(project: SiteProject, declared: readonly PageMetadataBinding[] = []): readonly string[] {
+  return declared.flatMap((row) => {
+    const problem = (reason: string) => [`The metadata of page "${row.pageId}" ${reason}.`];
+    if (row.sitemapProviderId !== project.activeSitemap.providerId || row.sitemapId !== project.activeSitemap.recordId) return problem(`names the sitemap "${row.sitemapId}", which this site does not use`);
+    const node = findNode(activeSitemap(project)?.root ?? [], row.pageId);
+    if (!node) return problem("names a page the sitemap does not have");
+    const content = project.providers.content.find(({ id }) => id === row.providerId);
+    const model = content?.models.find(({ id }) => id === row.modelId);
+    if (!model) return problem(`names the content type "${row.modelId}", which does not exist`);
+    if (row.recordId === undefined ? !generatesPages(node) : !content!.entries.some(({ id, modelId }) => id === row.recordId && modelId === row.modelId)) return problem(row.recordId === undefined ? "names no entry" : `names the entry "${row.recordId}", which does not exist`);
+    const missing = metadataFieldIds(row).filter((id) => !model.document.fields.some((field) => field.id === id));
+    return missing.length ? problem(`names fields that "${model.document.name}" does not have: ${missing.join(", ")}`) : [];
+  });
+}
+
 export interface PageHeadInput {
   readonly fields: PageMetadataFields;
   readonly values: Readonly<Record<string, JsonValue | undefined>>;
@@ -144,25 +182,46 @@ export function resolvePageHead({ fields, values, site, pathname, image }: PageH
   return { title, description, keywords, socialTitle, socialDescription, ...(url === undefined ? {} : { url }), tags };
 }
 
+/** The head of a compiled page, with the values it was compiled from. Undefined for a page whose metadata nobody declared. */
+export function compiledPageHead(project: SiteProject, route: SiteCompiledRoute, { site, pageMetadata = [] }: DeclaredPageHeads, imageUrl: (value: JsonValue | undefined) => string | undefined): PageHead | undefined {
+  const node = findNode(activeSitemap(project)?.root ?? [], route.sitemapNode.id);
+  const fields = findPageMetadata(pageMetadata, { sitemapProviderId: project.activeSitemap.providerId, sitemapId: project.activeSitemap.recordId, pageId: route.sitemapNode.id }, node && generatesPages(node) ? route.selectedEntry : undefined);
+  const values = fields && project.providers.content.find(({ id }) => id === fields.providerId)?.entries.find(({ id, modelId }) => id === fields.recordId && modelId === fields.modelId)?.values;
+  if (!values) return undefined;
+  const image = fields.ogImage === undefined ? undefined : imageUrl(values[fields.ogImage]);
+  return resolvePageHead({ fields, values, site: site ?? { name: project.name }, pathname: route.pathname, ...(image === undefined ? {} : { image }) });
+}
+
+/** What the head of each page holds, by pathname, for the pages whose metadata the host declares. */
+export function compiledPageHeads(project: SiteProject, routes: readonly SiteCompiledRoute[], declared: DeclaredPageHeads, pins: readonly AssetVersionPin[]): Readonly<Record<string, readonly HeadTag[]>> {
+  const imageUrl = pinnedImageUrl(pins);
+  return Object.fromEntries(routes.flatMap((route) => {
+    const head = compiledPageHead(project, route, declared, imageUrl);
+    return head ? [[route.pathname, head.tags]] : [];
+  }));
+}
+
+export type ImageUse = Extract<ContentAssetUse, { kind: "image" }>;
+
+/** The image a Content value chooses. */
+export function imageUse(value: JsonValue | undefined): ImageUse | undefined {
+  const use = value !== null && typeof value === "object" && !Array.isArray(value) ? value as unknown as Partial<ContentAssetUse> : undefined;
+  return use?.kind === "image" && use.asset ? use as ImageUse : undefined;
+}
+
+/** Finds an image value's file among the versions a build or a saved page was made with. */
+export function pinnedImageUrl(pins: readonly Pick<AssetVersionPin, "providerId" | "assetId" | "versionId" | "url">[]): (value: JsonValue | undefined) => string | undefined {
+  return (value) => {
+    const asset = imageUse(value)?.asset;
+    const found = asset ? pins.filter((pin) => pin.providerId === asset.providerId && pin.assetId === asset.assetId && (!asset.versionId || pin.versionId === asset.versionId)) : [];
+    return found.length === 1 ? found[0]!.url : undefined;
+  };
+}
+
 const escapeHtml = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\"", "&quot;");
 
 export function headMarkup(tags: readonly HeadTag[]): readonly string[] {
   return tags.map((tag) => (tag.tag === "title" ? `<title>${escapeHtml(tag.text)}</title>`
     : tag.tag === "link" ? `<link rel="${tag.rel}" href="${escapeHtml(tag.href)}">`
       : `<meta ${tag.attribute}="${tag.key}" content="${escapeHtml(tag.content)}">`));
-}
-
-const MANAGED = "data-page-head";
-
-/** Makes a page's metadata the head of the document that shows it, replacing what the previous page put there. */
-export function applyPageHead(document: Document, tags: readonly HeadTag[]): void {
-  for (const element of document.head.querySelectorAll(`[${MANAGED}]`)) element.remove();
-  for (const tag of tags) {
-    if (tag.tag === "title") { document.title = tag.text; continue; }
-    const element = document.createElement(tag.tag);
-    element.setAttribute(MANAGED, "");
-    if (tag.tag === "link") { element.setAttribute("rel", tag.rel); element.setAttribute("href", tag.href); }
-    else { element.setAttribute(tag.attribute, tag.key); element.setAttribute("content", tag.content); }
-    document.head.append(element);
-  }
 }

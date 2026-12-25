@@ -1,10 +1,9 @@
 import { computed, type ReadonlySignal, type Scope, signal } from "@takazudo/zfb/zudo-react";
 import type { JsonValue } from "@zudo-composer/component-contract";
 import { memo } from "../../../components/reactive";
-import type { ContentAssetUse } from "../../../content";
 import type { FieldControlServices } from "../../../features/content/field-services";
 import { subscribePersistenceChanges } from "../../../shared/persistence-generation";
-import type { PageMetadata, SiteHead } from "../../../site-project/page-head";
+import { imageUse, type PageMetadata, type SiteHead } from "../../../site-project/page-head";
 import type { EntryValues } from "../entry-drafts";
 import { entryKey, projectEntry } from "../entry-refs";
 import type { StudioState } from "../studio-state";
@@ -47,11 +46,6 @@ export interface SocialImage {
   readonly name: string;
   readonly url: string;
 }
-
-export const imageUse = (value: JsonValue | undefined): Extract<ContentAssetUse, { kind: "image" }> | undefined => {
-  const use = value !== null && typeof value === "object" && !Array.isArray(value) ? value as unknown as Partial<ContentAssetUse> : undefined;
-  return use?.kind === "image" && use.asset ? use as Extract<ContentAssetUse, { kind: "image" }> : undefined;
-};
 
 /** The file an image value names, at the version it was chosen at. Undefined while it is looked up, null when there is none to show. */
 export function findSocialImage(scope: Scope, services: FieldControlServices, value: () => JsonValue | undefined): ReadonlySignal<SocialImage | null | undefined> {

@@ -22,7 +22,7 @@ async function webshop() {
   directories.push(directory);
   const host = join(directory, "host");
   await mkdir(host);
-  for (const name of ["package.json", "zudo-composer.config.ts", "components", "styles", "site-project.json", "cms/assets"]) {
+  for (const name of ["package.json", "zudo-composer.config.ts", "page-metadata.ts", "components", "styles", "site-project.json", "cms/assets"]) {
     await cp(join(APP_ROOT, "packages/demo-webshop", name), join(host, name), { recursive: true });
   }
   await mkdir(join(host, "node_modules/@zudo-composer"), { recursive: true });

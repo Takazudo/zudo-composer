@@ -20,6 +20,8 @@ import { ASSET_AUTHORING_URL_PATTERN, ASSET_CHECKSUM_URL_SOURCE, ASSET_CONTENT_T
 import { HOSTED_DEMO_HEADERS, DEMO_EDITOR_MANIFEST, DEMO_EDITOR_SEED, createDemoEditorManifest } from "./scripts/hosted-demo/artifact.mjs";
 import type { DemoEditorSeed } from "./scripts/hosted-demo/seed";
 import { sourceCreationLimits } from "./server/authoring-workspace/source-limits";
+import { validateHostComponentPresentation } from "./server/config/host-document";
+import { pageMetadataProblems } from "./src/site-project/page-head";
 
 export const DEMO_EDITOR_ENTRY = "src/hosted-demo/main.tsx";
 const VIRTUAL_MODULES = ["virtual:demo-editor-project", "virtual:hosted-demo-seed", "virtual:composer-file-provider-config", "virtual:composer-domain-providers", "virtual:release-config", "virtual:site-project-source"];
@@ -30,16 +32,20 @@ export async function resolveDemoEditorConfig(hostDir: string): Promise<InlineCo
   const hostRoot = resolveWorkspaceRoot(hostDir);
   // Build only the selected host's committed configuration. Local dev-server
   // environment overrides must not redirect its assets or stylesheet elsewhere.
-  const { paths, settings, configPath } = await loadHostConfig(hostRoot, {});
+  const { paths, settings, configPath, hostDocument } = await loadHostConfig(hostRoot, {});
   const componentPack = componentPackPlugin({ workspaceRoot: hostRoot, pack: settings.pack });
   const { pack } = await loadComponentPack(hostRoot, settings.pack, createModuleEvaluator(hostRoot));
   const projectPath = resolve(hostRoot, "site-project.json");
   const validated = validateSiteProject(JSON.parse(await readFile(projectPath, "utf8")), { componentPack: pack.manifest });
   if (!validated.ok) throw new Error(`Demo editor project ${projectPath} is incompatible with ${settings.pack}:\n${validated.diagnostics.map((diagnostic) => `${diagnostic.path}: ${diagnostic.message}`).join("\n")}`);
   const project = validated.project;
+  const { componentPresentation: components, entryPresentation: entries, pageMetadata, site } = hostDocument ?? {};
+  validateHostComponentPresentation(components, pack.manifest);
+  const problems = pageMetadataProblems(project, pageMetadata);
+  if (problems.length) throw new Error(`hostDocument.pageMetadata does not fit ${projectPath}: ${problems.join(" ")}`);
   // The editor shows the same read-only structure and Content-only editing as
   // the local editor; its saves stay in this tab.
-  const domainProviderConfig = { sourceOwned: true, createLimits: sourceCreationLimits(project), domains: {} };
+  const domainProviderConfig = { sourceOwned: true, createLimits: sourceCreationLimits(project), presentation: { components, entries }, pageMetadata, site, domains: {} };
   const sourceRevision = execFileSync("git", ["rev-parse", "HEAD"], { cwd: APP_ROOT, encoding: "utf8" }).trim();
   if (!/^[a-f0-9]{40}$/.test(sourceRevision)) throw new Error("A full source Git revision is required.");
   const seed = await prepareDemoAsset(paths.assets);

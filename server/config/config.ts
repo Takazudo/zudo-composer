@@ -21,6 +21,7 @@ import { parseNativeEditing, type NativeEditingConfig } from "./native-editing";
 import { parseAssistant, type AssistantConfig } from "./assistant";
 import { parseHostDocument, type HostDocumentConfig } from "./host-document";
 export type { HostDocumentConfig } from "./host-document";
+export type { PageMetadataBinding, SiteHead } from "./page-metadata";
 export type { NativeEditingConfig } from "./native-editing";
 export type { AssistantConfig } from "./assistant";
 import {

@@ -1,12 +1,12 @@
 import { computed, Show, type Child, type Scope } from "@takazudo/zfb/zudo-react";
-import { LineIcon, type LineIconName } from "../../components/icons/line-icon";
+import { LineIcon } from "../../components/icons/line-icon";
 import { layerOpen } from "../../components/overlay";
 import { memo } from "../../components/reactive";
 import { Button } from "../../components/ui";
 import type { EntryForm } from "./entry-form";
 
 /** One save for everything typed into an Entry, wherever its fields are edited. */
-export function SaveBar({ form, published = "check", onCancel }: { form: EntryForm; published?: LineIconName; onCancel: () => void }): Child {
+export function SaveBar({ form, of = "entry", onCancel }: { form: EntryForm; of?: "entry" | "metadata"; onCancel: () => void }): Child {
   const saving = computed(() => form.writing.value?.status === "saving");
   const failure = computed(() => { const state = form.writing.value; return state?.status === "failed" ? state.message : null; });
   return <>
@@ -14,20 +14,20 @@ export function SaveBar({ form, published = "check", onCancel }: { form: EntryFo
       <p class="cms-save-error" role="alert"><LineIcon name="circle-alert" size={16} /><span>{computed(() => failure.value ?? "")}</span><Button size="sm" type="submit">Try again</Button></p>
     )}</Show>
     <div class="cms-save-bar">
-      <SaveHint form={form} published={published} />
+      <SaveHint form={form} of={of} />
       <span class="cms-spacer" />
       <Button on:click={onCancel}>Cancel</Button>
-      <Button type="submit" variant="primary" busy={saving} disabled={computed(() => !form.dirty.value)}><LineIcon name="check" size={17} />Save draft</Button>
+      <Button type="submit" variant="primary" busy={saving} disabled={computed(() => !form.dirty.value)}><LineIcon name="check" size={of === "entry" ? 17 : 16} />Save draft</Button>
     </div>
   </>;
 }
 
-function SaveHint({ form, published }: { form: EntryForm; published: LineIconName }): Child {
+function SaveHint({ form, of }: { form: EntryForm; of: "entry" | "metadata" }): Child {
   const state = memo(() => (form.writing.value?.status === "saving" ? "saving" : form.dirty.value ? "unsaved" : form.info.value?.drafted || form.record.value?.lifecycle === "draft" ? "draft" : "published"));
   const text = { saving: "Saving…", unsaved: "Unsaved", draft: "Draft saved", published: "Published" } as const;
   return (
     <span class="cms-save-hint">
-      <Show when={computed(() => state.value === "draft" || state.value === "published")} fallback={() => <i class="cms-draft-dot" />}>{() => <LineIcon name={computed(() => (state.value === "draft" ? "circle-check" : published))} size={15} />}</Show>
+      <Show when={computed(() => state.value === "draft" || state.value === "published")} fallback={() => <i class="cms-draft-dot" />}>{() => <LineIcon name={computed(() => (state.value === "draft" || of === "metadata" ? "circle-check" : "check"))} size={15} />}</Show>
       {computed(() => text[state.value])}
     </span>
   );

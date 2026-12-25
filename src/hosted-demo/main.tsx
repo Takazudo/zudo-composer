@@ -29,12 +29,13 @@ if (isLivePageFrame()) {
   // activated release, and a reload — which has no `#demoPreview` token, the
   // preview document strips it before the exchange — falls back to the
   // bundled public sample.
-  const [{ mountSitePreview }, { createHostedDemoIntegration }] = await Promise.all([
+  const [{ mountSitePreview }, { createHostedDemoIntegration }, { hostPresentation: declared }] = await Promise.all([
     import("../features/delivery/visitor-entry"),
     import("./bootstrap"),
+    import("../app/host-presentation"),
   ]);
   const { integration } = await createHostedDemoIntegration().catch(failed);
-  mountSitePreview(root, { kind: "working-preview", providers: integration, basePath: isSitePath(pathname) ? "/site" : "/website-preview" }, { hostedDemo: !framedBySameOriginEditor() });
+  mountSitePreview(root, { kind: "working-preview", providers: integration, basePath: isSitePath(pathname) ? "/site" : "/website-preview", declared }, { hostedDemo: !framedBySameOriginEditor() });
 } else {
   // This is deliberately synchronous and precedes every CSS import, including
   // direct route refreshes. The isolated preview later accepts only its host's

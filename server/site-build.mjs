@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { lstat, readFile, readdir } from "node:fs/promises";
 import { basename, join, normalize, resolve, sep } from "node:path";
 import { T as createComponentCatalog, j as createFilesystemAssetStore, k as serializeSiteProject, v as validateSiteProject } from "./generated/inspect-DZXZhcu5.mjs";
-import { _ as compileSiteProject, c as compileAuthoringWorkspaceSnapshot, h as captureSiteProjectAssetLock, i as rendererAssetPins, n as hostRoute } from "./generated/render-C0sT4MJh.mjs";
+import { _ as compileSiteProject, c as compileAuthoringWorkspaceSnapshot, h as captureSiteProjectAssetLock, i as rendererAssetPins, n as hostRoute } from "./generated/render-CVufb9Yq.mjs";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { C as ASSET_CHECKSUM_URL_PATTERN, O as hostedAssetHeaders, w as ASSET_IMMUTABLE_CACHE_CONTROL } from "./generated/model-DhCMpN7K.mjs";
@@ -33,8 +33,8 @@ async function compileStaticSite(options) {
 		assetLock: captured.lock
 	});
 	if (compilation.status === "blocked") throw new Error(`Site compilation blocked: ${compilation.diagnostics.map(({ message }) => message).join(" ")}`);
-	const assetFiles = [];
-	for (const pin of captured.lock?.pins ?? []) {
+	const assetFiles = [], assetPins = captured.lock?.pins ?? [];
+	for (const pin of assetPins) {
 		const source = await readFile(join(options.assetsStoreRoot, "versions", basename(pin.url)));
 		if (source.byteLength !== pin.byteLength || sha256$1(source) !== pin.checksum) throw new Error(`Pinned asset bytes differ from the lock: ${pin.url}`);
 		assetFiles.push({
@@ -46,7 +46,8 @@ async function compileStaticSite(options) {
 		project: validated.project,
 		build: compilation.build,
 		projectSourceRevision: sha256$1(serializeSiteProject(parsed)),
-		assetFiles
+		assetFiles,
+		assetPins
 	};
 }
 // plugins/roots.mjs

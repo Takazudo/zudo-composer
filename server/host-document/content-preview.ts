@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { JsonValue } from "@zudo-composer/component-contract";
 import { canonicalStringifyJson } from "../../src/site-project/model/canonical";
 import { isJsonSafe } from "../../src/shared";
+import { findPageMetadata, metadataFieldIds, type PageMetadataBinding } from "../../src/site-project/page-head";
 import { z } from "zod";
 import type { ComponentPackManifest } from "@zudo-composer/component-contract";
 import type { AuthoringWorkspaceSnapshot, compileAuthoringWorkspaceSnapshot } from "../authoring-workspace/capture";
@@ -17,8 +18,8 @@ export const hostContentDocumentInput = hostContentContextInput.extend({ revisio
 const refuse = (code: string, message: string): never => { throw Object.assign(new Error(message), { code }); };
 const sameEntry = (a: ContentEntryRef, b: ContentEntryRef) => a.providerId === b.providerId && a.modelId === b.modelId && a.recordId === b.recordId;
 const field = z.string().min(1);
-const metadataPolicy = z.object({ workspaceId: field, templatePolicy: z.object({ pageMetadata: z.array(entrySchema.extend({
-  sitemapProviderId: field, sitemapId: field, pageId: field, templateId: field,
+const metadataPolicy = z.object({ workspaceId: field, templatePolicy: z.object({ pageMetadata: z.array(entrySchema.partial({ recordId: true }).extend({
+  sitemapProviderId: field, sitemapId: field, pageId: field, templateId: field, templateName: field.optional(),
   title: field, description: field.optional(), keywords: field.optional(), ogTitle: field.optional(),
   ogDescription: field.optional(), ogImage: field.optional(), suffix: z.string().optional(), publicSocialImage: field.optional(),
 })) }) });
@@ -39,12 +40,9 @@ export function describeHostContent(snapshot: AuthoringWorkspaceSnapshot, compil
   for (const { route, targets } of routes) {
     const matches = targets.flatMap(target => sources(route, target).flatMap(field => field.sources.filter(source => sameEntry(source.entry, input.entry)).map(source => ({ target: { renderedNodeId: target.renderedNodeId, providerId: target.providerId, recordId: target.recordId, nodeId: target.nodeId }, ...(source.fieldId ? { fieldId: source.fieldId } : {}), fieldLabel: source.fieldLabel, prop: field.prop }))));
     if (!matches.length && !route.selectedEntry && record.lifecycle === "published") {
-      const rules = declarations.filter(rule => rule.sitemapProviderId === active.providerId &&
-        rule.sitemapId === active.recordId && rule.pageId === route.sitemapNode.id);
-      const rule = rules[0];
-      if (rules.length !== 1 || !rule || !sameEntry(rule, input.entry)) continue;
-      const ids = [rule.title, rule.description, rule.keywords, rule.ogTitle, rule.ogDescription, rule.ogImage]
-        .filter((id): id is string => id !== undefined);
+      const rule = findPageMetadata(declarations as readonly PageMetadataBinding[], { sitemapProviderId: active.providerId, sitemapId: active.recordId, pageId: route.sitemapNode.id });
+      if (!rule || !sameEntry(rule, input.entry)) continue;
+      const ids = [...metadataFieldIds(rule)];
       if (new Set(ids).size !== ids.length || ids.some(id => !model.document.fields.some(item => item.id === id))) continue;
       uses.push({ sitemapProviderId: active.providerId, sitemapId: active.recordId, pageId: route.sitemapNode.id,
         pathname: route.pathname, title: route.displayTitle, targets: [], metadataFields: ids });

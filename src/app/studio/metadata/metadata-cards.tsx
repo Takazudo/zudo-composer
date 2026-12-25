@@ -4,11 +4,11 @@ import { memo } from "../../../components/reactive";
 import { SegmentedControl } from "../../../components/ui";
 import type { ValueControlContext } from "../../../features/content/value-control";
 import { Keyed } from "../../../runtime";
-import { headMarkup, resolvePageHead, socialFieldIds } from "../../../site-project/page-head";
+import { headMarkup, imageUse, resolvePageHead, socialFieldIds } from "../../../site-project/page-head";
 import { IconButton } from "../../frame/controls";
 import type { PreviewVersion, StudioState } from "../studio-state";
 import { Cover } from "./cover";
-import { findSocialImage, imageUse, openMetadata, shownValues, siteHead, type OpenMetadata } from "./metadata-state";
+import { findSocialImage, openMetadata, shownValues, siteHead, type OpenMetadata } from "./metadata-state";
 import "./metadata.css";
 
 const VERSIONS = [{ value: "original", label: "Original" }, { value: "draft", label: "Draft" }] as const;

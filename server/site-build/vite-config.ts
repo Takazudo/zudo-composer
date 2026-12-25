@@ -14,6 +14,7 @@ import { compileStaticSite, SITE_MANIFEST, SITE_HEADERS, createSiteManifest } fr
 import { collectStaticSiteAssets } from "./assets";
 import { resolveSiteSourceRevision } from "./source-revision.mjs";
 import type { BuildSiteOptions } from "./run.mjs";
+import { compiledPageHeads, pageMetadataProblems } from "../../src/site-project/page-head";
 
 const STUBBED = ["virtual:composer-file-provider-config", "virtual:composer-domain-providers", "virtual:site-project-source"];
 
@@ -22,8 +23,12 @@ export async function resolveStaticSiteConfig(options: Pick<BuildSiteOptions, "w
   const sourceRevision = resolveSiteSourceRevision(options.sourceRevision, options.env);
   const hostRoot = resolveWorkspaceRoot(options.workspaceRoot);
   const { composerConfig, pack } = await loadHostContext({ workspaceRoot: hostRoot, env: options.env });
-  const { paths, settings, configPath } = composerConfig;
+  const { paths, settings, configPath, hostDocument } = composerConfig;
   const compiled = await compileStaticSite({ projectPath: resolve(hostRoot, "site-project.json"), pack, assetsStoreRoot: paths.assets });
+  const declared = { site: hostDocument?.site, pageMetadata: hostDocument?.pageMetadata };
+  const problems = pageMetadataProblems(compiled.project, declared.pageMetadata);
+  if (problems.length) throw new Error(`hostDocument.pageMetadata does not fit the site: ${problems.join(" ")}`);
+  const heads = compiledPageHeads(compiled.project, compiled.build.routes, declared, compiled.assetPins);
   const outDir = resolve(hostRoot, "dist-site");
   const htmlEntryId = normalizePath(resolve(hostRoot, "index.html"));
 
@@ -44,7 +49,7 @@ export async function resolveStaticSiteConfig(options: Pick<BuildSiteOptions, "w
     },
     load(id) {
       if (normalizePath(id) === htmlEntryId) return readFile(APP_HTML_PATH, "utf8");
-      if (id === "\0virtual:site-static-project") return `export const project = ${JSON.stringify(compiled.project)};\nexport const build = ${JSON.stringify(compiled.build)};\n`;
+      if (id === "\0virtual:site-static-project") return `export const project = ${JSON.stringify(compiled.project)};\nexport const build = ${JSON.stringify(compiled.build)};\nexport const heads = ${JSON.stringify(heads)};\n`;
       if (id === "\0virtual:composer-file-provider-config") return "export const fileProviderConfig = undefined;";
       if (id === "\0virtual:composer-domain-providers") return "export const domainProviderConfig = undefined;";
       if (id === "\0virtual:site-project-source") return 'export const siteProject = null; export const siteProjectRevision = null; export const deliverySource = {status:"no-active",message:"A static site has no local release server."}; export default siteProject;';

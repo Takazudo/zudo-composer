@@ -23,6 +23,7 @@
 .cms-meta-fields[hidden] { display: none; }
 .cms-meta-form .cms-field input { height: 41px; }
 .cms-meta-form .cms-field textarea { line-height: 1.65; }
+.cms-meta-form .cms-field__help { color: var(--color-faint); font-weight: 450; line-height: 1.4; }
 
 .cms-og-group { margin-block-start: 22px; padding-block-start: 18px; border-block-start: 1px solid var(--color-border); }
 .cms-og-top h3,
@@ -46,7 +47,7 @@
 .cms-panes--cards .cms-viewer > :not(.cms-meta-view) { visibility: hidden; }
 .cms-meta-view { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--color-stage); }
 .cms-meta-toolbar { display: flex; flex: none; align-items: center; gap: 8px; height: var(--zc-tab); padding: 0 var(--zc-gutter); border-block-end: 1px solid var(--color-border); background: var(--color-surface); }
-.cms-meta-toolbar .cms-seg__option { height: 24px; }
+.cms-meta-toolbar .cms-seg__option { height: 24px; font-size: 12px; }
 .cms-meta-mobile.cms-icon-btn { display: none; }
 .cms-meta-inner { display: grid; grid-template-columns: minmax(0, 1fr); gap: 23px; max-width: 680px; margin-inline: auto; padding: 23px var(--zc-gutter) 36px; }
 .cms-mock-top { margin-block-end: 11px; }
@@ -94,7 +95,7 @@
 .cms-tag-box summary { display: flex; align-items: center; gap: 8px; padding: 13px 15px; font-size: 13px; font-weight: 540; cursor: pointer; user-select: none; }
 .cms-tag-box summary::-webkit-details-marker { display: none; }
 .cms-tag-box[open] summary svg:last-child { transform: rotate(180deg); }
-.cms-tag-box pre { padding: 14px 16px; border-block-start: 1px solid var(--color-border); color: var(--color-muted); font: 12px/1.7 var(--font-mono); overflow-wrap: anywhere; user-select: text; white-space: pre-wrap; }
+.cms-tag-box pre { padding: 14px 16px; border-block-start: 1px solid var(--color-border); color: var(--color-muted); font: 12px/1.7 var(--font-mono); margin-block: 12px; overflow-wrap: anywhere; user-select: text; white-space: pre-wrap; }
 
 @container (max-width: 427px) {
   .cms-template-pill { font-size: 12px; }

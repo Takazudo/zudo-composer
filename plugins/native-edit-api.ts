@@ -263,7 +263,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
     } finally { clearTimeout(timer); release(); }
   });
   return {
-    config: { endpoint: "/__zudo-native-edit", capability, approvalCapability, pack: { packId: context.pack.manifest.packId, packVersion: context.pack.manifest.packVersion }, ...(context.composerConfig.hostDocument ? { hostDocument: true, ...(context.composerConfig.hostDocument.componentPresentation ? { componentPresentation: context.composerConfig.hostDocument.componentPresentation } : {}) } : {}) },
+    config: { endpoint: "/__zudo-native-edit", capability, approvalCapability, pack: { packId: context.pack.manifest.packId, packVersion: context.pack.manifest.packVersion }, ...(context.composerConfig.hostDocument ? { hostDocument: true, ...(context.composerConfig.hostDocument.componentPresentation ? { componentPresentation: context.composerConfig.hostDocument.componentPresentation } : {}), ...(context.composerConfig.hostDocument.entryPresentation ? { entryPresentation: context.composerConfig.hostDocument.entryPresentation } : {}) } : {}) },
     isProvider: (req: { url?: string }) => /^\/__zudo_composer_[a-z_]*provider$/.test(req.url ?? "") || req.url === "/__zudo-release",
     provider: (req: { headers: Record<string, unknown> }, action: () => unknown) => coordinator.provider(String(req.headers["x-zudo-native-client"] ?? ""), Number(req.headers["x-zudo-native-epoch"]), action),
     // Awaited on shutdown so no CLI process tree outlives the authoring server.

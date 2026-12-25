@@ -3362,7 +3362,8 @@ async function compileAuthoringWorkspaceSnapshot(options) {
 		project: snapshot.project,
 		build: compilation.build,
 		projectSourceRevision: hash(serializeSiteProject(snapshot.project)),
-		assetFiles
+		assetFiles,
+		assetPins: snapshot.assets.lock.pins
 	};
 }
 function safeRelativePath(value) {
@@ -3443,8 +3444,9 @@ function previewEnvelopeValue(pack) {
 		packVersion: pack.packVersion
 	};
 }
-// server/host-document/render.ts
-function hostRoute(route) {
+// src/site-project/rendered/targets.ts
+/** Namespace a compiled route's node IDs the way a host document renders them, and list every rendered target. */
+function renderedRoute(route) {
 	const rendered = structuredClone(route);
 	const targets = [];
 	const visit = (nodes, owner, parent, slot, prefix) => {
@@ -3476,6 +3478,11 @@ function hostRoute(route) {
 	const linked = rendered.composition.linkedSource;
 	if (linked) {
 		visit(linked.document.root, linked.ref, null, null, "host-source-");
+		const { publication } = linked.document;
+		if (publication?.kind === "global-template" && publication.outlet.target.parentId === linked.outlet.target.parentId) publication.outlet.target = {
+			...publication.outlet.target,
+			parentId: `host-source-${publication.outlet.target.parentId}`
+		};
 		linked.outlet.target.parentId = `host-source-${linked.outlet.target.parentId}`;
 	}
 	visit(rendered.composition.document.root, rendered.composition.local, linked?.outlet.target.parentId ?? null, linked?.outlet.target.slotId ?? null, linked ? "host-local-" : "");
@@ -3496,6 +3503,10 @@ function hostRoute(route) {
 		route: rendered,
 		targets
 	};
+}
+// server/host-document/render.ts
+function hostRoute(route) {
+	return renderedRoute(route);
 }
 function hostDocumentTargets(route) {
 	return hostRoute(route).targets;

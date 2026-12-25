@@ -162,14 +162,62 @@ interface CliAssistantConfig extends AssistantCommonConfig {
 }
 type AssistantConfig = AnthropicAssistantConfig | FakeAssistantConfig | CliAssistantConfig;
 
+/** Which Content fields hold each part of a page's metadata. */
+interface PageMetadataFields {
+    /** What the page template puts behind every title it draws. */
+    readonly suffix?: string;
+    readonly title: string;
+    readonly description?: string;
+    readonly keywords?: string;
+    readonly ogTitle?: string;
+    readonly ogDescription?: string;
+    readonly ogImage?: string;
+}
+/** One page of the site and the Entry that describes it, as declared in source code. */
+interface PageMetadataBinding extends PageMetadataFields {
+    readonly sitemapProviderId: string;
+    readonly sitemapId: string;
+    readonly pageId: string;
+    readonly templateId: string;
+    /** How authors know the template. */
+    readonly templateName?: string;
+    readonly providerId: string;
+    readonly modelId: string;
+    /** Left out for pages generated from Entries: each one is described by its own. */
+    readonly recordId?: string;
+    /** Exact HTTPS URL of a site-owned raster served at the same public path. */
+    readonly publicSocialImage?: string;
+}
+/** What the site puts around the metadata of each of its pages. */
+interface SiteHead {
+    readonly name: string;
+    /** Where visitors find the site, such as `https://example.com`. */
+    readonly origin?: string;
+    readonly locale?: string;
+    /** One line about the site, for places that show it without a page. */
+    readonly tagline?: string;
+    /** Root-relative address of the image a shared page shows unless it has its own. */
+    readonly image?: string;
+}
+
 type HostComponentPresentation = Record<string, {
     labelProp?: string;
     transparent?: boolean;
+}>;
+type HostEntryPresentation = Record<string, {
+    title?: string;
+    subtitle?: string;
 }>;
 interface HostDocumentConfig {
     /** Declares adapter support only. A template binding and provider authorization are still required. */
     capabilities?: RenderCapabilities;
     componentPresentation?: HostComponentPresentation;
+    /** For each Content type, the keys of the fields that name an Entry in lists. Left out, the first text fields do. */
+    entryPresentation?: HostEntryPresentation;
+    /** What the site says about itself in the head of every page. */
+    site?: SiteHead;
+    /** Which Content fields hold each page's title, description and social fields. */
+    pageMetadata?: readonly PageMetadataBinding[];
     module: string;
     rendererId: string;
     rendererVersion: string;

@@ -9,14 +9,14 @@ import { Button, Field, Input, Textarea, type FieldControl } from "../../../comp
 import type { ContentFieldDefinition } from "../../../content/model";
 import type { ValueControlContext } from "../../../features/content/value-control";
 import { Keyed } from "../../../runtime";
-import { keywordList, metadataFieldIds, resolvePageHead, socialFieldIds, type PageMetadata } from "../../../site-project/page-head";
+import { imageUse, keywordList, metadataFieldIds, resolvePageHead, socialFieldIds, type PageMetadata } from "../../../site-project/page-head";
 import { changedFields } from "../entry-drafts";
 import { createEntryForm, type EntryForm } from "../entry-form";
 import { SaveBar, saveShortcut } from "../save-bar";
 import type { StudioState } from "../studio-state";
 import { TitleInput } from "../title-input";
 import { Cover } from "./cover";
-import { findSocialImage, imageUse, openMetadata, siteHead, templateName, type OpenMetadata } from "./metadata-state";
+import { findSocialImage, openMetadata, siteHead, templateName, type OpenMetadata } from "./metadata-state";
 import "./metadata.css";
 
 const asText = (value: JsonValue | undefined) => (typeof value === "string" ? value : Array.isArray(value) ? value.join(", ") : "");
@@ -147,7 +147,7 @@ function PageForm({ studio, context, page, form }: { studio: StudioState; contex
         ) : null}
         <Show when={drafted}>{() => <button type="button" class="cms-text-link cms-reset-one" on:click={restore}><LineIcon name="undo-2" size={14} />Discard metadata draft</button>}</Show>
       </div>
-      <SaveBar form={form} published="circle-check" onCancel={cancel} />
+      <SaveBar form={form} of="metadata" onCancel={cancel} />
       <Show when={picking}>{() => context.renderAssetPicker!({
         kind: "image", current: imageRef(form, ogImage), title: "Social image",
         siteDefault: { name: site.name, chosen: ogImage === undefined || !own.value.includes(ogImage.id), cover: () => <Cover site={site} image={computed(() => undefined)} />, onSelect: () => { if (ogImage) form.change(ogImage.id, undefined); } },
