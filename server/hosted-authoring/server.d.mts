@@ -1493,7 +1493,7 @@ interface HostedProviderRequest {
      */
     sourceProject?(): SiteProject | Promise<SiteProject>;
     /** Most Entries a collection may hold, per model id, so a restore from trash cannot exceed it. */
-    createLimits?: Readonly<Record<string, number>>;
+    createLimits?(): Readonly<Record<string, number>> | Promise<Readonly<Record<string, number>>>;
     maxBodyBytes?: number;
 }
 

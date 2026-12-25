@@ -9264,10 +9264,11 @@ async function lifecycle(store, operation, payload, input) {
 			default: {
 				const { entry } = request;
 				const removed = typeof entry?.modelId === "string" ? await store.listRemovedEntries(entry.modelId) : [];
+				const createLimits = await input.createLimits?.();
 				let id = "";
 				try {
 					await change((project) => {
-						const record = restoredEntry(project, request, removed, input.createLimits);
+						const record = restoredEntry(project, request, removed, createLimits);
 						id = record.id;
 						return {
 							kind: "put-entry",

@@ -116,7 +116,7 @@ export interface HostedProviderRequest {
    */
   sourceProject?(): SiteProject | Promise<SiteProject>;
   /** Most Entries a collection may hold, per model id, so a restore from trash cannot exceed it. */
-  createLimits?: Readonly<Record<string, number>>;
+  createLimits?(): Readonly<Record<string, number>> | Promise<Readonly<Record<string, number>>>;
   maxBodyBytes?: number;
 }
 
@@ -254,9 +254,10 @@ async function lifecycle(store: TransactionalContentStore, operation: string, pa
       default: {
         const { entry } = request as { entry?: { modelId?: unknown } };
         const removed = typeof entry?.modelId === "string" ? await store.listRemovedEntries(entry.modelId) : [];
+        const createLimits = await input.createLimits?.();
         let id = "";
         try {
-          await change(project => { const record = restoredEntry(project, request, removed, input.createLimits); id = record.id; return { kind: "put-entry", record }; });
+          await change(project => { const record = restoredEntry(project, request, removed, createLimits); id = record.id; return { kind: "put-entry", record }; });
         } catch (error) {
           if (error instanceof ContentPersistenceError && error.code === "validation") throw new EditorialError("invalid-value", `The entry no longer fits its content type: ${error.message}`);
           throw error;

@@ -127,6 +127,21 @@ describe("hosted file-provider routes", () => {
     expect(hostedProviderAction("content", "editorial-trash-list")).toBe("read");
   });
 
+  it("keeps a restore within the host's creation limit", async () => {
+    let limit = 0;
+    const f = await fixture({ createLimits: () => ({ lesson: limit }) });
+    const alice = f.content("alice");
+    const ref = { providerId: alice.provider.id, modelId: "lesson", recordId: "lesson-entry" };
+    const generation = async () => (await alice.readAll()).entries.find(entry => entry.id === "lesson-entry")!.generation;
+    await alice.unpublishSourceEntry({ entry: ref, expectedGeneration: await generation() });
+    await alice.trashSourceEntry({ entry: ref, expectedGeneration: await generation() });
+    const [trashed] = await alice.listSourceTrash("lesson");
+    limit = (await alice.readAll()).entries.filter(entry => entry.modelId === "lesson").length;
+    await expect(alice.restoreSourceEntry({ entry: ref, revisionId: trashed!.revisionId })).rejects.toMatchObject({ code: "forbidden" });
+    limit += 1;
+    expect(await alice.restoreSourceEntry({ entry: ref, revisionId: trashed!.revisionId })).toEqual({ id: "lesson-entry", lifecycle: "draft" });
+  });
+
   it("refuses to take away an Entry the site's code still names", async () => {
     const codeProvider = "content-code";
     const f = await fixture({ sourceProject: () => ({
