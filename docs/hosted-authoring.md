@@ -16,7 +16,7 @@ Two public entries:
 ## Server
 
 ```ts
-import { createHostedAuthoringServer, contentRecordsFromHostedProvider, hostedProviderFromContentRecords } from "zudo-composer/hosted-authoring/server";
+import { createHostedAuthoringServer, createHostedSitePages, contentRecordsFromHostedProvider, hostedProviderFromContentRecords } from "zudo-composer/hosted-authoring/server";
 
 const authoring = createHostedAuthoringServer({
   db: env.AUTHORING_DB,          // its own D1 database, never the teams or Content database
@@ -24,7 +24,7 @@ const authoring = createHostedAuthoringServer({
   basePath: "/projects/pinsel/api/authoring",
   seed: async () => ({ content: await contentRecordsFromHostedProvider(published) }),
   authorize: async (request, action) => /* member check; return { actorId } or a 401/403 Response */,
-  preview: async ({ route, read }) => /* render `route` from read("content") etc. with the host renderer */,
+  pages: createHostedSitePages({ project, manifest, renderer, overlay: true, identity: { workspaceId, packId, packVersion, rendererId, rendererVersion, rendererDigest } }),
   providers: { workspaceId: "pinsel-hosted", readPublished: async () => /* { release, entries } live now, or null */ },
   publish: { storage: () => openHostedStore(), digest, createId, now, source: async read => ({ ...,
     providers: [await hostedProviderFromContentRecords(await read("content"), providerId)] }) },
@@ -41,7 +41,8 @@ The host owns sign-in, membership and roles (`authorize` gets `read`, `write` or
 | `GET domains/<domain>/head` | read | `{ generation, mutationToken }` |
 | `POST domains/<domain>/commit` | write | `{ expectedMutationToken, upserts: [{ id, json }], deletes: [id] }` → the new head, or 409 |
 | `POST providers/<domain>` | read or write, per operation | the app's file-provider protocol (below) |
-| `GET preview/<route>` | read | the host's `preview` response |
+| `POST pages` | read | `{ pathname, entries, without }` → `{ html }` (null when the site has no such page) |
+| `GET published-content` | read | `{ content: [{ id, entries }] }` from `providers.readPublished`, or `{ content: null }` |
 | `POST publish/plan` | read | the `planComposerPublish` plan |
 | `POST publish/apply` | publish | `{ digest }` → the `applyComposerPublish` result |
 | `POST assets` | write | raw bytes with `X-Composer-Upload: 1` → `{ checksum, byteLength, mimeType }` |
@@ -94,14 +95,31 @@ so validation, history and conflict rules are the local ones.
   the same Entry gets `revision-conflict`.
 - `readPublished` feeds the editor's published comparison and publication status.
 
+## The preview
+
+The editor's preview is the site's own pages. `POST pages` is the hosted form of
+the local editor's `page-document` read: `createHostedSitePages` takes the
+project the editor was built with, replaces its Content with the workspace's
+saved Entries, lays the member's unsaved Entries over them, compiles it and draws
+the route with the host document's `renderDocument`. With `overlay: false` (a
+renderer without `capabilities.preview: "overlay"`), unsaved Entries are refused
+with `422 unsupported-capability`, as locally. Managed assets are not pinned: a
+hosted workspace has no file library yet.
+
+The page references the site's own stylesheets, scripts, fonts and images by
+their site paths, so the host serves those files too, and its Content Security
+Policy lets them into the editor's preview frame.
+
 ## The hosted editor
 
-`node scripts/build-hosted-editor.mjs <host> --authoring /projects/<id>/api/authoring --workspace <id>`
+`zudo-composer build-hosted-editor --root <host> --authoring /projects/<id>/api/authoring --workspace <id>`
 builds the rebuilt Composer app for a hosted CMS into `<host>/dist-hosted-editor`
-(`vite.hosted-editor.config.ts`, entry `src/hosted-authoring/app/main.tsx`). It
-uses the host's pack, styles, host document and `site-project.json` (or
-`--project`), like a demo editor build, and serves from the origin root (`/`,
-`/content`, `/composer`, ...).
+from the installed package (`server/hosted-editor/`, entry
+`src/hosted-authoring/app/main.tsx`). It uses the host's pack, styles, host
+document and `site-project.json` (or `--project <file>`), like a demo editor
+build. The app serves from the origin root (`/`, `/content`, `/composer`, ...),
+so the host serves the build at `/` and answers unknown paths with its
+`index.html`.
 
 - Content goes through `createHostedWorkspaceProviders`: the app's own
   `FileProviderContentStore`, pointed at `providers/content` with the server's
@@ -110,6 +128,8 @@ uses the host's pack, styles, host document and `site-project.json` (or
 - Compositions, Mapping and Sitemap open in the tab from the bundled project, as
   in the hosted demo. They are the site's code and are not saved anywhere.
 - The editor looks for other members' saves on focus and every 30 seconds.
+- A host with a host document gets its preview from `POST pages`, and the
+  published comparison reads `GET published-content`.
 - Uploads and Publish are not wired into the app yet (`assetProvider: null`).
 
 ## Saving: conflicts only on the same record

@@ -5,7 +5,7 @@
 import type { WorkspaceProviderSet } from "../../app/provider-integration";
 import { CONTENT_PROVIDERS, type ContentSeed } from "../../content/library";
 import { FileProviderContentStore } from "../../content/storage/file-provider/store";
-import { createDemoWorkspaceProviders } from "../../hosted-demo/workspaces";
+import { createInTabWorkspaceProviders } from "./workspace/workspaces";
 import {
   FILE_PROVIDER_CAPABILITY_HEADER,
   FILE_PROVIDER_MAX_BODY_BYTES,
@@ -43,7 +43,7 @@ export function hostedProviderConfig(authoringBase: string, domain: "content" | 
 }
 
 export function createHostedWorkspaceProviders(options: HostedProviderOptions): (workspace: () => string) => WorkspaceProviderSet {
-  const local = createDemoWorkspaceProviders();
+  const local = createInTabWorkspaceProviders();
   return (workspace) => {
     const set = local(workspace);
     const store = new HostedContentStore({

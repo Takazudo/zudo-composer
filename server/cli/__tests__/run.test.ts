@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { EventEmitter } from "node:events";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { ASSETS_IMPORT_ENTRY_PATH, BUILD_SITE_ENTRY_PATH, GENERATE_ENTRY_PATH, GRAMMAR_ENTRY_PATH, INIT_ENTRY_PATH, RELEASE_ENTRY_PATH, SEED_ENTRY_PATH, CLOSE_GRACE_MS, parseArguments, runComposerCli, superviseDevServer } from "../run.mjs";
+import { ASSETS_IMPORT_ENTRY_PATH, BUILD_HOSTED_EDITOR_ENTRY_PATH, BUILD_SITE_ENTRY_PATH, GENERATE_ENTRY_PATH, GRAMMAR_ENTRY_PATH, INIT_ENTRY_PATH, RELEASE_ENTRY_PATH, SEED_ENTRY_PATH, CLOSE_GRACE_MS, parseArguments, runComposerCli, superviseDevServer } from "../run.mjs";
 import { forwardedSignals, superviseChild } from "../supervise.mjs";
 import { commandUsage, USAGE } from "../usage.mjs";
 
@@ -209,6 +209,7 @@ describe("runComposerCli", () => {
   it.each([
     ["mcp", ["mcp", "--help"]], ["init <dir> [options]", ["init", "-h"]], ["dev [options]", ["dev", "--help"]],
     ["edit <verb> [options]", ["edit", "--help"]], ["release", ["release", "-h"]], ["build-site [options]", ["build-site", "--help"]],
+    ["build-hosted-editor [options]", ["build-hosted-editor", "--help"]],
     ["assets import [manifest] [options]", ["assets", "--help"]], ["assets import [manifest] [options]", ["assets", "import", "--help"]],
     ["generate [options]", ["generate", "-h"]], ["grammar [options]", ["grammar", "--help"]], ["seed [options]", ["seed", "--from", "a.json", "--help"]],
   ])("prints only the help of `%s`", async (synopsis, argv) => {
@@ -260,6 +261,26 @@ describe("runComposerCli", () => {
     expect(child.kill).toHaveBeenCalledWith("SIGTERM");
     child.emit("exit", 7, null);
     expect(proc.exits).toEqual([7]);
+  });
+
+  it("parses build-hosted-editor: paths relative to the caller, both server identities required", () => {
+    expect(parseArguments(["build-hosted-editor", "--root", "host", "--authoring", "/projects/p/api/authoring", "--workspace", "pinsel", "--project", "p.json", "--out", "out", "--label", "Pinsel CMS"]))
+      .toEqual({ command: "build-hosted-editor", options: { workspaceRoot: resolve("host"), authoringBase: "/projects/p/api/authoring", workspaceId: "pinsel", projectPath: resolve("p.json"), outDir: resolve("out"), label: "Pinsel CMS" } });
+    expect(parseArguments(["build-hosted-editor", "--workspace", "pinsel"])).toEqual({ error: "build-hosted-editor requires --authoring <path>." });
+    expect(parseArguments(["build-hosted-editor", "--authoring", "/a"])).toEqual({ error: "build-hosted-editor requires --workspace <id>." });
+    expect(parseArguments(["build-hosted-editor", "--authoring"])).toEqual({ error: "--authoring requires a value." });
+    expect(parseArguments(["build-hosted-editor", "--authoring", "/a", "--authoring", "/b"])).toEqual({ error: "--authoring may be supplied only once." });
+    expect(parseArguments(["build-hosted-editor", "--port", "1"])).toEqual({ error: 'Unknown build-hosted-editor option "--port".' });
+  });
+
+  it("supervises the build-hosted-editor child with normalized explicit paths", async () => {
+    const proc = fakeProcess();
+    const child = fakeChild();
+    const spawn = vi.fn(() => child);
+    await runComposerCli(["build-hosted-editor", "--root", "host", "--authoring", "/a", "--workspace", "w", "--out", "out"], { proc, spawn: spawn as never, exists: () => true });
+    expect(spawn).toHaveBeenCalledWith("/usr/bin/node", [BUILD_HOSTED_EDITOR_ENTRY_PATH, "--authoring", "/a", "--workspace", "w", "--root", resolve("host"), "--out", resolve("out")], { stdio: "inherit" });
+    child.emit("exit", 0, null);
+    expect(proc.exits).toEqual([0]);
   });
 
   it("supervises asset import and preserves the manifest path for resolution by the host", async () => {
