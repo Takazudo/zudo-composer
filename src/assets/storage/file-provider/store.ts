@@ -1,4 +1,4 @@
-import { transportFailureMessage } from "../../../shared/coordination-error";
+import { strangeAnswerMessage, transportFailureMessage } from "../../../shared/coordination-error";
 import { authoringFetch } from "../../../shared/authoring-fetch";
 import { fileProviderConfig } from "virtual:composer-file-provider-config";
 import { notifyPersistenceChange } from "../../../shared/persistence-generation";
@@ -117,16 +117,16 @@ class BrowserFileProviderAssetStore implements AssetFileProviderStore {
       if (encodedMetadata !== undefined) headers[this.config.assetMetadataHeader] = encodedMetadata;
       response = await this.fetchImpl(this.config.assetEndpoint, { method: "POST", headers, body, cache: "no-store", credentials: "same-origin" });
     } catch (cause) {
-      throw persistenceError(operationFor(operation), "unavailable", transportFailureMessage(cause, "The development assets provider is unavailable. Confirm `pnpm dev` is running and retry."), cause);
+      throw persistenceError(operationFor(operation), "unavailable", transportFailureMessage(cause), cause);
     }
     let payload: unknown;
-    try { payload = await response.json(); } catch (cause) { throw persistenceError(operationFor(operation), "unknown", "The development assets provider returned malformed JSON.", cause); }
-    if (!isProtocolResponse<T>(payload)) throw persistenceError(operationFor(operation), "unknown", "The development assets provider returned an invalid response.");
+    try { payload = await response.json(); } catch (cause) { throw persistenceError(operationFor(operation), "unknown", strangeAnswerMessage(response.status), cause); }
+    if (!isProtocolResponse<T>(payload)) throw persistenceError(operationFor(operation), "unknown", strangeAnswerMessage(response.status));
     if (!payload.ok) {
       const code = normalizeErrorCode(payload.error.code);
       throw persistenceError(operationFor(operation), code, payload.error.message);
     }
-    if (!response.ok) throw persistenceError(operationFor(operation), "unknown", "The Assets provider returned an unsuccessful HTTP status with a success envelope.");
+    if (!response.ok) throw persistenceError(operationFor(operation), "unknown", strangeAnswerMessage(response.status));
     if (["replace", "metadata", "trash", "restore"].includes(operation)) {
       const result = loadAssetRecord(payload.result);
       if (result.status !== "loaded" || result.record.id !== id) throw persistenceError(operationFor(operation), "validation", "Assets mutation returned an invalid record.");
@@ -144,16 +144,16 @@ function isSiteFileList(value: unknown): value is SiteFileList {
     && typeof (file as Record<string, unknown>).byteLength === "number" && ((file as Record<string, unknown>).url as string).startsWith("/"));
 }
 async function fetchSiteFiles(config: AssetFileProviderConfig, endpoint: string, fetchImpl: typeof fetch): Promise<SiteFileList> {
-  let payload: unknown;
+  let response: Response;
   try {
-    const response = await fetchImpl(endpoint, { method: "POST", headers: { "content-type": "application/json", [config.capabilityHeader]: config.capability }, body: "{}", cache: "no-store", credentials: "same-origin" });
-    payload = await response.json();
+    response = await fetchImpl(endpoint, { method: "POST", headers: { "content-type": "application/json", [config.capabilityHeader]: config.capability }, body: "{}", cache: "no-store", credentials: "same-origin" });
   } catch (cause) {
-    throw new Error(transportFailureMessage(cause, "Site files are unavailable. Confirm `pnpm dev` is running and retry."), { cause });
+    throw new Error(transportFailureMessage(cause), { cause });
   }
-  if (!isProtocolResponse<unknown>(payload)) throw new Error("Site files returned an invalid response.");
+  const payload: unknown = await response.json().catch(() => null);
+  if (!isProtocolResponse<unknown>(payload)) throw new Error(strangeAnswerMessage(response.status));
   if (!payload.ok) throw new Error(payload.error.message);
-  if (!isSiteFileList(payload.result)) throw new Error("Site files returned an invalid listing.");
+  if (!isSiteFileList(payload.result)) throw new Error(strangeAnswerMessage(response.status));
   return payload.result;
 }
 

@@ -130,6 +130,23 @@ describe("a page the site draws itself", () => {
     expect(page.trouble.value).toBeNull();
   });
 
+  it("asks again by itself once the browser is back online", async () => {
+    let online = true;
+    const page = await open(async (request) => { if (!online) throw new Error("The server does not answer."); return draw(request); });
+    await waitFor(() => expect(page.heading()).toBe("Learn to draw"));
+    online = false;
+    page.type("Learn to paint");
+    await waitFor(() => expect(page.trouble.value).toBe("The server does not answer."));
+    online = true;
+    window.dispatchEvent(new Event("online"));
+    await waitFor(() => expect(page.heading()).toBe("Learn to paint"));
+    expect(page.trouble.value).toBeNull();
+    const asked = page.read.mock.calls.length;
+    window.dispatchEvent(new Event("online"));
+    await settle();
+    expect(page.read).toHaveBeenCalledTimes(asked);
+  });
+
   it("shows no page where the first answer failed", async () => {
     const page = await open(async () => null);
     await waitFor(() => expect(page.trouble.value).toBe("The site has no page at this address."));

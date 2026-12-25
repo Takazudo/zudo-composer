@@ -143,7 +143,13 @@ export function HostPageFrame({ studio, source, shown, trouble }: HostPageFrameP
     if (drawn && settled(drawn, want, asOf)) show({ ...drawn, want });
     else if (!settled(refused, want, asOf)) void read(want, asOf);
   };
-  scope.onActivate(() => source.subscribe?.(() => { changes.value += 1; }));
+  const again = () => { changes.value += 1; };
+  scope.onActivate(() => source.subscribe?.(again));
+  scope.onActivate(() => {
+    const reconnected = () => { if (trouble.value !== null) again(); };
+    window.addEventListener("online", reconnected);
+    return () => window.removeEventListener("online", reconnected);
+  });
   scope.effect(follow);
   scope.onCleanup(() => { reading?.abort.abort(); reading = null; stopWaiting(); });
   return <div ref={holder} class="cms-sheet__pages" />;

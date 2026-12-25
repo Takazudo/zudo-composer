@@ -21,7 +21,7 @@ export function unwrapEditorial<T>(result: unknown): T {
       throw new EditorialError(code, error.message, diagnostics);
     }
   }
-  throw new EditorialError("unavailable", "The local Content provider returned a malformed editorial response.");
+  throw new EditorialError("unavailable", "The server's answer could not be read. Reload this page, then try again.");
 }
 
 export function createRemoteContentEditorial(call: EditorialWireCall): ContentEditorialBoundary {
