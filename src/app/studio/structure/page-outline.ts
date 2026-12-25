@@ -42,11 +42,21 @@ export interface PageBlock {
   readonly lists: readonly BlockList[];
 }
 
+/** Where a rule's Entries show: a block, or a part without one because each of its texts has a block of its own. */
+export interface RuleSpot {
+  readonly mapping: BlockList["mapping"];
+  readonly title: string;
+  /** Missing where only the page as a whole can be pointed at. */
+  readonly nodeId?: string;
+}
+
 export interface PageOutline {
   /** Blocks other pages show as well, above and below the page's own. */
   readonly header: readonly PageBlock[];
   readonly main: readonly PageBlock[];
   readonly footer: readonly PageBlock[];
+  /** Every rule that fills a part of the page, once for each block that lists it. */
+  readonly rules: readonly RuleSpot[];
   /** The composition that lays the page out and the template around it; empty when that only repeats the page's title. */
   readonly layout: string;
 }
@@ -83,6 +93,7 @@ const CONTACT = /\b(?:cta|call to action|contact|inquiry|newsletter|sign-?up)\b/
 const PICTURE = /\b(?:art|artwork|image|illustration|photo|picture)\b/i;
 /** What a component is, in the pack's own words as well as the host's. */
 const said = (names: { title(node: RenderedTarget): string }, node: RenderedTarget) => `${names.title(node)} ${node.componentId}`;
+const sameRecord = (a: BlockList["mapping"], b: BlockList["mapping"]) => a.providerId === b.providerId && a.recordId === b.recordId;
 const ensure = <K, V>(map: Map<K, V>, key: K, empty: V): V => map.get(key) ?? (map.set(key, empty), empty);
 /** Props that hold an address or describe a picture rather than words a visitor reads. */
 const UNREAD = /^(?:alt|anchor|id)$|(?:src|href|url)$/i;
@@ -306,12 +317,32 @@ export function createPageOutlines({ index, project, manifest, components = {} }
     const template = route?.composition.linkedSource && compositionName(route.composition.linkedSource.ref);
     const composition = route && compositionName(route.composition.local);
     const named = !template && composition === index.page(pathname)?.title;
-    return {
-      header: level.slice(0, start).map(sharedBlock("panel-top")),
-      main: [...spots, ...words, ...closing],
-      footer: level.slice(end).map(sharedBlock("panel-bottom")),
-      layout: named ? "" : [composition, template].filter(Boolean).join(" in "),
+    const header = level.slice(0, start).map(sharedBlock("panel-top"));
+    const main = [...spots, ...words, ...closing];
+    const footer = level.slice(end).map(sharedBlock("panel-bottom"));
+    const blocks = [...header, ...main, ...footer];
+    const blockAt = (node: RenderedTarget) => blocks.find(({ nodeId }) => nodeId === node.renderedNodeId);
+    const listed = blocks.flatMap(({ lists, title, nodeId }) => lists.map(({ mapping }): RuleSpot => ({ mapping, title, nodeId })));
+    /** The block of a part or of the one thing in it, else the part itself. */
+    const spotOf = (part: RenderedTarget): Omit<RuleSpot, "mapping"> => {
+      const own = blockAt(part);
+      const held = inside(nodes, part);
+      return !own && held.length === 1 ? spotOf(held[0]) : { title: own?.title ?? names.title(part), nodeId: part.renderedNodeId };
     };
+    /** The block around a part that has nothing in it now, else the page. */
+    const spotAround = (part: RenderedTarget | undefined): Omit<RuleSpot, "mapping"> => {
+      if (!part) return { title: index.page(pathname)!.title };
+      const own = blockAt(part);
+      return own ? { title: own.title, nodeId: own.nodeId } : spotAround(nodes.parent(part));
+    };
+    const unlisted = project.collectionAttachments.flatMap((row): RuleSpot[] => {
+      if (listed.some(({ mapping }) => sameRecord(mapping, row.mapping))) return [];
+      const holder = nodes.all.find((node) => fills(row, node));
+      if (!holder) return [];
+      const filled = nodes.children(holder).find(({ slotId }) => slotId === row.target.slotId);
+      return [{ mapping: row.mapping, ...(filled ? spotOf(filled) : spotAround(holder)) }];
+    });
+    return { header, main, footer, rules: [...listed, ...unlisted], layout: named ? "" : [composition, template].filter(Boolean).join(" in ") };
   };
   const known = new Map<string, PageOutline>();
   return (pathname) => {

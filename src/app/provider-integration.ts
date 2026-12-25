@@ -1,7 +1,7 @@
 import injectedSiteProject, { deliverySource as injectedDeliverySource, siteProjectRevision as injectedSiteProjectRevision } from "virtual:site-project-source";
 import { COMPOSITION_PROVIDERS, COMPOSITION_SCHEMA_VERSION, CompositionPersistenceError, createFileProviderCompositionStore, diagnoseDocument, isCompositionCollectionStore, type CompositionDocument, type CompositionInitializationOutcome, type CompositionProvider, type CompositionStore } from "../composer/browser";
 import { CONTENT_PROVIDERS, ContentPersistenceError, type ContentInitializationOutcome, type ContentProvider } from "../content/library";
-import type { ContentEntryRef } from "../content/model";
+import type { ContentEntryRecord, ContentEntryRef } from "../content/model";
 import { createFileProviderContentProvider, readContentFileProviderConfig } from "../content/storage/file-provider";
 import { activeComponentProvider } from "../features/composer/active-pack";
 import { createFileProviderAssetProvider, type AssetFileProvider } from "../assets";
@@ -99,11 +99,15 @@ export interface PublishChange {
   readonly entry: ContentEntryRef;
   readonly change: "added" | "changed" | "removed";
   readonly fields: readonly string[];
+  /** Set where publishing puts the Entry on the site or takes it off. Null where there is no such Entry. */
+  readonly lifecycle?: { readonly from: ContentEntryRecord["lifecycle"] | null; readonly to: ContentEntryRecord["lifecycle"] | null };
 }
 export interface PublishPlan {
   /** Names exactly these changes, so nothing else can be published by it. */
   readonly digest: string;
   readonly entries: readonly PublishChange[];
+  /** What source code defines (content types, pages, rules) differs from what was published last, whether or not an Entry does. */
+  readonly structureChanged: boolean;
 }
 /** Puts the saved Content in place of the published one, on hosts that let the editor do that. */
 export interface ContentPublishing {

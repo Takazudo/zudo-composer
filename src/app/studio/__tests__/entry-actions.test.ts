@@ -122,7 +122,7 @@ describe("entry actions", () => {
   });
 
   it("calls nothing local that a CMS shares with the team", async () => {
-    const { actions, studio, notify } = await open(async () => sample.providers.content, { canPublish: true, plan: async () => ({ digest: "", entries: [] }), apply: async () => undefined });
+    const { actions, studio, notify } = await open(async () => sample.providers.content, { canPublish: true, plan: async () => ({ digest: "", entries: [], structureChanged: false }), apply: async () => undefined });
     edit({ [field("heading")]: "Shared draft" });
     await actions.save(key);
     expect(notify).toHaveBeenLastCalledWith("Draft saved");

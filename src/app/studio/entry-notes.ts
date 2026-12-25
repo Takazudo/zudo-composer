@@ -46,9 +46,15 @@ function listed(names: readonly string[]): string {
   return rest.length ? `${first}, ${second} and ${rest.length} more` : `${first} and ${second}`;
 }
 
-/** The page an Entry describes: its title, description and social fields come from it. */
+/** The page whose own texts an Entry holds. */
+export function pageOfTexts(index: SiteIndex, key: string): PageInfo | undefined {
+  return index.pages.find(({ texts }) => texts && entryKey(texts) === key);
+}
+
+/** The same where the page has Metadata to open. */
 export function describedPage(index: SiteIndex, key: string): PageInfo | undefined {
-  return index.pages.find((page) => page.metadata && entryKey(page.metadata) === key);
+  const page = pageOfTexts(index, key);
+  return page?.metadata && page;
 }
 
 /** The fields of a page's metadata that nothing on a page shows, sorts or chooses by. */
@@ -94,7 +100,7 @@ export function placementNote(edit: EntryEdit, incomplete: boolean, next: "relea
   const { index, original, type, entry, live, changed } = edit;
   const { placements, record } = entry;
   const values = record.values;
-  const page = describedPage(index, entry.key);
+  const page = pageOfTexts(index, entry.key);
   if (placements.length === 0 && !page) {
     if (live !== null && record.lifecycle !== "published") return `Unpublished. It leaves the site with the next ${next}.`;
     return incomplete ? "It shows on the site once its required fields are filled in." : "No placement yet. This draft needs a matching section in source code.";
@@ -128,8 +134,8 @@ export function placementNote(edit: EntryEdit, incomplete: boolean, next: "relea
 
 /** Names the edited fields that no page shows, so nobody looks for them in the preview. */
 export function unshownNote({ type, entry, changed, index }: Pick<EntryEdit, "type" | "entry" | "changed" | "index">): string | undefined {
-  const metadata = describedPage(index, entry.key)?.metadata;
-  const described = new Set(metadata ? metadataFieldIds(metadata) : []);
+  const texts = pageOfTexts(index, entry.key)?.texts;
+  const described = new Set(texts ? metadataFieldIds(texts) : []);
   const hidden = type.model.document.fields.filter((field) => changed.includes(field.id) && field.id !== type.orderField && field.id !== type.scopeField
     && !described.has(field.id) && !entry.placements.some((place) => place.fields.includes(field.id)));
   return hidden.length ? `No visual preview for ${hidden.map((field) => field.label).join(", ")}.` : undefined;

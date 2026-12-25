@@ -7,7 +7,7 @@ import type { StudioState } from "../studio-state";
 import type { BlockList, BlockPart, PageBlock, PageOutline } from "./page-outline";
 import "./structure.css";
 
-const EMPTY: PageOutline = { header: [], main: [], footer: [], layout: "" };
+const EMPTY: PageOutline = { header: [], main: [], footer: [], rules: [], layout: "" };
 
 /** The open page as its source code lays it out: shared blocks around the page's own sections. Nothing here can be changed. */
 export function StructureView({ studio }: { studio: StudioState }): Child {

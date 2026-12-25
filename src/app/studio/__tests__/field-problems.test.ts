@@ -29,7 +29,7 @@ describe("field problems", () => {
 
   it("keeps the ending a page template adds out of the title", () => {
     const title = [field("name", "text", { required: true })];
-    const pages = [{ pathname: "/voices", metadata: { providerId: "content", modelId: "voices", recordId: "open", title: "name", suffix: " | Orrery" } }];
+    const pages = [{ pathname: "/voices", texts: { providerId: "content", modelId: "voices", recordId: "open", title: "name", suffix: " | Orrery" } }];
     expect(problems(title, { name: "Voices" }, { pages })).toEqual([]);
     expect(problems(title, { name: "Voices | Orrery" }, { pages })).toEqual([{ fieldId: "name", message: expect.any(String), missing: false }]);
   });

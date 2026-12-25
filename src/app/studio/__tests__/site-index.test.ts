@@ -254,7 +254,7 @@ describe("site index", () => {
 
   it("knows the texts of a page search engines never list, without metadata for it", async () => {
     const site = await brochureIndex(schoolSite(), { pageMetadata: pageTexts });
-    expect(site.page("/404.html")).toMatchObject({ system: true, text: entryKey({ providerId: PROVIDER, modelId: "words", recordId: "not-found" }) });
+    expect(site.page("/404.html")).toMatchObject({ system: true, texts: { providerId: PROVIDER, modelId: "words", recordId: "not-found" } });
     expect(site.page("/404.html")!.metadata).toBeUndefined();
     expect(site.groups("/404.html").map((group) => group.kind)).toContain("page-text");
   });

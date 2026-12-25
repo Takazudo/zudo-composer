@@ -64,10 +64,9 @@ export function contentRules(index: SiteIndex, project: SiteProject, types: read
   }
   const lists = new Map<string, RulePlace[]>();
   for (const { pathname } of index.pages) {
-    const { header, main, footer } = index.outline(pathname);
-    for (const block of [...header, ...main, ...footer]) for (const { mapping } of block.lists) {
-      const key = typeKey(mapping.providerId, mapping.recordId);
-      lists.set(key, [...lists.get(key) ?? [], { pathname, label: block.title, nodeId: block.nodeId }]);
+    for (const { mapping, title, nodeId } of index.outline(pathname).rules) {
+      const key = typeKey(mapping.providerId, mapping.recordId), known = lists.get(key) ?? [];
+      if (!known.some((place) => place.pathname === pathname && place.nodeId === nodeId)) lists.set(key, [...known, { pathname, label: title, ...(nodeId === undefined ? {} : { nodeId }) }]);
     }
   }
   const picked = (record: MappingRecord, type: TypeInfo): readonly string[] => {

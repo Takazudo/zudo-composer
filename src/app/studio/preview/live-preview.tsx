@@ -5,7 +5,7 @@ import { Button, SegmentedControl, type SegmentedOption } from "../../../compone
 import { Keyed } from "../../../runtime";
 import { IconButton } from "../../frame/controls";
 import type { ProductionProviderIntegration } from "../../provider-integration";
-import { entryKey } from "../entry-refs";
+import { pageOfTexts } from "../entry-notes";
 import { placeBeside, windowSize, type FloatBox } from "../float-box";
 import type { PreviewDevice, PreviewVersion, StudioState } from "../studio-state";
 import { HostPageFrame } from "./host-page-frame";
@@ -185,8 +185,7 @@ function StageNotice({ studio, shown, trouble }: { studio: StudioState; shown: R
     const index = studio.site.index.value;
     const key = studio.entryKey.value;
     if (!page || !index) return null;
-    if (key !== null && !studio.frame.full.value && index.entry(key)?.placements.length === 0
-      && !index.pages.some(({ metadata }) => metadata && entryKey({ providerId: metadata.providerId, modelId: metadata.modelId, recordId: metadata.recordId }) === key)) return "No rendered location for this entry";
+    if (key !== null && !studio.frame.full.value && index.entry(key)?.placements.length === 0 && !pageOfTexts(index, key)) return "No rendered location for this entry";
     if (studio.version.value === "original" && studio.site.original.value && !studio.site.original.value.route(page.pathname)) return "This page is not on the site yet.";
     if (page.problem) return page.problem;
     if (shown.value) return null;

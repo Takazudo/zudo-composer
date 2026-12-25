@@ -27,8 +27,8 @@ describe("keywordList", () => {
 
 describe("visitorPath", () => {
   it("ends the address of a page with a slash where the site does, never that of a file", () => {
-    const paths = ["/", "/about", "/notes/paper/", "/404.html"];
-    expect(paths.map((path) => visitorPath(path, { trailingSlash: true }))).toEqual(["/", "/about/", "/notes/paper/", "/404.html"]);
+    const paths = ["/", "/about", "/notes/paper/", "/404.html", "/feed.xml", "/notes/release-2.0", "/notes/node.js"];
+    expect(paths.map((path) => visitorPath(path, { trailingSlash: true }))).toEqual(["/", "/about/", "/notes/paper/", "/404.html", "/feed.xml", "/notes/release-2.0/", "/notes/node.js/"]);
     expect(paths.map((path) => visitorPath(path, {}))).toEqual(paths);
     expect(paths.map((path) => visitorPath(path))).toEqual(paths);
   });

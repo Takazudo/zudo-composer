@@ -1,6 +1,6 @@
-import { computed, Show, type Child } from "@takazudo/zfb/zudo-react";
+import { computed, getScope, Show, signal, type Child } from "@takazudo/zfb/zudo-react";
 import { LineIcon } from "../../components/icons/line-icon";
-import { memo } from "../../components/reactive";
+import { keyedBy, memo } from "../../components/reactive";
 import { IconButton } from "../frame/controls";
 import { AddEntryButton, EntryList, ListScroll } from "./entry-list";
 import { entryMatches } from "./entry-match";
@@ -49,7 +49,7 @@ function Entries({ studio }: { studio: StudioState }): Child {
             })}
           </div>
           <span class="cms-spacer" />
-          <IconButton icon="settings-2" label="List options and field definitions" onClick={() => { if (type.value) studio.dialog.value = { kind: "list-options", type: type.value.key }; }} />
+          <ListOptions studio={studio} />
         </div>
         <Show when={computed(() => listed.value.length > 0)} fallback={() => (
           <div class="cms-no-hits">
@@ -62,14 +62,29 @@ function Entries({ studio }: { studio: StudioState }): Child {
   );
 }
 
+function ListOptions({ studio: { type, dialog } }: { studio: StudioState }): Child {
+  return <IconButton icon="settings-2" label="List options and field definitions" onClick={() => { if (type.value) dialog.value = { kind: "list-options", type: type.value.key }; }} />;
+}
+
 /** A type with exactly one Entry opens in the editor; this is where closing it leads. */
 function SingleEntry({ studio }: { studio: StudioState }): Child {
-  const type = studio.type;
+  const { type, dialog, actions } = studio;
+  /** A list that came down to one Entry has the others in the trash, and the way there is with its options. */
+  const trashed = signal(false);
+  const opened = keyedBy(() => type.value, (value) => value?.key ?? "");
+  getScope().effect(() => {
+    const info = opened.value;
+    trashed.value = false;
+    if (!info || info.model.document.kind === "single" || !actions.removable(info.providerId)) return undefined;
+    let current = true;
+    void actions.trashed(info).then((rows) => { if (current) trashed.value = rows.length > 0; }, () => {});
+    return () => { current = false; };
+  });
   return (
     <ListScroll studio={studio}>
       <div class="cms-group-title">
         <h3>Single entry</h3><span class="cms-spacer" />
-        <IconButton icon="brackets" label="View field definitions" onClick={() => { if (type.value) studio.dialog.value = { kind: "fields", type: type.value.key }; }} />
+        <Show when={trashed} fallback={() => <IconButton icon="brackets" label="View field definitions" onClick={() => { if (type.value) dialog.value = { kind: "fields", type: type.value.key }; }} />}>{() => <ListOptions studio={studio} />}</Show>
       </div>
       <EntryList studio={studio} type={type.value?.key ?? ""} first={FIRST_LISTED} entries={memo(() => type.value?.entries ?? [])} row={{ states: true, showId: studio.showIds }} />
     </ListScroll>

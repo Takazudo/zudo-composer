@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ContentFieldDefinition } from "../../../content/model";
 import type { SiteProject } from "../../../site-project";
+import { entryKey } from "../entry-refs";
 import { affectedPlaces, metadataOnlyFields, placementNote, unshownNote, type EntryEdit } from "../entry-notes";
 import type { EntryInfo, PageInfo, Placement, SiteIndex, TypeInfo } from "../site-index";
 
@@ -8,6 +9,8 @@ const field = (id: string, kind = "text") => ({ id, key: id, label: id[0]!.toUpp
 const place = (pathname: string, label: string, ...fields: string[]) => ({ pathname, label, fields, areas: [{ nodeId: label, fields: [] }] }) as unknown as Placement;
 const page = (pathname: string, title: string, extra: Partial<PageInfo> = {}) => ({ pathname, address: pathname, title, ...extra }) as PageInfo;
 const PAGES = [page("/", "Home"), page("/voices", "Voices")];
+/** Where the texts of a page are kept. */
+const ROW = { sitemapProviderId: "s", sitemapId: "main", pageId: "one", templateId: "t", providerId: "p", modelId: "m", recordId: "r", title: "title", description: "description" };
 
 interface Row { values?: Record<string, unknown>; placements?: readonly Placement[]; lifecycle?: string }
 type Lists = Record<string, readonly { conditions: readonly { fieldId: string; operator: string; value?: unknown }[]; limit: number }[]>;
@@ -54,9 +57,9 @@ describe("what an edit does to the site", () => {
     expect(placementNote(edit(both, { original: both, changed: ["name"] }), false)).toBeUndefined();
   });
 
-  it("leaves to Metadata what nothing else reads", () => {
-    const metadata = { providerId: "p", modelId: "m", recordId: "r", title: "title", description: "description", keywords: "tags", ogTitle: "shareTitle", ogImage: "cover" };
-    const index = site({}, [page("/", "Home", { metadata: metadata as unknown as PageInfo["metadata"] })]);
+  it("leaves to Metadata what nothing else reads, on a page that has it", () => {
+    const metadata = { ...ROW, keywords: "tags", ogTitle: "shareTitle", ogImage: "cover" };
+    const index = site({}, [page("/", "Home", { texts: metadata, metadata })]);
     const rule = (recordId: string, fields: readonly string[], conditions: readonly string[] = []) => ({ document: {
       contentModel: { providerId: "p", recordId }, bindings: [...fields.map((sourceFieldId) => ({ sourceFieldId })), { source: { kind: "entry-id" } }],
       mode: { kind: "collection", query: { conditions: conditions.map((fieldId) => ({ fieldId })), sort: [] } },
@@ -65,6 +68,15 @@ describe("what an edit does to the site", () => {
     expect(metadataOnlyFields(project(), index, "p/m/r")).toEqual(["tags", "shareTitle", "cover"]);
     expect(metadataOnlyFields(project(rule("m", ["cover"], ["tags"]), rule("other", ["shareTitle"])), index, "p/m/r")).toEqual(["shareTitle"]);
     expect(metadataOnlyFields(project(), index, "p/m/other")).toEqual([]);
+    expect(metadataOnlyFields(project(), site({}, [page("/404.html", "Not found", { texts: metadata })]), "p/m/r")).toEqual([]);
+  });
+
+  it("knows that a page without Metadata still shows the title of its own Entry", () => {
+    const index = site({ a: {} }, [page("/404.html", "Not found", { texts: ROW })]);
+    const nowhere = edit(index, { fields: [field("title"), field("note")], changed: ["title", "note"] });
+    const own = { ...nowhere, entry: { ...nowhere.entry, key: entryKey(ROW) } };
+    expect(placementNote(own, false)).toBeUndefined();
+    expect(unshownNote(own)).toBe("No visual preview for Note.");
   });
 
   it("says that a page follows its slug", () => {

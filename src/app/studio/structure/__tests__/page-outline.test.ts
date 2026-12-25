@@ -83,6 +83,24 @@ describe("page outline", () => {
     expect(main.at(-2)).toMatchObject({ component: "copy", fields: ["Note"], parts: [{ title: "Note", count: 1 }], lists: [] });
   });
 
+  it("tells where a rule shows even when no card lists it", async () => {
+    const project = questionsSite();
+    const [content] = project.providers.content;
+    const components = { ...brochurePresentation, splash: { propPlaces: { title: "Topic title" } } };
+    const spots = async () => {
+      const { rules } = (await brochureIndex(project, { components })).outline("/");
+      return Object.fromEntries(["exams-rule", "exams-list", "fees-rule", "fees-list"].map((id) => [id, rules.flatMap(({ mapping, title }) => (mapping.recordId === id ? [title] : []))]));
+    };
+    // Without its questions, the part of the exams holds one text, and that has a card of its own.
+    content!.entries = content!.entries.filter(({ id }) => !/^exams-\d$/.test(id));
+    expect(await spots()).toEqual({ "exams-rule": ["Topic title"], "exams-list": ["Topic title"], "fees-rule": ["Splash"], "fees-list": ["Splash"] });
+    // A rule that picks nothing now still belongs to its page.
+    const { mode } = project.providers.mappings[0]!.records.find(({ id }) => id === "exams-rule")!.document;
+    const label = content!.models.find(({ id }) => id === "topic")!.document.fields[0]!.id;
+    if (mode.kind === "collection") Object.assign(mode.query, { pins: [], conditions: [{ fieldId: label, operator: "equals", value: "Drawing" }] });
+    expect(await spots()).toEqual({ "exams-rule": ["Home"], "exams-list": [], "fees-rule": ["Splash"], "fees-list": ["Splash"] });
+  });
+
   it("calls nothing shared on a site of one page", async () => {
     const project = brochureSite();
     project.providers.sitemaps[0]!.records[0]!.document.root[0]!.children = [];
@@ -96,7 +114,7 @@ describe("page outline", () => {
     const project = brochureSite();
     project.providers.sitemaps[0]!.records[0]!.document.root[0]!.children[0]!.source = { kind: "unassigned" };
     const broken = await brochureIndex(project);
-    expect(broken.outline("/about")).toEqual({ header: [], main: [], footer: [], layout: "" });
+    expect(broken.outline("/about")).toEqual({ header: [], main: [], footer: [], rules: [], layout: "" });
   });
 
   it("puts every part of a rule into words", () => {

@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { join, resolve, sep } from "node:path";
 import { a as authoringStateDigest, c as compileAuthoringWorkspaceSnapshot, d as isAuthoringWorkspaceSourceCurrent, f as resolveAuthoringPackIdentity, g as inspectSiteProjectAsset, l as identityRuntime, m as validateSnapshot, o as captureAuthoringWorkspace, p as resolveAuthoringRendererIdentity, r as renderHostDocument, s as captureAuthoringWorkspaceState, t as hostDocumentTargets, u as isAuthoringWorkspaceSnapshotCurrent } from "./generated/render-BUMZ4vHU.mjs";
 import { lstat, opendir, readFile } from "node:fs/promises";
-import { r as pageMetadataProblems } from "./generated/page-head-Bfp2p_dI.mjs";
+import { r as pageMetadataProblems } from "./generated/page-head-8KN6hylc.mjs";
 import { c as isContentAssetUse, l as isValueValidForField, u as validateContentEntryRecord } from "./generated/download-BNIWvHfb.mjs";
 // src/site-project/authoring.ts
 var COMPOSITION_PROVIDER_ID = "files";
