@@ -333,6 +333,39 @@ describe("reachable validation commands cannot deploy", () => {
     expect(() => audit(root)).not.toThrow();
   });
 
+  describe("a workspace package selected with --filter", () => {
+    async function workspace(command: string, scripts: Record<string, string> = { build: "tsc -b" }) {
+      const root = await fixture(command);
+      await put(root, "pnpm-workspace.yaml", "packages:\n  - members/*\n");
+      await put(root, "members/one/package.json", JSON.stringify({ name: "@scope/one", scripts }));
+      await put(root, "members/two/package.json", JSON.stringify({ name: "@scope/two", scripts: { build: "wrangler deploy" } }));
+      return root;
+    }
+
+    it("is followed by its full name", async () => {
+      const command = "pnpm --filter @scope/one build && pnpm --filter @scope/one exec tsc -b --force";
+      const root = await workspace(command);
+      expect(() => audit(root)).not.toThrow();
+      const deploying = await workspace(command, { build: "pnpm release", release: "wrangler deploy" });
+      expect(() => audit(deploying)).toThrow(/Wrangler deploy --dry-run[\s\S]*members\/one\/package\.json#release/u);
+    });
+
+    it.each([
+      "pnpm --filter '@scope/*' build",
+      "pnpm --filter @scope/one... build",
+      "pnpm --filter ./members/one build",
+      "pnpm --filter @scope/missing build",
+      "pnpm --filter=@scope/one build",
+      "pnpm --filter @scope/two --filter @scope/one build",
+      "pnpm --filter @scope/one -C ../two build",
+      "pnpm -C members/two --filter @scope/one build",
+      "npm --filter @scope/one run build",
+    ])("fails closed when the selection is not one known package: %s", async (command) => {
+      const root = await workspace(command);
+      expect(() => audit(root)).toThrow(/No-deploy assertion: unsupported package-manager (?:filter|selector)/u);
+    });
+  });
+
   it("discovers every standalone styleguide and rejects deploy scripts", async () => {
     const root = await fixture("echo verified");
     await put(root, "styleguide/sample/package.json", JSON.stringify({ scripts: { build: "wrangler deploy" } }));

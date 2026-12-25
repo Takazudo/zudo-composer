@@ -146,10 +146,10 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
   // is a workspace package without a consumer-host role, so its ordinary
   // development scripts are not treated as repository validation entries.
   const lifecycleOnlyManifests = new Set();
-  for (const manifest of discoverWorkspaceManifests(root)) {
-    const directory = dirname(manifest);
+  const workspaceMembers = discoverWorkspaceManifests(root).map((manifest) => dirname(manifest));
+  for (const directory of workspaceMembers) {
     if (!manifests.has(directory)) lifecycleOnlyManifests.add(directory);
-    manifests.set(directory, object(JSON.parse(readFileSync(manifest, "utf8"))));
+    manifests.set(directory, object(JSON.parse(readFileSync(join(directory, "package.json"), "utf8"))));
   }
   const visitedScripts = new Set(), visitedSources = new Set(), visitedWorkflows = new Set();
   const commands = new Set();
@@ -232,6 +232,14 @@ export function checkNoDeploy({ root = resolve(import.meta.dirname, ".."), entri
         const option = words.shift();
         if (["--dir", "-C", "--prefix"].includes(option ?? "")) cwd = resolve(cwd, words.shift() ?? unknown);
         else if (option === "-w" || option === "--workspace-root") cwd = root;
+        else if (option === "--filter" && binary === "pnpm" && cwd === root) {
+          // Only one workspace package by its full name, and as the last option: a pattern, a path or another filter
+          // could select packages whose scripts this audit does not follow.
+          const name = words.shift();
+          const selected = workspaceMembers.filter((directory) => manifests.get(directory)?.name === name);
+          if (selected.length !== 1 || words[0]?.startsWith("-")) fail(`unsupported package-manager filter ${name}`, origin);
+          cwd = selected[0];
+        }
         else fail(`unsupported package-manager selector ${option}`, origin);
       }
       const verb = words.shift();
