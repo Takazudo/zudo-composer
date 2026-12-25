@@ -327,7 +327,7 @@ export async function startHostServer(hostRoot, { port = 4175, env = process.env
     if (exitCode === undefined) throw error;
     // The launcher's last output can arrive after its exit event.
     await Promise.race([stopped, delay(1_000, undefined, { ref: false })]);
-    throw new Error(`The installed dev server exited with ${exitCode}:\n${output}`);
+    throw new Error(`The installed dev server exited with ${exitCode}:\n${output}`, { cause: error });
   } finally {
     abort.abort();
     if (onExit) child.off("exit", onExit);
