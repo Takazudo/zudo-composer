@@ -78,6 +78,17 @@ interface CanonicalResult {
   stats: Stats;
 }
 
+/** One canonical file as it was read, before its record is decoded. */
+interface CanonicalFile {
+  id: string;
+  text: string;
+  stats: Stats;
+}
+
+function sameFiles(a: readonly CanonicalFile[], b: readonly CanonicalFile[]): boolean {
+  return a.length === b.length && a.every((file, index) => file.id === b[index]!.id && file.text === b[index]!.text);
+}
+
 interface ClosureEntry {
   id: string;
   outcome: CompositionLoadOutcome;
@@ -98,18 +109,15 @@ interface DependencyClosure {
 
 export class FilesystemCompositionStore implements CompositionLifecycleStore {
   readonly provider = COMPOSITION_PROVIDERS.files;
+  private lastSnapshot: { files: readonly CanonicalFile[]; mutationToken: string } | undefined;
 
   /** Internal read barrier for another domain's reviewed commit. The callback
    * must not reenter this Composition store or mutate its root. A foreign
    * uncertain commit must not strand our read-only writer lock. */
   async withSnapshotBarrier<T>(action: (snapshot: { mutationToken: string; records: readonly CompositionRecord[] }) => Promise<T>): Promise<T> {
     const outcome = await this.run("list", async () => {
-      const closure = await this.readDependencyClosure("list");
-      if (closure.entries.some(({ outcome }) => outcome.status !== "loaded")) throw operationError("list", "validation", "Invalid canonical Composition prevents snapshot capture.");
-      const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, child]) => [key, canonical(child)])) : value;
-      const records = cloneJson([...closure.records].sort((a, b) => a.id.localeCompare(b.id)));
-      const mutationToken = createHash("sha256").update(JSON.stringify(canonical(records))).digest("hex");
-      try { return { ok: true as const, value: await action({ mutationToken, records }) }; }
+      const snapshot = this.fingerprint("list", await this.readDependencyClosure("list"));
+      try { return { ok: true as const, value: await action(snapshot) }; }
       catch (error) { return { ok: false as const, error }; }
     });
     if (!outcome.ok) throw outcome.error;
@@ -118,23 +126,30 @@ export class FilesystemCompositionStore implements CompositionLifecycleStore {
 
   /** Content fingerprint, not a filesystem transaction or notification counter. */
   async snapshot(): Promise<{ mutationToken: string; records: readonly CompositionRecord[] }> {
-    const read = async () => {
-      const closure = await this.readClosureForRead("list");
-      if (closure.entries.some(({ outcome }) => outcome.status !== "loaded")) throw operationError("list", "validation", "Invalid canonical Composition prevents snapshot capture.");
-      const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, child]) => [key, canonical(child)])) : value;
-      const records = [...closure.records].sort((a, b) => a.id.localeCompare(b.id));
-      const mutationToken = createHash("sha256").update(JSON.stringify(canonical(records))).digest("hex");
-      return { mutationToken, records };
-    };
     for (let attempt = 0; attempt < 3; attempt++) {
-      const before = await read();
-      const after = await read();
-      if (before.mutationToken === after.mutationToken) return after;
+      const before = await this.readFilesForRead("list");
+      const after = await this.readFilesForRead("list");
+      if (!sameFiles(before, after)) continue;
+      const snapshot = this.fingerprint("list", this.closureOf(after));
+      this.lastSnapshot = { files: after, mutationToken: snapshot.mutationToken };
+      return snapshot;
     }
     throw operationError("list", "conflict", "Canonical Composition files changed during snapshot capture. Retry.");
   }
 
-  async mutationToken(): Promise<string> { return (await this.snapshot()).mutationToken; }
+  private fingerprint(operation: CompositionPersistenceOperation, closure: DependencyClosure): { mutationToken: string; records: readonly CompositionRecord[] } {
+    if (closure.entries.some(({ outcome }) => outcome.status !== "loaded")) throw operationError(operation, "validation", "Invalid canonical Composition prevents snapshot capture.");
+    const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, child]) => [key, canonical(child)])) : value;
+    const records = [...closure.records].sort((a, b) => a.id.localeCompare(b.id));
+    return { mutationToken: createHash("sha256").update(JSON.stringify(canonical(records))).digest("hex"), records };
+  }
+
+  /** The token stands for the files' content, so files that still read the same need no decoding. */
+  async mutationToken(): Promise<string> {
+    const known = this.lastSnapshot;
+    if (known && sameFiles(known.files, await this.readFilesForRead("list"))) return known.mutationToken;
+    return (await this.snapshot()).mutationToken;
+  }
 
   private constructor(
     private readonly filesystem: SafeRootFilesystem<CompositionPersistenceOperation, DurableExtraErrorCode>,
@@ -248,36 +263,50 @@ export class FilesystemCompositionStore implements CompositionLifecycleStore {
    * injected provider is called.
    */
   async put(record: CompositionRecord, jsx?: string): Promise<CompositionSaveOutcome> {
-    const validation = validateCompositionRecord(record);
-    if (!validation.ok) {
-      throw operationError("put", "validation", validation.issue.message);
-    }
+    const snapshot = this.detachedRecord(record);
     if (jsx !== undefined && typeof jsx !== "string") {
       throw operationError("put", "validation", "Generated JSX must be a string.");
     }
-    const snapshot = cloneJson(validation.record);
-    const snapshotValidation = validateCompositionRecord(snapshot);
-    if (!snapshotValidation.ok) {
-      throw operationError("put", "validation", snapshotValidation.issue.message);
-    }
-    const id = snapshotValidation.record.id;
-    const canonical = `${JSON.stringify(snapshotValidation.record, null, 2)}\n`;
+    return { canonical: { status: "saved" }, derived: await this.write([snapshot], jsx) };
+  }
 
-    const closure = await this.loadDependencyClosure("put", snapshotValidation.record);
-    const targetIds = jsx === undefined ? closure.records.map((candidate) => candidate.id) : [id];
+  /**
+   * Stores the records of a new workspace. The output is planned once, for all
+   * of them together, where a `put` for each would plan every output again.
+   */
+  async seed(records: readonly CompositionRecord[]): Promise<CompositionDerivedOutputOutcome> {
+    const snapshots = records.map((record) => this.detachedRecord(record));
+    if (new Set(snapshots.map(({ id }) => id)).size !== snapshots.length) {
+      throw operationError("put", "validation", "A Composition seed must name each id once.");
+    }
+    // A consumer is checked against its stored template, so templates go first.
+    const isTemplate = (record: CompositionRecord) => record.document.publication?.kind === "global-template";
+    return this.write([...snapshots.filter(isTemplate), ...snapshots.filter((record) => !isTemplate(record))]);
+  }
+
+  private detachedRecord(record: CompositionRecord): CompositionRecord {
+    const validation = validateCompositionRecord(record);
+    if (!validation.ok) throw operationError("put", "validation", validation.issue.message);
+    const snapshot = validateCompositionRecord(cloneJson(validation.record));
+    if (!snapshot.ok) throw operationError("put", "validation", snapshot.issue.message);
+    return snapshot.record;
+  }
+
+  private async write(records: readonly CompositionRecord[], jsx?: string): Promise<CompositionDerivedOutputOutcome> {
+    const ids = records.map(({ id }) => id);
+    const closure = await this.loadDependencyClosure("put", records);
+    const targetIds = jsx === undefined ? closure.records.map((candidate) => candidate.id) : ids;
     const plans = jsx === undefined
       ? await this.prepareDerivedOutputs("put", closure, targetIds)
-      : new Map<string, FilesystemDerivedOutputPlan>([[id, { status: "generated", code: jsx }]]);
+      : new Map(ids.map((id): [string, FilesystemDerivedOutputPlan] => [id, { status: "generated", code: jsx }]));
 
     return this.run("put", async () => {
-      await this.assertClosureUnchanged("put", closure, new Set([id]));
-      await this.assertBindingTransition(snapshotValidation.record);
-      await this.filesystem.atomicReplace("put", this.jsonPath(id), canonical);
-      const outputs = await this.applyDerivedOutputs("put", closure, plans, targetIds);
-      return {
-        canonical: { status: "saved" },
-        derived: this.summarizeDerivedOutputs(outputs, targetIds),
-      };
+      await this.assertClosureUnchanged("put", closure, new Set(ids));
+      for (const record of records) {
+        await this.assertBindingTransition(record);
+        await this.filesystem.atomicReplace("put", this.jsonPath(record.id), `${JSON.stringify(record, null, 2)}\n`);
+      }
+      return this.summarizeDerivedOutputs(await this.applyDerivedOutputs("put", closure, plans, targetIds), targetIds);
     });
   }
 
@@ -361,13 +390,9 @@ export class FilesystemCompositionStore implements CompositionLifecycleStore {
    * the normal read repair will reconcile that artifact on retry.
    */
   async saveLifecycleRecord(record: CompositionRecord): Promise<void> {
-    const validation = validateCompositionRecord(record);
-    if (!validation.ok) throw operationError("put", "validation", validation.issue.message);
-    const snapshot = cloneJson(validation.record);
-    const snapshotValidation = validateCompositionRecord(snapshot);
-    if (!snapshotValidation.ok) throw operationError("put", "validation", snapshotValidation.issue.message);
-    const id = snapshotValidation.record.id;
-    const canonical = `${JSON.stringify(snapshotValidation.record, null, 2)}\n`;
+    const snapshot = this.detachedRecord(record);
+    const id = snapshot.id;
+    const canonical = `${JSON.stringify(snapshot, null, 2)}\n`;
 
     await this.run("put", async () => {
       const current = await this.readCanonical("put", id);
@@ -385,7 +410,7 @@ export class FilesystemCompositionStore implements CompositionLifecycleStore {
           `Canonical consumer "${id}" is invalid; its lifecycle update was not attempted.`,
         );
       }
-      const productionJsx = await this.getProductionJsx("put", snapshotValidation.record);
+      const productionJsx = await this.getProductionJsx("put", snapshot);
       await this.filesystem.atomicReplace("put", this.jsxPath(id), productionJsx);
       await this.filesystem.atomicReplace("put", this.jsonPath(id), canonical, current.stats);
     });
@@ -458,7 +483,7 @@ export class FilesystemCompositionStore implements CompositionLifecycleStore {
    */
   private async loadDependencyClosure(
     operation: CompositionPersistenceOperation,
-    replacing?: CompositionRecord,
+    replacing: readonly CompositionRecord[],
   ): Promise<DependencyClosure> {
     return this.run(operation, () => this.readDependencyClosure(operation, replacing));
   }
@@ -471,9 +496,13 @@ export class FilesystemCompositionStore implements CompositionLifecycleStore {
    * save fail either that save or its own open (#1198).
    */
   private async readClosureForRead(operation: CompositionPersistenceOperation): Promise<DependencyClosure> {
-    const closure = await this.filesystem.run(operation, async () =>
-      await this.reviewedJournal().pending(operation) ? undefined : this.readDependencyClosure(operation));
-    return closure ?? this.loadDependencyClosure(operation);
+    return this.closureOf(await this.readFilesForRead(operation));
+  }
+
+  private async readFilesForRead(operation: CompositionPersistenceOperation): Promise<CanonicalFile[]> {
+    const files = await this.filesystem.run(operation, async () =>
+      await this.reviewedJournal().pending(operation) ? undefined : this.readCanonicalFiles(operation));
+    return files ?? this.run(operation, () => this.readCanonicalFiles(operation));
   }
 
   /**
@@ -510,32 +539,36 @@ export class FilesystemCompositionStore implements CompositionLifecycleStore {
 
   private async readDependencyClosure(
     operation: CompositionPersistenceOperation,
-    replacing?: CompositionRecord,
+    replacing?: readonly CompositionRecord[],
   ): Promise<DependencyClosure> {
+    return this.closureOf(await this.readCanonicalFiles(operation), replacing);
+  }
+
+  private async readCanonicalFiles(operation: CompositionPersistenceOperation): Promise<CanonicalFile[]> {
     let directoryEntries;
     try {
       directoryEntries = await this.operations.readdir(this.realRoot, { withFileTypes: true });
-      await this.filesystem.assertRoot(operation);
     } catch (cause) {
       rethrow(operation, "read-failed", "Could not read Composer canonical records for output planning.", cause);
     }
-
-    const entries: ClosureEntry[] = [];
-    for (const entry of directoryEntries.sort(compareNames)) {
+    const ids = directoryEntries.sort(compareNames).flatMap((entry) => {
       const match = OWNED_JSON_PATTERN.exec(entry.name);
-      if (!match || entry.isSymbolicLink() || !entry.isFile()) continue;
-      const canonical = await this.readCanonical(operation, match[1]!);
-      if (canonical !== undefined) entries.push({ id: match[1]!, outcome: canonical.outcome, stats: canonical.stats });
-    }
+      return match && !entry.isSymbolicLink() && entry.isFile() ? [match[1]!] : [];
+    });
+    const files = await this.filesystem.readFilesNoFollow(operation, ids.map((id) => this.jsonPath(id)));
+    return files.flatMap((file, index) => file === undefined ? [] : [{ id: ids[index]!, ...file }]);
+  }
 
-    if (replacing !== undefined) {
-      const existing = entries.find((entry) => entry.id === replacing.id);
+  private closureOf(files: readonly CanonicalFile[], replacing: readonly CompositionRecord[] = []): DependencyClosure {
+    const entries: ClosureEntry[] = files.map((file) => ({ id: file.id, ...this.decodeCanonical(file) }));
+
+    for (const record of replacing) {
+      const index = entries.findIndex((entry) => entry.id === record.id);
       const replacement: ClosureEntry = {
-        id: replacing.id,
-        outcome: { status: "loaded", record: cloneJson(replacing) },
-        stats: existing?.stats,
+        id: record.id,
+        outcome: { status: "loaded", record: cloneJson(record) },
+        stats: entries[index]?.stats,
       };
-      const index = entries.findIndex((entry) => entry.id === replacing.id);
       if (index === -1) entries.push(replacement);
       else entries[index] = replacement;
     }
@@ -799,6 +832,12 @@ export class FilesystemCompositionStore implements CompositionLifecycleStore {
     return new ReviewedEditJournal(this.filesystem);
   }
 
+  /** Complete a reviewed edit that an interrupted writer left prepared. Takes the writer lock only when there is one. */
+  async recoverReviewedEdit(): Promise<void> {
+    const pending = await this.filesystem.run("list", () => this.reviewedJournal().pending("list"));
+    if (pending) await this.run("list", async () => undefined);
+  }
+
   async reviewedEditReceipt<T extends object = Record<string, unknown>>(operationId: string): Promise<T | undefined> {
     return this.run("get", () => this.reviewedJournal().receipt<T>("get", operationId));
   }
@@ -814,11 +853,7 @@ export class FilesystemCompositionStore implements CompositionLifecycleStore {
       const journal = this.reviewedJournal();
       const prior = await journal.matchingReceipt<T>("put", edit.operationId, edit.planDigest);
       if (prior !== undefined) return prior;
-      const closure = await this.readDependencyClosure("put");
-      if (closure.entries.some(({ outcome }) => outcome.status !== "loaded")) throw operationError("put", "validation", "Invalid canonical Composition prevents reviewed editing.");
-      const records = [...closure.records].sort((a, b) => a.id.localeCompare(b.id));
-      const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, child]) => [key, canonical(child)])) : value;
-      const mutationToken = createHash("sha256").update(JSON.stringify(canonical(records))).digest("hex");
+      const { mutationToken, records } = this.fingerprint("put", await this.readDependencyClosure("put"));
       if (mutationToken !== edit.expectedSnapshotToken) throw operationError("put", "conflict", "Composition snapshot changed after review.");
       for (const { candidate } of edit.changes ?? []) {
         const valid = validateCompositionRecord(candidate);
@@ -885,8 +920,10 @@ export class FilesystemCompositionStore implements CompositionLifecycleStore {
     expectedId: string,
   ): Promise<CanonicalResult | undefined> {
     const file = await this.filesystem.readFileNoFollow(operation, this.jsonPath(expectedId));
-    if (file === undefined) return undefined;
+    return file === undefined ? undefined : this.decodeCanonical({ id: expectedId, ...file });
+  }
 
+  private decodeCanonical(file: CanonicalFile): CanonicalResult {
     let raw: unknown;
     try {
       raw = JSON.parse(file.text);
@@ -902,7 +939,7 @@ export class FilesystemCompositionStore implements CompositionLifecycleStore {
     }
 
     const outcome = loadCompositionRecord(raw);
-    if (outcome.status === "loaded" && outcome.record.id !== expectedId) {
+    if (outcome.status === "loaded" && outcome.record.id !== file.id) {
       return {
         stats: file.stats,
         outcome: {
