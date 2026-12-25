@@ -312,11 +312,43 @@ interface RecordEnvelope {
     readonly id: string;
     readonly json: string;
 }
+interface RecordTransactionContext {
+    readonly generation: number;
+    readonly mutationToken: string;
+    readonly records: readonly RecordEnvelope[];
+}
+/**
+ * The complete next state of the domain. A transaction is expressed as the
+ * whole record set rather than a diff so before/after graph validation happens
+ * on one value, and so the commit has exactly one outcome for every record.
+ */
+interface RecordTransactionPlan<T> {
+    readonly records: readonly RecordEnvelope[];
+    readonly result: T;
+}
 interface RecordTransactionSnapshot {
     readonly schemaVersion: number;
     readonly generation: number;
     readonly mutationToken: string;
     readonly records: readonly RecordEnvelope[];
+}
+
+/** Whole-record transaction capability, independent of a filesystem transport. */
+interface RecordTransactionStorage {
+    readonly root: string;
+    snapshot(): Promise<RecordTransactionSnapshot>;
+    mutationToken(): Promise<string>;
+    commit<T>(plan: (context: RecordTransactionContext) => Promise<RecordTransactionPlan<T>> | RecordTransactionPlan<T>, options?: {
+        expectedMutationToken?: string;
+        signal?: AbortSignal;
+    }): Promise<T>;
+}
+
+/** The activated release's Content for this provider; null before anything was activated. */
+interface NativePublishedContent {
+    release: string;
+    fence: number;
+    entries: readonly ContentEntryRecord[];
 }
 
 declare const AUTHORING_SCHEMA_VERSION = 1;
@@ -359,6 +391,35 @@ declare function recordDigest(json: string): Promise<string>;
 declare function createD1HostedAuthoringStore(db: D1DatabaseLike, options: {
     domains: readonly string[];
 }): HostedAuthoringStore;
+
+/** The wire domains, and the authoring-store domain each one's records live in. */
+declare const HOSTED_PROVIDER_DOMAINS: Readonly<{
+    readonly content: "content";
+    readonly mapping: "mapping";
+    readonly sitemapper: "sitemap";
+}>;
+type HostedProviderDomain = keyof typeof HOSTED_PROVIDER_DOMAINS;
+/** The only operations that write: Entry values. Models, Mapping and Sitemap are code-owned, so they are never offered. */
+declare const HOSTED_PROVIDER_WRITES: ReadonlySet<string>;
+/** Whether `operation` is served on this wire domain, and whether it writes. Undefined: not served. */
+declare function hostedProviderAction(domain: string, operation: string | null): "read" | "write" | undefined;
+/**
+ * One authoring domain as the stores' record seam. A commit plans on a fresh read and is applied only while the
+ * domain is still at that read; a write that lands in between is retried on the newer read. An explicit expected
+ * token that no longer matches is a conflict, never retried.
+ */
+declare function authoringRecordTransactions(store: HostedAuthoringStore, domain: string, retries?: number): RecordTransactionStorage;
+interface HostedProviderRequest {
+    domain: string;
+    request: Request;
+    actorId: string;
+    store: HostedAuthoringStore;
+    /** The one workspace id the app opens in hosted mode; every request must name it. */
+    workspaceId: string;
+    /** The Content currently live, for the editor's published comparison; null before the first publish. */
+    readPublished?(): Promise<Omit<NativePublishedContent, "fence"> | null>;
+    maxBodyBytes?: number;
+}
 
 /** The Content domain records of a new workspace holding exactly these models and Entries (lifecycles kept). */
 declare function contentRecordsFromSeed(seed: {
@@ -421,6 +482,11 @@ interface HostedAuthoringServerOptions {
         read(domain: string): Promise<readonly RecordEnvelope[]>;
     }): Promise<Response>;
     publish?: HostedAuthoringPublishOptions;
+    /**
+     * Serves the app's own Content, Mapping and Sitemap providers at `<basePath>/providers/<domain>`, speaking the dev
+     * server's file-provider protocol over the workspace records. Without it those routes answer 404.
+     */
+    providers?: Pick<HostedProviderRequest, "workspaceId" | "readPublished" | "maxBodyBytes">;
     /** Largest JSON request body. Default 16 MiB. */
     maxBodyBytes?: number;
 }
@@ -432,5 +498,5 @@ interface HostedAuthoringServer {
 declare const HOSTED_AUTHORING_DOMAINS: readonly string[];
 declare function createHostedAuthoringServer(options: HostedAuthoringServerOptions): HostedAuthoringServer;
 
-export { AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_DEFINITIONS, HOSTED_AUTHORING_DOMAINS, HostedAuthoringError, WORKSPACE_CONTENT_PROVIDER_ID, contentRecordsFromHostedProvider, contentRecordsFromSeed, createD1HostedAuthoringStore, createHostedAuthoringServer, hostedProviderFromContentRecords, recordDigest };
-export type { AuthoringCommit, AuthoringHead, AuthoringSeed, HostedAuthoringAction, HostedAuthoringPublishOptions, HostedAuthoringServer, HostedAuthoringServerOptions, HostedAuthoringStore, R2BucketLike };
+export { AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_DEFINITIONS, HOSTED_AUTHORING_DOMAINS, HOSTED_PROVIDER_DOMAINS, HOSTED_PROVIDER_WRITES, HostedAuthoringError, WORKSPACE_CONTENT_PROVIDER_ID, authoringRecordTransactions, contentRecordsFromHostedProvider, contentRecordsFromSeed, createD1HostedAuthoringStore, createHostedAuthoringServer, hostedProviderAction, hostedProviderFromContentRecords, recordDigest };
+export type { AuthoringCommit, AuthoringHead, AuthoringSeed, HostedAuthoringAction, HostedAuthoringPublishOptions, HostedAuthoringServer, HostedAuthoringServerOptions, HostedAuthoringStore, HostedProviderDomain, R2BucketLike };

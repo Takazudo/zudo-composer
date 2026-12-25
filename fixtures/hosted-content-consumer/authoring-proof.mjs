@@ -1,7 +1,7 @@
 /* global Response */
 // The hosted authoring server on local workerd with its own D1 database, an R2 bucket and a second D1 database holding
 // the hosted Content store it publishes to. Proves: seed once (a restart never reseeds), per-domain compare-and-swap over
-// HTTP, content-addressed uploads served without running, preview from the current records, a reviewed publish into
+// HTTP, the app's own providers (Save draft through the editorial boundary), content-addressed uploads served without running, preview from the current records, a reviewed publish into
 // the hosted store, and host-owned sign-in. Only the loopback origin is used; nothing leaves the machine.
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { build } from "esbuild";
 import { Miniflare } from "miniflare";
+import { WORKSPACE_CONTENT_PROVIDER_ID } from "zudo-composer/hosted-authoring/server";
 
 const WORKER = `
 import { createHostedAuthoringServer, contentRecordsFromHostedProvider, hostedProviderFromContentRecords } from "zudo-composer/hosted-authoring/server";
@@ -24,6 +25,7 @@ export default { async fetch(request, env) {
   const published = async () => (await storage.readHead()).baselineProviders[0];
   const server = createHostedAuthoringServer({
     db: env.AUTHORING_DB, bucket: env.ASSETS, basePath: "/projects/proof/api/authoring",
+    providers: { workspaceId: "proof-workspace", async readPublished() { const provider = await published(); return { release: "proof-release", entries: provider.entries }; } },
     async seed() { seeds++; return { content: await contentRecordsFromHostedProvider(await published()) }; },
     async authorize(request, action) {
       const actor = request.headers.get("x-proof-actor");
@@ -92,6 +94,24 @@ try {
   const preview = await call(`${BASE}/preview/lessons/one`);
   check("the preview renders the saved, unpublished value", preview.status === 200 && (await preview.text()) === "<h1>Workerd title</h1><p>/lessons/one</p>");
 
+  // The app's own providers, over the file-provider protocol the dev server speaks.
+  const provider = (domain, operation, payload, actor = "editor") => call(`${BASE}/providers/${domain}`, { actor, method: "POST", body: payload === undefined ? "" : JSON.stringify(payload),
+    headers: { "content-type": "application/json", "x-zudo-composer-operation": operation, "x-zudo-composer-workspace": "proof-workspace" } });
+  const all = await (await provider("content", "read-all")).json();
+  check("the app's Content provider reads the workspace records", all.ok && all.result.entries.find(entry => entry.id === "lesson-entry").values.title === "Workerd title");
+  const ref = { providerId: WORKSPACE_CONTENT_PROVIDER_ID, modelId: "lesson", recordId: "lesson-entry" };
+  const view = await (await provider("content", "editorial-read", { entry: ref, perspective: "working" })).json();
+  const draft = await (await provider("content", "editorial-save", { entry: ref, expected: view.result.value.expected, values: { title: "Provider title" }, clear: [], operationKey: "proof-save" })).json();
+  check("Save draft through the editorial boundary appends one revision", draft.ok && draft.result.ok && typeof draft.result.value.revisionId === "string");
+  const revision = await (await provider("content", "editorial-revision", { entry: ref, revisionId: draft.result.value.revisionId })).json();
+  check("the revision records the signed-in member", revision.result.value.actor?.id === "editor" && revision.result.value.source === "hosted-authoring");
+  const staleSave = await (await provider("content", "editorial-save", { entry: ref, expected: view.result.value.expected, values: { title: "Stale" }, clear: [], operationKey: "proof-stale" })).json();
+  check("a save on a stale view of the same Entry is refused", staleSave.ok && staleSave.result.ok === false && staleSave.result.error.code === "revision-conflict");
+  check("structure writes are refused: models, Mapping and Sitemap stay code-owned", (await provider("content", "put-model", {})).status === 403 && (await provider("mapping", "put", {})).status === 403);
+  check("a request naming another workspace is refused", (await call(`${BASE}/providers/content`, { method: "POST", body: "", headers: { "content-type": "application/json", "x-zudo-composer-operation": "read-all", "x-zudo-composer-workspace": "other" } })).status === 400);
+  check("the provider routes are behind the host's sign-in", (await provider("content", "read-all", undefined, null)).status === 401);
+  check("the preview renders the draft saved through the provider", (await (await call(`${BASE}/preview/lessons/one`)).text()) === "<h1>Provider title</h1><p>/lessons/one</p>");
+
   const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7, 7]);
   const upload = await (await call(`${BASE}/assets`, { method: "POST", headers: { "x-composer-upload": "1", "content-type": "image/png" }, body: png })).json();
   check("an upload is stored in R2 under its SHA-256", upload.checksum === createHash("sha256").update(png).digest("hex") && upload.mimeType === "image/png");
@@ -110,7 +130,7 @@ try {
   await worker.dispose();
   worker = runtime();
   const reopened = await (await call(`${BASE}/domains/content`)).json();
-  check("after a restart the workspace keeps its saved records", JSON.parse(reopened.records.find(record => record.id === "entry-lesson-entry").json).values.title === "Workerd title");
+  check("after a restart the workspace keeps its saved records", JSON.parse(reopened.records.find(record => record.id === "entry-lesson-entry").json).values.title === "Provider title");
   check("a restart never reseeds the workspace", (await (await call("/proof/seeds")).json()).seeds === 0);
   check("after a restart the hosted store's next plan has no Entry change", (await (await json(`${BASE}/publish/plan`, {})).json()).entries.length === 0);
   check("no request left the machine", blocked.length === 0);
