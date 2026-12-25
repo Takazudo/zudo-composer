@@ -1,5 +1,5 @@
 // The hosted authoring server: the HTTP surface the Composer app uses in hosted mode, for a portable Worker.
-// The host owns sign-in and membership (`authorize`), the page renderer (`preview`) and the hosted Content store the
+// The host owns sign-in and membership (`authorize`), the page renderer (`pages`) and the hosted Content store the
 // workspace publishes to (`publish`). This module owns the workspace records, their per-domain compare-and-swap, upload
 // bytes and the reviewed publish. Portable: no Node, filesystem or credentials.
 import { sniffAsset } from "../assets/model/sniff";
@@ -9,7 +9,9 @@ import { HostedContentError, type HostedStorage } from "../hosted-content/types"
 import type { D1DatabaseLike } from "../hosted-content/d1";
 import { FILE_PROVIDER_OPERATION_HEADER } from "../shared/file-provider/protocol";
 import type { RecordEnvelope } from "../shared/node-fs/record-transaction";
+import { hostedPageRequest, type HostedSitePages } from "./pages";
 import { handleHostedProviderRequest, hostedProviderAction, type HostedProviderRequest } from "./providers";
+import { WORKSPACE_CONTENT_PROVIDER_ID } from "./content-records";
 import { HostedAuthoringError, createD1HostedAuthoringStore, recordDigest, type AuthoringSeed, type HostedAuthoringStore } from "./store";
 
 export type HostedAuthoringAction = "read" | "write" | "publish";
@@ -42,8 +44,11 @@ export interface HostedAuthoringServerOptions {
   authorize(request: Request, action: HostedAuthoringAction): Promise<{ actorId: string } | Response>;
   /** Upload bytes; without it the asset routes answer 404. */
   bucket?: R2BucketLike;
-  /** Renders one route of the site from the workspace's current records; without it the preview route answers 404. */
-  preview?(input: { route: string; request: Request; read(domain: string): Promise<readonly RecordEnvelope[]> }): Promise<Response>;
+  /**
+   * Draws one page for the editor's preview (`POST <basePath>/pages`), usually `createHostedSitePages(...)`. Without it
+   * that route answers 404 and the editor shows no page preview.
+   */
+  pages?: HostedSitePages;
   publish?: HostedAuthoringPublishOptions;
   /**
    * Serves the app's own Content, Mapping and Sitemap providers at `<basePath>/providers/<domain>`, speaking the dev
@@ -89,7 +94,7 @@ export function createHostedAuthoringServer(options: HostedAuthoringServerOption
   }
   function failure(error: unknown): Response {
     if (error instanceof HostedAuthoringError) {
-      const status = { conflict: 409, invalid: 400, "not-found": 404, incompatible: 503, failed: 503 }[error.code];
+      const status = { conflict: 409, invalid: 400, "not-found": 404, incompatible: 503, failed: 503, "unsupported-capability": 422 }[error.code];
       return refuse(status, error.code, error.message);
     }
     if (error instanceof HostedContentError) {
@@ -103,7 +108,7 @@ export function createHostedAuthoringServer(options: HostedAuthoringServerOption
     const provider = path[0] === "providers" && options.providers && path.length === 2;
     // A provider operation that is not offered is refused by the provider handler after the session check, as a read.
     const action: HostedAuthoringAction = provider ? hostedProviderAction(path[1]!, request.headers.get(FILE_PROVIDER_OPERATION_HEADER)) ?? "read"
-      : path[0] === "publish" && path[1] === "apply" ? "publish" : method === "GET" || method === "HEAD" || (path[0] === "publish" && path[1] === "plan") ? "read" : "write";
+      : path[0] === "publish" && path[1] === "apply" ? "publish" : method === "GET" || method === "HEAD" || (path[0] === "publish" && path[1] === "plan") || (path[0] === "pages" && path.length === 1) ? "read" : "write";
     const actor = await options.authorize(request, action);
     if (actor instanceof Response) return actor;
     if (!actor || typeof actor.actorId !== "string" || !actor.actorId) return refuse(403, "forbidden", "This account cannot use the authoring workspace.");
@@ -115,10 +120,13 @@ export function createHostedAuthoringServer(options: HostedAuthoringServerOption
       if (method === "GET" && verb === "head") return json(200, await store.head(name));
       if (method === "POST" && verb === "commit") return json(200, await store.commit(name, await jsonBody(request)));
     }
-    if (area === "preview" && method === "GET" && options.preview) {
-      let route: string;
-      try { route = `/${path.slice(1).map(decodeURIComponent).join("/")}`; } catch { return refuse(400, "invalid", "The preview path is not valid."); }
-      return options.preview({ route, request, read });
+    if (area === "pages" && method === "POST" && !name && options.pages) {
+      const page = hostedPageRequest(await jsonBody(request));
+      return json(200, { html: await options.pages({ ...page, read }) });
+    }
+    if (area === "published-content" && method === "GET" && !name && options.providers) {
+      const published = options.providers.readPublished ? await options.providers.readPublished() : null;
+      return json(200, { content: published ? [{ id: WORKSPACE_CONTENT_PROVIDER_ID, entries: published.entries }] : null });
     }
     if (area === "publish" && options.publish && method === "POST" && !verb) {
       const publish = options.publish;
@@ -168,3 +176,4 @@ export { recordDigest };
 export { HOSTED_PROVIDER_DOMAINS, HOSTED_PROVIDER_WRITES, authoringRecordTransactions, hostedProviderAction, type HostedProviderDomain } from "./providers";
 export { AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_DEFINITIONS, HostedAuthoringError, createD1HostedAuthoringStore, type AuthoringCommit, type AuthoringHead, type AuthoringSeed, type HostedAuthoringStore } from "./store";
 export { WORKSPACE_CONTENT_PROVIDER_ID, contentRecordsFromHostedProvider, contentRecordsFromSeed, hostedProviderFromContentRecords } from "./content-records";
+export { createHostedSitePages, hostedPageRequest, type HostedPageIdentity, type HostedPageRenderer, type HostedPageRequest, type HostedSitePages, type HostedSitePagesOptions } from "./pages";

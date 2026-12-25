@@ -33,10 +33,10 @@ export default { async fetch(request, env) {
       if (action === "publish" && actor !== "admin") return new Response("Admins publish", { status: 403 });
       return { actorId: actor };
     },
-    async preview({ route, read }) {
+    async pages({ pathname, entries, read }) {
       const records = await read("content");
-      const lesson = JSON.parse(records.find(record => record.id === "entry-lesson-entry").json);
-      return new Response("<h1>" + lesson.values.title + "</h1><p>" + route + "</p>", { headers: { "content-type": "text/html; charset=utf-8" } });
+      const lesson = entries.find(({ record }) => record.id === "lesson-entry")?.record ?? JSON.parse(records.find(record => record.id === "entry-lesson-entry").json);
+      return "<h1>" + lesson.values.title + "</h1><p>" + pathname + "</p>";
     },
     publish: {
       storage, digest, createId: () => crypto.randomUUID(), now: () => new Date().toISOString(),
@@ -91,8 +91,8 @@ try {
   const edited = JSON.parse(lesson.json); edited.values.title = "Workerd title";
   const saved = await json(`${BASE}/domains/content/commit`, { expectedMutationToken: content.mutationToken, upserts: [{ id: lesson.id, json: JSON.stringify(edited) }], deletes: [] });
   check("a Content record is saved to the workspace", saved.status === 200);
-  const preview = await call(`${BASE}/preview/lessons/one`);
-  check("the preview renders the saved, unpublished value", preview.status === 200 && (await preview.text()) === "<h1>Workerd title</h1><p>/lessons/one</p>");
+  const page = async (body = {}) => (await (await json(`${BASE}/pages`, { pathname: "/lessons/one", entries: [], without: [], ...body })).json()).html;
+  check("the preview page renders the saved, unpublished value", await page() === "<h1>Workerd title</h1><p>/lessons/one</p>");
 
   // The app's own providers, over the file-provider protocol the dev server speaks.
   const provider = (domain, operation, payload, actor = "editor") => call(`${BASE}/providers/${domain}`, { actor, method: "POST", body: payload === undefined ? "" : JSON.stringify(payload),
@@ -110,7 +110,9 @@ try {
   check("structure writes are refused: models, Mapping and Sitemap stay code-owned", (await provider("content", "put-model", {})).status === 403 && (await provider("mapping", "put", {})).status === 403);
   check("a request naming another workspace is refused", (await call(`${BASE}/providers/content`, { method: "POST", body: "", headers: { "content-type": "application/json", "x-zudo-composer-operation": "read-all", "x-zudo-composer-workspace": "other" } })).status === 400);
   check("the provider routes are behind the host's sign-in", (await provider("content", "read-all", undefined, null)).status === 401);
-  check("the preview renders the draft saved through the provider", (await (await call(`${BASE}/preview/lessons/one`)).text()) === "<h1>Provider title</h1><p>/lessons/one</p>");
+  check("the preview page renders the draft saved through the provider", await page() === "<h1>Provider title</h1><p>/lessons/one</p>");
+  const published = await (await call(`${BASE}/published-content`)).json();
+  check("the editor reads the published Content in the workspace's naming", published.content?.[0]?.id === WORKSPACE_CONTENT_PROVIDER_ID && published.content[0].entries.length > 0);
 
   const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7, 7]);
   const upload = await (await call(`${BASE}/assets`, { method: "POST", headers: { "x-composer-upload": "1", "content-type": "image/png" }, body: png })).json();

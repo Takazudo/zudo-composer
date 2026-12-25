@@ -58,7 +58,7 @@ async function fixture(overrides: Partial<HostedAuthoringServerOptions> = {}) {
       if (action === "publish" && who !== "admin") return new Response("admins publish", { status: 403 });
       return { actorId: who };
     },
-    async preview({ route, read }) { return new Response(`${route}:${(await read("content")).length}`); },
+    async pages({ pathname, entries, read }) { return pathname === "/missing" ? null : `<body>${pathname}:${(await read("content")).length}:${entries.length}</body>`; },
     publish: {
       storage: async () => hosted.storage, digest, createId: () => `id-${++id}`, now: () => "2026-02-01T00:00:00.000Z",
       async source(read) {
@@ -166,7 +166,12 @@ describe("hosted authoring server", () => {
     const form = await f.fetchAs("editor")(`${BASE}/domains/mapping/commit`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: JSON.stringify({ expectedMutationToken: head.mutationToken, upserts: [], deletes: [] }) });
     expect(form.status).toBe(400);
     expect(await f.server.handle(new Request("https://cms.example/projects/demo/other"))).toBeNull();
-    expect(await (await f.fetchAs("editor")(`${BASE}/preview/about/team`)).text()).toMatch(/^\/about\/team:\d+$/);
+    const page = (pathname: string, body: Record<string, unknown> = {}) => f.fetchAs("editor")(`${BASE}/pages`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pathname, entries: [], without: [], ...body }) });
+    expect((await (await page("/about/team")).json()).html).toMatch(/^<body>\/about\/team:\d+:0<\/body>$/);
+    expect(await (await page("/missing")).json()).toEqual({ html: null });
+    expect((await page("about")).status).toBe(400);
+    expect((await page("/x", { extra: 1 })).status).toBe(400);
+    expect((await f.fetchAs(null)(`${BASE}/pages`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).status).toBe(401);
     expect((await f.fetchAs("editor")(`${BASE}/domains/unknown`)).status).toBe(404);
   });
 });
