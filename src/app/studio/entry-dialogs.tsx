@@ -21,6 +21,7 @@ import { projectEntry } from "./entry-refs";
 import { EntryRow } from "./entry-row";
 import { valueText } from "./entry-text";
 import { InverseLinks } from "./inverse-links";
+import { readablePath } from "./readable-path";
 import type { Placement } from "./site-index";
 import type { StudioDialog, StudioState } from "./studio-state";
 import "./dialogs.css";
@@ -58,7 +59,7 @@ export function RelationsDialog({ studio, entry, onClose }: EntryDialogProps): C
         <h3>{computed(() => `Pages · ${pages.value.length}`)}</h3>
         <For each={pages} by={(place) => place.pathname}>{(place) => (
           <button type="button" class="cms-result" on:click={() => leave(() => studio.locate(entry, place.value))}>
-            <LineIcon name="file" size={16} /><b>{computed(() => index.value?.page(place.value.pathname)?.title ?? place.value.pathname)}</b><code>{place.value.pathname}</code>
+            <LineIcon name="file" size={16} /><b>{computed(() => index.value?.page(place.value.pathname)?.title ?? readablePath(place.value.pathname))}</b><code>{readablePath(place.value.pathname)}</code>
           </button>
         )}</For>
       </div>
@@ -111,7 +112,7 @@ export function PlacesDialog({ studio, entry, onClose }: EntryDialogProps): Chil
       <p>{form.title} · {form.type.name}</p>
       <div class="cms-location-list">
         <For each={paths} by={(path) => path}>{(path) => <>
-          <h3>{computed(() => index.value?.page(path.value)?.title ?? path.value)} <code>{path.value}</code></h3>
+          <h3>{computed(() => index.value?.page(path.value)?.title ?? readablePath(path.value))} <code>{readablePath(path.value)}</code></h3>
           <For each={computed(() => places.value.filter((place) => place.pathname === path.value))} by={(place) => place.label}>{(place) => (
             <button type="button" class={computed(() => (form.affected.value.some((other) => samePlace(other, place.value)) ? "cms-result" : "cms-result cms-result--unaffected"))}
               on:click={() => { onClose(); studio.locate(entry, place.value); }}>

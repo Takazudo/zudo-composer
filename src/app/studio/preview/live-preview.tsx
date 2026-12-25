@@ -7,6 +7,7 @@ import { IconButton } from "../../frame/controls";
 import type { ProductionProviderIntegration } from "../../provider-integration";
 import { entryKey } from "../entry-refs";
 import { placeBeside, windowSize, type FloatBox } from "../float-box";
+import { readablePath } from "../readable-path";
 import type { PreviewDevice, PreviewVersion, StudioState } from "../studio-state";
 import { HostPageFrame } from "./host-page-frame";
 import { LivePageFrame } from "./live-page-frame";
@@ -126,7 +127,7 @@ function FullBar({ studio }: { studio: StudioState }): Child {
       <Button elementRef={back} class="cms-back" aria-label="Back to CMS" on:click={() => studio.setFull(false)}><LineIcon name="chevron-left" /><span>Back to CMS</span></Button>
       <span class="cms-sep" />
       <button type="button" class="cms-path-menu" aria-label="Choose preview page" on:click={() => { studio.dialog.value = { kind: "pages" }; }}>
-        <b>{computed(() => studio.page.value?.title ?? "")}</b><span class="cms-path">{computed(() => studio.page.value?.pathname ?? "")}</span><LineIcon name="chevron-down" size={15} />
+        <b>{computed(() => studio.page.value?.title ?? "")}</b><span class="cms-path">{computed(() => readablePath(studio.page.value?.pathname ?? ""))}</span><LineIcon name="chevron-down" size={15} />
       </button>
       <span class="cms-spacer" />
       <Devices studio={studio} />

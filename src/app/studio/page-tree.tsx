@@ -3,6 +3,7 @@ import { LineIcon, type LineIconName } from "../../components/icons/line-icon";
 import { memo } from "../../components/reactive";
 import { IconButton } from "../frame/controls";
 import { pageMatches } from "./map/map-state";
+import { readablePath } from "./readable-path";
 import type { PageInfo } from "./site-index";
 import { selects } from "./select-link";
 import type { StudioState } from "./studio-state";
@@ -91,7 +92,7 @@ function PageRow({ studio, path, toggle }: PageRowProps): Child {
   return (
     <div class={computed(() => ["cms-page-row", home && "cms-page-row--home", selected.value && "cms-page-row--selected"].filter(Boolean).join(" "))}>
       {home ? chevron : null}
-      <a class="cms-page-row__main cms-act" href={computed(() => studio.hrefForPage(path))} title={computed(() => `${title.value}  ${path}`)}
+      <a class="cms-page-row__main cms-act" href={computed(() => studio.hrefForPage(path))} title={computed(() => `${title.value}  ${readablePath(path)}`)}
         aria-current={computed(() => (selected.value ? "page" as const : undefined))} on:click={selects(() => studio.openPage(path))}>
         <LineIcon size={16} name={computed(() => {
           if (studio.mode.value === "compositions") return "layers-2";

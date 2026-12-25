@@ -67,7 +67,7 @@ export function EntryFields({ studio, form, context, heading }: EntryFieldsProps
     if (places.some((place) => here?.entry === key && place.pathname === here.pathname && place.label === here.label && place.fields.includes(fieldId))) return;
     const showing = places.filter((place) => place.fields.includes(fieldId));
     const next = showing.find((place) => place.pathname === studio.page.value?.pathname) ?? showing[0];
-    if (next) studio.locate(key, next);
+    if (next) studio.turnToPlace(key, next);
   });
 
   const focusControl = (fieldId: string, valuePath?: readonly (string | number)[]) => {

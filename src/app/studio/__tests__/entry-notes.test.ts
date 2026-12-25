@@ -10,9 +10,10 @@ const page = (pathname: string, title: string, extra: Partial<PageInfo> = {}) =>
 const PAGES = [page("/", "Home"), page("/voices", "Voices")];
 
 interface Row { values?: Record<string, unknown>; placements?: readonly Placement[]; lifecycle?: string }
-function site(rows: Record<string, Row>, pages: readonly PageInfo[] = PAGES): SiteIndex {
+type Lists = Record<string, readonly { conditions: readonly { fieldId: string; operator: string; value?: unknown }[]; limit: number }[]>;
+function site(rows: Record<string, Row>, pages: readonly PageInfo[] = PAGES, lists: Lists = {}): SiteIndex {
   const entries = new Map(Object.entries(rows).map(([key, row]) => [key, { key, placements: row.placements ?? [], record: { values: row.values ?? {}, lifecycle: row.lifecycle ?? "published" } } as unknown as EntryInfo]));
-  return { pages, page: (pathname: string) => pages.find((candidate) => candidate.pathname === pathname), entry: (key: string) => entries.get(key) } as unknown as SiteIndex;
+  return { pages, page: (pathname: string) => pages.find((candidate) => candidate.pathname === pathname), entry: (key: string) => entries.get(key), listQueries: (pathname: string) => lists[pathname] ?? [] } as unknown as SiteIndex;
 }
 function edit(index: SiteIndex, extra: Partial<EntryEdit> & { orderField?: string; scopeField?: string; fields?: readonly ContentFieldDefinition[] } = {}): EntryEdit {
   const { orderField, scopeField, fields = [field("name"), field("order", "number"), field("group", "choice")], ...rest } = extra;
@@ -73,6 +74,21 @@ describe("what an edit does to the site", () => {
   it("says which lists a new Entry stays out of", () => {
     const index = site({ a: { placements: [place("/voices", "All voices")] }, b: { placements: [place("/voices", "All voices"), place("/", "Picks")] } });
     expect(placementNote(edit(index, { live: null }), false)).toBe("Home · Picks shows entries chosen in source code. New entries appear on Voices · All voices.");
+  });
+
+  it("says which field gets a new Entry into the lists it stays out of", () => {
+    const pages = [...PAGES, page("/craft", "Craft"), page("/tools", "Tools")];
+    const everywhere = [place("/voices", "All voices"), place("/", "Picks"), place("/craft", "Craft"), place("/tools", "Tools")];
+    const rows = (values: Record<string, unknown>) => ({ a: { placements: [everywhere[0]!], values }, b: { placements: everywhere } });
+    const asks = (fieldId: string, operator: string, value: unknown) => [{ conditions: [{ fieldId, operator, value }], limit: 4 }];
+    const fields = [field("featured", "boolean"), field("tags", "list"), field("group", "choice")];
+    const lists = { "/": asks("featured", "equals", true), "/craft": asks("tags", "contains", "craft"), "/tools": asks("tags", "contains", "tools") };
+    const note = (values: Record<string, unknown>, extra: { scopeField?: string } = {}, of: Lists = lists) => placementNote(edit(site(rows(values), pages, of), { live: null, fields, ...extra }), false);
+    expect(note({ featured: false })).toBe("Home · Picks, Craft and 1 more choose entries by Featured and Tags.");
+    expect(note({ featured: false, tags: ["craft", "tools"] })).toBe("Home · Picks chooses entries by Featured.");
+    expect(note({ featured: true, tags: ["craft", "tools"] })).toBe("Home · Picks, Craft and 1 more show only the first 4 entries.");
+    const grouped = { "/": asks("group", "equals", "x"), "/craft": asks("group", "equals", "y") };
+    expect(note({ group: "z" }, { scopeField: "group" }, grouped)).toBeUndefined();
   });
 
   it("names the edited fields no page shows, except position and group", () => {

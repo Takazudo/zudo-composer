@@ -65,7 +65,7 @@ function LeadList({ studio, group }: GroupProps): Child {
     <section>
       <div class="cms-group-title">
         <LineIcon name="list" size={17} /><h3>{computed(() => type.value?.name ?? "")}</h3><CountBadge count={computed(() => entries.value.length)} /><span class="cms-spacer" />
-        <AddEntryButton studio={studio} type={type} />
+        <AddEntryButton studio={studio} type={type} onPage />
       </div>
       <EntryList studio={studio} type={group.value.type} first={entries.value.length > LONG_LIST ? LONG_FIRST_ROWS : FIRST_ROWS} entries={entries} />
     </section>
@@ -90,7 +90,7 @@ function FoldedList({ studio, group }: GroupProps): Child {
           <LineIcon name={computed(() => (open.value ? "chevron-down" as const : "chevron-right" as const))} size={16} /><LineIcon name="list" size={16} />
           <b>{computed(() => type.value?.name ?? "")}</b><CountBadge count={computed(() => entries.value.length)} />
         </button>
-        <AddEntryButton studio={studio} type={type} />
+        <AddEntryButton studio={studio} type={type} onPage />
       </div>
       <Show when={open}>{() => <EntryList studio={studio} type={key} first={FIRST_ROWS} entries={entries} />}</Show>
     </section>

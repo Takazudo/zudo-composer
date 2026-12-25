@@ -1,5 +1,5 @@
 import { getScope } from "@takazudo/zfb/zudo-react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createComposerComponentProvider } from "../../../features/composer/component-provider";
 import { brochurePack, brochurePresentation, brochureSite } from "../../../test/brochure-site";
 import { openStudio, type OpenStudioOptions } from "../../../test/open-studio";
@@ -13,6 +13,8 @@ const CONTENT = project.providers.content[0]!.id;
 const open = (options: OpenStudioOptions = {}) => openStudio(project, { pack, components: brochurePresentation, ...options });
 const key = (modelId: string, recordId: string) => entryKey({ providerId: CONTENT, modelId, recordId });
 const course = (number: number) => key("course", `course-${number}`);
+
+afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("studio state", () => {
   it("opens the home page, keeps the page across modes and gives each Entry an address of its own", async () => {
@@ -48,6 +50,31 @@ describe("studio state", () => {
     await studio.site.indexed();
     expect(type().entries).toHaveLength(4);
     expect(studio.addBlocked(type())).toEqual(expect.any(String));
+  });
+
+  it("gives an Entry added to a page's list what that list asks for", async () => {
+    const { studio } = await open({ createLimits: { course: 4 } });
+    const type = studio.site.index.value!.type(`${CONTENT}/course`)!;
+    studio.addEntry(type, true);
+    const added = studio.entryKey.value!;
+    expect(studio.site.drafts.get(added)!.values).toEqual({ "course-open": true, "course-order": 4 });
+    await studio.site.indexed();
+    await settle();
+    expect(studio.place.value).toEqual({ entry: added, pathname: "/", label: "Our courses" });
+  });
+
+  it.each([
+    ["beside the editor", false],
+    ["over the whole window where nothing fits beside the editor", true],
+  ])("shows a chosen place %s", async (_, small) => {
+    vi.stubGlobal("matchMedia", () => ({ matches: small, addEventListener: () => {}, removeEventListener: () => {} }));
+    const { studio } = await open();
+    studio.openEntry(course(1));
+    const [here] = studio.site.index.value!.entry(course(1))!.placements;
+    studio.turnToPlace(course(1), here!);
+    expect(studio.frame.full.value).toBe(false);
+    studio.locate(course(1), here!);
+    expect([studio.frame.full.value, studio.entryKey.value]).toEqual([small, course(1)]);
   });
 
   it.each([

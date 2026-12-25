@@ -103,6 +103,19 @@ describe("site data", () => {
     expect(lifecycle(asPublished(next, null, new Set([entryKey({ ...ref, recordId: "article-new" })])), "article-new")).toBe("published");
   });
 
+  it("names an emptied text only where the Entry cannot be published without it", () => {
+    const next = brochureSite();
+    const model = next.providers.content[0]!.models.find((candidate) => candidate.id === "home-copy")!;
+    const [title, closing] = ["title", "closing"].map((key) => model.document.fields.find((field) => field.key === key)!);
+    title!.required = true;
+    closing!.required = false;
+    expect(asPublished(next, brochureSite()).providers.content).toEqual(next.providers.content);
+    expect(asPublished(next, brochureSite()).providers.content[0]).toBe(next.providers.content[0]);
+    const copy = entries(next).find((entry) => entry.id === "home-copy")!;
+    copy.values = { [title!.id]: "", [closing!.id]: "" };
+    expect(entries(asPublished(next, brochureSite())).find((entry) => entry.id === "home-copy")!.values).toEqual({ [title!.id]: "〈Title〉", [closing!.id]: "" });
+  });
+
   it("shows a new Entry's empty texts by their field names, on the page only", () => {
     const next = brochureSite();
     const course = next.providers.content[0]!.models.find((model) => model.id === "course")!;
