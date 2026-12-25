@@ -709,26 +709,30 @@ function compareStructure(options, isValidCapture) {
 	};
 }
 // server/authoring-workspace/source-limits.ts
+/** The most a Mapping can list. */
+var MOST = 1e3;
 /**
-* Blank-draft capacity per collection model: only collections every Mapping
-* lists without conditions or pins, sorted and limited, can grow, up to the
-* smallest such limit. Source code owns every other page.
+* How many Entries each collection an author may add to can hold: as many as
+* the longest list that takes them all, so none is saved and then cut off
+* everywhere. An Entry no list takes waits until source code places it.
+*
+* Entries that are one page's own title and description are left out. They come
+* with their page, and only source code adds one.
 */
-function sourceCreationLimits(project) {
+function sourceCreationLimits(project, pageMetadata = []) {
 	const limits = {};
 	const provider = project.providers.content.find((row) => row.id === "content-filesystem");
 	if (!provider) return limits;
 	const mappings = project.providers.mappings.flatMap((row) => row.records.map((record) => record.document));
+	const pageTexts = new Set(pageMetadata.flatMap((row) => row.recordId === void 0 ? [] : [row.modelId]));
 	for (const { id, document } of provider.models) {
-		if (document.kind !== "collection") continue;
-		const uses = mappings.filter((mapping) => mapping.contentModel.providerId === provider.id && mapping.contentModel.recordId === id);
-		if (!uses.length) continue;
-		const limit = Math.min(...uses.map(({ mode }) => {
-			if (mode.kind !== "collection") return 0;
-			const { conditions, pins, limit, sort } = mode.query;
-			return conditions.length || pins.length || !sort.length || !Number.isSafeInteger(limit) ? 0 : limit;
-		}));
-		if (limit > 1) limits[id] = limit;
+		if (document.kind !== "collection" || pageTexts.has(id)) continue;
+		const lists = mappings.flatMap(({ contentModel, mode }) => {
+			if (contentModel.providerId !== provider.id || contentModel.recordId !== id || mode.kind !== "collection") return [];
+			const { conditions, pins, limit } = mode.query;
+			return conditions.length === 0 && limit > pins.length ? [limit] : [];
+		});
+		limits[id] = lists.length ? Math.max(...lists) : MOST;
 	}
 	return limits;
 }
@@ -785,7 +789,7 @@ async function openSiteProjectSource(options) {
 		policy,
 		approvedFingerprint: comparison.fingerprint,
 		recovery,
-		createLimits: sourceCreationLimits(validated.project)
+		createLimits: sourceCreationLimits(validated.project, pageMetadata)
 	};
 }
 // server/authoring-workspace/local-trash-authorization.ts

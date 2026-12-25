@@ -61,5 +61,5 @@ export async function openSiteProjectSource(options: SiteProjectSourceOptions): 
   if (comparison.status === "drift") {
     throw new Error(`The saved workspace differs from site-project.json in ${comparison.changed.length} structural records (${comparison.changed.slice(0, 5).join(", ")}). Regenerate the host's CMS from source before editing.`);
   }
-  return { policy, approvedFingerprint: comparison.fingerprint, recovery, createLimits: sourceCreationLimits(validated.project) };
+  return { policy, approvedFingerprint: comparison.fingerprint, recovery, createLimits: sourceCreationLimits(validated.project, pageMetadata) };
 }

@@ -1693,11 +1693,14 @@ declare function compareSourceStructure(options: CompileAuthoringWorkspaceSnapsh
 }): SourceComparison;
 
 /**
- * Blank-draft capacity per collection model: only collections every Mapping
- * lists without conditions or pins, sorted and limited, can grow, up to the
- * smallest such limit. Source code owns every other page.
+ * How many Entries each collection an author may add to can hold: as many as
+ * the longest list that takes them all, so none is saved and then cut off
+ * everywhere. An Entry no list takes waits until source code places it.
+ *
+ * Entries that are one page's own title and description are left out. They come
+ * with their page, and only source code adds one.
  */
-declare function sourceCreationLimits(project: SiteProject): Record<string, number>;
+declare function sourceCreationLimits(project: SiteProject, pageMetadata?: readonly PageMetadataBinding[]): Record<string, number>;
 
 interface SiteProjectSourceOptions {
     composerConfig: ResolvedComposerConfig;
