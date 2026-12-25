@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { existsSync, realpathSync } from "node:fs";
 import Module, { createRequire } from "node:module";
@@ -11,7 +11,7 @@ import type { Description } from "@takazudo/zfb/zudo-react";
 import { APP_ROOT } from "../../plugins/roots.mjs";
 import { COMPONENT_PACK_ID } from "../../plugins/component-pack-plugin.mjs";
 import { resolveComposerDevConfig } from "../dev-server.mjs";
-import { loadHostConfig, loadHostContext } from "../host-context.mjs";
+import { createHostContextReader, loadHostConfig, loadHostContext } from "../host-context.mjs";
 import { createModuleEvaluator } from "../module-evaluator.mjs";
 
 let directory: string;
@@ -172,5 +172,89 @@ describe("host-owned module evaluation", () => {
     await writeFile(join(hostRoot, "pack.ts"), 'import { getScope } from "@takazudo/zfb/zudo-react";\nexport const componentPack = { manifest: {}, getScope };\n');
     await expect(loadHostContext({ workspaceRoot: hostRoot })).rejects.toThrow(/@takazudo\/zfb/);
     await expect(createDevGraph()).rejects.toThrow(/@takazudo\/zfb/);
+  });
+});
+
+describe("reading a host again and again", () => {
+  const packSource = (description: string) => `
+    import { defineComponent, defineComponentPack } from "@zudo-composer/component-contract";
+    import { title } from "./title";
+    export const Probe = () => null;
+    export const componentPack = defineComponentPack({ packId: "host-context-fixture", packVersion: "1.0.0", components: [defineComponent()(Probe, {
+      id: "probe", schemaVersion: 1, title, category: "Content", description: ${JSON.stringify(description)},
+      source: { module: "host-context-fixture/components", exportKind: "named", exportName: "Probe" }, defaults: {}, fields: [],
+    })] });
+  `;
+
+  async function fixture() {
+    await mkdir(join(hostRoot, "node_modules/@zudo-composer"));
+    await symlink(realpathSync(join(APP_ROOT, "node_modules/@zudo-composer/component-contract")), join(hostRoot, "node_modules/@zudo-composer/component-contract"), "dir");
+    await writeFile(join(hostRoot, "package.json"), JSON.stringify({ name: "host-context-fixture", type: "module", exports: { "./components": "./pack.ts" } }));
+    await writeFile(join(hostRoot, "zudo-composer.config.ts"), 'export default { pack: "host-context-fixture/components" };\n');
+    await writeFile(join(hostRoot, "pack.ts"), packSource("First"));
+    await writeFile(join(hostRoot, "title.ts"), 'export const title = "Probe";\n');
+    return createHostContextReader({ workspaceRoot: hostRoot });
+  }
+  const component = (context: Awaited<ReturnType<typeof loadHostContext>>) => context.pack.manifest.components[0]!;
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it("keeps the context while none of the host's files changed, and reads a changed host again", async () => {
+    const read = await fixture();
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now + 60_000);
+    const first = await read();
+    expect(component(first)).toMatchObject({ title: "Probe", description: "First" });
+    expect(await read()).toBe(first);
+
+    await writeFile(join(hostRoot, "unrelated.ts"), "export {};\n");
+    expect(await read()).toBe(first);
+    await writeFile(join(hostRoot, "title.ts"), 'export const title = "Imported by the pack";\n');
+    const second = await read();
+    expect(component(second).title).toBe("Imported by the pack");
+    expect(await read()).toBe(second);
+    await writeFile(join(hostRoot, "pack.ts"), packSource("Second description"));
+    expect(component(await read()).description).toBe("Second description");
+    await writeFile(join(hostRoot, "zudo-composer.config.ts"), 'export default { pack: "host-context-fixture/components", dataDir: "elsewhere" };\n');
+    expect((await read()).composerConfig.paths.data).toBe(join(hostRoot, "elsewhere"));
+  });
+
+  it("evaluates a host every time while its code reads files that no import names", async () => {
+    const read = await fixture();
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now + 60_000);
+    await writeFile(join(hostRoot, "title.ts"), `
+      import { readFileSync } from "node:fs";
+      import { join } from "node:path";
+      export const title = readFileSync(join(import.meta.dirname, "title.txt"), "utf8");
+    `);
+    await writeFile(join(hostRoot, "title.txt"), "From a file");
+    expect(component(await read()).title).toBe("From a file");
+    await writeFile(join(hostRoot, "title.txt"), "Changed in the file");
+    expect(component(await read()).title).toBe("Changed in the file");
+  });
+
+  it("does not hide a broken host behind the last good context", async () => {
+    const read = await fixture();
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now + 60_000);
+    const first = await read();
+    await writeFile(join(hostRoot, "pack.ts"), "export const componentPack = ;\n");
+    await expect(read()).rejects.toThrow();
+    await expect(read()).rejects.toThrow();
+    await writeFile(join(hostRoot, "pack.ts"), packSource("Repaired"));
+    expect(component(await read()).description).toBe("Repaired");
+    expect(component(first).description).toBe("First");
+    await rm(join(hostRoot, "title.ts"));
+    await expect(read()).rejects.toThrow(/title/);
+  });
+
+  it("reads a host again while its files changed only moments ago", async () => {
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now);
+    const read = await fixture();
+    const first = await read();
+    const second = await read();
+    expect(second).not.toBe(first);
+    expect(second.pack.manifest).toEqual(first.pack.manifest);
   });
 });

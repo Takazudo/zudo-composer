@@ -8,4 +8,5 @@ export {
   createFilesystemCompositionStore,
 } from "./store";
 
+export { createLinkedJsxProvider } from "./linked-jsx-provider";
 export type { ReviewedCompositionEdit } from "./reviewed-edit";

@@ -1,4 +1,4 @@
-import { t as createHostedContentService } from "./chunks/service-CKX8jJ93.mjs";
+import { t as createHostedContentService } from "./chunks/service-B8Vz2lOw.mjs";
 import { i as stateIdentity } from "./chunks/canonical-Bome4FHb.mjs";
 // src/hosted-content/testing.ts
 var receiptKey = (actorId, operationKey) => JSON.stringify([actorId, operationKey]);

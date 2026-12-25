@@ -1,5 +1,6 @@
 import { computed, Show, type Child, type Scope } from "@takazudo/zfb/zudo-react";
 import { LineIcon, type LineIconName } from "../../components/icons/line-icon";
+import { layerOpen } from "../../components/overlay";
 import { memo } from "../../components/reactive";
 import { Button } from "../../components/ui";
 import type { EntryForm } from "./entry-form";
@@ -38,7 +39,7 @@ export function saveShortcut(scope: Scope, form: EntryForm, save: () => Promise<
     const onKey = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== "s" || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
       event.preventDefault();
-      if (form.dirty.value && !document.querySelector("dialog[open]")) void save();
+      if (form.dirty.value && !layerOpen()) void save();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

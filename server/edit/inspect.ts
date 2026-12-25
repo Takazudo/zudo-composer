@@ -32,9 +32,8 @@ async function requireExistingRecordStore(root: string): Promise<void> {
   if (!pointer || typeof pointer !== "object" || !("entries" in pointer) || !Array.isArray(pointer.entries) || !pointer.entries.some((entry: unknown) => entry && typeof entry === "object" && "id" in entry && entry.id === "meta")) throw new Error(`Canonical storage lacks its metadata marker: ${root}. Explicit recovery is required.`);
 }
 
-/** Open only existing stores: inspection must never initialize CMS state. */
-export async function captureHost<T extends Pick<CaptureHostOptions, "config" | "pack">>(options: T) {
-  const { config } = options;
+/** The selected ready workspace, once every one of its stores is known to exist. */
+export async function openSelectedWorkspace(config: ResolvedComposerConfig) {
   const registryRoot = join(config.paths.data, "workspaces");
   await requireExistingRecordStore(registryRoot);
   const registry = await createFilesystemWorkspaceRegistry({ registryRoot });
@@ -49,6 +48,13 @@ export async function captureHost<T extends Pick<CaptureHostOptions, "config" | 
     ...[roots.sitemaps, roots.mappings, roots.content].map(requireExistingRecordStore),
     requireExisting(config.paths.assets, true), requireExisting(join(config.paths.assets, "versions"), true),
   ]);
+  return { registry, generation, workspaceId, workspace, roots };
+}
+
+/** Open only existing stores: inspection must never initialize CMS state. */
+export async function captureHost<T extends Pick<CaptureHostOptions, "config" | "pack">>(options: T) {
+  const { config } = options;
+  const { registry, generation, workspaceId, workspace, roots } = await openSelectedWorkspace(config);
   const [compositions, sitemaps, mappings, assets, content] = await Promise.all([
     createFilesystemCompositionStore({ compositionsRoot: roots.compositions, provideJsx: () => { throw new Error("Inspection never generates JSX."); } }),
     createFilesystemSitemapStore({ sitemapsRoot: roots.sitemaps }),
@@ -64,6 +70,7 @@ export async function captureHost<T extends Pick<CaptureHostOptions, "config" | 
     tokens: { registry: generation, compositions: compositionSnapshot.mutationToken, sitemaps: sitemapSnapshot.mutationToken, mappings: mappingSnapshot.mutationToken, assets: assetSnapshot.mutationToken, content: contentSnapshot.mutationToken },
     records: { compositions: compositionSnapshot.records, sitemaps: sitemapSnapshot.records, mappings: mappingSnapshot.records },
     assets: assetSnapshot,
+    content: contentSnapshot,
   };
 }
 export type HostCapture = Awaited<ReturnType<typeof captureHost<CaptureHostOptions>>>;

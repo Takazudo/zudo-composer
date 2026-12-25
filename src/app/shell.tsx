@@ -1,4 +1,5 @@
 import { computed, getScope, Show, signal, type Child } from "@takazudo/zfb/zudo-react";
+import { layerOpen } from "../components/overlay";
 import { read, type MaybeSignal } from "../components/reactive";
 import type { ThemeController, ThemeSnapshot } from "../theme/theme";
 import { DemoNotice } from "./demo-notice";
@@ -38,7 +39,7 @@ export function Shell({ children, path, themeController, themeSnapshot, frame, s
   getScope().onActivate(() => {
     const keydown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
-      if (document.querySelector('[role="menu"], dialog[open]')) return;
+      if (layerOpen()) return;
       const chord = (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k";
       const slash = event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey && !occupied(event);
       if (!chord && !slash) return;

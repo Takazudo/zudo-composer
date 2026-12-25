@@ -5,8 +5,7 @@ import type { JsonValue, TrustedComponentPack } from "@zudo-composer/component-c
 import type { ResolvedComposerConfig } from "../config/config";
 import { createFilesystemWorkspaceRegistry } from "../../src/app/workspace-filesystem/registry";
 import { createComponentCatalog } from "../../src/composer/model/types";
-import { planLinkedJsxModules } from "../../src/composer/source/plan-linked-jsx";
-import { createFilesystemCompositionStore } from "../../src/composer/storage/filesystem";
+import { createFilesystemCompositionStore, createLinkedJsxProvider } from "../../src/composer/storage/filesystem";
 import { createFilesystemContentStore } from "../../src/content/storage/filesystem";
 import { createFilesystemMappingStore } from "../../src/mapping/storage/filesystem";
 import { createFilesystemSitemapStore } from "../../src/sitemapper/storage/filesystem";
@@ -46,24 +45,12 @@ async function initialize(options: Parameters<typeof initializeAuthoringWorkspac
   const registry = await createFilesystemWorkspaceRegistry({ registryRoot: join(composerConfig.paths.data, "workspaces") });
   const revision = createHash("sha256").update(canonicalStringifyJson(project as unknown as JsonValue)).digest("hex");
   await registry.create(project, revision, workspaceId);
-  const catalog = createComponentCatalog(pack.manifest);
   const compositions = await createFilesystemCompositionStore({
     compositionsRoot: roots.compositions,
-    provideJsx: (record, request) => {
-      const planned = planLinkedJsxModules({
-        manifest: catalog, records: request.records,
-        sourceOutcomes: new Map(request.sourceOutcomes.map(({ id, outcome }) => [id, outcome])),
-        moduleSpecifier: (id) => `./composition-${id}`,
-      }).byRecordId.get(record.id);
-      if (planned?.status !== "generated") throw new Error(`Cannot generate Composition ${record.id}`);
-      return planned.code;
-    },
+    provideJsx: createLinkedJsxProvider(createComponentCatalog(pack.manifest)),
   });
-  const templateFirst = (record: typeof compositionsProvider.records[number]) => Number(record.document.publication?.kind === "global-template");
-  for (const record of [...compositionsProvider.records].sort((a, b) => templateFirst(b) - templateFirst(a))) {
-    const result = await compositions.put(record);
-    if (result.derived.status === "blocked") throw new Error(`Blocked Composition ${record.id}`);
-  }
+  const derived = await compositions.seed(compositionsProvider.records);
+  if (derived.status === "blocked") throw new Error(`Blocked Compositions: ${JSON.stringify(derived.records.filter(({ status }) => status === "blocked"))}`);
   const content = await createFilesystemContentStore({ contentRoot: roots.content });
   await content.seed({ models: contentProvider.models, entries: contentProvider.entries });
   const mappings = await createFilesystemMappingStore({ mappingsRoot: roots.mappings });

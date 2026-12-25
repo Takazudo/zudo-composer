@@ -1,4 +1,5 @@
 import type { Scope } from "@takazudo/zfb/zudo-react";
+import { layerOpen } from "../../components/overlay";
 import type { StudioState } from "./studio-state";
 
 /** One step back towards the plain page view. False when there is nothing left to close. */
@@ -20,7 +21,7 @@ export function bindStudioKeys(scope: Scope, studio: StudioState): void {
   scope.onActivate(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
-      if (document.querySelector('[role="menu"], dialog[open]')) return;
+      if (layerOpen()) return;
       if (stepBack(studio)) event.preventDefault();
     };
     const onLeave = (event: BeforeUnloadEvent) => {

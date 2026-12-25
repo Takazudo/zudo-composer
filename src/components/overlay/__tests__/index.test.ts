@@ -38,6 +38,7 @@ describe("overlay module", () => {
       "OverlayPortal",
       "computeMenuPosition",
       "createMenu",
+      "layerOpen",
     ]);
   });
 });

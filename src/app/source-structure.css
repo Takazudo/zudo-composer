@@ -170,8 +170,9 @@
   .cms-source-structure[data-compositions="true"] {
     grid-template-columns: minmax(0, 1fr);
     /* Stacked panes take their own height and the route scrolls; fixed shares left a 196px window onto the page tree. */
-    grid-template-rows: max-content max-content minmax(30rem, auto);
+    grid-template-rows: max-content max-content minmax(max-content, auto);
   }
+  .cms-source-structure[data-compositions="true"] > .cms-composition-preview { min-block-size: 30rem; }
 }
 
 .cms-source-structure__group .cms-group-heading {

@@ -9,8 +9,7 @@ import { resolveWorkspaceRegistryRoot } from "../../plugins/workspace-domain-pro
 import { createWorkspaceRegistryService } from "../../src/app/workspace-filesystem/dev-server-entry";
 import { createFilesystemWorkspaceRegistry } from "../../src/app/workspace-filesystem/registry";
 import { createComponentCatalog } from "../../src/composer/model/types";
-import { planLinkedJsxModules } from "../../src/composer/source/plan-linked-jsx";
-import { createFilesystemCompositionStore } from "../../src/composer/storage/filesystem";
+import { createFilesystemCompositionStore, createLinkedJsxProvider } from "../../src/composer/storage/filesystem";
 import { createFilesystemContentStore } from "../../src/content/storage/filesystem";
 import { createFilesystemMappingStore } from "../../src/mapping/storage/filesystem";
 import { createFilesystemSitemapStore } from "../../src/sitemapper/storage/filesystem";
@@ -171,25 +170,13 @@ export async function produceReadyWorkspace(input: unknown, options: ReadyWorksp
     const registryRoot = join(stagedRoot, destinations[4]!);
     const registry = await createFilesystemWorkspaceRegistry({ registryRoot, newMutationToken: tokenSource("workspace") });
     const created = await registry.create(project, revision, READY_WORKSPACE_ID, true);
-    const catalog = createComponentCatalog(pack.manifest);
     const compositions = await createFilesystemCompositionStore({
       compositionsRoot: stagedDomains.compositions,
-      provideJsx: (record, request) => {
-        const planned = planLinkedJsxModules({
-          manifest: catalog, records: request.records,
-          sourceOutcomes: new Map(request.sourceOutcomes.map(({ id, outcome }) => [id, outcome])),
-          moduleSpecifier: (id) => `./composition-${id}`,
-        }).byRecordId.get(record.id);
-        if (planned?.status !== "generated") throw new Error(`Ready workspace Composition ${record.id} has blocked generated JSX: ${releaseJson(planned)}`);
-        return planned.code;
-      },
+      provideJsx: createLinkedJsxProvider(createComponentCatalog(pack.manifest)),
     });
     const records = requireProvider(project, "compositions", "files").records;
-    const template = (record: typeof records[number]) => Number(record.document.publication?.kind === "global-template");
-    for (const record of [...records].sort((a, b) => template(b) - template(a))) {
-      const result = await compositions.put(record);
-      if (result.derived.status === "blocked") throw new Error(`Ready workspace Composition ${record.id} was not fully persisted: ${releaseJson(result)}`);
-    }
+    const derived = await compositions.seed(records);
+    if (derived.status === "blocked") throw new Error(`Ready workspace Compositions were not fully persisted: ${releaseJson(derived)}`);
     // Git cannot retain an empty directory. The Composer reader ignores this
     // marker; the other three domains retain their canonical metadata records.
     if (records.length === 0) await writeFile(join(stagedDomains.compositions, ".gitkeep"), "", { flag: "wx" });

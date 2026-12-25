@@ -241,11 +241,11 @@ export class TransactionalSitemapStore implements SitemapCollectionStore {
   // ------------------------------------------------------------------- reads
 
   /**
-   * Re-checks the layout marker like every other read, rather than trusting a
-   * previous successful read.
+   * Reads the current generation and no record. `snapshot()` still checks the
+   * layout marker and every record before a token is used for a save.
    */
-  async mutationToken(): Promise<string> {
-    return (await this.snapshot()).mutationToken;
+  mutationToken(): Promise<string> {
+    return this.records.mutationToken();
   }
 
   async snapshot(): Promise<{ mutationToken: string; records: readonly SitemapRecord[] }> {

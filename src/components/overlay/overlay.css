@@ -179,7 +179,7 @@
 }
 
 .cms-dialog::backdrop {
-  background: var(--color-overlay, #02070eb3);
+  background: var(--color-overlay);
   backdrop-filter: blur(3px);
 }
 

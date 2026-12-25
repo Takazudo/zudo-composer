@@ -6,8 +6,7 @@ import type { ResolvedComposerConfig } from "../server/config/config";
 import { resolveWorkspaceRegistryRoot } from "../plugins/workspace-domain-provider.mjs";
 import { createWorkspaceRegistryService } from "../src/app/workspace-filesystem/dev-server-entry";
 import { createComponentCatalog } from "../src/composer/model/types";
-import { planLinkedJsxModules } from "../src/composer/source/plan-linked-jsx";
-import { createFilesystemCompositionStore } from "../src/composer/storage/filesystem";
+import { createFilesystemCompositionStore, createLinkedJsxProvider } from "../src/composer/storage/filesystem";
 import { createFilesystemContentStore } from "../src/content/storage/filesystem";
 import { createFilesystemMappingStore } from "../src/mapping/storage/filesystem";
 import { createFilesystemSitemapStore } from "../src/sitemapper/storage/filesystem";
@@ -47,18 +46,9 @@ export async function readCmsFixture(options: {
       const missing = await registry.missingDirectories(record.id);
       if (missing.length) throw new Error(`Workspace ${record.id} is missing directories: ${missing.join(", ")}.`);
       const scoped = workspaceDomainRoots(domainRoots, record.id);
-      const catalog = createComponentCatalog(pack.manifest);
       const compositions = await createFilesystemCompositionStore({
         compositionsRoot: scoped.compositions,
-        provideJsx: (composition, request) => {
-          const planned = planLinkedJsxModules({
-            manifest: catalog, records: request.records,
-            sourceOutcomes: new Map(request.sourceOutcomes.map(({ id, outcome }) => [id, outcome])),
-            moduleSpecifier: (id) => `./composition-${id}`,
-          }).byRecordId.get(composition.id);
-          if (planned?.status !== "generated") throw new Error(`Composition ${composition.id} has blocked JSX: ${JSON.stringify(planned)}`);
-          return planned.code;
-        },
+        provideJsx: createLinkedJsxProvider(createComponentCatalog(pack.manifest)),
       });
       // list() omits invalid canonical records. Enumerate files and require
       // get() to accept each one, including a future-schema record.

@@ -1,5 +1,5 @@
 import { i as stateIdentity, n as HostedContentError, r as incompleteEntriesMessage, t as canonicalSerialize } from "./chunks/canonical-Bome4FHb.mjs";
-import { a as isContentAssetUse, c as validateContentModelRecord, d as isJsonSafe, f as isPlainObject, i as diagnoseContentEntryCompleteness, l as isSafeRecordId, n as sameValue, o as isValueValidForField, r as buildContentGraphIndex, s as validateContentEntryRecord, t as createHostedContentService, u as cloneJson } from "./chunks/service-CKX8jJ93.mjs";
+import { a as isContentAssetUse, c as validateContentModelRecord, d as copyJson, f as isJsonSafe, i as diagnoseContentEntryCompleteness, l as isSafeRecordId, n as sameValue, o as isValueValidForField, p as isPlainObject, r as buildContentGraphIndex, s as validateContentEntryRecord, t as createHostedContentService, u as cloneJson } from "./chunks/service-B8Vz2lOw.mjs";
 import { ContractValidationError, RESERVED_PERSISTED_KEYS, componentPackManifestSchema, validateFieldValue } from "@zudo-composer/component-contract";
 import { parser } from "@lezer/markdown";
 import { t as createHostedContentEditorial } from "./chunks/editorial-DPZGkK1K.mjs";
@@ -2806,20 +2806,23 @@ function evaluateResolvedMapping(definition, entry, options = {}) {
 	};
 }
 // src/site-project/model/canonical.ts
+var isHighSurrogate = (unit) => unit >= 55296 && unit <= 56319;
+var isLowSurrogate = (unit) => unit >= 56320 && unit <= 57343;
 /** Locale-independent lexicographic comparison by Unicode code point. */
 function compareUnicodeCodePoints(left, right) {
-	const leftPoints = Array.from(left, (character) => character.codePointAt(0));
-	const rightPoints = Array.from(right, (character) => character.codePointAt(0));
-	const length = Math.min(leftPoints.length, rightPoints.length);
-	for (let index = 0; index < length; index += 1) if (leftPoints[index] !== rightPoints[index]) return leftPoints[index] < rightPoints[index] ? -1 : 1;
-	return leftPoints.length === rightPoints.length ? 0 : leftPoints.length < rightPoints.length ? -1 : 1;
+	const length = Math.min(left.length, right.length);
+	let index = 0;
+	while (index < length && left.charCodeAt(index) === right.charCodeAt(index)) index += 1;
+	if (index === length) return Math.sign(left.length - right.length);
+	const start = index > 0 && isHighSurrogate(left.charCodeAt(index - 1)) && (isLowSurrogate(left.charCodeAt(index)) || isLowSurrogate(right.charCodeAt(index))) ? index - 1 : index;
+	return left.codePointAt(start) < right.codePointAt(start) ? -1 : 1;
 }
 function compareById(left, right) {
 	return compareUnicodeCodePoints(left.id, right.id);
 }
 /** Sort only set-like provider/record collections; authored tree/field order remains semantic. */
 function canonicalizeSiteProject(project) {
-	const copy = structuredClone(project);
+	const copy = copyJson(project);
 	copy.providers.compositions.sort(compareById);
 	for (const provider of copy.providers.compositions) provider.records.sort(compareById);
 	copy.providers.content.sort(compareById);
@@ -3903,7 +3906,7 @@ function collector(options = {}) {
 			for (const node of nodes) {
 				const component = catalog.get(node.componentId);
 				if (component) node.props = {
-					...structuredClone(component.defaults),
+					...copyJson(component.defaults),
 					...node.props
 				};
 				if (!component) {
@@ -3941,7 +3944,7 @@ function collector(options = {}) {
 	};
 }
 function resolveCompositionAsset(document, catalog, options = {}) {
-	const output = structuredClone(document), scan = collector(options);
+	const output = copyJson(document), scan = collector(options);
 	scan.composition(output, catalog, {
 		domain: "compositions",
 		providerId: "preview",
@@ -3953,7 +3956,7 @@ function resolveCompositionAsset(document, catalog, options = {}) {
 	};
 }
 function resolveSiteProjectAsset(project, catalog, options = {}) {
-	const output = structuredClone(project), scan = collector(options);
+	const output = copyJson(project), scan = collector(options);
 	for (const provider of output.providers.content) for (const entry of provider.entries) {
 		const model = provider.models.find(({ id }) => id === entry.modelId);
 		if (!model) {
@@ -3979,7 +3982,7 @@ function resolveSiteProjectAsset(project, catalog, options = {}) {
 	});
 	for (const route of options.routes ?? []) {
 		const start = scan.index.references.length;
-		const document = structuredClone(route.composition.document);
+		const document = copyJson(route.composition.document);
 		scan.composition(document, catalog, {
 			domain: "materialization",
 			providerId: route.composition.local.providerId,
@@ -3987,7 +3990,7 @@ function resolveSiteProjectAsset(project, catalog, options = {}) {
 			sourceRecordId: route.composition.local.recordId,
 			pathname: route.pathname
 		});
-		if (route.composition.linkedSource) scan.composition(structuredClone(route.composition.linkedSource.document), catalog, {
+		if (route.composition.linkedSource) scan.composition(copyJson(route.composition.linkedSource.document), catalog, {
 			domain: "materialization",
 			providerId: route.composition.linkedSource.ref.providerId,
 			recordId: route.composition.linkedSource.ref.recordId,
@@ -4211,7 +4214,10 @@ function repeatedNodeId(attachmentId, entryId, nodeId) {
 }
 function cloneRepeatedNodes(nodes, attachmentId, entryId) {
 	return nodes.map((node) => ({
-		...structuredClone(node),
+		...copyJson({
+			...node,
+			slots: {}
+		}),
 		id: repeatedNodeId(attachmentId, entryId, node.id),
 		slots: Object.fromEntries(Object.entries(node.slots).map(([slotId, children]) => [slotId, cloneRepeatedNodes(children, attachmentId, entryId)]))
 	}));
@@ -4284,7 +4290,7 @@ function routeIdentity(project, route, active, occupied) {
 	return id;
 }
 function cloneDocument(document) {
-	return structuredClone(document);
+	return copyJson(document);
 }
 function projectRouteDiagnostic(diagnostic, indexed, entryProviderId) {
 	return {
@@ -4656,10 +4662,13 @@ async function compileSiteProject(project, options) {
 					return;
 				}
 				for (const id of repeatedIds) occupiedNodeIds.add(id);
-				const sources = materializationSources.get(routeContext.pathname) ?? [];
+				const sources = materializationSources.get(routeContext.pathname) ?? {
+					all: [],
+					byRenderedNode: /* @__PURE__ */ new Map()
+				};
 				for (const originalNodeId of nodeIds(nested.root)) {
-					const prior = sources.find((source) => source.renderedNodeId === originalNodeId);
-					sources.push({
+					const prior = sources.byRenderedNode.get(originalNodeId);
+					const source = {
 						renderedNodeId: repeatedNodeId(attachment.id, entry.id, originalNodeId),
 						providerId: prior?.providerId ?? mapping.document.composition.providerId,
 						recordId: prior?.recordId ?? mapping.document.composition.recordId,
@@ -4670,7 +4679,9 @@ async function compileSiteProject(project, options) {
 							modelId: entry.modelId,
 							recordId: entry.id
 						}, ...prior?.entries ?? []]
-					});
+					};
+					sources.all.push(source);
+					if (!sources.byRenderedNode.has(source.renderedNodeId)) sources.byRenderedNode.set(source.renderedNodeId, source);
 				}
 				materializationSources.set(routeContext.pathname, sources);
 				const repeated = cloneRepeatedNodes(nested.root, attachment.id, entry.id);
@@ -5009,7 +5020,7 @@ async function compileSiteProject(project, options) {
 		}
 		const modules = batch.records.filter((plan) => plan.status === "generated").map(asModule).sort(compareModules);
 		routes.push({
-			...materializationSources.has(expanded.pathname) ? { materializationSources: materializationSources.get(expanded.pathname) } : {},
+			...materializationSources.has(expanded.pathname) ? { materializationSources: materializationSources.get(expanded.pathname).all } : {},
 			pathname: expanded.pathname,
 			displayTitle,
 			ancestors: expanded.ancestors,

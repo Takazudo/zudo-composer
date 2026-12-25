@@ -1602,6 +1602,8 @@ declare class TransactionalContentStore implements ContentStore {
         readonly label: "Project files";
     };
     readonly transactionScope: "provider";
+    /** Content's token at the record store's own token, which every commit replaces. */
+    private lastRead;
     protected constructor(records: RecordTransactionStorage, now: () => string, revisionProvenance: ContentProvenance, validationPolicy?: ContentValidationPolicy | undefined);
     static fromRecords(records: RecordTransactionStorage, now?: () => string, revisionProvenance?: ContentProvenance, validationPolicy?: ContentValidationPolicy): Promise<TransactionalContentStore>;
     contentValidationIdentity(): Promise<string | undefined>;
@@ -1651,6 +1653,8 @@ declare class TransactionalContentStore implements ContentStore {
      */
     private revisionsFor;
     readAll(): Promise<ContentSnapshot>;
+    /** The current token. Reads the records only when they changed since this store's last read. */
+    mutationToken(): Promise<number>;
     listModels(): Promise<readonly ContentModelSummary[]>;
     getModel(id: string): Promise<ContentLoadOutcome<ContentModelRecord>>;
     countEntries(modelId: string): Promise<number>;
@@ -1876,8 +1880,8 @@ declare class TransactionalMappingStore implements MappingStore {
      */
     private mutate;
     /**
-     * Re-checks the layout marker like every other read, rather than trusting a
-     * previous successful read.
+     * Reads the current generation and no record. `snapshot()` still checks the
+     * layout marker and every record before a token is used for a save.
      */
     mutationToken(): Promise<string>;
     snapshot(): Promise<{
@@ -1967,8 +1971,8 @@ declare class TransactionalSitemapStore implements SitemapCollectionStore {
      */
     private mutate;
     /**
-     * Re-checks the layout marker like every other read, rather than trusting a
-     * previous successful read.
+     * Reads the current generation and no record. `snapshot()` still checks the
+     * layout marker and every record before a token is used for a save.
      */
     mutationToken(): Promise<string>;
     snapshot(): Promise<{
@@ -2069,6 +2073,7 @@ declare class FilesystemCompositionStore implements CompositionLifecycleStore {
         readonly label: "Local files";
         readonly storageLabel: "Development composition files";
     };
+    private lastSnapshot;
     /** Internal read barrier for another domain's reviewed commit. The callback
      * must not reenter this Composition store or mutate its root. A foreign
      * uncertain commit must not strand our read-only writer lock. */
@@ -2081,6 +2086,8 @@ declare class FilesystemCompositionStore implements CompositionLifecycleStore {
         mutationToken: string;
         records: readonly CompositionRecord[];
     }>;
+    private fingerprint;
+    /** The token stands for the files' content, so files that still read the same need no decoding. */
     mutationToken(): Promise<string>;
     private constructor();
     private get operations();
@@ -2103,6 +2110,13 @@ declare class FilesystemCompositionStore implements CompositionLifecycleStore {
      * injected provider is called.
      */
     put(record: CompositionRecord, jsx?: string): Promise<CompositionSaveOutcome>;
+    /**
+     * Stores the records of a new workspace. The output is planned once, for all
+     * of them together, where a `put` for each would plan every output again.
+     */
+    seed(records: readonly CompositionRecord[]): Promise<CompositionDerivedOutputOutcome>;
+    private detachedRecord;
+    private write;
     delete(id: string): Promise<boolean>;
     /**
      * The root queue serializes every Composer-managed filesystem operation.
@@ -2140,6 +2154,7 @@ declare class FilesystemCompositionStore implements CompositionLifecycleStore {
      * save fail either that save or its own open (#1198).
      */
     private readClosureForRead;
+    private readFilesForRead;
     /**
      * Report derived output without the lock when every artifact already matches
      * its plan. Any needed write, unreadable artifact or pending journal returns
@@ -2147,6 +2162,8 @@ declare class FilesystemCompositionStore implements CompositionLifecycleStore {
      */
     private currentOutputsWithoutLock;
     private readDependencyClosure;
+    private readCanonicalFiles;
+    private closureOf;
     private assertClosureUnchanged;
     private assertBindingTransition;
     private outputTargetsForGet;
@@ -2158,6 +2175,8 @@ declare class FilesystemCompositionStore implements CompositionLifecycleStore {
     private summarizeDerivedOutputs;
     private run;
     private reviewedJournal;
+    /** Complete a reviewed edit that an interrupted writer left prepared. Takes the writer lock only when there is one. */
+    recoverReviewedEdit(): Promise<void>;
     reviewedEditReceipt<T extends object = Record<string, unknown>>(operationId: string): Promise<T | undefined>;
     recordReviewedEditRefusal<T extends object>(operationId: string, planDigest: string, receipt: T): Promise<T>;
     commitReviewedEdit<T extends object>(input: ReviewedCompositionEdit<T>, recheck?: (snapshot: {
@@ -2169,6 +2188,7 @@ declare class FilesystemCompositionStore implements CompositionLifecycleStore {
     private jsonPath;
     private jsxPath;
     private readCanonical;
+    private decodeCanonical;
     private getProductionJsx;
     private deleteValidatedPair;
 }
@@ -2518,6 +2538,7 @@ declare function captureHost<T extends Pick<CaptureHostOptions, "config" | "pack
         mappings: readonly MappingRecord[];
     };
     assets: AssetSnapshot;
+    content: ContentSnapshot;
 }>;
 type HostCapture = Awaited<ReturnType<typeof captureHost<CaptureHostOptions>>>;
 interface InspectPageRequest {

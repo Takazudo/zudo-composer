@@ -212,10 +212,12 @@ describe("Mapping filesystem layout and stale-token rejection", () => {
     const { root, store } = await setup();
     const other = await createFilesystemMappingStore({ mappingsRoot: root });
     const captured = await store.snapshot();
+    expect(await store.mutationToken()).toBe(captured.mutationToken);
 
     await other.put(mapping("new"));
     const observed = await store.snapshot();
     expect(observed.mutationToken).not.toBe(captured.mutationToken);
+    expect(await store.mutationToken()).toBe(observed.mutationToken);
     expect(observed.records).toHaveLength(1);
   });
 });

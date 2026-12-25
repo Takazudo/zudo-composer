@@ -10,9 +10,9 @@ import { createNativeContentEditorial } from "../../src/content/editorial/native
 import { EditorialError, type ContentEditorialBoundary, type EditorialFieldsRequest } from "../../src/content/editorial/types";
 import { createFilesystemContentStore } from "../../src/content/storage/filesystem/store";
 import { executeAuthoringOperation } from "../edit/authoring-lease.mjs";
-import { captureAuthoringWorkspace, identityRuntime, type AuthoringWorkspaceSnapshot, type CaptureAuthoringWorkspaceOptions } from "./capture";
+import { authoringStateDigest, captureAuthoringWorkspaceState, identityRuntime, type AuthoringWorkspaceState, type CaptureAuthoringWorkspaceOptions } from "./capture";
 import { checkedEntryRef, restoredEntry, trashableEntry, unpublishableEntry } from "../../src/site-project/source-entries";
-import { compareSourceStructure, type SourceStructurePolicy } from "./source-policy";
+import { compareCapturedStructure, type SourceStructurePolicy } from "./source-policy";
 
 /** Trusted local host context. Only the field request may originate from the client. */
 export interface SourceContentHost extends CaptureAuthoringWorkspaceOptions {
@@ -34,7 +34,7 @@ export async function saveSourceContent(host: SourceContentHost, request: Editor
 
 // Inside the Assets barrier, validate new uses against the same catalog as the
 // captured project. Alt/caption edits keep legacy and historical refs intact.
-async function checkAssetSelections(host: SourceContentHost, snapshot: AuthoringWorkspaceSnapshot,
+async function checkAssetSelections(host: SourceContentHost, snapshot: AuthoringWorkspaceState,
   { entry, values }: Pick<EditorialFieldsRequest, "entry" | "values">) {
   const provider = snapshot.project.providers.content.find(item => item.id === entry.providerId);
   const model = provider?.models.find(item => item.id === entry.modelId);
@@ -80,7 +80,7 @@ export async function reviewSourceFields(host: ReviewedSourceHost, input: Omit<E
     const { entry, operationKey, values, clear } = request;
     const record = snapshot.project.providers.content.find(provider => provider.id === entry.providerId)
       ?.entries.find(row => row.modelId === entry.modelId && row.id === entry.recordId);
-    if (request.baseRevision !== snapshot.digest || !record || record.generation !== request.expectedEntryGeneration)
+    if (request.baseRevision !== authoringStateDigest(snapshot) || !record || record.generation !== request.expectedEntryGeneration)
       throw new Error("Review source changed.");
     const fields = [...Object.keys(values), ...clear];
     if (!actor || !fields.length || new Set(fields).size !== fields.length ||
@@ -152,7 +152,7 @@ export async function trashSourceEntry(host: SourceContentHost, input: { entry: 
   });
 }
 
-function contentToken(snapshot: AuthoringWorkspaceSnapshot): number {
+function contentToken(snapshot: AuthoringWorkspaceState): number {
   const token = snapshot.tokens.content;
   if (typeof token !== "number") throw new Error("Missing content token.");
   return token;
@@ -184,7 +184,7 @@ export async function restoreSourceEntry(host: SourceContentHost, input: { entry
 }
 
 async function guardedEdit<T>(host: SourceContentHost,
-  apply: (editor: ContentEditorialBoundary, snapshot: AuthoringWorkspaceSnapshot, store: Awaited<ReturnType<typeof createFilesystemContentStore>>) => Promise<T>, actor = "local-owner") {
+  apply: (editor: ContentEditorialBoundary, snapshot: AuthoringWorkspaceState, store: Awaited<ReturnType<typeof createFilesystemContentStore>>) => Promise<T>, actor = "local-owner") {
   const { composerConfig: config, policy, approvedFingerprint } = host;
   if (policy.version !== 1 || !/^[a-f0-9]{64}$/.test(approvedFingerprint)) {
     throw new Error("A reviewed source policy is required.");
@@ -194,8 +194,8 @@ async function guardedEdit<T>(host: SourceContentHost,
     const roots = workspaceDomainRoots(config.paths, policy.workspaceId);
     const barriers = [join(config.paths.data, "workspaces"), roots.mappings, roots.sitemaps, config.paths.assets];
     const save = async () => {
-      const snapshot = await captureAuthoringWorkspace(host);
-      const comparison = compareSourceStructure({ ...host, snapshot, recovery: await host.recovery() });
+      const snapshot = await captureAuthoringWorkspaceState(host);
+      const comparison = compareCapturedStructure({ ...host, snapshot, recovery: await host.recovery() });
       if (comparison.status === "blocked" || comparison.status === "drift" || comparison.fingerprint !== approvedFingerprint) {
         throw new Error("Source structure or recovery state changed. Review the workspace before saving.");
       }
