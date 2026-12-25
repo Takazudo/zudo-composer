@@ -26,7 +26,9 @@ export interface BlockList {
 }
 
 export interface PageBlock {
-  /** The rendered component the block is drawn as. */
+  /** Unique on its page. */
+  readonly key: string;
+  /** The rendered component the block is drawn as, or that shows its text. */
   readonly nodeId: string;
   readonly component: string;
   readonly title: string;
@@ -71,6 +73,8 @@ interface Section {
   readonly alike?: readonly RenderedTarget[];
   /** It is one of a list that has a block of its own. */
   readonly listed?: boolean;
+  /** What each of the like ones holds has a block of its own. */
+  readonly apart?: boolean;
   /** All it is made of, apart from what stands for itself. */
   readonly nodes: readonly RenderedTarget[];
 }
@@ -169,13 +173,14 @@ export function createPageOutlines({ index, project, manifest, components = {} }
       return [{ name: mapping.name, rule: ruleSentence(mapping.mode.query, type, title), mapping: ref }];
     };
     /** The rules that bring what a block shows, and those that bring the block's own components. */
-    const listsOf = (own: readonly RenderedTarget[], within: ReadonlySet<RenderedTarget>, listed: boolean): readonly BlockList[] => {
+    const listsOf = (own: readonly RenderedTarget[], within: ReadonlySet<RenderedTarget>, { listed, apart }: Pick<Section, "listed" | "apart">): readonly BlockList[] => {
       const inHolder = (row: Attachment) => !listed && own.some((node) => {
         const holder = nodes.parent(node);
         return holder !== undefined && !within.has(holder) && placeOf(node) !== undefined && fills(row, holder) && row.target.slotId === node.slotId;
       });
-      const inBlock = (row: Attachment) => [...within].some((part) => fills(row, part) && nodes.children(part).every((child) => child.slotId !== row.target.slotId || within.has(child)));
-      return project.collectionAttachments.filter((row) => inHolder(row) || inBlock(row)).flatMap(listOf);
+      const inBlock = (row: Attachment) => !apart && [...within].some((part) => fills(row, part) && nodes.children(part).every((child) => child.slotId !== row.target.slotId || within.has(child)));
+      const rows = new Map(project.collectionAttachments.filter((row) => inHolder(row) || inBlock(row)).map((row) => [`${row.mapping.providerId}/${row.mapping.recordId}`, row]));
+      return [...rows.values()].flatMap(listOf);
     };
 
     const partsOf = (level: readonly RenderedTarget[], within: ReadonlySet<RenderedTarget>, depth = 0): BlockPart[] => {
@@ -232,21 +237,21 @@ export function createPageOutlines({ index, project, manifest, components = {} }
       return [{ node: root, ...(heading ? { heading } : {}), ...(listed ? { listed } : {}), nodes: rest }, ...places];
     };
 
-    const block = ({ node, heading, alike = [], listed = false, nodes: all }: Section, content = contentOf(usesOf(all)), shared: { icon?: LineIconName; note?: string } = {}): PageBlock => {
+    const block = ({ node, heading, alike = [], listed, apart, nodes: all }: Section, content = contentOf(usesOf(all)), shared: { icon?: LineIconName; note?: string } = {}): PageBlock => {
       const { rows, own, fields } = content;
       const within = new Set(all);
       const picture = !rows.length && !all.some(hasWords) && all.some((part) => PICTURE.test(said(names, part)));
       const contact = CONTACT.test(said(names, node)) || (!own.length && inside(nodes, node).some((part) => within.has(part) && CONTACT.test(said(names, part))));
       const holdsList = (own[0]?.count ?? 0) > 1;
       return {
-        nodeId: node.renderedNodeId, component: node.componentId, title: titleOf(node, { heading, alike, nodes: all }, holdsList),
+        key: alike.length ? `${node.renderedNodeId} list` : node.renderedNodeId, nodeId: node.renderedNodeId, component: node.componentId, title: titleOf(node, { heading, alike, nodes: all }, holdsList),
         icon: contact ? "mail" : holdsList ? "list" : rows.length ? "file-text" : picture ? "image" : "file-code-2", note: content.note ?? (picture ? "Decoration" : "Set in source code"), decoration: picture, fields,
-        parts: partsOf([...(heading ? [heading] : []), ...(alike.length ? [node, ...alike] : inside(nodes, node))], within), lists: listsOf([node, ...alike], within, listed), ...shared,
+        parts: partsOf([...(heading ? [heading] : []), ...(alike.length ? [node, ...alike] : inside(nodes, node))], within), lists: listsOf([node, ...alike], within, { listed, apart }), ...shared,
       };
     };
     const detail = ({ node, title, uses }: ReturnType<typeof detailsOf>[number]): PageBlock => {
       const { listed, note = "", fields } = contentOf(uses);
-      return { nodeId: node.renderedNodeId, component: node.componentId, title, icon: listed.length ? "list" : "file-text", note, decoration: false, fields, parts: [{ component: node.componentId, title: names.title(node), count: 1, depth: 0 }], lists: [] };
+      return { key: `${node.renderedNodeId} ${title}`, nodeId: node.renderedNodeId, component: node.componentId, title, icon: listed.length ? "list" : "file-text", note, decoration: false, fields, parts: [{ component: node.componentId, title: names.title(node), count: 1, depth: 0 }], lists: [] };
     };
 
     const level = levels.get(pathname) ?? [];
@@ -270,7 +275,7 @@ export function createPageOutlines({ index, project, manifest, components = {} }
     for (let at = 0; at < own.length; at += 1) {
       const lists = listsFrom(at), next = own[at + 1];
       if (lists.length > 1 && contentOf(usesOf(lists)).listed.length > 0) {
-        sections.push({ node: own[at], alike: lists.slice(1) }, ...lists.map((node) => ({ node, listed: true })));
+        sections.push({ node: own[at], alike: lists.slice(1), apart: true }, ...lists.map((node) => ({ node, listed: true })));
         at += lists.length - 1;
       } else if (next && names.heading(own[at]) && !inside(nodes, own[at]).length && !names.label(next) && !names.heading(next) && !entryTitles([own[at]]).has(names.heading(own[at]))) {
         // A heading and the unnamed list after it are one section to an author.

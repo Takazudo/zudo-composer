@@ -35,7 +35,7 @@ export function StructureView({ studio }: { studio: StudioState }): Child {
 }
 
 function Blocks({ studio, blocks }: { studio: StudioState; blocks: ReadonlySignal<readonly PageBlock[]> }): Child {
-  return <For each={blocks} by={(block) => block.nodeId}>{(block) => <Block studio={studio} block={block} />}</For>;
+  return <For each={blocks} by={(block) => block.key}>{(block) => <Block studio={studio} block={block} />}</For>;
 }
 
 function Block({ studio, block }: { studio: StudioState; block: ReadonlySignal<PageBlock> }): Child {
