@@ -419,7 +419,7 @@
 .cms-inspector__row { justify-content: flex-start; gap: 9px; width: 100%; padding: 10px 0; text-align: left; }
 .cms-inspector__row:hover { background: transparent; }
 .cms-inspector__row > svg { color: var(--color-muted); }
-.cms-inspector__row > span { display: grid; flex: 1; gap: 3px; min-width: 0; color: var(--color-muted); font-size: 12px; overflow-wrap: anywhere; }
+.cms-inspector__row > span { display: grid; flex: 1; gap: 3px; min-width: 0; color: var(--color-muted); font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
 .cms-inspector__row b { color: var(--color-fg); font-size: 13px; font-weight: 540; }
 .cms-inspector__row:hover :is(b, svg) { color: var(--color-accent); }
 .cms-inspector__part h3 + .cms-inspector__row { margin-top: 6px; }

@@ -1,0 +1,138 @@
+import { computed, Show } from "@takazudo/zfb/zudo-react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createComposerComponentProvider } from "../../../features/composer/component-provider";
+import type { SiteProject } from "../../../site-project/model/types";
+import { brochurePack, brochureSite } from "../../../test/brochure-site";
+import { openStudio } from "../../../test/open-studio";
+import { fireEvent, settle } from "../../../test/render";
+import type { ContentPublishing, PublishPlan } from "../../provider-integration";
+import { DraftsDialog } from "../list-dialogs";
+import { PublishDialog } from "../publish-dialog";
+
+const PROVIDER = "content-filesystem";
+const ref = (modelId: string, recordId: string) => ({ providerId: PROVIDER, modelId, recordId });
+
+/** The published site, and the same with one title changed, one course added and one taken away. */
+function edited(): { published: SiteProject; saved: SiteProject; nameField: string } {
+  const published = brochureSite();
+  const saved = structuredClone(published);
+  const provider = saved.providers.content[0]!;
+  const nameField = provider.models.find(({ id }) => id === "course")!.document.fields.find(({ key }) => key === "name")!.id;
+  const first = provider.entries.find(({ id }) => id === "course-1")!;
+  first.values = { ...first.values, [nameField]: "Life drawing" };
+  provider.entries = [...provider.entries.filter(({ id }) => id !== "course-3"), { ...structuredClone(first), id: "course-4", lifecycle: "draft", values: { ...first.values, [nameField]: "Etching" } }];
+  return { published, saved, nameField };
+}
+
+async function open({ canPublish = true, apply = async () => ({ status: "applied" }), unsaved = false }: Partial<Pick<ContentPublishing, "canPublish" | "apply">> & { unsaved?: boolean } = {}) {
+  const { published, saved, nameField } = edited();
+  const plan: PublishPlan = { digest: "first", structureChanged: false, entries: [
+    { entry: ref("course", "course-1"), change: "changed", fields: [nameField] },
+    { entry: ref("course", "course-4"), change: "added", fields: [nameField] },
+    { entry: ref("course", "course-3"), change: "removed", fields: [nameField] },
+  ] };
+  const offered = { canPublish, plan: vi.fn(async () => plan), apply: vi.fn(apply) };
+  const opened = await openStudio(saved, {
+    pack: createComposerComponentProvider(brochurePack), published, publishing: offered,
+    children: (studio) => <Show when={computed(() => studio.dialog.value !== null)}>{() => (studio.dialog.value?.kind === "drafts"
+      ? <DraftsDialog studio={studio} onClose={() => {}} onReset={() => {}} />
+      : <PublishDialog studio={studio} publishing={offered} onClose={() => { studio.dialog.value = null; }} />)}</Show>,
+  });
+  if (unsaved) opened.studio.site.drafts.edit(ref("course", "course-2"), {}, { [nameField]: "Oils" });
+  return { ...opened, plan, offered, saved, nameField };
+}
+
+const rows = (view: { container: HTMLElement }) => [...view.container.querySelectorAll(".cms-rows li")].map((row) => row.querySelector(".cms-rows__text")!.textContent);
+
+beforeEach(() => { vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} })); });
+afterEach(() => { vi.unstubAllGlobals(); });
+
+describe("publishing from the drafts", () => {
+  it("shows what changes before it publishes exactly that", async () => {
+    const { studio, view, offered } = await open({ unsaved: true });
+    const refreshed = vi.spyOn(studio.site, "refreshPublished");
+    studio.dialog.value = { kind: "publish" };
+    await vi.waitFor(() => expect(view.getByRole("status").textContent).toBe("3 entries change in the published content."));
+    expect(rows(view)).toEqual(["Life drawingCourse · Name", "EtchingCourse · New entry", "PrintmakingCourse · Removed"]);
+    expect(view.getByText("Text you have not saved stays out: 1 entry.")).toBeTruthy();
+    expect(offered.apply).not.toHaveBeenCalled();
+    fireEvent.click(view.getByRole("button", { name: "Publish" }));
+    await vi.waitFor(() => expect(studio.dialog.value).toBeNull());
+    expect(offered.apply.mock.calls).toEqual([["first"]]);
+    expect(refreshed).toHaveBeenCalled();
+  });
+
+  it("reads the list again when something changed in between", async () => {
+    const { studio, view, offered, plan } = await open({ apply: async (digest) => { if (digest === "first") throw Object.assign(new Error("The store moved (plan 1a2b)."), { code: "baseline-conflict" }); } });
+    offered.plan.mockResolvedValueOnce(plan).mockResolvedValueOnce({ ...plan, digest: "second", entries: plan.entries.slice(0, 1) });
+    const readAgain = [vi.spyOn(studio.site, "refresh"), vi.spyOn(studio.site, "refreshPublished")];
+    studio.dialog.value = { kind: "publish" };
+    await vi.waitFor(() => expect(rows(view)).toHaveLength(3));
+    for (const read of readAgain) read.mockClear();
+    fireEvent.click(view.getByRole("button", { name: "Publish" }));
+    await vi.waitFor(() => expect(rows(view)).toHaveLength(1));
+    for (const read of readAgain) expect(read).toHaveBeenCalledTimes(1);
+    expect(view.getByRole("alert").textContent).toBe("Something changed since this list was made, so nothing was published. Check the list again.");
+    await vi.waitFor(() => expect((view.getByRole("button", { name: "Publish" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(view.getByRole("button", { name: "Publish" }));
+    await vi.waitFor(() => expect(studio.dialog.value).toBeNull());
+    expect(offered.apply.mock.calls).toEqual([["first"], ["second"]]);
+  });
+
+  it("says when there is nothing to publish, or why the list could not be read", async () => {
+    const { studio, view, offered } = await open();
+    offered.plan.mockResolvedValueOnce({ digest: "none", entries: [], structureChanged: false });
+    studio.dialog.value = { kind: "publish" };
+    await vi.waitFor(() => expect(view.getByRole("status").textContent).toBe("Everything saved is published already."));
+    expect((view.getByRole("button", { name: "Publish" }) as HTMLButtonElement).disabled).toBe(true);
+    studio.dialog.value = null;
+    await settle();
+    offered.plan.mockRejectedValueOnce(new Error("Two entries are incomplete."));
+    studio.dialog.value = { kind: "publish" };
+    await vi.waitFor(() => expect(view.getByRole("alert").textContent).toBe("Two entries are incomplete."));
+  });
+
+  it("tells what leaves the site from what only changed, and leaves out what was put back", async () => {
+    const { studio, view, offered, plan } = await open();
+    const [renamed] = plan.entries;
+    offered.plan.mockResolvedValueOnce({ digest: "mixed", structureChanged: true, entries: [
+      { ...renamed!, lifecycle: { from: "published", to: "draft" } },
+      { entry: ref("course", "course-2"), change: "changed", fields: [], lifecycle: { from: "draft", to: "published" } },
+      { entry: ref("course", "course-4"), change: "changed", fields: [] },
+    ] });
+    studio.dialog.value = { kind: "publish" };
+    await vi.waitFor(() => expect(view.getByRole("status").textContent).toBe("2 entries change in the published content."));
+    expect(rows(view)).toEqual(["Life drawingCourse · No longer published · Name", expect.stringMatching(/Course · Published again$/)]);
+    expect(view.getByText("What source code defines is new: content types, pages or rules.")).toBeTruthy();
+  });
+
+  it("publishes new content types and pages even when no entry changes", async () => {
+    const { studio, view, offered } = await open();
+    offered.plan.mockResolvedValueOnce({ digest: "structure", structureChanged: true, entries: [] });
+    studio.dialog.value = { kind: "publish" };
+    await vi.waitFor(() => expect(view.getByRole("status").textContent).toBe("No entry changes. What source code defines is new: content types, pages or rules."));
+    fireEvent.click(view.getByRole("button", { name: "Publish" }));
+    await vi.waitFor(() => expect(offered.apply.mock.calls).toEqual([["structure"]]));
+  });
+
+  it("names an entry another member added once the project is read again", async () => {
+    const { studio, view, offered, saved, nameField } = await open();
+    offered.plan.mockResolvedValueOnce({ digest: "theirs", structureChanged: false, entries: [{ entry: ref("course", "course-5"), change: "added", fields: [nameField] }] });
+    studio.dialog.value = { kind: "publish" };
+    await vi.waitFor(() => expect(rows(view)).toEqual(["CourseCourse · New entry"]));
+    const theirs = saved.providers.content[0]!.entries.find(({ id }) => id === "course-4")!;
+    studio.site.applySaved(ref("course", "course-5"), { ...structuredClone(theirs), id: "course-5", values: { ...theirs.values, [nameField]: "Watercolour" } });
+    await vi.waitFor(() => expect(rows(view)).toEqual(["WatercolourCourse · New entry"]));
+  });
+
+  it("lets only those publish, and take everyone's drafts back, who may", async () => {
+    const { studio, view } = await open({ canPublish: false });
+    studio.dialog.value = { kind: "drafts" };
+    await settle();
+    expect(view.getByRole("dialog", { name: "Drafts" })).toBeTruthy();
+    expect(view.getByText(/until an admin publishes these changes\.$/)).toBeTruthy();
+    const publish = view.getByRole("button", { name: "Publish…" }) as HTMLButtonElement;
+    expect([publish.disabled, publish.title]).toEqual([true, "Only admins can publish"]);
+    expect(view.queryByRole("button", { name: "Reset all drafts" })).toBeNull();
+  });
+});

@@ -134,7 +134,7 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
       project, published: published.value ?? saved.value, manifest,
       routes: compiled.status === "ready" ? compiled.build.routes : compiled.routes,
       diagnostics: compiled.status === "ready" ? [] : compiled.diagnostics,
-      components: presentation.components, entries: presentation.entries, lists: presentation.lists, pageMetadata: presentation.pageMetadata,
+      components: presentation.components, entries: presentation.entries, lists: presentation.lists, typeOrder: presentation.types, pageMetadata: presentation.pageMetadata, site: presentation.site,
     });
   };
   const indexOriginal = async () => {

@@ -1,4 +1,4 @@
-import { transportFailureMessage } from "../coordination-error";
+import { strangeAnswerMessage, transportFailureMessage } from "../coordination-error";
 import { AUTHORING_READ_HEADER } from "../authoring-read-retry";
 import { notifyPersistenceChange } from "../persistence-generation";
 import {
@@ -104,7 +104,7 @@ export class DomainFileProviderClient<Operation extends string, DomainError exte
     } catch (cause) {
       throw this.adapter.transportError(
         operation,
-        transportFailureMessage(cause, `The development ${this.adapter.domain} provider is unavailable. Confirm \`pnpm dev\` is running and retry.`),
+        transportFailureMessage(cause),
         cause,
       );
     }
@@ -115,21 +115,21 @@ export class DomainFileProviderClient<Operation extends string, DomainError exte
     } catch (cause) {
       throw this.adapter.transportError(
         operation,
-        `The development ${this.adapter.domain} provider returned malformed JSON.`,
+        strangeAnswerMessage(response.status),
         cause,
       );
     }
     if (!isFileProviderResponse<T>(payload)) {
       throw this.adapter.transportError(
         operation,
-        `The development ${this.adapter.domain} provider returned an invalid response.`,
+        strangeAnswerMessage(response.status),
       );
     }
     if (!payload.ok) throw this.adapter.fromWire(payload.error, operation);
     if (!response.ok) {
       throw this.adapter.transportError(
         operation,
-        `The development ${this.adapter.domain} provider returned an unsuccessful HTTP status with a success envelope.`,
+        strangeAnswerMessage(response.status),
       );
     }
     if (options.mutates) notifyPersistenceChange(this.adapter.persistenceChannel);

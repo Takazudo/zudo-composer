@@ -2,8 +2,8 @@ import { computed, For, getScope, Show, signal, type Child, type ReadonlySignal,
 import { LineIcon } from "../../../components/icons/line-icon";
 import { memo } from "../../../components/reactive";
 import { IconButton } from "../../frame/controls";
+import { DraftDot } from "../draft-dot";
 import { pageIcon } from "../page-tree";
-import { readablePath } from "../readable-path";
 import { selects } from "../select-link";
 import type { StudioState } from "../studio-state";
 import { BranchChip } from "./branch-chip";
@@ -95,6 +95,7 @@ function MapPage({ studio, node }: { studio: StudioState; node: ReadonlySignal<M
   const { path, parent } = node.value;
   const page = computed(() => site.index.value?.page(path));
   const title = computed(() => page.value?.title ?? path);
+  const address = computed(() => page.value?.address ?? path);
   const folded = computed(() => node.value.hidden > 0);
   const marks = memo(() => (page.value ? map.notes.marksOn(page.value) : []));
   const drafted = computed(() => site.index.value?.draftPages.has(path) ?? false);
@@ -103,12 +104,12 @@ function MapPage({ studio, node }: { studio: StudioState; node: ReadonlySignal<M
   const foldLabel = computed(() => (folded.value ? `Show the ${node.value.hidden} pages under ${title.value}` : `Fold the pages under ${title.value}`));
   return (
     <li class={looks} data-page={path} style={computed(() => `left:${node.value.x}px;top:${node.value.y}px;width:${node.value.width}px`)}>
-      <a class="cms-map-node cms-act" href={computed(() => studio.hrefForPage(path))} draggable={false} title={computed(() => `${title.value}  ${readablePath(path)}`)}
+      <a class="cms-map-node cms-act" href={computed(() => studio.hrefForPage(path))} draggable={false} title={computed(() => `${title.value}  ${address.value}`)}
         aria-current={computed(() => (studio.page.value?.pathname === path ? "page" as const : undefined))}
         on:click={selects(() => studio.openPage(path, map.details.value ? { view: "map" } : {}))}>
         <LineIcon size={18} name={computed(() => (page.value ? pageIcon(page.value) : "file"))} />
-        <span><b>{title}</b><code>{readablePath(path)}</code></span>
-        <Show when={drafted}>{() => <i class="cms-draft-dot" role="img" aria-label="Local draft" title="Local draft" />}</Show>
+        <span><b>{title}</b><code>{address}</code></span>
+        <Show when={drafted}>{() => <DraftDot studio={studio} />}</Show>
       </a>
       <Show when={computed(() => marks.value.length > 0)}>{() => (
         <span class="cms-map-page__marks"><For each={marks} by={(color) => color}>{(color) => {

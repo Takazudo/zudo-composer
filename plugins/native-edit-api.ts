@@ -34,8 +34,8 @@ const answerSchema = z.object({ clientId: z.uuid(), challenge: z.uuid(), epoch: 
 const unbindSchema = z.object({ clientId: z.uuid(), capability: z.string() }).strict();
 const browserErrorCodes = new Set(["authoring-busy", "browser-unavailable", "stale-browser", "component-invalid", "conflict", "invalid-asset", "invalid-request", "not-found", "stale-asset", "stale-config", "stale-plan", "unsupported-capability", "wrong-host", "wrong-workspace", "read-failed", "unavailable", "blocked"]);
 const BROWSER_MESSAGES: Readonly<Record<string, string>> = {
-  "authoring-busy": "Another authoring operation is active.",
-  "stale-plan": "The site's source changed. Restart the authoring server to see it.",
+  "authoring-busy": "Another change is still being written. Try again in a moment.",
+  "stale-plan": "The site's code changed. Restart `pnpm dev` to see it.",
   "unsupported-capability": "This site's renderer shows saved Entries only.",
 };
 const refusal = (code: string, message: string) => Object.assign(new Error(message), { code });
@@ -212,7 +212,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
       const internalCode = error && typeof error === "object" && "code" in error && typeof error.code === "string" ? error.code : "invalid-request";
       const code = browserErrorCodes.has(internalCode) ? internalCode : "invalid-request";
       // Native/provider diagnostics may name absolute source paths. Project a safe operator message.
-      respond(409, { ok: false, error: { code, message: BROWSER_MESSAGES[code] ?? "The page could not be rendered. Restart the authoring server if its source changed." } });
+      respond(409, { ok: false, error: { code, message: BROWSER_MESSAGES[code] ?? "The page could not be drawn. If the site's code changed, restart `pnpm dev`." } });
     } finally { clearTimeout(timer); release(); }
   });
   return {
@@ -223,6 +223,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
         ...(hostDocument.componentPresentation ? { componentPresentation: hostDocument.componentPresentation } : {}),
         ...(hostDocument.entryPresentation ? { entryPresentation: hostDocument.entryPresentation } : {}),
         ...(hostDocument.listOrder ? { listOrder: hostDocument.listOrder } : {}),
+        ...(hostDocument.typeOrder ? { typeOrder: hostDocument.typeOrder } : {}),
       } : {}),
     },
     isProvider: (req: { url?: string }) => /^\/__zudo_composer_[a-z_]*provider$/.test(req.url ?? "") || req.url === "/__zudo-release",

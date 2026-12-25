@@ -1,6 +1,7 @@
 import { signal } from "@takazudo/zfb/zudo-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createComposerComponentProvider } from "../../../../features/composer/component-provider";
+import type { SiteHead } from "../../../../site-project/page-head";
 import { brochurePack, brochureSite } from "../../../../test/brochure-site";
 import { openStudio } from "../../../../test/open-studio";
 import { cleanup, settle, waitFor } from "../../../../test/render";
@@ -36,14 +37,14 @@ const draw = ({ pathname, entries }: Request) => {
   return `<!doctype html><title>${pathname}</title><h1>${String(title)}</h1><p>${pathname}</p>`;
 };
 
-async function open(answer: (request: Request, signal: AbortSignal) => Promise<string | null> = async (request) => draw(request)) {
+async function open(answer: (request: Request, signal: AbortSignal) => Promise<string | null> = async (request) => draw(request), site?: SiteHead) {
   const read = vi.fn(answer);
   let notify = () => {};
   const source: HostPageSource = { read, subscribe: (listener) => { notify = listener; return () => {}; } };
   const shown = signal<PreviewPage | null>(null);
   const trouble = signal<string | null>(null);
   const opened = await openStudio(saved, {
-    pack: createComposerComponentProvider(brochurePack),
+    pack: createComposerComponentProvider(brochurePack), ...(site ? { site } : {}),
     children: (studio) => <HostPageFrame studio={studio} source={source} shown={shown} trouble={trouble} />,
   });
   const { drafts } = opened.studio.site;
@@ -70,6 +71,16 @@ describe("a page the site draws itself", () => {
     expect(page.read.mock.lastCall![0].entries).toMatchObject([{ providerId: ref.providerId, record: { id: copy.id, values: { [titleField]: "Learn to paint" } } }]);
     expect(page.shown.value!.document).toBe(document);
     expect(page.shown.value!.index).toBe(page.studio.site.index.value);
+  });
+
+  it("gives the page the address visitors open it at, so its relative links lead to the same places", async () => {
+    const page = await open(undefined, { name: "School", trailingSlash: true });
+    const address = () => page.view.container.querySelector("iframe")?.dataset.pathname;
+    await waitFor(() => expect(address()).toBe("/"));
+    page.studio.openPage("/about");
+    await waitFor(() => expect(address()).toBe("/about/"));
+    expect(page.read.mock.lastCall![0].pathname).toBe("/about");
+    expect(page.shown.value!.pathname).toBe("/about");
   });
 
   it("asks one question at a time, and then about the latest edit", async () => {
@@ -128,6 +139,23 @@ describe("a page the site draws itself", () => {
     page.changed();
     await waitFor(() => expect(page.heading()).toBe("Learn to paint"));
     expect(page.trouble.value).toBeNull();
+  });
+
+  it("asks again by itself once the browser is back online", async () => {
+    let online = true;
+    const page = await open(async (request) => { if (!online) throw new Error("The server does not answer."); return draw(request); });
+    await waitFor(() => expect(page.heading()).toBe("Learn to draw"));
+    online = false;
+    page.type("Learn to paint");
+    await waitFor(() => expect(page.trouble.value).toBe("The server does not answer."));
+    online = true;
+    window.dispatchEvent(new Event("online"));
+    await waitFor(() => expect(page.heading()).toBe("Learn to paint"));
+    expect(page.trouble.value).toBeNull();
+    const asked = page.read.mock.calls.length;
+    window.dispatchEvent(new Event("online"));
+    await settle();
+    expect(page.read).toHaveBeenCalledTimes(asked);
   });
 
   it("shows no page where the first answer failed", async () => {

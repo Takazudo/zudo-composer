@@ -5,10 +5,10 @@ import { memo } from "../../components/reactive";
 import { entryMatches } from "../studio/entry-match";
 import { EntryRow } from "../studio/entry-row";
 import { pageIcon } from "../studio/page-tree";
-import { readablePath } from "../studio/readable-path";
+import { contentRules, namedInWords } from "../studio/rules/content-rules";
 import { selects } from "../studio/select-link";
 import type { SiteData } from "../studio/site-data";
-import { contentHref, pageHref } from "../studio/studio-route";
+import { contentHref, pageHref, ruleHref } from "../studio/studio-route";
 import { commandMatches, paletteCommands } from "../command-registry";
 import { DESTINATIONS } from "../destinations";
 import { formatIntent } from "../route-intents";
@@ -40,13 +40,14 @@ export function SearchDialog({ site, pagesOnly = false, page = null, navigate, o
   const project = site.saved.value?.name ?? "this project";
   const index = site.index;
   const shownPage = memo(() => (page !== null && index.value?.page(page) ? page : index.value?.roots[0]));
-  const pages = memo(() => (index.value?.pages ?? []).filter((candidate) => `${candidate.title} ${readablePath(candidate.pathname)}`.toLocaleLowerCase().includes(text.value)).map((candidate) => candidate.pathname));
+  const pages = memo(() => (index.value?.pages ?? []).filter((candidate) => `${candidate.title} ${candidate.address}`.toLocaleLowerCase().includes(text.value)).map((candidate) => candidate.pathname));
   const entries = memo(() => {
     const at = index.value;
     if (pagesOnly || !at) return [];
     if (text.value === "") return (shownPage.value ? at.groups(shownPage.value).find((group) => group.kind !== "page-text")?.entries ?? [] : []).slice(0, FIRST_ENTRIES);
     return at.types.flatMap((type) => type.entries).filter((key) => entryMatches(at, key, text.value)).slice(0, MOST_ENTRIES);
   });
+  const rules = computed(() => (index.value && site.shown.value ? contentRules(index.value, site.shown.value) : []));
   /** Everything else the editor can open, offered once something is typed. */
   const places = memo(() => {
     if (pagesOnly || text.value === "") return [];
@@ -55,15 +56,13 @@ export function SearchDialog({ site, pagesOnly = false, page = null, navigate, o
     const views = (at?.types ?? []).flatMap((type) => (type.model.document.presentation?.views ?? []).map((view) => ({
       label: view.label, kind: type.name, href: formatIntent({ route: "content", providerId: type.providerId, modelId: type.modelId, viewId: view.id }),
     })));
-    const rules = (working?.providers.mappings ?? []).flatMap((provider) => provider.records.map((record) => ({
-      label: record.document.name, kind: "Content rule", href: formatIntent({ route: "mapping", providerId: provider.id, mappingId: record.id }),
-    })));
-    const compositions = (working?.providers.compositions ?? []).flatMap((provider) => provider.records.map((record) => ({
+    const compositions = (working?.providers.compositions ?? []).flatMap((provider) => provider.records.filter(namedInWords).map((record) => ({
       label: record.document.name, kind: "Composition", href: formatIntent({ route: "composer", providerId: provider.id, compositionId: record.id }),
     })));
     return [
       ...DESTINATIONS.map(({ label, href }) => ({ label, href, kind: "Workspace" })),
-      ...(at?.types ?? []).map((type) => ({ label: type.name, kind: "Content type", href: contentHref(type) })), ...views, ...compositions, ...rules,
+      ...(at?.types ?? []).map((type) => ({ label: type.name, kind: "Content type", href: contentHref(type) })), ...views, ...compositions,
+      ...rules.value.map(({ key, name }) => ({ label: name, kind: "Content rule", href: ruleHref(key) })),
     ].filter((item) => `${item.label} ${item.kind}`.toLocaleLowerCase().includes(text.value));
   }, (left, right) => left.length === right.length && left.every((item, at) => item.href === right[at]!.href));
   const actions = computed(() => (pagesOnly ? [] : paletteCommands.value.filter((command) => commandMatches(command, query.value))));
@@ -113,7 +112,7 @@ export function SearchDialog({ site, pagesOnly = false, page = null, navigate, o
               const found = computed(() => index.value?.page(path.value));
               return (
                 <a class="cms-result cms-act" href={computed(() => (found.value && index.value ? pageHref("sitemap", index.value, found.value) : "/sitemapper"))} on:click={selects(() => goPage(path.value))}>
-                  <LineIcon name={found.value ? pageIcon(found.value) : "file"} /><b>{computed(() => found.value?.title ?? "")}</b><code>{computed(() => readablePath(path.value))}</code>
+                  <LineIcon name={found.value ? pageIcon(found.value) : "file"} /><b>{computed(() => found.value?.title ?? "")}</b><code>{computed(() => found.value?.address ?? path.value)}</code>
                 </a>
               );
             }}</For>

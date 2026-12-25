@@ -1,12 +1,26 @@
 const COORDINATION_CODES = new Set(["authoring-busy", "stale-browser", "browser-dirty", "browser-unavailable"]);
 
-/** A fetch refused by native-authoring coordination is not a missing dev server; say so. */
-export function transportFailureMessage(cause: unknown, unavailable: string): string {
-  const code = cause && typeof cause === "object" && "code" in cause ? cause.code : undefined;
-  if (typeof code !== "string" || !COORDINATION_CODES.has(code)) return unavailable;
-  return code === "stale-browser"
-    ? "This tab's authoring session changed. Reopen the workspace to load current records; input is retained."
-    : "Authoring coordination is settling another tab's operation. Retry in a moment; input is retained.";
+const codeOf = (cause: unknown): unknown => (cause && typeof cause === "object" && "code" in cause ? cause.code : undefined);
+
+/** What a person reads when a request to the editor's server failed before it was answered. */
+export function transportFailureMessage(cause: unknown): string {
+  const code = codeOf(cause);
+  if (typeof code === "string" && COORDINATION_CODES.has(code)) {
+    return code === "stale-browser"
+      ? "The editor's server restarted. Reload this page; what you typed is kept."
+      : "Another tab is still at work. Try again in a moment; what you typed is kept.";
+  }
+  // Only a CMS serves a built editor; every other one runs beside the host's dev server.
+  return import.meta.env?.PROD
+    ? "The CMS does not answer. Check your connection, then try again."
+    : "The editor's server does not answer. Check that `pnpm dev` is still running, then try again.";
+}
+
+/** The same for an answer that is not one of the server's own, such as a CMS asking for a new sign-in. */
+export function strangeAnswerMessage(status: number): string {
+  if (status === 401) return "You are signed out. Sign in again in another tab, then try again; what you typed is kept.";
+  if (status === 403) return "This account cannot edit here.";
+  return "The server's answer could not be read. Reload this page, then try again.";
 }
 
 const WAIT_CODES = new Set(["authoring-busy", "browser-dirty"]);
@@ -14,7 +28,7 @@ const WAIT_CODES = new Set(["authoring-busy", "browser-dirty"]);
 /** True when any error in the cause chain is a coordination wait, not a real failure. */
 export function isCoordinationBusy(error: unknown): boolean {
   for (let current = error, depth = 0; current && typeof current === "object" && depth < 8; current = (current as { cause?: unknown }).cause, depth++) {
-    const code = (current as { code?: unknown }).code;
+    const code = codeOf(current);
     if (typeof code === "string" && WAIT_CODES.has(code)) return true;
   }
   return false;

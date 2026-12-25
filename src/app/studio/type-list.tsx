@@ -1,6 +1,7 @@
 import { computed, For, getScope, Show, signal, type Child, type ReadonlySignal, type Ref } from "@takazudo/zfb/zudo-react";
 import { LineIcon } from "../../components/icons/line-icon";
 import { memo } from "../../components/reactive";
+import { DraftDot } from "./draft-dot";
 import type { TypeInfo } from "./site-index";
 import { selects } from "./select-link";
 import type { StudioState, TypeKind } from "./studio-state";
@@ -90,7 +91,7 @@ export function TypeList({ studio }: { studio: StudioState }): Child {
 }
 
 function TypeLine({ studio, type, movable }: { studio: StudioState; type: ReadonlySignal<TypeInfo>; movable: ReadonlySignal<boolean> }): Child {
-  const { key, single } = type.value;
+  const { key } = type.value;
   const name = computed(() => type.value.name);
   const selected = computed(() => studio.type.value?.key === key);
   return (
@@ -99,12 +100,12 @@ function TypeLine({ studio, type, movable }: { studio: StudioState; type: Readon
         title="Drag to reorder or click to move · ⌥ ↑ ↓" disabled={computed(() => !movable.value)}>
         <LineIcon name="grip-vertical" size={15} />
       </button>
-      <a class="cms-type-row cms-act" href={computed(() => contentHref(type.value, type.value.single ? type.value.entries[0] : null))} title={computed(() => `${name.value} · ${single ? "Single entry" : "List"}`)}
+      <a class="cms-type-row cms-act" href={computed(() => contentHref(type.value, type.value.single ? type.value.entries[0] : null))} title={computed(() => `${name.value} · ${type.value.single ? "Single entry" : "List"}`)}
         aria-current={computed(() => (selected.value ? "page" as const : undefined))} on:click={selects(() => studio.openType(key))}>
-        <LineIcon name={typeIcon(type.value)} size={16} />
+        <LineIcon name={computed(() => typeIcon(type.value))} size={16} />
         <span>{name}</span>
-        <Show when={computed(() => type.value.drafts > 0)}>{() => <i class="cms-draft-dot" role="img" aria-label="Local draft" title="Local draft" />}</Show>
-        {single ? null : <small>{computed(() => type.value.entries.length)}</small>}
+        <Show when={computed(() => type.value.drafts > 0)}>{() => <DraftDot studio={studio} />}</Show>
+        <Show when={computed(() => !type.value.single)}>{() => <small>{computed(() => type.value.entries.length)}</small>}</Show>
       </a>
     </div>
   );

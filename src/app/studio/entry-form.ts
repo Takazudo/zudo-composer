@@ -63,7 +63,7 @@ export function createEntryForm(studio: StudioState, key: string): EntryForm | n
   if (!ref || !found) return null;
   const type = found;
   const { orderField, scopeField } = type;
-  const textFields = entryTextFields(type.model, studio.presentation.entries);
+  const textFields = entryTextFields(type.model, type.single, studio.presentation.entries);
   const current = computed(() => site.index.value?.type(type.key) ?? type);
   const draft = memo(() => site.drafts.drafts.value.get(key), Object.is);
   const record = memo(() => projectEntry(site.saved.value, ref), Object.is);
@@ -91,7 +91,7 @@ export function createEntryForm(studio: StudioState, key: string): EntryForm | n
       changed: live.value === null ? [] : changedFields(live.value, entry.record.values),
     };
     return [
-      edit && placementNote(edit, problems.value.some((problem) => problem.missing)),
+      edit && placementNote(edit, problems.value.some((problem) => problem.missing), studio.publishing ? "publish" : "release"),
       problemSummary(problems.value),
       edit && edit.live !== null && unshownNote(edit),
       draft.value && !site.drafts.stored.value && "This browser does not keep unsaved text. Save before you leave.",

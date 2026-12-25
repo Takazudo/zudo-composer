@@ -24,8 +24,9 @@ export interface EntryRowProps {
   onOpen: () => void;
   /** Told while the pointer or the focus is on the row, to point at its place in the preview. */
   onPoint?: (on: boolean) => void;
-  /** Replaces the Entry's own title, for a row that stands for a page's text. */
+  /** Replace the Entry's own words, for a row that stands for a page's text. */
   title?: string;
+  subtitle?: ReadonlySignal<string>;
   /** Drops the position and tightens the row. */
   simple?: boolean;
   /** Always says whether it is published, not only when it is not. */
@@ -36,16 +37,13 @@ export interface EntryRowProps {
 }
 
 /** One Entry in a list. */
-export function EntryRow({ site, entry, href, onOpen, onPoint, title, simple = false, states = false, context = false, showId }: EntryRowProps): Child {
+export function EntryRow({ site, entry, href, onOpen, onPoint, title, subtitle, simple = false, states = false, context = false, showId }: EntryRowProps): Child {
   const info = memo(() => site.index.value?.entry(entry));
   const type = computed(() => (info.value ? site.index.value?.type(info.value.type) : undefined));
   const state = computed(() => info.value?.state ?? "published");
   const position = computed(() => (simple || type.value?.single ? "" : info.value?.index ?? ""));
   const shownTitle = computed(() => title ?? info.value?.title ?? "");
-  const subtitle = computed(() => {
-    const text = info.value?.subtitle ?? "";
-    return title === undefined ? text : info.value?.title ?? text;
-  });
+  const shownSubtitle = computed(() => subtitle?.value ?? info.value?.subtitle ?? "");
   const summary = computed(() => {
     const at = info.value;
     if (!at) return "";
@@ -58,7 +56,7 @@ export function EntryRow({ site, entry, href, onOpen, onPoint, title, simple = f
       <Show when={computed(() => position.value !== "")} fallback={() => <span class="cms-entry__tile"><LineIcon name="file-text" size={17} /></span>}>{() => <span class="cms-entry__index">{position}</span>}</Show>
       <span class="cms-entry__text">
         <span class="cms-entry__title">{shownTitle}</span>
-        <Show when={computed(() => subtitle.value !== "")}>{() => <span class="cms-entry__sub">{subtitle}</span>}</Show>
+        <Show when={computed(() => shownSubtitle.value !== "")}>{() => <span class="cms-entry__sub">{shownSubtitle}</span>}</Show>
         {showId ? <Show when={showId}>{() => <code>{computed(() => info.value?.ref.recordId ?? "")}</code>}</Show> : null}
       </span>
       {context ? <small class="cms-entry__source">{computed(() => type.value?.name ?? "")}</small> : null}

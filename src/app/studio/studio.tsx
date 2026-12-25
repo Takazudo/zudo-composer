@@ -37,7 +37,7 @@ import { MetadataForm } from "./metadata/metadata-form";
 import { TemplateDialog } from "./metadata/template-dialog";
 import { PageContent } from "./page-content";
 import { PAGE_PANEL, PageTabs } from "./page-tabs";
-import { readablePath } from "./readable-path";
+import { PublishDialog } from "./publish-dialog";
 import { RULE_ICONS, RULE_TEXTS, RuleView } from "./rules/rule-view";
 import { LivePreview } from "./preview/live-preview";
 import { StudioRail } from "./rail";
@@ -58,10 +58,10 @@ const count = (amount: number, one: string, many: string) => `${amount} ${amount
 /** Every part of the editor: the lists, the one thing being edited and the page's preview. */
 export function Studio({ services: { integration, site, frame }, location, hostedDemo = false }: StudioProps): Child {
   const scope = getScope();
-  const { contentProviders, assetProvider } = integration;
+  const { contentProviders, assetProvider, publishing } = integration;
   const entryStore = (providerId: string): EntryStore | undefined => contentProviders.find((provider) => provider.descriptor.id === providerId)?.store;
   site.start();
-  const studio = createStudioState({ scope, site, frame, location, presentation: hostPresentation, order: createTypeOrder(), store: entryStore, hostedDemo });
+  const studio = createStudioState({ scope, site, frame, location, presentation: hostPresentation, order: createTypeOrder(), store: entryStore, hostedDemo, publishing });
   const assets = assetProvider ? createAssetsState({ scope, studio, provider: assetProvider, integration }) : null;
   const context: ValueControlContext = {
     services: {
@@ -82,7 +82,7 @@ export function Studio({ services: { integration, site, frame }, location, hoste
       const rule = studio.rule.value;
       return rule ? { title: rule.name, detail: RULE_TEXTS[rule.kind], icon: RULE_ICONS[rule.kind] } : { title: "Content rules", detail: "", icon: "git-fork" };
     }
-    if (studio.mode.value !== "content") return { title: studio.page.value?.title ?? "", detail: readablePath(studio.page.value?.pathname ?? "") };
+    if (studio.mode.value !== "content") return { title: studio.page.value?.title ?? "", detail: studio.page.value?.address ?? "" };
     const type = studio.type.value;
     if (!type) return { title: "", detail: "", icon: "list" };
     return { title: type.name, detail: type.single ? "Single entry" : count(type.entries.length, "entry", "entries"), icon: typeIcon(type) };
@@ -210,6 +210,7 @@ function StudioDialogs({ studio, assets, integration }: { studio: StudioState; a
         case "list-options": return <ListOptionsDialog studio={studio} type={open.type} onClose={close} />;
         case "fields": return <FieldsDialog studio={studio} type={open.type} onClose={close} />;
         case "drafts": return <DraftsDialog studio={studio} onClose={close} onReset={() => studio.actions.askResetAll()} />;
+        case "publish": return studio.publishing ? <PublishDialog studio={studio} publishing={studio.publishing} onClose={close} /> : null;
         case "relations": return <RelationsDialog studio={studio} entry={open.entry} onClose={close} />;
         case "values": return <ValuesDialog studio={studio} entry={open.entry} onClose={close} />;
         case "places": return <PlacesDialog studio={studio} entry={open.entry} onClose={close} />;

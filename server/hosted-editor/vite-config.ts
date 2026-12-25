@@ -51,12 +51,12 @@ export async function resolveHostedEditorConfig(options: HostedEditorBuildOption
   const validated = validateSiteProject(JSON.parse(await readFile(projectPath, "utf8")), { componentPack: pack.manifest });
   if (!validated.ok) throw new Error(`Hosted editor project ${projectPath} is incompatible with ${settings.pack}:\n${validated.diagnostics.map((diagnostic) => `${diagnostic.path}: ${diagnostic.message}`).join("\n")}`);
   const project = validated.project;
-  const { componentPresentation: components, entryPresentation: entries, listOrder: lists, pageMetadata, site } = hostDocument ?? {};
+  const { componentPresentation: components, entryPresentation: entries, listOrder: lists, typeOrder: types, pageMetadata, site } = hostDocument ?? {};
   validateHostComponentPresentation(components, pack.manifest);
   const problems = pageMetadataProblems(project, pageMetadata);
   if (problems.length) throw new Error(`hostDocument.pageMetadata does not fit ${projectPath}: ${problems.join(" ")}`);
   // The same read-only structure and Content-only editing as the local source-host editor.
-  const domainProviderConfig = { sourceOwned: true, createLimits: sourceCreationLimits(project), presentation: { components, entries, lists }, pageMetadata, site, domains: {} };
+  const domainProviderConfig = { sourceOwned: true, createLimits: sourceCreationLimits(project, pageMetadata), presentation: { components, entries, lists, types }, pageMetadata, site, domains: {} };
   const hostedAuthoring = { authoringBase: options.authoringBase.replace(/\/+$/, ""), workspaceId: options.workspaceId, label: options.label ?? "CMS workspace", hostPages: hostDocument !== undefined };
   const outDir = resolve(hostRoot, options.outDir ?? "dist-hosted-editor");
   const htmlEntryId = normalizePath(resolve(hostRoot, "index.html"));

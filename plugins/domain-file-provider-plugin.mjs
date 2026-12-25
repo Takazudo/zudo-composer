@@ -58,7 +58,8 @@ export default function domainFileProviderPlugin(options) {
   const pageMetadata = Array.isArray(policy.pageMetadata)
     ? policy.pageMetadata.filter(row => row && typeof row === "object").map(row => declared(row, fields))
     : undefined;
-  const site = policy.site && typeof policy.site === "object" ? declared(policy.site, ["name", "origin", "locale", "tagline", "image"]) : undefined;
+  const host = /** @type {any} */ (policy.site && typeof policy.site === "object" ? policy.site : undefined);
+  const site = host && { ...declared(host, ["name", "origin", "locale", "tagline", "image"]), ...(host.trailingSlash === true ? { trailingSlash: true } : {}) };
   const descriptors = options.descriptors;
   const duplicate = descriptors.find((descriptor, index) =>
     descriptors.findIndex((other) => other.domain === descriptor.domain) !== index);

@@ -11,6 +11,7 @@ import { assetDownloadMarkdown } from "../../assets/integration/download";
 import { assetKindForMime, isValidAssetFileName } from "../../assets/model";
 import type { AssetFileProviderStore } from "../../assets/storage/file-provider";
 import type { ProjectAssetUsageInspection } from "../../site-project/assets/usage";
+import { transportFailureMessage } from "../../shared/coordination-error";
 import { FILE_LIMIT, FILE_TYPES } from "./assets-format";
 
 export interface AssetLibraryState {
@@ -66,7 +67,6 @@ export const UNSUPPORTED_FILE = `Unsupported file. Use ${FILE_TYPES}.`;
 export const WRONG_SIZE = `Use a nonempty file up to ${FILE_LIMIT}.`;
 
 const REASONS: Readonly<Partial<Record<AssetPersistenceErrorCode | "committed-stale", string>>> = {
-  unavailable: "The project's server does not answer. Check that it is running, then try again.",
   blocked: "The project does not allow this change.",
   conflict: "This changed elsewhere in the meantime. Look at it again, then repeat the change.",
   "not-found": "This does not exist any more.",
@@ -86,7 +86,8 @@ type Words = Readonly<Partial<Record<AssetPersistenceErrorCode, string>>>;
 function refusal(cause: unknown, words: Words = {}): AssetLibraryError {
   if (cause instanceof AssetLibraryError) return cause;
   const code = (typeof cause === "object" && cause !== null && "code" in cause && typeof cause.code === "string" ? cause.code : "unknown") as AssetPersistenceErrorCode;
-  return new AssetLibraryError(words[code] ?? REASONS[code] ?? "It did not work. Try again.", code, { cause });
+  const reason = code === "unavailable" ? transportFailureMessage((cause as { cause?: unknown }).cause) : words[code] ?? REASONS[code];
+  return new AssetLibraryError(reason ?? "It did not work. Try again.", code, { cause });
 }
 
 /** The provider's store where it can also change files, else undefined. */

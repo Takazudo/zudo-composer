@@ -2,8 +2,8 @@ import { computed, For, Show, signal, type Child, type ReadonlySignal } from "@t
 import { LineIcon, type LineIconName } from "../../components/icons/line-icon";
 import { memo } from "../../components/reactive";
 import { IconButton } from "../frame/controls";
+import { DraftDot } from "./draft-dot";
 import { pageMatches } from "./map/map-state";
-import { readablePath } from "./readable-path";
 import type { PageInfo } from "./site-index";
 import { selects } from "./select-link";
 import type { StudioState } from "./studio-state";
@@ -92,14 +92,14 @@ function PageRow({ studio, path, toggle }: PageRowProps): Child {
   return (
     <div class={computed(() => ["cms-page-row", home && "cms-page-row--home", selected.value && "cms-page-row--selected"].filter(Boolean).join(" "))}>
       {home ? chevron : null}
-      <a class="cms-page-row__main cms-act" href={computed(() => studio.hrefForPage(path))} title={computed(() => `${title.value}  ${readablePath(path)}`)}
+      <a class="cms-page-row__main cms-act" href={computed(() => studio.hrefForPage(path))} title={computed(() => `${title.value}  ${page.value?.address ?? path}`)}
         aria-current={computed(() => (selected.value ? "page" as const : undefined))} on:click={selects(() => studio.openPage(path))}>
         <LineIcon size={16} name={computed(() => {
           if (studio.mode.value === "compositions") return "layers-2";
           return page.value ? pageIcon(page.value) : "file";
         })} />
         <span>{title}</span>
-        <Show when={drafted}>{() => <i class="cms-draft-dot" role="img" aria-label="Local draft" title="Local draft" />}</Show>
+        <Show when={drafted}>{() => <DraftDot studio={studio} />}</Show>
         <Show when={computed(() => !home && count.value > 0)}>{() => <small>{count}</small>}</Show>
       </a>
       {home ? null : chevron}
