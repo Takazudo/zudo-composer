@@ -102,6 +102,7 @@ export function placementNote(edit: EntryEdit, incomplete: boolean, next: "relea
   const values = record.values;
   const page = pageOfTexts(index, entry.key);
   if (placements.length === 0 && !page) {
+    if (entry.offline) return "Unpublished. Visitors do not see it.";
     if (live !== null && record.lifecycle !== "published") return `Unpublished. It leaves the site with the next ${next}.`;
     return incomplete ? "It shows on the site once its required fields are filled in." : "No placement yet. This draft needs a matching section in source code.";
   }

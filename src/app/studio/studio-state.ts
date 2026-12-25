@@ -52,6 +52,7 @@ export type StudioDialog =
   /** A new folder, or the one named by `folder`. */
   | { readonly kind: "folder"; readonly folder?: string; readonly parent?: string }
   /** `run` answers with the reason when it could not be done; the question then stays open. `keep` names the way out. */
+  | { readonly kind: "notice"; readonly title: string; readonly message: string }
   | { readonly kind: "confirm"; readonly title: string; readonly message: string; readonly action: string; readonly keep?: string; readonly run: () => void | Promise<string | null> };
 
 /** A place chosen for the preview: scroll to it and outline it. */

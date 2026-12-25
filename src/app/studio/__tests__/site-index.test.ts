@@ -281,6 +281,21 @@ describe("site index", () => {
     expect(site.draftPages.has("/journal/start-with-the-question")).toBe(false);
   });
 
+  it("waits for nothing once an Entry is off the site, until its text changes", async () => {
+    const heading = project.providers.content[0]!.models.find(({ id }) => id === "journal-articles")!.document.fields.find(({ key }) => key === "heading")!.id;
+    const off = (values: Record<string, string>) => {
+      const value = structuredClone(project);
+      const entry = value.providers.content[0]!.entries.find(({ id }) => id === "article-small-loops")!;
+      entry.lifecycle = "draft"; Object.assign(entry.values, values);
+      return value;
+    };
+    const quiet = await index(off({}), { published: off({}) });
+    expect(quiet.entry(article("article-small-loops"))).toMatchObject({ offline: true, drafted: false, state: "draft", placements: [] });
+    expect(quiet.types.find(({ modelId }) => modelId === "journal-articles")!.drafts).toBe(0);
+    expect((await index(off({ [heading]: "Later" }), { published: off({}) })).entry(article("article-small-loops"))).toMatchObject({ offline: true, drafted: true, changed: [heading] });
+    expect((await index(off({}))).entry(article("article-small-loops"))).toMatchObject({ offline: false, drafted: true });
+  });
+
   it("gives a page its metadata owner and says when the title also shows on the page", async () => {
     const sitemap = project.providers.sitemaps[0]!;
     const model = project.providers.content[0]!.models.find((candidate) => candidate.id === "journal-articles")!;

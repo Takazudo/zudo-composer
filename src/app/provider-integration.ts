@@ -122,7 +122,7 @@ export interface ContentPublishing {
 export interface AccountLink {
   readonly label: string;
   readonly href: string;
-  /** "post" for an address that changes something, like signing out. */
+  /** "post" for an address that changes something, like signing out. It is sent as a form, which a page served with `Referrer-Policy: no-referrer` sends without its origin. */
   readonly method?: "get" | "post";
 }
 export interface HostAccount { readonly links: readonly AccountLink[] }

@@ -199,6 +199,21 @@ describe("entry actions", () => {
     expect(site.drafts.get(key)).toBeUndefined();
   });
 
+  it("says what keeps an Entry on the site before it asks to take it away", async () => {
+    const provider = sample.providers.content[0]!;
+    const copy = provider.models.find(({ id }) => id === "page-copy")!;
+    (copy.document.fields as unknown[]).push({ id: "page-article", key: "article", label: "Article", required: false, kind: "reference", target: { providerId: provider.id, recordId: MODEL } });
+    const names = (id: string) => { const entry = provider.entries.find((candidate) => candidate.id === id)!; entry.values = { ...entry.values, "page-article": ref }; };
+    names("page-home");
+    const { actions, studio } = await open(async () => sample.providers.content);
+    actions.askTrash(key);
+    expect(studio.dialog.value).toEqual({ kind: "notice", title: "This entry has to stay", message: `${site.index.value!.entry(entryKey({ ...ref, modelId: "page-copy", recordId: "page-home" }))!.title} still refers to it. Take it out there first.` });
+    actions.askUnpublish(entryKey({ ...ref, modelId: "home-content", recordId: "home-entry" }));
+    expect(studio.dialog.value).toMatchObject({ kind: "notice", message: "The site's source code uses this entry: Home page mapping. Only a change to the source code can remove it." });
+    actions.askUnpublish(entryKey({ ...ref, recordId: "article-moving-parts" }));
+    expect(studio.dialog.value).toMatchObject({ kind: "confirm", title: "Unpublish this entry?" });
+  });
+
   it("says that an unpublished Entry stays offline when drafts are put back", async () => {
     const { actions, studio } = await open(async () => sample.providers.content);
     edit({ [field("heading")]: "Changed" });

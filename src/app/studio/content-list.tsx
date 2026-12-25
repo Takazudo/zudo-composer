@@ -56,7 +56,7 @@ function Entries({ studio }: { studio: StudioState }): Child {
             <LineIcon name="list-filter" size={21} /><p role="status">{empty}</p>
             <Show when={narrowed}>{() => <button type="button" class="cms-text-link" on:click={() => { studio.query.value = ""; studio.status.value = "all"; }}>Show all entries</button>}</Show>
           </div>
-        )}>{() => <EntryList studio={studio} type={type.value?.key ?? ""} first={FIRST_LISTED} entries={listed} row={{ states: true, showId: studio.showIds }} />}</Show>
+        )}>{() => <EntryList studio={studio} type={type.value?.key ?? ""} first={FIRST_LISTED} entries={listed} row={{ states: "always", showId: studio.showIds }} />}</Show>
       </div>
     </ListScroll>
   );
@@ -86,7 +86,7 @@ function SingleEntry({ studio }: { studio: StudioState }): Child {
         <h3>Single entry</h3><span class="cms-spacer" />
         <Show when={trashed} fallback={() => <IconButton icon="brackets" label="View field definitions" onClick={() => { if (type.value) dialog.value = { kind: "fields", type: type.value.key }; }} />}>{() => <ListOptions studio={studio} />}</Show>
       </div>
-      <EntryList studio={studio} type={type.value?.key ?? ""} first={FIRST_LISTED} entries={memo(() => type.value?.entries ?? [])} row={{ states: true, showId: studio.showIds }} />
+      <EntryList studio={studio} type={type.value?.key ?? ""} first={FIRST_LISTED} entries={memo(() => type.value?.entries ?? [])} row={{ states: "always", showId: studio.showIds }} />
     </ListScroll>
   );
 }

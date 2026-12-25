@@ -23,10 +23,10 @@ export function SaveBar({ form, of = "entry", onCancel }: { form: EntryForm; of?
 
 function SaveHint({ form, of }: { form: EntryForm; of: "entry" | "metadata" }): Child {
   const { stage } = form;
-  const text = { saving: "Saving…", unsaved: "Unsaved", draft: "Draft saved", saved: "Saved", published: "Published" } as const;
+  const text = { saving: "Saving…", unsaved: "Unsaved", draft: "Draft saved", saved: "Saved", published: "Published", offline: "Unpublished" } as const;
   return (
     <span class="cms-save-hint">
-      <Show when={computed(() => stage.value !== "saving" && stage.value !== "unsaved")} fallback={() => <i class="cms-draft-dot" />}>{() => <LineIcon name={computed(() => (stage.value === "draft" || of === "metadata" ? "circle-check" : "check"))} size={15} />}</Show>
+      <Show when={computed(() => stage.value !== "saving" && stage.value !== "unsaved")} fallback={() => <i class="cms-draft-dot" />}>{() => <LineIcon name={computed(() => (stage.value === "offline" ? "cloud-off" : stage.value === "draft" || of === "metadata" ? "circle-check" : "check"))} size={15} />}</Show>
       {computed(() => text[stage.value])}
     </span>
   );

@@ -91,6 +91,8 @@ export interface EntryInfo {
   readonly state: EntryState;
   /** Visitors see something else, or nothing yet. */
   readonly drafted: boolean;
+  /** Taken off the site: visitors no longer see it, and that is as it should be. */
+  readonly offline: boolean;
   /** The fields that differ from what visitors see; empty for a new Entry. */
   readonly changed: readonly string[];
   readonly placements: readonly Placement[];
@@ -394,16 +396,17 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
       const placements = placesByEntry.get(id) ?? [];
       const live = publishedValues.get(id);
       const changed = live ? changedFields(live.values, record.values) : [];
-      const drafted = record.lifecycle === "draft" || (published !== null && live?.lifecycle !== "published") || changed.length > 0;
+      const offline = record.lifecycle === "draft" && live?.lifecycle === "draft";
+      const drafted = changed.length > 0 || (!offline && (record.lifecycle === "draft" || (published !== null && live?.lifecycle !== "published")));
       const incomplete = diagnoseContentEntryCompleteness(model, record).length > 0;
       const placed = placements.length > 0 || metadataEntries.has(id);
-      const state: EntryState = incomplete || !placed ? "attention" : drafted ? "draft" : "published";
+      const state: EntryState = offline ? "draft" : incomplete || !placed ? "attention" : drafted ? "draft" : "published";
       if (drafted) drafts += 1;
       keys.push(id);
       entries.set(id, {
         key: id, ref, type: key, record, title: text.title,
         subtitle: [...new Set([scope, second])].filter((part) => part && part !== text.title).join(" · "),
-        index: order.index(record, position), state, drafted, changed, placements,
+        index: order.index(record, position), state, drafted, offline, changed, placements,
       });
     });
     const addressField = addresses.get(key) ?? model.document.fields.find((field) => field.kind === "slug" && field.key === "slug")?.id;

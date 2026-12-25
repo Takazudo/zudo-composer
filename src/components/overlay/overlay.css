@@ -94,6 +94,15 @@
   color: currentColor;
 }
 
+/* The first column is for icons and ticks. A menu with neither has none. */
+.cms-menu:not(:has([role="menuitemradio"], [role="menuitemcheckbox"], .cms-menu__icon > *)) .cms-menu__item {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.cms-menu:not(:has([role="menuitemradio"], [role="menuitemcheckbox"], .cms-menu__icon > *)) .cms-menu__icon {
+  display: none;
+}
+
 .cms-menu__label {
   overflow: hidden;
   text-overflow: ellipsis;

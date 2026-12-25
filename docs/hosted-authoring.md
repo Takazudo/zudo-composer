@@ -157,7 +157,9 @@ so the host serves the build at `/` and answers unknown paths with its
 - A host with a host document gets its preview from `POST pages`, and the
   published comparison reads `GET published-content`.
 - Publish is the Drafts dialog's: it asks `GET publish/access` once whether this
-  member may apply, and a server without `publish` (404) gets no Publish.
+  member may apply, and a server without `publish` (404) gets no Publish. While an
+  Entry that would go out lacks required values, the dialog lists those Entries
+  instead of the plan.
 - Assets lists the uploads from `providers/assets` and, read-only beside them,
   the site's own public files. `build-hosted-editor` lists those files into the
   build (`--site-files`, default `hostDocument.publicDir`); the host serves them

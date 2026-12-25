@@ -78,10 +78,10 @@ export function PublishDialog({ studio, publishing, onClose }: { studio: StudioS
       <Show when={computed(() => ready.value && count.value > 0 && structure.value)}>{() => <p>{STRUCTURE_CHANGED}</p>}</Show>
       <Show when={computed(() => (!ready.value || count.value > 0) && unsaved.value > 0)}>{() => <p>{computed(() => `Text you have not saved stays out: ${unsaved.value} ${unsaved.value === 1 ? "entry" : "entries"}.`)}</p>}</Show>
       <Show when={ready} fallback={() => (
-        <div class="cms-draft-list">
+        <div class="cms-draft-list cms-draft-list--unfinished">
           <For each={unfinished} by={({ entry }) => entry}>{(row) => {
             const { entry } = row.value;
-            return <EntryRow site={site} entry={entry} context subtitle={computed(() => row.value.missing)} href={computed(() => studio.hrefForEntry(entry))} onOpen={() => { onClose(); studio.openEntry(entry); }} />;
+            return <EntryRow site={site} entry={entry} context states="never" subtitle={computed(() => row.value.missing)} href={computed(() => studio.hrefForEntry(entry))} onOpen={() => { onClose(); studio.openEntry(entry); }} />;
           }}</For>
         </div>
       )}>{() => (
