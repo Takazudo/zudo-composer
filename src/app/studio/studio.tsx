@@ -23,6 +23,7 @@ import { ContentList } from "./content-list";
 import type { EntryStore } from "./entry-actions";
 import { EntryEditor } from "./entry-editor";
 import { AiDialog, ClashDialog, HistoryDialog, PlacesDialog, RelationsDialog, ValuesDialog } from "./entry-dialogs";
+import { choiceNames } from "./entry-links";
 import { typeKey } from "./entry-refs";
 import type { FloatBox } from "./float-box";
 import { FloatEditor } from "./float-editor";
@@ -67,7 +68,8 @@ export function Studio({ services: { integration, site, frame }, location, hoste
     services: {
       references: ({ providerId, recordId }) => {
         const at = site.index.value;
-        return (at?.type(typeKey(providerId, recordId))?.entries ?? []).map((key) => { const { ref, title, state } = at!.entry(key)!; return { ref, label: title, draft: state === "draft" }; });
+        if (!at) return [];
+        return [...choiceNames(at, at.type(typeKey(providerId, recordId))?.entries ?? [])].map(([key, label]) => { const { ref, state } = at.entry(key)!; return { ref, label, draft: state === "draft" }; });
       },
       assetAssets: (selected) => readAssetCatalog(assetProvider, selected),
     },

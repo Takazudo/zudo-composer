@@ -1,3 +1,4 @@
+import type { ComponentPackManifest } from "@zudo-composer/component-contract";
 import { beforeAll, describe, expect, it } from "vitest";
 import { activeComponentManifest, activeComponentProvider } from "../../../features/composer/active-pack";
 import { defineSite, entryRef, node, type Model, type NodeInput } from "../../../site-project/authoring";
@@ -131,6 +132,20 @@ describe("site index", () => {
     expect(site.groups("/nowhere")).toEqual([]);
   });
 
+  it("offers the lists of a page that nothing was added to yet", async () => {
+    const site = brochureSite();
+    const provider = site.providers.content[0]!;
+    provider.entries = provider.entries.filter(({ modelId }) => modelId !== "course");
+    const groups = async () => (await brochureIndex(site)).groups("/").map(({ kind, type, entries, shared }) => [type.split("/")[1], kind, entries.length, shared]);
+    expect(await groups()).toEqual([["home-copy", "single", 1, false], ["course", "list", 0, false]]);
+    site.collectionAttachments[0]!.target = { nodeId: "home-splash", slotId: "art" };
+    expect(await groups()).toEqual([["course", "list", 0, false], ["home-copy", "single", 1, false]]);
+    // Entries that source code picks, or a spot for one of them, take nothing new.
+    const { mode } = site.providers.mappings[0]!.records.find(({ id }) => id === site.collectionAttachments[0]!.mapping.recordId)!.document;
+    if (mode.kind === "collection") mode.query.limit = 1;
+    expect(await groups()).toEqual([["home-copy", "single", 1, false]]);
+  });
+
   it("names a spot inside an attached fragment by its own place, not by the fragment's heading", async () => {
     const site = defineSite({ id: "prices", name: "Prices", componentPack: brochurePack });
     const words = site.model({ id: "words", name: "Words", kind: "collection", fields: [{ key: "title", kind: "text", label: "Title" }, { key: "note", kind: "text", label: "Note" }] });
@@ -164,7 +179,7 @@ describe("site index", () => {
     const question = site.model({ id: "question", name: "Questions", kind: "collection", fields: [field("text"), field("answer")] });
     const entries = { common: site.entry(common, { id: "common", values: { brand: "School", motto: "Come and draw" } }), topic: site.entry(topic, { id: "fees", values: { name: "Fees" } }),
       question: site.entry(question, { id: "paper", values: { text: "Is paper included?", answer: "Yes" } }) };
-    const attach = (at: string, slotId: string, model: Model, root: NodeInput, bindings: readonly { field: string; nodeId: string; prop: string }[]) => {
+    const attach = (at: string, slotId: string, model: Model, root: NodeInput, bindings: { field: string; nodeId: string; prop: string }[]) => {
       const id = `${at}-${model.id}`;
       site.attach(site.mapping({ id, name: id, model, mode: { kind: "collection" }, composition: site.page({ id: `${id}-part`, name: id, root: [root] }), bindings }), { nodeId: at, slotId });
     };
@@ -180,8 +195,8 @@ describe("site index", () => {
     attach("topics", "items", topic, node("splash", { title: "" }, { art: stacks("questions") }, "topic"), [{ field: "name", nodeId: "topic", prop: "title" }]);
     attach("questions", "items", question, node("splash", { title: "" }, { art: [node("copy", { text: "" }, {}, "answer")] }, "question"), [{ field: "text", nodeId: "question", prop: "title" }, { field: "answer", nodeId: "answer", prop: "text" }]);
     site.sitemap({ id: "main", name: "Main", root: { id: "home", title: "Home", page: home, children: [{ id: "about", title: "About", slug: "about", page: about }] } });
-    const markdown = { ...brochurePack.manifest, components: brochurePack.manifest.components.map((component) => (component.id !== "copy" ? component
-      : { ...component, fields: component.fields.map((prop) => ({ ...prop, editor: { kind: "text" as const, multiline: true, mode: "markdown-source" as const } })) })) };
+    const markdown: ComponentPackManifest = { ...brochurePack.manifest, components: brochurePack.manifest.components.map((component) => (component.id === "copy"
+      ? { ...component, fields: [{ prop: "text", label: "Text", schema: { type: "string" }, editor: { kind: "text", multiline: true, mode: "markdown-source" } }] } : component)) };
     const found = await brochureIndex(site.toSiteProject(), { manifest: markdown, components: { heading: { place: "Header" }, card: { place: "Link" }, splash: { place: "Section" }, copy: {} } });
     const at = (entry: keyof typeof entries, pathname?: string, fieldId?: string) => {
       const place = found.mainPlacement(entryKey(entryRef(entries[entry])), pathname, fieldId);

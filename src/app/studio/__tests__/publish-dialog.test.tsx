@@ -24,14 +24,14 @@ function edited(): { published: SiteProject; saved: SiteProject; nameField: stri
   return { published, saved, nameField };
 }
 
-async function open({ canPublish = true, apply = async () => ({ status: "applied" }), unsaved = false }: Partial<Pick<ContentPublishing, "canPublish" | "apply">> & { unsaved?: boolean } = {}) {
-  const { published, saved, nameField } = edited();
+async function open({ canPublish = true, apply = async () => ({ status: "applied" }), unsaved = false, ...given }: Partial<ContentPublishing> & { unsaved?: boolean; published?: SiteProject; saved?: SiteProject } = {}) {
+  const { published, saved, nameField } = { ...edited(), ...given };
   const plan: PublishPlan = { digest: "first", structureChanged: false, entries: [
     { entry: ref("course", "course-1"), change: "changed", fields: [nameField] },
     { entry: ref("course", "course-4"), change: "added", fields: [nameField] },
     { entry: ref("course", "course-3"), change: "removed", fields: [nameField] },
   ] };
-  const offered = { canPublish, plan: vi.fn(async () => plan), apply: vi.fn(apply) };
+  const offered = { canPublish, plan: vi.fn(given.plan ?? (async () => plan)), apply: vi.fn(apply) };
   const opened = await openStudio(saved, {
     pack: createComposerComponentProvider(brochurePack), published, publishing: offered,
     children: (studio) => <Show when={computed(() => studio.dialog.value !== null)}>{() => (studio.dialog.value?.kind === "drafts"
@@ -113,6 +113,27 @@ describe("publishing from the drafts", () => {
     await vi.waitFor(() => expect(view.getByRole("status").textContent).toBe("No entry changes. What source code defines is new: content types, pages or rules."));
     fireEvent.click(view.getByRole("button", { name: "Publish" }));
     await vi.waitFor(() => expect(offered.apply.mock.calls).toEqual([["structure"]]));
+  });
+
+  it("lists the entries that are not finished instead, and opens them", async () => {
+    const { published, saved, nameField } = edited();
+    for (const project of [published, saved]) project.providers.content[0]!.models.find(({ id }) => id === "course")!.document.fields.find(({ id }) => id === nameField)!.required = true;
+    // One that is out, one that is new, and one someone took offline, which may stay as it is.
+    const clear = (id: string, more = {}) => { const entry = saved.providers.content[0]!.entries.find((candidate) => candidate.id === id)!; Object.assign(entry, more, { values: { ...entry.values, [nameField]: "" } }); };
+    clear("course-1");
+    clear("course-2", { lifecycle: "draft" });
+    clear("course-4");
+    const { studio, view, offered } = await open({ published, saved, plan: async () => { throw new Error("The host refused the content (course/course-1 name: missing)."); } });
+    studio.dialog.value = { kind: "publish" };
+    await vi.waitFor(() => expect(view.getByRole("status").textContent).toBe("2 entries are not finished. Fill in their required fields first, then publish."));
+    await vi.waitFor(() => expect(offered.plan).toHaveBeenCalled());
+    expect([...view.container.querySelectorAll(".cms-draft-list .cms-entry__sub")].map((row) => row.textContent)).toEqual(["Missing: Name", "Missing: Name"]);
+    expect(view.queryByRole("alert")).toBeNull();
+    expect((view.getByRole("button", { name: "Publish" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(view.container.querySelector('[data-entry*="course-4"]')!);
+    await settle();
+    expect(studio.dialog.value).toBeNull();
+    expect(studio.entryKey.value).toContain("course-4");
   });
 
   it("names an entry another member added once the project is read again", async () => {
