@@ -37,7 +37,7 @@ function open({ blocked, ...own }: { blocked?: string } & Partial<Pick<ContentEd
   const onRestored = vi.fn(async () => { refreshKey.value += 1; });
   const boundary = new Proxy(editorial, { get: (target, name) => Reflect.get(name in own ? own : target, name) });
   render(<EntryHistory editorial={boundary} entry={entry} fields={fields} say={(field, value) => `${field.key}: ${String(value)}`} refreshKey={refreshKey} blocked={signal(blocked ?? null)} onRestored={onRestored} />);
-  return { onRestored };
+  return { onRestored, refreshKey };
 }
 const rows = () => screen.queryAllByRole("listitem").flatMap((row) => within(row).queryByText(/^\d+$/u)?.textContent ?? []);
 
@@ -103,5 +103,31 @@ describe("EntryHistory", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Show older versions" }));
     await waitFor(() => expect(rows()).toEqual(["12", "11", "10", "9", "8", "7", "6", "5", "4", "3", "2", "1"]));
     expect(screen.queryByRole("button", { name: "Show older versions" })).toBeNull();
+  });
+
+  it("asks for older versions once, and starts over when a save lands before they arrive", async () => {
+    for (let version = 2; version <= 12; version += 1) await save(`Heading ${version}`);
+    const answers: (() => void)[] = [];
+    const { refreshKey } = open({ listRevisions: async (query) => {
+      const page = await editorial.listRevisions(query);
+      if (query.cursor) await new Promise<void>((resolve) => answers.push(resolve));
+      return page;
+    } });
+    const older = await screen.findByRole("button", { name: "Show older versions" });
+    fireEvent.click(older);
+    fireEvent.click(older);
+    await waitFor(() => expect(answers).toHaveLength(1));
+    expect(older).toBeDisabled();
+    await save("Heading 13");
+    refreshKey.value += 1;
+    const newest = ["13", "12", "11", "10", "9", "8", "7", "6", "5", "4"];
+    await waitFor(() => expect(rows()).toEqual(newest));
+    answers[0]!();
+    await waitFor(() => expect(older).toBeEnabled());
+    expect(rows()).toEqual(newest);
+    fireEvent.click(older);
+    await waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]!();
+    await waitFor(() => expect(rows()).toEqual([...newest, "3", "2", "1"]));
   });
 });
