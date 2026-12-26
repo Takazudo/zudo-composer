@@ -53,12 +53,8 @@ const EXPECTED_H1: Record<string, string> = {
 
 let compiled: StaticSiteCompilation;
 
-function nodes(route: SiteCompiledRoute): CompositionNode[] {
-  const all: CompositionNode[] = [];
-  const walk = (list: readonly CompositionNode[]) => { for (const item of list) { all.push(item); Object.values(item.slots).forEach(walk); } };
-  walk(route.composition.document.root);
-  return all;
-}
+const within = (list: readonly CompositionNode[]): CompositionNode[] => list.flatMap((item) => [item, ...Object.values(item.slots).flatMap(within)]);
+const nodes = (route: SiteCompiledRoute) => within(route.composition.document.root);
 
 /** The components that render an `<h1>`: a hero, or a section heading set to h1. */
 function headings(route: SiteCompiledRoute): string[] {
@@ -123,7 +119,19 @@ describe("demo-webshop compiled site", () => {
     expect(nodes(route("/checkout")).map((item) => item.componentId)).toEqual(expect.arrayContaining(["shop.checkout-form", "shop.cart-summary", "shop.demo-note"]));
     const footer = compiled.build.navigation.footer.map((item) => item.label);
     expect(footer).toEqual(["About", "FAQ", "Cart", "Checkout"]);
-    expect(compiled.build.navigation.primary.map((item) => item.label)).toEqual(["Desk", "Carry", "Light", "All products", "About"]);
+    expect(compiled.build.navigation.primary.map((item) => item.label)).toEqual(["All products", "About"]);
+  });
+
+  it("fills the header and the footer of every page from the same entries", () => {
+    for (const { pathname, composition } of compiled.build.routes) {
+      const frame = composition.linkedSource!.document.root;
+      const inside = (part: CompositionNode, componentId: string, prop: string) => within([part]).filter((item) => item.componentId === componentId).map(({ props }) => props[prop]);
+      const [header, foot] = [frame[0]!, frame.at(-1)!];
+      expect(inside(header, "shop.nav-link", "label"), pathname).toEqual(["Desk", "Carry", "Light", "All products", "About"]);
+      expect(inside(header, "shop.cart-button", "label"), pathname).toEqual(["Cart"]);
+      expect(inside(foot, "shop.nav-link", "label"), pathname).toEqual(["About", "FAQ", "Cart", "Checkout"]);
+      expect(inside(foot, "shop.footer", "creditLabel"), pathname).toEqual(["Built with zudo-composer"]);
+    }
   });
 
   it("declares the image fields as asset-use rather than raw url/object fields", () => {

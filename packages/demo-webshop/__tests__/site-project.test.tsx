@@ -58,7 +58,7 @@ describe("demo-webshop", () => {
   it("declares the home route against its own pack", async () => {
     const project = JSON.parse(await readFile(resolve(packageRoot, "site-project.json"), "utf8")) as SiteProject;
     expect(project.componentPack).toEqual({ contractVersion: 2, packId: "demo-webshop", packVersion: "1.0.0" });
-    expect(project.providers.sitemaps[0]?.records[0]?.document.root[0]?.source).toEqual({ kind: "composition", ref: { providerId: "files", recordId: "home" } });
+    expect(project.providers.sitemaps[0]?.records[0]?.document.root[0]?.source).toEqual({ kind: "mapping", ref: { providerId: "mapping-filesystem", recordId: "home" }, route: { kind: "single" } });
   });
 
   it("registers every component from the one self-reference module", () => {
@@ -87,7 +87,7 @@ describe("demo-webshop", () => {
     expect(slot("shop.product-gallery", "images")).toMatchObject({ cardinality: "many", accepts: ["shop.gallery-image"] });
   });
 
-  it("binds the three category pages to the Category page template's shop.category-body outlet", async () => {
+  it("binds the shelf page to the Category page template's shop.category-body outlet", async () => {
     const project = JSON.parse(await readFile(resolve(packageRoot, "site-project.json"), "utf8")) as SiteProject;
     const compositions = project.providers.compositions.flatMap((provider) => provider.records);
     const categoryTemplate = compositions.find((record) => record.document.name === "Category page");
@@ -95,20 +95,21 @@ describe("demo-webshop", () => {
     const outletId = categoryTemplate?.document.publication?.kind === "global-template" ? categoryTemplate.document.publication.outlet.id : undefined;
     const categoryMainNode = categoryTemplate?.document.root.flatMap((node) => node.slots.content ?? []).find((node) => node.id === "category-main");
     expect(categoryMainNode?.componentId).toBe("shop.category-body");
-    for (const pageId of ["cat-desk", "cat-carry", "cat-light"]) {
-      const page = compositions.find((record) => record.id === pageId);
-      expect(page?.document.binding, pageId).toEqual({ sourceRecordId: categoryTemplate?.id, outletId });
-    }
+    const page = compositions.find((record) => record.id === "shelf-page");
+    expect(page?.document.binding).toEqual({ sourceRecordId: categoryTemplate?.id, outletId });
   });
 
-  it("duplicates Site frame's header and footer on Category page without drift", async () => {
+  it("repeats Site frame's header and footer on Category page without drift", async () => {
     const project = JSON.parse(await readFile(resolve(packageRoot, "site-project.json"), "utf8")) as SiteProject;
     const compositions = project.providers.compositions.flatMap((provider) => provider.records);
-    const siteFrame = compositions.find((record) => record.document.name === "Site frame")!;
-    const categoryTemplate = compositions.find((record) => record.document.name === "Category page")!;
-    const header = (root: readonly CompositionNode[]) => root.find((node) => node.componentId === "shop.header")!;
-    const footer = (root: readonly CompositionNode[]) => root.find((node) => node.componentId === "shop.footer")!;
-    expect(stripNodeIds([header(categoryTemplate.document.root)])).toEqual(stripNodeIds([header(siteFrame.document.root)]));
-    expect(stripNodeIds([footer(categoryTemplate.document.root)])).toEqual(stripNodeIds([footer(siteFrame.document.root)]));
+    const chrome = (name: string) => {
+      const { id, document: { root } } = compositions.find((record) => record.document.name === name)!;
+      const [header, foot] = [root[0]!, root.at(-1)!];
+      const fills = (nodeId: string) => project.collectionAttachments.filter(({ composition, target }) => composition.recordId === id && target.nodeId === nodeId).map(({ mapping, target }) => [target.slotId, mapping.recordId]);
+      return { header: stripNodeIds([header]), foot: stripNodeIds([foot]), headerFills: fills(header.id), footFills: fills(foot.id) };
+    };
+    expect(chrome("Site frame").headerFills).toEqual([["nav", "header-link"], ["actions", "cart-button"]]);
+    expect(chrome("Site frame").footFills).toEqual([["content", "footer"]]);
+    expect(chrome("Category page")).toEqual(chrome("Site frame"));
   });
 });
