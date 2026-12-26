@@ -18,9 +18,12 @@ try {
   await expect(card).toContainText("next.png");
   await choose.click();
   const choices = picker.getByRole("group", { name: "Images" }).getByRole("button");
-  await expect(choices).toHaveCount(3);
+  // Three uploads, and the two images among the site's own files.
+  await expect(choices).toHaveCount(5);
   await expect(picker.locator("[aria-pressed=true]")).toContainText("next.png");
   await picker.getByRole("searchbox").fill("source-only");
+  await expect(choices).toHaveText([/source-only\.png/]);
+  await picker.getByRole("searchbox").fill("absent");
   await expect(picker).toContainText("No matching images.");
   await picker.getByRole("button", { name: "Clear filters" }).click();
   await page.keyboard.press("Escape");
