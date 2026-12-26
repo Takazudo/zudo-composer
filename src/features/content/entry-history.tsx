@@ -1,4 +1,5 @@
 import { computed, For, getScope, Show, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
+import type { JsonValue } from "@zudo-composer/component-contract";
 import { formatMoment } from "../../components/format-moment";
 import { LineIcon } from "../../components/icons/line-icon";
 import { Rebuild } from "../../components/rebuild";
@@ -20,18 +21,17 @@ const SOURCE_LABELS: Record<string, string> = {
   "content-ai": "AI proposal",
   "content-store": "Project",
   "existing-content": "Project",
+  "hosted-authoring": "Editor",
+  "hosted-authoring-seed": "Project",
 };
-
-function display(value: unknown): string {
-  if (value === undefined) return "—";
-  return typeof value === "string" ? value : JSON.stringify(value);
-}
 
 export interface EntryHistoryProps {
   editorial: ContentEditorialBoundary;
   /** Fixed for this history's lifetime. */
   entry: ContentEntryRef;
   fields: readonly ContentFieldDefinition[];
+  /** A value in words; read in a computed, it follows what it needs to look up. */
+  say(field: ContentFieldDefinition, value: JsonValue): string;
   /** Changes whenever a save lands, so the list follows the editor. */
   refreshKey: ReadonlySignal<string | number>;
   /** Why nothing can be restored right now, or null. */
@@ -44,7 +44,7 @@ export interface EntryHistoryProps {
  * Restore writes its values as a new version, so nothing in the list is ever
  * replaced.
  */
-export function EntryHistory({ editorial, entry, fields, refreshKey, blocked, onRestored }: EntryHistoryProps): Child {
+export function EntryHistory({ editorial, entry, fields, say, refreshKey, blocked, onRestored }: EntryHistoryProps): Child {
   const scope = getScope();
   const revisions = signal<readonly EditorialRevision[]>([]);
   const cursor = signal<string | null>(null);
@@ -55,6 +55,11 @@ export function EntryHistory({ editorial, entry, fields, refreshKey, blocked, on
   const busy = signal<string | null>(null);
   const generation = signal(0);
   const label = (fieldId: string) => fields.find((field) => field.id === fieldId)?.label ?? fieldId;
+  const words = (fieldId: string, value: JsonValue | undefined) => computed(() => {
+    const field = fields.find((candidate) => candidate.id === fieldId);
+    if (value === undefined) return "—";
+    return (field ? say(field, value) : typeof value === "string" ? value : JSON.stringify(value)) || "—";
+  });
   const refuse = (cause: unknown) => {
     if (scope.abortSignal.aborted) return;
     refusal.value = { message: cause instanceof Error ? cause.message : "It did not work. Try again.", diagnostics: cause instanceof EditorialError ? cause.diagnostics : [] };
@@ -141,8 +146,8 @@ export function EntryHistory({ editorial, entry, fields, refreshKey, blocked, on
                   <tbody>{value.differences.map((difference) => (
                     <tr data-field-id={difference.fieldId}>
                       <th scope="row">{difference.removedFromDefinition ? `${difference.label} (removed field)` : label(difference.fieldId)}</th>
-                      <td>{display(difference.before)}</td>
-                      <td>{display(difference.after)}</td>
+                      <td>{words(difference.fieldId, difference.before)}</td>
+                      <td>{words(difference.fieldId, difference.after)}</td>
                     </tr>
                   ))}</tbody>
                 </table>

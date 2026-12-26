@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createContentEntryRecord } from "../../../content/library";
-import type { ContentFieldDefinition, ContentModelRecord } from "../../../content/model";
-import { entryText, entryTextFields, plainText, valueText, type EntryPresentation } from "../entry-text";
+import type { ContentFieldDefinition, ContentModelRecord, ContentValueSchema } from "../../../content/model";
+import { entryText, entryTextFields, plainText, valueText, type EntryPresentation, type ValueNames } from "../entry-text";
 
 const field = (key: string, kind: "text" | "long-text" | "markdown" | "number" | "boolean", label = key): ContentFieldDefinition => ({ id: `${key}-field`, key, label, required: false, kind });
 function model(fields: readonly ContentFieldDefinition[], kind: "collection" | "single" = "collection"): ContentModelRecord {
@@ -36,12 +36,32 @@ describe("how an Entry reads in a list", () => {
   });
 });
 
+const names: ValueNames = { entry: (reference) => `Entry ${(reference as { recordId: string }).recordId}`, file: ({ assetId }) => `${assetId}.jpg` };
+
 describe("a value as text", () => {
   it("is one plain line in a list and keeps its lines where it is compared", () => {
     const body = field("body", "markdown");
     expect(plainText(body, "## Opening\n\n- See [the map](/map)")).toBe("Opening See the map");
-    expect(valueText(body, "## Opening\n\nText")).toBe("## Opening\n\nText");
-    expect(valueText(field("open", "boolean"), false)).toBe("No");
-    expect(valueText(body, undefined)).toBe("");
+    expect(valueText(body, "## Opening\n\nText", names)).toBe("## Opening\n\nText");
+    expect(valueText(field("open", "boolean"), false, names)).toBe("No");
+    expect(valueText(body, undefined, names)).toBe("");
+  });
+
+  it("goes by labels, titles and file names where it has parts", () => {
+    const target = { providerId: "content", recordId: "course" };
+    const level: ContentFieldDefinition = { id: "level-field", key: "level", label: "Level", required: false, kind: "choice", options: [{ value: "a1", label: "Beginners" }] };
+    const session: ContentValueSchema = { kind: "object", fields: [field("day", "text", "Day"), level, field("full", "boolean", "Full")] };
+    const linked = (recordId: string) => ({ providerId: "content", modelId: "course", recordId });
+    const asset = { providerId: "files", assetId: "hero", versionId: "a".repeat(64) };
+    const read = (schema: ContentValueSchema, value: Parameters<typeof valueText>[1]) => valueText(schema, value, names);
+    expect(read({ kind: "list", item: { kind: "text" } }, ["Paper", "Ink"])).toBe("Paper\nInk");
+    expect(read({ kind: "list", item: session }, [{ "day-field": "Monday", "level-field": "a1" }, { "day-field": "Friday", "full-field": true }])).toBe("Day: Monday\nLevel: Beginners\n\nDay: Friday\nFull: Yes");
+    expect(read({ kind: "reference", target }, linked("oil"))).toBe("Entry oil");
+    expect(read({ kind: "reference-list", target, ordered: true }, [linked("oil"), linked("ink")])).toBe("Entry oil, Entry ink");
+    expect(read({ kind: "asset-use", use: "image" }, { kind: "image", asset, alt: "A brush", decorative: false, caption: "" })).toBe("hero.jpg\nAlt text: A brush");
+    expect(read({ kind: "asset-use", use: "image" }, { kind: "image", asset, alt: "", decorative: true, caption: "" })).toBe("hero.jpg\nDecorative image: Yes");
+    expect(read({ kind: "asset-use", use: "download" }, { kind: "download", asset, label: "Price list", showSize: true, showType: false })).toBe("hero.jpg\nDownload label: Price list\nShow file size: Yes");
+    // Saved before the field was a list.
+    expect([read({ kind: "list", item: { kind: "text" } }, "Paper, ink"), read({ kind: "text" }, ["Paper"])]).toEqual(["Paper, ink", "[\n  \"Paper\"\n]"]);
   });
 });

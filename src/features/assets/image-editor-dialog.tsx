@@ -194,8 +194,7 @@ export function ImageEditorDialog({ record, dimensions, previewUrl, canSaveCopy 
   const bitmap = signal<ImageBitmap | null>(null);
   let bitmapNow: ImageBitmap | null = null;
   const error = signal(mimeType ? "" : record.mimeType === "image/gif" ? "GIF editing is not supported" : "This file type cannot be edited.");
-  const saving = signal(false);
-  let savingNow = false;
+  let saving = false;
   const closing = signal(false);
   let closeRequested = false;
   let closeNotified = false;
@@ -214,16 +213,13 @@ export function ImageEditorDialog({ record, dimensions, previewUrl, canSaveCopy 
   };
 
   const close = (afterSave = false) => {
-    if ((!afterSave && savingNow) || closeRequested) return;
+    if ((!afterSave && saving) || closeRequested) return;
     closeRequested = true;
     abort?.abort();
     batch(() => { closing.value = true; bitmap.value = null; });
   };
 
-  const handleSavingChange = (value: boolean) => {
-    savingNow = value;
-    saving.value = value;
-  };
+  const handleSavingChange = (value: boolean) => { saving = value; };
 
   const handleSave = async (blob: Blob, mode: SaveMode): Promise<void> => {
     const saved = await onSave(blob, mode);
@@ -284,7 +280,7 @@ export function ImageEditorDialog({ record, dimensions, previewUrl, canSaveCopy 
     size="full"
     class="cms-image-editor-dialog"
     title={`Edit image: ${record.fileName}`}
-    dismissOnBackdrop={computed(() => !saving.value)}
+    lightDismiss={false}
     onClose={() => close()}
     closeLabel="Close image editor"
     footer={<Show when={computed(() => phase.value === "error")}>{() => <Button on:click={() => close()}>Close</Button>}</Show>}

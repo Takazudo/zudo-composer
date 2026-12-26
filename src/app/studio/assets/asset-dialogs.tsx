@@ -40,7 +40,7 @@ function FormDialog({ title, action, first, onSubmit, onClose, children }: { tit
     if (reason === null) onClose(); else refused.value = reason;
   };
   return (
-    <Dialog open class="cms-ui" title={title} dismissOnBackdrop={false} onClose={leave} {...(first ? { initialFocusRef: first } : {})} footer={<>
+    <Dialog open class="cms-ui" title={title} lightDismiss={false} onClose={leave} {...(first ? { initialFocusRef: first } : {})} footer={<>
       <Button on:click={leave}>Cancel</Button>
       <Button variant="primary" type="submit" form={id} busy={busy}>{action}</Button>
     </>}>

@@ -201,6 +201,7 @@ function Opening({ site }: { site: AppServices["site"] }): Child {
 }
 
 function StudioDialogs({ studio, assets, integration }: { studio: StudioState; assets: AssetsState | null; integration: ProductionProviderIntegration }): Child {
+  const readFiles = () => readAssetCatalog(integration.assetProvider);
   return (
     <Keyed value={studio.dialog} by={(dialog) => (dialog ? JSON.stringify(dialog) : "none")}>{(dialog) => {
       const open = dialog.value;
@@ -216,9 +217,9 @@ function StudioDialogs({ studio, assets, integration }: { studio: StudioState; a
         case "relations": return <RelationsDialog studio={studio} entry={open.entry} onClose={close} />;
         case "values": return <ValuesDialog studio={studio} entry={open.entry} onClose={close} />;
         case "places": return <PlacesDialog studio={studio} entry={open.entry} onClose={close} />;
-        case "history": return <HistoryDialog studio={studio} entry={open.entry} onClose={close} />;
+        case "history": return <HistoryDialog studio={studio} entry={open.entry} readFiles={readFiles} onClose={close} />;
         case "ai": return <AiDialog studio={studio} entry={open.entry} integration={integration} onClose={close} />;
-        case "clash": return <ClashDialog studio={studio} dialog={open} onClose={close} />;
+        case "clash": return <ClashDialog studio={studio} dialog={open} readFiles={readFiles} onClose={close} />;
         case "trash": return <TrashDialog studio={studio} type={open.type} onClose={close} />;
         case "add-entry": return <AddEntryDialog studio={studio} onClose={close} />;
         case "request": return <RequestDialog studio={studio} op={open.op} page={open.page} onClose={close} />;

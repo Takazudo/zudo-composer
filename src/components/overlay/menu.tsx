@@ -242,12 +242,16 @@ function MenuSurface({ controller, label, class: className, children }: MenuProp
       }
     });
 
+    // Back and Forward change the view under it.
+    const turned = () => closeMenu({ restoreFocus: false });
     document.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("popstate", turned);
     window.addEventListener("scroll", onViewportChange);
     window.addEventListener("resize", onViewportChange);
     return () => {
       disposed = true;
       document.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("popstate", turned);
       window.removeEventListener("scroll", onViewportChange);
       window.removeEventListener("resize", onViewportChange);
       removeAncestorListeners();

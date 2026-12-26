@@ -179,7 +179,7 @@ describe("entry form", () => {
     expect(await form.submit()).toBeNull();
     const clash = studio.dialog.value;
     if (clash?.kind !== "clash") throw new Error("Expected both names to choose from.");
-    const view = render(<ClashDialog studio={studio} dialog={clash} onClose={() => { studio.dialog.value = null; }} />);
+    const view = render(<ClashDialog studio={studio} dialog={clash} readFiles={async () => []} onClose={() => { studio.dialog.value = null; }} />);
     fireEvent.click(view.getByRole("button", { name: "Save draft" }));
     await vi.waitFor(() => expect(studio.frame.toast.value).toBe("Not a test, please"));
     expect([studio.dialog.value, studio.focus.value, form.dirty.value]).toEqual([null, { entry: key, fieldId: "course-name" }, true]);

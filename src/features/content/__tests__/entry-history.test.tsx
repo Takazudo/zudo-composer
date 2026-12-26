@@ -32,12 +32,11 @@ const save = async (text: string) => {
   await editorial.saveFields({ entry, expected, values: { [heading]: text }, clear: [], operationKey: `test-${text}` });
 };
 /** The history as the editor shows it: every save, a restored version too, makes it read the list again. */
-function open(options: { blocked?: string; restoreRevision?: ContentEditorialBoundary["restoreRevision"] } = {}) {
+function open({ blocked, ...own }: { blocked?: string } & Partial<Pick<ContentEditorialBoundary, "listRevisions" | "restoreRevision">> = {}) {
   const refreshKey = signal(0);
   const onRestored = vi.fn(async () => { refreshKey.value += 1; });
-  const { restoreRevision } = options;
-  const boundary = restoreRevision ? new Proxy(editorial, { get: (target, name) => (name === "restoreRevision" ? restoreRevision : Reflect.get(target, name)) }) : editorial;
-  render(<EntryHistory editorial={boundary} entry={entry} fields={fields} refreshKey={refreshKey} blocked={signal(options.blocked ?? null)} onRestored={onRestored} />);
+  const boundary = new Proxy(editorial, { get: (target, name) => Reflect.get(name in own ? own : target, name) });
+  render(<EntryHistory editorial={boundary} entry={entry} fields={fields} say={(field, value) => `${field.key}: ${String(value)}`} refreshKey={refreshKey} blocked={signal(blocked ?? null)} onRestored={onRestored} />);
   return { onRestored };
 }
 const rows = () => screen.queryAllByRole("listitem").flatMap((row) => within(row).queryByText(/^\d+$/u)?.textContent ?? []);
@@ -49,6 +48,15 @@ describe("EntryHistory", () => {
     expect(rows()).toEqual([]);
   });
 
+  it("says where a version came from, in a CMS too", async () => {
+    await save("Second heading");
+    open({ listRevisions: async (query) => {
+      const page = await editorial.listRevisions(query);
+      return { ...page, revisions: page.revisions.map((revision) => ({ ...revision, source: revision.sequence === 1 ? "hosted-authoring-seed" : "hosted-authoring" })) };
+    } });
+    await waitFor(() => expect(screen.getAllByRole("listitem").map((row) => row.textContent)).toEqual([expect.stringMatching(/^2Edited.* · EditorCurrent$/u), expect.stringMatching(/^1Before history began.* · Project/u)]));
+  });
+
   it("compares a version with the values saved now", async () => {
     await save("Second heading");
     open();
@@ -57,7 +65,7 @@ describe("EntryHistory", () => {
     expect(current).toHaveTextContent("Current");
     expect(within(current!).queryByRole("button")).toBeNull();
     fireEvent.click(within(first!).getByRole("button", { name: "Compare version 1" }));
-    await waitFor(() => expect(within(first!).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["Review in small loops", "Second heading"]));
+    await waitFor(() => expect(within(first!).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["heading: Review in small loops", "heading: Second heading"]));
     expect(within(first!).getByRole("rowheader")).toHaveTextContent("Heading");
     fireEvent.click(within(first!).getByRole("button", { name: "Compare version 1" }));
     await waitFor(() => expect(within(first!).queryByRole("table")).toBeNull());

@@ -3,7 +3,7 @@
 // serve, preferring the keys that usually carry a name or a summary.
 
 import type { JsonValue } from "@zudo-composer/component-contract";
-import type { ContentEntryRecord, ContentFieldDefinition, ContentModelRecord } from "../../content/model";
+import type { ContentAssetRef, ContentAssetUse, ContentEntryRecord, ContentFieldDefinition, ContentModelRecord, ContentValueSchema } from "../../content/model";
 
 /**
  * Field keys (or ids) per Content type that name its Entries. A subtitle may
@@ -21,7 +21,7 @@ const SUBTITLE_KEYS = ["description", "subtitle", "summary", "tagline", "excerpt
 const TEXT_KINDS = new Set<ContentFieldDefinition["kind"]>(["text", "long-text", "markdown", "slug", "date", "number", "url", "choice"]);
 
 /** A field value as one line of plain text. References need `resolve`; anything without text reads as empty. */
-export function plainText(field: ContentFieldDefinition, value: JsonValue | undefined, resolve: (value: JsonValue) => string = () => ""): string {
+export function plainText(field: ContentValueSchema, value: JsonValue | undefined, resolve: (value: JsonValue) => string = () => ""): string {
   if (value === undefined || value === null) return "";
   if (field.kind === "choice") return field.options.find((option) => option.value === value)?.label ?? (typeof value === "string" ? value : "");
   if (field.kind === "reference") return resolve(value);
@@ -33,13 +33,42 @@ export function plainText(field: ContentFieldDefinition, value: JsonValue | unde
   return "";
 }
 
-/** A whole value as text an author can compare: line breaks stay, and only values that have no text show as data. */
-export function valueText(field: ContentFieldDefinition, value: JsonValue | undefined, resolve?: (value: JsonValue) => string): string {
+/** What only the project knows about a value. */
+export interface ValueNames {
+  /** The title of the Entry a reference points at. */
+  entry(reference: JsonValue): string;
+  file(asset: ContentAssetRef): string;
+}
+
+/** What a place says about its file, under the labels its controls have. */
+const FILE_WORDS: Readonly<Record<ContentAssetUse["kind"], readonly (readonly [key: string, label: string])[]>> = {
+  image: [["alt", "Alt text"], ["decorative", "Decorative image"], ["caption", "Image caption"]],
+  link: [["label", "Link label"]],
+  download: [["label", "Download label"], ["showSize", "Show file size"], ["showType", "Show file type"]],
+  card: [["title", "Card title"], ["description", "Card description"]],
+};
+const labelled = (label: string, text: string) => (text ? [`${label}: ${text}`] : []);
+
+/** A whole value as text an author can compare: line breaks stay, and every part goes by its label. */
+export function valueText(schema: ContentValueSchema, value: JsonValue | undefined, names: ValueNames): string {
   if (value === undefined || value === null) return "";
-  if (typeof value === "string" && field.kind !== "choice") return value;
   if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (field.kind === "reference-list" && Array.isArray(value)) return value.map((item) => resolve?.(item) ?? "").filter(Boolean).join(", ");
-  return plainText(field, value, resolve) || JSON.stringify(value, null, 2);
+  if (typeof value !== "object") return schema.kind === "choice" ? plainText(schema, value) : String(value);
+  const parts = value as Readonly<Record<string, JsonValue | undefined>>;
+  if (Array.isArray(value) && schema.kind === "reference-list") return value.map(names.entry).join(", ");
+  if (Array.isArray(value) && schema.kind === "list") {
+    const items = value.map((item) => valueText(schema.item, item, names));
+    return items.join(items.some((item) => item.includes("\n")) ? "\n\n" : "\n");
+  }
+  if (schema.kind === "reference") return names.entry(value);
+  if (schema.kind === "object") return schema.fields.flatMap((field) => labelled(field.label, valueText(field, parts[field.id], names))).join("\n");
+  if (schema.kind === "asset-use" && Object.hasOwn(FILE_WORDS, String(parts.kind))) {
+    const use = value as unknown as ContentAssetUse;
+    const words = FILE_WORDS[use.kind].flatMap(([key, label]) => labelled(label, parts[key] === true ? "Yes" : typeof parts[key] === "string" ? parts[key] : ""));
+    return [names.file(use.asset), ...words].join("\n");
+  }
+  // Saved under an earlier definition of the field.
+  return JSON.stringify(value, null, 2);
 }
 
 function named(fields: readonly ContentFieldDefinition[], name: string | undefined): ContentFieldDefinition | undefined {
