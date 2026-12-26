@@ -52,6 +52,18 @@ test("every destination names what is open once, beside the page it shows", asyn
   await expect(page).toHaveTitle("Services · Sample Studio · zudo-composer");
 });
 
+test("the lists on the left open with the current row in sight", async ({ page, documentReady }) => {
+  const low = { height: 380 };
+  const rows = rail(page).locator(".cms-rail-tree a");
+  for (const destination of ["/sitemapper", "/content", "/mapping"]) {
+    await openStudio(page, documentReady, destination, low);
+    await expect(rows.last()).not.toBeInViewport({ ratio: 1 });
+    await openStudio(page, documentReady, (await rows.last().getAttribute("href"))!, low);
+    await expect(rows.last()).toHaveAttribute("aria-current", "page");
+    await expect(rows.last()).toBeInViewport({ ratio: 1 });
+  }
+});
+
 test("search opens from the keyboard, goes to pages and entries, and leaves other layers alone", async ({ page, documentReady }) => {
   await openStudio(page, documentReady, "/sitemapper", { opens: "Home" });
   await expect(livePage(page).getByRole("heading", { level: 1 })).toHaveText("Home");

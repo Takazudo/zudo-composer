@@ -1,4 +1,4 @@
-import { computed, For, Show, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
+import { computed, For, getScope, Show, type Child, type ReadonlySignal, type Ref } from "@takazudo/zfb/zudo-react";
 import { LineIcon, type LineIconName } from "../../../components/icons/line-icon";
 import { memo } from "../../../components/reactive";
 import { CountBadge } from "../../../components/ui";
@@ -6,6 +6,7 @@ import type { ValueControlContext } from "../../../features/content/value-contro
 import { Keyed } from "../../../runtime";
 import { EntryList, ListScroll } from "../entry-list";
 import { entryKey } from "../entry-refs";
+import { keepInSight } from "../keep-in-sight";
 import { selects } from "../select-link";
 import type { StudioState } from "../studio-state";
 import { contentHref, ruleHref } from "../studio-route";
@@ -21,13 +22,15 @@ export const RULE_TEXTS: Readonly<Record<RuleKind, string>> = { list: "Fills a l
 
 /** The rail's rows: every rule under the Content type it picks from. */
 export function RuleList({ studio }: { studio: StudioState }): Child {
+  const list: Ref<HTMLDivElement> = { current: null };
   const listed = memo(() => {
     const query = studio.railFilter.value.trim().toLocaleLowerCase();
     return studio.rules.value.filter((rule) => `${rule.name} ${rule.type.name} ${rule.record.document.name}`.toLocaleLowerCase().includes(query));
   });
   const types = memo(() => [...new Set(listed.value.map((rule) => rule.type.key))]);
+  keepInSight(getScope(), list, () => [studio.rule.value?.key, ...listed.value.map((rule) => rule.key)].join("\n"));
   return (
-    <div class="cms-rail-tree cms-rail-tree--types">
+    <div ref={list} class="cms-rail-tree cms-rail-tree--types">
       <Show when={computed(() => types.value.length > 0)} fallback={() => (
         <div class="cms-no-hits"><p>No matching content rules</p>
           <Show when={computed(() => studio.railFilter.value !== "")}>{() => <button type="button" class="cms-text-link" on:click={() => { studio.railFilter.value = ""; }}>Clear filter</button>}</Show></div>

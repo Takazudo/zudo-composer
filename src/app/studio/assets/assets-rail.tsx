@@ -1,18 +1,21 @@
-import { computed, For, Show, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
+import { computed, For, getScope, Show, type Child, type ReadonlySignal, type Ref } from "@takazudo/zfb/zudo-react";
 import { LineIcon, type LineIconName } from "../../../components/icons/line-icon";
 import { derive, read, type MaybeSignal } from "../../../components/reactive";
 import { folderRows, SCOPE_NAMES, type FileScope } from "../../../features/assets/files";
 import { IconButton } from "../../frame/controls";
+import { keepInSight } from "../keep-in-sight";
 import type { AssetsState } from "./assets-state";
 
 /** The lists the library is split into, and its folders. */
 export function AssetsRail({ assets }: { assets: AssetsState }): Child {
   const { provider, library, studio } = assets;
+  const list: Ref<HTMLElement> = { current: null };
   const folders = derive(() => [assets.folders.value], folderRows);
   const row = (scope: FileScope, icon: LineIconName, locked = false) => <ListRow assets={assets} scope={scope} name={SCOPE_NAMES[scope]!} icon={icon} locked={locked} />;
   const folder = (scope: FileScope) => computed((): LineIconName => (assets.where.value === scope ? "folder-open" : "folder"));
+  keepInSight(getScope(), list, () => assets.where.value);
   return (
-    <nav class="cms-rail-tree" aria-label="Files">
+    <nav ref={list} class="cms-rail-tree" aria-label="Files">
       <div class="cms-folder-label"><h2>Library</h2></div>
       {row("all", "image")}
       {row("used", "link-2")}
