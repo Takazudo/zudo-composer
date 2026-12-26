@@ -98,15 +98,17 @@ async function withToken<T>(files: AssetFileProviderStore, task: (token: string)
   }
 }
 
-/** Somebody else can put a folder in the Trash while a file is on its way into it. */
-async function folderIsGone(files: AssetFileProviderStore, id: string | null | undefined): Promise<boolean> {
-  return typeof id === "string" && !(await files.snapshot()).folders.some((folder) => folder.id === id && folder.state === "active");
+/** Somebody else can put a folder in the Trash while a file is on its way into it. The store only calls the change invalid then. */
+async function folderIsGone(files: AssetFileProviderStore, id: string | null | undefined, cause: unknown): Promise<boolean> {
+  if (typeof id !== "string" || refusal(cause).code !== "validation") return false;
+  const now = await files.snapshot().catch(() => null);
+  return now !== null && !now.folders.some((folder) => folder.id === id && folder.state === "active");
 }
 
 async function intoFolder<T>(files: AssetFileProviderStore, id: string | null | undefined, task: () => Promise<T>): Promise<T> {
   try { return await task(); }
   catch (cause) {
-    if (await folderIsGone(files, id)) throw new AssetLibraryError("This folder is in the Trash now. Choose another one.", "validation", { cause });
+    if (await folderIsGone(files, id, cause)) throw new AssetLibraryError("This folder is in the Trash now. Choose another one.", "validation", { cause });
     throw cause;
   }
 }
@@ -250,7 +252,7 @@ export function createAssetLibrary(provider: AssetProvider, usage?: ProjectAsset
       taken(file);
       try { return await files.upload(file, { folderId }); }
       catch (cause) {
-        if (!await folderIsGone(files, folderId)) throw cause;
+        if (!await folderIsGone(files, folderId, cause)) throw cause;
         return files.upload(file, { folderId: null });
       }
     }),

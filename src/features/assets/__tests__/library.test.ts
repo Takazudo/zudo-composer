@@ -328,6 +328,17 @@ describe("folders", () => {
     expect(uploaded.document.folderId).toBeNull();
     expect((await filesystem.list()).map(({ fileName }) => fileName).sort()).toEqual(["one.png", "three.png"]);
   });
+
+  it("do not hide why else an upload failed", async () => {
+    const { filesystem, library, start, folders } = await openLibrary();
+    await start();
+    await library.createFolder("A", null);
+    const upload = vi.spyOn(filesystem, "upload").mockRejectedValue(coded("commit-uncertain"));
+    vi.spyOn(filesystem, "snapshot").mockRejectedValue(coded("read-failed"));
+    await expect(library.upload(png("one.png"), folders()[0]!.id)).rejects.toMatchObject({ code: "commit-uncertain" });
+    expect(upload).toHaveBeenCalledOnce();
+    expect(library.state.value.uncertain).toBe(true);
+  });
 });
 
 describe("what the image editor made", () => {
