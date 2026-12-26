@@ -21,15 +21,15 @@ export function hostedAssetConfig(authoringBase: string): AssetFileProviderConfi
   };
 }
 
-/**
- * The Assets provider, or null when the server keeps no uploads: it answers the library's first request with a 404. One
- * that cannot be asked right now is still there; the library says so itself and offers to try again.
- */
-export async function hostedAssets(authoringBase: string, siteFiles: SiteFileList, fetchImpl: typeof fetch = authoringFetch): Promise<AssetFileProvider | null> {
-  const config = hostedAssetConfig(authoringBase);
-  const response = await fetchImpl(config.assetEndpoint, { method: "POST", credentials: "same-origin", cache: "no-store",
-    headers: { "content-type": "application/json", [config.assetOperationHeader]: "initialize" }, body: "{}" }).catch(() => null);
+/** Whether the server keeps uploads: one that does not answers the library's first request with a 404. Undefined when it cannot be asked right now. */
+export async function keepsUploads(authoringBase: string, fetchImpl: typeof fetch = authoringFetch): Promise<boolean | undefined> {
+  const { assetEndpoint, assetOperationHeader } = hostedAssetConfig(authoringBase);
+  const response = await fetchImpl(assetEndpoint, { method: "POST", credentials: "same-origin", cache: "no-store",
+    headers: { "content-type": "application/json", [assetOperationHeader]: "initialize" }, body: "{}" }).catch(() => null);
   void response?.body?.cancel();
-  if (response?.status === 404) return null;
-  return fileProviderAssetProvider(config, { fetch: fetchImpl, siteFiles: async () => siteFiles }) ?? null;
+  return response?.ok ? true : response?.status === 404 ? false : undefined;
+}
+
+export function hostedAssets(authoringBase: string, siteFiles: SiteFileList, fetchImpl: typeof fetch = authoringFetch): AssetFileProvider | null {
+  return fileProviderAssetProvider(hostedAssetConfig(authoringBase), { fetch: fetchImpl, siteFiles: async () => siteFiles }) ?? null;
 }

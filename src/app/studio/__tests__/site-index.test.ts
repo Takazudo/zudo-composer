@@ -445,4 +445,19 @@ describe("site index", () => {
     expect(site.pages.filter(({ problem }) => problem)).toMatchObject([{ entry: key(taker), pathname: `/courses/${slug}/…`, problem: "Another page has the same address." }]);
     expect(site.draftPages).toContain(`/courses/${slug}/…`);
   });
+
+  it("leaves out what lies below a page that lost its address", async () => {
+    const value = brochureSite();
+    const top = value.providers.sitemaps[0]!.records[0]!.document.root[0]!;
+    const about = top.children.find(({ id }) => id === "about")!;
+    const below = (id: string, slug: string) => ({ ...structuredClone(top), id, slug, children: [] });
+    top.children.push({ ...structuredClone(about), id: "about-again", children: [below("again-team", "team"), below("again-press", "press")] });
+    about.children.push(below("team", "team"));
+    const site = await brochureIndex(value);
+    const inside = site.pages.filter(({ pathname }) => pathname.startsWith("/about"));
+    expect(inside.map(({ pathname, nodeId, problem }) => [pathname, nodeId, problem])).toEqual([
+      ["/about", "about", undefined], ["/about/team", "team", undefined], ["/about/…", "about-again", "Another page has the same address."],
+    ]);
+    expect([site.placementsOn("/about/team"), site.placementsOn("/about/press")].map(({ length }) => length > 0)).toEqual([true, false]);
+  });
 });

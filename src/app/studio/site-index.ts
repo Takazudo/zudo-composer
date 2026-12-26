@@ -292,14 +292,25 @@ function pageAddressFields(project: SiteProject): ReadonlyMap<string, string> {
 
 interface RoutesByAddress { readonly routes: readonly SiteCompiledRoute[]; readonly repeated: ReadonlySet<SiteCompiledRoute> }
 
-/** One page per address: of several, the one visitors already find there. The pages below a repeated one go with it. */
+/** One page per address: of several, the one visitors already find there. The pages below the others go with them. */
 function ownAddresses(all: readonly SiteCompiledRoute[], retyped: (entry: ContentEntryRef) => boolean): RoutesByAddress {
   const byAddress = groupBy(all, ({ pathname }) => pathname);
   if (byAddress.size === all.length) return { routes: all, repeated: new Set() };
   const known = (route: SiteCompiledRoute) => ![route, ...route.ancestors].some(({ selectedEntry }) => selectedEntry && retyped(selectedEntry));
-  const owners = new Set([...byAddress.values()].map((routes) => routes.find(known) ?? routes[0]!));
-  const alone = ({ pathname }: { readonly pathname: string }) => byAddress.get(pathname)?.length === 1;
-  return { routes: all.filter((route) => owners.has(route)), repeated: new Set(all.filter((route) => !owners.has(route) && route.ancestors.every(alone))) };
+  const way = (pages: readonly Pick<SiteCompiledRoute["ancestors"][number], "nodeId" | "selectedEntry">[]) => JSON.stringify(pages.map(({ nodeId, selectedEntry }) => [nodeId, selectedEntry && entryKey(selectedEntry)]));
+  const owners = new Set<SiteCompiledRoute>(), repeated = new Set<SiteCompiledRoute>(), left = new Set<string>();
+  // An address begins with those of the pages above, so the shorter ones are settled first.
+  for (const [, routes] of [...byAddress].sort(([one], [other]) => one.length - other.length)) {
+    const standing = routes.filter(({ ancestors }) => !ancestors.some((_, at) => left.has(way(ancestors.slice(0, at + 1)))));
+    const owner = standing.find(known) ?? standing[0];
+    if (owner) owners.add(owner);
+    for (const route of standing) {
+      if (route === owner) continue;
+      repeated.add(route);
+      left.add(way([...route.ancestors, { nodeId: route.sitemapNode.id, ...(route.selectedEntry ? { selectedEntry: route.selectedEntry } : {}) }]));
+    }
+  }
+  return { routes: all.filter((route) => owners.has(route)), repeated };
 }
 
 export function buildSiteIndex(input: SiteIndexInput): SiteIndex {

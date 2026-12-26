@@ -9,7 +9,7 @@ import { createHostedAuthoringServer, type HostedAuthoringServerOptions, type R2
 import { createD1HostedAuthoringStore } from "../store";
 import { createRemoteRecordTransactions } from "../remote";
 import { contentRecordsFromHostedProvider, hostedProviderFromContentRecords } from "../content-records";
-import { hostedAssets } from "../app/assets";
+import { hostedAssets, keepsUploads } from "../app/assets";
 import { FileProviderContentStore } from "../../content/storage/file-provider/store";
 import { FILE_PROVIDER_CAPABILITY_HEADER, FILE_PROVIDER_OPERATION_HEADER, FILE_PROVIDER_WORKSPACE_HEADER } from "../../shared/file-provider/protocol";
 
@@ -256,7 +256,7 @@ describe("hosted authoring server", () => {
     const f = await fixture();
     const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
     const siteFiles = { files: [{ path: "assets/logo.png", url: "/assets/logo.png", mimeType: "image/png", byteLength: 4, updatedAt: "2026-01-01T00:00:00.000Z" }], truncated: false };
-    const provider = (await hostedAssets(BASE, siteFiles, f.fetchAs("editor")))!;
+    const provider = hostedAssets(BASE, siteFiles, f.fetchAs("editor"))!;
     expect(await provider.initialization.initialize()).toEqual({ status: "ready", summaries: [] });
     expect(await provider.siteFiles!()).toEqual(siteFiles);
     const file = Object.assign(new Blob([Uint8Array.from(png)], { type: "image/png" }), { name: "hero.png" });
@@ -273,7 +273,7 @@ describe("hosted authoring server", () => {
     await provider.store.trash(again.id, { expectedRevision: again.revision });
     expect((await provider.store.list()).map(item => item.fileName)).toEqual(["cover.png"]);
     // Another member sees the same catalog; it is one workspace record.
-    expect((await (await hostedAssets(BASE, siteFiles, f.fetchAs("reader")))!.store.list({ state: "all" })).length).toBe(2);
+    expect((await hostedAssets(BASE, siteFiles, f.fetchAs("reader"))!.store.list({ state: "all" })).length).toBe(2);
     expect((await f.server.store.snapshot("assets")).records.map(item => item.id)).toEqual(["catalog"]);
 
     const serve = (path: string, actor: string | null = "editor") => {
@@ -300,7 +300,8 @@ describe("hosted authoring server", () => {
       return member(...request);
     });
     try {
-      const provider = (await hostedAssets(BASE, { files: [], truncated: false }))!;
+      expect(await keepsUploads(BASE)).toBe(true);
+      const provider = hostedAssets(BASE, { files: [], truncated: false })!;
       expect(await provider.initialization.initialize()).toEqual({ status: "ready", summaries: [] });
     } finally { vi.unstubAllGlobals(); }
   });
@@ -315,7 +316,7 @@ describe("hosted authoring server", () => {
     expect((await call("clear", { body: "{}", headers: { "content-type": "application/json" } })).status).toBe(403);
     expect((await call("nope", { body: "{}", headers: { "content-type": "application/json" } })).status).toBe(400);
     const without = await fixture({ bucket: undefined });
-    expect(await hostedAssets(BASE, { files: [], truncated: false }, without.fetchAs("editor"))).toBeNull();
+    expect(await keepsUploads(BASE, without.fetchAs("editor"))).toBe(false);
     expect(await without.server.serveAsset(new Request("https://cms.example/uploaded-assets/asset-x"))).toBeNull();
   });
 

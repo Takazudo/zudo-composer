@@ -42,6 +42,8 @@ function sqliteD1(): D1DatabaseLike {
 describe("hosted Composer providers", () => {
   let project: SiteProject;
   let createIntegration: typeof import("../../../app/provider-integration").createProductionProviderIntegration;
+  let createHostedAuthoringIntegration: typeof import("../bootstrap").createHostedAuthoringIntegration;
+  let loadWorkingPreviewSnapshot: typeof import("../../../features/delivery/working-preview").loadWorkingPreviewSnapshot;
 
   beforeAll(async () => {
     const host = await loadHostContext({ workspaceRoot: resolve(repositoryRoot, DEMO_EDITOR_HOSTS.sample), env: {} });
@@ -52,11 +54,16 @@ describe("hosted Composer providers", () => {
     vi.resetModules();
     vi.doMock("virtual:zudo-composer-pack", () => ({ componentPack: host.pack }));
     vi.doMock("virtual:site-project-source", () => ({ default: null, siteProject: null, siteProjectRevision: null, deliverySource: { status: "no-active" } }));
+    vi.doMock("virtual:demo-editor-project", () => ({ project }));
+    vi.doMock("virtual:hosted-authoring-app", () => ({ hostedAuthoring: {
+      authoringBase: BASE, workspaceId: "sample-hosted", label: "CMS", hostPages: true, accountLinks: [], siteFiles: { files: [], truncated: false },
+    } }));
     createIntegration = (await import("../../../app/provider-integration")).createProductionProviderIntegration;
+    ({ createHostedAuthoringIntegration } = await import("../bootstrap"));
+    ({ loadWorkingPreviewSnapshot } = await import("../../../features/delivery/working-preview"));
   });
   afterAll(() => {
-    vi.doUnmock("virtual:zudo-composer-pack");
-    vi.doUnmock("virtual:site-project-source");
+    for (const id of ["virtual:zudo-composer-pack", "virtual:site-project-source", "virtual:demo-editor-project", "virtual:hosted-authoring-app"]) vi.doUnmock(id);
     vi.resetModules();
   });
 
@@ -113,19 +120,21 @@ describe("hosted Composer providers", () => {
       asked.push([String(input).slice(BASE.length), ...(operation ? [operation] : [])].join(" "));
       return f.fetchAs("alice")(input, init);
     };
-    vi.doMock("virtual:demo-editor-project", () => ({ project }));
-    vi.doMock("virtual:hosted-authoring-app", () => ({ hostedAuthoring: {
-      authoringBase: BASE, workspaceId: "sample-hosted", label: "CMS", hostPages: true, accountLinks: [], siteFiles: { files: [], truncated: false },
-    } }));
-    const { createHostedAuthoringIntegration } = await import("../bootstrap");
     const ahead = askAhead({ authoringBase: BASE, workspaceId: "sample-hosted" }, network);
     expect(asked.splice(0)).toEqual(["/providers/content read-all", "/providers/assets", "/publish/access", "/published-content"]);
-    const integration = await createHostedAuthoringIntegration(ahead);
+    const integration = await createHostedAuthoringIntegration({ editing: true, fetchImpl: ahead });
     expect((await integration.getCurrentSiteProject()).status).toBe("ready");
     expect(await integration.readPublishedContent!()).toHaveLength(1);
     expect(asked).toEqual(["/providers/content mutation-token"]);
-    vi.doUnmock("virtual:demo-editor-project");
-    vi.doUnmock("virtual:hosted-authoring-app");
+  });
+
+  it("shows the site also while only publishing and the uploads cannot be asked for", async () => {
+    const f = await fixture();
+    const fetchImpl: typeof fetch = async (input, init) => (/\/(publish|providers\/assets)/.test(String(input)) ? new Response("", { status: 503 }) : f.fetchAs("alice")(input, init));
+    const shown = await createHostedAuthoringIntegration({ fetchImpl });
+    expect([shown.publishing, shown.assetProvider]).toEqual([undefined, undefined]);
+    expect((await loadWorkingPreviewSnapshot(shown)).status).toBe("ready");
+    await expect(createHostedAuthoringIntegration({ editing: true, fetchImpl })).rejects.toThrow(/could not be read/);
   });
 
   it("saves a draft to the hosted workspace, where every member's tab reads it", async () => {

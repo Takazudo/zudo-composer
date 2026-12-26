@@ -44,7 +44,7 @@ if (isLivePageFrame()) {
     const ahead = askAhead(hostedAuthoring, authoringFetch);
     await openEditor(root, async () => {
       const { createHostedAuthoringIntegration } = await loadPart(import("./bootstrap"));
-      return { themeController, integration: await createHostedAuthoringIntegration(ahead) };
+      return { themeController, integration: await createHostedAuthoringIntegration({ editing: true, fetchImpl: ahead }) };
     });
   }
 }
