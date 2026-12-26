@@ -45,6 +45,20 @@
         }
       },
       {
+        "id": "testimonial-order-order",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "testimonials-order",
+        "target": {
+          "nodeId": "testimonial",
+          "prop": "order"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
         "id": "testimonial-avatar-src",
         "projection": {
           "kind": "asset-url"
@@ -68,20 +82,6 @@
         "target": {
           "nodeId": "testimonial",
           "prop": "alt"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
-        "id": "testimonial-order-order",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "testimonials-order",
-        "target": {
-          "nodeId": "testimonial",
-          "prop": "order"
         },
         "transform": {
           "kind": "identity"

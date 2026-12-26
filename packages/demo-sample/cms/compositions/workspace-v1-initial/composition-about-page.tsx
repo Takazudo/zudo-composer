@@ -1,23 +1,13 @@
 import LinkedTemplate from "./composition-site-frame";
 
-import { AutoGrid, Callout, Card, ProseMd, ProseP, SectionHeading } from "@zudo-composer/ui";
+import { AutoGrid, Callout, ProseMd, ProseP, SectionHeading } from "@zudo-composer/ui";
 
 function LocalCompositionContent() {
   return (
     <>
-      <SectionHeading eyebrow="Studio note" heading="Static about heading" intro="Static about introduction" as="h1" />
+      <SectionHeading eyebrow="Static about eyebrow" heading="Static about heading" intro="Static about introduction" as="h1" />
       <ProseMd markdown="Static about body" />
-      <AutoGrid min="16rem" gap="sm" fill={false}>
-        <Card title="Direction" variant="muted" padding="sm">
-          <ProseP>{"We frame the decision before we design anything."}</ProseP>
-        </Card>
-        <Card title="Design" variant="muted" padding="sm">
-          <ProseP>{"We shape interfaces and words together, in visible drafts."}</ProseP>
-        </Card>
-        <Card title="Delivery" variant="muted" padding="sm">
-          <ProseP>{"We build on a fixed rhythm and hand over everything."}</ProseP>
-        </Card>
-      </AutoGrid>
+      <AutoGrid min="16rem" gap="sm" fill={false} />
       <Callout tone="muted" title="Static about callout title">
         <ProseP>{"Static about callout"}</ProseP>
       </Callout>

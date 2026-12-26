@@ -1,0 +1,17 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "feature-home-views",
+  "lifecycle": "published",
+  "modelId": "feature-cards",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "feature-cards-body": "One timeline that zooms. Drag a block from the week view into next month and everyone sees it move.",
+    "feature-cards-highlighted": true,
+    "feature-cards-icon": "calendar",
+    "feature-cards-order": 1,
+    "feature-cards-page": "home",
+    "feature-cards-title": "Day, week and month"
+  }
+}

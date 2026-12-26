@@ -172,6 +172,11 @@ export function createPageOutlines({ index, project, manifest, components = {} }
     type Attachment = SiteProject["collectionAttachments"][number];
     const fills = ({ composition, target }: Attachment, node: RenderedTarget) =>
       composition.providerId === node.providerId && composition.recordId === node.recordId && target.nodeId === node.nodeId;
+    /** It never shows more than one Entry, such as the words that several pages share. */
+    const bringsOne = ({ mapping: ref }: Attachment) => {
+      const mode = mappingOf(ref)?.mode;
+      return mode?.kind === "collection" && mode.query.limit === 1;
+    };
     const listOf = ({ mapping: ref }: Attachment): BlockList[] => {
       const mapping = mappingOf(ref);
       if (mapping?.mode.kind !== "collection") return [];
@@ -224,7 +229,7 @@ export function createPageOutlines({ index, project, manifest, components = {} }
       const held = inside(nodes, node);
       const own = usable(heading && names.heading(heading)) ?? text ?? usable(held[0] && names.heading(held[0]));
       if (own) return own;
-      const plain = held.length === 1 && components[node.componentId]?.name === undefined && !hasWords(node) && !project.collectionAttachments.some((row) => fills(row, node));
+      const plain = held.length === 1 && components[node.componentId]?.name === undefined && !hasWords(node) && !project.collectionAttachments.some((row) => fills(row, node) && !bringsOne(row));
       return plain ? titleOf(held[0], { nodes: all }, holdsList) : names.title(node);
     };
 

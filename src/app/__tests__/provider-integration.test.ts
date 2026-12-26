@@ -11,6 +11,8 @@ import { createTemporaryWorkspaceProviders, type TemporaryWorkspaceProviders } f
 import { captureSampleAssetLock } from "../../test/sample-asset-lock";
 
 const sample = () => loadSampleSiteProject(activeSiteProjectValidationContext);
+const sizes = ({ providers: { compositions, content, mappings, sitemaps }, collectionAttachments }: ReturnType<typeof sample>) =>
+  [compositions[0]!.records, content[0]!.models, content[0]!.entries, mappings[0]!.records, sitemaps[0]!.records, collectionAttachments].map(({ length }) => length);
 const revision = (project: ReturnType<typeof sample>) => createHash("sha256").update(serializeSiteProject(project), "utf8").digest("hex");
 
 const hosts: TemporaryWorkspaceProviders[] = [];
@@ -71,11 +73,7 @@ describe("SiteProject provider integration", () => {
     const snapshot = await current.getCurrentSiteProject();
     expect(snapshot.status).toBe("ready");
     if (snapshot.status !== "ready") return;
-    expect(snapshot.project.providers.compositions[0]!.records).toHaveLength(6);
-    expect(snapshot.project.providers.content[0]!.models).toHaveLength(5);
-    expect(snapshot.project.providers.content[0]!.entries).toHaveLength(10);
-    expect(snapshot.project.providers.mappings[0]!.records).toHaveLength(4);
-    expect(snapshot.project.providers.sitemaps[0]!.records).toHaveLength(1);
+    expect(sizes(snapshot.project)).toEqual(sizes(sample()));
     // Sample Studio's own project pins its real seeded images (#695); the
     // default "release" compile policy requires a captured exact-version
     // lock before it will resolve them.
@@ -190,9 +188,12 @@ describe("SiteProject provider integration", () => {
     about.source = { kind: "composition", ref: { providerId: "files", recordId: "about-page" } };
     root.source = { kind: "composition", ref: { providerId: "files", recordId: "home-page" } };
     root.children.find(({ id }) => id === "services-node")!.source = { kind: "composition", ref: { providerId: "files", recordId: "services-page" } };
-    root.children.find(({ id }) => id === "journal-node")!.children = [];
+    const journal = root.children.find(({ id }) => id === "journal-node")!;
+    journal.source = { kind: "composition", ref: { providerId: "files", recordId: "journal-index-page" } };
+    journal.children = [];
     project.providers.content = [];
     project.providers.mappings = [];
+    project.collectionAttachments = [];
     const current = createProductionProviderIntegration({
       project,
       sourceRevision: revision(project),
@@ -217,8 +218,7 @@ describe("SiteProject provider integration", () => {
     const snapshot = await current.getCurrentSiteProject();
     expect(snapshot).toMatchObject({ status: "ready" });
     if (snapshot.status !== "ready") return;
-    const { compositions, content, mappings, sitemaps } = snapshot.project.providers;
-    expect([compositions[0]!.records.length, content[0]!.models.length, content[0]!.entries.length, mappings[0]!.records.length, sitemaps[0]!.records.length]).toEqual([6, 5, 10, 4, 1]);
+    expect(sizes(snapshot.project)).toEqual(sizes(sample()));
   });
 
   it.each(["composer", "content", "mapping", "sitemapper"] as const)("converges when %s boots first", async (first) => {

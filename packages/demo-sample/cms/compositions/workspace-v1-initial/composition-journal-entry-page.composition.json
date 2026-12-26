@@ -41,29 +41,16 @@
         "slots": {}
       },
       {
-        "componentId": "ui.callout",
+        "componentId": "ui.stack",
         "componentVersion": 1,
-        "id": "journal-entry-callout",
+        "id": "journal-entry-more",
         "props": {
-          "title": "More notes",
-          "tone": "muted"
+          "align": "stretch",
+          "direction": "vertical",
+          "gap": "md",
+          "justify": "start"
         },
-        "slots": {
-          "body": [
-            {
-              "componentId": "ui.cta-button",
-              "componentVersion": 1,
-              "id": "journal-entry-callout-link",
-              "props": {
-                "arrow": false,
-                "children": "Back to the journal",
-                "href": "/journal",
-                "variant": "secondary"
-              },
-              "slots": {}
-            }
-          ]
-        }
+        "slots": {}
       }
     ],
     "schemaVersion": 2

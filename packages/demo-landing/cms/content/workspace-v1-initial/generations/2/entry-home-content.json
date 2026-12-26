@@ -1,0 +1,62 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "home-content",
+  "lifecycle": "published",
+  "modelId": "home-content",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "home-content-customers-eyebrow": "Customers",
+    "home-content-customers-heading": "What teams say",
+    "home-content-hero-emphasis": "one view",
+    "home-content-hero-eyebrow": "Team scheduling",
+    "home-content-hero-heading": "Every moving part of your week, in one view",
+    "home-content-hero-image": {
+      "alt": "Stylised calendar app window with a week grid and one highlighted block",
+      "asset": {
+        "assetId": "assets-465686d0-7f71-43d2-ae46-d8e56a175a30",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": false,
+      "kind": "image"
+    },
+    "home-content-hero-lead": "Orrery puts your team's meetings, focus time and deadlines on one calendar, so planning the week takes minutes instead of a meeting about meetings.",
+    "home-content-hero-main-button": "Start free",
+    "home-content-hero-second-button": "See pricing",
+    "home-content-logos-caption": "Teams planning with Orrery",
+    "home-content-pricing-eyebrow": "Pricing",
+    "home-content-pricing-heading": "Simple pricing",
+    "home-content-pricing-intro": "Start free on your own. Bring your team when the week gets crowded.",
+    "home-content-questions-eyebrow": "FAQ",
+    "home-content-questions-heading": "Questions",
+    "home-content-setup-eyebrow": "Setup",
+    "home-content-setup-heading": "How it works",
+    "home-content-setup-intro": "Most teams are planning their first week within fifteen minutes.",
+    "home-content-signup-button": "Create my calendar",
+    "home-content-signup-done-heading": "Check your inbox",
+    "home-content-signup-done-text": "Check your inbox — in this demo, nothing was sent.",
+    "home-content-signup-heading": "Start free",
+    "home-content-signup-lead": "Tell us where to send your invite. Solo is free; you can add your team later.",
+    "home-content-stat1-label": "saved per person each week",
+    "home-content-stat1-value": "4 hrs",
+    "home-content-stat2-label": "teams planning every Monday",
+    "home-content-stat2-value": "12,000",
+    "home-content-stat3-label": "of meetings start on time",
+    "home-content-stat3-value": "98%",
+    "home-content-views-eyebrow": "Views",
+    "home-content-views-heading": "Three views, one calendar",
+    "home-content-views-intro": "Zoom from today's agenda to the quarter without switching tools or losing your place.",
+    "home-content-workflow-image": {
+      "alt": "Three overlapping cards for day, week and month views connected by arrows",
+      "asset": {
+        "assetId": "assets-c0782606-10cc-42f1-a223-ff461548f313",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": false,
+      "kind": "image"
+    }
+  }
+}

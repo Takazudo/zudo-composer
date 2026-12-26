@@ -1,0 +1,44 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "header-button-headerbutton-label",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-copy-header-button",
+        "target": {
+          "nodeId": "header-button",
+          "prop": "label"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "header-button"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "site-copy"
+    },
+    "id": "header-button",
+    "mode": {
+      "kind": "collection",
+      "query": {
+        "conditions": [],
+        "limit": 1,
+        "pins": [],
+        "publication": "published-only",
+        "sort": []
+      }
+    },
+    "name": "Header button",
+    "schemaVersion": 2
+  },
+  "id": "header-button",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

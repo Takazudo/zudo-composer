@@ -1,0 +1,14 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "faq-content",
+  "lifecycle": "published",
+  "modelId": "faq-content",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "faq-content-eyebrow": "Help",
+    "faq-content-heading": "Questions",
+    "faq-content-intro": "Short answers about the shop, the cart and this demo."
+  }
+}

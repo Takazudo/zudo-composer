@@ -29,13 +29,11 @@
         "slots": {
           "content": [
             {
-              "componentId": "blog.section-heading",
+              "componentId": "blog.stack",
               "componentVersion": 1,
               "id": "author-articles-heading",
               "props": {
-                "as": "h2",
-                "eyebrow": "",
-                "heading": "Essays"
+                "gap": "md"
               },
               "slots": {}
             },

@@ -13,11 +13,10 @@
       {
         "componentId": "shop.section-heading",
         "componentVersion": 1,
-        "id": "cart-shop-section-heading-1",
+        "id": "cart-heading",
         "props": {
           "as": "h1",
           "eyebrow": "",
-          "heading": "Your cart",
           "intro": ""
         },
         "slots": {}
@@ -25,17 +24,16 @@
       {
         "componentId": "shop.cart-page",
         "componentVersion": 1,
-        "id": "cart-shop-cart-page-2",
+        "id": "cart-lines",
         "props": {
-          "emptyHref": "/products",
-          "emptyText": "Your cart is empty. The shelves are not."
+          "emptyHref": "/products"
         },
         "slots": {}
       },
       {
         "componentId": "shop.cart-summary",
         "componentVersion": 1,
-        "id": "cart-shop-cart-summary-3",
+        "id": "cart-shop-cart-summary-1",
         "props": {
           "checkoutHref": "/checkout",
           "currency": "USD",
@@ -47,10 +45,8 @@
       {
         "componentId": "shop.demo-note",
         "componentVersion": 1,
-        "id": "cart-shop-demo-note-4",
-        "props": {
-          "text": "Demo — no data is sent."
-        },
+        "id": "cart-note",
+        "props": {},
         "slots": {}
       }
     ],

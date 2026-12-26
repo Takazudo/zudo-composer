@@ -31,24 +31,6 @@
           "id": "nav-about-node",
           "label": "About",
           "visible": true
-        },
-        {
-          "destination": {
-            "kind": "route",
-            "nodeId": "privacy-node"
-          },
-          "id": "nav-privacy-node",
-          "label": "Privacy",
-          "visible": true
-        },
-        {
-          "destination": {
-            "kind": "route",
-            "nodeId": "terms-node"
-          },
-          "id": "nav-terms-node",
-          "label": "Terms",
-          "visible": true
         }
       ],
       "primary": [
@@ -89,10 +71,13 @@
             "id": "features-node",
             "slug": "features",
             "source": {
-              "kind": "composition",
+              "kind": "mapping",
               "ref": {
-                "providerId": "files",
+                "providerId": "mapping-filesystem",
                 "recordId": "features"
+              },
+              "route": {
+                "kind": "single"
               }
             },
             "title": "Features"
@@ -102,10 +87,13 @@
             "id": "pricing-node",
             "slug": "pricing",
             "source": {
-              "kind": "composition",
+              "kind": "mapping",
               "ref": {
-                "providerId": "files",
+                "providerId": "mapping-filesystem",
                 "recordId": "pricing"
+              },
+              "route": {
+                "kind": "single"
               }
             },
             "title": "Pricing"
@@ -128,37 +116,31 @@
           },
           {
             "children": [],
-            "id": "privacy-node",
-            "slug": "privacy",
+            "id": "legal-node",
             "source": {
-              "kind": "composition",
+              "kind": "mapping",
               "ref": {
-                "providerId": "files",
-                "recordId": "privacy"
+                "providerId": "mapping-filesystem",
+                "recordId": "legal-page"
+              },
+              "route": {
+                "fieldId": "legal-pages-slug",
+                "kind": "entry-field",
+                "titleFieldId": "legal-pages-title"
               }
             },
-            "title": "Privacy"
-          },
-          {
-            "children": [],
-            "id": "terms-node",
-            "slug": "terms",
-            "source": {
-              "kind": "composition",
-              "ref": {
-                "providerId": "files",
-                "recordId": "terms"
-              }
-            },
-            "title": "Terms"
+            "title": "Legal"
           }
         ],
         "id": "home-node",
         "source": {
-          "kind": "composition",
+          "kind": "mapping",
           "ref": {
-            "providerId": "files",
+            "providerId": "mapping-filesystem",
             "recordId": "home"
+          },
+          "route": {
+            "kind": "single"
           }
         },
         "title": "Home"

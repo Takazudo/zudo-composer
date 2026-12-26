@@ -1,0 +1,35 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "description": "",
+    "fields": [
+      {
+        "id": "faq-content-eyebrow",
+        "key": "eyebrow",
+        "kind": "text",
+        "label": "Eyebrow",
+        "required": true
+      },
+      {
+        "id": "faq-content-heading",
+        "key": "heading",
+        "kind": "text",
+        "label": "Heading",
+        "required": true
+      },
+      {
+        "id": "faq-content-intro",
+        "key": "intro",
+        "kind": "long-text",
+        "label": "Intro",
+        "required": true
+      }
+    ],
+    "id": "faq-content",
+    "kind": "single",
+    "name": "FAQ content",
+    "schemaVersion": 1
+  },
+  "id": "faq-content",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

@@ -1,0 +1,35 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "description": "",
+    "fields": [
+      {
+        "id": "cart-content-heading",
+        "key": "heading",
+        "kind": "text",
+        "label": "Heading",
+        "required": true
+      },
+      {
+        "id": "cart-content-empty-text",
+        "key": "emptyText",
+        "kind": "text",
+        "label": "Text of the empty cart",
+        "required": true
+      },
+      {
+        "id": "cart-content-note",
+        "key": "note",
+        "kind": "text",
+        "label": "Note",
+        "required": true
+      }
+    ],
+    "id": "cart-content",
+    "kind": "single",
+    "name": "Cart content",
+    "schemaVersion": 1
+  },
+  "id": "cart-content",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

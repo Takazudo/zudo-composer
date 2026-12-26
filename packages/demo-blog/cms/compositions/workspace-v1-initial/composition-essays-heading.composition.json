@@ -1,0 +1,22 @@
+{
+  "id": "essays-heading",
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "id": "essays-heading",
+    "name": "Essays heading",
+    "root": [
+      {
+        "componentId": "blog.section-heading",
+        "componentVersion": 1,
+        "id": "essays-heading",
+        "props": {
+          "as": "h2",
+          "eyebrow": ""
+        },
+        "slots": {}
+      }
+    ],
+    "schemaVersion": 2
+  }
+}

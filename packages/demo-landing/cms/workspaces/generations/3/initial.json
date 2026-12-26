@@ -12,17 +12,145 @@
       {
         "composition": {
           "providerId": "files",
+          "recordId": "site-frame"
+        },
+        "id": "header-links",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "header-link"
+        },
+        "order": 0,
+        "target": {
+          "nodeId": "frame-header",
+          "slotId": "nav"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "site-frame"
+        },
+        "id": "header-button",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "header-button"
+        },
+        "order": 1,
+        "target": {
+          "nodeId": "frame-header",
+          "slotId": "action"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "site-frame"
+        },
+        "id": "frame-footer",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "footer"
+        },
+        "order": 2,
+        "target": {
+          "nodeId": "frame-footer",
+          "slotId": "content"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "footer"
+        },
+        "id": "footer-links",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "footer-link"
+        },
+        "order": 3,
+        "target": {
+          "nodeId": "footer",
+          "slotId": "nav"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
           "recordId": "home"
         },
-        "id": "home-tiers",
+        "id": "home-features",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "home-feature-card"
+        },
+        "order": 4,
+        "target": {
+          "nodeId": "home-features",
+          "slotId": "items"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "features"
+        },
+        "id": "features-grid",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "feature-card"
+        },
+        "order": 5,
+        "target": {
+          "nodeId": "features-grid",
+          "slotId": "items"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "home"
+        },
+        "id": "home-steps",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "step"
+        },
+        "order": 6,
+        "target": {
+          "nodeId": "home-steps",
+          "slotId": "steps"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "pricing-table"
+        },
+        "id": "tiers",
         "mapping": {
           "providerId": "mapping-filesystem",
           "recordId": "pricing-tier"
         },
-        "order": 0,
+        "order": 7,
+        "target": {
+          "nodeId": "pricing-table",
+          "slotId": "tiers"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "home"
+        },
+        "id": "home-pricing",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "pricing-table"
+        },
+        "order": 8,
         "target": {
           "nodeId": "home-pricing",
-          "slotId": "tiers"
+          "slotId": "content"
         }
       },
       {
@@ -30,15 +158,63 @@
           "providerId": "files",
           "recordId": "pricing"
         },
-        "id": "pricing-tiers",
+        "id": "pricing-plans",
         "mapping": {
           "providerId": "mapping-filesystem",
-          "recordId": "pricing-tier"
+          "recordId": "pricing-table"
         },
-        "order": 1,
+        "order": 9,
         "target": {
-          "nodeId": "pricing-table",
-          "slotId": "tiers"
+          "nodeId": "pricing-plans",
+          "slotId": "content"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "home"
+        },
+        "id": "home-call",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "call-to-action"
+        },
+        "order": 10,
+        "target": {
+          "nodeId": "home-call",
+          "slotId": "content"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "pricing"
+        },
+        "id": "pricing-call",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "call-to-action"
+        },
+        "order": 11,
+        "target": {
+          "nodeId": "pricing-call",
+          "slotId": "content"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "features"
+        },
+        "id": "features-call",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "call-to-action"
+        },
+        "order": 12,
+        "target": {
+          "nodeId": "features-call",
+          "slotId": "content"
         }
       },
       {
@@ -51,7 +227,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "testimonial"
         },
-        "order": 2,
+        "order": 13,
         "target": {
           "nodeId": "home-testimonials",
           "slotId": "testimonials"
@@ -67,7 +243,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "faq-item"
         },
-        "order": 3,
+        "order": 14,
         "target": {
           "nodeId": "home-faq",
           "slotId": "items"
@@ -83,7 +259,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "billing-faq-item"
         },
-        "order": 4,
+        "order": 15,
         "target": {
           "nodeId": "pricing-faq",
           "slotId": "items"
@@ -121,5 +297,5 @@
     },
     "schemaVersion": 2
   },
-  "baselineRevision": "a36202ddebb8e7d171269296791a93667ed390a696c3a5a9b332c5c150931468"
+  "baselineRevision": "99d076db0a1601d56f30036db1c2a93c49152a43aa212e8e0fc63890f8315458"
 }

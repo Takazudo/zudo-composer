@@ -21,6 +21,13 @@ export default defineComposerConfig({
       "shop.split": { name: "Two columns" },
       "shop.related-products": { labelProp: "heading" },
     },
+    typeOrder: ["page-copy", "site-copy", "navigation-links", "home-content", "products", "categories", "catalog-content", "cart-content", "checkout-content", "about", "faq", "faq-content"],
+    listOrder: {
+      home: ["products", "categories", "home-content"],
+      catalog: ["products", "catalog-content"],
+      shelf: ["products", "categories"],
+      faq: ["faq", "faq-content"],
+    },
     site, pageMetadata,
   },
 });

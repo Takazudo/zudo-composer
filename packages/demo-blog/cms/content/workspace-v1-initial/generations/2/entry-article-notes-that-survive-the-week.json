@@ -54,7 +54,11 @@
     "articles-tag2": "",
     "articles-tag3": "",
     "articles-tags": [
-      "tools"
+      {
+        "modelId": "tags",
+        "providerId": "content-filesystem",
+        "recordId": "tag-tools"
+      }
     ],
     "articles-title": "Notes that survive the week"
   }

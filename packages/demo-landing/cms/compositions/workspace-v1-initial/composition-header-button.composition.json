@@ -1,0 +1,23 @@
+{
+  "id": "header-button",
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "id": "header-button",
+    "name": "Header button",
+    "root": [
+      {
+        "componentId": "land.button",
+        "componentVersion": 1,
+        "id": "header-button",
+        "props": {
+          "href": "/#signup",
+          "size": "md",
+          "variant": "secondary"
+        },
+        "slots": {}
+      }
+    ],
+    "schemaVersion": 2
+  }
+}

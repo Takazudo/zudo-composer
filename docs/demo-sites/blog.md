@@ -170,28 +170,28 @@ No web fonts are loaded.
 
 ## 4. Page inventory
 
-18 routes plus the global frame.
+18 routes plus the global frame. The words and pictures in this table are the
+values of the Content entries (§ 6); the page structure around them is code.
 
 **Global frame** (`site-frame`, global template, outlet → `frame-main.content`):
-`blog.header` (wordmark "Margin Notes", nav: Articles, Craft, Attention, Tools,
-About) → `blog.container#frame-main` → `blog.footer` (nav: About, Authors,
-Newsletter; small print; credit "Built with zudo-composer").
+`blog.header` (wordmark "Margin Notes"; list: header links Articles, Craft,
+Attention, Tools, About) → `blog.container#frame-main` → `blog.footer` (list:
+footer links About, Authors, Newsletter; small print; credit "Built with
+zudo-composer").
 
 | Route | Node | Source | Sections top → bottom |
 | --- | --- | --- | --- |
-| `/` | `home` | composition | `blog.home-hero` (display line "Notes from the margin", lead, one inline link to `/about`) · `blog.article-list#latest` (filter chips off; attachment: all 8 articles sort `date` desc) · `blog.section` › `blog.newsletter` · `blog.demo-note` |
-| `/articles` | `articles` | composition | `blog.page-heading` (h1 "All articles") · `blog.article-list#all` (filter chips on: All / Craft / Attention / Tools; attachment: all articles sort `date` desc) |
-| `/articles/<slug>` ×8 | `article` (child of `articles`) | mapping `article-page`, route `entry-field` on `slug`, title `title` | `blog.article-header` (eyebrow = tag1, h1 title, intro, byline: avatar + author name → author route via `route-link`, date, reading time from `bodyLength`; cover below) · `blog.prose-body` (markdown) · `blog.tag-list` (tag1–3 → `/craft` …) · `blog.author-card` (mapped from the article's author fields: name, bio, avatar, href) · `blog.section` › `blog.section-heading` "Keep reading" › `blog.related-articles` (attachment: articles sort `date` desc, limit 4; card hides itself on its own route, shows 3) · `blog.section` › `blog.section-heading` "Comments" › `blog.comment-list` (attachment: the comments whose `article` is this page's article — § 7) · `blog.comment-form` · `blog.demo-note` |
-| `/craft` | `tag-craft` | composition | `blog.page-heading` (eyebrow "Tag", h1 "Craft", intro) · `blog.article-list#craft` (chips off; attachment: `tags contains "craft"`) |
-| `/attention` | `tag-attention` | composition | same shape; `tags contains "attention"` |
-| `/tools` | `tag-tools` | composition | same shape; `tags contains "tools"` |
-| `/authors` | `authors` | composition | `blog.page-heading` (h1 "Authors") · `blog.author-grid` (attachment: authors sort `name`) |
-| `/authors/<slug>` ×2 | `author` (child of `authors`) | mapping `author-page`, route `entry-field` on `slug`, title `name` | `blog.author-card` (variant `hero`: large avatar, name as h1, bio) · `blog.article-list#by-author` (attachment: the articles whose `author` is this page's author, sort `date` desc — § 7) |
-| `/about` | `about` | mapping `about-page` (single) | `blog.page-heading` (h1 from content) · `blog.prose-body` (body) · `blog.callout` (static: "Margin Notes is a demo site built with zudo-composer") |
-| `/newsletter` | `newsletter` | composition | `blog.page-heading` (h1 "The Sunday note") · `blog.prose-body` (static) · `blog.newsletter` · `blog.demo-note` |
+| `/` | `home` | mapping `home` (single) | `blog.home-hero` (display line "Notes from the margin", lead, one inline link to `/about`) · `blog.article-list#home-latest` (filter chips off; list: all 8 articles sort `date` desc) · `blog.section` › `blog.newsletter` (shared) · `blog.demo-note` |
+| `/articles` | `articles` | mapping `articles` (single) | `blog.page-heading` (h1 "All articles") · `blog.article-list#articles-all` (filter chips on: All / Craft / Attention / Tools; list: all articles sort `date` desc) |
+| `/articles/<slug>` ×8 | `article` (child of `articles`) | mapping `article-page`, route `entry-field` on `slug`, title `title` | `blog.article-header` (eyebrow = tag1, h1 title, intro, byline: avatar + author name → author route via `route-link`, date, reading time from `bodyLength`; cover below) · `blog.prose-body` (markdown) · `blog.tag-list` (tag1–3 → `/craft` …) · `blog.author-card` (mapped from the article's author fields: name, bio, avatar, href) · `blog.section` › `blog.section-heading` "Keep reading" (shared) › `blog.related-articles` (list: articles sort `date` desc, limit 4; card hides itself on its own route, shows 3) · `blog.section` › the discussion (shared): `blog.section-heading` "Comments" · `blog.comment-list` (list: the comments whose `article` is this page's article — § 7) · `blog.comment-form` · `blog.demo-note` |
+| `/<slug>` ×3 (`/craft`, `/attention`, `/tools`) | `tag` | mapping `tag-page`, route `entry-field` on `slug`, title `name` | `blog.page-heading` (eyebrow "Tag", h1 name, intro) · `blog.article-list#tag-list` (chips off; list: the articles whose `tags` name this page's tag — § 7) |
+| `/authors` | `authors` | mapping `authors` (single) | `blog.page-heading` (h1 "Authors") · `blog.author-grid` (list: authors sort `name`) |
+| `/authors/<slug>` ×2 | `author` (child of `authors`) | mapping `author-page`, route `entry-field` on `slug`, title `name` | `blog.author-card` (variant `hero`: large avatar, name as h1, bio) · `blog.section` › `blog.section-heading` "Essays" (shared) › `blog.article-list#author-articles` (list: the articles whose `author` is this page's author, sort `date` desc — § 7) |
+| `/about` | `about` | mapping `about-page` (single) | `blog.page-heading` (h1 from content) · `blog.prose-body` (body) · `blog.callout` ("Margin Notes is a demo site built with zudo-composer") |
+| `/newsletter` | `newsletter` | mapping `newsletter` (single) | `blog.page-heading` (h1 "The Sunday note") · `blog.prose-body` · `blog.newsletter` (shared) · `blog.demo-note` |
 
-Primary navigation: Articles, Craft, Attention, Tools, About. Footer: About,
-Authors, Newsletter.
+Sitemap navigation: Articles and About; footer About, Authors, Newsletter. A
+navigation item names one page, so the tags are only in the header's list.
 
 ## 5. Component inventory
 
@@ -238,6 +238,22 @@ Kinds as in the other docs. Image props are `text` named `src`.
 
 ## 6. Content models
 
+Every word on a page is Content, except the brand name, what a component writes
+itself (form labels, "min read", the "All" chip) and the "Tag" eyebrow.
+
+**home-content**, **articles-content**, **authors-content**,
+**newsletter-content** (single): the words of the page that no list holds, named
+by section (`heroHeading`, `latestEyebrow`, `intro` …).
+
+**site-copy** (collection, 1 entry): the newsletter box, "Keep reading",
+"Essays", the words around the comments, `smallPrint` and `creditLabel` — what
+several pages share. See
+[README § Standard shapes](./README.md#standard-shapes-used-by-every-demo) for
+why this is no `single` type.
+
+**navigation-links** (collection) — 7 entries: `label` text, `href` text,
+`inHeader` and `inFooter` boolean, `order` number.
+
 **articles** (collection) — 8 entries
 
 | Key | Kind | Notes |
@@ -250,8 +266,13 @@ Kinds as in the other docs. Image props are `text` named `src`.
 | `bodyLength` | number | character count, written by the `site-project.ts` authoring source for reading time |
 | `date` | date | `YYYY-MM-DD`; `date-medium` for display |
 | `author` | reference → authors | required |
-| `tags` | list<text> | 1–3 of `craft` / `attention` / `tools`; flattened to `tag1…3` |
+| `tags` | reference-list → tags | 1–3 of `craft` / `attention` / `tools`; flattened to `tag1…3` |
 | `authorName`, `authorBio`, `authorAvatar` (`asset-use`, `use: "image"`) | text / long-text / asset-use | denormalised copies written by the `site-project.ts` authoring source from the referenced author so the article page can render `blog.author-card` |
+
+**tags** (collection) — 3 entries: `name` text, `slug` slug, `intro` long-text,
+`description` long-text (search results), `order` number. Every entry is a page
+of its own, as are the articles and the authors, so these three types also hold
+the sharing fields; the other pages take theirs from **page-copy**.
 
 **authors** (collection) — 2 entries: `name` text, `slug` slug, `bio`
 long-text, `avatar: asset-use` (`use: "image"`).
@@ -261,7 +282,8 @@ Mina Okafor (`mina-okafor`) and Teodor Lindqvist (`teodor-lindqvist`).
 `body` long-text, `article` reference → articles, `order` number. No comment is
 ever written to storage.
 
-**about** (single): `heading` text, `intro` long-text, `body` markdown.
+**about** (single): `eyebrow`, `heading` text, `intro` long-text, `body`
+markdown, `boxHeading` text and `boxText` markdown.
 
 Articles (slug · title · author · tags · date):
 `the-half-finished-list` The half-finished list · mina · attention · 2026-03-04;
@@ -277,12 +299,20 @@ Articles (slug · title · author · tags · date):
 
 | Mapping | Model | Mode | Composition | Lands in |
 | --- | --- | --- | --- | --- |
+| `home`, `articles`, `authors`, `newsletter`, `about-page` | the page's own type | single | the page | the node of the page, route `single` |
 | `article-page` | articles | collection (sort `date` desc) | `article-page` (linked to the frame) | node `article` under `articles`, route `entry-field` on `slug`, title `title` → `/articles/<slug>` |
-| `article-card` | articles | collection | `article-card` (detached; root `blog.article-card`) | attachments `home-latest` (sort `date` desc, all 8) → `home › blog.article-list#latest.articles`; `all-articles` → `/articles` list; `craft-cards` / `attention-cards` / `tools-cards` (`tags contains "<tag>"`) → tag pages; `related-cards` (sort `date` desc, limit 4) → `article-page › blog.related-articles.articles`; `author-articles` (`author` refers to the page's author, sort `date` desc) → `author-page › blog.article-list#by-author.articles` |
+| `tag-page` | tags | collection (sort `order`) | `tag-page` (linked) | node `tag`, route `entry-field` on `slug`, title `name` → `/<slug>` |
 | `author-page` | authors | collection (sort `name`) | `author-page` (linked) | node `author` under `authors`, route `entry-field` on `slug`, title `name` → `/authors/<slug>` |
-| `author-card` | authors | collection (sort `name`) | `author-card` (detached; root `blog.author-card`) | `authors-grid` → `/authors › blog.author-grid.authors` |
-| `comment` | comments | collection (`article` refers to the page's article, sort `order` asc) | `comment` (detached; root `blog.comment`) | `article-comments` → `article-page › blog.comment-list.comments` |
-| `about-page` | about | single | `about-page` | node `about`, route `single` |
+| `header-link`, `footer-link` | navigation-links | collection (`inHeader` / `inFooter` equals true, sort `order`) | `navigation-link` (detached) | `header-links` → `site-frame › blog.header.nav`; `footer-links` → `footer › blog.footer.nav` |
+| `footer` | site-copy | collection (limit 1) | `footer` (detached) | `frame-footer` → the `blog.stack` at the end of `site-frame` |
+| `newsletter-box` | site-copy | collection (limit 1) | `newsletter-box` (detached) | `home-newsletter` → the last section of the home page; `newsletter-form` → the `blog.stack` of `/newsletter` |
+| `more-essays-heading`, `essays-heading` | site-copy | collection (limit 1) | the heading (detached) | `related-heading` → the "Keep reading" section of an article; `essays-heading` → the essays of an author |
+| `discussion` | site-copy | collection (limit 1) | `discussion` (detached: heading, comment list, form, note) | `article-discussion` → the last section of an article |
+| `article-cards-all`, `article-cards-related` | articles | collection (sort `date` desc; the second with limit 4) | `article-card` (detached; root `blog.article-card`) | the lists of `/` and `/articles`; "Keep reading" |
+| `article-cards-by-tag` | articles | collection (`tags` refers to the enclosing entry, sort `date` desc) | `article-card` | `tag-cards` → `tag-page › blog.article-list#tag-list.articles` |
+| `article-cards-by-author` | articles | collection (`author` refers to the enclosing entry, sort `date` desc) | `article-card` | `author-page › blog.article-list#author-articles.articles` |
+| `author-cards` | authors | collection (sort `name`) | `author-card` (detached; root `blog.author-card`) | `/authors › blog.author-grid.authors` |
+| `comments` | comments | collection (`article` refers to the enclosing entry, sort `order` asc) | `comment` (detached; root `blog.comment`) | `article-comments` → `discussion › blog.comment-list.comments` |
 
 Bindings: `title`, `intro value→identity`; `slug value→prefix "/articles/"→href`;
 `date value→date-medium→date`; `cover` asset-url → src, `asset-text alt → alt`,
@@ -292,10 +322,12 @@ author's `entry-field` route — this is why `/authors/<slug>` exists);
 `authorName`, `authorBio` → denormalised text props;
 `authorAvatar` asset-url → src, `asset-text alt → alt` for the byline `blog.avatar` and the author card's `src`/`alt`; `tags` flattened to `tag1…3`.
 
-Lists that follow the page: the `comment` attachment and the author page's
-article list use the condition `refers-to-enclosing`, so one Mapping gives every
-article its own comments (1–3 each) and every author their own essays ([Lists
-that follow references](../mapping-reference-queries.md#the-entry-around-the-list)).
+Lists that follow the page: the comments and the lists of the tag and author
+pages use the condition `refers-to-enclosing`, so one Mapping gives every article
+its own comments (1–3 each), and every tag and every author their own essays
+([Lists that follow references](../mapping-reference-queries.md#the-entry-around-the-list)).
+The comments stand inside the shared discussion and still find the article: the
+entry of the page counts for every list on it.
 "Keep reading" shows every essay but this one, which no condition can say: its
 card for the page's own article hides itself in the browser.
 
@@ -336,8 +368,8 @@ The about page reuses `cover-one-thing.webp`; no separate file.
 
 On `zc-demo-blog.zudolab.dev` the pack's `blog.header` and `blog.footer` (global
 template nodes) are the only chrome; the tool renders the skip link,
-`<main id="main-content">` and the not-found state. Nav links are static
-`blog.nav-link` props; the byline's author link is a `route-link` projection.
+`<main id="main-content">` and the not-found state. The byline's author link is a
+`route-link` projection.
 Unknown routes (`/articles/nope`, `/feed`) show the tool-rendered not-found
 state; no 404 page is authored.
 

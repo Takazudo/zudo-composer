@@ -1,0 +1,60 @@
+{
+  "id": "legal-page",
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "binding": {
+      "outletId": "site-frame-outlet",
+      "sourceRecordId": "site-frame"
+    },
+    "id": "legal-page",
+    "name": "Legal page",
+    "root": [
+      {
+        "componentId": "land.section",
+        "componentVersion": 1,
+        "id": "legal-page-land-section-1",
+        "props": {
+          "anchor": "",
+          "band": false
+        },
+        "slots": {
+          "content": [
+            {
+              "componentId": "land.container",
+              "componentVersion": 1,
+              "id": "legal-page-land-container-2",
+              "props": {
+                "width": "narrow"
+              },
+              "slots": {
+                "content": [
+                  {
+                    "componentId": "land.section-heading",
+                    "componentVersion": 1,
+                    "id": "legal-heading",
+                    "props": {
+                      "align": "start",
+                      "as": "h1",
+                      "eyebrow": "Legal",
+                      "intro": ""
+                    },
+                    "slots": {}
+                  },
+                  {
+                    "componentId": "land.prose",
+                    "componentVersion": 1,
+                    "id": "legal-body",
+                    "props": {},
+                    "slots": {}
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "schemaVersion": 2
+  }
+}

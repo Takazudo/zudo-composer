@@ -1,0 +1,86 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "newsletter-box-newsletterheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-copy-newsletter-heading",
+        "target": {
+          "nodeId": "newsletter",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "newsletter-box-newsletterlead-lead",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-copy-newsletter-lead",
+        "target": {
+          "nodeId": "newsletter",
+          "prop": "lead"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "newsletter-box-newsletterbutton-buttonlabel",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-copy-newsletter-button",
+        "target": {
+          "nodeId": "newsletter",
+          "prop": "buttonLabel"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "newsletter-box-newsletterdone-successtext",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-copy-newsletter-done",
+        "target": {
+          "nodeId": "newsletter",
+          "prop": "successText"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "newsletter-box"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "site-copy"
+    },
+    "id": "newsletter-box",
+    "mode": {
+      "kind": "collection",
+      "query": {
+        "conditions": [],
+        "limit": 1,
+        "pins": [],
+        "publication": "published-only",
+        "sort": []
+      }
+    },
+    "name": "Newsletter box",
+    "schemaVersion": 2
+  },
+  "id": "newsletter-box",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

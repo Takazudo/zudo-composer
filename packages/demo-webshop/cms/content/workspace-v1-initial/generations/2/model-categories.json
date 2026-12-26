@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-09-12T00:00:00.000Z",
   "document": {
-    "description": "The three shelves of the shop.",
+    "description": "The three shelves of the shop. Every shelf is a page of its own.",
     "fields": [
       {
         "id": "categories-name",
@@ -44,6 +44,42 @@
         "kind": "asset-use",
         "label": "Image",
         "required": true,
+        "use": "image"
+      },
+      {
+        "id": "categories-empty-text",
+        "key": "emptyText",
+        "kind": "text",
+        "label": "Text when nothing matches",
+        "required": true
+      },
+      {
+        "id": "categories-keywords",
+        "key": "keywords",
+        "kind": "text",
+        "label": "Keywords",
+        "required": false
+      },
+      {
+        "id": "categories-social-title",
+        "key": "socialTitle",
+        "kind": "text",
+        "label": "Social title",
+        "required": false
+      },
+      {
+        "id": "categories-social-description",
+        "key": "socialDescription",
+        "kind": "long-text",
+        "label": "Social description",
+        "required": false
+      },
+      {
+        "id": "categories-social-image",
+        "key": "socialImage",
+        "kind": "asset-use",
+        "label": "Social image",
+        "required": false,
         "use": "image"
       }
     ],

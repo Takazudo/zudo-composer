@@ -1,0 +1,18 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "site-copy",
+  "lifecycle": "published",
+  "modelId": "site-copy",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "site-copy-cart-label": "Cart",
+    "site-copy-credit-label": "Built with zudo-composer",
+    "site-copy-details-eyebrow": "Specification",
+    "site-copy-details-heading": "Details",
+    "site-copy-more-eyebrow": "Featured",
+    "site-copy-more-heading": "More from the shelf",
+    "site-copy-small-print": "Nightjar Supply is a demo shop. Nothing here is for sale, and no data you enter is sent anywhere."
+  }
+}

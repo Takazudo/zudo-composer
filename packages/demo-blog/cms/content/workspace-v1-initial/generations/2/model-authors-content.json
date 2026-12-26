@@ -1,0 +1,28 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "description": "",
+    "fields": [
+      {
+        "id": "authors-content-heading",
+        "key": "heading",
+        "kind": "text",
+        "label": "Heading",
+        "required": true
+      },
+      {
+        "id": "authors-content-intro",
+        "key": "intro",
+        "kind": "long-text",
+        "label": "Intro",
+        "required": true
+      }
+    ],
+    "id": "authors-content",
+    "kind": "single",
+    "name": "Authors content",
+    "schemaVersion": 1
+  },
+  "id": "authors-content",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

@@ -1,0 +1,58 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "footer-smallprint-smallprint",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-copy-small-print",
+        "target": {
+          "nodeId": "footer",
+          "prop": "smallPrint"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "footer-creditlabel-creditlabel",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-copy-credit-label",
+        "target": {
+          "nodeId": "footer",
+          "prop": "creditLabel"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "footer"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "site-copy"
+    },
+    "id": "footer",
+    "mode": {
+      "kind": "collection",
+      "query": {
+        "conditions": [],
+        "limit": 1,
+        "pins": [],
+        "publication": "published-only",
+        "sort": []
+      }
+    },
+    "name": "Footer",
+    "schemaVersion": 2
+  },
+  "id": "footer",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

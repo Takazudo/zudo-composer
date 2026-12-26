@@ -31,12 +31,10 @@ const page = (pageId: string, recordId: string): PageMetadataBinding => ({
 export const pageMetadata: PageMetadataBinding[] = [
   { ...page("home", "page-home"), templateId: "homepage", templateName: "Homepage", suffix: undefined },
   page("catalog", "page-catalog"),
-  page("cat-desk", "page-desk"),
-  page("cat-carry", "page-carry"),
-  page("cat-light", "page-light"),
   page("cart", "page-cart"),
   page("checkout", "page-checkout"),
   page("about", "page-about"),
   page("faq", "page-faq"),
+  { ...sharing("categories"), pageId: "shelf", title: "categories-name", description: "categories-intro", templateId: "shelf", templateName: "Shelf", suffix },
   { ...sharing("products"), pageId: "product", title: "products-name", description: "products-subtitle", templateId: "product", templateName: "Product", suffix },
 ];

@@ -4,6 +4,13 @@
     "description": "",
     "fields": [
       {
+        "id": "about-eyebrow-field",
+        "key": "eyebrow",
+        "kind": "text",
+        "label": "Eyebrow",
+        "required": true
+      },
+      {
         "id": "about-heading-field",
         "key": "heading",
         "kind": "text",

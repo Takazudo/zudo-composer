@@ -1,0 +1,515 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "home-heroeyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-hero-eyebrow",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-heroheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-hero-heading",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-heroemphasis-emphasis",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-hero-emphasis",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "emphasis"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-herolead-lead",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-hero-lead",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "lead"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-heromainbutton-primarylabel",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-hero-main-button",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "primaryLabel"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-herosecondbutton-secondarylabel",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-hero-second-button",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "secondaryLabel"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-heroimage-src",
+        "projection": {
+          "kind": "asset-url"
+        },
+        "sourceFieldId": "home-content-hero-image",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "src"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-heroimage-alt",
+        "projection": {
+          "field": "alt",
+          "kind": "asset-text"
+        },
+        "sourceFieldId": "home-content-hero-image",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "alt"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-logoscaption-caption",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-logos-caption",
+        "target": {
+          "nodeId": "home-logos",
+          "prop": "caption"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-viewseyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-views-eyebrow",
+        "target": {
+          "nodeId": "home-views-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-viewsheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-views-heading",
+        "target": {
+          "nodeId": "home-views-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-viewsintro-intro",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-views-intro",
+        "target": {
+          "nodeId": "home-views-heading",
+          "prop": "intro"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-setupeyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-setup-eyebrow",
+        "target": {
+          "nodeId": "home-setup-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-setupheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-setup-heading",
+        "target": {
+          "nodeId": "home-setup-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-setupintro-intro",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-setup-intro",
+        "target": {
+          "nodeId": "home-setup-heading",
+          "prop": "intro"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-workflowimage-src",
+        "projection": {
+          "kind": "asset-url"
+        },
+        "sourceFieldId": "home-content-workflow-image",
+        "target": {
+          "nodeId": "home-workflow",
+          "prop": "src"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-workflowimage-alt",
+        "projection": {
+          "field": "alt",
+          "kind": "asset-text"
+        },
+        "sourceFieldId": "home-content-workflow-image",
+        "target": {
+          "nodeId": "home-workflow",
+          "prop": "alt"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-pricingeyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-pricing-eyebrow",
+        "target": {
+          "nodeId": "home-pricing-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-pricingheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-pricing-heading",
+        "target": {
+          "nodeId": "home-pricing-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-pricingintro-intro",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-pricing-intro",
+        "target": {
+          "nodeId": "home-pricing-heading",
+          "prop": "intro"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-stat1value-stat1value",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-stat1-value",
+        "target": {
+          "nodeId": "home-stats",
+          "prop": "stat1Value"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-stat1label-stat1label",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-stat1-label",
+        "target": {
+          "nodeId": "home-stats",
+          "prop": "stat1Label"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-stat2value-stat2value",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-stat2-value",
+        "target": {
+          "nodeId": "home-stats",
+          "prop": "stat2Value"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-stat2label-stat2label",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-stat2-label",
+        "target": {
+          "nodeId": "home-stats",
+          "prop": "stat2Label"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-stat3value-stat3value",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-stat3-value",
+        "target": {
+          "nodeId": "home-stats",
+          "prop": "stat3Value"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-stat3label-stat3label",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-stat3-label",
+        "target": {
+          "nodeId": "home-stats",
+          "prop": "stat3Label"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-customerseyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-customers-eyebrow",
+        "target": {
+          "nodeId": "home-customers-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-customersheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-customers-heading",
+        "target": {
+          "nodeId": "home-customers-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-questionseyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-questions-eyebrow",
+        "target": {
+          "nodeId": "home-questions-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-questionsheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-questions-heading",
+        "target": {
+          "nodeId": "home-questions-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-signupheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-signup-heading",
+        "target": {
+          "nodeId": "home-signup",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-signuplead-lead",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-signup-lead",
+        "target": {
+          "nodeId": "home-signup",
+          "prop": "lead"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-signupbutton-buttonlabel",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-signup-button",
+        "target": {
+          "nodeId": "home-signup",
+          "prop": "buttonLabel"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-signupdoneheading-successheading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-signup-done-heading",
+        "target": {
+          "nodeId": "home-signup",
+          "prop": "successHeading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-signupdonetext-successtext",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-signup-done-text",
+        "target": {
+          "nodeId": "home-signup",
+          "prop": "successText"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "home"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "home-content"
+    },
+    "id": "home",
+    "mode": {
+      "kind": "single"
+    },
+    "name": "Home",
+    "schemaVersion": 2
+  },
+  "id": "home",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

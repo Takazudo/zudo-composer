@@ -1,0 +1,55 @@
+{
+  "id": "journal-card",
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "updatedAt": "2026-08-31T00:00:00.000Z",
+  "document": {
+    "id": "journal-card",
+    "name": "Journal card",
+    "root": [
+      {
+        "componentId": "ui.card",
+        "componentVersion": 1,
+        "id": "journal-card",
+        "props": {
+          "padding": "md",
+          "title": "Static article heading"
+        },
+        "slots": {
+          "body": [
+            {
+              "componentId": "ui.prose-p",
+              "componentVersion": 1,
+              "id": "journal-card-date",
+              "props": {
+                "children": "Static publication date"
+              },
+              "slots": {}
+            },
+            {
+              "componentId": "ui.prose-p",
+              "componentVersion": 1,
+              "id": "journal-card-copy",
+              "props": {
+                "children": "Static article introduction"
+              },
+              "slots": {}
+            },
+            {
+              "componentId": "ui.cta-button",
+              "componentVersion": 1,
+              "id": "journal-card-link",
+              "props": {
+                "arrow": true,
+                "children": "Static link",
+                "href": "/journal",
+                "variant": "secondary"
+              },
+              "slots": {}
+            }
+          ]
+        }
+      }
+    ],
+    "schemaVersion": 2
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "id": "service-card",
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "updatedAt": "2026-08-31T00:00:00.000Z",
+  "document": {
+    "id": "service-card",
+    "name": "Service card",
+    "root": [
+      {
+        "componentId": "ui.card",
+        "componentVersion": 1,
+        "id": "service-card",
+        "props": {
+          "padding": "md",
+          "title": "Static service name"
+        },
+        "slots": {
+          "body": [
+            {
+              "componentId": "ui.prose-p",
+              "componentVersion": 1,
+              "id": "service-card-copy",
+              "props": {
+                "children": "Static service description"
+              },
+              "slots": {}
+            },
+            {
+              "componentId": "ui.prose-p",
+              "componentVersion": 1,
+              "id": "service-card-price",
+              "props": {
+                "children": "Static service price"
+              },
+              "slots": {}
+            },
+            {
+              "componentId": "ui.cta-button",
+              "componentVersion": 1,
+              "id": "service-card-link",
+              "props": {
+                "arrow": true,
+                "children": "Static link",
+                "href": "/about",
+                "variant": "secondary"
+              },
+              "slots": {}
+            }
+          ]
+        }
+      }
+    ],
+    "schemaVersion": 2
+  }
+}

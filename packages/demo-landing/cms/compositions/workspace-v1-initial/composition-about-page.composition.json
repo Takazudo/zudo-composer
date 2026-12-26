@@ -27,8 +27,7 @@
               "props": {
                 "align": "start",
                 "as": "h1",
-                "eyebrow": "About",
-                "heading": "About Orrery",
+                "eyebrow": "",
                 "intro": ""
               },
               "slots": {}
@@ -47,9 +46,7 @@
                     "componentId": "land.prose",
                     "componentVersion": 1,
                     "id": "about-body",
-                    "props": {
-                      "markdown": ""
-                    },
+                    "props": {},
                     "slots": {}
                   }
                 ],
@@ -57,11 +54,9 @@
                   {
                     "componentId": "land.image",
                     "componentVersion": 1,
-                    "id": "about-page-land-image-3",
+                    "id": "about-image",
                     "props": {
-                      "alt": "Four abstract figures around a table beneath a large wall calendar",
-                      "aspect": "4/3",
-                      "src": "/uploaded-assets/asset-assets-55d857f5-fce8-4c86-827e-1de0a811a209"
+                      "aspect": "4/3"
                     },
                     "slots": {}
                   }
@@ -74,7 +69,7 @@
       {
         "componentId": "land.section",
         "componentVersion": 1,
-        "id": "about-page-land-section-4",
+        "id": "about-page-land-section-3",
         "props": {
           "anchor": "contact",
           "band": false
@@ -84,33 +79,20 @@
             {
               "componentId": "land.section-heading",
               "componentVersion": 1,
-              "id": "about-page-land-section-heading-5",
+              "id": "about-contact-heading",
               "props": {
                 "align": "center",
                 "as": "h2",
-                "eyebrow": "Contact",
-                "heading": "Contact",
-                "intro": "Questions about Org, a partnership or a bug? We answer within one working day."
+                "eyebrow": "",
+                "intro": ""
               },
               "slots": {}
             },
             {
               "componentId": "land.contact-form",
               "componentVersion": 1,
-              "id": "about-page-land-contact-form-6",
-              "props": {
-                "heading": "Write to us",
-                "successText": "Thanks — in this demo, your message was not sent anywhere."
-              },
-              "slots": {}
-            },
-            {
-              "componentId": "land.demo-note",
-              "componentVersion": 1,
-              "id": "about-page-land-demo-note-7",
-              "props": {
-                "text": "Demo — no data is sent."
-              },
+              "id": "about-form",
+              "props": {},
               "slots": {}
             }
           ]

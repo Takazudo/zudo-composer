@@ -5,7 +5,7 @@ import { FaqAccordion, SectionHeading } from "demo-webshop/components";
 function LocalCompositionContent() {
   return (
     <>
-      <SectionHeading eyebrow="Help" heading="Questions" intro="Short answers about the shop, the cart and this demo." as="h1" />
+      <SectionHeading eyebrow="" intro="" as="h1" />
       <FaqAccordion allowMultiple={false} />
     </>
   );

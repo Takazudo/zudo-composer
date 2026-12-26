@@ -1,0 +1,16 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "newsletter-content",
+  "lifecycle": "published",
+  "modelId": "newsletter-content",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "newsletter-content-body": "Each Sunday the note brings the newest essay, one passage from a book we are reading slowly, and one small thing to try in the week ahead. It is short enough to read with the first cup of tea.\n\nThere is no tracking, no sponsor and no second email. If a week has nothing worth sending, nothing is sent.",
+    "newsletter-content-eyebrow": "Newsletter",
+    "newsletter-content-heading": "The Sunday note",
+    "newsletter-content-intro": "One short letter a week, on Sunday morning.",
+    "newsletter-content-note": "Demo — no data is sent."
+  }
+}

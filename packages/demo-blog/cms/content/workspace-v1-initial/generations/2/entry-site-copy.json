@@ -1,0 +1,25 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "site-copy",
+  "lifecycle": "published",
+  "modelId": "site-copy",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "site-copy-comment-button": "Post comment",
+    "site-copy-comment-done": "Posted locally — this demo keeps nothing.",
+    "site-copy-comment-form-heading": "Leave a comment",
+    "site-copy-comment-note": "Demo — no data is sent.",
+    "site-copy-comments-empty": "No comments yet. Be the first.",
+    "site-copy-comments-heading": "Comments",
+    "site-copy-credit-label": "Built with zudo-composer",
+    "site-copy-essays-heading": "Essays",
+    "site-copy-newsletter-button": "Subscribe",
+    "site-copy-newsletter-done": "Subscribed locally — this demo keeps nothing.",
+    "site-copy-newsletter-heading": "The Sunday note",
+    "site-copy-newsletter-lead": "One short letter a week with the newest essay and one thing worth reading slowly. Nothing else.",
+    "site-copy-related-heading": "Keep reading",
+    "site-copy-small-print": "Margin Notes is a two-author journal about working with attention: short essays on craft, focus and the tools that hold up."
+  }
+}

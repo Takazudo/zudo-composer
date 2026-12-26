@@ -14,9 +14,7 @@
         "componentId": "blog.page-heading",
         "componentVersion": 1,
         "id": "about-heading",
-        "props": {
-          "eyebrow": "About"
-        },
+        "props": {},
         "slots": {}
       },
       {
@@ -33,8 +31,6 @@
         "componentVersion": 1,
         "id": "about-callout",
         "props": {
-          "markdown": "Margin Notes is a demo site built with [zudo-composer](https://zudo-composer.zudolab.dev). The essays are real; the comments, forms and newsletter are mocks that keep nothing.",
-          "title": "About this site",
           "tone": "soft"
         },
         "slots": {}

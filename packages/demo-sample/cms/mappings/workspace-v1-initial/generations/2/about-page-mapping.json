@@ -3,6 +3,20 @@
   "document": {
     "bindings": [
       {
+        "id": "about-eyebrow-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "about-eyebrow-field",
+        "target": {
+          "nodeId": "about-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
         "id": "about-heading-binding",
         "projection": {
           "kind": "value"

@@ -1,0 +1,97 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "home-feature-card-icon-icon",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "feature-cards-icon",
+        "target": {
+          "nodeId": "feature-card",
+          "prop": "icon"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-feature-card-title-title",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "feature-cards-title",
+        "target": {
+          "nodeId": "feature-card",
+          "prop": "title"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-feature-card-body-body",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "feature-cards-body",
+        "target": {
+          "nodeId": "feature-card",
+          "prop": "body"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-feature-card-highlighted-emphasis",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "feature-cards-highlighted",
+        "target": {
+          "nodeId": "feature-card",
+          "prop": "emphasis"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "feature-card"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "feature-cards"
+    },
+    "id": "home-feature-card",
+    "mode": {
+      "kind": "collection",
+      "query": {
+        "conditions": [
+          {
+            "fieldId": "feature-cards-page",
+            "operator": "equals",
+            "value": "home"
+          }
+        ],
+        "limit": 100,
+        "pins": [],
+        "publication": "published-only",
+        "sort": [
+          {
+            "direction": "asc",
+            "fieldId": "feature-cards-order"
+          }
+        ]
+      }
+    },
+    "name": "Home feature card",
+    "schemaVersion": 2
+  },
+  "id": "home-feature-card",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

@@ -8,7 +8,88 @@
       "providerId": "sitemap-filesystem",
       "recordId": "sample-studio-sitemap"
     },
-    "collectionAttachments": [],
+    "collectionAttachments": [
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "home-page"
+        },
+        "id": "home-recent-notes",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "recent-notes"
+        },
+        "order": 0,
+        "target": {
+          "nodeId": "home-journal-grid",
+          "slotId": "items"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "journal-index-page"
+        },
+        "id": "journal-cards",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "journal-cards"
+        },
+        "order": 1,
+        "target": {
+          "nodeId": "journal-index-grid",
+          "slotId": "items"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "about-page"
+        },
+        "id": "about-services",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "service-summaries"
+        },
+        "order": 2,
+        "target": {
+          "nodeId": "about-grid",
+          "slotId": "items"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "services-page"
+        },
+        "id": "services-cards",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "service-cards"
+        },
+        "order": 3,
+        "target": {
+          "nodeId": "services-grid",
+          "slotId": "items"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "journal-entry-page"
+        },
+        "id": "article-more-notes",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "more-notes"
+        },
+        "order": 4,
+        "target": {
+          "nodeId": "journal-entry-more",
+          "slotId": "content"
+        }
+      }
+    ],
     "componentPack": {
       "contractVersion": 2,
       "packId": "@zudo-composer/ui",
@@ -40,5 +121,5 @@
     },
     "schemaVersion": 2
   },
-  "baselineRevision": "d628d3ce5513d49eb6c78721ce20e29ce9f0f6745d0cf3d03f8f50b570769112"
+  "baselineRevision": "44e223d21f36fe939f16836c34cb9a12348cf56c708386312c701ddd4aa7dac6"
 }

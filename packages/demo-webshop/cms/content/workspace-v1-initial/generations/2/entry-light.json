@@ -8,6 +8,7 @@
   "updatedAt": "2026-09-12T00:00:00.000Z",
   "values": {
     "categories-caption": "Four lights for late work",
+    "categories-empty-text": "Nothing on the light shelf matches.",
     "categories-image": {
       "alt": "Small lit brass oil lamp with a glass chimney",
       "asset": {
@@ -19,8 +20,19 @@
       "kind": "image"
     },
     "categories-intro": "Low, warm light for late work. A lamp for the desk, a torch for the pocket, candles for the evening after.",
+    "categories-keywords": "light",
     "categories-name": "Light",
     "categories-order": 3,
-    "categories-slug": "light"
+    "categories-slug": "light",
+    "categories-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-7e6a524b-3b9a-4f89-a763-6949cd5c84bc",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    }
   }
 }

@@ -1,0 +1,35 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "description": "The numbered steps under \"How it works\".",
+    "fields": [
+      {
+        "id": "steps-title",
+        "key": "title",
+        "kind": "text",
+        "label": "Title",
+        "required": true
+      },
+      {
+        "id": "steps-body",
+        "key": "body",
+        "kind": "long-text",
+        "label": "Body",
+        "required": true
+      },
+      {
+        "id": "steps-order",
+        "key": "order",
+        "kind": "number",
+        "label": "Number",
+        "required": true
+      }
+    ],
+    "id": "steps",
+    "kind": "collection",
+    "name": "Steps",
+    "schemaVersion": 1
+  },
+  "id": "steps",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

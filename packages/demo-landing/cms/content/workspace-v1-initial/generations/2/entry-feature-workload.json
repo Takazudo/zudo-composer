@@ -1,0 +1,17 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "feature-workload",
+  "lifecycle": "published",
+  "modelId": "feature-cards",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "feature-cards-body": "Hours booked per person, per week. Spot the overloaded before the Friday crunch.",
+    "feature-cards-highlighted": false,
+    "feature-cards-icon": "layers",
+    "feature-cards-order": 8,
+    "feature-cards-page": "features",
+    "feature-cards-title": "Workload view"
+  }
+}

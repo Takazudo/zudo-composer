@@ -1,0 +1,65 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "articles-eyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "articles-content-eyebrow",
+        "target": {
+          "nodeId": "articles-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "articles-heading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "articles-content-heading",
+        "target": {
+          "nodeId": "articles-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "articles-intro-intro",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "articles-content-intro",
+        "target": {
+          "nodeId": "articles-heading",
+          "prop": "intro"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "articles"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "articles-content"
+    },
+    "id": "articles",
+    "mode": {
+      "kind": "single"
+    },
+    "name": "Articles",
+    "schemaVersion": 2
+  },
+  "id": "articles",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

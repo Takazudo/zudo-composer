@@ -46,33 +46,6 @@
         {
           "destination": {
             "kind": "route",
-            "nodeId": "tag-craft"
-          },
-          "id": "nav-tag-craft",
-          "label": "Craft",
-          "visible": true
-        },
-        {
-          "destination": {
-            "kind": "route",
-            "nodeId": "tag-attention"
-          },
-          "id": "nav-tag-attention",
-          "label": "Attention",
-          "visible": true
-        },
-        {
-          "destination": {
-            "kind": "route",
-            "nodeId": "tag-tools"
-          },
-          "id": "nav-tag-tools",
-          "label": "Tools",
-          "visible": true
-        },
-        {
-          "destination": {
-            "kind": "route",
             "nodeId": "about"
           },
           "id": "nav-about",
@@ -107,52 +80,33 @@
             "id": "articles",
             "slug": "articles",
             "source": {
-              "kind": "composition",
+              "kind": "mapping",
               "ref": {
-                "providerId": "files",
+                "providerId": "mapping-filesystem",
                 "recordId": "articles"
+              },
+              "route": {
+                "kind": "single"
               }
             },
             "title": "Articles"
           },
           {
             "children": [],
-            "id": "tag-craft",
-            "slug": "craft",
+            "id": "tag",
             "source": {
-              "kind": "composition",
+              "kind": "mapping",
               "ref": {
-                "providerId": "files",
-                "recordId": "tag-craft"
+                "providerId": "mapping-filesystem",
+                "recordId": "tag-page"
+              },
+              "route": {
+                "fieldId": "tags-slug",
+                "kind": "entry-field",
+                "titleFieldId": "tags-name"
               }
             },
-            "title": "Craft"
-          },
-          {
-            "children": [],
-            "id": "tag-attention",
-            "slug": "attention",
-            "source": {
-              "kind": "composition",
-              "ref": {
-                "providerId": "files",
-                "recordId": "tag-attention"
-              }
-            },
-            "title": "Attention"
-          },
-          {
-            "children": [],
-            "id": "tag-tools",
-            "slug": "tools",
-            "source": {
-              "kind": "composition",
-              "ref": {
-                "providerId": "files",
-                "recordId": "tag-tools"
-              }
-            },
-            "title": "Tools"
+            "title": "Tag"
           },
           {
             "children": [
@@ -177,10 +131,13 @@
             "id": "authors",
             "slug": "authors",
             "source": {
-              "kind": "composition",
+              "kind": "mapping",
               "ref": {
-                "providerId": "files",
+                "providerId": "mapping-filesystem",
                 "recordId": "authors"
+              },
+              "route": {
+                "kind": "single"
               }
             },
             "title": "Authors"
@@ -206,10 +163,13 @@
             "id": "newsletter",
             "slug": "newsletter",
             "source": {
-              "kind": "composition",
+              "kind": "mapping",
               "ref": {
-                "providerId": "files",
+                "providerId": "mapping-filesystem",
                 "recordId": "newsletter"
+              },
+              "route": {
+                "kind": "single"
               }
             },
             "title": "Newsletter"
@@ -217,10 +177,13 @@
         ],
         "id": "home",
         "source": {
-          "kind": "composition",
+          "kind": "mapping",
           "ref": {
-            "providerId": "files",
+            "providerId": "mapping-filesystem",
             "recordId": "home"
+          },
+          "route": {
+            "kind": "single"
           }
         },
         "title": "Home"

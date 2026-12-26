@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "6735e41290a51aef1b1b248b24597382a96ae94d",
-  "payloadSha256": "e65305dc9943e6bb3a4e00f0f21505e47678e8810283395a1c8ff90d208b511b",
+  "packageOutputSha": "49596fa829974c2d08868011ad8b4eb37b61d7ea",
+  "payloadSha256": "16606f115e46ca08bf03bcabea75659703506212080fbba4dd4f483c145cf1f3",
   "rawPackageJsonSha256": "fb45c24b43695976eb7abc6b7510740a336632b3c83fc8a93289d590b1c5acb2",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -2256,9 +2256,9 @@
     },
     {
       "path": "src/app/studio/page-content.tsx",
-      "bytes": 8613,
+      "bytes": 8689,
       "mode": 420,
-      "sha256": "005b65165d43a4251caf8ad747c38f100cbbf9e4225be98d4fa354b735e89b52"
+      "sha256": "bcebbec2730ad9ef5bfdd4ebebcc5f0ffdd0dd6f627435c1b5cec4ac3a1aecaa"
     },
     {
       "path": "src/app/studio/page-tabs.tsx",
@@ -2418,9 +2418,9 @@
     },
     {
       "path": "src/app/studio/rules/rule-view.tsx",
-      "bytes": 9095,
+      "bytes": 9135,
       "mode": 420,
-      "sha256": "f392fa45f6c15e8a7ef4d63317661738ff44191dfa303c9052592e851b5be97e"
+      "sha256": "abf21d683b10ae7ede6cedf873f6d26c48709253c9b618cd39cb7aeefe64f42e"
     },
     {
       "path": "src/app/studio/rules/rule-words.ts",
@@ -2454,9 +2454,9 @@
     },
     {
       "path": "src/app/studio/site-index.ts",
-      "bytes": 46415,
+      "bytes": 46741,
       "mode": 420,
-      "sha256": "090323fad65b368d14516f5f44cb87ac9228cf197b9132e30a66b23d8cb63aa0"
+      "sha256": "26f346ba595cdb64894186540ba9e840709c3b5ecb84564047f104515943464d"
     },
     {
       "path": "src/app/studio/stand-in.ts",
@@ -2466,15 +2466,15 @@
     },
     {
       "path": "src/app/studio/structure/page-outline.ts",
-      "bytes": 23018,
+      "bytes": 23302,
       "mode": 420,
-      "sha256": "c7d587d5e81cf2a4a8b93d64b77a0d4e02031341453e3e31446dc3fa8432973b"
+      "sha256": "d889c4707b665f21d4b1b65b76819426356f626383dcad036d3d15c0a3cd111b"
     },
     {
       "path": "src/app/studio/structure/structure-view.tsx",
-      "bytes": 4801,
+      "bytes": 4994,
       "mode": 420,
-      "sha256": "553cb106854761da16af749c0c548e0eca7cb009cca2f4d11b1cf5991c0a4774"
+      "sha256": "0738916969277c8cf9406c602b0f649e42105444ee6eca05b24b3b27181cbb83"
     },
     {
       "path": "src/app/studio/structure/structure.css",

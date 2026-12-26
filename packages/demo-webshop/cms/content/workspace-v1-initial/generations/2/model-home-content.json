@@ -1,0 +1,120 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "description": "The words and pictures of the home page that no list holds.",
+    "fields": [
+      {
+        "id": "home-content-hero-eyebrow",
+        "key": "heroEyebrow",
+        "kind": "text",
+        "label": "Hero eyebrow",
+        "required": true
+      },
+      {
+        "id": "home-content-hero-heading",
+        "key": "heroHeading",
+        "kind": "text",
+        "label": "Hero heading",
+        "required": true
+      },
+      {
+        "id": "home-content-hero-lead",
+        "key": "heroLead",
+        "kind": "long-text",
+        "label": "Hero lead",
+        "required": true
+      },
+      {
+        "id": "home-content-hero-main-button",
+        "key": "heroMainButton",
+        "kind": "text",
+        "label": "Hero main button",
+        "required": true
+      },
+      {
+        "id": "home-content-hero-second-button",
+        "key": "heroSecondButton",
+        "kind": "text",
+        "label": "Hero second button",
+        "required": true
+      },
+      {
+        "id": "home-content-hero-image",
+        "key": "heroImage",
+        "kind": "asset-use",
+        "label": "Hero image",
+        "required": true,
+        "use": "image"
+      },
+      {
+        "id": "home-content-new-eyebrow",
+        "key": "newEyebrow",
+        "kind": "text",
+        "label": "New eyebrow",
+        "required": true
+      },
+      {
+        "id": "home-content-new-heading",
+        "key": "newHeading",
+        "kind": "text",
+        "label": "New heading",
+        "required": true
+      },
+      {
+        "id": "home-content-new-empty-text",
+        "key": "newEmptyText",
+        "kind": "text",
+        "label": "Text without new products",
+        "required": true
+      },
+      {
+        "id": "home-content-shelves-eyebrow",
+        "key": "shelvesEyebrow",
+        "kind": "text",
+        "label": "Shelves eyebrow",
+        "required": true
+      },
+      {
+        "id": "home-content-shelves-heading",
+        "key": "shelvesHeading",
+        "kind": "text",
+        "label": "Shelves heading",
+        "required": true
+      },
+      {
+        "id": "home-content-shelves-intro",
+        "key": "shelvesIntro",
+        "kind": "long-text",
+        "label": "Shelves intro",
+        "required": true
+      },
+      {
+        "id": "home-content-letters-heading",
+        "key": "lettersHeading",
+        "kind": "text",
+        "label": "Letters heading",
+        "required": true
+      },
+      {
+        "id": "home-content-letters-lead",
+        "key": "lettersLead",
+        "kind": "text",
+        "label": "Letters lead",
+        "required": true
+      },
+      {
+        "id": "home-content-letters-button",
+        "key": "lettersButton",
+        "kind": "text",
+        "label": "Letters button",
+        "required": true
+      }
+    ],
+    "id": "home-content",
+    "kind": "single",
+    "name": "Home content",
+    "schemaVersion": 1
+  },
+  "id": "home-content",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

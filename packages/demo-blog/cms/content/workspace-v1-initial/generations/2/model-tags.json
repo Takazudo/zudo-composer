@@ -1,0 +1,78 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "description": "The threads the essays follow. Every tag is a page of its own.",
+    "fields": [
+      {
+        "id": "tags-name",
+        "key": "name",
+        "kind": "text",
+        "label": "Name",
+        "required": true
+      },
+      {
+        "id": "tags-slug",
+        "key": "slug",
+        "kind": "slug",
+        "label": "Slug",
+        "required": true
+      },
+      {
+        "id": "tags-intro",
+        "key": "intro",
+        "kind": "long-text",
+        "label": "Intro",
+        "required": true
+      },
+      {
+        "id": "tags-description",
+        "key": "description",
+        "kind": "long-text",
+        "label": "Description",
+        "required": false
+      },
+      {
+        "id": "tags-order",
+        "key": "order",
+        "kind": "number",
+        "label": "Order",
+        "required": true
+      },
+      {
+        "id": "tags-keywords",
+        "key": "keywords",
+        "kind": "text",
+        "label": "Keywords",
+        "required": false
+      },
+      {
+        "id": "tags-social-title",
+        "key": "socialTitle",
+        "kind": "text",
+        "label": "Social title",
+        "required": false
+      },
+      {
+        "id": "tags-social-description",
+        "key": "socialDescription",
+        "kind": "long-text",
+        "label": "Social description",
+        "required": false
+      },
+      {
+        "id": "tags-social-image",
+        "key": "socialImage",
+        "kind": "asset-use",
+        "label": "Social image",
+        "required": false,
+        "use": "image"
+      }
+    ],
+    "id": "tags",
+    "kind": "collection",
+    "name": "Tags",
+    "schemaVersion": 1
+  },
+  "id": "tags",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

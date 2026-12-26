@@ -13,17 +13,10 @@
       {
         "componentId": "shop.hero",
         "componentVersion": 1,
-        "id": "home-shop-hero-1",
+        "id": "home-hero",
         "props": {
-          "alt": "A dark workbench at night with a small lit brass lamp, a closed notebook and a pen",
-          "eyebrow": "Nightjar Supply",
-          "heading": "Objects for *quiet* work",
-          "lead": "Twelve desk tools, carry goods and small lights, chosen for the hours after everyone else has gone home.",
           "primaryHref": "/products",
-          "primaryLabel": "Shop all",
           "secondaryHref": "/about",
-          "secondaryLabel": "About",
-          "src": "/uploaded-assets/asset-assets-b8badec4-c972-48f8-9944-b44d671723cc",
           "variant": "display"
         },
         "slots": {}
@@ -40,11 +33,10 @@
             {
               "componentId": "shop.section-heading",
               "componentVersion": 1,
-              "id": "home-shop-section-heading-2",
+              "id": "home-new-heading",
               "props": {
                 "as": "h2",
-                "eyebrow": "Featured",
-                "heading": "New this season",
+                "eyebrow": "",
                 "intro": ""
               },
               "slots": {}
@@ -56,7 +48,6 @@
               "props": {
                 "chips": false,
                 "defaultSort": "featured",
-                "emptyText": "Nothing new this week.",
                 "pageSize": 4,
                 "toolbar": false
               },
@@ -77,12 +68,11 @@
             {
               "componentId": "shop.section-heading",
               "componentVersion": 1,
-              "id": "home-shop-section-heading-3",
+              "id": "home-shelves-heading",
               "props": {
                 "as": "h2",
-                "eyebrow": "Browse",
-                "heading": "Three shelves",
-                "intro": "Four objects on each: for the desk, for the walk, and for the light after dark."
+                "eyebrow": "",
+                "intro": ""
               },
               "slots": {}
             },
@@ -111,12 +101,8 @@
             {
               "componentId": "shop.newsletter",
               "componentVersion": 1,
-              "id": "home-shop-newsletter-4",
-              "props": {
-                "buttonLabel": "Subscribe",
-                "heading": "Letters from the shelf",
-                "lead": "One short note when something new arrives. Nothing else, and never shared."
-              },
+              "id": "home-newsletter",
+              "props": {},
               "slots": {}
             }
           ]

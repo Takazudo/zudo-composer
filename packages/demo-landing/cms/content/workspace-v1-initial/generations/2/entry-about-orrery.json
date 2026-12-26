@@ -8,7 +8,23 @@
   "updatedAt": "2026-09-12T00:00:00.000Z",
   "values": {
     "about-body": "## Why we started\n\nWe ran operations for teams that shipped on time and still lost Monday mornings to scheduling. The information was all there, split across five calendars and a spreadsheet nobody trusted.\n\nAn orrery is a model of the solar system: every part moving on its own orbit, and all of them visible at once. That is what we wanted for a team's week.\n\n## How we work\n\n- We are eleven people in Lisbon, Toronto and remote.\n- We plan our own week in Orrery, every Monday, in about ten minutes.\n- We ship small changes every week and write about them in the changelog.",
+    "about-contact-eyebrow": "Contact",
+    "about-contact-heading": "Contact",
+    "about-contact-intro": "Questions about Org, a partnership or a bug? We answer within one working day.",
+    "about-eyebrow": "About",
+    "about-form-done": "Thanks — in this demo, your message was not sent anywhere.",
+    "about-form-heading": "Write to us",
     "about-heading": "We make the week legible",
+    "about-image": {
+      "alt": "Four abstract figures around a table beneath a large wall calendar",
+      "asset": {
+        "assetId": "assets-55d857f5-fce8-4c86-827e-1de0a811a209",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": false,
+      "kind": "image"
+    },
     "about-intro": "Orrery is a small team building one calendar for the people who have to make everyone else's calendar work."
   }
 }

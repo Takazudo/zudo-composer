@@ -102,8 +102,11 @@ it("opens generated committed CMS ready and populated when the real dev source i
   const persisted = structuredClone(input);
   // The canonical Content writer stamps every newly seeded Entry with its
   // first store generation; publication uses the original values and times.
+  const byId = (left: { id: string }, right: { id: string }) => (left.id < right.id ? -1 : 1);
+  for (const provider of persisted.providers.mappings) provider.records.sort(byId);
   for (const provider of persisted.providers.content) {
-    provider.entries.sort((left, right) => (left.id < right.id ? -1 : 1));
+    provider.models.sort(byId);
+    provider.entries.sort(byId);
     for (const entry of provider.entries) { entry.generation = 1; entry.lifecycle = "published"; }
   }
   expect(snapshot).toEqual({ status: "ready", project: persisted });

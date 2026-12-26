@@ -1,0 +1,35 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "home-content",
+  "lifecycle": "published",
+  "modelId": "home-content",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "home-content-hero-eyebrow": "Nightjar Supply",
+    "home-content-hero-heading": "Objects for *quiet* work",
+    "home-content-hero-image": {
+      "alt": "A dark workbench at night with a small lit brass lamp, a closed notebook and a pen",
+      "asset": {
+        "assetId": "assets-b8badec4-c972-48f8-9944-b44d671723cc",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": false,
+      "kind": "image"
+    },
+    "home-content-hero-lead": "Twelve desk tools, carry goods and small lights, chosen for the hours after everyone else has gone home.",
+    "home-content-hero-main-button": "Shop all",
+    "home-content-hero-second-button": "About",
+    "home-content-letters-button": "Subscribe",
+    "home-content-letters-heading": "Letters from the shelf",
+    "home-content-letters-lead": "One short note when something new arrives. Nothing else, and never shared.",
+    "home-content-new-empty-text": "Nothing new this week.",
+    "home-content-new-eyebrow": "Featured",
+    "home-content-new-heading": "New this season",
+    "home-content-shelves-eyebrow": "Browse",
+    "home-content-shelves-heading": "Three shelves",
+    "home-content-shelves-intro": "Four objects on each: for the desk, for the walk, and for the light after dark."
+  }
+}

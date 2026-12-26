@@ -1,43 +1,47 @@
 {
   "schemaVersion": 1,
   "generation": 2,
-  "mutationToken": "ca86cf34b8b194d20ee13d6310a5326f548c788a932c6c269046ceb875d4e6c4",
+  "mutationToken": "5e09339eb676bbf55bc10ef462d3ddaa78ed6632377ec7d97dd280f4331499f9",
   "entries": [
     {
       "id": "entry-about-margin-notes",
-      "digest": "d1ad994d25f3248df76f9c564c22bb221d1182a8b585bcb4608dd62da3cdee5c"
+      "digest": "8242e2e968929e5b3dcfed6a3f345a32b9c962840f07ec75234467605ada6958"
     },
     {
       "id": "entry-article-a-desk-with-one-thing-on-it",
-      "digest": "1fe0a5b1cb838539a7a1a574e16ba9b6e96b31ad629c902af63d2335c3f84886"
+      "digest": "11be707946eca6c46fa4ec0d50ad2ec9a67a97b43e1ca12b7de7348737ea25d2"
     },
     {
       "id": "entry-article-choosing-tools-you-can-repair",
-      "digest": "1fa87f78c0c58e0a571d3959a5b5165335cf4168f08284770b7a8f2deab3e1b7"
+      "digest": "b9c29f17f2d5a5499e7d270dbe2f16f8ae110dfd6821c3aeb4614e99dbbe20b2"
     },
     {
       "id": "entry-article-notes-that-survive-the-week",
-      "digest": "68741e2ac10699f09468af1c5e2fe520516006e022c07d414e8796f58a6e3c57"
+      "digest": "638b9e10d04abb82e1155978a2a1ce8bdad2e6933f32b68e967a39059bb4a8cd"
     },
     {
       "id": "entry-article-reading-slowly-on-purpose",
-      "digest": "b70678510bf6fe384b421c91af7ea2d70f768e3b7b3fceb4fe63ff2373c39143"
+      "digest": "58ef36cae79e1d2e13b8785d1642ccc2c9637b4324a88629f8df17c9c605928c"
     },
     {
       "id": "entry-article-sharpen-before-you-cut",
-      "digest": "e9b14f4fa2b25368915de661bba9e8bf1a1e7364cfa6537a9060c9bc32818131"
+      "digest": "f166aa39b3ceda9c8b7f51c9bbf697e9c61b17bd365d7f7a507f06012214c21e"
     },
     {
       "id": "entry-article-the-half-finished-list",
-      "digest": "e5417298006c633023b64c769f6606fff5fd3a2f329b61f4b3d032307e92ae2b"
+      "digest": "2f1a67f96ae618a604529b901ac21680ce692ee4123abd39e14b8ce2e50a1793"
     },
     {
       "id": "entry-article-the-quiet-hour",
-      "digest": "8fbe244d87b7f1c475af34a0cdb321a4e910b347d950917290f813ee5e90cdc8"
+      "digest": "8f44ba64a0e6ef5b68cce239bc30c21971a8b6ea6eead0d6d0c27eb81d612e5a"
     },
     {
       "id": "entry-article-why-drafts-should-look-unfinished",
-      "digest": "300e78b98d7edf193affabd2e884d89684552cfcadd7c9a68472f156a438a138"
+      "digest": "92c41351a7672d4025d3431d4d5397fb6cd3b80080b53ff987b4790866a6cfed"
+    },
+    {
+      "id": "entry-articles-content",
+      "digest": "2c20856bdc71d9669b5aa4a9e2feec13887b2c7ed05566c41ae49ea3498e3bef"
     },
     {
       "id": "entry-author-mina-okafor",
@@ -46,6 +50,10 @@
     {
       "id": "entry-author-teodor-lindqvist",
       "digest": "016fb1958681f7e10797a7ccbd579c9f6cd61c38f7638054a2f2e8f817bc8839"
+    },
+    {
+      "id": "entry-authors-content",
+      "digest": "04614a0cf35a0c0d1b0b163253fb0970606d3ce8aaf635e39d69ccc3943d2bfd"
     },
     {
       "id": "entry-comment-01",
@@ -96,6 +104,42 @@
       "digest": "39e753f02ff2e51334ddb56c66484bb994ee3d4413553f48b721f4d0b15ad4f4"
     },
     {
+      "id": "entry-home-content",
+      "digest": "b399a657d0ebf7e6c01f80aa6f2101ce72de0ccb00c180037ae65a36a1cd989e"
+    },
+    {
+      "id": "entry-navigation-about",
+      "digest": "1122e154155b1bace20c3934f779e9b35d6f82a0766bcff9d12808f9e4d7b47d"
+    },
+    {
+      "id": "entry-navigation-articles",
+      "digest": "cddd3fab65193efa59046d33c53dea5dd74ae3bb431f73a4382771d625015d59"
+    },
+    {
+      "id": "entry-navigation-attention",
+      "digest": "6ad8b9b9d65b43d564f623a01fccc297cda070cd4242e213728fa04c0bf9ee16"
+    },
+    {
+      "id": "entry-navigation-authors",
+      "digest": "8fc785fd46fe6dd048e79ddc9dd35b66b4115b0c6f9d65c1488eae10d6492265"
+    },
+    {
+      "id": "entry-navigation-craft",
+      "digest": "7e81d109eb90acafccea60a3ac0327b16899eec44398c341973031e5379a240b"
+    },
+    {
+      "id": "entry-navigation-newsletter",
+      "digest": "c830e3f9609b747117205c1ca4c2baaf3b0254b5b7f5f30d135fe102537b963a"
+    },
+    {
+      "id": "entry-navigation-tools",
+      "digest": "d5a16862580ccb28382b78f7b10386388c3d528c2f48c80a89fa88ec10911fe9"
+    },
+    {
+      "id": "entry-newsletter-content",
+      "digest": "8ef6d652976d23036db4e4c3db024c3557744fcca705cf2c69013b836a1df3af"
+    },
+    {
       "id": "entry-page-about",
       "digest": "a0862667ce6f99f03425be227afe74785cc27501cfafb070dec6a75bba91f4d6"
     },
@@ -116,16 +160,20 @@
       "digest": "91b560ce28ea700ed43ebd7f7135a8274a22234d4c181cc2fcd41170f4a67a61"
     },
     {
-      "id": "entry-page-tag-attention",
-      "digest": "fb0494fadc62d8e04ad79d5b2b8e2103cae4188c6b63470552b60c89091a61e9"
+      "id": "entry-site-copy",
+      "digest": "db35b4a0d50007be50d0aaf613514ecb360ea7e9c5312cc27958b86511d7040f"
     },
     {
-      "id": "entry-page-tag-craft",
-      "digest": "02973f096145613256df7b0cda3744884f0a0143ebf1912f6fa427c500fc6e1e"
+      "id": "entry-tag-attention",
+      "digest": "81f1c74df22f375a799b01529942624d59bd665bd1514d9bbb666b8d59d09299"
     },
     {
-      "id": "entry-page-tag-tools",
-      "digest": "39a6901571929427ba839179a03ce639a54d8f9e026a2c33af94a3a480ba906d"
+      "id": "entry-tag-craft",
+      "digest": "f450d1881c2c737aaba60c30dc2320b8052f21b690700fb62e42b5f50d43c658"
+    },
+    {
+      "id": "entry-tag-tools",
+      "digest": "12ed1d1df6ebe8ca0a289d7e785d7038209550757eb97769e649570eaf7fa5e6"
     },
     {
       "id": "meta",
@@ -133,23 +181,51 @@
     },
     {
       "id": "model-about",
-      "digest": "62d93a8c381e19ad8d073a5a392e4aaceef3a8f393743a68ec5653e4c7aa58bd"
+      "digest": "633f0277c423f3d58a8589065e66bd3d2a95378de6af3a1d5239f57275a89b9d"
     },
     {
       "id": "model-articles",
-      "digest": "48e33fd112f82b43d52cd6dbd0cec7cab0f6a522d1587551d3e26070a7697a5f"
+      "digest": "a21febc5f2895b5ea9de752c69fc571bf4e82d6633cca2d2ab1f3f715d48a0a7"
+    },
+    {
+      "id": "model-articles-content",
+      "digest": "30098c559bafc2bfcd2d7052efafdaaac7236b8e67fe2af57c1616a3403ec4cc"
     },
     {
       "id": "model-authors",
       "digest": "781344d30263a8628b02347a2b47ef4279a99fcd8092e3dcde3e545746893bb1"
     },
     {
+      "id": "model-authors-content",
+      "digest": "a26dd701467525c35117ad2f28f34204781f2dac79dcce0fb52b3b3eb32d8ccf"
+    },
+    {
       "id": "model-comments",
       "digest": "069f70c899f5590a7bd3ec4b37b85fa977ee19f53b35e8ee3ffc8c839b109eeb"
     },
     {
+      "id": "model-home-content",
+      "digest": "d01516120bca4b234e1ecc4adce3922173080b57aad638defccdb154934da68e"
+    },
+    {
+      "id": "model-navigation-links",
+      "digest": "a7418c8bcf404f1245cb57631c545037e868a97f11fbdb6a5d8b5cc86cd12f73"
+    },
+    {
+      "id": "model-newsletter-content",
+      "digest": "a38328fdffc58cb5bb5bf5db6fcbd13ffa56c5dc69c6a0217cbd76058097dbd5"
+    },
+    {
       "id": "model-page-copy",
       "digest": "a4b5432bb131626df56601f5264132039313f86a654a6c0c82bcff038e38cc71"
+    },
+    {
+      "id": "model-site-copy",
+      "digest": "973b1ba05e37aee53f49e5ad4ff718d3eb6f9aef6d0b71c39caa5e75537fef18"
+    },
+    {
+      "id": "model-tags",
+      "digest": "b719dd57eb7d45079f330a14451ad811fb82acf48aac6231b2949a8c2abd1aeb"
     }
   ]
 }

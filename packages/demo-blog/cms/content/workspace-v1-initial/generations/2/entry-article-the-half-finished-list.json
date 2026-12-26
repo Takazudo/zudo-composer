@@ -54,7 +54,11 @@
     "articles-tag2": "",
     "articles-tag3": "",
     "articles-tags": [
-      "attention"
+      {
+        "modelId": "tags",
+        "providerId": "content-filesystem",
+        "recordId": "tag-attention"
+      }
     ],
     "articles-title": "The half-finished list"
   }

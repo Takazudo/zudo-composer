@@ -1,0 +1,17 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "feature-reminders",
+  "lifecycle": "published",
+  "modelId": "feature-cards",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "feature-cards-body": "One summary before the day starts instead of a notification for every event.",
+    "feature-cards-highlighted": false,
+    "feature-cards-icon": "bell",
+    "feature-cards-order": 7,
+    "feature-cards-page": "features",
+    "feature-cards-title": "Quiet reminders"
+  }
+}

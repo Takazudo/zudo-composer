@@ -1,0 +1,49 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "description": "",
+    "fields": [
+      {
+        "id": "checkout-content-heading",
+        "key": "heading",
+        "kind": "text",
+        "label": "Heading",
+        "required": true
+      },
+      {
+        "id": "checkout-content-form-heading",
+        "key": "formHeading",
+        "kind": "text",
+        "label": "Form heading",
+        "required": true
+      },
+      {
+        "id": "checkout-content-done-heading",
+        "key": "doneHeading",
+        "kind": "text",
+        "label": "Heading after the order",
+        "required": true
+      },
+      {
+        "id": "checkout-content-done-text",
+        "key": "doneText",
+        "kind": "long-text",
+        "label": "Text after the order",
+        "required": true
+      },
+      {
+        "id": "checkout-content-note",
+        "key": "note",
+        "kind": "text",
+        "label": "Note",
+        "required": true
+      }
+    ],
+    "id": "checkout-content",
+    "kind": "single",
+    "name": "Checkout content",
+    "schemaVersion": 1
+  },
+  "id": "checkout-content",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

@@ -48,6 +48,16 @@ describe("demo-landing compiled for release", () => {
     expect(compiled.project.name).toBe("Orrery");
   });
 
+  it("fills the header and the footer of every page from the same entries", () => {
+    for (const pathname of Object.keys(ROUTES)) {
+      const [header, , foot] = route(pathname).composition.linkedSource!.document.root;
+      const links = (nodes: readonly CompositionNode[]) => findNodes(nodes, "land.nav-link").map(({ props }) => props.label);
+      expect(links([header!]), pathname).toEqual(["Features", "Pricing", "About"]);
+      expect(links([foot!]), pathname).toEqual(["Features", "Pricing", "About", "Privacy", "Terms"]);
+      expect(findNodes([foot!], "land.footer").map(({ props }) => props.creditLabel)).toEqual(["Built with zudo-composer"]);
+    }
+  });
+
   it("materialises the three tiers into both pricing tables", () => {
     for (const pathname of ["/", "/pricing"]) {
       const tiers = tiersOn(pathname);
@@ -85,7 +95,7 @@ describe("demo-landing compiled for release", () => {
   it("keeps one primary action per viewport: the header button is secondary", () => {
     const frame = route("/").composition.linkedSource!.document.root;
     expect(findNodes(frame, "land.button").map(({ props }) => props.variant)).toEqual(["secondary"]);
-    const home = route("/").composition.document.root.map(({ componentId }) => componentId);
-    expect(home.indexOf("land.cta-band")).toBeLessThan(home.length - 2);
+    const home = route("/").composition.document.root;
+    expect(home.findIndex((block) => findNodes([block], "land.cta-band").length > 0)).toBeLessThan(home.length - 2);
   });
 });

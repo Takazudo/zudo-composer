@@ -1,0 +1,17 @@
+{
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "generation": 1,
+  "id": "service-delivery",
+  "lifecycle": "published",
+  "modelId": "services",
+  "schemaVersion": 1,
+  "updatedAt": "2026-08-31T00:00:00.000Z",
+  "values": {
+    "service-card-style-field": "muted",
+    "service-description-field": "Build, handoff and review points on a fixed rhythm, so your team can maintain the result.",
+    "service-name-field": "Delivery",
+    "service-order-field": 3,
+    "service-price-field": "Starts from six weekly cycles.",
+    "service-summary-field": "We build on a fixed rhythm and hand over everything."
+  }
+}

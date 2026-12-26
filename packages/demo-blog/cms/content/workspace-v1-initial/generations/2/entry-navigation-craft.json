@@ -1,0 +1,16 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "navigation-craft",
+  "lifecycle": "published",
+  "modelId": "navigation-links",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "navigation-links-href": "/craft",
+    "navigation-links-in-footer": false,
+    "navigation-links-in-header": true,
+    "navigation-links-label": "Craft",
+    "navigation-links-order": 2
+  }
+}

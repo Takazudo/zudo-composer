@@ -129,11 +129,12 @@ describe("durable mutable workspace", () => {
     const opts = options(await host()); const first = createProductionProviderIntegration(opts); const other = createProductionProviderIntegration(opts);
     await first.initialization.initialize(); await other.initialization.initialize();
     const entries = async () => { const snapshot = await first.getCurrentSiteProject(); return snapshot.status === "ready" ? snapshot.project.providers.content[0]!.entries.length : -1; };
-    expect(await entries()).toBe(10);
+    const { length } = sample().providers.content[0]!.entries;
+    expect(await entries()).toBe(length);
     const changed = vi.fn(); const stop = first.subscribeChanges(changed);
     await other.contentProvider.store.deleteEntry("about-entry");
     expect(changed).toHaveBeenCalledWith("content");
-    expect(await entries()).toBe(9);
+    expect(await entries()).toBe(length - 1);
     changed.mockClear();
     await expect(other.mappingProvider.store.put({} as never)).rejects.toThrow();
     expect(changed).not.toHaveBeenCalled();
@@ -209,6 +210,6 @@ describe("durable mutable workspace", () => {
     const opts = options(await host()); const current = createProductionProviderIntegration(opts); await current.initialization.initialize();
     const reload = createProductionProviderIntegration({ ...opts, project: null, sourceRevision: null });
     expect(await reload.getCurrentSiteProject()).toMatchObject({ status: "ready" });
-    expect(await reload.compositionProviders[0]!.store.list()).toHaveLength(6);
+    expect(await reload.compositionProviders[0]!.store.list()).toHaveLength(sample().providers.compositions[0]!.records.length);
   });
 });

@@ -4,6 +4,13 @@
     "description": "",
     "fields": [
       {
+        "id": "about-eyebrow",
+        "key": "eyebrow",
+        "kind": "text",
+        "label": "Eyebrow",
+        "required": true
+      },
+      {
         "id": "about-heading",
         "key": "heading",
         "kind": "text",
@@ -18,10 +25,53 @@
         "required": true
       },
       {
+        "id": "about-image",
+        "key": "image",
+        "kind": "asset-use",
+        "label": "Image",
+        "required": true,
+        "use": "image"
+      },
+      {
         "id": "about-body",
         "key": "body",
         "kind": "markdown",
         "label": "Body",
+        "required": true
+      },
+      {
+        "id": "about-contact-eyebrow",
+        "key": "contactEyebrow",
+        "kind": "text",
+        "label": "Contact eyebrow",
+        "required": true
+      },
+      {
+        "id": "about-contact-heading",
+        "key": "contactHeading",
+        "kind": "text",
+        "label": "Contact heading",
+        "required": true
+      },
+      {
+        "id": "about-contact-intro",
+        "key": "contactIntro",
+        "kind": "long-text",
+        "label": "Contact intro",
+        "required": true
+      },
+      {
+        "id": "about-form-heading",
+        "key": "formHeading",
+        "kind": "text",
+        "label": "Form heading",
+        "required": true
+      },
+      {
+        "id": "about-form-done",
+        "key": "formDone",
+        "kind": "text",
+        "label": "Form success text",
         "required": true
       }
     ],

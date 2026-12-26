@@ -39,6 +39,27 @@
         "required": true
       },
       {
+        "id": "article-card-style-field",
+        "key": "cardStyle",
+        "kind": "choice",
+        "label": "Card style",
+        "options": [
+          {
+            "label": "Plain",
+            "value": "default"
+          },
+          {
+            "label": "Highlighted",
+            "value": "accent"
+          },
+          {
+            "label": "Quiet",
+            "value": "muted"
+          }
+        ],
+        "required": true
+      },
+      {
         "id": "article-keywords-field",
         "key": "keywords",
         "kind": "text",

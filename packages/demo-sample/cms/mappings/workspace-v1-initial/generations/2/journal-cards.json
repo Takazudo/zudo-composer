@@ -1,0 +1,121 @@
+{
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "journal-cards-heading-title",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "article-heading-field",
+        "target": {
+          "nodeId": "journal-card",
+          "prop": "title"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "journal-cards-cardstyle-variant",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "article-card-style-field",
+        "target": {
+          "nodeId": "journal-card",
+          "prop": "variant"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "journal-cards-publishedon-children",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "article-date-field",
+        "target": {
+          "nodeId": "journal-card-date",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "date-medium"
+        }
+      },
+      {
+        "id": "journal-cards-intro-children",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "article-intro-field",
+        "target": {
+          "nodeId": "journal-card-copy",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "truncate-160"
+        }
+      },
+      {
+        "id": "journal-cards-slug-href",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "article-slug-field",
+        "target": {
+          "nodeId": "journal-card-link",
+          "prop": "href"
+        },
+        "transform": {
+          "kind": "prefix",
+          "prefix": "/journal/"
+        }
+      },
+      {
+        "id": "journal-cards-heading-children",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "article-heading-field",
+        "target": {
+          "nodeId": "journal-card-link",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "prefix",
+          "prefix": "Read "
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "journal-card"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "journal-articles"
+    },
+    "id": "journal-cards",
+    "mode": {
+      "kind": "collection",
+      "query": {
+        "conditions": [],
+        "limit": 100,
+        "pins": [],
+        "publication": "published-only",
+        "sort": [
+          {
+            "direction": "desc",
+            "fieldId": "article-date-field"
+          }
+        ]
+      }
+    },
+    "name": "Journal cards",
+    "schemaVersion": 2
+  },
+  "id": "journal-cards",
+  "updatedAt": "2026-08-31T00:00:00.000Z"
+}

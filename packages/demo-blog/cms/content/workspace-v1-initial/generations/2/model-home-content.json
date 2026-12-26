@@ -1,0 +1,56 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "description": "",
+    "fields": [
+      {
+        "id": "home-content-hero-heading",
+        "key": "heroHeading",
+        "kind": "text",
+        "label": "Hero heading",
+        "required": true
+      },
+      {
+        "id": "home-content-hero-lead",
+        "key": "heroLead",
+        "kind": "long-text",
+        "label": "Hero lead",
+        "required": true
+      },
+      {
+        "id": "home-content-hero-link",
+        "key": "heroLink",
+        "kind": "text",
+        "label": "Hero link",
+        "required": true
+      },
+      {
+        "id": "home-content-latest-eyebrow",
+        "key": "latestEyebrow",
+        "kind": "text",
+        "label": "Latest eyebrow",
+        "required": true
+      },
+      {
+        "id": "home-content-latest-heading",
+        "key": "latestHeading",
+        "kind": "text",
+        "label": "Latest heading",
+        "required": true
+      },
+      {
+        "id": "home-content-note",
+        "key": "note",
+        "kind": "text",
+        "label": "Note",
+        "required": true
+      }
+    ],
+    "id": "home-content",
+    "kind": "single",
+    "name": "Home content",
+    "schemaVersion": 1
+  },
+  "id": "home-content",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

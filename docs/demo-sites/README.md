@@ -24,10 +24,10 @@ ownership details are in the individual `styleguide/*/README.md` files and the
 [hosted demo runbook](../hosted-demo.md).
 
 Sample Studio is the symmetric fourth host, `packages/demo-sample`. It uses
-the repository-owned `@zudo-composer/ui` pack and preserves the original project
-JSON. The original project contains no uploaded-image URLs: its provider
-placeholder is separate from the five optional Studio image rows in the
-package-owned Assets store. Webshop, Landing and Blog assert their 16, 6 and 10
+the repository-owned `@zudo-composer/ui` pack, whose twelve components it shows.
+Its pictures are Markdown images in Content, four of the five Studio image rows
+in the package-owned Assets store; the Services page keeps the provider's
+placeholder box. Webshop, Landing and Blog assert their 16, 6 and 10
 images in their own `pnpm test` suites, including metadata, encoding and the 250
 KiB file limit. The central imagery test retains those Studio seed rows and the
 8 MiB combined source budget, discovering every host's manifest automatically.
@@ -386,8 +386,9 @@ is 200 in both cases.
 `#main-content`), `<main id="main-content">` and the state pages (loading,
 blocked, not found, with a link to `/`). Header, navigation, breadcrumbs and footer
 — including the "Built with zudo-composer" credit — are the host's own
-global-template nodes. Nav links are static props or `route-link` projections;
-the components compute active state from `location.pathname`. Href prefixing is
+global-template nodes. The links in a header and a footer are the host's
+"Navigation links" entries, listed by the template (Sample has neither); the
+components compute active state from `location.pathname`. Href prefixing is
 a no-op at `/`, and `/uploaded-assets/` stays canonical. `/site` and
 `/website-preview` render the same shape, plus one tool-owned preview strip
 isolated in a shadow root. The page's only tool CSS is
@@ -471,11 +472,13 @@ slot**, already materialised. It never receives an array prop. Therefore:
 - **Without a provider, an item renders normally.** An item component used
   outside its list (authored statically, or shown on its own) must treat
   a missing context as "visible, natural order".
-- **The Mapping query does the server-side share.** Category pages, tag pages
-  and "featured" strips are separate attachments with query `conditions`
-  (`equals` on a `reference`/`choice`/`slug` field, `contains` on a `list`
-  field) and `sort`. Client-side filtering only narrows further within one
-  page.
+- **The Mapping query does the server-side share**, with query `conditions` and
+  `sort`. `refers-to-enclosing` on a `reference` or `reference-list` field lists
+  the entries that name the page's own entry (a category's products, a tag's
+  articles), so one rule serves every such page, also the page of a category
+  that an editor adds. `equals` on a `choice`, `boolean` or `slug` field picks
+  a fixed set ("featured" strips, the links of the header). Client-side
+  filtering only narrows further within one page.
 
 ### What a Mapping can put into an item
 
@@ -490,11 +493,12 @@ mapping targets (`structured-target-unsupported`). The compatibility matrix is
 | Link to the entry's own page | `slug` | `value` → `prefix "/products/"` (or `/journal/`) | `text` (`href`) |
 | Link to another entry's page | `reference` | `route-link` → `identity` | `text` (`href`) |
 | Category / author id as a variant | `reference` | `reference-id` → `identity` | `select` (options = record ids) or `text` |
+| Look or state (card style, stock) | `choice` | `value` → `identity` | `select` (the same option values) |
 | Number (price, stock, columns) | `number` | `value` → `identity` | `number` |
 | Flag (featured, published-in-nav) | `boolean` | `value` → `identity` | `boolean` |
 | Image | `asset-use` field (`use: "image"`) | `asset-url` → `identity` | `text` (a prop named `src`, `href`, `poster` or `url`) |
 | Image alt | `asset-use` field (`use: "image"`) | `asset-text alt` → `identity` | `text` |
-| Tag list as filter data | `list<text>` | not bindable — see below | — |
+| Tags as filter data | `reference-list` | not bindable — see below | — |
 
 Images: `asset-url` is the path from an `asset-use` value to an `<img>`: it
 projects the canonical authoring URL `/uploaded-assets/asset-<id>` and the
@@ -512,8 +516,7 @@ Lists inside an entry (tags, spec rows, feature bullets) that must reach a
 component are flattened at authoring time into fixed scalar fields (`tag1`,
 `tag2`, `tag3`; `spec1Label` / `spec1Value` …) — the `site-project.ts`
 authoring source owns that flattening, and the Content model keeps the real
-`list` / `object` field
-for querying (`contains`) and for editors.
+`list`, `object` or `reference-list` field for queries and for editors.
 
 ### Standard shapes used by every demo
 
@@ -534,3 +537,23 @@ Catalog page composition (owned by a sitemap node)
   the compiler rejects a wrong item root before the browser does.
 - A page that shows two lists owns two attachments on two different target
   nodes (home: featured grid + FAQ), never two on one slot.
+
+**Every text a visitor reads comes from an Entry**, so a click on it in the
+preview opens its field. The Compositions hold only "Static …" stand-ins. Four
+things stay in code: the brand name and an eyebrow that names the kind of page
+("Legal", "Tag"); list props such as a breadcrumb trail or a hero's buttons,
+which a Mapping cannot fill; words a component writes itself ("8 articles", form
+labels, a cart's totals); and the fixed words that a content rule puts in front
+of a value ("Read ", "Ask about ").
+
+- **The words of one page** are a `single` type bound to that page (Home
+  content, Pricing content, …).
+- **The words that several pages share** (a header's button, the footer, a call
+  to action, the heading over related items) are one entry of the type "Site
+  copy". A block reaches a template or a page that is already bound to another
+  type only through a collection attachment, so "Site copy" is a `collection`
+  that holds one entry, and its rules say `limit: 1`; a `single` type cannot
+  fill a slot. The editor treats such a type as a single entry, not as a list.
+- **A stack holds one shared block** (`land.stack`, `shop.stack`, `blog.stack`,
+  `ui.stack`) where a page has no free slot of its own, because one slot takes
+  one attachment.

@@ -64,13 +64,11 @@
         "slots": {
           "content": [
             {
-              "componentId": "blog.section-heading",
+              "componentId": "blog.stack",
               "componentVersion": 1,
               "id": "article-related-heading",
               "props": {
-                "as": "h2",
-                "eyebrow": "",
-                "heading": "Keep reading"
+                "gap": "md"
               },
               "slots": {}
             },
@@ -99,54 +97,11 @@
             {
               "componentId": "blog.container",
               "componentVersion": 1,
-              "id": "article-comments-column",
+              "id": "article-discussion",
               "props": {
                 "width": "measure"
               },
-              "slots": {
-                "content": [
-                  {
-                    "componentId": "blog.section-heading",
-                    "componentVersion": 1,
-                    "id": "article-comments-heading",
-                    "props": {
-                      "as": "h2",
-                      "eyebrow": "",
-                      "heading": "Comments"
-                    },
-                    "slots": {}
-                  },
-                  {
-                    "componentId": "blog.comment-list",
-                    "componentVersion": 1,
-                    "id": "article-comments",
-                    "props": {
-                      "emptyText": "No comments yet. Be the first."
-                    },
-                    "slots": {}
-                  },
-                  {
-                    "componentId": "blog.comment-form",
-                    "componentVersion": 1,
-                    "id": "article-comment-form",
-                    "props": {
-                      "buttonLabel": "Post comment",
-                      "heading": "Leave a comment",
-                      "successText": "Posted locally — this demo keeps nothing."
-                    },
-                    "slots": {}
-                  },
-                  {
-                    "componentId": "blog.demo-note",
-                    "componentVersion": 1,
-                    "id": "article-demo-note",
-                    "props": {
-                      "text": "Demo — no data is sent."
-                    },
-                    "slots": {}
-                  }
-                ]
-              }
+              "slots": {}
             }
           ]
         }

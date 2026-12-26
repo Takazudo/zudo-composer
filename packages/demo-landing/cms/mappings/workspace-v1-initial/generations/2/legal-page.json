@@ -1,0 +1,72 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "legal-page-title-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "legal-pages-title",
+        "target": {
+          "nodeId": "legal-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "legal-page-intro-intro",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "legal-pages-intro",
+        "target": {
+          "nodeId": "legal-heading",
+          "prop": "intro"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "legal-page-body-markdown",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "legal-pages-body",
+        "target": {
+          "nodeId": "legal-body",
+          "prop": "markdown"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "legal-page"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "legal-pages"
+    },
+    "id": "legal-page",
+    "mode": {
+      "kind": "collection",
+      "query": {
+        "conditions": [],
+        "limit": 100,
+        "pins": [],
+        "publication": "published-only",
+        "sort": []
+      }
+    },
+    "name": "Legal page",
+    "schemaVersion": 2
+  },
+  "id": "legal-page",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

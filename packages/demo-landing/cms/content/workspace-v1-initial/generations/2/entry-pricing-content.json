@@ -1,0 +1,17 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "pricing-content",
+  "lifecycle": "published",
+  "modelId": "pricing-content",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "pricing-content-eyebrow": "Plans",
+    "pricing-content-heading": "Pricing",
+    "pricing-content-intro": "Every plan includes the full calendar. You pay for sharing it.",
+    "pricing-content-note": "All plans include **unlimited events**, two-way sync and export to iCal at any time. Prices are per person per month in US dollars, before tax. Need more than 250 seats? [Talk to us](/about).",
+    "pricing-content-questions-eyebrow": "Billing",
+    "pricing-content-questions-heading": "Billing questions"
+  }
+}

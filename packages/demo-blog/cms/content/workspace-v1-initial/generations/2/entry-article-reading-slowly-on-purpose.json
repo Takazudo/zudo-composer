@@ -54,8 +54,16 @@
     "articles-tag2": "craft",
     "articles-tag3": "",
     "articles-tags": [
-      "attention",
-      "craft"
+      {
+        "modelId": "tags",
+        "providerId": "content-filesystem",
+        "recordId": "tag-attention"
+      },
+      {
+        "modelId": "tags",
+        "providerId": "content-filesystem",
+        "recordId": "tag-craft"
+      }
     ],
     "articles-title": "Reading slowly on purpose"
   }

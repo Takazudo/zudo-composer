@@ -1,0 +1,35 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "description": "",
+    "fields": [
+      {
+        "id": "articles-content-eyebrow",
+        "key": "eyebrow",
+        "kind": "text",
+        "label": "Eyebrow",
+        "required": true
+      },
+      {
+        "id": "articles-content-heading",
+        "key": "heading",
+        "kind": "text",
+        "label": "Heading",
+        "required": true
+      },
+      {
+        "id": "articles-content-intro",
+        "key": "intro",
+        "kind": "long-text",
+        "label": "Intro",
+        "required": true
+      }
+    ],
+    "id": "articles-content",
+    "kind": "single",
+    "name": "Articles content",
+    "schemaVersion": 1
+  },
+  "id": "articles-content",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

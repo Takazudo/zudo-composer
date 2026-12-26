@@ -1,0 +1,40 @@
+{
+  "id": "shelf-page",
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "binding": {
+      "outletId": "category-page-outlet",
+      "sourceRecordId": "category-page"
+    },
+    "id": "shelf-page",
+    "name": "Shelf page",
+    "root": [
+      {
+        "componentId": "shop.hero",
+        "componentVersion": 1,
+        "id": "shelf-hero",
+        "props": {
+          "eyebrow": "Shelf",
+          "primaryLabel": "",
+          "secondaryLabel": "",
+          "variant": "compact"
+        },
+        "slots": {}
+      },
+      {
+        "componentId": "shop.product-grid",
+        "componentVersion": 1,
+        "id": "shelf",
+        "props": {
+          "chips": false,
+          "defaultSort": "featured",
+          "pageSize": 8,
+          "toolbar": true
+        },
+        "slots": {}
+      }
+    ],
+    "schemaVersion": 2
+  }
+}

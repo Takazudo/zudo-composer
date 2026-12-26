@@ -7,13 +7,18 @@
   "schemaVersion": 1,
   "updatedAt": "2026-08-31T00:00:00.000Z",
   "values": {
+    "home-about-button-field": "How we work",
+    "home-callout-button-field": "Start a conversation",
     "home-callout-field": "Most engagements begin with a one-hour call about the decision you are facing.",
     "home-callout-title-field": "Working with us",
+    "home-eyebrow-field": "Sample Studio",
     "home-heading-field": "Clear ideas, carefully shaped",
     "home-intro-field": "We turn open questions into useful systems. Most of our work is for teams of five to fifty people who need a clear next step.",
+    "home-journal-eyebrow-field": "Recent notes",
     "home-journal-heading-field": "From the journal",
     "home-journal-intro-field": "Short essays on the habits that keep our projects calm.",
     "home-lead-field": "We are a four-person studio that helps small teams shape websites, tools and content. We work in short, visible cycles so every decision is easy to follow.",
-    "home-method-field": "Every project runs in weekly cycles with something concrete to review. You see drafts early, and nothing ships without a shared decision."
+    "home-method-field": "Every project runs in weekly cycles with something concrete to review. You see drafts early, and nothing ships without a shared decision.",
+    "home-picture-field": "![A bright studio worktable with paper sketches, a closed laptop and a pot of pencils](/uploaded-assets/asset-assets-d69f531b-c600-45c5-a6bf-13d40a19b734)"
   }
 }

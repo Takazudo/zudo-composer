@@ -8,6 +8,7 @@
   "updatedAt": "2026-09-12T00:00:00.000Z",
   "values": {
     "categories-caption": "Four objects for the walk between places",
+    "categories-empty-text": "Nothing on the carry shelf matches.",
     "categories-image": {
       "alt": "Small black waxed-canvas sling pouch",
       "asset": {
@@ -19,8 +20,19 @@
       "kind": "image"
     },
     "categories-intro": "Small goods for the walk between places. Waxed canvas, full-grain leather and nothing that rattles.",
+    "categories-keywords": "carry",
     "categories-name": "Carry",
     "categories-order": 2,
-    "categories-slug": "carry"
+    "categories-slug": "carry",
+    "categories-social-image": {
+      "alt": "",
+      "asset": {
+        "assetId": "assets-27d2cd6e-0874-455b-91a5-784bf79c8d14",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": true,
+      "kind": "image"
+    }
   }
 }

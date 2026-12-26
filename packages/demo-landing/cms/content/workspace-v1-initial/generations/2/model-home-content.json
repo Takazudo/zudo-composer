@@ -1,0 +1,247 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "description": "The words and pictures of the home page that no list holds.",
+    "fields": [
+      {
+        "id": "home-content-hero-eyebrow",
+        "key": "heroEyebrow",
+        "kind": "text",
+        "label": "Hero eyebrow",
+        "required": true
+      },
+      {
+        "id": "home-content-hero-heading",
+        "key": "heroHeading",
+        "kind": "text",
+        "label": "Hero heading",
+        "required": true
+      },
+      {
+        "id": "home-content-hero-emphasis",
+        "key": "heroEmphasis",
+        "kind": "text",
+        "label": "Hero emphasised words",
+        "required": true
+      },
+      {
+        "id": "home-content-hero-lead",
+        "key": "heroLead",
+        "kind": "long-text",
+        "label": "Hero lead",
+        "required": true
+      },
+      {
+        "id": "home-content-hero-main-button",
+        "key": "heroMainButton",
+        "kind": "text",
+        "label": "Hero main button",
+        "required": true
+      },
+      {
+        "id": "home-content-hero-second-button",
+        "key": "heroSecondButton",
+        "kind": "text",
+        "label": "Hero second button",
+        "required": true
+      },
+      {
+        "id": "home-content-hero-image",
+        "key": "heroImage",
+        "kind": "asset-use",
+        "label": "Hero image",
+        "required": true,
+        "use": "image"
+      },
+      {
+        "id": "home-content-logos-caption",
+        "key": "logosCaption",
+        "kind": "text",
+        "label": "Logos caption",
+        "required": true
+      },
+      {
+        "id": "home-content-views-eyebrow",
+        "key": "viewsEyebrow",
+        "kind": "text",
+        "label": "Views eyebrow",
+        "required": true
+      },
+      {
+        "id": "home-content-views-heading",
+        "key": "viewsHeading",
+        "kind": "text",
+        "label": "Views heading",
+        "required": true
+      },
+      {
+        "id": "home-content-views-intro",
+        "key": "viewsIntro",
+        "kind": "long-text",
+        "label": "Views intro",
+        "required": true
+      },
+      {
+        "id": "home-content-setup-eyebrow",
+        "key": "setupEyebrow",
+        "kind": "text",
+        "label": "Setup eyebrow",
+        "required": true
+      },
+      {
+        "id": "home-content-setup-heading",
+        "key": "setupHeading",
+        "kind": "text",
+        "label": "Setup heading",
+        "required": true
+      },
+      {
+        "id": "home-content-setup-intro",
+        "key": "setupIntro",
+        "kind": "long-text",
+        "label": "Setup intro",
+        "required": true
+      },
+      {
+        "id": "home-content-workflow-image",
+        "key": "workflowImage",
+        "kind": "asset-use",
+        "label": "Workflow image",
+        "required": true,
+        "use": "image"
+      },
+      {
+        "id": "home-content-pricing-eyebrow",
+        "key": "pricingEyebrow",
+        "kind": "text",
+        "label": "Pricing eyebrow",
+        "required": true
+      },
+      {
+        "id": "home-content-pricing-heading",
+        "key": "pricingHeading",
+        "kind": "text",
+        "label": "Pricing heading",
+        "required": true
+      },
+      {
+        "id": "home-content-pricing-intro",
+        "key": "pricingIntro",
+        "kind": "long-text",
+        "label": "Pricing intro",
+        "required": true
+      },
+      {
+        "id": "home-content-stat1-value",
+        "key": "stat1Value",
+        "kind": "text",
+        "label": "Stat 1 value",
+        "required": true
+      },
+      {
+        "id": "home-content-stat1-label",
+        "key": "stat1Label",
+        "kind": "text",
+        "label": "Stat 1 label",
+        "required": true
+      },
+      {
+        "id": "home-content-stat2-value",
+        "key": "stat2Value",
+        "kind": "text",
+        "label": "Stat 2 value",
+        "required": true
+      },
+      {
+        "id": "home-content-stat2-label",
+        "key": "stat2Label",
+        "kind": "text",
+        "label": "Stat 2 label",
+        "required": true
+      },
+      {
+        "id": "home-content-stat3-value",
+        "key": "stat3Value",
+        "kind": "text",
+        "label": "Stat 3 value",
+        "required": true
+      },
+      {
+        "id": "home-content-stat3-label",
+        "key": "stat3Label",
+        "kind": "text",
+        "label": "Stat 3 label",
+        "required": true
+      },
+      {
+        "id": "home-content-customers-eyebrow",
+        "key": "customersEyebrow",
+        "kind": "text",
+        "label": "Customers eyebrow",
+        "required": true
+      },
+      {
+        "id": "home-content-customers-heading",
+        "key": "customersHeading",
+        "kind": "text",
+        "label": "Customers heading",
+        "required": true
+      },
+      {
+        "id": "home-content-questions-eyebrow",
+        "key": "questionsEyebrow",
+        "kind": "text",
+        "label": "Questions eyebrow",
+        "required": true
+      },
+      {
+        "id": "home-content-questions-heading",
+        "key": "questionsHeading",
+        "kind": "text",
+        "label": "Questions heading",
+        "required": true
+      },
+      {
+        "id": "home-content-signup-heading",
+        "key": "signupHeading",
+        "kind": "text",
+        "label": "Signup heading",
+        "required": true
+      },
+      {
+        "id": "home-content-signup-lead",
+        "key": "signupLead",
+        "kind": "text",
+        "label": "Signup lead",
+        "required": true
+      },
+      {
+        "id": "home-content-signup-button",
+        "key": "signupButton",
+        "kind": "text",
+        "label": "Signup button",
+        "required": true
+      },
+      {
+        "id": "home-content-signup-done-heading",
+        "key": "signupDoneHeading",
+        "kind": "text",
+        "label": "Signup done heading",
+        "required": true
+      },
+      {
+        "id": "home-content-signup-done-text",
+        "key": "signupDoneText",
+        "kind": "long-text",
+        "label": "Signup done text",
+        "required": true
+      }
+    ],
+    "id": "home-content",
+    "kind": "single",
+    "name": "Home content",
+    "schemaVersion": 1
+  },
+  "id": "home-content",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

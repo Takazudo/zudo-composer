@@ -1,0 +1,56 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "description": "",
+    "fields": [
+      {
+        "id": "pricing-content-eyebrow",
+        "key": "eyebrow",
+        "kind": "text",
+        "label": "Eyebrow",
+        "required": true
+      },
+      {
+        "id": "pricing-content-heading",
+        "key": "heading",
+        "kind": "text",
+        "label": "Heading",
+        "required": true
+      },
+      {
+        "id": "pricing-content-intro",
+        "key": "intro",
+        "kind": "long-text",
+        "label": "Intro",
+        "required": true
+      },
+      {
+        "id": "pricing-content-note",
+        "key": "note",
+        "kind": "markdown",
+        "label": "Note",
+        "required": true
+      },
+      {
+        "id": "pricing-content-questions-eyebrow",
+        "key": "questionsEyebrow",
+        "kind": "text",
+        "label": "Questions eyebrow",
+        "required": true
+      },
+      {
+        "id": "pricing-content-questions-heading",
+        "key": "questionsHeading",
+        "kind": "text",
+        "label": "Questions heading",
+        "required": true
+      }
+    ],
+    "id": "pricing-content",
+    "kind": "single",
+    "name": "Pricing content",
+    "schemaVersion": 1
+  },
+  "id": "pricing-content",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

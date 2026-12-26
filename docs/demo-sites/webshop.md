@@ -184,31 +184,33 @@ hit) and any other `rounded-`/`shadow-` hit as a violation.
 
 ## 4. Page inventory
 
-Routes (21 + the global frame ≈ 22 records). Every route lists its nodes in
-order; the frame wraps each.
+21 routes plus the global frame. Every route lists its nodes in order; the frame
+wraps each. The words and pictures in this table are the values of the Content
+entries (§ 6); the page structure around them is code.
 
-**Global frame** (composition `site-frame`, `publication.kind:
-"global-template"`, outlet → `frame-main.content`):
-`shop.header` (nav slot: 5 × `shop.nav-link`, `shop.cart-button`) →
-`shop.container#frame-main` (outlet) → `shop.footer` (nav slot: 4 ×
-`shop.nav-link`; credit "Built with zudo-composer" → `https://github.com/Takazudo/zudo-composer`).
+**Global frame** (`site-frame`, global template, outlet → `frame-main.content`):
+`shop.header` (list: header links Desk, Carry, Light, All products, About;
+action: `shop.cart-button`) → `shop.container#frame-main` → `shop.footer` (list:
+footer links About, FAQ, Cart, Checkout; credit "Built with zudo-composer" →
+`https://github.com/Takazudo/zudo-composer`). The shelf pages use a second
+template, `category-page`, with the same header and footer around
+`shop.category-body`, whose slot decides what a shelf page may hold.
 
-| Route | Node | Sitemap source | Sections top → bottom |
+| Route | Node | Source | Sections top → bottom |
 | --- | --- | --- | --- |
-| `/` | `home` | composition | `shop.hero` (image `shop-hero.webp`, eyebrow "Nightjar Supply", display heading, lead, primary "Shop all", secondary "About") · `shop.section` › `shop.section-heading` "New this season" › `shop.product-grid#home-featured` (toolbar off; attachment: featured = true, limit 4) · `shop.section` › `shop.section-heading` "Three shelves" › `shop.grid` (3 × `shop.category-tile`: Desk, Carry, Light) · `shop.section` › `shop.newsletter` |
-| `/products` | `catalog` | composition | `shop.section-heading` (h1 "All products") · `shop.product-grid#catalog` (toolbar on: result count, category chips, sort, search, pagination 8/page; attachment: all products) |
-| `/products/<slug>` ×12 | `product` (child of `catalog`) | mapping `product-page`, route `entry-field` on `slug`, title `name` | `shop.breadcrumbs` · `shop.product-hero` (left: `shop.product-gallery`; right: eyebrow = category, h1 name, subtitle, `shop.price-tag`, `shop.status-badge`, `shop.add-to-cart`, `shop.prose` short description) · `shop.section` › `shop.section-heading` "Details" › `shop.spec-table` · `shop.section` › `shop.section-heading` "More from the shelf" › `shop.related-products` (attachment: featured = true, limit 4; card hides itself when its slug is the current route) |
-| `/desk` | `cat-desk` | composition | `shop.hero` (variant `compact`, image = first product of the category) · `shop.product-grid#desk` (toolbar: sort + search, no chips; attachment: category = desk) |
-| `/carry` | `cat-carry` | composition | same shape, attachment: category = carry |
-| `/light` | `cat-light` | composition | same shape, attachment: category = light |
-| `/cart` | `cart` | composition | `shop.section-heading` (h1 "Your cart") · `shop.cart-page` (lines from the store; empty state links to `/products`) · `shop.cart-summary` (subtotal, shipping flat 8, total, "Checkout" primary) · `shop.demo-note` |
-| `/checkout` | `checkout` | composition | `shop.section-heading` (h1 "Checkout") · `shop.split` (left `shop.checkout-form`, right `shop.cart-summary` read-only) · `shop.demo-note` |
+| `/` | `home` | mapping `home` (single) | `shop.hero` (image `shop-hero.webp`, eyebrow "Nightjar Supply", display heading, lead, primary "Shop all", secondary "About") · `shop.section` › `shop.section-heading` "New this season" › `shop.product-grid#home-featured` (toolbar off; list: featured products, limit 4) · `shop.section` › `shop.section-heading` "Three shelves" › `shop.grid` (list: category tiles) · `shop.section` › `shop.newsletter` |
+| `/products` | `catalog` | mapping `catalog` (single) | `shop.section-heading` (h1 "All products") · `shop.product-grid#catalog` (toolbar on: result count, category chips, sort, search, pagination 8/page; list: all products) |
+| `/products/<slug>` ×12 | `product` (child of `catalog`) | mapping `product-page`, route `entry-field` on `slug`, title `name` | `shop.breadcrumbs` · `shop.product-hero` (left: `shop.product-gallery`; right: eyebrow = category, h1 name, subtitle, `shop.price-tag`, `shop.status-badge`, `shop.add-to-cart`, `shop.prose` short description) · `shop.section` › `shop.section-heading` "Details" (shared) › `shop.spec-table` · `shop.section` › `shop.section-heading` "More from the shelf" (shared) › `shop.related-products` (list: featured products, limit 4; card hides itself when its slug is the current route) |
+| `/<slug>` ×3 (`/desk`, `/carry`, `/light`) | `shelf` | mapping `shelf-page`, route `entry-field` on `slug`, title `name` | `shop.hero` (variant `compact`: name, intro and image of the category) · `shop.product-grid#shelf` (toolbar: sort + search, no chips; list: the products of this category) |
+| `/cart` | `cart` | mapping `cart` (single) | `shop.section-heading` (h1 "Your cart") · `shop.cart-page` (lines from the store; empty state links to `/products`) · `shop.cart-summary` (subtotal, shipping flat 8, total, "Checkout" primary) · `shop.demo-note` |
+| `/checkout` | `checkout` | mapping `checkout` (single) | `shop.section-heading` (h1 "Checkout") · `shop.split` (left `shop.checkout-form`, right `shop.cart-summary` read-only) · `shop.demo-note` |
 | `/about` | `about` | mapping `about-page` (single) | `shop.section-heading` (h1 from content) · `shop.split` (left `shop.image` about photo = `shop-hero.webp` reused, right `shop.prose` body markdown) · `shop.section` › `shop.contact-form` |
-| `/faq` | `faq` | composition | `shop.section-heading` (h1 "Questions") · `shop.faq-accordion` (attachment: all FAQ entries, sort order asc) |
+| `/faq` | `faq` | mapping `faq-page` (single) | `shop.section-heading` (h1 "Questions") · `shop.faq-accordion` (list: all FAQ entries, sort order asc) |
 
-Primary navigation: Desk, Carry, Light, All products, About. Footer: About,
-FAQ, Cart, Checkout. Unknown routes (`/products/nope`, `/sale`) render the
-tool's not-found state; no 404 composition exists.
+Sitemap navigation: All products and About; footer About, FAQ, Cart, Checkout. A
+navigation item names one page, so the shelves are only in the header's list.
+Unknown routes (`/products/nope`, `/sale`) render the tool's not-found state; no
+404 composition exists.
 
 ## 5. Component inventory
 
@@ -278,7 +280,23 @@ asset pass can pin them. Every component has `defaults` for every field.
 
 ## 6. Content models
 
-Field kinds are `src/content/model/types.ts` kinds.
+Every word on a page is Content, except the brand name, what a component writes
+itself (form labels, "Sort", "12 products", "Subtotal"), the product page's
+breadcrumb, its table labels and the "Shelf" eyebrow. Field kinds are
+`src/content/model/types.ts` kinds.
+
+**home-content**, **catalog-content**, **cart-content**, **checkout-content**,
+**faq-content** (single): the words and pictures of the page that no list holds,
+named by section (`heroHeading`, `shelvesIntro`, `emptyText` …).
+
+**site-copy** (collection, 1 entry): `cartLabel`, `detailsEyebrow`,
+`detailsHeading`, `moreEyebrow`, `moreHeading`, `smallPrint`, `creditLabel` — the
+words that several pages share. See
+[README § Standard shapes](./README.md#standard-shapes-used-by-every-demo) for
+why this is no `single` type.
+
+**navigation-links** (collection) — 8 entries: `label` text, `href` text,
+`inHeader` and `inFooter` boolean, `order` number.
 
 **products** (collection) — 12 entries
 
@@ -290,8 +308,8 @@ Field kinds are `src/content/model/types.ts` kinds.
 | `description` | markdown | 2–3 short paragraphs |
 | `price` | number | in `currency` units, 2 decimals |
 | `currency` | text | `USD` on every entry; checked by the generated aggregate |
-| `availability` | text `in-stock` / `low-stock` / `sold-out` | drives badge + add-to-cart; text, not choice, because a choice cannot bind to a `select` prop (#510) |
-| `stockLabel` | text `In stock` / `Only a few left` / `Sold out` / `Ships in 2 weeks` | display text (text for the same reason) |
+| `availability` | choice `in-stock` / `low-stock` / `sold-out` | drives badge + add-to-cart |
+| `stockLabel` | text | display text: "In stock", "Only a few left", "Sold out", "Ships in 2 weeks" |
 | `tags` | list<text> | 1–3 tags; `contains` queries |
 | `spec` | object { `material`, `dimensions`, `weight`, `origin`, `care`, `warranty` } each text | rendered by `shop.spec-table` |
 | `image1` | asset-use (`use: "image"`) | required; `/uploaded-assets/asset-<id>` |
@@ -300,19 +318,26 @@ Field kinds are `src/content/model/types.ts` kinds.
 | `category` | reference → categories | required |
 | `related` | reference-list → products (ordered) | authored data; not bound (README § Lists) |
 
-**categories** (collection) — 3 entries: `desk`, `carry`, `light`
+**categories** (collection) — 3 entries: `desk`, `carry`, `light`. Every entry is
+a page of its own, so it also holds the sharing fields; the pages without a slug
+of their own take theirs from **page-copy**.
 
 | Key | Kind |
 | --- | --- |
 | `name` | text |
 | `slug` | slug |
-| `intro` | long-text |
+| `order` | number |
+| `intro` | long-text (hero lead and meta description) |
+| `caption` | text (home tile) |
 | `image` | asset-use (`use: "image"`) (reuses the first product's `image1` asset) |
+| `emptyText` | text (shown when the search finds nothing) |
 
 **faq** (collection) — 8 entries: `question` text, `answer` markdown, `order`
 number.
 
-**about** (single): `heading` text, `intro` long-text, `body` markdown.
+**about** (single): `eyebrow`, `heading` text, `intro` long-text, `image`
+asset-use, `imageCaption` text, `body` markdown, and the words of the contact
+form.
 
 Products (id · name · category · price · availability · featured):
 `ledger-notebook` Ledger Notebook A5 · desk · 24 · in-stock · yes;
@@ -332,11 +357,18 @@ Products (id · name · category · price · availability · featured):
 
 | Mapping | Model | Mode | Composition | Where it lands |
 | --- | --- | --- | --- | --- |
+| `home`, `catalog`, `cart`, `checkout`, `about-page`, `faq-page` | the page's own type | single | the page | the node of the page, route `single` |
 | `product-page` | products | collection (sort `name` asc, limit 100) | `product-page` (linked to the frame) | sitemap node `product`, route `entry-field` on `slug`, `titleFieldId` = `name` → `/products/<slug>` |
-| `product-card` | products | collection | `product-card` (detached; root `shop.product-card`) | attachments: `catalog-cards` (no conditions, sort `name`) → `catalog › shop.product-grid#catalog.items`; `home-featured` (`featured equals true`, sort `name`, limit 4) → home grid; `desk-cards` / `carry-cards` / `light-cards` (`category equals {ref}`) → each category grid; `related-cards` (`featured equals true`, limit 4) → `product-page › shop.related-products.items` |
-| `category-tile` | categories | collection (sort `slug`) | `category-tile` (detached) | `home-shelves` → home `shop.grid#shelves.items` |
+| `shelf-page` | categories | collection (sort `order` asc) | `shelf-page` (linked to `category-page`) | sitemap node `shelf`, route `entry-field` on `slug`, `titleFieldId` = `name` → `/<slug>` |
+| `header-link`, `footer-link` | navigation-links | collection (`inHeader` / `inFooter` equals true, sort `order`) | `navigation-link` (detached) | `frame-links`, `category-links` → `shop.header.nav` of each template; `footer-links` → `footer › shop.footer.nav` |
+| `cart-button` | site-copy | collection (limit 1) | `cart-button` (detached) | `frame-cart`, `category-cart` → `shop.header.actions` of each template |
+| `footer` | site-copy | collection (limit 1) | `footer` (detached) | `frame-footer`, `category-footer` → the `shop.stack` at the end of each template |
+| `product-details-heading`, `more-products-heading` | site-copy | collection (limit 1) | the heading (detached) | `details-heading`, `more-heading` → the `shop.stack` in each section of the product page |
+| `product-card` | products | collection (sort `name`) | `product-card` (detached; root `shop.product-card`) | `catalog-cards` → `catalog › shop.product-grid#catalog.items` |
+| `featured-product-cards`, `related-product-cards` | products | collection (`featured` equals true, sort `name`, limit 4) | `product-card` | home grid; `related-cards` → `product-page › shop.related-products.items` |
+| `shelf-product-cards` | products | collection (`category` refers to the enclosing entry, sort `name`) | `product-card` | `shelf-cards` → `shelf-page › shop.product-grid#shelf.items`: one list, and every shelf page shows its own products ([mapping queries](../mapping-reference-queries.md)) |
+| `category-tile` | categories | collection (sort `order`) | `category-tile` (detached) | home `shop.grid#shelves.items` |
 | `faq-item` | faq | collection (sort `order` asc) | `faq-item` (detached) | `faq-items` → `/faq › shop.faq-accordion.items` |
-| `about-page` | about | single | `about-page` | sitemap node `about`, route `single` |
 
 Bindings on `product-card` and `product-page` (projection → transform → prop):
 `name value→identity→name` / `heading`; `slug value→prefix "/products/"→href`;
@@ -398,9 +430,9 @@ Category tiles reuse the first product image of each category
 On `zc-demo-shop.zudolab.dev` the pack's own `shop.header` and `shop.footer`
 (nodes of the `site-frame` global template) are the only chrome; the tool
 renders just the skip link, `<main id="main-content">` and the not-found
-state. Nav links are static `shop.nav-link` props (labels + hrefs); the
-product-page breadcrumb uses static props plus the mapped `name`. Unknown
-routes show the tool-rendered not-found state, so no 404 page is authored.
+state. The product-page breadcrumb is a list prop, which a binding cannot fill,
+so it stays in code. Unknown routes show the tool-rendered not-found state, so no
+404 page is authored.
 `/site` and `/website-preview` render the same shape; see
 [Chrome at `/`](./README.md#static-website-build).
 

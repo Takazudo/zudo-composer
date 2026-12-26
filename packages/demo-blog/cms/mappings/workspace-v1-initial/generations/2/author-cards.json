@@ -17,6 +17,20 @@
         }
       },
       {
+        "id": "author-cards-bio-bio",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "authors-bio",
+        "target": {
+          "nodeId": "author-card",
+          "prop": "bio"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
         "id": "author-cards-slug-href",
         "projection": {
           "kind": "value"
@@ -29,20 +43,6 @@
         "transform": {
           "kind": "prefix",
           "prefix": "/authors/"
-        }
-      },
-      {
-        "id": "author-cards-bio-bio",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "authors-bio",
-        "target": {
-          "nodeId": "author-card",
-          "prop": "bio"
-        },
-        "transform": {
-          "kind": "identity"
         }
       },
       {

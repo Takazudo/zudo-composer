@@ -1,0 +1,92 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "description": "The cards that present the features, on the home page and on the features page.",
+    "fields": [
+      {
+        "id": "feature-cards-title",
+        "key": "title",
+        "kind": "text",
+        "label": "Title",
+        "required": true
+      },
+      {
+        "id": "feature-cards-body",
+        "key": "body",
+        "kind": "long-text",
+        "label": "Body",
+        "required": true
+      },
+      {
+        "id": "feature-cards-icon",
+        "key": "icon",
+        "kind": "choice",
+        "label": "Icon",
+        "options": [
+          {
+            "label": "Calendar",
+            "value": "calendar"
+          },
+          {
+            "label": "People",
+            "value": "people"
+          },
+          {
+            "label": "Clock",
+            "value": "clock"
+          },
+          {
+            "label": "Bell",
+            "value": "bell"
+          },
+          {
+            "label": "Layers",
+            "value": "layers"
+          },
+          {
+            "label": "Lock",
+            "value": "lock"
+          }
+        ],
+        "required": true
+      },
+      {
+        "id": "feature-cards-highlighted",
+        "key": "highlighted",
+        "kind": "boolean",
+        "label": "Highlighted icon",
+        "required": true
+      },
+      {
+        "id": "feature-cards-page",
+        "key": "page",
+        "kind": "choice",
+        "label": "Page",
+        "options": [
+          {
+            "label": "Home",
+            "value": "home"
+          },
+          {
+            "label": "Features",
+            "value": "features"
+          }
+        ],
+        "required": true
+      },
+      {
+        "id": "feature-cards-order",
+        "key": "order",
+        "kind": "number",
+        "label": "Order",
+        "required": true
+      }
+    ],
+    "id": "feature-cards",
+    "kind": "collection",
+    "name": "Feature cards",
+    "schemaVersion": 1
+  },
+  "id": "feature-cards",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

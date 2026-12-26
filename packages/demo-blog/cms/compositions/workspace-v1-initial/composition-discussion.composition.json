@@ -1,0 +1,43 @@
+{
+  "id": "discussion",
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "id": "discussion",
+    "name": "Discussion",
+    "root": [
+      {
+        "componentId": "blog.section-heading",
+        "componentVersion": 1,
+        "id": "comments-heading",
+        "props": {
+          "as": "h2",
+          "eyebrow": ""
+        },
+        "slots": {}
+      },
+      {
+        "componentId": "blog.comment-list",
+        "componentVersion": 1,
+        "id": "comments",
+        "props": {},
+        "slots": {}
+      },
+      {
+        "componentId": "blog.comment-form",
+        "componentVersion": 1,
+        "id": "comment-form",
+        "props": {},
+        "slots": {}
+      },
+      {
+        "componentId": "blog.demo-note",
+        "componentVersion": 1,
+        "id": "comment-note",
+        "props": {},
+        "slots": {}
+      }
+    ],
+    "schemaVersion": 2
+  }
+}

@@ -14,11 +14,7 @@
         "componentId": "blog.page-heading",
         "componentVersion": 1,
         "id": "articles-heading",
-        "props": {
-          "eyebrow": "Archive",
-          "heading": "All articles",
-          "intro": "Every essay, newest first. Filter by the thread you are following."
-        },
+        "props": {},
         "slots": {}
       },
       {

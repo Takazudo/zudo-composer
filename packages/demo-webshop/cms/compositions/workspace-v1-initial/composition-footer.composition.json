@@ -1,0 +1,21 @@
+{
+  "id": "footer",
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "id": "footer",
+    "name": "Footer",
+    "root": [
+      {
+        "componentId": "shop.footer",
+        "componentVersion": 1,
+        "id": "footer",
+        "props": {
+          "creditHref": "https://github.com/Takazudo/zudo-composer"
+        },
+        "slots": {}
+      }
+    ],
+    "schemaVersion": 2
+  }
+}

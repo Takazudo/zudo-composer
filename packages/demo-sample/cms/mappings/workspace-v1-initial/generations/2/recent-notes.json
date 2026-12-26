@@ -1,0 +1,107 @@
+{
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "recent-notes-heading-title",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "article-heading-field",
+        "target": {
+          "nodeId": "recent-note",
+          "prop": "title"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "recent-notes-cardstyle-variant",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "article-card-style-field",
+        "target": {
+          "nodeId": "recent-note",
+          "prop": "variant"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "recent-notes-intro-children",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "article-intro-field",
+        "target": {
+          "nodeId": "recent-note-copy",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "truncate-160"
+        }
+      },
+      {
+        "id": "recent-notes-slug-href",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "article-slug-field",
+        "target": {
+          "nodeId": "recent-note-link",
+          "prop": "href"
+        },
+        "transform": {
+          "kind": "prefix",
+          "prefix": "/journal/"
+        }
+      },
+      {
+        "id": "recent-notes-heading-children",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "article-heading-field",
+        "target": {
+          "nodeId": "recent-note-link",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "prefix",
+          "prefix": "Read "
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "recent-note"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "journal-articles"
+    },
+    "id": "recent-notes",
+    "mode": {
+      "kind": "collection",
+      "query": {
+        "conditions": [],
+        "limit": 3,
+        "pins": [],
+        "publication": "published-only",
+        "sort": [
+          {
+            "direction": "desc",
+            "fieldId": "article-date-field"
+          }
+        ]
+      }
+    },
+    "name": "Recent notes",
+    "schemaVersion": 2
+  },
+  "id": "recent-notes",
+  "updatedAt": "2026-08-31T00:00:00.000Z"
+}

@@ -1,0 +1,58 @@
+{
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "more-notes-moreheading-title",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-more-heading-field",
+        "target": {
+          "nodeId": "more-notes",
+          "prop": "title"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "more-notes-morebutton-children",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-more-button-field",
+        "target": {
+          "nodeId": "more-notes-link",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "more-notes"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "site-copy"
+    },
+    "id": "more-notes",
+    "mode": {
+      "kind": "collection",
+      "query": {
+        "conditions": [],
+        "limit": 1,
+        "pins": [],
+        "publication": "published-only",
+        "sort": []
+      }
+    },
+    "name": "More notes",
+    "schemaVersion": 2
+  },
+  "id": "more-notes",
+  "updatedAt": "2026-08-31T00:00:00.000Z"
+}

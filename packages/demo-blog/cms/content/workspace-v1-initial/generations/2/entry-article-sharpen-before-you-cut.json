@@ -54,8 +54,16 @@
     "articles-tag2": "tools",
     "articles-tag3": "",
     "articles-tags": [
-      "craft",
-      "tools"
+      {
+        "modelId": "tags",
+        "providerId": "content-filesystem",
+        "recordId": "tag-craft"
+      },
+      {
+        "modelId": "tags",
+        "providerId": "content-filesystem",
+        "recordId": "tag-tools"
+      }
     ],
     "articles-title": "Sharpen before you cut"
   }

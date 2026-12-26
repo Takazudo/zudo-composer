@@ -1,0 +1,248 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "home-heroeyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-hero-eyebrow",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-heroheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-hero-heading",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-herolead-lead",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-hero-lead",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "lead"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-heromainbutton-primarylabel",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-hero-main-button",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "primaryLabel"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-herosecondbutton-secondarylabel",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-hero-second-button",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "secondaryLabel"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-heroimage-src",
+        "projection": {
+          "kind": "asset-url"
+        },
+        "sourceFieldId": "home-content-hero-image",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "src"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-heroimage-alt",
+        "projection": {
+          "field": "alt",
+          "kind": "asset-text"
+        },
+        "sourceFieldId": "home-content-hero-image",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "alt"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-neweyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-new-eyebrow",
+        "target": {
+          "nodeId": "home-new-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-newheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-new-heading",
+        "target": {
+          "nodeId": "home-new-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-newemptytext-emptytext",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-new-empty-text",
+        "target": {
+          "nodeId": "home-featured",
+          "prop": "emptyText"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-shelveseyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-shelves-eyebrow",
+        "target": {
+          "nodeId": "home-shelves-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-shelvesheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-shelves-heading",
+        "target": {
+          "nodeId": "home-shelves-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-shelvesintro-intro",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-shelves-intro",
+        "target": {
+          "nodeId": "home-shelves-heading",
+          "prop": "intro"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-lettersheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-letters-heading",
+        "target": {
+          "nodeId": "home-newsletter",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-letterslead-lead",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-letters-lead",
+        "target": {
+          "nodeId": "home-newsletter",
+          "prop": "lead"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-lettersbutton-buttonlabel",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-letters-button",
+        "target": {
+          "nodeId": "home-newsletter",
+          "prop": "buttonLabel"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "home"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "home-content"
+    },
+    "id": "home",
+    "mode": {
+      "kind": "single"
+    },
+    "name": "Home",
+    "schemaVersion": 2
+  },
+  "id": "home",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

@@ -1,0 +1,37 @@
+{
+  "id": "more-notes",
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "updatedAt": "2026-08-31T00:00:00.000Z",
+  "document": {
+    "id": "more-notes",
+    "name": "More notes",
+    "root": [
+      {
+        "componentId": "ui.callout",
+        "componentVersion": 1,
+        "id": "more-notes",
+        "props": {
+          "title": "Static more notes title",
+          "tone": "muted"
+        },
+        "slots": {
+          "body": [
+            {
+              "componentId": "ui.cta-button",
+              "componentVersion": 1,
+              "id": "more-notes-link",
+              "props": {
+                "arrow": false,
+                "children": "Static journal link",
+                "href": "/journal",
+                "variant": "secondary"
+              },
+              "slots": {}
+            }
+          ]
+        }
+      }
+    ],
+    "schemaVersion": 2
+  }
+}

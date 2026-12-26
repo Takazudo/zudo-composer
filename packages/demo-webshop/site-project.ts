@@ -1,7 +1,9 @@
 // The authored site. `zudo-composer generate` turns this into `site-project.json`;
 // `zudo-composer generate --check` reports when the committed output disagrees.
+// The pages are built here, and their words and pictures are Content, so that an
+// author can change all of them.
 import { defineSite, entryRef, imageUse, node } from "zudo-composer/authoring";
-import type { BindingInput, Entry, FieldInput, RouteInput } from "zudo-composer/site-project";
+import type { BindingInput, Entry, FieldInput, JsonObject, NodeInput, RouteInput } from "zudo-composer/site-project";
 import { componentPack } from "./components/pack";
 
 const site = defineSite({ id: "demo-webshop", name: "Nightjar Supply", componentPack });
@@ -27,15 +29,17 @@ const ASSET_IDS = {
 } as const;
 
 type ImageName = keyof typeof ASSET_IDS;
-const assetUrl = (name: ImageName) => `/uploaded-assets/asset-${ASSET_IDS[name]}`;
 
 const shareImage = (name: ImageName) => imageUse(ASSET_IDS[name], "", { decorative: true });
 
-const HERO_ALT = "A dark workbench at night with a small lit brass lamp, a closed notebook and a pen";
+const BENCH = imageUse(ASSET_IDS["shop-hero"], "A dark workbench at night with a small lit brass lamp, a closed notebook and a pen");
 
 // ---------------------------------------------------------------- models
 
-const image = (key: string, required = true) => ({ key, kind: "asset-use" as const, use: "image" as const, required });
+const text = (key: string, label?: string): FieldInput => ({ key, kind: "text", ...(label ? { label } : {}) });
+const long = (key: string, label?: string): FieldInput => ({ key, kind: "long-text", ...(label ? { label } : {}) });
+const image = (key: string, required = true): FieldInput => ({ key, kind: "asset-use", use: "image", required });
+const order: FieldInput = { key: "order", kind: "number" };
 
 // What a page says in search results and shared links beyond its own text.
 // `page-metadata.ts` ties these fields to the pages.
@@ -60,21 +64,21 @@ const pageCopy = site.model({
 const categories = site.model({
   name: "Categories",
   kind: "collection",
-  description: "The three shelves of the shop.",
+  description: "The three shelves of the shop. Every shelf is a page of its own.",
   fields: [
-    { key: "name", kind: "text" },
+    text("name"),
     { key: "slug", kind: "slug" },
-    { key: "order", kind: "number" },
-    { key: "intro", kind: "long-text" },
-    { key: "caption", kind: "text" },
+    order,
+    long("intro"),
+    text("caption"),
     image("image"),
+    text("emptyText", "Text when nothing matches"),
+    ...sharingFields,
   ],
 });
 
 type StockLabel = "In stock" | "Only a few left" | "Sold out" | "Ships in 2 weeks";
 
-// `availability` and `stockLabel` are text rather than choice: a choice value
-// cannot be bound to any component prop (src/mapping/resolver/compatibility.ts).
 // `tag1`–`tag3` flatten `tags` for the card's search data (README § Lists).
 const products = site.model({
   name: "Products",
@@ -87,7 +91,7 @@ const products = site.model({
     { key: "description", kind: "markdown" },
     { key: "price", kind: "number" },
     { key: "currency", kind: "text" },
-    { key: "availability", kind: "text" },
+    { key: "availability", kind: "choice", options: [{ value: "in-stock", label: "In stock" }, { value: "low-stock", label: "Low stock" }, { value: "sold-out", label: "Sold out" }] },
     { key: "stockLabel", kind: "text" },
     { key: "tags", kind: "list", item: { kind: "text" } },
     { key: "tag1", kind: "text", required: false },
@@ -109,21 +113,74 @@ const faq = site.model({
   name: "FAQ",
   id: "faq",
   kind: "collection",
+  fields: [text("question"), { key: "answer", kind: "markdown" }, order],
+});
+
+// A list of one: a page that already takes its own words from another type can
+// still show it in a slot, which a `single` type cannot fill.
+const siteCopy = site.model({
+  name: "Site copy",
+  kind: "collection",
+  description: "The words that several pages share. It holds one entry.",
   fields: [
-    { key: "question", kind: "text" },
-    { key: "answer", kind: "markdown" },
-    { key: "order", kind: "number" },
+    text("cartLabel", "Cart link"),
+    text("detailsEyebrow", "Product details eyebrow"), text("detailsHeading", "Product details heading"),
+    text("moreEyebrow", "More products eyebrow"), text("moreHeading", "More products heading"),
+    long("smallPrint"), text("creditLabel", "Credit link"),
   ],
+});
+
+const navigationLinks = site.model({
+  name: "Navigation links",
+  kind: "collection",
+  description: "The links in the header and the footer of every page.",
+  fields: [text("label"), text("href", "Address"), { key: "inHeader", kind: "boolean" }, { key: "inFooter", kind: "boolean" }, order],
+});
+
+const homeContent = site.model({
+  name: "Home content",
+  kind: "single",
+  description: "The words and pictures of the home page that no list holds.",
+  fields: [
+    text("heroEyebrow"), text("heroHeading"), long("heroLead"), text("heroMainButton"), text("heroSecondButton"), image("heroImage"),
+    text("newEyebrow"), text("newHeading"), text("newEmptyText", "Text without new products"),
+    text("shelvesEyebrow"), text("shelvesHeading"), long("shelvesIntro"),
+    text("lettersHeading"), text("lettersLead"), text("lettersButton"),
+  ],
+});
+
+const catalogContent = site.model({
+  name: "Catalog content",
+  kind: "single",
+  fields: [text("eyebrow"), text("heading"), long("intro"), text("emptyText", "Text when nothing matches")],
+});
+
+const cartContent = site.model({
+  name: "Cart content",
+  kind: "single",
+  fields: [text("heading"), text("emptyText", "Text of the empty cart"), text("note")],
+});
+
+const checkoutContent = site.model({
+  name: "Checkout content",
+  kind: "single",
+  fields: [text("heading"), text("formHeading"), text("doneHeading", "Heading after the order"), long("doneText", "Text after the order"), text("note")],
 });
 
 const about = site.model({
   name: "About",
   kind: "single",
   fields: [
-    { key: "heading", kind: "text" },
-    { key: "intro", kind: "long-text" },
-    { key: "body", kind: "markdown" },
+    text("eyebrow"), text("heading"), long("intro"),
+    image("image"), text("imageCaption"), { key: "body", kind: "markdown" },
+    text("formHeading"), long("formDone", "Text after sending"),
   ],
+});
+
+const faqContent = site.model({
+  name: "FAQ content",
+  kind: "single",
+  fields: [text("eyebrow"), text("heading"), long("intro")],
 });
 
 // ---------------------------------------------------------------- categories
@@ -166,6 +223,9 @@ for (const category of CATEGORIES) {
       intro: category.intro,
       caption: category.caption,
       image: imageUse(ASSET_IDS[category.image[0]], category.image[1]),
+      emptyText: `Nothing on the ${category.id} shelf matches.`,
+      keywords: category.id,
+      socialImage: shareImage(category.image[0]),
     },
   });
 }
@@ -486,7 +546,88 @@ for (const product of PRODUCTS) {
   });
 }
 
-// ---------------------------------------------------------------- FAQ and about
+// ---------------------------------------------------------------- pages' own words
+
+site.entry(siteCopy, {
+  id: "site-copy",
+  values: {
+    cartLabel: "Cart",
+    detailsEyebrow: "Specification",
+    detailsHeading: "Details",
+    moreEyebrow: "Featured",
+    moreHeading: "More from the shelf",
+    smallPrint: "Nightjar Supply is a demo shop. Nothing here is for sale, and no data you enter is sent anywhere.",
+    creditLabel: "Built with zudo-composer",
+  },
+});
+
+const NAVIGATION: [id: string, label: string, href: string, inHeader: boolean, inFooter: boolean][] = [
+  ["desk", "Desk", "/desk", true, false],
+  ["carry", "Carry", "/carry", true, false],
+  ["light", "Light", "/light", true, false],
+  ["catalog", "All products", "/products", true, false],
+  ["about", "About", "/about", true, true],
+  ["faq", "FAQ", "/faq", false, true],
+  ["cart", "Cart", "/cart", false, true],
+  ["checkout", "Checkout", "/checkout", false, true],
+];
+NAVIGATION.forEach(([id, label, href, inHeader, inFooter], index) => site.entry(navigationLinks, {
+  id: `navigation-${id}`, values: { label, href, inHeader, inFooter, order: index + 1 },
+}));
+
+site.entry(homeContent, {
+  id: "home-content",
+  values: {
+    heroEyebrow: "Nightjar Supply",
+    heroHeading: "Objects for *quiet* work",
+    heroLead: "Twelve desk tools, carry goods and small lights, chosen for the hours after everyone else has gone home.",
+    heroMainButton: "Shop all",
+    heroSecondButton: "About",
+    heroImage: BENCH,
+    newEyebrow: "Featured",
+    newHeading: "New this season",
+    newEmptyText: "Nothing new this week.",
+    shelvesEyebrow: "Browse",
+    shelvesHeading: "Three shelves",
+    shelvesIntro: "Four objects on each: for the desk, for the walk, and for the light after dark.",
+    lettersHeading: "Letters from the shelf",
+    lettersLead: "One short note when something new arrives. Nothing else, and never shared.",
+    lettersButton: "Subscribe",
+  },
+});
+
+site.entry(catalogContent, {
+  id: "catalog-content",
+  values: {
+    eyebrow: "Nightjar Supply",
+    heading: "All products",
+    intro: "Twelve objects for quiet work. Filter by shelf, sort by price or search by name.",
+    emptyText: "No products match. Try another shelf or a shorter search.",
+  },
+});
+
+const DEMO_NOTE = "Demo — no data is sent.";
+
+site.entry(cartContent, {
+  id: "cart-content",
+  values: { heading: "Your cart", emptyText: "Your cart is empty. The shelves are not.", note: DEMO_NOTE },
+});
+
+site.entry(checkoutContent, {
+  id: "checkout-content",
+  values: {
+    heading: "Checkout",
+    formHeading: "Shipping and payment",
+    doneHeading: "Order placed",
+    doneText: "Thank you. Nothing was charged and nothing will ship — this is a demo.",
+    note: DEMO_NOTE,
+  },
+});
+
+site.entry(faqContent, {
+  id: "faq-content",
+  values: { eyebrow: "Help", heading: "Questions", intro: "Short answers about the shop, the cart and this demo." },
+});
 
 const FAQ = [
   ["Is this a real shop?", "No. Nightjar Supply is a demo site built with [zudo-composer](https://github.com/Takazudo/zudo-composer). Nothing is for sale, nothing ships and no payment is ever taken."],
@@ -506,242 +647,206 @@ FAQ.forEach(([question, answer], index) => {
 site.entry(about, {
   id: "about",
   values: {
+    eyebrow: "Nightjar Supply",
     heading: "About Nightjar Supply",
     intro: "A small shop for the hours after everyone else has gone home.",
     body:
       "## Twelve objects, no more\n\nNightjar Supply started with a lamp, a notebook and a pen on a workbench late at night. We wanted a shop that sold only the things that earn their place on that bench: tools for writing, carrying and seeing by.\n\nEvery object here is made by a small workshop we have visited. We keep the range to twelve so we can know each one well, and we would rather sell out than fill the shelf with things we do not use ourselves.\n\n## How we choose\n\n- It must do one job well and be quiet about it.\n- It must get better with use, or at least not worse.\n- It must be repairable, refillable or built to outlast its warranty.\n\n## A demo, honestly\n\nThis shop is a demonstration of *zudo-composer*. The products, workshops and prices are invented, and the checkout sends nothing anywhere. The contact form below behaves the same way.",
+    image: BENCH,
+    imageCaption: "The bench where the shop began.",
+    formHeading: "Write to us",
+    formDone: "Thanks — in a real shop we would reply within two days.",
   },
 });
 
 // ---------------------------------------------------------------- page copy
 
-const PAGE_COPY: { id: string; title: string; description: string; keywords: string; image?: ImageName }[] = [
+const PAGE_COPY: { id: string; title: string; description: string; keywords: string }[] = [
   {
     id: "page-home", title: "Nightjar Supply: objects for quiet work",
     description: "Twelve desk tools, carry goods and small lights, chosen for the hours after everyone else has gone home.",
     keywords: "desk tools, carry goods, small lights, notebooks",
   },
   { id: "page-catalog", title: "All products", description: "Twelve objects for quiet work. Filter by shelf, sort by price or search by name.", keywords: "notebooks, pens, lamps, pouches" },
-  ...CATEGORIES.map(({ id, name, intro, image }) => ({ id: `page-${id}`, title: name, description: intro, keywords: name.toLowerCase(), image: image[0] })),
   { id: "page-cart", title: "Your cart", description: "What you have picked so far, kept in this browser and nowhere else.", keywords: "cart" },
   { id: "page-checkout", title: "Checkout", description: "A demo checkout: it checks what you type, places a made-up order and sends nothing.", keywords: "checkout, demo" },
   { id: "page-about", title: "About the shop", description: "Why a small shop for late hours sells twelve objects and no more.", keywords: "about, workshops" },
   { id: "page-faq", title: "Questions", description: "Short answers about the shop, the cart and this demo.", keywords: "help, shipping, returns" },
 ];
 
-for (const { id, title, description, keywords, image: shared } of PAGE_COPY) {
-  site.entry(pageCopy, { id, values: { title, description, keywords, ...(shared ? { socialImage: shareImage(shared) } : {}) } });
-}
+for (const { id, ...values } of PAGE_COPY) site.entry(pageCopy, { id, values });
 
 // ---------------------------------------------------------------- frame
 
-const navLink = (label: string, href: string, exact = false) => node("shop.nav-link", { label, href, exact });
+/** Fills the props of one node, each from the field named for it. */
+const fill = (nodeId: string, props: Record<string, string>): BindingInput[] => Object.entries(props).map(([prop, field]) => ({ field, nodeId, prop }));
+const picture = (nodeId: string, field: string): BindingInput[] => [
+  { field, nodeId, prop: "src", projection: { kind: "asset-url" } },
+  { field, nodeId, prop: "alt", projection: { kind: "asset-text", field: "alt" } },
+];
+/** Holds one shared block where a page or a template has no slot of its own for it. */
+const holder = (id: string) => node("shop.stack", { gap: "md", align: "stretch" }, {}, id);
 
 // Shared between "Site frame" and "Category page": schema v2 forbids nested
 // templates and exposes one outlet per template, so a second page kind that
-// needs the same chrome duplicates it as its own root nodes rather than
-// nesting. These builders keep the two duplicates byte-for-byte identical
-// apart from node id; a structural-parity test in site-project.test.tsx
-// guards them from drifting apart.
-const siteHeader = (id: string) =>
-  node(
-    "shop.header",
-    { brand: "Nightjar Supply", brandHref: "/" },
-    {
-      nav: [navLink("Desk", "/desk"), navLink("Carry", "/carry"), navLink("Light", "/light"), navLink("All products", "/products"), navLink("About", "/about")],
-      actions: [node("shop.cart-button", { label: "Cart", href: "/cart" })],
-    },
-    id,
-  );
-const siteFooter = (id: string) =>
-  node(
-    "shop.footer",
-    {
-      smallPrint: "Nightjar Supply is a demo shop. Nothing here is for sale, and no data you enter is sent anywhere.",
-      creditLabel: "Built with zudo-composer",
-      creditHref: "https://github.com/Takazudo/zudo-composer",
-    },
-    { nav: [navLink("About", "/about"), navLink("FAQ", "/faq"), navLink("Cart", "/cart"), navLink("Checkout", "/checkout")] },
-    id,
-  );
+// needs the same chrome repeats it as its own root nodes rather than nesting.
+// Both take the same links, cart button and footer from Content; a
+// structural-parity test in site-project.test.tsx guards them from drifting apart.
+const chrome = (id: string, main: NodeInput) => [node("shop.header", { brand: "Nightjar Supply", brandHref: "/" }, {}, `${id}-header`), main, holder(`${id}-footer`)];
 
 const frame = site.template({
   name: "Site frame",
-  root: [siteHeader("frame-header"), node("shop.container", { width: "page" }, {}, "frame-main"), siteFooter("frame-footer")],
+  root: chrome("frame", node("shop.container", { width: "page" }, {}, "frame-main")),
   outlet: { target: { parentId: "frame-main", slotId: "content" } },
 });
 
-// Page kind for the category shelves: its outlet is `shop.category-body`'s
-// "content" slot, so the three category pages below inherit that slot's rule
-// (accepts hero / section-heading / product-grid / demo-note, min 1) as their
-// root policy (Component Restriction epic #629).
+// Page kind for the shelves: its outlet is `shop.category-body`'s "content"
+// slot, so the shelf page below inherits that slot's rule (accepts hero /
+// section-heading / product-grid / demo-note, min 1) as its root policy
+// (Component Restriction epic #629).
 const categoryTemplate = site.template({
   name: "Category page",
-  root: [
-    siteHeader("category-header"),
-    node("shop.container", { width: "page" }, { content: [node("shop.category-body", {}, {}, "category-main")] }, "category-frame-main"),
-    siteFooter("category-footer"),
-  ],
+  root: chrome("category", node("shop.container", { width: "page" }, { content: [node("shop.category-body", {}, {}, "category-main")] }, "category-frame-main")),
   outlet: { target: { parentId: "category-main", slotId: "content" } },
 });
 
 // ---------------------------------------------------------------- list items
 
-const card = (field: string, prop: string, extra: Partial<Omit<Extract<BindingInput, { field: string }>, "field" | "nodeId" | "prop">> = {}): BindingInput => ({ field, nodeId: "card", prop, ...extra });
-const assetUrlProjection = { kind: "asset-url" as const };
-const assetAltProjection = { kind: "asset-text" as const, field: "alt" as const };
+const inOrder = { kind: "collection" as const, sort: [{ field: "order", direction: "asc" as const }] };
+const byName = [{ field: "name", direction: "asc" as const }];
 
+const navigationLink = site.page({ name: "Navigation link", root: [node("shop.nav-link", { exact: false }, {}, "navigation-link")] });
+const navigationIn = (name: string, field: "inHeader" | "inFooter") => site.mapping({
+  name,
+  model: navigationLinks,
+  composition: navigationLink,
+  mode: { ...inOrder, conditions: [{ field, operator: "equals", value: true }] },
+  bindings: fill("navigation-link", { label: "label", href: "href" }),
+});
+const headerLinks = navigationIn("Header link", "inHeader");
+const footerLinks = navigationIn("Footer link", "inFooter");
+
+// What several pages share, each filled from the one entry of "Site copy".
+const shared = (name: string, block: NodeInput, props: Record<string, string>) => site.mapping({
+  name,
+  model: siteCopy,
+  composition: site.page({ name, root: [block] }),
+  mode: { kind: "collection", limit: 1 },
+  bindings: fill(block.id!, props),
+});
+const heading = (id: string, as: "h1" | "h2" = "h2", props: JsonObject = {}) => node("shop.section-heading", { eyebrow: "", intro: "", ...props, as }, {}, id);
+const cartButton = shared("Cart button", node("shop.cart-button", { href: "/cart" }, {}, "cart-button"), { label: "cartLabel" });
+const footer = shared("Footer", node("shop.footer", { creditHref: "https://github.com/Takazudo/zudo-composer" }, {}, "footer"), { smallPrint: "smallPrint", creditLabel: "creditLabel" });
+const detailsHeading = shared("Product details heading", heading("details-heading"), { eyebrow: "detailsEyebrow", heading: "detailsHeading" });
+const moreHeading = shared("More products heading", heading("more-heading"), { eyebrow: "moreEyebrow", heading: "moreHeading" });
+
+for (const template of ["frame", "category"]) {
+  site.attach(headerLinks, { nodeId: `${template}-header`, slotId: "nav" }, `${template}-links`);
+  site.attach(cartButton, { nodeId: `${template}-header`, slotId: "actions" }, `${template}-cart`);
+  site.attach(footer, { nodeId: `${template}-footer`, slotId: "content" }, `${template}-footer`);
+}
+site.attach(footerLinks, { nodeId: "footer", slotId: "nav" }, "footer-links");
+
+// One card, queried differently per list (README § Lists).
 const productCard = site.page({ name: "Product card", root: [node("shop.product-card", {}, {}, "card")] });
-const productCards = site.mapping({
-  name: "Product card",
+const productCards = (name: string, mode: Omit<Extract<NonNullable<Parameters<typeof site.mapping>[0]["mode"]>, { kind: "collection" }>, "kind" | "sort"> = {}) => site.mapping({
+  name,
   model: products,
   composition: productCard,
-  mode: { kind: "collection", sort: [{ field: "name", direction: "asc" }] },
+  mode: { kind: "collection", sort: byName, ...mode },
   bindings: [
-    card("name", "name"),
-    card("slug", "href", { transform: { kind: "prefix", prefix: "/products/" } }),
-    card("slug", "slug"),
-    card("image1", "src", { projection: assetUrlProjection, id: "product-card-image1-src" }),
-    card("image1", "alt", { projection: assetAltProjection, id: "product-card-image1-alt" }),
-    card("price", "price"),
-    card("currency", "currency"),
-    card("category", "category", { projection: { kind: "reference-id" } }),
-    card("availability", "availability"),
-    card("stockLabel", "stockLabel"),
-    card("featured", "featured"),
-    card("tag1", "tag1"),
-    card("tag2", "tag2"),
-    card("tag3", "tag3"),
+    { field: "slug", nodeId: "card", prop: "href", transform: { kind: "prefix", prefix: "/products/" } },
+    { field: "category", nodeId: "card", prop: "category", projection: { kind: "reference-id" } },
+    ...picture("card", "image1"),
+    ...fill("card", Object.fromEntries(["name", "slug", "price", "currency", "availability", "stockLabel", "featured", "tag1", "tag2", "tag3"].map((field) => [field, field]))),
   ],
 });
+const featured = { conditions: [{ field: "featured", operator: "equals" as const, value: true }], limit: 4 };
+const allCards = productCards("Product card");
+const featuredCards = productCards("Featured product cards", featured);
+const relatedCards = productCards("Related product cards", featured);
+// The one list for all three shelves: each page takes what refers to its own category.
+const shelfCards = productCards("Shelf product cards", { conditions: [{ field: "category", operator: "refers-to-enclosing" }] });
 
-// The same card composition, queried differently per list (README § Lists).
-const productCardQuery = (name: string, mode: Parameters<typeof site.mapping>[0]["mode"]) =>
-  site.mapping({ name, model: products, composition: productCard, mode, bindings: productCards.record.document.bindings.map(toBindingInput) });
-
-function toBindingInput(binding: (typeof productCards.record.document.bindings)[number]): BindingInput {
-  const key = products.record.document.fields.find((field) => field.id === binding.sourceFieldId)!.key;
-  return { field: key, nodeId: binding.target.nodeId, prop: binding.target.prop, projection: binding.projection, transform: binding.transform };
-}
-
-const featuredCards = productCardQuery("Featured product cards", {
-  kind: "collection",
-  conditions: [{ field: "featured", operator: "equals", value: true }],
-  sort: [{ field: "name", direction: "asc" }],
-  limit: 4,
-});
-const categoryCards = Object.fromEntries(
-  (["desk", "carry", "light"] as const).map((id) => [
-    id,
-    productCardQuery(`${categoryEntries[id]!.record.values[categories.fieldId("name")] as string} product cards`, {
-      kind: "collection",
-      conditions: [{ field: "category", operator: "equals", value: entryRef(categoryEntries[id]!) }],
-      sort: [{ field: "name", direction: "asc" }],
-    }),
-  ]),
-);
-
-const categoryTile = site.page({ name: "Category tile", root: [node("shop.category-tile", {}, {}, "tile")] });
 const categoryTiles = site.mapping({
   name: "Category tile",
   model: categories,
-  composition: categoryTile,
-  mode: { kind: "collection", sort: [{ field: "order", direction: "asc" }] },
+  composition: site.page({ name: "Category tile", root: [node("shop.category-tile", {}, {}, "tile")] }),
+  mode: inOrder,
   bindings: [
-    { field: "name", nodeId: "tile", prop: "label" },
+    ...fill("tile", { label: "name", caption: "caption" }),
     { field: "slug", nodeId: "tile", prop: "href", transform: { kind: "prefix", prefix: "/" } },
-    { field: "image", nodeId: "tile", prop: "src", projection: assetUrlProjection, id: "category-tile-image-src" },
-    { field: "image", nodeId: "tile", prop: "alt", projection: assetAltProjection, id: "category-tile-image-alt" },
-    { field: "caption", nodeId: "tile", prop: "caption" },
+    ...picture("tile", "image"),
   ],
 });
 
-const faqItem = site.page({ name: "FAQ item", root: [node("shop.faq-item", {}, {}, "faq-item")] });
 const faqItems = site.mapping({
   name: "FAQ item",
   model: faq,
-  composition: faqItem,
-  mode: { kind: "collection", sort: [{ field: "order", direction: "asc" }] },
-  bindings: [
-    { field: "question", nodeId: "faq-item", prop: "question" },
-    { field: "answer", nodeId: "faq-item", prop: "answer" },
-    { field: "order", nodeId: "faq-item", prop: "order" },
-  ],
+  composition: site.page({ name: "FAQ item", root: [node("shop.faq-item", {}, {}, "faq-item")] }),
+  mode: inOrder,
+  bindings: fill("faq-item", { question: "question", answer: "answer", order: "order" }),
 });
 
 // ---------------------------------------------------------------- pages
 
-const section = (id: string, content: ReturnType<typeof node>[], tone: "bg" | "surface" = "bg") => node("shop.section", { tone }, { content }, id);
-const heading = (heading: string, options: { eyebrow?: string; intro?: string; as?: "h1" | "h2" } = {}, id?: string) =>
-  node("shop.section-heading", { eyebrow: options.eyebrow ?? "", heading, intro: options.intro ?? "", as: options.as ?? "h2" }, {}, id);
+const section = (id: string, content: NodeInput[], tone: "bg" | "surface" = "bg") => node("shop.section", { tone }, { content }, id);
 
-const home = site.page({
+const homePage = site.page({
   name: "Home",
   template: frame,
   root: [
-    node("shop.hero", {
-      src: assetUrl("shop-hero"),
-      alt: HERO_ALT,
-      eyebrow: "Nightjar Supply",
-      heading: "Objects for *quiet* work",
-      lead: "Twelve desk tools, carry goods and small lights, chosen for the hours after everyone else has gone home.",
-      primaryLabel: "Shop all",
-      primaryHref: "/products",
-      secondaryLabel: "About",
-      secondaryHref: "/about",
-      variant: "display",
-    }),
-    section("home-new", [
-      heading("New this season", { eyebrow: "Featured" }),
-      node("shop.product-grid", { toolbar: false, chips: false, pageSize: 4, defaultSort: "featured", emptyText: "Nothing new this week." }, {}, "home-featured"),
-    ]),
-    section("home-shelves", [
-      heading("Three shelves", { eyebrow: "Browse", intro: "Four objects on each: for the desk, for the walk, and for the light after dark." }),
-      node("shop.grid", { columns: "3", gap: "lg" }, {}, "shelves"),
-    ]),
-    section("home-letters", [node("shop.newsletter", { heading: "Letters from the shelf", lead: "One short note when something new arrives. Nothing else, and never shared.", buttonLabel: "Subscribe" })], "surface"),
+    node("shop.hero", { primaryHref: "/products", secondaryHref: "/about", variant: "display" }, {}, "home-hero"),
+    section("home-new", [heading("home-new-heading"), node("shop.product-grid", { toolbar: false, chips: false, pageSize: 4, defaultSort: "featured" }, {}, "home-featured")]),
+    section("home-shelves", [heading("home-shelves-heading"), node("shop.grid", { columns: "3", gap: "lg" }, {}, "shelves")]),
+    section("home-letters", [node("shop.newsletter", {}, {}, "home-newsletter")], "surface"),
+  ],
+});
+const homeMapping = site.mapping({
+  name: "Home",
+  model: homeContent,
+  composition: homePage,
+  bindings: [
+    ...fill("home-hero", { eyebrow: "heroEyebrow", heading: "heroHeading", lead: "heroLead", primaryLabel: "heroMainButton", secondaryLabel: "heroSecondButton" }),
+    ...picture("home-hero", "heroImage"),
+    ...fill("home-new-heading", { eyebrow: "newEyebrow", heading: "newHeading" }),
+    ...fill("home-featured", { emptyText: "newEmptyText" }),
+    ...fill("home-shelves-heading", { eyebrow: "shelvesEyebrow", heading: "shelvesHeading", intro: "shelvesIntro" }),
+    ...fill("home-newsletter", { heading: "lettersHeading", lead: "lettersLead", buttonLabel: "lettersButton" }),
   ],
 });
 site.attach(featuredCards, { nodeId: "home-featured", slotId: "items" });
 site.attach(categoryTiles, { nodeId: "shelves", slotId: "items" });
 
-const catalog = site.page({
+const catalogPage = site.page({
   name: "Catalog",
   template: frame,
+  root: [heading("catalog-heading", "h1"), node("shop.product-grid", { toolbar: true, chips: true, pageSize: 8, defaultSort: "featured" }, {}, "catalog")],
+});
+const catalogMapping = site.mapping({
+  name: "Catalog",
+  model: catalogContent,
+  composition: catalogPage,
+  bindings: [...fill("catalog-heading", { eyebrow: "eyebrow", heading: "heading", intro: "intro" }), ...fill("catalog", { emptyText: "emptyText" })],
+});
+site.attach(allCards, { nodeId: "catalog", slotId: "items" }, "catalog-cards");
+
+const shelfPage = site.page({
+  name: "Shelf page",
+  template: categoryTemplate,
   root: [
-    heading("All products", { eyebrow: "Nightjar Supply", intro: "Twelve objects for quiet work. Filter by shelf, sort by price or search by name.", as: "h1" }),
-    node("shop.product-grid", { toolbar: true, chips: true, pageSize: 8, defaultSort: "featured", emptyText: "No products match. Try another shelf or a shorter search." }, {}, "catalog"),
+    node("shop.hero", { eyebrow: "Shelf", primaryLabel: "", secondaryLabel: "", variant: "compact" }, {}, "shelf-hero"),
+    node("shop.product-grid", { toolbar: true, chips: false, pageSize: 8, defaultSort: "featured" }, {}, "shelf"),
   ],
 });
-site.attach(productCards, { nodeId: "catalog", slotId: "items" }, "catalog-cards");
-
-const categoryPages = (["desk", "carry", "light"] as const).map((id) => {
-  const entry = categoryEntries[id]!.record.values;
-  const name = entry[categories.fieldId("name")] as string;
-  const [imageName, imageAlt] = CATEGORIES.find((category) => category.id === id)!.image;
-  const page = site.page({
-    name: `${name} shelf`,
-    id: `cat-${id}`,
-    template: categoryTemplate,
-    root: [
-      node("shop.hero", {
-        src: assetUrl(imageName),
-        alt: imageAlt,
-        eyebrow: "Shelf",
-        heading: name,
-        lead: entry[categories.fieldId("intro")] as string,
-        primaryLabel: "",
-        primaryHref: "#",
-        secondaryLabel: "",
-        secondaryHref: "#",
-        variant: "compact",
-      }),
-      node("shop.product-grid", { toolbar: true, chips: false, pageSize: 8, defaultSort: "featured", emptyText: `Nothing on the ${name.toLowerCase()} shelf matches.` }, {}, id),
-    ],
-  });
-  site.attach(categoryCards[id]!, { nodeId: id, slotId: "items" }, `${id}-cards`);
-  return { id, name, page };
+const shelfMapping = site.mapping({
+  name: "Shelf page",
+  model: categories,
+  composition: shelfPage,
+  mode: inOrder,
+  bindings: [...fill("shelf-hero", { heading: "name", lead: "intro" }), ...picture("shelf-hero", "image"), ...fill("shelf", { emptyText: "emptyText" })],
 });
+site.attach(shelfCards, { nodeId: "shelf", slotId: "items" }, "shelf-cards");
 
 const productPage = site.page({
   name: "Product page",
@@ -756,7 +861,7 @@ const productPage = site.page({
           node("shop.product-gallery", {}, { images: [node("shop.gallery-image", {}, {}, "product-image-1"), node("shop.gallery-image", {}, {}, "product-image-2")] }, "product-gallery"),
         ],
         copy: [
-          node("shop.section-heading", { eyebrow: "", heading: "", intro: "", as: "h1" }, {}, "product-heading"),
+          heading("product-heading", "h1"),
           node("shop.price-tag", { size: "h2" }, {}, "product-price"),
           node("shop.status-badge", {}, {}, "product-status"),
           node("shop.add-to-cart", { maxQuantity: 10 }, {}, "product-cart"),
@@ -764,75 +869,76 @@ const productPage = site.page({
         ],
       },
     ),
-    section("product-details", [heading("Details", { eyebrow: "Specification" }), node("shop.spec-table", {}, {}, "product-spec")]),
-    section("product-more", [heading("More from the shelf", { eyebrow: "Featured" }), node("shop.related-products", { heading: "", limit: 3 }, {}, "product-related")]),
+    section("product-details", [holder("product-details-heading"), node("shop.spec-table", {}, {}, "product-spec")]),
+    section("product-more", [holder("product-more-heading"), node("shop.related-products", { heading: "", limit: 3 }, {}, "product-related")]),
   ],
 });
+site.attach(detailsHeading, { nodeId: "product-details-heading", slotId: "content" }, "details-heading");
+site.attach(moreHeading, { nodeId: "product-more-heading", slotId: "content" }, "more-heading");
+site.attach(relatedCards, { nodeId: "product-related", slotId: "items" }, "related-cards");
 
 const specBinding = (key: string, index: number): BindingInput => ({
   field: "spec",
   nodeId: "product-spec",
   prop: `spec${index + 1}Value`,
   projection: { kind: "object-field", fieldIds: [`${products.fieldId("spec")}-${key}`] },
-  id: `product-page-spec-${key}`,
 });
-
 const productPages = site.mapping({
   name: "Product page",
   model: products,
   composition: productPage,
-  mode: { kind: "collection", sort: [{ field: "name", direction: "asc" }] },
+  mode: { kind: "collection", sort: byName },
   bindings: [
-    { field: "name", nodeId: "product-heading", prop: "heading" },
+    ...fill("product-heading", { heading: "name", intro: "subtitle" }),
     { field: "category", nodeId: "product-heading", prop: "eyebrow", projection: { kind: "reference-id" } },
-    { field: "subtitle", nodeId: "product-heading", prop: "intro" },
-    { field: "image1", nodeId: "product-image-1", prop: "src", projection: assetUrlProjection, id: "product-page-image1-src" },
-    { field: "image1", nodeId: "product-image-1", prop: "alt", projection: assetAltProjection, id: "product-page-image1-alt" },
-    { field: "image2", nodeId: "product-image-2", prop: "src", projection: assetUrlProjection, id: "product-page-image2-src" },
-    { field: "image2", nodeId: "product-image-2", prop: "alt", projection: assetAltProjection, id: "product-page-image2-alt" },
-    { field: "price", nodeId: "product-price", prop: "price" },
-    { field: "currency", nodeId: "product-price", prop: "currency" },
-    { field: "availability", nodeId: "product-status", prop: "availability" },
-    { field: "stockLabel", nodeId: "product-status", prop: "label" },
-    ...(["slug", "name", "price", "currency", "availability"] as const).map((field) => ({ field, nodeId: "product-cart", prop: field, id: `product-page-cart-${field}` })),
-    { field: "image1", nodeId: "product-cart", prop: "src", projection: assetUrlProjection, id: "product-page-cart-src" },
-    { field: "description", nodeId: "product-description", prop: "markdown" },
+    ...picture("product-image-1", "image1"),
+    ...picture("product-image-2", "image2"),
+    ...fill("product-price", { price: "price", currency: "currency" }),
+    ...fill("product-status", { availability: "availability", label: "stockLabel" }),
+    ...fill("product-cart", { slug: "slug", name: "name", price: "price", currency: "currency", availability: "availability" }).map((binding) => ({ ...binding, id: `product-page-cart-${binding.prop}` })),
+    { field: "image1", nodeId: "product-cart", prop: "src", projection: { kind: "asset-url" }, id: "product-page-cart-src" },
+    ...fill("product-description", { markdown: "description" }),
     ...["material", "dimensions", "weight", "origin", "care", "warranty"].map(specBinding),
   ],
 });
-const relatedCards = productCardQuery("Related product cards", {
-  kind: "collection",
-  conditions: [{ field: "featured", operator: "equals", value: true }],
-  sort: [{ field: "name", direction: "asc" }],
-  limit: 4,
-});
-site.attach(relatedCards, { nodeId: "product-related", slotId: "items" }, "related-cards");
 
-const cart = site.page({
+const cartPage = site.page({
   name: "Cart",
   template: frame,
   root: [
-    heading("Your cart", { as: "h1" }),
-    node("shop.cart-page", { emptyText: "Your cart is empty. The shelves are not.", emptyHref: "/products" }),
+    heading("cart-heading", "h1"),
+    node("shop.cart-page", { emptyHref: "/products" }, {}, "cart-lines"),
     node("shop.cart-summary", { shipping: 8, currency: "USD", checkoutHref: "/checkout", readOnly: false }),
-    node("shop.demo-note", { text: "Demo — no data is sent." }),
+    node("shop.demo-note", {}, {}, "cart-note"),
   ],
 });
+const cartMapping = site.mapping({
+  name: "Cart",
+  model: cartContent,
+  composition: cartPage,
+  bindings: [...fill("cart-heading", { heading: "heading" }), ...fill("cart-lines", { emptyText: "emptyText" }), ...fill("cart-note", { text: "note" })],
+});
 
-const checkout = site.page({
+const checkoutPage = site.page({
   name: "Checkout",
   template: frame,
   root: [
-    heading("Checkout", { as: "h1" }),
-    node(
-      "shop.split",
-      { ratio: "3/2" },
-      {
-        left: [node("shop.checkout-form", { heading: "Shipping and payment", successHeading: "Order placed", successText: "Thank you. Nothing was charged and nothing will ship — this is a demo." })],
-        right: [node("shop.cart-summary", { shipping: 8, currency: "USD", checkoutHref: "/checkout", readOnly: true })],
-      },
-    ),
-    node("shop.demo-note", { text: "Demo — no data is sent." }),
+    heading("checkout-heading", "h1"),
+    node("shop.split", { ratio: "3/2" }, {
+      left: [node("shop.checkout-form", {}, {}, "checkout-form")],
+      right: [node("shop.cart-summary", { shipping: 8, currency: "USD", checkoutHref: "/checkout", readOnly: true })],
+    }),
+    node("shop.demo-note", {}, {}, "checkout-note"),
+  ],
+});
+const checkoutMapping = site.mapping({
+  name: "Checkout",
+  model: checkoutContent,
+  composition: checkoutPage,
+  bindings: [
+    ...fill("checkout-heading", { heading: "heading" }),
+    ...fill("checkout-form", { heading: "formHeading", successHeading: "doneHeading", successText: "doneText" }),
+    ...fill("checkout-note", { text: "note" }),
   ],
 });
 
@@ -840,16 +946,12 @@ const aboutPage = site.page({
   name: "About page",
   template: frame,
   root: [
-    node("shop.section-heading", { eyebrow: "Nightjar Supply", heading: "", intro: "", as: "h1" }, {}, "about-heading"),
-    node(
-      "shop.split",
-      { ratio: "1/1" },
-      {
-        left: [node("shop.image", { src: assetUrl("shop-hero"), alt: HERO_ALT, aspect: "4/3", caption: "The bench where the shop began." })],
-        right: [node("shop.prose", {}, {}, "about-body")],
-      },
-    ),
-    section("about-contact", [node("shop.contact-form", { heading: "Write to us", successText: "Thanks — in a real shop we would reply within two days." })]),
+    heading("about-heading", "h1"),
+    node("shop.split", { ratio: "1/1" }, {
+      left: [node("shop.image", { aspect: "4/3" }, {}, "about-image")],
+      right: [node("shop.prose", {}, {}, "about-body")],
+    }),
+    section("about-contact", [node("shop.contact-form", {}, {}, "about-form")]),
   ],
 });
 const aboutMapping = site.mapping({
@@ -857,44 +959,49 @@ const aboutMapping = site.mapping({
   model: about,
   composition: aboutPage,
   bindings: [
-    { field: "heading", nodeId: "about-heading", prop: "heading" },
-    { field: "intro", nodeId: "about-heading", prop: "intro" },
-    { field: "body", nodeId: "about-body", prop: "markdown" },
+    ...fill("about-heading", { eyebrow: "eyebrow", heading: "heading", intro: "intro" }),
+    ...picture("about-image", "image"),
+    ...fill("about-image", { caption: "imageCaption" }),
+    ...fill("about-body", { markdown: "body" }),
+    ...fill("about-form", { heading: "formHeading", successText: "formDone" }),
   ],
 });
 
 const faqPage = site.page({
   name: "FAQ page",
-  id: "faq-page",
   template: frame,
-  root: [
-    heading("Questions", { eyebrow: "Help", intro: "Short answers about the shop, the cart and this demo.", as: "h1" }),
-    node("shop.faq-accordion", { allowMultiple: false }, {}, "faq-list"),
-  ],
+  root: [heading("faq-heading", "h1"), node("shop.faq-accordion", { allowMultiple: false }, {}, "faq-list")],
+});
+const faqMapping = site.mapping({
+  name: "FAQ page",
+  model: faqContent,
+  composition: faqPage,
+  bindings: fill("faq-heading", { eyebrow: "eyebrow", heading: "heading", intro: "intro" }),
 });
 site.attach(faqItems, { nodeId: "faq-list", slotId: "items" }, "faq-items");
 
 // ---------------------------------------------------------------- sitemap
 
 const productRoute: RouteInput = { id: "product", title: "Product", mapping: productPages, route: "entry-field", field: "slug", titleField: "name" };
-const catalogRoute: RouteInput = { id: "catalog", title: "All products", slug: "products", page: catalog, children: [productRoute] };
-const shelfRoutes: RouteInput[] = categoryPages.map(({ id, name, page }) => ({ id: `cat-${id}`, title: name, slug: id, page }));
-const cartRoute: RouteInput = { id: "cart", title: "Cart", slug: "cart", page: cart };
-const checkoutRoute: RouteInput = { id: "checkout", title: "Checkout", slug: "checkout", page: checkout };
+const catalogRoute: RouteInput = { id: "catalog", title: "All products", slug: "products", mapping: catalogMapping, children: [productRoute] };
+const shelfRoute: RouteInput = { id: "shelf", title: "Shelf", mapping: shelfMapping, route: "entry-field", field: "slug", titleField: "name" };
+const cartRoute: RouteInput = { id: "cart", title: "Cart", slug: "cart", mapping: cartMapping };
+const checkoutRoute: RouteInput = { id: "checkout", title: "Checkout", slug: "checkout", mapping: checkoutMapping };
 const aboutRoute: RouteInput = { id: "about", title: "About", slug: "about", mapping: aboutMapping };
-const faqRoute: RouteInput = { id: "faq", title: "FAQ", slug: "faq", page: faqPage };
+const faqRoute: RouteInput = { id: "faq", title: "FAQ", slug: "faq", mapping: faqMapping };
 const homeRoute: RouteInput = {
   id: "home",
   title: "Home",
-  page: home,
-  children: [catalogRoute, ...shelfRoutes, cartRoute, checkoutRoute, aboutRoute, faqRoute],
+  mapping: homeMapping,
+  children: [catalogRoute, shelfRoute, cartRoute, checkoutRoute, aboutRoute, faqRoute],
 };
 
+// A navigation item names one page, so the shelves stay out of it.
 site.sitemap({
   name: "Nightjar Supply sitemap",
   root: homeRoute,
   navigation: {
-    primary: [...shelfRoutes, catalogRoute, aboutRoute].map((route) => ({ route })),
+    primary: [catalogRoute, aboutRoute].map((route) => ({ route })),
     footer: [aboutRoute, faqRoute, cartRoute, checkoutRoute].map((route) => ({ route })),
   },
 });

@@ -3,20 +3,6 @@
   "document": {
     "bindings": [
       {
-        "id": "product-card-name-name",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "products-name",
-        "target": {
-          "nodeId": "card",
-          "prop": "name"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
         "id": "product-card-slug-href",
         "projection": {
           "kind": "value"
@@ -32,14 +18,14 @@
         }
       },
       {
-        "id": "product-card-slug-slug",
+        "id": "product-card-category-category",
         "projection": {
-          "kind": "value"
+          "kind": "reference-id"
         },
-        "sourceFieldId": "products-slug",
+        "sourceFieldId": "products-category",
         "target": {
           "nodeId": "card",
-          "prop": "slug"
+          "prop": "category"
         },
         "transform": {
           "kind": "identity"
@@ -75,6 +61,34 @@
         }
       },
       {
+        "id": "product-card-name-name",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "products-name",
+        "target": {
+          "nodeId": "card",
+          "prop": "name"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "product-card-slug-slug",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "products-slug",
+        "target": {
+          "nodeId": "card",
+          "prop": "slug"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
         "id": "product-card-price-price",
         "projection": {
           "kind": "value"
@@ -97,20 +111,6 @@
         "target": {
           "nodeId": "card",
           "prop": "currency"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
-        "id": "product-card-category-category",
-        "projection": {
-          "kind": "reference-id"
-        },
-        "sourceFieldId": "products-category",
-        "target": {
-          "nodeId": "card",
-          "prop": "category"
         },
         "transform": {
           "kind": "identity"

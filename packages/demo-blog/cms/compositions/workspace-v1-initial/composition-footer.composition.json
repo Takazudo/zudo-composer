@@ -1,0 +1,21 @@
+{
+  "id": "footer",
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "id": "footer",
+    "name": "Footer",
+    "root": [
+      {
+        "componentId": "blog.footer",
+        "componentVersion": 1,
+        "id": "footer",
+        "props": {
+          "creditHref": "https://zudo-composer.zudolab.dev"
+        },
+        "slots": {}
+      }
+    ],
+    "schemaVersion": 2
+  }
+}

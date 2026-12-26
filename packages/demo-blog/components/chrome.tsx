@@ -169,7 +169,7 @@ export interface CalloutProps {
 
 export function Callout({ title = "", markdown = "", tone = "soft" }: CalloutProps) {
   return (
-    <aside class={`mx-auto my-blog-vsp-md max-w-blog-measure px-blog-hsp-md py-blog-vsp-sm ${tone === "soft" ? "bg-blog-accent-soft" : "bg-blog-surface"}`}>
+    <aside class={`mx-auto mt-blog-vsp-md max-w-blog-measure px-blog-hsp-md py-blog-vsp-sm not-last:mb-blog-vsp-md ${tone === "soft" ? "bg-blog-accent-soft" : "bg-blog-surface"}`}>
       {title ? <p class={`${CAPS} text-blog-fg-strong`}>{title}</p> : null}
       {markdown ? <div class="mt-blog-vsp-xs font-blog-serif text-blog-body text-blog-fg">{markdown.split(/\n{2,}/).map((paragraph, index) => <p key={index} class={index ? "mt-blog-vsp-xs" : ""}>{renderInline(paragraph.replace(/\s*\n\s*/g, " "))}</p>)}</div> : null}
     </aside>

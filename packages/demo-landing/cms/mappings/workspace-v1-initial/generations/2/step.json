@@ -1,0 +1,77 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "step-order-number",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "steps-order",
+        "target": {
+          "nodeId": "step",
+          "prop": "number"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "step-title-title",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "steps-title",
+        "target": {
+          "nodeId": "step",
+          "prop": "title"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "step-body-body",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "steps-body",
+        "target": {
+          "nodeId": "step",
+          "prop": "body"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "step"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "steps"
+    },
+    "id": "step",
+    "mode": {
+      "kind": "collection",
+      "query": {
+        "conditions": [],
+        "limit": 100,
+        "pins": [],
+        "publication": "published-only",
+        "sort": [
+          {
+            "direction": "asc",
+            "fieldId": "steps-order"
+          }
+        ]
+      }
+    },
+    "name": "Step",
+    "schemaVersion": 2
+  },
+  "id": "step",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

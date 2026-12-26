@@ -1,0 +1,70 @@
+{
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "document": {
+    "description": "What the studio offers. The About page shows the summaries, the Services page all of it.",
+    "fields": [
+      {
+        "id": "service-name-field",
+        "key": "name",
+        "kind": "text",
+        "label": "Name",
+        "required": true
+      },
+      {
+        "id": "service-summary-field",
+        "key": "summary",
+        "kind": "long-text",
+        "label": "Summary",
+        "required": true
+      },
+      {
+        "id": "service-description-field",
+        "key": "description",
+        "kind": "long-text",
+        "label": "Description",
+        "required": true
+      },
+      {
+        "id": "service-price-field",
+        "key": "price",
+        "kind": "text",
+        "label": "Price",
+        "required": true
+      },
+      {
+        "id": "service-card-style-field",
+        "key": "cardStyle",
+        "kind": "choice",
+        "label": "Card style",
+        "options": [
+          {
+            "label": "Plain",
+            "value": "default"
+          },
+          {
+            "label": "Highlighted",
+            "value": "accent"
+          },
+          {
+            "label": "Quiet",
+            "value": "muted"
+          }
+        ],
+        "required": true
+      },
+      {
+        "id": "service-order-field",
+        "key": "order",
+        "kind": "number",
+        "label": "Order",
+        "required": true
+      }
+    ],
+    "id": "services",
+    "kind": "collection",
+    "name": "Services",
+    "schemaVersion": 1
+  },
+  "id": "services",
+  "updatedAt": "2026-08-31T00:00:00.000Z"
+}

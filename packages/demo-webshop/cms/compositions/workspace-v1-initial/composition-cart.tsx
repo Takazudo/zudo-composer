@@ -5,10 +5,10 @@ import { CartPage, CartSummary, DemoNote, SectionHeading } from "demo-webshop/co
 function LocalCompositionContent() {
   return (
     <>
-      <SectionHeading eyebrow="" heading="Your cart" intro="" as="h1" />
-      <CartPage emptyText="Your cart is empty. The shelves are not." emptyHref="/products" />
+      <SectionHeading eyebrow="" intro="" as="h1" />
+      <CartPage emptyHref="/products" />
       <CartSummary shipping={8} currency="USD" checkoutHref="/checkout" readOnly={false} />
-      <DemoNote text="Demo — no data is sent." />
+      <DemoNote />
     </>
   );
 }

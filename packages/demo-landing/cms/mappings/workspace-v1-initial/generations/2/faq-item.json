@@ -31,20 +31,6 @@
         }
       },
       {
-        "id": "faq-item-order-order",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "faq-order",
-        "target": {
-          "nodeId": "faq-item",
-          "prop": "order"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
         "id": "faq-item-topic-topic",
         "projection": {
           "kind": "value"
@@ -53,6 +39,20 @@
         "target": {
           "nodeId": "faq-item",
           "prop": "topic"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "faq-item-order-order",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "faq-order",
+        "target": {
+          "nodeId": "faq-item",
+          "prop": "order"
         },
         "transform": {
           "kind": "identity"

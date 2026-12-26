@@ -88,6 +88,14 @@ describe("demo-blog compiled site", () => {
     }
   });
 
+  it("fills the header and the footer of every page from the same entries", () => {
+    const labels = (html: string, tag: "header" | "footer") => [...html.match(new RegExp(`<${tag}\\b[\\s\\S]*?</${tag}>`))![0].matchAll(/<li\b[^>]*><a\b[^>]*>([^<]+)<\/a>/g)].map(([, label]) => label);
+    for (const [pathname, html] of rendered) {
+      expect(labels(html, "header"), pathname).toEqual(["Articles", "Craft", "Attention", "Tools", "About"]);
+      expect(labels(html, "footer"), pathname).toEqual(["About", "Authors", "Newsletter"]);
+    }
+  });
+
   it("titles entry routes from their entries", () => {
     const titles = Object.fromEntries(compiled.build.routes.map((route) => [route.pathname, route.displayTitle]));
     expect(titles["/articles/the-quiet-hour"]).toBe("The quiet hour");

@@ -1,0 +1,19 @@
+{
+  "id": "feature-card",
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "id": "feature-card",
+    "name": "Feature card",
+    "root": [
+      {
+        "componentId": "land.feature-item",
+        "componentVersion": 1,
+        "id": "feature-card",
+        "props": {},
+        "slots": {}
+      }
+    ],
+    "schemaVersion": 2
+  }
+}

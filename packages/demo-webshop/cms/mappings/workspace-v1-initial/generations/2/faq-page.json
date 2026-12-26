@@ -1,0 +1,65 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "faq-page-eyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "faq-content-eyebrow",
+        "target": {
+          "nodeId": "faq-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "faq-page-heading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "faq-content-heading",
+        "target": {
+          "nodeId": "faq-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "faq-page-intro-intro",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "faq-content-intro",
+        "target": {
+          "nodeId": "faq-heading",
+          "prop": "intro"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "faq-page"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "faq-content"
+    },
+    "id": "faq-page",
+    "mode": {
+      "kind": "single"
+    },
+    "name": "FAQ page",
+    "schemaVersion": 2
+  },
+  "id": "faq-page",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

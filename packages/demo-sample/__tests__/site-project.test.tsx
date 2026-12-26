@@ -16,7 +16,7 @@ const projectPath = resolve(packageRoot, "site-project.json");
 // SHA-256 of the committed Sample Studio fixture. This exact-byte assertion
 // keeps the host self-contained, without a second JSON input or a dependency
 // on the tool repository's test files.
-const projectDigest = "62cda2ed305a57bdbf6616420088552321c5cdcd124382f7186deed8e3d12628";
+const projectDigest = "0e5e4aceb3de875f6c642a5025483a4fbe9bb80bb7378a58337584c93c556749";
 const headings: Record<string, string> = {
   "/": "Clear ideas, carefully shaped",
   "/about": "A studio built around useful clarity",
@@ -68,21 +68,43 @@ describe("Sample Studio host", () => {
     expect(compiled.project.name).toBe("Sample Studio");
   });
 
-  it("keeps the six compositions, five models, four mappings and five sitemap rows", () => {
+  it("holds its page layouts, content types and mappings, and five sitemap rows", () => {
     const { providers } = compiled.project;
     expect(providers.compositions[0]!.records.map(({ document }) => document.name)).toEqual([
-      "About page", "Home page", "Journal entry page", "Journal index page", "Services page", "Site frame",
+      "About page", "Home page", "Journal card", "Journal entry page", "Journal index page", "More notes", "Recent note", "Service card", "Service summary", "Services page", "Site frame",
     ]);
     expect(providers.content[0]!.models.map(({ document }) => [document.name, document.kind])).toEqual([
       ["About content", "single"], ["Home content", "single"], ["Journal articles", "collection"], ["Page copy", "collection"], ["Services content", "single"],
+      ["Journal content", "single"], ["Services", "collection"], ["Site copy", "collection"],
     ]);
-    expect(providers.content[0]!.entries).toHaveLength(10);
+    expect(providers.content[0]!.entries).toHaveLength(15);
     expect(providers.content[0]!.entries.every((entry) => entry.lifecycle === "published")).toBe(true);
-    expect(providers.mappings[0]!.records.map(({ document }) => document.name)).toEqual(["About page mapping", "Home page mapping", "Journal entry mapping", "Services page mapping"]);
+    expect(providers.mappings[0]!.records.map(({ document }) => document.name)).toEqual([
+      "About page mapping", "Home page mapping", "Journal entry mapping", "Services page mapping", "Journal page mapping",
+      "Recent notes", "Journal cards", "Service summaries", "Service cards", "More notes",
+    ]);
     const sitemap = providers.sitemaps[0]!.records[0]!.document;
     expect(sitemap.name).toBe("Sample Studio sitemap");
     expect(countPages(sitemap.root)).toBe(5);
-    expect(compiled.project.collectionAttachments).toEqual([]);
+  });
+
+  it("fills every card from its entry, the newest article first", () => {
+    const slot = (pathname: string, nodeId: string, slotId: string) => route(pathname).composition.document.root.find((node) => node.id === nodeId)!.slots[slotId]!;
+    const cards = (pathname: string, grid: string) => slot(pathname, grid, "items").map((card) => [card.props.title, card.slots.body!.at(-1)!.props.children, card.slots.body!.at(-1)!.props.href]);
+    const articles = [
+      ["Review in small loops", "Read Review in small loops", "/journal/review-in-small-loops"],
+      ["Map the moving parts", "Read Map the moving parts", "/journal/map-the-moving-parts"],
+      ["Start with the question", "Read Start with the question", "/journal/start-with-the-question"],
+    ];
+    expect(cards("/", "home-journal-grid")).toEqual(articles);
+    expect(cards("/journal", "journal-index-grid")).toEqual(articles);
+    expect(cards("/services", "services-grid")).toEqual([
+      ["Direction", "Ask about Direction", "/about"], ["Design", "Ask about Design", "/about"], ["Delivery", "Ask about Delivery", "/about"],
+    ]);
+    expect(slot("/about", "about-grid", "items").map((card) => card.props.title)).toEqual(["Direction", "Design", "Delivery"]);
+    for (const [, , address] of articles) {
+      expect(slot(address!, "journal-entry-more", "content").map(({ props }) => props.title)).toEqual(["More notes"]);
+    }
   });
 
   it("compiles every delivery route with exactly one expected h1", () => {
@@ -101,7 +123,7 @@ describe("Sample Studio host", () => {
     expect(compiled.assetFiles.every(({ fileName }) => /^uploaded-assets\/sha256-[a-f0-9]{64}\.webp$/.test(fileName))).toBe(true);
   });
 
-  it("resolves both mappings with their published content and journal dates", () => {
+  it("fills the pages with their published content and journal dates", () => {
     expect(route("/about").source).toEqual({ kind: "mapping", ref: { providerId: "mapping-filesystem", recordId: "about-page-mapping" } });
     expect(route("/about").composition.document.root.find((node) => node.id === "about-body")!.props.markdown).toContain("## Who we are");
     const articles = [
