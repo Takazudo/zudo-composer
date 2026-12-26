@@ -63,7 +63,7 @@ export function TrashDialog({ studio, type, onClose }: TypeDialogProps): Child {
     restoring.value = entry.recordId;
     problem.value = await studio.actions.restore(info, entry);
     restoring.value = null;
-    if (problem.value !== null) return;
+    if (problem.value !== null) { void read(); return; }
     studio.frame.notify("Entry restored as a draft");
     rows.value = rows.value?.filter((row) => row.recordId !== entry.recordId) ?? null;
   };

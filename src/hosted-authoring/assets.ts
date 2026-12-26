@@ -188,21 +188,24 @@ export class HostedAssetStore {
     }
     return { checksum, byteLength: bytes.length, mimeType: sniffed.mimeType };
   }
-  private async mutate<T>(operation: AssetPersistenceOperation, expectedToken: string | undefined, edit: (snapshot: AssetSnapshot) => T): Promise<T> {
+  /** `edit` checks the revision of what it changes, so a write to anything else in between only asks for another look. An explicit expected token that no longer matches is a conflict, never retried. */
+  private async mutate<T>(operation: AssetPersistenceOperation, expectedToken: string | undefined, edit: (snapshot: AssetSnapshot) => T, retries = 3): Promise<T> {
     if (expectedToken !== undefined && !isValidAssetChecksum(expectedToken)) throw error(operation, "validation", "Expected Assets snapshot token must be a valid token.");
-    const head = await this.options.store.head("assets");
-    const snapshot = await this.snapshot();
-    if (expectedToken !== undefined && expectedToken !== snapshot.mutationToken) throw error(operation, "conflict", "Assets snapshot changed; reload before retrying.");
-    const result = edit(snapshot);
-    snapshot.mutationToken = randomToken();
-    if (!validateAssetSnapshot(snapshot)) throw error(operation, "validation", "Invalid Assets metadata graph: check names, revisions, versions, folder parents, cycles, collisions and trash state.");
-    try {
-      await this.options.store.commit("assets", { expectedMutationToken: head.mutationToken, upserts: [{ id: CATALOG_ID, json: JSON.stringify(snapshot) }], deletes: [] });
-    } catch (cause) {
-      if ((cause as { code?: string }).code === "conflict") throw error(operation, "conflict", "Assets changed while saving; reload before retrying.");
-      throw cause;
+    for (let attempt = 0; ; attempt++) {
+      const head = await this.options.store.head("assets");
+      const snapshot = await this.snapshot();
+      if (expectedToken !== undefined && expectedToken !== snapshot.mutationToken) throw error(operation, "conflict", "Assets snapshot changed; reload before retrying.");
+      const result = edit(snapshot);
+      snapshot.mutationToken = randomToken();
+      if (!validateAssetSnapshot(snapshot)) throw error(operation, "validation", "Invalid Assets metadata graph: check names, revisions, versions, folder parents, cycles, collisions and trash state.");
+      try {
+        await this.options.store.commit("assets", { expectedMutationToken: head.mutationToken, upserts: [{ id: CATALOG_ID, json: JSON.stringify(snapshot) }], deletes: [] });
+        return structuredClone(result);
+      } catch (cause) {
+        if ((cause as { code?: string }).code !== "conflict") throw cause;
+        if (attempt >= retries) throw error(operation, "conflict", "Assets changed while saving; reload before retrying.");
+      }
     }
-    return structuredClone(result);
   }
   private editRecord(operation: AssetPersistenceOperation, id: string, precondition: AssetMutationPrecondition, edit: (record: AssetRecord) => void) {
     this.assertPrecondition(precondition);

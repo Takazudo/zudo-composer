@@ -31,6 +31,8 @@ it("goes on saying that the project is opening until its pages are read, and say
   expect(screen.queryByRole("heading", { name: "Pages" })).toBeNull();
   answer("The files are away.");
   expect(await screen.findByRole("alert")).toHaveTextContent("The files are away.");
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  const again = screen.getByRole("button", { name: "Try again" });
+  fireEvent.click(again);
+  await waitFor(() => expect(again).toBeDisabled());
   await waitFor(() => { answer(); expect(screen.getByRole("heading", { name: "Pages" })).toBeInTheDocument(); expect(screen.queryByRole("alert")).toBeNull(); });
 });

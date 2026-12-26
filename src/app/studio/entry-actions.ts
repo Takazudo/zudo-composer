@@ -194,10 +194,12 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     if (!project || !index) return null;
     const uses = sourceEntryUses(project, refOf(key));
     const inCode = uses.filter(({ entry }) => entry === undefined);
-    if (inCode.length) {
+    // A page made from an Entry goes with it. Any other page stays, and needs the one its metadata comes from.
+    const described = index.pages.filter(({ texts, entry }) => texts !== undefined && entry !== key && entryKey(texts) === key).map(({ title }) => `Page metadata · ${title}`);
+    if (inCode.length || described.length) {
       const ruled = new Set(inCode.filter(({ domain }) => domain === "mappings").map(({ recordId }) => recordId));
       const rules = ruled.size ? contentRules(index, project).filter(({ record }) => ruled.has(record.id)).map(({ name }) => name) : [];
-      const names = [...new Set([...rules, ...inCode.filter(({ domain }) => domain !== "mappings").map(({ label }) => label)])];
+      const names = [...new Set([...described, ...rules, ...inCode.filter(({ domain }) => domain !== "mappings").map(({ label }) => label)])];
       return `The site's source code uses this entry${names.length ? `: ${listed(names)}` : ""}. Only a change to the source code can remove it.`;
     }
     // An Entry and what refers to it often share a title, so the type stands with it.
@@ -223,12 +225,17 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     const ref = refOf(key);
     const target = store(ref.providerId);
     if (!target || !hasLifecycle(target)) return "This project keeps its entries in source code.";
+    let refused = "This entry was already removed.";
     try {
       const loaded = await target.getEntry(ref.recordId);
-      if (loaded.status !== "loaded") return "This entry was already removed.";
-      await run(target, { entry: ref, expectedGeneration: loaded.record.generation });
-      return null;
-    } catch (cause) { return reasonFor(key, cause); }
+      if (loaded.status === "loaded") {
+        await run(target, { entry: ref, expectedGeneration: loaded.record.generation });
+        return null;
+      }
+    } catch (cause) { refused = reasonFor(key, cause); }
+    // Someone else may have been here first, so the lists catch up.
+    void site.refresh();
+    return refused;
   };
 
   /** Whether visitors see the Entry from the next release on. */
@@ -356,7 +363,7 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
       const target = store(type.providerId);
       if (!target || !hasLifecycle(target)) return "This project keeps its entries in source code.";
       const entry = { providerId: type.providerId, modelId: type.modelId, recordId };
-      try { await target.restoreSourceEntry({ entry, revisionId }); } catch (cause) { return reasonFor(entryKey(entry), cause); }
+      try { await target.restoreSourceEntry({ entry, revisionId }); } catch (cause) { void site.refresh(); return reasonFor(entryKey(entry), cause); }
       site.applySaved(entry, createContentEntryRecord(type.modelId, values, { id: recordId }));
       return null;
     },

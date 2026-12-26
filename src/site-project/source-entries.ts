@@ -74,19 +74,19 @@ export function checkedEntryRef(input: { entry?: Partial<ContentEntryRef> } | un
   return { providerId, modelId, recordId } as ContentEntryRef;
 }
 
-function entryInState(project: SiteProject, input: EntryStep, action: string, state: ContentEntryRecord["lifecycle"], wrongState: string): ContentEntryRecord {
+function entryInState(project: SiteProject, input: EntryStep, state: ContentEntryRecord["lifecycle"], wrongState: string): ContentEntryRecord {
   const entry = checkedEntryRef(input);
   if (!Number.isSafeInteger(input.expectedGeneration)) throw new EditorialError("invalid-request", "Choose a saved entry.");
   const record = project.providers.content.find((row) => row.id === entry.providerId)
     ?.entries.find((row) => row.modelId === entry.modelId && row.id === entry.recordId);
-  if (!record) throw new EditorialError("not-found", "Entry is unavailable.");
-  if (record.generation !== input.expectedGeneration) throw new EditorialError("revision-conflict", `Entry changed. Reopen it before ${action}.`);
+  if (!record) throw new EditorialError("not-found", "This entry was already removed.");
+  if (record.generation !== input.expectedGeneration) throw new EditorialError("revision-conflict", "This entry was changed in the meantime. Try again.");
   if (record.lifecycle !== state) throw new EditorialError("invalid-request", wrongState);
   return record;
 }
 
-function unusedEntry(project: SiteProject, input: EntryStep, action: string, state: ContentEntryRecord["lifecycle"], wrongState: string): ContentEntryRecord {
-  const record = entryInState(project, input, action, state, wrongState);
+function unusedEntry(project: SiteProject, input: EntryStep, state: ContentEntryRecord["lifecycle"], wrongState: string): ContentEntryRecord {
+  const record = entryInState(project, input, state, wrongState);
   const uses = sourceEntryUses(project, checkedEntryRef(input));
   if (uses.length) throw new EditorialError("forbidden", `Still used by ${uses.map((use) => use.label).join(", ")}. Remove those references in the site source first.`);
   return record;
@@ -94,17 +94,17 @@ function unusedEntry(project: SiteProject, input: EntryStep, action: string, sta
 
 /** The published Entry, once nothing names it: a release never ships a dangling reference. */
 export function unpublishableEntry(project: SiteProject, input: EntryStep): ContentEntryRecord {
-  return unusedEntry(project, input, "unpublishing", "published", "Entry is not published.");
+  return unusedEntry(project, input, "published", "This entry is already unpublished.");
 }
 
 /** The Entry that was taken offline, on its way back to the site. */
 export function republishableEntry(project: SiteProject, input: EntryStep): ContentEntryRecord {
-  return entryInState(project, input, "publishing it again", "draft", "Entry is published already.");
+  return entryInState(project, input, "draft", "This entry is already published.");
 }
 
 /** The unpublished, unused Entry. Its newest revision keeps the values for restore. */
 export function trashableEntry(project: SiteProject, input: EntryStep): ContentEntryRecord {
-  return unusedEntry(project, input, "moving it to trash", "draft", "Unpublish the entry before moving it to trash.");
+  return unusedEntry(project, input, "draft", "Unpublish the entry before moving it to trash.");
 }
 
 export interface RemovedEntry { readonly id: string; readonly entry: ContentEntryRef; readonly values: unknown }
@@ -116,9 +116,9 @@ export function restoredEntry(project: SiteProject, input: { entry: ContentEntry
   const provider = project.providers.content.find((row) => row.id === entry.providerId);
   const model = provider?.models.find((row) => row.id === entry.modelId);
   if (!provider || !model) throw new EditorialError("not-found", "The entry's content type no longer exists.");
-  if (provider.entries.some((row) => row.id === entry.recordId)) throw new EditorialError("invalid-request", "The entry is not in trash.");
+  if (provider.entries.some((row) => row.id === entry.recordId)) throw new EditorialError("invalid-request", "This entry was already restored.");
   const latest = removed.find((revision) => revision.entry.recordId === entry.recordId);
-  if (!latest || latest.id !== input.revisionId || latest.entry.providerId !== entry.providerId) throw new EditorialError("revision-conflict", "Trash changed. Reopen it before restoring.");
+  if (!latest || latest.id !== input.revisionId || latest.entry.providerId !== entry.providerId) throw new EditorialError("revision-conflict", "The trash was changed in the meantime. Try again.");
   const count = provider.entries.filter((row) => row.modelId === model.id).length;
   const limit = createLimits && Object.hasOwn(createLimits, model.id) ? createLimits[model.id] : undefined;
   if ((model.document.kind === "single" && count > 0) || (limit !== undefined && count >= limit)) throw new EditorialError("forbidden", `${model.document.name} has no room for another entry.`);

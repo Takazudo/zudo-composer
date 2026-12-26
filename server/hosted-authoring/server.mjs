@@ -7774,88 +7774,6 @@ function createHostedSitePages(options) {
 		return html;
 	};
 }
-// src/hosted-authoring/structure.ts
-function plan(current, structure) {
-	const operations = [];
-	const outcome = {
-		models: [],
-		removedFields: [],
-		entries: []
-	};
-	for (const model of structure.models) {
-		const existing = current.models.find((item) => item.id === model.id);
-		if (existing && sameValue(existing.document, model.document)) continue;
-		if (existing) {
-			if (existing.document.kind !== model.document.kind) throw new HostedAuthoringError("incompatible", `The code changed content type "${model.id}" from ${existing.document.kind} to ${model.document.kind}; the workspace cannot follow that change.`);
-			const stored = current.entries.filter((entry) => entry.modelId === model.id);
-			for (const field of existing.document.fields) {
-				const next = model.document.fields.find((item) => item.id === field.id);
-				if (!next) {
-					operations.push({
-						kind: "remove-field",
-						modelId: model.id,
-						fieldId: field.id
-					});
-					outcome.removedFields.push(`${model.id}.${field.key}`);
-				} else if (next.kind !== field.kind && stored.some((entry) => Object.hasOwn(entry.values, field.id))) throw new HostedAuthoringError("incompatible", `The code changed field "${model.id}.${field.key}" from ${field.kind} to ${next.kind} while Entries hold values for it; the workspace cannot follow that change.`);
-			}
-		}
-		operations.push({
-			kind: "put-model",
-			record: {
-				...structuredClone(model),
-				createdAt: existing?.createdAt ?? model.createdAt
-			}
-		});
-		outcome.models.push(model.id);
-	}
-	const known = new Set(current.entries.map((entry) => entry.id));
-	for (const entry of structure.entries) {
-		if (known.has(entry.id)) continue;
-		operations.push({
-			kind: "put-entry",
-			record: {
-				...structuredClone(entry),
-				lifecycle: "draft"
-			}
-		});
-		outcome.entries.push(entry.id);
-	}
-	return {
-		operations,
-		outcome
-	};
-}
-/** Applies `structure` to the workspace's Content, or does nothing when it already matches. One retry on a conflict. */
-async function applyWorkspaceStructure(content, structure) {
-	for (let attempt = 0;; attempt++) {
-		const current = await content.readAll();
-		const { operations, outcome } = plan(current, structure);
-		if (!operations.length) return outcome;
-		try {
-			await content.transact({
-				expectedMutationToken: current.mutationToken,
-				operations
-			});
-		} catch (error) {
-			if (attempt === 0 && error.code === "conflict") continue;
-			throw error;
-		}
-		const published = new Set(structure.entries.filter((entry) => entry.lifecycle === "published").map((entry) => entry.id));
-		const added = (await content.readAll()).entries.filter((entry) => outcome.entries.includes(entry.id) && published.has(entry.id) && entry.lifecycle === "draft");
-		if (added.length) await content.reconcilePublication(added.map((entry) => ({
-			ref: {
-				providerId: WORKSPACE_CONTENT_PROVIDER_ID,
-				modelId: entry.modelId,
-				recordId: entry.id
-			},
-			expectedGeneration: entry.generation,
-			expectedDigest: contentEntryDigest(entry),
-			lifecycle: "published"
-		})), await content.activationFence() + 1);
-		return outcome;
-	}
-}
 // src/content/editorial/types.ts
 var EditorialError = class extends Error {
 	code;
@@ -9087,32 +9005,32 @@ function checkedEntryRef(input) {
 		recordId
 	};
 }
-function entryInState(project, input, action, state, wrongState) {
+function entryInState(project, input, state, wrongState) {
 	const entry = checkedEntryRef(input);
 	if (!Number.isSafeInteger(input.expectedGeneration)) throw new EditorialError("invalid-request", "Choose a saved entry.");
 	const record = project.providers.content.find((row) => row.id === entry.providerId)?.entries.find((row) => row.modelId === entry.modelId && row.id === entry.recordId);
-	if (!record) throw new EditorialError("not-found", "Entry is unavailable.");
-	if (record.generation !== input.expectedGeneration) throw new EditorialError("revision-conflict", `Entry changed. Reopen it before ${action}.`);
+	if (!record) throw new EditorialError("not-found", "This entry was already removed.");
+	if (record.generation !== input.expectedGeneration) throw new EditorialError("revision-conflict", "This entry was changed in the meantime. Try again.");
 	if (record.lifecycle !== state) throw new EditorialError("invalid-request", wrongState);
 	return record;
 }
-function unusedEntry(project, input, action, state, wrongState) {
-	const record = entryInState(project, input, action, state, wrongState);
+function unusedEntry(project, input, state, wrongState) {
+	const record = entryInState(project, input, state, wrongState);
 	const uses = sourceEntryUses(project, checkedEntryRef(input));
 	if (uses.length) throw new EditorialError("forbidden", `Still used by ${uses.map((use) => use.label).join(", ")}. Remove those references in the site source first.`);
 	return record;
 }
 /** The published Entry, once nothing names it: a release never ships a dangling reference. */
 function unpublishableEntry(project, input) {
-	return unusedEntry(project, input, "unpublishing", "published", "Entry is not published.");
+	return unusedEntry(project, input, "published", "This entry is already unpublished.");
 }
 /** The Entry that was taken offline, on its way back to the site. */
 function republishableEntry(project, input) {
-	return entryInState(project, input, "publishing it again", "draft", "Entry is published already.");
+	return entryInState(project, input, "draft", "This entry is already published.");
 }
 /** The unpublished, unused Entry. Its newest revision keeps the values for restore. */
 function trashableEntry(project, input) {
-	return unusedEntry(project, input, "moving it to trash", "draft", "Unpublish the entry before moving it to trash.");
+	return unusedEntry(project, input, "draft", "Unpublish the entry before moving it to trash.");
 }
 /** The trashed Entry as a draft again, with the values it was trashed with. */
 function restoredEntry(project, input, removed, createLimits) {
@@ -9121,9 +9039,9 @@ function restoredEntry(project, input, removed, createLimits) {
 	const provider = project.providers.content.find((row) => row.id === entry.providerId);
 	const model = provider?.models.find((row) => row.id === entry.modelId);
 	if (!provider || !model) throw new EditorialError("not-found", "The entry's content type no longer exists.");
-	if (provider.entries.some((row) => row.id === entry.recordId)) throw new EditorialError("invalid-request", "The entry is not in trash.");
+	if (provider.entries.some((row) => row.id === entry.recordId)) throw new EditorialError("invalid-request", "This entry was already restored.");
 	const latest = removed.find((revision) => revision.entry.recordId === entry.recordId);
-	if (!latest || latest.id !== input.revisionId || latest.entry.providerId !== entry.providerId) throw new EditorialError("revision-conflict", "Trash changed. Reopen it before restoring.");
+	if (!latest || latest.id !== input.revisionId || latest.entry.providerId !== entry.providerId) throw new EditorialError("revision-conflict", "The trash was changed in the meantime. Try again.");
 	const count = provider.entries.filter((row) => row.modelId === model.id).length;
 	const limit = createLimits && Object.hasOwn(createLimits, model.id) ? createLimits[model.id] : void 0;
 	if (model.document.kind === "single" && count > 0 || limit !== void 0 && count >= limit) throw new EditorialError("forbidden", `${model.document.name} has no room for another entry.`);
@@ -9480,13 +9398,20 @@ function renameProvider(value, from, to) {
 }
 async function lifecycle(store, operation, payload, input) {
 	const request = payload ?? {};
-	const change = async (decide) => {
-		const { mutationToken } = await store.readAll();
-		const step = decide(await workspaceProject(store, input.sourceProject));
-		await store.transact({
-			expectedMutationToken: mutationToken,
-			operations: [step]
-		});
+	const change = async (decide, retries = 3) => {
+		for (let attempt = 0;; attempt++) {
+			const { mutationToken } = await store.readAll();
+			const step = decide(await workspaceProject(store, input.sourceProject));
+			try {
+				await store.transact({
+					expectedMutationToken: mutationToken,
+					operations: [step]
+				});
+				return;
+			} catch (error) {
+				if (!(error instanceof ContentPersistenceError && error.code === "conflict") || attempt >= retries) throw error;
+			}
+		}
 	};
 	try {
 		switch (operation) {
@@ -9614,22 +9539,99 @@ function promoteNewDrafts(source, head) {
 async function workspaceContent(store) {
 	return TransactionalContentStore.fromRecords(authoringRecordTransactions(store, "content"));
 }
-/** Marks these workspace Entries published, when they are still drafts. */
-async function markWorkspaceEntriesPublished(content, ids) {
-	if (!ids.length) return;
+/**
+* Marks these workspace Entries published, when they are still drafts. An Entry saved again meanwhile, or another
+* publish at the same moment, leaves some as they were, so they are looked at until none is left: the next publish
+* would take an Entry that stayed a draft off the site.
+*/
+async function markWorkspaceEntriesPublished(content, ids, attempts = 5) {
 	const wanted = new Set(ids);
-	const entries = (await content.readAll()).entries.filter((entry) => wanted.has(entry.id) && entry.lifecycle === "draft");
-	if (!entries.length) return;
-	await content.reconcilePublication(entries.map((entry) => ({
-		ref: {
-			providerId: WORKSPACE_CONTENT_PROVIDER_ID,
-			modelId: entry.modelId,
-			recordId: entry.id
-		},
-		expectedGeneration: entry.generation,
-		expectedDigest: contentEntryDigest(entry),
-		lifecycle: "published"
-	})), await content.activationFence() + 1);
+	for (let attempt = 0; wanted.size && attempt < attempts; attempt++) {
+		const entries = (await content.readAll()).entries.filter((entry) => wanted.has(entry.id) && entry.lifecycle === "draft");
+		if (!entries.length) return;
+		await content.reconcilePublication(entries.map((entry) => ({
+			ref: {
+				providerId: WORKSPACE_CONTENT_PROVIDER_ID,
+				modelId: entry.modelId,
+				recordId: entry.id
+			},
+			expectedGeneration: entry.generation,
+			expectedDigest: contentEntryDigest(entry),
+			lifecycle: "published"
+		})), await content.activationFence() + 1);
+	}
+}
+// src/hosted-authoring/structure.ts
+function plan(current, structure) {
+	const operations = [];
+	const outcome = {
+		models: [],
+		removedFields: [],
+		entries: []
+	};
+	for (const model of structure.models) {
+		const existing = current.models.find((item) => item.id === model.id);
+		if (existing && sameValue(existing.document, model.document)) continue;
+		if (existing) {
+			if (existing.document.kind !== model.document.kind) throw new HostedAuthoringError("incompatible", `The code changed content type "${model.id}" from ${existing.document.kind} to ${model.document.kind}; the workspace cannot follow that change.`);
+			const stored = current.entries.filter((entry) => entry.modelId === model.id);
+			for (const field of existing.document.fields) {
+				const next = model.document.fields.find((item) => item.id === field.id);
+				if (!next) {
+					operations.push({
+						kind: "remove-field",
+						modelId: model.id,
+						fieldId: field.id
+					});
+					outcome.removedFields.push(`${model.id}.${field.key}`);
+				} else if (next.kind !== field.kind && stored.some((entry) => Object.hasOwn(entry.values, field.id))) throw new HostedAuthoringError("incompatible", `The code changed field "${model.id}.${field.key}" from ${field.kind} to ${next.kind} while Entries hold values for it; the workspace cannot follow that change.`);
+			}
+		}
+		operations.push({
+			kind: "put-model",
+			record: {
+				...structuredClone(model),
+				createdAt: existing?.createdAt ?? model.createdAt
+			}
+		});
+		outcome.models.push(model.id);
+	}
+	const known = new Set(current.entries.map((entry) => entry.id));
+	for (const entry of structure.entries) {
+		if (known.has(entry.id)) continue;
+		operations.push({
+			kind: "put-entry",
+			record: {
+				...structuredClone(entry),
+				lifecycle: "draft"
+			}
+		});
+		outcome.entries.push(entry.id);
+	}
+	return {
+		operations,
+		outcome
+	};
+}
+/** Applies `structure` to the workspace's Content, or does nothing when it already matches. One retry on a conflict. */
+async function applyWorkspaceStructure(content, structure) {
+	for (let attempt = 0;; attempt++) {
+		const current = await content.readAll();
+		const { operations, outcome } = plan(current, structure);
+		if (!operations.length) return outcome;
+		try {
+			await content.transact({
+				expectedMutationToken: current.mutationToken,
+				operations
+			});
+		} catch (error) {
+			if (attempt === 0 && error.code === "conflict") continue;
+			throw error;
+		}
+		const published = new Set(structure.entries.filter((entry) => entry.lifecycle === "published").map((entry) => entry.id));
+		await markWorkspaceEntriesPublished(content, outcome.entries.filter((id) => published.has(id)));
+		return outcome;
+	}
 }
 // src/assets/model/sniff.ts
 function startsWith(bytes, signature) {
@@ -10068,28 +10070,31 @@ var HostedAssetStore = class {
 			mimeType: sniffed.mimeType
 		};
 	}
-	async mutate(operation, expectedToken, edit) {
+	/** `edit` checks the revision of what it changes, so a write to anything else in between only asks for another look. An explicit expected token that no longer matches is a conflict, never retried. */
+	async mutate(operation, expectedToken, edit, retries = 3) {
 		if (expectedToken !== void 0 && !isValidAssetChecksum(expectedToken)) throw error(operation, "validation", "Expected Assets snapshot token must be a valid token.");
-		const head = await this.options.store.head("assets");
-		const snapshot = await this.snapshot();
-		if (expectedToken !== void 0 && expectedToken !== snapshot.mutationToken) throw error(operation, "conflict", "Assets snapshot changed; reload before retrying.");
-		const result = edit(snapshot);
-		snapshot.mutationToken = randomToken();
-		if (!validateAssetSnapshot(snapshot)) throw error(operation, "validation", "Invalid Assets metadata graph: check names, revisions, versions, folder parents, cycles, collisions and trash state.");
-		try {
-			await this.options.store.commit("assets", {
-				expectedMutationToken: head.mutationToken,
-				upserts: [{
-					id: CATALOG_ID,
-					json: JSON.stringify(snapshot)
-				}],
-				deletes: []
-			});
-		} catch (cause) {
-			if (cause.code === "conflict") throw error(operation, "conflict", "Assets changed while saving; reload before retrying.");
-			throw cause;
+		for (let attempt = 0;; attempt++) {
+			const head = await this.options.store.head("assets");
+			const snapshot = await this.snapshot();
+			if (expectedToken !== void 0 && expectedToken !== snapshot.mutationToken) throw error(operation, "conflict", "Assets snapshot changed; reload before retrying.");
+			const result = edit(snapshot);
+			snapshot.mutationToken = randomToken();
+			if (!validateAssetSnapshot(snapshot)) throw error(operation, "validation", "Invalid Assets metadata graph: check names, revisions, versions, folder parents, cycles, collisions and trash state.");
+			try {
+				await this.options.store.commit("assets", {
+					expectedMutationToken: head.mutationToken,
+					upserts: [{
+						id: CATALOG_ID,
+						json: JSON.stringify(snapshot)
+					}],
+					deletes: []
+				});
+				return structuredClone(result);
+			} catch (cause) {
+				if (cause.code !== "conflict") throw cause;
+				if (attempt >= retries) throw error(operation, "conflict", "Assets changed while saving; reload before retrying.");
+			}
 		}
-		return structuredClone(result);
 	}
 	editRecord(operation, id, precondition, edit) {
 		this.assertPrecondition(precondition);

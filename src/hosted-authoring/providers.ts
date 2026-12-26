@@ -259,10 +259,18 @@ function renameProvider<T>(value: T, from: string, to: string): T {
 
 async function lifecycle(store: TransactionalContentStore, operation: string, payload: unknown, input: HostedProviderRequest) {
   const request = (payload ?? {}) as never;
-  const change = async (decide: (project: SiteProject) => Parameters<TransactionalContentStore["transact"]>[0]["operations"][number]) => {
-    const { mutationToken } = await store.readAll();
-    const step = decide(await workspaceProject(store, input.sourceProject));
-    await store.transact({ expectedMutationToken: mutationToken, operations: [step] });
+  // `decide` checks the Entry's own generation, so a write to any other one in between only asks for another look.
+  const change = async (decide: (project: SiteProject) => Parameters<TransactionalContentStore["transact"]>[0]["operations"][number], retries = 3) => {
+    for (let attempt = 0; ; attempt++) {
+      const { mutationToken } = await store.readAll();
+      const step = decide(await workspaceProject(store, input.sourceProject));
+      try {
+        await store.transact({ expectedMutationToken: mutationToken, operations: [step] });
+        return;
+      } catch (error) {
+        if (!(error instanceof ContentPersistenceError && error.code === "conflict") || attempt >= retries) throw error;
+      }
+    }
   };
   try {
     switch (operation) {

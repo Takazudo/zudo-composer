@@ -54,6 +54,7 @@ export function EntryHistory({ editorial, entry, fields, say, refreshKey, blocke
   const refusal = signal<{ message: string; diagnostics: readonly EditorialFieldDiagnostic[] } | null>(null);
   const busy = signal<string | null>(null);
   const generation = signal(0);
+  const reading = signal(false);
   const label = (fieldId: string) => fields.find((field) => field.id === fieldId)?.label ?? fieldId;
   const words = (fieldId: string, value: JsonValue | undefined) => computed(() => {
     const field = fields.find((candidate) => candidate.id === fieldId);
@@ -82,13 +83,16 @@ export function EntryHistory({ editorial, entry, fields, say, refreshKey, blocke
   });
 
   const loadOlder = async () => {
-    const from = cursor.value;
-    if (!from) return;
+    const from = cursor.value, list = load;
+    if (!from || reading.value) return;
+    reading.value = true;
     try {
       const page = await editorial.listRevisions({ entry, limit: PAGE_SIZE, cursor: from });
-      if (scope.abortSignal.aborted) return;
+      // A save meanwhile starts the list over, and this page belongs to the list before it.
+      if (scope.abortSignal.aborted || list !== load) return;
       revisions.value = [...revisions.value, ...page.revisions]; cursor.value = page.nextCursor;
     } catch (cause) { refuse(cause); }
+    finally { if (!scope.abortSignal.aborted) reading.value = false; }
   };
   const compare = async (revisionId: string) => {
     if (comparison.value?.revisionId === revisionId) { comparison.value = null; return; }
@@ -156,7 +160,7 @@ export function EntryHistory({ editorial, entry, fields, say, refreshKey, blocke
           );
         }}</For>
       </ol>
-      <Show when={computed(() => cursor.value !== null)}>{() => <Button size="sm" on:click={() => void loadOlder()}>Show older versions</Button>}</Show>
+      <Show when={computed(() => cursor.value !== null)}>{() => <Button size="sm" busy={reading} on:click={() => void loadOlder()}>Show older versions</Button>}</Show>
     </div>
   );
 }

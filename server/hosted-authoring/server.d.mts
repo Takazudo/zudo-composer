@@ -1604,6 +1604,7 @@ declare class HostedAssetStore {
     /** The bytes behind an `/uploaded-assets/…` address: an exact version URL, or an Entry's `asset-<id>` reference. */
     serve(pathname: string): Promise<Response | null>;
     private stage;
+    /** `edit` checks the revision of what it changes, so a write to anything else in between only asks for another look. An explicit expected token that no longer matches is a conflict, never retried. */
     private mutate;
     private editRecord;
     private editFolder;

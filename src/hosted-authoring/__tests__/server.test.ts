@@ -9,6 +9,7 @@ import { createHostedAuthoringServer, type HostedAuthoringServerOptions, type R2
 import { createD1HostedAuthoringStore } from "../store";
 import { createRemoteRecordTransactions } from "../remote";
 import { contentRecordsFromHostedProvider, hostedProviderFromContentRecords } from "../content-records";
+import { markWorkspaceEntriesPublished } from "../publish";
 import { hostedAssets } from "../app/assets";
 import { FileProviderContentStore } from "../../content/storage/file-provider/store";
 import { FILE_PROVIDER_CAPABILITY_HEADER, FILE_PROVIDER_OPERATION_HEADER, FILE_PROVIDER_WORKSPACE_HEADER } from "../../shared/file-provider/protocol";
@@ -184,6 +185,22 @@ describe("hosted authoring server", () => {
     expect(JSON.stringify((await (await post("admin", "/publish/plan")).json()).entries)).toBe("[]");
   });
 
+  it("marks a new Entry published although it was saved again, or something else was published, at the same moment", async () => {
+    const f = await fixture();
+    const store = await f.contentStore("editor");
+    const { entries, mutationToken } = await store.readAll();
+    const faq = entries.find(entry => entry.id === "faq-initial")!;
+    await store.transact({ expectedMutationToken: mutationToken, operations: ["faq-a", "faq-b"].map(id => ({ kind: "put-entry", record: { ...faq, id, lifecycle: "draft" } }) as const) });
+    const readAll = store.readAll.bind(store), activationFence = store.activationFence.bind(store);
+    const saved = { ...faq, id: "faq-a", lifecycle: "draft" as const, values: { ...faq.values, question: "Saved meanwhile" } };
+    vi.spyOn(store, "readAll").mockImplementationOnce(async () => { const all = await readAll(); await store.putEntry(saved); return all; });
+    vi.spyOn(store, "activationFence").mockImplementationOnce(async () => { const fence = await activationFence(); await store.reconcilePublication([], fence + 1); return fence; });
+    await markWorkspaceEntriesPublished(store, ["faq-a", "faq-b"]);
+    const now = (await readAll()).entries;
+    expect(["faq-a", "faq-b"].map(id => now.find(entry => entry.id === id)!.lifecycle)).toEqual(["published", "published"]);
+    expect(now.find(entry => entry.id === "faq-a")!.values.question).toBe("Saved meanwhile");
+  });
+
   it("brings a later code structure into an existing workspace, keeping values and drafts", async () => {
     const f = await fixture();
     const editor = await f.contentStore("editor");
@@ -291,6 +308,14 @@ describe("hosted authoring server", () => {
     expect((await serve(`/uploaded-assets/sha256-${checksum}.png`, null))!.status).toBe(401);
     expect((await serve(`/uploaded-assets/sha256-${"0".repeat(64)}.png`))!.status).toBe(404);
     expect(await serve("/assets/logo.png")).toBeNull();
+  });
+
+  it("keeps every file when members upload at the same moment", async () => {
+    const f = await fixture();
+    const names = ["a.png", "b.png", "c.png"];
+    const stores = await Promise.all(names.map(async (name) => (await hostedAssets(BASE, { files: [], truncated: false }, f.fetchAs(name)))!.store));
+    await Promise.all(stores.map((store, index) => store.upload(Object.assign(new Blob([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, index])], { type: "image/png" }), { name: names[index]! }))));
+    expect((await stores[0]!.list()).map(({ fileName }) => fileName).sort()).toEqual(names);
   });
 
   it("asks with the browser's own fetch, which works only as a plain function", async () => {

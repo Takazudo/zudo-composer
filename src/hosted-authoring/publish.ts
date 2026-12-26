@@ -32,16 +32,21 @@ export async function workspaceContent(store: HostedAuthoringStore): Promise<Tra
   return TransactionalContentStore.fromRecords(authoringRecordTransactions(store, "content"));
 }
 
-/** Marks these workspace Entries published, when they are still drafts. */
-export async function markWorkspaceEntriesPublished(content: TransactionalContentStore, ids: readonly string[]): Promise<void> {
-  if (!ids.length) return;
+/**
+ * Marks these workspace Entries published, when they are still drafts. An Entry saved again meanwhile, or another
+ * publish at the same moment, leaves some as they were, so they are looked at until none is left: the next publish
+ * would take an Entry that stayed a draft off the site.
+ */
+export async function markWorkspaceEntriesPublished(content: TransactionalContentStore, ids: readonly string[], attempts = 5): Promise<void> {
   const wanted = new Set(ids);
-  const entries = (await content.readAll()).entries.filter(entry => wanted.has(entry.id) && entry.lifecycle === "draft");
-  if (!entries.length) return;
-  await content.reconcilePublication(entries.map(entry => ({
-    ref: { providerId: WORKSPACE_CONTENT_PROVIDER_ID, modelId: entry.modelId, recordId: entry.id },
-    expectedGeneration: entry.generation,
-    expectedDigest: contentEntryDigest(entry),
-    lifecycle: "published",
-  })), await content.activationFence() + 1);
+  for (let attempt = 0; wanted.size && attempt < attempts; attempt++) {
+    const entries = (await content.readAll()).entries.filter(entry => wanted.has(entry.id) && entry.lifecycle === "draft");
+    if (!entries.length) return;
+    await content.reconcilePublication(entries.map(entry => ({
+      ref: { providerId: WORKSPACE_CONTENT_PROVIDER_ID, modelId: entry.modelId, recordId: entry.id },
+      expectedGeneration: entry.generation,
+      expectedDigest: contentEntryDigest(entry),
+      lifecycle: "published",
+    })), await content.activationFence() + 1);
+  }
 }

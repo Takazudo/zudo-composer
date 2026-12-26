@@ -16,7 +16,7 @@ beforeEach(async () => {
 });
 
 /** With `waiting`, every read takes the project as it is then and answers once its turn there is called. */
-function setup(initial = sample, waiting?: (() => void)[]) {
+function setup(initial = sample, waiting?: (() => void)[], readPublishedContent: () => Promise<SiteProject["providers"]["content"]> = async () => sample.providers.content) {
   let project = initial;
   let notify: (channel?: string) => void = () => {};
   const data = createSiteData({
@@ -27,7 +27,7 @@ function setup(initial = sample, waiting?: (() => void)[]) {
         return { status: "ready", project: read };
       },
       subscribeChanges: (listener) => { notify = listener; return () => {}; },
-      readPublishedContent: async () => sample.providers.content,
+      readPublishedContent,
     },
     catalog: activeComponentProvider.catalog, manifest: activeComponentManifest, presentation, draftScope: (value) => value.id,
   });
@@ -158,6 +158,22 @@ describe("site data", () => {
     reads[2]!();
     await vi.waitFor(() => expect(held().get(added.recordId)!.generation).toBe(9));
     expect(held().has(removed.id)).toBe(true);
+    data.dispose();
+  });
+
+  it("compares with what was published last, whichever answer comes in first", async () => {
+    const answers: ((content: SiteProject["providers"]["content"]) => void)[] = [];
+    const { data } = setup(sample, undefined, () => new Promise((answer) => answers.push(answer)));
+    data.start();
+    answers[0]!([]);
+    await vi.waitFor(() => expect(entries(data.published.value!)).toEqual([]));
+    void data.refreshPublished();
+    void data.refreshPublished();
+    answers[2]!(sample.providers.content);
+    await vi.waitFor(() => expect(entries(data.published.value!)).toHaveLength(entries(sample).length));
+    answers[1]!([]);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(entries(data.published.value!)).toHaveLength(entries(sample).length);
     data.dispose();
   });
 

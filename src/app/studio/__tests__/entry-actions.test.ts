@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { activeComponentManifest, activeComponentProvider } from "../../../features/composer/active-pack";
 import { createDemoWorkspaceProviders } from "../../../hosted-demo/workspaces";
 import type { SiteProject } from "../../../site-project/model/types";
+import type { PageMetadataBinding } from "../../../site-project/page-head";
 import { loadSampleSiteProjectWithAssetLock } from "../../../test/sample-asset-lock";
 import { computeSiteProjectRevision } from "../../empty-site-project";
 import { createProductionProviderIntegration, type ContentPublishing, type PublishedContent } from "../../provider-integration";
 import { EditorialError } from "../../../content/editorial";
-import { createEntryActions, type EntryStore } from "../entry-actions";
+import { createEntryActions, type EntryLifecycle, type EntryStore } from "../entry-actions";
 import { entryKey } from "../entry-refs";
 import { createSiteData, type SiteData } from "../site-data";
 import type { EntryFilter, PreviewVersion, StudioDialog } from "../studio-state";
@@ -25,7 +26,7 @@ beforeEach(async () => {
 afterEach(() => site.dispose());
 
 /** The editor's state around a real Content store in memory, as a demo has it. */
-async function open(publishedContent?: () => Promise<PublishedContent | null>, publishing?: ContentPublishing) {
+async function open(publishedContent?: () => Promise<PublishedContent | null>, publishing?: ContentPublishing, pageMetadata: readonly PageMetadataBinding[] = []) {
   const integration = createProductionProviderIntegration({
     project: sample, sourceRevision: await computeSiteProjectRevision(sample), assetProvider: null,
     createProviders: createDemoWorkspaceProviders(), publishedContent,
@@ -33,7 +34,7 @@ async function open(publishedContent?: () => Promise<PublishedContent | null>, p
   expect(await integration.initialization.initialize()).toEqual({ status: "ready" });
   site = createSiteData({
     source: integration, catalog: activeComponentProvider.catalog, manifest: activeComponentManifest,
-    presentation: { components: {}, entries: {}, pageMetadata: [], createLimits: {} }, draftScope: (project) => project.id,
+    presentation: { components: {}, entries: {}, pageMetadata, createLimits: {} }, draftScope: (project) => project.id,
   });
   site.start();
   const { store } = integration.contentProvider;
@@ -180,6 +181,25 @@ describe("entry actions", () => {
     expect((await store.getEntry(ref.recordId)).status).toBe("not-found");
   });
 
+  it("catches up when someone else took the Entry away first", async () => {
+    const { actions, store } = await open(async () => sample.providers.content);
+    const now = async () => { const held = await store.getEntry(ref.recordId); return { entry: ref, expectedGeneration: held.status === "loaded" ? held.record.generation : 0 }; };
+    const elsewhere = store as unknown as EntryLifecycle, refresh = vi.spyOn(site, "refresh");
+    await elsewhere.unpublishSourceEntry(await now());
+    expect(site.saved.value!.providers.content[0]!.entries.find(({ id }) => id === ref.recordId)!.lifecycle).toBe("published");
+    expect(await actions.unpublish(key)).toBe("This entry is already unpublished.");
+    await settled(() => expect(site.index.value!.entry(key)?.record.lifecycle).toBe("draft"));
+    await elsewhere.trashSourceEntry(await now());
+    expect(entries()).toContain(key);
+    expect(await actions.trash(key)).toBe("This entry was already removed.");
+    await settled(() => expect(entries()).not.toContain(key));
+    const articles = type(`content-filesystem/${MODEL}`), [trashed] = await actions.trashed(articles);
+    await elsewhere.restoreSourceEntry({ entry: ref, revisionId: trashed!.revisionId });
+    expect(await actions.restore(articles, trashed!)).toBe("This entry was already restored.");
+    await settled(() => expect(entries()).toContain(key));
+    expect(refresh).toHaveBeenCalledTimes(3);
+  });
+
   it("puts an Entry back on the site, before and after a release took it off", async () => {
     let published = sample.providers.content;
     const { actions, store, notify } = await open(async () => published);
@@ -200,8 +220,8 @@ describe("entry actions", () => {
     expect(notify).toHaveBeenLastCalledWith("Published again · Goes out with the next release");
     await settled(() => expect(site.index.value!.entry(key)).toMatchObject({ offline: false, drafted: true }));
     expect(actions.discardable(key)).toBeNull();
-    expect(await actions.republish(key)).toBe("Entry is published already.");
-    expect(notify).toHaveBeenLastCalledWith("Entry is published already.");
+    expect(await actions.republish(key)).toBe("This entry is already published.");
+    expect(notify).toHaveBeenLastCalledWith("This entry is already published.");
   });
 
   it("goes on where taking an Entry offline and away stopped halfway", async () => {
@@ -248,6 +268,19 @@ describe("entry actions", () => {
     actions.askUnpublish(entryKey({ ...ref, modelId: "home-content", recordId: "home-entry" }));
     expect(studio.dialog.value).toMatchObject({ kind: "notice", message: "The site's source code uses this entry: Home page mapping. Only a change to the source code can remove it." });
     actions.askUnpublish(entryKey({ ...ref, recordId: "article-moving-parts" }));
+    expect(studio.dialog.value).toMatchObject({ kind: "confirm", title: "Unpublish this entry?" });
+  });
+
+  it("keeps the Entry a page's metadata comes from, unless the page is made from it", async () => {
+    const source = { sitemapProviderId: "sitemap-filesystem", sitemapId: "sample-studio-sitemap", templateId: "page", providerId: "content-filesystem" };
+    const { actions, studio } = await open(async () => sample.providers.content, undefined, [
+      { ...source, pageId: "journal-node", modelId: MODEL, recordId: "article-moving-parts", title: field("heading") },
+      { ...source, pageId: "journal-entry-node", modelId: MODEL, title: field("heading") },
+    ]);
+    actions.askUnpublish(entryKey({ ...ref, recordId: "article-moving-parts" }));
+    expect(studio.dialog.value).toEqual({ kind: "notice", title: "This entry has to stay", message: "The site's source code uses this entry: Page metadata · Journal. Only a change to the source code can remove it." });
+    expect(site.index.value!.pages.find(({ entry }) => entry === key)?.texts?.recordId).toBe(ref.recordId);
+    actions.askUnpublish(key);
     expect(studio.dialog.value).toMatchObject({ kind: "confirm", title: "Unpublish this entry?" });
   });
 

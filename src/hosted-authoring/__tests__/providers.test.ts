@@ -154,6 +154,20 @@ describe("hosted file-provider routes", () => {
     expect(hostedProviderAction("content", "editorial-trash-list")).toBe("read");
   });
 
+  it("looks again when another member's save lands while an Entry is taken offline", async () => {
+    let meanwhile: () => Promise<unknown> = async () => undefined;
+    const f = await fixture({ sourceProject: async () => { const write = meanwhile; meanwhile = async () => undefined; await write(); return { providers: { compositions: [], content: [], mappings: [], sitemaps: [] }, collectionAttachments: [] } as never; } });
+    const alice = f.content("alice"), bob = f.content("bob");
+    const { entries } = await alice.readAll();
+    const entry = structuredClone(entries.find(({ id }) => id === "lesson-entry")!), other = structuredClone(entries.find(({ id }) => id !== "lesson-entry")!);
+    const ask = { entry: { providerId: alice.provider.id, modelId: "lesson", recordId: "lesson-entry" }, expectedGeneration: entry.generation };
+    meanwhile = () => bob.putEntry(other);
+    expect(await alice.unpublishSourceEntry(ask)).toEqual({ id: "lesson-entry", lifecycle: "draft" });
+    const now = (await alice.readAll()).entries.find(({ id }) => id === "lesson-entry")!;
+    meanwhile = () => bob.putEntry({ ...now, values: { ...now.values, title: "Changed by Bob" } });
+    await expect(alice.trashSourceEntry({ ...ask, expectedGeneration: now.generation })).rejects.toMatchObject({ code: "revision-conflict" });
+  });
+
   it("keeps a restore within the host's creation limit", async () => {
     let limit = 0;
     const f = await fixture({ createLimits: () => ({ lesson: limit }) });
