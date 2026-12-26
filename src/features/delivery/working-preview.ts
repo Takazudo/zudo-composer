@@ -30,24 +30,29 @@ export async function loadWorkingPreviewSnapshot(
   try {
     let project: SiteProject;
     let capture: WorkspaceCapture | undefined;
-    if (providers.assetProvider) {
-      const snapshot = await providers.captureWorkspace();
-      if (snapshot.status !== "ready") return { status: "provider-error", message: snapshot.status === "unavailable" ? snapshot.error.message : `Workspace capture ${snapshot.status}; retry after completing pending edits.`, retryable: true };
-      project = snapshot.project; capture = snapshot.capture; onCapture?.(capture);
+    const snapshot = providers.assetProvider && await providers.captureWorkspace();
+    // Files that cannot be asked for matter only to a site that uses one.
+    const withoutFiles = snapshot?.status === "unavailable" && snapshot.source === `assets:${providers.assetProvider?.descriptor.id}` ? snapshot.error : undefined;
+    if (snapshot?.status === "ready") {
+      ({ project, capture } = snapshot);
+      onCapture?.(capture);
+    } else if (snapshot && !withoutFiles) {
+      return { status: "provider-error", message: snapshot.status === "unavailable" ? snapshot.error.message : `Workspace capture ${snapshot.status}; retry after completing pending edits.`, retryable: true };
     } else {
       // Static/committed assets need no authoring provider. This is explicitly
       // detached output, not proof of cross-domain release currentness.
-      const snapshot = await providers.getCurrentSiteProject({ flushSessions: true });
-      if (snapshot.status === "error") return { status: "provider-error", message: snapshot.error.message, retryable: snapshot.error.retryable };
-      project = snapshot.project;
+      const current = await providers.getCurrentSiteProject({ flushSessions: true });
+      if (current.status === "error") return { status: "provider-error", message: current.error.message, retryable: current.error.retryable };
+      ({ project } = current);
     }
     const validated = validateSiteProject(transform ? transform(project) : project, { componentPack: providers.componentProvider.manifest });
     if (!validated.ok) return { status: "validation-error", message: validated.diagnostics.map(({ message }) => message).join(" ") };
     const assetSnapshot = capture?.values[`assets:${providers.assetProvider?.descriptor.id}`];
     if (capture && !validateAssetSnapshot(assetSnapshot)) return { status: "compiler-error", message: "Aggregate capture has no valid Asset snapshot." };
-    const compilation = await compileWithCapturedAsset(validated.project, { catalog: providers.componentProvider.catalog, assetStore: providers.assetProvider?.store,
+    const compilation = await compileWithCapturedAsset(validated.project, { catalog: providers.componentProvider.catalog, assetStore: withoutFiles ? undefined : providers.assetProvider?.store,
       ...(capture ? { snapshot: assetSnapshot as import("../../assets/model").AssetSnapshot, isCaptureCurrent: () => providers.isCaptureCurrent(capture!) } : {}),
     });
+    if (compilation.status === "blocked" && withoutFiles) return { status: "provider-error", message: withoutFiles.message, retryable: true };
     if (compilation.status === "blocked") return { status: "compiler-error", message: compilation.diagnostics.map(({ message }) => message).join(" ") };
     const sitemap = activeSitemap(validated.project);
     return sitemap ? { status: "ready", sourceKind: "working-preview", project: validated.project, build: compilation.build, sitemap } : { status: "validation-error", message: "The active Sitemap is unavailable." };

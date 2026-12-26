@@ -1,0 +1,2 @@
+/* The message stands where the editor will show it, under the room of the bar. */
+.cms-opening { display: flex; min-height: 100dvh; padding-top: var(--zc-top); }

@@ -4,7 +4,7 @@ import { constants } from "node:fs";
 import { lstat, mkdir, mkdtemp, open, readFile, readdir, rename, rm, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { DEFAULT_ASSET_MANIFEST_PATH, allocatePortablePaths, canonicalJson, createSmartHttpTransport, encodeAssetManifest, isRetryableClass, materializeTree, nextDeliveryState, normalizeAssetManifest, runDeliverySlice, snapshotManifestDigest } from "@takazudo/zudo-artifacts-store";
-import { _ as executeAuthoringOperation, t as captureHost } from "./generated/inspect-B8A3tk7t.mjs";
+import { _ as executeAuthoringOperation, t as captureHost } from "./generated/inspect-CYqyG_sN.mjs";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 // server/artifacts-sync/inventory.ts

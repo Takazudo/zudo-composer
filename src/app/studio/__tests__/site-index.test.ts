@@ -430,4 +430,34 @@ describe("site index", () => {
     expect(site.page(path!)).toMatchObject({ parent: "/journal", children: [], problem: expect.any(String) });
     expect(new Set(site.pages.map((page) => page.pathname)).size).toBe(site.pages.length);
   });
+
+  it.each([[1, 3], [3, 1]])("leaves an address to the page visitors find there when course %i takes the one of course %i", async (taker, owner) => {
+    const saved = brochureSite(), draft = structuredClone(saved);
+    const course = (value: SiteProject, number: number) => value.providers.content[0]!.entries.find(({ id }) => id === `course-${number}`)!;
+    const key = (number: number) => entryKey({ providerId: PROVIDER, modelId: "course", recordId: `course-${number}` });
+    const slug = course(saved, owner).values["course-slug"]!;
+    course(draft, taker).values["course-slug"] = slug;
+    course(draft, owner).values["course-name"] = "Also changed";
+    const site = await brochureIndex(draft, { published: saved });
+    expect(site.page(`/courses/${slug}`)).toMatchObject({ entry: key(owner), title: "Also changed" });
+    expect(site.page(`/courses/${slug}`)!.problem).toBeUndefined();
+    expect(site.placementsOn(`/courses/${slug}`).map(({ entry }) => entry)).toEqual([key(owner)]);
+    expect(site.pages.filter(({ problem }) => problem)).toMatchObject([{ entry: key(taker), pathname: `/courses/${slug}/…`, problem: "Another page has the same address." }]);
+    expect(site.draftPages).toContain(`/courses/${slug}/…`);
+  });
+
+  it("leaves out what lies below a page that lost its address", async () => {
+    const value = brochureSite();
+    const top = value.providers.sitemaps[0]!.records[0]!.document.root[0]!;
+    const about = top.children.find(({ id }) => id === "about")!;
+    const below = (id: string, slug: string) => ({ ...structuredClone(top), id, slug, children: [] });
+    top.children.push({ ...structuredClone(about), id: "about-again", children: [below("again-team", "team"), below("again-press", "press")] });
+    about.children.push(below("team", "team"));
+    const site = await brochureIndex(value);
+    const inside = site.pages.filter(({ pathname }) => pathname.startsWith("/about"));
+    expect(inside.map(({ pathname, nodeId, problem }) => [pathname, nodeId, problem])).toEqual([
+      ["/about", "about", undefined], ["/about/team", "team", undefined], ["/about/…", "about-again", "Another page has the same address."],
+    ]);
+    expect([site.placementsOn("/about/team"), site.placementsOn("/about/press")].map(({ length }) => length > 0)).toEqual([true, false]);
+  });
 });

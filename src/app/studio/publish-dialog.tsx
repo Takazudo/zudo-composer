@@ -129,7 +129,7 @@ function ChangeRow({ studio: { site }, change: { entry, change, fields, lifecycl
   return (
     <li>
       <LineIcon name={type.value ? typeIcon(type.value) : "file-text"} size={16} />
-      <span class="cms-rows__text"><b>{title}</b><small>{computed(() => [type.value?.name, effect, labels.value].filter(Boolean).join(" · "))}</small></span>
+      <span class="cms-rows__text"><b>{title}</b><small>{computed(() => [type.value?.name, effect, labels.value].filter((part) => part && part !== title.value).join(" · "))}</small></span>
     </li>
   );
 }

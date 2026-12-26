@@ -49,7 +49,7 @@ export function RequestDialog({ studio, op, page: pathname, onClose }: { studio:
   };
   const named = op === "add-page" || op === "rename-page";
   return (
-    <Dialog open class="cms-ui" title={TITLES[op]} onClose={onClose} dismissOnBackdrop={false} footer={<>
+    <Dialog open class="cms-ui" title={TITLES[op]} onClose={onClose} lightDismiss={false} footer={<>
       <Button on:click={onClose}>Cancel</Button>
       <Button variant="primary" on:click={submit}>Add to requests</Button>
     </>}>

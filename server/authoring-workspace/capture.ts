@@ -93,14 +93,13 @@ interface SourceRead<T> { mutationToken: WorkspaceToken; value: T }
 async function openCapture(options: Pick<CaptureAuthoringWorkspaceOptions, "composerConfig" | "pack">) {
   const host = await captureHost({ config: options.composerConfig, pack: options.pack });
   const { registry, compositions, content, mappings, sitemaps, assets } = host.stores;
-  // captureHost has just read every store, so that is each source's first read.
-  // The token checks around it refuse a store that moved since; a retry reads again.
+  // captureHost has just read every store: that is each source's first read, unless the store has moved since.
   const source = <T>(id: string, token: () => Promise<WorkspaceToken>, opened: SourceRead<T>, readAgain: () => Promise<SourceRead<T>>): WorkspaceSnapshotSource<T> => {
     let first: SourceRead<T> | undefined = opened;
     return { id, token, read: async () => {
-      const read = first ?? await readAgain();
+      const read = first;
       first = undefined;
-      return read;
+      return read && await token() === read.mutationToken ? read : readAgain();
     } };
   };
   const recordSource = <T>(id: "compositions" | "mappings" | "sitemaps", store: { mutationToken(): Promise<WorkspaceToken>; snapshot(): Promise<{ mutationToken: WorkspaceToken; records: T }> }, records: T) =>

@@ -10,6 +10,8 @@ import { DEMO_EDITOR_HOSTS } from "../../../../scripts/demo-editor-hosts.mjs";
 import { loadHostContext } from "../../../../server/host-context.mjs";
 import { createHostedAuthoringServer } from "../../server";
 import { contentRecordsFromSeed } from "../../content-records";
+import { FILE_PROVIDER_OPERATION_HEADER } from "../../../shared/file-provider/protocol";
+import { askAhead } from "../ahead";
 import { createHostedWorkspaceProviders } from "../providers";
 import { hostedHostPages, hostedPublishedContent } from "../site";
 import { createHostedSitePages, type HostedPageRenderer } from "../../pages";
@@ -40,6 +42,7 @@ function sqliteD1(): D1DatabaseLike {
 describe("hosted Composer providers", () => {
   let project: SiteProject;
   let createIntegration: typeof import("../../../app/provider-integration").createProductionProviderIntegration;
+  let createHostedAuthoringIntegration: typeof import("../bootstrap").createHostedAuthoringIntegration;
 
   beforeAll(async () => {
     const host = await loadHostContext({ workspaceRoot: resolve(repositoryRoot, DEMO_EDITOR_HOSTS.sample), env: {} });
@@ -50,11 +53,15 @@ describe("hosted Composer providers", () => {
     vi.resetModules();
     vi.doMock("virtual:zudo-composer-pack", () => ({ componentPack: host.pack }));
     vi.doMock("virtual:site-project-source", () => ({ default: null, siteProject: null, siteProjectRevision: null, deliverySource: { status: "no-active" } }));
+    vi.doMock("virtual:demo-editor-project", () => ({ project }));
+    vi.doMock("virtual:hosted-authoring-app", () => ({ hostedAuthoring: {
+      authoringBase: BASE, workspaceId: "sample-hosted", label: "CMS", hostPages: true, accountLinks: [], siteFiles: { files: [], truncated: false },
+    } }));
     createIntegration = (await import("../../../app/provider-integration")).createProductionProviderIntegration;
+    ({ createHostedAuthoringIntegration } = await import("../bootstrap"));
   });
   afterAll(() => {
-    vi.doUnmock("virtual:zudo-composer-pack");
-    vi.doUnmock("virtual:site-project-source");
+    for (const id of ["virtual:zudo-composer-pack", "virtual:site-project-source", "virtual:demo-editor-project", "virtual:hosted-authoring-app"]) vi.doUnmock(id);
     vi.resetModules();
   });
 
@@ -101,6 +108,29 @@ describe("hosted Composer providers", () => {
     expect(current.project.providers.compositions[0]!.records.length).toBe(project.providers.compositions[0]!.records.length);
     const local = project.providers.content.find(provider => provider.id === "content-filesystem")!;
     expect((await integration.contentProvider.store.readAll()).entries.length).toBe(local.entries.length);
+  });
+
+  it("opens on what was asked ahead, and then asks only whether it is still true", async () => {
+    const f = await fixture();
+    const asked: string[] = [];
+    const network: typeof fetch = (input, init) => {
+      const operation = new Headers(init?.headers).get(FILE_PROVIDER_OPERATION_HEADER);
+      asked.push([String(input).slice(BASE.length), ...(operation ? [operation] : [])].join(" "));
+      return f.fetchAs("alice")(input, init);
+    };
+    const ahead = askAhead({ authoringBase: BASE, workspaceId: "sample-hosted" }, network);
+    expect(asked.splice(0)).toEqual(["/providers/content read-all", "/providers/assets", "/publish/access", "/published-content"]);
+    const integration = await createHostedAuthoringIntegration({ editing: true, fetchImpl: ahead });
+    expect((await integration.getCurrentSiteProject()).status).toBe("ready");
+    expect(await integration.readPublishedContent!()).toHaveLength(1);
+    expect(asked).toEqual(["/providers/content mutation-token"]);
+  });
+
+  it("does not open an editor that would miss its Publish, but shows the site", async () => {
+    const f = await fixture();
+    const fetchImpl: typeof fetch = async (input, init) => (String(input).includes("/publish/") ? new Response("", { status: 503 }) : f.fetchAs("alice")(input, init));
+    await expect(createHostedAuthoringIntegration({ editing: true, fetchImpl })).rejects.toThrow(/could not be read/);
+    expect((await (await createHostedAuthoringIntegration({ fetchImpl })).getCurrentSiteProject()).status).toBe("ready");
   });
 
   it("saves a draft to the hosted workspace, where every member's tab reads it", async () => {

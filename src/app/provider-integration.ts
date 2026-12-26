@@ -1,6 +1,6 @@
 import injectedSiteProject, { deliverySource as injectedDeliverySource, siteProjectRevision as injectedSiteProjectRevision } from "virtual:site-project-source";
 import { COMPOSITION_PROVIDERS, CompositionPersistenceError, createFileProviderCompositionStore, diagnoseDocument, isCompositionCollectionStore, type CompositionInitializationOutcome, type CompositionProvider, type CompositionStore } from "../composer/browser";
-import { CONTENT_PROVIDERS, ContentPersistenceError, type ContentInitializationOutcome, type ContentProvider } from "../content/library";
+import { CONTENT_PROVIDERS, ContentPersistenceError, type ContentInitializationOutcome, type ContentProvider, type ContentSnapshot } from "../content/library";
 import type { ContentEntryRecord, ContentEntryRef } from "../content/model";
 import { createFileProviderContentProvider, readContentFileProviderConfig } from "../content/storage/file-provider";
 import { activeComponentProvider } from "../features/composer/active-pack";
@@ -15,7 +15,7 @@ import { createFileProviderWorkspaceStorage, withWorkspaceInitializationLock, ty
 import { AUTHORING_PERSISTENCE_CHANNELS, isAuthoringPersistenceChannel, ASSET_PERSISTENCE_CHANNEL, STORE_CHANNELS } from "./persistence-channels";
 import { projectFromWorkspace, type WorkspaceRecord } from "./workspace-record";
 import { createWorkspaceSaveRegistry, type WorkspaceSaveRegistry } from "./workspace-sessions";
-import { captureWorkspaceSnapshot, checkWorkspaceCapture, type WorkspaceCapture, type WorkspaceCaptureOutcome, type WorkspaceSnapshotSource, type WorkspaceToken } from "./workspace-snapshot";
+import { captureWorkspaceSnapshot, checkWorkspaceCapture, readWorkspaceSources, type WorkspaceCapture, type WorkspaceCaptureOutcome, type WorkspaceSnapshotSource, type WorkspaceToken } from "./workspace-snapshot";
 import { reportPersistenceChange, subscribePersistenceChanges } from "../shared/persistence-generation";
 import { discardWorkspaceSeed } from "./workspace-seeding";
 import { localHostPages, localPublishedContent, watchLocalChanges } from "./local-site";
@@ -127,7 +127,6 @@ export interface AccountLink {
 }
 export interface HostAccount { readonly links: readonly AccountLink[] }
 
-interface ContentSnapshotStore { readAll(): Promise<{ models: SiteProject["providers"]["content"][number]["models"]; entries: SiteProject["providers"]["content"][number]["entries"] }> }
 interface MappingSnapshotStore { readAll(): Promise<readonly MappingRecord[]> }
 
 export interface ProductionProviderIntegration {
@@ -289,6 +288,7 @@ export function createProductionProviderIntegration(options: ProductionProviderI
   let workspaceId = options.workspaceId;
   let mappingSeed: readonly MappingRecord[] = [];
   let sitemapSeed: readonly SitemapRecord[] = [];
+  let openedContent: ContentSnapshot | undefined;
   // Every provider request carries the open workspace, and the dev server turns
   // that name into the directory below its own domain root. Resolving it per
   // call rather than capturing it is what lets one set of providers outlive a
@@ -352,9 +352,8 @@ export function createProductionProviderIntegration(options: ProductionProviderI
     return result;
   };
 
-  const verifyMappingRefs = async (records: readonly MappingRecord[] = mappingSeed): Promise<void> => {
+  const verifyMappingRefs = async (content: ContentSnapshot, records: readonly MappingRecord[] = mappingSeed): Promise<void> => {
     const compositions = await compositionIdsByProvider();
-    const content = await (baseContent.store as unknown as ContentSnapshotStore).readAll();
     const modelIds = new Set(content.models.map(({ id }) => id));
     for (const record of records) {
       const compositionProviderId = resolveBrowserProviderId("compositions", record.document.composition.providerId, "mapping");
@@ -388,21 +387,34 @@ export function createProductionProviderIntegration(options: ProductionProviderI
     }
   };
 
-  const snapshotNow = async (capture?: WorkspaceCapture, allowAttachmentDiagnostics = false): Promise<SiteProject> => {
+  /** The whole project. `known` holds what was read already, by the ids of the capture's sources; the rest is read now. */
+  const snapshotNow = async (known: WorkspaceCapture["values"] = {}, allowAttachmentDiagnostics = false): Promise<SiteProject> => {
     if (!project) throw activated.error!;
-    const authored = capture?.values.workspace as WorkspaceRecord | undefined ?? await storage.open(workspaceId);
+    const authored = known.workspace as WorkspaceRecord | undefined ?? await storage.open(workspaceId);
     if (!authored) throw new ProviderIntegrationError("snapshot", "Workspace metadata is unavailable.");
     const next = projectFromWorkspace(authored);
     for (const declared of next.providers.compositions) {
       const provider = byDomain.compositions.get(browserProviderIdFor("compositions", declared.id) as "files");
       if (!provider) throw new ProviderIntegrationError("snapshot", `Composition provider "${declared.id}" is unavailable.`);
-      if (capture) { declared.records = [...capture.values[`compositions:${declared.id}`] as typeof declared.records]; continue; }
-      if (isCompositionCollectionStore(provider.store)) declared.records = [...await provider.store.readAll()];
-      else { const summaries = await provider.store.list(); declared.records = await Promise.all(summaries.map(async ({ id }) => { const loaded = await provider.store.get(id); if (loaded.status !== "loaded") throw new ProviderIntegrationError("snapshot", `Composition "${id}" could not be loaded coherently.`); return loaded.record; })); }
+      declared.records = [...known[`compositions:${declared.id}`] as typeof declared.records | undefined ?? await readCompositionRecords(provider)];
     }
-    for (const declared of next.providers.content) { const provider = byDomain.content.get(browserProviderIdFor("content", declared.id) as "content-filesystem"); if (!provider || !("readAll" in provider.store)) throw new ProviderIntegrationError("snapshot", `Content provider "${declared.id}" lacks atomic snapshot support.`); const records = capture ? capture.values[`content:${declared.id}`] as Awaited<ReturnType<ContentSnapshotStore["readAll"]>> : await (provider.store as unknown as ContentSnapshotStore).readAll(); declared.models = [...records.models]; declared.entries = [...records.entries]; }
-    for (const declared of next.providers.mappings) { const provider = byDomain.mappings.get(browserProviderIdFor("mappings", declared.id) as "mapping-filesystem"); if (!provider || !("readAll" in provider.store)) throw new ProviderIntegrationError("snapshot", `Mapping provider "${declared.id}" lacks atomic snapshot support.`); declared.records = [...(capture ? capture.values[`mappings:${declared.id}`] as readonly MappingRecord[] : await (provider.store as unknown as MappingSnapshotStore).readAll())]; }
-    for (const declared of next.providers.sitemaps) { const provider = byDomain.sitemaps.get(browserProviderIdFor("sitemaps", declared.id) as "sitemap-filesystem"); if (!provider || !isSitemapCollectionStore(provider.store)) throw new ProviderIntegrationError("snapshot", `Sitemap provider "${declared.id}" lacks atomic snapshot support.`); declared.records = [...(capture ? capture.values[`sitemaps:${declared.id}`] as readonly SitemapRecord[] : await provider.store.readAll())]; }
+    for (const declared of next.providers.content) {
+      const provider = byDomain.content.get(browserProviderIdFor("content", declared.id) as "content-filesystem");
+      if (!provider) throw new ProviderIntegrationError("snapshot", `Content provider "${declared.id}" is unavailable.`);
+      const { models, entries } = known[`content:${declared.id}`] as ContentSnapshot | undefined ?? await provider.store.readAll();
+      declared.models = [...models];
+      declared.entries = [...entries];
+    }
+    for (const declared of next.providers.mappings) {
+      const provider = byDomain.mappings.get(browserProviderIdFor("mappings", declared.id) as "mapping-filesystem");
+      if (!provider || !("readAll" in provider.store)) throw new ProviderIntegrationError("snapshot", `Mapping provider "${declared.id}" lacks atomic snapshot support.`);
+      declared.records = [...known[`mappings:${declared.id}`] as readonly MappingRecord[] | undefined ?? await (provider.store as unknown as MappingSnapshotStore).readAll()];
+    }
+    for (const declared of next.providers.sitemaps) {
+      const provider = byDomain.sitemaps.get(browserProviderIdFor("sitemaps", declared.id) as "sitemap-filesystem");
+      if (!provider || !isSitemapCollectionStore(provider.store)) throw new ProviderIntegrationError("snapshot", `Sitemap provider "${declared.id}" lacks atomic snapshot support.`);
+      declared.records = [...known[`sitemaps:${declared.id}`] as readonly SitemapRecord[] | undefined ?? await provider.store.readAll()];
+    }
     const result = validateSiteProject(next, activeSiteProjectValidationContext);
     if (!result.ok) {
       const onlyAttachmentDiagnostics = result.diagnostics.length > 0 && result.diagnostics.every((item) => item.path.startsWith("$.collectionAttachments"));
@@ -458,14 +470,18 @@ export function createProductionProviderIntegration(options: ProductionProviderI
         sitemapSeed = seed?.providers.sitemaps.find(({ id }) => id === "sitemap-filesystem")?.records ?? [];
         for (const provider of baseCompositions) assertReady("composition", await provider.initialization[kind]());
         if (seed && isCompositionCollectionStore(baseComposition.store)) await baseComposition.store.seed(seed.providers.compositions.find(({ id }) => id === baseComposition.descriptor.id)?.records ?? []);
-        assertReady("content", await baseContent.initialization[kind]());
+        const opening = await baseContent.initialization[kind]();
+        assertReady("content", opening);
+        const opened = opening.status === "ready" ? opening.snapshot : undefined;
         const contentSeed = seed?.providers.content.find(({ id }) => id === "content-filesystem");
         if (contentSeed) await baseContent.store.seed({ models: contentSeed.models, entries: contentSeed.entries });
-        if (seed) await verifyMappingRefs();
+        // What the seed is checked with is also the first capture's Content, unless it has changed by then.
+        const content = opened ?? (seed && await baseContent.store.readAll());
+        if (seed) await verifyMappingRefs(content!);
         assertReady("mapping", await baseMapping.initialization[kind]());
         if (seed) await baseMapping.store.seed({ mappings: mappingSeed });
         assertReady("sitemap", await baseSitemap.initialization[kind]());
-        if (seed) { await verifySitemapRefs("startFresh"); if (isSitemapCollectionStore(baseSitemap.store)) await baseSitemap.store.seed(sitemapSeed); await snapshotNow(); await options.creation?.beforeComplete?.(); workspaceRecord = await storage.complete(workspaceId!, Boolean(options.creation?.beforeComplete)); }
+        if (seed) { await verifySitemapRefs("startFresh"); if (isSitemapCollectionStore(baseSitemap.store)) await baseSitemap.store.seed(sitemapSeed); await snapshotNow(Object.fromEntries(project.providers.content.map(({ id }) => [`content:${id}`, content]))); openedContent = content; await options.creation?.beforeComplete?.(); workspaceRecord = await storage.complete(workspaceId!, Boolean(options.creation?.beforeComplete)); }
         initialized = true;
         return { status: "ready" as const };
         } catch (cause) {
@@ -513,7 +529,13 @@ export function createProductionProviderIntegration(options: ProductionProviderI
     }
     for (const declared of project.providers.content) {
       const store = byDomain.content.get(browserProviderIdFor("content", declared.id) as "content-filesystem")!.store;
-      result.push({ id: `content:${declared.id}`, token: async () => (await store.readAll()).mutationToken, read: async () => { const value = await store.readAll(); return { mutationToken: value.mutationToken, value }; } });
+      const read = async () => {
+        const opened = openedContent;
+        openedContent = undefined;
+        const value = opened && await store.mutationToken() === opened.mutationToken ? opened : await store.readAll();
+        return { mutationToken: value.mutationToken, value };
+      };
+      result.push({ id: `content:${declared.id}`, token: () => store.mutationToken(), read });
     }
     if (includeAssets) {
       if (!assetProvider) throw new ProviderIntegrationError("snapshot", "Assets are unavailable; a release capture cannot claim a complete assets snapshot.", false);
@@ -597,23 +619,14 @@ export function createProductionProviderIntegration(options: ProductionProviderI
     const ready = await lifecycle.initialize();
     if (ready.status === "error") return { status: "unavailable", source: ready.error.phase, error: ready.error };
     const sessionGeneration = sessions.generation;
-    const before: Record<string, WorkspaceToken> = {};
-    const embedded: Record<string, WorkspaceToken> = {};
-    const values: Record<string, unknown> = {};
-    let sourceList: WorkspaceSnapshotSource[];
-    let current = "workspace";
-    try {
-      sourceList = sources(includeAssets);
-      for (const source of sourceList) { current = source.id; before[source.id] = await source.token(); }
-      for (const source of sourceList) { current = source.id; const snapshot = await source.read(); values[source.id] = snapshot.value; embedded[source.id] = snapshot.mutationToken; }
-      const changed: string[] = [];
-      for (const source of sourceList) { current = source.id; const after = await source.token(); if (before[source.id] !== embedded[source.id] || after !== embedded[source.id]) changed.push(source.id); }
-      if (sessions.generation !== sessionGeneration) changed.push("editor-sessions");
-      if (changed.length) return { status: "changed", sources: changed };
-      return { status: "ready", capture: { workspaceId, sessionGeneration, tokens: embedded, values } };
-    } catch (cause) {
-      return { status: "unavailable", source: current, error: cause instanceof Error ? cause : new Error("Snapshot read failed.", { cause }) };
-    }
+    let reading: Awaited<ReturnType<typeof readWorkspaceSources>>;
+    try { reading = await readWorkspaceSources(sources(includeAssets)); }
+    catch (cause) { return { status: "unavailable", source: "workspace", error: cause instanceof Error ? cause : new Error("Snapshot read failed.", { cause }) }; }
+    if (reading.status === "unavailable") return reading;
+    const { tokens, values } = reading;
+    const changed = [...reading.changed, ...(sessions.generation === sessionGeneration ? [] : ["editor-sessions"])];
+    if (changed.length) return { status: "changed", sources: changed };
+    return { status: "ready", capture: { workspaceId, sessionGeneration, tokens, values } };
   };
   /**
    * Capturing the workspace is a provider round trip since the stores moved onto
@@ -630,7 +643,7 @@ export function createProductionProviderIntegration(options: ProductionProviderI
     let value = await once();
     for (let attempt = 1; value.status === "changed" && attempt < STABLE_CAPTURE_ATTEMPTS; attempt += 1) value = await once();
     if (value.status !== "ready") return { status: "error", error: new ProviderIntegrationError("snapshot", value.status === "unavailable" ? `${value.source}: ${value.error.message}` : value.status === "save-failed" ? value.failures.map((failure) => `${failure.feature}/${failure.providerId}/${failure.recordId ?? "operation"}: ${failure.error.message}`).join("; ") : `Workspace changed during capture: ${value.sources.join(", ")}.`) };
-    try { return { status: "ready", project: await snapshotNow(value.capture, true) }; }
+    try { return { status: "ready", project: await snapshotNow(value.capture.values, true) }; }
     catch (cause) { return { status: "error", error: integrationError("snapshot", cause, "Snapshot validation failed.") }; }
   };
   const local = options.createProviders === undefined;
@@ -656,7 +669,7 @@ export function createProductionProviderIntegration(options: ProductionProviderI
     captureWorkspace: async (): Promise<WorkspaceProjectCaptureOutcome> => {
       const outcome = await capture(true);
       if (outcome.status !== "ready") return outcome;
-      try { return { ...outcome, project: await snapshotNow(outcome.capture) }; }
+      try { return { ...outcome, project: await snapshotNow(outcome.capture.values) }; }
       catch (cause) { return { status: "unavailable", source: "project-validation", error: integrationError("snapshot", cause, "Project validation failed.") }; }
     }, isCaptureCurrent,
     getCurrentSiteProject,

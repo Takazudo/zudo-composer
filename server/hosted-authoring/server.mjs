@@ -6353,6 +6353,26 @@ var META_KEYS = [
 function contentError(operation, code, message, cause) {
 	return new ContentPersistenceError(operation, code, message, code === "read-failed" || code === "write-failed" || code === "conflict" || code === "transaction-failed", cause === void 0 ? void 0 : { cause });
 }
+function parseRecord({ id, json }, operation) {
+	try {
+		return JSON.parse(json);
+	} catch (cause) {
+		throw contentError(operation, "blocked", `Content record "${id}" is not valid JSON. It was preserved; explicit recovery is required.`, cause);
+	}
+}
+function decodeMarker(record, operation) {
+	if (record === void 0) throw contentError(operation, "unsupported-version", "Content storage has no layout marker. Records are preserved; explicit recovery is required.");
+	const meta = parseRecord(record, operation);
+	if (!isPlainObject(meta) || Object.keys(meta).sort().join(",") !== META_KEYS.slice().sort().join(",") || !sameLayout$2(meta.layout) || !Number.isSafeInteger(meta.mutationToken) || meta.mutationToken < 0 || !Number.isSafeInteger(meta.activationGeneration) || meta.activationGeneration < 0) throw contentError(operation, "unsupported-version", "Content storage layout marker is missing or unsupported. Records are preserved; explicit recovery is required.");
+	return {
+		mutationToken: meta.mutationToken,
+		activationGeneration: meta.activationGeneration
+	};
+}
+/** The store's current token, for a reader that asks only for the marker record (`CONTENT_META_RECORD_ID`). */
+function contentTokenOf(marker) {
+	return decodeMarker(marker, "read-all").mutationToken;
+}
 /** A plan's own refusal, rethrown unchanged instead of becoming a transaction failure. */
 var PlanRefusal = class {
 	reason;
@@ -6478,17 +6498,14 @@ var TransactionalContentStore = class {
 		}
 	}
 	decode(snapshot, operation) {
-		const metaJson = snapshot.records.find((record) => record.id === CONTENT_META_RECORD_ID)?.json;
-		if (metaJson === void 0) throw contentError(operation, "unsupported-version", "Content storage has no layout marker. Records are preserved; explicit recovery is required.");
-		const meta = this.parse(operation, CONTENT_META_RECORD_ID, metaJson);
-		if (!isPlainObject(meta) || Object.keys(meta).sort().join(",") !== META_KEYS.slice().sort().join(",") || !sameLayout$2(meta.layout) || !Number.isSafeInteger(meta.mutationToken) || meta.mutationToken < 0 || !Number.isSafeInteger(meta.activationGeneration) || meta.activationGeneration < 0) throw contentError(operation, "unsupported-version", "Content storage layout marker is missing or unsupported. Records are preserved; explicit recovery is required.");
+		const meta = decodeMarker(snapshot.records.find((record) => record.id === CONTENT_META_RECORD_ID), operation);
 		const models = [];
 		const entries = [];
 		const revisions = [];
 		const receipts = /* @__PURE__ */ new Map();
 		for (const record of snapshot.records) {
 			if (record.id === "meta") continue;
-			const raw = this.parse(operation, record.id, record.json);
+			const raw = parseRecord(record, operation);
 			if (record.id.startsWith("revision-")) {
 				if (!isRevision(raw) || revisionRecordId(raw.id) !== record.id) throw contentError(operation, "blocked", `Content history record "${record.id}" is malformed. It was preserved; explicit recovery is required.`);
 				revisions.push(raw);
@@ -6512,20 +6529,12 @@ var TransactionalContentStore = class {
 			} else throw contentError(operation, "unsupported-version", `Content storage holds a record outside the declared layout: ${record.id}`);
 		}
 		return {
-			mutationToken: meta.mutationToken,
-			activationGeneration: meta.activationGeneration,
+			...meta,
 			models: models.sort(compareById$2),
 			entries: entries.sort(compareById$2),
 			revisions: revisions.sort((a, b) => a.sequence - b.sequence || compareById$2(a, b)),
 			receipts
 		};
-	}
-	parse(operation, id, json) {
-		try {
-			return JSON.parse(json);
-		} catch (cause) {
-			throw contentError(operation, "blocked", `Content record "${id}" is not valid JSON. It was preserved; explicit recovery is required.`, cause);
-		}
 	}
 	/** Every record must load; a snapshot is all-or-nothing. */
 	strict(decoded, operation) {
@@ -7630,6 +7639,14 @@ function createD1HostedAuthoringStore(db, options) {
 				}))
 			};
 		},
+		async record(domain, id) {
+			known(domain);
+			const row = await prepare("SELECT json FROM authoring_record WHERE domain = ? AND id = ?", domain, id).first();
+			return row ? {
+				id,
+				json: String(row.json)
+			} : void 0;
+		},
 		async commit(domain, change) {
 			known(domain);
 			if (typeof change?.expectedMutationToken !== "string" || !Array.isArray(change.upserts) || !Array.isArray(change.deletes)) invalid("A commit needs the expected token, upserts and deletes.");
@@ -7716,7 +7733,7 @@ async function revisionOf(records, changes) {
 /**
 * The `pages` option of `createHostedAuthoringServer`: compiles the project with the workspace's Content (and the
 * unsaved changes) and draws the requested route with the host's renderer. A path the site has no page for is null.
-* Managed assets are not pinned: a hosted workspace has no file library yet.
+* Uploaded files are not pinned: a page names them by their reference, which `serveAsset` answers.
 */
 function createHostedSitePages(options) {
 	const catalog = createComponentCatalog(options.manifest);
@@ -9137,6 +9154,8 @@ var CONTENT_OPERATIONS = {
 		value: { configured: false }
 	})
 };
+/** Whether Content changed since a read. Every open editor asks this twice a minute, so it is answered from one record. */
+var CONTENT_TOKEN_OPERATION = "mutation-token";
 var RECORD_OPERATIONS = {
 	list: (store) => store.list(),
 	"read-all": (store) => store.readAll(),
@@ -9179,6 +9198,7 @@ var HOSTED_PROVIDER_WRITES = /* @__PURE__ */ new Set([
 ]);
 var OPERATIONS = {
 	content: /* @__PURE__ */ new Set([
+		CONTENT_TOKEN_OPERATION,
 		...Object.keys(CONTENT_OPERATIONS),
 		...EDITORIAL_OPERATIONS,
 		...LIFECYCLE_OPERATIONS
@@ -9224,6 +9244,23 @@ function authoringRecordTransactions(store, domain, retries = 3) {
 				} catch (error) {
 					if (!(error instanceof HostedAuthoringError && error.code === "conflict") || expectedMutationToken !== void 0 || attempt >= retries) throw error;
 				}
+			}
+		}
+	};
+}
+/** The stores read their records on opening and again for the question itself; within a request that is one read, until it writes. */
+function readOnce(records) {
+	let read;
+	const snapshot = () => read ??= records.snapshot();
+	return {
+		root: records.root,
+		snapshot,
+		mutationToken: async () => (await snapshot()).mutationToken,
+		async commit(plan, options) {
+			try {
+				return await records.commit(plan, options);
+			} finally {
+				read = void 0;
 			}
 		}
 	};
@@ -9323,9 +9360,10 @@ async function handleHostedProviderRequest(input) {
 		source: "hosted-authoring"
 	};
 	try {
-		const records = authoringRecordTransactions(input.store, HOSTED_PROVIDER_DOMAINS[domain]);
+		const records = readOnce(authoringRecordTransactions(input.store, HOSTED_PROVIDER_DOMAINS[domain]));
 		let result;
-		if (domain === "content") {
+		if (domain === "content" && operation === CONTENT_TOKEN_OPERATION) result = contentTokenOf(await input.store.record(HOSTED_PROVIDER_DOMAINS.content, CONTENT_META_RECORD_ID));
+		else if (domain === "content") {
 			const { validateContentField } = input;
 			const store = await TransactionalContentStore.fromRecords(records, void 0, provenance, validateContentField && { validateContentField });
 			result = EDITORIAL_OPERATIONS.includes(operation) ? await editorial(store, operation, payload, provenance, input.readPublished) : LIFECYCLE_OPERATIONS.includes(operation) ? await lifecycle(store, operation, payload, input) : await CONTENT_OPERATIONS[operation](store, payload);

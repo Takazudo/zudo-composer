@@ -162,6 +162,12 @@ export class FileProviderContentStore implements ContentFileProviderStore {
     return decodeSnapshot(await this.client.call("read-all"), "read-all");
   }
 
+  async mutationToken(): Promise<number> {
+    const token = await this.client.call<unknown>("mutation-token");
+    if (!Number.isSafeInteger(token) || (token as number) < 0) throw malformed("read-all", "a malformed Content token");
+    return token as number;
+  }
+
   /** History, compare and restore over the same endpoint; the payload is the editorial envelope. */
   readonly editorial = createRemoteContentEditorial((operation, payload) =>
     this.client.call(operation, payload, { mutates: operation === "editorial-save" || operation === "editorial-restore" }));

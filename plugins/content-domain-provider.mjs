@@ -55,6 +55,7 @@ function field(payload, key) {
  */
 const OPERATIONS = {
   "read-all": (store) => store.readAll(),
+  "mutation-token": (store) => store.mutationToken(),
   transact: (store, payload) => store.transact(payload),
   "reconcile-publication": (store, payload) =>
     store.reconcilePublication(field(payload, "reconciliations") ?? [], field(payload, "activationGeneration")),

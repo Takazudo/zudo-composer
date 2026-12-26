@@ -65,6 +65,16 @@ function savedEntry(project: SiteProject, ref: ContentEntryRef): ContentEntryRec
     .find((entry) => entry.modelId === ref.modelId && entry.id === ref.recordId);
 }
 
+/** The project with one Entry as a save left it, or without that Entry. */
+function withSaved(project: SiteProject, ref: ContentEntryRef, entry: ContentEntryRecord | null): SiteProject {
+  const isIt = (candidate: ContentEntryRecord) => candidate.modelId === ref.modelId && candidate.id === ref.recordId;
+  return { ...project, providers: { ...project.providers, content: project.providers.content.map((provider) => {
+    if (provider.id !== ref.providerId) return provider;
+    if (!entry) return { ...provider, entries: provider.entries.filter((candidate) => !isIt(candidate)) };
+    return { ...provider, entries: provider.entries.some(isIt) ? provider.entries.map((candidate) => (isIt(candidate) ? entry : candidate)) : [...provider.entries, entry] };
+  }) } };
+}
+
 /** The site as visitors see it: only Entries change after the source is deployed. */
 function withPublished(project: SiteProject, content: PublishedContent): SiteProject {
   return { ...project, providers: { ...project.providers, content: project.providers.content.map((provider) => ({ ...provider, entries: content.find(({ id }) => id === provider.id)?.entries ?? [] })) } };
@@ -143,6 +153,8 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
   let indexing = false;
   const waiting: (() => void)[] = [];
   const stops: (() => void)[] = [];
+  /** What saves were answered with since the last read of the project began. That read may show the Entries as they were before. */
+  const answered = new Map<string, { readonly ref: ContentEntryRef; readonly entry: ContentEntryRecord | null }>();
 
   /** `made` is what the pages are made from; the lists always read `project`. Null once `wanted` says that newer values have taken over. */
   const readPages = async (project: SiteProject, made: SiteProject, wanted: () => boolean): Promise<SiteIndex | null> => {
@@ -217,17 +229,19 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
     }
   };
   const read = async () => {
+    answered.clear();
     const result = await source.getCurrentSiteProject({ flushSessions: false });
     if (disposed) return;
     if (result.status !== "ready") {
       batch(() => { error.value = result.error.message; if (!saved.value) phase.value = "failed"; });
       return;
     }
+    const project = [...answered.values()].reduce((held, { ref, entry }) => withSaved(held, ref, entry), result.project);
     batch(() => {
-      drafts.open(draftScope(result.project));
-      followSaved(result.project);
-      saved.value = result.project;
-      if (publishedContent && !published.value) published.value = withPublished(result.project, publishedContent);
+      drafts.open(draftScope(project));
+      followSaved(project);
+      saved.value = project;
+      if (publishedContent && !published.value) published.value = withPublished(project, publishedContent);
     });
     if (publishedUnread) void refreshPublished();
     await reindex();
@@ -268,14 +282,9 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
     applySaved(ref, entry) {
       const project = saved.value;
       if (!project) return;
+      answered.set(entryKey(ref), { ref, entry });
       batch(() => {
-        saved.value = { ...project, providers: { ...project.providers, content: project.providers.content.map((provider) => {
-          if (provider.id !== ref.providerId) return provider;
-          const others = provider.entries.filter((candidate) => candidate.modelId !== ref.modelId || candidate.id !== ref.recordId);
-          if (!entry) return { ...provider, entries: others };
-          const at = provider.entries.findIndex((candidate) => candidate.modelId === ref.modelId && candidate.id === ref.recordId);
-          return { ...provider, entries: at === -1 ? [...others, entry] : provider.entries.map((candidate, position) => position === at ? entry : candidate) };
-        }) } };
+        saved.value = withSaved(project, ref, entry);
         if (entry) drafts.rebase(entryKey(ref), entry.values); else drafts.discard(entryKey(ref));
       });
       scheduleIndex(0);

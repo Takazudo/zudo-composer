@@ -5,6 +5,7 @@ import { Annotation, Compartment, EditorSelection, EditorState, Transaction } fr
 import { EditorView, keymap } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import type { ResolvedTheme } from "../../theme/theme";
+import { applyMarkdownFormat, type MarkdownFormat } from "./markdown-formatting";
 
 const externalValue = Annotation.define<boolean>();
 
@@ -45,6 +46,8 @@ const editorTheme = EditorView.theme({
 export interface MarkdownEditorController {
   readonly view: EditorView;
   setValue(value: string): void;
+  /** Formats the selection as one step that can be undone. */
+  format(format: MarkdownFormat): void;
   setTheme(theme: ResolvedTheme): void;
   /** Mark the source invalid and name the element that explains why. */
   setInvalid(invalid: boolean, describedBy?: string): void;
@@ -117,6 +120,7 @@ export function createMarkdownEditor(options: CreateMarkdownEditorOptions): Mark
         annotations: [externalValue.of(true), Transaction.addToHistory.of(false)],
       });
     },
+    format(format) { applyMarkdownFormat(view, format); },
     setTheme(theme) {
       view.dispatch({ effects: themeCompartment.reconfigure(EditorView.darkTheme.of(theme === "dark")) });
     },

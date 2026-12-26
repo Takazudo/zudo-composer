@@ -49,7 +49,7 @@ function browser() {
 
 /** One load of the editor. */
 async function open(kept: KeptWorkspace) {
-  const assets = await createDemoAsset({ snapshot: noFiles, bytes: {} }, kept.assets);
+  const assets = await createDemoAsset(noFiles, kept.assets);
   const createProviders = createDemoWorkspaceProviders(kept);
   const integration = createProductionProviderIntegration({ project, sourceRevision: await computeSiteProjectRevision(project), createProviders, assetProvider: assets.provider });
   expect(await integration.initialization.initialize()).toEqual({ status: "ready" });

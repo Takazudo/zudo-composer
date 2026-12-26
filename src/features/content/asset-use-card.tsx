@@ -1,6 +1,7 @@
 import { computed, getScope, Show, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import type { JsonValue } from "@zudo-composer/component-contract";
 import { formatIntent } from "../../app/route-intents";
+import { copyText } from "../../components/copy-text";
 import { LineIcon } from "../../components/icons/line-icon";
 import { externalDraft, keyedBy } from "../../components/reactive";
 import { Rebuild } from "../../components/rebuild";
@@ -36,7 +37,7 @@ const asUse = (value: JsonValue | undefined) => (value && typeof value === "obje
 /** The chosen file with what this place says about it. The host supplies the picker. */
 export function AssetUseCard({ kind, value, context, onChange }: AssetUseCardProps): Child {
   const scope = getScope();
-  const { services, renderAssetPicker, upload } = context;
+  const { services, renderAssetPicker, upload, notify } = context;
   const assets = signal<readonly ContentAssetCatalogItem[]>([]);
   const loading = signal(true);
   const error = signal<string | null>(null);
@@ -82,10 +83,6 @@ export function AssetUseCard({ kind, value, context, onChange }: AssetUseCardPro
     return `${fileTypeLabel(item.mimeType, item.fileName)} · ${formatBytes(item.byteLength)}${known}`;
   });
   const update = (patch: object) => { const current = use.value; if (current) onChange({ ...current, ...patch } as unknown as JsonValue); };
-  const copy = async () => {
-    try { await navigator.clipboard?.writeText(asset.value?.authoringUrl ?? ""); }
-    catch { /* Clipboard access can be blocked by the browser. */ }
-  };
   const choose = (intent?: "upload") => { picker.value = intent ? { intent } : {}; };
   const canUpload = upload === true;
 
@@ -123,7 +120,7 @@ export function AssetUseCard({ kind, value, context, onChange }: AssetUseCardPro
       <div class="cms-file-use__links">
         <Show when={found}>{() => <>
           <a class="cms-act cms-text-link" href={computed(() => { const item = asset.value; return item ? formatIntent({ route: "assets", providerId: item.providerId, assetId: item.assetId }) : null; })}><LineIcon name="external-link" size={14} />Open in Assets</a>
-          <button type="button" class="cms-text-link" on:click={() => void copy()}><LineIcon name="copy" size={14} />Copy address</button>
+          <button type="button" class="cms-text-link" on:click={() => void copyText(asset.value?.authoringUrl ?? "", "Address", notify)}><LineIcon name="copy" size={14} />Copy address</button>
         </>}</Show>
         <button type="button" class="cms-text-link cms-text-link--danger" on:click={() => onChange(undefined)}><LineIcon name="x" size={14} />{`Remove ${noun}`}</button>
       </div>

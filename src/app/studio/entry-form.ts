@@ -13,7 +13,7 @@ import { affectedPlaces, placementNote, unshownNote } from "./entry-notes";
 import { entryKey, parseEntryKey, projectEntry, typeKey } from "./entry-refs";
 import { entryText, entryTextFields } from "./entry-text";
 import { fieldProblems, problemSummary, titleSuffix, type FieldProblem } from "./field-problems";
-import { nextOrder } from "./new-entry";
+import { entriesNow, nextOrder } from "./new-entry";
 import type { EntryInfo, Placement, TypeInfo } from "./site-index";
 import type { StudioState } from "./studio-state";
 
@@ -120,7 +120,7 @@ export function createEntryForm(studio: StudioState, key: string): EntryForm | n
       if (home[orderField] === undefined) delete next[orderField]; else next[orderField] = home[orderField]!;
       return;
     }
-    const others = current.value.entries.flatMap((other) => (other === key ? [] : site.index.value?.entry(other)?.record ?? []));
+    const others = entriesNow(site.working.value, current.value).filter(({ id }) => id !== ref.recordId);
     next[orderField] = nextOrder(type, others, next[scopeField]);
   };
   const unreadable = (fieldId: string, message: string | null) => {

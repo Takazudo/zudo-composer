@@ -5,9 +5,12 @@ import { cleanup, fireEvent, render, screen, settleTasks, waitFor } from "../../
 import { createProductionProviderIntegration, type ProductionProviderIntegration } from "../../../app/provider-integration";
 import { createEmptySiteProject } from "../../../app/empty-site-project";
 import { activeComponentProvider } from "../../composer/active-pack";
+import { createComposerComponentProvider } from "../../composer/component-provider";
+import { brochurePack, brochureSite } from "../../../test/brochure-site";
 import { loadSampleSiteProject } from "../../../test/site-project-fixture";
 import { captureSampleAssetLock, SAMPLE_ASSETS_STORE_ROOT } from "../../../test/sample-asset-lock";
 import { serializeSiteProject } from "../../../site-project/model/canonical";
+import type { SiteProject } from "../../../site-project/model/types";
 import { RECAPTURE_DEBOUNCE_MS, SiteDelivery, loadWorkingPreviewSnapshot } from "../site-delivery";
 import { PREVIEW_PENDING_COPY, PREVIEW_REFRESHING_COPY } from "../preview-strip";
 import { compileSiteProject } from "../../../site-project/compiler";
@@ -151,6 +154,14 @@ describe("SiteDelivery", () => {
     expect((await loadWorkingPreviewSnapshot(fixture(project))).status).toBe("compiler-error");
     vi.spyOn(provider.store, "pinManifest").mockRejectedValue(new Error("Corrupt bytes"));
     expect((await loadWorkingPreviewSnapshot(providers)).status).toBe("compiler-error");
+  });
+  it("draws a site that uses no file while the files cannot be asked for, and says why it cannot draw one that does", async () => {
+    const away = (project: SiteProject, componentProvider = activeComponentProvider) => ({
+      ...fixture(project), componentProvider, assetProvider: { descriptor: { id: "asset-files" } },
+      captureWorkspace: async () => ({ status: "unavailable", source: "assets:asset-files", error: new Error("The files are away.") }),
+    }) as unknown as ProductionProviderIntegration;
+    expect((await loadWorkingPreviewSnapshot(away(brochureSite(), createComposerComponentProvider(brochurePack)))).status).toBe("ready");
+    expect(await loadWorkingPreviewSnapshot(away(sample()))).toEqual({ status: "provider-error", message: "The files are away.", retryable: true });
   });
   it("renders a blocked compile's root cause before the asset-capture wrapper text", async () => {
     // A brand-new project's default Sitemap page has no assigned source

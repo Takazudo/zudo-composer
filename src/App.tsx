@@ -1,3 +1,5 @@
+// First: it brings the base stylesheets, and the sheets of all other modules come after them.
+import { OpeningProject } from "./app/opening";
 import { domainProviderConfig } from "virtual:composer-domain-providers";
 import { batch, computed, getScope, Show, signal, type Child } from "@takazudo/zfb/zudo-react";
 import { createFrameState } from "./app/frame/frame-state";
@@ -200,7 +202,7 @@ export function App({ themeController, integration, hostedDemo = false, resetDem
   /** It reads the providers once: other providers mount it anew. */
   function Destination({ kind }: { kind: View["kind"] }): Child {
     switch (kind) {
-      case "opening": return <MessagePage busy title="Opening the project…" />;
+      case "opening": return <OpeningProject />;
       case "opening-failed": return <OpeningFailed reason={openingReason.value ?? "storage"} />;
       case "broken-link": return <MessagePage title="This link does not work" actions={toSitemap()}><p>It points to something this project does not have, or part of the link is missing.</p></MessagePage>;
       case "unknown-page": return <MessagePage title="Page not found" actions={toSitemap()}><p>The editor has no page at this address.</p></MessagePage>;

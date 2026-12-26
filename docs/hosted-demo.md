@@ -57,12 +57,15 @@ full per-host asset snapshot and verifier contract is tracked separately in
 Committing assets alone does not publish them: the editor build must export and
 deploy the assets. No uploads are sent to a server.
 
-Assets metadata retains the regular canonical `/uploaded-assets/` URLs. The demo-only
-service worker holds no data, cache or database. It requests bytes from the exact
-requesting client, with a four-second timeout. Unknown authoring URLs and unknown
-immutable uploads fail closed; the four immutable bundled assets remain public.
-The isolated Composer iframe forwards asset requests only to its matching host.
-Setup waits at most ten seconds for control and reports initialization failures.
+Assets metadata retains the regular canonical `/uploaded-assets/` URLs. The demo's
+own files are static files of its site, loaded when a page or tile shows them. A
+file that a visitor adds stays in the browser, and the demo-only service worker
+hands it to the pages: it holds no data, cache or database, asks the exact
+requesting client, with a four-second timeout, and fails closed for an address
+that neither the client nor the site knows. The isolated Composer iframe forwards
+asset requests only to its matching host. Opening the demo waits at most ten
+seconds for the worker. Where a browser allows none, the demo opens without it and
+its pages miss only what a visitor added.
 
 `/website-preview` and `/site` are visitor documents. Opened directly, both show
 the public bundled sample without what a visitor edited.

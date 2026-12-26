@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { componentPackManifestSchema, type ComponentPackManifest } from "@zudo-composer/component-contract";
 import { createComponentCatalog } from "../../src/composer/model/types";
 import { type AssetSnapshot } from "../../src/assets/model";
+import { sniffAsset } from "../../src/assets/model/sniff";
 import { createDemoAsset } from "../../src/hosted-demo/assets";
 import { serializeSiteProject } from "../../src/site-project/model/canonical";
 import { validateSiteProject } from "../../src/site-project/model/validation";
@@ -31,10 +32,11 @@ export async function inspectDemoEditorSeed(value: unknown, files: { path: strin
   assert.deepEqual(seed.assets, activeDemoAssetSnapshot(seed.assets), "Bundled demo assets must contain only active records and folders with a fresh mutation token");
   const assets = demoAssetInventory(seed.assets);
   assert.deepEqual(files.map(({ path }) => path).sort(), Object.keys(assets), "Uploaded assets must equal the bundled snapshot versions");
-  const store = await createDemoAsset({
-    snapshot: seed.assets,
-    bytes: Object.fromEntries(files.map(({ path, source }) => [assets[path]!.sha256, source])),
-  });
+  for (const { path, source } of files) {
+    const file = { sha256: createHash("sha256").update(source).digest("hex"), byteLength: source.byteLength, mimeType: sniffAsset(source, assets[path]!.mimeType)?.mimeType };
+    assert.deepEqual(file, assets[path], `Uploaded asset does not match its catalog record: ${path}`);
+  }
+  const store = await createDemoAsset(seed.assets);
   const compilation = await compileWithCapturedAsset(validated.project, { catalog: createComponentCatalog(componentPack), assetStore: store.provider.store, snapshot: seed.assets });
   assert.ok(compilation.status === "ready", `Bundled demo editor site compilation blocked: ${compilation.diagnostics.map(({ message }) => message).join(" ")}`);
   return {

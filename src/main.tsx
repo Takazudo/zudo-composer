@@ -1,4 +1,5 @@
 /// <reference path="./features/composer/pack-config.d.ts" />
+import { openEditor } from "./app/open-editor";
 import { mountOwned } from "./runtime";
 import { hostDocumentPreviewConfigured, hostPreviewBoundary } from "./features/delivery/host-preview-policy";
 import { isLivePageFrame } from "./features/delivery/live-page-protocol";
@@ -45,9 +46,6 @@ if (isLivePageFrame()) {
     import.meta.hot?.dispose(() => themeController.dispose());
     // The editor looks the same on every host: the host's stylesheet belongs to
     // the documents that show its pages, never to this one.
-    await import("./chrome-reset.css");
-    await import("./style.css");
-    const { App } = await import("./App");
-    mountOwned(App, { themeController }, { parent: root, name: "App" });
+    await openEditor(root, async () => ({ themeController }));
   }
 }

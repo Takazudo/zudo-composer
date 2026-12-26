@@ -1,6 +1,6 @@
 import { webcrypto } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../../../components/overlay/__tests__/overlay-test-environment";
 import { App } from "../../../../App";
@@ -47,9 +47,7 @@ async function openAssets({ at = "/assets", phone = false, change, provider: ada
   const project = loadSampleSiteProject({ componentPack: activeComponentProvider.manifest });
   change?.(project);
   const snapshot = JSON.parse(await readFile(join(SAMPLE_ASSETS_STORE_ROOT, "catalog.json"), "utf8")) as AssetSnapshot;
-  const versions = snapshot.records.flatMap(({ document }) => document.versions);
-  const bytes = Object.fromEntries(await Promise.all(versions.map(async ({ checksum, url }) => [checksum, new Uint8Array(await readFile(join(SAMPLE_ASSETS_STORE_ROOT, "versions", basename(url))))] as const)));
-  const { provider } = await createDemoAsset({ snapshot, bytes });
+  const { provider } = await createDemoAsset(snapshot);
   const { store } = provider;
   const integration = createProductionProviderIntegration({
     project, sourceRevision: await computeSiteProjectRevision(project), createProviders: createDemoWorkspaceProviders(), assetProvider: adapt(provider), publishedContent: async () => project.providers.content,

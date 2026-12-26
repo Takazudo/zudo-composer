@@ -107,7 +107,7 @@ async function revisionOf(records: readonly RecordEnvelope[], changes: Pick<Host
 /**
  * The `pages` option of `createHostedAuthoringServer`: compiles the project with the workspace's Content (and the
  * unsaved changes) and draws the requested route with the host's renderer. A path the site has no page for is null.
- * Managed assets are not pinned: a hosted workspace has no file library yet.
+ * Uploaded files are not pinned: a page names them by their reference, which `serveAsset` answers.
  */
 export function createHostedSitePages(options: HostedSitePagesOptions): HostedSitePages {
   const catalog = createComponentCatalog(options.manifest);

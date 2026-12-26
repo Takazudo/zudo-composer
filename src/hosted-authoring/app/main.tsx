@@ -1,9 +1,12 @@
 /// <reference path="../../features/composer/pack-config.d.ts" />
 // Dedicated hosted-editor build entry; never imported by the installed local tool.
-import { mountOwned } from "../../runtime";
+import { hostedAuthoring } from "virtual:hosted-authoring-app";
+import { loadPart, openEditor } from "../../app/open-editor";
 import { isLivePageFrame } from "../../features/delivery/live-page-protocol";
 import { isSitePath, isWorkingPreviewPath } from "../../features/delivery/routing";
+import { authoringFetch } from "../../shared/authoring-fetch";
 import { bootstrapTheme, createThemeController } from "../../theme/theme";
+import { askAhead } from "./ahead";
 import { shareTheme } from "./theme-cookie";
 
 const root = document.querySelector("#app");
@@ -38,10 +41,10 @@ if (isLivePageFrame()) {
   } else {
     const themeController = createThemeController(initialTheme);
     shareTheme(themeController);
-    await import("../../chrome-reset.css");
-    await import("../../style.css");
-    const { App } = await import("../../App");
-    const integration = await (await import("./bootstrap")).createHostedAuthoringIntegration().catch(failed);
-    mountOwned(App, { themeController, integration }, { parent: root, name: "App" });
+    const ahead = askAhead(hostedAuthoring, authoringFetch);
+    await openEditor(root, async () => {
+      const { createHostedAuthoringIntegration } = await loadPart(import("./bootstrap"));
+      return { themeController, integration: await createHostedAuthoringIntegration({ editing: true, fetchImpl: ahead }) };
+    });
   }
 }

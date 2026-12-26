@@ -3584,6 +3584,23 @@ async function executeAuthoringOperation(hostRoot, action) {
 		await lease.release();
 	}
 }
+/** Who holds the lock and whether that process still runs here, for the person who has to decide what to do.
+* @param {string} path
+*/
+async function busyMessage(path) {
+	try {
+		const { pid, owner, createdAt } = JSON.parse(await readFile(path, "utf8"));
+		const holder = `(${owner}, process ${pid}, since ${createdAt})`;
+		try {
+			process.kill(pid, 0);
+		} catch (error) {
+			if (error.code === "ESRCH") return `Authoring is busy: the process that had this project open ended without releasing it ${holder}. Check that no other authoring process has the project open, then remove ${path}.`;
+		}
+		return `Authoring is busy: another process has this project open ${holder}. Save pending browser edits and stop it first.`;
+	} catch {
+		return "Authoring is busy. Save pending browser edits and stop the authoring server first. After a crash, verify no authoring process remains before removing .zudo-authoring.lock.";
+	}
+}
 /** An exclusive host session, shared by dev servers and deterministic editors.
 * Never infer crash recovery permission from a PID or timeout.
 * @param {string} hostRoot
@@ -3596,7 +3613,7 @@ async function acquireAuthoringLease(hostRoot, owner) {
 	try {
 		handle = await open(path, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY | (constants.O_NOFOLLOW ?? 0), 384);
 	} catch (cause) {
-		throw Object.assign(new Error("Authoring is busy. Save pending browser edits and stop the authoring server before planning, applying or undoing. After a crash, verify no authoring process remains before removing .zudo-authoring.lock.", { cause }), { code: "authoring-busy" });
+		throw Object.assign(new Error(await busyMessage(path), { cause }), { code: "authoring-busy" });
 	}
 	const identity = await handle.stat();
 	try {
@@ -6067,6 +6084,22 @@ var errorPolicy$2 = {
 		throw contentError(operation, code, message, cause);
 	}
 };
+function parseRecord({ id, json }, operation) {
+	try {
+		return JSON.parse(json);
+	} catch (cause) {
+		throw contentError(operation, "blocked", `Content record "${id}" is not valid JSON. It was preserved; explicit recovery is required.`, cause);
+	}
+}
+function decodeMarker(record, operation) {
+	if (record === void 0) throw contentError(operation, "unsupported-version", "Content storage has no layout marker. Records are preserved; explicit recovery is required.");
+	const meta = parseRecord(record, operation);
+	if (!isPlainObject(meta) || Object.keys(meta).sort().join(",") !== META_KEYS.slice().sort().join(",") || !sameLayout$2(meta.layout) || !Number.isSafeInteger(meta.mutationToken) || meta.mutationToken < 0 || !Number.isSafeInteger(meta.activationGeneration) || meta.activationGeneration < 0) throw contentError(operation, "unsupported-version", "Content storage layout marker is missing or unsupported. Records are preserved; explicit recovery is required.");
+	return {
+		mutationToken: meta.mutationToken,
+		activationGeneration: meta.activationGeneration
+	};
+}
 /** A plan's own refusal, rethrown unchanged instead of becoming a transaction failure. */
 var PlanRefusal = class {
 	reason;
@@ -6192,17 +6225,14 @@ var TransactionalContentStore = class {
 		}
 	}
 	decode(snapshot, operation) {
-		const metaJson = snapshot.records.find((record) => record.id === CONTENT_META_RECORD_ID)?.json;
-		if (metaJson === void 0) throw contentError(operation, "unsupported-version", "Content storage has no layout marker. Records are preserved; explicit recovery is required.");
-		const meta = this.parse(operation, CONTENT_META_RECORD_ID, metaJson);
-		if (!isPlainObject(meta) || Object.keys(meta).sort().join(",") !== META_KEYS.slice().sort().join(",") || !sameLayout$2(meta.layout) || !Number.isSafeInteger(meta.mutationToken) || meta.mutationToken < 0 || !Number.isSafeInteger(meta.activationGeneration) || meta.activationGeneration < 0) throw contentError(operation, "unsupported-version", "Content storage layout marker is missing or unsupported. Records are preserved; explicit recovery is required.");
+		const meta = decodeMarker(snapshot.records.find((record) => record.id === CONTENT_META_RECORD_ID), operation);
 		const models = [];
 		const entries = [];
 		const revisions = [];
 		const receipts = /* @__PURE__ */ new Map();
 		for (const record of snapshot.records) {
 			if (record.id === "meta") continue;
-			const raw = this.parse(operation, record.id, record.json);
+			const raw = parseRecord(record, operation);
 			if (record.id.startsWith("revision-")) {
 				if (!isRevision(raw) || revisionRecordId(raw.id) !== record.id) throw contentError(operation, "blocked", `Content history record "${record.id}" is malformed. It was preserved; explicit recovery is required.`);
 				revisions.push(raw);
@@ -6226,20 +6256,12 @@ var TransactionalContentStore = class {
 			} else throw contentError(operation, "unsupported-version", `Content storage holds a record outside the declared layout: ${record.id}`);
 		}
 		return {
-			mutationToken: meta.mutationToken,
-			activationGeneration: meta.activationGeneration,
+			...meta,
 			models: models.sort(compareById$2),
 			entries: entries.sort(compareById$2),
 			revisions: revisions.sort((a, b) => a.sequence - b.sequence || compareById$2(a, b)),
 			receipts
 		};
-	}
-	parse(operation, id, json) {
-		try {
-			return JSON.parse(json);
-		} catch (cause) {
-			throw contentError(operation, "blocked", `Content record "${id}" is not valid JSON. It was preserved; explicit recovery is required.`, cause);
-		}
 	}
 	/** Every record must load; a snapshot is all-or-nothing. */
 	strict(decoded, operation) {

@@ -977,6 +977,8 @@ interface ContentStore {
     };
     readonly transactionScope: "provider" | "unsupported";
     readAll(): Promise<ContentSnapshot>;
+    /** The token `readAll` would answer with, without the records. */
+    mutationToken(): Promise<number>;
     transact(mutation: ContentMutation): Promise<ContentSnapshot>;
     reconcilePublication(reconciliations: readonly ContentPublicationReconciliation[], activationGeneration: number, signal?: AbortSignal): Promise<ContentSnapshot & {
         activationGeneration: number;
@@ -1100,9 +1102,12 @@ interface ContentRecoveryOutcome {
     foundSchemaVersion?: number;
     message: string;
 }
-type ContentInitializationOutcome = {
+type ContentInitializationOutcome = 
+/** `snapshot`: everything the store holds, from one that reads it to open and takes no seed. */
+{
     status: "ready";
     models: readonly ContentModelSummary[];
+    snapshot?: ContentSnapshot;
 } | {
     status: "recovery-required";
     models: readonly ContentModelSummary[];
@@ -1247,7 +1252,7 @@ declare function hostedPageRequest(value: unknown): HostedPageRequest;
 /**
  * The `pages` option of `createHostedAuthoringServer`: compiles the project with the workspace's Content (and the
  * unsaved changes) and draws the requested route with the host's renderer. A path the site has no page for is null.
- * Managed assets are not pinned: a hosted workspace has no file library yet.
+ * Uploaded files are not pinned: a page names them by their reference, which `serveAsset` answers.
  */
 declare function createHostedSitePages(options: HostedSitePagesOptions): HostedSitePages;
 
@@ -1330,7 +1335,6 @@ declare class TransactionalContentStore implements ContentStore {
      */
     private open;
     private decode;
-    private parse;
     /** Every record must load; a snapshot is all-or-nothing. */
     private strict;
     private read;
@@ -1475,6 +1479,8 @@ interface HostedAuthoringStore {
     initialize(seed: () => Promise<AuthoringSeed> | AuthoringSeed): Promise<"created" | "existing">;
     head(domain: string): Promise<AuthoringHead>;
     snapshot(domain: string): Promise<RecordTransactionSnapshot>;
+    /** One record on its own, for a question that does not need the others. */
+    record(domain: string, id: string): Promise<RecordEnvelope | undefined>;
     /** Applies the changes only when the domain is still at `expectedMutationToken`; otherwise `conflict` and nothing is written. */
     commit(domain: string, change: AuthoringCommit): Promise<AuthoringHead>;
 }

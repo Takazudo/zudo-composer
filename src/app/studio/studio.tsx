@@ -1,10 +1,12 @@
 import { computed, getScope, Show, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import { LineIcon, type LineIconName } from "../../components/icons/line-icon";
+import { distinct } from "../../components/reactive";
 import { Button } from "../../components/ui";
 import { AssetPicker } from "../../features/assets/asset-picker";
 import { takesFiles } from "../../features/assets/library";
 import type { ContentAssetPickerRequest } from "../../features/content/asset-use-card";
 import { readAssetCatalog } from "../../features/content/field-services";
+import { loadMarkdownSource } from "../../features/content/load-markdown-source";
 import type { ValueControlContext } from "../../features/content/value-control";
 import { Keyed } from "../../runtime";
 import { bindDocumentTitle } from "../document-title";
@@ -13,6 +15,7 @@ import { TitleBar } from "../frame/title-bar";
 import { WorkspaceFrame } from "../frame/workspace-frame";
 import { IconButton } from "../frame/controls";
 import { hostPresentation } from "../host-presentation";
+import { OpeningProject } from "../opening";
 import type { ProductionProviderIntegration } from "../provider-integration";
 import { SearchDialog } from "../search/search-dialog";
 import type { AppServices } from "../services";
@@ -75,6 +78,7 @@ export function Studio({ services: { integration, site, frame }, location, hoste
     },
     ...(assets ? { renderAssetPicker: (request: ContentAssetPickerRequest) => <AssetPicker library={assets.library} files={assets.files} refresh={assets.refresh} {...request} /> } : {}),
     upload: assetProvider !== undefined && takesFiles(assetProvider),
+    notify: frame.notify,
   };
   const project = computed(() => site.saved.value?.name ?? "");
   const inAssets = computed(() => studio.mode.value === "assets");
@@ -97,12 +101,21 @@ export function Studio({ services: { integration, site, frame }, location, hoste
   bindStudioKeys(scope, studio, assets);
   bindMapCommands(scope, studio);
   const read = computed(() => site.index.value !== null);
+  // Loaded in a quiet moment, so that a Markdown field finds its editor also after a deploy or without a connection.
+  const standing = distinct(scope, () => read.value);
+  scope.effect(() => {
+    if (!standing.value) return;
+    const timer = setTimeout(() => void loadMarkdownSource().catch(() => undefined), 2000);
+    return () => clearTimeout(timer);
+  });
   // Behind Assets the page stays as it is, so coming back does not load it again.
   let drawn = false;
   const panes = computed(() => { drawn ||= read.value && !inAssets.value; return drawn; });
-  return (
+  // Before that the lists of pages and entries would count nothing, as if the project were empty. The files need none of it.
+  const open = computed(() => read.value || inAssets.value || site.phase.value === "failed");
+  return <Show when={open} fallback={() => <OpeningProject />}>{() => (
     <WorkspaceFrame frame={frame} project={project} rail={<StudioRail studio={studio} assets={assets} />}>
-      <Show when={computed(() => read.value || inAssets.value)} fallback={() => <Opening site={site} />}>{() => <>
+      <Show when={computed(() => read.value || inAssets.value)} fallback={() => <NotRead site={site} />}>{() => <>
         <Keyed value={heading} by={(value) => String(value.icon !== undefined)}>{(shown) => (
           <TitleBar frame={frame} title={title} detail={computed(() => shown.value.detail)} {...(shown.value.icon ? { icon: computed(() => shown.value.icon ?? "list") } : {})}>
             <Show when={inAssets} fallback={() => (
@@ -132,7 +145,7 @@ export function Studio({ services: { integration, site, frame }, location, hoste
       </>}</Show>
       <StudioDialogs studio={studio} assets={assets} integration={integration} />
     </WorkspaceFrame>
-  );
+  )}</Show>;
 }
 
 function UploadButton({ assets: { library, uploads, browse } }: { assets: AssetsState }): Child {
@@ -192,15 +205,12 @@ function Middle({ studio, context }: { studio: StudioState; context: ValueContro
   );
 }
 
-function Opening({ site }: { site: AppServices["site"] }): Child {
-  return (
-    <Show when={computed(() => site.phase.value === "failed")} fallback={() => <p class="cms-none" role="status">Reading the project…</p>}>{() => (
-      <div class="cms-no-hits" role="alert"><p>{computed(() => site.error.value ?? "The project could not be read.")}</p><Button on:click={() => void site.refresh()}>Try again</Button></div>
-    )}</Show>
-  );
+function NotRead({ site }: { site: AppServices["site"] }): Child {
+  return <div class="cms-no-hits" role="alert"><p>{computed(() => site.error.value ?? "The project could not be read.")}</p><Button on:click={() => void site.refresh()}>Try again</Button></div>;
 }
 
 function StudioDialogs({ studio, assets, integration }: { studio: StudioState; assets: AssetsState | null; integration: ProductionProviderIntegration }): Child {
+  const readFiles = () => readAssetCatalog(integration.assetProvider);
   return (
     <Keyed value={studio.dialog} by={(dialog) => (dialog ? JSON.stringify(dialog) : "none")}>{(dialog) => {
       const open = dialog.value;
@@ -216,9 +226,9 @@ function StudioDialogs({ studio, assets, integration }: { studio: StudioState; a
         case "relations": return <RelationsDialog studio={studio} entry={open.entry} onClose={close} />;
         case "values": return <ValuesDialog studio={studio} entry={open.entry} onClose={close} />;
         case "places": return <PlacesDialog studio={studio} entry={open.entry} onClose={close} />;
-        case "history": return <HistoryDialog studio={studio} entry={open.entry} onClose={close} />;
+        case "history": return <HistoryDialog studio={studio} entry={open.entry} readFiles={readFiles} onClose={close} />;
         case "ai": return <AiDialog studio={studio} entry={open.entry} integration={integration} onClose={close} />;
-        case "clash": return <ClashDialog studio={studio} dialog={open} onClose={close} />;
+        case "clash": return <ClashDialog studio={studio} dialog={open} readFiles={readFiles} onClose={close} />;
         case "trash": return <TrashDialog studio={studio} type={open.type} onClose={close} />;
         case "add-entry": return <AddEntryDialog studio={studio} onClose={close} />;
         case "request": return <RequestDialog studio={studio} op={open.op} page={open.page} onClose={close} />;

@@ -176,10 +176,22 @@ describe("Dialog", () => {
     expect(dialog).toBeInTheDocument();
   });
 
-  it("keeps the backdrop inert when dismissal is turned off", async () => {
-    render(<DialogHarness dismissOnBackdrop={false} />);
+  it("closes when the browser goes back to another view", async () => {
+    const onClose = vi.fn();
+    render(<DialogHarness onClose={onClose} />);
+    await openDialog();
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await settle();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("holds on to unsaved input: neither a click beside it nor going back closes it", async () => {
+    render(<DialogHarness lightDismiss={false} />);
     const dialog = await openDialog();
     fireEvent.click(dialog);
+    window.dispatchEvent(new PopStateEvent("popstate"));
     await settle();
     expect(dialog).toBeInTheDocument();
   });

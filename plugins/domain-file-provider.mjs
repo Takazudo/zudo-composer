@@ -33,7 +33,7 @@ const sourceReads = new Map([
   ["workspace", ["list", "selection", "generation", "open", "find-seeding", "missing-directories"]],
   ["mapping", ["initialize", "list", "read-all", "snapshot", "get"]],
   ["sitemapper", ["initialize", "list", "read-all", "snapshot", "get"]],
-  ["content", ["initialize", "read-all", "list-models", "get-model", "count-entries", "get-entry", "page-entries", "scan-entries",
+  ["content", ["initialize", "read-all", "mutation-token", "list-models", "get-model", "count-entries", "get-entry", "page-entries", "scan-entries",
     "editorial-read", "editorial-fields", "editorial-revisions", "editorial-revision", "editorial-compare", "editorial-validate", "editorial-check", "content-ai-status"]],
 ]);
 

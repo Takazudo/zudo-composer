@@ -115,6 +115,34 @@ export const errorPolicy: SafeRootErrorPolicy<Operation, DurableExtraErrorCode> 
   },
 };
 
+function parseRecord({ id, json }: RecordEnvelope, operation: Operation): unknown {
+  try {
+    return JSON.parse(json);
+  } catch (cause) {
+    throw contentError(operation, "blocked", `Content record "${id}" is not valid JSON. It was preserved; explicit recovery is required.`, cause);
+  }
+}
+
+function decodeMarker(record: RecordEnvelope | undefined, operation: Operation): { mutationToken: number; activationGeneration: number } {
+  if (record === undefined) {
+    throw contentError(operation, "unsupported-version", "Content storage has no layout marker. Records are preserved; explicit recovery is required.");
+  }
+  const meta: unknown = parseRecord(record, operation);
+  if (!isPlainObject(meta)
+    || Object.keys(meta).sort().join(",") !== META_KEYS.slice().sort().join(",")
+    || !sameLayout(meta.layout)
+    || !Number.isSafeInteger(meta.mutationToken) || (meta.mutationToken as number) < 0
+    || !Number.isSafeInteger(meta.activationGeneration) || (meta.activationGeneration as number) < 0) {
+    throw contentError(operation, "unsupported-version", "Content storage layout marker is missing or unsupported. Records are preserved; explicit recovery is required.");
+  }
+  return { mutationToken: meta.mutationToken as number, activationGeneration: meta.activationGeneration as number };
+}
+
+/** The store's current token, for a reader that asks only for the marker record (`CONTENT_META_RECORD_ID`). */
+export function contentTokenOf(marker: RecordEnvelope | undefined): number {
+  return decodeMarker(marker, "read-all").mutationToken;
+}
+
 export interface ContentInitializationFailure { id: string; status: "invalid" | "future-schema"; version?: number }
 export interface ContentInitializationScan {
   models: readonly ContentModelSummary[];
@@ -266,26 +294,14 @@ export class TransactionalContentStore implements ContentStore {
   // ---------------------------------------------------------------- decoding
 
   private decode(snapshot: { records: readonly RecordEnvelope[] }, operation: Operation): DecodedContent {
-    const metaJson = snapshot.records.find((record) => record.id === CONTENT_META_RECORD_ID)?.json;
-    if (metaJson === undefined) {
-      throw contentError(operation, "unsupported-version", "Content storage has no layout marker. Records are preserved; explicit recovery is required.");
-    }
-    const meta: unknown = this.parse(operation, CONTENT_META_RECORD_ID, metaJson);
-    if (!isPlainObject(meta)
-      || Object.keys(meta).sort().join(",") !== META_KEYS.slice().sort().join(",")
-      || !sameLayout(meta.layout)
-      || !Number.isSafeInteger(meta.mutationToken) || (meta.mutationToken as number) < 0
-      || !Number.isSafeInteger(meta.activationGeneration) || (meta.activationGeneration as number) < 0) {
-      throw contentError(operation, "unsupported-version", "Content storage layout marker is missing or unsupported. Records are preserved; explicit recovery is required.");
-    }
-
+    const meta = decodeMarker(snapshot.records.find((record) => record.id === CONTENT_META_RECORD_ID), operation);
     const models: DecodedRecord<ContentModelRecord>[] = [];
     const entries: DecodedRecord<ContentEntryRecord>[] = [];
     const revisions: ContentRevisionRecord[] = [];
     const receipts = new Map<string, ContentEditReceipt>();
     for (const record of snapshot.records) {
       if (record.id === CONTENT_META_RECORD_ID) continue;
-      const raw = this.parse(operation, record.id, record.json);
+      const raw = parseRecord(record, operation);
       if (record.id.startsWith(CONTENT_REVISION_RECORD_PREFIX)) {
         if (!isRevision(raw) || revisionRecordId(raw.id) !== record.id) {
           throw contentError(operation, "blocked", `Content history record "${record.id}" is malformed. It was preserved; explicit recovery is required.`);
@@ -307,21 +323,12 @@ export class TransactionalContentStore implements ContentStore {
       }
     }
     return {
-      mutationToken: meta.mutationToken as number,
-      activationGeneration: meta.activationGeneration as number,
+      ...meta,
       models: models.sort(compareById),
       entries: entries.sort(compareById),
       revisions: revisions.sort((a, b) => a.sequence - b.sequence || compareById(a, b)),
       receipts,
     };
-  }
-
-  private parse(operation: Operation, id: string, json: string): unknown {
-    try {
-      return JSON.parse(json);
-    } catch (cause) {
-      throw contentError(operation, "blocked", `Content record "${id}" is not valid JSON. It was preserved; explicit recovery is required.`, cause);
-    }
   }
 
   /** Every record must load; a snapshot is all-or-nothing. */

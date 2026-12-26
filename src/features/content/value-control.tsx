@@ -23,6 +23,8 @@ export interface ValueControlContext {
   readonly renderAssetPicker?: ContentAssetPickerRenderer;
   /** Files can be uploaded from the picker. */
   readonly upload?: boolean;
+  /** Says in passing what a button did. */
+  notify(message: string): void;
 }
 
 type Value = JsonValue | undefined;

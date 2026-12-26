@@ -32,7 +32,7 @@ async function open() {
       { ...source, pageId: "home", ...COPY, title: ids.title, keywords: ids.keywords },
       { ...source, pageId: "courses", providerId: COPY.providerId, modelId: "course", title: courseName },
     ],
-    children: (studio) => <MetadataForm studio={studio} context={{ services: { references: () => [], assetAssets: async () => [] } }} />,
+    children: (studio) => <MetadataForm studio={studio} context={{ services: { references: () => [], assetAssets: async () => [] }, notify: studio.frame.notify }} />,
   });
   const { studio, view } = opened;
   const { drafts } = studio.site;

@@ -15,12 +15,17 @@ beforeEach(async () => {
   sample = (await loadSampleSiteProjectWithAssetLock(activeComponentProvider.catalog)).project;
 });
 
-function setup(initial = sample) {
+/** With `waiting`, every read takes the project as it is then and answers once its turn there is called. */
+function setup(initial = sample, waiting?: (() => void)[]) {
   let project = initial;
   let notify: (channel?: string) => void = () => {};
   const data = createSiteData({
     source: {
-      getCurrentSiteProject: async () => ({ status: "ready", project: structuredClone(project) }),
+      async getCurrentSiteProject() {
+        const read = structuredClone(project);
+        if (waiting) await new Promise<void>((answer) => waiting.push(answer));
+        return { status: "ready", project: read };
+      },
       subscribeChanges: (listener) => { notify = listener; return () => {}; },
       readPublishedContent: async () => sample.providers.content,
     },
@@ -119,6 +124,40 @@ describe("site data", () => {
     expect(data.drafts.drafts.value.size).toBe(0);
     expect(saved(data.saved.value!)).toMatchObject({ generation: 2 });
     await vi.waitFor(() => expect(data.index.value!.entry(entryKey(ref))!.title).toBe("Saved now"));
+    data.dispose();
+  });
+
+  it("keeps what a save was answered with when a read that began before it comes in", async () => {
+    const reads: (() => void)[] = [];
+    const { data, change } = setup(sample, reads);
+    data.start();
+    await vi.waitFor(() => expect(reads).toHaveLength(1));
+    reads[0]!();
+    await vi.waitFor(() => expect(data.phase.value).toBe("ready"));
+    const field = heading(sample);
+    const added = { ...ref, recordId: "article-new" }, removed = entries(sample).find((entry) => entry.modelId !== ref.modelId)!;
+    const made = structuredClone(sample);
+    entries(made).push({ ...structuredClone(saved(sample)), id: added.recordId, values: {} });
+    change(made);
+    await vi.waitFor(() => expect(reads).toHaveLength(2));
+    const values = { ...saved(sample).values, [field]: "Saved now" };
+    data.applySaved(ref, { ...saved(sample), values });
+    data.applySaved(added, { ...saved(sample), id: added.recordId, values });
+    data.applySaved({ ...ref, modelId: removed.modelId, recordId: removed.id }, null);
+    data.drafts.edit(ref, values, { ...values, [field]: "Typed after it" });
+    const next = structuredClone(made);
+    for (const entry of entries(next)) if (entry.id === ref.recordId || entry.id === added.recordId) Object.assign(entry, { values, generation: 9 });
+    change(next);
+    void data.refresh();
+    reads[1]!();
+    await vi.waitFor(() => expect(reads).toHaveLength(3));
+    const held = () => new Map(entries(data.saved.value!).map((entry) => [entry.id, entry]));
+    expect([ref, added].map(({ recordId }) => held().get(recordId)!.values[field])).toEqual(["Saved now", "Saved now"]);
+    expect(held().has(removed.id)).toBe(false);
+    expect(data.drafts.get(entryKey(ref))).toMatchObject({ base: values, values: { [field]: "Typed after it" } });
+    reads[2]!();
+    await vi.waitFor(() => expect(held().get(added.recordId)!.generation).toBe(9));
+    expect(held().has(removed.id)).toBe(true);
     data.dispose();
   });
 

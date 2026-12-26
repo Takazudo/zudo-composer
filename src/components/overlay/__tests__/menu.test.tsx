@@ -344,6 +344,14 @@ describe("Menu dismissal and focus restore", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
+  it("closes when the browser goes back to another view", async () => {
+    render(<RowMenu />);
+    await openMenu();
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await settle();
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
   it("stays open when an ancestor scroll leaves the trigger visible", async () => {
     const view = render(<RowMenu />);
     const ancestor = view.container.firstElementChild as HTMLElement;

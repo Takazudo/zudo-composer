@@ -14,7 +14,7 @@ export function MarkLabelsDialog({ studio, onClose }: { studio: StudioState; onC
     studio.frame.notify("Mark labels saved in this browser");
   };
   return (
-    <Dialog open class="cms-ui" title="Mark labels" onClose={onClose} footer={<>
+    <Dialog open class="cms-ui" title="Mark labels" lightDismiss={false} onClose={onClose} footer={<>
       <Button on:click={onClose}>Cancel</Button>
       <Button variant="primary" on:click={save}>Save labels</Button>
     </>}>

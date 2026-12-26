@@ -125,8 +125,7 @@ describe('App', () => {
     const bootstrap = main.indexOf('bootstrapTheme()');
     const previewBranch = main.indexOf('pathname === "/composer/preview"');
     const previewImport = main.indexOf('import("./features/composer/preview/preview-entry")');
-    const hostStyle = main.indexOf('import("./style.css")');
-    const hostApp = main.indexOf('import("./App")');
+    const editor = main.indexOf('openEditor(root');
     expect(liveBranch).toBeGreaterThan(-1);
     // The live page and the visitor document are decided before the theme is
     // bootstrapped: they follow the OS like the published site and never apply
@@ -139,9 +138,9 @@ describe('App', () => {
     expect(visitorImport).toBeLessThan(bootstrap);
     expect(bootstrap).toBeLessThan(previewBranch);
     expect(previewBranch).toBeLessThan(previewImport);
-    expect(previewImport).toBeLessThan(hostStyle);
-    expect(hostStyle).toBeLessThan(hostApp);
-    expect(main).not.toMatch(/^import .*\.\/App/m);
+    expect(previewImport).toBeLessThan(editor);
+    // Every document loads the module that opens the editor; the editor itself only where it is opened.
+    for (const source of [main, readFileSync(resolve('src/app/open-editor.ts'), 'utf8')]) expect(source).not.toMatch(/^import (?!type ).*(?:\/App|\/opening|\.css)"/m);
   });
 
   it('leaves every delivery path to the visitor entry instead of rendering it', async () => {

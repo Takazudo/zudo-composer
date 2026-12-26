@@ -3,19 +3,25 @@ import type { JsonValue } from "@zudo-composer/component-contract";
 import { describe, expect, it, vi } from "vitest";
 import type { ContentFieldDefinition, ContentValueSchema } from "../../../content/model";
 import { fireEvent, render, settle } from "../../../test/render";
-import type { ReferenceEntry } from "../field-services";
+import type { ContentAssetCatalogItem, ReferenceEntry } from "../field-services";
 import { ValueControl, type ValueControlProps } from "../value-control";
 
 const target = { providerId: "content", recordId: "topic" };
 const ref = (recordId: string) => ({ providerId: "content", modelId: "topic", recordId });
 const field = (key: string, schema: ContentValueSchema, label = key): ContentFieldDefinition => ({ id: key, key, label, required: false, ...schema } as ContentFieldDefinition);
 
+const file: ContentAssetCatalogItem = {
+  providerId: "files", assetId: "brush", label: "brush.jpg", versionId: "a".repeat(64), fileName: "brush.jpg", mimeType: "image/jpeg", byteLength: 2048,
+  url: "/uploaded-assets/brush.jpg", authoringUrl: "/uploaded-assets/brush.jpg?version=1", createdAt: "2026-01-01T00:00:00.000Z", state: "active",
+};
+
 function show(schema: ContentValueSchema, first: JsonValue | undefined, options: Partial<ValueControlProps> = {}, entries: Signal<readonly ReferenceEntry[]> = signal([])) {
   const value = signal<JsonValue | undefined>(first);
   const onUnreadable = vi.fn();
-  const context = { services: { references: () => entries.value, assetAssets: async () => [] } };
+  const notify = vi.fn();
+  const context = { services: { references: () => entries.value, assetAssets: async () => [file] }, notify };
   const view = render(<ValueControl schema={schema} name="Value" value={value} context={context} onChange={(next) => { value.value = next; }} onUnreadable={onUnreadable} {...options} />);
-  return { value, onUnreadable, ...view };
+  return { value, onUnreadable, notify, ...view };
 }
 const input = (element: Element, typed: string) => fireEvent.input(element, { target: { value: typed } });
 /** Text such as "1e", which a browser keeps in the box and hands out as nothing. */
@@ -204,5 +210,23 @@ describe("a control for grouped values", () => {
     await settle();
     expect(value.value).toBeUndefined();
     expect(document.activeElement).toBe(getByRole("button", { name: "Add item" }));
+  });
+});
+
+describe("a control for a file", () => {
+  it("copies its address and says whether that worked", async () => {
+    const chosen = { kind: "image", asset: { providerId: "files", assetId: "brush", versionId: file.versionId! }, alt: "A brush", decorative: false, caption: "" };
+    const { notify, findByRole } = show({ kind: "asset-use", use: "image" }, chosen);
+    const copied: string[] = [];
+    const writeText = vi.fn(async (text: string) => { copied.push(text); });
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    const copy = await findByRole("button", { name: "Copy address" });
+    fireEvent.click(copy);
+    await vi.waitFor(() => expect(notify).toHaveBeenLastCalledWith("Address copied"));
+    expect(copied).toEqual([file.authoringUrl]);
+    writeText.mockRejectedValue(new DOMException("Denied", "NotAllowedError"));
+    fireEvent.click(copy);
+    await vi.waitFor(() => expect(notify).toHaveBeenLastCalledWith("The browser did not allow copying."));
+    vi.unstubAllGlobals();
   });
 });

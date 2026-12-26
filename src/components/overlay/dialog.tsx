@@ -31,8 +31,8 @@ export interface DialogProps {
   label?: string;
   /** Takes focus on open; the first focusable control otherwise. */
   initialFocusRef?: { current: HTMLElement | null };
-  /** Clicking the backdrop dismisses. Off for dialogs with unsaved input. */
-  dismissOnBackdrop?: MaybeSignal<boolean>;
+  /** A click beside it closes it, and so does going Back or Forward. Off for dialogs with unsaved input. */
+  lightDismiss?: MaybeSignal<boolean>;
   /** Hides the header's close button, for flows that must end on an explicit choice. */
   hideCloseButton?: boolean;
   closeLabel?: string;
@@ -60,7 +60,7 @@ export function Dialog({
   role = "dialog",
   label,
   initialFocusRef,
-  dismissOnBackdrop = true,
+  lightDismiss = true,
   hideCloseButton = false,
   closeLabel = "Close",
   onClose,
@@ -91,7 +91,10 @@ export function Dialog({
       const preferred = initialFocusRef?.current;
       const usable = preferred && !(preferred as HTMLButtonElement).disabled ? preferred : null;
       (usable ?? focusableWithin(dialog)[0] ?? dialog).focus();
+      const turned = () => { if (read(lightDismiss)) onClose(); };
+      window.addEventListener("popstate", turned);
       return () => {
+        window.removeEventListener("popstate", turned);
         closeElement(dialog);
         if (trigger?.isConnected) trigger.focus();
       };
@@ -163,7 +166,7 @@ export function Dialog({
       on:click={(event) => {
         // A modal `<dialog>`'s backdrop is part of the element's own box, so a
         // click that lands on the element itself came from outside the panel.
-        if (read(dismissOnBackdrop) && event.target === dialogRef.current) onClose();
+        if (read(lightDismiss) && event.target === dialogRef.current) onClose();
       }}
     >
       <Show when={isOpen}>{() => <Panel />}</Show>

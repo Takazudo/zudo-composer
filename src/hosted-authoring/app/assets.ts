@@ -22,15 +22,14 @@ export function hostedAssetConfig(authoringBase: string): AssetFileProviderConfi
 }
 
 /**
- * The Assets provider, or null when the server keeps no uploads (it answers the library's first request with a plain
- * 404) or cannot be asked, in which case the editor runs without an Assets library as before.
+ * The Assets provider, or null when the server keeps no uploads: it answers the library's first request with a 404. One
+ * that cannot be asked right now is still there; the library says so itself and offers to try again.
  */
 export async function hostedAssets(authoringBase: string, siteFiles: SiteFileList, fetchImpl: typeof fetch = authoringFetch): Promise<AssetFileProvider | null> {
   const config = hostedAssetConfig(authoringBase);
-  try {
-    const response = await fetchImpl(config.assetEndpoint, { method: "POST", credentials: "same-origin", cache: "no-store",
-      headers: { "content-type": "application/json", [config.assetOperationHeader]: "initialize" }, body: "{}" });
-    if (response.status === 404) return null;
-  } catch { return null; }
+  const response = await fetchImpl(config.assetEndpoint, { method: "POST", credentials: "same-origin", cache: "no-store",
+    headers: { "content-type": "application/json", [config.assetOperationHeader]: "initialize" }, body: "{}" }).catch(() => null);
+  void response?.body?.cancel();
+  if (response?.status === 404) return null;
   return fileProviderAssetProvider(config, { fetch: fetchImpl, siteFiles: async () => siteFiles }) ?? null;
 }

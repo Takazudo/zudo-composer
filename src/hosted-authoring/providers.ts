@@ -6,7 +6,8 @@ import { ContentPersistenceError } from "../content/library/types";
 import { createNativeContentEditorial, siteRefusal, type NativePublishedContent } from "../content/editorial";
 import { EditorialError } from "../content/editorial/types";
 import type { ContentValidationModule } from "../content/validation";
-import { TransactionalContentStore } from "../content/storage/filesystem/transactional-store";
+import { contentTokenOf, TransactionalContentStore } from "../content/storage/filesystem/transactional-store";
+import { CONTENT_META_RECORD_ID } from "../content/storage/filesystem/types";
 import { MappingPersistenceError } from "../mapping/model/types";
 import { TransactionalMappingStore } from "../mapping/storage/filesystem/transactional-store";
 import { SitemapPersistenceError } from "../sitemapper/library/types";
@@ -44,6 +45,8 @@ const CONTENT_OPERATIONS: Record<string, (store: TransactionalContentStore, payl
   // Content-AI has no model here: say so, so the editor hides it instead of reporting a failure.
   "content-ai-status": () => ({ ok: true, value: { configured: false } }),
 };
+/** Whether Content changed since a read. Every open editor asks this twice a minute, so it is answered from one record. */
+const CONTENT_TOKEN_OPERATION = "mutation-token";
 const RECORD_OPERATIONS: Record<string, (store: RecordStore, payload: unknown) => unknown> = {
   list: (store) => store.list(),
   "read-all": (store) => store.readAll(),
@@ -57,7 +60,7 @@ const EDITORIAL_OPERATIONS = ["editorial-read", "editorial-fields", "editorial-r
 /** The only operations that write: Entry values. Models, Mapping and Sitemap are code-owned, so they are never offered. */
 export const HOSTED_PROVIDER_WRITES: ReadonlySet<string> = new Set(["transact", "put-entry", "delete-entry", "editorial-save", "editorial-restore", "editorial-unpublish", "editorial-republish", "editorial-trash", "editorial-trash-restore"]);
 const OPERATIONS: Record<HostedProviderDomain, ReadonlySet<string>> = {
-  content: new Set([...Object.keys(CONTENT_OPERATIONS), ...EDITORIAL_OPERATIONS, ...LIFECYCLE_OPERATIONS]),
+  content: new Set([CONTENT_TOKEN_OPERATION, ...Object.keys(CONTENT_OPERATIONS), ...EDITORIAL_OPERATIONS, ...LIFECYCLE_OPERATIONS]),
   mapping: new Set(Object.keys(RECORD_OPERATIONS)),
   sitemapper: new Set(Object.keys(RECORD_OPERATIONS)),
 };
@@ -98,6 +101,20 @@ export function authoringRecordTransactions(store: HostedAuthoringStore, domain:
           if (!(error instanceof HostedAuthoringError && error.code === "conflict") || expectedMutationToken !== undefined || attempt >= retries) throw error;
         }
       }
+    },
+  };
+}
+
+/** The stores read their records on opening and again for the question itself; within a request that is one read, until it writes. */
+function readOnce(records: RecordTransactionStorage): RecordTransactionStorage {
+  let read: ReturnType<RecordTransactionStorage["snapshot"]> | undefined;
+  const snapshot = () => (read ??= records.snapshot());
+  return {
+    root: records.root,
+    snapshot,
+    mutationToken: async () => (await snapshot()).mutationToken,
+    async commit(plan, options) {
+      try { return await records.commit(plan, options); } finally { read = undefined; }
     },
   };
 }
@@ -167,9 +184,11 @@ export async function handleHostedProviderRequest(input: HostedProviderRequest):
 
   const provenance = { actor: { id: input.actorId }, source: "hosted-authoring" };
   try {
-    const records = authoringRecordTransactions(input.store, HOSTED_PROVIDER_DOMAINS[domain]);
+    const records = readOnce(authoringRecordTransactions(input.store, HOSTED_PROVIDER_DOMAINS[domain]));
     let result: unknown;
-    if (domain === "content") {
+    if (domain === "content" && operation === CONTENT_TOKEN_OPERATION) {
+      result = contentTokenOf(await input.store.record(HOSTED_PROVIDER_DOMAINS.content, CONTENT_META_RECORD_ID));
+    } else if (domain === "content") {
       const { validateContentField } = input;
       const store = await TransactionalContentStore.fromRecords(records, undefined, provenance, validateContentField && { validateContentField });
       result = EDITORIAL_OPERATIONS.includes(operation)

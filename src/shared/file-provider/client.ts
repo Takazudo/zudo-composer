@@ -12,7 +12,7 @@ import {
 
 const encoder = new TextEncoder();
 // Unknown operations, initialization and transactions are intentionally excluded.
-const retryableReads = new Set(["list", "get", "snapshot", "read-all", "list-models", "get-model", "get-entry", "count-entries", "page-entries", "scan-entries", "selection", "generation", "find-seeding", "missing-directories"]);
+const retryableReads = new Set(["list", "get", "snapshot", "read-all", "mutation-token", "list-models", "get-model", "get-entry", "count-entries", "page-entries", "scan-entries", "selection", "generation", "find-seeding", "missing-directories"]);
 
 export interface FileProviderCallOptions {
   /** Emit a `zudo-workspace-persistence-v1` refresh hint after a success. */

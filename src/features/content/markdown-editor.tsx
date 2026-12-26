@@ -5,10 +5,10 @@ import { Button, SegmentedControl } from "../../components/ui";
 import { Keyed } from "../../runtime";
 import type { ResolvedTheme } from "../../theme/theme";
 import { resolvedThemeSignal } from "../../theme/use-resolved-theme";
-import { applyMarkdownFormat, type MarkdownFormat } from "./markdown-formatting";
+import { loadMarkdownSource } from "./load-markdown-source";
+// Types only: the source editor is loaded when a field needs it.
+import type { MarkdownFormat } from "./markdown-formatting";
 import type { MarkdownEditorController } from "./markdown-source";
-export { createMarkdownEditor } from "./markdown-source";
-export type { CreateMarkdownEditorOptions, MarkdownEditorController } from "./markdown-source";
 import { MarkdownPreview } from "./markdown-preview";
 import "./markdown-editor.css";
 
@@ -66,11 +66,13 @@ interface SourceMountProps {
 /**
  * One CodeMirror lifetime. The module is imported late, on activation, so a
  * visit that is left before it arrives creates nothing; otherwise the editor is
- * created exactly once and destroyed exactly once, with the scope.
+ * created exactly once and destroyed exactly once, with the scope. Until then
+ * the text itself stands in its place.
  */
 function SourceMount({ value, theme, labelId, required, invalid, describedBy, attach, onChange }: SourceMountProps) {
   const scope = getScope();
   const parent: Ref<HTMLDivElement> = { current: null };
+  const state = signal<"loading" | "ready" | "failed">("loading");
   let controller: MarkdownEditorController | null = null;
   scope.onCleanup(() => {
     if (!controller) return;
@@ -79,11 +81,12 @@ function SourceMount({ value, theme, labelId, required, invalid, describedBy, at
     controller = null;
   });
   scope.onActivate(() => {
-    void import("./markdown-source").then(({ createMarkdownEditor }) => {
+    loadMarkdownSource().then(({ createMarkdownEditor }) => {
       if (scope.abortSignal.aborted || !parent.current) return;
       controller = createMarkdownEditor({ parent: parent.current, value: value.value, labelledBy: labelId, required, invalid: invalid?.value, describedBy: describedBy?.value, theme: theme.value, onChange });
+      state.value = "ready";
       attach(controller);
-    });
+    }).catch(() => { if (!scope.abortSignal.aborted) state.value = "failed"; });
   });
   scope.effect(() => {
     const next = value.value;
@@ -97,7 +100,16 @@ function SourceMount({ value, theme, labelId, required, invalid, describedBy, at
     const wrong = invalid?.value ?? false, described = describedBy?.value;
     controller?.setInvalid(wrong, described);
   });
-  return <div class="sg-content-markdown-editor__mount" ref={parent} />;
+  return <>
+    <Show when={computed(() => state.value === "failed")}>{() => (
+      <div class="sg-content-markdown-editor__failed" role="alert">
+        <p>The editor for this text did not load. Check your connection, then reload the page. What you typed is kept.</p>
+        <Button size="sm" on:click={() => window.location.reload()}>Reload the page</Button>
+      </div>
+    )}</Show>
+    <Show when={computed(() => state.value !== "ready")}>{() => <div class="sg-content-markdown-editor__waiting">{value}</div>}</Show>
+    <div class="sg-content-markdown-editor__mount" ref={parent} />
+  </>;
 }
 
 export function MarkdownEditor({
@@ -117,11 +129,7 @@ export function MarkdownEditor({
   const value = toSignal(suppliedValue);
   const identitySignal = toSignal(identity);
   const mode = signal<MarkdownEditorMode>(initialMode);
-  let controller: MarkdownEditorController | null = null;
-
-  const runFormat = (format: MarkdownFormat): void => {
-    if (controller) applyMarkdownFormat(controller.view, format);
-  };
+  const controller = signal<MarkdownEditorController | null>(null);
 
   return (
     <section class="sg-content-markdown-editor" data-mode={mode} data-invalid={invalid}>
@@ -136,9 +144,9 @@ export function MarkdownEditor({
               title={actionLabel}
               // Preview hides the source, so a formatting edit would land where
               // the author cannot see it happen.
-              disabled={computed(() => mode.value === "preview")}
+              disabled={computed(() => mode.value === "preview" || controller.value === null)}
               on:pointerdown={(event) => event.preventDefault()}
-              on:click={() => runFormat(format)}
+              on:click={() => controller.value?.format(format)}
             >
               <LineIcon name={icon} size={15} />
             </Button>
@@ -164,7 +172,7 @@ export function MarkdownEditor({
                 required={required}
                 invalid={invalid}
                 describedBy={describedBy}
-                attach={(next) => { controller = next; }}
+                attach={(next) => { controller.value = next; }}
                 onChange={(next) => read(onChange)(next)}
               />
             )}</Keyed>

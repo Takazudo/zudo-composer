@@ -9,17 +9,18 @@ import { LineIcon } from "../../components/icons/line-icon";
 import { Dialog } from "../../components/overlay";
 import { memo } from "../../components/reactive";
 import { Button, SegmentedControl } from "../../components/ui";
-import type { ContentFieldDefinition, ContentValueSchema } from "../../content/model";
+import type { ContentEntryRef, ContentFieldDefinition, ContentValueSchema } from "../../content/model";
 import { createEntryAi } from "../../features/content/ai-session";
 import { ArticleAiPanel } from "../../features/content/article-ai-panel";
 import { EntryHistory } from "../../features/content/entry-history";
+import type { ContentAssetCatalogItem } from "../../features/content/field-services";
 import type { ProductionProviderIntegration } from "../provider-integration";
 import type { EntryValues } from "./entry-drafts";
 import { createEntryForm } from "./entry-form";
 import { entryReferences, entryReferrers } from "./entry-links";
-import { projectEntry } from "./entry-refs";
+import { entryKey, projectEntry } from "./entry-refs";
 import { EntryRow } from "./entry-row";
-import { valueText } from "./entry-text";
+import { valueText, type ValueNames } from "./entry-text";
 import { InverseLinks } from "./inverse-links";
 import type { Placement } from "./site-index";
 import type { StudioDialog, StudioState } from "./studio-state";
@@ -124,17 +125,40 @@ export function PlacesDialog({ studio, entry, onClose }: EntryDialogProps): Chil
   );
 }
 
+interface NamedValuesProps {
+  /** The files that values may name. */
+  readFiles: () => Promise<readonly ContentAssetCatalogItem[]>;
+}
+
+/** Names for values shown as text; a file has its name once the library has answered. */
+function valueNames(studio: StudioState, readFiles: NamedValuesProps["readFiles"]): ValueNames {
+  const files = signal<readonly ContentAssetCatalogItem[] | null>(null);
+  void readFiles().then((listed) => { files.value = listed; }, () => { files.value = []; });
+  return {
+    entry: (reference) => {
+      const ref = reference as unknown as ContentEntryRef;
+      return studio.site.index.value?.entry(entryKey(ref))?.title ?? "Missing entry";
+    },
+    file: ({ providerId, assetId, versionId }) => {
+      const file = files.value?.find((listed) => listed.providerId === providerId && listed.assetId === assetId);
+      if (!file) return files.value ? "Missing file" : "…";
+      return versionId !== undefined && file.versionId !== undefined && versionId !== file.versionId ? `${file.fileName} (earlier version)` : file.fileName;
+    },
+  };
+}
+
 const UNSAVED = "Save or cancel your changes first.";
 
-export function HistoryDialog({ studio, entry, onClose }: EntryDialogProps): Child {
+export function HistoryDialog({ studio, entry, readFiles, onClose }: EntryDialogProps & NamedValuesProps): Child {
   const form = createEntryForm(studio, entry);
   const editorial = form && studio.actions.store(form.ref.providerId)?.editorial;
   if (!form) return null;
+  const names = valueNames(studio, readFiles);
   return (
     <Dialog open size="wide" class="cms-ui" title="History" onClose={onClose}>
       <p class="cms-dialog-lead">{form.title} · {form.type.name}</p>
       {editorial ? (
-        <EntryHistory editorial={editorial} entry={form.ref} fields={form.type.model.document.fields} refreshKey={computed(() => form.record.value?.generation ?? 0)}
+        <EntryHistory editorial={editorial} entry={form.ref} fields={form.type.model.document.fields} say={(field, value) => valueText(field, value, names)} refreshKey={computed(() => form.record.value?.generation ?? 0)}
           blocked={computed(() => (form.dirty.value ? UNSAVED : null))} onRestored={() => studio.site.refresh()} />
       ) : <p>This project keeps no versions of its entries.</p>}
     </Dialog>
@@ -147,7 +171,7 @@ export function AiDialog({ studio, entry, integration, onClose }: EntryDialogPro
   if (!form || !contentAi) return null;
   const ai = createEntryAi({ contentAi, ref: form.ref, entry: () => form.record.value, reload: () => studio.site.refresh() });
   return (
-    <Dialog open size="wide" class="cms-ui" title="AI proposal" dismissOnBackdrop={false} onClose={onClose}>
+    <Dialog open size="wide" class="cms-ui" title="AI proposal" lightDismiss={false} onClose={onClose}>
       <p class="cms-dialog-lead">{form.title} · {form.type.name}</p>
       <ArticleAiPanel ai={ai} entry={form.record} fields={form.type.model.document.fields} integration={integration} blocked={computed(() => (form.dirty.value ? UNSAVED : null))} />
     </Dialog>
@@ -157,16 +181,14 @@ export function AiDialog({ studio, entry, integration, onClose }: EntryDialogPro
 type Side = "mine" | "theirs";
 
 /** Fields saved elsewhere while they were edited here: the author picks one value for each. */
-export function ClashDialog({ studio, dialog, onClose }: { studio: StudioState; dialog: Extract<StudioDialog, { kind: "clash" }>; onClose: () => void }): Child {
+export function ClashDialog({ studio, dialog, readFiles, onClose }: NamedValuesProps & { studio: StudioState; dialog: Extract<StudioDialog, { kind: "clash" }>; onClose: () => void }): Child {
   const { entry, fields, saved } = dialog;
   const { site } = studio;
   const form = createEntryForm(studio, entry);
   if (!form) return null;
   const keep = new Map(fields.map((id) => [id, signal<string | null>("mine" satisfies Side)]));
-  const say = (field: ContentFieldDefinition | undefined, value: JsonValue | undefined) => (field && valueText(field, value, (target) => {
-    const ref = target as Partial<{ providerId: string; modelId: string; recordId: string }>;
-    return site.index.value?.entry(`${ref.providerId}/${ref.modelId}/${ref.recordId}`)?.title ?? ref.recordId ?? "";
-  })) || "Empty";
+  const names = valueNames(studio, readFiles);
+  const say = (field: ContentFieldDefinition | undefined, value: JsonValue | undefined) => (field && valueText(field, value, names)) || "Empty";
   const save = () => {
     const draft = site.drafts.get(entry);
     if (!draft) { onClose(); return; }
@@ -192,7 +214,7 @@ export function ClashDialog({ studio, dialog, onClose }: { studio: StudioState; 
     </label>
   );
   return (
-    <Dialog open size="picker" class="cms-ui" title="Changed in two places" dismissOnBackdrop={false} onClose={onClose} footer={<>
+    <Dialog open size="picker" class="cms-ui" title="Changed in two places" lightDismiss={false} onClose={onClose} footer={<>
       <Button on:click={onClose}>Keep editing</Button>
       <Button variant="primary" on:click={save}><LineIcon name="check" size={17} />Save draft</Button>
     </>}>

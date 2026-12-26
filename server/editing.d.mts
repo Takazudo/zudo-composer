@@ -1068,6 +1068,8 @@ interface ContentStore {
     };
     readonly transactionScope: "provider" | "unsupported";
     readAll(): Promise<ContentSnapshot>;
+    /** The token `readAll` would answer with, without the records. */
+    mutationToken(): Promise<number>;
     transact(mutation: ContentMutation): Promise<ContentSnapshot>;
     reconcilePublication(reconciliations: readonly ContentPublicationReconciliation[], activationGeneration: number, signal?: AbortSignal): Promise<ContentSnapshot & {
         activationGeneration: number;
@@ -1191,9 +1193,12 @@ interface ContentRecoveryOutcome {
     foundSchemaVersion?: number;
     message: string;
 }
-type ContentInitializationOutcome = {
+type ContentInitializationOutcome =
+/** `snapshot`: everything the store holds, from one that reads it to open and takes no seed. */
+{
     status: "ready";
     models: readonly ContentModelSummary[];
+    snapshot?: ContentSnapshot;
 } | {
     status: "recovery-required";
     models: readonly ContentModelSummary[];
@@ -1643,7 +1648,6 @@ declare class TransactionalContentStore implements ContentStore {
      */
     private open;
     private decode;
-    private parse;
     /** Every record must load; a snapshot is all-or-nothing. */
     private strict;
     private read;
