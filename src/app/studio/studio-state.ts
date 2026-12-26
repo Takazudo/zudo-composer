@@ -10,7 +10,7 @@ import { describedPage, metadataOnlyFields } from "./entry-notes";
 import { createMapState, type MapState } from "./map/map-state";
 import type { PageRequestOp } from "./map/page-requests";
 import { entryKey as keyOf } from "./entry-refs";
-import { newEntryValues } from "./new-entry";
+import { entriesNow, newEntryValues } from "./new-entry";
 import { contentRules, type ContentRule } from "./rules/content-rules";
 import type { SiteData } from "./site-data";
 import { NO_ADDRESS, type EntryState, type PageInfo, type Placement, type SiteIndex, type TypeInfo } from "./site-index";
@@ -508,7 +508,7 @@ export function createStudioState({ scope, site, frame, location, presentation, 
         const at = index.value;
         const shownAt = page.value;
         const shown = at && shownAt ? at.groups(shownAt.pathname).find((group) => group.type === of.key)?.entries[0] : undefined;
-        const ref = site.drafts.create(of.providerId, of.modelId, newEntryValues(of, of.entries.flatMap((key) => at?.entry(key)?.record ?? []), shown === undefined ? undefined : at?.entry(shown)?.record,
+        const ref = site.drafts.create(of.providerId, of.modelId, newEntryValues(of, entriesNow(site.working.value, of), shown === undefined ? undefined : at?.entry(shown)?.record,
           onPage && at && shownAt ? at.lists(shownAt.pathname).flatMap((list) => (list.type === of.key ? [list.query] : [])) : []));
         const key = keyOf(ref);
         place.value = null;

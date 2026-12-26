@@ -52,6 +52,13 @@ describe("studio state", () => {
     expect(studio.addBlocked(type())).toEqual(expect.any(String));
   });
 
+  it("numbers Entries added one right after the other", async () => {
+    const { studio } = await open({ createLimits: { course: 9 } });
+    const type = studio.site.index.value!.type(`${CONTENT}/course`)!;
+    const numbers = [1, 2, 3].map(() => { studio.addEntry(type); return studio.site.drafts.get(studio.entryKey.value!)!.values["course-order"]; });
+    expect(numbers).toEqual([4, 5, 6]);
+  });
+
   it("gives an Entry added to a page's list what that list asks for", async () => {
     const { studio } = await open({ createLimits: { course: 4 } });
     const type = studio.site.index.value!.type(`${CONTENT}/course`)!;

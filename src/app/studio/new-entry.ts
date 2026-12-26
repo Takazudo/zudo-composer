@@ -2,8 +2,22 @@ import { sameEditorialValue } from "../../content/editorial/differences";
 import type { ContentEntryRecord } from "../../content/model";
 import type { MappingCollectionQuery } from "../../mapping/model";
 import { conditionMatches } from "../../mapping/resolver/collection";
+import type { SiteProject } from "../../site-project/model/types";
 import type { EntryValues } from "./entry-drafts";
+import { entryKey, entryRef } from "./entry-refs";
 import type { TypeInfo } from "./site-index";
+
+/** A type's Entries as `project` holds them, in the list's order. The list itself follows a moment after an edit. */
+export function entriesNow(project: SiteProject | null, { providerId, modelId, entries }: Pick<TypeInfo, "providerId" | "modelId" | "entries">): readonly ContentEntryRecord[] {
+  const now = new Map<string, ContentEntryRecord>();
+  for (const entry of project?.providers.content.find(({ id }) => id === providerId)?.entries ?? []) if (entry.modelId === modelId) now.set(entryKey(entryRef(providerId, entry)), entry);
+  const listed = entries.flatMap((key) => {
+    const entry = now.get(key);
+    now.delete(key);
+    return entry ?? [];
+  });
+  return [...listed, ...now.values()];
+}
 
 /**
  * What a new Entry starts with, so it appears where the author is working: the

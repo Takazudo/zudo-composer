@@ -76,6 +76,16 @@ describe("entry form", () => {
     expect(form.dirty.value).toBe(false);
   });
 
+  it("counts the Entry that joined the group a moment before", async () => {
+    const project = seasons(), studio = await open(project);
+    const numbers = ["course-1", "course-2"].map((id) => {
+      const form = createEntryForm(studio, keyOf(project, "course", id))!;
+      form.change("course-season", "autumn");
+      return form.values.value["course-order"];
+    });
+    expect(numbers).toEqual([4, 5]);
+  });
+
   it("waits for text that is no value yet", async () => {
     const project = brochureSite();
     const form = createEntryForm(await open(project), keyOf(project, "course", "course-1"))!;
