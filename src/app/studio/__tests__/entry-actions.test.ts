@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { activeComponentManifest, activeComponentProvider } from "../../../features/composer/active-pack";
 import { createDemoWorkspaceProviders } from "../../../hosted-demo/workspaces";
 import type { SiteProject } from "../../../site-project/model/types";
+import type { PageMetadataBinding } from "../../../site-project/page-head";
 import { loadSampleSiteProjectWithAssetLock } from "../../../test/sample-asset-lock";
 import { computeSiteProjectRevision } from "../../empty-site-project";
 import { createProductionProviderIntegration, type ContentPublishing, type PublishedContent } from "../../provider-integration";
@@ -25,7 +26,7 @@ beforeEach(async () => {
 afterEach(() => site.dispose());
 
 /** The editor's state around a real Content store in memory, as a demo has it. */
-async function open(publishedContent?: () => Promise<PublishedContent | null>, publishing?: ContentPublishing) {
+async function open(publishedContent?: () => Promise<PublishedContent | null>, publishing?: ContentPublishing, pageMetadata: readonly PageMetadataBinding[] = []) {
   const integration = createProductionProviderIntegration({
     project: sample, sourceRevision: await computeSiteProjectRevision(sample), assetProvider: null,
     createProviders: createDemoWorkspaceProviders(), publishedContent,
@@ -33,7 +34,7 @@ async function open(publishedContent?: () => Promise<PublishedContent | null>, p
   expect(await integration.initialization.initialize()).toEqual({ status: "ready" });
   site = createSiteData({
     source: integration, catalog: activeComponentProvider.catalog, manifest: activeComponentManifest,
-    presentation: { components: {}, entries: {}, pageMetadata: [], createLimits: {} }, draftScope: (project) => project.id,
+    presentation: { components: {}, entries: {}, pageMetadata, createLimits: {} }, draftScope: (project) => project.id,
   });
   site.start();
   const { store } = integration.contentProvider;
@@ -248,6 +249,19 @@ describe("entry actions", () => {
     actions.askUnpublish(entryKey({ ...ref, modelId: "home-content", recordId: "home-entry" }));
     expect(studio.dialog.value).toMatchObject({ kind: "notice", message: "The site's source code uses this entry: Home page mapping. Only a change to the source code can remove it." });
     actions.askUnpublish(entryKey({ ...ref, recordId: "article-moving-parts" }));
+    expect(studio.dialog.value).toMatchObject({ kind: "confirm", title: "Unpublish this entry?" });
+  });
+
+  it("keeps the Entry a page's metadata comes from, unless the page is made from it", async () => {
+    const source = { sitemapProviderId: "sitemap-filesystem", sitemapId: "sample-studio-sitemap", templateId: "page", providerId: "content-filesystem" };
+    const { actions, studio } = await open(async () => sample.providers.content, undefined, [
+      { ...source, pageId: "journal-node", modelId: MODEL, recordId: "article-moving-parts", title: field("heading") },
+      { ...source, pageId: "journal-entry-node", modelId: MODEL, title: field("heading") },
+    ]);
+    actions.askUnpublish(entryKey({ ...ref, recordId: "article-moving-parts" }));
+    expect(studio.dialog.value).toEqual({ kind: "notice", title: "This entry has to stay", message: "The site's source code uses this entry: Page metadata · Journal. Only a change to the source code can remove it." });
+    expect(site.index.value!.pages.find(({ entry }) => entry === key)?.texts?.recordId).toBe(ref.recordId);
+    actions.askUnpublish(key);
     expect(studio.dialog.value).toMatchObject({ kind: "confirm", title: "Unpublish this entry?" });
   });
 

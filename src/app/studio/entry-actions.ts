@@ -194,10 +194,12 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     if (!project || !index) return null;
     const uses = sourceEntryUses(project, refOf(key));
     const inCode = uses.filter(({ entry }) => entry === undefined);
-    if (inCode.length) {
+    // A page made from an Entry goes with it. Any other page stays, and needs the one its metadata comes from.
+    const described = index.pages.filter(({ texts, entry }) => texts !== undefined && entry !== key && entryKey(texts) === key).map(({ title }) => `Page metadata · ${title}`);
+    if (inCode.length || described.length) {
       const ruled = new Set(inCode.filter(({ domain }) => domain === "mappings").map(({ recordId }) => recordId));
       const rules = ruled.size ? contentRules(index, project).filter(({ record }) => ruled.has(record.id)).map(({ name }) => name) : [];
-      const names = [...new Set([...rules, ...inCode.filter(({ domain }) => domain !== "mappings").map(({ label }) => label)])];
+      const names = [...new Set([...described, ...rules, ...inCode.filter(({ domain }) => domain !== "mappings").map(({ label }) => label)])];
       return `The site's source code uses this entry${names.length ? `: ${listed(names)}` : ""}. Only a change to the source code can remove it.`;
     }
     // An Entry and what refers to it often share a title, so the type stands with it.
