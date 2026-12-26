@@ -1,5 +1,5 @@
 import { computed, getScope, signal, type ReadonlySignal } from '@takazudo/zfb/zudo-react';
-import { createEditDoc, createHistory, encode, guardWorkingSet, ImageEditorError, MAX_ENCODED_BYTES, orientedSize, validateEditDoc, validateSize } from '../index';
+import { createEditDoc, createHistory, encode, guardWorkingSet, ImageEditorError, MAX_ENCODED_BYTES, orientedSize, savableType, validateEditDoc, validateSize } from '../index';
 import type { EditDoc, EditableMime, ErrorCode, Rect, RgbaImage, Size } from '../index';
 import { createImageEditorClient } from '../worker/client';
 export type Tool = 'Crop' | 'Rotate' | 'Resize' | 'Tone';
@@ -77,6 +77,8 @@ export function createEditorState(props: EditorSessionProps) {
   const tool = signal<Tool>('Crop');
   let toolNow: Tool = 'Crop';
   const ready = signal(false);
+  /** What the edited image becomes: its own type, unless this browser cannot write it. */
+  const savedAs = signal<EditableMime>(props.mimeType);
   let registered = false;
   const rendering = signal(false);
   const saving = signal(false);
@@ -138,9 +140,8 @@ export function createEditorState(props: EditorSessionProps) {
     try {
       const image = await service.renderFull(snapshot);
       if (!alive || gen !== generation) return;
-      const blob = await encode(image, { type: props.mimeType, quality: props.mimeType === 'image/png' ? undefined : 0.9 });
+      const blob = await encode(image, { type: savedAs.value, quality: savedAs.value === 'image/png' ? undefined : 0.9 });
       if (!alive || gen !== generation) return;
-      if (blob.type !== props.mimeType) throw new Error('This browser cannot save the image in its own format.');
       if (blob.size > MAX_ENCODED_BYTES) throw new ImageEditorError('encoded-limit');
       await props.onSave(blob, mode);
     } catch (reason) {
@@ -153,14 +154,15 @@ export function createEditorState(props: EditorSessionProps) {
     const service = createImageEditorClient(); client = service;
     let active = true;
     try {
-      void service.registerSource(readSource(source)).then(() => { if (active) { registered = true; ready.value = true; schedule(current.current); } }).catch(reason => { if (active) error.value = explain(reason); });
+      const image = readSource(source);
+      void Promise.all([service.registerSource(image), savableType(image, { type: props.mimeType })]).then(([, type]) => { if (active) { registered = true; savedAs.value = type; ready.value = true; schedule(current.current); } }).catch(reason => { if (active) error.value = explain(reason); });
     } catch (reason) { error.value = explain(reason); }
     return () => { active = false; registered = false; alive = false; invalidate(); client = null; service.dispose(); };
   });
   const canUndo = computed(() => { void historyRevision.value; return history.canUndo; });
   const canRedo = computed(() => { void historyRevision.value; return history.canRedo; });
   return {
-    source, doc, current, tool, setTool, ready, rendering, saving, isSaving: () => savingNow, error, validation, preview, view,
+    source, doc, current, tool, setTool, ready, savedAs, rendering, saving, isSaving: () => savingNow, error, validation, preview, view,
     setView: (next: EditorView | ((old: EditorView) => EditorView)) => { view.value = typeof next === 'function' ? next(view.value) : next; },
     update, begin, finish, isGesturing: () => gesture !== null, undo, redo, cancel, save,
     reset: () => update(history.baseline), canUndo, canRedo,

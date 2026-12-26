@@ -312,8 +312,17 @@ describe("what the image editor made", () => {
     expect(library.state.value.uncertain).toBe(false);
   });
 
-  it("keeps its type", async () => {
+  it("may come back as another type, from a browser that cannot write its own", async () => {
     const { library, record } = await withPicture();
-    await expect(library.saveEdited(record, new Blob([PNG], { type: "image/png" }), "replace")).rejects.toThrow("Only PNG, JPEG and WebP images can be edited.");
+    const copy = await library.saveEdited(record, new Blob([PNG], { type: "image/png" }), "copy");
+    expect(copy.document).toMatchObject({ fileName: "hero (edited).png" });
+    const saved = await library.saveEdited(record, new Blob([PNG], { type: "image/png" }), "replace");
+    expect(saved.id).toBe(record.id);
+    expect(library.state.value.records.find(({ id }) => id === record.id)).toMatchObject({ fileName: "hero.jpeg", mimeType: "image/png" });
+  });
+
+  it("stays a picture that can be edited", async () => {
+    const { library, record } = await withPicture();
+    await expect(library.saveEdited(record, new Blob(["GIF89a"], { type: "image/gif" }), "replace")).rejects.toThrow("Only PNG, JPEG and WebP images can be edited.");
   });
 });

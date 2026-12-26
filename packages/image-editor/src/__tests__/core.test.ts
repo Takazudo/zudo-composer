@@ -5,6 +5,7 @@ import {
   createHistory,
   createToneLut,
   encode,
+  savableType,
   fitAspectCrop,
   flipCropRect,
   guardWorkingSet,
@@ -221,6 +222,28 @@ it("encodes using injected canvas, flattens JPEG white and rejects fallback/over
       },
     }),
   });
+});
+
+it("saves WebP as another type where the canvas cannot write it", async () => {
+  const picture = (...alphas: number[]) => ({
+    width: alphas.length,
+    height: 1,
+    data: new Uint8ClampedArray(alphas.flatMap((alpha) => [9, 9, 9, alpha])),
+  });
+  const saved = (image: RgbaImage, writes: readonly string[]) =>
+    savableType(image, {
+      type: "image/webp",
+      imageDataFactory: (value) => value as ImageData,
+      canvasFactory: () => ({
+        getContext: () => ({ putImageData: () => {} }),
+        convertToBlob: async ({ type }) =>
+          new Blob(["x"], { type: writes.includes(type) ? type : "image/png" }),
+      }),
+    });
+  const safari = ["image/png", "image/jpeg"];
+  expect(await saved(picture(255, 0), [...safari, "image/webp"])).toBe("image/webp");
+  expect(await saved(picture(255, 255), safari)).toBe("image/jpeg");
+  expect(await saved(picture(255, 254), safari)).toBe("image/png");
 });
 
 it("keeps the immutable baseline inside the serialized history budget", () => {

@@ -1,15 +1,16 @@
 import { signal } from '@takazudo/zfb/zudo-react';
 import { fireEvent, render, screen, settle } from '../../../../../src/test/render';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ImageEditorError } from '../../index';
 import type { EditDoc, RgbaImage } from '../../index';
 import { ImageEditor } from '../image-editor';
 import { documentError } from '../use-editor-state';
-const mocks = vi.hoisted(() => ({ clients: [] as { registerSource: ReturnType<typeof vi.fn>; renderPreview: ReturnType<typeof vi.fn>; renderFull: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }[], encode: vi.fn(), paint: vi.fn() }));
+const mocks = vi.hoisted(() => ({ clients: [] as { registerSource: ReturnType<typeof vi.fn>; renderPreview: ReturnType<typeof vi.fn>; renderFull: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }[], encode: vi.fn(), savableType: vi.fn(), paint: vi.fn() }));
 vi.mock('../../worker/client', () => ({ createImageEditorClient: () => {
   const client = { registerSource: vi.fn().mockResolvedValue({}), renderPreview: vi.fn(async (doc: EditDoc) => ({ ...doc.resize, data: new Uint8ClampedArray(4) })), renderFull: vi.fn(async (doc: EditDoc) => ({ ...doc.resize, data: new Uint8ClampedArray(4) })), dispose: vi.fn() };
   mocks.clients.push(client); return client;
 } }));
-vi.mock('../../core/encode', () => ({ encode: mocks.encode }));
+vi.mock('../../core/encode', () => ({ encode: mocks.encode, savableType: mocks.savableType }));
 function source(width = 400, height = 300): ImageData { return { width, height, data: new Uint8ClampedArray(width * height * 4), colorSpace: 'srgb' } as ImageData; }
 async function flush(ms = 0) { await settle(); await vi.advanceTimersByTimeAsync(ms); await settle(); }
 async function mount(extra: Partial<Parameters<typeof ImageEditor>[0]> = {}) {
@@ -32,6 +33,7 @@ async function pointer(node: Element, type: string, init: Record<string, unknown
 }
 beforeEach(() => {
   vi.useFakeTimers(); mocks.clients.length = 0; mocks.paint.mockReset(); mocks.encode.mockReset().mockImplementation(async (_image, options) => new Blob(['encoded'], { type: options.type }));
+  mocks.savableType.mockReset().mockImplementation(async (_image, options) => options.type);
   vi.stubGlobal('ImageData', class { data: Uint8ClampedArray; width: number; height: number; constructor(data: Uint8ClampedArray, width: number, height: number) { this.data = data; this.width = width; this.height = height; } });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ putImageData: mocks.paint } as unknown as CanvasRenderingContext2D);
   HTMLElement.prototype.setPointerCapture = vi.fn(); HTMLElement.prototype.releasePointerCapture = vi.fn(); HTMLElement.prototype.hasPointerCapture = vi.fn(() => true);
@@ -114,10 +116,29 @@ describe('image editor UI contract', () => {
     await click('Resize'); await click('200%'); expect(screen.getByRole('alert')).toHaveTextContent('An image can have at most 40 megapixels.'); expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled(); expect(client.renderFull).not.toHaveBeenCalled();
     await click('50%'); expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled(); fireEvent.input(screen.getByLabelText('Output width'), { target: { value: '0' } }); await settle(); expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
-  it.each(['image/png', 'image/webp'] as const)('saves copy using exact %s and rejects MIME fallback or oversized blobs', async mimeType => {
+  it.each(['image/png', 'image/webp'] as const)('saves copy using exact %s and keeps the edits when the image cannot be written or is too large', async mimeType => {
     const { onSave } = await mount({ mimeType }); await click('Save as copy'); await flush(); expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ type: mimeType }), 'copy');
-    mocks.encode.mockResolvedValueOnce(new Blob(['bad'], { type: 'image/gif' })); await click('Save'); await flush(); expect(onSave).toHaveBeenCalledTimes(1); expect(screen.getByRole('alert')).toHaveTextContent('This browser cannot save the image in its own format. Your edits are still here.');
+    mocks.encode.mockRejectedValueOnce(new ImageEditorError('encode-failed')); await click('Save'); await flush(); expect(onSave).toHaveBeenCalledTimes(1); expect(screen.getByRole('alert')).toHaveTextContent('The image could not be processed. Try again. Your edits are still here.');
     mocks.encode.mockResolvedValueOnce({ type: mimeType, size: 26 * 1024 * 1024 }); await click('Save'); await flush(); expect(onSave).toHaveBeenCalledTimes(1); expect(screen.getByRole('alert')).toHaveTextContent('The result is larger than 25 MB.');
+  });
+  it('says so before anything is saved when the browser cannot write the image\'s own type', async () => {
+    const note = 'This browser cannot write WebP files. The edited image is saved as JPEG.';
+    await mount({ mimeType: 'image/webp' }); expect(screen.queryByText(note)).toBeNull();
+    mocks.savableType.mockResolvedValue('image/jpeg');
+    const { onSave } = await mount({ mimeType: 'image/webp' }); expect(screen.getByText(note)).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Save' }).at(-1)!); await flush();
+    expect(mocks.encode).toHaveBeenCalledWith(expect.anything(), { type: 'image/jpeg', quality: .9 }); expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ type: 'image/jpeg' }), 'replace');
+  });
+  it('leaves Escape to an input method that is converting text', async () => {
+    const { onCancel } = await mount(); await click('Resize'); const width = screen.getByLabelText('Output width');
+    fireEvent.keyDown(width, { key: 'Escape', isComposing: true }); fireEvent.keyDown(width, { key: 'Escape', keyCode: 229 }); expect(onCancel).not.toHaveBeenCalled();
+    fireEvent.keyDown(width, { key: 'Escape' }); expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+  it('moves the picture with a finger, which has no Space key', async () => {
+    await mount(); const stage = screen.getByLabelText('Image preview; Space drag to pan');
+    vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue({ width: 640, height: 400, left: 0, top: 0 } as DOMRect);
+    await pointer(stage, 'pointerdown', { pointerType: 'mouse', clientX: 10, clientY: 10 }); await pointer(stage, 'pointermove', { clientX: 40, clientY: 30 }); expect(document.querySelector('.zie-image')).toHaveStyle({ transform: 'translate(-50%, -50%) translate(0px, 0px) scale(1)' });
+    await pointer(stage, 'pointerdown', { pointerType: 'touch', clientX: 10, clientY: 10 }); await pointer(stage, 'pointermove', { clientX: 40, clientY: 30 }); expect(document.querySelector('.zie-image')).toHaveStyle({ transform: 'translate(-50%, -50%) translate(30px, 20px) scale(1)' });
   });
   it('leaves native Space activation available on toolbar and save buttons', async () => {
     await mount();
