@@ -15,7 +15,7 @@ export interface WorkspaceFrameProps {
 /**
  * One destination inside the frame: the project rail, then the main region.
  * On a narrow window the rail opens over the page, takes focus, and gives it
- * back when it closes.
+ * back when it closes; what it covers cannot be reached meanwhile.
  */
 export function WorkspaceFrame({ frame, project, rail, children }: WorkspaceFrameProps): Child {
   const scope = getScope();
@@ -53,6 +53,6 @@ export function WorkspaceFrame({ frame, project, rail, children }: WorkspaceFram
       {rail}
     </aside>
     <div class="cms-veil" on:click={() => { frame.closeRail(); }} />
-    <main class="cms-main cms-ui">{children}</main>
+    <main class="cms-main cms-ui" inert={frame.drawer}>{children}</main>
   </>;
 }

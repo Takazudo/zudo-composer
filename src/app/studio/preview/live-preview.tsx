@@ -23,7 +23,7 @@ const DEVICES: readonly SegmentedOption<PreviewDevice>[] = [
   { value: "phone", ariaLabel: "Mobile", icon: "smartphone" },
 ];
 const VERSIONS: readonly SegmentedOption<PreviewVersion>[] = [
-  { value: "original", label: "Original", title: "Show the page without your drafts" },
+  { value: "original", label: "Original", title: "Show the original page without drafts" },
   { value: "draft", label: "Draft", title: "Show edits including unsaved changes" },
 ];
 
@@ -123,15 +123,16 @@ function FullBar({ studio }: { studio: StudioState }): Child {
     back.current?.focus({ preventScroll: true });
     return () => requestAnimationFrame(() => {
       if (document.activeElement !== document.body) return;
-      const buttons = [opener, document.querySelector('.cms-viewbar [aria-label="Full screen preview"]'), document.querySelector('.cms-titlebar [aria-label="Open site preview"]')];
+      const buttons = [opener, document.querySelector('.cms-viewbar [aria-label="Full screen preview"]'), document.querySelector('.cms-titlebar [aria-label="Open preview"]')];
       buttons.find((button): button is HTMLElement => button instanceof HTMLElement && button !== document.body && button.getClientRects().length > 0)?.focus({ preventScroll: true });
     });
   });
   return (
     <div class="cms-viewbar">
+      <h1 class="cms-sr-only">Site preview</h1>
       <Button elementRef={back} class="cms-back" aria-label="Back to CMS" on:click={() => studio.setFull(false)}><LineIcon name="chevron-left" /><span>Back to CMS</span></Button>
       <span class="cms-sep" />
-      <button type="button" class="cms-path-menu" aria-label="Choose preview page" on:click={() => { studio.dialog.value = { kind: "pages" }; }}>
+      <button type="button" class="cms-path-menu" title="Choose another page" on:click={() => { studio.dialog.value = { kind: "pages" }; }}>
         <b>{computed(() => studio.page.value?.title ?? "")}</b><span class="cms-path">{computed(() => studio.page.value?.address ?? "")}</span><LineIcon name="chevron-down" size={15} />
       </button>
       <span class="cms-spacer" />
