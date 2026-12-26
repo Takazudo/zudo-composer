@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "f4401babc4b3c113c5239e4d2d69c9223ab205fa",
-  "payloadSha256": "caa082cdc432eafe36e89d981f860bd1dc2252e3e2aa9d384b3316ac7a3f802c",
+  "packageOutputSha": "be9cd342d242dafb91b3a22d03a87b30ad042c63",
+  "payloadSha256": "34c8f65d322cac0549472ce99862e77f8f6b11998f13dfc95f3e77bc891f1aca",
   "rawPackageJsonSha256": "fb45c24b43695976eb7abc6b7510740a336632b3c83fc8a93289d590b1c5acb2",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1968,9 +1968,9 @@
     },
     {
       "path": "src/app/studio/entry-actions.ts",
-      "bytes": 24783,
+      "bytes": 25106,
       "mode": 420,
-      "sha256": "4e7cff07e39fb2c1d6966f29b36cdcadcba3cc9d69993c207317f7c801a950bb"
+      "sha256": "76a6a0327ba6165db69240adab837419c6983340d2d2e507fc47112ab2580368"
     },
     {
       "path": "src/app/studio/entry-dialogs.tsx",
@@ -2448,9 +2448,9 @@
     },
     {
       "path": "src/app/studio/site-data.ts",
-      "bytes": 15737,
+      "bytes": 15921,
       "mode": 420,
-      "sha256": "7418ec239d8a64943088cf09688ccf06248200d89d810d694b5e0c3f83e3bace"
+      "sha256": "bfb338d255646b09261fa527366c0ab9fd2757ae09ad35d4e67a3ec24c1b92d0"
     },
     {
       "path": "src/app/studio/site-index.ts",
@@ -2490,9 +2490,9 @@
     },
     {
       "path": "src/app/studio/studio.tsx",
-      "bytes": 17459,
+      "bytes": 17595,
       "mode": 420,
-      "sha256": "02534f8915811f22879f099fa2d790e599fdf3099260d33c6f90d7e1ed6aa65c"
+      "sha256": "f337d0fb50ccc5631012cc525deb91347efcd2e238e0898aa8831dc1dc3cf08d"
     },
     {
       "path": "src/app/studio/title-input.css",
@@ -3480,9 +3480,9 @@
     },
     {
       "path": "src/features/content/entry-history.tsx",
-      "bytes": 8938,
+      "bytes": 9223,
       "mode": 420,
-      "sha256": "08fb58eeb120477fe0c27ad69185e0ff46f41cab4a20b22e02cf04d8f8c6c2b5"
+      "sha256": "0d6aa6e0f588a997b7de5208a1d6ba1f765d4895e5391baf7954989adc6a45a9"
     },
     {
       "path": "src/features/content/field-kinds.ts",
