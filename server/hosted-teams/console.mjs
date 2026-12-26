@@ -651,28 +651,25 @@ ${connectedAppsTable(props.connectedApps, context)}
 <form class="zc-teams-form" method="post" action="${href("/signout")}"><div class="zc-teams-actions"><button class="zc-button" type="submit">${consoleIcon("log-out")}${labels.signOut}</button></div></form>
 </section>`;
 }
-/** A project page's frame: the project, the way to its editor, and its tabs. `current` is the href of the open tab. */
+/** A project page's frame: the project, the way to its editor, and the tabs this viewer may open. `current` is the href of the open tab. */
 function projectHeader(project, current, { labels, href }) {
 	const base = `/projects/${project.id}`;
-	const tabs = [
-		{
-			label: labels.members,
-			href: href(`${base}/members`)
-		},
-		{
-			label: labels.audit,
-			href: href(`${base}/audit`)
-		},
-		...project.links ?? []
-	];
+	const forAdmins = [{
+		label: labels.members,
+		href: href(`${base}/members`)
+	}, {
+		label: labels.audit,
+		href: href(`${base}/audit`)
+	}];
+	const tabs = [...project.role === "admin" ? forAdmins : [], ...project.links ?? []];
 	return html`<div class="zc-teams-head">
 <a class="zc-teams-back" href="${href("/")}" title="${labels.back}">${consoleIcon("arrow-left", 18)}<span class="zc-teams-visually-hidden">${labels.back}</span></a>
 <p class="zc-teams-project">${projectMark(project.name)}<b>${project.name}</b><span class="zc-teams-mono">${project.id}</span></p>
 ${project.editorHref && html`<a class="zc-button zc-button--primary" href="${project.editorHref}">${consoleIcon("pencil")}${labels.openEditor}</a>`}
 </div>
-<nav class="zc-teams-tabs" aria-label="${labels.projectNavigation}">
+${tabs.length > 0 && html`<nav class="zc-teams-tabs" aria-label="${labels.projectNavigation}">
 ${tabs.map((tab) => html`<a class="zc-teams-tabs__link" href="${tab.href}"${tab.href === current ? html` aria-current="page"` : null}>${tab.label}</a>`)}
-</nav>`;
+</nav>`}`;
 }
 function invitationStatus(row, labels) {
 	return {
@@ -1081,37 +1078,24 @@ function createTeamsConsole(options = {}) {
 		}, context);
 		return page(context, status, labels.settingsTitle, body, viewer, "settings", google === "available");
 	}
-	/** The project, when the viewer has that role in it, or the page that refuses them. */
+	/** The project as this viewer sees it, or the page that turns them away. */
 	async function admitted(context, env, viewer, projectId, minRole) {
 		const role = validProjectId(projectId) ? await projectRole(env.DB, viewer.userId, projectId) : null;
 		if (role !== "admin" && role !== "member") return refusalPage(context, 404, viewer);
 		if (role !== "admin" && minRole === "admin") return refusalPage(context, 403, viewer);
-		return await projectRef(env, projectId) ?? refusalPage(context, 404, viewer);
-	}
-	async function projectRef(env, id) {
-		const row = await env.DB.prepare("SELECT id, name FROM team_projects WHERE id=?").bind(id).first();
-		return row ? {
-			id: row.id,
-			name: row.name,
-			editorHref: editorHref(row.id)
-		} : null;
-	}
-	async function withLinks(env, viewer, project) {
-		if (!options.projectLinks) return project;
-		const role = await projectRole(env.DB, viewer.userId, project.id);
-		if (role !== "admin" && role !== "member") return project;
-		const links = options.projectLinks(project.id, role).filter((link) => typeof link.label === "string" && link.label.trim() !== "" && typeof link.href === "string" && link.href.length <= 2048 && /^\/(?![/\\])\S*$/.test(link.href));
-		return links.length ? {
-			...project,
+		const project = await env.DB.prepare("SELECT id, name FROM team_projects WHERE id=?").bind(projectId).first();
+		if (!project) return refusalPage(context, 404, viewer);
+		const links = (options.projectLinks?.(projectId, role) ?? []).filter((link) => typeof link.label === "string" && link.label.trim() !== "" && typeof link.href === "string" && link.href.length <= 2048 && /^\/(?![/\\])\S*$/.test(link.href));
+		return {
+			id: project.id,
+			name: project.name,
+			role,
+			editorHref: editorHref(project.id),
 			links
-		} : project;
+		};
 	}
-	async function membersPage(context, status, url, env, viewer, bare, errors = [], values = {}) {
-		const [listed, invitations, project] = await Promise.all([
-			listMembers(env, viewer.userId, bare.id),
-			listInvitations(env, viewer.userId, bare.id),
-			withLinks(env, viewer, bare)
-		]);
+	async function membersPage(context, status, url, env, viewer, project, errors = [], values = {}) {
+		const [listed, invitations] = await Promise.all([listMembers(env, viewer.userId, project.id), listInvitations(env, viewer.userId, project.id)]);
 		if (!listed.ok || !invitations.ok) return refusalPage(context, 403, viewer);
 		const members = listed.value.map((member) => ({
 			userId: member.userId,
@@ -1131,8 +1115,7 @@ function createTeamsConsole(options = {}) {
 		}, context);
 		return page(context, status, `${labels.membersTitle} · ${project.name}`, body, viewer, "projects");
 	}
-	async function auditPage(context, url, env, viewer, bare) {
-		const project = await withLinks(env, viewer, bare);
+	async function auditPage(context, url, env, viewer, project) {
 		const limit = 50;
 		const beforeParam = url.searchParams.get("before");
 		const before = beforeParam && /^\d{1,15}$/.test(beforeParam) ? Number(beforeParam) : void 0;
@@ -1350,9 +1333,8 @@ function createTeamsConsole(options = {}) {
 		const context = contextFor(request);
 		const viewer = await resolveIdentity(request, env);
 		if (!viewer) return toSignIn(request);
-		const found = await admitted(context, env, viewer, own.projectId, own.minRole);
-		if (found instanceof Response) return found;
-		const project = await withLinks(env, viewer, found);
+		const project = await admitted(context, env, viewer, own.projectId, own.minRole);
+		if (project instanceof Response) return project;
 		const body = html`${projectHeader(project, own.href, context)}\n${await own.body(context, viewer)}`;
 		return page(context, own.status ?? 200, `${own.title} · ${project.name}`, body, viewer, "projects");
 	}

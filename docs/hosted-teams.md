@@ -384,12 +384,13 @@ build markup with the escaping `html` template), `connectedApps` and
 `revokeConnectedApp` (default: the viewer's grants from `listConnections`
 and `revokeConnection` of `zudo-composer/hosted-teams/oauth`),
 `editorHref`, `projectLinks` (the host's own pages for a project, such as a
-read-credentials page, shown after Members and Audit log; same-origin paths
-only, chosen per role), and `homePath` (where the host serves the project list when its
-root is something else, such as an editor at `/`: the console's links and
-redirects to the list go there with their query, and the host routes that path
-to the console's root). A project's `editorHref` is a button on the project
-list and on each of the project's pages.
+read-credentials page; same-origin paths only, chosen per role; an admin sees
+them after Members and Audit log, a member sees them alone), and `homePath`
+(where the host serves the project list when its root is something else, such
+as an editor at `/`: the console's links and redirects to the list go there
+with their query, and the host routes that path to the console's root). A
+project's `editorHref` is a button on the project list and on each of the
+project's pages.
 
 The pages have the editor's look. They follow the reader's system for light
 and dark, unless the cookie `zudo-composer-theme` says `light` or `dark`; the

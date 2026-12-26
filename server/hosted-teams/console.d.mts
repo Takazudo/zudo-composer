@@ -417,7 +417,7 @@ interface SettingsViewProps extends Feedback {
 }
 interface MembersViewProps extends Feedback {
     viewer: TeamsIdentity;
-    project: ConsoleProjectRef;
+    project: ConsoleProjectRow;
     members: readonly ConsoleMemberRow[];
     invitations: readonly ConsoleInvitationRow[];
     values: {
@@ -426,12 +426,12 @@ interface MembersViewProps extends Feedback {
 }
 interface ConfirmRevokeViewProps {
     viewer: TeamsIdentity;
-    project: ConsoleProjectRef;
+    project: ConsoleProjectRow;
     member: ConsoleMemberRow;
 }
 interface AuditViewProps {
     viewer: TeamsIdentity;
-    project: ConsoleProjectRef;
+    project: ConsoleProjectRow;
     entries: readonly ConsoleAuditEntry[];
     olderHref: string | null;
     newestHref: string | null;

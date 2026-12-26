@@ -15,7 +15,7 @@ import type { HostedTeamsEnv, HostedTeamsOptions, TeamsIdentity } from "../types
 import { html, type SafeHtml } from "./html";
 import { consoleLabels, type TeamsConsoleLabels, type TeamsConsoleLocale } from "./labels";
 import {
-  projectHeader, teamViews, type ConsoleAuditEntry, type ConsoleError, type ConsoleNav, type ConsoleLink, type ConsoleProjectRef,
+  projectHeader, teamViews, type ConsoleAuditEntry, type ConsoleError, type ConsoleNav, type ConsoleLink, type ConsoleProjectRow,
   type ConsoleViewContext, type TeamViews, type TeamsConnectedApp,
 } from "./views";
 
@@ -206,33 +206,24 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
   }
 
   // ---- Project pages
-  /** The project, when the viewer has that role in it, or the page that refuses them. */
-  async function admitted(context: ConsoleViewContext, env: HostedTeamsEnv, viewer: TeamsIdentity, projectId: string, minRole: "admin" | "member"): Promise<ConsoleProjectRef | Response> {
+  /** The project as this viewer sees it, or the page that turns them away. */
+  async function admitted(context: ConsoleViewContext, env: HostedTeamsEnv, viewer: TeamsIdentity, projectId: string, minRole: "admin" | "member"): Promise<ConsoleProjectRow | Response> {
     const role = validProjectId(projectId) ? await projectRole(env.DB, viewer.userId, projectId) : null;
     if (role !== "admin" && role !== "member") return refusalPage(context, 404, viewer);
     if (role !== "admin" && minRole === "admin") return refusalPage(context, 403, viewer);
-    return await projectRef(env, projectId) ?? refusalPage(context, 404, viewer);
+    const project = await env.DB.prepare("SELECT id, name FROM team_projects WHERE id=?").bind(projectId).first<{ id: string; name: string }>();
+    if (!project) return refusalPage(context, 404, viewer);
+    const links = (options.projectLinks?.(projectId, role) ?? []).filter(link => typeof link.label === "string" && link.label.trim() !== "" && typeof link.href === "string" && link.href.length <= 2048 && /^\/(?![/\\])\S*$/.test(link.href));
+    return { id: project.id, name: project.name, role, editorHref: editorHref(project.id), links };
   }
-  async function projectRef(env: HostedTeamsEnv, id: string): Promise<ConsoleProjectRef | null> {
-    const row = await env.DB.prepare("SELECT id, name FROM team_projects WHERE id=?").bind(id).first<ConsoleProjectRef>();
-    return row ? { id: row.id, name: row.name, editorHref: editorHref(row.id) } : null;
-  }
-  async function withLinks(env: HostedTeamsEnv, viewer: TeamsIdentity, project: ConsoleProjectRef): Promise<ConsoleProjectRef> {
-    if (!options.projectLinks) return project;
-    const role = await projectRole(env.DB, viewer.userId, project.id);
-    if (role !== "admin" && role !== "member") return project;
-    const links = options.projectLinks(project.id, role).filter(link => typeof link.label === "string" && link.label.trim() !== "" && typeof link.href === "string" && link.href.length <= 2048 && /^\/(?![/\\])\S*$/.test(link.href));
-    return links.length ? { ...project, links } : project;
-  }
-  async function membersPage(context: ConsoleViewContext, status: number, url: URL, env: HostedTeamsEnv, viewer: TeamsIdentity, bare: ConsoleProjectRef, errors: ConsoleError[] = [], values: { email?: string } = {}): Promise<Response> {
-    const [listed, invitations, project] = await Promise.all([listMembers(env, viewer.userId, bare.id), listInvitations(env, viewer.userId, bare.id), withLinks(env, viewer, bare)]);
+  async function membersPage(context: ConsoleViewContext, status: number, url: URL, env: HostedTeamsEnv, viewer: TeamsIdentity, project: ConsoleProjectRow, errors: ConsoleError[] = [], values: { email?: string } = {}): Promise<Response> {
+    const [listed, invitations] = await Promise.all([listMembers(env, viewer.userId, project.id), listInvitations(env, viewer.userId, project.id)]);
     if (!listed.ok || !invitations.ok) return refusalPage(context, 403, viewer);
     const members = listed.value.map(member => ({ userId: member.userId, name: member.name, email: member.email, role: member.role, google: !!member.google }));
     const body = views.members({ viewer, project, members, invitations: invitations.value, errors, notice: noticeFrom(url), values }, context);
     return page(context, status, `${labels.membersTitle} · ${project.name}`, body, viewer, "projects");
   }
-  async function auditPage(context: ConsoleViewContext, url: URL, env: HostedTeamsEnv, viewer: TeamsIdentity, bare: ConsoleProjectRef): Promise<Response> {
-    const project = await withLinks(env, viewer, bare);
+  async function auditPage(context: ConsoleViewContext, url: URL, env: HostedTeamsEnv, viewer: TeamsIdentity, project: ConsoleProjectRow): Promise<Response> {
     const limit = 50;
     const beforeParam = url.searchParams.get("before");
     const before = beforeParam && /^\d{1,15}$/.test(beforeParam) ? Number(beforeParam) : undefined;
@@ -422,9 +413,8 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
     const context = contextFor(request);
     const viewer = await resolveIdentity(request, env);
     if (!viewer) return toSignIn(request);
-    const found = await admitted(context, env, viewer, own.projectId, own.minRole);
-    if (found instanceof Response) return found;
-    const project = await withLinks(env, viewer, found);
+    const project = await admitted(context, env, viewer, own.projectId, own.minRole);
+    if (project instanceof Response) return project;
     const body = html`${projectHeader(project, own.href, context)}\n${await own.body(context, viewer)}`;
     return page(context, own.status ?? 200, `${own.title} · ${project.name}`, body, viewer, "projects");
   }

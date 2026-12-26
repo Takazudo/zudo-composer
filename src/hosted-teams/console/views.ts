@@ -49,10 +49,10 @@ export interface SignInViewProps extends Feedback { sent: boolean; google: boole
 export interface DashboardViewProps extends Feedback { viewer: TeamsIdentity; projects: readonly ConsoleProjectRow[]; canCreateProject: boolean; values: { id?: string; name?: string } }
 export interface SettingsViewProps extends Feedback { viewer: TeamsIdentity; google: "connected" | "available" | "disabled"; connectedApps: readonly TeamsConnectedApp[]; values: { name?: string } }
 export interface MembersViewProps extends Feedback {
-  viewer: TeamsIdentity; project: ConsoleProjectRef; members: readonly ConsoleMemberRow[]; invitations: readonly ConsoleInvitationRow[]; values: { email?: string };
+  viewer: TeamsIdentity; project: ConsoleProjectRow; members: readonly ConsoleMemberRow[]; invitations: readonly ConsoleInvitationRow[]; values: { email?: string };
 }
-export interface ConfirmRevokeViewProps { viewer: TeamsIdentity; project: ConsoleProjectRef; member: ConsoleMemberRow }
-export interface AuditViewProps { viewer: TeamsIdentity; project: ConsoleProjectRef; entries: readonly ConsoleAuditEntry[]; olderHref: string | null; newestHref: string | null }
+export interface ConfirmRevokeViewProps { viewer: TeamsIdentity; project: ConsoleProjectRow; member: ConsoleMemberRow }
+export interface AuditViewProps { viewer: TeamsIdentity; project: ConsoleProjectRow; entries: readonly ConsoleAuditEntry[]; olderHref: string | null; newestHref: string | null }
 export interface RefusalViewProps { viewer: TeamsIdentity | null; status: 403 | 404 }
 export interface DocumentViewProps { title: string; body: SafeHtml; viewer: TeamsIdentity | null; nav: ConsoleNav }
 /**
@@ -277,18 +277,19 @@ ${connectedAppsTable(props.connectedApps, context)}
 </section>`;
 }
 
-/** A project page's frame: the project, the way to its editor, and its tabs. `current` is the href of the open tab. */
-export function projectHeader(project: ConsoleProjectRef, current: string, { labels, href }: ConsoleViewContext): SafeHtml {
+/** A project page's frame: the project, the way to its editor, and the tabs this viewer may open. `current` is the href of the open tab. */
+export function projectHeader(project: ConsoleProjectRow, current: string, { labels, href }: ConsoleViewContext): SafeHtml {
   const base = `/projects/${project.id}`;
-  const tabs: readonly ConsoleLink[] = [{ label: labels.members, href: href(`${base}/members`) }, { label: labels.audit, href: href(`${base}/audit`) }, ...project.links ?? []];
+  const forAdmins: readonly ConsoleLink[] = [{ label: labels.members, href: href(`${base}/members`) }, { label: labels.audit, href: href(`${base}/audit`) }];
+  const tabs = [...project.role === "admin" ? forAdmins : [], ...project.links ?? []];
   return html`<div class="zc-teams-head">
 <a class="zc-teams-back" href="${href("/")}" title="${labels.back}">${consoleIcon("arrow-left", 18)}<span class="zc-teams-visually-hidden">${labels.back}</span></a>
 <p class="zc-teams-project">${projectMark(project.name)}<b>${project.name}</b><span class="zc-teams-mono">${project.id}</span></p>
 ${project.editorHref && html`<a class="zc-button zc-button--primary" href="${project.editorHref}">${consoleIcon("pencil")}${labels.openEditor}</a>`}
 </div>
-<nav class="zc-teams-tabs" aria-label="${labels.projectNavigation}">
+${tabs.length > 0 && html`<nav class="zc-teams-tabs" aria-label="${labels.projectNavigation}">
 ${tabs.map(tab => html`<a class="zc-teams-tabs__link" href="${tab.href}"${tab.href === current ? html` aria-current="page"` : null}>${tab.label}</a>`)}
-</nav>`;
+</nav>`}`;
 }
 
 function invitationStatus(row: ConsoleInvitationRow, labels: TeamsConsoleLabels): string {

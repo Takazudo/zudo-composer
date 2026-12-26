@@ -94,12 +94,12 @@ describe("teams console html", () => {
   it("renders every default view without scripts, style elements, style attributes or unescaped input", () => {
     const context: ConsoleViewContext = { labels: teamsConsoleLabels, locale: "en", href: path => path, stylesheetHref: "/console.css" };
     const viewer = { userId: "a".repeat(32), email: "x@y.test", name: HOSTILE, sessionId: "s" };
-    const project = { id: "pinsel", name: HOSTILE };
+    const project = { id: "pinsel", name: HOSTILE, role: "admin" as const };
     const member = { userId: "b".repeat(32), name: HOSTILE, email: HOSTILE, role: "member" as const, google: true };
     const errors = [{ message: HOSTILE, field: "email" }];
     const bodies = [
       teamViews.signIn({ sent: true, google: true, errors, notice: HOSTILE, values: { email: HOSTILE } }, context),
-      teamViews.dashboard({ viewer, projects: [{ ...project, role: "admin", editorHref: "/editor" }], canCreateProject: true, errors, notice: null, values: { id: HOSTILE, name: HOSTILE } }, context),
+      teamViews.dashboard({ viewer, projects: [{ ...project, editorHref: "/editor" }], canCreateProject: true, errors, notice: null, values: { id: HOSTILE, name: HOSTILE } }, context),
       teamViews.settings({ viewer, google: "available", connectedApps: [{ id: "c", name: HOSTILE, projectId: "pinsel", scopes: [HOSTILE], lastUsed: 0, expires: null, revokeAction: "/apps/c/revoke" }], errors, notice: null, values: {} }, context),
       teamViews.members({ viewer, project, members: [member], invitations: [{ id: "c".repeat(32), email: HOSTILE, generation: 1, issuerName: HOSTILE, expires: 0, status: "pending", handoff: "accepted" }], errors, notice: null, values: { email: HOSTILE } }, context),
       teamViews.confirmRevoke({ viewer, project, member }, context),
@@ -332,7 +332,11 @@ describe("teams console routes", () => {
     expect((await show(cookie, { origin: "https://other.test" })).response.status).toBe(403);
     const refused = await show(memberCookie);
     expect([refused.response.status, refused.text.includes(teamsConsoleLabels.forbiddenTitle), refused.text.includes(MEMBER)]).toEqual([403, true, false]);
-    expect((await show(memberCookie, { minRole: "member" })).response.status).toBe(200);
+    const member = await show(memberCookie, { minRole: "member" });
+    expect(member.response.status).toBe(200);
+    expect(member.text).toContain(`<a class="zc-teams-tabs__link" href="${href}" aria-current="page">Read credentials</a>`);
+    // Members and Audit log would only turn a member away.
+    expect(member.text).not.toMatch(/projects\/pinsel\/(?:members|audit)/);
     const guest = await show("");
     expect([guest.response.status, guest.response.headers.get("Location")]).toEqual([303, `/signin?back=${encodeURIComponent(`${href}?a=1`)}`]);
   });
