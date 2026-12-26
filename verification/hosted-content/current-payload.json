@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "bd75170c1a7e9254ae648a37a24a0e7553104522",
-  "payloadSha256": "1b2ddf7a4a6df37c203382356010d863099e9fa840a8ed433059e518d5e320c1",
+  "packageOutputSha": "5ad299dbc7c02bea563ee7bb1f5aa521ad7ccf07",
+  "payloadSha256": "6e7199756c9e4a94fa7f227a5c0765578b8ecd7e2ff7b5662b2e511db2689e64",
   "rawPackageJsonSha256": "fb45c24b43695976eb7abc6b7510740a336632b3c83fc8a93289d590b1c5acb2",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -60,9 +60,9 @@
     },
     {
       "path": "docs/hosted-teams.md",
-      "bytes": 28973,
+      "bytes": 29135,
       "mode": 420,
-      "sha256": "f88e34db201f8827d64781e1a5478024a452a8d8fce75ae5f24b2b643b6687d5"
+      "sha256": "e7a1c0ad1afe4cedab4c59c7fe8e112ae26788e801cbfe7d5ec3609ab7fe8709"
     },
     {
       "path": "docs/mapping-entry-identity.md",
@@ -1314,15 +1314,15 @@
     },
     {
       "path": "server/hosted-teams/console.d.mts",
-      "bytes": 21089,
+      "bytes": 21495,
       "mode": 420,
-      "sha256": "e2ed008c69e643e39ac558ceb84a6b76148f7cd65bf53442211317602f3a7de1"
+      "sha256": "086e48699f145c30da75f0b154570431cce30a87f23ca0e4c4c867433434cd59"
     },
     {
       "path": "server/hosted-teams/console.mjs",
-      "bytes": 63235,
+      "bytes": 63969,
       "mode": 420,
-      "sha256": "aa5f360bf1927462aba678d70dc49d702a75cc4bf5b87c296d3f7f8f14417050"
+      "sha256": "74199e72c012f9d8d3c1ecfaf49b08f2b695a32e2d0fd11e95a2ceea3a759436"
     },
     {
       "path": "server/hosted-teams/index.d.mts",
@@ -3954,9 +3954,9 @@
     },
     {
       "path": "src/hosted-teams/console/console.ts",
-      "bytes": 27829,
+      "bytes": 28753,
       "mode": 420,
-      "sha256": "a3bb7135bbce38cf95de7296dc495e0913777f48bc255ec55a52bb85246179e9"
+      "sha256": "3a4ca93d88182c8dfa6d3f30bc2417b188b4d673a3f03c5236db7a04f669e713"
     },
     {
       "path": "src/hosted-teams/console/html.ts",
@@ -3966,9 +3966,9 @@
     },
     {
       "path": "src/hosted-teams/console/index.ts",
-      "bytes": 1264,
+      "bytes": 1282,
       "mode": 420,
-      "sha256": "86b31883c739f8c44de17b7df04e56ed8b0a647e932ff9b3be40b1c34926f368"
+      "sha256": "8efc316b7c2e9263b1ae9fd42c7c9d8d791eb3b0175f292c36871b8774316af7"
     },
     {
       "path": "src/hosted-teams/console/labels.ts",
@@ -3978,9 +3978,9 @@
     },
     {
       "path": "src/hosted-teams/console/views.ts",
-      "bytes": 30214,
+      "bytes": 30492,
       "mode": 420,
-      "sha256": "18b87b5d97f3db72a00be3892f846881fcd94ba6a0612c9edca916f30b06c67c"
+      "sha256": "351da764d009cb84509cac2c43e54dfe59188c518d3cf5e6e5532085f6a249d7"
     },
     {
       "path": "src/hosted-teams/crypto.ts",
