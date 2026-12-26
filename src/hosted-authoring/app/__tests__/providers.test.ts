@@ -75,13 +75,14 @@ describe("hosted Composer providers", () => {
     },
   };
 
-  async function fixture(options: { overlay?: boolean } = {}) {
+  async function fixture(options: { overlay?: boolean; live?: { release: string; entries: readonly ContentEntryRecord[] } } = {}) {
     const content = project.providers.content.find(provider => provider.id === "content-filesystem")!;
+    const { live = { release: "r1", entries: content.entries } } = options;
     const server = createHostedAuthoringServer({
       db: sqliteD1(), basePath: BASE,
       seed: async () => ({ content: await contentRecordsFromSeed({ models: content.models, entries: content.entries }) }),
       authorize: async request => ({ actorId: request.headers.get("x-test-actor") ?? "anonymous" }),
-      providers: { workspaceId: "sample-hosted", readPublished: async () => ({ release: "r1", entries: content.entries }) },
+      providers: { workspaceId: "sample-hosted", readPublished: async () => ({ ...live }) },
       pages: createHostedSitePages({ project, manifest, renderer, overlay: options.overlay ?? true,
         identity: { workspaceId: "sample-hosted", packId: manifest.packId, packVersion: manifest.packVersion, rendererId: "sample", rendererVersion: "1", rendererDigest: "d" } }),
     });
@@ -124,6 +125,30 @@ describe("hosted Composer providers", () => {
     expect((await integration.getCurrentSiteProject()).status).toBe("ready");
     expect(await integration.readPublishedContent!()).toHaveLength(1);
     expect(asked).toEqual(["/providers/content mutation-token"]);
+  });
+
+  it("asks again on focus what visitors see, and gets the Entries only once somebody has published", async () => {
+    const live: { release: string; entries: readonly ContentEntryRecord[] } = { release: "2026-02-01 a", entries: project.providers.content[0]!.entries };
+    const f = await fixture({ live });
+    const answers: unknown[] = [];
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const response = await f.fetchAs("alice")(input, init);
+      if (String(input).includes("/published-content")) answers.push([String(input).slice(BASE.length), Object.keys(await response.clone().json() as object)]);
+      return response;
+    };
+    const integration = await createHostedAuthoringIntegration({ fetchImpl });
+    const read = integration.readPublishedContent!, first = await read();
+    expect(await read()).toBe(first);
+    Object.assign(live, { release: "2026-02-02 b", entries: [] });
+    expect(await read()).toEqual([{ id: "content-filesystem", entries: [] }]);
+    const known = "/published-content?known=2026-02-01%20a";
+    expect(answers).toEqual([["/published-content", ["release", "content"]], [known, ["release"]], [known, ["release", "content"]]]);
+    const look = vi.fn();
+    const stop = integration.watchPublishedContent!(look);
+    window.dispatchEvent(new Event("focus"));
+    stop();
+    window.dispatchEvent(new Event("focus"));
+    expect(look).toHaveBeenCalledOnce();
   });
 
   it("does not open an editor that would miss its Publish, but shows the site", async () => {

@@ -13,7 +13,7 @@ import { hostedAssets } from "./assets";
 /** How often an open editor looks for another member's saves while it has focus. */
 export const HOSTED_WATCH_INTERVAL_MS = 30_000;
 
-/** Another member's save is noticed on focus and every 30 seconds; the app compares tokens itself. */
+/** What another member saved or published is noticed on focus and every 30 seconds; the app compares it with what it shows. */
 export function watchHostedChanges(listener: (stores: ReadonlySet<string>) => void, target: Pick<Window, "addEventListener" | "removeEventListener"> = window, interval = HOSTED_WATCH_INTERVAL_MS): () => void {
   const look = () => listener(new Set(["content"]));
   const onVisible = () => { if (document.visibilityState === "visible") look(); };
@@ -39,6 +39,7 @@ export async function createHostedAuthoringIntegration({ editing = false, fetchI
     // Pages drawn by the site's own renderer on the server; without a host document the app draws them itself.
     ...(hostedAuthoring.hostPages ? { hostPages: hostedHostPages(authoringBase, fetchImpl) } : {}),
     watchElsewhere: (listener) => watchHostedChanges(listener),
+    watchPublished: (listener) => watchHostedChanges(listener),
     ...(publishing ? { publishing } : {}),
     ...(hostedAuthoring.accountLinks.length ? { account: { links: hostedAuthoring.accountLinks } } : {}),
   });

@@ -27,7 +27,7 @@ export default { async fetch(request, env) {
   const published = async () => (await storage.readHead()).baselineProviders[0];
   const server = createHostedAuthoringServer({
     db: env.AUTHORING_DB, bucket: env.ASSETS, basePath: "/projects/proof/api/authoring",
-    providers: { workspaceId: "proof-workspace", async readPublished() { const provider = await published(); return { release: "proof-release", entries: provider.entries }; },
+    providers: { workspaceId: "proof-workspace", async readPublished() { const { version, baselineProviders: [{ entries }] } = await storage.readHead(); return { release: version, entries }; },
       validateContentField: ({ field, value }) => field.key === "title" && value === "TODO" ? [{ code: "todo", message: "Write the title." }] : [] },
     async seed() { seeds++; return { content: await contentRecordsFromHostedProvider(await published()) }; },
     async authorize(request, action) {
@@ -127,6 +127,8 @@ try {
   check("the preview page renders the draft saved through the provider", await page() === "<h1>Provider title</h1><p>/lessons/one</p>");
   const published = await (await call(`${BASE}/published-content`)).json();
   check("the editor reads the published Content in the workspace's naming", published.content?.[0]?.id === WORKSPACE_CONTENT_PROVIDER_ID && published.content[0].entries.length > 0);
+  const { release } = published, again = await (await call(`${BASE}/published-content?known=${encodeURIComponent(release)}`)).json();
+  check("an editor that holds the published Content is only told that it still is", release !== undefined && JSON.stringify(again) === JSON.stringify({ release }));
 
   const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7, 7]);
   const assets = (operation, init = {}) => call(`${BASE}/providers/assets`, { method: "POST", ...init, headers: { "x-zudo-composer-asset-operation": operation, ...init.headers } });

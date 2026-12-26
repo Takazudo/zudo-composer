@@ -43,7 +43,7 @@ The host owns sign-in, membership and roles (`authorize` gets `read`, `write` or
 | `POST domains/<domain>/commit` | write | `{ expectedMutationToken, upserts: [{ id, json }], deletes: [id] }` → the new head, or 409 |
 | `POST providers/<domain>` | read or write, per operation | the app's file-provider protocol (below) |
 | `POST pages` | read | `{ pathname, entries, without }` → `{ html }` (null when the site has no such page) |
-| `GET published-content` | read | `{ content: [{ id, entries }] }` from `providers.readPublished`, or `{ content: null }` |
+| `GET published-content` | read | `{ release, content: [{ id, entries }] }` from `providers.readPublished`, or `{ content: null }`; with `?known=<release>` only `{ release }` while that is still the published one |
 | `GET publish/access` | read | `{ canPublish }`: whether the host's `publish` check passes for this member |
 | `POST publish/plan` | read | the `planComposerPublish` plan |
 | `POST publish/apply` | publish | `{ digest }` → the `applyComposerPublish` result |
@@ -162,7 +162,9 @@ so the host serves the build at `/` and answers unknown paths with its
   not applied.
 - Compositions, Mapping and Sitemap open in the tab from the bundled project, as
   in the hosted demo. They are the site's code and are not saved anywhere.
-- The editor looks for other members' saves on focus and every 30 seconds.
+- The editor looks for what other members saved or published on focus and every
+  30 seconds. `readPublished` therefore names each published state by a `release`
+  of its own.
 - A host with a host document gets its preview from `POST pages`, and the
   published comparison reads `GET published-content`.
 - Publish is the Drafts dialog's: it asks `GET publish/access` once whether this

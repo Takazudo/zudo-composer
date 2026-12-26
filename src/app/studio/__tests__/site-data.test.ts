@@ -19,6 +19,7 @@ beforeEach(async () => {
 function setup(initial = sample, waiting?: (() => void)[], readPublishedContent: () => Promise<SiteProject["providers"]["content"]> = async () => sample.providers.content) {
   let project = initial;
   let notify: (channel?: string) => void = () => {};
+  let look = () => {};
   const data = createSiteData({
     source: {
       async getCurrentSiteProject() {
@@ -28,10 +29,11 @@ function setup(initial = sample, waiting?: (() => void)[], readPublishedContent:
       },
       subscribeChanges: (listener) => { notify = listener; return () => {}; },
       readPublishedContent,
+      watchPublishedContent: (listener) => { look = listener; return () => { look = () => {}; }; },
     },
     catalog: activeComponentProvider.catalog, manifest: activeComponentManifest, presentation, draftScope: (value) => value.id,
   });
-  return { data, change(next: SiteProject) { project = next; notify("content"); } };
+  return { data, change(next: SiteProject) { project = next; notify("content"); }, look: () => look() };
 }
 const entries = (project: SiteProject) => project.providers.content[0]!.entries;
 const heading = (project: SiteProject) => project.providers.content[0]!.models.find((model) => model.id === ref.modelId)!.document.fields.find((field) => field.key === "heading")!.id;
@@ -174,6 +176,26 @@ describe("site data", () => {
     answers[1]!([]);
     await new Promise((resolve) => setTimeout(resolve));
     expect(entries(data.published.value!)).toHaveLength(entries(sample).length);
+    data.dispose();
+  });
+
+  it("follows a publish made elsewhere, and reads no page again while there was none", async () => {
+    const changed = structuredClone(sample);
+    saved(changed).values[heading(sample)] = "Saved before the publish";
+    let live = sample.providers.content;
+    const { data, look } = setup(changed, undefined, async () => live);
+    data.start();
+    const drafted = () => data.index.value?.entry(entryKey(ref))?.drafted;
+    await vi.waitFor(() => { expect(data.original.value).not.toBeNull(); expect(drafted()).toBe(true); });
+    const { value: before } = data.index;
+    look();
+    await data.indexed();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(data.index.value).toBe(before);
+    live = changed.providers.content;
+    look();
+    await vi.waitFor(() => expect(drafted()).toBe(false));
+    await vi.waitFor(() => expect(data.original.value!.entry(entryKey(ref))!.title).toBe("Saved before the publish"));
     data.dispose();
   });
 
