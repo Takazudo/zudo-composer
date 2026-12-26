@@ -285,6 +285,21 @@ describe("teams console routes", () => {
     expect(settings.text).not.toContain(`href="/"`);
   });
 
+  it("shows the host's project links after Members and Audit log, same-origin paths only", async () => {
+    const t = await setup({ projectLinks: (projectId, role) => role === "admin"
+      ? [{ label: "Read credentials", href: `/projects/${projectId}/read-credentials` }, { label: "Elsewhere", href: "https://evil.test/" }, { label: "Protocol", href: "//evil.test" }]
+      : [] });
+    await t.post("/signin/code", { email: FOUNDER });
+    await Promise.all(t.pending.splice(0));
+    const verified = await t.post("/signin/verify", { code: t.mail.latestCode(FOUNDER)! });
+    const cookie = verified.response.headers.getSetCookie()[0].split(";")[0];
+    for (const path of ["/projects/pinsel/members", "/projects/pinsel/audit"]) {
+      const text = (await t.request(path, { cookie })).text;
+      expect(text).toContain(`<a class="zc-teams-tabs__link" href="/projects/pinsel/read-credentials">Read credentials</a>`);
+      expect(text).not.toContain("evil.test");
+    }
+  });
+
   it("signs in back to an OAuth request, renders consent in the console look and lists and disconnects real app grants", async () => {
     const callback = "https://agent.console.test/callback";
     const t = await setup();

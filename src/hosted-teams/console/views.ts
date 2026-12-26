@@ -15,7 +15,8 @@ export interface ConsoleViewContext {
 /** A validation or refusal message. `field` is the id of the control it concerns; the summary links to it. */
 export interface ConsoleError { message: string; field?: string }
 export type ConsoleNav = "projects" | "settings" | null;
-export interface ConsoleProjectRef { id: string; name: string }
+export interface ConsoleProjectRef { id: string; name: string; /** Host pages for this project, shown after the console's own tabs. */ links?: readonly ConsoleLink[] }
+export interface ConsoleLink { label: string; href: string }
 export interface ConsoleProjectRow extends ConsoleProjectRef { role: "admin" | "member"; editorHref: string | null }
 export interface ConsoleMemberRow { userId: string; name: string; email: string; role: TeamRole; google: boolean }
 export interface ConsoleInvitationRow {
@@ -256,6 +257,7 @@ function projectHeader(project: ConsoleProjectRef, active: "members" | "audit", 
 <nav class="zc-teams-tabs" aria-label="${labels.projectNavigation}">
 <a class="zc-teams-tabs__link" href="${href(`/projects/${project.id}/members`)}"${current("members")}>${labels.members}</a>
 <a class="zc-teams-tabs__link" href="${href(`/projects/${project.id}/audit`)}"${current("audit")}>${labels.audit}</a>
+${(project.links ?? []).map(link => html`<a class="zc-teams-tabs__link" href="${link.href}">${link.label}</a>`)}
 </nav>`;
 }
 
