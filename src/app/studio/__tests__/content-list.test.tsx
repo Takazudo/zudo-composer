@@ -34,6 +34,33 @@ async function open(model: string, trash: readonly Partial<TrashedEntry>[]) {
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
+describe("the state filters", () => {
+  it("find a draft that needs attention under both, and keep it out of what is published", async () => {
+    const site = brochureSite();
+    const course = site.providers.content[0]!.models.find(({ id }) => id === "course")!;
+    course.document.fields.find(({ key }) => key === "name")!.required = true;
+    const { studio, view } = await openStudio(site, {
+      pack: createComposerComponentProvider(brochurePack), published: brochureSite(), at: "/content?provider=content-filesystem&model=course",
+      children: (opened) => <ContentList studio={opened} />,
+    });
+    const entry = site.providers.content[0]!.entries.find(({ id }) => id === "course-2")!;
+    const { name, ...rest } = Object.fromEntries(Object.entries(entry.values).map(([id, value]) => [id.endsWith("name") ? "name" : id, value]));
+    expect(name).toBe("Oil painting");
+    studio.site.drafts.edit({ providerId: "content-filesystem", modelId: "course", recordId: "course-2" }, entry.values, rest);
+    const shown = async (filter: string) => {
+      view.getByRole("button", { name: new RegExp(`^${filter}`) }).click();
+      await settle();
+      return [...view.container.querySelectorAll("[data-entry]")].map((row) => row.getAttribute("data-entry")!.split("/").at(-1));
+    };
+    await vi.waitFor(() => expect(view.getByRole("button", { name: /^Draft/ })).toHaveTextContent("Draft1"));
+    expect(view.getByRole("button", { name: /^Needs attention/ })).toHaveTextContent("Needs attention1");
+    expect(await shown("Draft")).toEqual(["course-2"]);
+    expect(await shown("Needs attention")).toEqual(["course-2"]);
+    expect(await shown("Published")).toEqual(["course-1", "course-3"]);
+    expect(await shown("All")).toEqual(["course-1", "course-2", "course-3"]);
+  });
+});
+
 describe("a type with one entry", () => {
   it("leads to the trash only where the list came down to one", async () => {
     const list = await open("course", [{ recordId: "course-2" }]);
