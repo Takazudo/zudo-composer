@@ -9087,32 +9087,32 @@ function checkedEntryRef(input) {
 		recordId
 	};
 }
-function entryInState(project, input, action, state, wrongState) {
+function entryInState(project, input, state, wrongState) {
 	const entry = checkedEntryRef(input);
 	if (!Number.isSafeInteger(input.expectedGeneration)) throw new EditorialError("invalid-request", "Choose a saved entry.");
 	const record = project.providers.content.find((row) => row.id === entry.providerId)?.entries.find((row) => row.modelId === entry.modelId && row.id === entry.recordId);
-	if (!record) throw new EditorialError("not-found", "Entry is unavailable.");
-	if (record.generation !== input.expectedGeneration) throw new EditorialError("revision-conflict", `Entry changed. Reopen it before ${action}.`);
+	if (!record) throw new EditorialError("not-found", "This entry was already removed.");
+	if (record.generation !== input.expectedGeneration) throw new EditorialError("revision-conflict", "This entry was changed in the meantime. Try again.");
 	if (record.lifecycle !== state) throw new EditorialError("invalid-request", wrongState);
 	return record;
 }
-function unusedEntry(project, input, action, state, wrongState) {
-	const record = entryInState(project, input, action, state, wrongState);
+function unusedEntry(project, input, state, wrongState) {
+	const record = entryInState(project, input, state, wrongState);
 	const uses = sourceEntryUses(project, checkedEntryRef(input));
 	if (uses.length) throw new EditorialError("forbidden", `Still used by ${uses.map((use) => use.label).join(", ")}. Remove those references in the site source first.`);
 	return record;
 }
 /** The published Entry, once nothing names it: a release never ships a dangling reference. */
 function unpublishableEntry(project, input) {
-	return unusedEntry(project, input, "unpublishing", "published", "Entry is not published.");
+	return unusedEntry(project, input, "published", "This entry is already unpublished.");
 }
 /** The Entry that was taken offline, on its way back to the site. */
 function republishableEntry(project, input) {
-	return entryInState(project, input, "publishing it again", "draft", "Entry is published already.");
+	return entryInState(project, input, "draft", "This entry is already published.");
 }
 /** The unpublished, unused Entry. Its newest revision keeps the values for restore. */
 function trashableEntry(project, input) {
-	return unusedEntry(project, input, "moving it to trash", "draft", "Unpublish the entry before moving it to trash.");
+	return unusedEntry(project, input, "draft", "Unpublish the entry before moving it to trash.");
 }
 /** The trashed Entry as a draft again, with the values it was trashed with. */
 function restoredEntry(project, input, removed, createLimits) {
@@ -9121,9 +9121,9 @@ function restoredEntry(project, input, removed, createLimits) {
 	const provider = project.providers.content.find((row) => row.id === entry.providerId);
 	const model = provider?.models.find((row) => row.id === entry.modelId);
 	if (!provider || !model) throw new EditorialError("not-found", "The entry's content type no longer exists.");
-	if (provider.entries.some((row) => row.id === entry.recordId)) throw new EditorialError("invalid-request", "The entry is not in trash.");
+	if (provider.entries.some((row) => row.id === entry.recordId)) throw new EditorialError("invalid-request", "This entry was already restored.");
 	const latest = removed.find((revision) => revision.entry.recordId === entry.recordId);
-	if (!latest || latest.id !== input.revisionId || latest.entry.providerId !== entry.providerId) throw new EditorialError("revision-conflict", "Trash changed. Reopen it before restoring.");
+	if (!latest || latest.id !== input.revisionId || latest.entry.providerId !== entry.providerId) throw new EditorialError("revision-conflict", "The trash was changed in the meantime. Try again.");
 	const count = provider.entries.filter((row) => row.modelId === model.id).length;
 	const limit = createLimits && Object.hasOwn(createLimits, model.id) ? createLimits[model.id] : void 0;
 	if (model.document.kind === "single" && count > 0 || limit !== void 0 && count >= limit) throw new EditorialError("forbidden", `${model.document.name} has no room for another entry.`);
@@ -9480,13 +9480,20 @@ function renameProvider(value, from, to) {
 }
 async function lifecycle(store, operation, payload, input) {
 	const request = payload ?? {};
-	const change = async (decide) => {
-		const { mutationToken } = await store.readAll();
-		const step = decide(await workspaceProject(store, input.sourceProject));
-		await store.transact({
-			expectedMutationToken: mutationToken,
-			operations: [step]
-		});
+	const change = async (decide, retries = 3) => {
+		for (let attempt = 0;; attempt++) {
+			const { mutationToken } = await store.readAll();
+			const step = decide(await workspaceProject(store, input.sourceProject));
+			try {
+				await store.transact({
+					expectedMutationToken: mutationToken,
+					operations: [step]
+				});
+				return;
+			} catch (error) {
+				if (!(error instanceof ContentPersistenceError && error.code === "conflict") || attempt >= retries) throw error;
+			}
+		}
 	};
 	try {
 		switch (operation) {
@@ -10068,28 +10075,31 @@ var HostedAssetStore = class {
 			mimeType: sniffed.mimeType
 		};
 	}
-	async mutate(operation, expectedToken, edit) {
+	/** `edit` checks the revision of what it changes, so a write to anything else in between only asks for another look. An explicit expected token that no longer matches is a conflict, never retried. */
+	async mutate(operation, expectedToken, edit, retries = 3) {
 		if (expectedToken !== void 0 && !isValidAssetChecksum(expectedToken)) throw error(operation, "validation", "Expected Assets snapshot token must be a valid token.");
-		const head = await this.options.store.head("assets");
-		const snapshot = await this.snapshot();
-		if (expectedToken !== void 0 && expectedToken !== snapshot.mutationToken) throw error(operation, "conflict", "Assets snapshot changed; reload before retrying.");
-		const result = edit(snapshot);
-		snapshot.mutationToken = randomToken();
-		if (!validateAssetSnapshot(snapshot)) throw error(operation, "validation", "Invalid Assets metadata graph: check names, revisions, versions, folder parents, cycles, collisions and trash state.");
-		try {
-			await this.options.store.commit("assets", {
-				expectedMutationToken: head.mutationToken,
-				upserts: [{
-					id: CATALOG_ID,
-					json: JSON.stringify(snapshot)
-				}],
-				deletes: []
-			});
-		} catch (cause) {
-			if (cause.code === "conflict") throw error(operation, "conflict", "Assets changed while saving; reload before retrying.");
-			throw cause;
+		for (let attempt = 0;; attempt++) {
+			const head = await this.options.store.head("assets");
+			const snapshot = await this.snapshot();
+			if (expectedToken !== void 0 && expectedToken !== snapshot.mutationToken) throw error(operation, "conflict", "Assets snapshot changed; reload before retrying.");
+			const result = edit(snapshot);
+			snapshot.mutationToken = randomToken();
+			if (!validateAssetSnapshot(snapshot)) throw error(operation, "validation", "Invalid Assets metadata graph: check names, revisions, versions, folder parents, cycles, collisions and trash state.");
+			try {
+				await this.options.store.commit("assets", {
+					expectedMutationToken: head.mutationToken,
+					upserts: [{
+						id: CATALOG_ID,
+						json: JSON.stringify(snapshot)
+					}],
+					deletes: []
+				});
+				return structuredClone(result);
+			} catch (cause) {
+				if (cause.code !== "conflict") throw cause;
+				if (attempt >= retries) throw error(operation, "conflict", "Assets changed while saving; reload before retrying.");
+			}
 		}
-		return structuredClone(result);
 	}
 	editRecord(operation, id, precondition, edit) {
 		this.assertPrecondition(precondition);
