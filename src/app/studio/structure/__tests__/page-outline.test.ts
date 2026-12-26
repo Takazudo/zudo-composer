@@ -82,6 +82,21 @@ describe("page outline", () => {
     expect(cards(plain.outline("/about").main).map(([title]) => title)).toEqual(["Section heading", "Copy", "Section heading", "Copy"]);
   });
 
+  it("calls a container by the one block that shared words put in it, and a list of one Entry by itself", async () => {
+    const site = defineSite({ id: "words", name: "Words", componentPack: brochurePack });
+    site.sitemap({ id: "main", name: "Main", root: { id: "home", title: "Home", page: site.page({ id: "home-page", name: "Home page", root: [node("cards", {}, {}, "box"), node("cards", {}, {}, "news")] }) } });
+    const fill = (name: string, component: string, nodeId: string, limit?: number) => {
+      const model = site.model({ name, kind: "collection", fields: [{ key: "text", kind: "text" }] });
+      site.entry(model, { id: `${nodeId}-words`, values: { text: "Hello" } });
+      const composition = site.page({ name: `${name} part`, root: [node(component, {}, {}, `${nodeId}-part`)] });
+      const rule = site.mapping({ name, model, composition, mode: { kind: "collection", ...(limit ? { limit } : {}) }, bindings: [{ field: "text", nodeId: `${nodeId}-part`, prop: "text" }] });
+      site.attach(rule, { nodeId, slotId: "items" });
+    };
+    fill("Site copy", "sign-up", "box", 1);
+    fill("News", "card", "news");
+    expect(cards((await brochureIndex(site.toSiteProject())).outline("/").main)).toEqual([["Newsletter sign-up", "file-text", "Site copy"], ["Cards", "file-text", "News"]]);
+  });
+
   it("gives every spot the host named its own card, and the words around them after all of them", async () => {
     const main = await outline({ splash: { place: "Heading", labelProp: "title" }, copy: { place: "{section} note" } });
     expect(cards(main)).toEqual([
