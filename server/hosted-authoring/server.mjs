@@ -7774,88 +7774,6 @@ function createHostedSitePages(options) {
 		return html;
 	};
 }
-// src/hosted-authoring/structure.ts
-function plan(current, structure) {
-	const operations = [];
-	const outcome = {
-		models: [],
-		removedFields: [],
-		entries: []
-	};
-	for (const model of structure.models) {
-		const existing = current.models.find((item) => item.id === model.id);
-		if (existing && sameValue(existing.document, model.document)) continue;
-		if (existing) {
-			if (existing.document.kind !== model.document.kind) throw new HostedAuthoringError("incompatible", `The code changed content type "${model.id}" from ${existing.document.kind} to ${model.document.kind}; the workspace cannot follow that change.`);
-			const stored = current.entries.filter((entry) => entry.modelId === model.id);
-			for (const field of existing.document.fields) {
-				const next = model.document.fields.find((item) => item.id === field.id);
-				if (!next) {
-					operations.push({
-						kind: "remove-field",
-						modelId: model.id,
-						fieldId: field.id
-					});
-					outcome.removedFields.push(`${model.id}.${field.key}`);
-				} else if (next.kind !== field.kind && stored.some((entry) => Object.hasOwn(entry.values, field.id))) throw new HostedAuthoringError("incompatible", `The code changed field "${model.id}.${field.key}" from ${field.kind} to ${next.kind} while Entries hold values for it; the workspace cannot follow that change.`);
-			}
-		}
-		operations.push({
-			kind: "put-model",
-			record: {
-				...structuredClone(model),
-				createdAt: existing?.createdAt ?? model.createdAt
-			}
-		});
-		outcome.models.push(model.id);
-	}
-	const known = new Set(current.entries.map((entry) => entry.id));
-	for (const entry of structure.entries) {
-		if (known.has(entry.id)) continue;
-		operations.push({
-			kind: "put-entry",
-			record: {
-				...structuredClone(entry),
-				lifecycle: "draft"
-			}
-		});
-		outcome.entries.push(entry.id);
-	}
-	return {
-		operations,
-		outcome
-	};
-}
-/** Applies `structure` to the workspace's Content, or does nothing when it already matches. One retry on a conflict. */
-async function applyWorkspaceStructure(content, structure) {
-	for (let attempt = 0;; attempt++) {
-		const current = await content.readAll();
-		const { operations, outcome } = plan(current, structure);
-		if (!operations.length) return outcome;
-		try {
-			await content.transact({
-				expectedMutationToken: current.mutationToken,
-				operations
-			});
-		} catch (error) {
-			if (attempt === 0 && error.code === "conflict") continue;
-			throw error;
-		}
-		const published = new Set(structure.entries.filter((entry) => entry.lifecycle === "published").map((entry) => entry.id));
-		const added = (await content.readAll()).entries.filter((entry) => outcome.entries.includes(entry.id) && published.has(entry.id) && entry.lifecycle === "draft");
-		if (added.length) await content.reconcilePublication(added.map((entry) => ({
-			ref: {
-				providerId: WORKSPACE_CONTENT_PROVIDER_ID,
-				modelId: entry.modelId,
-				recordId: entry.id
-			},
-			expectedGeneration: entry.generation,
-			expectedDigest: contentEntryDigest(entry),
-			lifecycle: "published"
-		})), await content.activationFence() + 1);
-		return outcome;
-	}
-}
 // src/content/editorial/types.ts
 var EditorialError = class extends Error {
 	code;
@@ -9621,22 +9539,99 @@ function promoteNewDrafts(source, head) {
 async function workspaceContent(store) {
 	return TransactionalContentStore.fromRecords(authoringRecordTransactions(store, "content"));
 }
-/** Marks these workspace Entries published, when they are still drafts. */
-async function markWorkspaceEntriesPublished(content, ids) {
-	if (!ids.length) return;
+/**
+* Marks these workspace Entries published, when they are still drafts. An Entry saved again meanwhile, or another
+* publish at the same moment, leaves some as they were, so they are looked at until none is left: the next publish
+* would take an Entry that stayed a draft off the site.
+*/
+async function markWorkspaceEntriesPublished(content, ids, attempts = 5) {
 	const wanted = new Set(ids);
-	const entries = (await content.readAll()).entries.filter((entry) => wanted.has(entry.id) && entry.lifecycle === "draft");
-	if (!entries.length) return;
-	await content.reconcilePublication(entries.map((entry) => ({
-		ref: {
-			providerId: WORKSPACE_CONTENT_PROVIDER_ID,
-			modelId: entry.modelId,
-			recordId: entry.id
-		},
-		expectedGeneration: entry.generation,
-		expectedDigest: contentEntryDigest(entry),
-		lifecycle: "published"
-	})), await content.activationFence() + 1);
+	for (let attempt = 0; wanted.size && attempt < attempts; attempt++) {
+		const entries = (await content.readAll()).entries.filter((entry) => wanted.has(entry.id) && entry.lifecycle === "draft");
+		if (!entries.length) return;
+		await content.reconcilePublication(entries.map((entry) => ({
+			ref: {
+				providerId: WORKSPACE_CONTENT_PROVIDER_ID,
+				modelId: entry.modelId,
+				recordId: entry.id
+			},
+			expectedGeneration: entry.generation,
+			expectedDigest: contentEntryDigest(entry),
+			lifecycle: "published"
+		})), await content.activationFence() + 1);
+	}
+}
+// src/hosted-authoring/structure.ts
+function plan(current, structure) {
+	const operations = [];
+	const outcome = {
+		models: [],
+		removedFields: [],
+		entries: []
+	};
+	for (const model of structure.models) {
+		const existing = current.models.find((item) => item.id === model.id);
+		if (existing && sameValue(existing.document, model.document)) continue;
+		if (existing) {
+			if (existing.document.kind !== model.document.kind) throw new HostedAuthoringError("incompatible", `The code changed content type "${model.id}" from ${existing.document.kind} to ${model.document.kind}; the workspace cannot follow that change.`);
+			const stored = current.entries.filter((entry) => entry.modelId === model.id);
+			for (const field of existing.document.fields) {
+				const next = model.document.fields.find((item) => item.id === field.id);
+				if (!next) {
+					operations.push({
+						kind: "remove-field",
+						modelId: model.id,
+						fieldId: field.id
+					});
+					outcome.removedFields.push(`${model.id}.${field.key}`);
+				} else if (next.kind !== field.kind && stored.some((entry) => Object.hasOwn(entry.values, field.id))) throw new HostedAuthoringError("incompatible", `The code changed field "${model.id}.${field.key}" from ${field.kind} to ${next.kind} while Entries hold values for it; the workspace cannot follow that change.`);
+			}
+		}
+		operations.push({
+			kind: "put-model",
+			record: {
+				...structuredClone(model),
+				createdAt: existing?.createdAt ?? model.createdAt
+			}
+		});
+		outcome.models.push(model.id);
+	}
+	const known = new Set(current.entries.map((entry) => entry.id));
+	for (const entry of structure.entries) {
+		if (known.has(entry.id)) continue;
+		operations.push({
+			kind: "put-entry",
+			record: {
+				...structuredClone(entry),
+				lifecycle: "draft"
+			}
+		});
+		outcome.entries.push(entry.id);
+	}
+	return {
+		operations,
+		outcome
+	};
+}
+/** Applies `structure` to the workspace's Content, or does nothing when it already matches. One retry on a conflict. */
+async function applyWorkspaceStructure(content, structure) {
+	for (let attempt = 0;; attempt++) {
+		const current = await content.readAll();
+		const { operations, outcome } = plan(current, structure);
+		if (!operations.length) return outcome;
+		try {
+			await content.transact({
+				expectedMutationToken: current.mutationToken,
+				operations
+			});
+		} catch (error) {
+			if (attempt === 0 && error.code === "conflict") continue;
+			throw error;
+		}
+		const published = new Set(structure.entries.filter((entry) => entry.lifecycle === "published").map((entry) => entry.id));
+		await markWorkspaceEntriesPublished(content, outcome.entries.filter((id) => published.has(id)));
+		return outcome;
+	}
 }
 // src/assets/model/sniff.ts
 function startsWith(bytes, signature) {
