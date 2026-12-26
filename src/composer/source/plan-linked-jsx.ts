@@ -13,7 +13,7 @@ import type { CompositionLoadOutcome } from "../library/types";
 import { materializeStandaloneSnapshot } from "../reuse/materialize";
 import { resolveGlobalTemplateLoad } from "../reuse/resolver";
 import type { GlobalTemplateResolutionOutcome } from "../reuse/types";
-import { generateJsx, type JsxGenerationResult } from "./generate-jsx";
+import { generateJsx, type GenerateJsxOptions, type JsxGenerationResult } from "./generate-jsx";
 
 /**
  * A provider supplies module locations from the stable persisted record id.
@@ -82,6 +82,8 @@ export interface LinkedJsxModuleBatchPlan {
 export interface PlanLinkedJsxModulesOptions {
   /** Internal route inspection before exact Assets capture. */
   allowUnresolvedAssetDownloads?: boolean;
+  /** Plans every module without its code. */
+  checkOnly?: boolean;
   manifest: ComponentCatalog;
   /** An already-loaded, same-provider dependency closure. No provider is accepted here. */
   records: readonly CompositionRecord[];
@@ -99,6 +101,8 @@ export interface PlanLinkedJsxModulesOptions {
   sourceOutcomes?: ReadonlyMap<CompositionRecordId, CompositionLoadOutcome>;
   moduleSpecifier: CompositionModuleSpecifier;
 }
+
+type Generation = Pick<GenerateJsxOptions, "allowUnresolvedAssetDownloads" | "checkOnly">;
 
 function sameBinding(a: CompositionBinding, b: CompositionBinding): boolean {
   return a.sourceRecordId === b.sourceRecordId && a.outletId === b.outletId;
@@ -204,13 +208,9 @@ function standaloneModule(
   record: CompositionRecord,
   manifest: ComponentCatalog,
   moduleSpecifier: string,
-  allowUnresolvedAssetDownloads = false,
+  options: Generation,
 ): LinkedJsxModulePlan {
-  const generation = generateJsx(record.document, manifest, {
-    componentName: "Composition",
-    componentExport: "default",
-    allowUnresolvedAssetDownloads,
-  });
+  const generation = generateJsx(record.document, manifest, { ...options, componentName: "Composition", componentExport: "default" });
   if (!generation.ok) return localComponentBlock(record, "standalone", generation, moduleSpecifier);
   return {
     status: "generated",
@@ -226,15 +226,15 @@ function globalTemplateModule(
   record: CompositionRecord,
   manifest: ComponentCatalog,
   moduleSpecifier: string,
-  allowUnresolvedAssetDownloads = false,
+  options: Generation,
 ): LinkedJsxModulePlan {
   const publication = record.document.publication;
-  if (publication?.kind !== "global-template") return standaloneModule(record, manifest, moduleSpecifier, allowUnresolvedAssetDownloads);
+  if (publication?.kind !== "global-template") return standaloneModule(record, manifest, moduleSpecifier, options);
 
   const generation = generateJsx(record.document, manifest, {
+    ...options,
     componentName: "Composition",
     componentExport: "default",
-    allowUnresolvedAssetDownloads,
     linkedOutlet: publication.outlet,
   });
   if (!generation.ok) return localComponentBlock(record, "global-template", generation, moduleSpecifier);
@@ -268,7 +268,7 @@ function linkedConsumerModule(
   sourcePlans: ReadonlyMap<CompositionRecordId, LinkedJsxModulePlan>,
   resolutions: ReadonlyMap<CompositionRecordId, GlobalTemplateResolutionOutcome> | undefined,
   sourceOutcomes: ReadonlyMap<CompositionRecordId, CompositionLoadOutcome> | undefined,
-  allowUnresolvedAssetDownloads = false,
+  options: Generation,
 ): LinkedJsxModulePlan {
   const binding = record.document.binding!;
   const resolution = resolutions?.get(record.id)
@@ -340,7 +340,7 @@ function linkedConsumerModule(
   }
 
   const localGeneration = generateJsx(record.document, manifest, {
-    allowUnresolvedAssetDownloads,
+    ...options,
     componentName: "LocalCompositionContent",
     componentExport: "none",
     reservedIdentifiers: ["Composition", "LinkedTemplate", "LocalCompositionContent"],
@@ -381,6 +381,7 @@ function linkedConsumerModule(
  * provider here; callers own those operations before invoking this function.
  */
 export function planLinkedJsxModules(options: PlanLinkedJsxModulesOptions): LinkedJsxModuleBatchPlan {
+  const generation: Generation = { allowUnresolvedAssetDownloads: options.allowUnresolvedAssetDownloads, checkOnly: options.checkOnly };
   const recordsById = new Map<CompositionRecordId, CompositionRecord>();
   const duplicateIds = new Set<CompositionRecordId>();
   for (const record of options.records) {
@@ -427,7 +428,7 @@ export function planLinkedJsxModules(options: PlanLinkedJsxModulesOptions): Link
       continue;
     }
     if (record.document.binding) continue;
-    sourcePlans.set(record.id, globalTemplateModule(record, options.manifest, specifiers.get(record.id)!, options.allowUnresolvedAssetDownloads));
+    sourcePlans.set(record.id, globalTemplateModule(record, options.manifest, specifiers.get(record.id)!, generation));
   }
 
   const plans = new Map<CompositionRecordId, LinkedJsxModulePlan>(sourcePlans);
@@ -445,7 +446,7 @@ export function planLinkedJsxModules(options: PlanLinkedJsxModulesOptions): Link
           sourcePlans,
           options.resolutions,
           options.sourceOutcomes,
-          options.allowUnresolvedAssetDownloads,
+          generation,
         ),
     );
   }

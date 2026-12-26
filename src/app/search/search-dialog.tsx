@@ -1,4 +1,4 @@
-import { computed, For, Show, signal, type Child, type Ref } from "@takazudo/zfb/zudo-react";
+import { computed, For, getScope, Show, signal, type Child, type Ref } from "@takazudo/zfb/zudo-react";
 import { composing } from "../../components/composing";
 import { LineIcon } from "../../components/icons/line-icon";
 import { Dialog } from "../../components/overlay";
@@ -6,7 +6,8 @@ import { memo } from "../../components/reactive";
 import { entryMatches } from "../studio/entry-match";
 import { EntryRow } from "../studio/entry-row";
 import { pageIcon } from "../studio/page-tree";
-import { contentRules, namedInWords } from "../studio/rules/content-rules";
+import { createPauses } from "../studio/pauses";
+import { contentRules, namedInWords, type ContentRule } from "../studio/rules/content-rules";
 import { selects } from "../studio/select-link";
 import type { SiteData } from "../studio/site-data";
 import { contentHref, pageHref, ruleHref } from "../studio/studio-route";
@@ -48,7 +49,23 @@ export function SearchDialog({ site, pagesOnly = false, page = null, navigate, o
     if (text.value === "") return (shownPage.value ? at.groups(shownPage.value).find(({ kind, entries }) => kind !== "page-text" && entries.length > 0)?.entries ?? [] : []).slice(0, FIRST_ENTRIES);
     return at.types.flatMap((type) => type.entries).filter((key) => entryMatches(at, key, text.value)).slice(0, MOST_ENTRIES);
   });
-  const rules = computed(() => (index.value && site.shown.value ? contentRules(index.value, site.shown.value) : []));
+  const rules = signal<readonly ContentRule[] | null>(null);
+  // Their names tell where they show, which takes a look at every page. That is done between keystrokes.
+  getScope().effect(() => {
+    const at = index.value, project = site.shown.value;
+    if (pagesOnly || !at || !project) return;
+    let wanted = true;
+    const pause = createPauses();
+    void (async () => {
+      for (const { pathname } of at.pages) {
+        at.outline(pathname);
+        await pause();
+        if (!wanted) return;
+      }
+      rules.value = contentRules(at, project);
+    })();
+    return () => { wanted = false; };
+  });
   /** Everything else the editor can open, offered once something is typed. */
   const places = memo(() => {
     if (pagesOnly || text.value === "") return [];
@@ -63,12 +80,13 @@ export function SearchDialog({ site, pagesOnly = false, page = null, navigate, o
     return [
       ...DESTINATIONS.map(({ label, href }) => ({ label, href, kind: "Workspace" })),
       ...(at?.types ?? []).map((type) => ({ label: type.name, kind: "Content type", href: contentHref(type) })), ...views, ...compositions,
-      ...rules.value.map(({ key, name }) => ({ label: name, kind: "Content rule", href: ruleHref(key) })),
+      ...(rules.value ?? []).map(({ key, name }) => ({ label: name, kind: "Content rule", href: ruleHref(key) })),
     ].filter((item) => `${item.label} ${item.kind}`.toLocaleLowerCase().includes(text.value));
   }, (left, right) => left.length === right.length && left.every((item, at) => item.href === right[at]!.href));
   const actions = computed(() => (pagesOnly ? [] : paletteCommands.value.filter((command) => commandMatches(command, query.value))));
   const heading = computed(() => (text.value === "" && shownPage.value ? index.value?.page(shownPage.value)?.title ?? "Content" : "Content"));
-  const nothing = computed(() => index.value !== null && entries.value.length + pages.value.length + places.value.length + actions.value.length === 0);
+  const reading = computed(() => index.value === null || (!pagesOnly && rules.value === null));
+  const nothing = computed(() => entries.value.length + pages.value.length + places.value.length + actions.value.length === 0);
 
   const leave = (run: () => void) => { onClose(); run(); };
   const goPage = (pathname: string) => leave(() => {
@@ -133,8 +151,8 @@ export function SearchDialog({ site, pagesOnly = false, page = null, navigate, o
               );
             }}</For>
           </>}</Show>
-          <Show when={nothing}>{() => <p class="cms-none" role="status">{pagesOnly ? "No pages found" : "No pages or entries found"}</p>}</Show>
-          <Show when={computed(() => index.value === null)}>{() => <p class="cms-none" role="status">{computed(() => site.error.value ?? "Reading the project…")}</p>}</Show>
+          <Show when={computed(() => nothing.value && !reading.value)}>{() => <p class="cms-none" role="status">{pagesOnly ? "No pages found" : "No pages or entries found"}</p>}</Show>
+          <Show when={computed(() => index.value === null || (nothing.value && reading.value))}>{() => <p class="cms-none" role="status">{computed(() => site.error.value ?? "Reading the project…")}</p>}</Show>
         </div>
       </div>
     </Dialog>

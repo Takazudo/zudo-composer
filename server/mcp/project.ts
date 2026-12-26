@@ -3,7 +3,7 @@ import { assetPinKey, type AssetVersionRef } from "../../src/assets/model";
 import { createHash } from "node:crypto";
 import type { ContentEntryRef } from "../../src/content/model";
 import { compileAuthoringWorkspaceSnapshot, type CompileAuthoringWorkspaceSnapshotOptions } from "../authoring-workspace/capture";
-import { indexFieldOccurrences } from "../../src/site-project/rendered/occurrences";
+import { createFieldUses } from "../../src/site-project/rendered/occurrences";
 import { hostDocumentTargets } from "../host-document/render";
 
 interface ModelScope {
@@ -83,14 +83,13 @@ export function projectRows(compiled: Awaited<ReturnType<typeof compileAuthoring
       return !image || !("state" in image);
     })] as const)));
   const routes = compiled.build.routes.filter(route => pages.has(route.pathname)).map(route => ({ route, targets: hostDocumentTargets(route) }));
-  const index = indexFieldOccurrences(compiled.project, manifest, routes, {
-    revision, coverage: "partial", allows: use => allowed.get(recordKey(use.entry))?.some(field => field.fieldId === use.fieldId) === true,
-  });
+  const usesOn = createFieldUses(compiled.project, manifest);
   const allLocations = new Map<string, { path: string; locationId: string; label: string; entry: ContentEntryRef; fieldIds: string[]; kind: string }[]>();
   const pageRows = routes.map(({ route, targets }) => {
     const path = route.pathname;
     const groups = new Set<string>();
-    const locations = index.forPage(revision, path).uses.map(use => {
+    const uses = usesOn(route, targets).filter(use => allowed.get(recordKey(use.entry))?.some(field => field.fieldId === use.fieldId));
+    const locations = uses.map(use => {
       groups.add(modelKey(use.entry));
       const location = { path, locationId: opaque([revision, use]), label: use.prop, entry: use.entry,
         fieldIds: use.fieldId ? [use.fieldId] : [], kind: "body" };

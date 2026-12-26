@@ -369,6 +369,12 @@
   .cms-check__input:checked + .cms-check__box,
   .cms-check__input:indeterminate + .cms-check__box { border-color: Highlight; background: Highlight; }
   .cms-check__input:focus-visible + .cms-check__box { outline-color: Highlight; }
+  /* These modes drop the backgrounds that mark what is selected. The double line is for a selected control in focus. */
+  .cms-ui :is([aria-current]:not([aria-current="false"]), [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+    &:focus-visible { outline: 6px double Highlight; }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

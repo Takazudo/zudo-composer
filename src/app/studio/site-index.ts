@@ -8,9 +8,10 @@ import type { ContentEntryRecord, ContentEntryRef, ContentFieldDefinition, Conte
 import { evaluateCollectionQuery, isScalarQueryField, queryInside } from "../../mapping/resolver/collection";
 import type { MappingCollectionQuery } from "../../mapping/model";
 import { enclosingEntries } from "../../site-project/compiler/enclosing";
+import { groupBy } from "../../shared/group-by";
 import type { SiteCompiledRoute, SiteCompilerDiagnostic } from "../../site-project/compiler/types";
 import type { SiteProject } from "../../site-project/model/types";
-import { indexFieldOccurrences, type FieldUse } from "../../site-project/rendered/occurrences";
+import { createFieldUses, type FieldUse } from "../../site-project/rendered/occurrences";
 import { findPageMetadata, isFilePath, metadataFieldIds, visitorPath, type PageMetadata, type PageMetadataBinding, type SiteHead } from "../../site-project/page-head";
 import { renderedRoute, type RenderedTarget } from "../../site-project/rendered/targets";
 import type { SitemapDocument, SitemapNode } from "../../sitemapper/model/types";
@@ -290,13 +291,28 @@ function pageAddressFields(project: SiteProject): ReadonlyMap<string, string> {
 }
 
 export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
+  const steps = siteIndexSteps(input);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** The same, a page at a time, so that a browser can answer its user in between. */
+export function* siteIndexSteps(input: SiteIndexInput): Generator<void, SiteIndex, void> {
   const { project, published, manifest, components = {}, entries: presentation = {}, lists = {}, typeOrder = [], pageMetadata = [], site, diagnostics = [] } = input;
-  const captured = input.routes.map((route) => {
-    const rendered = renderedRoute(route);
-    const nodes = pageNodes(rendered.targets, manifest);
-    return { route: rendered.route, nodes, targets: nodes.all, compiled: route };
-  });
-  const occurrences = indexFieldOccurrences(project, manifest, captured, { revision: "index", coverage: "complete", allows: () => true });
+  const usesOn = createFieldUses(project, manifest);
+  const sameAddress = groupBy(input.routes, ({ pathname }) => pathname);
+  const captured: { route: SiteCompiledRoute; nodes: PageNodes; targets: readonly RenderedTarget[]; compiled: SiteCompiledRoute }[] = [];
+  const usesByPage = new Map<string, readonly FieldUse[]>();
+  for (const compiled of input.routes) {
+    const { route, targets } = renderedRoute(compiled);
+    const nodes = pageNodes(targets, manifest);
+    captured.push({ route, nodes, targets: nodes.all, compiled });
+    // Two pages at one address cannot be told apart, so neither shows anything of its own.
+    usesByPage.set(route.pathname, sameAddress.get(route.pathname)!.length > 1 ? [] : usesOn(route, nodes.all));
+    yield;
+  }
   const names = createPlaceNames(manifest, components);
 
   const singles = new Set<string>();
@@ -342,13 +358,11 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   // --- Places ---------------------------------------------------------------
   const nodesByPage = new Map(captured.map(({ route, nodes }) => [route.pathname, nodes]));
   const routeByPage = new Map(captured.map(({ route }) => [route.pathname, route]));
-  const usesByPage = new Map<string, readonly FieldUse[]>();
   const placesByPage = new Map<string, readonly PlaceOnPage[]>();
   const placesByEntry = new Map<string, Placement[]>();
   const shownAt = new Map<string, number>();
   for (const { route, nodes, targets, compiled } of captured) {
-    const uses = occurrences.forPage("index", route.pathname).uses;
-    usesByPage.set(route.pathname, uses);
+    const uses = usesByPage.get(route.pathname) ?? [];
     const position = new Map(targets.map((target, at) => [target.renderedNodeId, at]));
     const prefixed = route.composition.linkedSource !== undefined;
     const attachments = new Map((compiled.materializationSources ?? []).map((source) => [source.renderedNodeId, source.attachmentId]));
@@ -393,6 +407,7 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
       placesByEntry.set(entry, [...placesByEntry.get(entry) ?? [], placement]);
       if (!shownAt.has(entry)) shownAt.set(entry, shownAt.size);
     }
+    yield;
   }
 
   // --- Entries --------------------------------------------------------------

@@ -2,8 +2,9 @@ const COORDINATION_CODES = new Set(["authoring-busy", "stale-browser", "browser-
 
 const codeOf = (cause: unknown): unknown => (cause && typeof cause === "object" && "code" in cause ? cause.code : undefined);
 
-/** What a person reads when a request to the editor's server failed before it was answered. */
+/** What a person reads when a request got no answer of the editor's server. */
 export function transportFailureMessage(cause: unknown): string {
+  if (cause instanceof StrangeAnswerError) return cause.message;
   const code = codeOf(cause);
   if (typeof code === "string" && COORDINATION_CODES.has(code)) {
     return code === "stale-browser"
@@ -21,6 +22,13 @@ export function strangeAnswerMessage(status: number): string {
   if (status === 401) return "You are signed out. Sign in again in another tab, then try again; what you typed is kept.";
   if (status === 403) return "This account cannot edit here.";
   return "The server's answer could not be read. Reload this page, then try again.";
+}
+
+export class StrangeAnswerError extends Error {
+  constructor(readonly status: number, options?: ErrorOptions) {
+    super(strangeAnswerMessage(status), options);
+    this.name = "StrangeAnswerError";
+  }
 }
 
 const WAIT_CODES = new Set(["authoring-busy", "browser-dirty"]);

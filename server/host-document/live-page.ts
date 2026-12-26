@@ -32,8 +32,10 @@ export interface LiveSite {
   /** Names the capture and the changes together. */
   readonly revision: string;
   readonly project: SiteProject;
-  readonly routes: readonly SiteCompiledRoute[];
   readonly pins: AssetReferenceLock["pins"];
+  /** One page, compiled alone: a preview shows one at a time. */
+  page(pathname: string): Promise<SiteCompiledRoute | undefined>;
+  pages(): Promise<readonly SiteCompiledRoute[]>;
 }
 
 /** Original and Draft are looked at in turn, so the last few sites stay compiled. */
@@ -83,10 +85,19 @@ export function createLiveSites(manifest: ComponentPackManifest, store: () => Pr
     if (known) { sites.delete(key); sites.set(key, known); return known; }
     const project = projectWithEntries(snapshot.project, { entries, without });
     const assetLock = entries.length ? await lockWithEntries(project, catalog, snapshot.assets, store) : snapshot.assets.lock;
-    const compiled = await compileSiteProject(project, { componentCatalog: catalog, policy: "authoring-preview", unfinishedEntries: true, assetLock });
+    const compile = async (pathname?: string) => {
+      const compiled = await compileSiteProject(project, { componentCatalog: catalog, policy: "authoring-preview", unfinishedEntries: true, assetLock, pathname });
+      return compiled.status === "ready" ? compiled.build.routes : compiled.routes;
+    };
+    const compiledPages = new Map<string, SiteCompiledRoute | undefined>();
     const site: LiveSite = {
       revision: entries.length + without.length ? createHash("sha256").update(snapshot.digest).update(key).digest("hex") : snapshot.digest,
-      project, routes: compiled.status === "ready" ? compiled.build.routes : compiled.routes, pins: assetLock.pins,
+      project, pins: assetLock.pins,
+      async page(pathname) {
+        if (!compiledPages.has(pathname)) compiledPages.set(pathname, (await compile(pathname))[0]);
+        return compiledPages.get(pathname);
+      },
+      pages: () => compile(),
     };
     if (snapshot === capture) {
       sites.set(key, site);

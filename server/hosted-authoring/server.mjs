@@ -1288,9 +1288,9 @@ function validateNodeProps(node, component) {
 // src/composer/model/validate.ts
 var reservedPersistedKeys = new Set(RESERVED_PERSISTED_KEYS);
 function hasOnlyKeys(value, required, optional = []) {
-	const allowed = /* @__PURE__ */ new Set([...required, ...optional]);
-	return required.every((key) => Object.hasOwn(value, key)) && Object.keys(value).every((key) => allowed.has(key));
+	return required.every((key) => Object.hasOwn(value, key)) && Object.keys(value).every((key) => required.includes(key) || optional.includes(key));
 }
+/** The caller has made sure that the whole document is JSON-safe. */
 function isValidNodeShape(value, seenIds, seenRefs) {
 	if (!isPlainObject(value)) return false;
 	if (seenRefs.has(value)) return false;
@@ -1308,7 +1308,7 @@ function isValidNodeShape(value, seenIds, seenRefs) {
 	seenIds.add(node.id);
 	if (typeof node.componentId !== "string" || node.componentId.length === 0) return false;
 	if (typeof node.componentVersion !== "number" || !Number.isSafeInteger(node.componentVersion) || node.componentVersion <= 0) return false;
-	if (!isPlainObject(node.props) || !isJsonSafe(node.props)) return false;
+	if (!isPlainObject(node.props)) return false;
 	if (Object.keys(node.props).some((key) => reservedPersistedKeys.has(key))) return false;
 	if (!isPlainObject(node.slots)) return false;
 	for (const children of Object.values(node.slots)) {
@@ -2445,6 +2445,14 @@ function generateJsx(document, manifest, options = {}) {
 		imports: [],
 		emittedNodeOrder: []
 	};
+	if (options.checkOnly) return {
+		ok: true,
+		blocked: false,
+		code: "",
+		diagnostics,
+		imports: [],
+		emittedNodeOrder: []
+	};
 	const usedComponentIds = /* @__PURE__ */ new Set();
 	const emittedNodeOrder = [];
 	const collect = (children) => {
@@ -2675,11 +2683,11 @@ function moduleSpecifierFor(record, callback) {
 		};
 	}
 }
-function standaloneModule(record, manifest, moduleSpecifier, allowUnresolvedAssetDownloads = false) {
+function standaloneModule(record, manifest, moduleSpecifier, options) {
 	const generation = generateJsx(record.document, manifest, {
+		...options,
 		componentName: "Composition",
-		componentExport: "default",
-		allowUnresolvedAssetDownloads
+		componentExport: "default"
 	});
 	if (!generation.ok) return localComponentBlock(record, "standalone", generation, moduleSpecifier);
 	return {
@@ -2691,13 +2699,13 @@ function standaloneModule(record, manifest, moduleSpecifier, allowUnresolvedAsse
 		generation
 	};
 }
-function globalTemplateModule(record, manifest, moduleSpecifier, allowUnresolvedAssetDownloads = false) {
+function globalTemplateModule(record, manifest, moduleSpecifier, options) {
 	const publication = record.document.publication;
-	if (publication?.kind !== "global-template") return standaloneModule(record, manifest, moduleSpecifier, allowUnresolvedAssetDownloads);
+	if (publication?.kind !== "global-template") return standaloneModule(record, manifest, moduleSpecifier, options);
 	const generation = generateJsx(record.document, manifest, {
+		...options,
 		componentName: "Composition",
 		componentExport: "default",
-		allowUnresolvedAssetDownloads,
 		linkedOutlet: publication.outlet
 	});
 	if (!generation.ok) return localComponentBlock(record, "global-template", generation, moduleSpecifier);
@@ -2711,7 +2719,7 @@ function globalTemplateModule(record, manifest, moduleSpecifier, allowUnresolved
 		generation
 	};
 }
-function linkedConsumerModule(record, manifest, moduleSpecifier, recordsById, sourcePlans, resolutions, sourceOutcomes, allowUnresolvedAssetDownloads = false) {
+function linkedConsumerModule(record, manifest, moduleSpecifier, recordsById, sourcePlans, resolutions, sourceOutcomes, options) {
 	const binding = record.document.binding;
 	const resolution = resolutions?.get(record.id) ?? (sourceOutcomes ? resolveGlobalTemplateLoad(record, sourceOutcomes.get(binding.sourceRecordId) ?? {
 		status: "not-found",
@@ -2736,7 +2744,7 @@ function linkedConsumerModule(record, manifest, moduleSpecifier, recordsById, so
 	const sourcePlan = sourcePlans.get(source.id);
 	if (!sourcePlan || sourcePlan.status !== "generated" || sourcePlan.kind !== "global-template") return blocked(record, "linked-consumer", dependency("source-module-blocked", "The linked source module is blocked, so no misleading local-only consumer module was generated.", dependencyFields), moduleSpecifier);
 	const localGeneration = generateJsx(record.document, manifest, {
-		allowUnresolvedAssetDownloads,
+		...options,
 		componentName: "LocalCompositionContent",
 		componentExport: "none",
 		reservedIdentifiers: [
@@ -2778,6 +2786,10 @@ function linkedConsumerModule(record, manifest, moduleSpecifier, recordsById, so
 * provider here; callers own those operations before invoking this function.
 */
 function planLinkedJsxModules(options) {
+	const generation = {
+		allowUnresolvedAssetDownloads: options.allowUnresolvedAssetDownloads,
+		checkOnly: options.checkOnly
+	};
 	const recordsById = /* @__PURE__ */ new Map();
 	const duplicateIds = /* @__PURE__ */ new Set();
 	for (const record of options.records) if (recordsById.has(record.id)) duplicateIds.add(record.id);
@@ -2801,13 +2813,13 @@ function planLinkedJsxModules(options) {
 			continue;
 		}
 		if (record.document.binding) continue;
-		sourcePlans.set(record.id, globalTemplateModule(record, options.manifest, specifiers.get(record.id), options.allowUnresolvedAssetDownloads));
+		sourcePlans.set(record.id, globalTemplateModule(record, options.manifest, specifiers.get(record.id), generation));
 	}
 	const plans = new Map(sourcePlans);
 	for (const record of options.records) {
 		if (!record.document.binding) continue;
 		const existing = preflight.get(record.id);
-		plans.set(record.id, existing ?? linkedConsumerModule(record, options.manifest, specifiers.get(record.id), recordsById, sourcePlans, options.resolutions, options.sourceOutcomes, options.allowUnresolvedAssetDownloads));
+		plans.set(record.id, existing ?? linkedConsumerModule(record, options.manifest, specifiers.get(record.id), recordsById, sourcePlans, options.resolutions, options.sourceOutcomes, generation));
 	}
 	return {
 		records: options.records.map((record) => plans.get(record.id)),
@@ -3549,7 +3561,7 @@ function findNode(nodes, id) {
 */
 function evaluateResolvedMapping(definition, entry, options = {}) {
 	const mapping = definition.mapping;
-	const document = definition.composition ? cloneJson(definition.composition.document) : void 0;
+	const document = definition.composition ? copyJson(definition.composition.document) : void 0;
 	if (definition.status === "blocked" || !document) return {
 		status: "blocked",
 		...document ? { document } : {},
@@ -4977,6 +4989,18 @@ function resolveSiteProjectAsset(project, catalog, options = {}) {
 		index: scan.index
 	};
 }
+// src/shared/group-by.ts
+/** The items under each key, in the order they came. */
+function groupBy(items, keyOf) {
+	const groups = /* @__PURE__ */ new Map();
+	for (const item of items) {
+		const key = keyOf(item);
+		const own = groups.get(key);
+		if (own) own.push(item);
+		else groups.set(key, [item]);
+	}
+	return groups;
+}
 // src/site-project/model/provider-registry.ts
 /**
 * Stable SiteProject provider ids and their current browser-provider ids.
@@ -5160,6 +5184,9 @@ function compositionSelector(ref) {
 function refKey(ref) {
 	return `${ref.providerId}\u0000${ref.recordId}`;
 }
+function entryRefKey(ref) {
+	return `${ref.providerId}\u0000${ref.modelId}\u0000${ref.recordId}`;
+}
 function findCompositionNode(nodes, id) {
 	for (const node of nodes) {
 		if (node.id === id) return node;
@@ -5175,15 +5202,11 @@ function repeatIdentityPart(value) {
 function repeatedNodeId(attachmentId, entryId, nodeId) {
 	return `__zudo_collection_${repeatIdentityPart(attachmentId)}_${repeatIdentityPart(entryId)}_${repeatIdentityPart(nodeId)}`;
 }
-function cloneRepeatedNodes(nodes, attachmentId, entryId) {
-	return nodes.map((node) => ({
-		...copyJson({
-			...node,
-			slots: {}
-		}),
-		id: repeatedNodeId(attachmentId, entryId, node.id),
-		slots: Object.fromEntries(Object.entries(node.slots).map(([slotId, children]) => [slotId, cloneRepeatedNodes(children, attachmentId, entryId)]))
-	}));
+function renameRepeatedNodes(nodes, attachmentId, entryId) {
+	for (const node of nodes) {
+		node.id = repeatedNodeId(attachmentId, entryId, node.id);
+		for (const children of Object.values(node.slots)) renameRepeatedNodes(children, attachmentId, entryId);
+	}
 }
 function countNodes(nodes) {
 	return nodes.reduce((count, node) => count + 1 + Object.values(node.slots).reduce((sum, children) => sum + countNodes(children), 0), 0);
@@ -5326,13 +5349,67 @@ function asModule(plan) {
 		code: plan.code
 	};
 }
+/** Every component with the props its pack gives it, as a render sees them. */
+function withDefaults(nodes, catalog) {
+	return nodes.map((node) => ({
+		...node,
+		props: {
+			...catalog.get(node.componentId)?.defaults,
+			...node.props
+		},
+		slots: Object.fromEntries(Object.entries(node.slots).map(([slotId, children]) => [slotId, withDefaults(children, catalog)]))
+	}));
+}
+/** The project with its files pinned and its component defaults filled in, and what a release refuses about it. */
+function resolveAssets(project, { policy, assetLock, componentCatalog }) {
+	if (policy !== "release" && !assetLock) {
+		const compositions = project.providers.compositions.map((provider) => ({
+			...provider,
+			records: provider.records.map((record) => ({
+				...record,
+				document: {
+					...record.document,
+					root: withDefaults(record.document.root, componentCatalog)
+				}
+			}))
+		}));
+		return {
+			project: {
+				...project,
+				providers: {
+					...project.providers,
+					compositions
+				}
+			},
+			refusals: []
+		};
+	}
+	const assets = resolveSiteProjectAsset(project, componentCatalog, { lock: assetLock });
+	const refuse = (code, message, path = "$.assetLock") => ({
+		severity: "blocking",
+		code,
+		message,
+		path
+	});
+	const refusals = () => {
+		if (policy !== "release") return [];
+		if (!assets.index.complete) return [refuse("asset-impact-incomplete", `Managed Assets inspection is incomplete. ${assets.index.advisory.map(({ reason }) => reason).join(" ")}`)];
+		if (assets.index.advisory.some(({ value }) => value && isImmutableAssetUrl(value))) return [refuse("asset-lock-required", "An immutable Assets URL has no verified lock association.")];
+		return assets.index.references.filter(({ ref }) => !assetLock || !resolvePinnedAsset(ref, assetLock)).map(({ location }) => refuse("asset-lock-required", "Required managed Assets must be captured in an exact-version lock before release compilation.", JSON.stringify(location)));
+	};
+	return {
+		project: assets.project,
+		refusals: refusals()
+	};
+}
 /**
 * Compile a validated, portable SiteProject snapshot into deterministic route
 * and linked-JSX manifests. All reads are completed from one detached in-memory
 * snapshot; no provider, runtime component, or platform API is imported.
 */
 async function compileSiteProject(project, options) {
-	if (options.assetLock && !validateAssetReferenceLock(options.assetLock)) return {
+	const { policy = "release", assetLock, componentCatalog } = options;
+	if (assetLock && !validateAssetReferenceLock(assetLock)) return {
 		status: "blocked",
 		routes: [],
 		diagnostics: [{
@@ -5342,40 +5419,17 @@ async function compileSiteProject(project, options) {
 			path: "$.assetLock"
 		}]
 	};
-	const assets = resolveSiteProjectAsset(project, options.componentCatalog, { lock: options.assetLock });
-	const assetMissing = assets.index.references.filter(({ ref }) => !options.assetLock || !resolvePinnedAsset(ref, options.assetLock));
-	if ((options.policy ?? "release") === "release" && !assets.index.complete) return {
+	const assets = resolveAssets(project, {
+		policy,
+		assetLock,
+		componentCatalog
+	});
+	if (assets.refusals.length) return {
 		status: "blocked",
 		routes: [],
-		diagnostics: [{
-			severity: "blocking",
-			code: "asset-impact-incomplete",
-			message: "Managed Assets inspection is incomplete. " + assets.index.advisory.map(({ reason }) => reason).join(" "),
-			path: "$.assetLock"
-		}]
+		diagnostics: assets.refusals
 	};
-	if ((options.policy ?? "release") === "release" && assets.index.advisory.some(({ value }) => value && isImmutableAssetUrl(value))) return {
-		status: "blocked",
-		routes: [],
-		diagnostics: [{
-			severity: "blocking",
-			code: "asset-lock-required",
-			message: "An immutable Assets URL has no verified lock association.",
-			path: "$.assetLock"
-		}]
-	};
-	if ((options.policy ?? "release") === "release" && assetMissing.length) return {
-		status: "blocked",
-		routes: [],
-		diagnostics: assetMissing.map(({ location }) => ({
-			severity: "blocking",
-			code: "asset-lock-required",
-			message: "Required managed Assets must be captured in an exact-version lock before release compilation.",
-			path: JSON.stringify(location)
-		}))
-	};
-	project = assets.project;
-	const adapters = createInMemorySiteProjectAdapters(project);
+	const adapters = createInMemorySiteProjectAdapters(assets.project);
 	const snapshot = adapters.project;
 	const active = snapshot.activeSitemap;
 	const diagnostics = [];
@@ -5443,15 +5497,17 @@ async function compileSiteProject(project, options) {
 				definition: await resolveMappingDefinition(mapping, {
 					content: mappingContentCatalog,
 					compositions: mappingCompositionCatalog
-				}, options.componentCatalog),
+				}, componentCatalog),
 				content
 			};
 		})();
 		preparedByRecord.set(mapping, promise);
 		return promise;
 	};
+	const attachmentsByOwner = groupBy(snapshot.collectionAttachments, ({ composition }) => refKey(composition));
 	const materializationSources = /* @__PURE__ */ new Map();
-	const materializeCollectionAttachments = async (ownerRef, sourceDocument, routeContext, enclosing, stack = [], nodeBudget = MAX_MATERIALIZED_NODES) => {
+	/** Fills the lists of `document` in place: it belongs to the page being compiled. */
+	const materializeCollectionAttachments = async (ownerRef, document, routeContext, enclosing, stack = [], nodeBudget = MAX_MATERIALIZED_NODES) => {
 		const ownerKey = refKey(ownerRef);
 		if (stack.includes(ownerKey)) {
 			diagnostics.push({
@@ -5463,7 +5519,7 @@ async function compileSiteProject(project, options) {
 			});
 			return;
 		}
-		const sourceNodeCount = countNodes(sourceDocument.root);
+		const sourceNodeCount = countNodes(document.root);
 		if (sourceNodeCount > nodeBudget) {
 			diagnostics.push({
 				severity: "blocking",
@@ -5474,8 +5530,7 @@ async function compileSiteProject(project, options) {
 			});
 			return;
 		}
-		const document = cloneDocument(sourceDocument);
-		const attachments = snapshot.collectionAttachments.filter((item) => refKey(item.composition) === ownerKey).sort((left, right) => left.order - right.order || compareUnicodeCodePoints(left.id, right.id));
+		const attachments = attachmentsByOwner.get(ownerKey) ?? [];
 		const occupied = /* @__PURE__ */ new Set();
 		const occupiedNodeIds = new Set(nodeIds(document.root));
 		let total = sourceNodeCount;
@@ -5494,7 +5549,7 @@ async function compileSiteProject(project, options) {
 			}
 			occupied.add(slotKey);
 			const targetNode = findCompositionNode(document.root, attachment.target.nodeId);
-			const slot = (targetNode ? options.componentCatalog.get(targetNode.componentId) : void 0)?.slots.find((candidate) => candidate.id === attachment.target.slotId);
+			const slot = (targetNode ? componentCatalog.get(targetNode.componentId) : void 0)?.slots.find((candidate) => candidate.id === attachment.target.slotId);
 			if (!targetNode || !slot) {
 				diagnostics.push({
 					severity: "blocking",
@@ -5554,7 +5609,7 @@ async function compileSiteProject(project, options) {
 				enclosing,
 				query: {
 					...mapping.document.mode.query,
-					publication: options.policy === "authoring-preview" ? mapping.document.mode.query.publication : "published-only"
+					publication: policy === "authoring-preview" ? mapping.document.mode.query.publication : "published-only"
 				}
 			});
 			for (const item of query.diagnostics) if (item.severity === "blocking") diagnostics.push({
@@ -5600,7 +5655,7 @@ async function compileSiteProject(project, options) {
 					});
 					return;
 				}
-				const nested = await materializeCollectionAttachments(mapping.document.composition, evaluation.document, routeContext, [{
+				const nested = !attachmentsByOwner.has(refKey(mapping.document.composition)) ? evaluation.document : await materializeCollectionAttachments(mapping.document.composition, evaluation.document, routeContext, [{
 					providerId: mapping.document.contentModel.providerId,
 					modelId: entry.modelId,
 					recordId: entry.id
@@ -5617,7 +5672,8 @@ async function compileSiteProject(project, options) {
 					});
 					return;
 				}
-				const repeatedIds = nodeIds(nested.root).map((id) => repeatedNodeId(attachment.id, entry.id, id));
+				const originalIds = nodeIds(nested.root);
+				const repeatedIds = originalIds.map((id) => repeatedNodeId(attachment.id, entry.id, id));
 				if (new Set(repeatedIds).size !== repeatedIds.length || repeatedIds.some((id) => occupiedNodeIds.has(id))) {
 					diagnostics.push({
 						severity: "blocking",
@@ -5637,10 +5693,10 @@ async function compileSiteProject(project, options) {
 					all: [],
 					byRenderedNode: /* @__PURE__ */ new Map()
 				};
-				for (const originalNodeId of nodeIds(nested.root)) {
+				for (const [at, originalNodeId] of originalIds.entries()) {
 					const prior = sources.byRenderedNode.get(originalNodeId);
 					const source = {
-						renderedNodeId: repeatedNodeId(attachment.id, entry.id, originalNodeId),
+						renderedNodeId: repeatedIds[at],
 						providerId: prior?.providerId ?? mapping.document.composition.providerId,
 						recordId: prior?.recordId ?? mapping.document.composition.recordId,
 						nodeId: prior?.nodeId ?? originalNodeId,
@@ -5655,8 +5711,8 @@ async function compileSiteProject(project, options) {
 					if (!sources.byRenderedNode.has(source.renderedNodeId)) sources.byRenderedNode.set(source.renderedNodeId, source);
 				}
 				materializationSources.set(routeContext.pathname, sources);
-				const repeated = cloneRepeatedNodes(nested.root, attachment.id, entry.id);
-				if (slot.accepts && repeated.some((node) => !slot.accepts.includes(node.componentId))) {
+				renameRepeatedNodes(nested.root, attachment.id, entry.id);
+				if (slot.accepts && nested.root.some((node) => !slot.accepts.includes(node.componentId))) {
 					diagnostics.push({
 						severity: "blocking",
 						code: "attachment-slot-incompatible",
@@ -5666,7 +5722,7 @@ async function compileSiteProject(project, options) {
 					});
 					return;
 				}
-				roots.push(...repeated);
+				roots.push(...nested.root);
 				total += repeatedCount;
 			}
 			const existing = targetNode.slots[attachment.target.slotId] ?? [];
@@ -5695,7 +5751,7 @@ async function compileSiteProject(project, options) {
 		return document;
 	};
 	const expansion = await expandSitemapRoutes({
-		policy: options.policy ?? "release",
+		policy,
 		document: adapters.activeSitemap.document,
 		catalog: {
 			async resolveMapping(ref) {
@@ -5717,13 +5773,15 @@ async function compileSiteProject(project, options) {
 			}
 		}
 	});
+	const pagesByEntry = groupBy(expansion.routes, ({ selectedEntry }) => selectedEntry && entryRefKey(selectedEntry));
+	const pagesByPath = groupBy(expansion.routes, ({ pathname }) => pathname);
 	const routeProjectionResolver = (pathname) => ({ resolve(ref) {
-		const current = expansion.routes.find((route) => route.pathname === pathname);
+		const current = pagesByPath.get(pathname)?.[0];
 		const context = current ? [...current.ancestors, {
 			nodeId: current.nodeId,
 			selectedEntry: current.selectedEntry
 		}] : [];
-		const candidates = expansion.routes.filter((route) => sameSitemapEntry(route.selectedEntry, ref) && route.ancestors.every((part) => {
+		const candidates = (pagesByEntry.get(entryRefKey(ref)) ?? []).filter((route) => route.ancestors.every((part) => {
 			const existing = context.find((item) => item.nodeId === part.nodeId);
 			return !existing || sameSitemapEntry(existing.selectedEntry, part.selectedEntry);
 		}));
@@ -5759,7 +5817,10 @@ async function compileSiteProject(project, options) {
 	const occupiedIdsByProvider = /* @__PURE__ */ new Map();
 	for (const provider of snapshot.providers.compositions) occupiedIdsByProvider.set(provider.id, new Set(provider.records.map((record) => record.id)));
 	const routes = [];
+	const wanted = (page) => options.pathname === void 0 || page.pathname === options.pathname;
 	for (const expanded of expansion.routes) {
+		if (!wanted(expanded)) continue;
+		await options.pause?.();
 		const indexed = indexedNodes.get(expanded.nodeId);
 		if (!indexed) continue;
 		const { node } = indexed;
@@ -5869,20 +5930,22 @@ async function compileSiteProject(project, options) {
 			selectedEntry
 		}));
 		if (!localDocument) continue;
-		const resolvedAsset = resolveCompositionAsset(localDocument, options.componentCatalog, { lock: options.assetLock });
-		const unresolvedAsset = resolvedAsset.index.references.filter(({ ref }) => !options.assetLock || !resolvePinnedAsset(ref, options.assetLock));
-		if ((options.policy ?? "release") === "release" && (!resolvedAsset.index.complete || unresolvedAsset.length || resolvedAsset.index.advisory.some(({ value }) => value && isImmutableAssetUrl(value)))) {
-			diagnostics.push({
-				severity: "blocking",
-				code: "asset-lock-required",
-				message: "Materialized Assets is incomplete or absent from the exact-version lock.",
-				path: indexed.path,
-				pathname: expanded.pathname,
-				nodeId: node.id
-			});
-			continue;
+		if (policy === "release" || assetLock) {
+			const { document, index } = resolveCompositionAsset(localDocument, componentCatalog, { lock: assetLock });
+			const unresolved = index.references.some(({ ref }) => !assetLock || !resolvePinnedAsset(ref, assetLock));
+			if (policy === "release" && (!index.complete || unresolved || index.advisory.some(({ value }) => value && isImmutableAssetUrl(value)))) {
+				diagnostics.push({
+					severity: "blocking",
+					code: "asset-lock-required",
+					message: "Materialized Assets is incomplete or absent from the exact-version lock.",
+					path: indexed.path,
+					pathname: expanded.pathname,
+					nodeId: node.id
+				});
+				continue;
+			}
+			localDocument = document;
 		}
-		localDocument = resolvedAsset.document;
 		const providerId = localRef.providerId;
 		const cycle = bindingCycle(providerId, localRef.recordId, {
 			...localRecord,
@@ -5903,12 +5966,13 @@ async function compileSiteProject(project, options) {
 		const occupiedIds = occupiedIdsByProvider.get(providerId) ?? /* @__PURE__ */ new Set();
 		occupiedIdsByProvider.set(providerId, occupiedIds);
 		const routeRecordId = routeIdentity(snapshot, expanded, active, occupiedIds);
-		const routeDocument = cloneDocument(localDocument);
-		routeDocument.id = routeRecordId;
 		const routeRecord = {
 			...localRecord,
 			id: routeRecordId,
-			document: routeDocument
+			document: {
+				...localDocument,
+				id: routeRecordId
+			}
 		};
 		const dependencies = dependencyClosure(providerId, routeRecord, (ref) => adapters.compositions.catalog.resolve(ref));
 		let resolution;
@@ -5930,7 +5994,7 @@ async function compileSiteProject(project, options) {
 			resolution = resolveGlobalTemplate({
 				consumer: routeRecord,
 				source: direct,
-				manifest: options.componentCatalog
+				manifest: componentCatalog
 			});
 			if (resolution.status !== "resolved") {
 				diagnostics.push({
@@ -5967,13 +6031,14 @@ async function compileSiteProject(project, options) {
 					label: resolution.outlet.label,
 					target: { ...resolution.outlet.target }
 				},
-				document: cloneDocument(materialized.sourceDocument)
+				document: materialized.sourceDocument
 			};
 		}
 		const resolutions = resolution ? /* @__PURE__ */ new Map([[routeRecordId, resolution]]) : void 0;
 		const batch = planLinkedJsxModules({
-			allowUnresolvedAssetDownloads: options.policy === "authoring-preview",
-			manifest: options.componentCatalog,
+			allowUnresolvedAssetDownloads: policy === "authoring-preview",
+			checkOnly: options.withoutSource,
+			manifest: componentCatalog,
 			records: [...dependencies, routeRecord],
 			...resolutions ? { resolutions } : {},
 			moduleSpecifier: (recordId) => moduleSpecifier(providerId, routeRecordId, recordId)
@@ -5995,7 +6060,7 @@ async function compileSiteProject(project, options) {
 			});
 			continue;
 		}
-		const modules = batch.records.filter((plan) => plan.status === "generated").map(asModule).sort(compareModules);
+		const modules = options.withoutSource ? [] : batch.records.filter((plan) => plan.status === "generated").map(asModule).sort(compareModules);
 		routes.push({
 			...materializationSources.has(expanded.pathname) ? { materializationSources: materializationSources.get(expanded.pathname).all } : {},
 			pathname: expanded.pathname,
@@ -6010,7 +6075,7 @@ async function compileSiteProject(project, options) {
 			composition: {
 				local: localRef,
 				routeRecordId,
-				document: cloneDocument(localDocument),
+				document: localDocument,
 				...linkedSource ? { linkedSource } : {}
 			},
 			modules
@@ -6032,7 +6097,8 @@ async function compileSiteProject(project, options) {
 		});
 	}
 	diagnostics.sort(compareDiagnostics);
-	const navigation = resolveSitemapNavigation(adapters.activeSitemap.document.navigation, expansion.routes.filter((expanded) => routes.some((route) => route.pathname === expanded.pathname && route.sitemapNode.id === expanded.nodeId)));
+	const made = new Set(routes.map(({ sitemapNode, pathname }) => `${sitemapNode.id}\u0000${pathname}`));
+	const navigation = resolveSitemapNavigation(adapters.activeSitemap.document.navigation, expansion.routes.filter((page) => !wanted(page) || made.has(`${page.nodeId}\u0000${page.pathname}`)));
 	for (const item of navigation.diagnostics) diagnostics.push({
 		severity: "blocking",
 		code: item.code,
@@ -6058,52 +6124,47 @@ async function compileSiteProject(project, options) {
 	};
 }
 // src/site-project/rendered/targets.ts
-/** Namespace a compiled route's node IDs the way a host document renders them, and list every rendered target. */
+/** Namespace a compiled route's node IDs the way a host document renders them, and list every rendered target. Props are shared with the route. */
 function renderedRoute(route) {
-	const rendered = structuredClone(route);
+	const { local, document, linkedSource: linked } = route.composition;
 	const targets = [];
+	const sources = groupBy(route.materializationSources ?? [], ({ renderedNodeId }) => renderedNodeId);
 	const visit = (nodes, owner, parent, slot, prefix) => {
 		const seen = /* @__PURE__ */ new Set();
-		const walk = (children, parentId, slotId) => {
-			for (const node of children) {
-				const canonicalId = node.id;
-				if (seen.has(canonicalId)) throw new Error(`Ambiguous rendered target within owner: ${canonicalId}`);
-				seen.add(canonicalId);
-				const source = route.materializationSources?.find((value) => value.renderedNodeId === canonicalId);
-				node.id = `${prefix}${canonicalId}`;
-				const entries = source ? source.entries : route.source.kind === "mapping" && route.selectedEntry && owner.providerId === route.composition.local.providerId && owner.recordId === route.composition.local.recordId ? [route.selectedEntry] : [];
-				targets.push({
-					renderedNodeId: node.id,
-					providerId: source?.providerId ?? owner.providerId,
-					recordId: source?.recordId ?? owner.recordId,
-					nodeId: source?.nodeId ?? canonicalId,
-					componentId: node.componentId,
-					parentRenderedNodeId: parentId,
-					slotId,
-					props: node.props,
-					entries
-				});
-				for (const [childSlot, descendants] of Object.entries(node.slots)) walk(descendants, node.id, childSlot);
-			}
-		};
-		walk(nodes, parent, slot);
+		const walk = (children, parentId, slotId) => children.map((node) => {
+			const canonicalId = node.id;
+			if (seen.has(canonicalId)) throw new Error(`Ambiguous rendered target within owner: ${canonicalId}`);
+			seen.add(canonicalId);
+			const source = sources.get(canonicalId)?.[0];
+			const id = `${prefix}${canonicalId}`;
+			const entries = source ? source.entries : route.source.kind === "mapping" && route.selectedEntry && owner.providerId === local.providerId && owner.recordId === local.recordId ? [route.selectedEntry] : [];
+			targets.push({
+				renderedNodeId: id,
+				providerId: source?.providerId ?? owner.providerId,
+				recordId: source?.recordId ?? owner.recordId,
+				nodeId: source?.nodeId ?? canonicalId,
+				componentId: node.componentId,
+				parentRenderedNodeId: parentId,
+				slotId,
+				props: node.props,
+				entries
+			});
+			return {
+				...node,
+				id,
+				slots: Object.fromEntries(Object.entries(node.slots).map(([childSlot, descendants]) => [childSlot, walk(descendants, id, childSlot)]))
+			};
+		});
+		return walk(nodes, parent, slot);
 	};
-	const linked = rendered.composition.linkedSource;
-	if (linked) {
-		visit(linked.document.root, linked.ref, null, null, "host-source-");
-		const { publication } = linked.document;
-		if (publication?.kind === "global-template" && publication.outlet.target.parentId === linked.outlet.target.parentId) publication.outlet.target = {
-			...publication.outlet.target,
-			parentId: `host-source-${publication.outlet.target.parentId}`
-		};
-		linked.outlet.target.parentId = `host-source-${linked.outlet.target.parentId}`;
-	}
-	visit(rendered.composition.document.root, rendered.composition.local, linked?.outlet.target.parentId ?? null, linked?.outlet.target.slotId ?? null, linked ? "host-local-" : "");
+	const linkedSource = linked && renamedTemplate(linked, visit(linked.document.root, linked.ref, null, null, "host-source-"));
+	const root = visit(document.root, local, linkedSource?.outlet.target.parentId ?? null, linkedSource?.outlet.target.slotId ?? null, linkedSource ? "host-local-" : "");
+	const byId = new Map(targets.map((target) => [target.renderedNodeId, target]));
 	for (const target of targets) {
 		if (!target.entries.length) continue;
-		const parent = targets.find((value) => value.renderedNodeId === target.parentRenderedNodeId);
-		if (!parent || parent.entries.length || parent.providerId !== route.composition.local.providerId || parent.recordId !== route.composition.local.recordId) continue;
-		const grandparent = targets.find((value) => value.renderedNodeId === parent.parentRenderedNodeId);
+		const parent = byId.get(target.parentRenderedNodeId);
+		if (!parent || parent.entries.length || parent.providerId !== local.providerId || parent.recordId !== local.recordId) continue;
+		const grandparent = byId.get(parent.parentRenderedNodeId);
 		target.placement = {
 			providerId: parent.providerId,
 			recordId: parent.recordId,
@@ -6113,8 +6174,49 @@ function renderedRoute(route) {
 		};
 	}
 	return {
-		route: rendered,
+		route: {
+			...route,
+			composition: {
+				...route.composition,
+				document: {
+					...document,
+					root
+				},
+				...linkedSource ? { linkedSource } : {}
+			}
+		},
 		targets
+	};
+}
+/** Delivery verifies the outlet against the template's own record, so both take the new name. */
+function renamedTemplate(linked, root) {
+	const { publication } = linked.document;
+	const { target } = linked.outlet;
+	const renamed = {
+		...target,
+		parentId: `host-source-${target.parentId}`
+	};
+	const published = publication?.kind === "global-template" && publication.outlet.target.parentId === target.parentId ? { publication: {
+		...publication,
+		outlet: {
+			...publication.outlet,
+			target: {
+				...publication.outlet.target,
+				parentId: renamed.parentId
+			}
+		}
+	} } : {};
+	return {
+		...linked,
+		outlet: {
+			...linked.outlet,
+			target: renamed
+		},
+		document: {
+			...linked.document,
+			...published,
+			root
+		}
 	};
 }
 // src/content/validation.ts
@@ -7647,11 +7749,12 @@ function createHostedSitePages(options) {
 		const compiled = await compileSiteProject(project, {
 			componentCatalog: catalog,
 			policy: "authoring-preview",
-			unfinishedEntries: true
+			unfinishedEntries: true,
+			pathname
 		});
-		const route = (compiled.status === "ready" ? compiled.build.routes : compiled.routes).find((candidate) => candidate.pathname === pathname);
+		const [route] = compiled.status === "ready" ? compiled.build.routes : compiled.routes;
 		if (!route) return null;
-		const { route: rendered, targets } = renderedRoute(route);
+		const { route: rendered, targets } = renderedRoute(structuredClone(route));
 		const identity = {
 			...options.identity,
 			revision: await revisionOf(records, {

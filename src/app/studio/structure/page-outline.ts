@@ -122,7 +122,7 @@ export function createPageOutlines({ index, project, manifest, components = {} }
     return schema.type === "string" && !("enum" in schema) && !UNREAD.test(prop) && typeof value === "string" && value.trim() !== "";
   }) === true;
   const within = (nodes: PageNodes, node: RenderedTarget): RenderedTarget[] => [node, ...nodes.children(node).flatMap((child) => within(nodes, child))];
-  const drawnAs = (nodes: PageNodes, node: RenderedTarget): string => JSON.stringify([node.componentId, node.props, nodes.children(node).map((child) => drawnAs(nodes, child))]);
+  const drawnAs = (nodes: PageNodes, node: RenderedTarget): string => `${JSON.stringify([node.componentId, node.props])}(${nodes.children(node).map((child) => drawnAs(nodes, child)).join()})`;
 
   const levels = new Map(index.pages.map(({ pathname }) => {
     const nodes = index.nodes(pathname);
@@ -187,7 +187,7 @@ export function createPageOutlines({ index, project, manifest, components = {} }
     const listsOf = (own: readonly RenderedTarget[], within: ReadonlySet<RenderedTarget>, { listed, apart }: Pick<Section, "listed" | "apart">): readonly BlockList[] => {
       const inHolder = (row: Attachment) => !listed && own.some((node) => {
         const holder = nodes.parent(node);
-        return holder !== undefined && !within.has(holder) && placeOf(node) !== undefined && fills(row, holder) && row.target.slotId === node.slotId;
+        return holder !== undefined && row.target.slotId === node.slotId && fills(row, holder) && !within.has(holder) && placeOf(node) !== undefined;
       });
       const inBlock = (row: Attachment) => !apart && [...within].some((part) => fills(row, part) && nodes.children(part).every((child) => child.slotId !== row.target.slotId || within.has(child)));
       const rows = new Map(project.collectionAttachments.filter((row) => inHolder(row) || inBlock(row)).map((row) => [`${row.mapping.providerId}/${row.mapping.recordId}`, row]));

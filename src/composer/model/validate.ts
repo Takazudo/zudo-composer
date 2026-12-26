@@ -38,11 +38,11 @@ function hasOnlyKeys(
   required: readonly string[],
   optional: readonly string[] = [],
 ): boolean {
-  const allowed = new Set([...required, ...optional]);
   return required.every((key) => Object.hasOwn(value, key))
-    && Object.keys(value).every((key) => allowed.has(key));
+    && Object.keys(value).every((key) => required.includes(key) || optional.includes(key));
 }
 
+/** The caller has made sure that the whole document is JSON-safe. */
 function isValidNodeShape(
   value: unknown,
   seenIds: Set<string>,
@@ -65,7 +65,7 @@ function isValidNodeShape(
   ) {
     return false;
   }
-  if (!isPlainObject(node.props) || !isJsonSafe(node.props)) return false;
+  if (!isPlainObject(node.props)) return false;
   if (Object.keys(node.props).some((key) => reservedPersistedKeys.has(key))) return false;
   if (!isPlainObject(node.slots)) return false;
 

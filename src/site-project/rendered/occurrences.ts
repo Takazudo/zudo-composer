@@ -5,75 +5,48 @@ import type { SiteProject } from "../model/types";
 import { createSourceBindings } from "./bindings";
 import type { RenderedTarget } from "./targets";
 
+/** One prop of a rendered component that shows a value of an Entry. */
 export interface FieldUse {
-  entry: ContentEntryRef;
-  fieldId?: string;
-  pathname: string;
-  renderedNodeId: string;
-  prop: string;
-  nodeId: string;
-  componentId: string;
-  projection: readonly string[];
+  readonly entry: ContentEntryRef;
+  /** Absent when the prop shows which Entry it is rather than one of its fields. */
+  readonly fieldId?: string;
+  readonly pathname: string;
+  readonly renderedNodeId: string;
+  readonly prop: string;
+  readonly nodeId: string;
+  readonly componentId: string;
+  readonly projection: readonly string[];
 }
-type CapturedRoute = { route: SiteCompiledRoute; targets: readonly RenderedTarget[] };
-type Access = { revision: string; allows: (use: Readonly<FieldUse>) => boolean; coverage: "complete" | "partial" };
-const identity = (entry: ContentEntryRef, fieldId?: string) => JSON.stringify([entry.providerId, entry.modelId, entry.recordId, fieldId ?? null]);
 
-/** A per-capture index of body bindings. It never authorizes deletion or implies head or asset coverage. */
-export function indexFieldOccurrences(project: SiteProject, manifest: ComponentPackManifest, routes: readonly CapturedRoute[], access: Access) {
+const keyOf = (...parts: readonly string[]) => parts.join("\u0000");
+
+/** Reads what the components of a page show of the project's Content, in page order. It covers neither the head nor files. */
+export function createFieldUses(project: SiteProject, manifest: ComponentPackManifest) {
   const bindings = createSourceBindings(project);
-  const byField = new Map<string, FieldUse[]>();
-  const byPage = new Map<string, FieldUse[]>();
-  const paths = new Set<string>();
-  const collisions = new Set<string>();
-  const seen = new Set<string>();
-  const revision = access.revision;
-  let complete = access.coverage === "complete";
-  for (const { route } of routes) {
-    if (paths.has(route.pathname)) collisions.add(route.pathname);
-    paths.add(route.pathname);
-  }
-  for (const { route, targets } of routes) {
-    if (collisions.has(route.pathname)) { complete = false; continue; }
+  const props = new Map(manifest.components.map((component) => [component.id, component.fields.map(({ prop }) => prop)]));
+  const fields = new Map(project.providers.content.flatMap(({ id, models }) => models.map((model) => [keyOf(id, model.id), new Set(model.document.fields.map((field) => field.id))] as const)));
+  const entries = new Set(project.providers.content.flatMap(({ id, entries }) => entries.map((entry) => keyOf(id, entry.modelId, entry.id))));
+  const exists = ({ providerId, modelId, recordId }: ContentEntryRef, fieldId: string | undefined) =>
+    entries.has(keyOf(providerId, modelId, recordId)) && (fieldId === undefined || fields.get(keyOf(providerId, modelId))?.has(fieldId) === true);
+
+  return (route: SiteCompiledRoute, targets: readonly RenderedTarget[]): readonly FieldUse[] => {
+    const boundIn = bindings(route);
+    const uses: FieldUse[] = [];
     for (const target of targets) {
-      const definition = manifest.components.find(component => component.id === target.componentId);
-      if (!definition) { complete = false; continue; }
-      for (const { prop } of definition.fields) {
-        for (const { binding, entry } of bindings(target, route, prop)) {
-          const provider = project.providers.content.find(item => item.id === entry.providerId);
-          const model = provider?.models.find(item => item.id === entry.modelId);
-          const fieldId = binding.sourceFieldId;
-          if (!model || !provider?.entries.some(item => item.modelId === entry.modelId && item.id === entry.recordId)
-            || (fieldId && !model.document.fields.some(field => field.id === fieldId))) {
-            complete = false;
-            continue;
-          }
-          const use: FieldUse = {
-            entry: { ...entry }, fieldId, pathname: route.pathname, renderedNodeId: target.renderedNodeId,
-            prop, nodeId: target.nodeId, componentId: target.componentId,
-            projection: binding.projection?.kind === "object-field" ? [...binding.projection.fieldIds] : [],
-          };
-          const key = identity(entry, fieldId);
-          const occurrence = JSON.stringify([key, use.pathname, use.renderedNodeId, prop, use.projection]);
-          if (seen.has(occurrence)) continue;
-          seen.add(occurrence);
-          for (const [map, id] of [[byField, key], [byPage, route.pathname]] as const) {
-            const list = map.get(id) ?? [];
-            list.push(use);
-            map.set(id, list);
-          }
+      const bound = boundIn(target);
+      for (const prop of props.get(target.componentId) ?? []) {
+        const seen = new Set<string>();
+        for (const { binding, entry } of bound(prop)) {
+          const { sourceFieldId: fieldId } = binding;
+          if (!exists(entry, fieldId)) continue;
+          const projection = binding.projection?.kind === "object-field" ? [...binding.projection.fieldIds] : [];
+          const shown = keyOf(entry.providerId, entry.modelId, entry.recordId, fieldId ?? "", ...projection);
+          if (seen.has(shown)) continue;
+          seen.add(shown);
+          uses.push({ entry: { ...entry }, fieldId, pathname: route.pathname, renderedNodeId: target.renderedNodeId, prop, nodeId: target.nodeId, componentId: target.componentId, projection });
         }
       }
     }
-  }
-  function select(current: string, rows: readonly FieldUse[] = []) {
-    if (!revision || current !== revision) return { status: "stale" as const, uses: [], pageCount: 0, locationCount: 0 };
-    const uses = rows.filter(use => access.allows(structuredClone(use)));
-    return { status: complete && uses.length === rows.length ? "complete" as const : "partial" as const,
-      pageCount: new Set(uses.map(use => use.pathname)).size, locationCount: uses.length, uses: structuredClone(uses) };
-  }
-  return {
-    forPage: (current: string, pathname: string) => select(current, byPage.get(pathname)),
-    forField: (current: string, entry: ContentEntryRef, fieldId?: string) => select(current, byField.get(identity(entry, fieldId))),
+    return uses;
   };
 }

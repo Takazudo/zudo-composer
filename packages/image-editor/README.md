@@ -35,7 +35,9 @@ snapshots are independent of preview generations. UI callers debounce previews
 120ms, display pending status, and freeze edits while saving. Release on source
 replacement/close and always dispose the service. Source registration clones and
 transfers pixels once. Worker-unavailable fallback yields every sixteen rows;
-it is cooperative CPU processing and cold/full jobs can still be expensive.
+it is cooperative CPU processing and cold/full jobs can still be expensive. It
+also takes over when the worker's file cannot be loaded, as in a page that was
+open before a newer version was deployed.
 
 A single untinted geometry preview is cached; source identity or geometry changes
 invalidate it. No full-size cache or pixel undo history exists. `createHistory`

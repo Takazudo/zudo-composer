@@ -116,11 +116,10 @@ export function createHostedSitePages(options: HostedSitePagesOptions): HostedSi
     const records = await read("content");
     const saved = (await hostedProviderFromContentRecords(records, WORKSPACE_CONTENT_PROVIDER_ID)).entries;
     const project = withEntries(options.project, saved, { entries, without });
-    const compiled = await compileSiteProject(project, { componentCatalog: catalog, policy: "authoring-preview", unfinishedEntries: true });
-    const routes = compiled.status === "ready" ? compiled.build.routes : compiled.routes;
-    const route = routes.find((candidate) => candidate.pathname === pathname);
+    const compiled = await compileSiteProject(project, { componentCatalog: catalog, policy: "authoring-preview", unfinishedEntries: true, pathname });
+    const [route] = compiled.status === "ready" ? compiled.build.routes : compiled.routes;
     if (!route) return null;
-    const { route: rendered, targets } = renderedRoute(route);
+    const { route: rendered, targets } = renderedRoute(structuredClone(route));
     const identity: HostedPageIdentity = { ...options.identity, revision: await revisionOf(records, { entries, without }), pathname };
     const html = await options.renderer.renderDocument({ purpose: "preview", assetPins: [], route: rendered, identity, targets, project: structuredClone(project) });
     if (typeof html !== "string" || !/<\/body\s*>/i.test(html)) throw new Error("The host renderer must return a complete HTML document with a body.");

@@ -58,6 +58,37 @@ describe("site data", () => {
     data.dispose();
   });
 
+  it("answers the page while it reads a large site, and gives up a reading once a newer one starts", async () => {
+    const { data } = setup();
+    data.start();
+    await vi.waitFor(() => expect(data.phase.value).toBe("ready"));
+    const field = heading(sample);
+    const type = (text: string) => data.drafts.edit(ref, saved(sample).values, { ...saved(sample).values, [field]: text });
+    // Every look at the clock finds that a slice has passed, so each page waits for its own turn.
+    let now = performance.now();
+    let looks = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => {
+      looks += 1;
+      if (looks === 12) queueMicrotask(() => { type("Half a title, then all of it"); void data.refresh(); });
+      return (now += 50);
+    });
+    type("Half a tit");
+    const shown: string[] = [];
+    let done = false;
+    void data.indexed().then(() => { done = true; });
+    let turns = 0;
+    while (!done) {
+      await new Promise((resolve) => setTimeout(resolve));
+      if (looks > 0) turns += 1;
+      shown.push(data.index.value!.entry(entryKey(ref))!.title);
+    }
+    clock.mockRestore();
+    expect(turns).toBeGreaterThan(10);
+    expect(shown).not.toContain("Half a tit");
+    expect(data.index.value!.entry(entryKey(ref))!.title).toBe("Half a title, then all of it");
+    data.dispose();
+  });
+
   it("takes another writer's change to other fields, and leaves a real clash to the save", async () => {
     const { data, change } = setup();
     data.start();

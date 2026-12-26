@@ -47,6 +47,8 @@ export interface ImportPlan {
 export interface GenerateJsxOptions {
   /** Internal authoring inspection only; export callers leave this false. */
   allowUnresolvedAssetDownloads?: boolean;
+  /** Stops after the checks: `ok` says whether a module could be generated, and `code` stays empty. */
+  checkOnly?: boolean;
   /** Exported component identifier. Defaults to `Composition`. */
   componentName?: string;
   /**
@@ -253,6 +255,7 @@ export function generateJsx(
   if (!diagnostics.canExport) {
     return { ok: false, blocked: true, code: "", diagnostics, imports: [], emittedNodeOrder: [] };
   }
+  if (options.checkOnly) return { ok: true, blocked: false, code: "", diagnostics, imports: [], emittedNodeOrder: [] };
 
   const usedComponentIds = new Set<string>();
   const emittedNodeOrder: string[] = [];
