@@ -46,11 +46,11 @@ export function markLabel(state: MarkState, color: MarkColor): string {
   return state.legend.find((item) => item.color === color)?.label ?? color;
 }
 
-const STORAGE_PREFIX = "zudo-composer:structure-marks:";
+export const MARKS_PREFIX = "zudo-composer:structure-marks:";
 
 export function readMarks(storage: Pick<Storage, "getItem"> | undefined, key: string): MarkState {
   try {
-    const raw = storage?.getItem(STORAGE_PREFIX + key);
+    const raw = storage?.getItem(MARKS_PREFIX + key);
     if (!raw) return EMPTY_MARKS;
     const value = JSON.parse(raw) as { legend?: unknown; pages?: unknown };
     const stored = Array.isArray(value.legend) ? value.legend : [];
@@ -74,7 +74,7 @@ export function readMarks(storage: Pick<Storage, "getItem"> | undefined, key: st
 export function writeMarks(storage: Pick<Storage, "setItem" | "removeItem"> | undefined, key: string, state: MarkState): void {
   try {
     const custom = state.legend.some((item, index) => item.label !== DEFAULT_LEGEND[index]?.label);
-    if (!Object.keys(state.pages).length && !custom) storage?.removeItem(STORAGE_PREFIX + key);
-    else storage?.setItem(STORAGE_PREFIX + key, JSON.stringify(state));
+    if (!Object.keys(state.pages).length && !custom) storage?.removeItem(MARKS_PREFIX + key);
+    else storage?.setItem(MARKS_PREFIX + key, JSON.stringify(state));
   } catch { /* Blocked storage keeps the marks as long as the tab. */ }
 }
