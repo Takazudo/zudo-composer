@@ -101,7 +101,7 @@ function MapPage({ studio, node }: { studio: StudioState; node: ReadonlySignal<M
   const drafted = computed(() => site.index.value?.draftPages.has(path) ?? false);
   const looks = computed(() => ["cms-map-page", map.current.value === path && "cms-map-page--selected", folded.value && "cms-map-page--folded",
     map.lit.value !== null && !map.lit.value.has(path) && "cms-map-page--dim"].filter(Boolean).join(" "));
-  const foldLabel = computed(() => (folded.value ? `Show the ${node.value.hidden} pages under ${title.value}` : `Fold the pages under ${title.value}`));
+  const foldLabel = computed(() => (folded.value ? `Show the ${node.value.hidden === 1 ? "page" : `${node.value.hidden} pages`} under ${title.value}` : `Fold the pages under ${title.value}`));
   return (
     <li class={looks} data-page={path} style={computed(() => `left:${node.value.x}px;top:${node.value.y}px;width:${node.value.width}px`)}>
       <a class="cms-map-node cms-act" href={computed(() => studio.hrefForPage(path))} draggable={false} title={computed(() => `${title.value}  ${address.value}`)}

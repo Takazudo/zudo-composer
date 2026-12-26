@@ -45,14 +45,21 @@ export function createPageNotes(scope: Scope, { index, project }: { index: Reado
     return project.value?.providers.sitemaps.find((provider) => provider.id === at?.providerId)?.records.find((record) => record.id === at?.recordId)?.document ?? null;
   });
   let key: string | null = null;
+  const read = () => {
+    marks.value = key === null ? EMPTY_MARKS : readMarks(browserStorage(), key);
+    requests.value = key === null ? [] : readRequests(browserStorage(), key);
+  };
   scope.effect(() => {
     const at = sitemap.value;
     const next = at && JSON.stringify([at.providerId, at.recordId]);
     if (next === key) return;
     key = next;
-    marks.value = next === null ? EMPTY_MARKS : readMarks(browserStorage(), next);
-    requests.value = next === null ? [] : readRequests(browserStorage(), next);
+    read();
   });
+  // Another tab of this browser writes the same lists as a whole.
+  const elsewhere = ({ key: changed }: StorageEvent) => { if (key !== null && (changed === null || changed.endsWith(key))) read(); };
+  window.addEventListener("storage", elsewhere);
+  scope.onCleanup(() => window.removeEventListener("storage", elsewhere));
   const setMarks = (next: MarkState) => {
     marks.value = next;
     if (key !== null) writeMarks(browserStorage(), key, next);

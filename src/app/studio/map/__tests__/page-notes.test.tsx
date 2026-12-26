@@ -44,3 +44,21 @@ it("keeps marks and requests in the browser for the next visit", async () => {
   expect(second.studio.map.notes.marksOn(page(second.studio, "/about"))).toEqual(["blue"]);
   expect(second.studio.map.notes.lines.value).toEqual(["Rename About: title “Who we are”"]);
 });
+
+it("follows what another tab of the browser writes, so neither takes the other's marks away", async () => {
+  const { studio } = await openStudio(brochureSite(), { pack });
+  const { notes } = studio.map;
+  notes.toggleMark(page(studio, "/about"), "blue");
+  notes.addRequest({ op: "add-page", parentId: "about", title: "Team" });
+  const elsewhere = (prefix: string, change: (kept: string) => string) => {
+    const name = Object.keys({ ...window.localStorage }).find((candidate) => candidate.startsWith(prefix))!;
+    window.localStorage.setItem(name, change(window.localStorage.getItem(name)!));
+    window.dispatchEvent(new StorageEvent("storage", { key: name }));
+  };
+  elsewhere("zudo-composer:structure-marks:", (kept) => kept.replace('"about":["blue"]', '"about":["blue"],"home":["red"]'));
+  elsewhere("zudo-composer:structure-changes:", (kept) => kept.replace('"Team"', '"Our team"'));
+  expect(notes.marksOn(page(studio, "/"))).toEqual(["red"]);
+  expect(notes.lines.value).toEqual(["Add “Our team” under About"]);
+  notes.toggleMark(page(studio, "/about"), "green");
+  expect(Object.values({ ...window.localStorage }).some((kept) => kept.includes('"home":["red"]') && kept.includes('"about":["green","blue"]'))).toBe(true);
+});
