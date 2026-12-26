@@ -7,7 +7,7 @@ export const APPLICATION_RESOURCES = Object.freeze([
   "index.html",
   APP_ENTRY,
   "src/style.css",
-  "src/features/composer/preview/preview-app.ts",
+  "src/features/composer/preview/preview-entry.ts",
   "packages/image-editor/src/worker/worker.ts",
   SITE_BUILD_ENTRY,
 ]);

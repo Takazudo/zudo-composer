@@ -63,14 +63,6 @@ export function* renderSteps(
   }
   return yield* toneSteps(yield* resampleSteps(crop, width, height), doc.tone);
 }
-export function renderToImageData(doc: EditDoc, source: RgbaImage): ImageData {
-  const result = renderToRgba(doc, source);
-  return new ImageData(
-    new Uint8ClampedArray(result.data),
-    result.width,
-    result.height,
-  );
-}
 
 export function renderToRgba(
   doc: EditDoc,

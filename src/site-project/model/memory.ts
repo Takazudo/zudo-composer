@@ -2,7 +2,7 @@ import type { CompositionRecord } from "../../composer/library";
 import type { ContentEntryRecord, ContentModelRecord } from "../../content/model";
 import type { MappingRecord } from "../../mapping/model";
 import type { SitemapRecord } from "../../sitemapper/library";
-import { canonicalizeSiteProject, compareUnicodeCodePoints } from "./canonical";
+import { canonicalizeSiteProject } from "./canonical";
 import { browserProviderIdFor } from "./provider-registry";
 import type { SiteProjectDomain } from "./provider-registry";
 import type { SiteProject, SiteProjectRecordRef } from "./types";
@@ -172,10 +172,4 @@ export function createInMemorySiteProjectAdapters(project: SiteProject): InMemor
   const activeSitemap = sitemaps.catalog.resolve(snapshot.activeSitemap);
   if (!activeSitemap) throw new TypeError("SiteProject active Sitemap is missing; validate the project before creating adapters.");
   return Object.freeze({ project: snapshot, compositions, content, mappings, sitemaps, activeSitemap });
-}
-
-/** Stable helper for callers that need to sort provider-qualified references. */
-export function compareSiteProjectRefs(left: SiteProjectRecordRef, right: SiteProjectRecordRef): number {
-  return compareUnicodeCodePoints(left.providerId, right.providerId)
-    || compareUnicodeCodePoints(left.recordId, right.recordId);
 }

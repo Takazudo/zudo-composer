@@ -47,11 +47,6 @@ export async function resolveMappingDefinition(mapping: MappingRecord, catalogs:
 
 function findNode(nodes: readonly CompositionNode[], id: string): CompositionNode | undefined { for (const node of nodes) { if (node.id === id) return node; for (const children of Object.values(node.slots)) { const found = findNode(children, id); if (found) return found; } } return undefined; }
 
-export async function evaluateMapping(mapping: MappingRecord, entry: ContentEntryRecord, catalogs: { content: ContentCatalog; compositions: CompositionCatalog }, manifest: ComponentCatalog, options: MappingEvaluationOptions = {}): Promise<MappingEvaluationResult> {
-  const definition = await resolveMappingDefinition(mapping, catalogs, manifest);
-  return evaluateResolvedMapping(definition, entry, options);
-}
-
 export interface MappingEvaluationOptions {
   routeResolver?: MappingRouteProjectionResolver;
   /** Someone is still writing the Entry: a value that is missing or does not fit is left out instead of refused. */

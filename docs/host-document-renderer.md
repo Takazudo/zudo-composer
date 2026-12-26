@@ -9,7 +9,7 @@ hostDocument: {
   module: "my-site/renderer",
   rendererId: "my-site-production",
   rendererVersion: "1",
-  capabilities: { version: 1, preview: "overlay", occurrences: true, metadata: true },
+  capabilities: { version: 1, preview: "overlay" },
 },
 nativeEditing: { source: "workspace" },
 ```

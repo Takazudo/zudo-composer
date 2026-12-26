@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, settle } from "../../../../test/render";
-import { MarkdownDocument } from "../markdown-document";
-import { isMarkdownDocument, MARKDOWN_DOCUMENT_SRC, MARKDOWN_READY, MARKDOWN_SHOW } from "../markdown-protocol";
+import { MarkdownDocument, OpenedAlone } from "../markdown-document";
+import { MARKDOWN_READY, MARKDOWN_SHOW } from "../markdown-protocol";
 
 const parent = { postMessage: vi.fn() };
 
@@ -24,11 +24,6 @@ afterEach(() => {
 });
 
 describe("the Markdown field's formatted document", () => {
-  it("is asked for by its own address and by no other preview", () => {
-    expect(isMarkdownDocument(new URL(MARKDOWN_DOCUMENT_SRC, "https://host.example").search)).toBe(true);
-    expect(isMarkdownDocument("")).toBe(false);
-  });
-
   it("tells the editor it is ready, then shows each text and theme it is sent", async () => {
     vi.stubGlobal("parent", parent);
     render(<MarkdownDocument component={Prose} />);
@@ -56,5 +51,11 @@ describe("the Markdown field's formatted document", () => {
     await settle();
     expect(document.querySelector("p")).toHaveTextContent("");
     expect(document.documentElement).not.toHaveAttribute("data-theme");
+  });
+
+  it("leads to the editor when it is opened on its own", () => {
+    render(<OpenedAlone />);
+    expect(screen.getByRole("heading", { name: "Nothing to show here" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open the editor" })).toHaveAttribute("href", "/");
   });
 });

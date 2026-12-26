@@ -17,8 +17,6 @@ export const MAX_TOOL_INPUT_JSON = 200_000;
 export const MAX_REPLY_JSON = 1_000_000;
 const TOOL_CALL_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
-export interface StructuredToolCall { id: string; name: string; input_json: string }
-export interface StructuredTurn { text: string; tool_calls: StructuredToolCall[]; stop: "end_turn" | "tool_use" | "refusal" }
 
 /** JSON Schema handed to a CLI's structured-output option. The adapter still validates every reply itself. */
 export function structuredTurnJsonSchema(tools: readonly ToolSpec[]): Record<string, unknown> {

@@ -1,13 +1,11 @@
 import { validateHostComponentPresentation } from "../server/config/host-document";
 import { existsSync, readdirSync, watch, type FSWatcher } from "node:fs";
 import { join, sep } from "node:path";
-import { randomBytes } from "node:crypto";
-import type { ViteDevServer, WebSocketClient } from "vite";
+import type { ViteDevServer } from "vite";
 import { z } from "zod";
 import { trustedLoopbackRequest } from "./loopback-request";
 import { appModuleId } from "./roots.mjs";
-import { readBody, isSameOriginDevRequest } from "./file-provider-http.mjs";
-import { createBrowserCoordinator } from "../server/edit/browser-coordinator.mjs";
+import { FILE_PROVIDER_CAPABILITY_HEADER, readBody } from "./file-provider-http.mjs";
 import { createModuleEvaluator } from "../server/module-evaluator.mjs";
 import { resolveComponentPack } from "./component-pack.mjs";
 import { loadHostContext } from "../server/host-context.mjs";
@@ -29,10 +27,9 @@ const command = z.object({ operation: z.enum(["page-document", "published-conten
 const workspaceInput = z.object({ workspaceId: z.string().min(1) }).strict();
 /** A page request carries every Entry that differs from the saved one. */
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
-const bindSchema = z.object({ clientId: z.uuid(), capability: z.string(), epoch: z.number().int().nonnegative().nullable() }).strict();
-const answerSchema = z.object({ clientId: z.uuid(), challenge: z.uuid(), epoch: z.number().int().nonnegative(), clean: z.boolean() }).strict();
-const unbindSchema = z.object({ clientId: z.uuid(), capability: z.string() }).strict();
-const browserErrorCodes = new Set(["authoring-busy", "browser-unavailable", "stale-browser", "component-invalid", "conflict", "invalid-asset", "invalid-request", "not-found", "stale-asset", "stale-config", "stale-plan", "unsupported-capability", "wrong-host", "wrong-workspace", "read-failed", "unavailable", "blocked"]);
+const MAX_REQUESTS = 4;
+const ENDPOINT = "/__zudo_composer_local_site";
+const browserErrorCodes = new Set(["authoring-busy", "component-invalid", "conflict", "invalid-asset", "invalid-request", "not-found", "stale-asset", "stale-config", "stale-plan", "unsupported-capability", "wrong-host", "wrong-workspace", "read-failed", "unavailable", "blocked"]);
 const BROWSER_MESSAGES: Readonly<Record<string, string>> = {
   "authoring-busy": "Another change is still being written. Try again in a moment.",
   "stale-plan": "The site's code changed. Restart the editor's server to see it.",
@@ -45,9 +42,7 @@ const rendersDocuments = (module: Record<string, unknown>): module is Record<str
 export interface PublishedSite { readonly workspaceId: string; readonly project: SiteProject }
 
 /** The read-only channel between a local dev server and the editor in its own browser. No source text or path escapes. */
-export async function installNativeEditApi(server: ViteDevServer, lease: { execute<T>(action: () => Promise<T>): Promise<T> }, workspaceRoot: string, published?: PublishedSite) {
-  const capability = randomBytes(32).toString("hex");
-  const coordinator = createBrowserCoordinator();
+export async function installLocalSiteApi(server: ViteDevServer, lease: { execute<T>(action: () => Promise<T>): Promise<T> }, capability: string, workspaceRoot: string, published?: PublishedSite) {
   const { composerConfig, pack, packIdentity } = await loadHostContext({ workspaceRoot });
   const { hostDocument, paths } = composerConfig;
   const watchers = new Map<string, FSWatcher>();
@@ -59,7 +54,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
    */
   const watchSaves = () => {
     for (const [store, root] of Object.entries(stores)) {
-      const told = () => server.ws.send("native:invalidated", { store });
+      const told = () => server.ws.send("composer:changed", { store });
       const follow = (directory: string, changed: () => void) => {
         if (watchers.has(directory)) return;
         try {
@@ -162,42 +157,13 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
     },
   };
 
-  for (const event of ["add", "change", "unlink"] as const) server.watcher.on(event, () => server.ws.send("native:invalidated", {}));
-  const peers = new Map<string, { client: WebSocketClient; send(data: unknown): void; resume(data: unknown): void; close(): void }>();
+  for (const event of ["add", "change", "unlink"] as const) server.watcher.on(event, () => server.ws.send("composer:changed", { store: "source" }));
   let activeRequests = 0;
-  const trusted = new WeakSet<object>();
-  server.ws.on("connection", (socket, request) => { if (isSameOriginDevRequest({ headers: { ...Object.fromEntries(Object.entries(request.headers).map(([key, value]) => [key, Array.isArray(value) ? undefined : value])), "sec-fetch-site": "same-origin" }, protocol: server.config.server.https ? "https" : "http" })) trusted.add(socket); });
-  server.ws.on("native:bind", (data, client) => {
-    const parsed = bindSchema.safeParse(data);
-    if (!parsed.success || parsed.data.capability !== capability || !trusted.has(client.socket)) return;
-    const { clientId } = parsed.data;
-    if (peers.has(clientId)) return;
-    const peer = { client, send: (value: unknown) => client.send("native:challenge", value), resume: (value: unknown) => client.send("native:resume", value), close: () => { coordinator.disconnect(clientId, peer); if (peers.get(clientId) === peer) peers.delete(clientId); } };
-    try {
-      const epoch = coordinator.bind(clientId, peer, parsed.data.epoch); peers.set(clientId, peer);
-      client.socket.once("close", peer.close);
-      client.send("native:bound", { clientId, epoch });
-    } catch (error) { client.send("native:unavailable", { clientId, reason: error && typeof error === "object" && "code" in error ? error.code : "authoring-busy" }); }
-  });
-  server.ws.on("native:unbind", (data, client) => {
-    const parsed = unbindSchema.safeParse(data);
-    if (!parsed.success || parsed.data.capability !== capability || !trusted.has(client.socket)) return;
-    const peer = peers.get(parsed.data.clientId);
-    if (!peer || peer.client !== client) return;
-    client.socket.off("close", peer.close); peer.close();
-  });
-  server.ws.on("native:answer", (data, client) => {
-    const parsed = answerSchema.safeParse(data); if (!parsed.success) return;
-    const peer = peers.get(parsed.data.clientId); if (peer?.client !== client) return;
-    coordinator.answer(parsed.data.clientId, peer, parsed.data.challenge, parsed.data.epoch, parsed.data.clean);
-  });
   server.middlewares.use(async (req, res, next) => {
-    if (req.url !== "/__zudo-native-edit") return next();
+    if (req.url !== ENDPOINT) return next();
     const respond = (status: number, value: unknown) => { if (res.destroyed || res.writableEnded) return; res.statusCode = status; res.setHeader("Content-Type", "application/json"); res.setHeader("Cache-Control", "no-store"); res.end(JSON.stringify(value)); };
-    if (!trustedLoopbackRequest(req, !!server.config.server.https) || req.method !== "POST" || req.headers["x-zudo-native-capability"] !== capability || req.headers["content-type"] !== "application/json") return respond(403, { ok: false, error: { code: "operator-required", message: "Direct loopback operator channel required." } });
-    const clientId = req.headers["x-zudo-native-client"];
-    if (typeof clientId !== "string" || !peers.has(clientId)) return respond(403, { ok: false, error: { code: "operator-required", message: "Connected authoring session required." } });
-    if (activeRequests >= 4) return respond(429, { ok: false, error: { code: "authoring-busy", message: "Native request capacity exhausted." } });
+    if (!trustedLoopbackRequest(req, !!server.config.server.https) || req.method !== "POST" || req.headers[FILE_PROVIDER_CAPABILITY_HEADER] !== capability || req.headers["content-type"] !== "application/json") return respond(403, { ok: false, error: { code: "forbidden", message: "Only the editor in a browser of this computer can ask for this." } });
+    if (activeRequests >= MAX_REQUESTS) return respond(429, { ok: false, error: { code: "authoring-busy", message: BROWSER_MESSAGES["authoring-busy"] } });
     activeRequests++;
     let released = false, disconnected = false;
     const release = () => { if (!released) { released = true; activeRequests--; } };
@@ -205,10 +171,10 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
     const timer = setTimeout(() => req.destroy(), 5000);
     try {
       const { operation, input } = command.parse(JSON.parse(await readBody(req, MAX_BODY_BYTES) as string)); clearTimeout(timer);
-      const result = await coordinator.provider(clientId, Number(req.headers["x-zudo-native-epoch"]), () => lease.execute(async () => {
+      const result = await lease.execute(async () => {
         if (disconnected) throw refusal("authoring-busy", "The requesting page went away.");
         return reads[operation](input);
-      }));
+      });
       respond(200, { ok: true, result });
     } catch (error) {
       const internalCode = error && typeof error === "object" && "code" in error && typeof error.code === "string" ? error.code : "invalid-request";
@@ -219,7 +185,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
   });
   return {
     config: {
-      endpoint: "/__zudo-native-edit", capability, pack: { packId: pack.manifest.packId, packVersion: pack.manifest.packVersion },
+      endpoint: ENDPOINT,
       ...(hostDocument ? {
         hostDocument: true,
         ...(hostDocument.componentPresentation ? { componentPresentation: hostDocument.componentPresentation } : {}),
@@ -228,10 +194,6 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
         ...(hostDocument.typeOrder ? { typeOrder: hostDocument.typeOrder } : {}),
       } : {}),
     },
-    isProvider: (req: { url?: string }) => /^\/__zudo_composer_[a-z_]*provider$/.test(req.url ?? "") || req.url === "/__zudo-release",
-    provider: (req: { headers: Record<string, unknown> }, action: () => unknown) => coordinator.provider(String(req.headers["x-zudo-native-client"] ?? ""), Number(req.headers["x-zudo-native-epoch"]), action),
-    // Awaited on shutdown so no CLI process tree outlives the authoring server.
-    close: async () => { for (const watcher of watchers.values()) watcher.close(); coordinator.close(); },
-    drain: () => coordinator.drain(),
+    close: () => { for (const watcher of watchers.values()) watcher.close(); },
   };
 }

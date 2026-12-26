@@ -12,8 +12,7 @@ interfaces to Node filesystem stores. This supports the local authoring and
 committed-source workflow without requiring a hosted database.
 
 The shared filesystem code lives under `src/shared/node-fs/`.
-`src/shared/persistence/` has a different job: coordinating asynchronous editor
-saves. The concrete stores share primitives, but have three different on-disk
+The concrete stores share primitives, but have three different on-disk
 formats and commit guarantees.
 
 | Module | Responsibility |
@@ -21,7 +20,6 @@ formats and commit guarantees.
 | [file: src/shared/node-fs/record-transaction.ts](https://github.com/Takazudo/zudo-composer/blob/main/src/shared/node-fs/record-transaction.ts) | `TransactionalRecordStore`: whole-record-set transactions for Content, Mapping, Sitemapper, and the workspace registry. |
 | [file: src/shared/node-fs/safe-root.ts](https://github.com/Takazudo/zudo-composer/blob/main/src/shared/node-fs/safe-root.ts) | `SafeRootFilesystem`: owned-path checks, regular-file/root verification, atomic replacement, and a process-local queue per real root. |
 | [file: src/shared/node-fs/mutation-lock.ts](https://github.com/Takazudo/zudo-composer/blob/main/src/shared/node-fs/mutation-lock.ts) | Cross-process mutation locking, directory fsync, and durable document replacement for stores that opt into them. |
-| [file: src/shared/persistence/save-queue.ts](https://github.com/Takazudo/zudo-composer/blob/main/src/shared/persistence/save-queue.ts) | Pending-save coordination used by editors and workspace flush barriers. |
 | [file: src/composer/storage/filesystem/store.ts](https://github.com/Takazudo/zudo-composer/blob/main/src/composer/storage/filesystem/store.ts) | Canonical Composition JSON and separately derived JSX, with dependency checks and output repair. |
 | [file: src/assets/storage/filesystem/store.ts](https://github.com/Takazudo/zudo-composer/blob/main/src/assets/storage/filesystem/store.ts) | Atomic Assets catalog, metadata revisions, retained immutable versions, and upload verification. |
 

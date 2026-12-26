@@ -672,7 +672,7 @@ const VIRTUAL_CONFIG_ID = "virtual:composer-file-provider-config";
 const RESOLVED_VIRTUAL_CONFIG_ID = `\0${VIRTUAL_CONFIG_ID}`;
 
 /** Vite plugin. Each dev server closure receives an independent capability.
- * @param {{publicAssetsRoot?: string, sourceTrash?: (id: string, revision: number) => Promise<unknown>, onLease?: (lease: Awaited<ReturnType<typeof acquireAuthoringLease>>) => void, sourceOwned?: boolean, assetsStoreRoot?: string, compositionsRoot?: string, workspaceRoot?: string, nativeEditing?: boolean, published?: {workspaceId: string, project: import("../src/site-project/model/types").SiteProject}}} options
+ * @param {{publicAssetsRoot?: string, sourceTrash?: (id: string, revision: number) => Promise<unknown>, onLease?: (lease: Awaited<ReturnType<typeof acquireAuthoringLease>>) => void, sourceOwned?: boolean, assetsStoreRoot?: string, compositionsRoot?: string, workspaceRoot?: string, localSite?: boolean, published?: {workspaceId: string, project: import("../src/site-project/model/types").SiteProject}}} options
  */
 export default function composerFileProviderPlugin(options = {}) {
   const explicitAssetRoot = validateAssetStoreRoot(options.assetsStoreRoot);
@@ -682,7 +682,8 @@ export default function composerFileProviderPlugin(options = {}) {
   const compositionsRoot = resolveCompositionsRoot(workspaceRoot, options.compositionsRoot);
   let command = "build";
   let capability;
-  let nativeEditing;
+  /** @type {object | undefined} */
+  let localSite;
   return {
     name: "composer-file-provider",
     configResolved(config) {
@@ -706,7 +707,7 @@ export default function composerFileProviderPlugin(options = {}) {
         workspaceHeader: COMPOSER_FILE_PROVIDER_WORKSPACE_HEADER,
         maxBodyBytes: COMPOSER_FILE_PROVIDER_MAX_BODY_BYTES,
         assetMaxBodyBytes: ASSET_UPLOAD_MAX_BYTES,
-        ...(nativeEditing ? { nativeEditing } : {}),
+        ...(localSite ? { localSite } : {}),
         assetOperationHeader: ASSET_FILE_PROVIDER_OPERATION_HEADER,
         assetFileNameHeader: ASSET_FILE_PROVIDER_FILE_NAME_HEADER,
         assetRecordIdHeader: ASSET_FILE_PROVIDER_RECORD_ID_HEADER,
@@ -719,21 +720,15 @@ export default function composerFileProviderPlugin(options = {}) {
       // Also covers host-authored Vite configurations using this public plugin.
       // Acquire before any store initializes or any read-repair can run.
       const lease = await acquireAuthoringLease(workspaceRoot, "dev-server");
-      /** @type {any} */
-      let nativeApi;
-      const coordination = {
-        isProvider: (/** @type {import("node:http").IncomingMessage} */ req) => options.nativeEditing === true && (nativeApi?.isProvider(req) ?? false),
-        provider: (/** @type {import("node:http").IncomingMessage} */ req, /** @type {() => unknown} */ action) => nativeApi && options.nativeEditing === true ? nativeApi.provider(req, action) : Promise.resolve(action()),
-        close: () => nativeApi?.close(),
-        drain: () => nativeApi?.drain(),
-      };
-      installAuthoringShutdown(server, lease, coordination);
+      /** @type {{config: object, close(): void} | undefined} */
+      let localSiteApi;
+      installAuthoringShutdown(server, lease, () => localSiteApi?.close());
       try {
         options.onLease?.(lease);
-        if (options.nativeEditing === true || options.sourceOwned === true) {
-          const module = await server.ssrLoadModule(appModuleId("plugins/native-edit-api.ts"));
-          nativeApi = await module.installNativeEditApi(server, lease, workspaceRoot, options.published);
-          nativeEditing = nativeApi.config;
+        if (options.localSite === true) {
+          const { installLocalSiteApi } = /** @type {typeof import("./local-site-api")} */ (await server.ssrLoadModule(appModuleId("plugins/local-site-api.ts")));
+          localSiteApi = await installLocalSiteApi(server, lease, activeCapability, workspaceRoot, options.published);
+          localSite = localSiteApi.config;
         }
         const {
           createWorkspaceScopedCompositionStore,

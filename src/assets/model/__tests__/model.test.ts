@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   createAssetRecord,
-  decodeAssetRecord,
   loadAssetRecord,
   ASSET_SCHEMA_VERSION,
   validateAssetRecord,
@@ -47,7 +46,6 @@ describe("Assets records", () => {
   it("quarantines a newer document without changing the raw value", () => {
     const future = { ...record(), document: { ...record().document, schemaVersion: ASSET_SCHEMA_VERSION + 1 } };
     expect(loadAssetRecord(future)).toEqual({ status: "future-schema", foundSchemaVersion: ASSET_SCHEMA_VERSION + 1, raw: future });
-    expect(decodeAssetRecord(future)).toEqual({ status: "future-schema", foundSchemaVersion: ASSET_SCHEMA_VERSION + 1, raw: future });
   });
 
   it("retains malformed records as invalid outcomes", () => {

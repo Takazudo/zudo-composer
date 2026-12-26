@@ -14,7 +14,7 @@ they identify a domain or persisted record type.
 
 | Term | Meaning |
 | --- | --- |
-| Composer | The core authoring domain and product. It validates Composition documents, generates component source, enforces reuse rules, and supplies the editor chrome, renderer, and isolated preview protocol. |
+| Composer | The core authoring domain and product. It validates Composition documents, generates component source, enforces reuse rules, and supplies the editor chrome and the page preview. |
 | Composition | A persisted document of component nodes, props, and structural slots. A Composition may be published as a pattern or global template, or bound as a template consumer. |
 | Global template | A Composition whose `publication.kind` is exactly `"global-template"`. It exposes a published outlet for consumer Compositions and is stored under `compositionsDir` like any other Composition. |
 | Rule container | A component that declares `accepts` (and optionally `min`/`max`) on one of its slots, making that slot a region with a fixed, ordered set of acceptable component kinds instead of the whole pack. |

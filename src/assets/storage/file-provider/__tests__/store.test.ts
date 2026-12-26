@@ -11,7 +11,7 @@ vi.mock("virtual:composer-file-provider-config", () => ({ fileProviderConfig: DE
 import { createFileProviderAssetProvider } from "../store";
 import { createAssetRecord } from "../../../library";
 import { assetVersionUrl } from "../../../model";
-import { transportFailureMessage } from "../../../../shared/coordination-error";
+import { transportFailureMessage } from "../../../../shared/server-answer";
 import { subscribePersistenceChanges } from "../../../../shared/persistence-generation";
 
 const response = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), {

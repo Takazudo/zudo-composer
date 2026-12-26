@@ -8,15 +8,6 @@ export function isSitePath(pathname: string): boolean {
 }
 export function isWorkingPreviewPath(pathname: string): boolean { return pathname === "/website-preview" || pathname === "/website-preview/" || pathname.startsWith("/website-preview/"); }
 
-/** Strip one exact delivery boundary without decoding or normalizing URL bytes. */
-export function siteRoutePathname(pathname: string): string | null {
-  if (pathname === "/site" || pathname === "/site/") return "/";
-  return pathname.startsWith("/site/") ? pathname.slice(5) : null;
-}
-
-export function toSiteHref(pathname: string): string {
-  return toDeliveryHref(pathname, "/site");
-}
 export function toDeliveryHref(pathname: string, basePath: DeliveryBasePath): string { if (basePath === "/") return pathname; if (pathname === "/") return basePath; return pathname.startsWith("/") ? `${basePath}${pathname}` : pathname; }
 export function deliveryRoutePathname(pathname: string, basePath: DeliveryBasePath): string | null { if (basePath === "/") return pathname.startsWith("/") ? pathname : null; if (pathname === basePath || pathname === `${basePath}/`) return "/"; return pathname.startsWith(`${basePath}/`) ? pathname.slice(basePath.length) : null; }
 
@@ -71,8 +62,4 @@ export function followDeliveryLinks(root: Element, basePath: DeliveryBasePath): 
   return () => observer.disconnect();
 }
 
-export function matchSiteRoute(routes: readonly SiteCompiledRoute[], pathname: string): SiteCompiledRoute | undefined {
-  const routePath = deliveryRoutePathname(pathname, "/site");
-  return routePath === null ? undefined : routes.find((route) => route.pathname === routePath);
-}
 export function matchDeliveryRoute(routes: readonly SiteCompiledRoute[], pathname: string, basePath: DeliveryBasePath): SiteCompiledRoute | undefined { const routePath = deliveryRoutePathname(pathname, basePath); return routePath === null ? undefined : routes.find((route) => route.pathname === routePath); }

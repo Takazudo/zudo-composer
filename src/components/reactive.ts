@@ -1,4 +1,4 @@
-import { computed, getScope, signal, type ReadonlySignal, type Scope, type Signal } from "@takazudo/zfb/zudo-react";
+import { computed, signal, type ReadonlySignal, type Scope, type Signal } from "@takazudo/zfb/zudo-react";
 
 /**
  * A prop that may be a plain value or a live signal. Components run once, so a
@@ -86,23 +86,6 @@ export function keyedBy<T>(read: () => T, key: (value: T) => string): ReadonlySi
     last = { key: next, value };
     return value;
   });
-}
-
-/**
- * A writable control model that follows an external value. The control writes
- * the model as the author types; a change of the external value (a save, an
- * edit elsewhere) resets it.
- */
-export function followModel<T>(external: () => T): Signal<T> {
-  const model = signal(external());
-  let seen = model.value;
-  getScope().effect(() => {
-    const next = external();
-    if (Object.is(next, seen)) return;
-    seen = next;
-    model.value = next;
-  });
-  return model;
 }
 
 /**

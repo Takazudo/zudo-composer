@@ -465,7 +465,7 @@ slot**, already materialised. It never receives an array prop. Therefore:
   are computed by the list component from the number of subscribed items, not
   from a prop.
 - **Without a provider, an item renders normally.** An item component used
-  outside its list (in the Composer canvas, or authored statically) must treat
+  outside its list (authored statically, or shown on its own) must treat
   a missing context as "visible, natural order".
 - **The Mapping query does the server-side share.** Category pages, tag pages
   and "featured" strips are separate attachments with query `conditions`

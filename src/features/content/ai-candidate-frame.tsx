@@ -1,20 +1,17 @@
-import { computed, getScope, signal, type Ref } from "@takazudo/zfb/zudo-react";
+import { computed, getScope, signal, type Child, type Ref } from "@takazudo/zfb/zudo-react";
 import type { ProductionProviderIntegration } from "../../app/provider-integration";
 import { contentAiCandidateDigest, type ContentAiProposal } from "../../content/editorial";
-import { canonicalEditorialJson } from "../../content/editorial/differences";
 import type { SiteProject } from "../../site-project";
 import type { SiteCompiledRoute } from "../../site-project/compiler";
-import { resolvedThemeSignal } from "../../theme/use-resolved-theme";
-import { assetResolvedPreviewSnapshot } from "../composer/preview/assets-snapshot";
-import { buildComposerPreviewUrl, composerPreviewFrameProps, createComposerPreviewBridge } from "../composer/preview/bridge";
-import type { ComposerPreviewSnapshot, NativeReviewIdentity } from "../composer/preview/protocol";
+import { livePageHref, livePageRequest, postLivePage, readLivePageReply } from "../delivery/live-page-protocol";
 import { loadWorkingPreviewSnapshot } from "../delivery/working-preview";
+import { pageProblem } from "./ai-page-check";
 import type { EntryAi } from "./ai-session";
 
-async function sha256(text: string): Promise<string> {
-  const bytes = new TextEncoder().encode(text);
-  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
+type Prepared =
+  | { readonly status: "preparing" }
+  | { readonly status: "ready"; readonly route: SiteCompiledRoute }
+  | { readonly status: "failed" | "blocked"; readonly message: string };
 
 /** The working project with only this Entry's values replaced by the validated candidate. */
 function withCandidate(project: SiteProject, proposal: ContentAiProposal): SiteProject {
@@ -26,116 +23,78 @@ function withCandidate(project: SiteProject, proposal: ContentAiProposal): SiteP
   return next;
 }
 
-type Prepared =
-  | { status: "ready"; route: SiteCompiledRoute; snapshot: ComposerPreviewSnapshot; review: Omit<NativeReviewIdentity, "frameSession"> }
-  | { status: "failed" | "blocked"; message: string }
-  | { status: "preparing" };
+async function pageOf(proposal: ContentAiProposal, integration: ProductionProviderIntegration): Promise<Prepared> {
+  // The candidate drawn here must be the one the proposal's digest names.
+  const digest = await contentAiCandidateDigest({ entry: proposal.entry, expected: proposal.expected, candidate: proposal.candidate, validationPolicy: proposal.validationPolicy });
+  if (digest !== proposal.candidateDigest) return { status: "failed", message: "The text does not match the proposal it came from." };
+  const compiled = await loadWorkingPreviewSnapshot(integration, undefined, (project) => withCandidate(project, proposal));
+  if (compiled.status !== "ready") return { status: "blocked", message: compiled.message };
+  const { providerId, modelId, recordId } = proposal.entry;
+  const route = compiled.build.routes.find(({ selectedEntry: shown }) => shown?.providerId === providerId && shown.modelId === modelId && shown.recordId === recordId);
+  return route ? { status: "ready", route } : { status: "blocked", message: "No page shows this entry on its own." };
+}
+
+/** The page is here to be read: its links and forms lead nowhere. */
+function stay(event: Event): void {
+  if (event.type === "submit" || (event.target as Element | null)?.closest("a[href]")) event.preventDefault();
+}
 
 /**
- * The proposal's exact candidate rendered as the site page that shows it: the
- * working project is compiled exactly as the website preview does, with only
- * this Entry's validated candidate overlaid in memory, so the host's own
- * template, Mappings, routes, components and styles produce it. Nothing is
- * saved. Every send starts a new render token, and only the frame's
- * acknowledgement of this proposal's digest, route and dependencies can make
- * Apply available. One frame belongs to one proposal: a new proposal mounts a new frame.
+ * The proposal's exact candidate on the site page that shows it: the working
+ * project is compiled as the website preview does, with only this Entry's
+ * validated candidate laid over it in memory. Nothing is saved. Every drawing
+ * starts a new render token, and only a page that shows this very drawing with
+ * all its images and fonts makes Apply available. One frame belongs to one
+ * proposal: a new proposal mounts a new frame.
  */
-export function ContentAiCandidateFrame({ ai, proposal, integration }: { ai: EntryAi; proposal: ContentAiProposal; integration: ProductionProviderIntegration }) {
+export function ContentAiCandidateFrame({ ai, proposal, integration }: { ai: EntryAi; proposal: ContentAiProposal; integration: ProductionProviderIntegration }): Child {
   const scope = getScope();
-  const prepared = signal<Prepared>({ status: "preparing" });
-  const pack = integration.componentProvider.manifest;
-  scope.onActivate(() => {
-    void (async (): Promise<Prepared> => {
-      // The candidate rendered here must be the one the proposal's digest names.
-      const digest = await contentAiCandidateDigest({ entry: proposal.entry, expected: proposal.expected, candidate: proposal.candidate, validationPolicy: proposal.validationPolicy });
-      if (digest !== proposal.candidateDigest) return { status: "failed", message: "The text does not match the proposal it came from." };
-      const compiled = await loadWorkingPreviewSnapshot(integration, undefined, (project) => withCandidate(project, proposal));
-      if (compiled.status !== "ready") return { status: "blocked", message: compiled.message };
-      const route = compiled.build.routes.find((item) => item.selectedEntry?.providerId === proposal.entry.providerId && item.selectedEntry.modelId === proposal.entry.modelId && item.selectedEntry.recordId === proposal.entry.recordId);
-      if (!route) return { status: "blocked", message: "No page shows this entry on its own." };
-      const { composition } = route;
-      const snapshot: ComposerPreviewSnapshot = {
-        document: composition.document, localRecordId: composition.document.id,
-        ...(composition.linkedSource ? { linked: { sourceRecordId: composition.linkedSource.ref.recordId, sourceDocument: composition.linkedSource.document, outlet: composition.linkedSource.outlet } } : {}),
-      };
-      const dependencyDigest = await sha256(canonicalEditorialJson({ snapshot, pack: { packId: pack.packId, packVersion: pack.packVersion }, route: { pathname: route.pathname, source: route.source } }));
-      return {
-        status: "ready", route, snapshot,
-        review: { planId: proposal.id, digest, dependencyDigest, identity: { kind: "content-candidate", providerId: proposal.entry.providerId, modelId: proposal.entry.modelId, recordId: proposal.entry.recordId, mapping: { providerId: route.source.ref.providerId, recordId: route.source.ref.recordId }, pathname: route.pathname } },
-      };
-    })().then(
-      (value) => { if (!scope.abortSignal.aborted) prepared.value = value; },
-      (cause: unknown) => { if (!scope.abortSignal.aborted) prepared.value = { status: "failed", message: cause instanceof Error ? cause.message : "The page could not be put together." }; },
-    );
-  });
-
-  const ready = computed(() => prepared.value.status === "ready" ? prepared.value as Extract<Prepared, { status: "ready" }> : null);
-  const assets = assetResolvedPreviewSnapshot(scope, computed(() => ready.value?.snapshot ?? null), integration.componentProvider.catalog, { store: integration.assetProvider?.store });
-  const resolved = computed(() => ready.value ? assets.value.snapshot : null);
-  const problem = computed(() => {
-    const value = prepared.value;
-    if (value.status === "failed" || value.status === "blocked") return value;
-    const error = assets.value.error;
-    return error ? { status: "failed" as const, message: error } : null;
-  });
-  let recordedProblem = "";
-  scope.effect(() => {
-    const current = problem.value;
-    const key = current ? `${current.status}\u0000${current.message}` : "";
-    if (key === recordedProblem) return;
-    recordedProblem = key;
-    if (current) ai.recordCandidateRender(ai.beginCandidateRender(proposal.id), proposal.id, current);
-  });
-
   const frame: Ref<HTMLIFrameElement> = { current: null };
-  let bridge: ReturnType<typeof createComposerPreviewBridge> | null = null;
-  let session = crypto.randomUUID();
+  const prepared = signal<Prepared>({ status: "preparing" });
+  let listening = false;
   let token = 0;
-  const review = computed(() => ready.value?.review ?? null);
-  const theme = resolvedThemeSignal(scope);
-  const location = buildComposerPreviewUrl();
-  const send = () => {
-    if (problem.value) return;
-    // A new render supersedes the last one before anything is posted.
+  const draw = () => {
     token = ai.beginCandidateRender(proposal.id);
-    const expected = review.value, snapshot = resolved.value;
-    if (!expected || !snapshot) return;
-    bridge?.render({ ...snapshot, nativeReview: { ...expected, frameSession: session } }, { mode: "preview", theme: theme.value, selectedId: null });
+    const page = prepared.value;
+    const target = frame.current?.contentWindow;
+    if (page.status === "failed" || page.status === "blocked") ai.recordCandidateRender(token, proposal.id, page);
+    else if (page.status === "ready" && listening && target) postLivePage(target, livePageRequest({ revision: token, pathname: page.route.pathname, title: page.route.displayTitle, composition: page.route.composition }));
+  };
+  const check = async (page: Document, own: number) => {
+    const problem = await pageProblem(page);
+    if (scope.abortSignal.aborted) return;
+    ai.recordCandidateRender(own, proposal.id, problem === null ? { status: "ready", digest: proposal.candidateDigest } : { status: "failed", message: problem });
   };
   scope.onActivate(() => {
-    if (!frame.current) return undefined;
-    const connection = createComposerPreviewBridge({
-      frame: frame.current, location, hostWindow: window, pack: { packId: pack.packId, packVersion: pack.packVersion },
-      onReady: () => { session = crypto.randomUUID(); send(); },
-      onRendered: (message) => {
-        const expected = review.value;
-        if (!expected || message.nativeReview.frameSession !== session || message.nativeReview.planId !== expected.planId || message.nativeReview.digest !== expected.digest || message.nativeReview.dependencyDigest !== expected.dependencyDigest) return;
-        ai.recordCandidateRender(token, expected.planId, { status: "ready", digest: message.nativeReview.digest });
-      },
-      onError: (message) => ai.recordCandidateRender(token, proposal.id, { status: "failed", message }),
-      onRejected: (reason) => ai.recordCandidateRender(token, proposal.id, { status: "failed", message: reason === "pack-mismatch" ? "The preview runs other components than this project." : "The preview refused the text." }),
+    const receive = (event: MessageEvent) => {
+      const reply = readLivePageReply(event, frame.current?.contentWindow ?? null);
+      const page = frame.current?.contentDocument;
+      if (!reply || !page) return;
+      if (reply.type === "shown") {
+        if (reply.revision === token) void check(page, token);
+        return;
+      }
+      listening = true;
+      for (const type of ["click", "submit"]) page.addEventListener(type, stay, { capture: true });
+      draw();
+    };
+    window.addEventListener("message", receive);
+    draw();
+    void pageOf(proposal, integration).catch((cause: unknown): Prepared => ({ status: "failed", message: cause instanceof Error ? cause.message : "The page could not be put together." })).then((page) => {
+      if (scope.abortSignal.aborted) return;
+      prepared.value = page;
+      draw();
     });
-    bridge = connection;
-    send();
-    return () => { connection.dispose(); bridge = null; };
+    return () => window.removeEventListener("message", receive);
   });
-  let sentKey: readonly unknown[] = [review.value, resolved.value, theme.value];
-  scope.effect(() => {
-    const next = [review.value, resolved.value, theme.value] as const;
-    if (next.every((item, index) => Object.is(item, sentKey[index]))) return;
-    sentKey = next;
-    send();
-  });
-
   const note = computed(() => {
-    const current = ready.value;
-    if (current) return `The page ${current.route.pathname} with this text. Nothing is saved.`;
-    return prepared.value.status === "preparing" ? "Putting the page together…" : problem.value?.message ?? "";
+    const page = prepared.value;
+    return page.status === "ready" ? `The page ${page.route.pathname} with this text. Nothing is saved.` : page.status === "preparing" ? "Putting the page together…" : page.message;
   });
   return (
     <div class="cms-ai__page" role="group" aria-label="Page with the proposal">
       <p class="cms-ai__note">{note}</p>
-      <iframe ref={frame} {...composerPreviewFrameProps(location, "Page with the proposal")} on:load={() => { session = crypto.randomUUID(); send(); }} />
+      <iframe ref={frame} title="Page with the proposal" src={livePageHref("/")} />
     </div>
   );
 }

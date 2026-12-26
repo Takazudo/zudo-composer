@@ -88,7 +88,7 @@ try {
   const restart = async () => { settling = true; await host.restart(); };
   const visit = async () => {
     settling = true;
-    await page.goto(`${host.origin}/composer/preview`, { waitUntil: "networkidle" });
+    await page.goto(`${host.origin}/website-preview`, { waitUntil: "networkidle" });
     settling = false;
     await page.goto(article("article-the-quiet-hour"), { waitUntil: "networkidle" });
   };
@@ -226,6 +226,7 @@ try {
   if ((await revisionsOnDisk()).revisions.length !== undone.revisions.length) throw new Error("The retried Undo wrote another revision.");
   check("an Undo whose acknowledgement was lost is recovered by the retry under the same key, without a duplicate");
 
+  await host.drawOwnPages();
   await restart();
   await visit();
   await expect(title).toHaveValue("The quiet hour, edited meanwhile", { timeout: 60_000 });
@@ -242,7 +243,7 @@ try {
   release();
   await expect(status).toContainText(READY, { timeout: 30_000 });
   await panel.getByRole("button", { name: "Discard" }).click();
-  check("after a reload an unapplied proposal needs a fresh render before Apply");
+  check("on a site that draws its own pages too, an unapplied proposal needs a fresh render after a reload before Apply");
 
   await instruction.fill("Please refuse this one");
   await panel.getByRole("button", { name: /^Ask/ }).click();

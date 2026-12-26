@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createContentEntryRecord, createContentModelRecord, diagnoseContentEntryCompleteness } from "../../library";
-import { createContentValueSchema, isValueValidForField, loadContentEntryRecord, loadContentModelRecord, projectContentAssetUse, traverseContentValues, validateContentModelRecord } from "..";
+import { isValueValidForField, loadContentEntryRecord, loadContentModelRecord, traverseContentValues, validateContentModelRecord } from "..";
 import type { ContentFieldDefinition, ContentValueSchema } from "..";
 
 const timestamp = "2026-01-01T00:00:00.000Z";
@@ -64,12 +64,10 @@ describe("Rich Content schema", () => {
       const invalid = createContentModelRecord({ name: "Invalid", kind: "collection", fields: [field(schema as ContentValueSchema)] }, { id: "invalid", timestamp });
       expect(validateContentModelRecord(invalid).ok).toBe(false);
     }
-    expect(() => createContentValueSchema("reference")).toThrow("explicit target");
   });
 
-  it("projects only per-use asset text and traverses ordered nested leaves", () => {
+  it("traverses ordered nested leaves", () => {
     const use = { kind: "image" as const, asset: { providerId: "asset-files", assetId: "asset" }, alt: "Per-use alt", decorative: false, caption: "Caption" };
-    expect(projectContentAssetUse(use, "/immutable.png")).toEqual({ src: "/immutable.png", alt: "Per-use alt", decorative: false, caption: "Caption" });
     const model = createContentModelRecord({ name: "Items", kind: "collection", fields: [field({ kind: "list", item: { kind: "object", fields: [field({ kind: "asset-use", use: "image" }, "image")] } })] }, { id: "items", timestamp });
     const entry = createContentEntryRecord("items", { value: [{ image: use }, { image: use }] }, { id: "entry", timestamp });
     expect(traverseContentValues(model, entry).filter((item) => item.schema.kind === "asset-use").map((item) => item.path)).toEqual([["value", 0, "image"], ["value", 1, "image"]]);

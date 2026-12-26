@@ -1,7 +1,7 @@
 import { fileProviderConfig } from "virtual:composer-file-provider-config";
 import { isSitePath, isWorkingPreviewPath } from "./routing";
 /** Trusted serve-only configuration; deliberately independent of the authoring-route whitelist. */
-export const hostDocumentPreviewConfigured = fileProviderConfig?.nativeEditing?.hostDocument === true;
+export const hostDocumentPreviewConfigured = fileProviderConfig?.localSite?.hostDocument === true;
 export const savedHostPreviewHref = "/sitemapper";
 export function hostPreviewBoundary(pathname: string, configured: boolean): "working" | "activated" | null {
   if (!configured) return null;

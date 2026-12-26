@@ -105,8 +105,8 @@ for (const forbidden of [
   assert.ok(!jsText.includes(forbidden), `client artifact leaked file-provider server capability: ${forbidden}`);
 }
 
-// Two entries are preview documents: the Composer canvas preview
-// (`preview-entry-*`) and the delivery visitor document (`visitor-entry-*`).
+// Two entries are documents of their own: formatted text (`preview-entry-*`)
+// and the delivery visitor document (`visitor-entry-*`).
 // The marker scan below walks every one of both graphs rather than picking a
 // single chunk, so each prefix is required to have matched on its own —
 // otherwise a renamed or dropped entry could silently stop being covered.

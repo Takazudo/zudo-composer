@@ -1,4 +1,3 @@
-import { checkRenderCapability } from "zudo-composer/config";
 import { inspectComposerInstallation, startComposerDevServer } from "zudo-composer";
 import assert from "node:assert/strict";
 import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
@@ -26,7 +25,7 @@ assert.deepEqual(authoring.imageUse("proof", "Proof image"), { kind: "image", as
 assert.deepEqual(inspectComposerInstallation(), { status: "ready" });
 const { composerConfig, pack, packIdentity, workspaceRoot } = await loadHostContext({ workspaceRoot: process.cwd() });
 assert.equal(workspaceRoot, process.cwd());
-assert.deepEqual(checkRenderCapability(composerConfig.hostDocument, "overlay"), { status: "unavailable", reason: "undeclared" });
+assert.equal(composerConfig.hostDocument.capabilities, undefined);
 assert.equal(packIdentity.packageRoot, process.cwd());
 assert.equal(packIdentity.specifier, "public-entry-host/components");
 const assetsStoreRoot = join(workspaceRoot, "cms/assets");
@@ -180,7 +179,7 @@ assert.deepEqual(await authoring.captureAuthoringWorkspace(captureOptions), nati
 // Exercise the same scoped HTTP operation used by the installed Content editor.
 const configFile = join(workspaceRoot, "zudo-composer.config.ts");
 const originalConfig = await readFile(configFile, "utf8");
-await writeFile(configFile, originalConfig.replace('rendererVersion: "1"', 'rendererVersion: "1", capabilities: { version: 1, preview: "overlay", metadata: true, occurrences: true }').replace('defineComposerConfig({ ', 'defineComposerConfig({ dataDir: "disposable-stage", '));
+await writeFile(configFile, originalConfig.replace('rendererVersion: "1"', 'rendererVersion: "1", capabilities: { version: 1, preview: "overlay" }').replace('defineComposerConfig({ ', 'defineComposerConfig({ dataDir: "disposable-stage", '));
 try {
   const context = await loadHostContext({ workspaceRoot });
   const active = { composerConfig: context.composerConfig, pack: context.pack,

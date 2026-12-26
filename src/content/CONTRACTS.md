@@ -52,10 +52,8 @@ existing top-level field IDs. Inverses name `{source:{providerId,recordId},field
 on the owning model; the field must be a top-level reference/ref-list targeting
 the model showing the inverse. Inverses never store a second relationship.
 
-`createContentValueSchema` supplies usable defaults; reference creation requires
-an explicit target. `traverseContentSchema` and `traverseContentValues` preserve
-field/list order and report nested paths. `projectContentAssetUse(use,url)`
-projects per-use props using a caller-resolved URL, without importing features.
+`traverseContentSchema` and `traverseContentValues` preserve
+field/list order and report nested paths.
 Scalar Mapping explicitly rejects all new rich kinds until its structured
 mapping implementation; structured values cannot fall through to stringify.
 
@@ -64,7 +62,7 @@ mapping implementation; structured values cannot fall through to stringify.
 `ContentStore.readAll()` returns `{providerId,mutationToken,models,entries}` from
 one store transaction. `mutationToken` is a durable, nonnegative safe
 integer, updated in the same transaction as every mutation (including seed,
-clear, schema edits, inverse batches and publication reconciliation). A no-op
+clear, schema edits and publication reconciliation). A no-op
 mutation may advance it. Clearing records does not reset the token. Every
 changed entry receives the transaction token as its generation. Tokens must be
 read from storage; notifications are only optional invalidation hints.
@@ -73,15 +71,10 @@ read from storage; notifications are only optional invalidation hints.
 It exposes provider-qualified relation owners/targets, incoming edges, asset
 locations, schema/field dependencies, diagnostics and `complete`. Missing
 providers/records or invalid data make the graph incomplete; authoring
-completeness diagnostics do not. `getContentDeletionBlockers` explains known
-Content dependencies and returns `unknown` if the graph is incomplete.
+completeness diagnostics do not. Never read an incomplete graph as proof that
+something is unused.
 Mapping/Sitemap/Composition dependencies are checked by whole-project aggregate
 validation, outside this Content store's transaction.
-
-`readContentGraph(stores)` reads all snapshots and verifies their durable tokens
-with a second read. It returns `ready`, `changed` (retry), or `unavailable`;
-`ready.index.complete` still needs checking. This establishes a shared capture
-interval and never depends on cross-tab notification timing.
 
 `store.transactionScope` truthfully reports `provider` or `unsupported`.
 A store transacts one provider's models and entries together:
@@ -111,13 +104,6 @@ The store rejects foreign-provider relation schemas before writes with
 prove foreign deletion safety. Complete multi-provider snapshots remain
 supported by graph/aggregate import validation. A future atomic coordinator
 can implement those authoring capabilities; supplied stale snapshots cannot.
-
-`planContentInverseMutation(snapshots,edits)` accepts final owning targets for
-top-level fields and combines repeated edits to each entry into one put. All
-owners must share one provider. `applyContentInverseMutation` checks provider
-capability and commits that plan with the captured token. Multi-provider owner
-batches reject before invoking any store. Failed provider/transaction data is
-preserved; the existing explicit recovery/startFresh flow remains available.
 
 ## Publication selection and reconciliation
 

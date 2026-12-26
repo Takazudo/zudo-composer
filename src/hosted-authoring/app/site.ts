@@ -3,7 +3,7 @@
 import type { ContentPublishing, PublishedContent, PublishPlan } from "../../app/provider-integration";
 import { CONTENT_PROVIDERS } from "../../content/library/types";
 import type { HostPageSource } from "../../app/studio/preview/host-pages";
-import { strangeAnswerMessage, transportFailureMessage } from "../../shared/coordination-error";
+import { strangeAnswerMessage, transportFailureMessage } from "../../shared/server-answer";
 
 type Refusal = Error & { code?: string };
 

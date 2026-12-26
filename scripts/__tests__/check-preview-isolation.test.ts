@@ -63,7 +63,7 @@ describe("evaluateEntry", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("flags src/theme/theme.ts only for the site-preview and static entries, not the composer canvas", () => {
+  it("flags src/theme/theme.ts only for the site-preview and static entries, not the document of formatted text", () => {
     const forComposer = evaluateEntry({
       ...base,
       entryKey: COMPOSER_PREVIEW_ENTRY_MODULE,
@@ -105,12 +105,12 @@ describe("evaluateEntry", () => {
     expect(offenders.some((message) => message.includes("editor custom property"))).toBe(true);
   });
 
-  it("does not flag the canvas chrome's own --zc-preview- or the strip's --zc-strip- tokens", () => {
+  it("does not flag the preview strip's own --zc-strip- tokens", () => {
     const offenders = evaluateEntry({
       ...base,
       moduleIds: [],
       cssFileNames: ["assets/entry.css"],
-      readCss: css({ "assets/entry.css": `${CLEAN_CSS}:root{--zc-preview-bg:#fff;--zc-strip-bg:#000}\n` }),
+      readCss: css({ "assets/entry.css": `${CLEAN_CSS}:root{--zc-strip-bg:#000}\n` }),
     });
     expect(offenders).toEqual([]);
   });

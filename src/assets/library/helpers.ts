@@ -2,16 +2,12 @@ import { createUuidIdFactory } from "../../shared/id-factory";
 import type { IdFactory } from "../../shared/id-factory";
 import {
   ASSET_SCHEMA_VERSION,
-  validateAssetAssetRef,
-  validateAssetSnapshot,
-  validateAssetVersionPin,
   validateAssetRecord,
   assetVersionUrl,
   assetAuthoringUrl,
 } from "../model";
-import type { AssetAssetRef, AssetRecord, AssetSnapshot, AssetType, AssetVersion, AssetVersionPin, AssetVersionRef, AssetFolder } from "../model";
-import { AssetPersistenceError } from "./types";
-import type { AssetSummary, VersionedAssetStore } from "./types";
+import type { AssetRecord, AssetType, AssetVersion, AssetFolder } from "../model";
+import type { AssetSummary } from "./types";
 
 const defaultAssetIdFactory = createUuidIdFactory();
 
@@ -83,44 +79,6 @@ export function currentAssetVersion(record: AssetRecord): AssetVersion {
 }
 
 /**
- * Resolve a stable authoring asset against one captured Assets snapshot.
- *
- * This only selects the current immutable version identity. It does not read
- * bytes or pin working Content. AssetSnapshot is provider-neutral, so this
- * helper carries (but cannot authenticate) asset.providerId; callers must
- * pass the returned ref to a VersionedAssetStore's resolveVersion during
- * release to verify the retained bytes and provider-qualified pin.
- */
-export function resolveCurrentAssetVersionRef(snapshot: AssetSnapshot, asset: AssetAssetRef): AssetVersionRef {
-  if (!validateAssetSnapshot(snapshot)) throw new TypeError("Assets snapshot is invalid.");
-  if (!validateAssetAssetRef(asset)) throw new TypeError("Assets asset reference must include a providerId and assetId.");
-  const record = snapshot.records.find((candidate) => candidate.id === asset.assetId);
-  if (!record) throw new TypeError(`Assets asset "${asset.assetId}" was not found in the captured snapshot.`);
-  if (record.document.state !== "active") throw new TypeError(`Assets asset "${asset.assetId}" is not active in the captured snapshot.`);
-  return { providerId: asset.providerId, assetId: record.id, versionId: currentAssetVersion(record).id };
-}
-
-/**
- * Capture one active head, resolve and verify its exact retained pin, then
- * reject if the provider token changed during that operation. Release code
- * can use this for a single asset, or capture one snapshot and call
- * resolveCurrentAssetVersionRef for a deduplicated pinManifest batch.
- */
-export async function resolveCurrentAssetVersionPin(
-  store: Pick<VersionedAssetStore, "provider" | "snapshot" | "mutationToken" | "resolveVersion">,
-  asset: AssetAssetRef,
-): Promise<AssetVersionPin> {
-  if (!validateAssetAssetRef(asset)) throw new AssetPersistenceError("pin", "validation", "Assets asset reference must include a providerId and assetId.", false);
-  if (store.provider.id !== asset.providerId) throw new AssetPersistenceError("pin", "validation", "Assets asset belongs to another provider.", false);
-  const before = await store.snapshot();
-  const ref = resolveCurrentAssetVersionRef(before, asset);
-  const pin = await store.resolveVersion(ref);
-  if (!validateAssetVersionPin(pin, ref)) throw new AssetPersistenceError("pin", "validation", "Assets provider returned a pin for the wrong exact version.", false);
-  if (await store.mutationToken() !== before.mutationToken) throw new AssetPersistenceError("pin", "conflict", "Assets changed while resolving the current version; recapture before release.", true);
-  return pin;
-}
-
-/**
  * The folders with `folder` moved to position `index` among the active folders
  * of its parent. Null when that position does not exist.
  */
@@ -145,8 +103,6 @@ export function assetFolderPath(folders: readonly AssetFolder[], folderId: strin
   return result;
 }
 
-export const summarizeAssetRecord = summarizeAsset;
-
 /** Newest updated Assets first; equal timestamps use ascending id order. */
 export function compareAssetSummariesNewestFirst(
   a: Pick<AssetSummary, "id" | "updatedAt">,
@@ -156,7 +112,3 @@ export function compareAssetSummariesNewestFirst(
   if (a.id === b.id) return 0;
   return a.id < b.id ? -1 : 1;
 }
-
-export const compareAssetNewestFirst = compareAssetSummariesNewestFirst;
-
-export const compareAssetRecordsNewestFirst = compareAssetSummariesNewestFirst;

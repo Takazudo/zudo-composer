@@ -35,8 +35,8 @@ if (isLivePageFrame()) {
   mountSitePreview(root, { kind: "working-preview", providers: integration, basePath: isSitePath(pathname) ? "/site" : "/website-preview", declared }, { hostedDemo: true });
 } else {
   // This is deliberately synchronous and precedes every CSS import, including
-  // direct route refreshes. The isolated preview later accepts only its host's
-  // resolved light/dark session value and does not install host-side listeners.
+  // direct route refreshes. The document of formatted text later takes light or
+  // dark from the editor around it and installs no listeners of its own for it.
   const initialTheme = bootstrapTheme();
   if (pathname === "/composer/preview") {
     (await import("./frame-assets")).installComposerDemoAsset();

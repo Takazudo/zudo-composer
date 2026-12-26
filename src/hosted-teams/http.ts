@@ -2,7 +2,8 @@ import type { HostedTeamsEnv } from "./types";
 
 /** Headers for every protected or redirect response. */
 export const PRIVATE_HEADERS: Readonly<Record<string, string>> = Object.freeze({
-  "Cache-Control": "private, no-store",
+  // "no-transform": Cloudflare adds its analytics script to the pages of a zone, and a page's own policy blocks it.
+  "Cache-Control": "private, no-store, no-transform",
   // Not "no-referrer": under it the Fetch spec serializes the Origin of every form POST as "null", so sameOrigin would
   // refuse genuine same-origin forms. "same-origin" still sends nothing to other sites.
   "Referrer-Policy": "same-origin",

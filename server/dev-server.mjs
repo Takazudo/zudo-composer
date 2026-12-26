@@ -171,7 +171,7 @@ export async function resolveComposerDevConfig(options = {}) {
             const authorizeTrash = options.authorizeTrash ?? authoring.localTrashAuthorizer(composerConfig);
             return withSource(source => authoring.trashSourceAsset({ ...source, authorizeTrash }, assetId, revision));
           } : undefined,
-          onLease: lease => { activeLease = lease; }, publicAssetsRoot: paths.publicAssets, sourceOwned: binding !== undefined, workspaceRoot, compositionsRoot: paths.compositions, assetsStoreRoot: paths.assets, nativeEditing: !!composerConfig.nativeEditing, published: binding && { workspaceId: binding.policy.workspaceId, project: binding.policy.project } }),
+          onLease: lease => { activeLease = lease; }, publicAssetsRoot: paths.publicAssets, sourceOwned: binding !== undefined, workspaceRoot, compositionsRoot: paths.compositions, assetsStoreRoot: paths.assets, localSite: !!(composerConfig.hostDocument || composerConfig.nativeEditing), published: binding && { workspaceId: binding.policy.workspaceId, project: binding.policy.project } }),
         domainFileProviderPlugin({
           sourceOwned: binding !== undefined,
           workspaceRoot,

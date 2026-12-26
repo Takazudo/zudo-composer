@@ -64,7 +64,6 @@ export interface CandidatePage { page: PageRef; identity: DraftPage["identity"];
 export interface DraftBuild { pages: CandidatePage[]; changes: DraftChange[]; stale: { page: PageRef; reason: string }[] }
 
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const sameRef = (a: PageRef, b: PageRef) => a.sitemapId === b.sitemapId && a.pageId === b.pageId;
 export const pageKey = (page: PageRef) => `${page.sitemapId}/${page.pageId}`;
 
 /** Resolves a placement against the working document without guessing. */
@@ -221,5 +220,3 @@ export function withdrawOperations(capture: HostCapture, draft: Pick<SharedDraft
   }
   return { remaining, removed: draft.operations.filter(operation => direct.has(operation.id)), dependents };
 }
-
-export const touchesPage = (draft: Pick<SharedDraft, "pages">, page: PageRef) => draft.pages.some(entry => sameRef(entry.page, page));

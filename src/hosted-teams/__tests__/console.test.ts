@@ -136,7 +136,7 @@ describe("teams console routes", () => {
     const { response, text } = await t.request("/signin");
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Security-Policy")).toBe(CONSOLE_CSP);
-    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store, no-transform");
     // PRIVATE_HEADERS' policy: no-referrer would make browsers send `Origin: null` on form posts, which the write check refuses.
     expect(response.headers.get("Referrer-Policy")).toBe("same-origin");
     expect(text).not.toContain(`name="referrer"`);
@@ -320,7 +320,7 @@ describe("teams console routes", () => {
     const { response, text } = await show(`${cookie}; zudo-composer-theme=dark`, { status: 409 });
     expect(response.status).toBe(409);
     expect(response.headers.get("Content-Security-Policy")).toBe(CONSOLE_CSP);
-    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store, no-transform");
     expect(text).toContain("<title>Read credentials · Pinsel · ");
     expect(text).toContain(`data-theme="dark"`);
     expect(text).toContain(`<a class="zc-teams-tabs__link" href="${href}" aria-current="page">Read credentials</a>`);

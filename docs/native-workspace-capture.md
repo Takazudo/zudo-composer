@@ -15,9 +15,9 @@ is never reseeded by capture. Missing or malformed state requires recovery.
 
 The offline API acquires the same exclusive authoring lease as the editor. Save
 all browser tabs and stop the editor before running it. A live editor causes an
-`authoring-busy` error; an offline process cannot flush another browser's pending
-input. The live host-document integration must flush browser sessions and invoke
-capture within its existing coordinated authoring lease.
+`authoring-busy` error; an offline process cannot save what is still being typed in
+a browser. Code that runs inside the editor's own server captures under the lease
+that server already holds.
 
 ```js
 import { writeFile, readFile } from "node:fs/promises";

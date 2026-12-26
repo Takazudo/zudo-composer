@@ -1,4 +1,4 @@
-import type { Child, Signal } from "@takazudo/zfb/zudo-react";
+import type { Signal } from "@takazudo/zfb/zudo-react";
 import type { ProductionProviderIntegration } from "../../provider-integration";
 import type { SiteIndex } from "../site-index";
 import type { PreviewDevice, PreviewVersion, StudioState } from "../studio-state";
@@ -18,8 +18,6 @@ export interface PreviewFrameProps {
   readonly integration: ProductionProviderIntegration;
   readonly shown: Signal<PreviewPage | null>;
 }
-
-export type PreviewFrame = (props: PreviewFrameProps) => Child;
 
 export interface PreviewFit {
   /** Width of the page itself. */

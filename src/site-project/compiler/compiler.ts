@@ -297,14 +297,12 @@ export async function compileSiteProject(
       const record = adapters.compositions.catalog.resolve(ref);
       return record ? { status: "resolved" as const, record } : { status: "not-found" as const };
     },
-    async list() { return { status: "listed" as const, entries: [], failures: [] }; },
   };
   const mappingContentCatalog = {
     async resolveModel(ref: SiteProjectRecordRef) {
       const record = adapters.content.catalog.resolveModel(ref);
       return record ? { status: "resolved" as const, record } : { status: "not-found" as const };
     },
-    async listModels() { return { status: "listed" as const, entries: [], failures: [] }; },
   };
 
   const prepareMapping = (mapping: MappingRecord): Promise<PreparedMapping> => {

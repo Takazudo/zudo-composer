@@ -121,7 +121,7 @@ async function convertToSourceHost(hostRoot) {
 
 export default`).replace("  pack:", `  nativeEditing: { source: "workspace" },
   hostDocument: { module: "${HOST_PACKAGE}/renderer", rendererId: "source-host", rendererVersion: "1",
-    capabilities: { version: 1, preview: "overlay", metadata: true, occurrences: true }, site, pageMetadata },
+    capabilities: { version: 1, preview: "overlay" }, site, pageMetadata },
   pack:`);
   if (!source.includes("page-metadata") || !source.includes("nativeEditing")) throw new Error("Unexpected host fixture config");
   writeFileSync(configFile, source);

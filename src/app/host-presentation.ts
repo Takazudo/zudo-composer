@@ -19,14 +19,14 @@ export interface HostPresentation {
   readonly createLimits: Readonly<Record<string, number>>;
 }
 
-const native = fileProviderConfig?.nativeEditing;
+const local = fileProviderConfig?.localSite;
 const declared = domainProviderConfig?.presentation;
 
 export const hostPresentation: HostPresentation = {
-  components: native?.componentPresentation ?? declared?.components ?? {},
-  entries: native?.entryPresentation ?? declared?.entries ?? {},
-  lists: native?.listOrder ?? declared?.lists ?? {},
-  types: native?.typeOrder ?? declared?.types ?? [],
+  components: local?.componentPresentation ?? declared?.components ?? {},
+  entries: local?.entryPresentation ?? declared?.entries ?? {},
+  lists: local?.listOrder ?? declared?.lists ?? {},
+  types: local?.typeOrder ?? declared?.types ?? [],
   pageMetadata: domainProviderConfig?.pageMetadata ?? [],
   ...(domainProviderConfig?.site ? { site: domainProviderConfig.site } : {}),
   createLimits: domainProviderConfig?.createLimits ?? {},

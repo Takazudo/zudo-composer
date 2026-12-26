@@ -127,7 +127,7 @@ async function openCapture(options: Pick<CaptureAuthoringWorkspaceOptions, "comp
  * Snapshots captured and frozen here. Nothing inside one can have changed since, so its digest, project and
  * file bytes need no second check, and its tokens can be compared with the stores it was read from.
  */
-const captured = new WeakMap<AuthoringWorkspaceSnapshot, { composerConfig: ResolvedComposerConfig; sources: readonly WorkspaceSnapshotSource[]; overlay?: true }>();
+const captured = new WeakMap<AuthoringWorkspaceSnapshot, { composerConfig: ResolvedComposerConfig; sources: readonly WorkspaceSnapshotSource[] }>();
 
 /** Freezes every object, also those below an object that was already frozen on its own. */
 function freezeAll(value: unknown): void {
@@ -162,21 +162,6 @@ export async function captureAuthoringWorkspace(options: CaptureAuthoringWorkspa
   freezeAll(snapshot);
   captured.set(snapshot, { composerConfig: options.composerConfig, sources });
   return snapshot;
-}
-
-/**
- * A snapshot captured in this process with another project in it, such as one
- * with unsaved drafts, for a preview. The project is frozen, and compiling
- * validates it. The digest names the capture and the project together. It is
- * not the digest of a capture, so no copy of this snapshot passes for one.
- */
-export function overlayAuthoringWorkspaceSnapshot(snapshot: AuthoringWorkspaceSnapshot, project: SiteProject): AuthoringWorkspaceSnapshot {
-  const own = captured.get(snapshot);
-  if (!own) throw new Error("Only a snapshot captured in this process can take another project.");
-  const overlay = { ...snapshot, project, digest: digest({ capture: snapshot.digest, project }) };
-  freezeAll(project);
-  captured.set(Object.freeze(overlay), { ...own, overlay: true });
-  return overlay;
 }
 
 /** The `digest` a snapshot of this state carries. */
@@ -293,7 +278,7 @@ export async function compileAuthoringWorkspaceSnapshot(options: CompileAuthorin
   const own = captured.get(options.snapshot);
   const snapshot = own ? options.snapshot : structuredClone(options.snapshot);
   validateSnapshot(snapshot, options);
-  if (!own || own.overlay) {
+  if (!own) {
     const validation = validateSiteProject(snapshot.project, { componentPack: options.pack.manifest });
     if (!validation.ok) throw new Error(`Captured project is invalid: ${validation.diagnostics.map(({ message }) => message).join(" ")}`);
   }

@@ -4,7 +4,7 @@ import type {
   TrustedComponentPack,
 } from "@zudo-composer/component-contract";
 import { validateRuntimeParity } from "@zudo-composer/component-contract";
-import { createComponentCatalog, type ComponentCatalog } from "./headless-api";
+import { createComponentCatalog, type ComponentCatalog } from "../../composer/model/types";
 
 export interface ComposerRuntimeEntry {
   manifest: ComponentManifest;

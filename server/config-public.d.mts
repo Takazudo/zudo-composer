@@ -122,9 +122,8 @@ interface SiteHead {
 
 interface RenderCapabilities {
     version: 1;
+    /** `"overlay"`: the renderer also draws Entries that are not saved yet. */
     preview: "saved" | "overlay";
-    occurrences: boolean;
-    metadata: boolean;
 }
 
 /** How authors read the host's components, by component id. */
@@ -309,14 +308,5 @@ interface ComposerRuntime {
 
 declare function defineComposerConfig(config: ComposerConfig): ComposerConfig;
 
-
-declare function checkRenderCapability(
-  hostDocument: ComposerConfig["hostDocument"],
-  capability: "overlay" | "occurrences" | "metadata",
-): { status: "declared" } | {
-  status: "unavailable";
-  reason: "missing-renderer" | "undeclared" | "unsupported-version" | "unsupported-capability";
-};
-
-export { checkRenderCapability, defineComposerConfig };
+export { defineComposerConfig };
 export type { AssistantConfig, ComposerConfig, ComposerConfigInput, ComposerConfigOverrides, ComposerPaths, ComposerRuntime, ComposerSettingDefaults, ComposerSettings, ContentValidationConfig, HostDocumentConfig, NativeEditingConfig, PageMetadataBinding, RenderCapabilities, ResolvedComposerConfig, SiteHead };

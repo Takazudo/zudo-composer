@@ -427,5 +427,4 @@ export function createDraftOperations(context: DraftContext) {
     },
   };
 }
-export type DraftOperations = ReturnType<typeof createDraftOperations>;
 export type { CompositionDocument };

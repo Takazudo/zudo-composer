@@ -48,6 +48,3 @@ export type ProviderErrorCode =
 export class ProviderError extends Error {
   constructor(readonly code: ProviderErrorCode, message: string, readonly retryable: boolean) { super(message); }
 }
-
-/** What each model call can carry, shown under Context details for every provider. */
-export const MODEL_CALL_SENDS = ["your message and recent conversation", "current page/selection ids and the blocks you ask it to inspect", "site Memory", "attached exact materials", "component definitions"] as const;

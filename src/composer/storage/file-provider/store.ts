@@ -1,4 +1,4 @@
-import { strangeAnswerMessage, transportFailureMessage } from "../../../shared/coordination-error";
+import { strangeAnswerMessage, transportFailureMessage } from "../../../shared/server-answer";
 import { AUTHORING_READ_HEADER } from "../../../shared/authoring-read-retry";
 import { authoringFetch } from "../../../shared/authoring-fetch";
 import { fileProviderConfig } from "virtual:composer-file-provider-config";

@@ -12,7 +12,7 @@ export default defineComposerConfig({
   nativeEditing: { source: "workspace" },
   hostDocument: {
     module: "demo-blog/host-document", rendererId: "demo-blog-pack", rendererVersion: "1",
-    capabilities: { version: 1, preview: "overlay", occurrences: true, metadata: true },
+    capabilities: { version: 1, preview: "overlay" },
     componentPresentation: {
       "blog.container": { transparent: true },
       "blog.stack": { transparent: true },

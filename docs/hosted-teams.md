@@ -463,9 +463,11 @@ Every response carries `Content-Security-Policy: default-src 'none';
 style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors
 'none'; base-uri 'none'`, except that a page showing a Google button adds
 `https://accounts.google.com` to `form-action`, because browsers apply
-`form-action` to the redirect a form post follows. Pages are `private,
-no-store` with `PRIVATE_HEADERS`' `Referrer-Policy: same-origin`. Errors render a summary whose heading takes focus through
-`autofocus` and links to each field.
+`form-action` to the redirect a form post follows. Pages carry
+`PRIVATE_HEADERS`: `Referrer-Policy: same-origin` and `Cache-Control: private,
+no-store, no-transform` (Cloudflare adds its analytics script to a zone's pages,
+and this policy would block it). Errors render a summary whose heading takes
+focus through `autofocus` and links to each field.
 
 `pnpm test:browser:hosted-teams` drives these pages in Chromium against the
 reference host in `fixtures/hosted-teams-console/` (local workerd and D1,

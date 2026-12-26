@@ -12,7 +12,7 @@ export default defineComposerConfig({
   nativeEditing: { source: "workspace" },
   hostDocument: {
     module: "demo-webshop/host-document", rendererId: "demo-webshop-pack", rendererVersion: "1",
-    capabilities: { version: 1, preview: "overlay", occurrences: true, metadata: true },
+    capabilities: { version: 1, preview: "overlay" },
     componentPresentation: {
       "shop.container": { transparent: true },
       "shop.stack": { transparent: true },

@@ -6,7 +6,6 @@ import { createProductionProviderIntegration } from "../provider-integration";
 import { activeSiteProjectValidationContext } from "../site-project-manifest";
 import { loadSampleSiteProject } from "../../test/site-project-fixture";
 import { createTemporaryWorkspaceProviders, type TemporaryWorkspaceProviders } from "../../test/workspace-providers";
-import { createSaveQueue } from "../../shared/persistence/save-queue";
 import type { AssetFileProvider } from "../../assets";
 import { notifyPersistenceChange } from "../../shared/persistence-generation";
 
@@ -30,21 +29,16 @@ function options(current: TemporaryWorkspaceProviders) {
 function deferred() { let resolve!: () => void; const promise = new Promise<void>((yes) => { resolve = yes; }); return { promise, resolve }; }
 
 describe("workspace save and capture lifetime", () => {
-  it("retains and flushes the latest queued edit after route unmount", async () => {
-    const first = deferred(); const saved: string[] = [];
-    const ref = { providerId: "content-filesystem", recordId: "entry" };
-    const queue = createSaveQueue({ ref, initialRecord: { id: "entry", title: "initial" }, write: async ({ record }) => { if (record.title === "A") await first.promise; saved.push(record.title); } });
+  it("waits for a save that was still running when its screen closed", async () => {
+    const written = deferred(); let saved = false;
     const sessions = createWorkspaceSaveRegistry();
-    const registration = sessions.register({ feature: "Content", ...ref }, queue);
-    queue.edit(ref, { id: "entry", title: "A" }); registration.changed();
-    queue.edit(ref, { id: "entry", title: "B" }); registration.changed();
+    const registration = sessions.register({ feature: "Content", providerId: "content-filesystem", recordId: "entry" }, { flush: async () => { await written.promise; saved = true; }, retry: () => {} });
+    registration.changed();
     registration.detach();
-    const closing = queue.close();
     const flush = sessions.flush();
-    first.resolve();
-    await closing;
+    written.resolve();
     expect(await flush).toMatchObject({ status: "ready" });
-    expect(saved).toEqual(["A", "B"]);
+    expect(saved).toBe(true);
   });
 
   it("keeps failed detached handles actionable and blocks every capture until retry succeeds", async () => {
@@ -148,24 +142,25 @@ describe("durable mutable workspace", () => {
 
   it("tells its listeners what another browser or process saved, and nothing about its own saves", async () => {
     const current = await host();
-    let elsewhere!: (stores: ReadonlySet<string> | null) => void;
+    let elsewhere!: (stores: ReadonlySet<string>) => void;
     const stopped = vi.fn();
     const first = createProductionProviderIntegration({ ...options(current), watchElsewhere: (listener) => { elsewhere = listener; return stopped; } });
     await first.getCurrentSiteProject();
     const changed = vi.fn(); const stops = [first.subscribeChanges(changed), first.subscribeChanges(() => undefined, ["workspace"])];
-    const hint = async (stores: ReadonlySet<string> | null) => { changed.mockClear(); elsewhere(stores); await new Promise((done) => setTimeout(done, 50)); return changed.mock.calls.flat(); };
+    const every = ["workspace", "compositions", "content", "mappings", "sitemaps", "assets"];
+    const hint = async (stores: readonly string[]) => { changed.mockClear(); elsewhere(new Set(stores)); await new Promise((done) => setTimeout(done, 50)); return changed.mock.calls.flat(); };
 
-    expect(await hint(null)).toEqual([]);
+    expect(await hint(every)).toEqual([]);
     const other = createProductionProviderIntegration(options(current));
     await other.initialization.initialize();
     await other.contentProvider.store.deleteEntry("about-entry");
-    expect(await hint(new Set(["mappings"]))).toEqual([]);
-    expect(await hint(new Set(["content"]))).toEqual(["content"]);
-    expect(await hint(null)).toEqual([]);
+    expect(await hint(["mappings"])).toEqual([]);
+    expect(await hint(["content"])).toEqual(["content"]);
+    expect(await hint(every)).toEqual([]);
 
     await first.contentProvider.store.deleteEntry("services-entry");
     await first.getCurrentSiteProject({ flushSessions: false });
-    expect(await hint(null)).toEqual([]);
+    expect(await hint(every)).toEqual([]);
     stops.forEach((stop) => stop());
     expect(stopped).toHaveBeenCalledOnce();
   });

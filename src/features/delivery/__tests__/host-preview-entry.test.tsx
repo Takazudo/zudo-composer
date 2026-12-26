@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-vi.mock("virtual:composer-file-provider-config", () => ({ fileProviderConfig: { nativeEditing: { hostDocument: true } } }));
+vi.mock("virtual:composer-file-provider-config", () => ({ fileProviderConfig: { localSite: { hostDocument: true } } }));
 // A regression importing the old runtime must fail before any component can run.
 vi.mock("../visitor-entry", () => { throw new Error("Incompatible visitor runtime was imported"); });
 afterEach(() => { document.body.innerHTML = ""; window.history.replaceState(null, "", "/"); vi.resetModules(); });

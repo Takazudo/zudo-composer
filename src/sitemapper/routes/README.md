@@ -28,7 +28,7 @@ default and excludes drafts even if a saved Mapping query includes them.
 Mapping query; no boolean or route metadata can enable release drafts. Collection
 attachment evaluation uses the same compiler policy and existing Mapping query API.
 
-`resolveSitemapDestination`/`resolveSitemapNavigation` are headless. A route target
+`resolveSitemapNavigation` is headless. A route target
 may qualify its entry and ordered generated ancestor selections. Multiple matches
 are ambiguous; zero matches are stale. External destinations require absolute
 HTTP(S) without credentials, controls or backslashes. Hidden items do not deliver.

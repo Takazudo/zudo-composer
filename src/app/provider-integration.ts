@@ -1,5 +1,5 @@
 import injectedSiteProject, { deliverySource as injectedDeliverySource, siteProjectRevision as injectedSiteProjectRevision } from "virtual:site-project-source";
-import { COMPOSITION_PROVIDERS, COMPOSITION_SCHEMA_VERSION, CompositionPersistenceError, createFileProviderCompositionStore, diagnoseDocument, isCompositionCollectionStore, type CompositionDocument, type CompositionInitializationOutcome, type CompositionProvider, type CompositionStore } from "../composer/browser";
+import { COMPOSITION_PROVIDERS, CompositionPersistenceError, createFileProviderCompositionStore, diagnoseDocument, isCompositionCollectionStore, type CompositionInitializationOutcome, type CompositionProvider, type CompositionStore } from "../composer/browser";
 import { CONTENT_PROVIDERS, ContentPersistenceError, type ContentInitializationOutcome, type ContentProvider } from "../content/library";
 import type { ContentEntryRecord, ContentEntryRef } from "../content/model";
 import { createFileProviderContentProvider, readContentFileProviderConfig } from "../content/storage/file-provider";
@@ -196,11 +196,10 @@ interface ProductionProviderIntegrationCommonOptions {
   publishing?: ContentPublishing;
   account?: HostAccount;
   /**
-   * Calls back when another browser or process may have saved something: with
-   * the stores it concerns, or null for any. Defaults to what the local
-   * authoring server sees change.
+   * Calls back with the stores another browser or process may have written to.
+   * Defaults to what the local authoring server sees change.
    */
-  watchElsewhere?: (listener: (stores: ReadonlySet<string> | null) => void) => () => void;
+  watchElsewhere?: (listener: (stores: ReadonlySet<string>) => void) => () => void;
   /**
    * Replaces the whole filesystem transport, registry included. It is a factory
    * rather than a value because each integration resolves its own open
@@ -216,16 +215,6 @@ export type ProductionProviderIntegrationOptions = ProductionProviderIntegration
 
 const SOURCE_REVISION = /^[a-f0-9]{64}$/;
 
-/** Compatibility fixture retained for focused renderer tests; production seeding uses SiteProject records. */
-export function createProductionSampleDocument(): CompositionDocument {
-  return { schemaVersion: COMPOSITION_SCHEMA_VERSION, id: "zudo-composer-sample", name: "Product overview", root: [{ id: "sample-container", componentId: "ui.container", componentVersion: 1, props: {}, slots: { content: [
-    { id: "sample-heading", componentId: "ui.section-heading", componentVersion: 1, props: { eyebrow: "Product", heading: "Build a clear product story", intro: "Compose responsive sections with the real UI provider.", as: "h1" }, slots: {} },
-    { id: "sample-prose", componentId: "ui.prose-md", componentVersion: 1, props: { markdown: "## A real provider composition\n\nEdit this **markdown** and keep the component contract explicit.\n\n```ts\nconst ready = true;\n```" }, slots: {} },
-    { id: "sample-split", componentId: "ui.split-layout", componentVersion: 1, props: { ratio: "40/60", gap: "md" }, slots: { left: [{ id: "sample-card", componentId: "ui.card", componentVersion: 1, props: { title: "Visual foundation", variant: "accent", padding: "md" }, slots: { body: [{ id: "sample-placeholder", componentId: "ui.placeholder-box", componentVersion: 1, props: { label: "product-preview.png", aspect: "4/3", size: "md" }, slots: {} }] } }], right: [{ id: "sample-cta", componentId: "ui.cta-button", componentVersion: 1, props: { href: "/products", variant: "primary", arrow: true, children: "Browse products" }, slots: {} }, { id: "sample-grid", componentId: "ui.auto-grid", componentVersion: 1, props: { min: "15rem", fill: false, gap: "md" }, slots: { items: [] } }] } },
-  ] } }] };
-}
-export const PRODUCTION_SEED_IDS = { composition: "product-overview", contentModel: "news-collection", titleField: "news-title", bodyField: "news-body", publishedField: "news-published", entries: ["news-entry-welcome", "news-entry-mapping"] as const, mapping: "news-product-overview", headingBinding: "news-heading-binding", proseBinding: "news-prose-binding" } as const;
-export const PRODUCTION_SEED_TIMESTAMP = "2026-08-29T00:00:00.000Z";
 /**
  * Build the four authoring providers and the workspace registry from the
  * development server's injected transport configuration.
@@ -591,12 +580,12 @@ export function createProductionProviderIntegration(options: ProductionProviderI
     reading = kept.catch(() => undefined);
     return kept;
   };
-  const lookElsewhere = async (stores: ReadonlySet<string> | null) => {
+  const lookElsewhere = async (stores: ReadonlySet<string>) => {
     await reading;
     if (!project || !workspaceId) return;
     for (const source of sources(assetProvider !== undefined)) {
       const store = source.id.split(":")[0]!;
-      if (stores && !stores.has(store)) continue;
+      if (!stores.has(store)) continue;
       const token = await source.token().catch(() => undefined);
       if (token === undefined || token === seen.get(source.id)) continue;
       seen.set(source.id, token);

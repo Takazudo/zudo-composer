@@ -33,7 +33,6 @@ export interface DerivedSitemapRoute {
 }
 export interface SitemapRouteAncestor { nodeId: string; pathname: string; displayTitle: string; selectedEntry?: SitemapEntryRef }
 export type SitemapPublicationPolicy = "authoring-preview" | "release";
-export const MAX_SITEMAP_ROUTES = 10000;
 
 export interface SitemapRouteExpansion {
   routes: readonly DerivedSitemapRoute[];

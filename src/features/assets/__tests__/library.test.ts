@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { summarizeAsset } from "../../../assets";
 import type { AssetFileProviderStore } from "../../../assets/storage/file-provider";
-import { StrangeAnswerError } from "../../../shared/coordination-error";
+import { StrangeAnswerError } from "../../../shared/server-answer";
 import { assetMarkdown, createAssetLibrary, type LibraryChange } from "../library";
 import { PDF, PNG, projectUsage, providerFixture } from "./versioned-fixture";
 

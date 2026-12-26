@@ -127,7 +127,7 @@ export default defineConfig({
       ],
     }),
     tailwindPlugin(),
-    // Records what the composer canvas preview and the site-preview document
+    // Records what the document of formatted text and the site-preview document
     // each reach, so `pnpm styles:isolation` can prove editor CSS never lands
     // in either — see #724.
     entryGraphPlugin({ startModules: [COMPOSER_PREVIEW_ENTRY_MODULE, SITE_PREVIEW_ENTRY_MODULE] }),

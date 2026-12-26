@@ -25,8 +25,6 @@ export interface ShellProps {
   /** The open project, once its workspace has opened; search reads it. */
   site: MaybeSignal<SiteData | null>;
   navigate: (href: string) => void;
-  /** True once the local server this page talks to was started again: it answers only a page loaded since. */
-  restarted?: MaybeSignal<boolean>;
   hostedDemo?: boolean;
   /** Starts a demo over; answers why when it cannot. Without it this browser keeps nothing of the demo. */
   resetDemo?: () => Promise<string | null>;
@@ -40,7 +38,7 @@ function occupied(event: KeyboardEvent): boolean {
 }
 
 /** The bar every destination shares, the destination under it, search and the guide. */
-export function Shell({ children, path, themeController, themeSnapshot, frame, site, navigate, restarted = false, hostedDemo = false, resetDemo, account }: ShellProps): Child {
+export function Shell({ children, path, themeController, themeSnapshot, frame, site, navigate, hostedDemo = false, resetDemo, account }: ShellProps): Child {
   const layer = signal<"search" | "help" | "reset-demo" | null>(null);
   const project = computed(() => read(site));
   const close = () => { layer.value = null; };
@@ -71,9 +69,6 @@ export function Shell({ children, path, themeController, themeSnapshot, frame, s
     <div class={computed(() => ["cms-app", frame.collapsed.value && "cms-app--collapsed", frame.drawer.value && "cms-app--drawer", frame.full.value && "cms-app--full"].filter(Boolean).join(" "))}>
       <TopBar path={path} themeController={themeController} themeSnapshot={themeSnapshot} account={account?.links ?? []} onSearch={search} onHelp={() => { layer.value = "help"; }} />
       {demoCopy ? <DemoNotice copy={demoCopy} covered={frame.drawer} /> : null}
-      <Show when={computed(() => read(restarted))}>{() => <p role="alert" class="cms-app__alert">
-        The local server was restarted. Reload this page to go on; what you have not saved stays in this browser. <button type="button" class="cms-text-link" on:click={() => window.location.reload()}>Reload</button>
-      </p>}</Show>
       <div class="cms-space" id="workspace-destination" tabindex={-1}>{children}</div>
       <Show when={computed(() => layer.value === "search" && project.value !== null)}>{() => <SearchDialog site={project.value!} page={frame.page.value} navigate={navigate} onClose={close} />}</Show>
       <Show when={computed(() => layer.value === "help")}>{() => <HelpDialog themeController={themeController} themeSnapshot={themeSnapshot} demoCopy={demoCopy} {...(askReset ? { onResetDemo: askReset } : {})} onClose={close} />}</Show>

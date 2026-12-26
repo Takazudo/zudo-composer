@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { constants } from "node:fs";
-import { mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
   allocatePortablePaths, canonicalJson, DEFAULT_ASSET_MANIFEST_PATH, encodeAssetManifest, materializeTree,
@@ -290,8 +290,3 @@ export async function writeDecodedData(target: string, decoded: DecodedTree, ass
     await write(asset.path.slice(DATA_PREFIX.length + 1), bytes);
   }
 }
-
-export async function removeTree(path: string): Promise<void> {
-  await rm(path, { recursive: true, force: true });
-}
-

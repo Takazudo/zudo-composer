@@ -34,7 +34,7 @@ an Assets provider as a fifth project domain.
 
 ```text
 src/main.tsx
-  +-- /composer/preview --> isolated preview entry + trusted pack
+  +-- /composer/preview --> formatted Markdown + trusted pack
   |
   +-- other routes --> src/App.tsx
                         |
@@ -95,6 +95,6 @@ The exact core authoring route list lives in
 There are additional application surfaces: `/website-preview` renders the current
 working project, and `/site` renders an activated local release. The page beside
 the editor is drawn in a frame of its own, by the same delivery code.
-`/composer/preview` is special: `src/main.tsx` selects
-its [iframe entry](./composer-preview-protocol.mdx) before importing `App`, so it
-does not mount the shell or initialize workspace persistence.
+`/composer/preview` shows a Markdown field's formatted text with the host's
+stylesheet: `src/main.tsx` selects its entry before importing `App`, so it does
+not mount the shell or initialize workspace persistence.

@@ -1,7 +1,7 @@
 // @ts-check
-// `pnpm styles:isolation` — fails the build if editor CSS reaches the
-// composer canvas preview, the local site-preview document, or the published
-// static site, so the separation landed by #717, #721 and #722 cannot
+// `pnpm styles:isolation` — fails the build if editor CSS reaches the document
+// of formatted text (`/composer/preview`), the local site-preview document, or
+// the published static site, so the separation landed by #717, #721 and #722 cannot
 // regress. See `src/styles/README.md` for the three CSS graphs this checks.
 //
 // `plugins/entry-graph-plugin.mjs` records, per start module, every module id
@@ -26,8 +26,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 // Every reached id under these package-relative patterns is the editor chrome
 // sheet reaching a preview or site document — the exact regression #717 and
-// #721 fixed. Applies to every entry in every graph, including the composer
-// canvas preview.
+// #721 fixed. Applies to every entry in every graph.
 /** @type {Array<{label: string, test: (id: string) => boolean}>} */
 const FORBIDDEN_SOURCE_PATTERNS = [
   { label: "src/base.css", test: (id) => id === "src/base.css" },
@@ -38,7 +37,7 @@ const FORBIDDEN_SOURCE_PATTERNS = [
   { label: "src/components/**/*.css", test: (id) => id.startsWith("src/components/") && id.endsWith(".css") },
   {
     label: "src/features/**/*.css",
-    // Delivery and the canvas preview are the documents themselves; the sheets
+    // Delivery and the formatted text are the documents themselves; the sheets
     // of every other feature belong to the editor.
     test: (id) => /^src\/features\/(?!delivery\/|composer\/preview\/).+\.css$/.test(id),
   },
@@ -46,14 +45,14 @@ const FORBIDDEN_SOURCE_PATTERNS = [
 
 // The visitor document's theme deliberately follows the OS, not the editor's
 // stored preference (epic #716's "Theme of the visitor document" decision),
-// so only the entries that mount a visitor document are checked for it. The
-// composer canvas preview is not a visitor document.
+// so only the entries that mount a visitor document are checked for it.
+// Formatted text takes the theme of the editor around it.
 const THEME_MODULE = "src/theme/theme.ts";
 const THEME_RESTRICTED_ENTRIES = new Set([SITE_PREVIEW_ENTRY_MODULE, STATIC_SITE_ENTRY_MODULE]);
 
-// A class or custom property only the editor chrome declares. `--zc-preview-*`
-// and `--zc-strip-*` are the scoped tokens the canvas chrome and the preview
-// strip own outright, so only these specific editor-chrome names are forbidden.
+// A class or custom property only the editor chrome declares. `--zc-strip-*`
+// are the scoped tokens the preview strip owns outright, so only these specific
+// editor-chrome names are forbidden.
 const FORBIDDEN_SELECTOR_PATTERN = /\.(?:cms|sg)-[A-Za-z0-9_-]+/;
 const FORBIDDEN_CUSTOM_PROPERTIES = ["--sp-", "--zc-top", "--zc-side"];
 

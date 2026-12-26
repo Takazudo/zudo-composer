@@ -27,7 +27,7 @@ export async function renderReviewedHostSite(options: CompileAuthoringWorkspaceS
     });
     if (typeof html !== "string" || !/<head[\s>]/i.test(html) || !/<\/body\s*>/i.test(html))
       throw new Error("The visitor renderer must return a complete document.");
-    if (/data-composer-(?:target|selected)|__zudo-native-edit|__zudo_composer_|data-zc-/i.test(html))
+    if (/data-composer-target|__zudo_composer_|data-zc-/i.test(html))
       throw new Error("Authoring markers are forbidden in visitor output.");
     documents.push({ pathname, html });
   }

@@ -13,7 +13,7 @@ import { hostedAssets } from "./assets";
 export const HOSTED_WATCH_INTERVAL_MS = 30_000;
 
 /** Another member's save is noticed on focus and every 30 seconds; the app compares tokens itself. */
-export function watchHostedChanges(listener: (stores: ReadonlySet<string> | null) => void, target: Pick<Window, "addEventListener" | "removeEventListener"> = window, interval = HOSTED_WATCH_INTERVAL_MS): () => void {
+export function watchHostedChanges(listener: (stores: ReadonlySet<string>) => void, target: Pick<Window, "addEventListener" | "removeEventListener"> = window, interval = HOSTED_WATCH_INTERVAL_MS): () => void {
   const look = () => listener(new Set(["content"]));
   const onVisible = () => { if (document.visibilityState === "visible") look(); };
   target.addEventListener("focus", look);

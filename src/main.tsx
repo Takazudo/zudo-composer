@@ -11,15 +11,15 @@ if (!root) throw new Error("Missing #app mount point");
 const pathname = window.location.pathname;
 
 const hostBoundary = hostPreviewBoundary(pathname, hostDocumentPreviewConfigured);
-if (hostBoundary) {
-  const { HostPreviewBoundary } = await import("./features/delivery/host-preview-unavailable");
-  mountOwned(HostPreviewBoundary, { kind: hostBoundary }, { parent: root, name: "HostPreviewBoundary" });
-} else if (isLivePageFrame()) {
+if (isLivePageFrame()) {
   const [{ mountLivePage }, { activeComponentProvider }] = await Promise.all([
     import("./features/delivery/visitor-entry"),
     import("./features/composer/active-pack"),
   ]);
   mountLivePage(root, activeComponentProvider.pack);
+} else if (hostBoundary) {
+  const { HostPreviewBoundary } = await import("./features/delivery/host-preview-unavailable");
+  mountOwned(HostPreviewBoundary, { kind: hostBoundary }, { parent: root, name: "HostPreviewBoundary" });
 } else if (isSitePath(pathname) || isWorkingPreviewPath(pathname)) {
   // A visitor document: the host's stylesheet and the visitor sheet only, and
   // no theme bootstrap, so the preview matches what a visitor is served.
@@ -35,8 +35,8 @@ if (hostBoundary) {
     : { kind: "working-preview", providers: createProductionProviderIntegration(), basePath: "/website-preview", declared });
 } else {
   // This is deliberately synchronous and precedes every CSS import, including
-  // direct route refreshes. The isolated preview later accepts only its host's
-  // resolved light/dark session value and does not install host-side listeners.
+  // direct route refreshes. The document of formatted text later takes light or
+  // dark from the editor around it and installs no listeners of its own for it.
   const initialTheme = bootstrapTheme();
   if (pathname === "/composer/preview") {
     void import("./features/composer/preview/preview-entry").then(({ mountComposerPreview }) => mountComposerPreview(root));
