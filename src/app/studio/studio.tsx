@@ -206,7 +206,9 @@ function Middle({ studio, context }: { studio: StudioState; context: ValueContro
 }
 
 function NotRead({ site }: { site: AppServices["site"] }): Child {
-  return <div class="cms-no-hits" role="alert"><p>{computed(() => site.error.value ?? "The project could not be read.")}</p><Button on:click={() => void site.refresh()}>Try again</Button></div>;
+  const trying = signal(false);
+  const again = () => { trying.value = true; void site.refresh().finally(() => { trying.value = false; }); };
+  return <div class="cms-no-hits" role="alert"><p>{computed(() => site.error.value ?? "The project could not be read.")}</p><Button busy={trying} on:click={again}>Try again</Button></div>;
 }
 
 function StudioDialogs({ studio, assets, integration }: { studio: StudioState; assets: AssetsState | null; integration: ProductionProviderIntegration }): Child {

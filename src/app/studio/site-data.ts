@@ -150,6 +150,7 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
   let originalOf: SiteProject | null = null;
   let publishedContent: PublishedContent | null = null;
   let publishedUnread = source.readPublishedContent !== undefined;
+  let publishedRun = 0;
   let indexing = false;
   const waiting: (() => void)[] = [];
   const stops: (() => void)[] = [];
@@ -256,8 +257,15 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
   const refreshPublished = async () => {
     if (!source.readPublishedContent) return;
     publishedUnread = false;
-    try { publishedContent = await source.readPublishedContent(); }
-    catch { publishedUnread = true; return; }
+    const ticket = ++publishedRun;
+    try {
+      const content = await source.readPublishedContent();
+      if (ticket !== publishedRun) return;
+      publishedContent = content;
+    } catch {
+      if (ticket === publishedRun) publishedUnread = true;
+      return;
+    }
     if (disposed || !saved.value) return;
     published.value = publishedContent && withPublished(saved.value, publishedContent);
     scheduleIndex(0);
