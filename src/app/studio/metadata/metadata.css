@@ -92,7 +92,7 @@
 .cms-meta-keywords b { margin-inline-end: 3px; font-weight: 520; }
 .cms-meta-keywords span { padding: 4px 7px; border-radius: 5px; background: var(--color-accent-soft); color: var(--color-accent-hover); overflow-wrap: anywhere; }
 .cms-tag-box { border: 1px solid var(--color-border); border-radius: 7px; background: var(--color-surface); }
-.cms-tag-box summary { display: flex; align-items: center; gap: 8px; padding: 13px 15px; font-size: 13px; font-weight: 540; cursor: pointer; user-select: none; }
+.cms-tag-box summary { display: flex; align-items: center; gap: 8px; padding: 13px 15px; font-size: 13px; font-weight: 540; cursor: pointer; -webkit-user-select: none; user-select: none; }
 .cms-tag-box summary::-webkit-details-marker { display: none; }
 .cms-tag-box[open] summary svg:last-child { transform: rotate(180deg); }
 .cms-tag-box pre { padding: 14px 16px; border-block-start: 1px solid var(--color-border); color: var(--color-muted); font: 12px/1.7 var(--font-mono); margin-block: 12px; overflow-wrap: anywhere; user-select: text; white-space: pre-wrap; }

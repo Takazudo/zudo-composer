@@ -86,13 +86,16 @@
 .cms-media-files--list .cms-file-symbol b,
 .cms-asset-version__thumb .cms-file-symbol b { display: none; }
 
-/* A box to pick several files; it shows where the pointer or the focus is, and everywhere once one is picked. */
+/* A box to pick several files; it shows where the pointer or the focus is, and everywhere once one is picked or where nothing hovers. */
 .cms-asset-tick { position: absolute; top: 1px; left: 1px; padding: 9px; opacity: 0; }
 .cms-asset-tick .cms-check__box { box-shadow: 0 0 0 2px var(--color-surface); }
 .cms-asset-cell:hover .cms-asset-tick,
 .cms-asset-tick:focus-within,
 .cms-media--picking .cms-asset-tick { opacity: 1; }
 .cms-media-files--list .cms-asset-tick { top: 0; left: 9px; }
+@media (hover: none) {
+  .cms-asset-tick { opacity: 1; }
+}
 
 .cms-asset-more { margin-top: 18px; color: var(--color-muted); font-size: 13px; }
 .cms-trashed-folders { margin-top: 26px; }
@@ -161,6 +164,10 @@ h3 + .cms-asset-version { margin-top: 6px; }
 .cms-slot-list .cms-result { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 12px; padding-block: 9px; text-align: left; }
 .cms-slot-list .cms-result > svg { grid-row: span 2; color: var(--color-muted); }
 .cms-slot-list .cms-result > span { max-width: none; margin: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (pointer: coarse) {
+  .cms-asset-bar .cms-select { font-size: 16px; }
+}
 
 @container (min-width: 1070px) {
   .cms-media-files--grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }

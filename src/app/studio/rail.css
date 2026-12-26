@@ -166,7 +166,7 @@
   border-radius: 50%;
   background: var(--color-accent);
 }
-.cms-type-dragging, .cms-type-dragging * { cursor: grabbing !important; user-select: none !important; }
+.cms-type-dragging, .cms-type-dragging * { cursor: grabbing !important; -webkit-user-select: none !important; user-select: none !important; }
 
 /* Where one type goes, and how the whole list is sorted */
 .cms-move-box h3, .cms-move-shortcuts { display: flex; align-items: center; gap: 8px; }

@@ -57,7 +57,7 @@ export function RequestDialog({ studio, op, page: pathname, onClose }: { studio:
       <div class="cms-dialog-form">
         {op === "add-page" || op === "move-page" ? <Field label={op === "add-page" ? "Under" : "New place under"}>{(field) => <Select field={field} modelValue={parent}>{pageOptions(document).map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}</Select>}</Field> : null}
         {named ? <Field label="Title">{(field) => <Input field={field} modelValue={title} autocomplete="off" />}</Field> : null}
-        {named ? <Field label="Slug" kind="Optional" help="The last part of the address: lowercase letters, numbers and hyphens.">{(field) => <Input field={field} modelValue={slug} autocomplete="off" />}</Field> : null}
+        {named ? <Field label="Slug" kind="Optional" help="The last part of the address: lowercase letters, numbers and hyphens.">{(field) => <Input verbatim field={field} modelValue={slug} autocomplete="off" />}</Field> : null}
         {op === "add-page" || op === "note" ? <Field label="Note" kind="Markdown">{(field) => <Textarea field={field} modelValue={text} rows={4} />}</Field> : null}
         <Rebuild value={text}>{(value) => (value.trim() === "" ? null : <section class="cms-note-preview" aria-label="Note preview"><MarkdownView text={value} /></section>)}</Rebuild>
         <Show when={computed(() => problem.value !== null)}>{() => <p class="cms-refused" role="alert"><LineIcon name="circle-alert" size={16} />{computed(() => problem.value ?? "")}</p>}</Show>

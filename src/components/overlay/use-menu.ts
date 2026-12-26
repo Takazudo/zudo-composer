@@ -1,4 +1,5 @@
 import { computed, signal, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
+import { composing } from "../composing";
 import { allocateOverlayId } from "./overlay-id";
 import type { MenuPlacement } from "./menu-position";
 
@@ -85,7 +86,7 @@ export function createMenu(triggerRef: MenuTriggerRef, options: MenuOptions = {}
       else openMenu("first");
     },
     "on:keydown": (event) => {
-      if (event.isComposing || event.keyCode === 229) return;
+      if (composing(event)) return;
       if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
         // Enter/Space would otherwise fire the click handler too, toggling twice.
         event.preventDefault();

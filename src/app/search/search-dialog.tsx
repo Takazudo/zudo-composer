@@ -1,4 +1,5 @@
 import { computed, For, Show, signal, type Child, type Ref } from "@takazudo/zfb/zudo-react";
+import { composing } from "../../components/composing";
 import { LineIcon } from "../../components/icons/line-icon";
 import { Dialog } from "../../components/overlay";
 import { memo } from "../../components/reactive";
@@ -82,7 +83,7 @@ export function SearchDialog({ site, pagesOnly = false, page = null, navigate, o
   const goEntry = (key: string) => leave(() => { if (openEntry) openEntry(key); else navigate(entryHref(key)); });
 
   const keydown = (event: KeyboardEvent) => {
-    if (event.isComposing || event.keyCode === 229) return;
+    if (composing(event)) return;
     const rows = [...listRef.current?.querySelectorAll<HTMLElement>("a, button:not(:disabled)") ?? []];
     if (event.key === "Enter" && event.target === input.current) {
       event.preventDefault();

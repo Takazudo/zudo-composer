@@ -83,7 +83,7 @@ const named = ({ field, name }: Pick<ValueControlProps, "field" | "name">) => (f
 
 function LineControl(props: ValueControlProps): Child {
   const draft = externalDraft(getScope(), computed(() => text(props.value.value)));
-  return <Input {...named(props)} type="text" modelValue={draft} on:input={(event) => props.onChange(event.currentTarget.value)} />;
+  return <Input {...named(props)} verbatim type="text" modelValue={draft} on:input={(event) => props.onChange(event.currentTarget.value)} />;
 }
 
 function TextControl(props: ValueControlProps): Child {
@@ -103,7 +103,7 @@ function UrlControl(props: ValueControlProps): Child {
   // zudo-react 10.1 accepts <datalist> but refuses the `list` attribute that points to it.
   if (suggestions.length) getScope().onActivate(() => element.current!.setAttribute("list", listId));
   return <>
-    <Input {...named(props)} elementRef={element} type="text" inputmode="url" placeholder="/ or https://" modelValue={draft} on:input={(event) => props.onChange(event.currentTarget.value)} />
+    <Input {...named(props)} verbatim elementRef={element} type="text" inputmode="url" placeholder="/ or https://" modelValue={draft} on:input={(event) => props.onChange(event.currentTarget.value)} />
     {suggestions.length ? <datalist id={listId}>{suggestions.map((value) => <option value={value} />)}</datalist> : null}
   </>;
 }

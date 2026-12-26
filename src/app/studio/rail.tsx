@@ -1,4 +1,5 @@
 import { computed, Show, type Child, type ReadonlySignal, type Ref, type Signal } from "@takazudo/zfb/zudo-react";
+import { composing } from "../../components/composing";
 import { LineIcon } from "../../components/icons/line-icon";
 import { memo, read, type MaybeSignal } from "../../components/reactive";
 import { Button, CountBadge } from "../../components/ui";
@@ -46,7 +47,7 @@ export function SearchField({ value, label, placeholder, clearLabel, onClear, cl
       <LineIcon name="search" size={16} />
       <input ref={inputRef} type="search" placeholder={placeholder} aria-label={label} modelValue={value}
         on:keydown={(event) => {
-          if (event.key !== "Escape" || (value.value === "" && !onClear)) return;
+          if (event.key !== "Escape" || composing(event) || (value.value === "" && !onClear)) return;
           event.preventDefault();
           event.stopPropagation();
           clear();

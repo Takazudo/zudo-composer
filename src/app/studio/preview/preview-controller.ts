@@ -4,6 +4,7 @@
 // that carries target marks, whoever rendered it.
 
 import { computed, signal, type ReadonlySignal, type Scope } from "@takazudo/zfb/zudo-react";
+import { composing } from "../../../components/composing";
 import { memo } from "../../../components/reactive";
 import { deliveryRoutePathname } from "../../../features/delivery/routing";
 import { entryKey } from "../entry-refs";
@@ -309,7 +310,7 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
   const forwardKey = (event: KeyboardEvent, page: PreviewPage) => {
     const view = page.document.defaultView!;
     const typing = event.target instanceof view.Element && event.target.matches("input, textarea, select, [contenteditable]");
-    if (event.isComposing || (typing && event.key !== "Escape" && !event.metaKey && !event.ctrlKey)) return;
+    if (composing(event) || (typing && event.key !== "Escape" && !event.metaKey && !event.ctrlKey)) return;
     const { key, code, metaKey, ctrlKey, altKey, shiftKey } = event;
     const copy = new KeyboardEvent("keydown", { key, code, metaKey, ctrlKey, altKey, shiftKey, bubbles: true, cancelable: true });
     sheet()?.dispatchEvent(copy);

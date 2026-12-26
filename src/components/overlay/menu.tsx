@@ -1,4 +1,5 @@
 import { computed, getScope, Show, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
+import { composing } from "../composing";
 import { LineIcon, type LineIconName } from "../icons/line-icon";
 import { read, type MaybeSignal } from "../reactive";
 import { computeMenuPosition } from "./menu-position";
@@ -285,7 +286,7 @@ function MenuSurface({ controller, label, class: className, children }: MenuProp
   function onKeyDown(event: KeyboardEvent): void {
     const panel = panelRef.current;
     if (!panel) return;
-    if (event.isComposing || event.keyCode === 229) return;
+    if (composing(event)) return;
 
     if (event.key === "Escape" || (parent && event.key === "ArrowLeft")) {
       event.preventDefault();
@@ -372,7 +373,7 @@ export function MenuSubmenu({ label, children, disabled, icon }: MenuSubmenuProp
     <button ref={trigger} type="button" role="menuitem" tabindex={-1} class="cms-menu__item" disabled={disabled} data-menu-keep-open=""
       {...controller.triggerProps}
       on:keydown={(event: KeyboardEvent) => {
-        if (event.isComposing || event.keyCode === 229) return;
+        if (composing(event)) return;
         if (event.key === "ArrowRight" || event.key === "Enter" || event.key === " ") {
           event.preventDefault(); event.stopPropagation(); controller.openMenu();
         }

@@ -9,7 +9,7 @@
 * { box-sizing: border-box; }
 html, body, #app { min-width: 20rem; min-height: 100%; margin: 0; }
 body {
-  min-height: 100vh;
+  min-height: 100dvh;
   font-family: var(--font-sans);
   /* A Japanese face without a bold keeps its own strokes instead of smeared ones. */
   font-synthesis: none;

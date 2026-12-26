@@ -3,6 +3,7 @@
 // The handling follows zudo-website-planner (map/map-stage.tsx) at Takazudo/zudo-website-planner@438e9e3a.
 
 import type { ReadonlySignal } from "@takazudo/zfb/zudo-react";
+import { composing } from "../../../components/composing";
 import type { Camera, Pinch, Point } from "./map-camera";
 
 export interface MapMoves {
@@ -128,7 +129,7 @@ export function bindMapGestures({ stage, surface, map, onDragging }: MapGestureO
   };
 
   const onKey = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.defaultPrevented || composing(event) || event.ctrlKey || event.metaKey || event.altKey) return;
     const arrow = event.target === surface ? ARROWS[event.key] : undefined;
     if (arrow) map.pan(...arrow);
     else if (event.key === "+" || event.key === "=") map.zoom(ZOOM_STEP.in);

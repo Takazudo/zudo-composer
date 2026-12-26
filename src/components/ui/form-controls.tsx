@@ -37,15 +37,20 @@ export type InputProps = DistributiveOmit<NativeInputProps, "ref" | "class"> & {
   elementRef?: ElementRef<HTMLInputElement>;
   /** The wrapping `<Field>`'s wiring: id, description, invalid and required. */
   field?: FieldControl;
+  /** For an address or an id: a phone's keyboard neither capitalizes nor corrects it. */
+  verbatim?: boolean;
   class?: string;
 };
 
 export function Input(props: InputProps) {
-  const { class: className, elementRef, field, ...rest } = props;
+  const { class: className, elementRef, field, verbatim = false, ...rest } = props;
   const ref = useElementRef(elementRef);
+  // zudo-react 10.1 refuses `autocorrect` as an attribute.
+  if (verbatim) getScope().onActivate(() => { ref.current!.setAttribute("autocorrect", "off"); });
   return (
     <input
       {...(rest as NativeInputProps)}
+      {...(verbatim ? { autocapitalize: "none", spellcheck: false } : {})}
       ref={ref}
       class={cx("cms-input", className)}
       {...(fieldAttributes(field, rest as Record<string, unknown>) as unknown as Record<string, never>)}

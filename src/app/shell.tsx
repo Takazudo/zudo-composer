@@ -1,4 +1,5 @@
 import { computed, getScope, Show, signal, type Child } from "@takazudo/zfb/zudo-react";
+import { composing } from "../components/composing";
 import { layerOpen } from "../components/overlay";
 import { read, type MaybeSignal } from "../components/reactive";
 import { HOSTED_DEMO_NOTICE_COPY, HOSTED_DEMO_TAB_NOTICE_COPY } from "../features/delivery/hosted-demo-notice-copy";
@@ -48,7 +49,7 @@ export function Shell({ children, path, themeController, themeSnapshot, frame, s
   const demoCopy = hostedDemo ? (resetDemo ? HOSTED_DEMO_NOTICE_COPY : HOSTED_DEMO_TAB_NOTICE_COPY) : null;
   getScope().onActivate(() => {
     const keydown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      if (event.defaultPrevented || composing(event)) return;
       if (layerOpen()) return;
       const chord = (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k";
       const slash = event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey && !occupied(event);
