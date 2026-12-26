@@ -1,16 +1,22 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { hostedAssets, keepsUploads } from "../assets";
+import { hostedAssets } from "../assets";
 import { hostedHostPages, hostedPublishedContent } from "../site";
 
 const answering = (status: number, body: string): typeof fetch => async () => new Response(body, { status });
 const draw = (fetchImpl: typeof fetch) => hostedHostPages("/api/authoring/", fetchImpl).read({ pathname: "/", entries: [], without: [] }, new AbortController().signal);
 
 describe("the Assets library of a CMS", () => {
-  it("says itself when the server cannot be asked", async () => {
+  const library = (fetchImpl: typeof fetch) => hostedAssets("/api/authoring", { files: [], truncated: false }, fetchImpl);
+
+  it("is missing only where the server keeps no uploads", async () => {
+    expect(await library(answering(404, ""))).toBeNull();
+  });
+
+  it("is there when the server cannot be asked, and then says so itself", async () => {
     for (const fetchImpl of [answering(503, ""), async () => { throw new TypeError("Failed to fetch"); }]) {
-      expect(await keepsUploads("/api/authoring", fetchImpl)).toBeUndefined();
-      expect(await hostedAssets("/api/authoring", { files: [], truncated: false }, fetchImpl)!.initialization.initialize()).toMatchObject({ status: "error", error: { code: "unavailable" } });
+      const provider = await library(fetchImpl);
+      expect(await provider!.initialization.initialize()).toMatchObject({ status: "error", error: { code: "unavailable" } });
     }
   });
 });

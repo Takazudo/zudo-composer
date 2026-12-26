@@ -8,7 +8,7 @@ import { validateSiteProject } from "../../site-project";
 import { activeSiteProjectValidationContext } from "../../app/site-project-manifest";
 import { createHostedWorkspaceProviders } from "./providers";
 import { hostedHostPages, hostedPublishedContent, hostedPublishing } from "./site";
-import { hostedAssets, keepsUploads } from "./assets";
+import { hostedAssets } from "./assets";
 
 /** How often an open editor looks for another member's saves while it has focus. */
 export const HOSTED_WATCH_INTERVAL_MS = 30_000;
@@ -23,18 +23,18 @@ export function watchHostedChanges(listener: (stores: ReadonlySet<string>) => vo
   return () => { target.removeEventListener("focus", look); document.removeEventListener("visibilitychange", onVisible); clearInterval(timer); };
 }
 
-/** For the editor (`editing`), or for a document that only shows the site and does without what it cannot get and does not need. */
+/** For the editor (`editing`), or for a document that only shows the site and publishes nothing. */
 export async function createHostedAuthoringIntegration({ editing = false, fetchImpl = authoringFetch }: { editing?: boolean; fetchImpl?: typeof fetch } = {}) {
   const { authoringBase } = hostedAuthoring;
   const validated = validateSiteProject(project, activeSiteProjectValidationContext);
   if (!validated.ok) throw new Error("The bundled project does not fit the configured component pack. Rebuild the editor.");
-  const [publishing, uploads] = await Promise.all([editing ? hostedPublishing(authoringBase, fetchImpl) : null, keepsUploads(authoringBase, fetchImpl)]);
+  const [publishing, assetProvider] = await Promise.all([editing ? hostedPublishing(authoringBase, fetchImpl) : null, hostedAssets(authoringBase, hostedAuthoring.siteFiles, fetchImpl)]);
   return createProductionProviderIntegration({
     project: validated.project,
     sourceRevision: await computeSiteProjectRevision(validated.project),
     createProviders: createHostedWorkspaceProviders({ ...hostedAuthoring, fetchImpl }),
-    // Uploads are kept by the authoring server (R2 bytes, D1 catalog). When it does not answer, the editor still has its Assets, which say so and offer to try again.
-    assetProvider: uploads ?? editing ? hostedAssets(authoringBase, hostedAuthoring.siteFiles, fetchImpl) : null,
+    // Uploads are kept by the authoring server (R2 bytes, D1 catalog); null when it has no upload storage.
+    assetProvider,
     publishedContent: hostedPublishedContent(authoringBase, fetchImpl),
     // Pages drawn by the site's own renderer on the server; without a host document the app draws them itself.
     ...(hostedAuthoring.hostPages ? { hostPages: hostedHostPages(authoringBase, fetchImpl) } : {}),

@@ -43,7 +43,6 @@ describe("hosted Composer providers", () => {
   let project: SiteProject;
   let createIntegration: typeof import("../../../app/provider-integration").createProductionProviderIntegration;
   let createHostedAuthoringIntegration: typeof import("../bootstrap").createHostedAuthoringIntegration;
-  let loadWorkingPreviewSnapshot: typeof import("../../../features/delivery/working-preview").loadWorkingPreviewSnapshot;
 
   beforeAll(async () => {
     const host = await loadHostContext({ workspaceRoot: resolve(repositoryRoot, DEMO_EDITOR_HOSTS.sample), env: {} });
@@ -60,7 +59,6 @@ describe("hosted Composer providers", () => {
     } }));
     createIntegration = (await import("../../../app/provider-integration")).createProductionProviderIntegration;
     ({ createHostedAuthoringIntegration } = await import("../bootstrap"));
-    ({ loadWorkingPreviewSnapshot } = await import("../../../features/delivery/working-preview"));
   });
   afterAll(() => {
     for (const id of ["virtual:zudo-composer-pack", "virtual:site-project-source", "virtual:demo-editor-project", "virtual:hosted-authoring-app"]) vi.doUnmock(id);
@@ -128,13 +126,11 @@ describe("hosted Composer providers", () => {
     expect(asked).toEqual(["/providers/content mutation-token"]);
   });
 
-  it("shows the site also while only publishing and the uploads cannot be asked for", async () => {
+  it("does not open an editor that would miss its Publish, but shows the site", async () => {
     const f = await fixture();
-    const fetchImpl: typeof fetch = async (input, init) => (/\/(publish|providers\/assets)/.test(String(input)) ? new Response("", { status: 503 }) : f.fetchAs("alice")(input, init));
-    const shown = await createHostedAuthoringIntegration({ fetchImpl });
-    expect([shown.publishing, shown.assetProvider]).toEqual([undefined, undefined]);
-    expect((await loadWorkingPreviewSnapshot(shown)).status).toBe("ready");
+    const fetchImpl: typeof fetch = async (input, init) => (String(input).includes("/publish/") ? new Response("", { status: 503 }) : f.fetchAs("alice")(input, init));
     await expect(createHostedAuthoringIntegration({ editing: true, fetchImpl })).rejects.toThrow(/could not be read/);
+    expect((await (await createHostedAuthoringIntegration({ fetchImpl })).getCurrentSiteProject()).status).toBe("ready");
   });
 
   it("saves a draft to the hosted workspace, where every member's tab reads it", async () => {
