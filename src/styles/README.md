@@ -6,10 +6,10 @@ names, and a themeset is interchangeable and untrusted, so one merged sheet can
 never be safe. A build-time `pnpm styles:isolation` gate, part of `pnpm check`,
 fails the build if editor CSS reaches a preview or site document.
 
-**Editor chrome.** `src/style.css` is the global entry loaded by
-`src/main.tsx` (and `src/hosted-demo/main.tsx`) for every authoring route. It
-imports `base.css`, which imports `styles/app-tokens.css`, the one place where
-the editor's colors and frame sizes are declared. The editor writes plain CSS
+**Editor chrome.** `src/style.css` is the global entry, loaded by
+`src/app/opening.tsx` for every authoring route. It imports `base.css`, which
+imports `styles/app-tokens.css`, the one place where the editor's colors and
+frame sizes are declared. The editor writes plain CSS
 rules and no utility classes: Tailwind only compiles the pack's utilities, for
 the documents that show the pack. The editor document never loads the host's
 styles entry (`virtual:zudo-composer-host-styles`): the editor has to look the
@@ -19,10 +19,10 @@ own, the page previews and the Markdown field's formatted view
 (`/composer/preview`).
 
 The chrome owns its reset. `src/chrome-reset.css` imports Tailwind preflight
-into `layer(zc-chrome-preflight)` and is the first sheet the entry loads, so
-every other chrome rule sits above it. It is an editor-document sheet like the
-others and `pnpm styles:isolation` keeps it out of preview and visitor
-documents.
+into `layer(zc-chrome-preflight)` and is the first sheet of all: `src/App.tsx`
+imports `app/opening.tsx` before anything else, so every other chrome rule sits
+above it. It is an editor-document sheet like the others and
+`pnpm styles:isolation` keeps it out of preview and visitor documents.
 
 `app/frame/frame.css` holds the element defaults of the editor's surfaces under
 `.cms-ui`, wrapped in `:where()` so any class outranks them, and the frame

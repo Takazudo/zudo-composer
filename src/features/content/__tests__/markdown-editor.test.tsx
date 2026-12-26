@@ -4,7 +4,8 @@ import { EditorView } from "@codemirror/view";
 import { signal } from "@takazudo/zfb/zudo-react";
 import { fireEvent, render, settle, settleTasks, waitFor, within } from "../../../test/render";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { MarkdownEditor, createMarkdownEditor, type MarkdownEditorProps } from "../markdown-editor";
+import { MarkdownEditor, type MarkdownEditorProps } from "../markdown-editor";
+import { createMarkdownEditor } from "../markdown-source";
 
 beforeAll(() => {
   Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value: () => [] });

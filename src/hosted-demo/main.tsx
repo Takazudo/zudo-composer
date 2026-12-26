@@ -1,6 +1,6 @@
 /// <reference path="../features/composer/pack-config.d.ts" />
 // Dedicated hosted build entry; never imported by the installed local tool.
-import { mountOwned } from "../runtime";
+import { loadPart, openEditor } from "../app/open-editor";
 import { isLivePageFrame } from "../features/delivery/live-page-protocol";
 import { isSitePath, isWorkingPreviewPath } from "../features/delivery/routing";
 import { bootstrapTheme, createThemeController } from "../theme/theme";
@@ -46,10 +46,10 @@ if (isLivePageFrame()) {
     import.meta.hot?.dispose(() => themeController.dispose());
     // The editor looks the same on every host: the host's stylesheet belongs to
     // the documents that show its pages, never to this one.
-    await import("../chrome-reset.css");
-    await import("../style.css");
-    const { App } = await import("../App");
-    const { integration, reset } = await (await import("./bootstrap")).bootstrapHostedDemo().catch(failed);
-    mountOwned(App, { themeController, integration, hostedDemo: true, ...(reset ? { resetDemo: reset } : {}) }, { parent: root, name: "App" });
+    await openEditor(root, async () => {
+      const { bootstrapHostedDemo } = await loadPart(import("./bootstrap"));
+      const { integration, reset } = await bootstrapHostedDemo();
+      return { themeController, integration, hostedDemo: true, ...(reset ? { resetDemo: reset } : {}) };
+    });
   }
 }

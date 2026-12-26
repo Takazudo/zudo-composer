@@ -14,12 +14,13 @@ describe("host and tool CSS ownership", () => {
 
     // One host's unlayered rules once changed the weight of every heading in
     // the editor, so no editor document loads a host's stylesheet at all.
-    for (const [entry, reset, sheet] of [["src/main.tsx", "./chrome-reset.css", "./style.css"], ["src/hosted-demo/main.tsx", "../chrome-reset.css", "../style.css"]] as const) {
-      const main = readFileSync(resolve(entry), "utf8");
-      expect(main).not.toContain("virtual:zudo-composer-host-styles");
-      expect(main.indexOf(`import("${reset}")`)).toBeGreaterThan(-1);
-      expect(main.indexOf(`import("${reset}")`)).toBeLessThan(main.indexOf(`import("${sheet}")`));
+    for (const entry of ["src/main.tsx", "src/hosted-demo/main.tsx", "src/hosted-authoring/app/main.tsx", "src/app/open-editor.ts", "src/app/opening.tsx", "src/App.tsx"]) {
+      expect(readFileSync(resolve(entry), "utf8")).not.toContain("virtual:zudo-composer-host-styles");
     }
+    // The reset and the tokens come before the sheets of every other module.
+    const firstImports = (file: string, count: number) => [...readFileSync(resolve(file), "utf8").matchAll(/^import (?!type )(?:.* from )?"([^"]+)";$/gm)].slice(0, count).map(([, target]) => target);
+    expect(firstImports("src/App.tsx", 1)).toEqual(["./app/opening"]);
+    expect(firstImports("src/app/opening.tsx", 2)).toEqual(["../chrome-reset.css", "../style.css"]);
     // The formatted text belongs to the PACK, so its document takes the host
     // sheet and nothing of the editor's: `app-tokens.css` redeclares the same
     // `--color-*` names the pack declares, and would repaint the text in the

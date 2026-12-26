@@ -56,5 +56,9 @@ describe("an edit an earlier editor did not finish saving", () => {
     elsewhere.setItem(unfinishedEdit().key, unfinishedEdit().value);
     expect(sourceRecoveryBlocked(() => elsewhere, "http://localhost:5000", "pinsel")).toBe(true);
     expect(sourceRecoveryBlocked(() => { throw new Error("denied"); }, origin)).toBe(true);
+    const contradicting = storage(), { key, value } = unfinishedEdit();
+    contradicting.setItem(key, value.replace(/("request":\{"workspaceId":)"pinsel"/, '$1"other"'));
+    expect(contradicting.getItem(key)).not.toBe(value);
+    expect(sourceRecoveryBlocked(() => contradicting, origin, "a-third")).toBe(true);
   });
 });

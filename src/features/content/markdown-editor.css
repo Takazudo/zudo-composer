@@ -40,6 +40,19 @@
 .sg-content-markdown-editor__source,
 .sg-content-markdown-editor__preview { min-width: 0; }
 .sg-content-markdown-editor[data-mode="split"] .sg-content-markdown-editor__source { border-inline-end: 1px solid var(--color-border); }
+/* The text as the source editor sets it (`markdown-source.ts`), so that nothing moves when that takes over. */
+.sg-content-markdown-editor__waiting {
+  min-height: 240px;
+  max-height: 420px;
+  padding: 8px 8px 8px 12px;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.8;
+}
+.sg-content-markdown-editor__failed { display: grid; justify-items: start; gap: 8px; padding: 10px 12px; border-block-end: 1px solid var(--color-border); color: var(--color-danger); font-size: 13px; }
+.sg-content-markdown-editor__failed p { margin: 0; }
 .sg-content-markdown-editor__preview { height: 420px; overflow: auto; overscroll-behavior: contain; }
 .sg-content-markdown-editor__document { display: block; width: 100%; height: 100%; border: 0; }
 /* The site has no component of its own for formatted text. */

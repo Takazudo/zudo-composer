@@ -1,10 +1,12 @@
 import { computed, getScope, Show, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import { LineIcon, type LineIconName } from "../../components/icons/line-icon";
+import { distinct } from "../../components/reactive";
 import { Button } from "../../components/ui";
 import { AssetPicker } from "../../features/assets/asset-picker";
 import { takesFiles } from "../../features/assets/library";
 import type { ContentAssetPickerRequest } from "../../features/content/asset-use-card";
 import { readAssetCatalog } from "../../features/content/field-services";
+import { loadMarkdownSource } from "../../features/content/load-markdown-source";
 import type { ValueControlContext } from "../../features/content/value-control";
 import { Keyed } from "../../runtime";
 import { bindDocumentTitle } from "../document-title";
@@ -98,6 +100,13 @@ export function Studio({ services: { integration, site, frame }, location, hoste
   bindStudioKeys(scope, studio, assets);
   bindMapCommands(scope, studio);
   const read = computed(() => site.index.value !== null);
+  // Loaded in a quiet moment, so that a Markdown field finds its editor also after a deploy or without a connection.
+  const standing = distinct(scope, () => read.value);
+  scope.effect(() => {
+    if (!standing.value) return;
+    const timer = setTimeout(() => void loadMarkdownSource().catch(() => undefined), 2000);
+    return () => clearTimeout(timer);
+  });
   // Behind Assets the page stays as it is, so coming back does not load it again.
   let drawn = false;
   const panes = computed(() => { drawn ||= read.value && !inAssets.value; return drawn; });
