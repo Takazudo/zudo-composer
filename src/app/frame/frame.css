@@ -183,7 +183,7 @@
   color: var(--color-muted);
   font-size: 12px;
 }
-.cms-app__notice p { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cms-app__notice p { flex: 1; min-width: 0; }
 .cms-app__notice b { color: var(--color-fg); }
 .cms-app__notice .cms-icon-btn { width: 24px; height: 24px; }
 .cms-app--full > .cms-bar, .cms-app--full > .cms-app__notice,
@@ -220,7 +220,16 @@
   font-size: 18px;
   letter-spacing: -.4px;
 }
-.cms-project b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cms-project b {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.cms-project .cms-icon-btn { margin-inline-start: auto; }
 
 .cms-rail-top {
   display: flex;
@@ -537,6 +546,8 @@
   .cms-doc-title h1 { font-size: 19px; }
   .cms-path { font-size: 12px; }
   .cms-tabs, .cms-tabs [role="tablist"] { gap: 17px; }
+  .cms-app__notice { padding-right: 8px; padding-left: 12px; }
+  .cms-app__notice-rest { display: none; }
 }
 
 @media (max-width: 500px) {

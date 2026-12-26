@@ -52,7 +52,8 @@
 .cms-file-use__warning svg { flex: none; margin-block-start: 2px; }
 .cms-file-use__text { display: grid; gap: 13px; min-width: 0; }
 
-@container (max-width: 350px) {
+/* The button moves below the picture when the file's name needs its place. */
+@container (max-width: 450px) {
   .cms-file-use__card { flex-wrap: wrap; }
-  .cms-file-use__name { flex-basis: calc(100% - 97px); }
+  .cms-file-use__name { flex-basis: auto; max-width: calc(100% - 97px); }
 }

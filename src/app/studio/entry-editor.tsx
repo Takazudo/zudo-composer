@@ -79,7 +79,7 @@ function OpenEntry({ studio, form, context, grip }: EntryEditorProps & { form: E
     <Show when={computed(() => !form.missing.value)} fallback={() => <MissingEntry studio={studio} />}>{() => <>
       <div class="cms-edit-top" {...(grip ? { "on:pointerdown": grip.press } : {})}>
         {grip ? <button type="button" class="cms-float__grip" aria-label="Move editor" title="Drag to move, or press the arrow keys" on:keydown={grip.nudge}><LineIcon name="grip-vertical" size={18} /></button> : <IconButton icon="chevron-left" label="Back to content" onClick={() => studio.closeEntry()} />}
-        <div class="cms-heading-pair"><span>{type.name}</span><h2 ref={heading} tabindex={-1}>{form.title}</h2></div>
+        <div class="cms-heading-pair"><span>{type.name}</span><h2 ref={heading} tabindex={-1} title={form.title}>{form.title}</h2></div>
         <span class="cms-spacer" />
         {grip ? <>
           <IconButton icon="panel-left" label="Edit beside page" onClick={() => studio.setFull(false)} />
@@ -93,7 +93,7 @@ function OpenEntry({ studio, form, context, grip }: EntryEditorProps & { form: E
           {grip ? null : <Show when={computed(() => page.value !== undefined)}>{() => (
             <a class="cms-meta-shortcut cms-act" href={computed(() => (page.value ? studio.hrefForPage(page.value.pathname, { view: "metadata" }) : ""))}
               on:click={selects(() => { if (page.value) studio.openPage(page.value.pathname, { view: "metadata" }); })}>
-              <LineIcon name="globe" size={15} />Page metadata<span class="cms-spacer" /><code>{computed(() => page.value?.address ?? "")}</code><LineIcon name="chevron-right" size={14} />
+              <LineIcon name="globe" size={15} />Page metadata<span class="cms-spacer" /><code title={computed(() => page.value?.address ?? null)}>{computed(() => page.value?.address ?? "")}</code><LineIcon name="chevron-right" size={14} />
             </a>
           )}</Show>}
           <EntryFields studio={studio} form={form} context={context} heading={heading} />

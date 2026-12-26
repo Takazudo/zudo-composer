@@ -2,7 +2,7 @@ import { computed, getScope, Show, signal, type Child, type ReadonlySignal, type
 import { Keyed, mountOwned, type OwnedRoot } from "../../runtime";
 import { read, toSignal, type MaybeSignal } from "../../components/reactive";
 import type { SiteCompiledRoute } from "../../site-project/compiler";
-import { HOSTED_DEMO_NOTICE_COPY, HOSTED_DEMO_NOTICE_TITLE } from "./hosted-demo-notice-copy";
+import { HOSTED_DEMO_ELSEWHERE, HOSTED_DEMO_KEPT, HOSTED_DEMO_NOTICE_TITLE } from "./hosted-demo-notice-copy";
 import { deliveryRoutePathname, toDeliveryHref, type DeliveryBasePath } from "./routing";
 import stripStyles from "./preview-strip.css?inline";
 
@@ -86,7 +86,7 @@ function StripContent({ label, basePath, pathname, hostedDemo, routes, pending, 
       <Keyed value={routeList} by={routeListKey}>{(list) => list.value ? <RoutePicker routes={list.value} basePath={basePath} current={current} /> : null}</Keyed>
     </label>}</Show>
     {reportsFreshness ? <p class="zc-preview-strip__status" role="status" aria-live="polite">{message}</p> : null}
-    {hostedDemo ? <p class="zc-preview-strip__notice"><strong>{HOSTED_DEMO_NOTICE_TITLE}</strong> {HOSTED_DEMO_NOTICE_COPY}</p> : null}
+    {hostedDemo ? <p class="zc-preview-strip__notice"><strong>{HOSTED_DEMO_NOTICE_TITLE}</strong> {HOSTED_DEMO_KEPT} {HOSTED_DEMO_ELSEWHERE}</p> : null}
   </div>;
 }
 
