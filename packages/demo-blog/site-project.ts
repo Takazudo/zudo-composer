@@ -1,11 +1,12 @@
 // The authored Margin Notes site (docs/demo-sites/blog.md). `zudo-composer generate`
 // turns this into `site-project.json`; `zudo-composer generate --check` reports
-// when the committed output disagrees.
+// when the committed output disagrees. The pages are built here, and their words
+// and pictures are Content, so that an author can change all of them.
 // Article bodies live in content/articles/<slug>.md.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { assetAuthoringUrl, defineSite, entryRef, imageUse, node } from "zudo-composer/authoring";
-import type { CollectionModeInput, Entry, FieldInput, Page } from "zudo-composer/site-project";
+import type { BindingInput, CollectionModeInput, Entry, FieldInput, NodeInput, RouteInput } from "zudo-composer/site-project";
 import { componentPack } from "./components/pack";
 
 const packageRoot = import.meta.dirname;
@@ -32,36 +33,11 @@ const articleBody = (slug: string): string => readFileSync(resolve(packageRoot, 
 
 const site = defineSite({ id: "demo-blog", name: "Margin Notes", componentPack });
 
-// ── Global frame ────────────────────────────────────────────────────────────
-
-const navLink = (label: string, href: string) => node("blog.nav-link", { label, href });
-
-const frame = site.template({
-  name: "Site frame",
-  root: [
-    node("blog.header", { brand: "Margin Notes", brandHref: "/" }, {
-      nav: [navLink("Articles", "/articles"), navLink("Craft", "/craft"), navLink("Attention", "/attention"), navLink("Tools", "/tools"), navLink("About", "/about")],
-    }, "frame-header"),
-    node("blog.container", { width: "page" }, {}, "frame-main"),
-    node("blog.footer", {
-      smallPrint: "Margin Notes is a two-author journal about working with attention: short essays on craft, focus and the tools that hold up.",
-      creditLabel: "Built with zudo-composer",
-      creditHref: "https://zudo-composer.zudolab.dev",
-    }, { nav: [navLink("About", "/about"), navLink("Authors", "/authors"), navLink("Newsletter", "/newsletter")] }, "frame-footer"),
-  ],
-  outlet: { target: { parentId: "frame-main", slotId: "content" } },
-});
-
-const DEMO_NOTE = "Demo — no data is sent.";
-const demoNote = (id: string) => node("blog.demo-note", { text: DEMO_NOTE }, {}, id);
-const newsletterForm = (id: string) => node("blog.newsletter", {
-  heading: "The Sunday note",
-  lead: "One short letter a week with the newest essay and one thing worth reading slowly. Nothing else.",
-  buttonLabel: "Subscribe",
-  successText: "Subscribed locally — this demo keeps nothing.",
-}, {}, id);
-
 // ── Content models ──────────────────────────────────────────────────────────
+
+const text = (key: string, label?: string): FieldInput => ({ key, kind: "text", ...(label ? { label } : {}) });
+const long = (key: string, label?: string): FieldInput => ({ key, kind: "long-text", ...(label ? { label } : {}) });
+const order: FieldInput = { key: "order", kind: "number" };
 
 // What a page says in search results and shared links beyond its own text.
 // `page-metadata.ts` ties these fields to the pages.
@@ -96,8 +72,12 @@ const authors = site.model({
   ],
 });
 
-const TAGS = ["craft", "attention", "tools"] as const;
-type Tag = typeof TAGS[number];
+const tags = site.model({
+  name: "Tags",
+  kind: "collection",
+  description: "The threads the essays follow. Every tag is a page of its own.",
+  fields: [text("name"), { key: "slug", kind: "slug" }, long("intro"), { key: "description", kind: "long-text", required: false }, order, ...sharingFields],
+});
 
 const articles = site.model({
   name: "Articles",
@@ -112,7 +92,7 @@ const articles = site.model({
     { key: "bodyLength", kind: "number", label: "Body length (characters)" },
     { key: "date", kind: "date" },
     { key: "author", kind: "reference", target: authors },
-    { key: "tags", kind: "list", item: { kind: "choice", options: TAGS.map((tag) => ({ value: tag, label: tag.charAt(0).toUpperCase() + tag.slice(1) })) } },
+    { key: "tags", kind: "reference-list", target: tags },
     { key: "tag1", kind: "text", label: "Tag 1" },
     { key: "tag2", kind: "text", label: "Tag 2", required: false },
     { key: "tag3", kind: "text", label: "Tag 3", required: false },
@@ -136,13 +116,58 @@ const comments = site.model({
   ],
 });
 
+// A list of one: a page that already takes its own words from another type can
+// still show it in a slot, which a `single` type cannot fill.
+const siteCopy = site.model({
+  name: "Site copy",
+  kind: "collection",
+  description: "The words that several pages share. It holds one entry.",
+  fields: [
+    text("newsletterHeading"), long("newsletterLead"), text("newsletterButton"), text("newsletterDone", "Newsletter text after sending"),
+    text("relatedHeading", "Heading above more essays"), text("essaysHeading", "Heading above an author's essays"),
+    text("commentsHeading"), text("commentsEmpty", "Text without comments"),
+    text("commentFormHeading"), text("commentButton"), text("commentDone", "Comment text after sending"), text("commentNote"),
+    long("smallPrint"), text("creditLabel", "Credit link"),
+  ],
+});
+
+const navigationLinks = site.model({
+  name: "Navigation links",
+  kind: "collection",
+  description: "The links in the header and the footer of every page.",
+  fields: [text("label"), text("href", "Address"), { key: "inHeader", kind: "boolean" }, { key: "inFooter", kind: "boolean" }, order],
+});
+
+const homeContent = site.model({
+  name: "Home content",
+  kind: "single",
+  fields: [text("heroHeading"), long("heroLead"), text("heroLink"), text("latestEyebrow"), text("latestHeading"), text("note")],
+});
+
+const articlesContent = site.model({
+  name: "Articles content",
+  kind: "single",
+  fields: [text("eyebrow"), text("heading"), long("intro")],
+});
+
+const authorsContent = site.model({
+  name: "Authors content",
+  kind: "single",
+  fields: [text("heading"), long("intro")],
+});
+
+const newsletterContent = site.model({
+  name: "Newsletter content",
+  kind: "single",
+  fields: [text("eyebrow"), text("heading"), long("intro"), { key: "body", kind: "markdown" }, text("note")],
+});
+
 const about = site.model({
   name: "About",
   kind: "single",
   fields: [
-    { key: "heading", kind: "text" },
-    { key: "intro", kind: "long-text" },
-    { key: "body", kind: "markdown" },
+    text("eyebrow"), text("heading"), long("intro"), { key: "body", kind: "markdown" },
+    text("boxHeading"), { key: "boxText", kind: "markdown" },
   ],
 });
 
@@ -171,6 +196,25 @@ const authorEntries = Object.fromEntries(Object.entries(authorInputs).map(([key,
   id: `author-${author.slug}`,
   values: { name: author.name, slug: author.slug, bio: author.bio, avatar: imageUse(ASSET_IDS[author.avatar], author.avatarAlt) },
 })])) as Record<keyof typeof authorInputs, Entry>;
+
+const tagInputs = {
+  craft: {
+    name: "Craft", intro: "How good work gets made: sharpening, drafting and reading with a pencil.",
+    description: "Essays on how good work gets made: sharpening, drafting and reading with a pencil.", keywords: "craft, drafting, sharpening",
+  },
+  attention: {
+    name: "Attention", intro: "Where attention goes, and the small daily habits that protect it.",
+    description: "Essays on where attention goes, and the small daily habits that protect it.", keywords: "attention, focus, habits",
+  },
+  tools: {
+    name: "Tools", intro: "Choosing, maintaining and repairing the things we work with.",
+    description: "Essays on choosing, maintaining and repairing the things we work with.", keywords: "tools, repair, maintenance",
+  },
+};
+type Tag = keyof typeof tagInputs;
+const tagEntries = Object.fromEntries(Object.entries(tagInputs).map(([slug, values], index) => [slug, site.entry(tags, {
+  id: `tag-${slug}`, values: { ...values, slug, order: index + 1 },
+})])) as Record<Tag, Entry>;
 
 interface ArticleInput {
   slug: string;
@@ -249,7 +293,7 @@ const articleEntries = new Map<string, Entry>(articleInputs.map((article) => {
       bodyLength: body.length,
       date: article.date,
       author: entryRef(authorEntries[article.author]),
-      tags: article.tags,
+      tags: article.tags.map((tag) => entryRef(tagEntries[tag])),
       tag1: article.tags[0],
       tag2: article.tags[1] ?? "",
       tag3: article.tags[2] ?? "",
@@ -289,6 +333,7 @@ commentInputs.forEach((comment, index) => {
 site.entry(about, {
   id: "about-margin-notes",
   values: {
+    eyebrow: "About",
     heading: "About Margin Notes",
     intro: "A two-author journal about working with attention: short essays on craft, focus and the tools that hold up.",
     body: [
@@ -300,6 +345,79 @@ site.entry(about, {
       "## How often",
       "Roughly one essay a fortnight. If you would rather have them arrive than come looking, [the Sunday note](/newsletter) sends the newest one each week.",
     ].join("\n\n"),
+    boxHeading: "About this site",
+    boxText: "Margin Notes is a demo site built with [zudo-composer](https://zudo-composer.zudolab.dev). The essays are real; the comments, forms and newsletter are mocks that keep nothing.",
+  },
+});
+
+const DEMO_NOTE = "Demo — no data is sent.";
+
+site.entry(siteCopy, {
+  id: "site-copy",
+  values: {
+    newsletterHeading: "The Sunday note",
+    newsletterLead: "One short letter a week with the newest essay and one thing worth reading slowly. Nothing else.",
+    newsletterButton: "Subscribe",
+    newsletterDone: "Subscribed locally — this demo keeps nothing.",
+    relatedHeading: "Keep reading",
+    essaysHeading: "Essays",
+    commentsHeading: "Comments",
+    commentsEmpty: "No comments yet. Be the first.",
+    commentFormHeading: "Leave a comment",
+    commentButton: "Post comment",
+    commentDone: "Posted locally — this demo keeps nothing.",
+    commentNote: DEMO_NOTE,
+    smallPrint: "Margin Notes is a two-author journal about working with attention: short essays on craft, focus and the tools that hold up.",
+    creditLabel: "Built with zudo-composer",
+  },
+});
+
+const NAVIGATION: [id: string, label: string, href: string, inHeader: boolean, inFooter: boolean][] = [
+  ["articles", "Articles", "/articles", true, false],
+  ["craft", "Craft", "/craft", true, false],
+  ["attention", "Attention", "/attention", true, false],
+  ["tools", "Tools", "/tools", true, false],
+  ["about", "About", "/about", true, true],
+  ["authors", "Authors", "/authors", false, true],
+  ["newsletter", "Newsletter", "/newsletter", false, true],
+];
+NAVIGATION.forEach(([id, label, href, inHeader, inFooter], index) => site.entry(navigationLinks, {
+  id: `navigation-${id}`, values: { label, href, inHeader, inFooter, order: index + 1 },
+}));
+
+site.entry(homeContent, {
+  id: "home-content",
+  values: {
+    heroHeading: "Notes from the margin",
+    heroLead: "Short essays on craft, focus and the tools that hold up — written slowly, by two people who would rather do one thing well.",
+    heroLink: "About the journal",
+    latestEyebrow: "Latest",
+    latestHeading: "Recent essays",
+    note: DEMO_NOTE,
+  },
+});
+
+site.entry(articlesContent, {
+  id: "articles-content",
+  values: { eyebrow: "Archive", heading: "All articles", intro: "Every essay, newest first. Filter by the thread you are following." },
+});
+
+site.entry(authorsContent, {
+  id: "authors-content",
+  values: { heading: "Authors", intro: "Margin Notes has two writers. Each essay is signed." },
+});
+
+site.entry(newsletterContent, {
+  id: "newsletter-content",
+  values: {
+    eyebrow: "Newsletter",
+    heading: "The Sunday note",
+    intro: "One short letter a week, on Sunday morning.",
+    body: [
+      "Each Sunday the note brings the newest essay, one passage from a book we are reading slowly, and one small thing to try in the week ahead. It is short enough to read with the first cup of tea.",
+      "There is no tracking, no sponsor and no second email. If a week has nothing worth sending, nothing is sent.",
+    ].join("\n\n"),
+    note: DEMO_NOTE,
   },
 });
 
@@ -310,9 +428,6 @@ const pageCopyInputs: { id: string; title: string; description: string; keywords
     keywords: "essays, craft, attention, tools",
   },
   { id: "page-articles", title: "All articles", description: "Every Margin Notes essay, newest first. Follow one thread: craft, attention or tools.", keywords: "essays, archive" },
-  { id: "page-tag-craft", title: "Craft", description: "Essays on how good work gets made: sharpening, drafting and reading with a pencil.", keywords: "craft, drafting, sharpening" },
-  { id: "page-tag-attention", title: "Attention", description: "Essays on where attention goes, and the small daily habits that protect it.", keywords: "attention, focus, habits" },
-  { id: "page-tag-tools", title: "Tools", description: "Essays on choosing, maintaining and repairing the things we work with.", keywords: "tools, repair, maintenance" },
   { id: "page-authors", title: "Authors", description: "Margin Notes is written by Mina Okafor and Teodor Lindqvist, and each essay is signed.", keywords: "authors, Mina Okafor, Teodor Lindqvist" },
   {
     id: "page-about", title: "About the journal",
@@ -325,6 +440,67 @@ const pageCopyInputs: { id: string; title: string; description: string; keywords
 for (const { id, title, description, keywords, image } of pageCopyInputs) {
   site.entry(pageCopy, { id, values: { title, description, keywords, ...(image ? { socialImage: shareImage(image) } : {}) } });
 }
+
+// ── Global frame ────────────────────────────────────────────────────────────
+
+/** Fills the props of one node, each from the field named for it. */
+const fill = (nodeId: string, props: Record<string, string>): BindingInput[] => Object.entries(props).map(([prop, field]) => ({ field, nodeId, prop }));
+const picture = (nodeId: string, field: string): BindingInput[] => [
+  { field, nodeId, prop: "src", projection: { kind: "asset-url" } },
+  { field, nodeId, prop: "alt", projection: { kind: "asset-text", field: "alt" } },
+];
+/** Holds one shared block where a page or the template has no slot of its own for it. */
+const holder = (id: string) => node("blog.stack", { gap: "md" }, {}, id);
+const inOrder = { kind: "collection" as const, sort: [{ field: "order", direction: "asc" as const }] };
+
+const frame = site.template({
+  name: "Site frame",
+  root: [
+    node("blog.header", { brand: "Margin Notes", brandHref: "/" }, {}, "frame-header"),
+    node("blog.container", { width: "page" }, {}, "frame-main"),
+    holder("frame-footer"),
+  ],
+  outlet: { target: { parentId: "frame-main", slotId: "content" } },
+});
+
+const navigationLink = site.page({ name: "Navigation link", root: [node("blog.nav-link", {}, {}, "navigation-link")] });
+const navigationIn = (name: string, field: "inHeader" | "inFooter") => site.mapping({
+  name,
+  model: navigationLinks,
+  composition: navigationLink,
+  mode: { ...inOrder, conditions: [{ field, operator: "equals", value: true }] },
+  bindings: fill("navigation-link", { label: "label", href: "href" }),
+});
+
+// What several pages share, each filled from the one entry of "Site copy".
+const shared = (name: string, root: NodeInput[], bindings: BindingInput[]) => site.mapping({
+  name,
+  model: siteCopy,
+  composition: site.page({ name, root }),
+  mode: { kind: "collection", limit: 1 },
+  bindings,
+});
+const heading = (id: string) => node("blog.section-heading", { eyebrow: "", as: "h2" }, {}, id);
+const footer = shared("Footer", [node("blog.footer", { creditHref: "https://zudo-composer.zudolab.dev" }, {}, "footer")], fill("footer", { smallPrint: "smallPrint", creditLabel: "creditLabel" }));
+const newsletter = shared("Newsletter box", [node("blog.newsletter", {}, {}, "newsletter")],
+  fill("newsletter", { heading: "newsletterHeading", lead: "newsletterLead", buttonLabel: "newsletterButton", successText: "newsletterDone" }));
+const relatedHeading = shared("More essays heading", [heading("related-heading")], fill("related-heading", { heading: "relatedHeading" }));
+const essaysHeading = shared("Essays heading", [heading("essays-heading")], fill("essays-heading", { heading: "essaysHeading" }));
+const discussion = shared("Discussion", [
+  heading("comments-heading"),
+  node("blog.comment-list", {}, {}, "comments"),
+  node("blog.comment-form", {}, {}, "comment-form"),
+  node("blog.demo-note", {}, {}, "comment-note"),
+], [
+  ...fill("comments-heading", { heading: "commentsHeading" }),
+  ...fill("comments", { emptyText: "commentsEmpty" }),
+  ...fill("comment-form", { heading: "commentFormHeading", buttonLabel: "commentButton", successText: "commentDone" }),
+  ...fill("comment-note", { text: "commentNote" }),
+]);
+
+site.attach(navigationIn("Header link", "inHeader"), { nodeId: "frame-header", slotId: "nav" }, "header-links");
+site.attach(footer, { nodeId: "frame-footer", slotId: "content" }, "frame-footer");
+site.attach(navigationIn("Footer link", "inFooter"), { nodeId: "footer", slotId: "nav" }, "footer-links");
 
 // ── Item compositions (detached; one per list kind) ────────────────────────
 
@@ -341,23 +517,18 @@ const cardMapping = (name: string, mode: Omit<CollectionModeInput, "kind">) => s
   composition: articleCard,
   mode: { kind: "collection", sort: byDateDesc, ...mode },
   bindings: [
-    { field: "title", nodeId: "article-card", prop: "title" },
+    ...fill("article-card", { title: "title", slug: "slug", intro: "intro", tag1: "tag1", tag2: "tag2", tag3: "tag3" }),
     { field: "slug", nodeId: "article-card", prop: "href", transform: { kind: "prefix", prefix: "/articles/" } },
-    { field: "slug", nodeId: "article-card", prop: "slug" },
-    { field: "intro", nodeId: "article-card", prop: "intro" },
     { field: "date", nodeId: "article-card", prop: "date", transform: { kind: "date-medium" } },
-    { field: "cover", nodeId: "article-card", prop: "src", projection: { kind: "asset-url" } },
-    { field: "cover", nodeId: "article-card", prop: "alt", projection: { kind: "asset-text", field: "alt" } },
-    { field: "tag1", nodeId: "article-card", prop: "tag1" },
-    { field: "tag2", nodeId: "article-card", prop: "tag2" },
-    { field: "tag3", nodeId: "article-card", prop: "tag3" },
+    ...picture("article-card", "cover"),
   ],
 });
 
 const allCards = cardMapping("Article cards all", {});
 const relatedCards = cardMapping("Article cards related", { limit: 4 });
 const authorArticleCards = cardMapping("Article cards by author", { conditions: [{ field: "author", operator: "refers-to-enclosing" }] });
-const tagCards = Object.fromEntries(TAGS.map((tag) => [tag, cardMapping(`Article cards ${tag}`, { conditions: [{ field: "tags", operator: "contains", value: tag }] })])) as Record<Tag, ReturnType<typeof cardMapping>>;
+// The one list for every tag: each page takes the articles that name its own tag.
+const tagCards = cardMapping("Article cards by tag", { conditions: [{ field: "tags", operator: "refers-to-enclosing" }] });
 
 const authorCards = site.mapping({
   name: "Author cards",
@@ -365,11 +536,9 @@ const authorCards = site.mapping({
   composition: authorCardItem,
   mode: { kind: "collection", sort: [{ field: "name", direction: "asc" }] },
   bindings: [
-    { field: "name", nodeId: "author-card", prop: "name" },
+    ...fill("author-card", { name: "name", bio: "bio" }),
     { field: "slug", nodeId: "author-card", prop: "href", transform: { kind: "prefix", prefix: "/authors/" } },
-    { field: "bio", nodeId: "author-card", prop: "bio" },
-    { field: "avatar", nodeId: "author-card", prop: "src", projection: { kind: "asset-url" } },
-    { field: "avatar", nodeId: "author-card", prop: "alt", projection: { kind: "asset-text", field: "alt" } },
+    ...picture("author-card", "avatar"),
   ],
 });
 
@@ -377,75 +546,91 @@ const commentMapping = site.mapping({
   name: "Comments",
   model: comments,
   composition: commentItem,
-  mode: { kind: "collection", conditions: [{ field: "article", operator: "refers-to-enclosing" }], sort: [{ field: "order", direction: "asc" }] },
+  mode: { ...inOrder, conditions: [{ field: "article", operator: "refers-to-enclosing" }] },
   bindings: [
-    { field: "name", nodeId: "comment", prop: "name" },
+    ...fill("comment", { name: "name", body: "body" }),
     { field: "date", nodeId: "comment", prop: "date", transform: { kind: "date-medium" } },
-    { field: "body", nodeId: "comment", prop: "body" },
   ],
 });
+// The article around it is the one of the page that shows the discussion.
+site.attach(commentMapping, { nodeId: "comments", slotId: "comments" }, "article-comments");
 
-// ── Static pages ────────────────────────────────────────────────────────────
+// ── Pages ───────────────────────────────────────────────────────────────────
 
-const home = site.page({
+const homePage = site.page({
   name: "Home",
   template: frame,
   root: [
-    node("blog.home-hero", {
-      heading: "Notes from the margin",
-      lead: "Short essays on craft, focus and the tools that hold up — written slowly, by two people who would rather do one thing well.",
-      linkLabel: "About the journal",
-      linkHref: "/about",
-    }, {}, "home-hero"),
+    node("blog.home-hero", { linkHref: "/about" }, {}, "home-hero"),
     node("blog.section", { rule: true }, {
       content: [
-        node("blog.section-heading", { eyebrow: "Latest", heading: "Recent essays", as: "h2" }, {}, "home-latest-heading"),
+        node("blog.section-heading", { as: "h2" }, {}, "home-latest-heading"),
         node("blog.article-list", { chips: false, columns: "2", mode: "all" }, {}, "home-latest"),
       ],
     }, "home-latest-section"),
-    node("blog.section", { rule: true }, { content: [newsletterForm("home-newsletter")] }, "home-newsletter-section"),
-    demoNote("home-demo-note"),
+    node("blog.section", { rule: true }, {}, "home-newsletter-section"),
+    node("blog.demo-note", {}, {}, "home-demo-note"),
+  ],
+});
+const homeMapping = site.mapping({
+  name: "Home",
+  model: homeContent,
+  composition: homePage,
+  bindings: [
+    ...fill("home-hero", { heading: "heroHeading", lead: "heroLead", linkLabel: "heroLink" }),
+    ...fill("home-latest-heading", { eyebrow: "latestEyebrow", heading: "latestHeading" }),
+    ...fill("home-demo-note", { text: "note" }),
   ],
 });
 site.attach(allCards, { nodeId: "home-latest", slotId: "articles" });
+site.attach(newsletter, { nodeId: "home-newsletter-section", slotId: "content" }, "home-newsletter");
 
 const articlesPage = site.page({
   name: "Articles",
   template: frame,
   root: [
-    node("blog.page-heading", { eyebrow: "Archive", heading: "All articles", intro: "Every essay, newest first. Filter by the thread you are following." }, {}, "articles-heading"),
-    node("blog.article-list", { chips: true, columns: "3", mode: "all", tagOptions: [...TAGS] }, {}, "articles-all"),
+    node("blog.page-heading", {}, {}, "articles-heading"),
+    node("blog.article-list", { chips: true, columns: "3", mode: "all", tagOptions: Object.keys(tagInputs) }, {}, "articles-all"),
   ],
+});
+const articlesMapping = site.mapping({
+  name: "Articles",
+  model: articlesContent,
+  composition: articlesPage,
+  bindings: fill("articles-heading", { eyebrow: "eyebrow", heading: "heading", intro: "intro" }),
 });
 site.attach(allCards, { nodeId: "articles-all", slotId: "articles" });
 
-const tagIntros: Record<Tag, string> = {
-  craft: "How good work gets made: sharpening, drafting and reading with a pencil.",
-  attention: "Where attention goes, and the small daily habits that protect it.",
-  tools: "Choosing, maintaining and repairing the things we work with.",
-};
-
-const tagPages = Object.fromEntries(TAGS.map((tag) => {
-  const title = tag.charAt(0).toUpperCase() + tag.slice(1);
-  const page = site.page({
-    name: `Tag ${tag}`,
-    template: frame,
-    root: [
-      node("blog.page-heading", { eyebrow: "Tag", heading: title, intro: tagIntros[tag] }, {}, `tag-${tag}-heading`),
-      node("blog.article-list", { chips: false, columns: "2", mode: "all" }, {}, `tag-${tag}-list`),
-    ],
-  });
-  site.attach(tagCards[tag], { nodeId: `tag-${tag}-list`, slotId: "articles" });
-  return [tag, page];
-})) as Record<Tag, Page>;
+const tagPage = site.page({
+  name: "Tag page",
+  template: frame,
+  root: [
+    node("blog.page-heading", { eyebrow: "Tag" }, {}, "tag-heading"),
+    node("blog.article-list", { chips: false, columns: "2", mode: "all" }, {}, "tag-list"),
+  ],
+});
+const tagPageMapping = site.mapping({
+  name: "Tag page",
+  model: tags,
+  composition: tagPage,
+  mode: inOrder,
+  bindings: fill("tag-heading", { heading: "name", intro: "intro" }),
+});
+site.attach(tagCards, { nodeId: "tag-list", slotId: "articles" }, "tag-cards");
 
 const authorsPage = site.page({
   name: "Authors",
   template: frame,
   root: [
-    node("blog.page-heading", { eyebrow: "", heading: "Authors", intro: "Margin Notes has two writers. Each essay is signed." }, {}, "authors-heading"),
+    node("blog.page-heading", { eyebrow: "" }, {}, "authors-heading"),
     node("blog.section", { rule: false }, { content: [node("blog.author-grid", {}, {}, "authors-grid")] }, "authors-section"),
   ],
+});
+const authorsMapping = site.mapping({
+  name: "Authors",
+  model: authorsContent,
+  composition: authorsPage,
+  bindings: fill("authors-heading", { heading: "heading", intro: "intro" }),
 });
 site.attach(authorCards, { nodeId: "authors-grid", slotId: "authors" });
 
@@ -453,20 +638,23 @@ const newsletterPage = site.page({
   name: "Newsletter",
   template: frame,
   root: [
-    node("blog.page-heading", { eyebrow: "Newsletter", heading: "The Sunday note", intro: "One short letter a week, on Sunday morning." }, {}, "newsletter-heading"),
-    node("blog.prose-body", {
-      markdown: [
-        "Each Sunday the note brings the newest essay, one passage from a book we are reading slowly, and one small thing to try in the week ahead. It is short enough to read with the first cup of tea.",
-        "There is no tracking, no sponsor and no second email. If a week has nothing worth sending, nothing is sent.",
-      ].join("\n\n"),
-      dropCap: false,
-    }, {}, "newsletter-body"),
-    newsletterForm("newsletter-form"),
-    demoNote("newsletter-demo-note"),
+    node("blog.page-heading", {}, {}, "newsletter-heading"),
+    node("blog.prose-body", { dropCap: false }, {}, "newsletter-body"),
+    holder("newsletter-form"),
+    node("blog.demo-note", {}, {}, "newsletter-demo-note"),
   ],
 });
-
-// ── Entry pages (linked to the frame) ───────────────────────────────────────
+const newsletterMapping = site.mapping({
+  name: "Newsletter",
+  model: newsletterContent,
+  composition: newsletterPage,
+  bindings: [
+    ...fill("newsletter-heading", { eyebrow: "eyebrow", heading: "heading", intro: "intro" }),
+    ...fill("newsletter-body", { markdown: "body" }),
+    ...fill("newsletter-demo-note", { text: "note" }),
+  ],
+});
+site.attach(newsletter, { nodeId: "newsletter-form", slotId: "content" }, "newsletter-form");
 
 const articlePage = site.page({
   name: "Article page",
@@ -477,27 +665,14 @@ const articlePage = site.page({
     node("blog.tag-list", { basePath: "/" }, {}, "article-tags"),
     node("blog.author-card", { variant: "inline" }, {}, "article-author"),
     node("blog.section", { rule: true }, {
-      content: [
-        node("blog.section-heading", { eyebrow: "", heading: "Keep reading", as: "h2" }, {}, "article-related-heading"),
-        node("blog.related-articles", { heading: "", limit: 3 }, {}, "article-related"),
-      ],
+      content: [holder("article-related-heading"), node("blog.related-articles", { heading: "", limit: 3 }, {}, "article-related")],
     }, "article-related-section"),
-    node("blog.section", { rule: true }, {
-      content: [
-        node("blog.container", { width: "measure" }, {
-          content: [
-            node("blog.section-heading", { eyebrow: "", heading: "Comments", as: "h2" }, {}, "article-comments-heading"),
-            node("blog.comment-list", { emptyText: "No comments yet. Be the first." }, {}, "article-comments"),
-            node("blog.comment-form", { heading: "Leave a comment", buttonLabel: "Post comment", successText: "Posted locally — this demo keeps nothing." }, {}, "article-comment-form"),
-            demoNote("article-demo-note"),
-          ],
-        }, "article-comments-column"),
-      ],
-    }, "article-comments-section"),
+    node("blog.section", { rule: true }, { content: [node("blog.container", { width: "measure" }, {}, "article-discussion")] }, "article-comments-section"),
   ],
 });
+site.attach(relatedHeading, { nodeId: "article-related-heading", slotId: "content" }, "related-heading");
 site.attach(relatedCards, { nodeId: "article-related", slotId: "articles" });
-site.attach(commentMapping, { nodeId: "article-comments", slotId: "comments" });
+site.attach(discussion, { nodeId: "article-discussion", slotId: "content" }, "article-discussion");
 
 const articlePageMapping = site.mapping({
   name: "Article page",
@@ -505,27 +680,17 @@ const articlePageMapping = site.mapping({
   composition: articlePage,
   mode: { kind: "collection", sort: byDateDesc },
   bindings: [
-    { field: "tag1", nodeId: "article-header", prop: "eyebrow" },
-    { field: "title", nodeId: "article-header", prop: "title" },
-    { field: "intro", nodeId: "article-header", prop: "intro" },
-    { field: "authorName", nodeId: "article-header", prop: "authorName" },
+    ...fill("article-header", { eyebrow: "tag1", title: "title", intro: "intro", authorName: "authorName", bodyLength: "bodyLength" }),
     { field: "author", nodeId: "article-header", prop: "authorHref", projection: { kind: "route-link" } },
-    { field: "authorAvatar", nodeId: "article-avatar", prop: "src", projection: { kind: "asset-url" } },
-    { field: "authorAvatar", nodeId: "article-avatar", prop: "alt", projection: { kind: "asset-text", field: "alt" } },
     { field: "date", nodeId: "article-header", prop: "date", transform: { kind: "date-medium" } },
-    { field: "bodyLength", nodeId: "article-header", prop: "bodyLength" },
-    { field: "cover", nodeId: "article-header", prop: "src", projection: { kind: "asset-url" } },
-    { field: "cover", nodeId: "article-header", prop: "alt", projection: { kind: "asset-text", field: "alt" } },
+    ...picture("article-header", "cover"),
     { field: "cover", nodeId: "article-header", prop: "caption", projection: { kind: "asset-text", field: "caption" } },
-    { field: "body", nodeId: "article-body", prop: "markdown" },
-    { field: "tag1", nodeId: "article-tags", prop: "tag1" },
-    { field: "tag2", nodeId: "article-tags", prop: "tag2" },
-    { field: "tag3", nodeId: "article-tags", prop: "tag3" },
-    { field: "authorName", nodeId: "article-author", prop: "name" },
+    ...picture("article-avatar", "authorAvatar"),
+    ...fill("article-body", { markdown: "body" }),
+    ...fill("article-tags", { tag1: "tag1", tag2: "tag2", tag3: "tag3" }),
+    ...fill("article-author", { name: "authorName", bio: "authorBio" }),
     { field: "author", nodeId: "article-author", prop: "href", projection: { kind: "route-link" } },
-    { field: "authorBio", nodeId: "article-author", prop: "bio" },
-    { field: "authorAvatar", nodeId: "article-author", prop: "src", projection: { kind: "asset-url" }, id: "article-page-author-card-src" },
-    { field: "authorAvatar", nodeId: "article-author", prop: "alt", projection: { kind: "asset-text", field: "alt" }, id: "article-page-author-card-alt" },
+    ...picture("article-author", "authorAvatar").map((binding) => ({ ...binding, id: `article-page-author-card-${binding.prop}` })),
   ],
 });
 
@@ -535,13 +700,11 @@ const authorPage = site.page({
   root: [
     node("blog.author-card", { variant: "hero" }, {}, "author-hero"),
     node("blog.section", { rule: true }, {
-      content: [
-        node("blog.section-heading", { eyebrow: "", heading: "Essays", as: "h2" }, {}, "author-articles-heading"),
-        node("blog.article-list", { chips: false, columns: "2", mode: "all" }, {}, "author-articles"),
-      ],
+      content: [holder("author-articles-heading"), node("blog.article-list", { chips: false, columns: "2", mode: "all" }, {}, "author-articles")],
     }, "author-articles-section"),
   ],
 });
+site.attach(essaysHeading, { nodeId: "author-articles-heading", slotId: "content" }, "essays-heading");
 site.attach(authorArticleCards, { nodeId: "author-articles", slotId: "articles" });
 
 const authorPageMapping = site.mapping({
@@ -549,54 +712,49 @@ const authorPageMapping = site.mapping({
   model: authors,
   composition: authorPage,
   mode: { kind: "collection", sort: [{ field: "name", direction: "asc" }] },
-  bindings: [
-    { field: "name", nodeId: "author-hero", prop: "name" },
-    { field: "bio", nodeId: "author-hero", prop: "bio" },
-    { field: "avatar", nodeId: "author-hero", prop: "src", projection: { kind: "asset-url" } },
-    { field: "avatar", nodeId: "author-hero", prop: "alt", projection: { kind: "asset-text", field: "alt" } },
-  ],
+  bindings: [...fill("author-hero", { name: "name", bio: "bio" }), ...picture("author-hero", "avatar")],
 });
 
 const aboutPage = site.page({
   name: "About page",
   template: frame,
   root: [
-    node("blog.page-heading", { eyebrow: "About" }, {}, "about-heading"),
+    node("blog.page-heading", {}, {}, "about-heading"),
     node("blog.prose-body", { dropCap: false }, {}, "about-body"),
-    node("blog.callout", { title: "About this site", markdown: "Margin Notes is a demo site built with [zudo-composer](https://zudo-composer.zudolab.dev). The essays are real; the comments, forms and newsletter are mocks that keep nothing.", tone: "soft" }, {}, "about-callout"),
+    node("blog.callout", { tone: "soft" }, {}, "about-callout"),
   ],
 });
-
 const aboutPageMapping = site.mapping({
   name: "About page",
   model: about,
   composition: aboutPage,
   bindings: [
-    { field: "heading", nodeId: "about-heading", prop: "heading" },
-    { field: "intro", nodeId: "about-heading", prop: "intro" },
-    { field: "body", nodeId: "about-body", prop: "markdown" },
+    ...fill("about-heading", { eyebrow: "eyebrow", heading: "heading", intro: "intro" }),
+    ...fill("about-body", { markdown: "body" }),
+    ...fill("about-callout", { title: "boxHeading", markdown: "boxText" }),
   ],
 });
 
 // ── Sitemap ─────────────────────────────────────────────────────────────────
 
-const articlesRoute = {
-  id: "articles", title: "Articles", slug: "articles", page: articlesPage,
-  children: [{ id: "article", title: "Article", mapping: articlePageMapping, route: "entry-field" as const, field: "slug", titleField: "title" }],
+const articlesRoute: RouteInput = {
+  id: "articles", title: "Articles", slug: "articles", mapping: articlesMapping,
+  children: [{ id: "article", title: "Article", mapping: articlePageMapping, route: "entry-field", field: "slug", titleField: "title" }],
 };
-const tagRoutes = Object.fromEntries(TAGS.map((tag) => [tag, { id: `tag-${tag}`, title: tag.charAt(0).toUpperCase() + tag.slice(1), slug: tag, page: tagPages[tag] }])) as Record<Tag, { id: string; title: string; slug: string; page: Page }>;
-const authorsRoute = {
-  id: "authors", title: "Authors", slug: "authors", page: authorsPage,
-  children: [{ id: "author", title: "Author", mapping: authorPageMapping, route: "entry-field" as const, field: "slug", titleField: "name" }],
+const tagRoute: RouteInput = { id: "tag", title: "Tag", mapping: tagPageMapping, route: "entry-field", field: "slug", titleField: "name" };
+const authorsRoute: RouteInput = {
+  id: "authors", title: "Authors", slug: "authors", mapping: authorsMapping,
+  children: [{ id: "author", title: "Author", mapping: authorPageMapping, route: "entry-field", field: "slug", titleField: "name" }],
 };
-const aboutRoute = { id: "about", title: "About", slug: "about", mapping: aboutPageMapping, route: "single" as const };
-const newsletterRoute = { id: "newsletter", title: "Newsletter", slug: "newsletter", page: newsletterPage };
+const aboutRoute: RouteInput = { id: "about", title: "About", slug: "about", mapping: aboutPageMapping };
+const newsletterRoute: RouteInput = { id: "newsletter", title: "Newsletter", slug: "newsletter", mapping: newsletterMapping };
 
+// A navigation item names one page, so the tags stay out of it.
 site.sitemap({
   name: "Margin Notes sitemap",
-  root: { id: "home", title: "Home", page: home, children: [articlesRoute, tagRoutes.craft, tagRoutes.attention, tagRoutes.tools, authorsRoute, aboutRoute, newsletterRoute] },
+  root: { id: "home", title: "Home", mapping: homeMapping, children: [articlesRoute, tagRoute, authorsRoute, aboutRoute, newsletterRoute] },
   navigation: {
-    primary: [articlesRoute, tagRoutes.craft, tagRoutes.attention, tagRoutes.tools, aboutRoute].map((route) => ({ route })),
+    primary: [articlesRoute, aboutRoute].map((route) => ({ route })),
     footer: [aboutRoute, authorsRoute, newsletterRoute].map((route) => ({ route })),
   },
 });

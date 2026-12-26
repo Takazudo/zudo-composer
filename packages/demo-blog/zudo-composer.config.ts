@@ -20,6 +20,14 @@ export default defineComposerConfig({
       "blog.page-heading": { labelProp: "heading", heading: true },
       "blog.related-articles": { labelProp: "heading" },
     },
+    typeOrder: ["page-copy", "site-copy", "navigation-links", "home-content", "articles", "tags", "authors", "comments", "articles-content", "authors-content", "newsletter-content", "about"],
+    listOrder: {
+      home: ["articles", "home-content"],
+      articles: ["articles", "articles-content"],
+      tag: ["articles", "tags"],
+      authors: ["authors", "authors-content"],
+      author: ["articles", "authors"],
+    },
     site, pageMetadata,
   },
 });
