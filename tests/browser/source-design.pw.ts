@@ -6,6 +6,7 @@
  */
 
 import { expect, type Page } from "@playwright/test";
+import { expectAccessible } from "./accessibility";
 import { test } from "./host-test";
 import { openStudio } from "./studio";
 
@@ -194,14 +195,14 @@ const SCREENS: Record<keyof typeof PARTS, { path: string; ready: string; rail?: 
   list: { path: ARTICLES, ready: ".cms-entry", rail: true },
   editor: { path: `${ARTICLES}&entry=article-small-loops`, ready: ".cms-occurrence[aria-pressed='true']" },
   search: { path: JOURNAL, ready: "dialog[open] .cms-result", open: (page) => page.keyboard.press("Control+k") },
-  "full preview": { path: JOURNAL, ready: ".cms-back", open: (page) => page.getByRole("button", { name: "Open site preview" }).click() },
+  "full preview": { path: JOURNAL, ready: ".cms-back", open: (page) => page.getByRole("button", { name: "Open preview" }).click() },
   files: { path: "/assets", ready: ".cms-asset-tile", rail: true },
   "file details": { path: "/assets?provider=asset-files&asset=assets-73126e8e-0797-47b4-b609-d260e231f234", ready: ".cms-inspector__row" },
 };
 
 for (const [name, screen] of Object.entries(SCREENS)) {
   const parts: readonly Part[] = PARTS[name as keyof typeof PARTS];
-  test(`${name} has the design's sizes and colours`, async ({ page, documentReady }) => {
+  test(`${name} has the design's sizes and colours, and axe finds nothing`, async ({ page, documentReady }) => {
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
     await openStudio(page, documentReady, screen.path, { width: 1440, height: 900 });
     await screen.open?.(page);
@@ -209,11 +210,13 @@ for (const [name, screen] of Object.entries(SCREENS)) {
     for (const theme of ["dark", "light"] as const) {
       await page.emulateMedia({ colorScheme: theme });
       await expectDesign(page, theme, parts, coloursIn(theme));
+      await expectAccessible(page, theme);
     }
     for (const [index, [width, height]] of WINDOWS.entries()) {
       await page.setViewportSize({ width, height });
       if (screen.rail && width === 1049) await page.getByRole("button", { name: "Open navigation" }).click();
       await expectDesign(page, `${width}x${height}`, parts, sizesAt(index));
+      if (width === 390) await expectAccessible(page, `${width}x${height}`);
     }
   });
 }

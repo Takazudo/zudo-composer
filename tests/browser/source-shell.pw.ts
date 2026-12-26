@@ -95,7 +95,7 @@ test("the theme button switches the editor and the choice survives a reload", as
 test("the full preview covers the editor, and Escape comes back to the same place", async ({ page, documentReady }) => {
   await openStudio(page, documentReady, "/sitemapper", { opens: "Home" });
   await rail(page).getByRole("link", { name: "About" }).click();
-  await page.getByRole("button", { name: "Open site preview" }).click();
+  await page.getByRole("button", { name: "Open preview" }).click();
   await expect(rail(page)).toBeHidden();
   await expect(middle(page)).toBeHidden();
   await expect(livePage(page).getByRole("heading", { level: 1 })).toHaveText("About");
@@ -104,7 +104,7 @@ test("the full preview covers the editor, and Escape comes back to the same plac
   await page.keyboard.press("Escape");
   await expect(rail(page)).toBeVisible();
   await expect(title(page)).toHaveText("About");
-  await expect(page.getByRole("button", { name: "Open site preview" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Open preview" })).toBeFocused();
   await page.getByRole("button", { name: "Full screen preview" }).press("Enter");
   await page.getByRole("button", { name: "Back to CMS" }).press("Enter");
   await expect(page.getByRole("button", { name: "Full screen preview" })).toBeFocused();
@@ -135,6 +135,10 @@ test("below 1050px the page list is a drawer that gives focus back", async ({ pa
   const open = page.getByRole("button", { name: "Open navigation" });
   await open.click();
   await expect(rail(page).getByRole("link", { name: "About" })).toBeVisible();
+  // What the drawer covers cannot take the focus.
+  await expect(rail(page).getByRole("button", { name: "Collapse sidebar" })).toBeFocused();
+  await open.focus();
+  await expect(open).not.toBeFocused();
   await page.keyboard.press("Escape");
   await expect(rail(page).getByRole("link", { name: "About" })).toBeHidden();
   await expect(open).toBeFocused();
