@@ -167,7 +167,7 @@ describe("publishing from the drafts", () => {
     const { studio, view, offered, saved, nameField } = await open();
     offered.plan.mockResolvedValueOnce({ digest: "theirs", structureChanged: false, entries: [{ entry: ref("course", "course-5"), change: "added", fields: [nameField] }] });
     studio.dialog.value = { kind: "publish" };
-    await vi.waitFor(() => expect(rows(view)).toEqual(["CourseCourse · New entry"]));
+    await vi.waitFor(() => expect(rows(view)).toEqual(["CourseNew entry"]));
     const theirs = saved.providers.content[0]!.entries.find(({ id }) => id === "course-4")!;
     studio.site.applySaved(ref("course", "course-5"), { ...structuredClone(theirs), id: "course-5", values: { ...theirs.values, [nameField]: "Watercolour" } });
     await vi.waitFor(() => expect(rows(view)).toEqual(["WatercolourCourse · New entry"]));
