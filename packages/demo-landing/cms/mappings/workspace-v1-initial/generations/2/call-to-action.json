@@ -1,0 +1,72 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "call-to-action-callheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-copy-call-heading",
+        "target": {
+          "nodeId": "call-to-action",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "call-to-action-calllead-lead",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-copy-call-lead",
+        "target": {
+          "nodeId": "call-to-action",
+          "prop": "lead"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "call-to-action-callbutton-buttonlabel",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-copy-call-button",
+        "target": {
+          "nodeId": "call-to-action",
+          "prop": "buttonLabel"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "call-to-action"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "site-copy"
+    },
+    "id": "call-to-action",
+    "mode": {
+      "kind": "collection",
+      "query": {
+        "conditions": [],
+        "limit": 1,
+        "pins": [],
+        "publication": "published-only",
+        "sort": []
+      }
+    },
+    "name": "Call to action",
+    "schemaVersion": 2
+  },
+  "id": "call-to-action",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

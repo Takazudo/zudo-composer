@@ -1,0 +1,17 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "feature-timeline",
+  "lifecycle": "published",
+  "modelId": "feature-cards",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "feature-cards-body": "Day, week and month are the same surface. Zoom out to see the quarter; zoom in to move a single meeting.",
+    "feature-cards-highlighted": true,
+    "feature-cards-icon": "calendar",
+    "feature-cards-order": 4,
+    "feature-cards-page": "features",
+    "feature-cards-title": "One zoomable timeline"
+  }
+}

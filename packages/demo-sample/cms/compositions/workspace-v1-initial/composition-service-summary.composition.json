@@ -1,0 +1,35 @@
+{
+  "id": "service-summary",
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "updatedAt": "2026-08-31T00:00:00.000Z",
+  "document": {
+    "id": "service-summary",
+    "name": "Service summary",
+    "root": [
+      {
+        "componentId": "ui.card",
+        "componentVersion": 1,
+        "id": "service-summary",
+        "props": {
+          "padding": "sm",
+          "title": "Static service name",
+          "variant": "muted"
+        },
+        "slots": {
+          "body": [
+            {
+              "componentId": "ui.prose-p",
+              "componentVersion": 1,
+              "id": "service-summary-copy",
+              "props": {
+                "children": "Static service summary"
+              },
+              "slots": {}
+            }
+          ]
+        }
+      }
+    ],
+    "schemaVersion": 2
+  }
+}

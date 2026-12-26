@@ -5,10 +5,10 @@ import { ContactForm, Image, Prose, Section, SectionHeading, Split } from "demo-
 function LocalCompositionContent() {
   return (
     <>
-      <SectionHeading eyebrow="Nightjar Supply" heading="" intro="" as="h1" />
-      <Split ratio="1/1" left={<Image src="/uploaded-assets/asset-assets-b8badec4-c972-48f8-9944-b44d671723cc" alt="A dark workbench at night with a small lit brass lamp, a closed notebook and a pen" aspect="4/3" caption="The bench where the shop began." />} right={<Prose />} />
+      <SectionHeading eyebrow="" intro="" as="h1" />
+      <Split ratio="1/1" left={<Image aspect="4/3" />} right={<Prose />} />
       <Section tone="bg">
-        <ContactForm heading="Write to us" successText="Thanks — in a real shop we would reply within two days." />
+        <ContactForm />
       </Section>
     </>
   );

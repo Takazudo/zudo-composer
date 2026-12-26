@@ -1,0 +1,17 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "tag-attention",
+  "lifecycle": "published",
+  "modelId": "tags",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "tags-description": "Essays on where attention goes, and the small daily habits that protect it.",
+    "tags-intro": "Where attention goes, and the small daily habits that protect it.",
+    "tags-keywords": "attention, focus, habits",
+    "tags-name": "Attention",
+    "tags-order": 2,
+    "tags-slug": "attention"
+  }
+}

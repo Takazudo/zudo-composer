@@ -1,6 +1,6 @@
 import LinkedTemplate from "./composition-site-frame";
 
-import { AddToCart, Breadcrumbs, GalleryImage, PriceTag, ProductGallery, ProductHero, Prose, RelatedProducts, Section, SectionHeading, SpecTable, StatusBadge } from "demo-webshop/components";
+import { AddToCart, Breadcrumbs, GalleryImage, PriceTag, ProductGallery, ProductHero, Prose, RelatedProducts, Section, SectionHeading, SpecTable, Stack, StatusBadge } from "demo-webshop/components";
 
 function LocalCompositionContent() {
   return (
@@ -20,7 +20,7 @@ function LocalCompositionContent() {
         }
         copy={
           <>
-            <SectionHeading eyebrow="" heading="" intro="" as="h1" />
+            <SectionHeading eyebrow="" intro="" as="h1" />
             <PriceTag size="h2" />
             <StatusBadge />
             <AddToCart maxQuantity={10} />
@@ -29,11 +29,11 @@ function LocalCompositionContent() {
         }
       />
       <Section tone="bg">
-        <SectionHeading eyebrow="Specification" heading="Details" intro="" as="h2" />
+        <Stack gap="md" align="stretch" />
         <SpecTable />
       </Section>
       <Section tone="bg">
-        <SectionHeading eyebrow="Featured" heading="More from the shelf" intro="" as="h2" />
+        <Stack gap="md" align="stretch" />
         <RelatedProducts heading="" limit={3} />
       </Section>
     </>

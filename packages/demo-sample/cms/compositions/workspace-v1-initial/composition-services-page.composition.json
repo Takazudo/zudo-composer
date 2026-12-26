@@ -16,7 +16,7 @@
         "id": "services-heading",
         "props": {
           "as": "h1",
-          "eyebrow": "Services",
+          "eyebrow": "Static services eyebrow",
           "heading": "Static services heading",
           "intro": "Static services introduction"
         },
@@ -50,7 +50,7 @@
                     "id": "services-lead-placeholder",
                     "props": {
                       "aspect": "16/9",
-                      "label": "Interface review sketches",
+                      "label": "Static picture note",
                       "size": "lg"
                     },
                     "slots": {}
@@ -123,149 +123,14 @@
           "gap": "split",
           "min": "16rem"
         },
-        "slots": {
-          "items": [
-            {
-              "componentId": "ui.card",
-              "componentVersion": 1,
-              "id": "services-card-direction",
-              "props": {
-                "padding": "lg",
-                "title": "Direction",
-                "variant": "accent"
-              },
-              "slots": {
-                "body": [
-                  {
-                    "componentId": "ui.prose-p",
-                    "componentVersion": 1,
-                    "id": "services-card-direction-copy",
-                    "props": {
-                      "children": "A two-week framing sprint that ends in a written brief your team can act on."
-                    },
-                    "slots": {}
-                  },
-                  {
-                    "componentId": "ui.prose-p",
-                    "componentVersion": 1,
-                    "id": "services-card-direction-price",
-                    "props": {
-                      "children": "Starts from two weeks, one fixed fee."
-                    },
-                    "slots": {}
-                  },
-                  {
-                    "componentId": "ui.cta-button",
-                    "componentVersion": 1,
-                    "id": "services-card-direction-link",
-                    "props": {
-                      "arrow": true,
-                      "children": "Ask about Direction",
-                      "href": "/about",
-                      "variant": "secondary"
-                    },
-                    "slots": {}
-                  }
-                ]
-              }
-            },
-            {
-              "componentId": "ui.card",
-              "componentVersion": 1,
-              "id": "services-card-design",
-              "props": {
-                "padding": "md",
-                "title": "Design",
-                "variant": "default"
-              },
-              "slots": {
-                "body": [
-                  {
-                    "componentId": "ui.prose-p",
-                    "componentVersion": 1,
-                    "id": "services-card-design-copy",
-                    "props": {
-                      "children": "Interface and content design in weekly visible cycles, reviewed with the people who will use it."
-                    },
-                    "slots": {}
-                  },
-                  {
-                    "componentId": "ui.prose-p",
-                    "componentVersion": 1,
-                    "id": "services-card-design-price",
-                    "props": {
-                      "children": "Starts from four weekly cycles."
-                    },
-                    "slots": {}
-                  },
-                  {
-                    "componentId": "ui.cta-button",
-                    "componentVersion": 1,
-                    "id": "services-card-design-link",
-                    "props": {
-                      "arrow": true,
-                      "children": "Ask about Design",
-                      "href": "/about",
-                      "variant": "secondary"
-                    },
-                    "slots": {}
-                  }
-                ]
-              }
-            },
-            {
-              "componentId": "ui.card",
-              "componentVersion": 1,
-              "id": "services-card-delivery",
-              "props": {
-                "padding": "md",
-                "title": "Delivery",
-                "variant": "muted"
-              },
-              "slots": {
-                "body": [
-                  {
-                    "componentId": "ui.prose-p",
-                    "componentVersion": 1,
-                    "id": "services-card-delivery-copy",
-                    "props": {
-                      "children": "Build, handoff and review points on a fixed rhythm, so your team can maintain the result."
-                    },
-                    "slots": {}
-                  },
-                  {
-                    "componentId": "ui.prose-p",
-                    "componentVersion": 1,
-                    "id": "services-card-delivery-price",
-                    "props": {
-                      "children": "Starts from six weekly cycles."
-                    },
-                    "slots": {}
-                  },
-                  {
-                    "componentId": "ui.cta-button",
-                    "componentVersion": 1,
-                    "id": "services-card-delivery-link",
-                    "props": {
-                      "arrow": true,
-                      "children": "Ask about Delivery",
-                      "href": "/about",
-                      "variant": "secondary"
-                    },
-                    "slots": {}
-                  }
-                ]
-              }
-            }
-          ]
-        }
+        "slots": {}
       },
       {
         "componentId": "ui.callout",
         "componentVersion": 1,
         "id": "services-callout",
         "props": {
-          "title": "A flexible starting point",
+          "title": "Static services callout title",
           "tone": "note"
         },
         "slots": {

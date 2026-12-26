@@ -1,0 +1,93 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "checkout-heading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "checkout-content-heading",
+        "target": {
+          "nodeId": "checkout-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "checkout-formheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "checkout-content-form-heading",
+        "target": {
+          "nodeId": "checkout-form",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "checkout-doneheading-successheading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "checkout-content-done-heading",
+        "target": {
+          "nodeId": "checkout-form",
+          "prop": "successHeading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "checkout-donetext-successtext",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "checkout-content-done-text",
+        "target": {
+          "nodeId": "checkout-form",
+          "prop": "successText"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "checkout-note-text",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "checkout-content-note",
+        "target": {
+          "nodeId": "checkout-note",
+          "prop": "text"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "checkout"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "checkout-content"
+    },
+    "id": "checkout",
+    "mode": {
+      "kind": "single"
+    },
+    "name": "Checkout",
+    "schemaVersion": 2
+  },
+  "id": "checkout",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

@@ -1,0 +1,93 @@
+{
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "journal-eyebrow-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "journal-eyebrow-field",
+        "target": {
+          "nodeId": "journal-index-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "journal-heading-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "journal-heading-field",
+        "target": {
+          "nodeId": "journal-index-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "journal-intro-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "journal-intro-field",
+        "target": {
+          "nodeId": "journal-index-heading",
+          "prop": "intro"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "journal-callout-title-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "journal-callout-title-field",
+        "target": {
+          "nodeId": "journal-index-callout",
+          "prop": "title"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "journal-callout-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "journal-callout-field",
+        "target": {
+          "nodeId": "journal-index-callout-copy",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "journal-index-page"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "journal-content"
+    },
+    "id": "journal-page-mapping",
+    "mode": {
+      "kind": "single"
+    },
+    "name": "Journal page mapping",
+    "schemaVersion": 2
+  },
+  "id": "journal-page-mapping",
+  "updatedAt": "2026-08-31T00:00:00.000Z"
+}

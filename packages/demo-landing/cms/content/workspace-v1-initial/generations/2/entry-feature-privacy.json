@@ -1,0 +1,17 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "feature-privacy",
+  "lifecycle": "published",
+  "modelId": "feature-cards",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "feature-cards-body": "Colleagues see busy, not details, unless you share them. Org adds SSO and an audit log.",
+    "feature-cards-highlighted": false,
+    "feature-cards-icon": "lock",
+    "feature-cards-order": 9,
+    "feature-cards-page": "features",
+    "feature-cards-title": "Private by default"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "id": "cart-button",
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "id": "cart-button",
+    "name": "Cart button",
+    "root": [
+      {
+        "componentId": "shop.cart-button",
+        "componentVersion": 1,
+        "id": "cart-button",
+        "props": {
+          "href": "/cart"
+        },
+        "slots": {}
+      }
+    ],
+    "schemaVersion": 2
+  }
+}

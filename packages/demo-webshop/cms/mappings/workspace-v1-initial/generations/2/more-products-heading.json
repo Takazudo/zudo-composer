@@ -1,0 +1,58 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "more-products-heading-moreeyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-copy-more-eyebrow",
+        "target": {
+          "nodeId": "more-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "more-products-heading-moreheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-copy-more-heading",
+        "target": {
+          "nodeId": "more-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "more-products-heading"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "site-copy"
+    },
+    "id": "more-products-heading",
+    "mode": {
+      "kind": "collection",
+      "query": {
+        "conditions": [],
+        "limit": 1,
+        "pins": [],
+        "publication": "published-only",
+        "sort": []
+      }
+    },
+    "name": "More products heading",
+    "schemaVersion": 2
+  },
+  "id": "more-products-heading",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

@@ -1,0 +1,17 @@
+{
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "generation": 1,
+  "id": "service-direction",
+  "lifecycle": "published",
+  "modelId": "services",
+  "schemaVersion": 1,
+  "updatedAt": "2026-08-31T00:00:00.000Z",
+  "values": {
+    "service-card-style-field": "accent",
+    "service-description-field": "A two-week framing sprint that ends in a written brief your team can act on.",
+    "service-name-field": "Direction",
+    "service-order-field": 1,
+    "service-price-field": "Starts from two weeks, one fixed fee.",
+    "service-summary-field": "We frame the decision before we design anything."
+  }
+}

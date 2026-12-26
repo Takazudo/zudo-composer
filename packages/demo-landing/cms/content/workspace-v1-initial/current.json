@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "generation": 2,
-  "mutationToken": "5fa6d34adeb38616ab390cf76457f322809de5d097669ccb916185370689c256",
+  "mutationToken": "e385cd9737b6f146bed7e8feb19195277aa9a8fd9e8604361ee270eb9aad4343",
   "entries": [
     {
       "id": "entry-about-orrery",
-      "digest": "7ff80d2c3d2979d37c2f4b37f50f729dc2ba8b44f35fa32eb05161bdf7430bd5"
+      "digest": "d0a84b50a3414c8734d4e550a81db03171bdf8e3d3b85c67294a067c55b85fed"
     },
     {
       "id": "entry-faq-calendars",
@@ -40,6 +40,78 @@
       "digest": "70fd538c9edb274deb8b400f7651bb7b2cf8fa08f028f2194ee5698748142c45"
     },
     {
+      "id": "entry-feature-focus",
+      "digest": "89641898ea30d0c59fc816605d9a286659cdd786a1b04a9ec8c64295e0b988c8"
+    },
+    {
+      "id": "entry-feature-home-focus",
+      "digest": "e802254bd0508887dbf50f1f60318e4eff2a4ed0b3c7ff9a97684309b69c70fe"
+    },
+    {
+      "id": "entry-feature-home-people",
+      "digest": "bd512ea5e2e76a7583f1b848c65e97117efb4e896abb6f06caf693fd7e2eea45"
+    },
+    {
+      "id": "entry-feature-home-views",
+      "digest": "17f8513deda63c8ba5b2280d98df25badf09711af84eb70230adddae30f1bd33"
+    },
+    {
+      "id": "entry-feature-overlay",
+      "digest": "296cdbd8aa8711e35f76a55885c4beee10c82a0ac80dd213cebdc4d0e6a10eb5"
+    },
+    {
+      "id": "entry-feature-privacy",
+      "digest": "a567575262792c028f3ba5fb78b4bdcd23b5ed4281d43d247884f143ba62c0f5"
+    },
+    {
+      "id": "entry-feature-reminders",
+      "digest": "9b2027dedc16c646e92ec7b03b0449568473af414c3618f3d80e349be0ccb940"
+    },
+    {
+      "id": "entry-feature-timeline",
+      "digest": "04f6b1e458cfc29d1d5516a4615c39a0c387fc9bd2b20fcf41d3b67f462929c3"
+    },
+    {
+      "id": "entry-feature-workload",
+      "digest": "bfeae68df2c8fccd874866fa043701667495c508374562a11f295fbf7c8e8c16"
+    },
+    {
+      "id": "entry-features-content",
+      "digest": "9299100bf349acd6340ebaeb03871f7563f2519d161c0490696b27b96046d0d9"
+    },
+    {
+      "id": "entry-home-content",
+      "digest": "971cdabce0052fdaf513adf3923f2234b7583f13c8543643a54ccbdf4601f1f5"
+    },
+    {
+      "id": "entry-legal-privacy",
+      "digest": "c386ee5a1c11107a9978507acd31208a46c32d9189eaf0d09276454271f736a5"
+    },
+    {
+      "id": "entry-legal-terms",
+      "digest": "b0e822d71f813ba8c384a2ff0614dce71a7caeec4165e4a6ff2ef82581528792"
+    },
+    {
+      "id": "entry-navigation-about",
+      "digest": "2a0c1ced05e9f970c009a1bea42872ae667b2b29219d4ec566f4cf63b7f9fcc3"
+    },
+    {
+      "id": "entry-navigation-features",
+      "digest": "14311decbd517d02897ebb335d43a2ce62a929a1c701b01dd936384a19573528"
+    },
+    {
+      "id": "entry-navigation-pricing",
+      "digest": "f65d53ceaf89c890b62ab0de01314c1e4ead57a8b44d381f43b669606cc828f7"
+    },
+    {
+      "id": "entry-navigation-privacy",
+      "digest": "7f386dc7fcbea906be2a0be22f5e91765b12b7dfe41749c8a7a761758c764fe0"
+    },
+    {
+      "id": "entry-navigation-terms",
+      "digest": "0c2fd19a9c0c2a39ffbe4590e4e37f87923edb71cdc6d93c366252614396dd4b"
+    },
+    {
       "id": "entry-page-about",
       "digest": "3665fe9523edfd65d61803471d5157dc17cdbc003ba5b40298f2b75e16c9150b"
     },
@@ -56,12 +128,24 @@
       "digest": "edb9912b9c22e9bc7d93856aecf92d7ce10ad17106aafb158ec43a850ce0fba8"
     },
     {
-      "id": "entry-page-privacy",
-      "digest": "43e83400822248ce2845860ffda2290d496b4ea537a4ed2de66d69d6b9633a08"
+      "id": "entry-pricing-content",
+      "digest": "fd2d662bb641a223f51f7f0eb04c9f4e7ac8572b718536124046a0ca57948de6"
     },
     {
-      "id": "entry-page-terms",
-      "digest": "cfca81dbeb2005c57aa2fce83e200e4f5e7acde0a04e6f1e743ddc58bd3dbd5d"
+      "id": "entry-site-copy",
+      "digest": "e51317f7cb51155950f1c4294768a259b191faac4de83b14418c3a0dda460118"
+    },
+    {
+      "id": "entry-step-connect",
+      "digest": "19bfc5b86052536998ec52bb4a8ba3ab571d1a5f68ed4b1da17e82ffa463f448"
+    },
+    {
+      "id": "entry-step-mark",
+      "digest": "81add3a15ad84be457fc27959273a82d3f36d82cfa5b6a756100871834ac4a58"
+    },
+    {
+      "id": "entry-step-plan",
+      "digest": "60ff3aa0343af2da81efdc5359727764b93a6be257ab2ce7c89190ebca6fe42c"
     },
     {
       "id": "entry-testimonial-jonah",
@@ -93,15 +177,47 @@
     },
     {
       "id": "model-about",
-      "digest": "62d93a8c381e19ad8d073a5a392e4aaceef3a8f393743a68ec5653e4c7aa58bd"
+      "digest": "a0f55ca34297aa6f29cca9184a6854078e20f7f7654ffb2d9d97d51dea00f894"
     },
     {
       "id": "model-faq",
       "digest": "1f6efef22173ef9403b7db4d8ffd4458b63caa40a359aa74eeca377b33ccf27c"
     },
     {
+      "id": "model-feature-cards",
+      "digest": "5123a7ea1d9edd90c880bf8448619dc42a0dfbcba8dad12942c7b300438ae142"
+    },
+    {
+      "id": "model-features-content",
+      "digest": "2c5507c1f58b39167430126a1f301983af0ad015e0b6a5a7e3f2d05521c8d6a4"
+    },
+    {
+      "id": "model-home-content",
+      "digest": "b191897abe496170ac1e3b61bbd805aa5254696b3661f564005dc54f24204bdd"
+    },
+    {
+      "id": "model-legal-pages",
+      "digest": "246f04799be3f96ae1b1523a0b0f1bc81977152bff2bc7cc74cd3c6494c15ce8"
+    },
+    {
+      "id": "model-navigation-links",
+      "digest": "a7418c8bcf404f1245cb57631c545037e868a97f11fbdb6a5d8b5cc86cd12f73"
+    },
+    {
       "id": "model-page-copy",
       "digest": "1eb1b7d90974357690e476e7a2e302403012def2b6b2268c85526a2bc8a4dbb9"
+    },
+    {
+      "id": "model-pricing-content",
+      "digest": "d6e7eaec54303543bfbd72db3d2eea7c2072b9b22aee6362d9cf077e349f2b95"
+    },
+    {
+      "id": "model-site-copy",
+      "digest": "48c10c416d243dc2244e912cb26cb271b859aec33ae910da2e05659062f39db3"
+    },
+    {
+      "id": "model-steps",
+      "digest": "c5d24dd290dc7b60f15f8d8e2fc9c7a4435ec2a37a229b519cee024d1f36c6ff"
     },
     {
       "id": "model-testimonials",

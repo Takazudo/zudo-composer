@@ -1,27 +1,31 @@
 {
   "schemaVersion": 1,
   "generation": 2,
-  "mutationToken": "dc07d2f4d465540ba68e11771c98b834b7e34091aa536b771185b798dbd30026",
+  "mutationToken": "faf7b4d18d5c4e81517e38144ee2d8cd35c763beb29d7deb5c0bf5ff42fcde05",
   "entries": [
     {
       "id": "entry-about-entry",
-      "digest": "3b87e515c9b122ec73b93592f3835c88b0548446addeae97b3ca73f403826d72"
+      "digest": "6dade7523c579970f6af21e0902b9299cb903a400f5ad32684782e7e924ce1de"
     },
     {
       "id": "entry-article-first-question",
-      "digest": "81e4f4fd2ca210149e851c2a0ab8f8b5714228178132dd5514ab91bf42165a4f"
+      "digest": "fe89533cc324a7072e6f0ef750e2aa2dd4f24e5aeea4f62aaa2b6d1e8b19c56e"
     },
     {
       "id": "entry-article-moving-parts",
-      "digest": "cc3ac9b48f8457f3539bd6d1a588a3f3ee58996d9828c2bf26b543d8f848310b"
+      "digest": "b8c9c1c7d7695e082cce00808e34631fb4622ace3717f980e9e7c6a7ecb83370"
     },
     {
       "id": "entry-article-small-loops",
-      "digest": "6175a08d4c8a4718118d4d70c363c5da740f62db71b9fbe5baf2afeb091e7c29"
+      "digest": "c581ced38d97ac0042d7ad74a7ae5695bd6de593980d9dc5cab195e82d3515dc"
     },
     {
       "id": "entry-home-entry",
-      "digest": "991675efaa0606866209e45bff75903ac14ebf1d39164f9321c316914da91396"
+      "digest": "fc9ba137e1d3d1d5ef3c79f608c041aca5021cf2535d6dd5531046dc371d3d51"
+    },
+    {
+      "id": "entry-journal-entry",
+      "digest": "b9b3b723d6c248efbce3e6890f0002a3cb66ea3f3eb637248358da9b286474c3"
     },
     {
       "id": "entry-page-about",
@@ -40,8 +44,24 @@
       "digest": "4b6f928e9017ac70ac96b0cb4b5fe3f26bbabbeba869ff9470f032a3b4fb2e11"
     },
     {
+      "id": "entry-service-delivery",
+      "digest": "a62b5f10980124aa41b9dc9ccc842098324f733b141bd0f79bbb44155a5a3497"
+    },
+    {
+      "id": "entry-service-design",
+      "digest": "7094b2b504796b84fd7faa8b98c2bd8c5e2ce284efa02e286917fac0639d8fae"
+    },
+    {
+      "id": "entry-service-direction",
+      "digest": "0e304adb286a6aad2a7d90afe00bf5405ca637862129202d1c630112fdc87a2f"
+    },
+    {
       "id": "entry-services-entry",
-      "digest": "6398a2969e5cef18df2aa6ca12101cfdb8c8befebcd847a18e64c9ac2da527a0"
+      "digest": "572b1d825c788f22d9d6a9392dfe790a4ed591bb5ab653c63ca3336956286715"
+    },
+    {
+      "id": "entry-site-copy",
+      "digest": "c7f3c8daa285a453a8fa212e40e62c7b337114052d8e7b546fff28a7baaa1e30"
     },
     {
       "id": "meta",
@@ -49,23 +69,35 @@
     },
     {
       "id": "model-about-content",
-      "digest": "2c22fc2f3ef2764b78e4a7ddcfbb09dfda6457d7c209f71638aa7d042245f7fa"
+      "digest": "1815f3c6a90308c8d84c63ddb5a6e84a3647b35bb68e3c0e5deab0f689e759fd"
     },
     {
       "id": "model-home-content",
-      "digest": "f6f91ac635f5bb2089d8a36457c57df10249284f341220d8f6e3c21869846e73"
+      "digest": "f4012f86832352e1fd307000e62813b8748e38167ee957bb18ee96d4337685fc"
     },
     {
       "id": "model-journal-articles",
-      "digest": "4ca345424db89d4036dc11c8294cc38c2060a0bdee1801084394fdfa2b344589"
+      "digest": "ff6adbb99e6e5807955f4b481f0d20f870882f0295dd12280f3d232943808a13"
+    },
+    {
+      "id": "model-journal-content",
+      "digest": "b5d954c3813c565ec68ceb891c250df42bde61c59320d35ddc0838d592fa9f24"
     },
     {
       "id": "model-page-copy",
       "digest": "f1005b430892a7872446837b744af8f219d4b7a5bacf196a15780553aaab7ccb"
     },
     {
+      "id": "model-services",
+      "digest": "b07f4d45ff9e34fdaa572f1d4c6efedf003f59bc8ea9c586b88f9940bd7b900f"
+    },
+    {
       "id": "model-services-content",
-      "digest": "c7b01123e8c3139a9050443ebe0873a11801dfca51c197015bf86185e6134899"
+      "digest": "5232f8eae5d86613c8df7f09e2e8ffd7ecc140c6b3af8c7ad41d3d548d98714f"
+    },
+    {
+      "id": "model-site-copy",
+      "digest": "f4d12bbcde9b8ddff5f813d2d7d976273c083f645e37ee215a5f64befe82a960"
     }
   ]
 }

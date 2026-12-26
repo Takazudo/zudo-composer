@@ -1,0 +1,15 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "catalog-content",
+  "lifecycle": "published",
+  "modelId": "catalog-content",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "catalog-content-empty-text": "No products match. Try another shelf or a shorter search.",
+    "catalog-content-eyebrow": "Nightjar Supply",
+    "catalog-content-heading": "All products",
+    "catalog-content-intro": "Twelve objects for quiet work. Filter by shelf, sort by price or search by name."
+  }
+}

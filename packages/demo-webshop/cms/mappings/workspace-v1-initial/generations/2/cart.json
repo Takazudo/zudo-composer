@@ -1,0 +1,65 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "cart-heading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "cart-content-heading",
+        "target": {
+          "nodeId": "cart-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "cart-emptytext-emptytext",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "cart-content-empty-text",
+        "target": {
+          "nodeId": "cart-lines",
+          "prop": "emptyText"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "cart-note-text",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "cart-content-note",
+        "target": {
+          "nodeId": "cart-note",
+          "prop": "text"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "cart"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "cart-content"
+    },
+    "id": "cart",
+    "mode": {
+      "kind": "single"
+    },
+    "name": "Cart",
+    "schemaVersion": 2
+  },
+  "id": "cart",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

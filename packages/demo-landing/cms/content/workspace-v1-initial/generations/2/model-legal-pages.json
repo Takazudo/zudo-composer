@@ -1,0 +1,78 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "description": "The small print. Every entry is a page of its own.",
+    "fields": [
+      {
+        "id": "legal-pages-title",
+        "key": "title",
+        "kind": "text",
+        "label": "Title",
+        "required": true
+      },
+      {
+        "id": "legal-pages-slug",
+        "key": "slug",
+        "kind": "slug",
+        "label": "Slug",
+        "required": true
+      },
+      {
+        "id": "legal-pages-intro",
+        "key": "intro",
+        "kind": "long-text",
+        "label": "Intro",
+        "required": true
+      },
+      {
+        "id": "legal-pages-body",
+        "key": "body",
+        "kind": "markdown",
+        "label": "Body",
+        "required": true
+      },
+      {
+        "id": "legal-pages-description",
+        "key": "description",
+        "kind": "long-text",
+        "label": "Description",
+        "required": false
+      },
+      {
+        "id": "legal-pages-keywords",
+        "key": "keywords",
+        "kind": "text",
+        "label": "Keywords",
+        "required": false
+      },
+      {
+        "id": "legal-pages-social-title",
+        "key": "socialTitle",
+        "kind": "text",
+        "label": "Social title",
+        "required": false
+      },
+      {
+        "id": "legal-pages-social-description",
+        "key": "socialDescription",
+        "kind": "long-text",
+        "label": "Social description",
+        "required": false
+      },
+      {
+        "id": "legal-pages-social-image",
+        "key": "socialImage",
+        "kind": "asset-use",
+        "label": "Social image",
+        "required": false,
+        "use": "image"
+      }
+    ],
+    "id": "legal-pages",
+    "kind": "collection",
+    "name": "Legal pages",
+    "schemaVersion": 1
+  },
+  "id": "legal-pages",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

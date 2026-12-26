@@ -1,0 +1,136 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "features-eyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "features-content-eyebrow",
+        "target": {
+          "nodeId": "features-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "features-heading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "features-content-heading",
+        "target": {
+          "nodeId": "features-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "features-intro-intro",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "features-content-intro",
+        "target": {
+          "nodeId": "features-heading",
+          "prop": "intro"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "features-viewsimage-src",
+        "projection": {
+          "kind": "asset-url"
+        },
+        "sourceFieldId": "features-content-views-image",
+        "target": {
+          "nodeId": "features-views-image",
+          "prop": "src"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "features-viewsimage-alt",
+        "projection": {
+          "field": "alt",
+          "kind": "asset-text"
+        },
+        "sourceFieldId": "features-content-views-image",
+        "target": {
+          "nodeId": "features-views-image",
+          "prop": "alt"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "features-viewseyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "features-content-views-eyebrow",
+        "target": {
+          "nodeId": "features-views-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "features-viewsheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "features-content-views-heading",
+        "target": {
+          "nodeId": "features-views-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "features-viewsbody-markdown",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "features-content-views-body",
+        "target": {
+          "nodeId": "features-views-body",
+          "prop": "markdown"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "features"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "features-content"
+    },
+    "id": "features",
+    "mode": {
+      "kind": "single"
+    },
+    "name": "Features",
+    "schemaVersion": 2
+  },
+  "id": "features",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

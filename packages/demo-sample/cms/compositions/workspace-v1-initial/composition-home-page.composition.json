@@ -27,7 +27,7 @@
               "variant": "secondary"
             }
           ],
-          "eyebrow": "Sample Studio",
+          "eyebrow": "Static home eyebrow",
           "heading": "Static home heading",
           "lead": "Static home lead",
           "variant": "primary"
@@ -49,7 +49,7 @@
               "componentVersion": 1,
               "id": "home-studio-image",
               "props": {
-                "markdown": "![A bright studio worktable with paper sketches, a closed laptop and a pot of pencils](/uploaded-assets/asset-assets-d69f531b-c600-45c5-a6bf-13d40a19b734)"
+                "markdown": "Static home picture"
               },
               "slots": {}
             }
@@ -91,7 +91,7 @@
                     "id": "home-cta",
                     "props": {
                       "arrow": true,
-                      "children": "How we work",
+                      "children": "Static about link",
                       "href": "/about",
                       "variant": "secondary"
                     },
@@ -109,7 +109,7 @@
         "id": "home-journal-heading",
         "props": {
           "as": "h2",
-          "eyebrow": "Recent notes",
+          "eyebrow": "Static journal teaser eyebrow",
           "heading": "Static journal teaser heading",
           "intro": "Static journal teaser introduction"
         },
@@ -124,115 +124,7 @@
           "gap": "md",
           "min": "18rem"
         },
-        "slots": {
-          "items": [
-            {
-              "componentId": "ui.card",
-              "componentVersion": 1,
-              "id": "home-journal-card-question",
-              "props": {
-                "padding": "md",
-                "title": "Start with the question",
-                "variant": "accent"
-              },
-              "slots": {
-                "body": [
-                  {
-                    "componentId": "ui.prose-p",
-                    "componentVersion": 1,
-                    "id": "home-journal-card-question-copy",
-                    "props": {
-                      "children": "Before choosing a format or feature, name the question the work must answer."
-                    },
-                    "slots": {}
-                  },
-                  {
-                    "componentId": "ui.cta-button",
-                    "componentVersion": 1,
-                    "id": "home-journal-card-question-link",
-                    "props": {
-                      "arrow": true,
-                      "children": "Read about questions",
-                      "href": "/journal/start-with-the-question",
-                      "variant": "secondary"
-                    },
-                    "slots": {}
-                  }
-                ]
-              }
-            },
-            {
-              "componentId": "ui.card",
-              "componentVersion": 1,
-              "id": "home-journal-card-parts",
-              "props": {
-                "padding": "md",
-                "title": "Map the moving parts",
-                "variant": "default"
-              },
-              "slots": {
-                "body": [
-                  {
-                    "componentId": "ui.prose-p",
-                    "componentVersion": 1,
-                    "id": "home-journal-card-parts-copy",
-                    "props": {
-                      "children": "A lightweight map can reveal where timing, ownership, and information need attention."
-                    },
-                    "slots": {}
-                  },
-                  {
-                    "componentId": "ui.cta-button",
-                    "componentVersion": 1,
-                    "id": "home-journal-card-parts-link",
-                    "props": {
-                      "arrow": true,
-                      "children": "Read about mapping",
-                      "href": "/journal/map-the-moving-parts",
-                      "variant": "secondary"
-                    },
-                    "slots": {}
-                  }
-                ]
-              }
-            },
-            {
-              "componentId": "ui.card",
-              "componentVersion": 1,
-              "id": "home-journal-card-loops",
-              "props": {
-                "padding": "md",
-                "title": "Review in small loops",
-                "variant": "default"
-              },
-              "slots": {
-                "body": [
-                  {
-                    "componentId": "ui.prose-p",
-                    "componentVersion": 1,
-                    "id": "home-journal-card-loops-copy",
-                    "props": {
-                      "children": "Small reviews turn abstract agreement into specific, timely feedback."
-                    },
-                    "slots": {}
-                  },
-                  {
-                    "componentId": "ui.cta-button",
-                    "componentVersion": 1,
-                    "id": "home-journal-card-loops-link",
-                    "props": {
-                      "arrow": true,
-                      "children": "Read about reviews",
-                      "href": "/journal/review-in-small-loops",
-                      "variant": "secondary"
-                    },
-                    "slots": {}
-                  }
-                ]
-              }
-            }
-          ]
-        }
+        "slots": {}
       },
       {
         "componentId": "ui.callout",
@@ -259,7 +151,7 @@
               "id": "home-callout-link",
               "props": {
                 "arrow": false,
-                "children": "Start a conversation",
+                "children": "Static contact link",
                 "href": "/about",
                 "variant": "secondary"
               },

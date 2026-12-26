@@ -1,0 +1,42 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "description": "",
+    "fields": [
+      {
+        "id": "catalog-content-eyebrow",
+        "key": "eyebrow",
+        "kind": "text",
+        "label": "Eyebrow",
+        "required": true
+      },
+      {
+        "id": "catalog-content-heading",
+        "key": "heading",
+        "kind": "text",
+        "label": "Heading",
+        "required": true
+      },
+      {
+        "id": "catalog-content-intro",
+        "key": "intro",
+        "kind": "long-text",
+        "label": "Intro",
+        "required": true
+      },
+      {
+        "id": "catalog-content-empty-text",
+        "key": "emptyText",
+        "kind": "text",
+        "label": "Text when nothing matches",
+        "required": true
+      }
+    ],
+    "id": "catalog-content",
+    "kind": "single",
+    "name": "Catalog content",
+    "schemaVersion": 1
+  },
+  "id": "catalog-content",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

@@ -1,0 +1,44 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "pricing-table-yearlynote-yearlynote",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-copy-yearly-note",
+        "target": {
+          "nodeId": "pricing-table",
+          "prop": "yearlyNote"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "pricing-table"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "site-copy"
+    },
+    "id": "pricing-table",
+    "mode": {
+      "kind": "collection",
+      "query": {
+        "conditions": [],
+        "limit": 1,
+        "pins": [],
+        "publication": "published-only",
+        "sort": []
+      }
+    },
+    "name": "Pricing table",
+    "schemaVersion": 2
+  },
+  "id": "pricing-table",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

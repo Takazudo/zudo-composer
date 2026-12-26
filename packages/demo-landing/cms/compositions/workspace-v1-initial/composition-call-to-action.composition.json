@@ -1,0 +1,21 @@
+{
+  "id": "call-to-action",
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "id": "call-to-action",
+    "name": "Call to action",
+    "root": [
+      {
+        "componentId": "land.cta-band",
+        "componentVersion": 1,
+        "id": "call-to-action",
+        "props": {
+          "buttonHref": "/#signup"
+        },
+        "slots": {}
+      }
+    ],
+    "schemaVersion": 2
+  }
+}

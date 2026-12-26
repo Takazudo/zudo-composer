@@ -44,7 +44,6 @@
               "props": {
                 "as": "h1",
                 "eyebrow": "",
-                "heading": "",
                 "intro": ""
               },
               "slots": {}
@@ -120,14 +119,12 @@
         "slots": {
           "content": [
             {
-              "componentId": "shop.section-heading",
+              "componentId": "shop.stack",
               "componentVersion": 1,
-              "id": "product-page-shop-section-heading-3",
+              "id": "product-details-heading",
               "props": {
-                "as": "h2",
-                "eyebrow": "Specification",
-                "heading": "Details",
-                "intro": ""
+                "align": "stretch",
+                "gap": "md"
               },
               "slots": {}
             },
@@ -151,14 +148,12 @@
         "slots": {
           "content": [
             {
-              "componentId": "shop.section-heading",
+              "componentId": "shop.stack",
               "componentVersion": 1,
-              "id": "product-page-shop-section-heading-4",
+              "id": "product-more-heading",
               "props": {
-                "as": "h2",
-                "eyebrow": "Featured",
-                "heading": "More from the shelf",
-                "intro": ""
+                "align": "stretch",
+                "gap": "md"
               },
               "slots": {}
             },

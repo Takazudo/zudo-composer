@@ -1,0 +1,27 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "features-content",
+  "lifecycle": "published",
+  "modelId": "features-content",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "features-content-eyebrow": "Product",
+    "features-content-heading": "Features",
+    "features-content-intro": "Six things Orrery does so that nobody on your team has to do them by hand.",
+    "features-content-views-body": "Every view reads from the same week. Drag a planning session from Tuesday to Thursday in the week view and it moves in the month view, on your colleague's overlay and in the calendar app on their phone.\n\nNo copies, no duplicate invites, no \"which version is right?\"",
+    "features-content-views-eyebrow": "Views",
+    "features-content-views-heading": "Move a block once, everywhere",
+    "features-content-views-image": {
+      "alt": "Three overlapping cards for day, week and month views connected by arrows",
+      "asset": {
+        "assetId": "assets-c0782606-10cc-42f1-a223-ff461548f313",
+        "providerId": "asset-files"
+      },
+      "caption": "",
+      "decorative": false,
+      "kind": "image"
+    }
+  }
+}

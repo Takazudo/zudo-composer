@@ -1,0 +1,14 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "step-plan",
+  "lifecycle": "published",
+  "modelId": "steps",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "steps-body": "Open the week view together, move a few blocks, and every calendar underneath updates at once.",
+    "steps-order": 3,
+    "steps-title": "Plan on Monday, done by 9:15"
+  }
+}

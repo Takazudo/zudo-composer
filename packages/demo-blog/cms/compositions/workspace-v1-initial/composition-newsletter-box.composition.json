@@ -1,0 +1,19 @@
+{
+  "id": "newsletter-box",
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "id": "newsletter-box",
+    "name": "Newsletter box",
+    "root": [
+      {
+        "componentId": "blog.newsletter",
+        "componentVersion": 1,
+        "id": "newsletter",
+        "props": {},
+        "slots": {}
+      }
+    ],
+    "schemaVersion": 2
+  }
+}

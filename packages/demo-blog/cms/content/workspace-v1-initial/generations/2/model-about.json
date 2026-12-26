@@ -4,6 +4,13 @@
     "description": "",
     "fields": [
       {
+        "id": "about-eyebrow",
+        "key": "eyebrow",
+        "kind": "text",
+        "label": "Eyebrow",
+        "required": true
+      },
+      {
         "id": "about-heading",
         "key": "heading",
         "kind": "text",
@@ -22,6 +29,20 @@
         "key": "body",
         "kind": "markdown",
         "label": "Body",
+        "required": true
+      },
+      {
+        "id": "about-box-heading",
+        "key": "boxHeading",
+        "kind": "text",
+        "label": "Box heading",
+        "required": true
+      },
+      {
+        "id": "about-box-text",
+        "key": "boxText",
+        "kind": "markdown",
+        "label": "Box text",
         "required": true
       }
     ],

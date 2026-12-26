@@ -1,0 +1,107 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "pricing-eyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "pricing-content-eyebrow",
+        "target": {
+          "nodeId": "pricing-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "pricing-heading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "pricing-content-heading",
+        "target": {
+          "nodeId": "pricing-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "pricing-intro-intro",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "pricing-content-intro",
+        "target": {
+          "nodeId": "pricing-heading",
+          "prop": "intro"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "pricing-note-markdown",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "pricing-content-note",
+        "target": {
+          "nodeId": "pricing-note",
+          "prop": "markdown"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "pricing-questionseyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "pricing-content-questions-eyebrow",
+        "target": {
+          "nodeId": "pricing-questions-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "pricing-questionsheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "pricing-content-questions-heading",
+        "target": {
+          "nodeId": "pricing-questions-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "pricing"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "pricing-content"
+    },
+    "id": "pricing",
+    "mode": {
+      "kind": "single"
+    },
+    "name": "Pricing",
+    "schemaVersion": 2
+  },
+  "id": "pricing",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

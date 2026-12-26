@@ -1,0 +1,79 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "catalog-eyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "catalog-content-eyebrow",
+        "target": {
+          "nodeId": "catalog-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "catalog-heading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "catalog-content-heading",
+        "target": {
+          "nodeId": "catalog-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "catalog-intro-intro",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "catalog-content-intro",
+        "target": {
+          "nodeId": "catalog-heading",
+          "prop": "intro"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "catalog-emptytext-emptytext",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "catalog-content-empty-text",
+        "target": {
+          "nodeId": "catalog",
+          "prop": "emptyText"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "catalog"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "catalog-content"
+    },
+    "id": "catalog",
+    "mode": {
+      "kind": "single"
+    },
+    "name": "Catalog",
+    "schemaVersion": 2
+  },
+  "id": "catalog",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

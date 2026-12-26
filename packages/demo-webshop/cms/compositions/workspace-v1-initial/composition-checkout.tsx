@@ -5,9 +5,9 @@ import { CartSummary, CheckoutForm, DemoNote, SectionHeading, Split } from "demo
 function LocalCompositionContent() {
   return (
     <>
-      <SectionHeading eyebrow="" heading="Checkout" intro="" as="h1" />
-      <Split ratio="3/2" left={<CheckoutForm heading="Shipping and payment" successHeading="Order placed" successText="Thank you. Nothing was charged and nothing will ship — this is a demo." />} right={<CartSummary shipping={8} currency="USD" checkoutHref="/checkout" readOnly={true} />} />
-      <DemoNote text="Demo — no data is sent." />
+      <SectionHeading eyebrow="" intro="" as="h1" />
+      <Split ratio="3/2" left={<CheckoutForm />} right={<CartSummary shipping={8} currency="USD" checkoutHref="/checkout" readOnly={true} />} />
+      <DemoNote />
     </>
   );
 }

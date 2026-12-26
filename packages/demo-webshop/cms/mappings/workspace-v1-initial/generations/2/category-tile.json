@@ -17,6 +17,20 @@
         }
       },
       {
+        "id": "category-tile-caption-caption",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "categories-caption",
+        "target": {
+          "nodeId": "tile",
+          "prop": "caption"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
         "id": "category-tile-slug-href",
         "projection": {
           "kind": "value"
@@ -55,20 +69,6 @@
         "target": {
           "nodeId": "tile",
           "prop": "alt"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
-        "id": "category-tile-caption-caption",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "categories-caption",
-        "target": {
-          "nodeId": "tile",
-          "prop": "caption"
         },
         "transform": {
           "kind": "identity"

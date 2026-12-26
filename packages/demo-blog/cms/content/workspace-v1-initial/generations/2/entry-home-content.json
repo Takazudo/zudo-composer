@@ -1,0 +1,17 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "home-content",
+  "lifecycle": "published",
+  "modelId": "home-content",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "home-content-hero-heading": "Notes from the margin",
+    "home-content-hero-lead": "Short essays on craft, focus and the tools that hold up — written slowly, by two people who would rather do one thing well.",
+    "home-content-hero-link": "About the journal",
+    "home-content-latest-eyebrow": "Latest",
+    "home-content-latest-heading": "Recent essays",
+    "home-content-note": "Demo — no data is sent."
+  }
+}

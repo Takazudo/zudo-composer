@@ -1,0 +1,17 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "feature-home-people",
+  "lifecycle": "published",
+  "modelId": "feature-cards",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "feature-cards-body": "Stack your team's calendars side by side and spot the one hour on Thursday when all six of you are free.",
+    "feature-cards-highlighted": false,
+    "feature-cards-icon": "people",
+    "feature-cards-order": 2,
+    "feature-cards-page": "home",
+    "feature-cards-title": "Everyone at a glance"
+  }
+}

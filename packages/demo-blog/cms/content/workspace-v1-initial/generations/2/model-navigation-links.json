@@ -1,0 +1,49 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "description": "The links in the header and the footer of every page.",
+    "fields": [
+      {
+        "id": "navigation-links-label",
+        "key": "label",
+        "kind": "text",
+        "label": "Label",
+        "required": true
+      },
+      {
+        "id": "navigation-links-href",
+        "key": "href",
+        "kind": "text",
+        "label": "Address",
+        "required": true
+      },
+      {
+        "id": "navigation-links-in-header",
+        "key": "inHeader",
+        "kind": "boolean",
+        "label": "In header",
+        "required": true
+      },
+      {
+        "id": "navigation-links-in-footer",
+        "key": "inFooter",
+        "kind": "boolean",
+        "label": "In footer",
+        "required": true
+      },
+      {
+        "id": "navigation-links-order",
+        "key": "order",
+        "kind": "number",
+        "label": "Order",
+        "required": true
+      }
+    ],
+    "id": "navigation-links",
+    "kind": "collection",
+    "name": "Navigation links",
+    "schemaVersion": 1
+  },
+  "id": "navigation-links",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

@@ -66,27 +66,15 @@
       },
       {
         "id": "articles-tags",
-        "item": {
-          "kind": "choice",
-          "options": [
-            {
-              "label": "Craft",
-              "value": "craft"
-            },
-            {
-              "label": "Attention",
-              "value": "attention"
-            },
-            {
-              "label": "Tools",
-              "value": "tools"
-            }
-          ]
-        },
         "key": "tags",
-        "kind": "list",
+        "kind": "reference-list",
         "label": "Tags",
-        "required": true
+        "ordered": true,
+        "required": true,
+        "target": {
+          "providerId": "content-filesystem",
+          "recordId": "tags"
+        }
       },
       {
         "id": "articles-tag1",

@@ -17,21 +17,6 @@
         }
       },
       {
-        "id": "article-cards-related-slug-href",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "articles-slug",
-        "target": {
-          "nodeId": "article-card",
-          "prop": "href"
-        },
-        "transform": {
-          "kind": "prefix",
-          "prefix": "/articles/"
-        }
-      },
-      {
         "id": "article-cards-related-slug-slug",
         "projection": {
           "kind": "value"
@@ -54,49 +39,6 @@
         "target": {
           "nodeId": "article-card",
           "prop": "intro"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
-        "id": "article-cards-related-date-date",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "articles-date",
-        "target": {
-          "nodeId": "article-card",
-          "prop": "date"
-        },
-        "transform": {
-          "kind": "date-medium"
-        }
-      },
-      {
-        "id": "article-cards-related-cover-src",
-        "projection": {
-          "kind": "asset-url"
-        },
-        "sourceFieldId": "articles-cover",
-        "target": {
-          "nodeId": "article-card",
-          "prop": "src"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
-        "id": "article-cards-related-cover-alt",
-        "projection": {
-          "field": "alt",
-          "kind": "asset-text"
-        },
-        "sourceFieldId": "articles-cover",
-        "target": {
-          "nodeId": "article-card",
-          "prop": "alt"
         },
         "transform": {
           "kind": "identity"
@@ -139,6 +81,64 @@
         "target": {
           "nodeId": "article-card",
           "prop": "tag3"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "article-cards-related-slug-href",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "articles-slug",
+        "target": {
+          "nodeId": "article-card",
+          "prop": "href"
+        },
+        "transform": {
+          "kind": "prefix",
+          "prefix": "/articles/"
+        }
+      },
+      {
+        "id": "article-cards-related-date-date",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "articles-date",
+        "target": {
+          "nodeId": "article-card",
+          "prop": "date"
+        },
+        "transform": {
+          "kind": "date-medium"
+        }
+      },
+      {
+        "id": "article-cards-related-cover-src",
+        "projection": {
+          "kind": "asset-url"
+        },
+        "sourceFieldId": "articles-cover",
+        "target": {
+          "nodeId": "article-card",
+          "prop": "src"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "article-cards-related-cover-alt",
+        "projection": {
+          "field": "alt",
+          "kind": "asset-text"
+        },
+        "sourceFieldId": "articles-cover",
+        "target": {
+          "nodeId": "article-card",
+          "prop": "alt"
         },
         "transform": {
           "kind": "identity"

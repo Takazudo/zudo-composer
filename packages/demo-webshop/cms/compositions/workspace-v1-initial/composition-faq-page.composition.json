@@ -13,12 +13,11 @@
       {
         "componentId": "shop.section-heading",
         "componentVersion": 1,
-        "id": "faq-page-shop-section-heading-1",
+        "id": "faq-heading",
         "props": {
           "as": "h1",
-          "eyebrow": "Help",
-          "heading": "Questions",
-          "intro": "Short answers about the shop, the cart and this demo."
+          "eyebrow": "",
+          "intro": ""
         },
         "slots": {}
       },

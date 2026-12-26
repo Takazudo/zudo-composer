@@ -1,0 +1,106 @@
+{
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "service-cards-name-title",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "service-name-field",
+        "target": {
+          "nodeId": "service-card",
+          "prop": "title"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "service-cards-cardstyle-variant",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "service-card-style-field",
+        "target": {
+          "nodeId": "service-card",
+          "prop": "variant"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "service-cards-description-children",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "service-description-field",
+        "target": {
+          "nodeId": "service-card-copy",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "service-cards-price-children",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "service-price-field",
+        "target": {
+          "nodeId": "service-card-price",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "service-cards-name-children",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "service-name-field",
+        "target": {
+          "nodeId": "service-card-link",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "prefix",
+          "prefix": "Ask about "
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "service-card"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "services"
+    },
+    "id": "service-cards",
+    "mode": {
+      "kind": "collection",
+      "query": {
+        "conditions": [],
+        "limit": 100,
+        "pins": [],
+        "publication": "published-only",
+        "sort": [
+          {
+            "direction": "asc",
+            "fieldId": "service-order-field"
+          }
+        ]
+      }
+    },
+    "name": "Service cards",
+    "schemaVersion": 2
+  },
+  "id": "service-cards",
+  "updatedAt": "2026-08-31T00:00:00.000Z"
+}

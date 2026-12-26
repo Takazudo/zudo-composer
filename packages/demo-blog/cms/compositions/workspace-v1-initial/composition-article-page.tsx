@@ -1,6 +1,6 @@
 import LinkedTemplate from "./composition-site-frame";
 
-import { ArticleHeader, AuthorCard, Avatar, CommentForm, CommentList, Container, DemoNote, ProseBody, RelatedArticles, Section, SectionHeading, TagList } from "demo-blog/components";
+import { ArticleHeader, AuthorCard, Avatar, Container, ProseBody, RelatedArticles, Section, Stack, TagList } from "demo-blog/components";
 
 function LocalCompositionContent() {
   return (
@@ -13,27 +13,12 @@ function LocalCompositionContent() {
         rule={true}
         content={
           <>
-            <SectionHeading eyebrow="" heading="Keep reading" as="h2" />
+            <Stack gap="md" />
             <RelatedArticles heading="" limit={3} />
           </>
         }
       />
-      <Section
-        rule={true}
-        content={
-          <Container
-            width="measure"
-            content={
-              <>
-                <SectionHeading eyebrow="" heading="Comments" as="h2" />
-                <CommentList emptyText="No comments yet. Be the first." />
-                <CommentForm heading="Leave a comment" buttonLabel="Post comment" successText="Posted locally — this demo keeps nothing." />
-                <DemoNote text="Demo — no data is sent." />
-              </>
-            }
-          />
-        }
-      />
+      <Section rule={true} content={<Container width="measure" />} />
     </>
   );
 }

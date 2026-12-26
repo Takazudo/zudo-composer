@@ -5,7 +5,7 @@ import { AuthorGrid, PageHeading, Section } from "demo-blog/components";
 function LocalCompositionContent() {
   return (
     <>
-      <PageHeading eyebrow="" heading="Authors" intro="Margin Notes has two writers. Each essay is signed." />
+      <PageHeading eyebrow="" />
       <Section rule={false} content={<AuthorGrid />} />
     </>
   );

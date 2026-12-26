@@ -1,0 +1,23 @@
+{
+  "id": "product-details-heading",
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "id": "product-details-heading",
+    "name": "Product details heading",
+    "root": [
+      {
+        "componentId": "shop.section-heading",
+        "componentVersion": 1,
+        "id": "details-heading",
+        "props": {
+          "as": "h2",
+          "eyebrow": "",
+          "intro": ""
+        },
+        "slots": {}
+      }
+    ],
+    "schemaVersion": 2
+  }
+}

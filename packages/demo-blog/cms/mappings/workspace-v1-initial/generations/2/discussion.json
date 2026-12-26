@@ -1,0 +1,114 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "discussion-commentsheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-copy-comments-heading",
+        "target": {
+          "nodeId": "comments-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "discussion-commentsempty-emptytext",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-copy-comments-empty",
+        "target": {
+          "nodeId": "comments",
+          "prop": "emptyText"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "discussion-commentformheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-copy-comment-form-heading",
+        "target": {
+          "nodeId": "comment-form",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "discussion-commentbutton-buttonlabel",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-copy-comment-button",
+        "target": {
+          "nodeId": "comment-form",
+          "prop": "buttonLabel"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "discussion-commentdone-successtext",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-copy-comment-done",
+        "target": {
+          "nodeId": "comment-form",
+          "prop": "successText"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "discussion-commentnote-text",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-copy-comment-note",
+        "target": {
+          "nodeId": "comment-note",
+          "prop": "text"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "discussion"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "site-copy"
+    },
+    "id": "discussion",
+    "mode": {
+      "kind": "collection",
+      "query": {
+        "conditions": [],
+        "limit": 1,
+        "pins": [],
+        "publication": "published-only",
+        "sort": []
+      }
+    },
+    "name": "Discussion",
+    "schemaVersion": 2
+  },
+  "id": "discussion",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

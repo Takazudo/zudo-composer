@@ -1,0 +1,19 @@
+{
+  "id": "step",
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "id": "step",
+    "name": "Step",
+    "root": [
+      {
+        "componentId": "land.step",
+        "componentVersion": 1,
+        "id": "step",
+        "props": {},
+        "slots": {}
+      }
+    ],
+    "schemaVersion": 2
+  }
+}

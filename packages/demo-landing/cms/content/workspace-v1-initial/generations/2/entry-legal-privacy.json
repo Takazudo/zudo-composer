@@ -1,0 +1,17 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "legal-privacy",
+  "lifecycle": "published",
+  "modelId": "legal-pages",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "legal-pages-body": "Orrery is a fictional product, and this is a demo site. Nothing you type on it leaves your browser: the signup and contact forms only pretend to send.\n\n## What a real Orrery would collect\n\n- Your name and work email, to create your account.\n- Calendar events you connect, to show them in your week. We read titles and times; attachments stay where they are.\n- Billing details, handled by our payment processor. We never see full card numbers.\n\n## What we would never do\n\n- Sell your data or show you advertising.\n- Read the content of events you mark private.\n- Keep your data after you delete your workspace. Deletion finishes within 30 days.\n\n## Contact\n\nQuestions about privacy go to the [contact form](/about), which, on this demo, sends nothing.",
+    "legal-pages-description": "What this demo keeps, which is nothing, and what a real Orrery would collect.",
+    "legal-pages-intro": "Last updated 1 September 2026.",
+    "legal-pages-keywords": "privacy, data",
+    "legal-pages-slug": "privacy",
+    "legal-pages-title": "Privacy"
+  }
+}

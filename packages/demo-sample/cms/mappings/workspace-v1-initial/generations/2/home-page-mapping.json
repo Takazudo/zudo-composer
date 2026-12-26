@@ -3,6 +3,20 @@
   "document": {
     "bindings": [
       {
+        "id": "home-eyebrow-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-eyebrow-field",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
         "id": "home-heading-binding",
         "projection": {
           "kind": "value"
@@ -31,6 +45,20 @@
         }
       },
       {
+        "id": "home-picture-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-picture-field",
+        "target": {
+          "nodeId": "home-studio-image",
+          "prop": "markdown"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
         "id": "home-intro-binding",
         "projection": {
           "kind": "value"
@@ -53,6 +81,34 @@
         "target": {
           "nodeId": "home-method",
           "prop": "children"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-about-button-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-about-button-field",
+        "target": {
+          "nodeId": "home-cta",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-journal-eyebrow-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-journal-eyebrow-field",
+        "target": {
+          "nodeId": "home-journal-heading",
+          "prop": "eyebrow"
         },
         "transform": {
           "kind": "identity"
@@ -108,6 +164,20 @@
         "sourceFieldId": "home-callout-field",
         "target": {
           "nodeId": "home-callout-copy",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-callout-button-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-callout-button-field",
+        "target": {
+          "nodeId": "home-callout-link",
           "prop": "children"
         },
         "transform": {

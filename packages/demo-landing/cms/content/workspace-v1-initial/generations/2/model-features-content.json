@@ -1,0 +1,64 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "description": "",
+    "fields": [
+      {
+        "id": "features-content-eyebrow",
+        "key": "eyebrow",
+        "kind": "text",
+        "label": "Eyebrow",
+        "required": true
+      },
+      {
+        "id": "features-content-heading",
+        "key": "heading",
+        "kind": "text",
+        "label": "Heading",
+        "required": true
+      },
+      {
+        "id": "features-content-intro",
+        "key": "intro",
+        "kind": "long-text",
+        "label": "Intro",
+        "required": true
+      },
+      {
+        "id": "features-content-views-image",
+        "key": "viewsImage",
+        "kind": "asset-use",
+        "label": "Views image",
+        "required": true,
+        "use": "image"
+      },
+      {
+        "id": "features-content-views-eyebrow",
+        "key": "viewsEyebrow",
+        "kind": "text",
+        "label": "Views eyebrow",
+        "required": true
+      },
+      {
+        "id": "features-content-views-heading",
+        "key": "viewsHeading",
+        "kind": "text",
+        "label": "Views heading",
+        "required": true
+      },
+      {
+        "id": "features-content-views-body",
+        "key": "viewsBody",
+        "kind": "markdown",
+        "label": "Views body",
+        "required": true
+      }
+    ],
+    "id": "features-content",
+    "kind": "single",
+    "name": "Features content",
+    "schemaVersion": 1
+  },
+  "id": "features-content",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

@@ -1,31 +1,83 @@
 {
   "schemaVersion": 1,
   "generation": 2,
-  "mutationToken": "00ac6d19cd24ed3822d1cf61d4dbb872f18109ac835b23c1ee529f521e5a7bf8",
+  "mutationToken": "7c35f137a6bfb1210720fcdb1a31789e3458ebe1a52184120c3cd8f2019dcf6e",
   "entries": [
     {
       "id": "about-page",
-      "digest": "26500b21d4ef759afc0f9f941355f6de3a5e6d33d88fd151722ae2a09a308e61"
+      "digest": "3e914d231f9dbd68b3572fcb8c0eadaeedd17adb56e4cdfdd9c286697c5a6580"
     },
     {
       "id": "billing-faq-item",
-      "digest": "63b9954c13dd96126b534c7acfd13c3efc137076ba22722fe2fa09f50115d303"
+      "digest": "d81da97f9a8acebf6fe76fb518b18c5ad1a128b4dbf96f53238803057676a2a6"
+    },
+    {
+      "id": "call-to-action",
+      "digest": "627fe12a5cdd9e4e7d1f88a762188ad67c9890a6a7d87548d710091eb139ef28"
     },
     {
       "id": "faq-item",
-      "digest": "6ae88af0425246c5dc745bf114f479c14d7e1f3721b829afccf16dcff664dbf3"
+      "digest": "64d814f7fc33972b2418ad946a2c8d0a666590ca2db76f2e33fd72d67a0a8008"
+    },
+    {
+      "id": "feature-card",
+      "digest": "b5983faa854678a65f226cb7d521949f827e0fa31522ad93dec13852611e773e"
+    },
+    {
+      "id": "features",
+      "digest": "b80977aa6103fad6ac549c2582021a9dd9f42325dc3b2feea210941e18cec749"
+    },
+    {
+      "id": "footer",
+      "digest": "e990100478e51708daeb454e9d5b856c5a7890baba67964f245d0e4ac280e804"
+    },
+    {
+      "id": "footer-link",
+      "digest": "fb93b14ea6f5655f9bbbd6d7266056af592574614d14f536717760aebb9f5731"
+    },
+    {
+      "id": "header-button",
+      "digest": "d61f3bcb47da60b2238c341988fa84568f626d94cb190037936490782df9e40a"
+    },
+    {
+      "id": "header-link",
+      "digest": "7d4bb1e7dd43764c6edbcac139d98c5daffd3f667f0b6323d12d575c903ff8d7"
+    },
+    {
+      "id": "home",
+      "digest": "e5a897bf6b25fc1e8234a68ed5fd3156fd4b8d1c5ca254e6b760354536f8e204"
+    },
+    {
+      "id": "home-feature-card",
+      "digest": "9d4342bc443a89ea17fa6cac32b0a21292dcf6671c9233894c73c509a21ba084"
+    },
+    {
+      "id": "legal-page",
+      "digest": "2c86b441524ac316656e33f263b5a4069e228573e20f9fe7269f8366b011e363"
     },
     {
       "id": "meta",
       "digest": "8ab7fe6c10be0c98598a53b71315bd15bb7e50a9d71bfa2247ee4fd7efa966c8"
     },
     {
+      "id": "pricing",
+      "digest": "e208368b63e8885af58c36ca663f356569735be8d713d139fae2678e2d7e2555"
+    },
+    {
+      "id": "pricing-table",
+      "digest": "d0a746012a5f549051ff3d414b12797559f51356da33b3e48c22a248eb2ea634"
+    },
+    {
       "id": "pricing-tier",
       "digest": "eb4e683e2a743dc95628e9460502c8691a2594b851bdd27163a31b92ffae7d7b"
     },
     {
+      "id": "step",
+      "digest": "4d93ea68674532cdff793896ec997cfcfdefd7af05ff3b1dbb46ee1d087ad876"
+    },
+    {
       "id": "testimonial",
-      "digest": "4b2da5a3452674a1806988140b0fbb9b4f195865b0e3bb69c3e49662d8db7961"
+      "digest": "59c1693b78ff8b9cba4f7adda494ba23e439f1c153e957cc8088edba773d3bdf"
     }
   ]
 }

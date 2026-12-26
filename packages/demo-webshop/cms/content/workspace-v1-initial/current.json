@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "generation": 2,
-  "mutationToken": "6f41cfb851f7a747117aaf5c199b5c02d687c95f319c878e045991bc6a658f9f",
+  "mutationToken": "3c0f29b73dfe6b3cc217356d654ff3656f0e049285df9cc63af8a428b224047c",
   "entries": [
     {
       "id": "entry-about",
-      "digest": "c010bfc01db879e807096d98bbbe7cdd46f8b0d3973d38725281429742733968"
+      "digest": "b70659b5483be7e347b2ed624bfc02e488e5bc263629edd57e34d3bf433eb217"
     },
     {
       "id": "entry-brass-rule",
@@ -21,7 +21,19 @@
     },
     {
       "id": "entry-carry",
-      "digest": "71971b995fceb3bc17c2e34ca6915bde2377cc5ae963aad972acc52144a37789"
+      "digest": "a50a4e5ee1a2cc4c30daa345f46a3547db3fb9f7cb78c923c81a46b01a7da730"
+    },
+    {
+      "id": "entry-cart-content",
+      "digest": "c746bef84c72e24c7899c3d15549bcb99db15634d3e10718f5b65d8489ec4ac6"
+    },
+    {
+      "id": "entry-catalog-content",
+      "digest": "545cc33970c1018da097445e01cb6f1127f7542ae0b29c4952d293040be2a35b"
+    },
+    {
+      "id": "entry-checkout-content",
+      "digest": "96c1fa8cd52d7eef31da593dc57064c6e8df3b5a0b39f1facb99e9d328f31af5"
     },
     {
       "id": "entry-clip-light",
@@ -29,7 +41,7 @@
     },
     {
       "id": "entry-desk",
-      "digest": "a51e6b1ed5033dcac0ae8567122dcc9ce7bd4c554aa93acf991b8a40f289207a"
+      "digest": "0ddfda91596a31e9ad56fb03a25b88e557296b3a07eb986d7bb06ab834095f04"
     },
     {
       "id": "entry-faq-1",
@@ -64,8 +76,16 @@
       "digest": "b07454bd8ee09287934405b99890b22bdffb0c8cd231821924aac8c9ade4dbdf"
     },
     {
+      "id": "entry-faq-content",
+      "digest": "2c06c06580045113968658ac9ce617117744668834b364bdaa4ab22dd24bd187"
+    },
+    {
       "id": "entry-field-pen",
       "digest": "0f89ea5b315a9a56540fc0cafee4f29c6f4c75afe42f856f7349408deb43dce4"
+    },
+    {
+      "id": "entry-home-content",
+      "digest": "3dee7f4889366090e78a222d0b9f306b0ff143443c3360cf0f8837c7237e84d7"
     },
     {
       "id": "entry-key-loop",
@@ -77,15 +97,43 @@
     },
     {
       "id": "entry-light",
-      "digest": "f447f17d270c7b5fae5927096cf747773554d881cf04a28ace676f3e86e799d7"
+      "digest": "4db43e577961a52cb13a8cbf3385d81543161fb66f639ba1a84669912177b642"
+    },
+    {
+      "id": "entry-navigation-about",
+      "digest": "1122e154155b1bace20c3934f779e9b35d6f82a0766bcff9d12808f9e4d7b47d"
+    },
+    {
+      "id": "entry-navigation-carry",
+      "digest": "93b4fc1ff90f334ee96d764c62c0ff3d6c82342c98d0595c0169005cceb6c1c7"
+    },
+    {
+      "id": "entry-navigation-cart",
+      "digest": "e1147e907077bfce22815bec1ca822a3de482cd0f2af18521a51f3d66603ba43"
+    },
+    {
+      "id": "entry-navigation-catalog",
+      "digest": "da981babb47abc19137b3086d00e98f845b11b7c36c5a0590fcb8b9932ed507a"
+    },
+    {
+      "id": "entry-navigation-checkout",
+      "digest": "52d6a0d36b9fd900cf2f14339407fb5e1f388cf89dd4ce1146218dc53c8b87ee"
+    },
+    {
+      "id": "entry-navigation-desk",
+      "digest": "55fcd31cd95b8f9ff62031480a935f20da6d68c7cffc01cd70c824f59485aaec"
+    },
+    {
+      "id": "entry-navigation-faq",
+      "digest": "fc13d40aa3126337fb7282ed0b5c3c6aaabc9b2f92d1685314fc3b71bff3bc65"
+    },
+    {
+      "id": "entry-navigation-light",
+      "digest": "64e7a10430383045c5d1eee328683e74daaeb0b7acab67927eb83931b9feb91a"
     },
     {
       "id": "entry-page-about",
       "digest": "56da313326d91605027c1d8241a6a719666c58bd121529102694aca905f8c008"
-    },
-    {
-      "id": "entry-page-carry",
-      "digest": "9a9bb9581fb3d05db721dd09a605303542e7abfe77b70e5298028f86a67aafa7"
     },
     {
       "id": "entry-page-cart",
@@ -100,10 +148,6 @@
       "digest": "c0f993e6ef7a65a9f21277ea0cdada8d3707e8c074e351e3603fa15174bb3876"
     },
     {
-      "id": "entry-page-desk",
-      "digest": "54329a2133d5cdc2d8ecdc208b0fce518f460079faece7160f0185d58f442afb"
-    },
-    {
       "id": "entry-page-faq",
       "digest": "5b27810b27f615fc89ef806b29df21f96324b5878a40f2e6fda10fe73c972f22"
     },
@@ -112,16 +156,16 @@
       "digest": "707664c1fae66d1c739fc2f59e1823d4c0cb5e22384eaeb5e49ceaa6dc3c0c42"
     },
     {
-      "id": "entry-page-light",
-      "digest": "13bb30eee23274b210d67e06ccc15a83d824823f6929e863f1290a5a25703325"
-    },
-    {
       "id": "entry-pocket-torch",
       "digest": "b0d54714e2e8f4e4e13e98caf573a06f1afa4e36af7e9f910abbf927fe5f0b0f"
     },
     {
       "id": "entry-rain-cape",
       "digest": "3091eced35ee2ad27d5b0ad30603988a919e9e13e1ba6e9687cc0f6100802157"
+    },
+    {
+      "id": "entry-site-copy",
+      "digest": "23ba9bbcce75e1dae2321ba5bad5c787a2418ead8fbfd9b2a401a56b42d2eab1"
     },
     {
       "id": "entry-slate-tray",
@@ -141,15 +185,39 @@
     },
     {
       "id": "model-about",
-      "digest": "62d93a8c381e19ad8d073a5a392e4aaceef3a8f393743a68ec5653e4c7aa58bd"
+      "digest": "40bde24844fb67c76e2f85e78906a57048ee909cf1d991cdf936e95b89f1890e"
+    },
+    {
+      "id": "model-cart-content",
+      "digest": "9aae126dd3949393cf3b7a22b9f014d7221306224227d4b00285bfb1f46d32ad"
+    },
+    {
+      "id": "model-catalog-content",
+      "digest": "20e11766262becc9c4c1a77902ab662573d6e52591da51d386b67ebec3a71554"
     },
     {
       "id": "model-categories",
-      "digest": "a13da42e482aa57928e2f3ad3bbdadb0f8b654073a8352876ae38ace86f76990"
+      "digest": "3d780335258849ee7b2628dfd859c040b93c5ccc35828bfbbdbdabe8ae389852"
+    },
+    {
+      "id": "model-checkout-content",
+      "digest": "f1775333664cf2a7d6b869e381a2801816a1028e9068518ac23f3e7d1c9406e6"
     },
     {
       "id": "model-faq",
       "digest": "70b4839ec162422563f82c1791d6e6d3f2465d7a17bd1a03340069b90b3a549e"
+    },
+    {
+      "id": "model-faq-content",
+      "digest": "b5bc5dc4c8d42f54734d9de09a7b17d97860a24794a8a606fb57d94dac25a84a"
+    },
+    {
+      "id": "model-home-content",
+      "digest": "0132e365f5970b02d46502f3988830eeb1300aa090bf94834605b00fa8b66105"
+    },
+    {
+      "id": "model-navigation-links",
+      "digest": "a7418c8bcf404f1245cb57631c545037e868a97f11fbdb6a5d8b5cc86cd12f73"
     },
     {
       "id": "model-page-copy",
@@ -157,7 +225,11 @@
     },
     {
       "id": "model-products",
-      "digest": "c1f9f2540dd3661d4ca899de5825c06c94bae29a22b04465592a0b55cf9482b7"
+      "digest": "f0093f5349992a46a6d3b9e904d9f5bb6c08abb8fee9c38ccfefbb0b2f018ff8"
+    },
+    {
+      "id": "model-site-copy",
+      "digest": "41165830e39dae32c7701fdd8a64716bc8ddd465ff0b99efc624e49d4aed15c4"
     }
   ]
 }

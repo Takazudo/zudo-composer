@@ -1,0 +1,18 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "site-copy",
+  "lifecycle": "published",
+  "modelId": "site-copy",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "site-copy-call-button": "Start free",
+    "site-copy-call-heading": "Plan next week in ten minutes",
+    "site-copy-call-lead": "Free for one person, forever. No card needed.",
+    "site-copy-credit-label": "Built with zudo-composer",
+    "site-copy-header-button": "Start free",
+    "site-copy-small-print": "© 2026 Orrery. A fictional product for a demo site.",
+    "site-copy-yearly-note": "Save 20% when billed yearly"
+  }
+}

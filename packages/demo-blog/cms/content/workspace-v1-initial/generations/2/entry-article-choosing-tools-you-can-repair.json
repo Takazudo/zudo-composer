@@ -54,8 +54,16 @@
     "articles-tag2": "craft",
     "articles-tag3": "",
     "articles-tags": [
-      "tools",
-      "craft"
+      {
+        "modelId": "tags",
+        "providerId": "content-filesystem",
+        "recordId": "tag-tools"
+      },
+      {
+        "modelId": "tags",
+        "providerId": "content-filesystem",
+        "recordId": "tag-craft"
+      }
     ],
     "articles-title": "Choosing tools you can repair"
   }

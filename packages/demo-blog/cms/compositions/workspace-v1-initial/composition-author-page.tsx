@@ -1,6 +1,6 @@
 import LinkedTemplate from "./composition-site-frame";
 
-import { ArticleList, AuthorCard, Section, SectionHeading } from "demo-blog/components";
+import { ArticleList, AuthorCard, Section, Stack } from "demo-blog/components";
 
 function LocalCompositionContent() {
   return (
@@ -10,7 +10,7 @@ function LocalCompositionContent() {
         rule={true}
         content={
           <>
-            <SectionHeading eyebrow="" heading="Essays" as="h2" />
+            <Stack gap="md" />
             <ArticleList chips={false} columns="2" mode="all" />
           </>
         }

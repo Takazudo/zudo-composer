@@ -13,11 +13,10 @@
       {
         "componentId": "shop.section-heading",
         "componentVersion": 1,
-        "id": "checkout-shop-section-heading-1",
+        "id": "checkout-heading",
         "props": {
           "as": "h1",
           "eyebrow": "",
-          "heading": "Checkout",
           "intro": ""
         },
         "slots": {}
@@ -25,7 +24,7 @@
       {
         "componentId": "shop.split",
         "componentVersion": 1,
-        "id": "checkout-shop-split-2",
+        "id": "checkout-shop-split-1",
         "props": {
           "ratio": "3/2"
         },
@@ -34,12 +33,8 @@
             {
               "componentId": "shop.checkout-form",
               "componentVersion": 1,
-              "id": "checkout-shop-checkout-form-3",
-              "props": {
-                "heading": "Shipping and payment",
-                "successHeading": "Order placed",
-                "successText": "Thank you. Nothing was charged and nothing will ship — this is a demo."
-              },
+              "id": "checkout-form",
+              "props": {},
               "slots": {}
             }
           ],
@@ -47,7 +42,7 @@
             {
               "componentId": "shop.cart-summary",
               "componentVersion": 1,
-              "id": "checkout-shop-cart-summary-4",
+              "id": "checkout-shop-cart-summary-2",
               "props": {
                 "checkoutHref": "/checkout",
                 "currency": "USD",
@@ -62,10 +57,8 @@
       {
         "componentId": "shop.demo-note",
         "componentVersion": 1,
-        "id": "checkout-shop-demo-note-5",
-        "props": {
-          "text": "Demo — no data is sent."
-        },
+        "id": "checkout-note",
+        "props": {},
         "slots": {}
       }
     ],

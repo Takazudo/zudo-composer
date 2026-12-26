@@ -3,6 +3,20 @@
   "document": {
     "bindings": [
       {
+        "id": "services-eyebrow-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "services-eyebrow-field",
+        "target": {
+          "nodeId": "services-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
         "id": "services-heading-binding",
         "projection": {
           "kind": "value"
@@ -25,6 +39,20 @@
         "target": {
           "nodeId": "services-heading",
           "prop": "intro"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "services-picture-note-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "services-picture-note-field",
+        "target": {
+          "nodeId": "services-lead-placeholder",
+          "prop": "label"
         },
         "transform": {
           "kind": "identity"
@@ -81,6 +109,20 @@
         "target": {
           "nodeId": "services-fact-billing",
           "prop": "children"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "services-callout-title-binding",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "services-callout-title-field",
+        "target": {
+          "nodeId": "services-callout",
+          "prop": "title"
         },
         "transform": {
           "kind": "identity"

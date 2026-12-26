@@ -17,20 +17,6 @@
         }
       },
       {
-        "id": "product-page-category-eyebrow",
-        "projection": {
-          "kind": "reference-id"
-        },
-        "sourceFieldId": "products-category",
-        "target": {
-          "nodeId": "product-heading",
-          "prop": "eyebrow"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
         "id": "product-page-subtitle-intro",
         "projection": {
           "kind": "value"
@@ -39,6 +25,20 @@
         "target": {
           "nodeId": "product-heading",
           "prop": "intro"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "product-page-category-eyebrow",
+        "projection": {
+          "kind": "reference-id"
+        },
+        "sourceFieldId": "products-category",
+        "target": {
+          "nodeId": "product-heading",
+          "prop": "eyebrow"
         },
         "transform": {
           "kind": "identity"
@@ -257,7 +257,7 @@
         }
       },
       {
-        "id": "product-page-spec-material",
+        "id": "product-page-spec-spec1value",
         "projection": {
           "fieldIds": [
             "products-spec-material"
@@ -274,7 +274,7 @@
         }
       },
       {
-        "id": "product-page-spec-dimensions",
+        "id": "product-page-spec-spec2value",
         "projection": {
           "fieldIds": [
             "products-spec-dimensions"
@@ -291,7 +291,7 @@
         }
       },
       {
-        "id": "product-page-spec-weight",
+        "id": "product-page-spec-spec3value",
         "projection": {
           "fieldIds": [
             "products-spec-weight"
@@ -308,7 +308,7 @@
         }
       },
       {
-        "id": "product-page-spec-origin",
+        "id": "product-page-spec-spec4value",
         "projection": {
           "fieldIds": [
             "products-spec-origin"
@@ -325,7 +325,7 @@
         }
       },
       {
-        "id": "product-page-spec-care",
+        "id": "product-page-spec-spec5value",
         "projection": {
           "fieldIds": [
             "products-spec-care"
@@ -342,7 +342,7 @@
         }
       },
       {
-        "id": "product-page-spec-warranty",
+        "id": "product-page-spec-spec6value",
         "projection": {
           "fieldIds": [
             "products-spec-warranty"

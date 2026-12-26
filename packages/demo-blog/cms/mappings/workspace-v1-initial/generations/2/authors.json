@@ -1,0 +1,51 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "authors-heading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "authors-content-heading",
+        "target": {
+          "nodeId": "authors-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "authors-intro-intro",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "authors-content-intro",
+        "target": {
+          "nodeId": "authors-heading",
+          "prop": "intro"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "authors"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "authors-content"
+    },
+    "id": "authors",
+    "mode": {
+      "kind": "single"
+    },
+    "name": "Authors",
+    "schemaVersion": 2
+  },
+  "id": "authors",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

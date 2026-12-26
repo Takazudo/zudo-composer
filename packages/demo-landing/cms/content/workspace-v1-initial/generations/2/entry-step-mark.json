@@ -1,0 +1,14 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "step-mark",
+  "lifecycle": "published",
+  "modelId": "steps",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "steps-body": "Set focus hours, working days and the meetings that repeat. Orrery learns the shape of your week.",
+    "steps-order": 2,
+    "steps-title": "Mark what matters"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "id": "recent-note",
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "updatedAt": "2026-08-31T00:00:00.000Z",
+  "document": {
+    "id": "recent-note",
+    "name": "Recent note",
+    "root": [
+      {
+        "componentId": "ui.card",
+        "componentVersion": 1,
+        "id": "recent-note",
+        "props": {
+          "padding": "md",
+          "title": "Static article heading"
+        },
+        "slots": {
+          "body": [
+            {
+              "componentId": "ui.prose-p",
+              "componentVersion": 1,
+              "id": "recent-note-copy",
+              "props": {
+                "children": "Static article introduction"
+              },
+              "slots": {}
+            },
+            {
+              "componentId": "ui.cta-button",
+              "componentVersion": 1,
+              "id": "recent-note-link",
+              "props": {
+                "arrow": true,
+                "children": "Static link",
+                "href": "/journal",
+                "variant": "secondary"
+              },
+              "slots": {}
+            }
+          ]
+        }
+      }
+    ],
+    "schemaVersion": 2
+  }
+}

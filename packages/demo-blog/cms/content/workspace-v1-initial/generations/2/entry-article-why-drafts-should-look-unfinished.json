@@ -54,7 +54,11 @@
     "articles-tag2": "",
     "articles-tag3": "",
     "articles-tags": [
-      "craft"
+      {
+        "modelId": "tags",
+        "providerId": "content-filesystem",
+        "recordId": "tag-craft"
+      }
     ],
     "articles-title": "Why drafts should look unfinished"
   }

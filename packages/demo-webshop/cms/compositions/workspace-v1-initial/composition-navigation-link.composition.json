@@ -1,0 +1,21 @@
+{
+  "id": "navigation-link",
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "id": "navigation-link",
+    "name": "Navigation link",
+    "root": [
+      {
+        "componentId": "shop.nav-link",
+        "componentVersion": 1,
+        "id": "navigation-link",
+        "props": {
+          "exact": false
+        },
+        "slots": {}
+      }
+    ],
+    "schemaVersion": 2
+  }
+}

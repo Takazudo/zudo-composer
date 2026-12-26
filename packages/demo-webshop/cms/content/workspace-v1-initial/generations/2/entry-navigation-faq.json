@@ -1,0 +1,16 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "navigation-faq",
+  "lifecycle": "published",
+  "modelId": "navigation-links",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "navigation-links-href": "/faq",
+    "navigation-links-in-footer": true,
+    "navigation-links-in-header": false,
+    "navigation-links-label": "FAQ",
+    "navigation-links-order": 6
+  }
+}

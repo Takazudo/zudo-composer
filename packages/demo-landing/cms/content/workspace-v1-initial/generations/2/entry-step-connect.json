@@ -1,0 +1,14 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "step-connect",
+  "lifecycle": "published",
+  "modelId": "steps",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "steps-body": "Sign in with Google or Microsoft. Orrery reads your existing events; nothing is copied or moved.",
+    "steps-order": 1,
+    "steps-title": "Connect your calendars"
+  }
+}

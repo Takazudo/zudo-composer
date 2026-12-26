@@ -15,9 +15,7 @@
         "componentVersion": 1,
         "id": "authors-heading",
         "props": {
-          "eyebrow": "",
-          "heading": "Authors",
-          "intro": "Margin Notes has two writers. Each essay is signed."
+          "eyebrow": ""
         },
         "slots": {}
       },

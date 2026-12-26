@@ -48,8 +48,22 @@
       {
         "id": "products-availability",
         "key": "availability",
-        "kind": "text",
+        "kind": "choice",
         "label": "Availability",
+        "options": [
+          {
+            "label": "In stock",
+            "value": "in-stock"
+          },
+          {
+            "label": "Low stock",
+            "value": "low-stock"
+          },
+          {
+            "label": "Sold out",
+            "value": "sold-out"
+          }
+        ],
         "required": true
       },
       {

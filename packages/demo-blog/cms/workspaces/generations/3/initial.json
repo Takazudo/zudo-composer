@@ -12,6 +12,70 @@
       {
         "composition": {
           "providerId": "files",
+          "recordId": "site-frame"
+        },
+        "id": "header-links",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "header-link"
+        },
+        "order": 0,
+        "target": {
+          "nodeId": "frame-header",
+          "slotId": "nav"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "site-frame"
+        },
+        "id": "frame-footer",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "footer"
+        },
+        "order": 1,
+        "target": {
+          "nodeId": "frame-footer",
+          "slotId": "content"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "footer"
+        },
+        "id": "footer-links",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "footer-link"
+        },
+        "order": 2,
+        "target": {
+          "nodeId": "footer",
+          "slotId": "nav"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "discussion"
+        },
+        "id": "article-comments",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "comments"
+        },
+        "order": 3,
+        "target": {
+          "nodeId": "comments",
+          "slotId": "comments"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
           "recordId": "home"
         },
         "id": "article-cards-all-home-latest-articles",
@@ -19,10 +83,26 @@
           "providerId": "mapping-filesystem",
           "recordId": "article-cards-all"
         },
-        "order": 0,
+        "order": 4,
         "target": {
           "nodeId": "home-latest",
           "slotId": "articles"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "home"
+        },
+        "id": "home-newsletter",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "newsletter-box"
+        },
+        "order": 5,
+        "target": {
+          "nodeId": "home-newsletter-section",
+          "slotId": "content"
         }
       },
       {
@@ -35,7 +115,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "article-cards-all"
         },
-        "order": 1,
+        "order": 6,
         "target": {
           "nodeId": "articles-all",
           "slotId": "articles"
@@ -44,48 +124,16 @@
       {
         "composition": {
           "providerId": "files",
-          "recordId": "tag-craft"
+          "recordId": "tag-page"
         },
-        "id": "article-cards-craft-tag-craft-list-articles",
+        "id": "tag-cards",
         "mapping": {
           "providerId": "mapping-filesystem",
-          "recordId": "article-cards-craft"
+          "recordId": "article-cards-by-tag"
         },
-        "order": 2,
+        "order": 7,
         "target": {
-          "nodeId": "tag-craft-list",
-          "slotId": "articles"
-        }
-      },
-      {
-        "composition": {
-          "providerId": "files",
-          "recordId": "tag-attention"
-        },
-        "id": "article-cards-attention-tag-attention-list-articles",
-        "mapping": {
-          "providerId": "mapping-filesystem",
-          "recordId": "article-cards-attention"
-        },
-        "order": 3,
-        "target": {
-          "nodeId": "tag-attention-list",
-          "slotId": "articles"
-        }
-      },
-      {
-        "composition": {
-          "providerId": "files",
-          "recordId": "tag-tools"
-        },
-        "id": "article-cards-tools-tag-tools-list-articles",
-        "mapping": {
-          "providerId": "mapping-filesystem",
-          "recordId": "article-cards-tools"
-        },
-        "order": 4,
-        "target": {
-          "nodeId": "tag-tools-list",
+          "nodeId": "tag-list",
           "slotId": "articles"
         }
       },
@@ -99,10 +147,42 @@
           "providerId": "mapping-filesystem",
           "recordId": "author-cards"
         },
-        "order": 5,
+        "order": 8,
         "target": {
           "nodeId": "authors-grid",
           "slotId": "authors"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "newsletter"
+        },
+        "id": "newsletter-form",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "newsletter-box"
+        },
+        "order": 9,
+        "target": {
+          "nodeId": "newsletter-form",
+          "slotId": "content"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "article-page"
+        },
+        "id": "related-heading",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "more-essays-heading"
+        },
+        "order": 10,
+        "target": {
+          "nodeId": "article-related-heading",
+          "slotId": "content"
         }
       },
       {
@@ -115,7 +195,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "article-cards-related"
         },
-        "order": 6,
+        "order": 11,
         "target": {
           "nodeId": "article-related",
           "slotId": "articles"
@@ -126,15 +206,31 @@
           "providerId": "files",
           "recordId": "article-page"
         },
-        "id": "comments-article-comments-comments",
+        "id": "article-discussion",
         "mapping": {
           "providerId": "mapping-filesystem",
-          "recordId": "comments"
+          "recordId": "discussion"
         },
-        "order": 7,
+        "order": 12,
         "target": {
-          "nodeId": "article-comments",
-          "slotId": "comments"
+          "nodeId": "article-discussion",
+          "slotId": "content"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "author-page"
+        },
+        "id": "essays-heading",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "essays-heading"
+        },
+        "order": 13,
+        "target": {
+          "nodeId": "author-articles-heading",
+          "slotId": "content"
         }
       },
       {
@@ -147,7 +243,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "article-cards-by-author"
         },
-        "order": 8,
+        "order": 14,
         "target": {
           "nodeId": "author-articles",
           "slotId": "articles"
@@ -185,5 +281,5 @@
     },
     "schemaVersion": 2
   },
-  "baselineRevision": "1488c578e75832113083b318b60d9b801a0829877b2e41692ee82d698e9fb8ed"
+  "baselineRevision": "23d000372604dc7cb23603a3c5b259810ed4b5f53ef14d4745c2fc6b799bebb9"
 }

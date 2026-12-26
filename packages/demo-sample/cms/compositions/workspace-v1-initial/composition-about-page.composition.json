@@ -16,7 +16,7 @@
         "id": "about-heading",
         "props": {
           "as": "h1",
-          "eyebrow": "Studio note",
+          "eyebrow": "Static about eyebrow",
           "heading": "Static about heading",
           "intro": "Static about introduction"
         },
@@ -40,79 +40,7 @@
           "gap": "sm",
           "min": "16rem"
         },
-        "slots": {
-          "items": [
-            {
-              "componentId": "ui.card",
-              "componentVersion": 1,
-              "id": "about-card-direction",
-              "props": {
-                "padding": "sm",
-                "title": "Direction",
-                "variant": "muted"
-              },
-              "slots": {
-                "body": [
-                  {
-                    "componentId": "ui.prose-p",
-                    "componentVersion": 1,
-                    "id": "about-card-direction-copy",
-                    "props": {
-                      "children": "We frame the decision before we design anything."
-                    },
-                    "slots": {}
-                  }
-                ]
-              }
-            },
-            {
-              "componentId": "ui.card",
-              "componentVersion": 1,
-              "id": "about-card-design",
-              "props": {
-                "padding": "sm",
-                "title": "Design",
-                "variant": "muted"
-              },
-              "slots": {
-                "body": [
-                  {
-                    "componentId": "ui.prose-p",
-                    "componentVersion": 1,
-                    "id": "about-card-design-copy",
-                    "props": {
-                      "children": "We shape interfaces and words together, in visible drafts."
-                    },
-                    "slots": {}
-                  }
-                ]
-              }
-            },
-            {
-              "componentId": "ui.card",
-              "componentVersion": 1,
-              "id": "about-card-delivery",
-              "props": {
-                "padding": "sm",
-                "title": "Delivery",
-                "variant": "muted"
-              },
-              "slots": {
-                "body": [
-                  {
-                    "componentId": "ui.prose-p",
-                    "componentVersion": 1,
-                    "id": "about-card-delivery-copy",
-                    "props": {
-                      "children": "We build on a fixed rhythm and hand over everything."
-                    },
-                    "slots": {}
-                  }
-                ]
-              }
-            }
-          ]
-        }
+        "slots": {}
       },
       {
         "componentId": "ui.callout",

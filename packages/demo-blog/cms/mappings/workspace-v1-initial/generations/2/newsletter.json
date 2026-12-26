@@ -1,0 +1,93 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "newsletter-eyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "newsletter-content-eyebrow",
+        "target": {
+          "nodeId": "newsletter-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "newsletter-heading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "newsletter-content-heading",
+        "target": {
+          "nodeId": "newsletter-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "newsletter-intro-intro",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "newsletter-content-intro",
+        "target": {
+          "nodeId": "newsletter-heading",
+          "prop": "intro"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "newsletter-body-markdown",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "newsletter-content-body",
+        "target": {
+          "nodeId": "newsletter-body",
+          "prop": "markdown"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "newsletter-note-text",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "newsletter-content-note",
+        "target": {
+          "nodeId": "newsletter-demo-note",
+          "prop": "text"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "newsletter"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "newsletter-content"
+    },
+    "id": "newsletter",
+    "mode": {
+      "kind": "single"
+    },
+    "name": "Newsletter",
+    "schemaVersion": 2
+  },
+  "id": "newsletter",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

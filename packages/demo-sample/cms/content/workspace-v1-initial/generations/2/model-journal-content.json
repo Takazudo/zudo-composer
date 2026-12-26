@@ -1,0 +1,49 @@
+{
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "document": {
+    "description": "",
+    "fields": [
+      {
+        "id": "journal-eyebrow-field",
+        "key": "eyebrow",
+        "kind": "text",
+        "label": "Eyebrow",
+        "required": true
+      },
+      {
+        "id": "journal-heading-field",
+        "key": "heading",
+        "kind": "text",
+        "label": "Heading",
+        "required": true
+      },
+      {
+        "id": "journal-intro-field",
+        "key": "intro",
+        "kind": "long-text",
+        "label": "Introduction",
+        "required": true
+      },
+      {
+        "id": "journal-callout-title-field",
+        "key": "calloutTitle",
+        "kind": "text",
+        "label": "Callout title",
+        "required": true
+      },
+      {
+        "id": "journal-callout-field",
+        "key": "callout",
+        "kind": "long-text",
+        "label": "Callout",
+        "required": true
+      }
+    ],
+    "id": "journal-content",
+    "kind": "single",
+    "name": "Journal content",
+    "schemaVersion": 1
+  },
+  "id": "journal-content",
+  "updatedAt": "2026-08-31T00:00:00.000Z"
+}

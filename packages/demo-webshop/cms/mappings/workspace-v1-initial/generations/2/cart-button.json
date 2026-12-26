@@ -1,0 +1,44 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "cart-button-cartlabel-label",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "site-copy-cart-label",
+        "target": {
+          "nodeId": "cart-button",
+          "prop": "label"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "cart-button"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "site-copy"
+    },
+    "id": "cart-button",
+    "mode": {
+      "kind": "collection",
+      "query": {
+        "conditions": [],
+        "limit": 1,
+        "pins": [],
+        "publication": "published-only",
+        "sort": []
+      }
+    },
+    "name": "Cart button",
+    "schemaVersion": 2
+  },
+  "id": "cart-button",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

@@ -46,33 +46,6 @@
         {
           "destination": {
             "kind": "route",
-            "nodeId": "cat-desk"
-          },
-          "id": "nav-cat-desk",
-          "label": "Desk",
-          "visible": true
-        },
-        {
-          "destination": {
-            "kind": "route",
-            "nodeId": "cat-carry"
-          },
-          "id": "nav-cat-carry",
-          "label": "Carry",
-          "visible": true
-        },
-        {
-          "destination": {
-            "kind": "route",
-            "nodeId": "cat-light"
-          },
-          "id": "nav-cat-light",
-          "label": "Light",
-          "visible": true
-        },
-        {
-          "destination": {
-            "kind": "route",
             "nodeId": "catalog"
           },
           "id": "nav-catalog",
@@ -116,62 +89,46 @@
             "id": "catalog",
             "slug": "products",
             "source": {
-              "kind": "composition",
+              "kind": "mapping",
               "ref": {
-                "providerId": "files",
+                "providerId": "mapping-filesystem",
                 "recordId": "catalog"
+              },
+              "route": {
+                "kind": "single"
               }
             },
             "title": "All products"
           },
           {
             "children": [],
-            "id": "cat-desk",
-            "slug": "desk",
+            "id": "shelf",
             "source": {
-              "kind": "composition",
+              "kind": "mapping",
               "ref": {
-                "providerId": "files",
-                "recordId": "cat-desk"
+                "providerId": "mapping-filesystem",
+                "recordId": "shelf-page"
+              },
+              "route": {
+                "fieldId": "categories-slug",
+                "kind": "entry-field",
+                "titleFieldId": "categories-name"
               }
             },
-            "title": "Desk"
-          },
-          {
-            "children": [],
-            "id": "cat-carry",
-            "slug": "carry",
-            "source": {
-              "kind": "composition",
-              "ref": {
-                "providerId": "files",
-                "recordId": "cat-carry"
-              }
-            },
-            "title": "Carry"
-          },
-          {
-            "children": [],
-            "id": "cat-light",
-            "slug": "light",
-            "source": {
-              "kind": "composition",
-              "ref": {
-                "providerId": "files",
-                "recordId": "cat-light"
-              }
-            },
-            "title": "Light"
+            "title": "Shelf"
           },
           {
             "children": [],
             "id": "cart",
             "slug": "cart",
             "source": {
-              "kind": "composition",
+              "kind": "mapping",
               "ref": {
-                "providerId": "files",
+                "providerId": "mapping-filesystem",
                 "recordId": "cart"
+              },
+              "route": {
+                "kind": "single"
               }
             },
             "title": "Cart"
@@ -181,10 +138,13 @@
             "id": "checkout",
             "slug": "checkout",
             "source": {
-              "kind": "composition",
+              "kind": "mapping",
               "ref": {
-                "providerId": "files",
+                "providerId": "mapping-filesystem",
                 "recordId": "checkout"
+              },
+              "route": {
+                "kind": "single"
               }
             },
             "title": "Checkout"
@@ -210,10 +170,13 @@
             "id": "faq",
             "slug": "faq",
             "source": {
-              "kind": "composition",
+              "kind": "mapping",
               "ref": {
-                "providerId": "files",
+                "providerId": "mapping-filesystem",
                 "recordId": "faq-page"
+              },
+              "route": {
+                "kind": "single"
               }
             },
             "title": "FAQ"
@@ -221,10 +184,13 @@
         ],
         "id": "home",
         "source": {
-          "kind": "composition",
+          "kind": "mapping",
           "ref": {
-            "providerId": "files",
+            "providerId": "mapping-filesystem",
             "recordId": "home"
+          },
+          "route": {
+            "kind": "single"
           }
         },
         "title": "Home"

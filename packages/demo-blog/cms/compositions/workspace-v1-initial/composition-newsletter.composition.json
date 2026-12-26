@@ -14,11 +14,7 @@
         "componentId": "blog.page-heading",
         "componentVersion": 1,
         "id": "newsletter-heading",
-        "props": {
-          "eyebrow": "Newsletter",
-          "heading": "The Sunday note",
-          "intro": "One short letter a week, on Sunday morning."
-        },
+        "props": {},
         "slots": {}
       },
       {
@@ -26,20 +22,16 @@
         "componentVersion": 1,
         "id": "newsletter-body",
         "props": {
-          "dropCap": false,
-          "markdown": "Each Sunday the note brings the newest essay, one passage from a book we are reading slowly, and one small thing to try in the week ahead. It is short enough to read with the first cup of tea.\n\nThere is no tracking, no sponsor and no second email. If a week has nothing worth sending, nothing is sent."
+          "dropCap": false
         },
         "slots": {}
       },
       {
-        "componentId": "blog.newsletter",
+        "componentId": "blog.stack",
         "componentVersion": 1,
         "id": "newsletter-form",
         "props": {
-          "buttonLabel": "Subscribe",
-          "heading": "The Sunday note",
-          "lead": "One short letter a week with the newest essay and one thing worth reading slowly. Nothing else.",
-          "successText": "Subscribed locally — this demo keeps nothing."
+          "gap": "md"
         },
         "slots": {}
       },
@@ -47,9 +39,7 @@
         "componentId": "blog.demo-note",
         "componentVersion": 1,
         "id": "newsletter-demo-note",
-        "props": {
-          "text": "Demo — no data is sent."
-        },
+        "props": {},
         "slots": {}
       }
     ],

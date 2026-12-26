@@ -15,10 +15,7 @@
         "componentVersion": 1,
         "id": "home-hero",
         "props": {
-          "heading": "Notes from the margin",
-          "lead": "Short essays on craft, focus and the tools that hold up — written slowly, by two people who would rather do one thing well.",
-          "linkHref": "/about",
-          "linkLabel": "About the journal"
+          "linkHref": "/about"
         },
         "slots": {}
       },
@@ -36,9 +33,7 @@
               "componentVersion": 1,
               "id": "home-latest-heading",
               "props": {
-                "as": "h2",
-                "eyebrow": "Latest",
-                "heading": "Recent essays"
+                "as": "h2"
               },
               "slots": {}
             },
@@ -63,30 +58,13 @@
         "props": {
           "rule": true
         },
-        "slots": {
-          "content": [
-            {
-              "componentId": "blog.newsletter",
-              "componentVersion": 1,
-              "id": "home-newsletter",
-              "props": {
-                "buttonLabel": "Subscribe",
-                "heading": "The Sunday note",
-                "lead": "One short letter a week with the newest essay and one thing worth reading slowly. Nothing else.",
-                "successText": "Subscribed locally — this demo keeps nothing."
-              },
-              "slots": {}
-            }
-          ]
-        }
+        "slots": {}
       },
       {
         "componentId": "blog.demo-note",
         "componentVersion": 1,
         "id": "home-demo-note",
-        "props": {
-          "text": "Demo — no data is sent."
-        },
+        "props": {},
         "slots": {}
       }
     ],

@@ -1,0 +1,13 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "authors-content",
+  "lifecycle": "published",
+  "modelId": "authors-content",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "authors-content-heading": "Authors",
+    "authors-content-intro": "Margin Notes has two writers. Each essay is signed."
+  }
+}

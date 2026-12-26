@@ -1,0 +1,63 @@
+{
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "service-summaries-name-title",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "service-name-field",
+        "target": {
+          "nodeId": "service-summary",
+          "prop": "title"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "service-summaries-summary-children",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "service-summary-field",
+        "target": {
+          "nodeId": "service-summary-copy",
+          "prop": "children"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "service-summary"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "services"
+    },
+    "id": "service-summaries",
+    "mode": {
+      "kind": "collection",
+      "query": {
+        "conditions": [],
+        "limit": 100,
+        "pins": [],
+        "publication": "published-only",
+        "sort": [
+          {
+            "direction": "asc",
+            "fieldId": "service-order-field"
+          }
+        ]
+      }
+    },
+    "name": "Service summaries",
+    "schemaVersion": 2
+  },
+  "id": "service-summaries",
+  "updatedAt": "2026-08-31T00:00:00.000Z"
+}

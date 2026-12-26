@@ -17,20 +17,6 @@
         }
       },
       {
-        "id": "comments-date-date",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "comments-date",
-        "target": {
-          "nodeId": "comment",
-          "prop": "date"
-        },
-        "transform": {
-          "kind": "date-medium"
-        }
-      },
-      {
         "id": "comments-body-body",
         "projection": {
           "kind": "value"
@@ -42,6 +28,20 @@
         },
         "transform": {
           "kind": "identity"
+        }
+      },
+      {
+        "id": "comments-date-date",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "comments-date",
+        "target": {
+          "nodeId": "comment",
+          "prop": "date"
+        },
+        "transform": {
+          "kind": "date-medium"
         }
       }
     ],

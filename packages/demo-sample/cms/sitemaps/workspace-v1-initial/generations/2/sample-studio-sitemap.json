@@ -139,10 +139,13 @@
             "id": "journal-node",
             "slug": "journal",
             "source": {
-              "kind": "composition",
+              "kind": "mapping",
               "ref": {
-                "providerId": "files",
-                "recordId": "journal-index-page"
+                "providerId": "mapping-filesystem",
+                "recordId": "journal-page-mapping"
+              },
+              "route": {
+                "kind": "single"
               }
             },
             "title": "Journal"

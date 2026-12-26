@@ -1,0 +1,69 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "footer-link-label-label",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "navigation-links-label",
+        "target": {
+          "nodeId": "navigation-link",
+          "prop": "label"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "footer-link-href-href",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "navigation-links-href",
+        "target": {
+          "nodeId": "navigation-link",
+          "prop": "href"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "navigation-link"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "navigation-links"
+    },
+    "id": "footer-link",
+    "mode": {
+      "kind": "collection",
+      "query": {
+        "conditions": [
+          {
+            "fieldId": "navigation-links-in-footer",
+            "operator": "equals",
+            "value": true
+          }
+        ],
+        "limit": 100,
+        "pins": [],
+        "publication": "published-only",
+        "sort": [
+          {
+            "direction": "asc",
+            "fieldId": "navigation-links-order"
+          }
+        ]
+      }
+    },
+    "name": "Footer link",
+    "schemaVersion": 2
+  },
+  "id": "footer-link",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

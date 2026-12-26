@@ -1,0 +1,16 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "navigation-features",
+  "lifecycle": "published",
+  "modelId": "navigation-links",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "navigation-links-href": "/features",
+    "navigation-links-in-footer": true,
+    "navigation-links-in-header": true,
+    "navigation-links-label": "Features",
+    "navigation-links-order": 1
+  }
+}

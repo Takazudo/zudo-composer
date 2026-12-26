@@ -59,6 +59,20 @@
         }
       },
       {
+        "id": "article-page-bodylength-bodylength",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "articles-body-length",
+        "target": {
+          "nodeId": "article-header",
+          "prop": "bodyLength"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
         "id": "article-page-author-authorhref",
         "projection": {
           "kind": "route-link"
@@ -67,35 +81,6 @@
         "target": {
           "nodeId": "article-header",
           "prop": "authorHref"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
-        "id": "article-page-authoravatar-src",
-        "projection": {
-          "kind": "asset-url"
-        },
-        "sourceFieldId": "articles-author-avatar",
-        "target": {
-          "nodeId": "article-avatar",
-          "prop": "src"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
-        "id": "article-page-authoravatar-alt",
-        "projection": {
-          "field": "alt",
-          "kind": "asset-text"
-        },
-        "sourceFieldId": "articles-author-avatar",
-        "target": {
-          "nodeId": "article-avatar",
-          "prop": "alt"
         },
         "transform": {
           "kind": "identity"
@@ -113,20 +98,6 @@
         },
         "transform": {
           "kind": "date-medium"
-        }
-      },
-      {
-        "id": "article-page-bodylength-bodylength",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "articles-body-length",
-        "target": {
-          "nodeId": "article-header",
-          "prop": "bodyLength"
-        },
-        "transform": {
-          "kind": "identity"
         }
       },
       {
@@ -168,6 +139,35 @@
         "target": {
           "nodeId": "article-header",
           "prop": "caption"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "article-page-authoravatar-src",
+        "projection": {
+          "kind": "asset-url"
+        },
+        "sourceFieldId": "articles-author-avatar",
+        "target": {
+          "nodeId": "article-avatar",
+          "prop": "src"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "article-page-authoravatar-alt",
+        "projection": {
+          "field": "alt",
+          "kind": "asset-text"
+        },
+        "sourceFieldId": "articles-author-avatar",
+        "target": {
+          "nodeId": "article-avatar",
+          "prop": "alt"
         },
         "transform": {
           "kind": "identity"
@@ -244,20 +244,6 @@
         }
       },
       {
-        "id": "article-page-author-href",
-        "projection": {
-          "kind": "route-link"
-        },
-        "sourceFieldId": "articles-author",
-        "target": {
-          "nodeId": "article-author",
-          "prop": "href"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
         "id": "article-page-authorbio-bio",
         "projection": {
           "kind": "value"
@@ -266,6 +252,20 @@
         "target": {
           "nodeId": "article-author",
           "prop": "bio"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "article-page-author-href",
+        "projection": {
+          "kind": "route-link"
+        },
+        "sourceFieldId": "articles-author",
+        "target": {
+          "nodeId": "article-author",
+          "prop": "href"
         },
         "transform": {
           "kind": "identity"

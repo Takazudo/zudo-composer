@@ -1,0 +1,63 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "description": "The words that several pages share. It holds one entry.",
+    "fields": [
+      {
+        "id": "site-copy-header-button",
+        "key": "headerButton",
+        "kind": "text",
+        "label": "Header button",
+        "required": true
+      },
+      {
+        "id": "site-copy-call-heading",
+        "key": "callHeading",
+        "kind": "text",
+        "label": "Call to action heading",
+        "required": true
+      },
+      {
+        "id": "site-copy-call-lead",
+        "key": "callLead",
+        "kind": "text",
+        "label": "Call to action lead",
+        "required": true
+      },
+      {
+        "id": "site-copy-call-button",
+        "key": "callButton",
+        "kind": "text",
+        "label": "Call to action button",
+        "required": true
+      },
+      {
+        "id": "site-copy-yearly-note",
+        "key": "yearlyNote",
+        "kind": "text",
+        "label": "Yearly billing note",
+        "required": true
+      },
+      {
+        "id": "site-copy-small-print",
+        "key": "smallPrint",
+        "kind": "text",
+        "label": "Small print",
+        "required": true
+      },
+      {
+        "id": "site-copy-credit-label",
+        "key": "creditLabel",
+        "kind": "text",
+        "label": "Credit link",
+        "required": true
+      }
+    ],
+    "id": "site-copy",
+    "kind": "collection",
+    "name": "Site copy",
+    "schemaVersion": 1
+  },
+  "id": "site-copy",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

@@ -1,0 +1,106 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "shelf-page-name-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "categories-name",
+        "target": {
+          "nodeId": "shelf-hero",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "shelf-page-intro-lead",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "categories-intro",
+        "target": {
+          "nodeId": "shelf-hero",
+          "prop": "lead"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "shelf-page-image-src",
+        "projection": {
+          "kind": "asset-url"
+        },
+        "sourceFieldId": "categories-image",
+        "target": {
+          "nodeId": "shelf-hero",
+          "prop": "src"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "shelf-page-image-alt",
+        "projection": {
+          "field": "alt",
+          "kind": "asset-text"
+        },
+        "sourceFieldId": "categories-image",
+        "target": {
+          "nodeId": "shelf-hero",
+          "prop": "alt"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "shelf-page-emptytext-emptytext",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "categories-empty-text",
+        "target": {
+          "nodeId": "shelf",
+          "prop": "emptyText"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "shelf-page"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "categories"
+    },
+    "id": "shelf-page",
+    "mode": {
+      "kind": "collection",
+      "query": {
+        "conditions": [],
+        "limit": 100,
+        "pins": [],
+        "publication": "published-only",
+        "sort": [
+          {
+            "direction": "asc",
+            "fieldId": "categories-order"
+          }
+        ]
+      }
+    },
+    "name": "Shelf page",
+    "schemaVersion": 2
+  },
+  "id": "shelf-page",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

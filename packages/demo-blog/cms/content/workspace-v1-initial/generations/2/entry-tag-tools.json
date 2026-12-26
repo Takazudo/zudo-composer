@@ -1,0 +1,17 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "generation": 1,
+  "id": "tag-tools",
+  "lifecycle": "published",
+  "modelId": "tags",
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "values": {
+    "tags-description": "Essays on choosing, maintaining and repairing the things we work with.",
+    "tags-intro": "Choosing, maintaining and repairing the things we work with.",
+    "tags-keywords": "tools, repair, maintenance",
+    "tags-name": "Tools",
+    "tags-order": 3,
+    "tags-slug": "tools"
+  }
+}

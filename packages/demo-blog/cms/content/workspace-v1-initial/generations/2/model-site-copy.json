@@ -1,0 +1,112 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "description": "The words that several pages share. It holds one entry.",
+    "fields": [
+      {
+        "id": "site-copy-newsletter-heading",
+        "key": "newsletterHeading",
+        "kind": "text",
+        "label": "Newsletter heading",
+        "required": true
+      },
+      {
+        "id": "site-copy-newsletter-lead",
+        "key": "newsletterLead",
+        "kind": "long-text",
+        "label": "Newsletter lead",
+        "required": true
+      },
+      {
+        "id": "site-copy-newsletter-button",
+        "key": "newsletterButton",
+        "kind": "text",
+        "label": "Newsletter button",
+        "required": true
+      },
+      {
+        "id": "site-copy-newsletter-done",
+        "key": "newsletterDone",
+        "kind": "text",
+        "label": "Newsletter text after sending",
+        "required": true
+      },
+      {
+        "id": "site-copy-related-heading",
+        "key": "relatedHeading",
+        "kind": "text",
+        "label": "Heading above more essays",
+        "required": true
+      },
+      {
+        "id": "site-copy-essays-heading",
+        "key": "essaysHeading",
+        "kind": "text",
+        "label": "Heading above an author's essays",
+        "required": true
+      },
+      {
+        "id": "site-copy-comments-heading",
+        "key": "commentsHeading",
+        "kind": "text",
+        "label": "Comments heading",
+        "required": true
+      },
+      {
+        "id": "site-copy-comments-empty",
+        "key": "commentsEmpty",
+        "kind": "text",
+        "label": "Text without comments",
+        "required": true
+      },
+      {
+        "id": "site-copy-comment-form-heading",
+        "key": "commentFormHeading",
+        "kind": "text",
+        "label": "Comment form heading",
+        "required": true
+      },
+      {
+        "id": "site-copy-comment-button",
+        "key": "commentButton",
+        "kind": "text",
+        "label": "Comment button",
+        "required": true
+      },
+      {
+        "id": "site-copy-comment-done",
+        "key": "commentDone",
+        "kind": "text",
+        "label": "Comment text after sending",
+        "required": true
+      },
+      {
+        "id": "site-copy-comment-note",
+        "key": "commentNote",
+        "kind": "text",
+        "label": "Comment note",
+        "required": true
+      },
+      {
+        "id": "site-copy-small-print",
+        "key": "smallPrint",
+        "kind": "long-text",
+        "label": "Small print",
+        "required": true
+      },
+      {
+        "id": "site-copy-credit-label",
+        "key": "creditLabel",
+        "kind": "text",
+        "label": "Credit link",
+        "required": true
+      }
+    ],
+    "id": "site-copy",
+    "kind": "collection",
+    "name": "Site copy",
+    "schemaVersion": 1
+  },
+  "id": "site-copy",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

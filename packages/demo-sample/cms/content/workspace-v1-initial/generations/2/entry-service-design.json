@@ -1,0 +1,17 @@
+{
+  "createdAt": "2026-08-31T00:00:00.000Z",
+  "generation": 1,
+  "id": "service-design",
+  "lifecycle": "published",
+  "modelId": "services",
+  "schemaVersion": 1,
+  "updatedAt": "2026-08-31T00:00:00.000Z",
+  "values": {
+    "service-card-style-field": "default",
+    "service-description-field": "Interface and content design in weekly visible cycles, reviewed with the people who will use it.",
+    "service-name-field": "Design",
+    "service-order-field": 2,
+    "service-price-field": "Starts from four weekly cycles.",
+    "service-summary-field": "We shape interfaces and words together, in visible drafts."
+  }
+}

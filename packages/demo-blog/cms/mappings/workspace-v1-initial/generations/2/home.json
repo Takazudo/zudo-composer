@@ -1,0 +1,107 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "home-heroheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-hero-heading",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-herolead-lead",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-hero-lead",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "lead"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-herolink-linklabel",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-hero-link",
+        "target": {
+          "nodeId": "home-hero",
+          "prop": "linkLabel"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-latesteyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-latest-eyebrow",
+        "target": {
+          "nodeId": "home-latest-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-latestheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-latest-heading",
+        "target": {
+          "nodeId": "home-latest-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "home-note-text",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "home-content-note",
+        "target": {
+          "nodeId": "home-demo-note",
+          "prop": "text"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "home"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "home-content"
+    },
+    "id": "home",
+    "mode": {
+      "kind": "single"
+    },
+    "name": "Home",
+    "schemaVersion": 2
+  },
+  "id": "home",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

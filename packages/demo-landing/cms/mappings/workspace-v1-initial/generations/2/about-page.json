@@ -3,6 +3,20 @@
   "document": {
     "bindings": [
       {
+        "id": "about-page-eyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "about-eyebrow",
+        "target": {
+          "nodeId": "about-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
         "id": "about-page-heading-heading",
         "projection": {
           "kind": "value"
@@ -31,6 +45,35 @@
         }
       },
       {
+        "id": "about-page-image-src",
+        "projection": {
+          "kind": "asset-url"
+        },
+        "sourceFieldId": "about-image",
+        "target": {
+          "nodeId": "about-image",
+          "prop": "src"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "about-page-image-alt",
+        "projection": {
+          "field": "alt",
+          "kind": "asset-text"
+        },
+        "sourceFieldId": "about-image",
+        "target": {
+          "nodeId": "about-image",
+          "prop": "alt"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
         "id": "about-page-body-markdown",
         "projection": {
           "kind": "value"
@@ -39,6 +82,76 @@
         "target": {
           "nodeId": "about-body",
           "prop": "markdown"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "about-page-contacteyebrow-eyebrow",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "about-contact-eyebrow",
+        "target": {
+          "nodeId": "about-contact-heading",
+          "prop": "eyebrow"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "about-page-contactheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "about-contact-heading",
+        "target": {
+          "nodeId": "about-contact-heading",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "about-page-contactintro-intro",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "about-contact-intro",
+        "target": {
+          "nodeId": "about-contact-heading",
+          "prop": "intro"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "about-page-formheading-heading",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "about-form-heading",
+        "target": {
+          "nodeId": "about-form",
+          "prop": "heading"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "about-page-formdone-successtext",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "about-form-done",
+        "target": {
+          "nodeId": "about-form",
+          "prop": "successText"
         },
         "transform": {
           "kind": "identity"

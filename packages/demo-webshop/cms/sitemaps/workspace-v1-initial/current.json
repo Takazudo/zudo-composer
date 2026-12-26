@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generation": 2,
-  "mutationToken": "cfc1dfea3d0af5f41ba507a245964b88d9b2dbd66d5d6c9fcf1b2aa7bc5cee9b",
+  "mutationToken": "c287e4aa08f441f0c6238b36ea7c9489722cb0f62d29e863073d29e2bf98d454",
   "entries": [
     {
       "id": "meta",
@@ -9,7 +9,7 @@
     },
     {
       "id": "nightjar-supply-sitemap",
-      "digest": "01092c69368e71748d44f85b42721e0255d8e400717f780e4f7c45b14976c9cb"
+      "digest": "b71baca2271c05cb71f91d25305b6e4bc379bd1cc8b36c4a1bdd91051b92b5ed"
     }
   ]
 }
