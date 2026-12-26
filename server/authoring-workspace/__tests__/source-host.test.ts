@@ -11,7 +11,7 @@ const project = (host: string) => JSON.parse(readFileSync(resolve(import.meta.di
 describe("SiteProject source binding", () => {
   it("lets every collection grow up to its longest whole list, except each page's own text", () => {
     const webshop = project("demo-webshop");
-    expect(sourceCreationLimits(webshop, webshopPages)).toEqual({ categories: 100, products: 100, faq: 100 });
+    expect(sourceCreationLimits(webshop, webshopPages)).toEqual({ categories: 100, products: 100, faq: 100, "navigation-links": 1_000, "site-copy": 1 });
     expect(sourceCreationLimits({ ...webshop, providers: { ...webshop.providers, content: [] } }, webshopPages)).toEqual({});
   });
 
