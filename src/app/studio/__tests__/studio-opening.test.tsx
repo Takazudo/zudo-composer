@@ -5,7 +5,7 @@ import { App } from "../../../App";
 import { activeComponentProvider } from "../../../features/composer/active-pack";
 import { createDemoWorkspaceProviders } from "../../../hosted-demo/workspaces";
 import { fireEvent, render, screen, waitFor } from "../../../test/render";
-import { loadSampleSiteProject } from "../../../test/site-project-fixture";
+import { loadSampleSiteProjectWithAssetLock } from "../../../test/sample-asset-lock";
 import { computeSiteProjectRevision } from "../../empty-site-project";
 import { createProductionProviderIntegration } from "../../provider-integration";
 
@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 
 it("goes on saying that the project is opening until its pages are read, and says why when they cannot be", async () => {
-  const project = loadSampleSiteProject({ componentPack: activeComponentProvider.manifest });
+  const { project } = await loadSampleSiteProjectWithAssetLock(activeComponentProvider.catalog);
   const integration = createProductionProviderIntegration({
     project, sourceRevision: await computeSiteProjectRevision(project), createProviders: createDemoWorkspaceProviders(), publishedContent: async () => project.providers.content,
   });
