@@ -274,11 +274,11 @@ describe("entry actions", () => {
   it("keeps the Entry a page's metadata comes from, unless the page is made from it", async () => {
     const source = { sitemapProviderId: "sitemap-filesystem", sitemapId: "sample-studio-sitemap", templateId: "page", providerId: "content-filesystem" };
     const { actions, studio } = await open(async () => sample.providers.content, undefined, [
-      { ...source, pageId: "journal-node", modelId: MODEL, recordId: "article-moving-parts", title: field("heading") },
+      { ...source, pageId: "about-node", modelId: MODEL, recordId: "article-moving-parts", title: field("heading") },
       { ...source, pageId: "journal-entry-node", modelId: MODEL, title: field("heading") },
     ]);
     actions.askUnpublish(entryKey({ ...ref, recordId: "article-moving-parts" }));
-    expect(studio.dialog.value).toEqual({ kind: "notice", title: "This entry has to stay", message: "The site's source code uses this entry: Page metadata · Journal. Only a change to the source code can remove it." });
+    expect(studio.dialog.value).toEqual({ kind: "notice", title: "This entry has to stay", message: "The site's source code uses this entry: Page metadata · About. Only a change to the source code can remove it." });
     expect(site.index.value!.pages.find(({ entry }) => entry === key)?.texts?.recordId).toBe(ref.recordId);
     actions.askUnpublish(key);
     expect(studio.dialog.value).toMatchObject({ kind: "confirm", title: "Unpublish this entry?" });

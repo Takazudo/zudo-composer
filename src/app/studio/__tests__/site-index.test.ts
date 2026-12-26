@@ -27,27 +27,6 @@ async function index(value: SiteProject, options: Partial<SiteIndexInput> = {}) 
   });
 }
 
-/** The sample site with its Journal articles also listed on the home page. */
-function withHomeList(): SiteProject {
-  const value = structuredClone(project);
-  const compositions = value.providers.compositions[0]!.records;
-  const mappings = value.providers.mappings[0]!.records;
-  const card = structuredClone(compositions.find((record) => record.id === "journal-entry-page")!);
-  const detached = structuredClone(card.document);
-  delete detached.binding;
-  compositions.push({ ...card, id: "journal-card", document: { ...detached, id: "journal-card", root: detached.root.slice(0, 1) } });
-  const rule = structuredClone(mappings.find((record) => record.id === "journal-entry-mapping")!);
-  mappings.push({ ...rule, id: "journal-card-mapping", document: {
-    ...rule.document, id: "journal-card-mapping", composition: { providerId: "files", recordId: "journal-card" },
-    bindings: rule.document.bindings.filter((row) => row.target.nodeId === detached.root[0]!.id),
-  } });
-  value.collectionAttachments.push({
-    id: "home-journal", order: 0, composition: { providerId: "files", recordId: "home-page" },
-    target: { nodeId: "home-copy-stack", slotId: "content" }, mapping: { providerId: "mapping-filesystem", recordId: "journal-card-mapping" },
-  });
-  return value;
-}
-
 /** Shared texts and links in the header of every page, a type with the texts of each page, notes with a page of their own, and a 404 page. */
 function schoolSite(): SiteProject {
   const site = defineSite({ id: "school", name: "School", componentPack: brochurePack });
@@ -110,13 +89,13 @@ describe("site index", () => {
     ]);
     const single = site.types.find((type) => type.modelId === "home-content")!;
     expect(single.single).toBe(true);
-    expect(site.entry(single.entries[0]!)).toMatchObject({ title: single.name, subtitle: "Heading · Lead · Introduction …" });
+    expect(site.entry(single.entries[0]!)).toMatchObject({ title: single.name, subtitle: "Eyebrow · Heading · Lead …" });
   });
 
   it("names every place an Entry shows by its section", async () => {
-    const site = await index(withHomeList(), { components: { "ui.stack": { transparent: true } } });
+    const site = await index(project, { components: { "ui.stack": { transparent: true } } });
     const listed = site.entry(article("article-small-loops"))!.placements;
-    expect(listed.map((place) => place.pathname)).toEqual(["/", "/journal/review-in-small-loops"]);
+    expect(listed.map((place) => place.pathname)).toEqual(["/", "/journal", "/journal/review-in-small-loops"]);
     expect(listed[0]!.areas).toHaveLength(1);
     expect(site.nodes("/").all.some((target) => target.renderedNodeId === listed[0]!.areas[0].nodeId)).toBe(true);
     const home = site.types.find((type) => type.modelId === "home-content")!.entries[0];
@@ -126,7 +105,7 @@ describe("site index", () => {
   });
 
   it("groups one page's Content by type", async () => {
-    const site = await index(withHomeList());
+    const site = await index(project);
     expect(site.groups("/").map((group) => [group.kind, site.type(group.type)!.modelId, group.entries.length, group.shared])).toEqual(expect.arrayContaining([
       ["single", "home-content", 1, false], ["list", "journal-articles", 3, false],
     ]));
