@@ -209,6 +209,19 @@ describe("the Trash", () => {
     expect((await filesystem.list())[0]!.state).toBe("active");
   });
 
+  it("looks again when content was saved during the check", async () => {
+    const answers = [true, false];
+    const usage = projectUsage({ isCurrent: async () => answers.shift() ?? true });
+    const read = vi.spyOn(usage, "read");
+    const { add, library, start, records } = await openLibrary(usage);
+    await add("one.png");
+    await add("two.png");
+    await start();
+    await library.trash(records());
+    expect(records().map(({ state }) => state)).toEqual(["trash", "trash"]);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it("does not take a file the project names, whatever version of it", async () => {
     const references: ReturnType<typeof reference>[] = [];
     const { provider, add, library, start, records } = await openLibrary(projectUsage({ read: async () => ({ index: { complete: true, references, advisory: [] }, revision: "one" }) }));
@@ -283,6 +296,48 @@ describe("folders", () => {
     expect(folders().map(({ name }) => name)).toEqual(["C", "A", "B"]);
     await library.updateFolder(folders()[1]!, { name: "D", parentId: folders()[0]!.id });
     expect(folders().find(({ name }) => name === "D")).toMatchObject({ parentId: folders().find(({ name }) => name === "C")!.id });
+  });
+
+  it("are made and placed although somebody else saves in the same moment", async () => {
+    const { filesystem, add, library, start, folders } = await openLibrary();
+    await start();
+    const token = filesystem.mutationToken.bind(filesystem);
+    const elsewhere = vi.spyOn(filesystem, "mutationToken");
+    const once = () => { elsewhere.mockImplementationOnce(async () => { const read = await token(); await add("theirs.png"); return read; }); };
+    once();
+    await library.createFolder("A", null);
+    await library.createFolder("B", null);
+    once();
+    await library.updateFolder(folders()[1]!, { index: 0 });
+    expect(folders().map(({ name }) => name)).toEqual(["B", "A"]);
+    expect((await filesystem.list())).toHaveLength(2);
+  });
+
+  it("do not take a file any more once somebody else put them in the Trash", async () => {
+    const { filesystem, add, library, start, folders } = await openLibrary();
+    await add("one.png");
+    await start();
+    await library.createFolder("A", null);
+    const folder = folders()[0]!, [record] = library.state.value.records;
+    await filesystem.trashFolder(folder.id, { expectedRevision: folder.revision });
+    const gone = "This folder is in the Trash now. Choose another one.";
+    await expect(library.updateDetails(record!, { folderId: folder.id, fileName: "two.png" })).rejects.toThrow(gone);
+    await expect(library.move([record!], folder.id)).rejects.toThrow(gone);
+    await expect(library.createFolder("Inside", folder.id)).rejects.toThrow(gone);
+    const uploaded = await library.upload(new File([PNG], "three.png", { type: "image/png" }), folder.id);
+    expect(uploaded.document.folderId).toBeNull();
+    expect((await filesystem.list()).map(({ fileName }) => fileName).sort()).toEqual(["one.png", "three.png"]);
+  });
+
+  it("do not hide why else an upload failed", async () => {
+    const { filesystem, library, start, folders } = await openLibrary();
+    await start();
+    await library.createFolder("A", null);
+    const upload = vi.spyOn(filesystem, "upload").mockRejectedValue(coded("commit-uncertain"));
+    vi.spyOn(filesystem, "snapshot").mockRejectedValue(coded("read-failed"));
+    await expect(library.upload(png("one.png"), folders()[0]!.id)).rejects.toMatchObject({ code: "commit-uncertain" });
+    expect(upload).toHaveBeenCalledOnce();
+    expect(library.state.value.uncertain).toBe(true);
   });
 });
 

@@ -83,7 +83,7 @@ export function Studio({ services: { integration, site, frame }, location, hoste
   const project = computed(() => site.saved.value?.name ?? "");
   const inAssets = computed(() => studio.mode.value === "assets");
   const heading = computed((): { title: string; detail: string; icon?: LineIconName } => {
-    if (inAssets.value) return { title: "Assets", detail: assets && assets.library.state.value.phase !== "reading" ? count(assets.count("all"), "file", "files") : "" };
+    if (inAssets.value) return { title: "Assets", detail: assets && assets.library.state.value.phase !== "reading" ? count(assets.count("all") ?? 0, "file", "files") : "" };
     if (studio.mode.value === "rules") {
       const rule = studio.rule.value;
       return rule ? { title: rule.name, detail: RULE_TEXTS[rule.kind], icon: RULE_ICONS[rule.kind] } : { title: "Content rules", detail: "", icon: "git-fork" };
@@ -148,11 +148,11 @@ export function Studio({ services: { integration, site, frame }, location, hoste
   )}</Show>;
 }
 
-function UploadButton({ assets: { library, uploads, browse } }: { assets: AssetsState }): Child {
+function UploadButton({ assets: { library, uploads, canAdd, browse } }: { assets: AssetsState }): Child {
   const saving = computed(() => uploads.progress.value !== null);
-  const refused = computed(() => !saving.value && !library.canUpload() && !library.state.value.busy);
+  const refused = computed(() => !saving.value && !canAdd() && !library.state.value.busy);
   return (
-    <Button variant="primary" disabled={computed(() => saving.value || !library.canUpload())} title={computed(() => (refused.value ? "Files cannot be added here." : null))} on:click={browse}>
+    <Button variant="primary" disabled={computed(() => saving.value || !canAdd())} title={computed(() => (refused.value ? "Files cannot be added here." : null))} on:click={browse}>
       <LineIcon name="upload" size={16} />{computed(() => (saving.value ? "Saving…" : "Upload"))}
     </Button>
   );

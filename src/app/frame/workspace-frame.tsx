@@ -47,8 +47,7 @@ export function WorkspaceFrame({ frame, project, rail, children }: WorkspaceFram
     <aside ref={railRef} class="cms-rail cms-ui" aria-label="Workspace navigation">
       <div class="cms-project">
         <span class="cms-pmark" aria-hidden="true">{computed(() => ([...read(project).trim()][0] ?? "Z").toLocaleUpperCase())}</span>
-        <b>{project}</b>
-        <span class="cms-spacer" />
+        <b title={project}>{project}</b>
         <IconButton icon="panel-left-close" label="Collapse sidebar" onClick={() => frame.closeRail()} />
       </div>
       {rail}

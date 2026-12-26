@@ -7,8 +7,8 @@ import type { SitemapDocument } from "../../../sitemapper/model/types";
 import { memo } from "../../../components/reactive";
 import { parseEntryKey } from "../entry-refs";
 import type { PageInfo, SiteIndex } from "../site-index";
-import { EMPTY_MARKS, markLabel, readMarks, renameMark, toggleMark, writeMarks, type MarkColor, type MarkState } from "./marks";
-import { buildRequestSet, describeRequest, readRequests, requestText, writeRequests, type PageRequest, type RouteOf } from "./page-requests";
+import { EMPTY_MARKS, MARKS_PREFIX, markLabel, readMarks, renameMark, toggleMark, writeMarks, type MarkColor, type MarkState } from "./marks";
+import { REQUESTS_PREFIX, buildRequestSet, describeRequest, readRequests, requestText, writeRequests, type PageRequest, type RouteOf } from "./page-requests";
 
 export interface PageNotes {
   readonly marks: ReadonlySignal<MarkState>;
@@ -45,14 +45,23 @@ export function createPageNotes(scope: Scope, { index, project }: { index: Reado
     return project.value?.providers.sitemaps.find((provider) => provider.id === at?.providerId)?.records.find((record) => record.id === at?.recordId)?.document ?? null;
   });
   let key: string | null = null;
+  const lookAtMarks = () => { marks.value = key === null ? EMPTY_MARKS : readMarks(browserStorage(), key); };
+  const lookAtRequests = () => { requests.value = key === null ? [] : readRequests(browserStorage(), key); };
   scope.effect(() => {
     const at = sitemap.value;
     const next = at && JSON.stringify([at.providerId, at.recordId]);
     if (next === key) return;
     key = next;
-    marks.value = next === null ? EMPTY_MARKS : readMarks(browserStorage(), next);
-    requests.value = next === null ? [] : readRequests(browserStorage(), next);
+    lookAtMarks();
+    lookAtRequests();
   });
+  // Another tab of this browser writes either list as a whole. The other one stays: it may hold what found no room in the storage.
+  const elsewhere = ({ key: changed }: StorageEvent) => {
+    if (changed === null || changed === `${MARKS_PREFIX}${key}`) lookAtMarks();
+    if (changed === null || changed === `${REQUESTS_PREFIX}${key}`) lookAtRequests();
+  };
+  window.addEventListener("storage", elsewhere);
+  scope.onCleanup(() => window.removeEventListener("storage", elsewhere));
   const setMarks = (next: MarkState) => {
     marks.value = next;
     if (key !== null) writeMarks(browserStorage(), key, next);

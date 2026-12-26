@@ -12,7 +12,7 @@ import {
   fileHref, fileVersions, homeScope, inScope, isTrashed, libraryKey, listFiles, projectFiles, readableAddress, SCOPE_NAMES,
   type FileKind, type FileOrder, type FileScope, type FileVersion, type LibraryFile, type ProjectFile,
 } from "../../../features/assets/files";
-import { createAssetLibrary, versionedAssetStore, type AssetLibrary } from "../../../features/assets/library";
+import { createAssetLibrary, takesFiles, versionedAssetStore, type AssetLibrary } from "../../../features/assets/library";
 import { adoptSiteFile, downloadFile } from "../../../features/assets/transfer";
 import { createProjectAssetUsageInspection } from "../../../site-project/assets/usage";
 import { ASSET_PERSISTENCE_CHANNEL } from "../../persistence-channels";
@@ -54,7 +54,8 @@ export interface AssetsState {
   readonly narrowed: ReadonlySignal<boolean>;
   readonly view: Signal<FileView>;
   readonly rows: ReadonlySignal<readonly ProjectFile[]>;
-  count(scope: FileScope): number;
+  /** How many files a list holds; undefined while the places that decide it are still being read. */
+  count(scope: FileScope): number | undefined;
   /** Where the file shows; undefined while nobody can tell. */
   usesOf(file: ProjectFile): readonly FileUse[] | undefined;
   /** Whether the places that show the files are still being read. */
@@ -91,6 +92,8 @@ export interface AssetsState {
   /** Reads what changed since the files were last looked at. */
   refresh(): void;
   browse(): void;
+  /** Also while the library is still being read: what comes meanwhile waits for it. */
+  canAdd(): boolean;
   add(files: readonly File[]): void;
   askReplace(file: LibraryFile): void;
   /** Takes what the computer's dialog gave for the file asked about last. */
@@ -175,6 +178,8 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
     return known === null ? undefined : known.get(file.key) ?? (file.kind === "site" && !drawn.value?.complete ? undefined : NO_USES);
   };
   const amount = (file: ProjectFile) => usesOf(file)?.length;
+  const looking = computed(() => site.index.value === null || siteFiles.value.status === "reading" || drawing.value);
+  const undecided = computed(() => looking.value && (siteFiles.value.status === "reading" || files.value.some((file) => amount(file) === undefined)));
 
   // --- The list ---------------------------------------------------------------
   const where = signal<FileScope>("all");
@@ -326,9 +331,10 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
       else frame.notify(`${added.length ? `${added.length} saved. ` : ""}${failure}`);
     },
   });
+  const canAdd = () => library.canUpload() || (library.state.value.phase === "reading" && takesFiles(provider));
   const add = (chosen: readonly File[]) => {
     if (chosen.length === 0) return;
-    if (!library.canUpload()) { frame.notify("Files cannot be added here."); return; }
+    if (!canAdd()) { frame.notify("Files cannot be added here."); return; }
     problem.value = null;
     sentFrom = where.value;
     uploads.add(chosen, sentFrom.startsWith("folder:") ? sentFrom.slice(7) : null);
@@ -385,11 +391,11 @@ export function createAssetsState({ scope, studio, provider, integration }: Asse
 
   const state: AssetsState = {
     studio, provider, library, open, files, folders, siteFiles, where, query, kind, order, view, rows, selected, picking, picked, uploads, replacing, problem, uploadInput, replaceInput, scrolled,
-    usesOf, looking: computed(() => site.index.value === null || drawing.value), clearFilters, stopPicking, openScope, reveal, refresh, add,
+    usesOf, looking, clearFilters, stopPicking, openScope, reveal, refresh, canAdd, add,
     versionsOf: (file) => fileVersions(file, file.kind === "library" ? library.state.value.snapshot?.records.find(({ id }) => id === file.record.id)?.document : undefined, readable),
     title: computed(() => (where.value.startsWith("folder:") ? folders.value.find(({ id }) => id === where.value.slice(7))?.name ?? "" : SCOPE_NAMES[where.value]!)),
     narrowed: computed(() => query.value.trim() !== "" || kind.value !== "all"),
-    count: (of) => files.value.filter((file) => inScope(file, of, amount)).length,
+    count: (of) => (undecided.value && (of === "used" || of === "unused") ? undefined : files.value.filter((file) => inScope(file, of, amount)).length),
     details: computed(() => named.value !== undefined),
     dimensions: createAssetDimensions(),
     busy: computed(() => replacing.value !== "" || (library.state.value.busy && uploads.progress.value === null)),

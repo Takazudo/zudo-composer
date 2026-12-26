@@ -13,7 +13,7 @@ export function TitleInput({ field, value, suffix, onInput }: { field: FieldCont
   return suffix ? (
     <div class="cms-title-field">
       {input}
-      <span class="cms-title-tail" title="Fixed by the page template"><LineIcon name="lock-keyhole" size={13} /><span>{suffix}</span></span>
+      <span class="cms-title-tail" title="Fixed by the page template"><LineIcon name="lock-keyhole" size={13} /><span>{suffix.trim()}</span></span>
     </div>
   ) : input;
 }

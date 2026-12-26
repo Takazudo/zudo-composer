@@ -102,7 +102,7 @@ function receiveFiles(assets: AssetsState, receiving: Signal<boolean>): () => vo
     if (event.defaultPrevented || !dataTransfer?.types.includes("Files")) return;
     // Left alone, the browser would open the file in place of the editor.
     event.preventDefault();
-    const welcome = !layerOpen() && assets.library.canUpload();
+    const welcome = !layerOpen() && assets.canAdd();
     dataTransfer.dropEffect = welcome ? "copy" : "none";
     receiving.value = welcome && event.type === "dragover";
     if (welcome && event.type === "drop") assets.add(normalizedFilesFromTransfer(dataTransfer));
@@ -165,6 +165,7 @@ function NoFiles({ assets }: { assets: AssetsState }): Child {
   const { rows, narrowed, where, library } = assets;
   const text = computed(() => {
     if (library.state.value.phase === "reading") return "Reading the library…";
+    if (assets.count(where.value) === undefined) return "Looking for the places that show the files…";
     if (where.value === "trash" && !narrowed.value) return "Trash is empty";
     return narrowed.value || where.value === "used" || where.value === "unused" ? "No matching assets" : "No files here yet";
   });

@@ -90,6 +90,29 @@ function refusal(cause: unknown, words: Words = {}): AssetLibraryError {
   return new AssetLibraryError(reason ?? "It did not work. Try again.", code, { cause });
 }
 
+/** Another change can land between reading the store's token and using it. Nothing was decided by the token, so it is read again. */
+async function withToken<T>(files: AssetFileProviderStore, task: (token: string) => Promise<T>): Promise<T> {
+  for (let left = 3; ; left -= 1) {
+    try { return await task(await files.mutationToken()); }
+    catch (cause) { if (left === 0 || refusal(cause).code !== "conflict") throw cause; }
+  }
+}
+
+/** Somebody else can put a folder in the Trash while a file is on its way into it. The store only calls the change invalid then. */
+async function folderIsGone(files: AssetFileProviderStore, id: string | null | undefined, cause: unknown): Promise<boolean> {
+  if (typeof id !== "string" || refusal(cause).code !== "validation") return false;
+  const now = await files.snapshot().catch(() => null);
+  return now !== null && !now.folders.some((folder) => folder.id === id && folder.state === "active");
+}
+
+async function intoFolder<T>(files: AssetFileProviderStore, id: string | null | undefined, task: () => Promise<T>): Promise<T> {
+  try { return await task(); }
+  catch (cause) {
+    if (await folderIsGone(files, id, cause)) throw new AssetLibraryError("This folder is in the Trash now. Choose another one.", "validation", { cause });
+    throw cause;
+  }
+}
+
 /** The provider's store where it can also change files, else undefined. */
 export function versionedAssetStore(provider: AssetProvider): AssetFileProviderStore | undefined {
   const store = provider.store as Partial<AssetFileProviderStore>;
@@ -227,7 +250,11 @@ export function createAssetLibrary(provider: AssetProvider, usage?: ProjectAsset
     canUpload,
     upload: (file, folderId) => change("replace", TAKEN, async (files) => {
       taken(file);
-      return files.upload(file, { folderId });
+      try { return await files.upload(file, { folderId }); }
+      catch (cause) {
+        if (!await folderIsGone(files, folderId, cause)) throw cause;
+        return files.upload(file, { folderId: null });
+      }
     }),
     replace: (record, file) => change("replace", TAKEN, async (files) => {
       taken(file);
@@ -241,17 +268,22 @@ export function createAssetLibrary(provider: AssetProvider, usage?: ProjectAsset
       const file = new File([image], `${record.fileName.replace(/\.[^.]*$/, "")}${mode === "copy" ? " (edited)" : ""}.${ASSET_EXTENSION_BY_TYPE[type]}`, { type });
       return mode === "copy" ? files.upload(file, { folderId: record.folderId, note: record.note }) : files.replace(record.id, file, { expectedRevision: record.revision });
     }),
-    updateDetails: (record, patch) => change("metadata", { validation: "Enter a file name without slashes." }, (files) => files.updateMetadata(record.id, patch, { expectedRevision: record.revision })),
+    updateDetails: (record, patch) => change("metadata", { validation: "Enter a file name without slashes." }, (files) => intoFolder(files, patch.folderId, () => files.updateMetadata(record.id, patch, { expectedRevision: record.revision }))),
     move: (records, folderId) => change("metadata", {}, async (files) => {
-      for (const record of records) await files.updateMetadata(record.id, { folderId }, { expectedRevision: record.revision });
+      for (const record of records) await intoFolder(files, folderId, () => files.updateMetadata(record.id, { folderId }, { expectedRevision: record.revision }));
     }),
     trash: (records) => change("trash", { blocked: "The site still uses this file, or it changed since the editor was started. It stays in the library." }, async (files) => {
-      const inspected = await usage?.read().catch(() => undefined);
-      if (!usage || !inspected?.index.complete) return refuse("It could not be checked whether something still uses this file, so it stays. Try again.");
-      if (inspected.index.references.some(({ ref }) => ref.providerId === provider.descriptor.id && records.some(({ id }) => id === ref.assetId))) refuse("Saved content still uses this file. Save the drafts that remove it first.");
-      for (const record of records) {
-        if (!await usage.isCurrent(inspected.revision)) refuse("Content was saved during the check. Try again.");
-        await files.trash(record.id, { expectedRevision: record.revision });
+      const left = [...records];
+      // Content that is saved meanwhile may name a file, so the check starts again for those still here.
+      for (let checks = 3; left.length > 0; checks -= 1) {
+        if (checks === 0) refuse("Content was saved during the check. Try again.");
+        const inspected = await usage?.read().catch(() => undefined);
+        if (!usage || !inspected?.index.complete) return refuse("It could not be checked whether something still uses this file, so it stays. Try again.");
+        if (inspected.index.references.some(({ ref }) => ref.providerId === provider.descriptor.id && left.some(({ id }) => id === ref.assetId))) refuse("Saved content still uses this file. Save the drafts that remove it first.");
+        while (left.length > 0 && await usage.isCurrent(inspected.revision)) {
+          await files.trash(left[0]!.id, { expectedRevision: left[0]!.revision });
+          left.shift();
+        }
       }
     }),
     restore: (records) => change("restore", {}, async (files) => {
@@ -261,8 +293,10 @@ export function createAssetLibrary(provider: AssetProvider, usage?: ProjectAsset
         await files.restore(record.id, { expectedRevision: record.revision });
       }
     }),
-    createFolder: (name, parentId) => change("folders", FOLDER, async (files) => files.createFolder({ name, parentId }, await files.mutationToken())),
-    updateFolder: (folder, patch) => change("folders", FOLDER, async (files) => files.updateFolder(folder.id, patch, { expectedRevision: folder.revision, ...(patch.index === undefined ? {} : { expectedMutationToken: await files.mutationToken() }) })),
+    createFolder: (name, parentId) => change("folders", FOLDER, (files) => intoFolder(files, parentId, () => withToken(files, (token) => files.createFolder({ name, parentId }, token)))),
+    updateFolder: (folder, patch) => change("folders", FOLDER, (files) => intoFolder(files, patch.parentId, () => (patch.index === undefined
+      ? files.updateFolder(folder.id, patch, { expectedRevision: folder.revision })
+      : withToken(files, (expectedMutationToken) => files.updateFolder(folder.id, patch, { expectedRevision: folder.revision, expectedMutationToken }))))),
     trashFolder: (folder) => change("folders", { validation: "Move everything out of this folder first." }, (files) => files.trashFolder(folder.id, { expectedRevision: folder.revision })),
     restoreFolder: (folder) => change("folders", {}, (files) => putFolderBack(files, folder.id, new Set())),
   };

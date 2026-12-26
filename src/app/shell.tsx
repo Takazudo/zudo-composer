@@ -2,7 +2,7 @@ import { computed, getScope, Show, signal, type Child } from "@takazudo/zfb/zudo
 import { composing } from "../components/composing";
 import { layerOpen } from "../components/overlay";
 import { read, type MaybeSignal } from "../components/reactive";
-import { HOSTED_DEMO_NOTICE_COPY, HOSTED_DEMO_TAB_NOTICE_COPY } from "../features/delivery/hosted-demo-notice-copy";
+import { HOSTED_DEMO_ELSEWHERE, HOSTED_DEMO_KEPT, HOSTED_DEMO_KEPT_IN_TAB } from "../features/delivery/hosted-demo-notice-copy";
 import type { ThemeController, ThemeSnapshot } from "../theme/theme";
 import { registerCommands } from "./command-registry";
 import { DemoNotice } from "./demo-notice";
@@ -44,7 +44,7 @@ export function Shell({ children, path, themeController, themeSnapshot, frame, s
   const close = () => { layer.value = null; };
   const search = () => { if (project.value) layer.value = "search"; };
   const askReset = resetDemo && (() => { layer.value = "reset-demo"; });
-  const demoCopy = hostedDemo ? (resetDemo ? HOSTED_DEMO_NOTICE_COPY : HOSTED_DEMO_TAB_NOTICE_COPY) : null;
+  const kept = resetDemo ? HOSTED_DEMO_KEPT : HOSTED_DEMO_KEPT_IN_TAB;
   getScope().onActivate(() => {
     const keydown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || composing(event)) return;
@@ -68,10 +68,10 @@ export function Shell({ children, path, themeController, themeSnapshot, frame, s
   return (
     <div class={computed(() => ["cms-app", frame.collapsed.value && "cms-app--collapsed", frame.drawer.value && "cms-app--drawer", frame.full.value && "cms-app--full"].filter(Boolean).join(" "))}>
       <TopBar path={path} themeController={themeController} themeSnapshot={themeSnapshot} account={account?.links ?? []} onSearch={search} onHelp={() => { layer.value = "help"; }} />
-      {demoCopy ? <DemoNotice copy={demoCopy} covered={frame.drawer} /> : null}
+      {hostedDemo ? <DemoNotice kept={kept} covered={frame.drawer} /> : null}
       <div class="cms-space" id="workspace-destination" tabindex={-1}>{children}</div>
       <Show when={computed(() => layer.value === "search" && project.value !== null)}>{() => <SearchDialog site={project.value!} page={frame.page.value} navigate={navigate} onClose={close} />}</Show>
-      <Show when={computed(() => layer.value === "help")}>{() => <HelpDialog themeController={themeController} themeSnapshot={themeSnapshot} demoCopy={demoCopy} {...(askReset ? { onResetDemo: askReset } : {})} onClose={close} />}</Show>
+      <Show when={computed(() => layer.value === "help")}>{() => <HelpDialog themeController={themeController} themeSnapshot={themeSnapshot} demoCopy={hostedDemo ? `${kept} ${HOSTED_DEMO_ELSEWHERE}` : null} {...(askReset ? { onResetDemo: askReset } : {})} onClose={close} />}</Show>
       {resetDemo ? <Show when={computed(() => layer.value === "reset-demo")}>{() => <ConfirmStep title="Reset this demo?" message="Your drafts, new entries and uploads are removed from this browser." action="Reset demo" keep="Cancel" onConfirm={resetDemo} onClose={close} />}</Show> : null}
       <div class="cms-toast" role="status" aria-live="polite">{frame.toast}</div>
     </div>

@@ -131,12 +131,12 @@ export function requestText(set: PageRequestSet): string {
   ].join("\n");
 }
 
-const STORAGE_PREFIX = "zudo-composer:structure-changes:";
+export const REQUESTS_PREFIX = "zudo-composer:structure-changes:";
 
 /** Requests survive a reload, per sitemap. */
 export function readRequests(storage: Pick<Storage, "getItem"> | undefined, key: string): readonly PageRequest[] {
   try {
-    const value: unknown = JSON.parse(storage?.getItem(STORAGE_PREFIX + key) ?? "[]");
+    const value: unknown = JSON.parse(storage?.getItem(REQUESTS_PREFIX + key) ?? "[]");
     return Array.isArray(value) ? value.filter(isRequest) : [];
   } catch {
     return [];
@@ -145,8 +145,8 @@ export function readRequests(storage: Pick<Storage, "getItem"> | undefined, key:
 
 export function writeRequests(storage: Pick<Storage, "setItem" | "removeItem"> | undefined, key: string, requests: readonly PageRequest[]): void {
   try {
-    if (requests.length > 0) storage?.setItem(STORAGE_PREFIX + key, JSON.stringify(requests));
-    else storage?.removeItem(STORAGE_PREFIX + key);
+    if (requests.length > 0) storage?.setItem(REQUESTS_PREFIX + key, JSON.stringify(requests));
+    else storage?.removeItem(REQUESTS_PREFIX + key);
   } catch { /* Storage may be full or blocked; the requests then last as long as the tab. */ }
 }
 

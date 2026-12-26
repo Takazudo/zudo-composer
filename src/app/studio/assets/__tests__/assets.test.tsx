@@ -237,6 +237,20 @@ describe("adding files", () => {
     expect((await store.list()).filter(({ fileName }) => fileName === "mug.png")).toHaveLength(1);
   });
 
+  it("takes files while the library is still being read", async () => {
+    let go!: () => void;
+    const wait = new Promise<void>((resolve) => { go = resolve; });
+    const opening = openAssets({ provider: (provider) => ({ ...provider, store: instead(provider.store, { snapshot: async () => { await wait; return (provider.store as AssetFileProviderStore).snapshot(); } }) }) });
+    await waitFor(() => expect(button("Upload")).toBeEnabled());
+    await choose("Upload files", png("mug.png"));
+    expect(document.body).toHaveTextContent("Reading the library");
+    go();
+    const { store } = await opening;
+    await waitFor(() => expect(toast()).toBe("1 file added"));
+    expect(selected()).toEqual(["mug.png"]);
+    expect(await store.list()).toHaveLength(6);
+  });
+
   it("leaves the author where they are when they went on meanwhile", async () => {
     let go!: () => void;
     const wait = new Promise<void>((resolve) => { go = resolve; });
@@ -777,10 +791,15 @@ describe("a library with limits", () => {
       await openList(/^Site files/);
       await show("portrait.jpg");
       expect(details().getByText(LOOKING)).toBeInTheDocument();
-      expect(rail().getByRole("button", { name: /^In use/ })).toHaveTextContent("4");
+      expect(rail().getByRole("button", { name: /^In use/ })).toHaveTextContent("…");
       expect(asked).toHaveLength(3);
+      await openList(/^In use/);
+      await type("Search assets", "portrait");
+      expect(screen.getByText("Looking for the places that show the files…")).toBeInTheDocument();
       arrive();
-      await waitFor(() => expect(uses()).toEqual(["Journal/journal"]));
+      await waitFor(() => expect(tiles()).toEqual(["portrait.jpg"]));
+      expect(uses()).toEqual(["Journal/journal"]);
+      await openList(/^Site files/);
       expect(tile("portrait.jpg")).toHaveTextContent("1 use");
       expect(rail().getByRole("button", { name: /^In use/ })).toHaveTextContent("5");
       await show("guide.pdf");

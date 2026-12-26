@@ -214,6 +214,26 @@ describe("showing an Entry a visitor would have to look for", () => {
   });
 });
 
+describe("pressing a button of the page", () => {
+  /** Lets go of the pointer over one of the two buttons of a course. */
+  async function letGo(id: string) {
+    const { page, studio, courses } = await homePage(([first]) => `<article id="card" data-composer-target="${first!.id}"><button id="full" disabled>Fully booked</button><button id="ask">Ask</button></article>`);
+    page.elementsFromPoint = () => [id, "card"].map((one) => page.getElementById(one)!);
+    page.getElementById(id)!.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, cancelable: true }));
+    await settle();
+    return { opened: studio.entryKey.value, course: courses[0]!.key };
+  }
+
+  it("opens the Entry of one that is switched off, though the browser sends no click for it", async () => {
+    const { opened, course } = await letGo("full");
+    expect(opened).toBe(course);
+  });
+
+  it("waits for the click of one that works", async () => {
+    expect((await letGo("ask")).opened).toBeNull();
+  });
+});
+
 describe("pointing out a place on the page", () => {
   it("marks what shows a file inside the component that uses it", async () => {
     const { point } = await aboutPage();

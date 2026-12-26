@@ -95,7 +95,7 @@ function FoldedList({ studio, group }: GroupProps): Child {
       <div class="cms-fold__head">
         <button type="button" class="cms-fold__toggle" aria-expanded={open} on:click={toggle}>
           <LineIcon name={computed(() => (open.value ? "chevron-down" as const : "chevron-right" as const))} size={16} /><LineIcon name="list" size={16} />
-          <b>{computed(() => type.value?.name ?? "")}</b><CountBadge count={computed(() => entries.value.length)} />
+          <b title={computed(() => type.value?.name ?? null)}>{computed(() => type.value?.name ?? "")}</b><CountBadge count={computed(() => entries.value.length)} />
         </button>
         <AddEntryButton studio={studio} type={type} onPage />
       </div>

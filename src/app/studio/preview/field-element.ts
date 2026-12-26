@@ -4,6 +4,7 @@
 
 import type { JsonObject, JsonValue } from "@zudo-composer/component-contract";
 import { isContentAssetUse, type ContentValueSchema } from "../../../content/model";
+import { applyMappingTransform, isCanonicalDate } from "../../../mapping/resolver/compatibility";
 
 /** True when the element, or something inside it, shows one part of a value. */
 type Holds = (element: Element) => boolean;
@@ -16,6 +17,13 @@ const compact = (text: string | null) => (text ?? "").replace(/\s+/g, "");
 function holdsText(text: string): Holds[] {
   const wanted = compact(text);
   return wanted ? [(element) => compact(element.textContent).includes(wanted)] : [];
+}
+
+/** A text or date as a content rule can put it on the page: as it is, cut short, or spelled out. */
+function spellings(kind: "text" | "date", value: string): readonly string[] {
+  if (kind === "date") return isCanonicalDate(value) ? [value, String(applyMappingTransform(value, { kind: "date-medium" }))] : [value];
+  const short = String(applyMappingTransform(value, { kind: "truncate-160" }));
+  return short === value ? [value] : [value, short];
 }
 
 function holdsMatch(selector: string): Holds {
@@ -39,7 +47,7 @@ function parts(schema: ContentValueSchema, value: JsonValue | undefined): Holds[
   switch (schema.kind) {
     case "text":
     case "long-text":
-    case "slug": return typeof value === "string" ? lines(value).flatMap(holdsText) : [];
+    case "slug": return typeof value === "string" ? [...lines(value), ...spellings("text", value).slice(1)].flatMap(holdsText) : [];
     case "markdown": return typeof value === "string" ? lines(value).map(markdownWords).flatMap(holdsText) : [];
     case "choice": {
       const label = schema.options.find((option) => option.value === value)?.label;
@@ -47,16 +55,17 @@ function parts(schema: ContentValueSchema, value: JsonValue | undefined): Holds[
       return found.length ? [(element) => found.some((holds) => holds(element))] : [];
     }
     case "number": {
-      // "148" also stands in "148.00", never in "1,480".
+      // "148" also stands in "148.00" and "3" in "03", but "148" never in "1,480" nor "3" in "2026-03-04".
       const decimals = Number.isInteger(value) ? "(?:[.,]0+)?" : "0*";
-      const spellings = [...new Set([String(value), ...["en", "de"].map((language) => Number(value).toLocaleString(language))])]
-        .map((text) => new RegExp(`(?<![\\d.,])${text.replace(/[.\\+*?()[\]{}|^$]/g, "\\$&")}${decimals}(?!\\d|[.,]\\d)`));
+      const spellings = [...new Set([String(value), ...["en", "de"].map((language) => Number(value).toLocaleString(language))])].map((text) => {
+        const number = `${text.replace(/[.\\+*?()[\]{}|^$]/g, "\\$&")}${decimals}(?!\\d|[.,]\\d)`;
+        return new RegExp(`(?<!\\d[.,]?)${number}|(?<![\\d.,/:-])0+${number}(?![/:-]\\d)`);
+      });
       return [(element) => spellings.some((spelling) => spelling.test(element.textContent ?? ""))];
     }
     case "date": {
-      const [spelled] = holdsText(String(value));
-      const time = holdsMatch(`time[datetime^=${JSON.stringify(String(value))}]`);
-      return [(element) => time(element) || spelled!(element)];
+      const ways = [holdsMatch(`time[datetime^=${JSON.stringify(String(value))}]`), ...spellings("date", String(value)).flatMap(holdsText)];
+      return [(element) => ways.some((holds) => holds(element))];
     }
     case "url": return [holdsMatch(`[href$=${JSON.stringify(String(value))}]`)];
     case "asset-use": {
@@ -72,6 +81,13 @@ function parts(schema: ContentValueSchema, value: JsonValue | undefined): Holds[
     }
     default: return [];
   }
+}
+
+/** True when the element shows the words of a text or date field and nothing else. */
+export function spellsText(element: Element, { kind }: ContentValueSchema, value: JsonValue | undefined): boolean {
+  if (typeof value !== "string" || (kind !== "text" && kind !== "long-text" && kind !== "date")) return false;
+  const shown = compact(element.textContent);
+  return shown !== "" && spellings(kind === "date" ? "date" : "text", value).some((spelling) => compact(spelling) === shown);
 }
 
 /** The innermost element that still holds the part. */

@@ -53,7 +53,7 @@ function ListRow({ assets, scope, name, icon, locked = false, depth }: ListRowPr
         <LineIcon name={icon} size={16} />
         <span>{computed(() => read(name))}</span>
         {locked ? <LineIcon name="lock-keyhole" size={12} /> : null}
-        <small>{computed(() => assets.count(scope))}</small>
+        <small>{computed(() => assets.count(scope) ?? "…")}</small>
       </button>
     </div>
   );
