@@ -438,6 +438,8 @@ export function createStudioState({ scope, site, frame, location, presentation, 
     const wanted = chosen?.pathname ?? page.value?.pathname;
     const near = at.mainPlacement(info.key, wanted);
     if (near && near.pathname === wanted) { show(info.key, near); return; }
+    // Its own page stays open until its address works again.
+    if (page.value?.entry === info.key && page.value.problem !== undefined) return;
     // A new address moves the Entry's own page away from under it.
     const own = chosen && !at.page(chosen.pathname) ? at.pages.find((candidate) => candidate.entry === info.key)?.pathname : undefined;
     const next = at.mainPlacement(info.key, own);

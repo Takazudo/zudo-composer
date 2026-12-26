@@ -290,6 +290,18 @@ function pageAddressFields(project: SiteProject): ReadonlyMap<string, string> {
   return fields;
 }
 
+interface RoutesByAddress { readonly routes: readonly SiteCompiledRoute[]; readonly repeated: ReadonlySet<SiteCompiledRoute> }
+
+/** One page per address: of several, the one visitors already find there. The pages below a repeated one go with it. */
+function ownAddresses(all: readonly SiteCompiledRoute[], retyped: (entry: ContentEntryRef) => boolean): RoutesByAddress {
+  const byAddress = groupBy(all, ({ pathname }) => pathname);
+  if (byAddress.size === all.length) return { routes: all, repeated: new Set() };
+  const known = (route: SiteCompiledRoute) => ![route, ...route.ancestors].some(({ selectedEntry }) => selectedEntry && retyped(selectedEntry));
+  const owners = new Set([...byAddress.values()].map((routes) => routes.find(known) ?? routes[0]!));
+  const alone = ({ pathname }: { readonly pathname: string }) => byAddress.get(pathname)?.length === 1;
+  return { routes: all.filter((route) => owners.has(route)), repeated: new Set(all.filter((route) => !owners.has(route) && route.ancestors.every(alone))) };
+}
+
 export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
   const steps = siteIndexSteps(input);
   for (;;) {
@@ -302,15 +314,22 @@ export function buildSiteIndex(input: SiteIndexInput): SiteIndex {
 export function* siteIndexSteps(input: SiteIndexInput): Generator<void, SiteIndex, void> {
   const { project, published, manifest, components = {}, entries: presentation = {}, lists = {}, typeOrder = [], pageMetadata = [], site, diagnostics = [] } = input;
   const usesOn = createFieldUses(project, manifest);
-  const sameAddress = groupBy(input.routes, ({ pathname }) => pathname);
+  const publishedValues = new Map<string, ContentEntryRecord>();
+  for (const provider of published?.providers.content ?? []) for (const entry of provider.entries) publishedValues.set(entryKey(entryRef(provider.id, entry)), entry);
+  const addresses = pageAddressFields(project);
+  const { routes, repeated } = ownAddresses(input.routes, (ref) => {
+    const live = publishedValues.get(entryKey(ref));
+    const field = addresses.get(typeKey(ref.providerId, ref.modelId));
+    const own = project.providers.content.find(({ id }) => id === ref.providerId)?.entries.find((entry) => entry.modelId === ref.modelId && entry.id === ref.recordId);
+    return live === undefined || (field !== undefined && live.values[field] !== own?.values[field]);
+  });
   const captured: { route: SiteCompiledRoute; nodes: PageNodes; targets: readonly RenderedTarget[]; compiled: SiteCompiledRoute }[] = [];
   const usesByPage = new Map<string, readonly FieldUse[]>();
-  for (const compiled of input.routes) {
+  for (const compiled of routes) {
     const { route, targets } = renderedRoute(compiled);
     const nodes = pageNodes(targets, manifest);
     captured.push({ route, nodes, targets: nodes.all, compiled });
-    // Two pages at one address cannot be told apart, so neither shows anything of its own.
-    usesByPage.set(route.pathname, sameAddress.get(route.pathname)!.length > 1 ? [] : usesOn(route, nodes.all));
+    usesByPage.set(route.pathname, usesOn(route, nodes.all));
     yield;
   }
   const names = createPlaceNames(manifest, components);
@@ -411,12 +430,9 @@ export function* siteIndexSteps(input: SiteIndexInput): Generator<void, SiteInde
   }
 
   // --- Entries --------------------------------------------------------------
-  const publishedValues = new Map<string, ContentEntryRecord>();
-  for (const provider of published?.providers.content ?? []) for (const entry of provider.entries) publishedValues.set(entryKey(entryRef(provider.id, entry)), entry);
   const metadataEntries = new Set(pageMetadata.flatMap(({ providerId, modelId, recordId }) => (recordId === undefined ? [] : [entryKey({ providerId, modelId, recordId })])));
   const entries = new Map<string, EntryInfo>();
   const types: TypeInfo[] = [];
-  const addresses = pageAddressFields(project);
   for (const { id: providerId, models, entries: all } of project.providers.content) for (const model of models) {
     const key = typeKey(providerId, model.id);
     const order = orderEntries(project, providerId, model, all.filter((entry) => entry.modelId === model.id), (entry) => shownAt.get(entryKey(entryRef(providerId, entry))));
@@ -467,41 +483,41 @@ export function* siteIndexSteps(input: SiteIndexInput): Generator<void, SiteInde
     if (item.pathname && !problems.has(item.pathname)) problems.set(item.pathname, item);
     if (item.nodeId && !problems.has(`node:${item.nodeId}`)) problems.set(`node:${item.nodeId}`, item);
   }
-  const routesByNode = new Map<string, SiteCompiledRoute[]>();
-  for (const route of input.routes) routesByNode.set(route.sitemapNode.id, [...routesByNode.get(route.sitemapNode.id) ?? [], route]);
+  const routesByNode = groupBy([...routes, ...repeated], (route) => route.sitemapNode.id);
   const fieldText = (row: PageMetadata, fieldId: string | undefined) => {
     const value = fieldId ? records.get(entryKey(row))?.record.values[fieldId] : undefined;
     return typeof value === "string" ? value.trim() : "";
   };
   const position = new Map(types.flatMap((type) => type.entries.map((key, at) => [key, at] as const)));
   const generatedFrom = (route: SiteCompiledRoute | undefined) => route?.selectedEntry ? position.get(entryKey(route.selectedEntry)) ?? position.size : -1;
-  const taken = new Set(input.routes.map((route) => route.pathname));
-  /** An address for a page that has none yet: the one its slugs give, or a stand-in below the page it would repeat. */
-  const addressFor = (slugs: readonly string[]) => {
-    let pathname = authoredPath(slugs);
+  const taken = new Set(routes.map((route) => route.pathname));
+  /** An address for a page that has none yet: the one it would have, or a stand-in below the page it would repeat. */
+  const freeAddress = (wanted: string) => {
+    let pathname = wanted;
     while (taken.has(pathname)) pathname = `${pathname === "/" ? "" : pathname}/…`;
     taken.add(pathname);
     return pathname;
   };
   const addPages = (node: SitemapNode, fragments: readonly string[], parentRoutes: readonly SiteCompiledRoute[], parent: string | null, depth: number): string[] => {
     const slugs = [...fragments, node.slug ?? ""];
-    const routes = routesByNode.get(node.id) ?? [];
-    const own = parentRoutes.length === 0 ? routes : routes.filter((route) => route.ancestors.length === 0 || route.ancestors.at(-1)!.pathname === parent);
+    const made = routesByNode.get(node.id) ?? [];
+    const own = parentRoutes.length === 0 ? made : made.filter((route) => route.ancestors.length === 0 || route.ancestors.at(-1)!.pathname === parent);
     const generated = node.source.kind === "mapping" && node.source.route.kind === "entry-field";
     // Without a problem to report there is just no Entry yet to make a page from.
     if (generated && own.length === 0 && !problems.has(`node:${node.id}`)) return [];
     const rows = own.length ? [...own].sort((left, right) => generatedFrom(left) - generatedFrom(right)) : [undefined];
-    return rows.map((route) => {
-      const pathname = route?.pathname ?? addressFor(slugs);
-      const entry = generated ? route?.selectedEntry : undefined;
+    return rows.map((row) => {
+      const route = row && !repeated.has(row) ? row : undefined;
+      const pathname = route?.pathname ?? freeAddress(row?.pathname ?? authoredPath(slugs));
+      const entry = generated ? row?.selectedEntry : undefined;
       const metadata = findPageMetadata(pageMetadata, { sitemapProviderId: map!.providerId, sitemapId: map!.id, pageId: node.id }, entry);
       const uses = usesByPage.get(pathname) ?? [];
       const shared = metadata !== undefined && uses.some((use) => use.fieldId === metadata.title && use.entry.recordId === metadata.recordId && use.entry.modelId === metadata.modelId);
-      const title = (shared && metadata ? fieldText(metadata, metadata.title) : "") || route?.displayTitle || node.title;
+      const title = (shared && metadata ? fieldText(metadata, metadata.title) : "") || row?.displayTitle || node.title;
       const at = pages.length;
       pages.push({} as PageInfo);
-      const children = node.children.flatMap((child) => addPages(child, slugs, route ? [route] : [], pathname, depth + 1));
-      const problem = route ? undefined : problems.get(pathname) ?? problems.get(`node:${node.id}`);
+      const children = row && !route ? [] : node.children.flatMap((child) => addPages(child, slugs, route ? [route] : [], pathname, depth + 1));
+      const problem = route ? undefined : problems.get(row?.pathname ?? pathname) ?? problems.get(`node:${node.id}`);
       const system = isSystemPath(pathname);
       if (metadata) rowByPath.set(pathname, metadata);
       const info: PageInfo = {
@@ -534,6 +550,8 @@ export function* siteIndexSteps(input: SiteIndexInput): Generator<void, SiteInde
     const everywhere = info.changed.length === 0 || info.changed.some((id) => !shown.has(id));
     for (const place of info.placements) if (everywhere || place.fields.some((id) => info.changed.includes(id))) draftPages.add(place.pathname);
   }
+  // A page without an address of its own shows no Entry, not even the one it is made from.
+  for (const { pathname, entry, problem } of pages) if (problem !== undefined && entry !== undefined && entries.get(entry)?.drafted) draftPages.add(pathname);
 
   // --- Where to look at an Entry ---------------------------------------------
   const everyPage = captured.length;

@@ -11,6 +11,7 @@ import { fireEvent, render, settle } from "../../../test/render";
 import { ClashDialog } from "../entry-dialogs";
 import { createEntryForm } from "../entry-form";
 import { entryKey } from "../entry-refs";
+import { NO_ADDRESS } from "../site-index";
 
 const pack = createComposerComponentProvider(brochurePack);
 const open = async (project: SiteProject, options: OpenStudioOptions = {}) => (await openStudio(project, { pack, components: brochurePresentation, ...options })).studio;
@@ -97,6 +98,27 @@ describe("entry form", () => {
     expect(form.problem("course-slug").value).toMatch(/Already in use/u);
     form.change("course-slug", "oil-painting-2");
     expect(form.problem("course-slug").value).toBeUndefined();
+  });
+
+  it("keeps an article's own page open while it has no address, or one that another article has", async () => {
+    const project = brochureSite(), key = keyOf(project, "course", "course-1");
+    const studio = await open(project, { at: "/sitemapper" });
+    studio.openPage("/courses/figure-drawing");
+    studio.openEntry(key);
+    const form = createEntryForm(studio, key)!;
+    const typed = async (slug: string) => {
+      form.change("course-slug", slug);
+      await studio.site.indexed();
+      await settle();
+      const { page, site } = studio;
+      expect(new Set(site.index.value!.pages.map(({ pathname }) => pathname)).size).toBe(site.index.value!.pages.length);
+      return { entry: page.value?.entry, pathname: page.value?.pathname, problem: page.value?.problem };
+    };
+    expect(await typed("oil-painting")).toEqual({ entry: key, pathname: "/courses/oil-painting/…", problem: "Another page has the same address." });
+    expect(studio.site.index.value!.page("/courses/oil-painting")).toMatchObject({ entry: keyOf(project, "course", "course-2") });
+    expect(await typed("oil-painting-2")).toEqual({ entry: key, pathname: "/courses/oil-painting-2" });
+    expect(await typed("")).toEqual({ entry: key, pathname: "/courses/oil-painting-2", problem: NO_ADDRESS });
+    expect(await typed("figure-drawing")).toEqual({ entry: key, pathname: "/courses/figure-drawing" });
   });
 
   it("says what the site's own rules refuse once the typing rests, and forgets it with the next letter", async () => {

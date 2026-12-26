@@ -430,4 +430,19 @@ describe("site index", () => {
     expect(site.page(path!)).toMatchObject({ parent: "/journal", children: [], problem: expect.any(String) });
     expect(new Set(site.pages.map((page) => page.pathname)).size).toBe(site.pages.length);
   });
+
+  it.each([[1, 3], [3, 1]])("leaves an address to the page visitors find there when course %i takes the one of course %i", async (taker, owner) => {
+    const saved = brochureSite(), draft = structuredClone(saved);
+    const course = (value: SiteProject, number: number) => value.providers.content[0]!.entries.find(({ id }) => id === `course-${number}`)!;
+    const key = (number: number) => entryKey({ providerId: PROVIDER, modelId: "course", recordId: `course-${number}` });
+    const slug = course(saved, owner).values["course-slug"]!;
+    course(draft, taker).values["course-slug"] = slug;
+    course(draft, owner).values["course-name"] = "Also changed";
+    const site = await brochureIndex(draft, { published: saved });
+    expect(site.page(`/courses/${slug}`)).toMatchObject({ entry: key(owner), title: "Also changed" });
+    expect(site.page(`/courses/${slug}`)!.problem).toBeUndefined();
+    expect(site.placementsOn(`/courses/${slug}`).map(({ entry }) => entry)).toEqual([key(owner)]);
+    expect(site.pages.filter(({ problem }) => problem)).toMatchObject([{ entry: key(taker), pathname: `/courses/${slug}/…`, problem: "Another page has the same address." }]);
+    expect(site.draftPages).toContain(`/courses/${slug}/…`);
+  });
 });
