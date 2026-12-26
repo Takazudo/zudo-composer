@@ -1,5 +1,6 @@
 import { computed, For, Show, signal, type Child, type ReadonlySignal, type Ref } from "@takazudo/zfb/zudo-react";
 import { ASSET_MAX_BYTE_LENGTH, assetKindForMime } from "../../../assets";
+import { copyText } from "../../../components/copy-text";
 import { formatMoment } from "../../../components/format-moment";
 import { LineIcon } from "../../../components/icons/line-icon";
 import { createMenu, Menu, MenuItem } from "../../../components/overlay";
@@ -85,10 +86,7 @@ function MoreActions({ assets, file, replaceable }: DetailsProps & { replaceable
   const { key, kind } = file.value;
   const trigger: Ref<HTMLButtonElement> = { current: null };
   const menu = createMenu(trigger, { align: "end" });
-  const copy = async (text: string, what: string) => {
-    try { await navigator.clipboard.writeText(text); studio.frame.notify(`${what} copied`); }
-    catch { studio.frame.notify("The browser did not allow copying."); }
-  };
+  const copy = (text: string, what: string) => copyText(text, what, studio.frame.notify);
   const own = () => (file.value as LibraryFile).record;
   const editable = kind === "library" && isEditableImage(own());
   // Content can only name files of the library, so a site file has to fit in there.

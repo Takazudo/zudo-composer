@@ -8,7 +8,7 @@ import { ruleHref } from "../../studio-route";
 import { RuleList, RuleView } from "../rule-view";
 
 const pack = createComposerComponentProvider(brochurePack);
-const context: ValueControlContext = { services: { references: () => [], assetAssets: async () => [] } };
+const context: ValueControlContext = { services: { references: () => [], assetAssets: async () => [] }, notify: () => undefined };
 let open: OpenStudio;
 beforeEach(async () => {
   open = await openStudio(brochureSite(), {

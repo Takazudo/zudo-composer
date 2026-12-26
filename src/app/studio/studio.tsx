@@ -75,6 +75,7 @@ export function Studio({ services: { integration, site, frame }, location, hoste
     },
     ...(assets ? { renderAssetPicker: (request: ContentAssetPickerRequest) => <AssetPicker library={assets.library} files={assets.files} refresh={assets.refresh} {...request} /> } : {}),
     upload: assetProvider !== undefined && takesFiles(assetProvider),
+    notify: frame.notify,
   };
   const project = computed(() => site.saved.value?.name ?? "");
   const inAssets = computed(() => studio.mode.value === "assets");
