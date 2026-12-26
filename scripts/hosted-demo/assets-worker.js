@@ -11,7 +11,7 @@ self.addEventListener("fetch", (event) => {
   if (!authoring && !immutable) return;
   if (url.searchParams.has("hosted-demo-seed") && bundledAssetPaths.includes(url.pathname)) return;
   event.respondWith((async () => {
-    const fallback = () => bundledAssetPaths.includes(url.pathname) ? fetch(event.request) : new Response("Demo asset unavailable in this tab", { status: 404 });
+    const fallback = () => bundledAssetPaths.includes(url.pathname) ? fetch(event.request) : new Response("Demo asset unavailable", { status: 404 });
     if (!event.clientId) return fallback();
     const client = await self.clients.get(event.clientId);
     if (!client) return fallback();

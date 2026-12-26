@@ -55,7 +55,7 @@ describe("Shell", () => {
   it("keeps the demo line closed once it was dismissed, and its words in the guide", async () => {
     const first = render(<ShellHarness hostedDemo />);
     await settle();
-    expect(first.getByRole("complementary", { name: "Public demo of zudo-composer" })).toHaveTextContent(/Public demo of zudo-composer\. Edits and uploads stay in this browser tab/);
+    expect(first.getByRole("complementary", { name: "Public demo of zudo-composer" })).toHaveTextContent(/Public demo of zudo-composer\. Edits and uploads stay in this browser/);
     fireEvent.click(first.getByRole("button", { name: "Dismiss" }));
     await settle();
     expect(first.queryByRole("complementary", { name: "Public demo of zudo-composer" })).toBeNull();
@@ -66,6 +66,24 @@ describe("Shell", () => {
     fireEvent.click(screen.getByRole("button", { name: "Help" }));
     await settle();
     expect(screen.getByRole("dialog", { name: "Guide" })).toHaveTextContent(/Nothing is published/);
+  });
+
+  it("starts a demo over from its guide, once that is confirmed", async () => {
+    const resetDemo = vi.fn<() => Promise<string | null>>().mockResolvedValueOnce("This browser refused.").mockResolvedValueOnce(null);
+    render(<ShellHarness hostedDemo resetDemo={resetDemo} />);
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Help" }));
+    await settle();
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Guide" })).getByRole("button", { name: "Reset this demo" }));
+    await settle();
+    expect(screen.queryByRole("dialog", { name: "Guide" })).toBeNull();
+    expect(resetDemo).not.toHaveBeenCalled();
+    const confirm = () => fireEvent.click(within(screen.getByRole("alertdialog", { name: "Reset this demo?" })).getByRole("button", { name: "Reset demo" }));
+    confirm();
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("This browser refused."));
+    confirm();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(resetDemo).toHaveBeenCalledTimes(2);
   });
 
   it("says nothing about a demo in a local workspace", async () => {

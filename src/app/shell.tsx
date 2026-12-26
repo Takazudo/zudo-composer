@@ -10,6 +10,7 @@ import { TopBar } from "./frame/top-bar";
 import { HelpDialog } from "./help-dialog";
 import type { HostAccount } from "./provider-integration";
 import { SearchDialog } from "./search/search-dialog";
+import { ConfirmStep } from "./studio/list-dialogs";
 import type { SiteData } from "./studio/site-data";
 import "./frame/frame.css";
 
@@ -25,6 +26,8 @@ export interface ShellProps {
   /** True once the local server this page talks to was started again: it answers only a page loaded since. */
   restarted?: MaybeSignal<boolean>;
   hostedDemo?: boolean;
+  /** Starts a demo over; answers why when it cannot. */
+  resetDemo?: () => Promise<string | null>;
   account?: HostAccount;
 }
 
@@ -35,11 +38,12 @@ function occupied(event: KeyboardEvent): boolean {
 }
 
 /** The bar every destination shares, the destination under it, search and the guide. */
-export function Shell({ children, path, themeController, themeSnapshot, frame, site, navigate, restarted = false, hostedDemo = false, account }: ShellProps): Child {
-  const layer = signal<"search" | "help" | null>(null);
+export function Shell({ children, path, themeController, themeSnapshot, frame, site, navigate, restarted = false, hostedDemo = false, resetDemo, account }: ShellProps): Child {
+  const layer = signal<"search" | "help" | "reset-demo" | null>(null);
   const project = computed(() => read(site));
   const close = () => { layer.value = null; };
   const search = () => { if (project.value) layer.value = "search"; };
+  const askReset = resetDemo && (() => { layer.value = "reset-demo"; });
   getScope().onActivate(() => {
     const keydown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
@@ -57,6 +61,7 @@ export function Shell({ children, path, themeController, themeSnapshot, frame, s
     { id: "help.open", group: "Help", label: "Open the guide", keywords: ["shortcuts", "keyboard"], run: () => { layer.value = "help"; } },
     { id: "appearance.toggle", group: "Appearance", label: "Switch between light and dark", keywords: ["theme", "colors"],
       run: () => themeController.setPreference(read(themeSnapshot).resolved === "dark" ? "light" : "dark") },
+    ...(askReset ? [{ id: "demo.reset", group: "Help", label: "Reset this demo", keywords: ["start over"], run: askReset }] : []),
     ...(account?.links ?? []).map((link) => ({ id: `account.${link.href}`, group: "Account", label: link.label, run: () => followAccountLink(link) })),
   ]));
   return (
@@ -68,7 +73,8 @@ export function Shell({ children, path, themeController, themeSnapshot, frame, s
       </p>}</Show>
       <div class="cms-space" id="workspace-destination" tabindex={-1}>{children}</div>
       <Show when={computed(() => layer.value === "search" && project.value !== null)}>{() => <SearchDialog site={project.value!} page={frame.page.value} navigate={navigate} onClose={close} />}</Show>
-      <Show when={computed(() => layer.value === "help")}>{() => <HelpDialog themeController={themeController} themeSnapshot={themeSnapshot} hostedDemo={hostedDemo} onClose={close} />}</Show>
+      <Show when={computed(() => layer.value === "help")}>{() => <HelpDialog themeController={themeController} themeSnapshot={themeSnapshot} hostedDemo={hostedDemo} {...(askReset ? { onResetDemo: askReset } : {})} onClose={close} />}</Show>
+      {resetDemo ? <Show when={computed(() => layer.value === "reset-demo")}>{() => <ConfirmStep title="Reset this demo?" message="Your drafts, new entries and uploads are removed from this browser." action="Reset demo" keep="Cancel" onConfirm={resetDemo} onClose={close} />}</Show> : null}
       <div class="cms-toast" role="status" aria-live="polite">{frame.toast}</div>
     </div>
   );

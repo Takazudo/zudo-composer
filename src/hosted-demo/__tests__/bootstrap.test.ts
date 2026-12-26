@@ -24,7 +24,7 @@ describe("hosted demo", () => {
 
   it("opens the bundled sample and knows it as what visitors see", async () => {
     const { project, bootstrapHostedDemo } = await bundled();
-    const integration = await bootstrapHostedDemo();
+    const { integration } = await bootstrapHostedDemo();
     const capture = await integration.captureWorkspace();
     expect(capture.status === "ready" && capture.project.name).toBe(project.name);
     expect(await integration.readPublishedContent?.()).toEqual(project.providers.content);

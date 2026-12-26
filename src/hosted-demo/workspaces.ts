@@ -9,6 +9,7 @@ import { CONTENT_PROVIDERS, type ContentMutation } from "../content/library";
 import { MAPPING_PROVIDERS, MappingPersistenceError } from "../mapping/model";
 import { SITEMAP_PROVIDERS, SitemapPersistenceError } from "../sitemapper/library";
 import { memoryTransactions } from "./transactions";
+import type { KeptWorkspace } from "./kept";
 import { memoryCompositions } from "./compositions";
 import { notifyPersistenceChange } from "../shared/persistence-generation";
 import { createNativeContentEditorial } from "../content/editorial/native";
@@ -16,9 +17,25 @@ import type { ContentEntryRecord } from "../content/model";
 import { hostPresentation } from "../app/host-presentation";
 import type { EntryLifecycle } from "../app/studio/entry-actions";
 import type { SiteProject } from "../site-project/model/types";
+import type { RecordTransactionSnapshot } from "../shared/node-fs/record-transaction";
 import { republishableEntry, restoredEntry, trashableEntry, unpublishableEntry } from "../site-project/source-entries";
 
-export function createDemoWorkspaceProviders(): (workspace: () => string) => WorkspaceProviderSet {
+/** What an earlier build of the editor kept may no longer fit the records of this one. */
+async function readableContent(snapshot: RecordTransactionSnapshot): Promise<boolean> {
+  try {
+    const store = await TransactionalContentStore.fromRecords({
+      root: "kept", snapshot: async () => snapshot, mutationToken: async () => snapshot.mutationToken,
+      commit: async () => { throw new Error("Only read."); },
+    });
+    await store.readAll();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** With `kept`, what a visitor saves outlives the tab. Structure is the demo's source code and starts from it every time. */
+export function createDemoWorkspaceProviders(kept?: KeptWorkspace): (workspace: () => string) => WorkspaceProviderSet {
   const records = new Map<string, WorkspaceRecord>();
   const domains = new Map<string, ReturnType<typeof createDomains>>();
   let selected: string | null = null;
@@ -27,10 +44,18 @@ export function createDemoWorkspaceProviders(): (workspace: () => string) => Wor
   const fail = (message: string): never => { throw new WorkspaceRegistryError("update", "conflict", message, true); };
   const required = (id: string) => records.get(id) ?? fail("Demo workspace does not exist.");
   async function createDomains() {
-    const content = await TransactionalContentStore.fromRecords(memoryTransactions("content"));
-    // Revision history, compare, restore and source-owned field saves, all in this tab's memory.
+    const contentRecords = memoryTransactions("content");
+    const content = await TransactionalContentStore.fromRecords(contentRecords);
+    /** Takes over what this browser kept, once the demo's own content is in place under it. */
+    const keep = async () => {
+      if (!kept) return;
+      const stored = await kept.content.read();
+      if (stored && !await readableContent(stored)) await kept.clear();
+      contentRecords.keepIn(kept.content);
+    };
+    // Revision history, compare, restore and source-owned field saves, all in this browser.
     const editorial = createNativeContentEditorial({ store: content, readPublished: async () => null, provenance: { actor: { id: "demo-visitor" }, source: "content-editor" } });
-    return { compositions: memoryCompositions(), content, editorial, mappings: await TransactionalMappingStore.fromRecords(memoryTransactions("mapping", () => new MappingPersistenceError("transact", "conflict", "Mapping changed. Refresh and retry.", true))), sitemaps: await TransactionalSitemapStore.fromRecords(memoryTransactions("sitemapper", () => new SitemapPersistenceError("transact", "conflict", "Sitemap changed. Refresh and retry.", true))) };
+    return { compositions: memoryCompositions(), content, keep, editorial, mappings: await TransactionalMappingStore.fromRecords(memoryTransactions("mapping", () => new MappingPersistenceError("transact", "conflict", "Mapping changed. Refresh and retry.", true))), sitemaps: await TransactionalSitemapStore.fromRecords(memoryTransactions("sitemapper", () => new SitemapPersistenceError("transact", "conflict", "Sitemap changed. Refresh and retry.", true))) };
   }
   const domainsOf = async (id: string) => await (domains.get(id) ?? fail("Demo workspace storage is missing."));
   const projectNow = async (id: string): Promise<SiteProject> => {
@@ -42,7 +67,7 @@ export function createDemoWorkspaceProviders(): (workspace: () => string) => Wor
     for (const provider of project.providers.sitemaps) provider.records = [...(await sitemaps.snapshot()).records];
     return project;
   };
-  /** Taking Entries offline and away follows the rules a project on disk has, here in this tab's memory. */
+  /** Taking Entries offline and away follows the rules a project on disk has. */
   const lifecycleFor = (workspace: () => string): EntryLifecycle => {
     const change = async (decide: (project: SiteProject, content: TransactionalContentStore) => ContentMutation["operations"][number] | Promise<ContentMutation["operations"][number]>) => {
       const id = workspace();
@@ -73,7 +98,7 @@ export function createDemoWorkspaceProviders(): (workspace: () => string) => Wor
     },
     async markSeedCleanup(id, revision) { const r = required(id); if (r.status !== "seeding" || r.baselineRevision !== revision) fail("Cannot clean a completed or different seed."); r.seedCleanupPending = true; r.mutationToken++; changed(); },
     async discardSeeding(id, revision) { const r = required(id); if (r.status !== "seeding" || r.baselineRevision !== revision) fail("Cannot discard a completed or different seed."); records.delete(id); domains.delete(id); changed(); },
-    async complete(id, validated = false) { const r = required(id); if (r.seedCleanupPending || (r.requiresBeforeComplete && !validated)) fail("Workspace creation must finish validation."); r.status = "ready"; delete r.seed; delete r.requiresBeforeComplete; r.mutationToken++; selected = id; changed(); return structuredClone(r); },
+    async complete(id, validated = false) { const r = required(id); if (r.seedCleanupPending || (r.requiresBeforeComplete && !validated)) fail("Workspace creation must finish validation."); await (await domainsOf(id)).keep(); r.status = "ready"; delete r.seed; delete r.requiresBeforeComplete; r.mutationToken++; selected = id; changed(); return structuredClone(r); },
     async update(id, expectedToken, patch) { const r = required(id); if (r.mutationToken !== expectedToken) fail("Workspace changed. Refresh and retry."); const { baselineRevision, ...metadata } = structuredClone(patch); Object.assign(r.metadata, metadata); if (baselineRevision !== undefined) r.baselineRevision = baselineRevision; r.mutationToken++; changed(); return structuredClone(r); },
     async deleteDirectories(id) { domains.delete(id); },
     async missingDirectories(id) { return domains.has(id) ? [] : ["compositions", "content", "mappings", "sitemaps"]; },

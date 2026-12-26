@@ -10,7 +10,7 @@ Cloudflare, Access, D1, a Git publisher or a deployment.
 
 | Mode | Content storage | What runs | Where it is described |
 | --- | --- | --- | --- |
-| **Browser demos** | Browser tab memory; a reload starts over | The hosted demo editors and static sites | [hosted demo](./hosted-demo.md) |
+| **Browser demos** | The visitor's browser, until the demo is reset | The hosted demo editors and static sites | [hosted demo](./hosted-demo.md) |
 | **Local Hosted Content** | SQLite, served over loopback HTTP, with local artifacts | The public Hosted Content service behind the Article CMS HTTP API | [Article CMS](#article-cms-consumer) |
 | **Local Worker/D1 Hosted Content** | A local D1 database inside the pinned local workerd, persisted in a host-owned directory | The same Article CMS composed as a Worker | [Article CMS on a local Worker and D1](#article-cms-on-a-local-worker-and-d1) |
 | **Production Hosted Content** | The host's own store, for example D1 | Contracts only here: the host owns auth, storage and delivery | [Hosted Content adapters](./hosted-content.md) |

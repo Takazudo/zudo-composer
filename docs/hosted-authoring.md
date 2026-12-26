@@ -2,7 +2,7 @@
 
 Hosted authoring runs the Composer app on a hosted CMS, with its workspace stored in
 D1 instead of project files. Pinsel is its one production host (`pinsel-cms`).
-Demo hosts keep their in-memory workspaces.
+Demo hosts keep a visitor's edits in the visitor's browser.
 
 Two public entries:
 
