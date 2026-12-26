@@ -23,10 +23,10 @@
 }
 .cms-message__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin-top: 18px; }
 
-/* A project that opens at once never shows that it was opening: the page sets the delay. */
-.cms-message--busy { animation: cms-message-in .2s backwards; }
+/* A project that opens within 0.4s never shows that it was opening. */
+.cms-message--busy { animation: cms-message-in .2s calc(400ms + var(--cms-page-start)) backwards; }
 .cms-message--busy h1 { color: inherit; font-size: 14px; font-weight: 500; }
-.cms-message--busy > svg { color: var(--color-accent); animation: cms-spin 1s linear infinite; }
+.cms-message--busy > svg { color: var(--color-accent); animation: cms-spin 1s var(--cms-page-start) linear infinite; }
 @keyframes cms-message-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .cms-message--busy > svg { animation: none; }

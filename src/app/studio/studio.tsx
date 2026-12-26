@@ -15,6 +15,7 @@ import { TitleBar } from "../frame/title-bar";
 import { WorkspaceFrame } from "../frame/workspace-frame";
 import { IconButton } from "../frame/controls";
 import { hostPresentation } from "../host-presentation";
+import { OpeningProject } from "../opening";
 import type { ProductionProviderIntegration } from "../provider-integration";
 import { SearchDialog } from "../search/search-dialog";
 import type { AppServices } from "../services";
@@ -110,9 +111,11 @@ export function Studio({ services: { integration, site, frame }, location, hoste
   // Behind Assets the page stays as it is, so coming back does not load it again.
   let drawn = false;
   const panes = computed(() => { drawn ||= read.value && !inAssets.value; return drawn; });
-  return (
+  // Before that the lists of pages and entries would count nothing, as if the project were empty. The files need none of it.
+  const open = computed(() => read.value || inAssets.value || site.phase.value === "failed");
+  return <Show when={open} fallback={() => <OpeningProject />}>{() => (
     <WorkspaceFrame frame={frame} project={project} rail={<StudioRail studio={studio} assets={assets} />}>
-      <Show when={computed(() => read.value || inAssets.value)} fallback={() => <Opening site={site} />}>{() => <>
+      <Show when={computed(() => read.value || inAssets.value)} fallback={() => <NotRead site={site} />}>{() => <>
         <Keyed value={heading} by={(value) => String(value.icon !== undefined)}>{(shown) => (
           <TitleBar frame={frame} title={title} detail={computed(() => shown.value.detail)} {...(shown.value.icon ? { icon: computed(() => shown.value.icon ?? "list") } : {})}>
             <Show when={inAssets} fallback={() => (
@@ -142,7 +145,7 @@ export function Studio({ services: { integration, site, frame }, location, hoste
       </>}</Show>
       <StudioDialogs studio={studio} assets={assets} integration={integration} />
     </WorkspaceFrame>
-  );
+  )}</Show>;
 }
 
 function UploadButton({ assets: { library, uploads, browse } }: { assets: AssetsState }): Child {
@@ -202,12 +205,8 @@ function Middle({ studio, context }: { studio: StudioState; context: ValueContro
   );
 }
 
-function Opening({ site }: { site: AppServices["site"] }): Child {
-  return (
-    <Show when={computed(() => site.phase.value === "failed")} fallback={() => <p class="cms-none" role="status">Reading the project…</p>}>{() => (
-      <div class="cms-no-hits" role="alert"><p>{computed(() => site.error.value ?? "The project could not be read.")}</p><Button on:click={() => void site.refresh()}>Try again</Button></div>
-    )}</Show>
-  );
+function NotRead({ site }: { site: AppServices["site"] }): Child {
+  return <div class="cms-no-hits" role="alert"><p>{computed(() => site.error.value ?? "The project could not be read.")}</p><Button on:click={() => void site.refresh()}>Try again</Button></div>;
 }
 
 function StudioDialogs({ studio, assets, integration }: { studio: StudioState; assets: AssetsState | null; integration: ProductionProviderIntegration }): Child {
