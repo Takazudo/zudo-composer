@@ -7,6 +7,7 @@
  */
 
 import { expect, type Page } from "@playwright/test";
+import { expectAccessible } from "./accessibility";
 import { test, type DocumentReady } from "./host-test";
 import { livePage, middle, openStudio, rail, title } from "./studio";
 
@@ -79,6 +80,26 @@ test("a click on the page opens the field it shows", async ({ page, documentRead
   await page.goBack();
   await expect(middle(page).getByRole("tab", { name: "Content" })).toHaveAttribute("aria-selected", "true");
   await expect(title(page)).toHaveText("Services");
+});
+
+test("on a phone the editor is a sheet over the page it changes", async ({ page, documentReady }) => {
+  await openStudio(page, documentReady, "/sitemapper?provider=sitemap-filesystem&sitemap=sample-studio-sitemap&page=services-node", { width: 390, height: 844, opens: "Services" });
+  await page.getByRole("button", { name: "Open preview" }).click();
+  const underneath = page.getByRole("button", { name: "Show editable areas" });
+  await expect(underneath).toBeVisible();
+  await livePage(page).getByText(/^We bill a fixed fee per cycle/).click();
+  const sheet = page.getByRole("dialog", { name: "Edit content" });
+  const billing = sheet.getByRole("textbox", { name: "Billing", exact: true });
+  await expect(billing).toBeFocused();
+  await expect(underneath).toBeHidden();
+  await expectAccessible(page, "the sheet");
+  await billing.fill("One fee for every cycle.");
+  await expect(livePage(page).getByText("One fee for every cycle.")).toBeVisible();
+  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("alertdialog", { name: "Discard unsaved changes?" }).getByRole("button", { name: "Discard changes" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(underneath).toBeVisible();
+  await expect(livePage(page).getByText(/^We bill a fixed fee per cycle/)).toBeVisible();
 });
 
 test("another author's save only asks something where both changed the same field", async ({ page, context, documentReady }) => {

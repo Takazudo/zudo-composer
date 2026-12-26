@@ -25,7 +25,7 @@
 .cms-page-row--selected,
 .cms-page-row--selected:hover { background: var(--color-selected); color: var(--color-accent-hover); font-weight: 610; }
 .cms-page-row > .cms-icon-btn { width: 26px; margin-right: 3px; }
-.cms-page-row--home > .cms-icon-btn { margin: 0 -3px 0 1px; }
+.cms-page-row--home > .cms-icon-btn { margin: 0 0 0 1px; }
 
 .cms-page-row__main {
   flex: 1;
@@ -43,7 +43,7 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.cms-page-row--home .cms-page-row__main { padding-left: 4px; color: var(--color-fg); }
+.cms-page-row--home .cms-page-row__main { padding-left: 1px; color: var(--color-fg); }
 .cms-page-row--home.cms-page-row--selected .cms-page-row__main { color: var(--color-accent); }
 .cms-page-row--selected .cms-page-row__main > small { color: var(--color-accent); }
 
@@ -128,7 +128,7 @@
   gap: 8px;
   min-width: 0;
   height: 37px;
-  padding: 0 9px 0 3px;
+  padding: 0 9px 0 0;
   color: var(--color-muted);
   font-size: 14px;
 }
@@ -139,16 +139,18 @@
 
 .cms-handle {
   flex: none;
-  width: 21px;
+  /* 21px to look at, as designed, and 24px to press (WCAG 2.5.8). */
+  width: 24px;
   height: 31px;
-  border-radius: 4px;
+  border-right: 3px solid transparent;
+  border-radius: 4px 7px 7px 4px / 4px;
   color: var(--color-faint);
   opacity: .62;
   cursor: grab;
   touch-action: none;
 }
 .cms-type-line:hover .cms-handle, .cms-handle:focus-visible, .cms-type-line--selected .cms-handle { opacity: 1; }
-.cms-handle:hover, .cms-handle:focus-visible { background: var(--color-surface-3); color: var(--color-accent); }
+.cms-handle:hover, .cms-handle:focus-visible { background: var(--color-surface-3) padding-box; color: var(--color-accent); }
 .cms-handle:disabled { opacity: .25; cursor: default; }
 
 .cms-type-ghost, .cms-type-marker { position: fixed; z-index: var(--z-index-popover); margin: 0; pointer-events: none; }
@@ -183,5 +185,6 @@
   .cms-type-row { height: 33px; font-size: 13px; }
 }
 @media (pointer: coarse) {
-  .cms-handle { width: 30px; height: 38px; }
+  .cms-handle { width: 30px; height: 38px; border: 0; border-radius: 4px; }
+  .cms-type-row { padding-left: 3px; }
 }

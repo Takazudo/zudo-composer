@@ -135,7 +135,7 @@ export function FieldsDialog({ studio, type, onClose }: TypeDialogProps): Child 
         <LineIcon name={typeIcon(info)} size={16} />{info.single ? "Single entry" : "Collection"}<code>{info.modelId}</code><span class="cms-spacer" /><LineIcon name="lock-keyhole" size={14} />Read only
       </div>
       {description ? <p>{description}</p> : null}
-      <div class="cms-info-list">
+      <div class="cms-info-list" role="group" aria-label="Fields" tabindex={0}>
         {fields.map((field) => {
           const target = fieldTarget(index!, field);
           return (

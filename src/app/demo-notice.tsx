@@ -1,4 +1,4 @@
-import { Show, signal, type Child } from "@takazudo/zfb/zudo-react";
+import { Show, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import { HOSTED_DEMO_NOTICE_COPY, HOSTED_DEMO_NOTICE_TITLE } from "../features/delivery/hosted-demo-notice-copy";
 import { IconButton } from "./frame/controls";
 
@@ -9,7 +9,7 @@ function readDismissed(): boolean {
 }
 
 /** One line that says this is a demo. Closing it is remembered; the same words stay in the guide. */
-export function DemoNotice(): Child {
+export function DemoNotice({ covered }: { covered: ReadonlySignal<boolean> }): Child {
   const open = signal(!readDismissed());
   const dismiss = () => {
     open.value = false;
@@ -17,7 +17,7 @@ export function DemoNotice(): Child {
   };
   return (
     <Show when={open}>{() => (
-      <div class="cms-app__notice cms-ui" role="note"><p><b>{HOSTED_DEMO_NOTICE_TITLE}.</b> {HOSTED_DEMO_NOTICE_COPY}</p><IconButton icon="x" size={15} label="Dismiss" onClick={dismiss} /></div>
+      <aside class="cms-app__notice cms-ui" aria-label={HOSTED_DEMO_NOTICE_TITLE} inert={covered}><p><b>{HOSTED_DEMO_NOTICE_TITLE}.</b> {HOSTED_DEMO_NOTICE_COPY}</p><IconButton icon="x" size={15} label="Dismiss" onClick={dismiss} /></aside>
     )}</Show>
   );
 }

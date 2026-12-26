@@ -106,7 +106,7 @@ export function Studio({ services: { integration, site, frame }, location, hoste
         <Keyed value={heading} by={(value) => String(value.icon !== undefined)}>{(shown) => (
           <TitleBar frame={frame} title={title} detail={computed(() => shown.value.detail)} {...(shown.value.icon ? { icon: computed(() => shown.value.icon ?? "list") } : {})}>
             <Show when={inAssets} fallback={() => (
-              <Button variant="primary" aria-label="Open site preview" on:click={() => studio.setFull(true)}>
+              <Button variant="primary" aria-label="Open preview" on:click={() => studio.setFull(true)}>
                 <LineIcon name="scan-eye" size={18} /><span class="cms-word-wide">Open preview</span><span class="cms-word-short">Preview</span>
               </Button>
             )}>{() => (assets ? <UploadButton assets={assets} /> : null)}</Show>
@@ -177,10 +177,10 @@ function Middle({ studio, context }: { studio: StudioState; context: ValueContro
           case "none": return null;
           case "editor": return <EntryEditor studio={studio} context={context} />;
           case "map": return <MapView studio={studio} context={context} />;
-          case "content-list": return <ContentList studio={studio} />;
+          case "content-list": return <><h2 class="cms-sr-only">Entries</h2><ContentList studio={studio} /></>;
           case "rule": return <RuleView studio={studio} context={context} />;
-          case "page-content": return <div class="cms-pane-fill" role="tabpanel" id={PAGE_PANEL} aria-labelledby="cms-tab-content"><PageContent studio={studio} /></div>;
-          case "page-structure": return <div class="cms-pane-fill" role="tabpanel" id={PAGE_PANEL} aria-labelledby="cms-tab-structure"><StructureView studio={studio} /></div>;
+          case "page-content": return <div class="cms-pane-fill" role="tabpanel" id={PAGE_PANEL} aria-labelledby="cms-tab-content"><h2 class="cms-sr-only">Content</h2><PageContent studio={studio} /></div>;
+          case "page-structure": return <div class="cms-pane-fill" role="tabpanel" id={PAGE_PANEL} aria-labelledby="cms-tab-structure"><h2 class="cms-sr-only">Structure</h2><StructureView studio={studio} /></div>;
           case "composition": return <>
             <div class="cms-tabs"><h2 class="cms-tabs__title"><LineIcon name="layers" />Page composition</h2><span class="cms-spacer" /><span class="cms-locked"><LineIcon name="lock-keyhole" size={14} />Read only</span></div>
             <StructureView studio={studio} />

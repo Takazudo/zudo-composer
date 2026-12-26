@@ -13,7 +13,7 @@ export function transportFailureMessage(cause: unknown): string {
   // Only a CMS serves a built editor; every other one runs beside the host's dev server.
   return import.meta.env?.PROD
     ? "The CMS does not answer. Check your connection, then try again."
-    : "The editor's server does not answer. Check that `pnpm dev` is still running, then try again.";
+    : "The editor's server does not answer. Check that it is still running, then try again.";
 }
 
 /** The same for an answer that is not one of the server's own, such as a CMS asking for a new sign-in. */

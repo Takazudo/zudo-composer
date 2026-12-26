@@ -67,8 +67,10 @@ async function openSitemap(page: Page): Promise<void> {
   await waitForAuthoringRoute(page, "Sitemap");
 }
 
+const demoNotice = (page: Page) => page.getByRole("complementary", { name: "Public demo of zudo-composer" });
+
 function expectDemoNotice(page: Page): Promise<void> {
-  return expect(page.getByRole("note").filter({ hasText: "Public demo of zudo-composer." })).toHaveCount(1);
+  return expect(demoNotice(page)).toHaveCount(1);
 }
 
 // On a delivery route the notice moved into the strip's shadow root, which
@@ -153,10 +155,10 @@ test.describe(`demo editor: ${context.name}`, () => {
     expect(sheet.x + sheet.width).toBeLessThanOrEqual(stage.x + stage.width);
 
     await expectDemoNotice(page);
-    await page.getByRole("note").getByRole("button", { name: "Dismiss" }).click();
+    await demoNotice(page).getByRole("button", { name: "Dismiss" }).click();
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForAuthoringRoute(page, "Sitemap");
-    await expect(page.getByRole("note")).toHaveCount(0);
+    await expect(demoNotice(page)).toHaveCount(0);
     await page.getByRole("button", { name: "Help", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Guide" })).toContainText("Public demo of zudo-composer");
     await page.keyboard.press("Escape");

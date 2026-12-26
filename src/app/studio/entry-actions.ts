@@ -10,7 +10,7 @@ import type { ContentEntryRecord, ContentEntryRef } from "../../content/model";
 import { sourceEntryUses } from "../../site-project/source-entries";
 import { changedFields, withFields, type EntryDraft, type EntryValues } from "./entry-drafts";
 import { entryReferrers } from "./entry-links";
-import { entryMatches } from "./entry-match";
+import { entryInState, entryMatches } from "./entry-match";
 import { entryKey, parseEntryKey, projectEntry, typeKey } from "./entry-refs";
 import { saveEntryDraft, type EditableContentStore } from "./entry-save";
 import { contentRules } from "./rules/content-rules";
@@ -200,8 +200,12 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
       const names = [...new Set([...rules, ...inCode.filter(({ domain }) => domain !== "mappings").map(({ label }) => label)])];
       return `The site's source code uses this entry${names.length ? `: ${listed(names)}` : ""}. Only a change to the source code can remove it.`;
     }
-    const titles = (others: readonly string[]) => listed(others.map((other) => index.entry(other)?.title ?? refOf(other).recordId));
-    const refer = (others: readonly string[]) => `${titles(others)} still ${others.length === 1 ? "refers" : "refer"} to it.`;
+    // An Entry and what refers to it often share a title, so the type stands with it.
+    const named = (others: readonly string[]) => listed(others.map((other) => {
+      const info = index.entry(other);
+      return info ? `${index.type(info.type)?.name ?? info.type} “${info.title}”` : refOf(other).recordId;
+    }));
+    const refer = (others: readonly string[]) => `${named(others)} still ${others.length === 1 ? "refers" : "refer"} to it.`;
     const others = entryReferrers(index, key);
     if (others.length) return `${refer(others)} Take it out there first.`;
     const before = uses.flatMap(({ entry }) => (entry ? [entryKey(entry)] : []));
@@ -272,7 +276,7 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
       const info = site.index.value?.entry(key);
       const created = draft.base === null;
       batch(() => {
-        const hidden = info !== undefined && ((studio.status.value !== "all" && studio.status.value !== info.state) || !entryMatches(site.index.value!, key, studio.query.value));
+        const hidden = info !== undefined && !(entryInState(info, studio.status.value) && entryMatches(site.index.value!, key, studio.query.value));
         if (created || hidden) listAgain();
         studio.version.value = "draft";
         studio.inspect.value = true;

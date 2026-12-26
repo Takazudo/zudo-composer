@@ -2,6 +2,7 @@ import { computed, For, getScope, Show, signal, type Child, type ReadonlySignal,
 import { LineIcon } from "../../components/icons/line-icon";
 import { memo } from "../../components/reactive";
 import { DraftDot } from "./draft-dot";
+import { keepInSight } from "./keep-in-sight";
 import type { TypeInfo } from "./site-index";
 import { selects } from "./select-link";
 import type { StudioState, TypeKind } from "./studio-state";
@@ -49,20 +50,8 @@ export function TypeList({ studio }: { studio: StudioState }): Child {
     });
   };
 
-  // The open type stays in sight when the list, its filter or the selection changes.
-  scope.effect(() => {
-    const key = studio.type.value?.key;
-    void visible.value;
-    if (key === undefined) return;
-    requestAnimationFrame(() => {
-      const list = listRef.current;
-      const selected = row(key);
-      if (!list?.clientHeight || !selected) return;
-      const at = selected.getBoundingClientRect();
-      const within = list.getBoundingClientRect();
-      if (at.top < within.top || at.bottom > within.bottom) list.scrollTop += at.top - within.top - (within.height - at.height) / 2;
-    });
-  });
+  // A type that is moved keeps the list where it is.
+  keepInSight(scope, listRef, () => [studio.type.value?.key, ...[...keys.value].sort()].join("\n"));
   scope.onActivate(() => listRef.current ? installTypeDrag(listRef.current, { drop: move, choose: (key) => { studio.dialog.value = { kind: "move-type", type: key }; } }) : undefined);
 
   const keydown = (event: KeyboardEvent) => {
