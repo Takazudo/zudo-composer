@@ -15,7 +15,8 @@ beforeEach(() => {
       <time class="day" datetime="2026-03-04">March 4</time>
       <div class="body"><p class="first">A <strong class="bold">small</strong> lamp</p><ul class="list"><li class="one">Brass</li><li class="two">Glass</li></ul></div>
       <a class="more" href="/website-preview/products/lamp">More</a>
-      <span class="place">07</span>
+      <p class="stamp">2026-05-03 03:30</p>
+      <span class="place">07</span> <span class="rank">No.12</span>
       <p class="since">Mar 5, 2026</p>
       <p class="short"><span class="cut">${"A lamp for late work. ".repeat(8).slice(0, 160)}…</span></p>
     </article>`;
@@ -39,6 +40,8 @@ describe("the element that shows a field", () => {
     expect(found({ kind: "number" }, 148)).toBeNull();
     expect(found({ kind: "number" }, 480)).toBeNull();
     expect(found({ kind: "number" }, 7)).toBe("place");
+    expect(found({ kind: "number" }, 12)).toBe("rank");
+    expect(found({ kind: "number" }, 3)).toBeNull();
     expect(found({ kind: "number" }, 0)).toBeNull();
     expect(found({ kind: "date" }, "2026-03-04")).toBe("day");
     expect(found({ kind: "url" }, "/products/lamp")).toBe("more");

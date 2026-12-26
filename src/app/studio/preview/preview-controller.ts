@@ -76,13 +76,8 @@ function elementsNaming(page: Document, file: string, within: readonly Element[]
   return [...new Set(found.map((element) => element.closest("picture")?.querySelector("img") ?? element))];
 }
 
-/**
- * What lies under the pointer, by the boxes the elements really have: a link
- * can take the clicks of a whole card without covering its words. Enter on a
- * link counts as a click too, but has no place on the page.
- */
-function underPointer({ detail, clientX: x, clientY: y }: MouseEvent, page: Document): readonly Element[] | undefined {
-  if (detail === 0) return undefined;
+/** What lies under the pointer, by the boxes the elements really have: a link can take the clicks of a whole card without covering its words. */
+function underPointer({ clientX: x, clientY: y }: MouseEvent, page: Document): readonly Element[] {
   return page.elementsFromPoint(x, y).filter((element) => [...element.getClientRects()].some((box) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom));
 }
 
@@ -275,7 +270,9 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
     const anchor = target.closest("a");
     if (revealer.pressing()) { if (anchor) event.preventDefault(); return; }
     const at = drawn.value;
-    const hit = !event.altKey && event.button === 0 && !target.closest("select") ? editedBy(target, underPointer(event, page.document)) : null;
+    // Enter on a link counts as a click too, but has no place on the page.
+    const under = event.type === "click" && event.detail === 0 ? undefined : underPointer(event, page.document);
+    const hit = !event.altKey && event.button === 0 && !target.closest("select:enabled") ? editedBy(target, under) : null;
     if (hit) {
       event.preventDefault();
       event.stopPropagation();
@@ -339,21 +336,27 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
     const listeners = new view.AbortController();
     const { signal } = listeners;
     const capture = { signal, capture: true };
-    let over: EventTarget | null = null;
-    const unpoint = () => { over = null; pointed.value = null; };
-    page.addEventListener("mousemove", ({ target }) => {
-      if (target === over) return;
-      over = target;
+    let over: readonly (EventTarget | null)[] = [];
+    const unpoint = () => { over = []; pointed.value = null; };
+    page.addEventListener("mousemove", (event) => {
+      const { target } = event;
+      const under = underPointer(event, page);
+      if (over.length === under.length + 1 && [target, ...under].every((element, at) => element === over[at])) return;
+      over = [target, ...under];
       const at = drawn.value;
       const picked = target instanceof view.HTMLSelectElement ? target.selectedOptions[0] : undefined;
       const here = at && editing.value && target instanceof view.Element ? areasAround(at.areas, picked ?? target) : [];
-      const opens = here.length > 0 && menuButton(target as Element) !== null && editedBy(target as Element) === null;
-      const area = opens ? null : (here.length > 1 ? fieldUnder(at!.areas, here, [target as Element])?.area : here[0]) ?? null;
+      const opens = here.length > 0 && menuButton(target as Element) !== null && editedBy(target as Element, under) === null;
+      const area = opens ? null : (here.length > 1 ? fieldUnder(at!.areas, here, under)?.area : here[0]) ?? null;
       if (area !== pointed.value) pointed.value = area;
     }, { signal, passive: true });
     page.documentElement.addEventListener("mouseleave", unpoint, { signal });
     page.addEventListener("scroll", unpoint, { signal, capture: true, passive: true });
     page.addEventListener("click", (event) => press(event, now()), capture);
+    page.addEventListener("pointerup", (event) => {
+      // The browser sends no click for a control that is switched off, such as “Sold out”.
+      if (event.target instanceof view.Element && event.target.closest("button, input, select, textarea")?.matches(":disabled")) press(event, now());
+    }, capture);
     page.addEventListener("change", (event) => {
       const at = drawn.value;
       if (!at || !editing.value || !(event.target instanceof view.HTMLSelectElement)) return;

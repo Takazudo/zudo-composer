@@ -55,10 +55,12 @@ function parts(schema: ContentValueSchema, value: JsonValue | undefined): Holds[
       return found.length ? [(element) => found.some((holds) => holds(element))] : [];
     }
     case "number": {
-      // "148" also stands in "148.00" and "1" in "01", but "148" never in "1,480".
+      // "148" also stands in "148.00" and "3" in "03", but "148" never in "1,480" nor "3" in "2026-03-04".
       const decimals = Number.isInteger(value) ? "(?:[.,]0+)?" : "0*";
-      const spellings = [...new Set([String(value), ...["en", "de"].map((language) => Number(value).toLocaleString(language))])]
-        .map((text) => new RegExp(`(?<![\\d.,])0*${text.replace(/[.\\+*?()[\]{}|^$]/g, "\\$&")}${decimals}(?!\\d|[.,]\\d)`));
+      const spellings = [...new Set([String(value), ...["en", "de"].map((language) => Number(value).toLocaleString(language))])].map((text) => {
+        const number = `${text.replace(/[.\\+*?()[\]{}|^$]/g, "\\$&")}${decimals}(?!\\d|[.,]\\d)`;
+        return new RegExp(`(?<!\\d[.,]?)${number}|(?<![\\d.,/:-])0+${number}(?![/:-]\\d)`);
+      });
       return [(element) => spellings.some((spelling) => spelling.test(element.textContent ?? ""))];
     }
     case "date": {
