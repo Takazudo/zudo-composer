@@ -22,7 +22,7 @@ export async function createDemoAsset(seed: DemoAssetSeed, kept?: KeptAssets) {
   /** Another tab may have saved since the last look. A library that lacks a file's bytes is not taken over. */
   const refresh = async () => {
     const stored = await kept?.read();
-    if (!stored || stored.mutationToken === snapshot.mutationToken || !validateAssetSnapshot(stored)) return;
+    if (!stored || stored.mutationToken <= snapshot.mutationToken || !validateAssetSnapshot(stored)) return;
     const added = new Map<string, Uint8Array>();
     for (const { checksum } of versionsOf(stored)) if (!bytes.has(checksum)) { const data = await kept!.file(checksum); if (!data) return; added.set(checksum, data); }
     for (const [checksum, data] of added) bytes.set(checksum, data);
@@ -83,6 +83,8 @@ export async function createDemoAsset(seed: DemoAssetSeed, kept?: KeptAssets) {
     previewUrls.set(url, objectUrl); return objectUrl;
   };
   await refresh();
+  /** Brings back the demo's own files. */
+  const startOver = changing(async () => { commit((draft) => { Object.assign(draft, { records: structuredClone(seed.snapshot.records), folders: structuredClone(seed.snapshot.folders) }); }); });
   const provider: AssetFileProvider = { previewUrl, descriptor: store.provider, store, initialization: { initialize, retry: initialize, startFresh: initialize } };
-  return { provider, refresh, readUrl(path: string) { let version; if (path.startsWith("/uploaded-assets/asset-")) { const r = snapshot.records.find((r) => r.id === path.slice("/uploaded-assets/asset-".length) && r.document.state === "active"); if (r) version = currentAssetVersion(r); } else { version = snapshot.records.flatMap((r) => r.document.versions).find((v) => v.url === path); } if (!version) return null; const data = bytes.get(version.checksum); return data ? { bytes: Uint8Array.from(data), mimeType: version.mimeType, checksum: version.checksum, byteLength: version.byteLength, url: version.url } : null; } };
+  return { provider, refresh, startOver, readUrl(path: string) { let version; if (path.startsWith("/uploaded-assets/asset-")) { const r = snapshot.records.find((r) => r.id === path.slice("/uploaded-assets/asset-".length) && r.document.state === "active"); if (r) version = currentAssetVersion(r); } else { version = snapshot.records.flatMap((r) => r.document.versions).find((v) => v.url === path); } if (!version) return null; const data = bytes.get(version.checksum); return data ? { bytes: Uint8Array.from(data), mimeType: version.mimeType, checksum: version.checksum, byteLength: version.byteLength, url: version.url } : null; } };
 }

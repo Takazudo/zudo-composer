@@ -21,12 +21,13 @@ no filesystem. It never reads an activated local SiteProject or arbitrary host
 directories. Mapping, Sitemap and Composition records start from the bundled
 project on every load.
 
-What a visitor saves in Content and Assets stays in their browser: it survives a
-reload and shows in every tab. It lives in one IndexedDB database per version of
-the bundled project and files, so a deploy that changes those starts from its own
-content again. "Reset this demo" in the guide removes it, and nothing is written
-before the first save. Text that was typed but not saved yet is kept by the
-browser, as in the local editor.
+What a visitor saves in Content and Assets stays in their browser (IndexedDB): it
+survives a reload and shows in every tab. It belongs to one version of the bundled
+project and files, so a deploy that changes those starts from its own content
+again. "Reset this demo" in the guide brings that content back and removes the
+visitor's files. A browser that keeps nothing for a site loses the edits on a
+reload, and the demo line then says so. Text that was typed but not saved yet is
+kept by the browser, as in the local editor.
 
 Every demo host binds its `site-project.json` source, so the build emits the
 source-owned domain configuration (`sourceOwned` plus the host's limits for new

@@ -35,20 +35,25 @@ function browser() {
     content: part("content"),
     assets: {
       ...part<AssetSnapshot>("assets"),
-      write: async (value, added = new Map()) => { put("assets", value); for (const [checksum, data] of added) files.set(checksum, data); },
+      write: async (value, added = new Map()) => {
+        put("assets", value);
+        for (const [checksum, data] of added) files.set(checksum, data);
+        const named = value.records.flatMap(({ document }) => document.versions.map(({ checksum }) => checksum));
+        for (const checksum of files.keys()) if (!named.includes(checksum)) files.delete(checksum);
+      },
       file: async (checksum) => files.get(checksum),
     },
-    clear: async () => { parts.clear(); files.clear(); },
   };
-  return { kept, parts, fill: () => { full = true; } };
+  return { kept, parts, files, fill: () => { full = true; } };
 }
 
 /** One load of the editor. */
 async function open(kept: KeptWorkspace) {
   const assets = await createDemoAsset({ snapshot: noFiles, bytes: {} }, kept.assets);
-  const integration = createProductionProviderIntegration({ project, sourceRevision: await computeSiteProjectRevision(project), createProviders: createDemoWorkspaceProviders(kept), assetProvider: assets.provider });
+  const createProviders = createDemoWorkspaceProviders(kept);
+  const integration = createProductionProviderIntegration({ project, sourceRevision: await computeSiteProjectRevision(project), createProviders, assetProvider: assets.provider });
   expect(await integration.initialization.initialize()).toEqual({ status: "ready" });
-  return { content: integration.contentProvider.store as unknown as TransactionalContentStore & EntryLifecycle, assets };
+  return { content: integration.contentProvider.store as unknown as TransactionalContentStore & EntryLifecycle, assets, reset: createProviders.startOver };
 }
 
 describe("what a demo's visitor saved", () => {
@@ -88,13 +93,18 @@ describe("what a demo's visitor saved", () => {
     expect((await reloaded.content.listSourceTrash(model.id)).map(({ recordId }) => recordId)).toEqual(["spare"]);
   });
 
-  it("gives way to the demo's own content where this build cannot read it", async () => {
+  it("gives way to the demo's own content where this build cannot read it, and the uploads stay", async () => {
     const { kept, parts } = browser();
-    await rename(await open(kept), "Kept");
+    const first = await open(kept);
+    await rename(first, "Kept");
+    await first.assets.provider.store.upload(picture);
     const stored = parts.get("content") as RecordTransactionSnapshot;
     parts.set("content", { ...stored, records: stored.records.map((record) => ({ ...record, json: "{}" })) });
-    expect(await titleIn(await open(kept))).toBe(article.values[heading]);
-    expect(parts.size).toBe(0);
+    const reloaded = await open(kept);
+    expect(await titleIn(reloaded)).toBe(article.values[heading]);
+    await rename(reloaded, "Kept again");
+    expect(await titleIn(await open(kept))).toBe("Kept again");
+    expect(await reloaded.assets.provider.store.list()).toHaveLength(1);
   });
 
   it("includes uploads with their bytes, unless the browser has no room for them", async () => {
@@ -110,5 +120,25 @@ describe("what a demo's visitor saved", () => {
     fill();
     await expect(second.assets.provider.store.updateMetadata(uploaded.id, { note: "Too much" }, { expectedRevision: uploaded.revision })).rejects.toThrow("no room");
     expect((await second.assets.provider.store.snapshot()).records[0]!.document.note).toBe(uploaded.document.note);
+  });
+
+  it("is gone after a reset, and an open tab cannot bring it back", async () => {
+    const { kept, files } = browser();
+    const first = await open(kept);
+    await rename(first, "Kept");
+    await first.assets.provider.store.upload(picture);
+    const second = await open(kept);
+    expect(files.size).toBe(1);
+    await first.assets.startOver();
+    await first.reset();
+    expect(files.size).toBe(0);
+    for (const tab of [first, second, await open(kept)]) {
+      expect(await titleIn(tab)).toBe(article.values[heading]);
+      expect(await tab.assets.provider.store.list({ state: "all" })).toEqual([]);
+    }
+    const uploaded = await second.assets.provider.store.upload(picture);
+    const reloaded = await open(kept);
+    expect(reloaded.assets.readUrl(uploaded.document.versions[0]!.url)?.bytes).toEqual(PNG);
+    expect(await titleIn(reloaded)).toBe(article.values[heading]);
   });
 });

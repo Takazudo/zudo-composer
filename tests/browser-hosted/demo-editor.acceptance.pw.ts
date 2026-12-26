@@ -73,6 +73,16 @@ async function resetDemo(page: Page): Promise<void> {
   await waitForAuthoringRoute(page, "Sitemap");
 }
 
+/** The visitor's own files that this browser still holds. */
+const keptFiles = (page: Page) => page.evaluate(() => new Promise<number>((resolve, reject) => {
+  const opening = indexedDB.open("zudo-composer-demo");
+  opening.onerror = () => reject(opening.error!);
+  opening.onsuccess = () => {
+    const count = opening.result.transaction("files").objectStore("files").count();
+    count.onsuccess = () => { opening.result.close(); resolve(count.result); };
+  };
+}));
+
 async function openSitemap(page: Page): Promise<void> {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await waitForAuthoringRoute(page, "Sitemap");
@@ -343,7 +353,9 @@ test.describe(`demo editor: ${context.name}`, () => {
     await page.goto("/assets", { waitUntil: "domcontentloaded" });
     await waitForAuthoringRoute(page, "Assets");
     await expect(assetFiles(page).locator(".cms-asset-tile")).toHaveCount(context.assetCount + 2);
+    expect(await keptFiles(page)).toBe(2);
     await resetDemo(page);
+    expect(await keptFiles(page)).toBe(0);
     await page.goto("/assets", { waitUntil: "domcontentloaded" });
     for (const tab of [page, secondTab]) {
       await waitForAuthoringRoute(tab, "Assets");

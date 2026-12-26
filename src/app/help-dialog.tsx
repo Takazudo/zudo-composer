@@ -2,7 +2,7 @@ import { computed, type Child } from "@takazudo/zfb/zudo-react";
 import { Dialog } from "../components/overlay";
 import { read, type MaybeSignal } from "../components/reactive";
 import { SegmentedControl } from "../components/ui";
-import { HOSTED_DEMO_NOTICE_COPY, HOSTED_DEMO_NOTICE_TITLE } from "../features/delivery/hosted-demo-notice-copy";
+import { HOSTED_DEMO_NOTICE_TITLE } from "../features/delivery/hosted-demo-notice-copy";
 import type { ThemeController, ThemePreference, ThemeSnapshot } from "../theme/theme";
 
 const APPEARANCE = [
@@ -12,17 +12,18 @@ const APPEARANCE = [
 export interface HelpDialogProps {
   themeController: ThemeController;
   themeSnapshot: MaybeSignal<ThemeSnapshot>;
-  hostedDemo?: boolean;
+  /** What a visitor of a demo has to know. */
+  demoCopy?: string | null;
   onResetDemo?: () => void;
   onClose: () => void;
 }
 
 /** What each part of the editor is for, its shortcuts, and the settings that need no place of their own. */
-export function HelpDialog({ themeController, themeSnapshot, hostedDemo = false, onResetDemo, onClose }: HelpDialogProps): Child {
+export function HelpDialog({ themeController, themeSnapshot, demoCopy = null, onResetDemo, onClose }: HelpDialogProps): Child {
   return (
     <Dialog open class="cms-ui" title="Guide" onClose={onClose}>
       <div class="cms-guide">
-        {hostedDemo ? <><h3>{HOSTED_DEMO_NOTICE_TITLE}</h3><p>{`${HOSTED_DEMO_NOTICE_COPY} `}{onResetDemo ? <button type="button" class="cms-text-link cms-text-link--danger" on:click={onResetDemo}>Reset this demo</button> : null}</p></> : null}
+        {demoCopy ? <><h3>{HOSTED_DEMO_NOTICE_TITLE}</h3><p>{`${demoCopy} `}{onResetDemo ? <button type="button" class="cms-text-link cms-text-link--danger" on:click={onResetDemo}>Reset this demo</button> : null}</p></> : null}
         <h3>Start with a page</h3>
         <p>Choose Content to edit fields. Metadata appears when the page has fields for it. Structure and Compositions show the layout defined in source code.</p>
         <h3>Look around the map</h3>

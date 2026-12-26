@@ -17,25 +17,16 @@ import type { ContentEntryRecord } from "../content/model";
 import { hostPresentation } from "../app/host-presentation";
 import type { EntryLifecycle } from "../app/studio/entry-actions";
 import type { SiteProject } from "../site-project/model/types";
-import type { RecordTransactionSnapshot } from "../shared/node-fs/record-transaction";
 import { republishableEntry, restoredEntry, trashableEntry, unpublishableEntry } from "../site-project/source-entries";
 
-/** What an earlier build of the editor kept may no longer fit the records of this one. */
-async function readableContent(snapshot: RecordTransactionSnapshot): Promise<boolean> {
-  try {
-    const store = await TransactionalContentStore.fromRecords({
-      root: "kept", snapshot: async () => snapshot, mutationToken: async () => snapshot.mutationToken,
-      commit: async () => { throw new Error("Only read."); },
-    });
-    await store.readAll();
-    return true;
-  } catch {
-    return false;
-  }
+export interface DemoWorkspaceProviders {
+  (workspace: () => string): WorkspaceProviderSet;
+  /** Brings back the demo's own content. */
+  startOver(): Promise<void>;
 }
 
 /** With `kept`, what a visitor saves outlives the tab. Structure is the demo's source code and starts from it every time. */
-export function createDemoWorkspaceProviders(kept?: KeptWorkspace): (workspace: () => string) => WorkspaceProviderSet {
+export function createDemoWorkspaceProviders(kept?: KeptWorkspace): DemoWorkspaceProviders {
   const records = new Map<string, WorkspaceRecord>();
   const domains = new Map<string, ReturnType<typeof createDomains>>();
   let selected: string | null = null;
@@ -46,16 +37,15 @@ export function createDemoWorkspaceProviders(kept?: KeptWorkspace): (workspace: 
   async function createDomains() {
     const contentRecords = memoryTransactions("content");
     const content = await TransactionalContentStore.fromRecords(contentRecords);
-    /** Takes over what this browser kept, once the demo's own content is in place under it. */
+    /** Takes over what this browser kept, once the demo's own content is in place under it. An earlier build may have kept what this one cannot read. */
     const keep = async () => {
       if (!kept) return;
-      const stored = await kept.content.read();
-      if (stored && !await readableContent(stored)) await kept.clear();
-      contentRecords.keepIn(kept.content);
+      await contentRecords.keepIn(kept.content);
+      try { await content.readAll(); } catch { await contentRecords.startOver(); }
     };
     // Revision history, compare, restore and source-owned field saves, all in this browser.
     const editorial = createNativeContentEditorial({ store: content, readPublished: async () => null, provenance: { actor: { id: "demo-visitor" }, source: "content-editor" } });
-    return { compositions: memoryCompositions(), content, keep, editorial, mappings: await TransactionalMappingStore.fromRecords(memoryTransactions("mapping", () => new MappingPersistenceError("transact", "conflict", "Mapping changed. Refresh and retry.", true))), sitemaps: await TransactionalSitemapStore.fromRecords(memoryTransactions("sitemapper", () => new SitemapPersistenceError("transact", "conflict", "Sitemap changed. Refresh and retry.", true))) };
+    return { compositions: memoryCompositions(), content, keep, startOver: contentRecords.startOver, editorial, mappings: await TransactionalMappingStore.fromRecords(memoryTransactions("mapping", () => new MappingPersistenceError("transact", "conflict", "Mapping changed. Refresh and retry.", true))), sitemaps: await TransactionalSitemapStore.fromRecords(memoryTransactions("sitemapper", () => new SitemapPersistenceError("transact", "conflict", "Sitemap changed. Refresh and retry.", true))) };
   }
   const domainsOf = async (id: string) => await (domains.get(id) ?? fail("Demo workspace storage is missing."));
   const projectNow = async (id: string): Promise<SiteProject> => {
@@ -109,7 +99,7 @@ export function createDemoWorkspaceProviders(kept?: KeptWorkspace): (workspace: 
       return async (...args: unknown[]) => { const pending = domains.get(workspace()); if (!pending) fail("Demo workspace storage is missing."); const editorial = (await pending!).editorial; return Reflect.apply(Reflect.get(editorial, property) as (...values: unknown[]) => unknown, editorial, args); };
     },
   });
-  return (workspace) => {
+  const providersFor = (workspace: () => string): WorkspaceProviderSet => {
     const lifecycle = lifecycleFor(workspace);
     const domain = <K extends keyof Awaited<ReturnType<typeof createDomains>>>(key: K): Awaited<ReturnType<typeof createDomains>>[K] => new Proxy({}, {
       get(_target, property) {
@@ -131,4 +121,5 @@ export function createDemoWorkspaceProviders(kept?: KeptWorkspace): (workspace: 
     const initializer = <T>(fn: () => Promise<T>) => ({ initialize: fn, retry: fn, startFresh: fn });
     return { storage, compositions: { descriptor: compositions.provider, store: compositions, initialization: initializer(initialize) }, content: { descriptor: { ...CONTENT_PROVIDERS.filesystem, label: "Disposable demo" }, store: content, initialization: initializer(() => content.initialize()) }, mappings: { descriptor: { ...MAPPING_PROVIDERS.filesystem, label: "Disposable demo" }, store: mappings, initialization: initializer(() => mappings.initialize()) }, sitemaps: { descriptor: { ...SITEMAP_PROVIDERS.filesystem, label: "Disposable demo" }, store: sitemaps, initialization: initializer(() => sitemaps.initialize()) } };
   };
+  return Object.assign(providersFor, { startOver: async () => { if (selected) await (await domainsOf(selected)).startOver(); } });
 }

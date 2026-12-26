@@ -53,14 +53,15 @@ describe("Shell", () => {
   });
 
   it("keeps the demo line closed once it was dismissed, and its words in the guide", async () => {
-    const first = render(<ShellHarness hostedDemo />);
+    const resetDemo = async () => null;
+    const first = render(<ShellHarness hostedDemo resetDemo={resetDemo} />);
     await settle();
     expect(first.getByRole("complementary", { name: "Public demo of zudo-composer" })).toHaveTextContent(/Public demo of zudo-composer\. Edits and uploads stay in this browser/);
     fireEvent.click(first.getByRole("button", { name: "Dismiss" }));
     await settle();
     expect(first.queryByRole("complementary", { name: "Public demo of zudo-composer" })).toBeNull();
     first.unmount();
-    render(<ShellHarness hostedDemo />);
+    render(<ShellHarness hostedDemo resetDemo={resetDemo} />);
     await settle();
     expect(screen.queryByRole("complementary", { name: "Public demo of zudo-composer" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Help" }));
@@ -84,6 +85,15 @@ describe("Shell", () => {
     confirm();
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(resetDemo).toHaveBeenCalledTimes(2);
+  });
+
+  it("says that edits end with the page where the browser keeps nothing", async () => {
+    render(<ShellHarness hostedDemo />);
+    await settle();
+    expect(screen.getByRole("complementary", { name: "Public demo of zudo-composer" })).toHaveTextContent("Edits and uploads last until you reload this page.");
+    fireEvent.click(screen.getByRole("button", { name: "Help" }));
+    await settle();
+    expect(screen.queryByRole("button", { name: "Reset this demo" })).toBeNull();
   });
 
   it("says nothing about a demo in a local workspace", async () => {
