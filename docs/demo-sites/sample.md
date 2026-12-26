@@ -33,12 +33,18 @@ through `host-document.ts`. See [README § Source authority](./README.md#source-
   `home-content`, `services-content`, `journal-articles`, and their
   `about-*`, `home-*`, `services-*` and `article-*` fields) so the
   Mappings stay valid; adding fields is allowed, renaming is not.
-- Every page's visitor copy lives in Content. Home, About and Services each
-  bind a single model through their own Mapping (`home-page-mapping`,
-  `about-page-mapping`, `services-page-mapping`); the journal pages bind
-  `journal-articles`. The Compositions hold only "Static …" stand-ins that the
-  Mapping replaces, so the editor's Content tab can change any sentence on
-  the site. Copy rules below apply to the Content values.
+- Every page's visitor copy lives in Content. Home, About, Services and the
+  Journal page each bind a single model through their own Mapping
+  (`home-page-mapping`, `about-page-mapping`, `services-page-mapping`,
+  `journal-page-mapping`); the article pages bind `journal-articles`. Cards are
+  lists: the article cards on Home and Journal come from `journal-articles`,
+  the cards about the studio's offers on About and Services from `services`,
+  and the block after every article from `site-copy`. The Compositions hold
+  only "Static …" stand-ins that the Mapping replaces, so the editor can change
+  these sentences. Three things stay in code: the hero's two buttons (a list
+  prop, which a Mapping cannot fill), the eyebrow "Studio journal", and the
+  words "Read" and "Ask about" in front of a name on a button. Copy rules below
+  apply to the Content values.
 
 ## Non-negotiables for the rewrite
 
@@ -53,9 +59,8 @@ through `host-document.ts`. See [README § Source authority](./README.md#source-
 6. Copy is written for a real four-person studio: named offers, a story, a
    way of working. No placeholder sentences ("Static about body").
 7. Journal articles are 350–600 words each with 2–3 `##` sections and one
-   image; the index cards show the real intro (`truncate-160` already applies
-   on the entry page; the index cards are static copies of the intro's first
-   sentence).
+   image; the cards on Home and Journal show the article's own intro, cut at
+   160 characters (`truncate-160`).
 
 ## Image use
 
@@ -98,14 +103,15 @@ chrome and the first heading.
    actions: "See our services" (primary, `/services`), "Read the journal"
    (secondary, `/journal`); `variant: "primary"`.
 2. `ui.split-layout` ratio `40/60`, gap `lg` — left: studio image
-   (`ui.prose-md` with only `![…](…)` if images render, else
-   `ui.placeholder-box` 4/3 lg); right: `ui.stack` gap `sm` › `ui.prose-p`
+   (`ui.prose-md` bound to the `picture` field, which holds only `![…](…)`);
+   right: `ui.stack` gap `sm` › `ui.prose-p`
    (what the studio does, 2 sentences) › `ui.prose-p` (how it works, 2
    sentences) › `ui.cta-button` "How we work" (secondary, `/about`, arrow).
 3. `ui.section-heading` as `h2`, eyebrow "Recent notes", heading "From the
-   journal" › `ui.auto-grid` min `18rem` gap `md` › 3 × `ui.card` (one
-   `accent`, two `default`), each: `ui.prose-p` intro sentence +
-   `ui.cta-button` secondary arrow to the entry.
+   journal" › `ui.auto-grid` min `18rem` gap `md` › the three newest articles,
+   each a `ui.card` with the article's title and card style (the newest one is
+   `accent`, the others `default`): `ui.prose-p` intro + `ui.cta-button`
+   "Read <title>" (secondary, arrow).
 4. `ui.callout` tone `muted`, title "Working with us" › `ui.prose-p` one
    sentence + `ui.cta-button` "Start a conversation" (secondary, `/about`).
 
@@ -116,9 +122,9 @@ chrome and the first heading.
    (four named roles, no real names), "How we work" (three short working
    cycles), "What we believe" (three principles), "Say hello" (how an
    engagement starts). The story image sits after the first section.
-3. `ui.auto-grid` min `16rem` gap `sm` › 3 × `ui.card` `muted` padding `sm`
-   titled "Direction", "Design", "Delivery" with one-line `ui.prose-p` each —
-   static, mirroring Services.
+3. `ui.auto-grid` min `16rem` gap `sm` › every entry of `services` ("Direction",
+   "Design", "Delivery") as a `ui.card` `muted` padding `sm` with its one-line
+   summary.
 4. `ui.callout` `muted` "Office hours" › `ui.prose-p`.
 
 **Services** (`services-page`)
@@ -127,8 +133,9 @@ chrome and the first heading.
 2. `ui.split-layout` `60/40` — left `ui.prose-md` (what an engagement looks
    like, ≈ 120 words, with the services lead image), right `ui.stack` › 3 ×
    `ui.prose-p` (three facts: team size, typical length, how we bill).
-3. `ui.auto-grid` min `16rem` gap `split` fill › 3 × `ui.card` (Direction
-   `accent`, Design `default`, Delivery `muted`), each with a concrete offer:
+3. `ui.auto-grid` min `16rem` gap `split` fill › every entry of `services` as a
+   `ui.card` in the entry's own card style (Direction `accent`, Design
+   `default`, Delivery `muted`), each with a concrete offer:
    "Direction — a two-week framing sprint that ends in a written brief",
    "Design — interface and content design in weekly visible cycles",
    "Delivery — build, handoff and review points on a fixed rhythm", plus a
@@ -138,9 +145,9 @@ chrome and the first heading.
 **Journal index** (`journal-index-page`)
 1. `ui.section-heading` as `h1` — eyebrow "Journal", heading "Working notes",
    intro rewritten.
-2. `ui.auto-grid` min `18rem` gap `md` › 3 × `ui.card` (one `accent`),
-   each `ui.prose-p` (date line in sentence form + first sentence of the
-   intro) › `ui.cta-button` secondary arrow "Read …".
+2. `ui.auto-grid` min `18rem` gap `md` › every article, the newest first, as a
+   `ui.card` in the article's card style: `ui.prose-p` date (`date-medium`),
+   `ui.prose-p` intro, `ui.cta-button` "Read <title>" (secondary, arrow).
 3. `ui.callout` `muted` "Get the notes" › `ui.prose-p` (one sentence pointing
    to the studio's way of sharing; no form — the provider has no form
    component).
@@ -152,7 +159,7 @@ chrome and the first heading.
 3. `ui.prose-md` (bound body) — three articles rewritten to 350–600 words,
    each with 2–3 `##` sections and one image after the first section.
 4. `ui.callout` `muted` "More notes" › `ui.cta-button` "Back to the journal"
-   (secondary, `/journal`) — static.
+   (secondary, `/journal`), one entry of `site-copy` for all articles.
 
 ## Copy direction
 

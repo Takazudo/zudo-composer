@@ -23,6 +23,13 @@ export default defineComposerConfig({
       "ui.prose-p": { name: "Paragraph" },
       "ui.cta-button": { name: "Button" },
     },
+    typeOrder: ["page-copy", "site-copy", "home-content", "journal-articles", "services", "about-content", "services-content", "journal-content"],
+    listOrder: {
+      "home-node": ["journal-articles", "home-content"],
+      "about-node": ["services", "about-content"],
+      "services-node": ["services", "services-content"],
+      "journal-node": ["journal-articles", "journal-content"],
+    },
     site, pageMetadata,
   },
 });
