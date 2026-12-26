@@ -59,6 +59,8 @@ saved Entries only, and the editor says so.
 - A link to another page of the site opens that page in the editor. External links and
   forms are switched off, and a click on one says so.
 - A page that cannot be drawn says so and offers no editing until it can.
+- The formatted view of a Markdown field is not a page: it shows the text with the
+  host's `styles` entry alone. Import the site's text styles and fonts there.
 - Renderer source is read once. After changing it, restart the authoring server.
 - `/website-preview` and `/site` are not available for these hosts and say so. Look at
   released pages in the host's own static build.

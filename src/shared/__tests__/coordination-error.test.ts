@@ -14,7 +14,7 @@ describe("native coordination refusals after leaving a mid-round route", () => {
   it("never reports a coordination refusal as a missing dev server", () => {
     expect(transportFailureMessage(Object.assign(new Error("x"), { code: "authoring-busy" }))).toMatch(/^Another tab is still at work/);
     expect(transportFailureMessage(Object.assign(new Error("x"), { code: "stale-browser" }))).toMatch(/server restarted/);
-    expect(transportFailureMessage(new TypeError("Failed to fetch"))).toMatch(/does not answer.*`pnpm dev`/);
+    expect(transportFailureMessage(new TypeError("Failed to fetch"))).toMatch(/does not answer.*still running/);
   });
   it("tells a lost sign-in from an answer nobody can read", () => {
     expect(strangeAnswerMessage(401)).toMatch(/^You are signed out/);
