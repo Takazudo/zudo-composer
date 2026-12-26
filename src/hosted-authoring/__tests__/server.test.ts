@@ -293,6 +293,14 @@ describe("hosted authoring server", () => {
     expect(await serve("/assets/logo.png")).toBeNull();
   });
 
+  it("keeps every file when members upload at the same moment", async () => {
+    const f = await fixture();
+    const names = ["a.png", "b.png", "c.png"];
+    const stores = await Promise.all(names.map(async (name) => (await hostedAssets(BASE, { files: [], truncated: false }, f.fetchAs(name)))!.store));
+    await Promise.all(stores.map((store, index) => store.upload(Object.assign(new Blob([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, index])], { type: "image/png" }), { name: names[index]! }))));
+    expect((await stores[0]!.list()).map(({ fileName }) => fileName).sort()).toEqual(names);
+  });
+
   it("asks with the browser's own fetch, which works only as a plain function", async () => {
     const member = (await fixture()).fetchAs("editor");
     vi.stubGlobal("fetch", async function (this: unknown, ...request: Parameters<typeof fetch>) {
