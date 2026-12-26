@@ -4,10 +4,9 @@
 // Entries the workspace lacks are added. Models and Entries the code no longer names are left alone.
 import { TransactionalContentStore } from "../content/storage/filesystem/transactional-store";
 import type { ContentMutationOperation } from "../content/library/types";
-import { contentEntryDigest } from "../content/library/publication";
 import type { ContentEntryRecord, ContentModelRecord } from "../content/model";
 import { sameValue } from "../hosted-content/validation";
-import { WORKSPACE_CONTENT_PROVIDER_ID } from "./content-records";
+import { markWorkspaceEntriesPublished } from "./publish";
 import { HostedAuthoringError } from "./store";
 
 /** What the code defines, in the workspace's own naming (`WORKSPACE_CONTENT_PROVIDER_ID` in references). */
@@ -65,13 +64,7 @@ export async function applyWorkspaceStructure(content: TransactionalContentStore
       throw error;
     }
     const published = new Set(structure.entries.filter(entry => entry.lifecycle === "published").map(entry => entry.id));
-    const added = (await content.readAll()).entries.filter(entry => outcome.entries.includes(entry.id) && published.has(entry.id) && entry.lifecycle === "draft");
-    if (added.length) {
-      await content.reconcilePublication(added.map(entry => ({
-        ref: { providerId: WORKSPACE_CONTENT_PROVIDER_ID, modelId: entry.modelId, recordId: entry.id },
-        expectedGeneration: entry.generation, expectedDigest: contentEntryDigest(entry), lifecycle: "published",
-      })), await content.activationFence() + 1);
-    }
+    await markWorkspaceEntriesPublished(content, outcome.entries.filter(id => published.has(id)));
     return outcome;
   }
 }
