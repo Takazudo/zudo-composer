@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { summarizeAsset } from "../../../assets";
 import type { AssetFileProviderStore } from "../../../assets/storage/file-provider";
+import { StrangeAnswerError } from "../../../shared/coordination-error";
 import { assetMarkdown, createAssetLibrary, type LibraryChange } from "../library";
 import { PDF, PNG, projectUsage, providerFixture } from "./versioned-fixture";
 
 const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 1, 2, 3]);
 const png = (name: string) => new File([PNG], name, { type: "image/png" });
-const coded = (code: string) => Object.assign(new Error("Words of the store"), { code });
+const coded = (code: string, cause?: unknown) => Object.assign(new Error("Words of the store", { cause }), { code });
 
 async function openLibrary(usage = projectUsage()) {
   const { provider, filesystem } = await providerFixture();
@@ -97,6 +98,14 @@ describe("while the library cannot be read", () => {
     await library.refresh();
     expect(library.state.value.problem).toBeNull();
     for (const change of changes) expect(library.can(change)).toBe(true);
+  });
+
+  it("says that the sign-in ended", async () => {
+    const { filesystem, start } = await openLibrary();
+    const library = await start();
+    vi.spyOn(filesystem, "snapshot").mockRejectedValueOnce(coded("unavailable", new StrangeAnswerError(401)));
+    await library.refresh();
+    expect(library.state.value.problem).toMatch(/^You are signed out/);
   });
 
   it("ends a read that was overtaken only with what the newest one found", async () => {

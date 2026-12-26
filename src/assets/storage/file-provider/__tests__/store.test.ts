@@ -11,6 +11,7 @@ vi.mock("virtual:composer-file-provider-config", () => ({ fileProviderConfig: DE
 import { createFileProviderAssetProvider } from "../store";
 import { createAssetRecord } from "../../../library";
 import { assetVersionUrl } from "../../../model";
+import { transportFailureMessage } from "../../../../shared/coordination-error";
 import { subscribePersistenceChanges } from "../../../../shared/persistence-generation";
 
 const response = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), {
@@ -127,6 +128,16 @@ describe("browser assets file provider", () => {
     await expect(store.replace("hero", file, { expectedRevision: 1 })).rejects.toMatchObject({ code: "conflict", retryable: false });
     fetchMock.mockResolvedValue(response({ ok: true, result: { id: "hero" } }));
     await expect(store.replace("hero", file, { expectedRevision: 1 })).rejects.toMatchObject({ code: "validation" });
+  });
+
+  it("says so when a CMS asks for a new sign-in", async () => {
+    const store = createFileProviderAssetProvider({ fetch: fetchMock })!.store;
+    fetchMock.mockResolvedValueOnce(response({ code: "unauthorized", message: "Sign in first." }, 401)).mockResolvedValueOnce(new Response("", { status: 401 }));
+    for (const read of [() => store.list(), () => store.list()]) {
+      const failure = await read().catch((cause: unknown) => cause);
+      expect(failure).toMatchObject({ code: "unavailable", retryable: true, message: expect.stringMatching(/^You are signed out/) });
+      expect(transportFailureMessage((failure as Error).cause)).toMatch(/^You are signed out/);
+    }
   });
 
   it("reads persisted tokens, exposes unavailable purge, and rejects oversized header metadata", async () => {

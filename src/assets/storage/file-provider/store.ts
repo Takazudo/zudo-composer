@@ -1,4 +1,4 @@
-import { strangeAnswerMessage, transportFailureMessage } from "../../../shared/coordination-error";
+import { StrangeAnswerError, strangeAnswerMessage, transportFailureMessage } from "../../../shared/coordination-error";
 import { authoringFetch } from "../../../shared/authoring-fetch";
 import { fileProviderConfig } from "virtual:composer-file-provider-config";
 import { notifyPersistenceChange } from "../../../shared/persistence-generation";
@@ -37,6 +37,10 @@ function retryable(code: AssetPersistenceErrorCode): boolean {
 }
 function persistenceError(operation: AssetPersistenceOperation, code: AssetPersistenceErrorCode, message: string, cause?: unknown) {
   return new AssetPersistenceError(operation, code, message, retryable(code), cause === undefined ? undefined : { cause });
+}
+function strangeAnswer(operation: AssetPersistenceOperation, status: number, cause?: unknown) {
+  const strange = new StrangeAnswerError(status, { cause });
+  return persistenceError(operation, "unavailable", strange.message, strange);
 }
 function isProtocolResponse<T>(value: unknown): value is ProtocolResponse<T> {
   if (typeof value !== "object" || value === null || !("ok" in value)) return false;
@@ -120,13 +124,13 @@ class BrowserFileProviderAssetStore implements AssetFileProviderStore {
       throw persistenceError(operationFor(operation), "unavailable", transportFailureMessage(cause), cause);
     }
     let payload: unknown;
-    try { payload = await response.json(); } catch (cause) { throw persistenceError(operationFor(operation), "unknown", strangeAnswerMessage(response.status), cause); }
-    if (!isProtocolResponse<T>(payload)) throw persistenceError(operationFor(operation), "unknown", strangeAnswerMessage(response.status));
+    try { payload = await response.json(); } catch (cause) { throw strangeAnswer(operationFor(operation), response.status, cause); }
+    if (!isProtocolResponse<T>(payload)) throw strangeAnswer(operationFor(operation), response.status);
     if (!payload.ok) {
       const code = normalizeErrorCode(payload.error.code);
       throw persistenceError(operationFor(operation), code, payload.error.message);
     }
-    if (!response.ok) throw persistenceError(operationFor(operation), "unknown", strangeAnswerMessage(response.status));
+    if (!response.ok) throw strangeAnswer(operationFor(operation), response.status);
     if (["replace", "metadata", "trash", "restore"].includes(operation)) {
       const result = loadAssetRecord(payload.result);
       if (result.status !== "loaded" || result.record.id !== id) throw persistenceError(operationFor(operation), "validation", "Assets mutation returned an invalid record.");
