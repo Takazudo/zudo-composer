@@ -330,7 +330,12 @@ interface ConsoleError {
 type ConsoleNav = "projects" | "settings" | null;
 interface ConsoleProjectRef {
     id: string;
-    name: string;
+    name: string; /** Host pages for this project, shown after the console's own tabs. */
+    links?: readonly ConsoleLink[];
+}
+interface ConsoleLink {
+    label: string;
+    href: string;
 }
 interface ConsoleProjectRow extends ConsoleProjectRef {
     role: "admin" | "member";
@@ -544,6 +549,8 @@ interface TeamsConsoleOptions extends HostedTeamsOptions {
     revokeConnectedApp?: (env: HostedTeamsEnv, viewer: TeamsIdentity, grantId: string) => Promise<boolean>;
     /** A link from the dashboard to a project's editor, or null for none. */
     editorHref?: (projectId: string) => string | null;
+    /** The host's own pages for a project (same-origin paths), shown after Members and Audit log for a viewer with that role. */
+    projectLinks?: (projectId: string, role: "admin" | "member") => readonly ConsoleLink[];
 }
 /** The Worker's execution context; only `waitUntil` is used. */
 interface TeamsConsoleContext {
@@ -574,4 +581,4 @@ declare function consoleStylesheetResponse(css: string): Response;
 declare function createTeamsConsole(options?: TeamsConsoleOptions): TeamsConsole;
 
 export { CONSOLE_CSP, CONSOLE_CSP_GOOGLE, SafeHtml, TeamsConsoleConfigurationError, connectedAppsTable, consoleLabels, consoleStylesheetResponse, createTeamsConsole, errorSummary, escapeHtml, field, formatTime, html, notice, roleLabel, teamViews, teamsConsoleLabels, teamsConsoleLabelsJa };
-export type { AuditViewProps, ConfirmRevokeViewProps, ConnectionsViewProps, ConsentViewProps, ConsoleAuditEntry, ConsoleError, ConsoleInvitationRow, ConsoleMemberRow, ConsoleNav, ConsoleProjectRef, ConsoleProjectRow, ConsoleViewContext, DashboardViewProps, DocumentViewProps, HtmlValue, MembersViewProps, OAuthMessageViewProps, RefusalViewProps, SettingsViewProps, SignInViewProps, TeamViews, TeamsConnectedApp, TeamsConsole, TeamsConsoleContext, TeamsConsoleLabels, TeamsConsoleLocale, TeamsConsoleOptions };
+export type { AuditViewProps, ConfirmRevokeViewProps, ConnectionsViewProps, ConsentViewProps, ConsoleAuditEntry, ConsoleError, ConsoleInvitationRow, ConsoleLink, ConsoleMemberRow, ConsoleNav, ConsoleProjectRef, ConsoleProjectRow, ConsoleViewContext, DashboardViewProps, DocumentViewProps, HtmlValue, MembersViewProps, OAuthMessageViewProps, RefusalViewProps, SettingsViewProps, SignInViewProps, TeamViews, TeamsConnectedApp, TeamsConsole, TeamsConsoleContext, TeamsConsoleLabels, TeamsConsoleLocale, TeamsConsoleOptions };

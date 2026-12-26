@@ -612,6 +612,7 @@ function projectHeader(project, active, { labels, href }) {
 <nav class="zc-teams-tabs" aria-label="${labels.projectNavigation}">
 <a class="zc-teams-tabs__link" href="${href(`/projects/${project.id}/members`)}"${current("members")}>${labels.members}</a>
 <a class="zc-teams-tabs__link" href="${href(`/projects/${project.id}/audit`)}"${current("audit")}>${labels.audit}</a>
+${(project.links ?? []).map((link) => html`<a class="zc-teams-tabs__link" href="${link.href}">${link.label}</a>`)}
 </nav>`;
 }
 function invitationStatus(row, labels) {
@@ -1016,8 +1017,22 @@ function createTeamsConsole(options = {}) {
 			name: row.name
 		} : null;
 	}
-	async function membersPage(status, url, env, viewer, project, errors = [], values = {}) {
-		const [listed, invitations] = await Promise.all([listMembers(env, viewer.userId, project.id), listInvitations(env, viewer.userId, project.id)]);
+	async function withLinks(env, viewer, project) {
+		if (!options.projectLinks) return project;
+		const role = await projectRole(env.DB, viewer.userId, project.id);
+		if (role !== "admin" && role !== "member") return project;
+		const links = options.projectLinks(project.id, role).filter((link) => typeof link.label === "string" && link.label.trim() !== "" && typeof link.href === "string" && link.href.length <= 2048 && /^\/(?![/\\])\S*$/.test(link.href));
+		return links.length ? {
+			...project,
+			links
+		} : project;
+	}
+	async function membersPage(status, url, env, viewer, bare, errors = [], values = {}) {
+		const [listed, invitations, project] = await Promise.all([
+			listMembers(env, viewer.userId, bare.id),
+			listInvitations(env, viewer.userId, bare.id),
+			withLinks(env, viewer, bare)
+		]);
 		if (!listed.ok || !invitations.ok) return refusalPage(403, viewer);
 		const members = listed.value.map((member) => ({
 			userId: member.userId,
@@ -1037,7 +1052,8 @@ function createTeamsConsole(options = {}) {
 		}, context);
 		return page(status, `${labels.membersTitle} · ${project.name}`, body, viewer, "projects");
 	}
-	async function auditPage(url, env, viewer, project) {
+	async function auditPage(url, env, viewer, bare) {
+		const project = await withLinks(env, viewer, bare);
 		const limit = 50;
 		const beforeParam = url.searchParams.get("before");
 		const before = beforeParam && /^\d{1,15}$/.test(beforeParam) ? Number(beforeParam) : void 0;
