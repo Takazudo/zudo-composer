@@ -35,7 +35,7 @@ export function StructureView({ studio }: { studio: StudioState }): Child {
 }
 
 function Blocks({ studio, blocks }: { studio: StudioState; blocks: ReadonlySignal<readonly PageBlock[]> }): Child {
-  return <For each={blocks} by={(block) => block.key}>{(block) => <Block studio={studio} block={block} />}</For>;
+  return <For each={blocks} by={(block) => `${studio.page.value?.pathname} ${block.key} ${block.decoration}`}>{(block) => <Block studio={studio} block={block} />}</For>;
 }
 
 function Block({ studio, block }: { studio: StudioState; block: ReadonlySignal<PageBlock> }): Child {
@@ -60,7 +60,7 @@ function Block({ studio, block }: { studio: StudioState; block: ReadonlySignal<P
         <For each={computed(() => block.value.lists)} by={(list) => `${list.mapping.providerId}/${list.mapping.recordId}`}>{(list) => <Rule list={list} />}</For>
         <Show when={computed(() => block.value.parts.length > 0)}>{() => (
           <ul class="cms-struct-parts" aria-label="Components">
-            <For each={computed(() => block.value.parts.map((part, at) => ({ part, at })))} by={({ part, at }) => `${at}/${part.component}`}>{(row) => <Part part={row.value.part} />}</For>
+            <For each={computed(() => block.value.parts.map((part, at) => ({ part, at })))} by={({ part, at }) => `${at}/${part.component}`}>{(row) => <Part part={computed(() => row.value.part)} />}</For>
           </ul>
         )}</Show>
         <button type="button" class="cms-text-link" on:click={() => studio.pointOut(nodeId)}><LineIcon name="scan-eye" size={15} />Locate in preview</button>
@@ -80,6 +80,7 @@ function Rule({ list }: { list: ReadonlySignal<BlockList> }): Child {
   );
 }
 
-function Part({ part }: { part: BlockPart }): Child {
-  return <li style={`--depth: ${part.depth}`}><span>{part.title}{part.count > 1 ? ` × ${part.count}` : ""}</span><code>{part.component}</code></li>;
+function Part({ part }: { part: ReadonlySignal<BlockPart> }): Child {
+  const name = computed(() => `${part.value.title}${part.value.count > 1 ? ` × ${part.value.count}` : ""}`);
+  return <li style={computed(() => `--depth: ${part.value.depth}`)}><span>{name}</span><code>{computed(() => part.value.component)}</code></li>;
 }

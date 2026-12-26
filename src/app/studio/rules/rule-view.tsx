@@ -78,7 +78,7 @@ function Rule({ studio, context, rule }: { studio: StudioState; context: ValueCo
     <div class="cms-group-title"><h3>{kind === "pages" ? "Pages" : "Where it shows"}</h3><CountBadge count={computed(() => places.value.length)} /></div>
     <Show when={computed(() => places.value.length > 0)} fallback={() => <p class="cms-rule-empty">No page uses this rule yet.</p>}>{() => (
       <div class="cms-rule-places">
-        <For each={places} by={(place) => `${place.pathname}\u0000${place.nodeId ?? ""}`}>{(place) => <Place studio={studio} place={place.value} />}</For>
+        <For each={places} by={(place) => `${place.pathname}\u0000${place.nodeId ?? ""}`}>{(place) => <Place studio={studio} place={place} />}</For>
       </div>
     )}</Show>
     {kind === "pages" ? null : <>
@@ -118,12 +118,13 @@ function Lines({ of }: { of: () => readonly string[] }): Child {
 }
 
 /** One place the rule fills. Pressing it turns the preview there. */
-function Place({ studio, place }: { studio: StudioState; place: RulePlace }): Child {
-  const page = computed(() => studio.site.index.value?.page(place.pathname));
-  const title = computed(() => page.value?.title ?? place.pathname);
+function Place({ studio, place }: { studio: StudioState; place: ReadonlySignal<RulePlace> }): Child {
+  const { pathname, nodeId } = place.value;
+  const page = computed(() => studio.site.index.value?.page(pathname));
+  const title = computed(() => page.value?.title ?? pathname);
   return (
-    <button type="button" class="cms-result" title="Locate in preview" on:click={() => studio.pointOut(place.nodeId, place.pathname)}>
-      <LineIcon name="scan" size={16} /><b>{title}</b>{place.nodeId === undefined ? <code>{computed(() => page.value?.address ?? place.pathname)}</code> : <span>{place.label}</span>}
+    <button type="button" class="cms-result" title="Locate in preview" on:click={() => studio.pointOut(nodeId, pathname)}>
+      <LineIcon name="scan" size={16} /><b>{title}</b>{nodeId === undefined ? <code>{computed(() => page.value?.address ?? pathname)}</code> : <span>{computed(() => place.value.label)}</span>}
     </button>
   );
 }
