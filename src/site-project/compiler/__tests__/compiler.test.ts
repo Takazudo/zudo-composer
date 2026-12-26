@@ -106,6 +106,46 @@ describe("SiteProject compiler", () => {
     ]);
   });
 
+  describe("for an editor", () => {
+    const linked = () => {
+      const contentModel = model();
+      contentModel.document.fields.push({ id: "related", key: "related", label: "Related", required: true, kind: "reference", target: { providerId: "content-filesystem", recordId: "articles" } });
+      const entries = [["a", "b"], ["b", "a"]].map(([id, related]) => { const item = entry(id!); item.values.related = { providerId: "content-filesystem", modelId: "articles", recordId: related! }; return item; });
+      const rule = mapping();
+      rule.document.mode = { kind: "collection", query: { publication: "include-drafts", conditions: [], sort: [], pins: [], limit: 100 } };
+      const [{ id, target, transform }] = rule.document.bindings;
+      rule.document.bindings[0] = { id, target, transform, sourceFieldId: "related", projection: { kind: "route-link" } };
+      return project({ root: page("articles", "articles", mappingSource()), contentModel, entries, mappings: [rule] });
+    };
+
+    it("compiles one page alone as it does among the others", async () => {
+      const [all, alone] = await Promise.all([compile(linked()), compileSiteProject(linked(), { componentCatalog, pathname: "/articles/b" })]);
+      if (all.status !== "ready" || alone.status !== "ready") throw new Error("Both should compile.");
+      expect(alone.build.routes).toEqual(all.build.routes.filter(({ pathname }) => pathname === "/articles/b"));
+      expect(alone.build.routes[0]!.composition.document.root[0]!.props.title).toBe("/articles/a");
+      expect(await compileSiteProject(linked(), { componentCatalog, pathname: "/articles/c" })).toMatchObject({ status: "ready", build: { routes: [] } });
+    });
+
+    it("leaves out the source but nothing it would have reported", async () => {
+      const [full, light] = await Promise.all([compile(linked()), compileSiteProject(linked(), { componentCatalog, withoutSource: true })]);
+      if (full.status !== "ready" || light.status !== "ready") throw new Error("Both should compile.");
+      expect(light.build).toEqual({ ...full.build, modules: [], routes: full.build.routes.map((route) => ({ ...route, modules: [] })) });
+
+      const broken = project();
+      broken.providers.compositions[0]!.records[0]!.document.root[0]!.componentId = "test.gone";
+      const [refused, read] = await Promise.all([false, true].map((withoutSource) => compileSiteProject(broken, { componentCatalog, policy: "authoring-preview", withoutSource })));
+      expect(refused!.diagnostics).toMatchObject([{ code: "jsx-generation-failed" }]);
+      expect(read!.diagnostics).toEqual(refused!.diagnostics);
+    });
+
+    it("pauses before every page and gives up when its caller does", async () => {
+      let pages = 0;
+      await compileSiteProject(linked(), { componentCatalog, pause: async () => { pages += 1; } });
+      expect(pages).toBe(2);
+      await expect(compileSiteProject(linked(), { componentCatalog, pause: async () => { throw new Error("Newer values wait."); } })).rejects.toThrow("Newer values wait.");
+    });
+  });
+
   it("materializes a deterministic collection attachment into the delivered named slot without mutating sources", async () => {
     const owner = globalTemplate("owner");
     delete owner.document.publication;

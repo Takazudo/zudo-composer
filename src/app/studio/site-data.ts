@@ -13,7 +13,8 @@ import type { ProductionProviderIntegration, PublishedContent } from "../provide
 import type { HostPresentation } from "../host-presentation";
 import { changedFields, createEntryDrafts, withDrafts, type EntryDrafts, type EntryValues } from "./entry-drafts";
 import { entryKey, entryRef } from "./entry-refs";
-import { buildSiteIndex, type SiteIndex } from "./site-index";
+import { createPauses } from "./pauses";
+import { siteIndexSteps, type SiteIndex } from "./site-index";
 
 export interface SiteData {
   readonly phase: ReadonlySignal<"loading" | "ready" | "failed">;
@@ -143,23 +144,38 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
   const waiting: (() => void)[] = [];
   const stops: (() => void)[] = [];
 
-  /** `made` is what the pages are made from; the lists always read `project`. */
-  const compile = async (project: SiteProject, made: SiteProject) => {
-    const compiled = await compileSiteProject(made, { componentCatalog: catalog, policy: "authoring-preview", unfinishedEntries: true });
-    return () => buildSiteIndex({
-      project, published: published.value ?? saved.value, manifest,
-      routes: compiled.status === "ready" ? compiled.build.routes : compiled.routes,
-      diagnostics: compiled.status === "ready" ? [] : compiled.diagnostics,
-      components: presentation.components, entries: presentation.entries, lists: presentation.lists, typeOrder: presentation.types, pageMetadata: presentation.pageMetadata, site: presentation.site,
-    });
+  /** `made` is what the pages are made from; the lists always read `project`. Null once `wanted` says that newer values have taken over. */
+  const readPages = async (project: SiteProject, made: SiteProject, wanted: () => boolean): Promise<SiteIndex | null> => {
+    const breathe = createPauses();
+    const superseded = new Error("Newer values are read instead.");
+    const pause = async () => { await breathe(); if (!wanted()) throw superseded; };
+    try {
+      const compiled = await compileSiteProject(made, { componentCatalog: catalog, policy: "authoring-preview", unfinishedEntries: true, withoutSource: true, pause });
+      const steps = siteIndexSteps({
+        project, published: published.value ?? saved.value, manifest,
+        routes: compiled.status === "ready" ? compiled.build.routes : compiled.routes,
+        diagnostics: compiled.status === "ready" ? [] : compiled.diagnostics,
+        components: presentation.components, entries: presentation.entries, lists: presentation.lists, typeOrder: presentation.types, pageMetadata: presentation.pageMetadata, site: presentation.site,
+      });
+      for (;;) {
+        const step = steps.next();
+        if (step.done) return wanted() ? step.value : null;
+        await pause();
+      }
+    } catch (cause) {
+      if (wanted()) throw cause;
+      return null;
+    }
   };
   const indexOriginal = async () => {
     const project = published.value ?? saved.value;
     if (!project || project === originalOf) return;
     originalOf = project;
-    const build = await compile(project, project).catch(() => null);
-    if (disposed || originalOf !== project) return;
-    if (build) original.value = build(); else originalOf = null;
+    const wanted = () => !disposed && originalOf === project;
+    try {
+      const next = await readPages(project, project, wanted);
+      if (next) original.value = next;
+    } catch { originalOf = null; }
   };
   const reindex = async () => {
     const ticket = ++run;
@@ -170,14 +186,12 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
     try {
       const unsaved = new Set([...drafts.drafts.value.values()].filter((draft) => draft.base === null).map((draft) => draft.key));
       const made = asPublished(project, published.value, unsaved);
-      const build = await compile(project, made);
-      if (ticket !== run || disposed) return;
-      const next = build();
+      const next = await readPages(project, made, () => ticket === run && !disposed);
+      if (!next) return;
       cost = performance.now() - began;
       batch(() => { index.value = next; shown.value = made; phase.value = "ready"; error.value = null; });
       void indexOriginal();
     } catch (cause) {
-      if (ticket !== run || disposed) return;
       batch(() => {
         error.value = cause instanceof Error ? cause.message : "The pages could not be read.";
         if (!index.value) phase.value = "failed";
@@ -186,7 +200,7 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
       if (ticket === run && indexTimer === undefined) { indexing = false; for (const done of waiting.splice(0)) done(); }
     }
   };
-  // Typing waits a little longer on a large site, so the compile never competes with the keyboard.
+  // A large site waits a little longer, so that it is not read again for every letter.
   const scheduleIndex = (delay: number) => {
     indexing = true;
     clearTimeout(indexTimer);
@@ -239,7 +253,7 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
     start() {
       if (started || disposed) return;
       started = true;
-      stops.push(drafts.subscribe(() => { if (saved.value) scheduleIndex(Math.min(600, Math.max(30, cost * 3))); }));
+      stops.push(drafts.subscribe(() => { if (saved.value) scheduleIndex(Math.min(300, Math.max(30, cost * 3))); }));
       stops.push(source.subscribeChanges((channel) => {
         if (channel === "sessions") return;
         clearTimeout(refreshTimer);

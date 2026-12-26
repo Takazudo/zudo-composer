@@ -1,18 +1,37 @@
-import type { SiteProject } from "../model/types";
+import type { ContentEntryRef } from "../../content/model";
+import type { MappingBinding } from "../../mapping/model/types";
+import { groupBy } from "../../shared/group-by";
 import type { SiteCompiledRoute } from "../compiler/types";
+import type { SiteProject, SiteProjectRecordRef } from "../model/types";
 import type { RenderedTarget } from "./targets";
+
+export interface SourceBinding { readonly binding: MappingBinding; readonly entry: ContentEntryRef }
+
+const keyOf = (...parts: readonly string[]) => parts.join("\u0000");
 
 /** Captured provenance only: unused Mappings never establish a rendered value's owner. */
 export function createSourceBindings(project: SiteProject) {
-  const mappings = project.providers.mappings.flatMap(provider => provider.records.map(record => ({ providerId: provider.id, ...record })));
-  return (node: RenderedTarget, currentRoute: SiteCompiledRoute, prop: string) => mappings.flatMap(record => {
-    if (record.document.composition.providerId !== node.providerId || record.document.composition.recordId !== node.recordId) return [];
-    const renderedId = currentRoute.composition.linkedSource ? node.renderedNodeId.replace(/^host-(?:local|source)-/, "") : node.renderedNodeId;
-    const materialized = currentRoute.materializationSources?.find(source => source.renderedNodeId === renderedId && source.providerId === node.providerId && source.recordId === node.recordId && source.nodeId === node.nodeId);
-    const attachments = materialized ? project.collectionAttachments.filter(attachment => attachment.id === materialized.attachmentId) : [];
-    const mappingRef = materialized ? attachments.length === 1 ? attachments[0]!.mapping : undefined : currentRoute.source.kind === "mapping" && node.providerId === currentRoute.composition.local.providerId && node.recordId === currentRoute.composition.local.recordId ? currentRoute.source.ref : undefined;
-    if (!mappingRef || mappingRef.providerId !== record.providerId || mappingRef.recordId !== record.id) return [];
-    const entries = node.entries;
-    return record.document.bindings.filter(binding => binding.target.nodeId === node.nodeId && binding.target.prop === prop).flatMap(binding => entries.filter(entry => entry.providerId === record.document.contentModel.providerId && entry.modelId === record.document.contentModel.recordId).map(entry => ({ binding, entry })));
-  });
+  const rules = new Map(project.providers.mappings.flatMap(({ id: providerId, records }) => records.map(({ id, document }) =>
+    [keyOf(providerId, id), { document, byTarget: groupBy(document.bindings, ({ target }) => keyOf(target.nodeId, target.prop)) }] as const)));
+  const attachments = groupBy(project.collectionAttachments, ({ id }) => id);
+  return (route: SiteCompiledRoute) => {
+    const { local, linkedSource } = route.composition;
+    const sources = groupBy(route.materializationSources ?? [], ({ renderedNodeId }) => renderedNodeId);
+    const ruleOf = (node: RenderedTarget): SiteProjectRecordRef | undefined => {
+      const renderedId = linkedSource ? node.renderedNodeId.replace(/^host-(?:local|source)-/, "") : node.renderedNodeId;
+      const source = sources.get(renderedId)?.find(({ providerId, recordId, nodeId }) => providerId === node.providerId && recordId === node.recordId && nodeId === node.nodeId);
+      if (!source) return route.source.kind === "mapping" && node.providerId === local.providerId && node.recordId === local.recordId ? route.source.ref : undefined;
+      const own = attachments.get(source.attachmentId) ?? [];
+      return own.length === 1 ? own[0]!.mapping : undefined;
+    };
+    /** The bindings that fill the props of one component, each with every Entry it reads. */
+    return (node: RenderedTarget): ((prop: string) => readonly SourceBinding[]) => {
+      const ref = ruleOf(node);
+      const rule = ref && rules.get(keyOf(ref.providerId, ref.recordId));
+      if (!rule || rule.document.composition.providerId !== node.providerId || rule.document.composition.recordId !== node.recordId) return () => [];
+      const { contentModel } = rule.document;
+      const entries = node.entries.filter((entry) => entry.providerId === contentModel.providerId && entry.modelId === contentModel.recordId);
+      return (prop) => (rule.byTarget.get(keyOf(node.nodeId, prop)) ?? []).flatMap((binding) => entries.map((entry) => ({ binding, entry })));
+    };
+  };
 }

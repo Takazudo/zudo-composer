@@ -10,6 +10,12 @@ export interface CompileSiteProjectOptions {
   policy?: SitemapPublicationPolicy;
   /** Shows the pages of an Entry someone is still writing, without the values that are missing or do not fit. */
   unfinishedEntries?: boolean;
+  /** Compiles the page at this address alone. Links and lists still know all the others. */
+  pathname?: string;
+  /** For callers that read what is on the pages and never run them: `modules` stays empty, and what stands in the way of a module is still reported. */
+  withoutSource?: boolean;
+  /** Awaited between pages, so that a browser can answer its user meanwhile. It may throw to give up. */
+  pause?: () => Promise<void>;
   /** Manifest-only catalog used by Mapping, reuse, and JSX generation. */
   componentCatalog: ComponentCatalog;
 }

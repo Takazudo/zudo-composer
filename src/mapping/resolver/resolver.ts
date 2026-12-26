@@ -1,5 +1,5 @@
 import type { ComponentCatalog, CompositionNode } from "../../composer/model/types";
-import { cloneJson, isSafeRecordId } from "../../shared";
+import { copyJson, isSafeRecordId } from "../../shared";
 import type { ContentCatalog } from "../../content/catalog";
 import type { ContentEntryRecord } from "../../content/model";
 import { isValueValidForField } from "../../content/model";
@@ -67,7 +67,7 @@ export interface MappingEvaluationOptions {
  */
 export function evaluateResolvedMapping(definition: MappingDefinitionResolution, entry: ContentEntryRecord, options: MappingEvaluationOptions = {}): MappingEvaluationResult {
   const mapping = definition.mapping;
-  const document = definition.composition ? cloneJson(definition.composition.document) : undefined;
+  const document = definition.composition ? copyJson(definition.composition.document) : undefined;
   if (definition.status === "blocked" || !document) return { status: "blocked", ...(document ? { document } : {}), definitionDiagnostics: definition.diagnostics, entryDiagnostics: [], appliedBindings: [], appliedBindingCount: 0, unchangedStaticCount: mapping.document.bindings.length };
   const entryDiagnostics: MappingEntryDiagnostic[] = []; const appliedBindings: AppliedMappingBinding[] = [];
   if (!definition.contentModel || entry.modelId !== definition.contentModel.id) return { status: "blocked", document, definitionDiagnostics: definition.diagnostics, entryDiagnostics: [{ scope: "entry", severity: "blocking", code: "entry-model-mismatch", entryId: entry.id, message: `Entry "${entry.id}" belongs to Content model "${entry.modelId}", not "${definition.contentModel?.id ?? "unresolved"}".` }], appliedBindings, appliedBindingCount: 0, unchangedStaticCount: mapping.document.bindings.length };

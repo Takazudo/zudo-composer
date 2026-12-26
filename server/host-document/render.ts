@@ -4,8 +4,9 @@ import type { SiteProject } from "../../src/site-project/model/types";
 import { renderedRoute } from "../../src/site-project/rendered/targets";
 import type { HostDocumentIdentity, HostDocumentPreview, HostDocumentRenderer, HostDocumentTarget } from "./types";
 
+/** The route and its targets for a host's own code, which gets copies: the compiled route is kept for the next request. */
 export function hostRoute(route: SiteCompiledRoute): { route: SiteCompiledRoute; targets: HostDocumentTarget[] } {
-  return renderedRoute(route);
+  return renderedRoute(structuredClone(route));
 }
 export function hostDocumentTargets(route: SiteCompiledRoute): HostDocumentTarget[] {
   return hostRoute(route).targets;

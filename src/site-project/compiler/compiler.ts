@@ -1,11 +1,11 @@
 import type { CompositionRecord } from "../../composer/library/types";
-import type { CompositionDocument, CompositionNode } from "../../composer/model/types";
+import type { ComponentCatalog, CompositionDocument, CompositionNode } from "../../composer/model/types";
 import { materializeGlobalTemplateView } from "../../composer/reuse/materialize";
 import { resolveGlobalTemplate } from "../../composer/reuse/resolver";
 import type { GlobalTemplateResolutionOutcome } from "../../composer/reuse/types";
 import { planLinkedJsxModules } from "../../composer/source/plan-linked-jsx";
 import type { ContentEntrySnapshot } from "../../content/library/types";
-import type { ContentEntryRecord, ContentModelRecord } from "../../content/model/types";
+import type { ContentEntryRecord, ContentEntryRef, ContentModelRecord } from "../../content/model/types";
 import { evaluateResolvedMapping, resolveMappingDefinition } from "../../mapping/resolver/resolver";
 import { evaluateCollectionQuery, type EnclosingEntries } from "../../mapping/resolver/collection";
 import type { MappingRouteProjectionResolver } from "../../mapping/resolver/projections";
@@ -16,6 +16,7 @@ import type { DerivedSitemapRoute, SitemapRouteDiagnostic } from "../../sitemapp
 import { resolveSitemapNavigation, sameSitemapEntry } from "../../sitemapper/routes/navigation";
 import { resolveSiteProjectAsset, resolveCompositionAsset } from "../assets/impact";
 import { validateAssetReferenceLock, resolvePinnedAsset, isImmutableAssetUrl } from "../../assets/references";
+import { groupBy } from "../../shared/group-by";
 import { copyJson } from "../../shared/json";
 import { compareUnicodeCodePoints } from "../model/canonical";
 import { createInMemorySiteProjectAdapters } from "../model/memory";
@@ -71,11 +72,15 @@ function compositionSelector(ref: SiteProjectRecordRef): string {
 }
 
 function refKey(ref: SiteProjectRecordRef): string { return `${ref.providerId}\u0000${ref.recordId}`; }
+function entryRefKey(ref: ContentEntryRef): string { return `${ref.providerId}\u0000${ref.modelId}\u0000${ref.recordId}`; }
 function findCompositionNode(nodes: readonly CompositionNode[], id: string): CompositionNode | undefined { for (const node of nodes) { if (node.id === id) return node; for (const children of Object.values(node.slots)) { const found = findCompositionNode(children, id); if (found) return found; } } return undefined; }
 function repeatIdentityPart(value: string): string { return `${value.length.toString(36)}_${value}`; }
 function repeatedNodeId(attachmentId: string, entryId: string, nodeId: string): string { return `__zudo_collection_${repeatIdentityPart(attachmentId)}_${repeatIdentityPart(entryId)}_${repeatIdentityPart(nodeId)}`; }
-function cloneRepeatedNodes(nodes: readonly CompositionNode[], attachmentId: string, entryId: string): CompositionNode[] {
-  return nodes.map((node) => ({ ...copyJson({ ...node, slots: {} }), id: repeatedNodeId(attachmentId, entryId, node.id), slots: Object.fromEntries(Object.entries(node.slots).map(([slotId, children]) => [slotId, cloneRepeatedNodes(children, attachmentId, entryId)])) }));
+function renameRepeatedNodes(nodes: readonly CompositionNode[], attachmentId: string, entryId: string): void {
+  for (const node of nodes) {
+    node.id = repeatedNodeId(attachmentId, entryId, node.id);
+    for (const children of Object.values(node.slots)) renameRepeatedNodes(children, attachmentId, entryId);
+  }
 }
 function countNodes(nodes: readonly CompositionNode[]): number { return nodes.reduce((count, node) => count + 1 + Object.values(node.slots).reduce((sum, children) => sum + countNodes(children), 0), 0); }
 function nodeIds(nodes: readonly CompositionNode[]): string[] { return nodes.flatMap((node) => [node.id, ...Object.values(node.slots).flatMap(nodeIds)]); }
@@ -235,6 +240,34 @@ function asModule(plan: Extract<ReturnType<typeof planLinkedJsxModules>["records
   };
 }
 
+/** Every component with the props its pack gives it, as a render sees them. */
+function withDefaults(nodes: readonly CompositionNode[], catalog: ComponentCatalog): CompositionNode[] {
+  return nodes.map((node) => ({
+    ...node,
+    props: { ...catalog.get(node.componentId)?.defaults, ...node.props },
+    slots: Object.fromEntries(Object.entries(node.slots).map(([slotId, children]) => [slotId, withDefaults(children, catalog)])),
+  }));
+}
+
+/** The project with its files pinned and its component defaults filled in, and what a release refuses about it. */
+function resolveAssets(project: SiteProject, { policy, assetLock, componentCatalog }: Pick<CompileSiteProjectOptions, "policy" | "assetLock" | "componentCatalog">): { project: SiteProject; refusals: readonly SiteCompilerDiagnostic[] } {
+  if (policy !== "release" && !assetLock) {
+    // Nothing to pin, and nobody asks what is missing: the files need no inspection.
+    const compositions = project.providers.compositions.map((provider) => ({ ...provider, records: provider.records.map((record) => ({ ...record, document: { ...record.document, root: withDefaults(record.document.root, componentCatalog) } })) }));
+    return { project: { ...project, providers: { ...project.providers, compositions } }, refusals: [] };
+  }
+  const assets = resolveSiteProjectAsset(project, componentCatalog, { lock: assetLock });
+  const refuse = (code: string, message: string, path = "$.assetLock"): SiteCompilerDiagnostic => ({ severity: "blocking", code, message, path });
+  const refusals = (): readonly SiteCompilerDiagnostic[] => {
+    if (policy !== "release") return [];
+    if (!assets.index.complete) return [refuse("asset-impact-incomplete", `Managed Assets inspection is incomplete. ${assets.index.advisory.map(({ reason }) => reason).join(" ")}`)];
+    if (assets.index.advisory.some(({ value }) => value && isImmutableAssetUrl(value))) return [refuse("asset-lock-required", "An immutable Assets URL has no verified lock association.")];
+    return assets.index.references.filter(({ ref }) => !assetLock || !resolvePinnedAsset(ref, assetLock))
+      .map(({ location }) => refuse("asset-lock-required", "Required managed Assets must be captured in an exact-version lock before release compilation.", JSON.stringify(location)));
+  };
+  return { project: assets.project, refusals: refusals() };
+}
+
 /**
  * Compile a validated, portable SiteProject snapshot into deterministic route
  * and linked-JSX manifests. All reads are completed from one detached in-memory
@@ -244,14 +277,11 @@ export async function compileSiteProject(
   project: SiteProject,
   options: CompileSiteProjectOptions,
 ): Promise<SiteProjectCompilation> {
-  if (options.assetLock && !validateAssetReferenceLock(options.assetLock)) return { status: "blocked", routes: [], diagnostics: [{ severity: "blocking", code: "asset-lock-invalid", message: "The exact-version Assets lock is invalid.", path: "$.assetLock" }] };
-  const assets = resolveSiteProjectAsset(project, options.componentCatalog, { lock: options.assetLock });
-  const assetMissing = assets.index.references.filter(({ ref }) => !options.assetLock || !resolvePinnedAsset(ref, options.assetLock));
-  if ((options.policy ?? "release") === "release" && !assets.index.complete) return { status: "blocked", routes: [], diagnostics: [{ severity: "blocking", code: "asset-impact-incomplete", message: "Managed Assets inspection is incomplete. " + assets.index.advisory.map(({ reason }) => reason).join(" "), path: "$.assetLock" }] };
-  if ((options.policy ?? "release") === "release" && assets.index.advisory.some(({ value }) => value && isImmutableAssetUrl(value))) return { status: "blocked", routes: [], diagnostics: [{ severity: "blocking", code: "asset-lock-required", message: "An immutable Assets URL has no verified lock association.", path: "$.assetLock" }] };
-  if ((options.policy ?? "release") === "release" && assetMissing.length) return { status: "blocked", routes: [], diagnostics: assetMissing.map(({ location }) => ({ severity: "blocking", code: "asset-lock-required", message: "Required managed Assets must be captured in an exact-version lock before release compilation.", path: JSON.stringify(location) })) };
-  project = assets.project;
-  const adapters = createInMemorySiteProjectAdapters(project);
+  const { policy = "release", assetLock, componentCatalog } = options;
+  if (assetLock && !validateAssetReferenceLock(assetLock)) return { status: "blocked", routes: [], diagnostics: [{ severity: "blocking", code: "asset-lock-invalid", message: "The exact-version Assets lock is invalid.", path: "$.assetLock" }] };
+  const assets = resolveAssets(project, { policy, assetLock, componentCatalog });
+  if (assets.refusals.length) return { status: "blocked", routes: [], diagnostics: assets.refusals };
+  const adapters = createInMemorySiteProjectAdapters(assets.project);
   const snapshot = adapters.project;
   const active = snapshot.activeSitemap;
   const diagnostics: SiteCompilerDiagnostic[] = [];
@@ -300,7 +330,7 @@ export async function compileSiteProject(
       const definition = await resolveMappingDefinition(
         mapping,
         { content: mappingContentCatalog, compositions: mappingCompositionCatalog },
-        options.componentCatalog,
+        componentCatalog,
       );
       return { ref, mapping, definition, content };
     })();
@@ -308,10 +338,12 @@ export async function compileSiteProject(
     return promise;
   };
 
+  const attachmentsByOwner = groupBy(snapshot.collectionAttachments, ({ composition }) => refKey(composition));
   const materializationSources = new Map<string, MaterializationSources>();
+  /** Fills the lists of `document` in place: it belongs to the page being compiled. */
   const materializeCollectionAttachments = async (
     ownerRef: SiteProjectRecordRef,
-    sourceDocument: CompositionDocument,
+    document: CompositionDocument,
     routeContext: { pathname: string; nodeId: string },
     enclosing: EnclosingEntries,
     stack: readonly string[] = [],
@@ -322,15 +354,12 @@ export async function compileSiteProject(
       diagnostics.push({ severity: "blocking", code: "attachment-cycle", message: `Collection attachment cycle: ${[...stack, ownerKey].join(" -> ")}.`, path: "$.collectionAttachments", ...routeContext });
       return undefined;
     }
-    const sourceNodeCount = countNodes(sourceDocument.root);
+    const sourceNodeCount = countNodes(document.root);
     if (sourceNodeCount > nodeBudget) {
       diagnostics.push({ severity: "blocking", code: "attachment-materialization-limit", message: `Collection attachment materialization exceeds the ${MAX_MATERIALIZED_NODES.toLocaleString("en-US")} component-node limit.`, path: "$.collectionAttachments", ...routeContext });
       return undefined;
     }
-    const document = cloneDocument(sourceDocument);
-    const attachments = snapshot.collectionAttachments
-      .filter((item) => refKey(item.composition) === ownerKey)
-      .sort((left, right) => left.order - right.order || compareUnicodeCodePoints(left.id, right.id));
+    const attachments = attachmentsByOwner.get(ownerKey) ?? [];
     const occupied = new Set<string>();
     const occupiedNodeIds = new Set(nodeIds(document.root));
     let total = sourceNodeCount;
@@ -340,7 +369,7 @@ export async function compileSiteProject(
       if (occupied.has(slotKey)) { diagnostics.push({ severity: "blocking", code: "attachment-slot-conflict", message: "Multiple collection attachments target the same named slot.", path: attachmentPath, ...routeContext }); return undefined; }
       occupied.add(slotKey);
       const targetNode = findCompositionNode(document.root, attachment.target.nodeId);
-      const targetComponent = targetNode ? options.componentCatalog.get(targetNode.componentId) : undefined;
+      const targetComponent = targetNode ? componentCatalog.get(targetNode.componentId) : undefined;
       const slot = targetComponent?.slots.find((candidate) => candidate.id === attachment.target.slotId);
       if (!targetNode || !slot) { diagnostics.push({ severity: "blocking", code: "attachment-target-invalid", message: "Collection attachment target node/named slot is unavailable.", path: attachmentPath, ...routeContext }); return undefined; }
       const mapping = adapters.mappings.catalog.resolve(attachment.mapping);
@@ -349,7 +378,7 @@ export async function compileSiteProject(
       const prepared = await prepareMapping(mapping);
       if (prepared.definition.status !== "ready" || !prepared.definition.composition || prepared.content.status !== "resolved") { diagnostics.push({ severity: "blocking", code: "attachment-mapping-blocked", message: "Collection attachment Mapping definition could not be resolved.", path: attachmentPath, ...routeContext }); return undefined; }
       if (prepared.definition.composition.document.binding) { diagnostics.push({ severity: "blocking", code: "attachment-linked-source-unsupported", message: "Collection attachments require a detached Mapping Composition.", path: attachmentPath, ...routeContext }); return undefined; }
-      const query = evaluateCollectionQuery({ model: prepared.content.model, providerId: mapping.document.contentModel.providerId, entries: prepared.content.snapshot.entries, enclosing, query: { ...mapping.document.mode.query, publication: options.policy === "authoring-preview" ? mapping.document.mode.query.publication : "published-only" } });
+      const query = evaluateCollectionQuery({ model: prepared.content.model, providerId: mapping.document.contentModel.providerId, entries: prepared.content.snapshot.entries, enclosing, query: { ...mapping.document.mode.query, publication: policy === "authoring-preview" ? mapping.document.mode.query.publication : "published-only" } });
       for (const item of query.diagnostics) if (item.severity === "blocking") diagnostics.push({ severity: "blocking", code: `attachment-${item.code}`, message: item.message, path: attachmentPath, ...routeContext, ...(item.entryId ? { entry: { providerId: mapping.document.contentModel.providerId, recordId: item.entryId } } : {}) });
       if (query.status === "blocked") return undefined;
       const roots: CompositionNode[] = [];
@@ -358,25 +387,27 @@ export async function compileSiteProject(
         if (countNodes(prepared.definition.composition.document.root) > remaining) { diagnostics.push({ severity: "blocking", code: "attachment-materialization-limit", message: `Collection attachment materialization exceeds the ${MAX_MATERIALIZED_NODES.toLocaleString("en-US")} component-node limit.`, path: attachmentPath, ...routeContext }); return undefined; }
         const evaluation = evaluateResolvedMapping(prepared.definition, entry, { routeResolver: routeProjectionResolver(routeContext.pathname), unfinished: options.unfinishedEntries });
         if (evaluation.status !== "ready" || !evaluation.document) { diagnostics.push({ severity: "blocking", code: "attachment-entry-mapping-blocked", message: `Collection Entry "${entry.id}" could not be mapped.`, path: attachmentPath, ...routeContext, entry: { providerId: mapping.document.contentModel.providerId, recordId: entry.id } }); return undefined; }
-        const nested = await materializeCollectionAttachments(mapping.document.composition, evaluation.document, routeContext, [{ providerId: mapping.document.contentModel.providerId, modelId: entry.modelId, recordId: entry.id }, ...enclosing], [...stack, ownerKey], remaining);
+        // Most lists hold no list of their own, which leaves nothing to fill in.
+        const nested = !attachmentsByOwner.has(refKey(mapping.document.composition)) ? evaluation.document : await materializeCollectionAttachments(mapping.document.composition, evaluation.document, routeContext, [{ providerId: mapping.document.contentModel.providerId, modelId: entry.modelId, recordId: entry.id }, ...enclosing], [...stack, ownerKey], remaining);
         if (!nested) return undefined;
         const repeatedCount = countNodes(nested.root);
         if (repeatedCount > remaining) { diagnostics.push({ severity: "blocking", code: "attachment-materialization-limit", message: `Collection attachment materialization exceeds the ${MAX_MATERIALIZED_NODES.toLocaleString("en-US")} component-node limit.`, path: attachmentPath, ...routeContext }); return undefined; }
-        const repeatedIds = nodeIds(nested.root).map((id) => repeatedNodeId(attachment.id, entry.id, id));
+        const originalIds = nodeIds(nested.root);
+        const repeatedIds = originalIds.map((id) => repeatedNodeId(attachment.id, entry.id, id));
         const repeatedIdSet = new Set(repeatedIds);
         if (repeatedIdSet.size !== repeatedIds.length || repeatedIds.some((id) => occupiedNodeIds.has(id))) { diagnostics.push({ severity: "blocking", code: "attachment-node-id-conflict", message: `Stable repeated node identity for Entry "${entry.id}" conflicts with an authored or generated node.`, path: attachmentPath, ...routeContext, entry: { providerId: mapping.document.contentModel.providerId, recordId: entry.id } }); return undefined; }
         for (const id of repeatedIds) occupiedNodeIds.add(id);
         const sources: MaterializationSources = materializationSources.get(routeContext.pathname) ?? { all: [], byRenderedNode: new Map() };
-        for (const originalNodeId of nodeIds(nested.root)) {
+        for (const [at, originalNodeId] of originalIds.entries()) {
           const prior = sources.byRenderedNode.get(originalNodeId);
-          const source: MaterializationSource = { renderedNodeId: repeatedNodeId(attachment.id, entry.id, originalNodeId), providerId: prior?.providerId ?? mapping.document.composition.providerId, recordId: prior?.recordId ?? mapping.document.composition.recordId, nodeId: prior?.nodeId ?? originalNodeId, attachmentId: prior?.attachmentId ?? attachment.id, entries: [{ providerId: mapping.document.contentModel.providerId, modelId: entry.modelId, recordId: entry.id }, ...(prior?.entries ?? [])] };
+          const source: MaterializationSource = { renderedNodeId: repeatedIds[at]!, providerId: prior?.providerId ?? mapping.document.composition.providerId, recordId: prior?.recordId ?? mapping.document.composition.recordId, nodeId: prior?.nodeId ?? originalNodeId, attachmentId: prior?.attachmentId ?? attachment.id, entries: [{ providerId: mapping.document.contentModel.providerId, modelId: entry.modelId, recordId: entry.id }, ...(prior?.entries ?? [])] };
           sources.all.push(source);
           if (!sources.byRenderedNode.has(source.renderedNodeId)) sources.byRenderedNode.set(source.renderedNodeId, source);
         }
         materializationSources.set(routeContext.pathname, sources);
-        const repeated = cloneRepeatedNodes(nested.root, attachment.id, entry.id);
-        if (slot.accepts && repeated.some((node) => !slot.accepts!.includes(node.componentId))) { diagnostics.push({ severity: "blocking", code: "attachment-slot-incompatible", message: `Mapped roots for Entry "${entry.id}" are not accepted by the target slot.`, path: attachmentPath, ...routeContext }); return undefined; }
-        roots.push(...repeated);
+        renameRepeatedNodes(nested.root, attachment.id, entry.id);
+        if (slot.accepts && nested.root.some((node) => !slot.accepts!.includes(node.componentId))) { diagnostics.push({ severity: "blocking", code: "attachment-slot-incompatible", message: `Mapped roots for Entry "${entry.id}" are not accepted by the target slot.`, path: attachmentPath, ...routeContext }); return undefined; }
+        roots.push(...nested.root);
         total += repeatedCount;
       }
       const existing = targetNode.slots[attachment.target.slotId] ?? [];
@@ -388,7 +419,7 @@ export async function compileSiteProject(
   };
 
   const expansion = await expandSitemapRoutes({
-    policy: options.policy ?? "release",
+    policy,
     document: adapters.activeSitemap.document,
     catalog: {
       async resolveMapping(ref) {
@@ -407,11 +438,13 @@ export async function compileSiteProject(
     },
   });
 
+  const pagesByEntry = groupBy(expansion.routes, ({ selectedEntry }) => selectedEntry && entryRefKey(selectedEntry));
+  const pagesByPath = groupBy(expansion.routes, ({ pathname }) => pathname);
   const routeProjectionResolver = (pathname: string): MappingRouteProjectionResolver => ({
     resolve(ref) {
-      const current = expansion.routes.find((route) => route.pathname === pathname);
+      const current = pagesByPath.get(pathname)?.[0];
       const context = current ? [...current.ancestors, { nodeId: current.nodeId, selectedEntry: current.selectedEntry }] : [];
-      const candidates = expansion.routes.filter((route) => sameSitemapEntry(route.selectedEntry, ref) && route.ancestors.every((part) => {
+      const candidates = (pagesByEntry.get(entryRefKey(ref)) ?? []).filter((route) => route.ancestors.every((part) => {
         const existing = context.find((item) => item.nodeId === part.nodeId);
         return !existing || sameSitemapEntry(existing.selectedEntry, part.selectedEntry);
       }));
@@ -452,7 +485,11 @@ export async function compileSiteProject(
   for (const provider of snapshot.providers.compositions) occupiedIdsByProvider.set(provider.id, new Set(provider.records.map((record) => record.id)));
   const routes: SiteCompiledRoute[] = [];
 
+  const wanted = (page: { readonly pathname: string }) => options.pathname === undefined || page.pathname === options.pathname;
+
   for (const expanded of expansion.routes) {
+    if (!wanted(expanded)) continue;
+    await options.pause?.();
     const indexed = indexedNodes.get(expanded.nodeId);
     if (!indexed) continue;
     const { node } = indexed;
@@ -517,10 +554,15 @@ export async function compileSiteProject(
     if (!localRecord || !localDocument) continue;
     localDocument = await materializeCollectionAttachments(localRef!, localDocument, { pathname: expanded.pathname, nodeId: node.id }, pageEntries({ ancestors: expanded.ancestors, selectedEntry }));
     if (!localDocument) continue;
-    const resolvedAsset = resolveCompositionAsset(localDocument, options.componentCatalog, { lock: options.assetLock });
-    const unresolvedAsset = resolvedAsset.index.references.filter(({ ref }) => !options.assetLock || !resolvePinnedAsset(ref, options.assetLock));
-    if ((options.policy ?? "release") === "release" && (!resolvedAsset.index.complete || unresolvedAsset.length || resolvedAsset.index.advisory.some(({ value }) => value && isImmutableAssetUrl(value)))) { diagnostics.push({ severity: "blocking", code: "asset-lock-required", message: "Materialized Assets is incomplete or absent from the exact-version lock.", path: indexed.path, pathname: expanded.pathname, nodeId: node.id }); continue; }
-    localDocument = resolvedAsset.document;
+    if (policy === "release" || assetLock) {
+      const { document, index } = resolveCompositionAsset(localDocument, componentCatalog, { lock: assetLock });
+      const unresolved = index.references.some(({ ref }) => !assetLock || !resolvePinnedAsset(ref, assetLock));
+      if (policy === "release" && (!index.complete || unresolved || index.advisory.some(({ value }) => value && isImmutableAssetUrl(value)))) {
+        diagnostics.push({ severity: "blocking", code: "asset-lock-required", message: "Materialized Assets is incomplete or absent from the exact-version lock.", path: indexed.path, pathname: expanded.pathname, nodeId: node.id });
+        continue;
+      }
+      localDocument = document;
+    }
     const providerId = localRef!.providerId;
     const cycle = bindingCycle(providerId, localRef!.recordId, { ...localRecord, document: localDocument }, (ref) => adapters.compositions.catalog.resolve(ref));
     if (cycle) {
@@ -539,12 +581,10 @@ export async function compileSiteProject(
     const occupiedIds = occupiedIdsByProvider.get(providerId) ?? new Set<string>();
     occupiedIdsByProvider.set(providerId, occupiedIds);
     const routeRecordId = routeIdentity(snapshot, expanded, active, occupiedIds);
-    const routeDocument = cloneDocument(localDocument);
-    routeDocument.id = routeRecordId;
     const routeRecord: CompositionRecord = {
       ...localRecord,
       id: routeRecordId,
-      document: routeDocument,
+      document: { ...localDocument, id: routeRecordId },
     };
     const dependencies = dependencyClosure(providerId, routeRecord, (ref) => adapters.compositions.catalog.resolve(ref));
     let resolution: GlobalTemplateResolutionOutcome | undefined;
@@ -555,7 +595,7 @@ export async function compileSiteProject(
         diagnostics.push({ severity: "blocking", code: "template-source-not-found", message: "The linked Global template source was not found.", path: `${compositionSelector(localRef!)}["document"]["binding"]`, pathname: expanded.pathname, nodeId: node.id, ...(selectedEntry ? { entry: selectedEntry } : {}) });
         continue;
       }
-      resolution = resolveGlobalTemplate({ consumer: routeRecord, source: direct, manifest: options.componentCatalog });
+      resolution = resolveGlobalTemplate({ consumer: routeRecord, source: direct, manifest: componentCatalog });
       if (resolution.status !== "resolved") {
         diagnostics.push({ severity: "blocking", code: `template-${resolution.status}`, message: resolutionMessage(resolution), path: `${compositionSelector(localRef!)}["document"]["binding"]`, pathname: expanded.pathname, nodeId: node.id, ...(selectedEntry ? { entry: selectedEntry } : {}) });
         continue;
@@ -572,14 +612,15 @@ export async function compileSiteProject(
           label: resolution.outlet.label,
           target: { ...resolution.outlet.target },
         },
-        document: cloneDocument(materialized.sourceDocument),
+        document: materialized.sourceDocument,
       };
     }
 
     const resolutions = resolution ? new Map([[routeRecordId, resolution]]) : undefined;
     const batch = planLinkedJsxModules({
-      allowUnresolvedAssetDownloads: options.policy === "authoring-preview",
-      manifest: options.componentCatalog,
+      allowUnresolvedAssetDownloads: policy === "authoring-preview",
+      checkOnly: options.withoutSource,
+      manifest: componentCatalog,
       records: [...dependencies, routeRecord],
       ...(resolutions ? { resolutions } : {}),
       moduleSpecifier: (recordId) => moduleSpecifier(providerId, routeRecordId, recordId),
@@ -590,7 +631,7 @@ export async function compileSiteProject(
       diagnostics.push({ severity: "blocking", code, message: `JSX module generation failed for Composition "${blocked.recordId}".`, path: compositionSelector(blocked.recordId === routeRecordId ? localRef! : { providerId, recordId: blocked.recordId }), pathname: expanded.pathname, nodeId: node.id, ...(selectedEntry ? { entry: selectedEntry } : {}) });
       continue;
     }
-    const modules = batch.records.filter((plan) => plan.status === "generated").map(asModule).sort(compareModules);
+    const modules = options.withoutSource ? [] : batch.records.filter((plan) => plan.status === "generated").map(asModule).sort(compareModules);
     routes.push({
       ...(materializationSources.has(expanded.pathname) ? { materializationSources: materializationSources.get(expanded.pathname)!.all } : {}),
       pathname: expanded.pathname,
@@ -602,7 +643,7 @@ export async function compileSiteProject(
       composition: {
         local: localRef!,
         routeRecordId,
-        document: cloneDocument(localDocument),
+        document: localDocument,
         ...(linkedSource ? { linkedSource } : {}),
       },
       modules,
@@ -629,7 +670,8 @@ export async function compileSiteProject(
     }
   }
   diagnostics.sort(compareDiagnostics);
-  const navigation = resolveSitemapNavigation(adapters.activeSitemap.document.navigation, expansion.routes.filter((expanded) => routes.some((route) => route.pathname === expanded.pathname && route.sitemapNode.id === expanded.nodeId)));
+  const made = new Set(routes.map(({ sitemapNode, pathname }) => `${sitemapNode.id}\u0000${pathname}`));
+  const navigation = resolveSitemapNavigation(adapters.activeSitemap.document.navigation, expansion.routes.filter((page) => !wanted(page) || made.has(`${page.nodeId}\u0000${page.pathname}`)));
   for (const item of navigation.diagnostics) diagnostics.push({ severity: "blocking", code: item.code, message: item.message, path: `${selector("sitemaps", active.providerId, "records", active.recordId)}["document"]["navigation"][${JSON.stringify(item.menu)}][?(@.id==${JSON.stringify(item.itemId)})]` });
   diagnostics.sort(compareDiagnostics);
   if (diagnostics.length > 0) return { status: "blocked", routes, diagnostics };

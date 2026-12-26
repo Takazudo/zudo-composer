@@ -4,6 +4,7 @@
 
 import type { ComponentPackManifest } from "@zudo-composer/component-contract";
 import type { RenderedTarget } from "../../site-project/rendered/targets";
+import { groupBy } from "../../shared/group-by";
 
 /** How the host asks for its components to be named, by component id. */
 export type ComponentPresentation = Readonly<Record<string, {
@@ -36,13 +37,11 @@ const SECTION = "{section}";
 export function pageNodes(targets: readonly RenderedTarget[], manifest: ComponentPackManifest): PageNodes {
   const slots = new Map(manifest.components.map((component) => [component.id, component.slots.map((slot) => slot.id)]));
   const byId = new Map(targets.map((target) => [target.renderedNodeId, target]));
-  const children = new Map<string | null, RenderedTarget[]>();
-  for (const target of targets) children.set(target.parentRenderedNodeId, [...children.get(target.parentRenderedNodeId) ?? [], target]);
-  for (const [id, own] of children) {
+  const children = new Map([...groupBy(targets, (target) => target.parentRenderedNodeId)].map(([id, own]) => {
     const names = slots.get(byId.get(id ?? "")?.componentId ?? "") ?? [];
     const at = (child: RenderedTarget) => { const index = names.indexOf(child.slotId ?? ""); return index === -1 ? names.length : index; };
-    own.sort((left, right) => at(left) - at(right));
-  }
+    return [id, [...own].sort((left, right) => at(left) - at(right))] as const;
+  }));
   const all: RenderedTarget[] = [];
   const visit = (target: RenderedTarget) => { all.push(target); for (const child of children.get(target.renderedNodeId) ?? NONE) visit(child); };
   for (const root of children.get(null) ?? NONE) visit(root);
@@ -96,16 +95,32 @@ export function createPlaceNames(manifest: ComponentPackManifest, components: Co
     const { label: section } = around(nodes, node);
     return section && name.replace(SECTION, section);
   };
+  const headings = new WeakMap<PageNodes, ReadonlyMap<RenderedTarget, RenderedTarget | undefined>>();
+  /** The heading above each element in its slot. */
+  const headingsOf = (nodes: PageNodes) => {
+    const known = headings.get(nodes);
+    if (known) return known;
+    const above = new Map<RenderedTarget, RenderedTarget | undefined>();
+    for (const parent of [null, ...nodes.all]) {
+      const last = new Map<string | null, RenderedTarget>();
+      for (const child of nodes.children(parent)) {
+        above.set(child, last.get(child.slotId));
+        if (heading(child)) last.set(child.slotId, child);
+      }
+    }
+    headings.set(nodes, above);
+    return above;
+  };
   const around: PlaceNames["around"] = (nodes, node, except) => {
     const usable = (text: string | undefined) => (text === except ? undefined : text);
+    const above = headingsOf(nodes);
     let holder: string | undefined;
     for (let at = node; ;) {
-      const parent = nodes.parent(at);
-      const siblings = nodes.children(parent ?? null).filter((sibling) => sibling.slotId === at.slotId);
-      for (let before = siblings.indexOf(at) - 1; before >= 0; before--) {
-        const text = usable(heading(siblings[before]));
+      for (let before = above.get(at); before; before = above.get(before)) {
+        const text = usable(heading(before));
         if (text) return { label: text, holder };
       }
+      const parent = nodes.parent(at);
       if (!parent) return { holder };
       const text = usable(label(parent)) ?? place(nodes, parent);
       if (text) return { label: text, holder };

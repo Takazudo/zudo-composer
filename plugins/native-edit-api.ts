@@ -120,7 +120,8 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
         });
         const site: LiveSite = await sites(snapshot, changes);
         return {
-          routes: site.routes,
+          page: site.page,
+          pages: site.pages,
           draw: async (route: SiteCompiledRoute) => (await render.renderHostDocument(renderer, route, {
             workspaceId, revision: site.revision, pathname: route.pathname, packId: pack.manifest.packId, packVersion: pack.manifest.packVersion,
             rendererId: hostDocument.rendererId, rendererVersion: hostDocument.rendererVersion, rendererDigest: snapshot.renderer.digest,
@@ -140,7 +141,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
       const { pageDocumentInput } = await load<LivePageModule>("server/host-document/live-page.ts");
       const { workspaceId, pathname, entries, without } = pageDocumentInput.parse(value);
       const site = await openSite(workspaceId, { entries, without });
-      const route = site.routes.find((candidate) => candidate.pathname === pathname);
+      const route = await site.page(pathname);
       return { html: route ? await site.draw(route) : null };
     },
     async "published-content"(value) {
@@ -156,7 +157,7 @@ export async function installNativeEditApi(server: ViteDevServer, lease: { execu
       const { visitorPath } = await load<typeof import("../src/site-project/page-head")>("src/site-project/page-head.ts");
       const site = await openSite(workspaceId);
       const routes = [];
-      for (const route of site.routes) routes.push({ pathname: route.pathname, title: route.displayTitle, pageId: route.sitemapNode.id, references: documentReferences(await site.draw(route), visitorPath(route.pathname, hostDocument?.site)) });
+      for (const route of await site.pages()) routes.push({ pathname: route.pathname, title: route.displayTitle, pageId: route.sitemapNode.id, references: documentReferences(await site.draw(route), visitorPath(route.pathname, hostDocument?.site)) });
       return { workspaceId, routes };
     },
   };

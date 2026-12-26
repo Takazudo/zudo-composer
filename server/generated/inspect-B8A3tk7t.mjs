@@ -2004,9 +2004,9 @@ function findLocation(document, manifest, nodeId) {
 // src/composer/model/validate.ts
 var reservedPersistedKeys = new Set(RESERVED_PERSISTED_KEYS);
 function hasOnlyKeys(value, required, optional = []) {
-	const allowed = /* @__PURE__ */ new Set([...required, ...optional]);
-	return required.every((key) => Object.hasOwn(value, key)) && Object.keys(value).every((key) => allowed.has(key));
+	return required.every((key) => Object.hasOwn(value, key)) && Object.keys(value).every((key) => required.includes(key) || optional.includes(key));
 }
+/** The caller has made sure that the whole document is JSON-safe. */
 function isValidNodeShape(value, seenIds, seenRefs) {
 	if (!isPlainObject(value)) return false;
 	if (seenRefs.has(value)) return false;
@@ -2024,7 +2024,7 @@ function isValidNodeShape(value, seenIds, seenRefs) {
 	seenIds.add(node.id);
 	if (typeof node.componentId !== "string" || node.componentId.length === 0) return false;
 	if (typeof node.componentVersion !== "number" || !Number.isSafeInteger(node.componentVersion) || node.componentVersion <= 0) return false;
-	if (!isPlainObject(node.props) || !isJsonSafe(node.props)) return false;
+	if (!isPlainObject(node.props)) return false;
 	if (Object.keys(node.props).some((key) => reservedPersistedKeys.has(key))) return false;
 	if (!isPlainObject(node.slots)) return false;
 	for (const children of Object.values(node.slots)) {
@@ -5567,6 +5567,14 @@ function generateJsx(document, manifest, options = {}) {
 		imports: [],
 		emittedNodeOrder: []
 	};
+	if (options.checkOnly) return {
+		ok: true,
+		blocked: false,
+		code: "",
+		diagnostics,
+		imports: [],
+		emittedNodeOrder: []
+	};
 	const usedComponentIds = /* @__PURE__ */ new Set();
 	const emittedNodeOrder = [];
 	const collect = (children) => {
@@ -5797,11 +5805,11 @@ function moduleSpecifierFor(record, callback) {
 		};
 	}
 }
-function standaloneModule(record, manifest, moduleSpecifier, allowUnresolvedAssetDownloads = false) {
+function standaloneModule(record, manifest, moduleSpecifier, options) {
 	const generation = generateJsx(record.document, manifest, {
+		...options,
 		componentName: "Composition",
-		componentExport: "default",
-		allowUnresolvedAssetDownloads
+		componentExport: "default"
 	});
 	if (!generation.ok) return localComponentBlock(record, "standalone", generation, moduleSpecifier);
 	return {
@@ -5813,13 +5821,13 @@ function standaloneModule(record, manifest, moduleSpecifier, allowUnresolvedAsse
 		generation
 	};
 }
-function globalTemplateModule(record, manifest, moduleSpecifier, allowUnresolvedAssetDownloads = false) {
+function globalTemplateModule(record, manifest, moduleSpecifier, options) {
 	const publication = record.document.publication;
-	if (publication?.kind !== "global-template") return standaloneModule(record, manifest, moduleSpecifier, allowUnresolvedAssetDownloads);
+	if (publication?.kind !== "global-template") return standaloneModule(record, manifest, moduleSpecifier, options);
 	const generation = generateJsx(record.document, manifest, {
+		...options,
 		componentName: "Composition",
 		componentExport: "default",
-		allowUnresolvedAssetDownloads,
 		linkedOutlet: publication.outlet
 	});
 	if (!generation.ok) return localComponentBlock(record, "global-template", generation, moduleSpecifier);
@@ -5833,7 +5841,7 @@ function globalTemplateModule(record, manifest, moduleSpecifier, allowUnresolved
 		generation
 	};
 }
-function linkedConsumerModule(record, manifest, moduleSpecifier, recordsById, sourcePlans, resolutions, sourceOutcomes, allowUnresolvedAssetDownloads = false) {
+function linkedConsumerModule(record, manifest, moduleSpecifier, recordsById, sourcePlans, resolutions, sourceOutcomes, options) {
 	const binding = record.document.binding;
 	const resolution = resolutions?.get(record.id) ?? (sourceOutcomes ? resolveGlobalTemplateLoad(record, sourceOutcomes.get(binding.sourceRecordId) ?? {
 		status: "not-found",
@@ -5858,7 +5866,7 @@ function linkedConsumerModule(record, manifest, moduleSpecifier, recordsById, so
 	const sourcePlan = sourcePlans.get(source.id);
 	if (!sourcePlan || sourcePlan.status !== "generated" || sourcePlan.kind !== "global-template") return blocked(record, "linked-consumer", dependency("source-module-blocked", "The linked source module is blocked, so no misleading local-only consumer module was generated.", dependencyFields), moduleSpecifier);
 	const localGeneration = generateJsx(record.document, manifest, {
-		allowUnresolvedAssetDownloads,
+		...options,
 		componentName: "LocalCompositionContent",
 		componentExport: "none",
 		reservedIdentifiers: [
@@ -5900,6 +5908,10 @@ function linkedConsumerModule(record, manifest, moduleSpecifier, recordsById, so
 * provider here; callers own those operations before invoking this function.
 */
 function planLinkedJsxModules(options) {
+	const generation = {
+		allowUnresolvedAssetDownloads: options.allowUnresolvedAssetDownloads,
+		checkOnly: options.checkOnly
+	};
 	const recordsById = /* @__PURE__ */ new Map();
 	const duplicateIds = /* @__PURE__ */ new Set();
 	for (const record of options.records) if (recordsById.has(record.id)) duplicateIds.add(record.id);
@@ -5923,13 +5935,13 @@ function planLinkedJsxModules(options) {
 			continue;
 		}
 		if (record.document.binding) continue;
-		sourcePlans.set(record.id, globalTemplateModule(record, options.manifest, specifiers.get(record.id), options.allowUnresolvedAssetDownloads));
+		sourcePlans.set(record.id, globalTemplateModule(record, options.manifest, specifiers.get(record.id), generation));
 	}
 	const plans = new Map(sourcePlans);
 	for (const record of options.records) {
 		if (!record.document.binding) continue;
 		const existing = preflight.get(record.id);
-		plans.set(record.id, existing ?? linkedConsumerModule(record, options.manifest, specifiers.get(record.id), recordsById, sourcePlans, options.resolutions, options.sourceOutcomes, options.allowUnresolvedAssetDownloads));
+		plans.set(record.id, existing ?? linkedConsumerModule(record, options.manifest, specifiers.get(record.id), recordsById, sourcePlans, options.resolutions, options.sourceOutcomes, generation));
 	}
 	return {
 		records: options.records.map((record) => plans.get(record.id)),
