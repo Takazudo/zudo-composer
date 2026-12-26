@@ -231,7 +231,7 @@ export async function runTeamsProof({ directory } = {}) {
     const setCookie = enrolled.headers.getSetCookie()[0];
     check("the bootstrap code enrolls the founder with a signed HttpOnly Secure SameSite=Lax host-only 8-hour cookie",
       enrolled.status === 303 && /^__Host-zc-session=[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{43}; Path=\/; Max-Age=28800; HttpOnly; Secure; SameSite=Lax$/.test(setCookie)
-      && !/Domain=/i.test(setCookie) && enrolled.headers.get("Cache-Control") === "private, no-store");
+      && !/Domain=/i.test(setCookie) && enrolled.headers.get("Cache-Control") === "private, no-store, no-transform");
     check("a consumed code answers exactly like an invalid one", (await guest.request("/auth/verify", { method: "POST", form: { code: bootstrapCode } })).status === 400);
     const sessionRow = await db.prepare("SELECT token FROM session").first();
     check("D1 stores the session token digest, never the cookie token", !founder.cookie.includes(sessionRow.token) && /^[a-f0-9]{64}$/.test(sessionRow.token));
@@ -477,7 +477,7 @@ export async function runTeamsProof({ directory } = {}) {
   const codes = mail.messages.map(message => message.code);
   const leaked = allResponses.filter(response => codes.some(code => response.body.includes(code) || response.headers.includes(code)) || response.body.includes(SECRET) || response.body.includes(GOOGLE.clientSecret));
   check("no code, secret or client secret appears in any response body or header", leaked.length === 0);
-  check("every protected or redirect response is private and no-store", allResponses.filter(response => response.status === 303 || response.status === 401 || response.status === 403).every(response => response.headers.includes("cache-control: private, no-store")));
+  check("every protected or redirect response is private and no-store", allResponses.filter(response => response.status === 303 || response.status === 401 || response.status === 403).every(response => response.headers.includes("cache-control: private, no-store, no-transform")));
   check("no outbound request other than the simulated Google token and key endpoints was attempted", outbound.blocked.length === 0
     && google.requests.every(request => ["https://oauth2.googleapis.com/token", "https://www.googleapis.com/oauth2/v3/certs"].includes(request.url)) && google.requests.length > 0);
   const report = { runtime: "local workerd through Miniflare, local D1", runtimes: evidence.runtimes, checks: evidence.checks.length, outboundBlocked: outbound.blocked, googleRequests: google.requests.length, mailMessages: mail.messages.length, list: evidence.checks };
