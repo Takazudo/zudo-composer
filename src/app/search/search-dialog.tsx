@@ -49,7 +49,7 @@ export function SearchDialog({ site, pagesOnly = false, page = null, navigate, o
     if (text.value === "") return (shownPage.value ? at.groups(shownPage.value).find(({ kind, entries }) => kind !== "page-text" && entries.length > 0)?.entries ?? [] : []).slice(0, FIRST_ENTRIES);
     return at.types.flatMap((type) => type.entries).filter((key) => entryMatches(at, key, text.value)).slice(0, MOST_ENTRIES);
   });
-  const rules = signal<readonly ContentRule[]>([]);
+  const rules = signal<readonly ContentRule[] | null>(null);
   // Their names tell where they show, which takes a look at every page. That is done between keystrokes.
   getScope().effect(() => {
     const at = index.value, project = site.shown.value;
@@ -80,12 +80,13 @@ export function SearchDialog({ site, pagesOnly = false, page = null, navigate, o
     return [
       ...DESTINATIONS.map(({ label, href }) => ({ label, href, kind: "Workspace" })),
       ...(at?.types ?? []).map((type) => ({ label: type.name, kind: "Content type", href: contentHref(type) })), ...views, ...compositions,
-      ...rules.value.map(({ key, name }) => ({ label: name, kind: "Content rule", href: ruleHref(key) })),
+      ...(rules.value ?? []).map(({ key, name }) => ({ label: name, kind: "Content rule", href: ruleHref(key) })),
     ].filter((item) => `${item.label} ${item.kind}`.toLocaleLowerCase().includes(text.value));
   }, (left, right) => left.length === right.length && left.every((item, at) => item.href === right[at]!.href));
   const actions = computed(() => (pagesOnly ? [] : paletteCommands.value.filter((command) => commandMatches(command, query.value))));
   const heading = computed(() => (text.value === "" && shownPage.value ? index.value?.page(shownPage.value)?.title ?? "Content" : "Content"));
-  const nothing = computed(() => index.value !== null && entries.value.length + pages.value.length + places.value.length + actions.value.length === 0);
+  const reading = computed(() => index.value === null || (!pagesOnly && rules.value === null));
+  const nothing = computed(() => entries.value.length + pages.value.length + places.value.length + actions.value.length === 0);
 
   const leave = (run: () => void) => { onClose(); run(); };
   const goPage = (pathname: string) => leave(() => {
@@ -150,8 +151,8 @@ export function SearchDialog({ site, pagesOnly = false, page = null, navigate, o
               );
             }}</For>
           </>}</Show>
-          <Show when={nothing}>{() => <p class="cms-none" role="status">{pagesOnly ? "No pages found" : "No pages or entries found"}</p>}</Show>
-          <Show when={computed(() => index.value === null)}>{() => <p class="cms-none" role="status">{computed(() => site.error.value ?? "Reading the project…")}</p>}</Show>
+          <Show when={computed(() => nothing.value && !reading.value)}>{() => <p class="cms-none" role="status">{pagesOnly ? "No pages found" : "No pages or entries found"}</p>}</Show>
+          <Show when={computed(() => index.value === null || (nothing.value && reading.value))}>{() => <p class="cms-none" role="status">{computed(() => site.error.value ?? "Reading the project…")}</p>}</Show>
         </div>
       </div>
     </Dialog>

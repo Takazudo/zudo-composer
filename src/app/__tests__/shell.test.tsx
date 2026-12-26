@@ -276,7 +276,22 @@ describe("Search", () => {
     press({ key: "/" });
     await settle();
     fireEvent.input(screen.getByRole("searchbox"), { target: { value: "no such thing" } });
-    await settle();
-    expect(screen.getByRole("dialog")).toHaveTextContent("No pages or entries found");
+    await vi.waitFor(() => expect(screen.getByRole("dialog")).toHaveTextContent("No pages or entries found"));
+  });
+
+  it("does not call a content rule missing while a large site's rules are still being read", async () => {
+    await open();
+    let now = performance.now();
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => (now += 20));
+    try {
+      press({ key: "/" });
+      await settle();
+      fireEvent.input(screen.getByRole("searchbox"), { target: { value: "open courses content rule" } });
+      await settle();
+      const dialog = within(screen.getByRole("dialog"));
+      expect(dialog.getByRole("status")).toHaveTextContent("Reading the project…");
+      await vi.waitFor(() => expect(dialog.getAllByRole("link").length).toBeGreaterThan(0));
+      expect(dialog.queryByRole("status")).toBeNull();
+    } finally { clock.mockRestore(); }
   });
 });
