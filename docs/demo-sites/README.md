@@ -475,10 +475,10 @@ slot**, already materialised. It never receives an array prop. Therefore:
 - **The Mapping query does the server-side share**, with query `conditions` and
   `sort`. `refers-to-enclosing` on a `reference` or `reference-list` field lists
   the entries that name the page's own entry (a category's products, a tag's
-  articles), so one rule serves every such page and a new category needs no
-  code. `equals` on a `choice`, `boolean` or `slug` field picks a fixed set
-  ("featured" strips, the links of the header). Client-side filtering only
-  narrows further within one page.
+  articles), so one rule serves every such page, also the page of a category
+  that an editor adds. `equals` on a `choice`, `boolean` or `slug` field picks
+  a fixed set ("featured" strips, the links of the header). Client-side
+  filtering only narrows further within one page.
 
 ### What a Mapping can put into an item
 

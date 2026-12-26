@@ -130,12 +130,15 @@ test("another author's save only asks something where both changed the same fiel
   await author.close();
 });
 
-test("a new entry gets its page at once and its place in the list", async ({ page, documentReady }) => {
+test("a new entry gets its place in the lists and its own page at once", async ({ page, documentReady }) => {
   await openStudio(page, documentReady, "/content?provider=content-filesystem&model=journal-articles", { height: 900, opens: "Journal articles" });
   await middle(page).getByRole("button", { name: /^Add entry/ }).click();
   await expect(field(page, "Heading")).toBeFocused();
   await field(page, "Heading").fill("Write the ending first");
   await field(page, "Slug").fill("write-the-ending-first");
+  await expect(livePage(page).getByText("Write the ending first", { exact: true })).toBeVisible();
+  await middle(page).getByRole("button", { name: "All locations" }).click();
+  await page.getByRole("dialog", { name: "Where this appears" }).getByRole("button", { name: /Body/ }).click();
   await expect(livePage(page).getByRole("heading", { level: 1 })).toHaveText("Write the ending first");
   await saveDraft(page).click();
   await expect(state(page, "Draft saved")).toBeVisible();

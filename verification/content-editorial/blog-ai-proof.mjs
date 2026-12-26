@@ -141,7 +141,7 @@ try {
   hold();
   await prepare("![Slow figure](/zc-slow-figure.png)", RENDERING);
   await closePanel();
-  await page.getByRole("complementary", { name: "Workspace navigation" }).getByRole("link", { name: /^Articles/ }).click();
+  await page.getByRole("complementary", { name: "Workspace navigation" }).getByRole("link", { name: /^Articles(?! content)/ }).click();
   await page.getByRole("region", { name: "Workspace", exact: true }).getByRole("link", { name: /Reading slowly on purpose/ }).click();
   await expect(title).toHaveValue("Reading slowly on purpose", { timeout: 30_000 });
   await page.goBack();
