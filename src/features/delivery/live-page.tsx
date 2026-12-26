@@ -13,10 +13,33 @@ export const TARGET_ATTRIBUTE = "data-composer-target";
 const opened = new Map<string, readonly boolean[]>();
 const parts = (roots: readonly Element[]) => roots.flatMap((root) => [...(root instanceof HTMLDetailsElement ? [root] : []), ...root.querySelectorAll("details")]);
 
+// Comments bracket what one node drew: neither the layout nor a selector sees them.
+const OPENS = "composer-node ";
+const CLOSES = "/composer-node";
+
+/** The innermost node whose brackets stand around an element. */
+function nodeAround(element: Element): string | undefined {
+  let closed = 0;
+  for (let at = element.previousSibling; at; at = at.previousSibling) {
+    if (!(at instanceof Comment)) continue;
+    if (at.data === CLOSES) closed += 1;
+    else if (at.data.startsWith(OPENS) && closed-- === 0) return at.data.slice(OPENS.length);
+  }
+  return undefined;
+}
+
+/** Names what a component draws later, such as Markdown once it is formatted. */
+const drawnLater = new MutationObserver((changes) => {
+  for (const node of changes.flatMap(({ addedNodes }) => [...addedNodes])) {
+    const id = node instanceof Element && !node.hasAttribute(TARGET_ATTRIBUTE) ? nodeAround(node) : undefined;
+    if (id !== undefined) (node as Element).setAttribute(TARGET_ATTRIBUTE, id);
+  }
+});
+
 /**
  * Marks every root element of one node. A component draws no element of its own
- * here: two empty elements bracket its output and leave before the browser
- * paints. An element that a child drew keeps the child's name.
+ * here: two empty elements bracket its output and become comments before the
+ * browser paints. An element that a child drew keeps the child's name.
  */
 function MarkedNode({ id, children }: { id: string; children: Child }): Child {
   const scope = getScope();
@@ -25,16 +48,19 @@ function MarkedNode({ id, children }: { id: string; children: Child }): Child {
   const place = `${window.location.pathname} ${id}`;
   let roots: Element[] = [];
   scope.onActivate(() => {
-    for (let node = start.current?.nextSibling; node && node !== end.current; node = node.nextSibling) {
+    const [from, to] = [document.createComment(`${OPENS}${id}`), document.createComment(CLOSES)];
+    start.current!.replaceWith(from);
+    end.current!.replaceWith(to);
+    for (let node = from.nextSibling; node && node !== to; node = node.nextSibling) {
       if (!(node instanceof Element)) continue;
       roots.push(node);
       if (!node.hasAttribute(TARGET_ATTRIBUTE)) node.setAttribute(TARGET_ATTRIBUTE, id);
     }
-    start.current?.remove();
-    end.current?.remove();
+    drawnLater.observe(from.parentNode!, { childList: true });
     const kept = opened.get(place);
     const now = parts(roots);
     if (kept?.length === now.length) now.forEach((part, index) => { part.open = kept[index]!; });
+    return () => { from.remove(); to.remove(); };
   });
   scope.onCleanup(() => {
     const now = parts(roots);

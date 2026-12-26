@@ -76,6 +76,16 @@ function elementsNaming(page: Document, file: string, within: readonly Element[]
   return [...new Set(found.map((element) => element.closest("picture")?.querySelector("img") ?? element))];
 }
 
+/**
+ * What lies under the pointer, by the boxes the elements really have: a link
+ * can take the clicks of a whole card without covering its words. Enter on a
+ * link counts as a click too, but has no place on the page.
+ */
+function underPointer({ detail, clientX: x, clientY: y }: MouseEvent, page: Document): readonly Element[] | undefined {
+  if (detail === 0) return undefined;
+  return page.elementsFromPoint(x, y).filter((element) => [...element.getClientRects()].some((box) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom));
+}
+
 export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet, tag, onPick, covered = () => 0 }: PreviewControlOptions): PreviewControls {
   const editing = computed(() => studio.inspect.value && studio.version.value === "draft");
   /** Counts how often the page's own scripts drew something anew, such as a menu that only exists while it is open. */
@@ -252,9 +262,9 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
 
   // --- Pointer, links and keys inside the page --------------------------------
   /** What a click here edits. A button that opens or closes a part of the page keeps doing that, unless its own words are Content. */
-  const editedBy = (target: Element) => {
+  const editedBy = (target: Element, under: readonly Element[] = [target]) => {
     const at = drawn.value;
-    const hit = at && editing.value ? fieldUnder(at.areas, areasAround(at.areas, target), target) : null;
+    const hit = at && editing.value ? fieldUnder(at.areas, areasAround(at.areas, target), under) : null;
     const button = hit && menuButton(target);
     return button && !(hit.fieldId !== undefined && button.contains(at!.areas.own(hit.area, hit.fieldId))) ? null : hit;
   };
@@ -265,7 +275,7 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
     const anchor = target.closest("a");
     if (revealer.pressing()) { if (anchor) event.preventDefault(); return; }
     const at = drawn.value;
-    const hit = !event.altKey && event.button === 0 && !target.closest("select") ? editedBy(target) : null;
+    const hit = !event.altKey && event.button === 0 && !target.closest("select") ? editedBy(target, underPointer(event, page.document)) : null;
     if (hit) {
       event.preventDefault();
       event.stopPropagation();
@@ -338,7 +348,7 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
       const picked = target instanceof view.HTMLSelectElement ? target.selectedOptions[0] : undefined;
       const here = at && editing.value && target instanceof view.Element ? areasAround(at.areas, picked ?? target) : [];
       const opens = here.length > 0 && menuButton(target as Element) !== null && editedBy(target as Element) === null;
-      const area = opens ? null : (here.length > 1 ? fieldUnder(at!.areas, here, target as Element)?.area : here[0]) ?? null;
+      const area = opens ? null : (here.length > 1 ? fieldUnder(at!.areas, here, [target as Element])?.area : here[0]) ?? null;
       if (area !== pointed.value) pointed.value = area;
     }, { signal, passive: true });
     page.documentElement.addEventListener("mouseleave", unpoint, { signal });
@@ -360,9 +370,9 @@ export function controlPreview(scope: Scope, { studio, shown, fit, stage, sheet,
     const marked = `[${TARGET_ATTRIBUTE}]`;
     const drawnAnew = new view.MutationObserver((changes) => {
       const nodes = changes.flatMap(({ addedNodes, removedNodes }) => [...addedNodes, ...removedNodes]);
-      if (nodes.some((node) => node instanceof view.Element && (node.matches(marked) || node.querySelector(marked)))) redrawn.value += 1;
+      if (changes.some(({ type }) => type === "attributes") || nodes.some((node) => node instanceof view.Element && (node.matches(marked) || node.querySelector(marked)))) redrawn.value += 1;
     });
-    drawnAnew.observe(page.documentElement, { childList: true, subtree: true });
+    drawnAnew.observe(page.documentElement, { childList: true, subtree: true, attributeFilter: [TARGET_ATTRIBUTE] });
     void page.fonts?.ready.then(() => { if (!signal.aborted) jump(); });
     return () => { listeners.abort(); drawnAnew.disconnect(); style.remove(); pointed.value = null; };
   });

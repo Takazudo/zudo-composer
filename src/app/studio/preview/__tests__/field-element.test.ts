@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ContentValueSchema } from "../../../../content/model";
-import { fieldElement } from "../field-element";
+import { fieldElement, spellsText } from "../field-element";
 
 const TEXT: ContentValueSchema = { kind: "text" };
 let card: HTMLElement;
@@ -15,6 +15,9 @@ beforeEach(() => {
       <time class="day" datetime="2026-03-04">March 4</time>
       <div class="body"><p class="first">A <strong class="bold">small</strong> lamp</p><ul class="list"><li class="one">Brass</li><li class="two">Glass</li></ul></div>
       <a class="more" href="/website-preview/products/lamp">More</a>
+      <span class="place">07</span>
+      <p class="since">Mar 5, 2026</p>
+      <p class="short"><span class="cut">${"A lamp for late work. ".repeat(8).slice(0, 160)}…</span></p>
     </article>`;
   card = document.querySelector<HTMLElement>(".card")!;
 });
@@ -35,9 +38,22 @@ describe("the element that shows a field", () => {
     expect(found({ kind: "number" }, 1480)).toBe("price");
     expect(found({ kind: "number" }, 148)).toBeNull();
     expect(found({ kind: "number" }, 480)).toBeNull();
+    expect(found({ kind: "number" }, 7)).toBe("place");
+    expect(found({ kind: "number" }, 0)).toBeNull();
     expect(found({ kind: "date" }, "2026-03-04")).toBe("day");
     expect(found({ kind: "url" }, "/products/lamp")).toBe("more");
     expect(found({ kind: "asset-use", use: "image" }, { kind: "image", asset: { providerId: "files", assetId: "lamp" }, alt: "", decorative: true, caption: "" })).toBe("cover");
+  });
+
+  it("knows what a content rule makes of a date and of a long text", () => {
+    const long = "A lamp for late work. ".repeat(9);
+    expect(found({ kind: "date" }, "2026-03-05")).toBe("since");
+    expect(found(TEXT, long)).toBe("cut");
+    const [since, cut] = [".since", ".cut"].map((one) => card.querySelector(one)!);
+    expect(spellsText(since!, { kind: "date" }, "2026-03-05")).toBe(true);
+    expect(spellsText(since!, { kind: "date" }, "2026-03-04")).toBe(false);
+    expect(spellsText(cut!, TEXT, long)).toBe(true);
+    expect(spellsText(card, TEXT, long)).toBe(false);
   });
 
   it("holds a list and an object together by their parts", () => {

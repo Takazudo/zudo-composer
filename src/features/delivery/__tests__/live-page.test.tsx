@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { TrustedComponentPack } from "@zudo-composer/component-contract";
-import type { Child } from "@takazudo/zfb/zudo-react";
+import { Show, signal, type Child } from "@takazudo/zfb/zudo-react";
 import { compileSiteProject, type SiteCompiledRouteComposition } from "../../../site-project/compiler";
 import { render, settle, waitFor } from "../../../test/render";
 import { loadSampleSiteProjectWithAssetLock } from "../../../test/sample-asset-lock";
@@ -77,6 +77,29 @@ describe("live page frame", () => {
     expect(ids).toContain(own.root[0]!.id);
     expect(ids).toContain(linkedSource!.document.root[0]!.id);
     expect(page.root.querySelectorAll("i[hidden]")).toHaveLength(0);
+    page.close();
+  });
+
+  it("names what a component draws later, such as Markdown once it is formatted", async () => {
+    let finish!: () => void;
+    const late: TrustedComponentPack = {
+      ...activeComponentProvider.pack,
+      runtime: { ...activeComponentProvider.pack.runtime, components: { ...activeComponentProvider.pack.runtime.components,
+        "ui.prose-md": { ...activeComponentProvider.pack.runtime.components["ui.prose-md"]!, component: () => {
+          const ready = signal(false);
+          finish = () => { ready.value = true; };
+          return <Show when={ready} fallback={() => <pre class="late">raw</pre>}>{() => <div class="late">formatted</div>}</Show>;
+        } },
+      } },
+    };
+    const page = await openPage(late);
+    await page.show("/about", routes.get("/about")!);
+    const name = page.root.querySelector<HTMLElement>("pre.late")!.dataset.composerTarget;
+    expect(name).toBeTruthy();
+    finish(); await settle();
+    const drawn = page.root.querySelector<HTMLElement>("div.late")!;
+    expect(drawn.dataset.composerTarget).toBe(name);
+    expect(marked(page.root).filter((element) => element.dataset.composerTarget === name)).toEqual([drawn]);
     page.close();
   });
 

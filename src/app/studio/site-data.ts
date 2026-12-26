@@ -15,6 +15,7 @@ import { changedFields, createEntryDrafts, withDrafts, type EntryDrafts, type En
 import { entryKey, entryRef } from "./entry-refs";
 import { createPauses } from "./pauses";
 import { siteIndexSteps, type SiteIndex } from "./site-index";
+import { standInText } from "./stand-in";
 
 export interface SiteData {
   readonly phase: ReadonlySignal<"loading" | "ready" | "failed">;
@@ -80,17 +81,14 @@ function withPublished(project: SiteProject, content: PublishedContent): SitePro
   return { ...project, providers: { ...project.providers, content: project.providers.content.map((provider) => ({ ...provider, entries: content.find(({ id }) => id === provider.id)?.entries ?? [] })) } };
 }
 
-const NAMED_WHILE_EMPTY: ReadonlySet<ContentFieldDefinition["kind"]> = new Set(["text", "long-text", "markdown"]);
-
 /**
  * Empty texts as their field's name: all of a new Entry's, so it shows on the
  * page what goes where, and otherwise the ones it cannot be published without.
  */
 function withNames(model: ContentModelRecord, entry: ContentEntryRecord, isNew: boolean, decisive: ReadonlySet<string>): ContentEntryRecord {
   const names = model.document.fields.flatMap((field) => {
-    const value = entry.values[field.id];
-    const empty = value === undefined || (typeof value === "string" && value.trim() === "");
-    return empty && (isNew || field.required) && NAMED_WHILE_EMPTY.has(field.kind) && !decisive.has(field.id) ? [[field.id, `〈${field.label}〉`]] : [];
+    const name = (isNew || field.required) && !decisive.has(field.id) ? standInText(field, entry.values[field.id]) : undefined;
+    return name === undefined ? [] : [[field.id, name]];
   });
   return names.length ? { ...entry, values: { ...entry.values, ...Object.fromEntries(names) } } : entry;
 }

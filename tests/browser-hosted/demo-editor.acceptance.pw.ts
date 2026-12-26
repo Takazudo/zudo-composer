@@ -269,6 +269,17 @@ test.describe(`demo editor: ${context.name}`, () => {
     expect(failures, failures.join("\n")).toEqual([]);
   });
 
+  test("opens Sample Studio's Markdown where its formatted text is clicked", async ({ page }) => {
+    test.skip(context.name !== "sample", "The words are Sample Studio's.");
+    const failures = watchRuntimeFailures(page);
+    await page.setViewportSize({ width: 1_280, height: 800 });
+    await openSitemap(page);
+    await rail(page).getByRole("link", { name: "About", exact: true }).click();
+    await livePage(page).getByText(/^Each of us leads one part of a project/).click({ timeout: 20_000 });
+    await expect(middle(page).getByRole("textbox", { name: "Body", exact: true })).toBeFocused();
+    expect(failures, failures.join("\n")).toEqual([]);
+  });
+
   test("keeps Sample Studio's upload and layout checks", async ({ page, context: browserContext }, testInfo) => {
     test.skip(context.name !== "sample", "The deeper upload/layout contract belongs to Sample Studio.");
     const failures = watchRuntimeFailures(page);
