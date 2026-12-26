@@ -171,7 +171,7 @@ export default defineComposerConfig({
   nativeEditing: { source: "workspace" },
   hostDocument: {
     module: ${JSON.stringify(`${name}/host-document`)}, rendererId: "starter-pack", rendererVersion: "1",
-    capabilities: { version: 1, preview: "overlay", occurrences: true, metadata: false },
+    capabilities: { version: 1, preview: "overlay" },
   },
 });
 `;

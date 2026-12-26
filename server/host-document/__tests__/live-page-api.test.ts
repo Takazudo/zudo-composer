@@ -1,4 +1,3 @@
-import { EventEmitter } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,10 +20,12 @@ const mocks = vi.hoisted(() => ({ context: undefined as unknown, renderDocument:
 vi.mock("../../host-context.mjs", () => ({ loadHostContext: async () => mocks.context }));
 vi.mock("../../module-evaluator.mjs", () => ({ createModuleEvaluator: () => async () => ({ renderDocument: mocks.renderDocument }) }));
 vi.mock("../../../plugins/component-pack.mjs", () => ({ resolveComponentPack: () => ({ entryPath: "proof/renderer" }) }));
-import { installNativeEditApi } from "../../../plugins/native-edit-api";
+import { FILE_PROVIDER_CAPABILITY_HEADER } from "../../../plugins/file-provider-http.mjs";
+import { installLocalSiteApi } from "../../../plugins/local-site-api";
 
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=", "base64");
 const HOST = { host: "127.0.0.1:4300", origin: "http://127.0.0.1:4300" };
+const CAPABILITY = "one-server-only";
 const providerId = "content-filesystem";
 
 const cleanup: (() => Promise<unknown>)[] = [];
@@ -43,7 +44,7 @@ async function openEndpoint({ preview = "overlay", bound = true }: { preview?: "
   const composerConfig = composer({ workspaceRoot, pack: "proof/components", hostDocument: {
     module: "proof/renderer", jsxImportSource: "@takazudo/zfb/zudo-react", rendererId: "host", rendererVersion: "1",
     site: { name: "Courses", trailingSlash: true },
-    capabilities: { version: 1, preview, metadata: false, occurrences: false },
+    capabilities: { version: 1, preview },
   } }, { env: {} });
   const assets = await createFilesystemAssetStore({ assetsStoreRoot: composerConfig.paths.assets });
   const project = courseSite();
@@ -61,34 +62,28 @@ async function openEndpoint({ preview = "overlay", bound = true }: { preview?: "
     if (id.endsWith("server/authoring-workspace/capture.ts")) return { ...capture, captureAuthoringWorkspace: captureWorkspace, resolveAuthoringRendererIdentity: readRenderer, resolveAuthoringPackIdentity: async () => packIdentity };
     return import(/* @vite-ignore */ id.replace("/@fs", ""));
   };
-  const events = new Map<string, (...args: never[]) => void>();
   let middleware!: (request: unknown, response: unknown, next: () => void) => Promise<void>;
   const server = {
     config: { server: { https: false } }, watcher: { on: vi.fn() }, ssrLoadModule: loadModule,
-    ws: { on: (name: string, listener: (...args: never[]) => void) => events.set(name, listener), send: vi.fn() },
+    ws: { send: vi.fn() },
     middlewares: { use: (handler: typeof middleware) => { middleware = handler; } },
   };
   const lease = await acquireAuthoringLease(workspaceRoot, "live-page-test");
   cleanup.push(() => lease.release());
   const execute = vi.fn((action: () => Promise<unknown>) => lease.execute(action));
-  const api = await installNativeEditApi(server as unknown as ViteDevServer, { execute } as never, workspaceRoot, bound ? { workspaceId: "proof", project } : undefined);
-  cleanup.push(api.close);
+  const api = await installLocalSiteApi(server as unknown as ViteDevServer, { execute } as never, CAPABILITY, workspaceRoot, bound ? { workspaceId: "proof", project } : undefined);
+  cleanup.push(async () => api.close());
 
-  const socket = new EventEmitter();
-  const clientId = "10000000-1000-4000-8000-000000000001";
-  events.get("connection")!(socket as never, { headers: HOST } as never);
-  events.get("native:bind")!({ clientId, capability: api.config.capability, epoch: null } as never, { socket, send: vi.fn() } as never);
-
-  const start = (operation: string, input: object = {}, epoch = 0) => {
+  const start = (operation: string, input: object = {}, { headers = {}, remoteAddress = "127.0.0.1" }: { headers?: Record<string, string>; remoteAddress?: string } = {}) => {
     const request = httpRequest([Buffer.from(JSON.stringify({ operation, input: { workspaceId: "proof", ...input } }))]);
-    Object.assign(request, { url: "/__zudo-native-edit", method: "POST", headers: { ...HOST, "content-type": "application/json", "x-zudo-native-capability": api.config.capability, "x-zudo-native-client": clientId, "x-zudo-native-epoch": String(epoch) } });
-    Object.defineProperties(request.socket, { remoteAddress: { value: "127.0.0.1" }, localPort: { value: 4300 } });
+    Object.assign(request, { url: api.config.endpoint, method: "POST", headers: { ...HOST, "content-type": "application/json", [FILE_PROVIDER_CAPABILITY_HEADER]: CAPABILITY, ...headers } });
+    Object.defineProperties(request.socket, { remoteAddress: { value: remoteAddress }, localPort: { value: 4300 } });
     const response = httpResponse();
     const done = middleware(request, response, () => { throw new Error("Unexpected next."); });
     return { response, answer: async () => { await done; return { status: response.statusCode, ...JSON.parse(String(response.end.mock.calls[0]![0])) }; } };
   };
-  const call = (operation: string, input?: object, epoch?: number) => start(operation, input, epoch).answer();
-  const page = (input: object = {}, epoch?: number) => call("page-document", { pathname: "/", entries: [], without: [], ...input }, epoch);
+  const call = (operation: string, input?: object, from?: Parameters<typeof start>[2]) => start(operation, input, from).answer();
+  const page = (input: object = {}, from?: Parameters<typeof start>[2]) => call("page-document", { pathname: "/", entries: [], without: [], ...input }, from);
   const saved = async (id: string) => (await content.readAll()).entries.find((entry) => entry.id === id)!;
   const edited = async (id: string, values: object) => { const record = await saved(id); return { providerId, record: { ...record, values: { ...record.values, ...values } } }; };
   return { assets, content, captureWorkspace, readRenderer, execute, start, call, page, saved, edited };
@@ -157,10 +152,21 @@ it("shows saved pages only where the renderer cannot draw unsaved values", async
   expect((await page()).result.html).toContain("Drawing");
 });
 
-it("refuses other sessions, unknown types, malformed records and changed renderer source", async () => {
+it("answers only the editor of this server, in a browser of the same computer", async () => {
+  const { page, execute } = await openEndpoint();
+  const strangers: Parameters<typeof page>[1][] = [
+    { headers: { [FILE_PROVIDER_CAPABILITY_HEADER]: "another-server" } },
+    { headers: { origin: "https://elsewhere.example" } },
+    { headers: { "content-type": "text/plain" } },
+    { remoteAddress: "192.0.2.7" },
+  ];
+  for (const from of strangers) expect(await page({}, from)).toMatchObject({ status: 403, error: { code: "forbidden" } });
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it("refuses unknown types, malformed records and changed renderer source", async () => {
   const { page, saved, readRenderer } = await openEndpoint();
   const record = await saved("drawing");
-  expect((await page({}, 9)).error.code).toBe("stale-browser");
   expect((await page({ entries: [{ providerId, record: { ...record, modelId: "teacher" } }] })).error.code).toBe("not-found");
   expect((await page({ entries: [{ providerId, record: { ...record, values: "all" } }] })).error.code).toBe("invalid-request");
   readRenderer.mockResolvedValueOnce({ id: "host", version: "1", module: "proof/renderer", digest: "d".repeat(64) });

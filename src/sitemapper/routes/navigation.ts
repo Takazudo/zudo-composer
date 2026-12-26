@@ -28,9 +28,6 @@ function resolveDestination(destination: SitemapNavigationDestination, index: Re
   if (matches.length !== 1 || index.paths.get(matches[0]!.pathname) !== 1) return { status: "ambiguous" };
   return { status: "resolved", href: matches[0]!.pathname, external: false, nodeId: matches[0]!.nodeId };
 }
-export function resolveSitemapDestination(destination: SitemapNavigationDestination, routes: readonly DerivedSitemapRoute[]) {
-  return resolveDestination(destination, indexRoutes(routes));
-}
 export function resolveSitemapNavigation(navigation: SitemapNavigation, routes: readonly DerivedSitemapRoute[]): ResolvedSitemapNavigation {
   const output: ResolvedSitemapNavigation = { primary: [], footer: [], diagnostics: [] };
   const index = indexRoutes(routes);

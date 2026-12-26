@@ -1,5 +1,5 @@
 import type { JsonValue } from "@zudo-composer/component-contract";
-import type { ContentEntryRecord, ContentFieldDefinition, ContentFieldKind, ContentAssetUse, ContentModelRecord, ContentRecordRef, ContentValueSchema } from "./types";
+import type { ContentEntryRecord, ContentFieldDefinition, ContentModelRecord, ContentValueSchema } from "./types";
 
 export interface ContentValueLocation {
   field: ContentFieldDefinition;
@@ -21,19 +21,6 @@ export function traverseContentValues(model: ContentModelRecord, entry: ContentE
   return result;
 }
 
-export function createContentValueSchema(kind: ContentFieldKind, target?: ContentRecordRef): ContentValueSchema {
-  switch (kind) {
-    case "choice": return { kind, options: [{ value: "option", label: "Option" }] };
-    case "reference": case "reference-list":
-      if (!target) throw new TypeError("Reference schema requires an explicit target model.");
-      return kind === "reference" ? { kind, target } : { kind, target, ordered: true };
-    case "object": return { kind, fields: [] };
-    case "list": return { kind, item: { kind: "text" } };
-    case "asset-use": return { kind, use: "image" };
-    default: return { kind };
-  }
-}
-
 export function traverseContentSchema(fields: readonly ContentFieldDefinition[]): { schema: ContentValueSchema; field: ContentFieldDefinition; path: readonly string[] }[] {
   const result: ReturnType<typeof traverseContentSchema> = [];
   function visit(schema: ContentValueSchema, field: ContentFieldDefinition, path: string[]): void {
@@ -43,14 +30,4 @@ export function traverseContentSchema(fields: readonly ContentFieldDefinition[])
   }
   for (const field of fields) visit(field, field, [field.id]);
   return result;
-}
-
-/** The resolver supplies an asset URL; no asset notes or mutable metadata become presentation. */
-export function projectContentAssetUse(use: ContentAssetUse, url: string): Record<string, JsonValue> {
-  switch (use.kind) {
-    case "image": return { src: url, alt: use.decorative ? "" : use.alt, decorative: use.decorative, caption: use.caption };
-    case "download": return { href: url, label: use.label, showSize: use.showSize, showType: use.showType };
-    case "link": return { href: url, label: use.label };
-    case "card": return { href: url, title: use.title, description: use.description };
-  }
 }

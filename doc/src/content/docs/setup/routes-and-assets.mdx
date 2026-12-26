@@ -19,15 +19,15 @@ The installed tool's authoring routes are the exact entries in
 | --- | --- |
 | `/` | The Sitemap, at the page that was open last or the home page. |
 | `/composer` | Page composition: which component draws which part, read-only. |
-| `/composer/preview` | Isolated, same-origin Composer preview document. |
+| `/composer/preview` | A Markdown field's formatted text, shown inside the editor. |
 | `/content` | Entries by content type. |
 | `/mapping` | Content rules: which Entries a page takes, read-only. |
 | `/sitemapper` | Page tree with each page's texts, metadata and structure, and the map. |
 | `/assets` | Assets library and upload/delivery status. |
 
-`/composer/preview` is an implementation boundary for the Composer iframe
-protocol, not a separate public product. It stays isolated from the consuming
-host project and from the host's file-provider plumbing.
+`/composer/preview` is a frame of the editor, not a page to open: it is a document
+of its own so that the host's stylesheet never reaches the editor. Opened directly,
+it only links to the editor.
 
 ## Activated host site
 

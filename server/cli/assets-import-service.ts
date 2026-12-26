@@ -9,7 +9,6 @@ import { createFilesystemAssetStore } from "../../src/assets/storage/filesystem/
 import { isPlainObject } from "../../src/shared";
 import type { ResolvedComposerConfig } from "../config";
 
-export interface AssetImportRequest { manifest: string }
 export interface AssetImportResult { added: number; skipped: number }
 export type AssetImportResponse =
   | { ok: true; result: AssetImportResult }

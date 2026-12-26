@@ -1,8 +1,5 @@
-/** Default filesystem transport hook, installed by the authoring shell only.
- * Domain stores stay independent of application UI and coordination state. */
-let transport: typeof fetch | undefined;
-export const authoringFetch: typeof fetch = (input, init) => (transport ?? globalThis.fetch)(input, init);
-export function installAuthoringFetch(value: typeof fetch): () => void {
-  transport = value;
-  return () => { if (transport === value) transport = undefined; };
-}
+import { retryAuthoringRead } from "./authoring-read-retry";
+
+/** Every request to the server that keeps the project. */
+export const authoringFetch: typeof fetch = (input, init) =>
+  retryAuthoringRead(input, init, (signal) => globalThis.fetch(input, signal ? { ...init, signal } : init));

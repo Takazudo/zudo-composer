@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { isContentAssetUse, projectContentAssetUse } from "../../../content/model";
+import { isContentAssetUse } from "../../../content/model";
 import { assetVersionUrl } from "../../model";
 import { assetDownloadBlocks, assetDownloadMarkdown, parseAssetDownloadBlock, type AssetDownloadUse } from "../download";
 const use: AssetDownloadUse = { kind: "download", asset: { providerId: "asset-files", assetId: "bundle" }, label: "Get bundle", showSize: true, showType: false };
@@ -9,7 +9,6 @@ const resolved = { url: assetVersionUrl("a".repeat(64), "application/zip"), file
 describe("download block boundary", () => {
   it("round-trips explicit references and exposes presentation flags without metadata leakage", () => {
     expect(parseAssetDownloadBlock(assetDownloadMarkdown(use, resolved))).toEqual({ use, resolved });
-    expect(projectContentAssetUse(use, resolved.url)).toEqual({ href: resolved.url, label: use.label, showSize: true, showType: false });
     expect(isContentAssetUse({ ...use, showSize: "yes" })).toBe(false);
     expect(isContentAssetUse({ ...use, notes: "private" })).toBe(false);
   });

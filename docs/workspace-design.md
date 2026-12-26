@@ -170,17 +170,14 @@ Entry editor has nothing to register: it writes once, when the author saves.
 ```ts
 const session = integration.sessions.register(
   { feature: "Asset metadata", providerId, workspaceId: integration.workspace.id },
-  { flush: () => queue.flush(), retry: () => queue.retry() },
+  { flush: () => written, retry: () => writeAgain() },
 );
 // Every accepted draft, before its debounce/write:
 session.changed();
 // Unmount: detach presentation; the registry retains outstanding flush handles.
 session.detach();
-void queue.close();
 ```
 
-`SaveQueue.close()` refuses further edits and drains the newest queued draft even
-behind an active write. Closed queues retain error state and support flush/retry.
 The registry retains failed detached handles and reports feature/provider/record
 details. Its barrier retries if session generations change during flushing.
 Moving to another screen waits for registered writes, and a failed one keeps the

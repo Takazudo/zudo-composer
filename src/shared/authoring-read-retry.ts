@@ -1,7 +1,7 @@
-/** Internal transport hint; never an authorization header or server write bypass. */
+/** Marks a request that only reads, so that it can be sent again. The server does not look at it. */
 export const AUTHORING_READ_HEADER = "x-zudo-authoring-read";
 
-/** Retry only explicitly read-only requests refused before admission. */
+/** A read that comes while a save is still being written is sent again until it gets through; anything else is sent once. */
 export async function retryAuthoringRead(
   input: RequestInfo | URL,
   init: RequestInit | undefined,
@@ -19,18 +19,11 @@ export async function retryAuthoringRead(
   try {
     for (;;) {
       signal.throwIfAborted();
-      let busy = false;
-      try {
-        const response = await attempt(signal);
-        signal.throwIfAborted();
-        if (response.status === 409 || response.status === 429) {
-          const value = await response.clone().json().catch(() => null);
-          busy = value?.ok === false && value?.error?.code === "authoring-busy";
-        }
-        if (!busy) return response;
-      } catch (cause) {
-        if (!(cause && typeof cause === "object" && "code" in cause && cause.code === "authoring-busy")) throw cause;
-      }
+      const response = await attempt(signal);
+      signal.throwIfAborted();
+      if (response.status !== 409 && response.status !== 429) return response;
+      const value = await response.clone().json().catch(() => null);
+      if (value?.ok !== false || value.error?.code !== "authoring-busy") return response;
       await new Promise<void>((resolve, reject) => {
         const stop = () => { clearTimeout(timer); signal.removeEventListener("abort", stop); reject(signal.reason); };
         const timer = setTimeout(() => { signal.removeEventListener("abort", stop); resolve(); }, options.delayMs ?? 250);

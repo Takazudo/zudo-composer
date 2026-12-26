@@ -38,7 +38,3 @@ export function normalizedClipboardFiles(transfer: FileTransfer, now: UploadNow 
     });
   });
 }
-
-export function uploadExtensionForMime(mime: string): string {
-  return extensionByMime[mime.toLowerCase()] ?? "bin";
-}

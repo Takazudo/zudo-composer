@@ -1,0 +1,67 @@
+---
+title: Source Export and Templates
+sidebar_position: 5
+description: How a Composition becomes JSX source, and how global templates are shared between Compositions.
+---
+
+## A Composition exports to JSX
+
+[file: src/composer/source/generate-jsx.ts](https://github.com/Takazudo/zudo-composer/blob/main/src/composer/source/generate-jsx.ts)
+exports `generateJsx(document, manifest, options)`. It emits deterministic
+zudo-react JSX using the manifest's public imports, stable import ordering,
+collision-safe aliases, escaped values, and named-slot expressions. The virtual
+document root becomes a Fragment. Opaque or invalid nodes block export with
+diagnostics; unresolved managed download references must be captured first.
+
+[file: src/composer/source/plan-linked-jsx.ts](https://github.com/Takazudo/zudo-composer/blob/main/src/composer/source/plan-linked-jsx.ts)
+exports `planLinkedJsxModules`. It accepts an already-loaded same-provider
+dependency closure and a record-ID-to-module-specifier function. It plans
+standalone, global-template, and linked-consumer modules without filesystem or
+provider I/O. Linked consumer modules import their template module; browser
+export can instead materialize an explicit standalone snapshot.
+
+The editor never runs this source. Its previews receive a page as data and draw it
+with the configured component pack, or show the document that the
+[host's own renderer](https://github.com/Takazudo/zudo-composer/blob/main/docs/host-document-renderer.md)
+returned.
+
+## Global templates and reuse
+
+A Global template is a Composition whose `document.publication.kind` is
+`"global-template"`, saved under the host's `compositionsDir` like any other
+Composition. There is no templates directory or separate template file format.
+[file: src/composer/model/types.ts](https://github.com/Takazudo/zudo-composer/blob/main/src/composer/model/types.ts)
+defines its single outlet:
+
+```ts
+interface GlobalTemplateOutlet {
+  id: string;
+  label: string;
+  target: { parentId: string; slotId: string };
+}
+
+interface CompositionBinding {
+  sourceRecordId: RecordId;
+  outletId: string;
+}
+```
+
+The outlet points to a real component slot, and its ID stays stable when its
+label or target changes. A consumer keeps its local roots and a binding;
+provider identity comes from the consumer's containing provider. The source
+document remains separate.
+
+The resolver in
+[file: src/composer/reuse/resolver.ts](https://github.com/Takazudo/zudo-composer/blob/main/src/composer/reuse/resolver.ts)
+checks the source, publication, outlet, and local-root compatibility. It rejects
+self-reference and nested templates. Failed resolution preserves both the
+binding and local content. `materialize.ts` constructs a transient view with
+read-only template ownership and editable local ownership; a broken binding
+blocks derived linked output while retaining local editing.
+
+Detaching a resolved template as a standalone snapshot is an explicit lifecycle
+operation that reissues node IDs. Removing a broken binding is also explicit.
+Patterns, represented by `publication.kind: "pattern"`, are detached clones
+rather than live template links. `src/composer/reuse/lifecycle.ts` delegates
+source deletion/unpublishing to provider-owned dependency checks so a template
+still used by consumers cannot be silently removed.

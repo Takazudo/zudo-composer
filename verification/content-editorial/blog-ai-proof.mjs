@@ -88,7 +88,7 @@ try {
   const restart = async () => { settling = true; await host.restart(); };
   const visit = async () => {
     settling = true;
-    await page.goto(`${host.origin}/composer/preview`, { waitUntil: "networkidle" });
+    await page.goto(`${host.origin}/website-preview`, { waitUntil: "networkidle" });
     settling = false;
     await page.goto(article("article-the-quiet-hour"), { waitUntil: "networkidle" });
   };

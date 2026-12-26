@@ -160,4 +160,3 @@ export function resolvePage(capture: HostCapture, request: InspectPageRequest) {
     grammar: buildGrammar({ manifest: capture.manifest, templates: capture.records.compositions.map((record) => record.document) }),
   };
 }
-export const inspectPage = resolvePage;

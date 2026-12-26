@@ -12,7 +12,7 @@ try {
   await held.addInitScript((key) => {
     if (!globalThis.localStorage.length) globalThis.localStorage.setItem(key, "synthetic-private-value");
   }, journal);
-  for (const path of ["/", "/composer?native=1", "/content", "/assets"]) {
+  for (const path of ["/", "/composer", "/content", "/assets"]) {
     await held.goto(url.origin + path);
     await expect(held.getByRole("heading", { name: "Editing is paused in this browser" })).toBeVisible({ timeout: 15000 });
     await expect(held.locator("button,input,textarea")).toHaveCount(0);

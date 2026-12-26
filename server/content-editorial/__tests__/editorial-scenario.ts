@@ -1,8 +1,8 @@
 // The decisive editorial scenario, run unchanged against every backend that
 // answers the shared boundary. It imports no test framework: a backend's own
 // suite supplies the assertion and calls it.
-import type { ContentEntryRef } from "../model";
-import { EditorialError, type ContentEditorialBoundary, type EditorialProvenance, type EditorialRevision } from "./types";
+import type { ContentEntryRef } from "../../../src/content/model";
+import { EditorialError, type ContentEditorialBoundary, type EditorialProvenance, type EditorialRevision } from "../../../src/content/editorial/types";
 
 export interface EditorialScenarioHarness {
   readonly entry: ContentEntryRef;

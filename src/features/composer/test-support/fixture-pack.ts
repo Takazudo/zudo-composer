@@ -1,7 +1,7 @@
 import { h, type Child } from "@takazudo/zfb/zudo-react";
 import { defineComponentPack } from "@zudo-composer/component-contract";
 import { createComposerComponentProvider } from "../component-provider";
-import { COMPOSITION_SCHEMA_VERSION, type CompositionDocument } from "../headless-api";
+import { COMPOSITION_SCHEMA_VERSION, type CompositionDocument } from "../../../composer/model/types";
 
 type Props = Record<string, unknown> & { children?: Child };
 type FixtureComponent = (props: Props) => Child;

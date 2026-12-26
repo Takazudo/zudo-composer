@@ -18,7 +18,7 @@ import { defineSite, node, imageUse } from "../../../src/site-project/authoring"
 import { workspaceDomainRoots } from "../../../src/shared/workspace-scope";
 import { createFilesystemContentStore } from "../../../src/content/storage/filesystem/store";
 import { createFilesystemAssetStore } from "../../../src/assets/storage/filesystem/store";
-import { authoringStateDigest, captureAuthoringWorkspace, captureAuthoringWorkspaceState, compileAuthoringWorkspaceSnapshot, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, overlayAuthoringWorkspaceSnapshot, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity } from "../capture";
+import { authoringStateDigest, captureAuthoringWorkspace, captureAuthoringWorkspaceState, compileAuthoringWorkspaceSnapshot, isAuthoringWorkspaceSnapshotCurrent, isAuthoringWorkspaceSourceCurrent, resolveAuthoringPackIdentity, resolveAuthoringRendererIdentity } from "../capture";
 
 const roots: string[] = [];
 afterEach(async () => { vi.restoreAllMocks(); await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
@@ -135,30 +135,6 @@ it("remembers the file bytes that the last capture used, and no older ones", asy
   expect(remembered()).toEqual(["first.css", image].sort());
   await capture("second.css");
   expect(remembered()).toEqual(["second.css", image].sort());
-});
-
-it("compiles a snapshot with unsaved drafts laid over it, and validates them", async () => {
-  const options = await fixture(); const snapshot = await captureAuthoringWorkspace(options);
-  const compile = (value: typeof snapshot) => compileAuthoringWorkspaceSnapshot({ ...options, snapshot: value });
-  const withText = (text: string) => {
-    const project = structuredClone(snapshot.project);
-    project.providers.compositions[0]!.records[0]!.document.root[0]!.props.text = text;
-    return project;
-  };
-  const draft = overlayAuthoringWorkspaceSnapshot(snapshot, withText("Draft"));
-  const compiled = await compile(draft);
-  expect(compiled.build.routes[0]!.composition.document.root[0]!.props.text).toBe("Draft");
-  const { digest, ...body } = { ...structuredClone(snapshot), project: withText("Draft") };
-  expect(digest).toBe(snapshot.digest);
-  expect(compiled).toEqual(await compile({ ...body, digest: createHash("sha256").update(canonicalStringifyJson(body as never)).digest("hex") }));
-  // The captured snapshot stays as it was, and both are compared with the saved workspace that they came from.
-  expect((await compile(snapshot)).build.routes[0]!.composition.document.root[0]!.props.text).toBe("Reviewed");
-  expect(await isAuthoringWorkspaceSnapshotCurrent(options, draft)).toBe(true);
-
-  expect(() => { draft.project.name = "Changed"; }).toThrow(TypeError);
-  await expect(compile(overlayAuthoringWorkspaceSnapshot(snapshot, withText(1 as never)))).rejects.toThrow("Captured project is invalid");
-  await expect(compile(structuredClone(draft))).rejects.toThrow("digest mismatch");
-  expect(() => overlayAuthoringWorkspaceSnapshot(structuredClone(snapshot), withText("Draft"))).toThrow("captured in this process");
 });
 
 it("gives a capture without a digest the same identity and the same comparison as a snapshot", async () => {

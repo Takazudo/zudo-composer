@@ -66,7 +66,7 @@ a verified static artifact.
 | --- | --- | --- |
 | Authoring | `/` | The Sitemap, at the page that was open last or the home page |
 | Authoring | `/composer` | Page composition, read-only |
-| Authoring | `/composer/preview` | Isolated, same-origin Composer preview document |
+| Authoring | `/composer/preview` | A Markdown field's formatted text, shown inside the editor |
 | Authoring | `/content` | Entries by content type |
 | Authoring | `/mapping` | Content rules (Content-to-Composition bindings), read-only |
 | Authoring | `/sitemapper` | Page tree with each page's texts, metadata and structure, and the map |
@@ -76,7 +76,6 @@ a verified static artifact.
 | Delivery | `/assets/` | Build-emitted JavaScript, CSS, and the focused render WASM/glue |
 | Delivery | `/uploaded-assets/` | Committed images and PDFs from the host's `publicAssetsDir` |
 
-The `/composer/preview` route is an implementation boundary rather than a
-second public product. Likewise, `/site` is local release delivery; a static
-build serves the host website from its artifact root, where `/` is the site's
+`/composer/preview` is a frame of the editor rather than a page to open. Likewise,
+`/site` is local release delivery; a static build serves the host website from its artifact root, where `/` is the site's
 entry route.

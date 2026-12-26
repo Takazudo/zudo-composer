@@ -1,6 +1,6 @@
 import { signal, type ReadonlySignal, type Scope } from "@takazudo/zfb/zudo-react";
 
-/** The subscribe/snapshot shape Composer controllers expose (save queue, sessions, theme). */
+/** The subscribe/snapshot shape of a controller, such as the theme's. */
 export interface ExternalStore<T> {
   getSnapshot(): T;
   subscribe(listener: () => void): () => void;

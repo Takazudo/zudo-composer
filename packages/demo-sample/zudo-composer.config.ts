@@ -10,7 +10,7 @@ export default defineComposerConfig({
   nativeEditing: { source: "workspace" },
   hostDocument: {
     module: "demo-sample/host-document", rendererId: "demo-sample-pack", rendererVersion: "1",
-    capabilities: { version: 1, preview: "overlay", occurrences: true, metadata: true },
+    capabilities: { version: 1, preview: "overlay" },
     componentPresentation: {
       "ui.container": { transparent: true },
       "ui.stack": { transparent: true },

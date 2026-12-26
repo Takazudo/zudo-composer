@@ -92,11 +92,6 @@ export async function checkAssetLockPreconditions(lock: AssetReferenceLock, stor
     return validateAssetSnapshot(snapshot) && snapshot.mutationToken === lock.mutationToken && lock.pins.every((pin) => snapshot.records.some((record) => record.id === pin.assetId && record.revision === pin.metadataRevision && (pin.fileName === undefined || record.document.fileName === pin.fileName) && record.document.state === "active" && record.document.currentVersionId === pin.headVersionId && record.document.versions.some((version) => version.id === pin.versionId && version.mimeType === pin.mimeType && version.byteLength === pin.byteLength && version.url === pin.url)));
   } catch { return false; }
 }
-export function serializeAssetReferenceLock(lock: AssetReferenceLock): string {
-  if (!validateAssetReferenceLock(lock)) throw new TypeError("Invalid exact-version Assets lock.");
-  const canonical = (value: unknown): string => Array.isArray(value) ? `[${value.map(canonical).join(",")}]` : value && typeof value === "object" ? `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical((value as Record<string, unknown>)[key])}`).join(",")}}` : JSON.stringify(value);
-  return `${canonical(lock)}\n`;
-}
 /** Historical verification never asks for a mutable head or metadata snapshot.
  * A store offering pinManifest verifies every pin in one bulk request; a
  * narrower resolveVersion-only store is checked pin by pin. Lock pins are

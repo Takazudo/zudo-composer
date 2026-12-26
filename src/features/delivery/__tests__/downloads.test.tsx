@@ -5,6 +5,7 @@ import { ProseMd } from "@zudo-composer/ui";
 import { Fragment, h, type Child } from "@takazudo/zfb/zudo-react";
 import { renderToString } from "@takazudo/zfb/zudo-react/server";
 import { activeComponentProvider } from "../../composer/active-pack";
+import { pinPageAssets } from "../../../app/studio/preview/page-assets";
 import { DeliveryRuntime } from "../runtime";
 import { project, model, entry, composition, mapping, page, mappingSource } from "../../../site-project/compiler/__tests__/fixtures";
 import { resolveCompositionAsset } from "../../../site-project/assets/impact";
@@ -13,11 +14,9 @@ import { compileWithCapturedAsset } from "../../../site-project/assets/compile";
 import { createProjectAssetUsageInspection } from "../../../site-project/assets/usage";
 import { compileSiteProject } from "../../../site-project/compiler";
 import { assetDownloadMarkdown, assetDownloadBlocks, splitAssetDownloadMarkdown } from "../../../assets/integration/download";
-import { resolvePreviewAssetSnapshot } from "../../composer/preview/assets-snapshot";
 import { LiveAssetReferenceResolver } from "../../../assets/references";
 import { providerFixture } from "../../assets/__tests__/versioned-fixture";
 import { generateJsx } from "../../../composer/source/generate-jsx";
-import { CompositionCanvas } from "../../composer/preview/renderer";
 
 const ZIP = Uint8Array.from([0x50, 0x4b, 0x03, 0x04, ...Array(18).fill(0)]);
 
@@ -82,7 +81,7 @@ describe("managed downloads in the stock Markdown component", () => {
     }
   });
 
-  it("keeps prose and links in stock preview, refuses forged URLs, and treats code literally", async () => {
+  it("keeps the prose around a download, refuses forged addresses, and treats code literally", async () => {
     const { filesystem, provider } = await providerFixture();
     const asset = await filesystem.upload({ fileName: "bundle.zip", bytes: ZIP, declaredMimeType: "application/zip" });
     const use = { kind: "download" as const, asset: { providerId: provider.descriptor.id, assetId: asset.id }, label: "Get bundle", showSize: false, showType: false };
@@ -95,25 +94,30 @@ describe("managed downloads in the stock Markdown component", () => {
     plain.root[0]!.props.markdown = "<!--zudo-asset-download:invalid-->";
     expect(generateJsx(plain, activeComponentProvider.catalog)).toMatchObject({ ok: false, blocked: true, code: "" });
     expect(assetDownloadBlocks("```html\n" + token + "\n```")).toEqual([]);
-    const doc = composition("preview").document; doc.root = [{ id: "prose", componentId: "ui.prose-md", componentVersion: 1, props: { markdown: `Before **download** [reference][resource]\n\n${token}\n\nAfter download\n\n[resource]: https://example.com/resource` }, slots: {} }];
-    const result = await resolvePreviewAssetSnapshot({ document: doc } as Parameters<typeof resolvePreviewAssetSnapshot>[0], activeComponentProvider.catalog, new LiveAssetReferenceResolver(provider.store));
-    expect(result.status).toBe("ready"); if (result.status !== "ready") throw new Error(result.message);
-    const baseline = render(<ProseMd markdown={"Before **download** [reference][resource]\n\n[resource]: https://example.com/resource"} />);
-    await waitFor(() => expect(baseline.container.querySelector("strong")).toBeInTheDocument());
-    // zudo-react's `zr:` comments carry each root's positional path, which differs between a
-    // standalone root and the same component nested in the canvas; compare the markup itself.
-    const markup = (html: string) => html.replace(/<!--\/?zr:[^>]*-->/g, "");
-    const baselineHtml = markup(baseline.container.firstElementChild!.innerHTML);
-    baseline.unmount();
-    const canvas = render(<CompositionCanvas document={result.snapshot.document} localRecordId="preview" provider={activeComponentProvider} session={{ mode: "preview", theme: "light", selectedId: null }} onSelect={() => undefined} onRequestAdd={() => undefined} onRequestNodeMenu={() => undefined} onRequestInsertMenu={() => undefined} />);
+    const page = async (markdown: string) => {
+      const { document } = composition("page");
+      document.root = [{ id: "prose", componentId: "ui.prose-md", componentVersion: 1, props: { markdown }, slots: {} }];
+      const pinned = await pinPageAssets({ local: { providerId: "files", recordId: document.id }, routeRecordId: document.id, document }, activeComponentProvider.catalog, new LiveAssetReferenceResolver(provider.store));
+      return render(<DeliveryRuntime composition={pinned} pack={activeComponentProvider.pack} />);
+    };
+    // zudo-react's `zr:` comments carry each root's positional path; compare the markup itself.
+    const paragraph = (container: Element) => container.querySelector("strong")!.closest("p")!.outerHTML.replace(/<!--\/?zr:[^>]*-->/g, "");
+    const plainPage = render(<ProseMd markdown={"Before **download** [reference][resource]\n\n[resource]: https://example.com/resource"} />);
+    await waitFor(() => expect(plainPage.container.querySelector("strong")).toBeInTheDocument());
+    const expected = paragraph(plainPage.container);
+    expect(expected).toContain('<strong>download</strong> <a href="https://example.com/resource"');
+    plainPage.unmount();
+
+    const shown = await page(`Before **download** [reference][resource]\n\n${token}\n\nAfter download\n\n[resource]: https://example.com/resource`);
     expect(screen.getByRole("link", { name: "Get bundle" })).toHaveAttribute("download", "bundle.zip");
     await waitFor(() => expect(screen.getByText("After download")).toBeInTheDocument());
-    expect(markup(canvas.container.querySelector("strong")!.parentElement!.parentElement!.innerHTML)).toBe(baselineHtml);
-    expect(baselineHtml).toContain("<p>Before <strong>download</strong>");
-    const resolved = { url: "javascript:alert(1)", fileName: "bundle.zip", mimeType: "application/zip", byteLength: 22 };
-    expect(splitAssetDownloadMarkdown(assetDownloadMarkdown(use, resolved)).every((part) => "markdown" in part)).toBe(true);
-    doc.root[0]!.props.markdown = assetDownloadMarkdown(use, resolved);
-    const blocked = await resolvePreviewAssetSnapshot({ document: doc } as Parameters<typeof resolvePreviewAssetSnapshot>[0], activeComponentProvider.catalog, new LiveAssetReferenceResolver(provider.store));
-    expect(blocked.status).toBe("blocked");
+    expect(paragraph(shown.container)).toBe(expected);
+    shown.unmount();
+
+    const forged = assetDownloadMarkdown(use, { url: "javascript:alert(1)", fileName: "bundle.zip", mimeType: "application/zip", byteLength: 22 });
+    expect(splitAssetDownloadMarkdown(forged).every((part) => "markdown" in part)).toBe(true);
+    await page(`Before\n\n${forged}`);
+    await waitFor(() => expect(screen.getByText("Before")).toBeInTheDocument());
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });

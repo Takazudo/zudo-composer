@@ -198,12 +198,12 @@ test("Assets lists the host's committed site files, which only its source code c
   expect((await download).suggestedFilename()).toBe("site-photo.png");
 });
 
-test("the preview document opens on its own without the editor, and again after a reload", async ({ page, documentReady }) => {
+test("the document of formatted text leads to the editor when it is opened on its own, and again after a reload", async ({ page, documentReady }) => {
   const failures = watchRuntimeFailures(page);
-  const notice = page.getByText("This is the Composer's preview canvas. It only renders inside the Composer.", { exact: true });
+  const notice = page.getByRole("heading", { name: "Nothing to show here" });
   for (const kind of ["goto", "reload"] as const) {
     await documentReady({
-      id: `preview document ${kind}`, kind,
+      id: `formatted text ${kind}`, kind,
       transition: ({ remainingMs }) => kind === "goto" ? page.goto("/composer/preview", { timeout: remainingMs() }) : page.reload({ timeout: remainingMs() }),
       ready: ({ remainingMs }) => expect(notice).toBeVisible({ timeout: remainingMs() }),
       settle: "none",

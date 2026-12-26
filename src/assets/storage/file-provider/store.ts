@@ -1,4 +1,4 @@
-import { StrangeAnswerError, strangeAnswerMessage, transportFailureMessage } from "../../../shared/coordination-error";
+import { StrangeAnswerError, strangeAnswerMessage, transportFailureMessage } from "../../../shared/server-answer";
 import { authoringFetch } from "../../../shared/authoring-fetch";
 import { fileProviderConfig } from "virtual:composer-file-provider-config";
 import { notifyPersistenceChange } from "../../../shared/persistence-generation";

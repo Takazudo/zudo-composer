@@ -10,8 +10,7 @@ lock. Capture failures return diagnostics; incomplete impact is not authoritativ
 alongside the captured asset revision, head and catalog mutation token.
 `checkAssetLockPreconditions` checks live publication preconditions;
 `verifyAssetLockIntegrity` verifies only exact historical versions, never latest.
-`serializeAssetReferenceLock` produces canonical JSON. Release callers pass the
-lock explicitly to `compileSiteProject`; required managed references without pins
+Release callers pass the lock explicitly to `compileSiteProject`; required managed references without pins
 block compilation. The compiler never fetches a mutable Assets head itself.
 
 Live visitor delivery and Mapping attachment previews use

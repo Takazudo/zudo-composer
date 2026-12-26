@@ -19,8 +19,6 @@ export const WORKSPACE_REGISTRY_LAYOUT = Object.freeze({
   workspaceRecordSchemaVersion: 1,
 });
 
-export type WorkspaceRegistryLayout = typeof WORKSPACE_REGISTRY_LAYOUT;
-
 export type WorkspaceRegistryOperation =
   | "initialize"
   | "read"

@@ -7,7 +7,6 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CONTENT_PROVIDERS,
-  applyContentInverseMutation,
   buildContentGraphIndex,
   contentEntryDigest,
   createContentEntryRecord,
@@ -175,20 +174,21 @@ describe("Rich Content transactions on the filesystem", () => {
     await expect(store.deleteModel("items")).rejects.toMatchObject({ code: "dependency-in-use" });
   });
 
-  it("persists ordered inverse batches once and atomically removes explicit owning edges with their target", async () => {
+  it("writes several owners in one transaction and atomically removes explicit owning edges with their target", async () => {
     const { store } = await setup();
     for (const id of ["a", "b", "c"]) await store.putEntry(entry(id));
     const before = await store.readAll();
 
-    const after = await applyContentInverseMutation(store, [before], [
-      { owner: ref("a"), fieldId: "related", targets: [ref("c"), ref("b")] },
-      { owner: ref("b"), fieldId: "related", targets: [ref("c")] },
-    ]);
+    const related = (from: typeof before, targets: Record<string, string[]>) => store.transact({
+      expectedMutationToken: from.mutationToken,
+      operations: from.entries.filter((item) => item.id in targets).map((item) => ({ kind: "put-entry" as const, record: { ...item, values: { ...item.values, related: targets[item.id]!.map((id) => ref(id)) } } })),
+    });
+    const after = await related(before, { a: ["c", "b"], b: ["c"] });
     expect(after.mutationToken).toBe(before.mutationToken + 1);
     expect(after.entries.find((item) => item.id === "a")!.values.related).toEqual([ref("c"), ref("b")]);
     expect(after.entries.filter((item) => item.id !== "c").map((item) => item.generation)).toEqual([after.mutationToken, after.mutationToken]);
 
-    const reordered = await applyContentInverseMutation(store, [after], [{ owner: ref("a"), fieldId: "related", targets: [ref("b"), ref("c")] }]);
+    const reordered = await related(after, { a: ["b", "c"] });
     expect(reordered.entries.find((item) => item.id === "a")!.values.related).toEqual([ref("b"), ref("c")]);
 
     const done = await store.transact({

@@ -175,7 +175,7 @@ describe("MarkdownEditor authoring surface", () => {
   it("offers Edit, Preview, and responsive Split views on the shared segmented control", async () => {
     const { container } = render(<Labelled identity="entry-1:body" label="Story" value="## Title" onChange={() => undefined} />);
     const surface = within(container as HTMLElement);
-    expect(surface.getByTitle("Formatted text")).toHaveAttribute("src", "/composer/preview?markdown=1");
+    expect(surface.getByTitle("Formatted text")).toHaveAttribute("src", "/composer/preview");
     const view = surface.getByRole("group", { name: "Markdown view" });
     expect(within(view).getAllByRole("button").map((option) => option.textContent)).toEqual(["Edit", "Split", "Preview"]);
     expect(within(view).getByRole("button", { name: "Split" })).toHaveAttribute("aria-pressed", "true");

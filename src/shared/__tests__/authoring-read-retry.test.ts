@@ -4,10 +4,10 @@ import { AUTHORING_READ_HEADER, retryAuthoringRead } from "../authoring-read-ret
 const read = { headers: { [AUTHORING_READ_HEADER]: "1" } };
 const refusal = (code: string) => new Response(JSON.stringify({ ok: false, error: { code } }), { status: 409 });
 afterEach(() => vi.useRealTimers());
-describe("coordinated read retries", () => {
-  it("waits through client freeze and server admission refusal then returns untouched response", async () => {
+describe("reads while another save is being written", () => {
+  it("asks again until the server is free, then returns its answer untouched", async () => {
     const response = new Response(JSON.stringify({ ok: true, result: ["course"] }));
-    const attempt = vi.fn().mockRejectedValueOnce(Object.assign(new Error("frozen"), { code: "authoring-busy" })).mockResolvedValueOnce(refusal("authoring-busy")).mockResolvedValueOnce(response);
+    const attempt = vi.fn().mockResolvedValueOnce(refusal("authoring-busy")).mockResolvedValueOnce(refusal("authoring-busy")).mockResolvedValueOnce(response);
     expect(await retryAuthoringRead("/provider", read, attempt, { delayMs: 1 })).toBe(response);
     expect(await response.json()).toEqual({ ok: true, result: ["course"] });
     expect(attempt).toHaveBeenCalledTimes(3);
@@ -17,17 +17,16 @@ describe("coordinated read retries", () => {
     expect((await retryAuthoringRead("/provider", { method: "POST", body: "write" }, attempt)).status).toBe(409);
     expect(attempt).toHaveBeenCalledTimes(1);
   });
-  it.each(["stale-browser", "commit-uncertain", "conflict"])("does not retry %s", async code => {
+  it.each(["stale-plan", "commit-uncertain", "conflict"])("does not retry %s", async code => {
     const attempt = vi.fn(async () => refusal(code));
     await retryAuthoringRead("/provider", read, attempt);
     expect(attempt).toHaveBeenCalledTimes(1);
   });
-  it("does not replay a disconnected transport or a stale session", async () => {
-    for (const error of [new Error("disconnected"), Object.assign(new Error("stale"), { code: "stale-browser" })]) {
-      const attempt = vi.fn(async () => { throw error; });
-      await expect(retryAuthoringRead("/provider", read, attempt)).rejects.toBe(error);
-      expect(attempt).toHaveBeenCalledTimes(1);
-    }
+  it("does not ask a server again that did not answer", async () => {
+    const error = new TypeError("Failed to fetch");
+    const attempt = vi.fn(async () => { throw error; });
+    await expect(retryAuthoringRead("/provider", read, attempt)).rejects.toBe(error);
+    expect(attempt).toHaveBeenCalledTimes(1);
   });
   it("aborts a waiting read without sending another request", async () => {
     const controller = new AbortController();

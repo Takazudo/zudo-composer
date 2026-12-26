@@ -217,9 +217,6 @@ const staleChecks = [
 ];
 for (const [path, stale] of staleChecks) assert.doesNotMatch(read(path), stale, `${path} retained a provisional copied/wave claim`);
 
-const previewSheet = "src/features/composer/preview/preview.css";
-assert.doesNotMatch(read(previewSheet), /src\/styles\/global\.css|src\/config\/z-index-tokens\.ts|_temp-resource|gen:z-index/, `${previewSheet} retained a broken copied-source reference`);
-
 for (const forbidden of ["workspace:", "file:", "link:", "path:", "&path:", "packages/ui"]) {
   assert.ok(!uiHandoff.rootGitSpec.includes(forbidden), `ui handoff spec uses forbidden resolution: ${forbidden}`);
 }

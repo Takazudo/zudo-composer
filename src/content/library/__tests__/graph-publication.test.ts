@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
-import { applyContentInverseMutation, buildContentGraphIndex, contentEntryDigest, createContentEntryRecord, createContentModelRecord, getContentDeletionBlockers, getContentPublicationChanges, planContentInverseMutation, readContentGraph, selectContentPublicationCandidate } from "..";
-import type { ContentSnapshot, ContentStore } from "..";
+import { describe, expect, it } from "vitest";
+import { buildContentGraphIndex, contentEntryDigest, createContentEntryRecord, createContentModelRecord, getContentPublicationChanges, selectContentPublicationCandidate } from "..";
+import type { ContentSnapshot } from "..";
 
 const timestamp = "2026-01-01T00:00:00.000Z", providerId = "content-filesystem";
 const ref = (recordId: string, provider = providerId) => ({ providerId: provider, modelId: "items", recordId });
@@ -25,29 +25,6 @@ describe("Complete provider-qualified Content graph", () => {
     expect(buildContentGraphIndex([current])).toMatchObject({ complete: false, diagnostics: expect.arrayContaining([expect.objectContaining({ code: "missing-provider" })]) });
     const target = { ...snapshot([entry("target")]), providerId: "foreign", models: [{ ...model, document: { ...model.document, fields: [model.document.fields[0]!] } }] };
     expect(buildContentGraphIndex([current, target]).complete).toBe(true);
-  });
-
-  it("plans one owning transaction and rejects multi-provider inverse writes before store calls", async () => {
-    const current = snapshot([entry("a"), entry("b"), entry("target")]);
-    const edits = [{ owner: ref("a"), fieldId: "refs", targets: [ref("target")] }, { owner: ref("b"), fieldId: "refs", targets: [ref("target"), ref("a")] }];
-    expect(planContentInverseMutation([current], edits)).toMatchObject({ providerId, mutation: { expectedMutationToken: 1, operations: [{ kind: "put-entry", record: { id: "a" } }, { kind: "put-entry", record: { id: "b" } }] } });
-    const transact = vi.fn();
-    const store = { provider: { id: providerId }, transactionScope: "provider", transact } as unknown as ContentStore;
-    await expect(applyContentInverseMutation(store, [current], [...edits, { owner: ref("c", "foreign"), fieldId: "refs", targets: [] }])).rejects.toMatchObject({ code: "unsupported-transaction" });
-    expect(transact).not.toHaveBeenCalled();
-  });
-
-  it("distinguishes coherent reads, changing tokens, unavailable providers and unsafe deletion claims", async () => {
-    const current = snapshot([entry("a")]);
-    const readAll = vi.fn().mockResolvedValueOnce(current).mockResolvedValueOnce({ ...current, mutationToken: 2 });
-    expect(await readContentGraph([{ provider: { id: providerId, label: "Content" }, readAll }])).toMatchObject({ status: "changed", providerIds: [providerId] });
-    expect(await readContentGraph([{ provider: { id: providerId, label: "Content" }, readAll: async () => current }])).toMatchObject({ status: "ready", index: { complete: true } });
-    expect(await readContentGraph([{ provider: { id: providerId, label: "Content" }, readAll: async () => { throw new Error("offline"); } }])).toMatchObject({ status: "unavailable" });
-    const owner = entry("owner"); owner.values.refs = [ref("a")];
-    const graph = buildContentGraphIndex([snapshot([owner, entry("a")])]);
-    expect(getContentDeletionBlockers(graph, { kind: "entry", ref: ref("a") })).toMatchObject([{ code: "incoming-reference" }]);
-    const broken = buildContentGraphIndex([snapshot([owner])]);
-    expect(getContentDeletionBlockers(broken, { kind: "entry", ref: ref("a") })).toMatchObject([{ code: "unknown" }]);
   });
 });
 

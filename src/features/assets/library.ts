@@ -11,7 +11,7 @@ import { assetDownloadMarkdown } from "../../assets/integration/download";
 import { assetKindForMime, isValidAssetFileName } from "../../assets/model";
 import type { AssetFileProviderStore } from "../../assets/storage/file-provider";
 import type { ProjectAssetUsageInspection } from "../../site-project/assets/usage";
-import { transportFailureMessage } from "../../shared/coordination-error";
+import { transportFailureMessage } from "../../shared/server-answer";
 import { FILE_LIMIT, FILE_TYPES } from "./assets-format";
 
 export interface AssetLibraryState {

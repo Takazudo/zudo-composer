@@ -1,5 +1,4 @@
 /// <reference path="../composer/pack-config.d.ts" />
-import { attachNativeAuthoringState } from "../native-editing/session";
 import { signal } from "@takazudo/zfb/zudo-react";
 import { mountOwned } from "../../runtime";
 import type { SiteBuildPlan } from "../../site-project/compiler";
@@ -23,7 +22,6 @@ export interface SitePreviewOptions {
  * `light-dark()`.
  */
 export function mountSitePreview(container: Element, source: DeliverySourceContract, { hostedDemo = false }: SitePreviewOptions = {}): void {
-  if (source.kind === "working-preview") attachNativeAuthoringState(() => source.providers.sessions.hasPending, async () => (await source.providers.sessions.flush()).status === "ready");
   document.documentElement.setAttribute("data-site-preview-doc", "");
   const basePath = deliveryBasePath(source);
   let uninstall: (() => void) | undefined;

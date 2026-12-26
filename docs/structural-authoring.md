@@ -132,7 +132,7 @@ represented as an activated complete workspace.
 
 A reviewable capture must bind workspace/schema identity, all four domains,
 component and renderer identity, and referenced Assets. Reuse durable mutation
-tokens and session coordination. Flush or refuse unsaved editor sessions; verify
+tokens. Unsaved text in a browser is not part of a capture; verify
 a common stable read interval, refuse or retry changed state, and build from the
 reviewed immutable capture rather than recapturing current state. Snapshot A must
 remain buildable after later draft B without changing B. Do not expose private

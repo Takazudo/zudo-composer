@@ -38,18 +38,18 @@ function expectNoShell(sheets: readonly string[], requested: readonly string[]):
   }
 }
 
-test("the isolated preview document loads no shell stylesheet and no shell module", async ({ page }) => {
+test("the document of formatted text loads no shell stylesheet and no shell module", async ({ page }) => {
   const failures = watchRuntimeFailures(page);
   const requested: string[] = [];
   page.on("request", (request) => requested.push(request.url()));
   await page.goto("/composer/preview");
-  await expect(page.locator("html")).toHaveAttribute("data-composer-preview-doc", "");
+  await expect(page.locator("html")).toHaveAttribute("data-composer-markdown-doc", "");
   expect(await editorFrameToken(page)).toBe("");
   await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
   await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-composer-preview-doc", "");
+  await expect(page.locator("html")).toHaveAttribute("data-composer-markdown-doc", "");
   const sheets = await readStyleSheets(page);
-  // The preview styles itself, so "no shell stylesheet" cannot pass by having no stylesheets.
+  // It has a sheet of its own, so "no shell stylesheet" cannot pass by having no stylesheets.
   expect(sheets.some((href) => href.includes("/preview.css"))).toBe(true);
   expectNoShell(sheets, requested);
   expect(failures).toEqual([]);

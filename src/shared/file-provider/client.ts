@@ -1,4 +1,4 @@
-import { strangeAnswerMessage, transportFailureMessage } from "../coordination-error";
+import { strangeAnswerMessage, transportFailureMessage } from "../server-answer";
 import { AUTHORING_READ_HEADER } from "../authoring-read-retry";
 import { notifyPersistenceChange } from "../persistence-generation";
 import {

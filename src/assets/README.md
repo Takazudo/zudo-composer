@@ -66,15 +66,8 @@ the immutable URL, so its final response follows the same policy.
   Exact pins work for trashed assets and independently of the current head/token.
   A later compiler must verify/copy these pinned bytes into its immutable build.
 - Authoring fields store `AssetAssetRef {providerId,assetId}`, not a version.
-  `resolveCurrentAssetVersionRef(snapshot, asset)` selects the active head from
-  one validated snapshot. Because `AssetSnapshot` is provider-neutral, this
-  helper carries the asset's provider identity but cannot authenticate it;
-  `resolveCurrentAssetVersionPin(store, asset)` validates that identity against
-  the store before resolving, verifies the exact retained bytes, and re-reads
-  the durable mutation token, returning a retryable conflict if Assets changed
-  during capture. Release code should resolve all deduplicated stable refs from
-  one snapshot, request an exact sorted pin manifest, and verify the token
-  again before approving it.
+  `createAssetReferenceLock(store, refs)` resolves all deduplicated refs from one
+  snapshot to exact retained versions, and refuses when Assets changed meanwhile.
 
 `assetAuthoringUrl(id)` produces `/uploaded-assets/asset-<id>`. Development delivery
 resolves it to the active head with a non-cacheable redirect. Existing Content

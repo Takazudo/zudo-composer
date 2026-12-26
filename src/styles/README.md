@@ -16,7 +16,7 @@ styles entry (`virtual:zudo-composer-host-styles`): the editor has to look the
 same on every host, and one host's unlayered rules are enough to change the
 weight of every heading in it. What a host styles is shown in documents of its
 own, the page previews and the Markdown field's formatted view
-(`/composer/preview?markdown=1`).
+(`/composer/preview`).
 
 The chrome owns its reset. `src/chrome-reset.css` imports Tailwind preflight
 into `layer(zc-chrome-preflight)` and is the first sheet the entry loads, so
@@ -37,18 +37,12 @@ The sizes, colors and spacing come from an approved design.
 themes and at eight window sizes, so a changed number fails there; see
 [Editor design](../../docs/workspace-design.md).
 
-**Composer preview canvas chrome.** `/composer/preview` is a same-origin
-iframe whose entry (`features/composer/preview/preview-entry.ts`) imports the
-host's styles entry plus `features/composer/preview/preview.css`, and nothing
-of the editor chrome sheet. `preview.css` owns its tokens outright: the
-components in the canvas render with the themeset's own palette, since
-`app-tokens.css` redeclares the same `--color-*` names the pack declares and
-would repaint them in the editor palette. The canvas chrome around them
-therefore reads a scoped `--zc-preview-*` set declared on
-`html[data-composer-preview-doc]`, with the dark rungs on that selector plus
-`[data-theme="dark"]`. Its values are copied from `app-tokens.css`, so the
-chrome is unchanged; never point one of them at a pack token, since a themeset
-is interchangeable and untrusted by design.
+**Formatted text.** `/composer/preview` is a same-origin frame whose entry
+(`features/composer/preview/preview-entry.ts`) imports the host's styles entry
+plus `features/composer/preview/preview.css`, and nothing of the editor chrome
+sheet: `app-tokens.css` redeclares the same `--color-*` names the pack declares
+and would repaint the text in the editor palette. `preview.css` only sets the
+space around the text; the pack's Markdown component and the host style it.
 
 **Visitor documents.** `/site` and `/website-preview` open as their own
 document, mounted by `features/delivery/visitor-entry.ts`, which imports the

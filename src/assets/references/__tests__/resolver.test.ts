@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFilesystemAssetStore } from "../../storage/filesystem";
-import { createAssetReferenceLock, resolvePinnedAsset, checkAssetLockPreconditions, verifyAssetLockIntegrity, LiveAssetReferenceResolver, parseManagedAssetUrl, validateAssetReferenceLock, serializeAssetReferenceLock } from "../resolver";
+import { createAssetReferenceLock, resolvePinnedAsset, checkAssetLockPreconditions, verifyAssetLockIntegrity, LiveAssetReferenceResolver, parseManagedAssetUrl, validateAssetReferenceLock } from "../resolver";
 const roots: string[] = [];
 afterEach(async () => { for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true }); });
 async function setup() {
@@ -58,7 +58,7 @@ describe("managed reference locking", () => {
     const second = await createAssetReferenceLock(store, [exact, ref]);
     expect(first.status).toBe("ready"); expect(second.status).toBe("ready");
     if (first.status !== "ready" || second.status !== "ready") return;
-    expect(serializeAssetReferenceLock(first.lock)).toBe(serializeAssetReferenceLock(second.lock));
+    expect(first.lock).toEqual(second.lock);
     const invalid = structuredClone(first.lock); invalid.pins[1]!.metadataRevision++;
     expect(validateAssetReferenceLock(invalid)).toBe(false);
     expect(validateAssetReferenceLock({ ...first.lock, extra: true })).toBe(false);

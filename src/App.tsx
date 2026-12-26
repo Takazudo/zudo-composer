@@ -11,14 +11,9 @@ import { Studio } from "./app/studio/studio";
 import { isStudioPath } from "./app/studio/studio-route";
 import { Button } from "./components/ui";
 import { sourceRecoveryBlocked } from "./features/host-document/recovery";
-import { attachNativeAuthoringState } from "./features/native-editing/session";
 import { Keyed, storeSignal } from "./runtime";
-import { isCoordinationBusy } from "./shared/coordination-error";
 import { publishPendingState } from "./shared/pending-broadcast";
 import { bootstrapTheme, createThemeController, type ThemeController } from "./theme/theme";
-
-const OPENING_BUSY_RETRY_MS = 1000;
-const OPENING_BUSY_DEADLINE_MS = 60_000;
 
 export interface AppProps {
   /** Main bootstrapping supplies the already-observing controller. */
@@ -93,23 +88,13 @@ export function App({ themeController, integration, hostedDemo = false, resetDem
   });
   scope.effect(() => {
     const current = providers.value;
-    let live = true, timer: ReturnType<typeof setTimeout> | undefined;
-    const started = Date.now();
+    let live = true;
     batch(() => { ready.value = false; openingReason.value = null; });
-    // Another tab's coordination round refuses this tab until it settles; that
-    // is a wait, not a failed open, so keep the healthy opening state meanwhile.
-    const failed = (cause: unknown) => {
-      if (!live) return;
-      if (isCoordinationBusy(cause) && Date.now() - started < OPENING_BUSY_DEADLINE_MS) timer = setTimeout(() => attempt(() => current.initialization.retry()), OPENING_BUSY_RETRY_MS);
-      else openingFailed(cause);
-    };
-    const attempt = (open: () => ReturnType<typeof current.initialization.initialize>) => void open().then((result) => {
-      if (!live) return;
-      if (result.status === "ready") ready.value = true;
-      else failed(result.error);
-    }).catch(failed);
-    attempt(() => current.initialization.initialize());
-    return () => { live = false; clearTimeout(timer); };
+    current.initialization.initialize().then((result) => {
+      if (result.status === "error") throw result.error;
+      if (live) ready.value = true;
+    }).catch((cause: unknown) => { if (live) openingFailed(cause); });
+    return () => { live = false; };
   });
   const retry = async () => {
     batch(() => { busy.value = true; error.value = null; });
@@ -135,7 +120,6 @@ export function App({ themeController, integration, hostedDemo = false, resetDem
 
   // --- The address --------------------------------------------------------------
   const location = signal(address());
-  const serverRestarted = signal(false);
   const focusDestination = () => requestAnimationFrame(() => document.getElementById("workspace-destination")?.focus());
   /** Nothing has to be waited for: what is being typed is kept, and uploads go on. */
   const navigate = (href: string) => {
@@ -161,26 +145,19 @@ export function App({ themeController, integration, hostedDemo = false, resetDem
       navigate(url.href);
     };
     const warn = (event: BeforeUnloadEvent) => { if (providers.value.sessions.hasPending || replacing) event.preventDefault(); };
-    const stale = () => { serverRestarted.value = true; };
     window.addEventListener("popstate", follow);
     window.addEventListener("workspace-route-selection", follow);
     document.addEventListener("click", click);
     window.addEventListener("beforeunload", warn);
-    window.addEventListener("native-authoring-stale", stale);
     return () => {
       window.removeEventListener("popstate", follow);
       window.removeEventListener("workspace-route-selection", follow);
       document.removeEventListener("click", click);
       window.removeEventListener("beforeunload", warn);
-      window.removeEventListener("native-authoring-stale", stale);
     };
   });
 
-  // --- What other tabs and the local server learn about this one -----------------
-  scope.effect(() => {
-    const { sessions } = providers.value;
-    return attachNativeAuthoringState(() => sessions.hasPending || replacing, async () => !replacing && (await sessions.flush()).status === "ready");
-  });
+  // --- What other tabs learn about this one ---------------------------------------
   // The id is undefined until the project has opened, and nothing is published until then.
   const workspaceId = computed(() => { void ready.value; return providers.value.workspace.id; });
   scope.effect(() => {
@@ -233,7 +210,7 @@ export function App({ themeController, integration, hostedDemo = false, resetDem
 
   return (
     <Shell path={location} themeController={activeThemeController} themeSnapshot={themeSnapshot} frame={frame} site={computed(() => (ready.value ? site.value : null))}
-      navigate={navigate} restarted={serverRestarted} hostedDemo={hostedDemo} {...(resetDemo ? { resetDemo: () => startDemoOver(resetDemo) } : {})} {...(providers.value.account ? { account: providers.value.account } : {})}>
+      navigate={navigate} hostedDemo={hostedDemo} {...(resetDemo ? { resetDemo: () => startDemoOver(resetDemo) } : {})} {...(providers.value.account ? { account: providers.value.account } : {})}>
       <Keyed value={view} by={({ key }) => key}>{({ value }) => <div class="cms-route-content"><Destination kind={value.kind} /></div>}</Keyed>
     </Shell>
   );

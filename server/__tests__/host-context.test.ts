@@ -152,12 +152,12 @@ describe("host-owned module evaluation", () => {
   it("keeps tool-owned TypeScript imports available without exposing tool-only dependencies to the host", async () => {
     await writeFile(join(hostRoot, "zudo-composer.config.ts"), 'export default { pack: "host-context-fixture/components" };\n');
     // Config evaluation still crosses from tool-owned TypeScript into the
-    // host's config. The tool's preview protocol also needs its own zod.
+    // host's config. The tool's page requests also need its own zod.
     const config = await loadHostConfig(hostRoot);
     expect(config.settings.pack).toBe("host-context-fixture/components");
-    const { previewSessionSchema } = await createModuleEvaluator(APP_ROOT)(resolve(APP_ROOT, "src/features/composer/preview/protocol.ts")) as
-      Pick<typeof import("../../src/features/composer/preview/protocol"), "previewSessionSchema">;
-    expect(previewSessionSchema.safeParse({ mode: "preview", theme: "light", selectedId: null }).success).toBe(true);
+    const { pageDocumentInput } = await createModuleEvaluator(APP_ROOT)(resolve(APP_ROOT, "server/host-document/live-page.ts")) as
+      Pick<typeof import("../host-document/live-page"), "pageDocumentInput">;
+    expect(pageDocumentInput.safeParse({ workspaceId: "one", pathname: "/", entries: [], without: [] }).success).toBe(true);
     expect(() => createRequire(join(hostRoot, "package.json")).resolve("zod")).toThrow();
     const hostEntry = join(hostRoot, "requires-tool-dependency.ts");
     await writeFile(hostEntry, 'export { z } from "zod";\n');

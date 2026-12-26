@@ -41,25 +41,6 @@ describe("application workspace lifetime", () => {
     await screen.findByRole("heading", { name: "Workspace replacement" });
     expect(warns()).toBe(false);
   });
-  it("keeps opening (no failure screen) while coordination is busy, then opens once it settles", async () => {
-    const integration = workspace();
-    let opened = false;
-    const busy = { status: "error", error: Object.assign(new Error("Workspace could not be opened."), { cause: Object.assign(new Error("settling"), { code: "authoring-busy" }) }) };
-    integration.initialization.initialize.mockImplementation(async () => opened ? { status: "ready" } : busy);
-    integration.initialization.retry.mockResolvedValueOnce(busy as never).mockImplementation(async () => { opened = true; return { status: "ready" }; });
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      render(<App integration={integration as unknown as ProductionProviderIntegration} />);
-      expect(await screen.findByText("Opening the project…")).toBeInTheDocument();
-      await vi.advanceTimersByTimeAsync(1100); await settle();
-      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-      await vi.advanceTimersByTimeAsync(1100); await settle();
-      await screen.findByRole("heading", { name: "Workspace one" });
-      expect(integration.initialization.retry).toHaveBeenCalledTimes(2);
-      expect(await screen.findByRole("link", { name: "Content" })).toBeInTheDocument();
-      expect(screen.queryByText(busy.error.message)).toBeNull();
-    } finally { vi.useRealTimers(); }
-  });
   it("swaps only a successfully initialized reset replacement and keeps recovery open after failure", async () => {
     const original = workspace(), replacement = workspace("two");
     original.workspace.reset.mockRejectedValueOnce(new Error("reset unavailable")).mockResolvedValueOnce(replacement);

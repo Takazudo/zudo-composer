@@ -147,6 +147,3 @@ export { buildGrammar, renderGrammarMarkdown } from "./grammar";
 
 // ── Persistence providers ────────────────────────────────────────────────────
 export * from "./storage";
-
-// ── Shared persistence coordination ─────────────────────────────────────────
-export * from "../shared/persistence";

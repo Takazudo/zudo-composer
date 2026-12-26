@@ -25,6 +25,3 @@ export function loadAssetRecord(raw: unknown): AssetLoadOutcome {
   }
   return { status: "invalid", issue: validation.issue, raw };
 }
-
-/** Decode alias for providers that use decoder terminology. */
-export const decodeAssetRecord = loadAssetRecord;

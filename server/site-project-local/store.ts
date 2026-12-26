@@ -21,7 +21,6 @@ import { resolveSiteProjectLocalRoot, resolveWorkspaceRoot } from "../../plugins
 // `plugins/roots.mjs` so the Vite source plugin — plain JavaScript, and unable
 // to import this TypeScript module — shares the single implementation.
 export { SITE_PROJECT_LOCAL_ROOT_NAME, SITE_PROJECT_LOCAL_ROOT_ENV, resolveSiteProjectLocalRoot } from "../../plugins/roots.mjs";
-export const SITE_PROJECT_ACTIVE_FILENAME = "active.json";
 const SHA = /^[a-f0-9]{64}$/;
 const hash = (text: string | Uint8Array) => createHash("sha256").update(text).digest("hex");
 const unavailable = (error: unknown) => ({ status: "unavailable" as const, message: error instanceof Error ? error.message : "Release storage unavailable." });

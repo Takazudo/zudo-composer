@@ -4,7 +4,6 @@
 
 import type { AssetSnapshot } from "../assets/model";
 import type { RecordTransactionSnapshot } from "../shared/node-fs/record-transaction";
-import { requestValue } from "../shared/persistence-generation";
 
 /** One part of the workspace. */
 export interface Kept<T> {
@@ -29,6 +28,13 @@ export interface KeptWorkspace {
 const NAME = "zudo-composer-demo";
 const PARTS = "parts";
 const FILES = "files";
+
+function requestValue<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.addEventListener("success", () => resolve(request.result));
+    request.addEventListener("error", () => reject(request.error));
+  });
+}
 
 /** Every key starts with the version it belongs to. */
 function removeUnless(store: IDBObjectStore, stays: (version: string, name: string) => boolean): void {

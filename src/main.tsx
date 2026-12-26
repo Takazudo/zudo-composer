@@ -35,8 +35,8 @@ if (hostBoundary) {
     : { kind: "working-preview", providers: createProductionProviderIntegration(), basePath: "/website-preview", declared });
 } else {
   // This is deliberately synchronous and precedes every CSS import, including
-  // direct route refreshes. The isolated preview later accepts only its host's
-  // resolved light/dark session value and does not install host-side listeners.
+  // direct route refreshes. The document of formatted text later takes light or
+  // dark from the editor around it and installs no listeners of its own for it.
   const initialTheme = bootstrapTheme();
   if (pathname === "/composer/preview") {
     void import("./features/composer/preview/preview-entry").then(({ mountComposerPreview }) => mountComposerPreview(root));

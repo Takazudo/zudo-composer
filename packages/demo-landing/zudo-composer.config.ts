@@ -12,7 +12,7 @@ export default defineComposerConfig({
   nativeEditing: { source: "workspace" },
   hostDocument: {
     module: "demo-landing/host-document", rendererId: "demo-landing-pack", rendererVersion: "1",
-    capabilities: { version: 1, preview: "overlay", occurrences: true, metadata: true },
+    capabilities: { version: 1, preview: "overlay" },
     componentPresentation: {
       "land.container": { transparent: true },
       "land.stack": { transparent: true },

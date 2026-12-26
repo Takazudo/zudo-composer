@@ -20,11 +20,10 @@ describe("host and tool CSS ownership", () => {
       expect(main.indexOf(`import("${reset}")`)).toBeGreaterThan(-1);
       expect(main.indexOf(`import("${reset}")`)).toBeLessThan(main.indexOf(`import("${sheet}")`));
     }
-    // The preview document is a canvas for the PACK, so it takes the host sheet
-    // and nothing of the editor's: `app-tokens.css` redeclares the same
-    // `--color-*` names the pack declares, and would repaint the components in
-    // the editor palette. `preview.css` owns its own `--zc-preview-*` chrome
-    // tokens instead (#717).
+    // The formatted text belongs to the PACK, so its document takes the host
+    // sheet and nothing of the editor's: `app-tokens.css` redeclares the same
+    // `--color-*` names the pack declares, and would repaint the text in the
+    // editor palette (#717).
     const preview = readFileSync(resolve("src/features/composer/preview/preview-entry.ts"), "utf8");
     expect(preview.indexOf('import "virtual:zudo-composer-host-styles";')).toBeGreaterThan(-1);
     expect(preview.indexOf('import "virtual:zudo-composer-host-styles";')).toBeLessThan(preview.indexOf('import "./preview.css";'));
@@ -32,9 +31,8 @@ describe("host and tool CSS ownership", () => {
       expect(preview).not.toContain(editorSheet);
     }
     const previewCss = readFileSync(resolve("src/features/composer/preview/preview.css"), "utf8");
-    expect(previewCss).not.toMatch(/var\(--(?:color|text|spacing|z-index|sg-)/);
-    expect(previewCss).toMatch(/^html\[data-composer-preview-doc\] \{$/m);
-    expect(previewCss).toMatch(/^html\[data-composer-preview-doc\]\[data-theme="dark"\] \{$/m);
+    expect(previewCss).not.toMatch(/var\(--/);
+    expect(previewCss).toMatch(/^html\[data-composer-markdown-doc\] body \{/m);
   });
 
   it("keeps the editor's sheets out of every visitor document", () => {

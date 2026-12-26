@@ -2,9 +2,9 @@
 // shared boundary, with an injected proposer. "Restart" closes the backend's
 // handles and reopens both the backend and the proposal store; nothing
 // survives in memory between the halves of a recovery.
-import { createContentAiService, createFakeContentAiProposer, type ContentAiProposalStore, type ContentAiProposer, type ContentAiServiceOptions } from "./ai";
-import type { EditorialScenarioHarness, EditorialScenarioStep } from "./scenario";
-import { EditorialError } from "./types";
+import { createContentAiService, createFakeContentAiProposer, type ContentAiProposalStore, type ContentAiProposer, type ContentAiServiceOptions } from "../../../src/content/editorial/ai";
+import type { EditorialScenarioHarness, EditorialScenarioStep } from "./editorial-scenario";
+import { EditorialError } from "../../../src/content/editorial/types";
 
 const editor = { actor: { id: "editor" }, source: "content-editor" };
 const OWNER = "scenario-backend";

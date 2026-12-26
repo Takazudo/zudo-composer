@@ -13,4 +13,3 @@ export * from "./grammar";
 export * from "./storage/file-provider";
 export * from "../shared/id-factory";
 export * from "../shared/json";
-export * from "../shared/persistence";

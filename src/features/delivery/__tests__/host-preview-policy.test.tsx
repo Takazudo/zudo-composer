@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { render, screen } from "../../../test/render";
-vi.mock("virtual:composer-file-provider-config", () => ({ fileProviderConfig: { nativeEditing: { hostDocument: true } } }));
+vi.mock("virtual:composer-file-provider-config", () => ({ fileProviderConfig: { localSite: { hostDocument: true } } }));
 import { hostDocumentPreviewConfigured, hostPreviewBoundary } from "../host-preview-policy";
 import { HostPreviewBoundary } from "../host-preview-unavailable";
 it("detects trusted host configuration on legacy visitor paths without an authoring-route whitelist", () => {

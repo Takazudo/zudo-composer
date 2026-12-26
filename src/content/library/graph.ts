@@ -1,8 +1,7 @@
 import { isValueValidForField, traverseContentSchema, traverseContentValues, validateContentEntryRecord, validateContentModelRecord } from "../model";
 import type { ContentEntryRef, ContentAssetUse, ContentModelRecord, ContentRecordRef } from "../model";
 import { diagnoseContentEntryCompleteness } from "./helpers";
-import { ContentPersistenceError } from "./types";
-import type { ContentMutation, ContentSnapshot, ContentStore } from "./types";
+import type { ContentSnapshot } from "./types";
 
 export const contentRefKey = (ref: ContentRecordRef): string => JSON.stringify([ref.providerId, ref.recordId]);
 export const contentEntryRefKey = (ref: ContentEntryRef): string => JSON.stringify([ref.providerId, ref.modelId, ref.recordId]);
@@ -84,64 +83,4 @@ export function buildContentGraphIndex(snapshots: readonly ContentSnapshot[]): C
     }
   }
   return { complete: diagnostics.every((issue) => issue.code === "incomplete"), diagnostics, relations, assetUses, modelDependencies, fieldDependencies, incoming: (ref) => relations.filter((edge) => contentEntryRefKey(edge.target) === contentEntryRefKey(ref)) };
-}
-
-export type ContentDeletionTarget = { kind: "entry"; ref: ContentEntryRef } | { kind: "model"; ref: ContentRecordRef } | { kind: "field"; ref: ContentRecordRef; fieldId: string };
-/** Read-only explanation for callers. The owning store MUST repeat guards in its transaction. */
-export function getContentDeletionBlockers(index: ContentGraphIndex, target: ContentDeletionTarget): { code: "unknown" | "incoming-reference" | "schema-dependency"; message: string }[] {
-  if (!index.complete) return [{ code: "unknown", message: "The full Content graph could not be resolved; absence of references is unknown." }];
-  if (target.kind === "entry") return index.incoming(target.ref).filter((edge) => contentEntryRefKey(edge.owner.entry) !== contentEntryRefKey(target.ref)).map((edge) => ({ code: "incoming-reference", message: `${edge.owner.entry.providerId}/${edge.owner.entry.recordId} references this entry.` }));
-  const key = contentRefKey(target.ref);
-  const dependencies = index.fieldDependencies.filter((dependency) => contentRefKey(dependency.target) === key && (target.kind === "field" ? dependency.fieldId === target.fieldId : contentRefKey(dependency.source) !== key));
-  return [
-    ...dependencies.map((dependency) => ({ code: "schema-dependency" as const, message: `${dependency.reason} in ${dependency.source.providerId}/${dependency.source.recordId} depends on this ${target.kind}.` })),
-    ...(target.kind === "model" ? index.modelDependencies.filter((dependency) => contentRefKey(dependency.target) === key && contentRefKey(dependency.source) !== key).map((dependency) => ({ code: "schema-dependency" as const, message: `${dependency.source.providerId}/${dependency.source.recordId}/${dependency.fieldId} targets this model.` })) : []),
-  ];
-}
-
-export type ContentGraphReadOutcome =
-  | { status: "ready"; snapshots: readonly ContentSnapshot[]; index: ContentGraphIndex }
-  | { status: "unavailable" | "changed"; providerIds: readonly string[]; message: string };
-
-/** Captures full snapshots then verifies durable tokens, without relying on notifications. */
-export async function readContentGraph(stores: readonly Pick<ContentStore, "provider" | "readAll">[]): Promise<ContentGraphReadOutcome> {
-  if (new Set(stores.map((store) => store.provider.id)).size !== stores.length) throw new TypeError("Duplicate Content provider.");
-  const reads = await Promise.allSettled(stores.map((store) => store.readAll()));
-  const unavailable = reads.flatMap((read, index) => read.status === "rejected" ? [stores[index]!.provider.id] : []);
-  if (unavailable.length) return { status: "unavailable", providerIds: unavailable, message: "Content graph is incomplete because a provider could not be read." };
-  const snapshots = reads.map((read) => (read as PromiseFulfilledResult<ContentSnapshot>).value);
-  const verified = await Promise.allSettled(stores.map((store) => store.readAll()));
-  const failures = verified.flatMap((read, index) => read.status === "rejected" ? [stores[index]!.provider.id] : []);
-  if (failures.length) return { status: "unavailable", providerIds: failures, message: "Content graph tokens could not be verified." };
-  const changed = verified.flatMap((read, index) => read.status === "fulfilled" && (read.value.providerId !== stores[index]!.provider.id || snapshots[index]!.providerId !== stores[index]!.provider.id || read.value.mutationToken !== snapshots[index]!.mutationToken) ? [stores[index]!.provider.id] : []);
-  if (changed.length) return { status: "changed", providerIds: changed, message: "Content changed during graph capture; retry the complete scan." };
-  return { status: "ready", snapshots, index: buildContentGraphIndex(snapshots) };
-}
-
-export interface ContentInverseEdit { owner: ContentEntryRef; fieldId: string; targets: readonly ContentEntryRef[] }
-/** Inverse UI supplies the final owning values. All owners must share one atomic store. */
-export function planContentInverseMutation(snapshots: readonly ContentSnapshot[], edits: readonly ContentInverseEdit[]): { providerId: string; mutation: ContentMutation } {
-  const ownerProviders = new Set(edits.map((edit) => edit.owner.providerId));
-  if (ownerProviders.size !== 1) throw new ContentPersistenceError("transact", "unsupported-transaction", "Inverse edits require exactly one owning provider transaction.", false);
-  const providerId = edits[0]!.owner.providerId, snapshot = snapshots.find((snapshot) => snapshot.providerId === providerId);
-  if (!snapshot || !buildContentGraphIndex(snapshots).complete) throw new ContentPersistenceError("transact", "validation", "A complete valid provider graph is required for inverse edits.", false);
-  const entries = new Map<string, (typeof snapshot.entries)[number]>();
-  for (const edit of edits) {
-    const stored = entries.get(edit.owner.recordId) ?? snapshot.entries.find((entry) => entry.id === edit.owner.recordId && entry.modelId === edit.owner.modelId);
-    const field = snapshot.models.find((model) => model.id === edit.owner.modelId)?.document.fields.find((field) => field.id === edit.fieldId);
-    if (!stored || stored.modelId !== edit.owner.modelId || !field || (field.kind !== "reference" && field.kind !== "reference-list") || (field.kind === "reference" && edit.targets.length > 1)) throw new ContentPersistenceError("transact", "validation", "Inverse edit must address a top-level owning reference field.", false);
-    const values = structuredClone(stored.values);
-    if (field.kind === "reference" && edit.targets.length === 0) delete values[field.id];
-    else values[field.id] = structuredClone(field.kind === "reference" ? edit.targets[0]! : [...edit.targets]) as unknown as (typeof values)[string];
-    entries.set(stored.id, { ...stored, values });
-  }
-  const next = { ...snapshot, entries: snapshot.entries.map((entry) => entries.get(entry.id) ?? entry) };
-  if (!buildContentGraphIndex(snapshots.map((snapshot) => snapshot.providerId === providerId ? next : snapshot)).complete) throw new ContentPersistenceError("transact", "validation", "Inverse edit would invalidate the relation graph.", false);
-  return { providerId, mutation: { expectedMutationToken: snapshot.mutationToken, operations: [...entries.values()].map((record) => ({ kind: "put-entry", record })) } };
-}
-
-export async function applyContentInverseMutation(store: ContentStore, snapshots: readonly ContentSnapshot[], edits: readonly ContentInverseEdit[]): Promise<ContentSnapshot> {
-  const plan = planContentInverseMutation(snapshots, edits);
-  if (store.provider.id !== plan.providerId || store.transactionScope !== "provider" || typeof store.transact !== "function") throw new ContentPersistenceError("transact", "unsupported-transaction", "Owning provider does not support this atomic transaction.", false);
-  return store.transact(plan.mutation);
 }
