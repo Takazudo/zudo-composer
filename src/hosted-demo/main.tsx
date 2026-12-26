@@ -25,7 +25,7 @@ if (isLivePageFrame()) {
   // A visitor document: the host's stylesheet and the visitor sheet only, and
   // no theme bootstrap, so the preview matches what a visitor is served.
   // Both base paths show the bundled public sample: the demo has no activated
-  // release, and an editor tab keeps its own edits to itself.
+  // release, and a visitor's edits show in the editor alone.
   const [{ mountSitePreview }, { createHostedDemoIntegration }, { hostPresentation: declared }] = await Promise.all([
     import("../features/delivery/visitor-entry"),
     import("./bootstrap"),
@@ -49,7 +49,7 @@ if (isLivePageFrame()) {
     await import("../chrome-reset.css");
     await import("../style.css");
     const { App } = await import("../App");
-    const integration = await (await import("./bootstrap")).bootstrapHostedDemo().catch(failed);
-    mountOwned(App, { themeController, integration, hostedDemo: true }, { parent: root, name: "App" });
+    const { integration, reset } = await (await import("./bootstrap")).bootstrapHostedDemo().catch(failed);
+    mountOwned(App, { themeController, integration, hostedDemo: true, ...(reset ? { resetDemo: reset } : {}) }, { parent: root, name: "App" });
   }
 }

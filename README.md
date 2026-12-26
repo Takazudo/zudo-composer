@@ -17,7 +17,8 @@ over a shared filesystem storage engine:
 
 ## Live demos
 
-Changes in the demo editors stay in your browser tab and reset on reload.
+Changes in the demo editors stay in your browser until you choose "Reset this
+demo" in their guide.
 
 | Demo | Site | Editor | Styleguide |
 | --- | --- | --- | --- |

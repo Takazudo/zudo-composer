@@ -62,6 +62,27 @@ async function waitForDeliveryRoute(page: Page): Promise<void> {
   await expect(page.locator(".zc-preview-strip")).toBeAttached();
 }
 
+/** Removes what this browser kept of the demo, the way a visitor does. */
+async function resetDemo(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Help", exact: true }).click();
+  await page.getByRole("dialog", { name: "Guide" }).getByRole("button", { name: "Reset this demo" }).click();
+  await Promise.all([
+    page.waitForURL((url) => url.pathname === "/" || url.pathname === "/sitemapper"),
+    page.getByRole("alertdialog", { name: "Reset this demo?" }).getByRole("button", { name: "Reset demo" }).click(),
+  ]);
+  await waitForAuthoringRoute(page, "Sitemap");
+}
+
+/** The visitor's own files that this browser still holds. */
+const keptFiles = (page: Page) => page.evaluate(() => new Promise<number>((resolve, reject) => {
+  const opening = indexedDB.open("zudo-composer-demo");
+  opening.onerror = () => reject(opening.error!);
+  opening.onsuccess = () => {
+    const count = opening.result.transaction("files").objectStore("files").count();
+    count.onsuccess = () => { opening.result.close(); resolve(count.result); };
+  };
+}));
+
 async function openSitemap(page: Page): Promise<void> {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await waitForAuthoringRoute(page, "Sitemap");
@@ -209,7 +230,7 @@ test.describe(`demo editor: ${context.name}`, () => {
     expect(failures, failures.join("\n")).toEqual([]);
   });
 
-  test("shows a Content edit on the page as it is typed, saves it once and resets on reload", async ({ page }) => {
+  test("shows a Content edit on the page as it is typed, saves it once and keeps it until the demo is reset", async ({ page }) => {
     const failures = watchRuntimeFailures(page);
     const localEndpointRequests = watchLocalEndpointRequests(page);
     const { providerId, modelId, entryId, fieldLabel, originalValue, pageTitle } = context.editableContent;
@@ -233,12 +254,15 @@ test.describe(`demo editor: ${context.name}`, () => {
     await expect(history.getByRole("listitem").first()).toContainText("Edited");
     await history.getByRole("button", { name: "Close" }).click();
 
-    // Client navigation keeps this tab's saved values.
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sitemap" }).click();
     await expect(title(page)).toHaveText(pageTitle);
     await versions.getByRole("button", { name: "Draft" }).click();
     await expect(livePage(page).getByText(edited).first()).toBeVisible();
 
+    await page.goto(detail, { waitUntil: "domcontentloaded" });
+    await expect(field).toHaveValue(edited, { timeout: 30_000 });
+    await expect(middle(page).getByText("Draft saved", { exact: true })).toBeVisible();
+    await resetDemo(page);
     await page.goto(detail, { waitUntil: "domcontentloaded" });
     await expect(field).toHaveValue(originalValue, { timeout: 30_000 });
     expect(localEndpointRequests, localEndpointRequests.join("\n")).toEqual([]);
@@ -310,11 +334,10 @@ test.describe(`demo editor: ${context.name}`, () => {
     const secondTab = await browserContext.newPage();
     await secondTab.goto("/assets", { waitUntil: "domcontentloaded" });
     await waitForAuthoringRoute(secondTab, "Assets");
-    await expect(assetFiles(secondTab).locator(".cms-asset-tile")).toHaveCount(context.assetCount);
-    expect(await secondTab.evaluate(async (url) => (await fetch(url)).status, authoringUrl)).toBe(404);
-    await secondTab.close();
+    await expect(assetFiles(secondTab).locator(".cms-asset-tile")).toHaveCount(context.assetCount + 2);
+    expect(await secondTab.evaluate(async (url) => (await fetch(url)).status, authoringUrl)).toBe(200);
 
-    // The live preview reads this tab's working assets, uploads included.
+    // The live preview reads the working assets, uploads included.
     await page.setViewportSize({ width: 1_440, height: 900 });
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sitemap" }).click();
     await expect(livePage(page).locator("main#main-content")).toBeVisible({ timeout: 20_000 });
@@ -328,9 +351,17 @@ test.describe(`demo editor: ${context.name}`, () => {
     expect(uploadedPreview).toEqual({ width: 1, height: 1 });
 
     await page.goto("/assets", { waitUntil: "domcontentloaded" });
-    await page.reload({ waitUntil: "domcontentloaded" });
     await waitForAuthoringRoute(page, "Assets");
-    await expect(assetFiles(page).locator(".cms-asset-tile")).toHaveCount(context.assetCount);
+    await expect(assetFiles(page).locator(".cms-asset-tile")).toHaveCount(context.assetCount + 2);
+    expect(await keptFiles(page)).toBe(2);
+    await resetDemo(page);
+    expect(await keptFiles(page)).toBe(0);
+    await page.goto("/assets", { waitUntil: "domcontentloaded" });
+    for (const tab of [page, secondTab]) {
+      await waitForAuthoringRoute(tab, "Assets");
+      await expect(assetFiles(tab).locator(".cms-asset-tile")).toHaveCount(context.assetCount);
+    }
+    expect(await secondTab.evaluate(async (url) => (await fetch(url)).status, authoringUrl)).toBe(404);
     expect(localEndpointRequests, localEndpointRequests.join("\n")).toEqual([]);
     expect(failures, failures.join("\n")).toEqual([]);
   });

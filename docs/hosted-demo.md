@@ -17,17 +17,23 @@ and derives the manifest's project revision from that same snapshot.
 Vite is rooted at the host so dependency and stylesheet resolution follow the
 host's config. The builder loads the tool's shared HTML under a host-rooted
 module ID; no host `index.html` is required or changed. The deployed demo needs
-no filesystem. It never reads an activated local SiteProject, arbitrary host
-directories, or browser databases. Content, Mapping,
-Sitemap and Composition records live in this tab's memory. Reloading resets them,
-and every new tab starts from the selected host's project. Text that was typed but
-not saved yet is kept by the browser, as in the local editor.
+no filesystem. It never reads an activated local SiteProject or arbitrary host
+directories. Mapping, Sitemap and Composition records start from the bundled
+project on every load.
+
+What a visitor saves in Content and Assets stays in their browser (IndexedDB): it
+survives a reload and shows in every tab. It belongs to one version of the bundled
+project and files, so a deploy that changes those starts from its own content
+again. "Reset this demo" in the guide brings that content back and removes the
+visitor's files. A browser that keeps nothing for a site loses the edits on a
+reload, and the demo line then says so. Text that was typed but not saved yet is
+kept by the browser, as in the local editor.
 
 Every demo host binds its `site-project.json` source, so the build emits the
 source-owned domain configuration (`sourceOwned` plus the host's limits for new
 Entries from `sourceCreationLimits`). The editor is the local one: page structure
 is read-only, Content and Assets are editable. Content saves go through the same
-editorial boundary, backed by this tab's in-memory store, so each save is a
+editorial boundary, backed by the store in the browser, so each save is a
 revision with history, compare and restore. The live preview beside the editor
 renders the open page in a same-origin frame from this tab's values, unsaved ones
 included. Building and activating a release need a local host and are not offered.
@@ -59,8 +65,7 @@ The isolated Composer iframe forwards asset requests only to its matching host.
 Setup waits at most ten seconds for control and reports initialization failures.
 
 `/website-preview` and `/site` are visitor documents. Opened directly, both show
-the public bundled sample: what a visitor edits in an editor tab stays in that
-tab.
+the public bundled sample without what a visitor edited.
 
 Build output includes `demo-editor-manifest.json` with the full **40-character
 Git sourceRevision**, the separate **64-character projectSourceRevision**, and
@@ -81,8 +86,9 @@ Verification for the deployment/acceptance lane:
   (or loopback for testing), then verify all manifest hashes including `index.html`.
 - Check `/`, `/content`, `/composer`, `/assets`, `/website-preview`, `/site` and
   nested site routes at desktop/narrow widths and light/dark themes. Confirm the
-  host's images, upload and replace, isolation between tabs and the reset on
-  reload. The browser runner must use the machine-wide Playwright guard.
+  host's images, upload and replace, that a saved edit and an upload are there
+  after a reload, and the reset. The browser runner must use the machine-wide
+  Playwright guard.
 - Run ordinary `pnpm build && pnpm dist:boundary`; ordinary output must contain no
   demo editor seed, Worker, manifest or uploaded demo exports.
 

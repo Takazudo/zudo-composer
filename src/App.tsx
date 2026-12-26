@@ -25,6 +25,8 @@ export interface AppProps {
   themeController?: ThemeController;
   integration?: ProductionProviderIntegration;
   hostedDemo?: boolean;
+  /** Removes what a visitor of the demo saved in this browser. */
+  resetDemo?: () => Promise<void>;
 }
 
 type OpeningReason = "absent" | "invalid" | "storage";
@@ -62,7 +64,7 @@ function providerKnown(providers: ProductionProviderIntegration, target: RouteIn
   return known.some(({ descriptor }) => descriptor?.id === target.providerId);
 }
 
-export function App({ themeController, integration, hostedDemo = false }: AppProps = {}): Child {
+export function App({ themeController, integration, hostedDemo = false, resetDemo }: AppProps = {}): Child {
   if (domainProviderConfig?.sourceOwned && sourceRecoveryBlocked(() => window.localStorage, window.location.origin, domainProviderConfig.sourceWorkspaceId)) {
     return <div class="cms-app"><MessagePage title="Editing is paused in this browser">
       <p role="alert">An earlier version of the editor stopped before it finished saving a change, and this browser still holds that change. To go on, open the editor in another browser or a private window. Nothing here is deleted.</p>
@@ -209,6 +211,13 @@ export function App({ themeController, integration, hostedDemo = false }: AppPro
     </MessagePage>;
   }
 
+  const startDemoOver = async (reset: () => Promise<void>) => {
+    try { await reset(); } catch (cause) { return cause instanceof Error ? cause.message : "The demo could not be reset."; }
+    site.value.drafts.discardAll();
+    window.location.assign("/");
+    return null;
+  };
+
   const toSitemap = () => <a class="cms-act cms-btn cms-btn--primary" href="/sitemapper">Open the sitemap</a>;
 
   /** It reads the providers once: other providers mount it anew. */
@@ -224,7 +233,7 @@ export function App({ themeController, integration, hostedDemo = false }: AppPro
 
   return (
     <Shell path={location} themeController={activeThemeController} themeSnapshot={themeSnapshot} frame={frame} site={computed(() => (ready.value ? site.value : null))}
-      navigate={navigate} restarted={serverRestarted} hostedDemo={hostedDemo} {...(providers.value.account ? { account: providers.value.account } : {})}>
+      navigate={navigate} restarted={serverRestarted} hostedDemo={hostedDemo} {...(resetDemo ? { resetDemo: () => startDemoOver(resetDemo) } : {})} {...(providers.value.account ? { account: providers.value.account } : {})}>
       <Keyed value={view} by={({ key }) => key}>{({ value }) => <div class="cms-route-content"><Destination kind={value.kind} /></div>}</Keyed>
     </Shell>
   );
