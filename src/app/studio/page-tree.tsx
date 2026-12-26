@@ -1,8 +1,9 @@
-import { computed, For, Show, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
+import { computed, For, getScope, Show, signal, type Child, type ReadonlySignal, type Ref } from "@takazudo/zfb/zudo-react";
 import { LineIcon, type LineIconName } from "../../components/icons/line-icon";
 import { memo } from "../../components/reactive";
 import { IconButton } from "../frame/controls";
 import { DraftDot } from "./draft-dot";
+import { keepInSight } from "./keep-in-sight";
 import { pageMatches } from "./map/map-state";
 import type { PageInfo } from "./site-index";
 import { selects } from "./select-link";
@@ -19,6 +20,7 @@ export function pageIcon(page: PageInfo): LineIconName {
 
 /** The project's pages as the Sitemap nests them, or the matching ones as one list while the rail is filtered. */
 export function PageTree({ studio }: { studio: StudioState }): Child {
+  const list: Ref<HTMLDivElement> = { current: null };
   const index = studio.site.index;
   const query = computed(() => studio.railFilter.value.trim());
   const pages = computed(() => index.value?.pages ?? []);
@@ -26,8 +28,9 @@ export function PageTree({ studio }: { studio: StudioState }): Child {
   const matches = memo(() => query.value === "" ? [] : pages.value.filter((page) => pageMatches(page, query.value)).map((page) => page.pathname));
   const roots = memo(() => (branch.value === undefined ? (index.value?.roots ?? []).filter((path) => !index.value?.page(path)?.system) : [branch.value]));
   const system = memo(() => (branch.value === undefined ? pages.value.filter((page) => page.system).map((page) => page.pathname) : []));
+  keepInSight(getScope(), list, () => [studio.page.value?.pathname, ...roots.value, ...matches.value].join("\n"));
   return (
-    <div class="cms-rail-tree">
+    <div ref={list} class="cms-rail-tree">
       <Show when={computed(() => query.value !== "")} fallback={() => <>
         <For each={roots} by={(path) => path}>{(path) => <Branch studio={studio} path={path.value} depth={0} />}</For>
         <Show when={computed(() => system.value.length > 0)}>{() => <>

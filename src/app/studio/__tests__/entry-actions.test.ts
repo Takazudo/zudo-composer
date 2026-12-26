@@ -236,7 +236,7 @@ describe("entry actions", () => {
     const { actions, studio } = await open(async () => sample.providers.content);
     actions.askTrash(key);
     const referrer = { ...ref, modelId: "page-copy", recordId: "page-home" };
-    const title = site.index.value!.entry(entryKey(referrer))!.title;
+    const title = `Page copy “${site.index.value!.entry(entryKey(referrer))!.title}”`;
     expect(studio.dialog.value).toEqual({ kind: "notice", title: "This entry has to stay", message: `${title} still refers to it. Take it out there first.` });
     const { values } = provider.entries.find(({ id }) => id === "page-home")!;
     site.drafts.edit(referrer, values, Object.fromEntries(Object.entries(values).filter(([id]) => id !== "page-article")));

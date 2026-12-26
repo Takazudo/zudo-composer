@@ -370,6 +370,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .cms-btn,
   .cms-switch__track,
   .cms-switch__track::after { transition-duration: .01ms; }
   .cms-btn__spinner { animation-duration: .01ms; animation-iteration-count: 1; }

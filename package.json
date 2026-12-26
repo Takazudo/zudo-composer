@@ -264,6 +264,7 @@
     "@zudo-composer/fixture-themeset": "workspace:*",
     "@zudo-composer/image-editor": "workspace:*",
     "@zudo-composer/ui": "workspace:*",
+    "axe-core": "^4.14.1",
     "cf": "1.4.0",
     "eslint": "^10.16.0",
     "jsdom": "^29.1.1",

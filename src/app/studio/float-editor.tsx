@@ -56,11 +56,11 @@ function Float({ studio, context, box }: FloatEditorProps): Child {
     box.value = dragFloat(windowSize(), box.value, grip, ...step);
   };
   return (
-    <aside class="cms-float" role="dialog" aria-label="Edit content" style={computed(() => (box.value ? `left:${box.value.x}px;top:${box.value.y}px;width:${box.value.w}px;height:${box.value.h}px` : ""))}>
+    <div class="cms-float" role="dialog" aria-label="Edit content" style={computed(() => (box.value ? `left:${box.value.x}px;top:${box.value.y}px;width:${box.value.w}px;height:${box.value.h}px` : ""))}>
       <EntryEditor studio={studio} context={context} grip={{ press: press("move"), nudge: nudge("move") }} />
       <button type="button" class="cms-float__corner" aria-label="Resize editor" title="Resize" on:pointerdown={press("corner")} on:keydown={nudge("corner")} />
       <span class="cms-float__left" on:pointerdown={press("left")} />
       <span class="cms-float__top" on:pointerdown={press("top")} />
-    </aside>
+    </div>
   );
 }

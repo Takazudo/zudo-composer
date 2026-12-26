@@ -62,7 +62,7 @@ export function Shell({ children, path, themeController, themeSnapshot, frame, s
   return (
     <div class={computed(() => ["cms-app", frame.collapsed.value && "cms-app--collapsed", frame.drawer.value && "cms-app--drawer", frame.full.value && "cms-app--full"].filter(Boolean).join(" "))}>
       <TopBar path={path} themeController={themeController} themeSnapshot={themeSnapshot} account={account?.links ?? []} onSearch={search} onHelp={() => { layer.value = "help"; }} />
-      {hostedDemo ? <DemoNotice /> : null}
+      {hostedDemo ? <DemoNotice covered={frame.drawer} /> : null}
       <Show when={computed(() => read(restarted))}>{() => <p role="alert" class="cms-app__alert">
         The local server was restarted. Reload this page to go on; what you have not saved stays in this browser. <button type="button" class="cms-text-link" on:click={() => window.location.reload()}>Reload</button>
       </p>}</Show>

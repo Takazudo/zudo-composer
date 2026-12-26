@@ -73,7 +73,8 @@ export interface ComposerSettings {
   publicAssetsDir: string;
   /**
    * The host's base CSS entry. It is the sole importer of the component pack's
-   * CSS and the host's Tailwind `@source` declaration point.
+   * CSS and the host's Tailwind `@source` declaration point. The editor also
+   * shows the formatted text of Markdown fields with it.
    *
    * @default "styles/base.css"
    */

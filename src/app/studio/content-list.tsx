@@ -3,7 +3,7 @@ import { LineIcon } from "../../components/icons/line-icon";
 import { keyedBy, memo } from "../../components/reactive";
 import { IconButton } from "../frame/controls";
 import { AddEntryButton, EntryList, ListScroll } from "./entry-list";
-import { entryMatches } from "./entry-match";
+import { entryInState, entryMatches } from "./entry-match";
 import { SearchField } from "./rail";
 import type { EntryFilter, StudioState } from "./studio-state";
 
@@ -26,7 +26,7 @@ function Entries({ studio }: { studio: StudioState }): Child {
     const keys = type.value?.entries ?? [];
     return !at || studio.query.value.trim() === "" ? keys : keys.filter((key) => entryMatches(at, key, studio.query.value));
   });
-  const inState = (filter: EntryFilter) => (filter === "all" ? found.value : found.value.filter((key) => index.value?.entry(key)?.state === filter));
+  const inState = (filter: EntryFilter) => found.value.filter((key) => entryInState(index.value?.entry(key), filter));
   const listed = memo(() => inState(studio.status.value));
   const empty = computed(() => (studio.query.value.trim() ? "No matching entries" : studio.status.value === "attention" ? "All entries are complete" : studio.status.value === "draft" ? studio.publishing ? "No drafts" : "No local drafts" : "No entries in this view"));
   const narrowed = computed(() => studio.query.value.trim() !== "" || studio.status.value !== "all");
