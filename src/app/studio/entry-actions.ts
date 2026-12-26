@@ -7,6 +7,7 @@ import type { JsonValue } from "@zudo-composer/component-contract";
 import { EditorialError, type EditorialFieldDiagnostic, type RemoteContentAi } from "../../content/editorial";
 import { createContentEntryRecord } from "../../content/library";
 import type { ContentEntryRecord, ContentEntryRef } from "../../content/model";
+import { groupBy } from "../../shared/group-by";
 import { sourceEntryUses } from "../../site-project/source-entries";
 import { changedFields, withFields, type EntryDraft, type EntryValues } from "./entry-drafts";
 import { entryReferrers } from "./entry-links";
@@ -246,6 +247,23 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     return refused;
   };
 
+  /** The Entries visitors still see that a reset takes out of the trash again. */
+  const removed = () => (site.index.value?.removed ?? []).filter(({ key }) => actions.removable(refOf(key).providerId));
+  const bringBack = async (waiting: ReturnType<typeof removed>): ActionResult => {
+    let refused: string | null = null;
+    for (const [id, own] of groupBy(waiting, ({ type }) => type)) {
+      const type = site.index.value?.type(id);
+      if (!type) continue;
+      const { providerId, modelId } = type;
+      try {
+        for (const entry of await actions.trashed(type)) {
+          if (own.some(({ key }) => key === entryKey({ providerId, modelId, recordId: entry.recordId }))) refused = await actions.restore(type, entry) ?? refused;
+        }
+      } catch (cause) { refused = reason(cause); }
+    }
+    return refused;
+  };
+
   const ruleless = new Set<string>();
   const assistance = new Map<string, Promise<boolean>>();
   const askAssistant = async (entry: ContentEntryRef) => {
@@ -323,26 +341,26 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
       return null;
     },
     async resetAll() {
-      const keys = everyKey();
+      const trashed = removed();
+      const keys = [...new Set([...everyKey(), ...trashed.map(({ key }) => key)])];
+      const lost = () => trashed.filter(({ key }) => !recordOf(key));
       const left = (kind: "revert" | "remove") => keys.filter((key) => actions.discardable(key) === kind);
-      const moved = (...to: readonly ContentEntryRecord["lifecycle"][]) => keys.filter((key) => to.some((lifecycle) => lifecycle === turned(key)) && actions.removable(refOf(key).providerId));
+      const moved = (to: ContentEntryRecord["lifecycle"]) => keys.filter((key) => turned(key) === to && actions.removable(refOf(key).providerId));
+      const rest = () => lost().length + moved("published").length + left("revert").length + left("remove").length + moved("draft").length;
       let refused: string | null = null;
-      for (const key of moved("published")) refused = await turn(key, "published") ?? refused;
-      for (const key of left("revert")) refused = await actions.revert(key) ?? refused;
-      for (const key of left("remove")) if (!recordOf(key)) site.applySaved(refOf(key), null);
-      // New Entries may name each other, so each pass frees some for the next one.
-      for (let waiting = left("remove"); waiting.length;) {
-        for (const key of waiting) {
-          const answer = await step(key, (target, request) => target.trashSourceEntry(request));
+      // Entries may name each other, so each round frees some for the next one.
+      for (let before = Infinity, now = rest(); now > 0 && now < before; before = now, now = rest()) {
+        refused = await bringBack(lost()) ?? refused;
+        for (const key of moved("published")) refused = await turn(key, "published") ?? refused;
+        for (const key of left("revert")) refused = await actions.revert(key) ?? refused;
+        for (const key of left("remove")) {
+          const answer = recordOf(key) ? await step(key, (target, request) => target.trashSourceEntry(request)) : null;
           if (answer === null) site.applySaved(refOf(key), null); else refused = answer;
         }
-        const next = left("remove");
-        if (next.length === waiting.length) break;
-        waiting = next;
+        // An Entry goes offline only once nothing names it any more.
+        for (const key of moved("draft")) refused = await turn(key, "draft") ?? refused;
       }
-      // An Entry goes offline only once nothing names it any more.
-      for (const key of moved("draft")) refused = await turn(key, "draft") ?? refused;
-      return left("remove").length + left("revert").length + moved("published", "draft").length ? refused ?? "Some drafts could not be reset." : null;
+      return rest() > 0 ? refused ?? "Some drafts could not be reset." : null;
     },
     unpublish: (key) => turn(key, "draft"),
     // Where the published site is unknown, a new Entry cannot be told from one taken offline.
@@ -373,11 +391,11 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
       else if (kind === "revert") ask(`Discard ${local}draft?`, recordOf(key)?.lifecycle === "draft" ? "This restores the original fields. The entry stays unpublished." : "This restores the original fields and placements.", `Discard ${local}draft`, () => actions.revert(key), "Original restored");
     },
     askResetAll() {
-      const turns = (to: ContentEntryRecord["lifecycle"], one: string, more: string) => {
-        const count = everyKey().filter((key) => turned(key) === to).length;
-        return count === 0 ? "" : count === 1 ? ` ${one}` : ` ${count} ${more}`;
-      };
-      const back = turns("published", "One unpublished entry is published again.", "unpublished entries are published again.") + turns("draft", "One entry is taken offline again.", "entries are taken offline again.");
+      const counted = (count: number, one: string, more: string) => (count === 0 ? "" : count === 1 ? ` ${one}` : ` ${count} ${more}`);
+      const turns = (to: ContentEntryRecord["lifecycle"]) => everyKey().filter((key) => turned(key) === to).length;
+      const back = counted(turns("published"), "One unpublished entry is published again.", "unpublished entries are published again.")
+        + counted(turns("draft"), "One entry is taken offline again.", "entries are taken offline again.")
+        + counted(removed().length, "One removed entry comes back.", "removed entries come back.");
       ask("Reset all drafts?", `${studio.publishing ? "This takes back what everyone on the team has changed since the last publish, and removes new entries. The published content" : "This removes local edits and new entries. The published site"} stays unchanged.${back}`, "Reset all drafts", () => actions.resetAll(), "All drafts reset");
     },
     askUnpublish: (key) => askUnlessKept(key, "Unpublish this entry?", `${gone} It stays here as a draft, and "Publish again" brings it back. Template code that names the entry directly is not checked.`, "Unpublish", () => actions.unpublish(key), `Unpublished · Leaves the site with the next ${next}`),

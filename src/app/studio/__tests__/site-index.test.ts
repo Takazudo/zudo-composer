@@ -314,6 +314,24 @@ describe("site index", () => {
     expect(site.draftPages.has("/journal/start-with-the-question")).toBe(false);
   });
 
+  it("counts an Entry in the trash as a draft as long as visitors see it, on its type and on the pages that list it", async () => {
+    const removing = async (recordId: string, change: (before: SiteProject) => void = () => {}) => {
+      const published = brochureSite();
+      change(published);
+      const saved = structuredClone(published), content = saved.providers.content[0]!;
+      (content as { entries: typeof content.entries }).entries = content.entries.filter(({ id }) => id !== recordId);
+      const { removed, draftPages, types } = await brochureIndex(saved, { published });
+      return { removed, pages: [...draftPages], drafts: types.map(({ drafts }) => drafts) };
+    };
+    const row = (recordId: string, title: string) => ({ key: entryKey({ providerId: PROVIDER, modelId: "course", recordId }), type: `${PROVIDER}/course`, title });
+    expect(await removing("course-2")).toEqual({ removed: [row("course-2", "Oil painting")], pages: ["/"], drafts: [0, 1] });
+    expect(await removing("course-3")).toEqual({ removed: [row("course-3", "Printmaking")], pages: [], drafts: [0, 1] });
+    const one = (before: SiteProject) => { const { mode } = before.providers.mappings[0]!.records.find(({ id }) => id === "open-courses")!.document; if (mode.kind === "collection") Object.assign(mode.query, { limit: 1 }); };
+    expect((await removing("course-2", one)).pages).toEqual([]);
+    const offline = (before: SiteProject) => { before.providers.content[0]!.entries.find(({ id }) => id === "course-2")!.lifecycle = "draft"; };
+    expect(await removing("course-2", offline)).toEqual({ removed: [], pages: [], drafts: [0, 0] });
+  });
+
   it("waits for nothing once an Entry is off the site, until its text changes", async () => {
     const heading = project.providers.content[0]!.models.find(({ id }) => id === "journal-articles")!.document.fields.find(({ key }) => key === "heading")!.id;
     const off = (values: Record<string, string>) => {

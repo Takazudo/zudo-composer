@@ -148,8 +148,10 @@ export interface ProductionProviderIntegration {
   sitemapProvider: SitemapProvider;
   initialization: { initialize(): Promise<ProviderIntegrationOutcome>; retry(): Promise<ProviderIntegrationOutcome>; startFresh(): Promise<ProviderIntegrationOutcome> };
   getCurrentSiteProject(options?: { flushSessions?: boolean }): Promise<SiteProjectSnapshotOutcome>;
-  /** The Entries visitors see now, on hosts that can tell. */
+  /** The Entries visitors see now, on hosts that can tell. The same object as before says that nothing was published since. */
   readPublishedContent?(): Promise<PublishedContent | null>;
+  /** Present where someone else may publish while this editor is open. Calls back when it is time to read that content again. */
+  watchPublishedContent?(listener: () => void): () => void;
   /** Present where the site draws its own pages, so the editor asks for them instead of drawing them itself. */
   hostPages?: HostPageSource;
   /** Present where the editor publishes. Without it, a release of the project does. */
@@ -199,6 +201,8 @@ interface ProductionProviderIntegrationCommonOptions {
    * Defaults to what the local authoring server sees change.
    */
   watchElsewhere?: (listener: (stores: ReadonlySet<string>) => void) => () => void;
+  /** Calls back when someone else may have published. */
+  watchPublished?: (listener: () => void) => () => void;
   /**
    * Replaces the whole filesystem transport, registry included. It is a factory
    * rather than a value because each integration resolves its own open
@@ -674,6 +678,7 @@ export function createProductionProviderIntegration(options: ProductionProviderI
     }, isCaptureCurrent,
     getCurrentSiteProject,
     ...(readPublishedContent ? { readPublishedContent } : {}),
+    ...(options.watchPublished ? { watchPublishedContent: options.watchPublished } : {}),
     ...(hostPages ? { hostPages } : {}),
     ...(options.publishing ? { publishing: options.publishing } : {}),
     ...(options.account ? { account: options.account } : {}),

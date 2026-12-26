@@ -44,7 +44,7 @@ export interface SiteData {
   dispose(): void;
 }
 
-type SiteSource = Pick<ProductionProviderIntegration, "getCurrentSiteProject" | "subscribeChanges"> & {
+type SiteSource = Pick<ProductionProviderIntegration, "getCurrentSiteProject" | "subscribeChanges" | "watchPublishedContent"> & {
   readPublishedContent?: () => Promise<PublishedContent | null>;
 };
 
@@ -260,7 +260,7 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
     const ticket = ++publishedRun;
     try {
       const content = await source.readPublishedContent();
-      if (ticket !== publishedRun) return;
+      if (ticket !== publishedRun || (content && content === publishedContent && published.value)) return;
       publishedContent = content;
     } catch {
       if (ticket === publishedRun) publishedUnread = true;
@@ -281,6 +281,7 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
         clearTimeout(refreshTimer);
         refreshTimer = setTimeout(() => void refresh(), REFRESH_DELAY_MS);
       }));
+      if (source.watchPublishedContent) stops.push(source.watchPublishedContent(() => void refreshPublished()));
       void refreshPublished();
       void refresh();
     },

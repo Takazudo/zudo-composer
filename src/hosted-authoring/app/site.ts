@@ -37,10 +37,17 @@ export function hostedHostPages(authoringBase: string, fetchImpl: typeof fetch =
   };
 }
 
-/** What the live site shows, for the editor's published comparison and publication status. */
+/** What the live site shows, for the editor's published comparison and publication status. The same object as before while nobody has published. */
 export function hostedPublishedContent(authoringBase: string, fetchImpl: typeof fetch = fetch): () => Promise<PublishedContent | null> {
-  return async () => (await answer<{ content: PublishedContent | null }>(
-    fetchImpl(`${base(authoringBase)}/published-content`, { credentials: "same-origin" }))).content;
+  let held: { readonly release: string; readonly content: PublishedContent } | null = null;
+  return async () => {
+    const known = held;
+    const { release, content } = await answer<{ release?: string; content?: PublishedContent | null }>(
+      fetchImpl(`${base(authoringBase)}/published-content${known ? `?known=${encodeURIComponent(known.release)}` : ""}`, { credentials: "same-origin" }));
+    if (known && content === undefined) return known.content;
+    held = release !== undefined && content ? { release, content } : null;
+    return content ?? null;
+  };
 }
 
 interface ServerPlan {

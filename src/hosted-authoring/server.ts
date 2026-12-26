@@ -146,7 +146,10 @@ export function createHostedAuthoringServer(options: HostedAuthoringServerOption
     }
     if (area === "published-content" && method === "GET" && !name && options.providers) {
       const published = options.providers.readPublished ? await options.providers.readPublished() : null;
-      return json(200, { content: published ? [{ id: WORKSPACE_CONTENT_PROVIDER_ID, entries: published.entries }] : null });
+      if (!published) return json(200, { content: null });
+      const { release, entries } = published;
+      // Every open editor asks this again and again, so the Entries travel only when they are not the ones it has.
+      return json(200, new URL(request.url).searchParams.get("known") === release ? { release } : { release, content: [{ id: WORKSPACE_CONTENT_PROVIDER_ID, entries }] });
     }
     if (area === "publish" && options.publish && method === "GET" && name === "access" && !verb) {
       // Members may plan; whether this one may apply is the host's `publish` check.

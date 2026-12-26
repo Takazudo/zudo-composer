@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "592ec95b5d4ad2d9f2f735d08a9cca872b853420",
-  "payloadSha256": "9784ab9443e259cd802ad94c73b667322fb540cf1cdc48d6f0324dc4e45ea9cc",
+  "packageOutputSha": "57b55e53d0ac0986265df1031a05b3c323e5811f",
+  "payloadSha256": "171d13d481f60c636f38ace85914a981d546871f73b31780767f3c0e6b23cf4f",
   "rawPackageJsonSha256": "fb45c24b43695976eb7abc6b7510740a336632b3c83fc8a93289d590b1c5acb2",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -48,9 +48,9 @@
     },
     {
       "path": "docs/hosted-authoring.md",
-      "bytes": 13785,
+      "bytes": 13977,
       "mode": 420,
-      "sha256": "3d4107fac47ef0b9e5a4c893dd7764b3dd0e5f3b89338360264abf07b5f7bc67"
+      "sha256": "01a657c2accaa2026758907ead6c1072ac1117b0cd3a04dcb1d113c09a759ded"
     },
     {
       "path": "docs/hosted-content.md",
@@ -1158,15 +1158,15 @@
     },
     {
       "path": "server/hosted-authoring/server.d.mts",
-      "bytes": 64998,
+      "bytes": 65127,
       "mode": 420,
-      "sha256": "672eaec46f6bcb9d8f2b3137470d233e142d3983a80f33f2a9038503e80f9a20"
+      "sha256": "47cd00b976da6168cad5f76acba80c884a0f4a80066821dd1ada6eca171de3a2"
     },
     {
       "path": "server/hosted-authoring/server.mjs",
-      "bytes": 422838,
+      "bytes": 422997,
       "mode": 420,
-      "sha256": "d862563bbe49c5de3240f9b7a0b0b42a8d33c1515b83271e62d6a83257f41848"
+      "sha256": "9f152772bcd893e2c50f42975d4944eba141e4417a5b31dfca66505c07168e2a"
     },
     {
       "path": "server/hosted-content/chunks/ai-CVNO5gAb.mjs",
@@ -1842,9 +1842,9 @@
     },
     {
       "path": "src/app/provider-integration.ts",
-      "bytes": 50010,
+      "bytes": 50470,
       "mode": 420,
-      "sha256": "7b7777216c10e9f10cfb0fc42de7e9f7579f9118cfd7c6bd55743f9632ebc4a5"
+      "sha256": "35d85ddb039035fa000279bd1e29a46c06229735e52da5cddb83ead4f07597b2"
     },
     {
       "path": "src/app/route-intents.ts",
@@ -1968,9 +1968,9 @@
     },
     {
       "path": "src/app/studio/entry-actions.ts",
-      "bytes": 25269,
+      "bytes": 26381,
       "mode": 420,
-      "sha256": "bc6058ca2154d8208a8b22de3ac54b3807c6fead9ee57a7de324de94b5317aec"
+      "sha256": "ae0b97eb11961f13d69cff0bf857924610f499f5337b6145d342cd42b1c46e16"
     },
     {
       "path": "src/app/studio/entry-dialogs.tsx",
@@ -2094,9 +2094,9 @@
     },
     {
       "path": "src/app/studio/list-dialogs.tsx",
-      "bytes": 13298,
+      "bytes": 13942,
       "mode": 420,
-      "sha256": "64890433b7e9e90427432ccd0b3976f2212cb0df217f5e0023b48ec64814ebf5"
+      "sha256": "04ac3d18147732a6bec4a20baadafb4ae0fdd3b850029901c0321c15b7e3bcb7"
     },
     {
       "path": "src/app/studio/lists.css",
@@ -2448,15 +2448,15 @@
     },
     {
       "path": "src/app/studio/site-data.ts",
-      "bytes": 15921,
+      "bytes": 16124,
       "mode": 420,
-      "sha256": "bfb338d255646b09261fa527366c0ab9fd2757ae09ad35d4e67a3ec24c1b92d0"
+      "sha256": "86ddc92e853e0656cba643d30e76bde8f0877f767183695586918a69ad9cf5e7"
     },
     {
       "path": "src/app/studio/site-index.ts",
-      "bytes": 44811,
+      "bytes": 46415,
       "mode": 420,
-      "sha256": "77b1d51be0f3355b257903d425804eed33959b6ba9dec57554113eda36dba3c9"
+      "sha256": "090323fad65b368d14516f5f44cb87ac9228cf197b9132e30a66b23d8cb63aa0"
     },
     {
       "path": "src/app/studio/structure/page-outline.ts",
@@ -3672,9 +3672,9 @@
     },
     {
       "path": "src/hosted-authoring/app/bootstrap.ts",
-      "bytes": 3288,
+      "bytes": 3377,
       "mode": 420,
-      "sha256": "c0e235ef2f2354a6d0aea4aa2f0dfb71d74dba1d52add87424a21c39377f787f"
+      "sha256": "d63957f376f205118834f8af4e468f8b395bff218968d17932ce3b9ff40a6491"
     },
     {
       "path": "src/hosted-authoring/app/main.tsx",
@@ -3690,9 +3690,9 @@
     },
     {
       "path": "src/hosted-authoring/app/site.ts",
-      "bytes": 4608,
+      "bytes": 5055,
       "mode": 420,
-      "sha256": "b2d24aa2feed58ec9779d52b890f5899370ad52a86e3b9705fff1ca9517f4f23"
+      "sha256": "9f964a1d92fc218a12a7392dfc0f85ca5cc7858a4ad8b8dde98063ae7cbee9e1"
     },
     {
       "path": "src/hosted-authoring/app/theme-cookie.ts",
@@ -3750,9 +3750,9 @@
     },
     {
       "path": "src/hosted-authoring/providers.ts",
-      "bytes": 20830,
+      "bytes": 20957,
       "mode": 420,
-      "sha256": "65a9900df62a924cf0a9357cbd341f4059ca37bde1fada7aecea45bac98b02c1"
+      "sha256": "5380440edc65cd855b9195f57e91ff96f2eb6da84bedfdbb9d933c48a7ebd7c3"
     },
     {
       "path": "src/hosted-authoring/publish.ts",
@@ -3768,9 +3768,9 @@
     },
     {
       "path": "src/hosted-authoring/server.ts",
-      "bytes": 14320,
+      "bytes": 14587,
       "mode": 420,
-      "sha256": "b106bdbdc423a5337c1afb9eaa3feacece01d6e20081b10b8158ab836f7b31e5"
+      "sha256": "ee20b1e1affb7c5409887f92da7adc64a64d603deaf92df26370170cc4b70a9e"
     },
     {
       "path": "src/hosted-authoring/store.ts",
