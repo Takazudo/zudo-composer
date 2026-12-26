@@ -43,9 +43,7 @@ describe.each(Object.entries(DEMO_EDITOR_HOSTS))("disposable %s editor runtime",
     vi.resetModules();
   });
 
-  async function assets() {
-    return createDemoAsset({ snapshot: seed.snapshot, bytes: Object.fromEntries(seed.files.map((file) => [file.fileName.match(/sha256-([a-f0-9]+)/)![1]!, file.source])) });
-  }
+  const assets = () => createDemoAsset(seed.snapshot);
   async function integration() {
     return createIntegration({ project, sourceRevision: await computeSiteProjectRevision(project), createProviders: createDemoWorkspaceProviders(), assetProvider: (await assets()).provider });
   }
@@ -91,13 +89,15 @@ describe.each(Object.entries(DEMO_EDITOR_HOSTS))("disposable %s editor runtime",
     expect((await a.captureWorkspace()).status).toBe("ready");
   });
 
-  it("serves this host's files, refuses a change to an older revision and hands out copies", async () => {
+  it("leaves this host's files to its site, refuses a change to an older revision and hands out copies", async () => {
     const a = await assets();
     const before = await a.provider.store.snapshot();
     expect(before.records).toHaveLength(seed.snapshot.records.length);
     const first = before.records[0]!;
     const version = first.document.versions[0]!;
-    expect(a.readUrl(version.url)?.bytes).toEqual(new Uint8Array(await readFile(resolve(host.composerConfig.paths.assets, "versions", version.url.split("/").at(-1)!))));
+    expect(a.readUrl(version.url)).toBeNull();
+    expect(a.provider.previewUrl!(version.url)).toBe(version.url);
+    for (const address of [`/uploaded-assets/asset-${first.id}`, `/uploaded-assets/asset-${first.id}/sha256-${version.id}`]) expect(a.readUrl(address)).toEqual({ url: version.url, mimeType: version.mimeType, checksum: version.checksum, byteLength: version.byteLength });
     const changed = await a.provider.store.updateMetadata(first.id, { note: "Edited" }, { expectedRevision: first.revision });
     await expect(a.provider.store.trash(first.id, { expectedRevision: first.revision })).rejects.toMatchObject({ code: "conflict" });
     const trash = await a.provider.store.trash(first.id, { expectedRevision: changed.revision });
@@ -146,8 +146,10 @@ describe.each(Object.entries(DEMO_EDITOR_HOSTS))("disposable %s editor runtime",
     await expect(a.provider.store.trashFolder(folder.id, { expectedRevision: folder.revision })).rejects.toMatchObject({ code: "validation" });
     const replacement = { type: "image/webp", arrayBuffer: async () => original.buffer } as unknown as Blob;
     const replaced = await a.provider.store.replace(uploaded.id, replacement, { expectedRevision: moved.revision });
-    expect(replaced.document.versions).toHaveLength(2);
+    const [first, second] = replaced.document.versions;
     expect(a.readUrl(url)?.bytes).toEqual(bytes);
+    expect(a.readUrl(`/uploaded-assets/asset-${uploaded.id}`)?.url).toBe(second!.url);
+    expect(a.readUrl(`/uploaded-assets/asset-${uploaded.id}/sha256-${first!.id}`)).toMatchObject({ url, bytes });
     const snapshot = await a.provider.store.snapshot();
     await expect(a.provider.store.updateFolder(folder.id, { parentId: folder.id }, { expectedRevision: folder.revision })).rejects.toMatchObject({ code: "validation" });
     expect(await a.provider.store.snapshot()).toEqual(snapshot);

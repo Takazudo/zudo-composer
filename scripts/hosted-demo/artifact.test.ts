@@ -114,7 +114,7 @@ describe("demo editor artifact contract", () => {
     await value.saveFile(DEMO_EDITOR_SEED, source);
     value.manifest.files[DEMO_EDITOR_SEED] = sha256(source);
     await value.saveManifest();
-    await expect(verifyDemoEditorArtifact({ directory: value.root })).rejects.toThrow("checksum or MIME mismatch");
+    await expect(verifyDemoEditorArtifact({ directory: value.root })).rejects.toThrow("does not match its catalog record");
   });
 
   it("rejects symlinked artifacts and files", async () => {

@@ -35,7 +35,9 @@ it("assets worker reads only the requesting client and fails closed for unrelate
   expect(zipHead!.status).toBe(200);
   expect(zipHead!.headers.get("content-disposition")).toBe(zipResponse!.headers.get("content-disposition"));
   expect((await zipHead!.arrayBuffer()).byteLength).toBe(0);
-  const redirect = await request("a", "/uploaded-assets/asset-demo");
-  expect(redirect!.status).toBe(307);
-  expect(redirect!.headers.get("location")).toBe(zipPath);
+  for (const address of ["/uploaded-assets/asset-demo", `/uploaded-assets/asset-demo/sha256-${"d".repeat(64)}`]) {
+    const redirect = await request("a", address);
+    expect(redirect!.status).toBe(307);
+    expect(redirect!.headers.get("location")).toBe(zipPath);
+  }
 });

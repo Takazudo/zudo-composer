@@ -30,6 +30,19 @@ describe("hosted demo", () => {
     expect(await integration.readPublishedContent?.()).toEqual(project.providers.content);
   });
 
+  it("opens in a browser that allows no service worker", async () => {
+    Object.defineProperty(navigator, "serviceWorker", { value: undefined, configurable: true });
+    const { bootstrapHostedDemo } = await bundled();
+    const { integration } = await bootstrapHostedDemo();
+    expect((await integration.getCurrentSiteProject()).status).toBe("ready");
+  });
+
+  it("opens when the browser refuses the worker", async () => {
+    Object.defineProperty(navigator, "serviceWorker", { value: { controller: null, addEventListener: vi.fn(), register: async () => { throw new DOMException("The operation is insecure.", "SecurityError"); } }, configurable: true });
+    const { bootstrapHostedDemo } = await bundled();
+    await expect(bootstrapHostedDemo()).resolves.toBeDefined();
+  });
+
   it("listens to nothing in a document that only shows the public site", async () => {
     const { createHostedDemoIntegration } = await bundled();
     const clicks = vi.spyOn(document, "addEventListener");

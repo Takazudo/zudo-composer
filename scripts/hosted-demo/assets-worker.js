@@ -6,10 +6,10 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
   const config = self.__zudoAssetConfig;
-  const authoring = config.authoringUrlPattern.test(url.pathname);
+  const pinned = url.pathname.replace(/\/sha256-[a-f0-9]{64}$/, "");
+  const authoring = config.authoringUrlPattern.test(pinned);
   const immutable = config.checksumUrlPattern.test(url.pathname);
   if (!authoring && !immutable) return;
-  if (url.searchParams.has("hosted-demo-seed") && bundledAssetPaths.includes(url.pathname)) return;
   event.respondWith((async () => {
     const fallback = () => bundledAssetPaths.includes(url.pathname) ? fetch(event.request) : new Response("Demo asset unavailable", { status: 404 });
     if (!event.clientId) return fallback();
