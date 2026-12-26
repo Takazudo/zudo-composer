@@ -18,7 +18,7 @@ import type { SitemapDocument, SitemapNode } from "../../sitemapper/model/types"
 import { authoredPath } from "../../sitemapper/routes/expand";
 import { changedFields } from "./entry-drafts";
 import { namedEntries } from "./entry-links";
-import { entryKey, entryRef, typeKey } from "./entry-refs";
+import { entryKey, entryRef, parseEntryKey, typeKey } from "./entry-refs";
 import { entryText, entryTextFields, plainText, type EntryPresentation, type EntryText, type EntryTextFields } from "./entry-text";
 import { createPlaceNames, pageNodes, type ComponentPresentation, type PageNodes } from "./place-names";
 import { readablePath } from "./readable-path";
@@ -110,6 +110,7 @@ export interface TypeInfo {
   readonly model: ContentModelRecord;
   /** Entry keys in site order. */
   readonly entries: readonly string[];
+  /** How many Entries visitors see differently, or still see. */
   readonly drafts: number;
   /** The number field the site's lists sort by, and the field they pick a group with. */
   readonly orderField?: string;
@@ -147,6 +148,8 @@ export interface SiteIndex {
   readonly diagnostics: readonly SiteCompilerDiagnostic[];
   /** Pages that would look different, or have other metadata, once the drafts are published. */
   readonly draftPages: ReadonlySet<string>;
+  /** Entries visitors still see although the project no longer holds them: the next release takes them off the site. */
+  readonly removed: readonly { readonly key: string; readonly type: string; readonly title: string }[];
   page(pathname: string): PageInfo | undefined;
   type(key: string): TypeInfo | undefined;
   entry(key: string): EntryInfo | undefined;
@@ -375,6 +378,13 @@ export function* siteIndexSteps(input: SiteIndexInput): Generator<void, SiteInde
     return text;
   };
 
+  const removed = [...publishedValues].flatMap(([key, record]) => {
+    if (record.lifecycle !== "published" || records.has(key)) return [];
+    const { providerId, modelId } = parseEntryKey(key)!, type = typeKey(providerId, modelId);
+    const model = project.providers.content.find(({ id }) => id === providerId)?.models.find(({ id }) => id === modelId);
+    return model ? [{ key, type, record, title: entryText(model, record, entryTextFields(model, singles.has(type), presentation), referenceText).title }] : [];
+  });
+
   /** How many Entries name each Entry, such as the questions of a category, and the types this happens to. */
   const namedBy = new Map<string, number>();
   const holders = new Set<ContentModelRecord>();
@@ -448,7 +458,7 @@ export function* siteIndexSteps(input: SiteIndexInput): Generator<void, SiteInde
     const key = typeKey(providerId, model.id);
     const order = orderEntries(project, providerId, model, all.filter((entry) => entry.modelId === model.id), (entry) => shownAt.get(entryKey(entryRef(providerId, entry))));
     const keys: string[] = [];
-    let drafts = 0;
+    let drafts = removed.filter(({ type }) => type === key).length;
     order.entries.forEach((record, position) => {
       const ref = entryRef(providerId, record);
       const id = entryKey(ref);
@@ -669,9 +679,23 @@ export function* siteIndexSteps(input: SiteIndexInput): Generator<void, SiteInde
     })[0];
   };
 
+  // A page whose list showed a removed Entry loses it.
+  if (removed.length) for (const pathname of routeByPage.keys()) {
+    const loses = listsOn(pathname).some(({ type, query }) => {
+      const own = removed.filter((entry) => entry.type === type);
+      if (own.length === 0) return false;
+      const { providerId, model } = typeByKey.get(type)!;
+      const before = evaluateCollectionQuery({ model, providerId, entries: published!.providers.content.find(({ id }) => id === providerId)!.entries, query });
+      return own.some(({ record }) => before.entries.includes(record));
+    });
+    if (loses) draftPages.add(pathname);
+    yield;
+  }
+
   let outlines: ReturnType<typeof createPageOutlines> | undefined;
   const index: SiteIndex = {
     sitemap: map && { providerId: map.providerId, recordId: map.id }, pages, roots, types, diagnostics, draftPages,
+    removed: removed.map(({ key, type, title }) => ({ key, type, title })),
     page: (pathname) => pageByPath.get(pathname),
     type: (key) => typeByKey.get(key),
     entry: (key) => entries.get(key),

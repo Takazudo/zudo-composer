@@ -299,6 +299,28 @@ describe("entry actions", () => {
     expect(await store.getEntry(ref.recordId)).toMatchObject({ status: "loaded", record: { lifecycle, values } });
   });
 
+  it("brings Entries that visitors still see back from the trash with a reset, also when one names the other", async () => {
+    const provider = sample.providers.content[0]!, other = { ...ref, recordId: "article-first-question" };
+    (provider.models.find(({ id }) => id === MODEL)!.document.fields as unknown[]).push({ id: "article-next", key: "next", label: "Next", required: false, kind: "reference", target: { providerId: provider.id, recordId: MODEL } });
+    const before = [other, ref].map(({ recordId }) => provider.entries.find(({ id }) => id === recordId)!);
+    before[0]!.values["article-next"] = ref;
+    const { actions, studio, store } = await open(async () => sample.providers.content);
+    const held = () => Promise.all([other, ref].map(({ recordId }) => store.getEntry(recordId)));
+    edit({ [field("heading")]: "Changed" });
+    await actions.save(key);
+    for (const each of [entryKey(other), key]) {
+      expect(await actions.unpublish(each)).toBeNull();
+      expect(await actions.trash(each)).toBeNull();
+    }
+    expect((await held()).map(({ status }) => status)).toEqual(["not-found", "not-found"]);
+    await settled(() => expect(site.index.value!.removed).toHaveLength(2));
+    actions.askResetAll();
+    expect(studio.dialog.value).toMatchObject({ kind: "confirm", message: expect.stringMatching(/ 2 removed entries come back\.$/) });
+    expect(await actions.resetAll()).toBeNull();
+    expect(await held()).toMatchObject(before.map(({ values }) => ({ status: "loaded", record: { lifecycle: "published", values } })));
+    await settled(() => { expect(site.index.value!.removed).toEqual([]); expect(type(`content-filesystem/${MODEL}`).drafts).toBe(0); });
+  });
+
   it("takes an Entry that was offline off the site again, once the reset has removed what names it", async () => {
     const provider = sample.providers.content[0]!;
     (provider.models.find(({ id }) => id === "page-copy")!.document.fields as unknown[]).push({ id: "page-article", key: "article", label: "Article", required: false, kind: "reference", target: { providerId: provider.id, recordId: MODEL } });

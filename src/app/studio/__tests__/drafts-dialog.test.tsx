@@ -3,6 +3,7 @@ import { createComposerComponentProvider } from "../../../features/composer/comp
 import type { SiteProject } from "../../../site-project/model/types";
 import { brochurePack, brochureSite } from "../../../test/brochure-site";
 import { openStudio } from "../../../test/open-studio";
+import { fireEvent } from "../../../test/render";
 import { DraftsDialog } from "../list-dialogs";
 
 const SUMMARY = "course-summary";
@@ -35,5 +36,21 @@ describe("drafts", () => {
     });
     const rows = [...view.container.querySelectorAll(".cms-draft-list a")].map((row) => [row.querySelector("b, .cms-entry__title")!.textContent, row.textContent!.includes("Page metadata")]);
     expect(rows).toEqual([["Life drawing", false], ["Oil painting", true], ["Etching", true], ["Etching", false]]);
+  });
+
+  it("lists an Entry in the trash that visitors still see, with the way to its trash", async () => {
+    const published = brochureSite(), saved = structuredClone(published), onReset = vi.fn();
+    const content = saved.providers.content[0]!;
+    (content as { entries: typeof content.entries }).entries = content.entries.filter(({ id }) => id !== "course-2");
+    const { studio, view } = await openStudio(saved, {
+      pack: createComposerComponentProvider(brochurePack), published,
+      children: (studio) => <DraftsDialog studio={studio} onClose={() => {}} onReset={onReset} />,
+    });
+    expect(studio.draftCount.value).toBe(1);
+    expect(view.queryByText("No saved drafts yet.")).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: "Reset all drafts" }));
+    expect(onReset).toHaveBeenCalledOnce();
+    fireEvent.click(view.getByRole("button", { name: /^Oil painting.*Course · Removed$/ }));
+    expect(studio.dialog.value).toEqual({ kind: "trash", type: `${content.id}/course` });
   });
 });

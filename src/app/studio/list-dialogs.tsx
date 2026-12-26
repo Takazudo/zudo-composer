@@ -169,6 +169,8 @@ export function DraftsDialog({ studio, onClose, onReset }: { studio: StudioState
       ];
     }));
   }, (left, right) => JSON.stringify(left) === JSON.stringify(right));
+  const removed = memo(() => index.value?.removed ?? [], (left, right) => JSON.stringify(left) === JSON.stringify(right));
+  const some = computed(() => drafts.value.length + removed.value.length > 0);
   const leave = (run: () => void) => { onClose(); run(); };
   const { publishing } = studio;
   const mayReset = onReset !== undefined && publishing?.canPublish !== false;
@@ -176,14 +178,14 @@ export function DraftsDialog({ studio, onClose, onReset }: { studio: StudioState
     : studio.hostedDemo ? `Drafts are saved in this browser only. ${site.saved.value?.name ?? "The site"} stays unchanged.` : "Visitors do not see these changes until the next release.";
   return (
     <Dialog open class="cms-ui" title={publishing ? "Drafts" : "Local drafts"} onClose={onClose} footer={<>
-      <Show when={computed(() => mayReset && drafts.value.length > 0)}>{() => <Button variant="danger" on:click={() => onReset?.()}>Reset all drafts</Button>}</Show>
+      <Show when={computed(() => mayReset && some.value)}>{() => <Button variant="danger" on:click={() => onReset?.()}>Reset all drafts</Button>}</Show>
       {publishing ? (
         <Button variant="primary" disabled={!publishing.canPublish} title={publishing.canPublish ? null : "Only admins can publish"} on:click={() => { studio.dialog.value = { kind: "publish" }; }}>Publish…</Button>
       ) : null}
     </>}>
       <p>{explanation}</p>
       <div class="cms-draft-list">
-        <Show when={computed(() => drafts.value.length > 0)} fallback={() => <p class="cms-none">No saved drafts yet.</p>}>{() => (
+        <Show when={some} fallback={() => <p class="cms-none">No saved drafts yet.</p>}>{() => <>
           <For each={drafts} by={({ entry, page }) => `${entry}\n${page ?? ""}`}>{(draft) => {
             const { entry, page } = draft.value;
             return page !== undefined ? (
@@ -192,7 +194,15 @@ export function DraftsDialog({ studio, onClose, onReset }: { studio: StudioState
               </a>
             ) : <EntryRow site={site} entry={entry} context href={computed(() => studio.hrefForEntry(entry))} onOpen={() => leave(() => studio.openEntry(entry))} />;
           }}</For>
-        )}</Show>
+          <For each={removed} by={({ key }) => key}>{(row) => {
+            const { type, title } = row.value;
+            return (
+              <button type="button" class="cms-result cms-act" on:click={() => leave(() => { studio.dialog.value = { kind: "trash", type }; })}>
+                <LineIcon name="archive" size={16} /><b>{title}</b><span>{computed(() => `${index.value?.type(type)?.name ?? type} · Removed`)}</span>
+              </button>
+            );
+          }}</For>
+        </>}</Show>
       </div>
     </Dialog>
   );
