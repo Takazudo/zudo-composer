@@ -661,9 +661,11 @@ export function* siteIndexSteps(input: SiteIndexInput): Generator<void, SiteInde
       const at = first.indexOf(typeByKey.get(group.type)!.modelId);
       return at < 0 ? first.length : at;
     };
+    // The page's own, the text that names it, then what every page shares: single entries before lists.
+    const part = ({ kind, shared }: PageGroup) => (shared ? 2 + Number(kind === "list") : Number(kind === "page-text"));
     const result = insideFirst([...groups.values()], places, empty.length ? entriesInside(filled, nodesByPage.get(pathname), empty) : insideOf(pathname))
       .map((group): PageGroup => ({ ...group, entries: group.entries.filter((entry) => entry !== group.type).sort(inOrder) }))
-      .sort((left, right) => rank(left) - rank(right) || Number(left.shared && left.kind === "list") - Number(right.shared && right.kind === "list"));
+      .sort((left, right) => part(left) - part(right) || rank(left) - rank(right));
     groupsByPage.set(pathname, result);
     return result;
   };
@@ -730,13 +732,16 @@ function entriesInside(places: readonly PlaceOnPage[], nodes: PageNodes | undefi
   return inside;
 }
 
-/** Groups in page order, except that what fills a list comes before the entries that only hold it: questions before their categories. */
-function insideFirst<T extends { readonly entries: readonly string[] }>(groups: readonly T[], places: readonly PlaceOnPage[], inside: ReadonlyMap<string, ReadonlySet<string>>): T[] {
+/**
+ * Groups in page order, except that what fills a list comes before the entries that only hold it: questions before
+ * their categories. Shared content stands apart from the page's own, so holding one of its lists says nothing about it.
+ */
+function insideFirst<T extends { readonly entries: readonly string[]; readonly shared: boolean }>(groups: readonly T[], places: readonly PlaceOnPage[], inside: ReadonlyMap<string, ReadonlySet<string>>): T[] {
   const groupOf = new Map(groups.flatMap((group) => group.entries.map((entry) => [entry, group] as const)));
   const holds = new Map<T, Set<T>>();
   for (const { entry, placement } of places) for (const { nodeId } of placement.areas) for (const held of inside.get(nodeId) ?? []) {
     const holder = groupOf.get(entry), inner = groupOf.get(held);
-    if (holder && inner && holder !== inner) holds.set(holder, (holds.get(holder) ?? new Set()).add(inner));
+    if (holder && inner && holder !== inner && holder.shared === inner.shared) holds.set(holder, (holds.get(holder) ?? new Set()).add(inner));
   }
   const ordered = new Set<T>();
   const place = (group: T, waiting: ReadonlySet<T>) => {

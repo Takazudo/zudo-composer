@@ -172,6 +172,30 @@ describe("site index", () => {
     expect(await order(framed)).toEqual(["course", "home-copy"]);
   });
 
+  it("keeps a list where the page shows it when a shared Entry frames it", async () => {
+    const site = defineSite({ id: "shop", name: "Shop", componentPack: brochurePack });
+    const type = (id: string) => {
+      const made = site.model({ id, name: id, kind: "collection", fields: [{ key: "text", kind: "text" }] });
+      site.entry(made, { id, values: { text: id } });
+      return made;
+    };
+    const row = (id: string, model: Model, component: string, prop: string) => site.mapping({
+      id, name: id, model, mode: { kind: "collection", limit: 1 }, bindings: [{ field: "text", nodeId: id, prop }],
+      composition: site.page({ id: `${id}-part`, name: id, root: [node(component, {}, {}, id)] }),
+    });
+    const stacks = (page: string, parts: string[]) => site.page({ id: `${page}-page`, name: page, root: parts.map((part) => node("stack", {}, {}, `${page}-${part}`)) });
+    const common = type("common"), words = type("words"), price = type("price");
+    const home = stacks("home", ["head", "lead", "prices"]), about = stacks("about", ["head"]);
+    const brand = row("brand", common, "copy", "text");
+    for (const page of ["home", "about"]) site.attach(brand, { nodeId: `${page}-head`, slotId: "items" });
+    site.attach(row("lead", words, "copy", "text"), { nodeId: "home-lead", slotId: "items" });
+    site.attach(row("table", common, "splash", "title"), { nodeId: "home-prices", slotId: "items" });
+    site.attach(row("price", price, "card", "text"), { nodeId: "table", slotId: "art" });
+    site.sitemap({ id: "main", name: "Main", root: { id: "home", title: "Home", page: home, children: [{ id: "about", title: "About", slug: "about", page: about }] } });
+    const found = await brochureIndex(site.toSiteProject());
+    expect(found.groups("/").map((group) => [found.type(group.type)!.modelId, group.shared])).toEqual([["words", false], ["price", false], ["common", true]]);
+  });
+
   it("opens an Entry where a page says most about it", async () => {
     const site = defineSite({ id: "guide", name: "Guide", componentPack: brochurePack });
     const field = (key: string) => ({ key, kind: "text", label: key }) as const;
@@ -369,10 +393,10 @@ describe("site index", () => {
     expect((await addresses(false))[1]).toEqual(["/notes/paper", "/notes/paper"]);
   });
 
-  it("tells the texts of a page from what every page shares, shared texts before shared lists", async () => {
+  it("tells the texts of a page from what every page shares, which comes last and starts with its texts", async () => {
     const site = await brochureIndex(schoolSite(), { pageMetadata: pageTexts });
     const groups = (pathname: string) => site.groups(pathname).map((group) => [group.kind, site.type(group.type)!.modelId, group.shared, group.entries.length]);
-    expect(groups("/")).toEqual([["single", "common", true, 1], ["page-text", "words", false, 1], ["list", "link", true, 2]]);
+    expect(groups("/")).toEqual([["page-text", "words", false, 1], ["single", "common", true, 1], ["list", "link", true, 2]]);
     expect(site.heading("/")).toBe("Learn to draw");
     expect(site.page("/")).toMatchObject({ metadata: { recordId: "home" }, metadataShared: false });
   });
