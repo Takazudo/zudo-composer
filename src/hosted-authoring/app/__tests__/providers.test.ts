@@ -10,6 +10,8 @@ import { DEMO_EDITOR_HOSTS } from "../../../../scripts/demo-editor-hosts.mjs";
 import { loadHostContext } from "../../../../server/host-context.mjs";
 import { createHostedAuthoringServer } from "../../server";
 import { contentRecordsFromSeed } from "../../content-records";
+import { FILE_PROVIDER_OPERATION_HEADER } from "../../../shared/file-provider/protocol";
+import { askAhead } from "../ahead";
 import { createHostedWorkspaceProviders } from "../providers";
 import { hostedHostPages, hostedPublishedContent } from "../site";
 import { createHostedSitePages, type HostedPageRenderer } from "../../pages";
@@ -101,6 +103,29 @@ describe("hosted Composer providers", () => {
     expect(current.project.providers.compositions[0]!.records.length).toBe(project.providers.compositions[0]!.records.length);
     const local = project.providers.content.find(provider => provider.id === "content-filesystem")!;
     expect((await integration.contentProvider.store.readAll()).entries.length).toBe(local.entries.length);
+  });
+
+  it("opens on what was asked ahead, and then asks only whether it is still true", async () => {
+    const f = await fixture();
+    const asked: string[] = [];
+    const network: typeof fetch = (input, init) => {
+      const operation = new Headers(init?.headers).get(FILE_PROVIDER_OPERATION_HEADER);
+      asked.push([String(input).slice(BASE.length), ...(operation ? [operation] : [])].join(" "));
+      return f.fetchAs("alice")(input, init);
+    };
+    vi.doMock("virtual:demo-editor-project", () => ({ project }));
+    vi.doMock("virtual:hosted-authoring-app", () => ({ hostedAuthoring: {
+      authoringBase: BASE, workspaceId: "sample-hosted", label: "CMS", hostPages: true, accountLinks: [], siteFiles: { files: [], truncated: false },
+    } }));
+    const { createHostedAuthoringIntegration } = await import("../bootstrap");
+    const ahead = askAhead({ authoringBase: BASE, workspaceId: "sample-hosted" }, network);
+    expect(asked.splice(0)).toEqual(["/providers/content read-all", "/providers/assets", "/publish/access", "/published-content"]);
+    const integration = await createHostedAuthoringIntegration(ahead);
+    expect((await integration.getCurrentSiteProject()).status).toBe("ready");
+    expect(await integration.readPublishedContent!()).toHaveLength(1);
+    expect(asked).toEqual(["/providers/content mutation-token"]);
+    vi.doUnmock("virtual:demo-editor-project");
+    vi.doUnmock("virtual:hosted-authoring-app");
   });
 
   it("saves a draft to the hosted workspace, where every member's tab reads it", async () => {

@@ -68,7 +68,7 @@ describe("the cost of editing a saved workspace", () => {
     const source = await host.open();
     let snapshot!: AuthoringWorkspaceSnapshot;
     // Compositions have no generations, so a stable read of them is two equal reads between three token checks.
-    const capture = { compositions: 5, content: 2, mappings: 2, sitemaps: 2, assets: 6 };
+    const capture = { compositions: 5, content: 2, mappings: 2, sitemaps: 2, assets: 5 };
     expect(await storeReads(async () => { snapshot = await captureAuthoringWorkspace(source); })).toEqual(capture);
     // The rest of the Content reads belong to the store that writes the change.
     expect(await storeReads(() => save(String(snapshot.tokens.content)))).toEqual({ ...capture, content: 5 });

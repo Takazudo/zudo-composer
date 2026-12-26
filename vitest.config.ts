@@ -60,6 +60,9 @@ export default defineConfig({
             'virtual:demo-editor-project': fileURLToPath(
               new URL('./src/test/demo-editor-project.ts', import.meta.url),
             ),
+            'virtual:hosted-authoring-app': fileURLToPath(
+              new URL('./src/test/hosted-authoring-app.ts', import.meta.url),
+            ),
           },
         },
         test: {

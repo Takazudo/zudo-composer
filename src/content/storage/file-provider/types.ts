@@ -14,7 +14,7 @@ export const CONTENT_FILE_PROVIDER_DOMAIN = "content";
  * domain without a batch operation of its own should use that envelope instead.
  */
 export const CONTENT_FILE_PROVIDER_OPERATIONS = [
-  "read-all", "transact", "reconcile-publication",
+  "read-all", "mutation-token", "transact", "reconcile-publication",
   "list-models", "get-model", "put-model", "delete-model",
   "count-entries", "get-entry", "page-entries", "scan-entries",
   "put-entry", "delete-entry", "remove-field", "seed", "clear",
@@ -39,6 +39,7 @@ export function contentPersistenceOperationOf(operation: ContentWireOperation): 
   if (operation === "transaction") return "transact";
   if (operation === "editorial-save" || operation === "editorial-restore" || operation === "editorial-unpublish" || operation === "editorial-republish" || operation === "editorial-trash" || operation === "editorial-trash-restore" || operation === "content-ai-apply" || operation === "content-ai-undo") return "edit-entry";
   if (operation.startsWith("editorial-") || operation.startsWith("content-ai-")) return "read-revision";
+  if (operation === "mutation-token") return "read-all";
   return operation === "start-fresh" ? "clear" : operation as ContentPersistenceOperation;
 }
 

@@ -1,8 +1,8 @@
 // @vitest-environment node
 // The capture protocol, unchanged by the move to disk.
 //
-// `captureWorkspaceSnapshot` reads every durable token, then every snapshot,
-// then every token again, and retries three times before reporting `changed`.
+// `captureWorkspaceSnapshot` reads every snapshot once, then the token of all but
+// the last one again, and retries three times before reporting `changed`.
 // Nothing about that is storage-specific — which is the point of these tests:
 // the same invariant has to hold when the tokens are filesystem generations
 // rather than in-memory counters, across the workspace registry plus the four
@@ -110,22 +110,40 @@ describe("coherent filesystem capture", () => {
     for (const domain of DOMAINS) await write(stores[domain], `{"domain":"${domain}"}\n`);
     const sessions = createWorkspaceSaveRegistry();
 
-    // A writer that commits to `sitemaps` while `content` is being read, on
-    // every attempt: the after-token can never match the embedded one.
+    // A writer that commits to `compositions`, which was read already, while
+    // `content` is being read, on every attempt: its token can never match.
     let writes = 0;
     const racing = sources.map((source) => (source.id !== "content:filesystem" ? source : {
       ...source,
       read: async () => {
         const value = await source.read();
         writes += 1;
-        await write(stores.sitemaps, `{"domain":"sitemaps","write":${writes}}\n`);
+        await write(stores.compositions, `{"domain":"compositions","write":${writes}}\n`);
         return value;
       },
     }));
 
     const outcome = await captureWorkspaceSnapshot("alpha", sessions, racing);
-    expect(outcome).toMatchObject({ status: "changed", sources: ["sitemaps:filesystem"] });
+    expect(outcome).toMatchObject({ status: "changed", sources: ["compositions:filesystem"] });
     expect(writes).toBe(3);
+  });
+
+  it("holds what was written before the last source was read, without reading anything twice", async () => {
+    const { stores, sources } = await workspace("alpha");
+    for (const domain of DOMAINS) await write(stores[domain], `{"domain":"${domain}"}\n`);
+    const reads: string[] = [];
+    const counted = sources.map((source) => ({
+      ...source,
+      read: async () => {
+        reads.push(source.id);
+        if (source.id === "content:filesystem") await write(stores.sitemaps, '{"domain":"sitemaps","late":true}\n');
+        return source.read();
+      },
+    }));
+
+    const outcome = await captureWorkspaceSnapshot("alpha", createWorkspaceSaveRegistry(), counted);
+    expect(outcome).toMatchObject({ status: "ready", capture: { values: { "sitemaps:filesystem": [{ json: '{"domain":"sitemaps","late":true}\n' }] } } });
+    expect(reads).toEqual(sources.map(({ id }) => id));
   });
 
   it("retries and succeeds when the interfering write stops", async () => {
@@ -140,7 +158,7 @@ describe("coherent filesystem capture", () => {
         const value = await source.read();
         if (!interfered) {
           interfered = true;
-          await write(stores.sitemaps, '{"domain":"sitemaps","late":true}\n');
+          await write(stores.compositions, '{"domain":"compositions","late":true}\n');
         }
         return value;
       },

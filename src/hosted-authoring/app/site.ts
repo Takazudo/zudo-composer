@@ -7,9 +7,12 @@ import { strangeAnswerMessage, transportFailureMessage } from "../../shared/serv
 
 type Refusal = Error & { code?: string };
 
+async function reached(request: Promise<Response>, signal?: AbortSignal): Promise<Response> {
+  try { return await request; } catch (cause) { signal?.throwIfAborted(); throw new Error(transportFailureMessage(cause), { cause }); }
+}
+
 async function answer<T>(request: Promise<Response>, signal?: AbortSignal): Promise<T> {
-  let response: Response;
-  try { response = await request; } catch (cause) { signal?.throwIfAborted(); throw new Error(transportFailureMessage(cause), { cause }); }
+  const response = await reached(request, signal);
   let body: unknown;
   try { body = await response.json(); } catch { body = undefined; }
   if (response.ok && body && typeof body === "object") return body as T;
@@ -49,25 +52,20 @@ interface ServerPlan {
 }
 
 /**
- * Publishing from the editor, or null when the server has no publish target or the access check cannot be read (the
- * editor then opens without Publish). Every member plans; the server's `publish` check decides who may apply. The plan
- * names the hosted store's provider; the editor knows the workspace's one, so each Entry is renamed to it.
+ * Publishing from the editor, or null when the server has no publish target; a check that cannot be read fails, so that
+ * nobody works in an editor that misses its Publish. Every member plans; the server's `publish` check decides who may
+ * apply. The plan names the hosted store's provider; the editor knows the workspace's one, so each Entry is renamed to it.
  */
 export async function hostedPublishing(authoringBase: string, fetchImpl: typeof fetch = fetch): Promise<ContentPublishing | null> {
   const url = `${base(authoringBase)}/publish`;
   const post = (path: string, body?: unknown) => fetchImpl(`${url}/${path}`, {
     method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}),
   });
-  let canPublish: boolean;
-  try {
-    const access = await fetchImpl(`${url}/access`, { credentials: "same-origin" });
-    if (access.status === 404) return null;
-    canPublish = (await answer<{ canPublish?: unknown }>(Promise.resolve(access))).canPublish === true;
-  } catch {
-    return null;
-  }
+  const access = await reached(fetchImpl(`${url}/access`, { credentials: "same-origin" }));
+  if (access.status === 404) return null;
+  const { canPublish } = await answer<{ canPublish?: unknown }>(Promise.resolve(access));
   return {
-    canPublish,
+    canPublish: canPublish === true,
     async plan(): Promise<PublishPlan> {
       const plan = await answer<ServerPlan>(post("plan"));
       const { added, changed, removed } = plan.models;

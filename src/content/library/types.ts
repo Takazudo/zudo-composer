@@ -102,6 +102,8 @@ export interface ContentStore {
   readonly provider: { readonly id: string; readonly label: string };
   readonly transactionScope: "provider" | "unsupported";
   readAll(): Promise<ContentSnapshot>;
+  /** The token `readAll` would answer with, without the records. */
+  mutationToken(): Promise<number>;
   transact(mutation: ContentMutation): Promise<ContentSnapshot>;
   reconcilePublication(reconciliations: readonly ContentPublicationReconciliation[], activationGeneration: number, signal?: AbortSignal): Promise<ContentSnapshot & { activationGeneration: number }>;
   listModels(): Promise<readonly ContentModelSummary[]>;
@@ -192,7 +194,8 @@ export interface ContentRecoveryOutcome {
   message: string;
 }
 export type ContentInitializationOutcome =
-  | { status: "ready"; models: readonly ContentModelSummary[] }
+  /** `snapshot`: everything the store holds, from one that reads it to open and takes no seed. */
+  | { status: "ready"; models: readonly ContentModelSummary[]; snapshot?: ContentSnapshot }
   | { status: "recovery-required"; models: readonly ContentModelSummary[]; recovery: ContentRecoveryOutcome }
   | { status: "error"; error: ContentPersistenceError };
 

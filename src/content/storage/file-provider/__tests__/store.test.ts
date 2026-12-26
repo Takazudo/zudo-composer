@@ -114,6 +114,7 @@ describe("Content file provider over the dev endpoint", () => {
     const snapshot = await store.readAll();
     expect(snapshot.providerId).toBe(providerId);
     expect(snapshot.entries).toHaveLength(2);
+    expect(await store.mutationToken()).toBe(snapshot.mutationToken);
 
     const transacted = await store.transact({
       expectedMutationToken: snapshot.mutationToken,

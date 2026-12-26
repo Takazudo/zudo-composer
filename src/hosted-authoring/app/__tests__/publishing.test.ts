@@ -6,10 +6,10 @@ const BASE = "/projects/demo/api/authoring";
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 describe("hostedPublishing", () => {
-  it("offers no Publish when the server has no publish target or the access check fails", async () => {
+  it("offers no Publish when the server has no publish target, and fails when it cannot be asked", async () => {
     expect(await hostedPublishing(BASE, (async () => new Response("", { status: 404 })) as typeof fetch)).toBeNull();
-    expect(await hostedPublishing(BASE, (async () => { throw new TypeError("offline"); }) as typeof fetch)).toBeNull();
-    expect(await hostedPublishing(BASE, (async () => new Response("down", { status: 503 })) as typeof fetch)).toBeNull();
+    await expect(hostedPublishing(BASE, (async () => { throw new TypeError("offline"); }) as typeof fetch)).rejects.toThrow(/does not answer/);
+    await expect(hostedPublishing(BASE, (async () => new Response("down", { status: 503 })) as typeof fetch)).rejects.toThrow(/could not be read/);
   });
 
   it("names the workspace's provider in the plan and passes refusal codes on", async () => {

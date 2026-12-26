@@ -16,18 +16,20 @@ const run = (raw: DatabaseSync, { sql, values }: Bound) => {
   const params = values.map(value => value === undefined ? null : value) as never[];
   return prepared.columns().length ? { results: prepared.all(...params) } : { results: [], meta: { changes: Number(prepared.run(...params).changes) } };
 };
-function sqliteD1(): D1DatabaseLike {
+/** `read` hears how many rows each statement answered with. */
+function sqliteD1(read: (rows: number) => void = () => undefined): D1DatabaseLike {
   const raw = new DatabaseSync(":memory:");
+  const counted = (result: ReturnType<typeof run>) => { read(result.results.length); return result; };
   const statement = (sql: string, values: unknown[] = []) => ({
     sql, values,
     bind: (...next: unknown[]) => statement(sql, next),
-    first: async () => run(raw, { sql, values }).results[0] ?? null,
-    all: async () => run(raw, { sql, values }),
+    first: async () => counted(run(raw, { sql, values })).results[0] ?? null,
+    all: async () => counted(run(raw, { sql, values })),
     run: async () => run(raw, { sql, values }),
   });
   return { prepare: (sql: string) => statement(sql), async batch(statements: Bound[]) {
     raw.exec("BEGIN");
-    try { const results = statements.map(item => run(raw, item)); raw.exec("COMMIT"); return results; } catch (error) { raw.exec("ROLLBACK"); throw error; }
+    try { const results = statements.map(item => counted(run(raw, item))); raw.exec("COMMIT"); return results; } catch (error) { raw.exec("ROLLBACK"); throw error; }
   } } as unknown as D1DatabaseLike;
 }
 
@@ -39,7 +41,8 @@ const config = (domain: string) => ({
 });
 
 async function fixture(extra: Partial<Parameters<typeof createHostedAuthoringServer>[0]["providers"] & object> = {}) {
-  const db = sqliteD1();
+  const rows = { read: 0 };
+  const db = sqliteD1(count => { rows.read += count; });
   const hosted = createMemoryHostedStorage(createHostedContentConformanceSeed());
   const published = (await hosted.storage.readHead()).baselineProviders[0]!;
   const server = createHostedAuthoringServer({
@@ -57,7 +60,7 @@ async function fixture(extra: Partial<Parameters<typeof createHostedAuthoringSer
     return (await server.handle(request)) ?? new Response("outside", { status: 599 });
   }) as typeof fetch;
   const content = (actor: string) => new FileProviderContentStore({ config: config("content") as never, fetchImpl: fetchAs(actor), workspace: () => WORKSPACE });
-  return { server, fetchAs, content };
+  return { server, fetchAs, content, rows };
 }
 const lesson = (store: FileProviderContentStore) => ({ providerId: store.provider.id, modelId: "lesson", recordId: "lesson-entry" });
 
@@ -102,6 +105,25 @@ describe("hosted file-provider routes", () => {
     expect(hostedProviderAction("content", "editorial-save")).toBe("write");
     expect(hostedProviderAction("mapping", "get")).toBe("read");
     expect(hostedProviderAction("mapping", "put")).toBeUndefined();
+  });
+
+  it("reads the workspace once for a question about its Content, and one record to say whether that changed", async () => {
+    const f = await fixture();
+    const alice = f.content("alice");
+    const rowsFor = async (ask: () => Promise<unknown>) => { const before = f.rows.read; await ask(); return f.rows.read - before; };
+    const { mutationToken, models, entries } = await alice.readAll();
+    // Every record and the head of their domain; the marker record is the one that is neither model nor Entry.
+    const everything = models.length + entries.length + 2;
+    expect(await rowsFor(() => alice.readAll())).toBe(everything);
+    expect(await rowsFor(() => alice.initialize())).toBe(everything);
+    let token = -1;
+    expect(await rowsFor(async () => { token = await alice.mutationToken(); })).toBe(1);
+    expect(token).toBe(mutationToken);
+    const entry = structuredClone(entries.find(({ id }) => id === "lesson-entry")!);
+    await f.content("bob").putEntry({ ...entry, values: { ...entry.values, title: "Changed by Bob" } });
+    expect(await alice.mutationToken()).toBe((await alice.readAll()).mutationToken);
+    expect(await alice.mutationToken()).toBeGreaterThan(mutationToken);
+    expect(hostedProviderAction("content", "mutation-token")).toBe("read");
   });
 
   it("takes an Entry offline, into the trash and back, with the local editor's rules", async () => {

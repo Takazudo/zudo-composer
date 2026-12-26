@@ -41,6 +41,8 @@ export interface HostedAuthoringStore {
   initialize(seed: () => Promise<AuthoringSeed> | AuthoringSeed): Promise<"created" | "existing">;
   head(domain: string): Promise<AuthoringHead>;
   snapshot(domain: string): Promise<RecordTransactionSnapshot>;
+  /** One record on its own, for a question that does not need the others. */
+  record(domain: string, id: string): Promise<RecordEnvelope | undefined>;
   /** Applies the changes only when the domain is still at `expectedMutationToken`; otherwise `conflict` and nothing is written. */
   commit(domain: string, change: AuthoringCommit): Promise<AuthoringHead>;
 }
@@ -126,6 +128,11 @@ export function createD1HostedAuthoringStore(db: D1DatabaseLike, options: { doma
       const row = head?.results?.[0];
       if (!row) throw new HostedAuthoringError("not-found", `The authoring workspace has no ${domain} domain; initialize it first.`);
       return { schemaVersion: AUTHORING_SCHEMA_VERSION, generation: Number(row.generation), mutationToken: String(row.token), records: (rows?.results ?? []).map(item => ({ id: String(item.id), json: String(item.json) })) };
+    },
+    async record(domain, id) {
+      known(domain);
+      const row = await prepare("SELECT json FROM authoring_record WHERE domain = ? AND id = ?", domain, id).first<Row>();
+      return row ? { id, json: String(row.json) } : undefined;
     },
     async commit(domain, change) {
       known(domain);

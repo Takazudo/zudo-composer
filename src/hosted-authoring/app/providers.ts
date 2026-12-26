@@ -3,7 +3,7 @@
 // server's provider route, where the workspace lives in D1. Compositions, Mapping and Sitemap are the site's code,
 // so they are opened in this tab from the bundled project exactly as the hosted demo opens them.
 import type { WorkspaceProviderSet } from "../../app/provider-integration";
-import { CONTENT_PROVIDERS, type ContentSeed } from "../../content/library";
+import { CONTENT_PROVIDERS, summarizeContentModel, type ContentInitializationOutcome, type ContentSeed } from "../../content/library";
 import { FileProviderContentStore } from "../../content/storage/file-provider/store";
 import { createInTabWorkspaceProviders } from "./workspace/workspaces";
 import {
@@ -27,6 +27,16 @@ export interface HostedProviderOptions {
 class HostedContentStore extends FileProviderContentStore {
   override async seed(seed: ContentSeed): Promise<void> {
     void seed;
+  }
+
+  /** The server checks every record it reads, so a workspace that can be read is ready; only one that cannot is asked why. */
+  override async initialize(): Promise<ContentInitializationOutcome> {
+    try {
+      const snapshot = await this.readAll();
+      return { status: "ready", models: snapshot.models.map(summarizeContentModel), snapshot };
+    } catch {
+      return super.initialize();
+    }
   }
 }
 
