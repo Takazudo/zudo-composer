@@ -62,7 +62,8 @@ takes the Entries that name the enclosing one among others.
 Without an Entry of that type around it, the page does not compile
 (`attachment-enclosing-entry-missing`). A field that is not a reference is refused with
 `attachment-unsupported-query-field`. The rule that makes the pages of a Sitemap node
-stands in no Entry, so it cannot use this condition.
+stands in no Entry, so it cannot use this condition. Neither can a list in a global
+template: every page shares it.
 
 Pins still come first and bypass the conditions, so a pinned Entry shows in every
 topic. See [Mapping entry identity and explicit pins](mapping-entry-identity.md).

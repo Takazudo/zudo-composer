@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { brochureIndex, brochurePresentation, brochureSite } from "../../../../test/brochure-site";
+import { defineSite, entryRef, node } from "../../../../site-project/authoring";
+import { brochureIndex, brochurePack, brochurePresentation, brochureSite } from "../../../../test/brochure-site";
 import { topicsSite } from "../../../../test/topics-site";
+import { entryKey } from "../../entry-refs";
 import type { ComponentPresentation } from "../../place-names";
 import type { SiteIndex } from "../../site-index";
 import { ruleSentence } from "../../rules/rule-words";
@@ -21,6 +23,30 @@ describe("page outline", () => {
       expect(cards(footer), pathname).toEqual([["Copy", "panel-bottom", "Shared · 5 pages"]]);
     }
     expect(site.outline("/").layout).toBe("Home page in Site frame");
+  });
+
+  it("reads a list in the template as content that every page shares", async () => {
+    const framed = defineSite({ id: "framed", name: "Framed", componentPack: brochurePack });
+    const link = framed.model({ id: "link", name: "Links", kind: "collection", fields: [{ key: "label", kind: "text", label: "Label" }] });
+    const entries = ["Lessons", "Notes"].map((label) => framed.entry(link, { id: label.toLowerCase(), values: { label } }));
+    const template = framed.template({ id: "frame", name: "Frame", outlet: { target: { parentId: "frame", slotId: "main" } }, root: [
+      node("frame", {}, { header: [node("cards", {}, {}, "frame-links")], main: [], footer: [] }, "frame"),
+    ] });
+    const part = framed.page({ id: "link-part", name: "Link", root: [node("card", { text: "" }, {}, "link")] });
+    const links = framed.mapping({ id: "links", name: "Header links", model: link, composition: part, mode: { kind: "collection" }, bindings: [{ field: "label", nodeId: "link", prop: "text" }] });
+    framed.attach(links, { nodeId: "frame-links", slotId: "items" });
+    const page = (id: string) => framed.page({ id: `${id}-page`, name: id, template, root: [node("copy", { text: id }, {}, `${id}-copy`)] });
+    framed.sitemap({ id: "main", name: "Main", root: { id: "home", title: "Home", page: page("home"), children: [{ id: "about", title: "About", slug: "about", page: page("about") }] } });
+    const read = await brochureIndex(framed.toSiteProject());
+    const keys = entries.map((entry) => entryKey(entryRef(entry)));
+    for (const { pathname } of read.pages) {
+      expect(read.groups(pathname), pathname).toEqual([expect.objectContaining({ kind: "list", shared: true, entries: keys })]);
+      const { header, main } = read.outline(pathname);
+      expect(cards(header), pathname).toEqual([["Cards", "panel-top", "Shared · 2 pages"]]);
+      expect(header[0], pathname).toMatchObject({ fields: ["Label"], lists: [{ name: "Header links" }], parts: [{ title: "Card", count: 2 }] });
+      expect(cards(main), pathname).toEqual([["Copy", "file-code-2", "Set in source code"]]);
+    }
+    expect(read.entry(keys[0]!)!.placements.map(({ pathname, label }) => [pathname, label])).toEqual([["/", "Cards"], ["/about", "Cards"]]);
   });
 
   it("names each section by its heading and says where its content comes from", () => {

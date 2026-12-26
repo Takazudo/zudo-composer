@@ -466,6 +466,71 @@ describe("SiteProject compiler", () => {
     expect(result.build.modules.filter((module) => module.kind === "linked-consumer")).toHaveLength(2);
   });
 
+  describe("a list in the template around the pages", () => {
+    const files = (recordId: string) => ({ kind: "composition" as const, ref: { providerId: "files", recordId } });
+    /** Two pages in one template that lists every article beside its outlet; the first page lists them as well. */
+    const site = (change: (list: ReturnType<typeof mapping>) => void = () => {}, entries = [entry("b", "Beta"), entry("a", "Alpha")]) => {
+      const template = globalTemplate(), first = linkedComposition("first"), second = linkedComposition("second");
+      template.document.root.push({ id: "shell-links", componentId: "shell", componentVersion: 1, props: {}, slots: { body: [{ id: "shell-lead", componentId: "leaf", componentVersion: 1, props: { title: "Lead" }, slots: {} }] } });
+      first.document.root = [{ id: "first-list", componentId: "shell", componentVersion: 1, props: {}, slots: { body: [] } }];
+      const list = mapping("landing");
+      list.document.mode = { kind: "collection", query: { publication: "published-only", conditions: [], sort: [{ fieldId: "title", direction: "asc" }], pins: [], limit: 100 } };
+      const fill = (id: string, order: number, recordId: string, nodeId: string) => ({ id, order, composition: { providerId: "files", recordId }, target: { nodeId, slotId: "body" }, mapping: { providerId: "mapping-filesystem", recordId: "article-page" } }) as const;
+      const value = project({
+        root: page("first", undefined, files("first"), [page("second", "second", files("second"))]),
+        compositions: [template, first, second, composition("landing")], entries, mappings: [list],
+        attachments: [fill("links", 0, "shell", "shell-links"), fill("feed", 1, "first", "first-list")],
+      });
+      change(list);
+      return value;
+    };
+    const nestable = createComponentCatalog({ ...componentCatalog.pack, components: componentCatalog.pack.components.map((item) => ({ ...item, slots: item.slots.map((slot) => ({ ...slot, accepts: ["leaf", "shell"] })) })) });
+    const compileIt = (value: ReturnType<typeof site>, pathname?: string) => compileSiteProject(value, { componentCatalog: nestable, policy: "release", ...(pathname === undefined ? {} : { pathname }) });
+
+    it("is filled on every page alike, beside the lists of the page itself", async () => {
+      const value = site();
+      const before = structuredClone(value);
+      const result = await compileIt(value);
+      expect(result.status).toBe("ready");
+      if (result.status !== "ready") return;
+      expect(value).toEqual(before);
+      const [first, second] = result.build.routes;
+      const links = (route: typeof first) => route!.composition.linkedSource!.document.root[1]!.slots.body!;
+      expect(links(first).map(({ props }) => props.title)).toEqual(["Lead", "Alpha", "Beta"]);
+      expect(links(second)).toEqual(links(first));
+      expect(first!.composition.document.root[0]!.slots.body!.map(({ props }) => props.title)).toEqual(["Alpha", "Beta"]);
+      const [, alpha] = links(second);
+      expect(second!.materializationSources).toContainEqual({ renderedNodeId: alpha!.id, providerId: "files", recordId: "landing", nodeId: "landing-leaf", attachmentId: "links", entries: [{ providerId: "content-filesystem", modelId: "articles", recordId: "a" }] });
+      const shared = result.build.modules.filter(({ kind }) => kind === "global-template");
+      expect(shared).toHaveLength(1);
+      expect(shared[0]!.code).toContain("Alpha");
+    });
+
+    it("is filled on a page that is compiled alone", async () => {
+      const whole = await compileIt(site());
+      const alone = await compileIt(site(), "/second");
+      if (whole.status !== "ready" || alone.status !== "ready") throw new Error("not ready");
+      expect(alone.build.routes).toEqual(whole.build.routes.filter(({ pathname }) => pathname === "/second"));
+    });
+
+    it("cannot ask for the Entry of a page, and says so once for each page", async () => {
+      const value = site((list) => { if (list.document.mode.kind === "collection") list.document.mode.query.conditions = [{ fieldId: "of", operator: "refers-to-enclosing" }]; });
+      value.providers.content[0]!.models[0]!.document.fields.push({ id: "of", key: "of", label: "Of", required: false, kind: "reference", target: { providerId: "content-filesystem", recordId: "articles" } });
+      value.collectionAttachments.pop();
+      const result = await compileIt(value);
+      expect(result.status).toBe("blocked");
+      expect(result.diagnostics.map(({ code, pathname }) => `${pathname} ${code}`)).toEqual(["/ attachment-enclosing-entry-missing", "/second attachment-enclosing-entry-missing"]);
+    });
+
+    it("shares the limit of components with the page", async () => {
+      const many = Array.from({ length: 100 }, (_, index) => entry(`e${index}`));
+      const value = site(undefined, many);
+      const item = value.providers.compositions[0]!.records.find(({ id }) => id === "landing")!;
+      item.document.root = Array.from({ length: 60 }, (_, index) => ({ id: index ? `leaf-${index}` : "landing-leaf", componentId: "leaf", componentVersion: 1, props: { title: "" }, slots: {} }));
+      expect(await compileIt(value)).toMatchObject({ status: "blocked", diagnostics: [expect.objectContaining({ code: "attachment-materialization-limit", pathname: "/" })] });
+    });
+  });
+
   it("reports missing outlets and binding cycles before nested-template failures", async () => {
     const missingSource = await compile(project({ root: page("linked", undefined, { kind: "composition", ref: { providerId: "files", recordId: "linked" } }), compositions: [linkedComposition("linked", "gone")] }));
     expect(missingSource).toMatchObject({ status: "blocked", diagnostics: [expect.objectContaining({ code: "template-source-not-found", pathname: "/" })] });

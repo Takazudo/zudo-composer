@@ -416,6 +416,19 @@ export async function compileSiteProject(
     return document;
   };
 
+  /** A page's own composition, or the template around it, with its lists filled in and its files pinned. It fills `document` in place. */
+  const finishedDocument = async (ref: SiteProjectRecordRef, document: CompositionDocument, { path, ...routeContext }: { path: string; pathname: string; nodeId: string }, enclosing: EnclosingEntries, nodeBudget?: number): Promise<CompositionDocument | undefined> => {
+    const filled = await materializeCollectionAttachments(ref, document, routeContext, enclosing, [], nodeBudget);
+    if (!filled || (policy !== "release" && !assetLock)) return filled;
+    const { document: pinned, index } = resolveCompositionAsset(filled, componentCatalog, { lock: assetLock });
+    const unresolved = index.references.some((reference) => !assetLock || !resolvePinnedAsset(reference.ref, assetLock));
+    if (policy === "release" && (!index.complete || unresolved || index.advisory.some(({ value }) => value && isImmutableAssetUrl(value)))) {
+      diagnostics.push({ severity: "blocking", code: "asset-lock-required", message: "Materialized Assets is incomplete or absent from the exact-version lock.", path, ...routeContext });
+      return undefined;
+    }
+    return pinned;
+  };
+
   const expansion = await expandSitemapRoutes({
     policy,
     document: adapters.activeSitemap.document,
@@ -550,17 +563,9 @@ export async function compileSiteProject(
     }
 
     if (!localRecord || !localDocument) continue;
-    localDocument = await materializeCollectionAttachments(localRef!, localDocument, { pathname: expanded.pathname, nodeId: node.id }, pageEntries({ ancestors: expanded.ancestors, selectedEntry }));
+    const at = { path: indexed.path, pathname: expanded.pathname, nodeId: node.id };
+    localDocument = await finishedDocument(localRef!, localDocument, at, pageEntries({ ancestors: expanded.ancestors, selectedEntry }));
     if (!localDocument) continue;
-    if (policy === "release" || assetLock) {
-      const { document, index } = resolveCompositionAsset(localDocument, componentCatalog, { lock: assetLock });
-      const unresolved = index.references.some(({ ref }) => !assetLock || !resolvePinnedAsset(ref, assetLock));
-      if (policy === "release" && (!index.complete || unresolved || index.advisory.some(({ value }) => value && isImmutableAssetUrl(value)))) {
-        diagnostics.push({ severity: "blocking", code: "asset-lock-required", message: "Materialized Assets is incomplete or absent from the exact-version lock.", path: indexed.path, pathname: expanded.pathname, nodeId: node.id });
-        continue;
-      }
-      localDocument = document;
-    }
     const providerId = localRef!.providerId;
     const cycle = bindingCycle(providerId, localRef!.recordId, { ...localRecord, document: localDocument }, (ref) => adapters.compositions.catalog.resolve(ref));
     if (cycle) {
@@ -584,7 +589,16 @@ export async function compileSiteProject(
       id: routeRecordId,
       document: { ...localDocument, id: routeRecordId },
     };
-    const dependencies = dependencyClosure(providerId, routeRecord, (ref) => adapters.compositions.catalog.resolve(ref));
+    const templates = dependencyClosure(providerId, routeRecord, (ref) => adapters.compositions.catalog.resolve(ref));
+    const dependencies: CompositionRecord[] = [];
+    for (const record of templates) {
+      const ref = { providerId, recordId: record.id };
+      if (!attachmentsByOwner.has(refKey(ref))) { dependencies.push(record); continue; }
+      // Every page shares the template, so its lists know no Entry of the page they are drawn on.
+      const document = await finishedDocument(ref, cloneDocument(record.document), at, [], MAX_MATERIALIZED_NODES - countNodes(localDocument.root));
+      if (document) dependencies.push({ ...record, document });
+    }
+    if (dependencies.length !== templates.length) continue;
     let resolution: GlobalTemplateResolutionOutcome | undefined;
     let linkedSource: SiteCompiledRoute["composition"]["linkedSource"];
     if (routeRecord.document.binding) {

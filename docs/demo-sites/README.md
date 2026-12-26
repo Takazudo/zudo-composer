@@ -416,7 +416,7 @@ testimonials, FAQ items, comments — is rendered through one tool mechanism:
 
 A `SiteProject` carries `collectionAttachments: [{ id, order, composition,
 mapping, target: { nodeId, slotId } }]`. During compilation of a route whose
-composition owns an attachment:
+composition, or the global template around it, owns an attachment:
 
 1. The Mapping named by `mapping` must be in **collection mode**
    (`mode.kind === "collection"`); its query is evaluated against the Content
@@ -442,6 +442,9 @@ composition owns an attachment:
 7. Nested attachments are allowed (an item composition may own attachments
    itself) but cycles block, and the whole route shares one
    `MAX_MATERIALIZED_NODES` budget.
+8. A **global template's** lists, such as the links of a shared header, come
+   out alike on every page. They stand in no Entry of the page, so they cannot
+   use `refers-to-enclosing`.
 
 ### Consequence: list items are rendered child nodes
 

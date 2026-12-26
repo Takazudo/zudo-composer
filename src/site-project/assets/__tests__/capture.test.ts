@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { componentCatalog, composition, entry, mapping, model, page, project } from "../../compiler/__tests__/fixtures";
+import { componentCatalog, composition, entry, globalTemplate, linkedComposition, mapping, model, page, project } from "../../compiler/__tests__/fixtures";
 import { compileSiteProject } from "../../compiler";
 import { captureAuthoringProjectAssetLock, captureSiteProjectAssetLock, inspectSiteProjectAsset } from "../capture";
 import { compileWithCapturedAsset } from "../compile";
@@ -85,6 +85,24 @@ describe("coherent project assets inspection", () => {
 
     const unsupported = await compileSiteProject(assetProject("title"), { componentCatalog: assetCatalog, assetLock: captured.lock });
     expect(unsupported).toMatchObject({ status: "blocked", diagnostics: [expect.objectContaining({ code: "asset-lock-required" })] });
+  });
+
+  it("pins the files that a list in the template around a page shows", async () => {
+    const value = assetProject();
+    const template = globalTemplate();
+    template.document.root.push({ id: "shell-pictures", componentId: "shell", componentVersion: 1, props: {}, slots: { body: [] } });
+    value.providers.compositions[0]!.records = [template, linkedComposition(), composition("landing")];
+    value.providers.content[0]!.models[0]!.document.kind = "collection";
+    value.providers.mappings[0]!.records[0]!.document.mode = { kind: "collection", query: { publication: "published-only", conditions: [], sort: [], pins: [], limit: 1 } };
+    value.providers.sitemaps[0]!.records[0]!.document.root[0]!.source = { kind: "composition", ref: { providerId: "files", recordId: "linked" } };
+    value.collectionAttachments = [{ id: "pictures", order: 0, composition: { providerId: "files", recordId: "shell" }, target: { nodeId: "shell-pictures", slotId: "body" }, mapping: { providerId: "mapping-filesystem", recordId: "article-page" } }];
+    const framed = createComponentCatalog({ ...assetCatalog.pack, components: [...assetCatalog.pack.components, componentCatalog.get("shell")!] });
+    const captured = await captureSiteProjectAssetLock(value, framed, assetStore());
+    if (captured.status !== "ready" || !captured.lock) throw new Error(JSON.stringify(captured));
+    const released = await compileSiteProject(value, { componentCatalog: framed, assetLock: captured.lock });
+    if (released.status !== "ready") throw new Error(JSON.stringify(released.diagnostics));
+    const [picture] = released.build.routes[0]!.composition.linkedSource!.document.root[1]!.slots.body!;
+    expect(picture!.props.src).toBe(assetVersionUrl(assetChecksum, "image/png"));
   });
 
   it("carries the blocked compile's root cause on the capture result, ahead of the asset-capture-blocked wrapper", async () => {
