@@ -8,7 +8,7 @@ import { loadSampleSiteProjectWithAssetLock } from "../../../test/sample-asset-l
 import { computeSiteProjectRevision } from "../../empty-site-project";
 import { createProductionProviderIntegration, type ContentPublishing, type PublishedContent } from "../../provider-integration";
 import { EditorialError } from "../../../content/editorial";
-import { createEntryActions, type EntryStore } from "../entry-actions";
+import { createEntryActions, type EntryLifecycle, type EntryStore } from "../entry-actions";
 import { entryKey } from "../entry-refs";
 import { createSiteData, type SiteData } from "../site-data";
 import type { EntryFilter, PreviewVersion, StudioDialog } from "../studio-state";
@@ -181,6 +181,25 @@ describe("entry actions", () => {
     expect((await store.getEntry(ref.recordId)).status).toBe("not-found");
   });
 
+  it("catches up when someone else took the Entry away first", async () => {
+    const { actions, store } = await open(async () => sample.providers.content);
+    const now = async () => { const held = await store.getEntry(ref.recordId); return { entry: ref, expectedGeneration: held.status === "loaded" ? held.record.generation : 0 }; };
+    const elsewhere = store as unknown as EntryLifecycle, refresh = vi.spyOn(site, "refresh");
+    await elsewhere.unpublishSourceEntry(await now());
+    expect(site.saved.value!.providers.content[0]!.entries.find(({ id }) => id === ref.recordId)!.lifecycle).toBe("published");
+    expect(await actions.unpublish(key)).toBe("This entry is already unpublished.");
+    await settled(() => expect(site.index.value!.entry(key)?.record.lifecycle).toBe("draft"));
+    await elsewhere.trashSourceEntry(await now());
+    expect(entries()).toContain(key);
+    expect(await actions.trash(key)).toBe("This entry was already removed.");
+    await settled(() => expect(entries()).not.toContain(key));
+    const articles = type(`content-filesystem/${MODEL}`), [trashed] = await actions.trashed(articles);
+    await elsewhere.restoreSourceEntry({ entry: ref, revisionId: trashed!.revisionId });
+    expect(await actions.restore(articles, trashed!)).toBe("This entry was already restored.");
+    await settled(() => expect(entries()).toContain(key));
+    expect(refresh).toHaveBeenCalledTimes(3);
+  });
+
   it("puts an Entry back on the site, before and after a release took it off", async () => {
     let published = sample.providers.content;
     const { actions, store, notify } = await open(async () => published);
@@ -201,8 +220,8 @@ describe("entry actions", () => {
     expect(notify).toHaveBeenLastCalledWith("Published again · Goes out with the next release");
     await settled(() => expect(site.index.value!.entry(key)).toMatchObject({ offline: false, drafted: true }));
     expect(actions.discardable(key)).toBeNull();
-    expect(await actions.republish(key)).toBe("Entry is published already.");
-    expect(notify).toHaveBeenLastCalledWith("Entry is published already.");
+    expect(await actions.republish(key)).toBe("This entry is already published.");
+    expect(notify).toHaveBeenLastCalledWith("This entry is already published.");
   });
 
   it("goes on where taking an Entry offline and away stopped halfway", async () => {
