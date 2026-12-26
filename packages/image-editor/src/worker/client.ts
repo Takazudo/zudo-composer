@@ -20,6 +20,8 @@ export interface WorkerLike {
 }
 interface Job {
   request: Request;
+  /** Makes the request again: what it carried is gone once it was sent. */
+  renew?: () => Request;
   resolve: (value: Response) => void;
   reject: (error: ImageEditorError) => void;
   settled: boolean;
@@ -43,6 +45,7 @@ export function createImageEditorClient(
     }
   }
   let disposed = false,
+    started = false,
     incarnation = 0,
     generation = 0,
     requestId = 0,
@@ -86,13 +89,35 @@ export function createImageEditorClient(
     for (const job of queue) settle(job, error);
     queue.length = 0;
     disposed = true;
+    detach();
+  };
+  const attach = () => {
+    worker.addEventListener("message", onMessage);
+    worker.addEventListener("error", onError);
+    worker.addEventListener("messageerror", onError);
+  };
+  const detach = () => {
     worker.removeEventListener("message", onMessage);
     worker.removeEventListener("error", onError);
     worker.removeEventListener("messageerror", onError);
     worker.terminate();
   };
-  const onError = () => fail(new ImageEditorError("worker-failed"));
+  const onError = () => {
+    if (started) {
+      fail(new ImageEditorError("worker-failed"));
+      return;
+    }
+    // Its file is gone once a newer version of the editor is out, while this page is still the old one.
+    started = true;
+    detach();
+    worker = createFallbackWorker();
+    attach();
+    if (active && !active.settled) queue.unshift({ ...active, request: active.renew?.() ?? active.request });
+    active = undefined;
+    pump();
+  };
   const onMessage = (event: MessageEvent<Response>) => {
+    started = true;
     const response = event.data,
       job = active;
     if (!job) return;
@@ -127,16 +152,14 @@ export function createImageEditorClient(
     active = undefined;
     pump();
   };
-  worker.addEventListener("message", onMessage);
-  worker.addEventListener("error", onError);
-  worker.addEventListener("messageerror", onError);
-  const submit = (request: Request) =>
+  attach();
+  const submit = (request: Request, renew?: () => Request) =>
     new Promise<Response>((resolve, reject) => {
       if (disposed) {
         reject(new ImageEditorError("disposed"));
         return;
       }
-      queue.push({ request, resolve, reject, settled: false });
+      queue.push({ request, renew, resolve, reject, settled: false });
       pump();
     });
   const identity = (): Identity => {
@@ -209,11 +232,13 @@ export function createImageEditorClient(
       const next = { sourceId, incarnation: ++incarnation };
       source = next;
       generation = 0;
-      const response = await submit({
-        ...identity(),
+      const id = identity();
+      const copy = (): Request => ({
+        ...id,
         kind: "register",
         image: { width: image.width, height: image.height, data: image.data.slice() },
       });
+      const response = await submit(copy(), copy);
       if (response.kind !== "registered")
         throw new ImageEditorError("worker-failed");
       return next;

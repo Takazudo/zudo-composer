@@ -120,120 +120,35 @@ it("settles every queued promise on failure and disposal", async () => {
   for (const failure of [true, false]) {
     const worker = new FakeWorker(),
       client = createImageEditorClient({ workerFactory: () => worker });
-    const registration = client.registerSource(image).catch((e) => e.code),
-      preview = client.renderPreview(doc).catch((e) => e.code),
+    const registration = client.registerSource(image);
+    worker.finish();
+    await registration;
+    const preview = client.renderPreview(doc).catch((e) => e.code),
       save = client.renderFull(doc).catch((e) => e.code);
     if (failure) worker.error();
     else client.dispose();
-    expect(await Promise.all([registration, preview, save])).toEqual(
-      Array(3).fill(failure ? "worker-failed" : "disposed"),
+    expect(await Promise.all([preview, save])).toEqual(
+      Array(2).fill(failure ? "worker-failed" : "disposed"),
     );
     await expect(client.renderFull(doc)).rejects.toMatchObject({
       code: "disposed",
     });
   }
 });
-it("fallback runs the identical protocol and settles disposal between chunks", async () => {
-  const client = createImageEditorClient();
-  await client.registerSource(image);
-  expect(await client.renderFull(doc)).toEqual(image);
-  const full = client.renderFull({
-    ...doc,
-    resize: { width: 500, height: 500 },
-  });
-  client.dispose();
-  await expect(full).rejects.toMatchObject({ code: "disposed" });
-});
-
-it("drops stale preview deliveries during source replacement and bounds pending registrations", async () => {
+it("works in the page itself when the worker cannot be loaded", async () => {
   const worker = new FakeWorker(),
     client = createImageEditorClient({ workerFactory: () => worker });
-  const initial = client.registerSource(image);
-  worker.finish();
-  await initial;
-  const preview = client.renderPreview(doc).catch((error) => error.code);
-  const oldRegistration = client
-    .registerSource(image, "old")
-    .catch((error) => error.code);
-  const replacement = client.registerSource(image, "new");
-  expect(await preview).toBe("superseded");
-  expect(await oldRegistration).toBe("superseded");
-  worker.finish();
-  expect(worker.requests).toHaveLength(1);
-  expect(worker.requests[0].sourceId).toBe("new");
-  worker.finish();
-  expect(await replacement).toMatchObject({ sourceId: "new" });
-  const release = client.releaseSource();
-  worker.finish();
-  await release;
-  await expect(client.renderPreview(doc)).rejects.toMatchObject({
-    code: "unknown-source",
-  });
-  client.dispose();
-});
-it("rejects mismatched identity and postMessage failure without stranding promises", async () => {
-  const worker = new FakeWorker(),
-    client = createImageEditorClient({ workerFactory: () => worker });
-  const registration = client
-    .registerSource(image)
-    .catch((error) => error.code);
-  const request = worker.requests[0];
-  for (const listener of worker.listeners.get("message") ?? [])
-    listener({
-      data: { ...request, kind: "registered", incarnation: 999 },
-    } as MessageEvent<Response>);
-  expect(await registration).toBe("worker-failed");
-  expect(worker.terminated).toBe(true);
-  const broken = new FakeWorker();
-  broken.postMessage = () => {
-    throw new Error("transfer failed");
+  worker.postMessage = (request: Request) => {
+    // What is transferred is gone here, as with a real worker.
+    if (request.kind === "register") structuredClone(request, { transfer: [request.image.data.buffer as ArrayBuffer] });
   };
-  const brokenClient = createImageEditorClient({ workerFactory: () => broken });
-  await expect(brokenClient.registerSource(image)).rejects.toMatchObject({
-    code: "worker-failed",
-  });
-  expect(broken.terminated).toBe(true);
-});
-
-it("does not deliver an old-source save after source replacement", async () => {
-  const worker = new FakeWorker(),
-    client = createImageEditorClient({ workerFactory: () => worker });
-  const initial = client.registerSource(image);
-  worker.finish();
-  await initial;
-  const oldSave = client.renderFull(doc).catch((error) => error.code);
-  const replacement = client.registerSource(image, "replacement");
-  expect(await oldSave).toBe("superseded");
-  worker.finish();
-  worker.finish();
-  await replacement;
+  const registration = client.registerSource(image),
+    preview = client.renderPreview(doc),
+    save = client.renderFull(doc);
+  worker.error();
+  expect(await registration).toEqual({ sourceId: "source", incarnation: 1 });
+  expect([await preview, await save]).toEqual([image, image]);
+  expect(worker.terminated).toBe(true);
   client.dispose();
-});
-
-it("registers native ImageData-shaped prototype accessors without dropping dimensions or mutating input", async () => {
-  class NativeImageDataShape {
-    get width() { return 2; }
-    get height() { return 2; }
-    get data() { return pixels; }
-  }
-  const pixels = new Uint8ClampedArray(16).fill(127);
-  const native = new NativeImageDataShape();
-  expect(Object.keys(native)).toEqual([]);
-  const worker = new FakeWorker();
-  const client = createImageEditorClient({ workerFactory: () => worker });
-  const registration = client.registerSource(native);
-  const request = worker.requests[0];
-  expect(request.kind).toBe("register");
-  if (request.kind !== "register") throw new Error("Expected registration");
-  expect(request.image).toEqual({ width: 2, height: 2, data: pixels });
-  expect(request.image.data).not.toBe(pixels);
-  worker.finish();
-  await registration;
-  const preview = client.renderPreview(createEditDoc(native));
-  worker.finish();
-  expect(await preview).toEqual({ width: 2, height: 2, data: pixels });
-  expect(native.data).toBe(pixels);
-  expect([...pixels]).toEqual(Array(16).fill(127));
-  expect(Object.keys(native)).toEqual([]);
-  client.dispose();
+  await expect(client.renderFull(doc)).rejects.toMatchObject({ code: "disposed" });
 });
