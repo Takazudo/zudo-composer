@@ -174,23 +174,23 @@ has 9 sections; it must read as 9 separate blocks when squinted.
 
 ## 4. Page inventory
 
-Six routes plus the global frame.
+Six routes plus the global frame. The words and pictures in this table are the
+values of the Content entries (§ 6); the page structure around them is code.
 
 **Global frame** (`site-frame`, global template, outlet → `frame-main.content`):
-`land.header` (nav: Features, Pricing, About; action: `land.button` "Start
-free" → `/#signup`, variant **secondary** — the header never carries the
+`land.header` (list: header links Features, Pricing, About; action: `land.button`
+"Start free" → `/#signup`, variant **secondary** — the header never carries the
 primary, so the hero and the CTA band stay the only primaries and no viewport
-shows two) → `land.container#frame-main` → `land.footer` (nav: Features,
-Pricing, About, Privacy, Terms; credit "Built with zudo-composer").
+shows two) → `land.container#frame-main` → `land.footer` (list: footer links
+Features, Pricing, About, Privacy, Terms; credit "Built with zudo-composer").
 
 | Route | Node | Source | Sections top → bottom |
 | --- | --- | --- | --- |
-| `/` | `home` | composition | `land.hero` (display heading "Every moving part of your week, in one view", lead, primary "Start free" → `#signup`, secondary "See pricing" → `/pricing`, screenshot `land-hero-app.webp` with `shadow-land-hero`) · `land.logo-strip` (caption "Teams planning with Orrery", 6 inline SVG wordmarks) · `land.section#features` › `land.section-heading` "Three views, one calendar" › `land.feature-grid` (3 static `land.feature-item`) · `land.section#how` › `land.section-heading` "How it works" › `land.steps-row` (3 static `land.step`) · `land.section` › `land.image` `land-workflow.webp` · `land.section#pricing` › `land.section-heading` "Simple pricing" › `land.pricing-table` (attachment: tiers, sort `order`) · `land.section` › `land.stats` (3 static values) · `land.section` › `land.section-heading` "What teams say" › `land.testimonials` (attachment: testimonials, sort `order`) · `land.section#faq` › `land.section-heading` "Questions" › `land.faq-accordion` (attachment: faq) · `land.cta-band` (heading, primary "Start free" → `#signup`) · `land.section#signup` › `land.signup-form` · `land.demo-note` |
-| `/pricing` | `pricing` | composition | `land.section-heading` (h1 "Pricing") · `land.pricing-table` (attachment: tiers) · `land.section` › `land.comparison-note` (static prose) · `land.faq-accordion` (attachment: faq with condition `topic equals billing`) · `land.cta-band` |
-| `/features` | `features` | composition | `land.section-heading` (h1 "Features") · `land.feature-grid` (6 static `land.feature-item`) · `land.section` › `land.split` (image `land-workflow.webp` + prose) · `land.cta-band` |
-| `/about` | `about` | mapping `about-page` (single) | `land.section-heading` (h1 from content) · `land.split` (image `land-team.webp`, prose body) · `land.section` › `land.section-heading` "Contact" › `land.contact-form` · `land.demo-note` |
-| `/privacy` | `privacy` | composition | `land.container` (narrow) › `land.section-heading` (h1 "Privacy") › `land.prose` |
-| `/terms` | `terms` | composition | `land.container` (narrow) › `land.section-heading` (h1 "Terms") › `land.prose` |
+| `/` | `home` | mapping `home` (single) | `land.hero` (display heading "Every moving part of your week, in one view", lead, primary "Start free" → `#signup`, secondary "See pricing" → `/pricing`, screenshot `land-hero-app.webp` with `shadow-land-hero`) · `land.logo-strip` (caption "Teams planning with Orrery", 6 inline SVG wordmarks) · `land.section#features` › `land.section-heading` "Three views, one calendar" › `land.feature-grid` (list: feature cards of the home page) · `land.section#how` › `land.section-heading` "How it works" › `land.steps-row` (list: steps) · `land.section` › `land.image` `land-workflow.webp` · `land.section#pricing` › `land.section-heading` "Simple pricing" › `land.pricing-table` (shared; list: tiers) · `land.section` › `land.stats` · `land.section` › `land.section-heading` "What teams say" › `land.testimonials` (list: testimonials) · `land.cta-band` (shared; primary "Start free" → `/#signup`) · `land.section#faq` › `land.section-heading` "Questions" › `land.faq-accordion` (list: FAQ) · `land.section#signup` › `land.signup-form` |
+| `/pricing` | `pricing` | mapping `pricing` (single) | `land.section-heading` (h1 "Pricing") · `land.pricing-table` (shared; list: tiers) · `land.section` › `land.comparison-note` · `land.faq-accordion` (list: FAQ with condition `topic equals billing`) · `land.cta-band` (shared) |
+| `/features` | `features` | mapping `features` (single) | `land.section-heading` (h1 "Features") · `land.feature-grid` (list: feature cards of the features page) · `land.section` › `land.split` (image `land-workflow.webp` + prose) · `land.cta-band` (shared) |
+| `/about` | `about` | mapping `about-page` (single) | `land.section-heading` (h1) · `land.split` (image `land-team.webp`, prose body) · `land.section` › `land.section-heading` "Contact" › `land.contact-form` |
+| `/privacy`, `/terms` | `legal` | mapping `legal-page`, route `entry-field` on `slug`, title `title` | `land.container` (narrow) › `land.section-heading` (h1 `title`) › `land.prose` |
 
 Primary navigation: Features, Pricing, About. Footer: Features, Pricing,
 About, Privacy, Terms.
@@ -242,6 +242,28 @@ Kinds as in the webshop doc (`text`, `select[…]`, `number`, `boolean`,
 
 ## 6. Content models
 
+Every word on a page is Content, except the brand name, what a component writes
+itself (form labels, the billing toggle, "per month") and the "Legal" eyebrow.
+
+**home-content**, **features-content**, **pricing-content** (single): the words
+and pictures of the page that no list holds, named by section (`heroHeading`,
+`viewsIntro`, `questionsHeading` …).
+
+**site-copy** (collection, 1 entry): `headerButton`, `callHeading`, `callLead`,
+`callButton`, `yearlyNote`, `smallPrint`, `creditLabel` — the words that several
+pages share. See [README § Standard shapes](./README.md#standard-shapes-used-by-every-demo)
+for why this is no `single` type.
+
+**navigation-links** (collection) — 5 entries: `label` text, `href` text,
+`inHeader` and `inFooter` boolean, `order` number.
+
+**feature-cards** (collection) — 9 entries: `title` text, `body` long-text,
+`icon` choice, `highlighted` boolean (one per page), `page` choice `home` /
+`features`, `order` number.
+
+**steps** (collection) — 3 entries: `title` text, `body` long-text, `order`
+number, which is also the number shown.
+
 **tiers** (collection) — 3 entries
 
 | Key | Kind | Notes |
@@ -264,30 +286,41 @@ Kinds as in the webshop doc (`text`, `select[…]`, `number`, `boolean`,
 **faq** (collection) — 8 entries: `question` text, `answer` markdown, `topic`
 choice `general` / `billing` / `security`, `order` number.
 
-**about** (single): `heading` text, `intro` long-text, `body` markdown.
+**about** (single): `eyebrow`, `heading` text, `intro` long-text, `image`
+asset-use, `body` markdown, and the words of the contact section.
 
-Privacy and terms are static compositions (`land.prose` props), not content
-entries.
+**legal-pages** (collection) — 2 entries: `title` text, `slug` slug, `intro`
+long-text, `body` markdown, plus the description and sharing fields. Every entry
+is a page of its own; the others take those fields from **page-copy**.
 
 ## 7. Mapping and route plan
 
 | Mapping | Model | Mode | Composition | Lands in |
 | --- | --- | --- | --- | --- |
-| `pricing-tier` | tiers | collection (sort `order` asc) | `pricing-tier` (detached; root `land.pricing-tier`) | attachments `home-tiers` → `home › land.pricing-table#home-pricing.tiers`; `pricing-tiers` → `/pricing › land.pricing-table#pricing.tiers` |
+| `home`, `features`, `pricing`, `about-page` | the page's own type | single | the page | nodes `home`, `features`, `pricing`, `about`, route `single` |
+| `legal-page` | legal-pages | collection | `legal-page` | node `legal`, route `entry-field` |
+| `header-link`, `footer-link` | navigation-links | collection (`inHeader` / `inFooter` equals true, sort `order`) | `navigation-link` (detached) | `header-links` → `site-frame › land.header.nav`; `footer-links` → `footer › land.footer.nav` |
+| `header-button` | site-copy | collection (limit 1) | `header-button` (detached) | `header-button` → `site-frame › land.header.action` |
+| `footer` | site-copy | collection (limit 1) | `footer` (detached) | `frame-footer` → `site-frame › land.stack` |
+| `call-to-action` | site-copy | collection (limit 1) | `call-to-action` (detached) | `home-call`, `features-call`, `pricing-call` → the `land.stack` of each page |
+| `pricing-table` | site-copy | collection (limit 1) | `pricing-table` (detached) | `home-pricing`, `pricing-plans` → the section of each page, after its heading |
+| `home-feature-card`, `feature-card` | feature-cards | collection (`page` equals `home` / `features`, sort `order`) | `feature-card` (detached) | `home-features`, `features-grid` → `land.feature-grid.items` of each page |
+| `step` | steps | collection (sort `order`) | `step` (detached) | `home-steps` → `land.steps-row.steps` |
+| `pricing-tier` | tiers | collection (sort `order` asc) | `pricing-tier` (detached; root `land.pricing-tier`) | `tiers` → `pricing-table › land.pricing-table.tiers`, so both tables show it |
 | `testimonial` | testimonials | collection (sort `order`) | `testimonial` (detached) | `home-testimonials` → `home › land.testimonials.testimonials` |
-| `faq-item` | faq | collection (sort `order`) | `faq-item` (detached) | `home-faq` (no condition) → home accordion; `pricing-faq` (`topic equals billing`) → `/pricing` accordion |
-| `about-page` | about | single | `about-page` | node `about`, route `single` |
+| `faq-item` | faq | collection (sort `order`) | `faq-item` (detached) | `home-faq` → home accordion |
+| `billing-faq-item` | faq | collection (`topic` equals `billing`, sort `order`) | `faq-item` (detached) | `pricing-faq` → `/pricing` accordion |
 
 Bindings: `name`, `tagline`, `ctaLabel`, `ctaHref`, `currency` → `value →
 identity → text`; `priceMonthly`, `priceYearly`, `order` → `number`;
 `popular` → `boolean`; `features` flattened to `feature1…6` text fields by
-the `site-project.ts` authoring source; `avatar` asset-url → src, `asset-text alt
-→ alt`; `topic value → identity → select topic`. No `entry-field` routes exist
-on this site.
+the `site-project.ts` authoring source; every picture (`avatar`, `heroImage` …)
+asset-url → src, `asset-text alt → alt`; `topic`, `icon` `value → identity →
+select`.
 
 ## 8. Mock interaction list
 
-Every mock shows `land.demo-note`.
+Every mock ends with the note "Demo — no data is sent.".
 
 | Interaction | Behaviour |
 | --- | --- |
@@ -319,8 +352,8 @@ text converted to paths), not image files.
 
 On `zc-demo-landing.zudolab.dev` the pack's `land.header` and `land.footer`
 (global template nodes) are the only chrome; the tool renders the skip link,
-`<main id="main-content">` and the not-found state. Nav links are static
-`land.nav-link` props. Unknown routes (`/signup`, `/docs`) show the
+`<main id="main-content">` and the not-found state. Nav links are entries of
+`navigation-links`. Unknown routes (`/signup`, `/docs`) show the
 tool-rendered not-found state; no 404 page is authored.
 
 ## 11. Canonical page

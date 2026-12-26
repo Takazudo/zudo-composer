@@ -15,20 +15,18 @@ export const site: SiteHead = {
 const source = { sitemapProviderId: "sitemap-filesystem", sitemapId: "demo-landing-sitemap", providerId: "content-filesystem" };
 const suffix = " — Orrery";
 
+const fields = (modelId: string) => ({
+  modelId,
+  title: `${modelId}-title`,
+  description: `${modelId}-description`,
+  keywords: `${modelId}-keywords`,
+  ogTitle: `${modelId}-social-title`,
+  ogDescription: `${modelId}-social-description`,
+  ogImage: `${modelId}-social-image`,
+});
+
 const page = (pageId: string, recordId: string): PageMetadataBinding => ({
-  ...source,
-  pageId,
-  modelId: "page-copy",
-  recordId,
-  title: "page-copy-title",
-  description: "page-copy-description",
-  keywords: "page-copy-keywords",
-  ogTitle: "page-copy-social-title",
-  ogDescription: "page-copy-social-description",
-  ogImage: "page-copy-social-image",
-  templateId: "page",
-  templateName: "Standard page",
-  suffix,
+  ...source, ...fields("page-copy"), pageId, recordId, templateId: "page", templateName: "Standard page", suffix,
 });
 
 export const pageMetadata: PageMetadataBinding[] = [
@@ -36,6 +34,5 @@ export const pageMetadata: PageMetadataBinding[] = [
   page("features-node", "page-features"),
   page("pricing-node", "page-pricing"),
   page("about-node", "page-about"),
-  { ...page("privacy-node", "page-privacy"), templateId: "legal", templateName: "Legal page" },
-  { ...page("terms-node", "page-terms"), templateId: "legal", templateName: "Legal page" },
+  { ...source, ...fields("legal-pages"), pageId: "legal-node", templateId: "legal", templateName: "Legal page", suffix },
 ];
