@@ -62,12 +62,15 @@ async function setup(options: TeamsConsoleOptions = {}) {
   const console = createTeamsConsole({ bootstrapProject: { id: "pinsel", name: "Pinsel" }, ...options });
   const pending: Promise<unknown>[] = [];
   const ctx = { waitUntil: (promise: Promise<unknown>) => { pending.push(promise); } };
-  async function request(path: string, init: { method?: string; form?: Record<string, string>; cookie?: string; origin?: string | null } = {}) {
+  async function request(path: string, init: { method?: string; form?: Record<string, string>; cookie?: string; origin?: string | null; timeZone?: string } = {}) {
     const headers: Record<string, string> = {};
     if (init.cookie) headers.Cookie = init.cookie;
     if (init.form) headers["Content-Type"] = "application/x-www-form-urlencoded";
     if ((init.method ?? "GET") !== "GET" && init.origin !== null) headers.Origin = init.origin ?? ORIGIN;
-    const response = await console.fetch(new Request(ORIGIN + path, { method: init.method ?? "GET", headers, body: init.form ? new URLSearchParams(init.form).toString() : undefined }), env, ctx);
+    const sent = new Request(ORIGIN + path, { method: init.method ?? "GET", headers, body: init.form ? new URLSearchParams(init.form).toString() : undefined });
+    // Cloudflare tells a Worker where the reader is.
+    if (init.timeZone) Object.assign(sent, { cf: { timezone: init.timeZone } });
+    const response = await console.fetch(sent, env, ctx);
     return { response, text: await response.text() };
   }
   const post = (path: string, form: Record<string, string>, cookie?: string) => request(path, { method: "POST", form, cookie });
@@ -298,6 +301,100 @@ describe("teams console routes", () => {
       expect(text).toContain(`<a class="zc-teams-tabs__link" href="/projects/pinsel/read-credentials">Read credentials</a>`);
       expect(text).not.toContain("evil.test");
     }
+  });
+
+  it("draws a page the host routes itself under the project's name and tabs, for those who may see it", async () => {
+    const href = "/projects/pinsel/read-credentials";
+    const t = await setup({ editorHref: () => "/editor", projectLinks: () => [{ label: "Read credentials", href }] });
+    const { cookie } = await t.signIn(FOUNDER);
+    await t.post("/projects/pinsel/invite", { email: MEMBER }, cookie);
+    const joined = await t.post("/signin/verify", { code: t.mail.latestCode(MEMBER)! });
+    const memberCookie = joined.response.headers.getSetCookie()[0].split(";")[0];
+    const show = async (Cookie: string, page: { projectId?: string; minRole?: "admin" | "member"; status?: number; origin?: string } = {}) => {
+      const response = await t.console.hostPage(new Request((page.origin ?? ORIGIN) + `${href}?a=1`, { headers: { Cookie } }), t.env, {
+        title: "Read credentials", projectId: page.projectId ?? "pinsel", minRole: page.minRole ?? "admin", href, status: page.status,
+        body: async (context, viewer) => html`<h1>${context.labels.signOut} ${viewer.email} ${HOSTILE}</h1>`,
+      });
+      return { response, text: await response.text() };
+    };
+    const { response, text } = await show(`${cookie}; zudo-composer-theme=dark`, { status: 409 });
+    expect(response.status).toBe(409);
+    expect(response.headers.get("Content-Security-Policy")).toBe(CONSOLE_CSP);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(text).toContain("<title>Read credentials · Pinsel · ");
+    expect(text).toContain(`data-theme="dark"`);
+    expect(text).toContain(`<a class="zc-teams-tabs__link" href="${href}" aria-current="page">Read credentials</a>`);
+    expect(text).toContain(`<a class="zc-teams-tabs__link" href="/projects/pinsel/members">${teamsConsoleLabels.members}</a>`);
+    expect(text).toContain(`href="/editor"`);
+    expect(text).toContain(`<h1>${teamsConsoleLabels.signOut} ${FOUNDER} &lt;img src=x`);
+
+    expect((await show(cookie, { projectId: "elsewhere" })).response.status).toBe(404);
+    expect((await show(cookie, { origin: "https://other.test" })).response.status).toBe(403);
+    const refused = await show(memberCookie);
+    expect([refused.response.status, refused.text.includes(teamsConsoleLabels.forbiddenTitle), refused.text.includes(MEMBER)]).toEqual([403, true, false]);
+    expect((await show(memberCookie, { minRole: "member" })).response.status).toBe(200);
+    const guest = await show("");
+    expect([guest.response.status, guest.response.headers.get("Location")]).toEqual([303, `/signin?back=${encodeURIComponent(`${href}?a=1`)}`]);
+  });
+
+  it("leads a guest to the page they opened once they have signed in", async () => {
+    const t = await setup({ basePath: "/account" });
+    const wanted = "/account/projects/pinsel/audit?before=9";
+    const guest = await t.request(wanted);
+    expect(guest.response.headers.get("Location")).toBe(`/account/signin?back=${encodeURIComponent(wanted)}`);
+    expect((await t.request("/account")).response.headers.get("Location")).toBe("/account/signin");
+    expect((await t.post("/account/settings/profile", { name: "x" })).response.headers.get("Location")).toBe("/account/signin");
+    await t.post("/account/signin/code", { email: FOUNDER, back: wanted });
+    await Promise.all(t.pending.splice(0));
+    const verified = await t.post("/account/signin/verify", { code: t.mail.latestCode(FOUNDER)!, back: wanted });
+    expect(verified.response.headers.get("Location")).toBe(wanted);
+  });
+
+  it("follows the appearance chosen in the editor, and tells times in the reader's own zone", async () => {
+    const t = await setup();
+    const { cookie } = await t.signIn(FOUNDER);
+    const look = async (theme?: string) => (await t.request("/signin", { cookie: theme && `other=1; zudo-composer-theme=${theme}` })).text;
+    for (const undecided of [undefined, "system", `"><script>`]) {
+      const text = await look(undecided);
+      expect(text).toContain(`<html lang="en">`);
+      expect(text).toContain(`<meta name="color-scheme" content="light dark">`);
+    }
+    for (const theme of ["light", "dark"]) {
+      const text = await look(theme);
+      expect(text).toContain(`<html lang="en" data-theme="${theme}">`);
+      expect(text).toContain(`<meta name="color-scheme" content="${theme}">`);
+    }
+    await t.env.DB.prepare("UPDATE team_audit SET recorded=1798231582").run();
+    const time = async (timeZone?: string) => /<time datetime="([^"]+)">(.*?)<\/time>/.exec((await t.request("/projects/pinsel/audit", { cookie, timeZone })).text)!.slice(1);
+    expect(await time()).toEqual(["2026-12-25T20:46:22.000Z", "<span>2026-12-25</span> <span>20:46 UTC</span>"]);
+    expect(await time("Asia/Tokyo")).toEqual(["2026-12-25T20:46:22.000Z", "<span>2026-12-26</span> <span>05:46 GMT+9</span>"]);
+    expect(await time("Nowhere/At all")).toEqual(await time());
+  });
+
+  it("puts the code first for someone who asked for one or mistyped it", async () => {
+    const t = await setup();
+    const order = (text: string) => [...text.matchAll(/<input class="zc-teams-input" id="(\w+)"/g)].map(match => match[1]);
+    const focused = (text: string) => /id="(\w+)"[^>]* autofocus/.exec(text.slice(text.indexOf("<main")))?.[1];
+    const first = (await t.request("/signin")).text;
+    expect([order(first), focused(first)]).toEqual([["email", "code"], undefined]);
+    const sent = (await t.request("/signin?sent=1")).text;
+    expect([order(sent), focused(sent)]).toEqual([["code", "email"], "code"]);
+    expect(sent).toContain(teamsConsoleLabels.codeSent);
+    const wrong = (await t.post("/signin/verify", { code: "nope" })).text;
+    expect(order(wrong)).toEqual(["code", "email"]);
+    // The summary of what is wrong takes the focus instead.
+    expect(wrong).toMatch(/<h2 id="error-summary-title"[^>]* autofocus>/);
+    expect(wrong.match(/ autofocus/g)).toHaveLength(1);
+  });
+
+  it("names a publish in the audit log and shows only the start of its digest", async () => {
+    const t = await setup({ locale: "ja" });
+    const { cookie } = await t.signIn(FOUNDER);
+    const digest = "1dfeac27489614e8".repeat(4);
+    await t.env.DB.prepare("INSERT INTO team_audit(actor,subject,project_id,event) VALUES (?,?,?,?)").bind("system", digest, "pinsel", "content-published").run();
+    const { text } = await t.request("/projects/pinsel/audit", { cookie });
+    expect(text).toContain("コンテンツの公開");
+    expect(text).toContain(`title="${digest}">1dfeac274896</span>`);
   });
 
   it("signs in back to an OAuth request, renders consent in the console look and lists and disconnects real app grants", async () => {

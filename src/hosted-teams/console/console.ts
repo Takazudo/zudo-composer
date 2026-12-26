@@ -10,12 +10,13 @@ import {
   projectRole, readAudit, resendInvitation, revokeMember, updateProfile, type TeamsRefusal, type TeamsResult,
 } from "../projects";
 import { resolveIdentity, signOut } from "../session";
+import { THEME_COOKIE } from "../../theme/theme";
 import type { HostedTeamsEnv, HostedTeamsOptions, TeamsIdentity } from "../types";
-import type { SafeHtml } from "./html";
+import { html, type SafeHtml } from "./html";
 import { consoleLabels, type TeamsConsoleLabels, type TeamsConsoleLocale } from "./labels";
 import {
-  teamViews, type ConsoleAuditEntry, type ConsoleError, type ConsoleNav, type ConsoleLink, type ConsoleProjectRef, type ConsoleViewContext,
-  type TeamViews, type TeamsConnectedApp,
+  projectHeader, teamViews, type ConsoleAuditEntry, type ConsoleError, type ConsoleNav, type ConsoleLink, type ConsoleProjectRef,
+  type ConsoleViewContext, type TeamViews, type TeamsConnectedApp,
 } from "./views";
 
 /** The console's Content-Security-Policy: nothing but same-origin styles, images and form posts. */
@@ -56,10 +57,22 @@ export interface TeamsConsoleOptions extends HostedTeamsOptions {
   connectedApps?: (env: HostedTeamsEnv, viewer: TeamsIdentity) => Promise<readonly TeamsConnectedApp[]>;
   /** Disconnects one of the viewer's apps; answers false when it is not theirs or already gone. Default `revokeConnection`. */
   revokeConnectedApp?: (env: HostedTeamsEnv, viewer: TeamsIdentity, grantId: string) => Promise<boolean>;
-  /** A link from the dashboard to a project's editor, or null for none. */
+  /** A project's editor, linked from the project list and from the project's pages, or null for none. */
   editorHref?: (projectId: string) => string | null;
   /** The host's own pages for a project (same-origin paths), shown after Members and Audit log for a viewer with that role. */
   projectLinks?: (projectId: string, role: "admin" | "member") => readonly ConsoleLink[];
+}
+/** A page of the host's own in the console's frame, under the project's name and tabs. */
+export interface ConsoleHostPage {
+  title: string;
+  projectId: string;
+  /** Who may see it. A guest is sent to sign in and back; anyone else gets the console's 403 or 404 page. */
+  minRole: "admin" | "member";
+  /** The page's own link among `projectLinks`, shown as the open tab. */
+  href: string;
+  /** Default 200. */
+  status?: number;
+  body(context: ConsoleViewContext, viewer: TeamsIdentity): SafeHtml | Promise<SafeHtml>;
 }
 /** The Worker's execution context; only `waitUntil` is used. */
 export interface TeamsConsoleContext { waitUntil(promise: Promise<unknown>): void }
@@ -68,6 +81,8 @@ export interface TeamsConsole {
   fetch(request: Request, env: HostedTeamsEnv, context?: TeamsConsoleContext): Promise<Response>;
   /** Handle a console request, or answer null for a path the console does not own so the host can route it. */
   handle(request: Request, env: HostedTeamsEnv, context?: TeamsConsoleContext): Promise<Response | null>;
+  /** The answer for a page the host routes itself, with the console's look and headers. */
+  hostPage(request: Request, env: HostedTeamsEnv, page: ConsoleHostPage): Promise<Response>;
   readonly views: Readonly<TeamViews>;
   readonly labels: Readonly<TeamsConsoleLabels>;
   readonly basePath: string;
@@ -107,6 +122,14 @@ function safeEditorHref(value: string | null | undefined): string | null {
   if (/^\/(?![/\\])\S*$/.test(value)) return value;
   try { return new URL(value).protocol === "https:" ? value : null; } catch { return null; }
 }
+/** What the pages follow of the reader: the appearance they chose in the editor, and their time zone as Cloudflare sees it. */
+function readerOf(request: Request): Pick<ConsoleViewContext, "theme" | "timeZone"> {
+  const theme = (request.headers.get("Cookie") ?? "").split(";").map(pair => pair.trim().split("=")).find(([name]) => name === THEME_COOKIE)?.[1];
+  const timeZone = (request as { cf?: { timezone?: unknown } }).cf?.timezone;
+  const reader: Pick<ConsoleViewContext, "theme" | "timeZone"> = theme === "light" || theme === "dark" ? { theme } : {};
+  if (typeof timeZone !== "string") return reader;
+  try { new Intl.DateTimeFormat("en", { timeZone }); return { ...reader, timeZone }; } catch { return reader; }
+}
 async function readForm(request: Request): Promise<URLSearchParams | null> {
   if (!(request.headers.get("Content-Type") ?? "").toLowerCase().startsWith("application/x-www-form-urlencoded")) return null;
   const text = await readCapped(request, MAX_FORM_LENGTH);
@@ -124,7 +147,7 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
     : homePath !== undefined ? homePath + path.slice(1) : basePath ? basePath + path.slice(1) : path;
   const stylesheetHref = options.stylesheetHref ?? href("/console.css");
   if (!/^\/(?![/\\])\S*$/.test(stylesheetHref)) throw new TeamsConsoleConfigurationError("stylesheetHref must be a same-origin path.");
-  const context: ConsoleViewContext = { labels, locale: options.locale ?? "en", href, stylesheetHref };
+  const contextFor = (request: Request): ConsoleViewContext => ({ labels, locale: options.locale ?? "en", href, stylesheetHref, ...readerOf(request) });
   const teamsOptions: HostedTeamsOptions = { projectCreation: options.projectCreation, bootstrapProject: options.bootstrapProject, fetch: options.fetch };
   const googleOptions: GoogleFlowOptions = { fetch: options.fetch, failurePath: href("/google-failed"), connectedPath: href("/settings?notice=google-connected") };
   const noticeText: Record<NoticeKey, string> = {
@@ -144,42 +167,55 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
     return key && (NOTICES as readonly string[]).includes(key) ? noticeText[key as NoticeKey] : null;
   };
 
-  function page(status: number, title: string, body: SafeHtml, viewer: TeamsIdentity | null, nav: ConsoleNav, google = false): Response {
+  function page(context: ConsoleViewContext, status: number, title: string, body: SafeHtml, viewer: TeamsIdentity | null, nav: ConsoleNav, google = false): Response {
     const markup = views.document({ title, body, viewer, nav }, context).toString();
     return new Response(markup, { status, headers: {
       ...PRIVATE_HEADERS, ...SECURITY_HEADERS, ...google ? { "Content-Security-Policy": CONSOLE_CSP_GOOGLE } : {}, "Content-Type": "text/html; charset=utf-8",
     } });
   }
   const redirect = (path: string, cookies: readonly string[] = []) => withSecurity(seeOther(href(path), cookies));
-  const refusalPage = (status: 403 | 404, viewer: TeamsIdentity | null) =>
-    page(status, status === 403 ? labels.forbiddenTitle : labels.notFoundTitle, views.refusal({ viewer, status }, context), viewer, null);
+  /** Signing in leads back to the page someone wanted to see. */
+  const toSignIn = (request: Request, home = false) => {
+    const { pathname, search } = new URL(request.url);
+    return redirect(home || (request.method !== "GET" && request.method !== "HEAD") ? "/signin" : `/signin?back=${encodeURIComponent(pathname + search)}`);
+  };
+  const refusalPage = (context: ConsoleViewContext, status: 403 | 404, viewer: TeamsIdentity | null) =>
+    page(context, status, status === 403 ? labels.forbiddenTitle : labels.notFoundTitle, views.refusal({ viewer, status }, context), viewer, null);
 
   // ---- Sign-in
-  function signInPage(status: number, url: URL, errors: ConsoleError[] = [], values: { email?: string } = {}, env?: HostedTeamsEnv, back: string | null = null): Response {
+  function signInPage(context: ConsoleViewContext, status: number, url: URL, errors: ConsoleError[] = [], values: { email?: string } = {}, env?: HostedTeamsEnv, back: string | null = null): Response {
     const googleErrors = url.searchParams.get("google") === "failed" ? [{ message: labels.googleFailed }] : [];
     const google = !!env && googleEnabled(env);
     const body = views.signIn({ sent: url.searchParams.get("sent") === "1", google, errors: [...googleErrors, ...errors], notice: noticeFrom(url), values, back }, context);
-    return page(status, labels.signInTitle, body, null, null, google);
+    return page(context, status, labels.signInTitle, body, null, null, google);
   }
 
   // ---- Dashboard and settings
-  async function dashboardPage(status: number, url: URL, env: HostedTeamsEnv, viewer: TeamsIdentity, errors: ConsoleError[] = [], values: { id?: string; name?: string } = {}): Promise<Response> {
-    const projects = (await listProjects(env.DB, viewer.userId)).map(project => ({ ...project, editorHref: safeEditorHref(options.editorHref?.(project.id)) }));
+  const editorHref = (projectId: string) => safeEditorHref(options.editorHref?.(projectId));
+  async function dashboardPage(context: ConsoleViewContext, status: number, url: URL, env: HostedTeamsEnv, viewer: TeamsIdentity, errors: ConsoleError[] = [], values: { id?: string; name?: string } = {}): Promise<Response> {
+    const projects = (await listProjects(env.DB, viewer.userId)).map(project => ({ ...project, editorHref: editorHref(project.id) }));
     const body = views.dashboard({ viewer, projects, canCreateProject: await canCreateProject(env.DB, viewer.userId), errors, notice: noticeFrom(url), values }, context);
-    return page(status, labels.dashboardTitle, body, viewer, "projects");
+    return page(context, status, labels.dashboardTitle, body, viewer, "projects");
   }
-  async function settingsPage(status: number, url: URL, env: HostedTeamsEnv, viewer: TeamsIdentity, errors: ConsoleError[] = [], values: { name?: string } = {}): Promise<Response> {
+  async function settingsPage(context: ConsoleViewContext, status: number, url: URL, env: HostedTeamsEnv, viewer: TeamsIdentity, errors: ConsoleError[] = [], values: { name?: string } = {}): Promise<Response> {
     const googleErrors = url.searchParams.get("google") === "failed" ? [{ message: labels.googleFailed, field: "google" }] : [];
     const apps = await connectedApps(env, viewer);
     const google = await googleStatus(env, viewer.userId);
     const body = views.settings({ viewer, google, connectedApps: apps, errors: [...googleErrors, ...errors], notice: noticeFrom(url), values }, context);
-    return page(status, labels.settingsTitle, body, viewer, "settings", google === "available");
+    return page(context, status, labels.settingsTitle, body, viewer, "settings", google === "available");
   }
 
-  // ---- Project pages (admin only)
+  // ---- Project pages
+  /** The project, when the viewer has that role in it, or the page that refuses them. */
+  async function admitted(context: ConsoleViewContext, env: HostedTeamsEnv, viewer: TeamsIdentity, projectId: string, minRole: "admin" | "member"): Promise<ConsoleProjectRef | Response> {
+    const role = validProjectId(projectId) ? await projectRole(env.DB, viewer.userId, projectId) : null;
+    if (role !== "admin" && role !== "member") return refusalPage(context, 404, viewer);
+    if (role !== "admin" && minRole === "admin") return refusalPage(context, 403, viewer);
+    return await projectRef(env, projectId) ?? refusalPage(context, 404, viewer);
+  }
   async function projectRef(env: HostedTeamsEnv, id: string): Promise<ConsoleProjectRef | null> {
     const row = await env.DB.prepare("SELECT id, name FROM team_projects WHERE id=?").bind(id).first<ConsoleProjectRef>();
-    return row ? { id: row.id, name: row.name } : null;
+    return row ? { id: row.id, name: row.name, editorHref: editorHref(row.id) } : null;
   }
   async function withLinks(env: HostedTeamsEnv, viewer: TeamsIdentity, project: ConsoleProjectRef): Promise<ConsoleProjectRef> {
     if (!options.projectLinks) return project;
@@ -188,20 +224,20 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
     const links = options.projectLinks(project.id, role).filter(link => typeof link.label === "string" && link.label.trim() !== "" && typeof link.href === "string" && link.href.length <= 2048 && /^\/(?![/\\])\S*$/.test(link.href));
     return links.length ? { ...project, links } : project;
   }
-  async function membersPage(status: number, url: URL, env: HostedTeamsEnv, viewer: TeamsIdentity, bare: ConsoleProjectRef, errors: ConsoleError[] = [], values: { email?: string } = {}): Promise<Response> {
+  async function membersPage(context: ConsoleViewContext, status: number, url: URL, env: HostedTeamsEnv, viewer: TeamsIdentity, bare: ConsoleProjectRef, errors: ConsoleError[] = [], values: { email?: string } = {}): Promise<Response> {
     const [listed, invitations, project] = await Promise.all([listMembers(env, viewer.userId, bare.id), listInvitations(env, viewer.userId, bare.id), withLinks(env, viewer, bare)]);
-    if (!listed.ok || !invitations.ok) return refusalPage(403, viewer);
+    if (!listed.ok || !invitations.ok) return refusalPage(context, 403, viewer);
     const members = listed.value.map(member => ({ userId: member.userId, name: member.name, email: member.email, role: member.role, google: !!member.google }));
     const body = views.members({ viewer, project, members, invitations: invitations.value, errors, notice: noticeFrom(url), values }, context);
-    return page(status, `${labels.membersTitle} · ${project.name}`, body, viewer, "projects");
+    return page(context, status, `${labels.membersTitle} · ${project.name}`, body, viewer, "projects");
   }
-  async function auditPage(url: URL, env: HostedTeamsEnv, viewer: TeamsIdentity, bare: ConsoleProjectRef): Promise<Response> {
+  async function auditPage(context: ConsoleViewContext, url: URL, env: HostedTeamsEnv, viewer: TeamsIdentity, bare: ConsoleProjectRef): Promise<Response> {
     const project = await withLinks(env, viewer, bare);
     const limit = 50;
     const beforeParam = url.searchParams.get("before");
     const before = beforeParam && /^\d{1,15}$/.test(beforeParam) ? Number(beforeParam) : undefined;
     const read = await readAudit(env, viewer.userId, project.id, { before, limit });
-    if (!read.ok) return refusalPage(403, viewer);
+    if (!read.ok) return refusalPage(context, 403, viewer);
     const rows = read.value;
     const ids = [...new Set(rows.flatMap(row => [row.actor, row.subject]))];
     const names = new Map<string, string>();
@@ -221,7 +257,7 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
       olderHref: rows.length === limit ? `${auditHref}?before=${rows[rows.length - 1].id}` : null,
       newestHref: before !== undefined ? auditHref : null,
     }, context);
-    return page(200, `${labels.auditTitle} · ${project.name}`, body, viewer, "projects");
+    return page(context, 200, `${labels.auditTitle} · ${project.name}`, body, viewer, "projects");
   }
 
   function refusalMessage(reason: TeamsRefusal, invalid: string): string {
@@ -237,36 +273,32 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
   // 400 validation, 409 conflicts, 503 delivery failures; `forbidden` becomes the 403 page.
   const refusalCode = (reason: TeamsRefusal) => reason === "invalid" ? 400 : reason === "rejected" || reason === "unconfirmed" ? 503 : reason === "forbidden" ? 403 : 409;
 
-  async function projectRoute(request: Request, url: URL, env: HostedTeamsEnv, viewer: TeamsIdentity, rest: string): Promise<Response | null> {
+  async function projectRoute(context: ConsoleViewContext, request: Request, url: URL, env: HostedTeamsEnv, viewer: TeamsIdentity, rest: string): Promise<Response | null> {
     const match = /^\/projects\/([^/]+)\/(members|audit|invite|resend|cancel|role|revoke)$/.exec(rest) ?? /^\/projects\/([^/]+)\/members\/([a-f0-9]{32})\/(revoke)$/.exec(rest);
     if (!match) return null;
     const projectId = match[1];
     const action = match[3] === "revoke" && match.length === 4 && /^[a-f0-9]{32}$/.test(match[2]) ? "confirm-revoke" : match[2];
-    if (!validProjectId(projectId)) return refusalPage(404, viewer);
-    const role = await projectRole(env.DB, viewer.userId, projectId);
-    if (role === null || role === "revoked") return refusalPage(404, viewer);
-    if (role !== "admin") return refusalPage(403, viewer);
-    const project = await projectRef(env, projectId);
-    if (!project) return refusalPage(404, viewer);
+    const project = await admitted(context, env, viewer, projectId, "admin");
+    if (project instanceof Response) return project;
     const readOnly = action === "members" || action === "audit" || action === "confirm-revoke";
     if (readOnly !== (request.method === "GET" || request.method === "HEAD")) return bare(405);
-    if (action === "members") return membersPage(200, url, env, viewer, project);
-    if (action === "audit") return auditPage(url, env, viewer, project);
+    if (action === "members") return membersPage(context, 200, url, env, viewer, project);
+    if (action === "audit") return auditPage(context, url, env, viewer, project);
     if (action === "confirm-revoke") {
       const listed = await listMembers(env, viewer.userId, project.id);
       const member = listed.ok ? listed.value.find(row => row.userId === match[2] && row.role !== "revoked") : undefined;
-      if (!member) return refusalPage(404, viewer);
+      if (!member) return refusalPage(context, 404, viewer);
       const body = views.confirmRevoke({ viewer, project, member: { userId: member.userId, name: member.name, email: member.email, role: member.role, google: !!member.google } }, context);
-      return page(200, labels.revokeTitle, body, viewer, "projects");
+      return page(context, 200, labels.revokeTitle, body, viewer, "projects");
     }
     const form = await readForm(request);
     if (!form) return bare(400);
     const members = `/projects/${project.id}/members`;
     const finish = async (result: TeamsResult<unknown>, notice: NoticeKey, fieldId: string, invalid: string, values: { email?: string } = {}, anchor = "") => {
       if (result.ok) return redirect(`${members}?notice=${notice}${anchor}`);
-      if (result.reason === "forbidden") return refusalPage(403, viewer);
+      if (result.reason === "forbidden") return refusalPage(context, 403, viewer);
       const message = result.reason === "conflict" && action === "invite" ? labels.inviteConflict : refusalMessage(result.reason, invalid);
-      return membersPage(refusalCode(result.reason), url, env, viewer, project, [{ message, field: fieldId }], values);
+      return membersPage(context, refusalCode(result.reason), url, env, viewer, project, [{ message, field: fieldId }], values);
     };
     const generation = Number(form.get("generation"));
     switch (action) {
@@ -296,6 +328,7 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
     else return null;
     const get = request.method === "GET" || request.method === "HEAD";
     const post = request.method === "POST";
+    const context = contextFor(request);
 
     if (rest === "/console.css" && options.stylesheet !== undefined) return get ? consoleStylesheetResponse(options.stylesheet) : bare(405);
     const known = rest === "/" || rest === "/signin" || rest.startsWith("/signin/") || rest === "/signout" || rest === "/google-failed"
@@ -313,7 +346,7 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
       const form = await readForm(request);
       const email = form?.get("email") ?? "";
       const back = backOf(form?.get("back"));
-      if (!normalizeEmail(email)) return signInPage(400, url, [{ message: labels.emailInvalid, field: "email" }], { email }, env, back);
+      if (!normalizeEmail(email)) return signInPage(context, 400, url, [{ message: labels.emailInvalid, field: "email" }], { email }, env, back);
       try {
         // Mail always leaves after the answer so its round trip cannot reveal membership. Without a ctx the handoff is
         // left running unawaited, which Node keeps alive; a Worker host must pass ctx so the runtime keeps it too.
@@ -328,7 +361,7 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
       const form = await readForm(request);
       const back = backOf(form?.get("back"));
       const redeemed = form ? await redeemCode(env, form.get("code")) : null;
-      if (!redeemed) return signInPage(400, new URL(href("/signin"), url), [{ message: labels.codeInvalid, field: "code" }], {}, env, back);
+      if (!redeemed) return signInPage(context, 400, new URL(href("/signin"), url), [{ message: labels.codeInvalid, field: "code" }], {}, env, back);
       if (back) return withSecurity(seeOther(back, [redeemed.cookie]));
       const notice: NoticeKey = redeemed.kind === "invite" ? "joined" : redeemed.kind === "bootstrap" ? "project-created" : "signed-in";
       return redirect(`/?notice=${notice}`, [redeemed.cookie]);
@@ -344,12 +377,12 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
       if (!get) return bare(405);
       const back = backOf(url.searchParams.get("back"));
       if (viewer) return back ? withSecurity(seeOther(back)) : redirect("/");
-      return signInPage(200, url, [], {}, env, back);
+      return signInPage(context, 200, url, [], {}, env, back);
     }
     if (rest === "/google-failed") return get ? redirect(viewer ? "/settings?google=failed" : "/signin?google=failed") : bare(405);
-    if (!viewer) return redirect("/signin");
+    if (!viewer) return toSignIn(request, rest === "/");
 
-    if (rest === "/") return get ? dashboardPage(200, url, env, viewer) : bare(405);
+    if (rest === "/") return get ? dashboardPage(context, 200, url, env, viewer) : bare(405);
     if (rest === "/projects") {
       if (!post) return bare(405);
       const form = await readForm(request);
@@ -357,11 +390,11 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
       const values = { id: form.get("id") ?? "", name: form.get("name") ?? "" };
       const created = await createProject(env, viewer.userId, values);
       if (created.ok) return redirect("/?notice=project-created");
-      if (created.reason === "forbidden") return refusalPage(403, viewer);
+      if (created.reason === "forbidden") return refusalPage(context, 403, viewer);
       const conflict = created.reason === "conflict";
-      return dashboardPage(conflict ? 409 : 400, url, env, viewer, [{ message: conflict ? labels.projectConflict : labels.projectInvalid, field: conflict ? "project-id" : validProjectId(values.id) ? "project-name" : "project-id" }], values);
+      return dashboardPage(context, conflict ? 409 : 400, url, env, viewer, [{ message: conflict ? labels.projectConflict : labels.projectInvalid, field: conflict ? "project-id" : validProjectId(values.id) ? "project-name" : "project-id" }], values);
     }
-    if (rest === "/settings") return get ? settingsPage(200, url, env, viewer) : bare(405);
+    if (rest === "/settings") return get ? settingsPage(context, 200, url, env, viewer) : bare(405);
     if (rest === "/settings/profile") {
       if (!post) return bare(405);
       const form = await readForm(request);
@@ -369,8 +402,8 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
       const name = form.get("name") ?? "";
       const updated = await updateProfile(env, viewer.userId, { name });
       if (updated.ok) return redirect("/settings?notice=profile-saved");
-      if (updated.reason === "forbidden") return refusalPage(403, viewer);
-      return settingsPage(400, url, env, viewer, [{ message: labels.profileInvalid, field: "display-name" }], { name });
+      if (updated.reason === "forbidden") return refusalPage(context, 403, viewer);
+      return settingsPage(context, 400, url, env, viewer, [{ message: labels.profileInvalid, field: "display-name" }], { name });
     }
     if (rest === "/settings/apps/revoke") {
       if (!post) return bare(405);
@@ -378,23 +411,35 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
       const grant = form?.get("grant");
       if (!form || form.size !== 1 || !grant) return bare(400);
       if (await revokeConnectedApp(env, viewer, grant)) return redirect("/settings?notice=app-revoked#apps");
-      return settingsPage(409, url, env, viewer, [{ message: labels.stale, field: "apps-title" }]);
+      return settingsPage(context, 409, url, env, viewer, [{ message: labels.stale, field: "apps-title" }]);
     }
     if (rest === "/settings/google") return post ? withSecurity(await googleStart(request, env, { connect: true }, googleOptions)) : bare(405);
-    return await projectRoute(request, url, env, viewer, rest) ?? refusalPage(404, viewer);
+    return await projectRoute(context, request, url, env, viewer, rest) ?? refusalPage(context, 404, viewer);
   }
 
-  const oauthDocument = (title: string, body: SafeHtml) => views.document({ title, body, viewer: null, nav: null }, context).toString();
+  async function hostPage(request: Request, env: HostedTeamsEnv, own: ConsoleHostPage): Promise<Response> {
+    if (!sameOrigin(request, env)) return bare(403);
+    const context = contextFor(request);
+    const viewer = await resolveIdentity(request, env);
+    if (!viewer) return toSignIn(request);
+    const found = await admitted(context, env, viewer, own.projectId, own.minRole);
+    if (found instanceof Response) return found;
+    const project = await withLinks(env, viewer, found);
+    const body = html`${projectHeader(project, own.href, context)}\n${await own.body(context, viewer)}`;
+    return page(context, own.status ?? 200, `${own.title} · ${project.name}`, body, viewer, "projects");
+  }
+
+  const oauthDocument = (context: ConsoleViewContext, title: string, body: (context: ConsoleViewContext) => SafeHtml) => views.document({ title, body: body(context), viewer: null, nav: null }, context).toString();
   const oauthPages: TeamsConsole["oauthPages"] = Object.freeze({
     signInPath: href("/signin"),
     connectionsPath: href("/settings/apps"),
     stylesheet: stylesheetHref,
-    renderConsent: (view: OAuthConsentView) => oauthDocument(labels.consentTitle, views.consent({
+    renderConsent: (view: OAuthConsentView, request: Request) => oauthDocument(contextFor(request), labels.consentTitle, context => views.consent({
       action: view.action, clientId: view.client.id, project: view.project, person: view.person, resource: view.resource,
       scopes: view.scopes, message: view.message ?? null,
     }, context)),
-    renderError: (view: OAuthErrorView) => oauthDocument(view.title, views.oauthMessage({ title: view.title, message: view.message }, context)),
-    renderConnections: (view: OAuthConnectionsView) => oauthDocument(labels.connectedAppsTitle, views.connections({
+    renderError: (view: OAuthErrorView, request: Request) => oauthDocument(contextFor(request), view.title, context => views.oauthMessage({ title: view.title, message: view.message }, context)),
+    renderConnections: (view: OAuthConnectionsView, request: Request) => oauthDocument(contextFor(request), labels.connectedAppsTitle, context => views.connections({
       person: view.person, revoked: view.revoked,
       connectedApps: view.connections.map(connection => ({
         id: connection.grantId, name: connection.clientId, projectId: connection.projectId, projectName: connection.projectName,
@@ -404,9 +449,9 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
   });
 
   return {
-    views, labels, basePath, stylesheetHref, handle, oauthPages,
+    views, labels, basePath, stylesheetHref, handle, hostPage, oauthPages,
     async fetch(request, env, executionContext) {
-      return await handle(request, env, executionContext) ?? refusalPage(404, null);
+      return await handle(request, env, executionContext) ?? refusalPage(contextFor(request), 404, null);
     },
   };
 }

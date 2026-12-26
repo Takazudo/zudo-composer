@@ -2,12 +2,14 @@
 // local workerd/D1. Covers bootstrap, invitation, acceptance in a second browser context, role change, revocation,
 // Google connection, an OAuth app consent (signed-out start, sign-in back to the request, a chosen subset, the redirect
 // to the app's loopback callback), the grant on Settings and its disconnection, and sign-out, with zero CSP violations,
-// every page under the exact CSP header, keyboard reach of every control and focus on the error summary. Captures
-// 1280/768 light/dark screenshots of the six main pages. The lane owns port 4177 and the app callback port 4178; no
-// other browser lane may use them. Usage: node browser-proof.mjs [--screenshots <dir>]
+// every page under the exact CSP header, keyboard reach of every control and focus on the error summary. Each page is
+// then drawn from 1280 to 320 px in both appearances: nothing may stick out sideways and axe may find nothing. The
+// lane owns port 4177 and the app callback port 4178; no other browser lane may use them.
+// Usage: node browser-proof.mjs [--screenshots <dir>]
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { createHash, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -31,6 +33,7 @@ const OAUTH_CONSENT_CSP = `${OAUTH_CSP} http://127.0.0.1:${CALLBACK_PORT}`;
 const FOUNDER = "founder@teams.test";
 const MEMBER = "member@teams.test";
 const GOOGLE_SUBJECT = "google-subject-founder";
+const AXE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 
 async function loadChromium() {
   try { return createRequire(import.meta.url)("playwright").chromium; }
@@ -62,8 +65,8 @@ export async function runConsoleBrowserProof({ screenshots } = {}) {
   const browser = await (await loadChromium()).launch({ args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"] });
 
   /** A browser context that blocks everything off the host, answers Google's consent screen, and records CSP issues. */
-  async function newContext() {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  async function newContext(options = {}) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...options });
     await context.addInitScript(() => {
       document.addEventListener("securitypolicyviolation", event => console.error(`CSP-VIOLATION ${event.violatedDirective} ${event.blockedURI}`));
     });
@@ -169,6 +172,7 @@ export async function runConsoleBrowserProof({ screenshots } = {}) {
     await founder.getByLabel("Email address").fill(FOUNDER);
     await nav(founder, () => founder.getByRole("button", { name: "Send sign-in code" }).click());
     check("the code request answers the generic notice", await founder.getByText("If that address can sign in, a code is on its way.").isVisible());
+    check("the code can be typed at once", await focused(founder, "input#code") === "input#code");
     const founderCode = await code(FOUNDER);
     await founder.getByRole("textbox", { name: "Code", exact: true }).fill("0".repeat(32));
     await nav(founder, () => founder.getByRole("button", { name: "Sign in with code" }).click());
@@ -267,8 +271,8 @@ export async function runConsoleBrowserProof({ screenshots } = {}) {
     await founder.goto(`${origin}/settings`);
     const appRow = founder.getByRole("row", { name: new RegExp(APP_CLIENT.id) });
     check("Settings lists the grant with its project, scope, last use and expiry",
-      await appRow.isVisible() && await appRow.getByText("Pinsel", { exact: true }).isVisible() && (await appRow.locator("td").nth(1).innerText()).trim() === "Read"
-      && (await appRow.locator("td").nth(2).innerText()).trim() === "Never" && /UTC$/.test((await appRow.locator("td").nth(3).innerText()).trim()));
+      await appRow.isVisible() && await appRow.getByText("Project: Pinsel (pinsel)", { exact: true }).isVisible() && (await appRow.locator("td").nth(0).innerText()).trim() === "Read"
+      && (await appRow.locator("td").nth(1).innerText()).trim() === "Never" && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+$/.test((await appRow.locator("td").nth(2).innerText()).trim()));
     await assertTabReachesEverything(founder, "settings");
 
     // ---- Audit log with joined names.
@@ -277,22 +281,39 @@ export async function runConsoleBrowserProof({ screenshots } = {}) {
     check("audit joins people's names and addresses", await founder.getByText(`Founder One (${FOUNDER})`).first().isVisible() && await founder.getByText(`member (${MEMBER})`).first().isVisible());
     await assertTabReachesEverything(founder, "audit");
 
-    // ---- Screenshots: six pages, 1280 and 768, light and dark.
-    if (screenshots) {
-      await mkdir(screenshots, { recursive: true });
-      const guestContext = await newContext();
-      const guest = await newPage(guestContext);
-      const pages = [["signin", guest, "/signin"], ["dashboard", founder, "/"], ["members", founder, "/projects/pinsel/members"], ["settings", founder, "/settings"], ["audit", founder, "/projects/pinsel/audit"], ["consent", app, authorizePath("state-shot")]];
-      for (const [name, page, path] of pages) for (const width of [1280, 768]) for (const scheme of ["light", "dark"]) {
+    // ---- The look: every page at every width, light and dark.
+    await founder.goto(`${origin}/projects/pinsel/members`);
+    const revoke = await founder.getByRole("link", { name: /^Revoke/ }).first().getAttribute("href");
+    // axe adds a style element of its own, which the pages' policy would refuse.
+    const lookContext = await newContext({ bypassCSP: true, storageState: await founderContext.storageState() });
+    const guestContext = await newContext({ bypassCSP: true });
+    const signedIn = await lookContext.newPage(), guest = await guestContext.newPage();
+    const pages = [["signin", guest, "/signin"], ["signin-sent", guest, "/signin?sent=1"], ["dashboard", signedIn, "/"], ["members", signedIn, "/projects/pinsel/members"],
+      ["revoke", signedIn, revoke], ["audit", signedIn, "/projects/pinsel/audit"], ["settings", signedIn, "/settings"], ["consent", signedIn, authorizePath("state-2")], ["missing", signedIn, "/projects/missing/members"]];
+    const sideways = [], unreadable = [];
+    if (screenshots) await mkdir(screenshots, { recursive: true });
+    for (const [name, page, path] of pages) for (const scheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const width of [1280, 768, 390, 320]) {
         await page.setViewportSize({ width, height: 900 });
-        await page.emulateMedia({ colorScheme: scheme });
         await page.goto(origin + path);
-        await page.screenshot({ path: join(screenshots, `${name}-${width}-${scheme}.png`), fullPage: true });
+        if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) sideways.push(`${name} at ${width}`);
+        if (screenshots) await page.screenshot({ path: join(screenshots, `${name}-${width}-${scheme}.png`), fullPage: true });
+        if (width !== 1280 && width !== 390) continue;
+        await page.evaluate(AXE);
+        const found = await page.evaluate(async () => (await window.axe.run(document, {
+          resultTypes: ["violations"], runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"],
+        })).violations.flatMap(({ id, help, nodes }) => nodes.map(({ target }) => `${id}: ${help} (${target.join(" ")})`)));
+        unreadable.push(...found.map(finding => `${name} at ${width} ${scheme}: ${finding}`));
       }
-      await founder.setViewportSize({ width: 1280, height: 900 });
-      await founder.emulateMedia({ colorScheme: "light" });
-      checks.push(`captured 24 screenshots in ${screenshots}`);
     }
+    if (sideways.length || unreadable.length) console.error([...sideways, ...unreadable].join("\n"));
+    check("no page is wider than its window, down to 320 px", sideways.length === 0);
+    check("axe finds nothing on any page in either appearance", unreadable.length === 0);
+    await lookContext.addCookies([{ name: "zudo-composer-theme", value: "dark", url: origin }]);
+    await signedIn.emulateMedia({ colorScheme: "light" });
+    await signedIn.goto(`${origin}/settings`);
+    check("the appearance chosen in the editor goes before the system's", await signedIn.evaluate(() => window.getComputedStyle(document.body).backgroundColor) === "rgb(11, 17, 24)");
 
     // ---- Disconnect the app from Settings: the row goes, its tokens stop working, the audit log records it.
     await founder.goto(`${origin}/settings`);

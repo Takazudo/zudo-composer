@@ -388,7 +388,35 @@ read-credentials page, shown after Members and Audit log; same-origin paths
 only, chosen per role), and `homePath` (where the host serves the project list when its
 root is something else, such as an editor at `/`: the console's links and
 redirects to the list go there with their query, and the host routes that path
-to the console's root).
+to the console's root). A project's `editorHref` is a button on the project
+list and on each of the project's pages.
+
+The pages have the editor's look. They follow the reader's system for light
+and dark, unless the cookie `zudo-composer-theme` says `light` or `dark`; the
+hosted editor writes that cookie from the appearance chosen in it. Times are
+in the reader's own zone, which Cloudflare gives as `request.cf.timezone`, and
+in UTC where the request carries none.
+
+### A page of the host's own
+
+`hostPage()` draws a page the host routes itself in the same frame: the
+project's name, the way to its editor and its tabs, with the page's own link
+among `projectLinks` open. A guest is sent to sign in and back, and someone
+without `minRole` gets the console's 403 or 404 page. The host still guards
+its own writes, for example with `withProjectMember`. Build the body from
+`html`, `field`, `notice`, `errorSummary`, `formatTime` and `consoleIcon`, and
+from the classes of `console.css` such as `zc-teams-section` and
+`zc-teams-table`:
+
+```ts
+import { formatTime, html } from "zudo-composer/hosted-teams/console";
+
+return teamsConsole.hostPage(request, env, {
+  title: "Backups", projectId: "pinsel", minRole: "admin", href: "/projects/pinsel/backups",
+  body: async (context, viewer) => html`<h1 class="zc-teams-title">Backups</h1>
+<p class="zc-teams-intro">Last run: ${formatTime(await lastRun(viewer), context)}</p>`,
+});
+```
 
 ### App consent in the console look
 
@@ -443,9 +471,10 @@ reference host in `fixtures/hosted-teams-console/` (local workerd and D1,
 in-memory MAIL, simulated Google, every other request blocked), including an
 app consent for a synthetic registered client: a signed-out start, sign-in
 back to the request, a chosen subset, the redirect to its loopback callback,
-the grant on Settings and its disconnection. It owns port 4177 and the
-callback port 4178 and writes 1280/768 light/dark screenshots (six pages,
-consent included) to `test-results/hosted-teams-console/`.
+the grant on Settings and its disconnection. Then it draws nine pages at
+1280, 768, 390 and 320 px in both appearances: none may be wider than its
+window, and axe may find nothing. It owns port 4177 and the callback port 4178
+and writes the screenshots to `test-results/hosted-teams-console/`.
 
 ## Google sign-in setup
 
