@@ -1230,9 +1230,8 @@ interface ComposerSettings {
 
 interface RenderCapabilities {
     version: 1;
+    /** `"overlay"`: the renderer also draws Entries that are not saved yet. */
     preview: "saved" | "overlay";
-    occurrences: boolean;
-    metadata: boolean;
 }
 
 /** Explicit host opt-in. Semantic kinds never derive from component names. */

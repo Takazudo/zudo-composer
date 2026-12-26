@@ -478,34 +478,6 @@ function diagnoseContentEntryCompleteness(model, entry) {
 	for (const field of model.document.fields) visit(field, entry.values[field.id], field, [field.id], field.required);
 	return diagnostics;
 }
-// src/content/library/types.ts
-var CONTENT_PROVIDERS = { filesystem: {
-	id: "content-filesystem",
-	label: "Project files"
-} };
-var ContentPersistenceError = class extends Error {
-	operation;
-	code;
-	retryable;
-	name = "ContentPersistenceError";
-	/** What the site's own rules refused, value by value; empty for every other failure. */
-	issues;
-	constructor(operation, code, message, retryable, { issues = [], ...options } = {}) {
-		super(message, options);
-		this.operation = operation;
-		this.code = code;
-		this.retryable = retryable;
-		this.issues = issues;
-	}
-	/**
-	* Structured context the shared file-provider transport forwards verbatim.
-	* `retryable` is not derivable from the code alone, so it has to cross the
-	* wire rather than be re-guessed browser-side.
-	*/
-	get details() {
-		return { retryable: this.retryable };
-	}
-};
 // src/content/library/graph.ts
 var contentRefKey = (ref) => JSON.stringify([ref.providerId, ref.recordId]);
 var contentEntryRefKey = (ref) => JSON.stringify([
@@ -5438,38 +5410,20 @@ async function compileSiteProject(project, options) {
 	const mappingRefs = /* @__PURE__ */ new Map();
 	for (const item of adapters.mappings.catalog.list()) mappingRefs.set(item.record, item.ref);
 	const preparedByRecord = /* @__PURE__ */ new Map();
-	const mappingCompositionCatalog = {
-		async resolve(ref) {
-			const record = adapters.compositions.catalog.resolve(ref);
-			return record ? {
-				status: "resolved",
-				record
-			} : { status: "not-found" };
-		},
-		async list() {
-			return {
-				status: "listed",
-				entries: [],
-				failures: []
-			};
-		}
-	};
-	const mappingContentCatalog = {
-		async resolveModel(ref) {
-			const record = adapters.content.catalog.resolveModel(ref);
-			return record ? {
-				status: "resolved",
-				record
-			} : { status: "not-found" };
-		},
-		async listModels() {
-			return {
-				status: "listed",
-				entries: [],
-				failures: []
-			};
-		}
-	};
+	const mappingCompositionCatalog = { async resolve(ref) {
+		const record = adapters.compositions.catalog.resolve(ref);
+		return record ? {
+			status: "resolved",
+			record
+		} : { status: "not-found" };
+	} };
+	const mappingContentCatalog = { async resolveModel(ref) {
+		const record = adapters.content.catalog.resolveModel(ref);
+		return record ? {
+			status: "resolved",
+			record
+		} : { status: "not-found" };
+	} };
 	const prepareMapping = (mapping) => {
 		const cached = preparedByRecord.get(mapping);
 		if (cached) return cached;
@@ -6258,6 +6212,34 @@ async function validateContentPolicy(policy, input, checkEpoch = true) {
 	if (checkEpoch) await policy.assertCurrent?.();
 	return issues;
 }
+// src/content/library/types.ts
+var CONTENT_PROVIDERS = { filesystem: {
+	id: "content-filesystem",
+	label: "Project files"
+} };
+var ContentPersistenceError = class extends Error {
+	operation;
+	code;
+	retryable;
+	name = "ContentPersistenceError";
+	/** What the site's own rules refused, value by value; empty for every other failure. */
+	issues;
+	constructor(operation, code, message, retryable, { issues = [], ...options } = {}) {
+		super(message, options);
+		this.operation = operation;
+		this.code = code;
+		this.retryable = retryable;
+		this.issues = issues;
+	}
+	/**
+	* Structured context the shared file-provider transport forwards verbatim.
+	* `retryable` is not derivable from the code alone, so it has to cross the
+	* wire rather than be re-guessed browser-side.
+	*/
+	get details() {
+		return { retryable: this.retryable };
+	}
+};
 // src/content/library/entries.ts
 var CURSOR_PREFIX = "content-entry-v1:";
 function encodeContentEntryCursor(entry) {

@@ -4545,38 +4545,20 @@ async function compileSiteProject(project, options) {
 	const mappingRefs = /* @__PURE__ */ new Map();
 	for (const item of adapters.mappings.catalog.list()) mappingRefs.set(item.record, item.ref);
 	const preparedByRecord = /* @__PURE__ */ new Map();
-	const mappingCompositionCatalog = {
-		async resolve(ref) {
-			const record = adapters.compositions.catalog.resolve(ref);
-			return record ? {
-				status: "resolved",
-				record
-			} : { status: "not-found" };
-		},
-		async list() {
-			return {
-				status: "listed",
-				entries: [],
-				failures: []
-			};
-		}
-	};
-	const mappingContentCatalog = {
-		async resolveModel(ref) {
-			const record = adapters.content.catalog.resolveModel(ref);
-			return record ? {
-				status: "resolved",
-				record
-			} : { status: "not-found" };
-		},
-		async listModels() {
-			return {
-				status: "listed",
-				entries: [],
-				failures: []
-			};
-		}
-	};
+	const mappingCompositionCatalog = { async resolve(ref) {
+		const record = adapters.compositions.catalog.resolve(ref);
+		return record ? {
+			status: "resolved",
+			record
+		} : { status: "not-found" };
+	} };
+	const mappingContentCatalog = { async resolveModel(ref) {
+		const record = adapters.content.catalog.resolveModel(ref);
+		return record ? {
+			status: "resolved",
+			record
+		} : { status: "not-found" };
+	} };
 	const prepareMapping = (mapping) => {
 		const cached = preparedByRecord.get(mapping);
 		if (cached) return cached;

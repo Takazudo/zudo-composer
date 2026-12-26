@@ -211,18 +211,6 @@ interface ContentEntryRecord {
     generation: number;
 }
 
-interface ContentPublicationReconciliation {
-    ref: ContentEntryRef;
-    expectedGeneration: number;
-    expectedDigest: string;
-    lifecycle: ContentEntryRecord["lifecycle"];
-}
-
-type ContentPublicationSelection = {
-    ref: ContentEntryRef;
-    action: "publish" | "delete" | "unpublish";
-};
-
 interface ContentModelRef {
     providerId: string;
     recordId: string;
@@ -742,6 +730,18 @@ interface Site {
     sitemap(input: SitemapInput): SitemapRecord;
     toSiteProject(): SiteProject;
 }
+
+interface ContentPublicationReconciliation {
+    ref: ContentEntryRef;
+    expectedGeneration: number;
+    expectedDigest: string;
+    lifecycle: ContentEntryRecord["lifecycle"];
+}
+
+type ContentPublicationSelection = {
+    ref: ContentEntryRef;
+    action: "publish" | "delete" | "unpublish";
+};
 
 declare const ASSET_TYPES: readonly ["image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf", "application/zip", "text/plain", "text/csv", "application/json"];
 

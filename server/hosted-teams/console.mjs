@@ -1,7 +1,7 @@
-import { a as googleCallback, c as googleStatus, o as googleEnabled, s as googleStart } from "./chunks/google-D5W2aXoo.mjs";
-import { C as sameOrigin, E as validProjectId, S as safeReturnPath, b as normalizeEmail, f as resolveIdentity, i as issueLoginCode, m as signOut, o as redeemCode, v as PRIVATE_HEADERS, w as seeOther } from "./chunks/codes-B4SNil7B.mjs";
-import { S as revokeConnection, b as readCapped, d as TOO_LARGE, h as listConnections } from "./chunks/oauth-BgPAVAGW.mjs";
-import { _ as revokeMember, a as cancelInvitation, c as invite, d as listProjects, f as projectRole, g as resendInvitation, i as canCreateProject, l as listInvitations, o as changeRole, p as readAudit, s as createProject, u as listMembers, v as updateProfile } from "./chunks/registry-BwPTfFbO.mjs";
+import { a as googleCallback, c as googleStatus, o as googleEnabled, s as googleStart } from "./chunks/google-DDp5Urok.mjs";
+import { C as sameOrigin, E as validProjectId, S as safeReturnPath, b as normalizeEmail, f as resolveIdentity, i as issueLoginCode, m as signOut, o as redeemCode, v as PRIVATE_HEADERS, w as seeOther } from "./chunks/codes-Dl-hbBCw.mjs";
+import { S as revokeConnection, b as readCapped, d as TOO_LARGE, h as listConnections } from "./chunks/oauth-BzkXeNOu.mjs";
+import { _ as revokeMember, a as cancelInvitation, c as invite, d as listProjects, f as projectRole, g as resendInvitation, i as canCreateProject, l as listInvitations, o as changeRole, p as readAudit, s as createProject, u as listMembers, v as updateProfile } from "./chunks/registry-Cv_0w2Mh.mjs";
 // src/theme/theme.ts
 /** Carries the preference to pages a server draws beside the editor, such as the team console. */
 var THEME_COOKIE = "zudo-composer-theme";

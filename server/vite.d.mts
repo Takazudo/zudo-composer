@@ -234,13 +234,6 @@ interface ContentEntryRecord {
     generation: number;
 }
 
-interface ContentPublicationReconciliation {
-    ref: ContentEntryRef;
-    expectedGeneration: number;
-    expectedDigest: string;
-    lifecycle: ContentEntryRecord["lifecycle"];
-}
-
 interface ContentModelRef {
     providerId: string;
     recordId: string;
@@ -534,7 +527,7 @@ interface SiteProject {
     collectionAttachments: SiteProjectCollectionAttachment[];
 }
 
-declare function composerFileProviderPlugin(options?: { publicAssetsRoot?: string; sourceTrash?: (id: string, revision: number) => Promise<unknown>; sourceOwned?: boolean; nativeEditing?: boolean; published?: { workspaceId: string; project: SiteProject }; assetsStoreRoot?: string; compositionsRoot?: string; workspaceRoot?: string }): Plugin;
+declare function composerFileProviderPlugin(options?: { publicAssetsRoot?: string; sourceTrash?: (id: string, revision: number) => Promise<unknown>; sourceOwned?: boolean; localSite?: boolean; published?: { workspaceId: string; project: SiteProject }; assetsStoreRoot?: string; compositionsRoot?: string; workspaceRoot?: string }): Plugin;
 
 interface ResolvedComponentPack {
   /** The config `pack` value, verbatim. */
@@ -552,6 +545,13 @@ declare function assertPackSourcesResolvable(
   manifest: TrustedComponentPack["manifest"],
   specifier: string,
 ): void;
+
+interface ContentPublicationReconciliation {
+    ref: ContentEntryRef;
+    expectedGeneration: number;
+    expectedDigest: string;
+    lifecycle: ContentEntryRecord["lifecycle"];
+}
 
 interface LockedAssetPin extends AssetVersionPin {
     fileName?: string;
@@ -807,9 +807,8 @@ interface ComposerSettings {
 
 interface RenderCapabilities {
     version: 1;
+    /** `"overlay"`: the renderer also draws Entries that are not saved yet. */
     preview: "saved" | "overlay";
-    occurrences: boolean;
-    metadata: boolean;
 }
 
 /** Explicit host opt-in. Semantic kinds never derive from component names. */

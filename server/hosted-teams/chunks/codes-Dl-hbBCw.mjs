@@ -54,7 +54,7 @@ async function hmacVerify(secret, purpose, value, signature) {
 // src/hosted-teams/http.ts
 /** Headers for every protected or redirect response. */
 var PRIVATE_HEADERS = Object.freeze({
-	"Cache-Control": "private, no-store",
+	"Cache-Control": "private, no-store, no-transform",
 	"Referrer-Policy": "same-origin",
 	"X-Content-Type-Options": "nosniff"
 });
