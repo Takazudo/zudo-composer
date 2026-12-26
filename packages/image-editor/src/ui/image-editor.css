@@ -47,7 +47,8 @@
 
 .zie-footer { z-index: 1; border-top: 1px solid var(--color-border); background: var(--color-surface); }
 .zie-status { color: var(--color-muted); font-size: .8125rem; }
-.zie-editor .zie-error { flex: none; padding: 10px 20px; border-top: 1px solid var(--color-border); color: var(--color-danger); }
+.zie-editor :is(.zie-error, .zie-note) { flex: none; padding: 10px 20px; border-top: 1px solid var(--color-border); }
+.zie-editor .zie-error { color: var(--color-danger); }
 
 @media (hover: hover) {
   .zie-editor button:enabled:hover { background: var(--color-surface-3); }

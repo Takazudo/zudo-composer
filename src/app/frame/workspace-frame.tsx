@@ -1,4 +1,5 @@
 import { computed, getScope, type Child, type Ref } from "@takazudo/zfb/zudo-react";
+import { composing } from "../../components/composing";
 import { read, type MaybeSignal } from "../../components/reactive";
 import { IconButton } from "./controls";
 import type { FrameState } from "./frame-state";
@@ -35,7 +36,7 @@ export function WorkspaceFrame({ frame, project, rail, children }: WorkspaceFram
   });
   scope.onActivate(() => {
     const keydown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || !frame.drawer.value) return;
+      if (event.key !== "Escape" || event.defaultPrevented || composing(event) || !frame.drawer.value) return;
       event.preventDefault();
       frame.closeRail();
     };

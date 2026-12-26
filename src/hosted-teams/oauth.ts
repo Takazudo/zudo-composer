@@ -38,9 +38,10 @@ export interface OAuthServerOptions {
   connectionsPath?: string;
   /** Same-origin stylesheet linked from the built-in pages. */
   stylesheet?: string;
-  renderConsent?: (view: OAuthConsentView) => string;
-  renderError?: (view: OAuthErrorView) => string;
-  renderConnections?: (view: OAuthConnectionsView) => string;
+  /** Pages of the host's own look. `request` is the one being answered. */
+  renderConsent?: (view: OAuthConsentView, request: Request) => string;
+  renderError?: (view: OAuthErrorView, request: Request) => string;
+  renderConnections?: (view: OAuthConnectionsView, request: Request) => string;
 }
 export interface OAuthServer {
   readonly resources: readonly OAuthResource[];
@@ -151,18 +152,18 @@ export function createOAuthServer(options: OAuthServerOptions): OAuthServer {
   if (!validPath(signInPath) || !validPath(connectionsPath) || (options.stylesheet !== undefined && !validPath(options.stylesheet))) throw new TypeError("OAuth page paths must be plain same-origin paths.");
   const stylesheet = options.stylesheet;
   const consentView = options.renderConsent ?? renderConsentPage, errorView = options.renderError ?? renderErrorPage, connectionsView = options.renderConnections ?? renderConnectionsPage;
-  const errorPage = (status: number, title: string, message: string) => pageResponse(status, errorView({ status, title, message, stylesheet }));
+  const errorPage = (request: Request, status: number, title: string, message: string) => pageResponse(status, errorView({ status, title, message, stylesheet }, request));
 
   async function authorize(request: Request, env: HostedTeamsEnv, url: URL): Promise<Response> {
-    if (request.method !== "GET" && request.method !== "POST") return errorPage(405, "Method not allowed", "Open this page from the app you are connecting.");
-    if (!sameOrigin(request, env)) return errorPage(403, "Request refused", "This form must be sent from this site.");
+    if (request.method !== "GET" && request.method !== "POST") return errorPage(request, 405, "Method not allowed", "Open this page from the app you are connecting.");
+    if (!sameOrigin(request, env)) return errorPage(request, 403, "Request refused", "This form must be sent from this site.");
     const params = url.searchParams;
-    if (new Set(params.keys()).size !== [...params.keys()].length) return errorPage(400, "Invalid request", "The authorization request repeats a parameter.");
+    if (new Set(params.keys()).size !== [...params.keys()].length) return errorPage(request, 400, "Invalid request", "The authorization request repeats a parameter.");
     const clients = parseClientRegistry(env.APP_CLIENTS);
-    if (!clients) return errorPage(503, "Unavailable", "App connections are not configured correctly.");
+    if (!clients) return errorPage(request, 503, "Unavailable", "App connections are not configured correctly.");
     // Until the client and its exact callback are validated, every problem is a page here: never a redirect.
     const client = clientFor(clients, params.get("client_id"), params.get("redirect_uri"));
-    if (!client) return errorPage(400, "Unknown app", "This app is not registered for that return address.");
+    if (!client) return errorPage(request, 400, "Unknown app", "This app is not registered for that return address.");
     const redirectUri = params.get("redirect_uri")!;
     const state = params.get("state");
     const toClient = (values: Record<string, string>) => {
@@ -185,27 +186,27 @@ export function createOAuthServer(options: OAuthServerOptions): OAuthServer {
 
     const identity = await resolveIdentity(request, env);
     if (!identity) {
-      return request.method === "GET" ? seeOther(`${signInPath}?back=${encodeURIComponent(url.pathname + url.search)}`) : errorPage(401, "Sign in first", "Your session ended. Start the connection again from the app.");
+      return request.method === "GET" ? seeOther(`${signInPath}?back=${encodeURIComponent(url.pathname + url.search)}`) : errorPage(request, 401, "Sign in first", "Your session ended. Start the connection again from the app.");
     }
     const role = await projectRole(env.DB, identity.userId, client.project);
-    if (role !== "admin" && role !== "member") return errorPage(403, "Not a member", "You are not a member of the project this app connects to.");
+    if (role !== "admin" && role !== "member") return errorPage(request, 403, "Not a member", "You are not a member of the project this app connects to.");
     const grantable = grantableScopes(role, offered);
-    if (!grantable.length) return errorPage(403, "Nothing to grant", "Your role cannot grant what this app asks for.");
+    if (!grantable.length) return errorPage(request, 403, "Nothing to grant", "Your role cannot grant what this app asks for.");
     const project = await env.DB.prepare("SELECT name FROM team_projects WHERE id=?").bind(client.project).first<{ name: string }>();
     const view = (message?: string): OAuthConsentView => ({ action: url.pathname + url.search, client: { id: client.id }, project: { id: client.project, name: project?.name ?? client.project },
       person: { name: identity.name, email: identity.email }, resource: env.AUTH_ORIGIN + resource.path,
       scopes: grantable.map(scope => ({ scope, description: OAUTH_SCOPE_DESCRIPTIONS[scope] })), ...(message ? { message } : {}), ...(stylesheet ? { stylesheet } : {}) });
     const formAction = [new URL(redirectUri).origin];
-    if (request.method === "GET") return pageResponse(200, consentView(view()), formAction);
+    if (request.method === "GET") return pageResponse(200, consentView(view(), request), formAction);
 
     const choice = await readForm(request, false);
-    if (choice === TOO_LARGE) return errorPage(413, "Request too large", "Start the connection again from the app.");
+    if (choice === TOO_LARGE) return errorPage(request, 413, "Request too large", "Start the connection again from the app.");
     const decision = choice?.getAll("decision");
     if (decision?.length === 1 && decision[0] === "deny") return fail("access_denied");
     const chosen = choice?.getAll("scope") ?? [];
     const selected = grantable.filter(scope => chosen.includes(scope));
     if (!choice || decision?.length !== 1 || decision[0] !== "allow" || !selected.length || selected.length !== chosen.length || [...choice.keys()].some(key => key !== "scope" && key !== "decision"))
-      return pageResponse(400, consentView(view("Select at least one listed permission, or choose Deny.")), formAction);
+      return pageResponse(400, consentView(view("Select at least one listed permission, or choose Deny."), request), formAction);
     const code = randomToken(32), grantId = randomHex(16), issued = now();
     const db = env.DB;
     // A new consent replaces this member's earlier connection of the same client to the same project.
@@ -218,7 +219,7 @@ export function createOAuthServer(options: OAuthServerOptions): OAuthServer {
         .bind(await sha256Hex(code), redirectUri, env.AUTH_ORIGIN + resource.path, params.get("code_challenge"), issued + OAUTH_CODE_LIFETIME_SECONDS, grantId),
       db.prepare("INSERT INTO team_audit(actor,subject,project_id,event) SELECT user_id,client_id,project_id,'client-grant' FROM team_oauth_grants WHERE id=?").bind(grantId),
     ]);
-    if (changes(results[1]) === 0) return errorPage(403, "Not a member", "You are not a member of the project this app connects to.");
+    if (changes(results[1]) === 0) return errorPage(request, 403, "Not a member", "You are not a member of the project this app connects to.");
     return toClient({ code, state });
   }
 
@@ -255,15 +256,15 @@ export function createOAuthServer(options: OAuthServerOptions): OAuthServer {
     if (!identity) return request.method === "GET" ? seeOther(`${signInPath}?back=${encodeURIComponent(connectionsPath)}`) : emptyResponse(401);
     if (request.method === "POST") {
       const data = await readForm(request, true);
-      if (data === TOO_LARGE) return errorPage(413, "Request too large", "Choose a connection to revoke.");
+      if (data === TOO_LARGE) return errorPage(request, 413, "Request too large", "Choose a connection to revoke.");
       const grant = data?.get("grant");
-      if (!data || data.size !== 1 || !grant) return errorPage(400, "Invalid request", "Choose a connection to revoke.");
-      if (!await revokeConnection(env, identity.userId, grant)) return errorPage(404, "Connection unavailable", "This connection has expired or was already revoked.");
+      if (!data || data.size !== 1 || !grant) return errorPage(request, 400, "Invalid request", "Choose a connection to revoke.");
+      if (!await revokeConnection(env, identity.userId, grant)) return errorPage(request, 404, "Connection unavailable", "This connection has expired or was already revoked.");
       return seeOther(`${connectionsPath}?revoked=1`);
     }
     const list = await listConnections(env, identity.userId);
     return pageResponse(200, connectionsView({ action: connectionsPath, person: { name: identity.name, email: identity.email }, connections: list,
-      revoked: new URL(request.url).searchParams.get("revoked") === "1", ...(stylesheet ? { stylesheet } : {}) }));
+      revoked: new URL(request.url).searchParams.get("revoked") === "1", ...(stylesheet ? { stylesheet } : {}) }, request));
   }
 }
 

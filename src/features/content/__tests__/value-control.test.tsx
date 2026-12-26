@@ -56,6 +56,13 @@ describe("a control for one value", () => {
     expect(show({ kind: "url" }, "/").container.querySelector("datalist, [list]")).toBeNull();
   });
 
+  it("keeps a phone's keyboard from capitalizing or correcting an address", () => {
+    const hints = (schema: ContentValueSchema) => { const box = show(schema, "").container.querySelector("input")!; return ["autocapitalize", "autocorrect", "spellcheck"].map((name) => box.getAttribute(name)); };
+    expect(hints({ kind: "slug" })).toEqual(["none", "off", "false"]);
+    expect(hints({ kind: "url" })).toEqual(["none", "off", "false"]);
+    expect(hints({ kind: "text" })).toEqual([null, null, null]);
+  });
+
   it("writes a number, or nothing once it is emptied", () => {
     const { value, container } = show({ kind: "number" }, 3, { from: 1 });
     const box = container.querySelector("input")!;

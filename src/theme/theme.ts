@@ -1,4 +1,6 @@
 export const THEME_STORAGE_KEY = "zudo-composer-theme";
+/** Carries the preference to pages a server draws beside the editor, such as the team console. */
+export const THEME_COOKIE = "zudo-composer-theme";
 export const DARK_THEME_QUERY = "(prefers-color-scheme: dark)";
 
 export type ThemePreference = "system" | "light" | "dark";

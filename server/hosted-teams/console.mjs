@@ -1,10 +1,58 @@
 import { a as googleCallback, c as googleStatus, o as googleEnabled, s as googleStart } from "./chunks/google-D5W2aXoo.mjs";
 import { C as sameOrigin, E as validProjectId, S as safeReturnPath, b as normalizeEmail, f as resolveIdentity, i as issueLoginCode, m as signOut, o as redeemCode, v as PRIVATE_HEADERS, w as seeOther } from "./chunks/codes-B4SNil7B.mjs";
-import { S as revokeConnection, b as readCapped, d as TOO_LARGE, h as listConnections } from "./chunks/oauth-B8UfYVpM.mjs";
+import { S as revokeConnection, b as readCapped, d as TOO_LARGE, h as listConnections } from "./chunks/oauth-BgPAVAGW.mjs";
 import { _ as revokeMember, a as cancelInvitation, c as invite, d as listProjects, f as projectRole, g as resendInvitation, i as canCreateProject, l as listInvitations, o as changeRole, p as readAudit, s as createProject, u as listMembers, v as updateProfile } from "./chunks/registry-BwPTfFbO.mjs";
+// src/theme/theme.ts
+/** Carries the preference to pages a server draws beside the editor, such as the team console. */
+var THEME_COOKIE = "zudo-composer-theme";
+// src/hosted-teams/console/html.ts
+var ESCAPES = {
+	"&": "&amp;",
+	"<": "&lt;",
+	">": "&gt;",
+	"\"": "&quot;",
+	"'": "&#39;",
+	"`": "&#96;"
+};
+/** Escape text for an HTML text node or a double- or single-quoted attribute value. */
+function escapeHtml(value) {
+	return String(value).replace(/[&<>"'`]/g, (character) => ESCAPES[character]);
+}
+var TRUSTED = Symbol("zudo-composer.safe-html");
+/** Markup built by `html`. Only `html` can create one, so a SafeHtml never holds unescaped input. */
+var SafeHtml = class SafeHtml {
+	[TRUSTED] = true;
+	#value;
+	constructor(value) {
+		this.#value = value;
+	}
+	toString() {
+		return this.#value;
+	}
+	/** @internal */
+	static fromTemplate(value) {
+		return new SafeHtml(value);
+	}
+};
+function render(value) {
+	if (value === null || value === void 0 || value === false || value === true) return "";
+	if (Array.isArray(value)) return value.map(render).join("");
+	if (value instanceof SafeHtml) return value.toString();
+	return escapeHtml(value);
+}
+/**
+* Tagged template: `html\`<p class="x">${name}</p>\``. Interpolations are escaped; `null`, `undefined` and booleans
+* render nothing, so `${condition && html\`…\`}` is safe. Never interpolate into a tag or attribute name, an unquoted
+* attribute, a URL attribute without checking the scheme, or a `<script>`/`<style>` body.
+*/
+function html(strings, ...values) {
+	let out = strings[0];
+	for (let index = 0; index < values.length; index += 1) out += render(values[index]) + strings[index + 1];
+	return SafeHtml.fromTemplate(out);
+}
 // src/hosted-teams/console/labels.ts
 var teamsConsoleLabels = {
-	productName: "Composer",
+	productName: "zudo-composer",
 	skipToContent: "Skip to content",
 	mainNavigation: "Main",
 	projectNavigation: "Project",
@@ -16,8 +64,9 @@ var teamsConsoleLabels = {
 	back: "Back to projects",
 	openEditor: "Open editor",
 	errorSummaryTitle: "There is a problem",
-	noticeTitle: "Done",
 	signInTitle: "Sign in",
+	requestTitle: "Get a sign-in code",
+	newCodeTitle: "Need a new code?",
 	signInIntro: "Enter your email address. If it belongs to a member, we send a one-time sign-in code.",
 	email: "Email address",
 	emailHint: "The address your invitation was sent to.",
@@ -162,7 +211,8 @@ var teamsConsoleLabels = {
 		"code-reuse-revoked": "App disconnected: code reused",
 		"refresh-reuse-revoked": "App disconnected: refresh token reused",
 		"read-credential-issued": "Read credential issued",
-		"read-credential-revoked": "Read credential revoked"
+		"read-credential-revoked": "Read credential revoked",
+		"content-published": "Content published"
 	},
 	forbiddenTitle: "Admins only",
 	forbiddenIntro: "Only an admin of this project can open this page.",
@@ -170,7 +220,7 @@ var teamsConsoleLabels = {
 	notFoundIntro: "This page does not exist, or you do not have access to it."
 };
 var teamsConsoleLabelsJa = {
-	productName: "Composer",
+	productName: "zudo-composer",
 	skipToContent: "本文へ移動",
 	mainNavigation: "メイン",
 	projectNavigation: "プロジェクト",
@@ -182,8 +232,9 @@ var teamsConsoleLabelsJa = {
 	back: "プロジェクト一覧へ戻る",
 	openEditor: "エディターを開く",
 	errorSummaryTitle: "入力内容を確認してください",
-	noticeTitle: "完了",
 	signInTitle: "サインイン",
+	requestTitle: "サインインコードを受け取る",
+	newCodeTitle: "新しいコードが必要なとき",
 	signInIntro: "メールアドレスを入力してください。メンバーのアドレスであれば、1回限りのサインインコードを送信します。",
 	email: "メールアドレス",
 	emailHint: "招待メールを受け取ったアドレスです。",
@@ -328,7 +379,8 @@ var teamsConsoleLabelsJa = {
 		"code-reuse-revoked": "アプリの接続解除（コードの再使用）",
 		"refresh-reuse-revoked": "アプリの接続解除（リフレッシュトークンの再使用）",
 		"read-credential-issued": "読み取り用認証情報の発行",
-		"read-credential-revoked": "読み取り用認証情報の取り消し"
+		"read-credential-revoked": "読み取り用認証情報の取り消し",
+		"content-published": "コンテンツの公開"
 	},
 	forbiddenTitle: "管理者専用",
 	forbiddenIntro: "このページを開けるのは、このプロジェクトの管理者だけです。",
@@ -350,56 +402,43 @@ function consoleLabels(locale = "en", overrides = {}) {
 function fill(template, values) {
 	return template.replace(/\{(\w+)\}/g, (match, key) => key in values ? values[key] : match);
 }
-// src/hosted-teams/console/html.ts
-var ESCAPES = {
-	"&": "&amp;",
-	"<": "&lt;",
-	">": "&gt;",
-	"\"": "&quot;",
-	"'": "&#39;",
-	"`": "&#96;"
+// src/hosted-teams/console/icons.ts
+var SHAPES = {
+	"arrow-left": "m12 19-7-7 7-7M19 12H5",
+	check: "M20 6 9 17l-5-5",
+	"circle-alert": "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0zM12 8v4M12 16h.01",
+	"circle-check": "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0zM16 9l-5.5 5.5L8 12",
+	folders: "M20 5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h2.5a1.5 1.5 0 0 1 1.2.6l.6.8a1.5 1.5 0 0 0 1.2.6zM3 8.268a2 2 0 0 0-1 1.738V19a2 2 0 0 0 2 2h11a2 2 0 0 0 1.732-1",
+	"log-out": "m16 17 5-5-5-5M21 12H9M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4",
+	mail: "m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
+	pencil: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497zM15 5l4 4",
+	plus: "M5 12h14M12 5v14",
+	settings: "M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"
 };
-/** Escape text for an HTML text node or a double- or single-quoted attribute value. */
-function escapeHtml(value) {
-	return String(value).replace(/[&<>"'`]/g, (character) => ESCAPES[character]);
+/** A decorative icon. A control that shows nothing else names itself. */
+function consoleIcon(name, size = 16) {
+	return html`<svg class="zc-teams-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${SHAPES[name]}"/></svg>`;
 }
-var TRUSTED = Symbol("zudo-composer.safe-html");
-/** Markup built by `html`. Only `html` can create one, so a SafeHtml never holds unescaped input. */
-var SafeHtml = class SafeHtml {
-	[TRUSTED] = true;
-	#value;
-	constructor(value) {
-		this.#value = value;
-	}
-	toString() {
-		return this.#value;
-	}
-	/** @internal */
-	static fromTemplate(value) {
-		return new SafeHtml(value);
-	}
-};
-function render(value) {
-	if (value === null || value === void 0 || value === false || value === true) return "";
-	if (Array.isArray(value)) return value.map(render).join("");
-	if (value instanceof SafeHtml) return value.toString();
-	return escapeHtml(value);
-}
-/**
-* Tagged template: `html\`<p class="x">${name}</p>\``. Interpolations are escaped; `null`, `undefined` and booleans
-* render nothing, so `${condition && html\`…\`}` is safe. Never interpolate into a tag or attribute name, an unquoted
-* attribute, a URL attribute without checking the scheme, or a `<script>`/`<style>` body.
-*/
-function html(strings, ...values) {
-	let out = strings[0];
-	for (let index = 0; index < values.length; index += 1) out += render(values[index]) + strings[index + 1];
-	return SafeHtml.fromTemplate(out);
+/** The product's mark, as in the editor's bar. */
+function productMark() {
+	return html`<span class="zc-teams-zmark"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.9" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h10L5 15h10"/></svg></span>`;
 }
 // src/hosted-teams/console/views.ts
-function formatTime(seconds) {
+/** `2026-12-26 05:38 JST`: the reader's own time where the context knows their zone, UTC elsewhere. */
+function formatTime(seconds, context) {
 	if (typeof seconds !== "number" || !Number.isFinite(seconds)) return null;
-	const iso = (/* @__PURE__ */ new Date(seconds * 1e3)).toISOString();
-	return html`<time datetime="${iso}">${iso.slice(0, 16).replace("T", " ")} UTC</time>`;
+	const moment = /* @__PURE__ */ new Date(seconds * 1e3);
+	const part = Object.fromEntries(new Intl.DateTimeFormat(context?.locale ?? "en", {
+		timeZone: context?.timeZone ?? "UTC",
+		timeZoneName: "short",
+		hourCycle: "h23",
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+		hour: "2-digit",
+		minute: "2-digit"
+	}).formatToParts(moment).map(({ type, value }) => [type, value]));
+	return html`<time datetime="${moment.toISOString()}"><span>${part.year}-${part.month}-${part.day}</span> <span>${part.hour}:${part.minute} ${part.timeZoneName}</span></time>`;
 }
 function roleLabel(role, labels) {
 	return role === "admin" ? labels.roleAdmin : role === "member" ? labels.roleMember : labels.roleRevoked;
@@ -408,50 +447,52 @@ function roleLabel(role, labels) {
 function errorSummary(errors, labels) {
 	if (!errors.length) return null;
 	return html`<div class="zc-teams-alert zc-teams-alert--error" role="alert" aria-labelledby="error-summary-title">
-<h2 id="error-summary-title" class="zc-teams-alert__title" tabindex="-1" autofocus>${labels.errorSummaryTitle}</h2>
-<ul class="zc-teams-alert__list">${errors.map((error) => html`<li>${error.field ? html`<a href="#${error.field}">${error.message}</a>` : error.message}</li>`)}</ul>
+${consoleIcon("circle-alert", 18)}
+<div><h2 id="error-summary-title" class="zc-teams-alert__title" tabindex="-1" autofocus>${labels.errorSummaryTitle}</h2>
+<ul class="zc-teams-alert__list">${errors.map((error) => html`<li>${error.field ? html`<a href="#${error.field}">${error.message}</a>` : error.message}</li>`)}</ul></div>
 </div>`;
 }
-function notice(text, labels) {
+/** What just happened, in one line. */
+function notice(text, id) {
 	if (!text) return null;
-	return html`<div class="zc-teams-alert zc-teams-alert--notice" role="status"><p class="zc-teams-alert__title">${labels.noticeTitle}</p><p>${text}</p></div>`;
-}
-function fieldError(errors, id) {
-	return errors.find((error) => error.field === id);
+	return html`<div class="zc-teams-alert zc-teams-alert--notice" role="status">${consoleIcon("circle-check", 18)}<p${id ? html` id="${id}"` : null}>${text}</p></div>`;
 }
 function field(options, errors) {
-	const error = fieldError(errors, options.id);
-	const described = [options.hint && `${options.id}-hint`, error && `${options.id}-error`].filter(Boolean).join(" ");
+	const error = errors.find((candidate) => candidate.field === options.id);
+	const described = [
+		options.describedBy,
+		options.hint && `${options.id}-hint`,
+		error && `${options.id}-error`
+	].filter(Boolean).join(" ");
 	return html`<div class="zc-teams-field${error ? " zc-teams-field--invalid" : ""}">
 <label class="zc-teams-field__label" for="${options.id}">${options.label}</label>
+<input class="zc-teams-input" id="${options.id}" name="${options.name}" type="${options.type ?? "text"}" value="${options.value ?? ""}"${described ? html` aria-describedby="${described}"` : null}${error ? html` aria-invalid="true"` : null}${options.autocomplete ? html` autocomplete="${options.autocomplete}"` : null}${options.required ? html` required` : null}${options.maxlength ? html` maxlength="${options.maxlength}"` : null}${options.verbatim ? html` autocapitalize="none" autocorrect="off" spellcheck="false"` : null}${options.autofocus ? html` autofocus` : null}>
 ${options.hint && html`<p class="zc-teams-field__hint" id="${options.id}-hint">${options.hint}</p>`}
 ${error && html`<p class="zc-teams-field__error" id="${options.id}-error">${error.message}</p>`}
-<input class="zc-teams-input" id="${options.id}" name="${options.name}" type="${options.type ?? "text"}" value="${options.value ?? ""}"${described ? html` aria-describedby="${described}"` : null}${error ? html` aria-invalid="true"` : null}${options.autocomplete ? html` autocomplete="${options.autocomplete}"` : null}${options.required ? html` required` : null}${options.inputmode ? html` inputmode="${options.inputmode}"` : null}${options.pattern ? html` pattern="${options.pattern}"` : null}${options.maxlength ? html` maxlength="${String(options.maxlength)}"` : null}${options.spellcheck === false ? html` spellcheck="false"` : null}>
 </div>`;
 }
 function documentView(props, context) {
-	const { labels } = context;
+	const { labels, theme } = context;
 	const current = (nav) => props.nav === nav ? html` aria-current="page"` : null;
 	return html`<!doctype html>
-<html lang="${context.locale}">
+<html lang="${context.locale}"${theme ? html` data-theme="${theme}"` : null}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="${theme ?? "light dark"}">
 <title>${props.title} · ${labels.productName}</title>
 <link rel="stylesheet" href="${context.stylesheetHref}">
 </head>
 <body class="zc-teams">
 <a class="zc-teams-skip" href="#main">${labels.skipToContent}</a>
-<header class="zc-teams-header">
-<div class="zc-teams-header__inner">
-<span class="zc-teams-brand">${labels.productName}</span>
-${props.viewer && html`<nav class="zc-teams-nav" aria-label="${labels.mainNavigation}">
-<a class="zc-teams-nav__link" href="${context.href("/")}"${current("projects")}>${labels.projects}</a>
-<a class="zc-teams-nav__link" href="${context.href("/settings")}"${current("settings")}>${labels.settings}</a>
+<header class="zc-teams-bar">
+<div class="zc-teams-brand">${productMark()}<b>${labels.productName}</b></div>
+${props.viewer && html`<span class="zc-teams-sep"></span>
+<nav class="zc-teams-nav" aria-label="${labels.mainNavigation}">
+<a class="zc-teams-nav__link" href="${context.href("/")}"${current("projects")}>${consoleIcon("folders", 18)}${labels.projects}</a>
+<a class="zc-teams-nav__link" href="${context.href("/settings")}"${current("settings")}>${consoleIcon("settings", 18)}${labels.settings}</a>
 </nav>
-<form class="zc-teams-header__signout" method="post" action="${context.href("/signout")}"><button class="zc-button zc-button--quiet" type="submit">${labels.signOut}</button></form>`}
-</div>
+<form class="zc-teams-bar__end" method="post" action="${context.href("/signout")}"><button class="zc-button zc-button--ghost" type="submit">${consoleIcon("log-out")}<span class="zc-teams-bar__word">${labels.signOut}</span></button></form>`}
 </header>
 <main id="main" class="zc-teams-main" tabindex="-1">
 ${props.body}
@@ -462,14 +503,11 @@ ${props.body}
 }
 var backField = (back) => back ? html`<input type="hidden" name="back" value="${back}">` : null;
 function signIn(props, { labels, href }) {
-	return html`<div class="zc-teams-narrow">
-<h1 class="zc-teams-title">${labels.signInTitle}</h1>
-${errorSummary(props.errors, labels)}
-${notice(props.notice, labels)}
-${props.sent && html`<div class="zc-teams-alert zc-teams-alert--notice" role="status"><p>${labels.codeSent}</p></div>`}
-<section class="zc-teams-card" aria-labelledby="request-title">
-<h2 class="zc-teams-card__title" id="request-title">${labels.signInTitle}</h2>
-<p class="zc-teams-card__intro">${labels.signInIntro}</p>
+	const codeFirst = props.sent || props.errors.some((error) => error.field === "code");
+	const primary = (first) => first ? " zc-button--primary" : "";
+	const request = html`<section class="zc-teams-panel__part" aria-labelledby="request-title">
+<h2 class="zc-teams-section__title" id="request-title">${codeFirst ? labels.newCodeTitle : labels.requestTitle}</h2>
+<p class="zc-teams-section__intro">${labels.signInIntro}</p>
 <form class="zc-teams-form" method="post" action="${href("/signin/code")}" novalidate>
 ${backField(props.back)}
 ${field({
@@ -482,16 +520,16 @@ ${field({
 		autocomplete: "email",
 		required: true,
 		maxlength: 254,
-		spellcheck: false
+		verbatim: true
 	}, props.errors)}
-<div class="zc-teams-actions"><button class="zc-button${props.sent ? "" : " zc-button--primary"}" type="submit">${labels.sendCode}</button></div>
+<div class="zc-teams-actions"><button class="zc-button${primary(!codeFirst)}" type="submit">${consoleIcon("mail")}${labels.sendCode}</button></div>
 </form>
 ${props.google && html`<p class="zc-teams-divider"><span>${labels.or}</span></p>
 <form class="zc-teams-form" method="post" action="${href("/signin/google")}">${backField(props.back)}<div class="zc-teams-actions"><button class="zc-button" type="submit">${labels.signInWithGoogle}</button></div></form>`}
-</section>
-<section class="zc-teams-card" aria-labelledby="code-title">
-<h2 class="zc-teams-card__title" id="code-title">${labels.codeTitle}</h2>
-<p class="zc-teams-card__intro">${labels.codeIntro}</p>
+</section>`;
+	const code = html`<section class="zc-teams-panel__part" aria-labelledby="code-title">
+<h2 class="zc-teams-section__title" id="code-title">${labels.codeTitle}</h2>
+<p class="zc-teams-section__intro">${labels.codeIntro}</p>
 <form class="zc-teams-form" method="post" action="${href("/signin/verify")}" novalidate>
 ${backField(props.back)}
 ${field({
@@ -502,35 +540,42 @@ ${field({
 		autocomplete: "one-time-code",
 		required: true,
 		maxlength: 64,
-		spellcheck: false
+		verbatim: true,
+		autofocus: props.sent && !props.errors.length,
+		describedBy: props.sent ? "code-sent" : void 0
 	}, props.errors)}
-<div class="zc-teams-actions"><button class="zc-button${props.sent ? " zc-button--primary" : ""}" type="submit">${labels.verifyCode}</button></div>
+<div class="zc-teams-actions"><button class="zc-button${primary(codeFirst)}" type="submit">${labels.verifyCode}</button></div>
 </form>
-</section>
-</div>`;
+</section>`;
+	return html`<div class="zc-teams-narrow"><div class="zc-teams-panel">
+<div class="zc-teams-panel__head"><h1 class="zc-teams-panel__title">${labels.signInTitle}</h1></div>
+${errorSummary(props.errors, labels)}
+${notice(props.notice)}
+${props.sent && notice(labels.codeSent, "code-sent")}
+${codeFirst ? [code, request] : [request, code]}
+</div></div>`;
 }
+var projectMark = (name) => html`<span class="zc-teams-pmark" aria-hidden="true">${[...name.trim()][0]?.toUpperCase()}</span>`;
+var named = (text) => html`<span class="zc-teams-visually-hidden"> (${text})</span>`;
 function dashboard(props, { labels, href }) {
-	return html`<h1 class="zc-teams-title">${labels.dashboardTitle}</h1>
+	return html`<div class="zc-teams-head"><h1 class="zc-teams-title" id="projects-title">${labels.dashboardTitle}</h1></div>
 <p class="zc-teams-intro">${labels.dashboardIntro}</p>
 ${errorSummary(props.errors, labels)}
-${notice(props.notice, labels)}
-<section class="zc-teams-card" aria-labelledby="projects-title">
-<h2 class="zc-teams-card__title" id="projects-title">${labels.projects}</h2>
-${props.projects.length ? html`<table class="zc-teams-table">
+${notice(props.notice)}
+${props.projects.length ? html`<table class="zc-teams-table" aria-labelledby="projects-title">
 <thead><tr><th scope="col">${labels.projectName}</th><th scope="col">${labels.role}</th><th scope="col">${labels.actions}</th></tr></thead>
 <tbody>${props.projects.map((project) => html`<tr>
-<th scope="row" data-label="${labels.projectName}"><span class="zc-teams-strong">${project.name}</span> <span class="zc-teams-muted zc-teams-mono">${project.id}</span></th>
+<th scope="row"><div class="zc-teams-project">${projectMark(project.name)}<span><span class="zc-teams-strong">${project.name}</span> <span class="zc-teams-mono">${project.id}</span></span></div></th>
 <td data-label="${labels.role}"><span class="zc-teams-badge zc-teams-badge--${project.role}">${roleLabel(project.role, labels)}</span></td>
-<td data-label="${labels.actions}"><div class="zc-teams-inline">
-${project.editorHref && html`<a class="zc-teams-link" href="${project.editorHref}">${labels.openEditor}<span class="zc-teams-visually-hidden"> (${project.name})</span></a>`}
-${project.role === "admin" && html`<a class="zc-teams-link" href="${href(`/projects/${project.id}/members`)}">${labels.members}<span class="zc-teams-visually-hidden"> (${project.name})</span></a>
-<a class="zc-teams-link" href="${href(`/projects/${project.id}/audit`)}">${labels.audit}<span class="zc-teams-visually-hidden"> (${project.name})</span></a>`}
+<td class="zc-teams-table__actions" data-label="${labels.actions}"><div class="zc-teams-inline">
+${project.role === "admin" && html`<a class="zc-button zc-button--small" href="${href(`/projects/${project.id}/members`)}">${labels.members}${named(project.name)}</a>
+<a class="zc-button zc-button--small" href="${href(`/projects/${project.id}/audit`)}">${labels.audit}${named(project.name)}</a>`}
+${project.editorHref && html`<a class="zc-button zc-button--small zc-button--primary" href="${project.editorHref}">${consoleIcon("pencil", 14)}${labels.openEditor}${named(project.name)}</a>`}
 </div></td>
 </tr>`)}</tbody>
 </table>` : html`<p class="zc-teams-empty">${labels.noProjects}</p>`}
-</section>
-${props.canCreateProject && html`<section class="zc-teams-card" aria-labelledby="create-title">
-<h2 class="zc-teams-card__title" id="create-title">${labels.createProjectTitle}</h2>
+${props.canCreateProject && html`<section class="zc-teams-section" aria-labelledby="create-title">
+<h2 class="zc-teams-section__title" id="create-title">${labels.createProjectTitle}</h2>
 <form class="zc-teams-form zc-teams-form--row" method="post" action="${href("/projects")}" novalidate>
 ${field({
 		id: "project-name",
@@ -548,34 +593,35 @@ ${field({
 		value: props.values.id,
 		required: true,
 		maxlength: 63,
-		spellcheck: false,
+		verbatim: true,
 		autocomplete: "off"
 	}, props.errors)}
-<div class="zc-teams-actions"><button class="zc-button zc-button--primary" type="submit">${labels.createProject}</button></div>
+<div class="zc-teams-actions"><button class="zc-button zc-button--primary" type="submit">${consoleIcon("plus")}${labels.createProject}</button></div>
 </form>
 </section>`}`;
 }
-function connectedAppsTable(apps, labels) {
+function connectedAppsTable(apps, context) {
+	const { labels } = context;
 	if (!apps.length) return html`<p class="zc-teams-empty">${labels.connectedAppsEmpty}</p>`;
-	return html`<table class="zc-teams-table">
-<thead><tr><th scope="col">${labels.appName}</th><th scope="col">${labels.appProject}</th><th scope="col">${labels.appScopes}</th><th scope="col">${labels.appLastUsed}</th><th scope="col">${labels.appExpires}</th><th scope="col">${labels.actions}</th></tr></thead>
+	return html`<table class="zc-teams-table" aria-labelledby="apps-title">
+<thead><tr><th scope="col">${labels.appName}</th><th scope="col">${labels.appScopes}</th><th scope="col">${labels.appLastUsed}</th><th scope="col">${labels.appExpires}</th><th scope="col">${labels.actions}</th></tr></thead>
 <tbody>${apps.map((app) => html`<tr>
-<th scope="row" data-label="${labels.appName}" class="zc-teams-mono">${app.name}</th>
-<td data-label="${labels.appProject}">${app.projectName ? html`<span class="zc-teams-strong">${app.projectName}</span> ` : null}<span class="zc-teams-muted zc-teams-mono">${app.projectId}</span></td>
+<th scope="row"><span class="zc-teams-strong">${app.name}</span><br><span class="zc-teams-muted">${labels.appProject}: ${app.projectName ? `${app.projectName} (${app.projectId})` : app.projectId}</span></th>
 <td data-label="${labels.appScopes}">${app.scopes.map((scope) => labels.scopeNames[scope] ?? scope).join(", ")}</td>
-<td data-label="${labels.appLastUsed}">${formatTime(app.lastUsed) ?? labels.never}</td>
-<td data-label="${labels.appExpires}">${formatTime(app.expires) ?? labels.never}</td>
-<td data-label="${labels.actions}">${app.revokeAction && /^\/(?![/\\])/.test(app.revokeAction) && html`<form method="post" action="${app.revokeAction}"><input type="hidden" name="grant" value="${app.id}"><button class="zc-button zc-button--danger" type="submit">${labels.revokeApp}<span class="zc-teams-visually-hidden"> (${app.name})</span></button></form>`}</td>
+<td data-label="${labels.appLastUsed}">${formatTime(app.lastUsed, context) ?? labels.never}</td>
+<td data-label="${labels.appExpires}">${formatTime(app.expires, context) ?? labels.never}</td>
+<td class="zc-teams-table__actions" data-label="${labels.actions}">${app.revokeAction && /^\/(?![/\\])/.test(app.revokeAction) && html`<form method="post" action="${app.revokeAction}"><input type="hidden" name="grant" value="${app.id}"><button class="zc-button zc-button--small zc-button--danger" type="submit">${labels.revokeApp}${named(app.name)}</button></form>`}</td>
 </tr>`)}</tbody>
 </table>`;
 }
-function settings(props, { labels, href }) {
-	return html`<h1 class="zc-teams-title">${labels.settingsTitle}</h1>
+function settings(props, context) {
+	const { labels, href } = context;
+	return html`<div class="zc-teams-head"><h1 class="zc-teams-title">${labels.settingsTitle}</h1></div>
 ${errorSummary(props.errors, labels)}
-${notice(props.notice, labels)}
-<section class="zc-teams-card" id="profile" aria-labelledby="profile-title">
-<h2 class="zc-teams-card__title" id="profile-title">${labels.profileTitle}</h2>
-<p class="zc-teams-card__intro">${labels.email}: <span class="zc-teams-strong">${props.viewer.email}</span></p>
+${notice(props.notice)}
+<section class="zc-teams-section" id="profile" aria-labelledby="profile-title">
+<h2 class="zc-teams-section__title" id="profile-title">${labels.profileTitle}</h2>
+<p class="zc-teams-section__intro">${labels.email}: <span class="zc-teams-strong">${props.viewer.email}</span></p>
 <form class="zc-teams-form zc-teams-form--row" method="post" action="${href("/settings/profile")}" novalidate>
 ${field({
 		id: "display-name",
@@ -587,33 +633,43 @@ ${field({
 		required: true,
 		maxlength: 80
 	}, props.errors)}
-<div class="zc-teams-actions"><button class="zc-button zc-button--primary" type="submit">${labels.saveProfile}</button></div>
+<div class="zc-teams-actions"><button class="zc-button zc-button--primary" type="submit">${consoleIcon("check")}${labels.saveProfile}</button></div>
 </form>
 </section>
-${props.google !== "disabled" && html`<section class="zc-teams-card" id="google" aria-labelledby="google-title">
-<h2 class="zc-teams-card__title" id="google-title">${labels.googleTitle}</h2>
-${props.google === "connected" ? html`<p class="zc-teams-card__intro"><span class="zc-teams-badge zc-teams-badge--ok">${labels.yes}</span> ${labels.googleConnected}</p>` : html`<p class="zc-teams-card__intro">${labels.googleAvailable}</p>
+${props.google !== "disabled" && html`<section class="zc-teams-section" id="google" aria-labelledby="google-title">
+<h2 class="zc-teams-section__title" id="google-title">${labels.googleTitle}</h2>
+${props.google === "connected" ? html`<p class="zc-teams-section__intro">${labels.googleConnected}</p>` : html`<p class="zc-teams-section__intro">${labels.googleAvailable}</p>
 <form class="zc-teams-form" method="post" action="${href("/settings/google")}"><div class="zc-teams-actions"><button class="zc-button" type="submit">${labels.connectGoogle}</button></div></form>`}
 </section>`}
-<section class="zc-teams-card" id="apps" aria-labelledby="apps-title">
-<h2 class="zc-teams-card__title" id="apps-title">${labels.connectedAppsTitle}</h2>
-${connectedAppsTable(props.connectedApps, labels)}
+<section class="zc-teams-section" id="apps" aria-labelledby="apps-title">
+<h2 class="zc-teams-section__title" id="apps-title">${labels.connectedAppsTitle}</h2>
+${connectedAppsTable(props.connectedApps, context)}
 </section>
-<section class="zc-teams-card" aria-labelledby="signout-title">
-<h2 class="zc-teams-card__title" id="signout-title">${labels.signOutTitle}</h2>
-<p class="zc-teams-card__intro">${labels.signOutIntro}</p>
-<form class="zc-teams-form" method="post" action="${href("/signout")}"><div class="zc-teams-actions"><button class="zc-button" type="submit">${labels.signOut}</button></div></form>
+<section class="zc-teams-section" aria-labelledby="signout-title">
+<h2 class="zc-teams-section__title" id="signout-title">${labels.signOutTitle}</h2>
+<p class="zc-teams-section__intro">${labels.signOutIntro}</p>
+<form class="zc-teams-form" method="post" action="${href("/signout")}"><div class="zc-teams-actions"><button class="zc-button" type="submit">${consoleIcon("log-out")}${labels.signOut}</button></div></form>
 </section>`;
 }
-function projectHeader(project, active, { labels, href }) {
-	const current = (tab) => tab === active ? html` aria-current="page"` : null;
-	return html`<p class="zc-teams-back"><a class="zc-teams-link" href="${href("/")}">${labels.back}</a></p>
-<p class="zc-teams-eyebrow"><span class="zc-teams-strong">${project.name}</span> <span class="zc-teams-mono zc-teams-muted">${project.id}</span></p>
-<nav class="zc-teams-tabs" aria-label="${labels.projectNavigation}">
-<a class="zc-teams-tabs__link" href="${href(`/projects/${project.id}/members`)}"${current("members")}>${labels.members}</a>
-<a class="zc-teams-tabs__link" href="${href(`/projects/${project.id}/audit`)}"${current("audit")}>${labels.audit}</a>
-${(project.links ?? []).map((link) => html`<a class="zc-teams-tabs__link" href="${link.href}">${link.label}</a>`)}
-</nav>`;
+/** A project page's frame: the project, the way to its editor, and the tabs this viewer may open. `current` is the href of the open tab. */
+function projectHeader(project, current, { labels, href }) {
+	const base = `/projects/${project.id}`;
+	const forAdmins = [{
+		label: labels.members,
+		href: href(`${base}/members`)
+	}, {
+		label: labels.audit,
+		href: href(`${base}/audit`)
+	}];
+	const tabs = [...project.role === "admin" ? forAdmins : [], ...project.links ?? []];
+	return html`<div class="zc-teams-head">
+<a class="zc-teams-back" href="${href("/")}" title="${labels.back}">${consoleIcon("arrow-left", 18)}<span class="zc-teams-visually-hidden">${labels.back}</span></a>
+<p class="zc-teams-project">${projectMark(project.name)}<b>${project.name}</b><span class="zc-teams-mono">${project.id}</span></p>
+${project.editorHref && html`<a class="zc-button zc-button--primary" href="${project.editorHref}">${consoleIcon("pencil")}${labels.openEditor}</a>`}
+</div>
+${tabs.length > 0 && html`<nav class="zc-teams-tabs" aria-label="${labels.projectNavigation}">
+${tabs.map((tab) => html`<a class="zc-teams-tabs__link" href="${tab.href}"${tab.href === current ? html` aria-current="page"` : null}>${tab.label}</a>`)}
+</nav>`}`;
 }
 function invitationStatus(row, labels) {
 	return {
@@ -633,23 +689,21 @@ function handoffLabel(row, labels) {
 function members(props, context) {
 	const { labels, href } = context;
 	const base = `/projects/${props.project.id}`;
-	return html`${projectHeader(props.project, "members", context)}
-<h1 class="zc-teams-title">${labels.membersTitle}</h1>
+	return html`${projectHeader(props.project, href(`${base}/members`), context)}
+<h1 class="zc-teams-title" id="members-title">${labels.membersTitle}</h1>
 <p class="zc-teams-intro">${labels.membersIntro}</p>
 ${errorSummary(props.errors, labels)}
-${notice(props.notice, labels)}
-<section class="zc-teams-card" id="members" aria-labelledby="members-title">
-<h2 class="zc-teams-card__title" id="members-title">${labels.membersTitle}</h2>
-<table class="zc-teams-table">
+${notice(props.notice)}
+<table class="zc-teams-table" id="members" aria-labelledby="members-title">
 <thead><tr><th scope="col">${labels.name}</th><th scope="col">${labels.role}</th><th scope="col">${labels.google}</th><th scope="col">${labels.actions}</th></tr></thead>
 <tbody>${props.members.map((member) => {
 		const self = member.userId === props.viewer.userId;
 		const selectId = `role-${member.userId}`;
 		return html`<tr>
-<th scope="row" data-label="${labels.name}"><span class="zc-teams-strong">${member.name}</span>${self && html` <span class="zc-teams-muted">${labels.you}</span>`}<br><span class="zc-teams-muted">${member.email}</span></th>
+<th scope="row"><span class="zc-teams-strong">${member.name}</span>${self && html` <span class="zc-teams-muted">${labels.you}</span>`}<br><span class="zc-teams-muted">${member.email}</span></th>
 <td data-label="${labels.role}"><span class="zc-teams-badge zc-teams-badge--${member.role}">${roleLabel(member.role, labels)}</span></td>
 <td data-label="${labels.google}">${member.google ? labels.yes : labels.no}</td>
-<td data-label="${labels.actions}">${member.role === "revoked" ? null : html`<div class="zc-teams-inline">
+<td class="zc-teams-table__actions" data-label="${labels.actions}">${member.role === "revoked" ? null : html`<div class="zc-teams-inline">
 <form class="zc-teams-inline" method="post" action="${href(`${base}/role`)}">
 <input type="hidden" name="user" value="${member.userId}">
 <label class="zc-teams-visually-hidden" for="${selectId}">${fill(labels.roleFor, { name: member.name })}</label>
@@ -657,17 +711,16 @@ ${notice(props.notice, labels)}
 <option value="admin"${member.role === "admin" ? html` selected` : null}>${labels.roleAdmin}</option>
 <option value="member"${member.role === "member" ? html` selected` : null}>${labels.roleMember}</option>
 </select>
-<button class="zc-button" type="submit">${labels.changeRole}<span class="zc-teams-visually-hidden"> (${member.name})</span></button>
+<button class="zc-button zc-button--small" type="submit">${labels.changeRole}${named(member.name)}</button>
 </form>
-<a class="zc-button zc-button--danger" href="${href(`${base}/members/${member.userId}/revoke`)}">${labels.revoke}<span class="zc-teams-visually-hidden"> (${member.name})</span></a>
+<a class="zc-button zc-button--small zc-button--danger" href="${href(`${base}/members/${member.userId}/revoke`)}">${labels.revoke}${named(member.name)}</a>
 </div>`}</td>
 </tr>`;
 	})}</tbody>
 </table>
-</section>
-<section class="zc-teams-card" id="invite" aria-labelledby="invite-title">
-<h2 class="zc-teams-card__title" id="invite-title">${labels.inviteTitle}</h2>
-<p class="zc-teams-card__intro">${labels.inviteIntro}</p>
+<section class="zc-teams-section" id="invite" aria-labelledby="invite-title">
+<h2 class="zc-teams-section__title" id="invite-title">${labels.inviteTitle}</h2>
+<p class="zc-teams-section__intro">${labels.inviteIntro}</p>
 <form class="zc-teams-form zc-teams-form--row" method="post" action="${href(`${base}/invite`)}" novalidate>
 ${field({
 		id: "invite-email",
@@ -678,103 +731,99 @@ ${field({
 		autocomplete: "off",
 		required: true,
 		maxlength: 254,
-		spellcheck: false
+		verbatim: true
 	}, props.errors)}
-<div class="zc-teams-actions"><button class="zc-button zc-button--primary" type="submit">${labels.invite}</button></div>
+<div class="zc-teams-actions"><button class="zc-button zc-button--primary" type="submit">${consoleIcon("mail")}${labels.invite}</button></div>
 </form>
 </section>
-<section class="zc-teams-card" id="invitations" aria-labelledby="invitations-title">
-<h2 class="zc-teams-card__title" id="invitations-title">${labels.invitationsTitle}</h2>
-${props.invitations.length ? html`<table class="zc-teams-table">
-<thead><tr><th scope="col">${labels.email}</th><th scope="col">${labels.status}</th><th scope="col">${labels.issuedBy}</th><th scope="col">${labels.expires}</th><th scope="col">${labels.delivery}</th><th scope="col">${labels.actions}</th></tr></thead>
+<section class="zc-teams-section" id="invitations" aria-labelledby="invitations-title">
+<h2 class="zc-teams-section__title" id="invitations-title">${labels.invitationsTitle}</h2>
+${props.invitations.length ? html`<table class="zc-teams-table" aria-labelledby="invitations-title">
+<thead><tr><th scope="col">${labels.email}</th><th scope="col">${labels.status}</th><th scope="col">${labels.expires}</th><th scope="col">${labels.actions}</th></tr></thead>
 <tbody>${props.invitations.map((row) => {
 		const target = fill(labels.invitationFor, { email: row.email });
 		const reference = html`<input type="hidden" name="id" value="${row.id}"><input type="hidden" name="generation" value="${String(row.generation)}">`;
 		return html`<tr>
-<th scope="row" data-label="${labels.email}">${row.email}</th>
-<td data-label="${labels.status}"><span class="zc-teams-badge zc-teams-badge--${row.status}">${invitationStatus(row, labels)}</span></td>
-<td data-label="${labels.issuedBy}">${row.issuerName ?? ""}</td>
-<td data-label="${labels.expires}">${formatTime(row.expires)}</td>
-<td data-label="${labels.delivery}">${handoffLabel(row, labels)}</td>
-<td data-label="${labels.actions}"><div class="zc-teams-inline">
-${row.status !== "accepted" && html`<form method="post" action="${href(`${base}/resend`)}">${reference}<button class="zc-button" type="submit">${labels.resend}<span class="zc-teams-visually-hidden"> (${target})</span></button></form>`}
-${row.status === "pending" && html`<form method="post" action="${href(`${base}/cancel`)}">${reference}<button class="zc-button zc-button--danger" type="submit">${labels.cancelInvitation}<span class="zc-teams-visually-hidden"> (${target})</span></button></form>`}
-</div></td>
+<th scope="row">${row.email}${row.issuerName && html`<br><span class="zc-teams-muted">${labels.issuedBy}: ${row.issuerName}</span>`}</th>
+<td data-label="${labels.status}"><span><span class="zc-teams-state zc-teams-state--${row.status}">${invitationStatus(row, labels)}</span><br><span class="zc-teams-muted">${labels.delivery}: ${handoffLabel(row, labels)}</span></span></td>
+<td data-label="${labels.expires}">${formatTime(row.expires, context)}</td>
+<td class="zc-teams-table__actions" data-label="${labels.actions}">${row.status === "accepted" ? null : html`<div class="zc-teams-inline">
+<form method="post" action="${href(`${base}/resend`)}">${reference}<button class="zc-button zc-button--small" type="submit">${labels.resend}${named(target)}</button></form>
+${row.status === "pending" && html`<form method="post" action="${href(`${base}/cancel`)}">${reference}<button class="zc-button zc-button--small zc-button--danger" type="submit">${labels.cancelInvitation}${named(target)}</button></form>`}
+</div>`}</td>
 </tr>`;
 	})}</tbody>
 </table>` : html`<p class="zc-teams-empty">${labels.noInvitations}</p>`}
 </section>`;
 }
-function confirmRevoke(props, context) {
-	const { labels, href } = context;
+function confirmRevoke(props, { labels, href }) {
 	const base = `/projects/${props.project.id}`;
-	return html`<div class="zc-teams-narrow">
-<p class="zc-teams-back"><a class="zc-teams-link" href="${href(`${base}/members`)}">${labels.membersTitle}</a></p>
-<section class="zc-teams-card zc-teams-card--danger" aria-labelledby="revoke-title">
-<h1 class="zc-teams-title" id="revoke-title" tabindex="-1" autofocus>${labels.revokeTitle}</h1>
+	return html`<div class="zc-teams-narrow"><section class="zc-teams-panel" aria-labelledby="revoke-title">
+<div class="zc-teams-panel__head"><h1 class="zc-teams-panel__title" id="revoke-title" tabindex="-1" autofocus>${labels.revokeTitle}</h1></div>
+<div class="zc-teams-panel__part">
 <p>${fill(labels.revokeIntro, {
 		name: props.member.name,
 		email: props.member.email,
 		project: props.project.name
 	})}</p>
-<form class="zc-teams-form" method="post" action="${href(`${base}/revoke`)}">
+<form class="zc-teams-panel__foot" method="post" action="${href(`${base}/revoke`)}">
 <input type="hidden" name="user" value="${props.member.userId}">
-<div class="zc-teams-actions">
-<button class="zc-button zc-button--danger-solid" type="submit">${labels.confirmRevoke}</button>
 <a class="zc-button" href="${href(`${base}/members`)}">${labels.keepAccess}</a>
-</div>
+<button class="zc-button zc-button--danger" type="submit">${labels.confirmRevoke}</button>
 </form>
-</section>
-</div>`;
+</div>
+</section></div>`;
 }
+/** Digests identify a published version; their start is enough to tell two apart. */
+var auditSubject = (subject) => /^[a-f0-9]{64}$/.test(subject) ? html`<span class="zc-teams-mono" title="${subject}">${subject.slice(0, 12)}</span>` : html`<span class="zc-teams-muted">${subject}</span>`;
 function audit(props, context) {
-	const { labels } = context;
-	return html`${projectHeader(props.project, "audit", context)}
-<h1 class="zc-teams-title">${labels.auditTitle}</h1>
+	const { labels, href } = context;
+	return html`${projectHeader(props.project, href(`/projects/${props.project.id}/audit`), context)}
+<h1 class="zc-teams-title" id="audit-title">${labels.auditTitle}</h1>
 <p class="zc-teams-intro">${labels.auditIntro}</p>
-<section class="zc-teams-card" aria-labelledby="audit-title">
-<h2 class="zc-teams-card__title zc-teams-visually-hidden" id="audit-title">${labels.auditTitle}</h2>
-${props.entries.length ? html`<table class="zc-teams-table">
+${props.entries.length ? html`<table class="zc-teams-table" aria-labelledby="audit-title">
 <thead><tr><th scope="col">${labels.when}</th><th scope="col">${labels.event}</th><th scope="col">${labels.actor}</th><th scope="col">${labels.subject}</th></tr></thead>
 <tbody>${props.entries.map((entry) => html`<tr>
-<td data-label="${labels.when}">${formatTime(entry.recorded)}</td>
+<td data-label="${labels.when}">${formatTime(entry.recorded, context)}</td>
 <th scope="row" data-label="${labels.event}">${labels.events[entry.event] ?? entry.event}</th>
-<td data-label="${labels.actor}">${entry.actor}</td>
-<td data-label="${labels.subject}">${entry.subject}</td>
+<td data-label="${labels.actor}"><span class="zc-teams-muted">${entry.actor}</span></td>
+<td data-label="${labels.subject}">${auditSubject(entry.subject)}</td>
 </tr>`)}</tbody>
 </table>` : html`<p class="zc-teams-empty">${labels.noAudit}</p>`}
-${(props.olderHref || props.newestHref) && html`<nav class="zc-teams-inline zc-teams-pager" aria-label="${labels.auditTitle}">
-${props.newestHref && html`<a class="zc-teams-link" href="${props.newestHref}">${labels.newest}</a>`}
-${props.olderHref && html`<a class="zc-teams-link" href="${props.olderHref}">${labels.older}</a>`}
-</nav>`}
-</section>`;
+${(props.olderHref || props.newestHref) && html`<nav class="zc-teams-inline" aria-label="${labels.auditTitle}">
+${props.newestHref && html`<a class="zc-button zc-button--small" href="${props.newestHref}">${labels.newest}</a>`}
+${props.olderHref && html`<a class="zc-button zc-button--small" href="${props.olderHref}">${labels.older}</a>`}
+</nav>`}`;
 }
-function refusal(props, { labels, href }) {
-	const forbidden = props.status === 403;
-	return html`<div class="zc-teams-narrow">
-<h1 class="zc-teams-title">${forbidden ? labels.forbiddenTitle : labels.notFoundTitle}</h1>
-<p>${forbidden ? labels.forbiddenIntro : labels.notFoundIntro}</p>
-${props.viewer && html`<p><a class="zc-teams-link" href="${href("/")}">${labels.back}</a></p>`}
-</div>`;
+/** A page that only says one thing. */
+function message(title, text, { labels, href }, back = true) {
+	return html`<div class="zc-teams-narrow"><div class="zc-teams-message">
+<h1 class="zc-teams-message__title">${title}</h1>
+<p>${text}</p>
+${back && html`<p><a class="zc-button" href="${href("/")}">${labels.back}</a></p>`}
+</div></div>`;
 }
-/** The built-in views. Pass a subset of replacements as `views` to `createTeamsConsole`. */
+function refusal(props, context) {
+	const { labels } = context;
+	return props.status === 403 ? message(labels.forbiddenTitle, labels.forbiddenIntro, context, !!props.viewer) : message(labels.notFoundTitle, labels.notFoundIntro, context, !!props.viewer);
+}
 function consent(props, { labels }) {
 	const errors = props.message ? [{
 		message: labels.consentNothingSelected,
 		field: `scope-${props.scopes[0]?.scope ?? ""}`
 	}] : [];
-	return html`<div class="zc-teams-narrow">
-<h1 class="zc-teams-title">${labels.consentTitle}</h1>
+	return html`<div class="zc-teams-narrow"><div class="zc-teams-panel">
+<div class="zc-teams-panel__head"><h1 class="zc-teams-panel__title">${labels.consentTitle}</h1></div>
 ${errorSummary(errors, labels)}
-<section class="zc-teams-card" aria-labelledby="consent-app">
-<h2 class="zc-teams-card__title" id="consent-app"><span class="zc-teams-mono">${props.clientId}</span></h2>
-<p class="zc-teams-card__intro">${fill(labels.consentIntro, {
+<section class="zc-teams-panel__part" aria-labelledby="consent-app">
+<h2 class="zc-teams-section__title" id="consent-app">${props.clientId}</h2>
+<p class="zc-teams-section__intro">${fill(labels.consentIntro, {
 		client: props.clientId,
 		name: props.person.name,
 		email: props.person.email,
 		project: props.project.name
 	})}</p>
-<p class="zc-teams-muted">${labels.consentResource}: <span class="zc-teams-mono">${props.resource}</span></p>
+<p class="zc-teams-section__intro">${labels.consentResource}: <span class="zc-teams-mono">${props.resource}</span></p>
 <form class="zc-teams-form" method="post" action="${props.action}">
 <fieldset class="zc-teams-choices"${errors.length ? html` aria-describedby="consent-error" aria-invalid="true"` : null}>
 <legend class="zc-teams-field__label">${labels.consentChoose}</legend>
@@ -787,23 +836,19 @@ ${props.scopes.map(({ scope, description }) => html`<label class="zc-teams-choic
 <div class="zc-teams-actions"><button class="zc-button zc-button--primary" type="submit" name="decision" value="allow">${labels.consentAllow}</button><button class="zc-button" type="submit" name="decision" value="deny">${labels.consentDeny}</button></div>
 </form>
 </section>
-</div>`;
+</div></div>`;
 }
-function oauthMessage(props, { labels, href }) {
-	return html`<div class="zc-teams-narrow">
-<h1 class="zc-teams-title">${props.title}</h1>
-<section class="zc-teams-card"><p class="zc-teams-card__intro">${props.message}</p>
-<p><a class="zc-teams-link" href="${href("/")}">${labels.back}</a></p></section>
-</div>`;
+function oauthMessage(props, context) {
+	return message(props.title, props.message, context);
 }
-function connections(props, { labels }) {
-	return html`<h1 class="zc-teams-title">${labels.connectedAppsTitle}</h1>
-${notice(props.revoked ? labels.appRevoked : null, labels)}
-<section class="zc-teams-card" id="apps" aria-labelledby="apps-title">
-<h2 class="zc-teams-card__title" id="apps-title">${props.person.email}</h2>
-${connectedAppsTable(props.connectedApps, labels)}
-</section>`;
+function connections(props, context) {
+	const { labels } = context;
+	return html`<div class="zc-teams-head"><h1 class="zc-teams-title" id="apps-title">${labels.connectedAppsTitle}</h1></div>
+<p class="zc-teams-intro">${props.person.email}</p>
+${notice(props.revoked ? labels.appRevoked : null)}
+${connectedAppsTable(props.connectedApps, context)}`;
 }
+/** The built-in views. Pass a subset of replacements as `views` to `createTeamsConsole`. */
 var teamViews = Object.freeze({
 	document: documentView,
 	signIn,
@@ -880,6 +925,22 @@ function safeEditorHref(value) {
 		return null;
 	}
 }
+/** What the pages follow of the reader: the appearance they chose in the editor, and their time zone as Cloudflare sees it. */
+function readerOf(request) {
+	const theme = (request.headers.get("Cookie") ?? "").split(";").map((pair) => pair.trim().split("=")).find(([name]) => name === THEME_COOKIE)?.[1];
+	const timeZone = request.cf?.timezone;
+	const reader = theme === "light" || theme === "dark" ? { theme } : {};
+	if (typeof timeZone !== "string") return reader;
+	try {
+		new Intl.DateTimeFormat("en", { timeZone });
+		return {
+			...reader,
+			timeZone
+		};
+	} catch {
+		return reader;
+	}
+}
 async function readForm(request) {
 	if (!(request.headers.get("Content-Type") ?? "").toLowerCase().startsWith("application/x-www-form-urlencoded")) return null;
 	const text = await readCapped(request, MAX_FORM_LENGTH);
@@ -898,12 +959,13 @@ function createTeamsConsole(options = {}) {
 	const href = (path) => !/^\/(?:$|[?#])/.test(path) ? basePath + path : homePath !== void 0 ? homePath + path.slice(1) : basePath ? basePath + path.slice(1) : path;
 	const stylesheetHref = options.stylesheetHref ?? href("/console.css");
 	if (!/^\/(?![/\\])\S*$/.test(stylesheetHref)) throw new TeamsConsoleConfigurationError("stylesheetHref must be a same-origin path.");
-	const context = {
+	const contextFor = (request) => ({
 		labels,
 		locale: options.locale ?? "en",
 		href,
-		stylesheetHref
-	};
+		stylesheetHref,
+		...readerOf(request)
+	});
 	const teamsOptions = {
 		projectCreation: options.projectCreation,
 		bootstrapProject: options.bootstrapProject,
@@ -943,7 +1005,7 @@ function createTeamsConsole(options = {}) {
 		const key = url.searchParams.get("notice");
 		return key && NOTICES.includes(key) ? noticeText[key] : null;
 	};
-	function page(status, title, body, viewer, nav, google = false) {
+	function page(context, status, title, body, viewer, nav, google = false) {
 		const markup = views.document({
 			title,
 			body,
@@ -961,11 +1023,16 @@ function createTeamsConsole(options = {}) {
 		});
 	}
 	const redirect = (path, cookies = []) => withSecurity(seeOther(href(path), cookies));
-	const refusalPage = (status, viewer) => page(status, status === 403 ? labels.forbiddenTitle : labels.notFoundTitle, views.refusal({
+	/** Signing in leads back to the page someone wanted to see. */
+	const toSignIn = (request, home = false) => {
+		const { pathname, search } = new URL(request.url);
+		return redirect(home || request.method !== "GET" && request.method !== "HEAD" ? "/signin" : `/signin?back=${encodeURIComponent(pathname + search)}`);
+	};
+	const refusalPage = (context, status, viewer) => page(context, status, status === 403 ? labels.forbiddenTitle : labels.notFoundTitle, views.refusal({
 		viewer,
 		status
 	}, context), viewer, null);
-	function signInPage(status, url, errors = [], values = {}, env, back = null) {
+	function signInPage(context, status, url, errors = [], values = {}, env, back = null) {
 		const googleErrors = url.searchParams.get("google") === "failed" ? [{ message: labels.googleFailed }] : [];
 		const google = !!env && googleEnabled(env);
 		const body = views.signIn({
@@ -976,12 +1043,13 @@ function createTeamsConsole(options = {}) {
 			values,
 			back
 		}, context);
-		return page(status, labels.signInTitle, body, null, null, google);
+		return page(context, status, labels.signInTitle, body, null, null, google);
 	}
-	async function dashboardPage(status, url, env, viewer, errors = [], values = {}) {
+	const editorHref = (projectId) => safeEditorHref(options.editorHref?.(projectId));
+	async function dashboardPage(context, status, url, env, viewer, errors = [], values = {}) {
 		const projects = (await listProjects(env.DB, viewer.userId)).map((project) => ({
 			...project,
-			editorHref: safeEditorHref(options.editorHref?.(project.id))
+			editorHref: editorHref(project.id)
 		}));
 		const body = views.dashboard({
 			viewer,
@@ -991,9 +1059,9 @@ function createTeamsConsole(options = {}) {
 			notice: noticeFrom(url),
 			values
 		}, context);
-		return page(status, labels.dashboardTitle, body, viewer, "projects");
+		return page(context, status, labels.dashboardTitle, body, viewer, "projects");
 	}
-	async function settingsPage(status, url, env, viewer, errors = [], values = {}) {
+	async function settingsPage(context, status, url, env, viewer, errors = [], values = {}) {
 		const googleErrors = url.searchParams.get("google") === "failed" ? [{
 			message: labels.googleFailed,
 			field: "google"
@@ -1008,32 +1076,27 @@ function createTeamsConsole(options = {}) {
 			notice: noticeFrom(url),
 			values
 		}, context);
-		return page(status, labels.settingsTitle, body, viewer, "settings", google === "available");
+		return page(context, status, labels.settingsTitle, body, viewer, "settings", google === "available");
 	}
-	async function projectRef(env, id) {
-		const row = await env.DB.prepare("SELECT id, name FROM team_projects WHERE id=?").bind(id).first();
-		return row ? {
-			id: row.id,
-			name: row.name
-		} : null;
-	}
-	async function withLinks(env, viewer, project) {
-		if (!options.projectLinks) return project;
-		const role = await projectRole(env.DB, viewer.userId, project.id);
-		if (role !== "admin" && role !== "member") return project;
-		const links = options.projectLinks(project.id, role).filter((link) => typeof link.label === "string" && link.label.trim() !== "" && typeof link.href === "string" && link.href.length <= 2048 && /^\/(?![/\\])\S*$/.test(link.href));
-		return links.length ? {
-			...project,
+	/** The project as this viewer sees it, or the page that turns them away. */
+	async function admitted(context, env, viewer, projectId, minRole) {
+		const role = validProjectId(projectId) ? await projectRole(env.DB, viewer.userId, projectId) : null;
+		if (role !== "admin" && role !== "member") return refusalPage(context, 404, viewer);
+		if (role !== "admin" && minRole === "admin") return refusalPage(context, 403, viewer);
+		const project = await env.DB.prepare("SELECT id, name FROM team_projects WHERE id=?").bind(projectId).first();
+		if (!project) return refusalPage(context, 404, viewer);
+		const links = (options.projectLinks?.(projectId, role) ?? []).filter((link) => typeof link.label === "string" && link.label.trim() !== "" && typeof link.href === "string" && link.href.length <= 2048 && /^\/(?![/\\])\S*$/.test(link.href));
+		return {
+			id: project.id,
+			name: project.name,
+			role,
+			editorHref: editorHref(project.id),
 			links
-		} : project;
+		};
 	}
-	async function membersPage(status, url, env, viewer, bare, errors = [], values = {}) {
-		const [listed, invitations, project] = await Promise.all([
-			listMembers(env, viewer.userId, bare.id),
-			listInvitations(env, viewer.userId, bare.id),
-			withLinks(env, viewer, bare)
-		]);
-		if (!listed.ok || !invitations.ok) return refusalPage(403, viewer);
+	async function membersPage(context, status, url, env, viewer, project, errors = [], values = {}) {
+		const [listed, invitations] = await Promise.all([listMembers(env, viewer.userId, project.id), listInvitations(env, viewer.userId, project.id)]);
+		if (!listed.ok || !invitations.ok) return refusalPage(context, 403, viewer);
 		const members = listed.value.map((member) => ({
 			userId: member.userId,
 			name: member.name,
@@ -1050,10 +1113,9 @@ function createTeamsConsole(options = {}) {
 			notice: noticeFrom(url),
 			values
 		}, context);
-		return page(status, `${labels.membersTitle} · ${project.name}`, body, viewer, "projects");
+		return page(context, status, `${labels.membersTitle} · ${project.name}`, body, viewer, "projects");
 	}
-	async function auditPage(url, env, viewer, bare) {
-		const project = await withLinks(env, viewer, bare);
+	async function auditPage(context, url, env, viewer, project) {
 		const limit = 50;
 		const beforeParam = url.searchParams.get("before");
 		const before = beforeParam && /^\d{1,15}$/.test(beforeParam) ? Number(beforeParam) : void 0;
@@ -1061,7 +1123,7 @@ function createTeamsConsole(options = {}) {
 			before,
 			limit
 		});
-		if (!read.ok) return refusalPage(403, viewer);
+		if (!read.ok) return refusalPage(context, 403, viewer);
 		const rows = read.value;
 		const ids = [...new Set(rows.flatMap((row) => [row.actor, row.subject]))];
 		const names = /* @__PURE__ */ new Map();
@@ -1088,7 +1150,7 @@ function createTeamsConsole(options = {}) {
 			olderHref: rows.length === limit ? `${auditHref}?before=${rows[rows.length - 1].id}` : null,
 			newestHref: before !== void 0 ? auditHref : null
 		}, context);
-		return page(200, `${labels.auditTitle} · ${project.name}`, body, viewer, "projects");
+		return page(context, 200, `${labels.auditTitle} · ${project.name}`, body, viewer, "projects");
 	}
 	function refusalMessage(reason, invalid) {
 		switch (reason) {
@@ -1101,24 +1163,20 @@ function createTeamsConsole(options = {}) {
 		}
 	}
 	const refusalCode = (reason) => reason === "invalid" ? 400 : reason === "rejected" || reason === "unconfirmed" ? 503 : reason === "forbidden" ? 403 : 409;
-	async function projectRoute(request, url, env, viewer, rest) {
+	async function projectRoute(context, request, url, env, viewer, rest) {
 		const match = /^\/projects\/([^/]+)\/(members|audit|invite|resend|cancel|role|revoke)$/.exec(rest) ?? /^\/projects\/([^/]+)\/members\/([a-f0-9]{32})\/(revoke)$/.exec(rest);
 		if (!match) return null;
 		const projectId = match[1];
 		const action = match[3] === "revoke" && match.length === 4 && /^[a-f0-9]{32}$/.test(match[2]) ? "confirm-revoke" : match[2];
-		if (!validProjectId(projectId)) return refusalPage(404, viewer);
-		const role = await projectRole(env.DB, viewer.userId, projectId);
-		if (role === null || role === "revoked") return refusalPage(404, viewer);
-		if (role !== "admin") return refusalPage(403, viewer);
-		const project = await projectRef(env, projectId);
-		if (!project) return refusalPage(404, viewer);
+		const project = await admitted(context, env, viewer, projectId, "admin");
+		if (project instanceof Response) return project;
 		if ((action === "members" || action === "audit" || action === "confirm-revoke") !== (request.method === "GET" || request.method === "HEAD")) return bare(405);
-		if (action === "members") return membersPage(200, url, env, viewer, project);
-		if (action === "audit") return auditPage(url, env, viewer, project);
+		if (action === "members") return membersPage(context, 200, url, env, viewer, project);
+		if (action === "audit") return auditPage(context, url, env, viewer, project);
 		if (action === "confirm-revoke") {
 			const listed = await listMembers(env, viewer.userId, project.id);
 			const member = listed.ok ? listed.value.find((row) => row.userId === match[2] && row.role !== "revoked") : void 0;
-			if (!member) return refusalPage(404, viewer);
+			if (!member) return refusalPage(context, 404, viewer);
 			const body = views.confirmRevoke({
 				viewer,
 				project,
@@ -1130,16 +1188,16 @@ function createTeamsConsole(options = {}) {
 					google: !!member.google
 				}
 			}, context);
-			return page(200, labels.revokeTitle, body, viewer, "projects");
+			return page(context, 200, labels.revokeTitle, body, viewer, "projects");
 		}
 		const form = await readForm(request);
 		if (!form) return bare(400);
 		const members = `/projects/${project.id}/members`;
 		const finish = async (result, notice, fieldId, invalid, values = {}, anchor = "") => {
 			if (result.ok) return redirect(`${members}?notice=${notice}${anchor}`);
-			if (result.reason === "forbidden") return refusalPage(403, viewer);
+			if (result.reason === "forbidden") return refusalPage(context, 403, viewer);
 			const message = result.reason === "conflict" && action === "invite" ? labels.inviteConflict : refusalMessage(result.reason, invalid);
-			return membersPage(refusalCode(result.reason), url, env, viewer, project, [{
+			return membersPage(context, refusalCode(result.reason), url, env, viewer, project, [{
 				message,
 				field: fieldId
 			}], values);
@@ -1173,6 +1231,7 @@ function createTeamsConsole(options = {}) {
 		else return null;
 		const get = request.method === "GET" || request.method === "HEAD";
 		const post = request.method === "POST";
+		const context = contextFor(request);
 		if (rest === "/console.css" && options.stylesheet !== void 0) return get ? consoleStylesheetResponse(options.stylesheet) : bare(405);
 		if (!(rest === "/" || rest === "/signin" || rest.startsWith("/signin/") || rest === "/signout" || rest === "/google-failed" || rest === "/settings" || rest.startsWith("/settings/") || rest === "/projects" || rest.startsWith("/projects/"))) return null;
 		if (!get && !post) return bare(405);
@@ -1184,7 +1243,7 @@ function createTeamsConsole(options = {}) {
 			const form = await readForm(request);
 			const email = form?.get("email") ?? "";
 			const back = backOf(form?.get("back"));
-			if (!normalizeEmail(email)) return signInPage(400, url, [{
+			if (!normalizeEmail(email)) return signInPage(context, 400, url, [{
 				message: labels.emailInvalid,
 				field: "email"
 			}], { email }, env, back);
@@ -1198,7 +1257,7 @@ function createTeamsConsole(options = {}) {
 			const form = await readForm(request);
 			const back = backOf(form?.get("back"));
 			const redeemed = form ? await redeemCode(env, form.get("code")) : null;
-			if (!redeemed) return signInPage(400, new URL(href("/signin"), url), [{
+			if (!redeemed) return signInPage(context, 400, new URL(href("/signin"), url), [{
 				message: labels.codeInvalid,
 				field: "code"
 			}], {}, env, back);
@@ -1219,11 +1278,11 @@ function createTeamsConsole(options = {}) {
 			if (!get) return bare(405);
 			const back = backOf(url.searchParams.get("back"));
 			if (viewer) return back ? withSecurity(seeOther(back)) : redirect("/");
-			return signInPage(200, url, [], {}, env, back);
+			return signInPage(context, 200, url, [], {}, env, back);
 		}
 		if (rest === "/google-failed") return get ? redirect(viewer ? "/settings?google=failed" : "/signin?google=failed") : bare(405);
-		if (!viewer) return redirect("/signin");
-		if (rest === "/") return get ? dashboardPage(200, url, env, viewer) : bare(405);
+		if (!viewer) return toSignIn(request, rest === "/");
+		if (rest === "/") return get ? dashboardPage(context, 200, url, env, viewer) : bare(405);
 		if (rest === "/projects") {
 			if (!post) return bare(405);
 			const form = await readForm(request);
@@ -1234,14 +1293,14 @@ function createTeamsConsole(options = {}) {
 			};
 			const created = await createProject(env, viewer.userId, values);
 			if (created.ok) return redirect("/?notice=project-created");
-			if (created.reason === "forbidden") return refusalPage(403, viewer);
+			if (created.reason === "forbidden") return refusalPage(context, 403, viewer);
 			const conflict = created.reason === "conflict";
-			return dashboardPage(conflict ? 409 : 400, url, env, viewer, [{
+			return dashboardPage(context, conflict ? 409 : 400, url, env, viewer, [{
 				message: conflict ? labels.projectConflict : labels.projectInvalid,
 				field: conflict ? "project-id" : validProjectId(values.id) ? "project-name" : "project-id"
 			}], values);
 		}
-		if (rest === "/settings") return get ? settingsPage(200, url, env, viewer) : bare(405);
+		if (rest === "/settings") return get ? settingsPage(context, 200, url, env, viewer) : bare(405);
 		if (rest === "/settings/profile") {
 			if (!post) return bare(405);
 			const form = await readForm(request);
@@ -1249,8 +1308,8 @@ function createTeamsConsole(options = {}) {
 			const name = form.get("name") ?? "";
 			const updated = await updateProfile(env, viewer.userId, { name });
 			if (updated.ok) return redirect("/settings?notice=profile-saved");
-			if (updated.reason === "forbidden") return refusalPage(403, viewer);
-			return settingsPage(400, url, env, viewer, [{
+			if (updated.reason === "forbidden") return refusalPage(context, 403, viewer);
+			return settingsPage(context, 400, url, env, viewer, [{
 				message: labels.profileInvalid,
 				field: "display-name"
 			}], { name });
@@ -1261,17 +1320,27 @@ function createTeamsConsole(options = {}) {
 			const grant = form?.get("grant");
 			if (!form || form.size !== 1 || !grant) return bare(400);
 			if (await revokeConnectedApp(env, viewer, grant)) return redirect("/settings?notice=app-revoked#apps");
-			return settingsPage(409, url, env, viewer, [{
+			return settingsPage(context, 409, url, env, viewer, [{
 				message: labels.stale,
 				field: "apps-title"
 			}]);
 		}
 		if (rest === "/settings/google") return post ? withSecurity(await googleStart(request, env, { connect: true }, googleOptions)) : bare(405);
-		return await projectRoute(request, url, env, viewer, rest) ?? refusalPage(404, viewer);
+		return await projectRoute(context, request, url, env, viewer, rest) ?? refusalPage(context, 404, viewer);
 	}
-	const oauthDocument = (title, body) => views.document({
+	async function hostPage(request, env, own) {
+		if (!sameOrigin(request, env)) return bare(403);
+		const context = contextFor(request);
+		const viewer = await resolveIdentity(request, env);
+		if (!viewer) return toSignIn(request);
+		const project = await admitted(context, env, viewer, own.projectId, own.minRole);
+		if (project instanceof Response) return project;
+		const body = html`${projectHeader(project, own.href, context)}\n${await own.body(context, viewer)}`;
+		return page(context, own.status ?? 200, `${own.title} · ${project.name}`, body, viewer, "projects");
+	}
+	const oauthDocument = (context, title, body) => views.document({
 		title,
-		body,
+		body: body(context),
 		viewer: null,
 		nav: null
 	}, context).toString();
@@ -1281,11 +1350,12 @@ function createTeamsConsole(options = {}) {
 		basePath,
 		stylesheetHref,
 		handle,
+		hostPage,
 		oauthPages: Object.freeze({
 			signInPath: href("/signin"),
 			connectionsPath: href("/settings/apps"),
 			stylesheet: stylesheetHref,
-			renderConsent: (view) => oauthDocument(labels.consentTitle, views.consent({
+			renderConsent: (view, request) => oauthDocument(contextFor(request), labels.consentTitle, (context) => views.consent({
 				action: view.action,
 				clientId: view.client.id,
 				project: view.project,
@@ -1294,11 +1364,11 @@ function createTeamsConsole(options = {}) {
 				scopes: view.scopes,
 				message: view.message ?? null
 			}, context)),
-			renderError: (view) => oauthDocument(view.title, views.oauthMessage({
+			renderError: (view, request) => oauthDocument(contextFor(request), view.title, (context) => views.oauthMessage({
 				title: view.title,
 				message: view.message
 			}, context)),
-			renderConnections: (view) => oauthDocument(labels.connectedAppsTitle, views.connections({
+			renderConnections: (view, request) => oauthDocument(contextFor(request), labels.connectedAppsTitle, (context) => views.connections({
 				person: view.person,
 				revoked: view.revoked,
 				connectedApps: view.connections.map((connection) => ({
@@ -1314,8 +1384,8 @@ function createTeamsConsole(options = {}) {
 			}, context))
 		}),
 		async fetch(request, env, executionContext) {
-			return await handle(request, env, executionContext) ?? refusalPage(404, null);
+			return await handle(request, env, executionContext) ?? refusalPage(contextFor(request), 404, null);
 		}
 	};
 }
-export { CONSOLE_CSP, CONSOLE_CSP_GOOGLE, SafeHtml, TeamsConsoleConfigurationError, connectedAppsTable, consoleLabels, consoleStylesheetResponse, createTeamsConsole, errorSummary, escapeHtml, field, formatTime, html, notice, roleLabel, teamViews, teamsConsoleLabels, teamsConsoleLabelsJa };
+export { CONSOLE_CSP, CONSOLE_CSP_GOOGLE, SafeHtml, TeamsConsoleConfigurationError, connectedAppsTable, consoleIcon, consoleLabels, consoleStylesheetResponse, createTeamsConsole, errorSummary, escapeHtml, field, formatTime, html, notice, roleLabel, teamViews, teamsConsoleLabels, teamsConsoleLabelsJa };

@@ -6,9 +6,9 @@ export type TeamsConsoleLocale = "en" | "ja";
 export interface TeamsConsoleLabels {
   productName: string; skipToContent: string; mainNavigation: string; projectNavigation: string;
   projects: string; settings: string; signOut: string; members: string; audit: string; back: string; openEditor: string;
-  errorSummaryTitle: string; noticeTitle: string;
+  errorSummaryTitle: string;
   // Sign-in
-  signInTitle: string; signInIntro: string; email: string; emailHint: string; sendCode: string;
+  signInTitle: string; requestTitle: string; newCodeTitle: string; signInIntro: string; email: string; emailHint: string; sendCode: string;
   codeTitle: string; codeIntro: string; code: string; codeHint: string; verifyCode: string;
   codeSent: string; codeInvalid: string; emailInvalid: string; or: string; signInWithGoogle: string; googleFailed: string;
   // Dashboard
@@ -43,10 +43,10 @@ export interface TeamsConsoleLabels {
 }
 
 export const teamsConsoleLabels: TeamsConsoleLabels = {
-  productName: "Composer", skipToContent: "Skip to content", mainNavigation: "Main", projectNavigation: "Project",
+  productName: "zudo-composer", skipToContent: "Skip to content", mainNavigation: "Main", projectNavigation: "Project",
   projects: "Projects", settings: "Settings", signOut: "Sign out", members: "Members", audit: "Audit log", back: "Back to projects", openEditor: "Open editor",
-  errorSummaryTitle: "There is a problem", noticeTitle: "Done",
-  signInTitle: "Sign in", signInIntro: "Enter your email address. If it belongs to a member, we send a one-time sign-in code.",
+  errorSummaryTitle: "There is a problem",
+  signInTitle: "Sign in", requestTitle: "Get a sign-in code", newCodeTitle: "Need a new code?", signInIntro: "Enter your email address. If it belongs to a member, we send a one-time sign-in code.",
   email: "Email address", emailHint: "The address your invitation was sent to.", sendCode: "Send sign-in code",
   codeTitle: "Enter your code", codeIntro: "Paste the code from your sign-in or invitation email. Codes work once and expire after 15 minutes.",
   code: "Code", codeHint: "32 letters and digits.", verifyCode: "Sign in with code",
@@ -103,16 +103,17 @@ export const teamsConsoleLabels: TeamsConsoleLabels = {
     "role-member": "Role set to member", "role-revoked": "Access revoked", "app-grants-revoked": "Connected apps disconnected",
     "client-grant": "App connected", "token-revoked": "App disconnected", "code-reuse-revoked": "App disconnected: code reused",
     "refresh-reuse-revoked": "App disconnected: refresh token reused", "read-credential-issued": "Read credential issued", "read-credential-revoked": "Read credential revoked",
+    "content-published": "Content published",
   },
   forbiddenTitle: "Admins only", forbiddenIntro: "Only an admin of this project can open this page.",
   notFoundTitle: "Not found", notFoundIntro: "This page does not exist, or you do not have access to it.",
 };
 
 export const teamsConsoleLabelsJa: TeamsConsoleLabels = {
-  productName: "Composer", skipToContent: "本文へ移動", mainNavigation: "メイン", projectNavigation: "プロジェクト",
+  productName: "zudo-composer", skipToContent: "本文へ移動", mainNavigation: "メイン", projectNavigation: "プロジェクト",
   projects: "プロジェクト", settings: "設定", signOut: "サインアウト", members: "メンバー", audit: "監査ログ", back: "プロジェクト一覧へ戻る", openEditor: "エディターを開く",
-  errorSummaryTitle: "入力内容を確認してください", noticeTitle: "完了",
-  signInTitle: "サインイン", signInIntro: "メールアドレスを入力してください。メンバーのアドレスであれば、1回限りのサインインコードを送信します。",
+  errorSummaryTitle: "入力内容を確認してください",
+  signInTitle: "サインイン", requestTitle: "サインインコードを受け取る", newCodeTitle: "新しいコードが必要なとき", signInIntro: "メールアドレスを入力してください。メンバーのアドレスであれば、1回限りのサインインコードを送信します。",
   email: "メールアドレス", emailHint: "招待メールを受け取ったアドレスです。", sendCode: "サインインコードを送信",
   codeTitle: "コードを入力", codeIntro: "サインインまたは招待のメールに記載されたコードを貼り付けてください。コードは1回限り有効で、15分で失効します。",
   code: "コード", codeHint: "英数字32文字です。", verifyCode: "コードでサインイン",
@@ -169,6 +170,7 @@ export const teamsConsoleLabelsJa: TeamsConsoleLabels = {
     "role-member": "メンバーに変更", "role-revoked": "アクセスの取り消し", "app-grants-revoked": "接続済みアプリの解除",
     "client-grant": "アプリの接続", "token-revoked": "アプリの接続解除", "code-reuse-revoked": "アプリの接続解除（コードの再使用）",
     "refresh-reuse-revoked": "アプリの接続解除（リフレッシュトークンの再使用）", "read-credential-issued": "読み取り用認証情報の発行", "read-credential-revoked": "読み取り用認証情報の取り消し",
+    "content-published": "コンテンツの公開",
   },
   forbiddenTitle: "管理者専用", forbiddenIntro: "このページを開けるのは、このプロジェクトの管理者だけです。",
   notFoundTitle: "見つかりません", notFoundIntro: "このページは存在しないか、アクセスする権限がありません。",

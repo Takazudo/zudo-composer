@@ -1,4 +1,5 @@
 import { computed, getScope, Show, type Child, type Ref } from "@takazudo/zfb/zudo-react";
+import { composing } from "../composing";
 import { LineIcon } from "../icons/line-icon";
 import { read, type MaybeSignal } from "../reactive";
 import { createDomId } from "../use-dom-id";
@@ -115,7 +116,7 @@ export function Dialog({
 
   function handleKeyDown(event: KeyboardEvent): void {
     if (event.key === "Escape") {
-      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      if (event.defaultPrevented || composing(event)) return;
       // Handled here rather than left to `cancel`, so the contract holds in
       // environments where `<dialog>` has no modal behaviour of its own.
       event.preventDefault();

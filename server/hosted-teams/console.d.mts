@@ -143,10 +143,32 @@ interface OAuthServerOptions {
     connectionsPath?: string;
     /** Same-origin stylesheet linked from the built-in pages. */
     stylesheet?: string;
-    renderConsent?: (view: OAuthConsentView) => string;
-    renderError?: (view: OAuthErrorView) => string;
-    renderConnections?: (view: OAuthConnectionsView) => string;
+    /** Pages of the host's own look. `request` is the one being answered. */
+    renderConsent?: (view: OAuthConsentView, request: Request) => string;
+    renderError?: (view: OAuthErrorView, request: Request) => string;
+    renderConnections?: (view: OAuthConnectionsView, request: Request) => string;
 }
+
+/** Escape text for an HTML text node or a double- or single-quoted attribute value. */
+declare function escapeHtml(value: unknown): string;
+declare const TRUSTED: unique symbol;
+/** Markup built by `html`. Only `html` can create one, so a SafeHtml never holds unescaped input. */
+declare class SafeHtml {
+    #private;
+    readonly [TRUSTED] = true;
+    private constructor();
+    toString(): string;
+    /** @internal */
+    static fromTemplate(value: string): SafeHtml;
+}
+/** A value an `html` template accepts: text (escaped), markup, nothing, or a list of those. */
+type HtmlValue = SafeHtml | string | number | boolean | null | undefined | readonly HtmlValue[];
+/**
+ * Tagged template: `html\`<p class="x">${name}</p>\``. Interpolations are escaped; `null`, `undefined` and booleans
+ * render nothing, so `${condition && html\`…\`}` is safe. Never interpolate into a tag or attribute name, an unquoted
+ * attribute, a URL attribute without checking the scheme, or a `<script>`/`<style>` body.
+ */
+declare function html(strings: TemplateStringsArray, ...values: HtmlValue[]): SafeHtml;
 
 type TeamsConsoleLocale = "en" | "ja";
 interface TeamsConsoleLabels {
@@ -162,8 +184,9 @@ interface TeamsConsoleLabels {
     back: string;
     openEditor: string;
     errorSummaryTitle: string;
-    noticeTitle: string;
     signInTitle: string;
+    requestTitle: string;
+    newCodeTitle: string;
     signInIntro: string;
     email: string;
     emailHint: string;
@@ -294,33 +317,16 @@ declare const teamsConsoleLabels: TeamsConsoleLabels;
 declare const teamsConsoleLabelsJa: TeamsConsoleLabels;
 declare function consoleLabels(locale?: TeamsConsoleLocale, overrides?: Partial<TeamsConsoleLabels>): TeamsConsoleLabels;
 
-/** Escape text for an HTML text node or a double- or single-quoted attribute value. */
-declare function escapeHtml(value: unknown): string;
-declare const TRUSTED: unique symbol;
-/** Markup built by `html`. Only `html` can create one, so a SafeHtml never holds unescaped input. */
-declare class SafeHtml {
-    #private;
-    readonly [TRUSTED] = true;
-    private constructor();
-    toString(): string;
-    /** @internal */
-    static fromTemplate(value: string): SafeHtml;
-}
-/** A value an `html` template accepts: text (escaped), markup, nothing, or a list of those. */
-type HtmlValue = SafeHtml | string | number | boolean | null | undefined | readonly HtmlValue[];
-/**
- * Tagged template: `html\`<p class="x">${name}</p>\``. Interpolations are escaped; `null`, `undefined` and booleans
- * render nothing, so `${condition && html\`…\`}` is safe. Never interpolate into a tag or attribute name, an unquoted
- * attribute, a URL attribute without checking the scheme, or a `<script>`/`<style>` body.
- */
-declare function html(strings: TemplateStringsArray, ...values: HtmlValue[]): SafeHtml;
-
 interface ConsoleViewContext {
     labels: TeamsConsoleLabels;
     locale: TeamsConsoleLocale;
     /** Turns a console path (`/settings`) into an href under the console's base path. */
     href(path: string): string;
     stylesheetHref: string;
+    /** The appearance the reader chose in the editor. Without one the page follows their system. */
+    theme?: "light" | "dark";
+    /** The reader's IANA time zone. Without one times are in UTC. */
+    timeZone?: string;
 }
 /** A validation or refusal message. `field` is the id of the control it concerns; the summary links to it. */
 interface ConsoleError {
@@ -330,7 +336,9 @@ interface ConsoleError {
 type ConsoleNav = "projects" | "settings" | null;
 interface ConsoleProjectRef {
     id: string;
-    name: string; /** Host pages for this project, shown after the console's own tabs. */
+    name: string;
+    editorHref?: string | null;
+    /** Host pages for this project, shown after the console's own tabs. */
     links?: readonly ConsoleLink[];
 }
 interface ConsoleLink {
@@ -339,7 +347,6 @@ interface ConsoleLink {
 }
 interface ConsoleProjectRow extends ConsoleProjectRef {
     role: "admin" | "member";
-    editorHref: string | null;
 }
 interface ConsoleMemberRow {
     userId: string;
@@ -410,7 +417,7 @@ interface SettingsViewProps extends Feedback {
 }
 interface MembersViewProps extends Feedback {
     viewer: TeamsIdentity;
-    project: ConsoleProjectRef;
+    project: ConsoleProjectRow;
     members: readonly ConsoleMemberRow[];
     invitations: readonly ConsoleInvitationRow[];
     values: {
@@ -419,12 +426,12 @@ interface MembersViewProps extends Feedback {
 }
 interface ConfirmRevokeViewProps {
     viewer: TeamsIdentity;
-    project: ConsoleProjectRef;
+    project: ConsoleProjectRow;
     member: ConsoleMemberRow;
 }
 interface AuditViewProps {
     viewer: TeamsIdentity;
-    project: ConsoleProjectRef;
+    project: ConsoleProjectRow;
     entries: readonly ConsoleAuditEntry[];
     olderHref: string | null;
     newestHref: string | null;
@@ -488,11 +495,13 @@ interface TeamViews {
     oauthMessage(props: OAuthMessageViewProps, context: ConsoleViewContext): SafeHtml;
     connections(props: ConnectionsViewProps, context: ConsoleViewContext): SafeHtml;
 }
-declare function formatTime(seconds: number | null | undefined): SafeHtml | null;
+/** `2026-12-26 05:38 JST`: the reader's own time where the context knows their zone, UTC elsewhere. */
+declare function formatTime(seconds: number | null | undefined, context?: Pick<ConsoleViewContext, "locale" | "timeZone">): SafeHtml | null;
 declare function roleLabel(role: TeamRole, labels: TeamsConsoleLabels): string;
 /** The focused error summary: the heading takes focus on load (autofocus, no script) and each item links to its field. */
 declare function errorSummary(errors: readonly ConsoleError[], labels: TeamsConsoleLabels): SafeHtml | null;
-declare function notice(text: string | null, labels: TeamsConsoleLabels): SafeHtml | null;
+/** What just happened, in one line. */
+declare function notice(text: string | null, id?: string): SafeHtml | null;
 interface FieldOptions {
     id: string;
     name: string;
@@ -502,13 +511,17 @@ interface FieldOptions {
     value?: string;
     autocomplete?: string;
     required?: boolean;
-    inputmode?: string;
-    pattern?: string;
     maxlength?: number;
-    spellcheck?: boolean;
+    /** An address, an id or a code: a phone's keyboard neither capitalizes nor corrects it. */
+    verbatim?: boolean;
+    /** Takes the focus when the page opens: the one thing the reader came for. */
+    autofocus?: boolean;
+    /** The id of a further text that explains the field. */
+    describedBy?: string;
 }
 declare function field(options: FieldOptions, errors: readonly ConsoleError[]): SafeHtml;
-declare function connectedAppsTable(apps: readonly TeamsConnectedApp[], labels: TeamsConsoleLabels): SafeHtml;
+declare function connectedAppsTable(apps: readonly TeamsConnectedApp[], context: ConsoleViewContext): SafeHtml;
+/** The built-in views. Pass a subset of replacements as `views` to `createTeamsConsole`. */
 declare const teamViews: Readonly<TeamViews>;
 
 /** The console's Content-Security-Policy: nothing but same-origin styles, images and form posts. */
@@ -547,10 +560,22 @@ interface TeamsConsoleOptions extends HostedTeamsOptions {
     connectedApps?: (env: HostedTeamsEnv, viewer: TeamsIdentity) => Promise<readonly TeamsConnectedApp[]>;
     /** Disconnects one of the viewer's apps; answers false when it is not theirs or already gone. Default `revokeConnection`. */
     revokeConnectedApp?: (env: HostedTeamsEnv, viewer: TeamsIdentity, grantId: string) => Promise<boolean>;
-    /** A link from the dashboard to a project's editor, or null for none. */
+    /** A project's editor, linked from the project list and from the project's pages, or null for none. */
     editorHref?: (projectId: string) => string | null;
     /** The host's own pages for a project (same-origin paths), shown after Members and Audit log for a viewer with that role. */
     projectLinks?: (projectId: string, role: "admin" | "member") => readonly ConsoleLink[];
+}
+/** A page of the host's own in the console's frame, under the project's name and tabs. */
+interface ConsoleHostPage {
+    title: string;
+    projectId: string;
+    /** Who may see it. A guest is sent to sign in and back; anyone else gets the console's 403 or 404 page. */
+    minRole: "admin" | "member";
+    /** The page's own link among `projectLinks`, shown as the open tab. */
+    href: string;
+    /** Default 200. */
+    status?: number;
+    body(context: ConsoleViewContext, viewer: TeamsIdentity): SafeHtml | Promise<SafeHtml>;
 }
 /** The Worker's execution context; only `waitUntil` is used. */
 interface TeamsConsoleContext {
@@ -561,6 +586,8 @@ interface TeamsConsole {
     fetch(request: Request, env: HostedTeamsEnv, context?: TeamsConsoleContext): Promise<Response>;
     /** Handle a console request, or answer null for a path the console does not own so the host can route it. */
     handle(request: Request, env: HostedTeamsEnv, context?: TeamsConsoleContext): Promise<Response | null>;
+    /** The answer for a page the host routes itself, with the console's look and headers. */
+    hostPage(request: Request, env: HostedTeamsEnv, page: ConsoleHostPage): Promise<Response>;
     readonly views: Readonly<TeamViews>;
     readonly labels: Readonly<TeamsConsoleLabels>;
     readonly basePath: string;
@@ -580,5 +607,21 @@ declare class TeamsConsoleConfigurationError extends Error {
 declare function consoleStylesheetResponse(css: string): Response;
 declare function createTeamsConsole(options?: TeamsConsoleOptions): TeamsConsole;
 
-export { CONSOLE_CSP, CONSOLE_CSP_GOOGLE, SafeHtml, TeamsConsoleConfigurationError, connectedAppsTable, consoleLabels, consoleStylesheetResponse, createTeamsConsole, errorSummary, escapeHtml, field, formatTime, html, notice, roleLabel, teamViews, teamsConsoleLabels, teamsConsoleLabelsJa };
-export type { AuditViewProps, ConfirmRevokeViewProps, ConnectionsViewProps, ConsentViewProps, ConsoleAuditEntry, ConsoleError, ConsoleInvitationRow, ConsoleLink, ConsoleMemberRow, ConsoleNav, ConsoleProjectRef, ConsoleProjectRow, ConsoleViewContext, DashboardViewProps, DocumentViewProps, HtmlValue, MembersViewProps, OAuthMessageViewProps, RefusalViewProps, SettingsViewProps, SignInViewProps, TeamViews, TeamsConnectedApp, TeamsConsole, TeamsConsoleContext, TeamsConsoleLabels, TeamsConsoleLocale, TeamsConsoleOptions };
+declare const SHAPES: {
+    readonly "arrow-left": "m12 19-7-7 7-7M19 12H5";
+    readonly check: "M20 6 9 17l-5-5";
+    readonly "circle-alert": "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0zM12 8v4M12 16h.01";
+    readonly "circle-check": "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0zM16 9l-5.5 5.5L8 12";
+    readonly folders: "M20 5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h2.5a1.5 1.5 0 0 1 1.2.6l.6.8a1.5 1.5 0 0 0 1.2.6zM3 8.268a2 2 0 0 0-1 1.738V19a2 2 0 0 0 2 2h11a2 2 0 0 0 1.732-1";
+    readonly "log-out": "m16 17 5-5-5-5M21 12H9M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4";
+    readonly mail: "m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z";
+    readonly pencil: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497zM15 5l4 4";
+    readonly plus: "M5 12h14M12 5v14";
+    readonly settings: "M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z";
+};
+type ConsoleIconName = keyof typeof SHAPES;
+/** A decorative icon. A control that shows nothing else names itself. */
+declare function consoleIcon(name: ConsoleIconName, size?: number): SafeHtml;
+
+export { CONSOLE_CSP, CONSOLE_CSP_GOOGLE, SafeHtml, TeamsConsoleConfigurationError, connectedAppsTable, consoleIcon, consoleLabels, consoleStylesheetResponse, createTeamsConsole, errorSummary, escapeHtml, field, formatTime, html, notice, roleLabel, teamViews, teamsConsoleLabels, teamsConsoleLabelsJa };
+export type { AuditViewProps, ConfirmRevokeViewProps, ConnectionsViewProps, ConsentViewProps, ConsoleAuditEntry, ConsoleError, ConsoleHostPage, ConsoleIconName, ConsoleInvitationRow, ConsoleLink, ConsoleMemberRow, ConsoleNav, ConsoleProjectRef, ConsoleProjectRow, ConsoleViewContext, DashboardViewProps, DocumentViewProps, HtmlValue, MembersViewProps, OAuthMessageViewProps, RefusalViewProps, SettingsViewProps, SignInViewProps, TeamViews, TeamsConnectedApp, TeamsConsole, TeamsConsoleContext, TeamsConsoleLabels, TeamsConsoleLocale, TeamsConsoleOptions };

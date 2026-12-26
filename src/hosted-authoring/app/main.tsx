@@ -4,6 +4,7 @@ import { mountOwned } from "../../runtime";
 import { isLivePageFrame } from "../../features/delivery/live-page-protocol";
 import { isSitePath, isWorkingPreviewPath } from "../../features/delivery/routing";
 import { bootstrapTheme, createThemeController } from "../../theme/theme";
+import { shareTheme } from "./theme-cookie";
 
 const root = document.querySelector("#app");
 if (!root) throw new Error("Missing #app mount point");
@@ -36,6 +37,7 @@ if (isLivePageFrame()) {
     void import("../../features/composer/preview/preview-entry").then(({ mountComposerPreview }) => mountComposerPreview(root));
   } else {
     const themeController = createThemeController(initialTheme);
+    shareTheme(themeController);
     await import("../../chrome-reset.css");
     await import("../../style.css");
     const { App } = await import("../../App");

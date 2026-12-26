@@ -28,6 +28,7 @@
   background-image: radial-gradient(var(--color-border) 1.05px, transparent 1.15px);
   cursor: grab;
   touch-action: none;
+  -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
 }

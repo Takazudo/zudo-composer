@@ -1,4 +1,5 @@
 import type { Scope } from "@takazudo/zfb/zudo-react";
+import { composing } from "../../components/composing";
 import { layerOpen } from "../../components/overlay";
 import type { AssetsState } from "./assets/assets-state";
 import type { StudioState } from "./studio-state";
@@ -23,7 +24,7 @@ function stepBack(studio: StudioState, assets: AssetsState | null): boolean {
 export function bindStudioKeys(scope: Scope, studio: StudioState, assets: AssetsState | null): void {
   scope.onActivate(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      if (event.key !== "Escape" || event.defaultPrevented || composing(event)) return;
       if (layerOpen()) return;
       if (stepBack(studio, assets)) event.preventDefault();
     };

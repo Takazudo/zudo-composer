@@ -11,7 +11,7 @@
   box-shadow: var(--shadow-pop);
   color: var(--color-fg);
 }
-.cms-float .cms-edit-top { gap: 7px; background: var(--color-surface-2); cursor: move; touch-action: none; user-select: none; }
+.cms-float .cms-edit-top { gap: 7px; background: var(--color-surface-2); cursor: move; touch-action: none; -webkit-user-select: none; user-select: none; }
 .cms-float .cms-edit-scroll { padding: 0 19px 18px; }
 .cms-float .cms-edit-form :is(.cms-input, .cms-textarea, .cms-select) { background-color: var(--color-bg); }
 .cms-float__grip,

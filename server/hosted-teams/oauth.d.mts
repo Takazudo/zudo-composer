@@ -151,9 +151,10 @@ interface OAuthServerOptions {
     connectionsPath?: string;
     /** Same-origin stylesheet linked from the built-in pages. */
     stylesheet?: string;
-    renderConsent?: (view: OAuthConsentView) => string;
-    renderError?: (view: OAuthErrorView) => string;
-    renderConnections?: (view: OAuthConnectionsView) => string;
+    /** Pages of the host's own look. `request` is the one being answered. */
+    renderConsent?: (view: OAuthConsentView, request: Request) => string;
+    renderError?: (view: OAuthErrorView, request: Request) => string;
+    renderConnections?: (view: OAuthConnectionsView, request: Request) => string;
 }
 interface OAuthServer {
     readonly resources: readonly OAuthResource[];

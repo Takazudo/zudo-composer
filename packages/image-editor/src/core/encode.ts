@@ -28,14 +28,15 @@ const defaultFactory: CanvasFactory = (width, height) => {
   canvas.height = height;
   return canvas;
 };
+export interface EncodeOptions {
+  type: EditableMime;
+  quality?: number;
+  canvasFactory?: CanvasFactory;
+  imageDataFactory?: (image: RgbaImage) => ImageData;
+}
 export async function encode(
   image: RgbaImage,
-  options: {
-    type: EditableMime;
-    quality?: number;
-    canvasFactory?: CanvasFactory;
-    imageDataFactory?: (image: RgbaImage) => ImageData;
-  },
+  options: EncodeOptions,
 ): Promise<Blob> {
   validateImage(image);
   if (!["image/png", "image/jpeg", "image/webp"].includes(options.type))
@@ -94,4 +95,22 @@ export async function encode(
     if (error instanceof ImageEditorError) throw error;
     throw new ImageEditorError("encode-failed", String(error));
   }
+}
+/**
+ * What an image is saved as. Safari opens WebP but its canvas writes none, so
+ * there it becomes a JPEG, or a PNG when parts of it are see-through.
+ */
+export async function savableType(
+  image: RgbaImage,
+  options: Omit<EncodeOptions, "quality">,
+): Promise<EditableMime> {
+  const pixel = { width: 1, height: 1, data: new Uint8ClampedArray(4) };
+  const written = await encode(pixel, options).then(
+    () => true,
+    () => false,
+  );
+  if (written) return options.type;
+  for (let p = 3; p < image.data.length; p += 4)
+    if (image.data[p] !== 255) return "image/png";
+  return "image/jpeg";
 }

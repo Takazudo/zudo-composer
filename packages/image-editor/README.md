@@ -50,6 +50,10 @@ prefers OffscreenCanvas and supports injected canvas/ImageData factories for
 node tests; HTML canvas is the fallback. JPEG flattens onto white; JPEG/WebP
 quality defaults to 0.9. MIME fallback, null blobs and byte overflow are typed
 errors; callers retain the editing session and do not silently reduce quality.
+`savableType` finds out what the browser can write. Safari opens WebP but its
+canvas writes none ([WebKit 226950](https://bugs.webkit.org/show_bug.cgi?id=226950),
+closed as "won't fix"), so there an edited WebP becomes a JPEG, or a PNG when it
+has see-through parts. The dialog says so before anything is saved.
 
 GIF remains outside the current editor contract: the Assets gate rejects
 `image/gif` before fetching or decoding. Native canvas has no animated GIF

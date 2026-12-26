@@ -1,5 +1,6 @@
 import { computed, For, getScope, Show, signal, type Child, type ReadonlySignal, type Ref } from '@takazudo/zfb/zudo-react';
 import { fitAspectCrop, moveCropRect, orientedSize } from '../index';
+import type { EditableMime } from '../index';
 import { CropOverlay } from './crop-overlay';
 import { ResizePanel } from './resize-panel';
 import { RotateControls } from './rotate-controls';
@@ -20,6 +21,7 @@ export function ImageEditor(props: ImageEditorProps): Child {
   return <For each={items} by={identity}>{item => <EditorSession {...props} source={item.value} />}</For>;
 }
 const TOOLS: readonly Tool[] = ['Crop', 'Rotate', 'Resize', 'Tone'];
+const TYPE_NAMES: Readonly<Record<EditableMime, string>> = { 'image/png': 'PNG', 'image/jpeg': 'JPEG', 'image/webp': 'WebP' };
 const ASPECTS: readonly { value: string; label: string }[] = [
   { value: 'free', label: 'Free' }, { value: '1', label: '1:1' }, { value: String(16 / 9), label: '16:9' }, { value: String(4 / 3), label: '4:3' }, { value: String(1200 / 630), label: 'OGP 1200:630' },
 ];
@@ -70,7 +72,7 @@ function EditorSession(props: EditorSessionProps): Child {
     editor.setView(old => { const next = Math.max(.25, Math.min(8, old.zoom * factor)); return { zoom: next, x: px - (px - old.x) * next / old.zoom, y: py - (py - old.y) * next / old.zoom }; });
   }
   function panDown(event: PointerEvent & { currentTarget: HTMLDivElement }) {
-    if (editor.isSaving() || !(space && event.button === 0 || event.button === 1)) return;
+    if (editor.isSaving() || !(space && event.button === 0 || event.button === 1 || event.pointerType === 'touch')) return;
     event.preventDefault();
     pan = { id: event.pointerId, x: event.clientX, y: event.clientY, startX: view.value.x, startY: view.value.y };
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -83,6 +85,8 @@ function EditorSession(props: EditorSessionProps): Child {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }
   function keyDown(event: KeyboardEvent) {
+    // An input method takes its own Escape. Safari marks the last one only by its code.
+    if (event.isComposing || event.keyCode === 229) return;
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); editor.cancel(); return; }
     const target = event.target as HTMLElement;
     if (target.matches('input, textarea, select') || target.isContentEditable) return;
@@ -114,6 +118,8 @@ function EditorSession(props: EditorSessionProps): Child {
   const statusText = computed(() => editor.saving.value ? 'Saving…' : editor.rendering.value ? 'Rendering preview…' : !editor.ready.value ? 'Loading image…' : 'Ready');
   const alertText = computed(() => editor.error.value || editor.validation.value);
   const hasAlert = computed(() => Boolean(alertText.value));
+  const converts = computed(() => editor.savedAs.value !== props.mimeType);
+  const convertText = computed(() => `This browser cannot write ${TYPE_NAMES[props.mimeType]} files. The edited image is saved as ${TYPE_NAMES[editor.savedAs.value]}.`);
   const saveBlocked = computed(() => editor.saving.value || !editor.ready.value || !!editor.validation.value);
   const copyBlocked = computed(() => saveBlocked.value || props.canSaveCopy === false);
   return <section class="zie-editor" aria-label="Image editor" aria-busy={editor.saving} on:keydown={keyDown} on:keyup={e => { if (e.code === 'Space') space = false; }} on:blur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) space = false; }}>
@@ -142,6 +148,7 @@ function EditorSession(props: EditorSessionProps): Child {
       </fieldset>
     </div>
     <Show when={hasAlert}>{() => <p class="zie-error" role="alert">{alertText}</p>}</Show>
+    <Show when={converts}>{() => <p class="zie-note">{convertText}</p>}</Show>
     <footer class="zie-footer">
       <span class="zie-status" role="status">{statusText}</span><span class="zie-spacer" />
       <button type="button" disabled={editor.saving} on:click={() => editor.cancel()}>Cancel</button>

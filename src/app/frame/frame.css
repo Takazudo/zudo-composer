@@ -32,6 +32,8 @@
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+  /* Two quick taps press twice and do not zoom the page. */
+  touch-action: manipulation;
   transition: background .12s, color .12s, border-color .12s;
 }
 :where(.cms-ui) :is(button, a:where(.cms-act)):hover:where(:not(:disabled, [aria-disabled="true"])) { background: var(--color-surface-2); color: var(--color-fg); }
@@ -249,6 +251,8 @@
   padding: 0;
   border: 0;
   outline: 0;
+  /* Safari draws a search field of its own over these values. */
+  appearance: none;
   background: transparent;
   color: var(--color-fg);
   font-size: 14px;
@@ -350,7 +354,7 @@
   background: var(--color-border-strong);
 }
 .cms-split:hover, .cms-split:hover::after { background: var(--color-accent); }
-.cms-dragging { user-select: none; }
+.cms-dragging { -webkit-user-select: none; user-select: none; }
 .cms-dragging iframe { pointer-events: none; }
 
 .cms-tabs {
@@ -564,6 +568,11 @@
 @container (max-width: 355px) {
   .cms-tabs--page { padding-inline: 11px; }
   .cms-tabs--page, .cms-tabs--page [role="tablist"] { gap: 10px; }
+}
+
+/* iOS zooms the page into a focused control whose text is under 16px. */
+@media (pointer: coarse) {
+  .cms-search input { font-size: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

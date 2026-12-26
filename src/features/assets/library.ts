@@ -116,8 +116,9 @@ export function assetMarkdown(record: Pick<AssetSummary, "id" | "authoringUrl" |
   return `${record.mimeType.startsWith("image/") ? "!" : ""}[${label}](${record.authoringUrl})`;
 }
 
-const EDITABLE: ReadonlySet<string> = new Set(["image/png", "image/jpeg", "image/webp"]);
-export const isEditableImage = (file: Pick<AssetSummary, "mimeType">) => EDITABLE.has(file.mimeType);
+const EDITABLE = ["image/png", "image/jpeg", "image/webp"] as const;
+const isEditableType = (type: string): type is (typeof EDITABLE)[number] => EDITABLE.some((own) => own === type);
+export const isEditableImage = (file: Pick<AssetSummary, "mimeType">) => isEditableType(file.mimeType);
 
 /** Why the library would not take the file, as far as that is known before it is sent. */
 export function fileProblem(file: Blob & { readonly name?: string }): string | null {
@@ -233,9 +234,11 @@ export function createAssetLibrary(provider: AssetProvider, usage?: ProjectAsset
       return files.replace(record.id, file, { expectedRevision: record.revision });
     }),
     saveEdited: (record, image, mode) => change("replace", TAKEN, async (files) => {
-      if (!isEditableImage(record) || image.type !== record.mimeType) refuse("Only PNG, JPEG and WebP images can be edited.");
+      // It can come back as another type: not every browser writes every one.
+      const { type } = image;
+      if (!isEditableImage(record) || !isEditableType(type)) return refuse("Only PNG, JPEG and WebP images can be edited.");
       if (image.size > ASSET_MAX_BYTE_LENGTH) refuse(`The edited image is larger than ${FILE_LIMIT}. Choose smaller dimensions.`);
-      const file = new File([image], `${record.fileName.replace(/\.[^.]*$/, "")}${mode === "copy" ? " (edited)" : ""}.${ASSET_EXTENSION_BY_TYPE[record.mimeType]}`, { type: record.mimeType });
+      const file = new File([image], `${record.fileName.replace(/\.[^.]*$/, "")}${mode === "copy" ? " (edited)" : ""}.${ASSET_EXTENSION_BY_TYPE[type]}`, { type });
       return mode === "copy" ? files.upload(file, { folderId: record.folderId, note: record.note }) : files.replace(record.id, file, { expectedRevision: record.revision });
     }),
     updateDetails: (record, patch) => change("metadata", { validation: "Enter a file name without slashes." }, (files) => files.updateMetadata(record.id, patch, { expectedRevision: record.revision })),
