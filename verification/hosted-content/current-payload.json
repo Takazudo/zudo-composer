@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "5ad299dbc7c02bea563ee7bb1f5aa521ad7ccf07",
-  "payloadSha256": "6e7199756c9e4a94fa7f227a5c0765578b8ecd7e2ff7b5662b2e511db2689e64",
+  "packageOutputSha": "6a458a04a81920294821c319b597896086084b8e",
+  "payloadSha256": "d5639e15933f7dadb9f71be6d80fc97ee2889ce21f83cbead1c156d878fbaf74",
   "rawPackageJsonSha256": "fb45c24b43695976eb7abc6b7510740a336632b3c83fc8a93289d590b1c5acb2",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -12,9 +12,9 @@
     },
     {
       "path": "README.md",
-      "bytes": 5734,
+      "bytes": 5760,
       "mode": 420,
-      "sha256": "160c83d2e66a18662524c1d6101815a2dd08ef0f18bdbc72e7ec943ce8cafbfd"
+      "sha256": "d4f83132b0454802ae32e34df5ac40ba4348d7a4637b964e51b9759bb3b9242d"
     },
     {
       "path": "bin/zudo-composer.mjs",
@@ -48,9 +48,9 @@
     },
     {
       "path": "docs/hosted-authoring.md",
-      "bytes": 13769,
+      "bytes": 13785,
       "mode": 420,
-      "sha256": "d0d594aa982083ff74b0ac0b8d15c88e89c6831b307796ae92c6cdac4e85a4e2"
+      "sha256": "3d4107fac47ef0b9e5a4c893dd7764b3dd0e5f3b89338360264abf07b5f7bc67"
     },
     {
       "path": "docs/hosted-content.md",
@@ -1710,9 +1710,9 @@
     },
     {
       "path": "src/App.tsx",
-      "bytes": 13772,
+      "bytes": 14236,
       "mode": 420,
-      "sha256": "7776dc3f28577c51701695cbcfa2d46eec37b9001af015583ef6fddd308e52ee"
+      "sha256": "8c771d095aac98d590a7047276e416ae02fac57cabf04e7cb8184a44d3e2d7e5"
     },
     {
       "path": "src/app/command-registry.ts",
@@ -1722,9 +1722,9 @@
     },
     {
       "path": "src/app/demo-notice.tsx",
-      "bytes": 1140,
+      "bytes": 1116,
       "mode": 420,
-      "sha256": "56c7630bcaf4499ede63df92c098e9a3e25df337bbe96f6be0d239d33b261f4f"
+      "sha256": "70f99db7143e3425b7b453163accb1688a6b607c5fb580acade675b7f89d32ba"
     },
     {
       "path": "src/app/destinations.ts",
@@ -1794,9 +1794,9 @@
     },
     {
       "path": "src/app/help-dialog.tsx",
-      "bytes": 2842,
+      "bytes": 3031,
       "mode": 420,
-      "sha256": "1b6ff95fd09b488bc2ce9ec8af6dbb5e77d9c20d892e5a4fdbb9b6c74ebc2323"
+      "sha256": "957ec45583b073269d38bedc046c61759e16dd1d30b84c39bcb5e51c4685abd4"
     },
     {
       "path": "src/app/host-presentation.ts",
@@ -1860,9 +1860,9 @@
     },
     {
       "path": "src/app/shell.tsx",
-      "bytes": 4669,
+      "bytes": 5679,
       "mode": 420,
-      "sha256": "9ba0cb489aca54012053dca07d23e627b17a4ff0424e7f3394d3631f399e4c6e"
+      "sha256": "39b6180aa8f37c02a4f76890def88737e299df2ff3aee36bf076fdf595d25485"
     },
     {
       "path": "src/app/site-project-manifest.ts",
@@ -3636,9 +3636,9 @@
     },
     {
       "path": "src/features/delivery/hosted-demo-notice-copy.ts",
-      "bytes": 479,
+      "bytes": 651,
       "mode": 420,
-      "sha256": "5900521ae31537bd92a0cf0a9c277e709f95b355aa4d822e1362553d1e54c8d4"
+      "sha256": "321966ed9716901e8234412fab7e29dc89747ef8f528e6b5a6b0dc4191c5f0c1"
     },
     {
       "path": "src/features/delivery/live-page-protocol.ts",
