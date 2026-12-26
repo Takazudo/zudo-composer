@@ -1515,7 +1515,8 @@ interface HostedProviderRequest {
     workspaceId: string;
     /**
      * What the Content store holds, for the editor's published comparison; null before the first publish. Entries taken
-     * offline belong to it as drafts: one that is missing counts as new and goes out with the next publish.
+     * offline belong to it as drafts: one that is missing counts as new and goes out with the next publish. `release`
+     * names this state and changes with every publish: an open editor gets the Entries again only under another name.
      */
     readPublished?(): Promise<Omit<NativePublishedContent, "fence"> | null>;
     /**
