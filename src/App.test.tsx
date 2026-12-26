@@ -118,7 +118,8 @@ describe('App', () => {
   it('keeps every preview document on its own isolated entry graph', async () => {
     const main = readFileSync(resolve('src/main.tsx'), 'utf8');
     const visitorBranch = main.indexOf('isSitePath(pathname) || isWorkingPreviewPath(pathname)');
-    const liveBranch = main.indexOf('} else if (isLivePageFrame()) {');
+    const liveBranch = main.indexOf('if (isLivePageFrame()) {');
+    const hostBranch = main.indexOf('} else if (hostBoundary) {');
     const liveImport = main.indexOf('import("./features/delivery/visitor-entry")');
     const visitorImport = main.lastIndexOf('import("./features/delivery/visitor-entry")');
     const bootstrap = main.indexOf('bootstrapTheme()');
@@ -131,7 +132,9 @@ describe('App', () => {
     // bootstrapped: they follow the OS like the published site and never apply
     // the editor's stored preference.
     expect(liveBranch).toBeLessThan(liveImport);
-    expect(liveImport).toBeLessThan(visitorBranch);
+    // An AI proposal is shown in the live frame also where the site draws its own pages.
+    expect(liveImport).toBeLessThan(hostBranch);
+    expect(hostBranch).toBeLessThan(visitorBranch);
     expect(visitorBranch).toBeLessThan(visitorImport);
     expect(visitorImport).toBeLessThan(bootstrap);
     expect(bootstrap).toBeLessThan(previewBranch);

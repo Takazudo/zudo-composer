@@ -11,15 +11,15 @@ if (!root) throw new Error("Missing #app mount point");
 const pathname = window.location.pathname;
 
 const hostBoundary = hostPreviewBoundary(pathname, hostDocumentPreviewConfigured);
-if (hostBoundary) {
-  const { HostPreviewBoundary } = await import("./features/delivery/host-preview-unavailable");
-  mountOwned(HostPreviewBoundary, { kind: hostBoundary }, { parent: root, name: "HostPreviewBoundary" });
-} else if (isLivePageFrame()) {
+if (isLivePageFrame()) {
   const [{ mountLivePage }, { activeComponentProvider }] = await Promise.all([
     import("./features/delivery/visitor-entry"),
     import("./features/composer/active-pack"),
   ]);
   mountLivePage(root, activeComponentProvider.pack);
+} else if (hostBoundary) {
+  const { HostPreviewBoundary } = await import("./features/delivery/host-preview-unavailable");
+  mountOwned(HostPreviewBoundary, { kind: hostBoundary }, { parent: root, name: "HostPreviewBoundary" });
 } else if (isSitePath(pathname) || isWorkingPreviewPath(pathname)) {
   // A visitor document: the host's stylesheet and the visitor sheet only, and
   // no theme bootstrap, so the preview matches what a visitor is served.

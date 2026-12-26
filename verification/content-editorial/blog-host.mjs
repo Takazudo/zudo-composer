@@ -18,9 +18,8 @@ export async function startBlogHost({ port, assistant }) {
   await symlink(join(repository, "packages/component-contract"), join(host, "node_modules/@zudo-composer/component-contract"), "dir");
   await mkdir(join(host, "node_modules/@takazudo"), { recursive: true });
   await symlink(await realpath(join(repository, "packages/demo-blog/node_modules/@takazudo/zfb")), join(host, "node_modules/@takazudo/zfb"), "dir");
-  if (assistant) {
-    await writeFile(join(host, "zudo-composer.config.ts"), `import { defineComposerConfig } from "zudo-composer/config";\n\nexport default defineComposerConfig(${JSON.stringify({ pack: "demo-blog/components", assistant })});\n`);
-  }
+  const configure = (settings) => writeFile(join(host, "zudo-composer.config.ts"), `import { defineComposerConfig } from "zudo-composer/config";\n\nexport default defineComposerConfig(${JSON.stringify({ pack: "demo-blog/components", assistant, ...settings })});\n`);
+  if (assistant) await configure({});
   const origin = `http://localhost:${port}`;
   let child, output = "";
   // The same host directory is served again after a restart; nothing is carried over in memory.
@@ -47,6 +46,11 @@ export async function startBlogHost({ port, assistant }) {
   return {
     origin, host, output: () => output,
     async restart() { await halt(); await launch(); },
+    /** From the next start on the site's own renderer draws the pages, while the editor still owns all of the content. */
+    async drawOwnPages() {
+      await rm(join(host, "site-project.json"));
+      await configure({ hostDocument: { module: "demo-blog/host-document", rendererId: "demo-blog-pack", rendererVersion: "1", capabilities: { version: 1, preview: "overlay" } } });
+    },
     async stop() {
       await halt();
       await rm(parent, { recursive: true, force: true });
