@@ -43,6 +43,8 @@ type ContentPreparation =
 
 type MaterializationSource = NonNullable<SiteCompiledRoute["materializationSources"]>[number];
 interface MaterializationSources { all: MaterializationSource[]; byRenderedNode: Map<string, MaterializationSource> }
+/** What the page around a list lends to it: its Entries, and which of an Entry's pages a link takes. */
+interface ListSurroundings { enclosing: EnclosingEntries; links: MappingRouteProjectionResolver }
 
 interface PreparedMapping {
   ref: SiteProjectRecordRef;
@@ -343,7 +345,7 @@ export async function compileSiteProject(
     ownerRef: SiteProjectRecordRef,
     document: CompositionDocument,
     routeContext: { pathname: string; nodeId: string },
-    enclosing: EnclosingEntries,
+    { enclosing, links }: ListSurroundings,
     stack: readonly string[] = [],
     nodeBudget = MAX_MATERIALIZED_NODES,
   ): Promise<CompositionDocument | undefined> => {
@@ -383,10 +385,10 @@ export async function compileSiteProject(
       for (const entry of query.entries) {
         const remaining = nodeBudget - total;
         if (countNodes(prepared.definition.composition.document.root) > remaining) { diagnostics.push({ severity: "blocking", code: "attachment-materialization-limit", message: `Collection attachment materialization exceeds the ${MAX_MATERIALIZED_NODES.toLocaleString("en-US")} component-node limit.`, path: attachmentPath, ...routeContext }); return undefined; }
-        const evaluation = evaluateResolvedMapping(prepared.definition, entry, { routeResolver: routeProjectionResolver(routeContext.pathname), unfinished: options.unfinishedEntries });
+        const evaluation = evaluateResolvedMapping(prepared.definition, entry, { routeResolver: links, unfinished: options.unfinishedEntries });
         if (evaluation.status !== "ready" || !evaluation.document) { diagnostics.push({ severity: "blocking", code: "attachment-entry-mapping-blocked", message: `Collection Entry "${entry.id}" could not be mapped.`, path: attachmentPath, ...routeContext, entry: { providerId: mapping.document.contentModel.providerId, recordId: entry.id } }); return undefined; }
         // Most lists hold no list of their own, which leaves nothing to fill in.
-        const nested = !attachmentsByOwner.has(refKey(mapping.document.composition)) ? evaluation.document : await materializeCollectionAttachments(mapping.document.composition, evaluation.document, routeContext, [{ providerId: mapping.document.contentModel.providerId, modelId: entry.modelId, recordId: entry.id }, ...enclosing], [...stack, ownerKey], remaining);
+        const nested = !attachmentsByOwner.has(refKey(mapping.document.composition)) ? evaluation.document : await materializeCollectionAttachments(mapping.document.composition, evaluation.document, routeContext, { enclosing: [{ providerId: mapping.document.contentModel.providerId, modelId: entry.modelId, recordId: entry.id }, ...enclosing], links }, [...stack, ownerKey], remaining);
         if (!nested) return undefined;
         const repeatedCount = countNodes(nested.root);
         if (repeatedCount > remaining) { diagnostics.push({ severity: "blocking", code: "attachment-materialization-limit", message: `Collection attachment materialization exceeds the ${MAX_MATERIALIZED_NODES.toLocaleString("en-US")} component-node limit.`, path: attachmentPath, ...routeContext }); return undefined; }
@@ -416,6 +418,19 @@ export async function compileSiteProject(
     return document;
   };
 
+  /** A page's own composition, or the template around it, with its lists filled in and its files pinned. It fills `document` in place. */
+  const finishedDocument = async (ref: SiteProjectRecordRef, document: CompositionDocument, { path, ...routeContext }: { path: string; pathname: string; nodeId: string }, around: ListSurroundings, nodeBudget?: number): Promise<CompositionDocument | undefined> => {
+    const filled = await materializeCollectionAttachments(ref, document, routeContext, around, [], nodeBudget);
+    if (!filled || (policy !== "release" && !assetLock)) return filled;
+    const { document: pinned, index } = resolveCompositionAsset(filled, componentCatalog, { lock: assetLock });
+    const unresolved = index.references.some((reference) => !assetLock || !resolvePinnedAsset(reference.ref, assetLock));
+    if (policy === "release" && (!index.complete || unresolved || index.advisory.some(({ value }) => value && isImmutableAssetUrl(value)))) {
+      diagnostics.push({ severity: "blocking", code: "asset-lock-required", message: "Materialized Assets is incomplete or absent from the exact-version lock.", path, ...routeContext });
+      return undefined;
+    }
+    return pinned;
+  };
+
   const expansion = await expandSitemapRoutes({
     policy,
     document: adapters.activeSitemap.document,
@@ -438,9 +453,10 @@ export async function compileSiteProject(
 
   const pagesByEntry = groupBy(expansion.routes, ({ selectedEntry }) => selectedEntry && entryRefKey(selectedEntry));
   const pagesByPath = groupBy(expansion.routes, ({ pathname }) => pathname);
-  const routeProjectionResolver = (pathname: string): MappingRouteProjectionResolver => ({
+  /** Of an Entry's several pages, a link takes the one under the same Entries as the page at `pathname`. */
+  const routeProjectionResolver = (pathname?: string): MappingRouteProjectionResolver => ({
     resolve(ref) {
-      const current = pagesByPath.get(pathname)?.[0];
+      const current = pathname === undefined ? undefined : pagesByPath.get(pathname)?.[0];
       const context = current ? [...current.ancestors, { nodeId: current.nodeId, selectedEntry: current.selectedEntry }] : [];
       const candidates = (pagesByEntry.get(entryRefKey(ref)) ?? []).filter((route) => route.ancestors.every((part) => {
         const existing = context.find((item) => item.nodeId === part.nodeId);
@@ -502,6 +518,7 @@ export async function compileSiteProject(
     let localDocument: CompositionDocument | undefined;
     let selectedEntry = expanded.selectedEntry;
     const displayTitle = expanded.displayTitle;
+    const links = routeProjectionResolver(expanded.pathname);
 
     if (node.source.kind === "composition") {
       source = { kind: "composition", ref: { ...node.source.ref } };
@@ -541,7 +558,7 @@ export async function compileSiteProject(
         continue;
       }
       selectedEntry = { providerId: mapping.document.contentModel.providerId, modelId: entry.modelId, recordId: entry.id };
-      const evaluation = evaluateResolvedMapping(definition, entry, { routeResolver: routeProjectionResolver(expanded.pathname), unfinished: options.unfinishedEntries });
+      const evaluation = evaluateResolvedMapping(definition, entry, { routeResolver: links, unfinished: options.unfinishedEntries });
       for (const item of evaluation.entryDiagnostics.filter((candidate) => candidate.severity === "blocking")) {
         diagnostics.push({ severity: "blocking", code: `mapping-${item.code}`, message: item.message, path: entrySelector(selectedEntry), pathname: expanded.pathname, nodeId: node.id, entry: selectedEntry });
       }
@@ -550,17 +567,9 @@ export async function compileSiteProject(
     }
 
     if (!localRecord || !localDocument) continue;
-    localDocument = await materializeCollectionAttachments(localRef!, localDocument, { pathname: expanded.pathname, nodeId: node.id }, pageEntries({ ancestors: expanded.ancestors, selectedEntry }));
+    const at = { path: indexed.path, pathname: expanded.pathname, nodeId: node.id };
+    localDocument = await finishedDocument(localRef!, localDocument, at, { enclosing: pageEntries({ ancestors: expanded.ancestors, selectedEntry }), links });
     if (!localDocument) continue;
-    if (policy === "release" || assetLock) {
-      const { document, index } = resolveCompositionAsset(localDocument, componentCatalog, { lock: assetLock });
-      const unresolved = index.references.some(({ ref }) => !assetLock || !resolvePinnedAsset(ref, assetLock));
-      if (policy === "release" && (!index.complete || unresolved || index.advisory.some(({ value }) => value && isImmutableAssetUrl(value)))) {
-        diagnostics.push({ severity: "blocking", code: "asset-lock-required", message: "Materialized Assets is incomplete or absent from the exact-version lock.", path: indexed.path, pathname: expanded.pathname, nodeId: node.id });
-        continue;
-      }
-      localDocument = document;
-    }
     const providerId = localRef!.providerId;
     const cycle = bindingCycle(providerId, localRef!.recordId, { ...localRecord, document: localDocument }, (ref) => adapters.compositions.catalog.resolve(ref));
     if (cycle) {
@@ -584,7 +593,16 @@ export async function compileSiteProject(
       id: routeRecordId,
       document: { ...localDocument, id: routeRecordId },
     };
-    const dependencies = dependencyClosure(providerId, routeRecord, (ref) => adapters.compositions.catalog.resolve(ref));
+    const templates = dependencyClosure(providerId, routeRecord, (ref) => adapters.compositions.catalog.resolve(ref));
+    const dependencies: CompositionRecord[] = [];
+    for (const record of templates) {
+      const ref = { providerId, recordId: record.id };
+      if (!attachmentsByOwner.has(refKey(ref))) { dependencies.push(record); continue; }
+      // Every page shares the template, so its lists know nothing of the page they are drawn on.
+      const document = await finishedDocument(ref, cloneDocument(record.document), at, { enclosing: [], links: routeProjectionResolver() }, MAX_MATERIALIZED_NODES - countNodes(localDocument.root));
+      if (document) dependencies.push({ ...record, document });
+    }
+    if (dependencies.length !== templates.length) continue;
     let resolution: GlobalTemplateResolutionOutcome | undefined;
     let linkedSource: SiteCompiledRoute["composition"]["linkedSource"];
     if (routeRecord.document.binding) {

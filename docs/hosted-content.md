@@ -574,8 +574,8 @@ These are deliberately absent, not pending:
 - Concurrent publications for one site, pruning or recycling operation keys,
   and pruning, editing or deleting revision history.
 - Compiling source in a Worker request. The projection supports the compiler's
-  current limits on global-template collections, single-model attachment,
-  `list<text>` binding and static conditions.
+  current limits on single-model attachment, `list<text>` binding and static
+  conditions.
 - Cross-process correctness from an in-memory test adapter; use a real
   conditional-commit store and run the shipped conformance runner against it.
 

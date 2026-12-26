@@ -5461,7 +5461,7 @@ async function compileSiteProject(project, options) {
 	const attachmentsByOwner = groupBy(snapshot.collectionAttachments, ({ composition }) => refKey(composition));
 	const materializationSources = /* @__PURE__ */ new Map();
 	/** Fills the lists of `document` in place: it belongs to the page being compiled. */
-	const materializeCollectionAttachments = async (ownerRef, document, routeContext, enclosing, stack = [], nodeBudget = MAX_MATERIALIZED_NODES) => {
+	const materializeCollectionAttachments = async (ownerRef, document, routeContext, { enclosing, links }, stack = [], nodeBudget = MAX_MATERIALIZED_NODES) => {
 		const ownerKey = refKey(ownerRef);
 		if (stack.includes(ownerKey)) {
 			diagnostics.push({
@@ -5592,7 +5592,7 @@ async function compileSiteProject(project, options) {
 					return;
 				}
 				const evaluation = evaluateResolvedMapping(prepared.definition, entry, {
-					routeResolver: routeProjectionResolver(routeContext.pathname),
+					routeResolver: links,
 					unfinished: options.unfinishedEntries
 				});
 				if (evaluation.status !== "ready" || !evaluation.document) {
@@ -5609,11 +5609,14 @@ async function compileSiteProject(project, options) {
 					});
 					return;
 				}
-				const nested = !attachmentsByOwner.has(refKey(mapping.document.composition)) ? evaluation.document : await materializeCollectionAttachments(mapping.document.composition, evaluation.document, routeContext, [{
-					providerId: mapping.document.contentModel.providerId,
-					modelId: entry.modelId,
-					recordId: entry.id
-				}, ...enclosing], [...stack, ownerKey], remaining);
+				const nested = !attachmentsByOwner.has(refKey(mapping.document.composition)) ? evaluation.document : await materializeCollectionAttachments(mapping.document.composition, evaluation.document, routeContext, {
+					enclosing: [{
+						providerId: mapping.document.contentModel.providerId,
+						modelId: entry.modelId,
+						recordId: entry.id
+					}, ...enclosing],
+					links
+				}, [...stack, ownerKey], remaining);
 				if (!nested) return void 0;
 				const repeatedCount = countNodes(nested.root);
 				if (repeatedCount > remaining) {
@@ -5704,6 +5707,24 @@ async function compileSiteProject(project, options) {
 		}
 		return document;
 	};
+	/** A page's own composition, or the template around it, with its lists filled in and its files pinned. It fills `document` in place. */
+	const finishedDocument = async (ref, document, { path, ...routeContext }, around, nodeBudget) => {
+		const filled = await materializeCollectionAttachments(ref, document, routeContext, around, [], nodeBudget);
+		if (!filled || policy !== "release" && !assetLock) return filled;
+		const { document: pinned, index } = resolveCompositionAsset(filled, componentCatalog, { lock: assetLock });
+		const unresolved = index.references.some((reference) => !assetLock || !resolvePinnedAsset(reference.ref, assetLock));
+		if (policy === "release" && (!index.complete || unresolved || index.advisory.some(({ value }) => value && isImmutableAssetUrl(value)))) {
+			diagnostics.push({
+				severity: "blocking",
+				code: "asset-lock-required",
+				message: "Materialized Assets is incomplete or absent from the exact-version lock.",
+				path,
+				...routeContext
+			});
+			return;
+		}
+		return pinned;
+	};
 	const expansion = await expandSitemapRoutes({
 		policy,
 		document: adapters.activeSitemap.document,
@@ -5729,8 +5750,9 @@ async function compileSiteProject(project, options) {
 	});
 	const pagesByEntry = groupBy(expansion.routes, ({ selectedEntry }) => selectedEntry && entryRefKey(selectedEntry));
 	const pagesByPath = groupBy(expansion.routes, ({ pathname }) => pathname);
+	/** Of an Entry's several pages, a link takes the one under the same Entries as the page at `pathname`. */
 	const routeProjectionResolver = (pathname) => ({ resolve(ref) {
-		const current = pagesByPath.get(pathname)?.[0];
+		const current = pathname === void 0 ? void 0 : pagesByPath.get(pathname)?.[0];
 		const context = current ? [...current.ancestors, {
 			nodeId: current.nodeId,
 			selectedEntry: current.selectedEntry
@@ -5795,6 +5817,7 @@ async function compileSiteProject(project, options) {
 		let localDocument;
 		let selectedEntry = expanded.selectedEntry;
 		const displayTitle = expanded.displayTitle;
+		const links = routeProjectionResolver(expanded.pathname);
 		if (node.source.kind === "composition") {
 			source = {
 				kind: "composition",
@@ -5860,7 +5883,7 @@ async function compileSiteProject(project, options) {
 				recordId: entry.id
 			};
 			const evaluation = evaluateResolvedMapping(definition, entry, {
-				routeResolver: routeProjectionResolver(expanded.pathname),
+				routeResolver: links,
 				unfinished: options.unfinishedEntries
 			});
 			for (const item of evaluation.entryDiagnostics.filter((candidate) => candidate.severity === "blocking")) diagnostics.push({
@@ -5876,30 +5899,19 @@ async function compileSiteProject(project, options) {
 			localDocument = evaluation.document;
 		}
 		if (!localRecord || !localDocument) continue;
-		localDocument = await materializeCollectionAttachments(localRef, localDocument, {
+		const at = {
+			path: indexed.path,
 			pathname: expanded.pathname,
 			nodeId: node.id
-		}, pageEntries({
-			ancestors: expanded.ancestors,
-			selectedEntry
-		}));
+		};
+		localDocument = await finishedDocument(localRef, localDocument, at, {
+			enclosing: pageEntries({
+				ancestors: expanded.ancestors,
+				selectedEntry
+			}),
+			links
+		});
 		if (!localDocument) continue;
-		if (policy === "release" || assetLock) {
-			const { document, index } = resolveCompositionAsset(localDocument, componentCatalog, { lock: assetLock });
-			const unresolved = index.references.some(({ ref }) => !assetLock || !resolvePinnedAsset(ref, assetLock));
-			if (policy === "release" && (!index.complete || unresolved || index.advisory.some(({ value }) => value && isImmutableAssetUrl(value)))) {
-				diagnostics.push({
-					severity: "blocking",
-					code: "asset-lock-required",
-					message: "Materialized Assets is incomplete or absent from the exact-version lock.",
-					path: indexed.path,
-					pathname: expanded.pathname,
-					nodeId: node.id
-				});
-				continue;
-			}
-			localDocument = document;
-		}
 		const providerId = localRef.providerId;
 		const cycle = bindingCycle(providerId, localRef.recordId, {
 			...localRecord,
@@ -5928,7 +5940,27 @@ async function compileSiteProject(project, options) {
 				id: routeRecordId
 			}
 		};
-		const dependencies = dependencyClosure(providerId, routeRecord, (ref) => adapters.compositions.catalog.resolve(ref));
+		const templates = dependencyClosure(providerId, routeRecord, (ref) => adapters.compositions.catalog.resolve(ref));
+		const dependencies = [];
+		for (const record of templates) {
+			const ref = {
+				providerId,
+				recordId: record.id
+			};
+			if (!attachmentsByOwner.has(refKey(ref))) {
+				dependencies.push(record);
+				continue;
+			}
+			const document = await finishedDocument(ref, cloneDocument(record.document), at, {
+				enclosing: [],
+				links: routeProjectionResolver()
+			}, MAX_MATERIALIZED_NODES - countNodes(localDocument.root));
+			if (document) dependencies.push({
+				...record,
+				document
+			});
+		}
+		if (dependencies.length !== templates.length) continue;
 		let resolution;
 		let linkedSource;
 		if (routeRecord.document.binding) {
