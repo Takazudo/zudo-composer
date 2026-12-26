@@ -444,7 +444,8 @@ composition, or the global template around it, owns an attachment:
    `MAX_MATERIALIZED_NODES` budget.
 8. A **global template's** lists, such as the links of a shared header, come
    out alike on every page. They stand in no Entry of the page, so they cannot
-   use `refers-to-enclosing`.
+   use `refers-to-enclosing`, and a `route-link` there needs an Entry with one
+   page.
 
 ### Consequence: list items are rendered child nodes
 

@@ -522,6 +522,38 @@ describe("SiteProject compiler", () => {
       expect(result.diagnostics.map(({ code, pathname }) => `${pathname} ${code}`)).toEqual(["/ attachment-enclosing-entry-missing", "/second attachment-enclosing-entry-missing"]);
     });
 
+    it("links alike on every page, and says on each when an Entry has more than one page", async () => {
+      const grouped = (groupIds: string[]) => {
+        const groups = model(); groups.id = groups.document.id = "groups";
+        const groupPage = mapping("first"); groupPage.id = groupPage.document.id = "group-page"; groupPage.document.contentModel.recordId = "groups"; groupPage.document.bindings = [];
+        const value = site((list) => {
+          list.id = list.document.id = "links"; list.document.composition.recordId = "link";
+          const [{ id, target, transform }] = list.document.bindings;
+          list.document.bindings[0] = { id, target: { ...target, nodeId: "link-leaf" }, transform, sourceFieldId: "of", projection: { kind: "route-link" } };
+          groupPage.document.mode = structuredClone(list.document.mode);
+        }, [entry("a"), ...groupIds.map((id) => ({ ...entry(id), modelId: "groups" }))]);
+        value.collectionAttachments = value.collectionAttachments.slice(0, 1);
+        value.collectionAttachments[0]!.mapping.recordId = "links";
+        const [content] = value.providers.content;
+        content!.models[0]!.document.fields.push({ id: "of", key: "of", label: "Of", required: true, kind: "reference", target: { providerId: "content-filesystem", recordId: "articles" } });
+        content!.models.push(groups);
+        content!.entries[0]!.values.of = { providerId: "content-filesystem", modelId: "articles", recordId: "a" };
+        value.providers.compositions[0]!.records.push(composition("link"));
+        const pages = mapping(); pages.document.mode = structuredClone(groupPage.document.mode);
+        value.providers.mappings[0]!.records.push(groupPage, pages);
+        value.providers.sitemaps[0]!.records[0]!.document.root = [page("groups", "groups", { kind: "mapping", ref: { providerId: "mapping-filesystem", recordId: "group-page" }, route: { kind: "entry-field", fieldId: "slug" } }, [page("items", "items", mappingSource())])];
+        return value;
+      };
+      const one = await compileIt(grouped(["g1"]));
+      if (one.status !== "ready") throw new Error(JSON.stringify(one.diagnostics));
+      const links = one.build.routes.find(({ pathname }) => pathname === "/groups/g1")!.composition.linkedSource!.document.root[1]!.slots.body!;
+      expect(links.map(({ props }) => props.title)).toEqual(["Lead", "/groups/g1/items/a"]);
+
+      const two = await compileIt(grouped(["g1", "g2"]));
+      expect(two.diagnostics.map(({ code, pathname }) => `${pathname} ${code}`)).toEqual(["/groups/g1 attachment-entry-mapping-blocked", "/groups/g2 attachment-entry-mapping-blocked"]);
+      expect(await compileIt(grouped(["g1", "g2"]), "/groups/g1")).toMatchObject({ status: "blocked" });
+    });
+
     it("shares the limit of components with the page", async () => {
       const many = Array.from({ length: 100 }, (_, index) => entry(`e${index}`));
       const value = site(undefined, many);

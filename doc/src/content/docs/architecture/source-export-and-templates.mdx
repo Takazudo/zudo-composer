@@ -53,7 +53,8 @@ document remains separate.
 
 A template can hold lists of Entries, such as the links of a shared header. The
 compiler fills them on every page alike, so such a list cannot ask for the Entry
-of the page it is drawn on.
+of the page it is drawn on, and it cannot link to an Entry that has several
+pages.
 
 The resolver in
 [file: src/composer/reuse/resolver.ts](https://github.com/Takazudo/zudo-composer/blob/main/src/composer/reuse/resolver.ts)
