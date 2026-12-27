@@ -28,6 +28,18 @@ function watchSaves(page: Page): readonly string[] {
   return saves;
 }
 
+/** Wait for the write under the test deadline before checking the resulting UI.
+ * Conflict resolution can finish without writing, so it checks the dialog directly. */
+async function saveAndExpectDraft(page: Page): Promise<void> {
+  const [response] = await Promise.all([
+    page.waitForResponse((reply) => reply.request().headers()["x-zudo-composer-operation"] === "editorial-save"),
+    saveDraft(page).click(),
+  ]);
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toMatchObject({ ok: true, result: { ok: true } });
+  await expect(state(page, "Draft saved")).toBeVisible();
+}
+
 /** The number of the newest saved version. */
 async function newestVersion(page: Page): Promise<number> {
   await middle(page).getByRole("button", { name: "History" }).click();
@@ -57,14 +69,12 @@ test("typing shows on the page at once, and only Save draft writes, once", async
   await expect(field(page, "Heading")).toHaveValue("Clear work for small teams");
   await expect(state(page, "Unsaved")).toBeVisible();
   await expect(rail(page).getByRole("button", { name: "Local drafts 1" })).toBeVisible();
-  await saveDraft(page).click();
-  await expect(state(page, "Draft saved")).toBeVisible();
+  await saveAndExpectDraft(page);
   await expect(saveDraft(page)).toBeDisabled();
   expect(saves).toHaveLength(1);
   const version = await newestVersion(page);
   await field(page, "Lead").pressSequentially(" And a little more.");
-  await saveDraft(page).click();
-  await expect(state(page, "Draft saved")).toBeVisible();
+  await saveAndExpectDraft(page);
   expect(saves).toHaveLength(2);
   expect(await newestVersion(page)).toBe(version + 1);
 });
@@ -111,12 +121,10 @@ test("another author's save only asks something where both changed the same fiel
   const saveElsewhere = async (model: string, entry: string, name: string, value: string) => {
     await elsewhere.goto(`/content?${new URLSearchParams({ provider: "content-filesystem", model, entry })}`);
     await field(elsewhere, name).fill(value);
-    await saveDraft(elsewhere).click();
-    await expect(state(elsewhere, "Draft saved")).toBeVisible();
+    await saveAndExpectDraft(elsewhere);
   };
   await saveElsewhere("about-content", "about-entry", "Heading", "Four people and a kettle");
-  await saveDraft(page).click();
-  await expect(state(page, "Draft saved")).toBeVisible();
+  await saveAndExpectDraft(page);
 
   await field(page, "Heading").fill("What we do for you");
   await saveElsewhere("services-content", "services-entry", "Heading", "What we offer");
@@ -140,8 +148,7 @@ test("a new entry gets its place in the lists and its own page at once", async (
   await middle(page).getByRole("button", { name: "All locations" }).click();
   await page.getByRole("dialog", { name: "Where this appears" }).getByRole("button", { name: /Body/ }).click();
   await expect(livePage(page).getByRole("heading", { level: 1 })).toHaveText("Write the ending first");
-  await saveDraft(page).click();
-  await expect(state(page, "Draft saved")).toBeVisible();
+  await saveAndExpectDraft(page);
   await middle(page).getByRole("button", { name: "Back to content" }).click();
   await expect(middle(page).getByRole("link", { name: /Write the ending first/ })).toBeVisible();
   await expect(rail(page).getByRole("link", { name: /^Journal articles .*4$/ })).toBeVisible();

@@ -36,6 +36,9 @@ type Colour = keyof typeof COLOURS;
 type Size = number | readonly (number | null)[];
 type Part = readonly [name: string, selector: string, sizes: Readonly<Record<string, Size>>, colours?: Readonly<Record<string, Colour>>];
 
+// Content can add an unfinished article ahead of the published seed on a shared host.
+const ARTICLE_ROW = '.cms-entry[href$="entry=article-moving-parts"]';
+
 const PARTS = {
   page: [
     ["bar", ".cms-bar", { height: [60, 54, 60, 60, 60, 53, 50, 50] }, { "background-color": "rail", "border-bottom-color": "line" }],
@@ -99,11 +102,11 @@ const PARTS = {
     ["add entry", ".cms-collection-tools .cms-create", { height: 37, "font-size": [14, 14, 13, 14, 13, 14, 13, 13] }, { "background-color": "accent", color: "on accent" }],
     ["state filters", ".cms-list-filters", { height: 44 }, { "border-bottom-color": "line" }],
     ["chosen state", ".cms-filter-tabs [aria-pressed='true']", { "font-size": [13, 13, 11.5, 13, 11.5, 13, 12, 11.5] }, { color: "strong accent" }],
-    ["entry row", ".cms-entry", { "min-height": [74, 64, 74, 74, 74, 74, 64, 64], "padding-left": [12, 12, 10, 12, 10, 11, 12, 10], "column-gap": [9, 9, 8, 9, 8, 12, 9, 8] }],
-    ["entry number", ".cms-entry__index", { "font-size": [13, 13, 12, 13, 12, 13, 12, 12] }, { color: "faint" }],
-    ["entry title", ".cms-entry__title", { "font-size": [15, 15, 14, 15, 14, 15, 14, 14], "font-weight": 610 }, { color: "text" }],
-    ["entry subtitle", ".cms-entry__sub", { "font-size": 13 }, { color: "muted" }],
-    ["entry state", ".cms-life", { "font-size": 12 }, { color: "muted" }],
+    ["entry row", ARTICLE_ROW, { "min-height": [74, 64, 74, 74, 74, 74, 64, 64], "padding-left": [12, 12, 10, 12, 10, 11, 12, 10], "column-gap": [9, 9, 8, 9, 8, 12, 9, 8] }],
+    ["entry number", `${ARTICLE_ROW} .cms-entry__index`, { "font-size": [13, 13, 12, 13, 12, 13, 12, 12] }, { color: "faint" }],
+    ["entry title", `${ARTICLE_ROW} .cms-entry__title`, { "font-size": [15, 15, 14, 15, 14, 15, 14, 14], "font-weight": 610 }, { color: "text" }],
+    ["entry subtitle", `${ARTICLE_ROW} .cms-entry__sub`, { "font-size": 13 }, { color: "muted" }],
+    ["entry state", `${ARTICLE_ROW} .cms-life[aria-label="Published"]`, { "font-size": 12 }, { color: "muted" }],
   ],
   editor: [
     ["editor head", ".cms-middle .cms-edit-top", { height: [75, 65, 75, 75, 75, 75, 65, 65], "padding-left": 13 }, { "border-bottom-color": "line" }],
@@ -192,7 +195,7 @@ const SCREENS: Record<keyof typeof PARTS, { path: string; ready: string; rail?: 
   metadata: { path: `${JOURNAL}&view=metadata`, ready: ".cms-meta-form" },
   structure: { path: `${JOURNAL}&view=structure`, ready: ".cms-struct-node" },
   map: { path: `${JOURNAL}&view=map`, ready: ".cms-map-page--selected" },
-  list: { path: ARTICLES, ready: ".cms-entry", rail: true },
+  list: { path: ARTICLES, ready: ARTICLE_ROW, rail: true },
   editor: { path: `${ARTICLES}&entry=article-small-loops`, ready: ".cms-occurrence[aria-pressed='true']" },
   search: { path: JOURNAL, ready: "dialog[open] .cms-result", open: (page) => page.keyboard.press("Control+k") },
   "full preview": { path: JOURNAL, ready: ".cms-back", open: (page) => page.getByRole("button", { name: "Open preview" }).click() },
