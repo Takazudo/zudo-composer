@@ -536,7 +536,7 @@
   .cms-logo { margin-right: 0; }
   .cms-zmark { width: 23px; height: 23px; }
   .cms-bar { gap: 1px; padding: 0 8px; }
-  .cms-topnav a { font-size: 13px; letter-spacing: -.15px; }
+  .cms-topnav a { font-size: 13px; letter-spacing: var(--zc-compact-nav-spacing); }
   .cms-topnav a[aria-current="page"]::after { right: 5px; left: 5px; }
   .cms-bar .cms-icon-btn, .cms-find { width: 29px; height: 32px; padding: 0; }
   .cms-titlebar { gap: 6px; padding-right: 12px; padding-left: 8px; }
@@ -553,7 +553,7 @@
 @media (max-width: 500px) {
   .cms-bar { padding-inline: 6px; }
   .cms-logo { margin-right: 1px; }
-  .cms-topnav a { padding-inline: 5px; font-size: 12px; }
+  .cms-topnav a { padding-inline: 5px; font: var(--zc-compact-nav-font); }
   .cms-bar .cms-icon-btn, .cms-find { width: 26px; }
 }
 

@@ -16,6 +16,8 @@
   --radius-sm: 4px;
 
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+  --zc-compact-nav-font: 540 12px/1.35 var(--font-sans);
+  --zc-compact-nav-spacing: -.15px;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
 
   --color-bg: light-dark(#fff, #0b1118);
@@ -452,6 +454,12 @@
   .zc-teams-form--row > .zc-teams-actions { padding-top: 0; }
   .zc-teams-panel__head, .zc-teams-panel__part { padding-inline: 16px; }
   .zc-teams-panel > .zc-teams-alert { margin-inline: 16px; }
+}
+@media (max-width: 500px) {
+  .zc-teams-nav__link {
+    font: var(--zc-compact-nav-font);
+    letter-spacing: var(--zc-compact-nav-spacing);
+  }
 }
 @media (max-width: 415px) {
   .zc-teams-bar__word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
