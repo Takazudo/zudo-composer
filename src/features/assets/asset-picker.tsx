@@ -149,7 +149,7 @@ export function AssetPicker({ library, files, refresh, kind, current, intent, ti
         <div class="cms-picker-results" role="group" aria-label={images ? "Images" : "Files"}>
           <Show when={computed(() => siteDefault !== undefined && !narrowed.value)}>{() => (
             <button type="button" class="cms-picker-choice" aria-pressed={siteDefault!.chosen} disabled={busy} on:click={() => batch(() => { siteDefault!.onSelect(); onClose(); })}>
-              <span class="cms-picker-cover">{siteDefault!.cover()}</span><b>Use site default</b><span>{siteDefault!.name}</span>
+              <span class="cms-picker-cover">{siteDefault!.cover()}</span><b>{siteDefault!.label ?? "Use site default"}</b><span>{siteDefault!.name}</span>
               {siteDefault!.chosen ? <LineIcon name="check" size={17} /> : null}
             </button>
           )}</Show>
