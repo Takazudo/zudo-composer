@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createComposerComponentProvider } from "../../../../features/composer/component-provider";
+import type { ContentAssetCatalogItem } from "../../../../features/content/field-services";
 import type { SiteProject } from "../../../../site-project/model/types";
 import { brochurePack, brochureSite } from "../../../../test/brochure-site";
 import { openStudio } from "../../../../test/open-studio";
@@ -53,9 +54,9 @@ describe("the metadata form", () => {
     (fields as unknown[]).push({ id: "photo", key: "photo", label: "Photo", kind: "asset-use", use: "image", required: false });
     const sitemap = project.providers.sitemaps[0]!;
     const site = { name: "Example", origin: "https://example.org", ...(image ? { image } : {}) };
-    const file = {
+    const file: ContentAssetCatalogItem = {
       providerId: "files", assetId: "page", label: "page.jpg", fileName: "page.jpg", mimeType: "image/jpeg", byteLength: 42,
-      url: "/page.jpg", authoringUrl: "/page.jpg", createdAt: "2026-01-01T00:00:00.000Z", state: "active" as const,
+      url: "/page.jpg", authoringUrl: "/page.jpg", createdAt: "2026-01-01T00:00:00.000Z", state: "active",
     };
     const { studio, view } = await openStudio(project, {
       pack: createComposerComponentProvider(brochurePack), site,
