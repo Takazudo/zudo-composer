@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "47070e33ebb3d04783ef486b9230d792436e8529",
-  "payloadSha256": "65d167f994f629754d409d8eb7aa046a1814f4e604bb303e3387a43b98f3506b",
+  "packageOutputSha": "9cde579fa69703eb4fcf11659fa85c764a53d5a5",
+  "payloadSha256": "f9bf797008e516102971e83f6086c49dae74bf22cc3d72920b8bd774d89f4711",
   "rawPackageJsonSha256": "fb45c24b43695976eb7abc6b7510740a336632b3c83fc8a93289d590b1c5acb2",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1302,9 +1302,9 @@
     },
     {
       "path": "server/hosted-teams/console.css",
-      "bytes": 21210,
+      "bytes": 21450,
       "mode": 420,
-      "sha256": "f9f2befa2a73ef988ec77e088fccd255a9f460f9f5465a0fca2b6bae72706863"
+      "sha256": "b005296bbc84634d18f6280155e3fffa3ba6def871ecb67403d9d309d2bcfe03"
     },
     {
       "path": "server/hosted-teams/console.d.mts",
@@ -1758,9 +1758,9 @@
     },
     {
       "path": "src/app/frame/frame.css",
-      "bytes": 18824,
+      "bytes": 18864,
       "mode": 420,
-      "sha256": "3c80a55d519ce1fe401b332586a2d9ba9a7b34e23f99114fe5342ba90d91d5c9"
+      "sha256": "35b8a06cdda914f57b0de4cfa3bef3c1025e5443188badcbffca7815100ac105"
     },
     {
       "path": "src/app/frame/split.tsx",
@@ -3876,9 +3876,9 @@
     },
     {
       "path": "src/hosted-teams/console/console.css",
-      "bytes": 21210,
+      "bytes": 21450,
       "mode": 420,
-      "sha256": "f9f2befa2a73ef988ec77e088fccd255a9f460f9f5465a0fca2b6bae72706863"
+      "sha256": "b005296bbc84634d18f6280155e3fffa3ba6def871ecb67403d9d309d2bcfe03"
     },
     {
       "path": "src/hosted-teams/console/console.ts",
@@ -4686,9 +4686,9 @@
     },
     {
       "path": "src/styles/app-tokens.css",
-      "bytes": 3941,
+      "bytes": 4034,
       "mode": 420,
-      "sha256": "526cab2becd7698786f26b327b4f82b8bbd665c42cb7bcf281f76b5abdf577dd"
+      "sha256": "5a54a7745f734a13401695fa7be7b7bf0a6d606f29ae805c9fbf36ed2dfa862f"
     },
     {
       "path": "src/theme/theme.ts",
