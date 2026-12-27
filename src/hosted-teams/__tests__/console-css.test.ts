@@ -40,6 +40,20 @@ describe("the team console's sheet", () => {
     expect(frame(steps(own))).toEqual(frame(steps(editor)));
   });
 
+  it("uses the editor's compact type on primary navigation through 500px", () => {
+    const shared = block(editor, ":root");
+    expect(shared.get("--zc-compact-nav-font")).toBe("540 12px/1.35 var(--font-sans)");
+    expect(shared.get("--zc-compact-nav-spacing")).toBe("-.15px");
+    const frame = read("src/app/frame/frame.css");
+    const rule = (sheet: string, width: number, selector: string) =>
+      sheet.split(`@media (max-width: ${width}px) {`)[1]?.split("\n}")[0]?.split(selector + " {")[1]?.split("}")[0];
+    const link = rule(own, 500, ".zc-teams-nav__link");
+    expect(link).toContain("font: var(--zc-compact-nav-font);");
+    expect(link).toContain("letter-spacing: var(--zc-compact-nav-spacing);");
+    expect(rule(frame, 500, ".cms-topnav a")).toContain("font: var(--zc-compact-nav-font);");
+    expect(rule(frame, 600, ".cms-topnav a")).toContain("letter-spacing: var(--zc-compact-nav-spacing);");
+  });
+
   it("follows the system until the reader chose an appearance", () => {
     expect(own).toMatch(/^:root \{\s*color-scheme: light dark;/m);
     expect(own).toContain(`:root[data-theme="light"] { color-scheme: light; }`);
