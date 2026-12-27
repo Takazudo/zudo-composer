@@ -114,6 +114,120 @@ describe("hosted authoring server", () => {
     await expect(f.server.store.commit("mapping", { expectedMutationToken: (await f.server.store.head("mapping")).mutationToken, upserts: [{ id: "c", json: "not json" }], deletes: [] })).rejects.toMatchObject({ code: "invalid" });
   });
 
+  function mappingClient(fetch: typeof globalThis.fetch) {
+    return createRemoteRecordTransactions({ base: BASE, domain: "mapping", fetch });
+  }
+  const mappingSeed = () => ({ mapping: [{ id: "a", json: "1" }, { id: "b", json: "0" }, { id: "meta", json: "0" }] });
+
+  it.each([15, 16, 128])("keeps a draft valid across %i unrelated snapshots and preserves fresh bookkeeping", async count => {
+    const f = await fixture({ seed: mappingSeed });
+    const editor = mappingClient(f.fetchAs("editor")), other = mappingClient(f.fetchAs("other"));
+    const draft = await editor.snapshot();
+    expect(await editor.mutationToken()).toBe(draft.mutationToken);
+    expect((await editor.snapshot()).mutationToken).toBe(draft.mutationToken);
+    for (let i = 1; i <= count; i++) {
+      await other.commit(({ records }) => ({ records: records.map(row => row.id === "a" ? row : { ...row, json: String(i) }), result: null }));
+      await editor.snapshot();
+    }
+    const current = await editor.mutationToken();
+    expect(current.length).toBe(draft.mutationToken.length); // No history accumulates in a snapshot token.
+    expect(current).not.toBe(draft.mutationToken);
+    await editor.commit(({ records, mutationToken }) => {
+      expect(mutationToken).toBe(current);
+      return { records: records.map(row => row.id === "b" ? row : { ...row, json: String(Number(row.json) + 1) }), result: null };
+    }, { expectedMutationToken: draft.mutationToken });
+    expect((await other.snapshot()).records).toEqual([
+      { id: "a", json: "2" }, { id: "b", json: String(count) }, { id: "meta", json: String(count + 1) },
+    ]);
+  });
+
+  it("refuses a stale edit of the same record after churn, then saves an explicit retry on a new read", async () => {
+    const f = await fixture({ seed: mappingSeed });
+    const editor = mappingClient(f.fetchAs("editor")), other = mappingClient(f.fetchAs("other"));
+    const original = await editor.snapshot();
+    const editA = (expectedMutationToken: string) => editor.commit(({ records }) => ({
+      records: records.map(row => row.id === "a" ? { ...row, json: "3" } : row), result: true,
+    }), { expectedMutationToken });
+    for (let i = 1; i <= 32; i++) {
+      await other.commit(() => ({ records: [{ id: "a", json: "2" }, { id: "b", json: String(i) }], result: null }));
+      await editor.snapshot();
+    }
+    await expect(editA(original.mutationToken)).rejects.toMatchObject({ code: "conflict", records: ["a"] });
+    const fresh = await editor.snapshot();
+    expect(fresh.records).toEqual([{ id: "a", json: "2" }, { id: "b", json: "32" }]);
+    expect(await editA(fresh.mutationToken)).toBe(true);
+    expect((await other.snapshot()).records).toEqual([{ id: "a", json: "3" }, { id: "b", json: "32" }]);
+  });
+
+  it("replans a raced save against the latest server head without replacing the other writer's record", async () => {
+    const f = await fixture({ seed: mappingSeed });
+    const editor = mappingClient(f.fetchAs("editor")), other = mappingClient(f.fetchAs("other"));
+    const original = await editor.snapshot();
+    let attempts = 0;
+    await editor.commit(async ({ records }) => {
+      if (++attempts === 1) {
+        await other.commit(() => ({ records: [{ id: "a", json: "1" }, { id: "b", json: "4" }], result: null }));
+      }
+      return { records: records.filter(row => row.id !== "a"), result: null };
+    }, { expectedMutationToken: original.mutationToken });
+    expect(attempts).toBe(2);
+    expect((await f.server.store.snapshot("mapping")).records).toEqual([{ id: "b", json: "4" }]);
+  });
+
+  it("keeps the original baseline across CAS retries and reports edits, deletes and concurrent creations", async () => {
+    const f = await fixture({ seed: mappingSeed });
+    const editor = mappingClient(f.fetchAs("editor")), other = mappingClient(f.fetchAs("other"));
+    const { mutationToken } = await editor.snapshot();
+    const draft = [{ id: "b", json: "1" }, { id: "new", json: "1" }];
+    let attempts = 0;
+    await expect(editor.commit(async ({ records }) => {
+      if (++attempts === 1) {
+        await other.commit(() => ({ records: [{ id: "a", json: "3" }, { id: "new", json: "2" }], result: null }));
+        for (let i = 0; i < 20; i++) {
+          await other.commit(({ records }) => ({ records: [...records, { id: `row-${i}`, json: "0" }], result: null }));
+          await editor.snapshot();
+        }
+      }
+      return { records: [...draft, ...records.filter(row => row.id.startsWith("row-"))], result: null };
+    }, { expectedMutationToken: mutationToken })).rejects.toMatchObject({ code: "conflict", records: ["b", "new", "a"] });
+    expect(attempts).toBe(2);
+    const latest = await editor.snapshot();
+    expect(latest.records).toHaveLength(22);
+    expect(latest.records.slice(0, 2)).toEqual([{ id: "a", json: "3" }, { id: "new", json: "2" }]);
+    await editor.commit(({ records }) => ({ records: records.filter(row => row.id !== "a"), result: null }), { expectedMutationToken: latest.mutationToken });
+    expect((await other.snapshot()).records.some(row => row.id === "a")).toBe(false);
+  });
+
+  it("rejects stale unknown, malformed and altered baselines without posting and still requires write authorization", async () => {
+    let writes = 0;
+    const f = await fixture({ seed: mappingSeed, async authorize(request, action) {
+      if (action === "write") {
+        writes++;
+        if (request.headers.get("x-test-actor") === "reader") return new Response(null, { status: 403 });
+      }
+      return { actorId: "member" };
+    } });
+    const editor = mappingClient(f.fetchAs("editor")), reader = mappingClient(f.fetchAs("reader"));
+    const { mutationToken, records } = await editor.snapshot();
+    const denied = await reader.snapshot();
+    await editor.commit(() => ({ records: records.filter(row => row.id !== "b"), result: null }));
+    const save = (client: typeof editor, expectedMutationToken: string) => client.commit(({ records }) => ({
+      records: records.filter(row => row.id !== "a"), result: null,
+    }), { expectedMutationToken });
+    const altered = (mutationToken[0] === "0" ? "1" : "0") + mutationToken.slice(1);
+    for (const token of ["", "0".repeat(64), mutationToken.slice(1), mutationToken + "x", altered, "x".repeat(100_000)]) {
+      await expect(save(editor, token)).rejects.toMatchObject({ code: "conflict", records: [] });
+    }
+    const reopened = mappingClient(f.fetchAs("editor"));
+    expect(await reopened.mutationToken()).toBe((await reopened.snapshot()).mutationToken);
+    await expect(save(reopened, await editor.mutationToken())).rejects.toMatchObject({ code: "conflict", records: [] });
+    await expect(save(reopened, mutationToken)).rejects.toMatchObject({ code: "conflict", records: [] });
+    expect(writes).toBe(1);
+    await expect(save(reader, denied.mutationToken)).rejects.toThrow("403");
+    expect(writes).toBe(2);
+    expect((await editor.snapshot()).records[0]).toEqual({ id: "a", json: "1" });
+  });
+
   it("saves two people's edits to different Entries and refuses only a stale edit of the same Entry", async () => {
     const f = await fixture();
     const a = await f.contentStore("a"), b = await f.contentStore("b");

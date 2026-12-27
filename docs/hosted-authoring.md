@@ -183,8 +183,14 @@ so the host serves the build at `/` and answers unknown paths with its
 
 ## Saving: conflicts only on the same record
 
-`createRemoteRecordTransactions({ base, domain })` keeps the digests of every
-snapshot it hands out. On commit it reads the domain afresh and runs the store's
+`createRemoteRecordTransactions({ base, domain })` gives each snapshot an opaque
+mutation token. Keep it with the draft and pass it back to the same adapter as
+`expectedMutationToken`. It carries the server head and one digest per record,
+authenticated by that adapter, so unrelated reads never expire a draft. The
+adapter caches only one head for polling. After reopening the adapter, re-read
+and reconcile the draft before retrying. A malformed or foreign token conflicts.
+
+On commit the adapter reads the domain afresh and runs the store's
 plan on that fresh read, so a save never undoes someone else's saved change. It
 refuses only when a record the plan changes was itself changed since the
 caller's read. Domain bookkeeping (`meta`) is rewritten from the fresh read and
