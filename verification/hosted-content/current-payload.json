@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "ec32e7602cc384dd044d02375c672b8e7feb64c2",
-  "payloadSha256": "719c5d7498b82e79a749801fd4503f3d51b4235f1be819b9a525049b40df483a",
+  "packageOutputSha": "de8bc594a06c563b1db21e0f844aeff59088e015",
+  "payloadSha256": "3f5d2d497381ae2fc53c54bba2baa7c2fbaba9bf1f10af6a3485e361637fda22",
   "rawPackageJsonSha256": "fb45c24b43695976eb7abc6b7510740a336632b3c83fc8a93289d590b1c5acb2",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -2454,9 +2454,9 @@
     },
     {
       "path": "src/app/studio/site-index.ts",
-      "bytes": 48805,
+      "bytes": 48871,
       "mode": 420,
-      "sha256": "c84aebe836d70f0bd3455cda617b38fe18b338a0c276a3472f79583b6e395f22"
+      "sha256": "54acd6ed7d743b3bc6aa4643ac40a9ba9dd72c968dbc71e6f4115ca8bc12c80d"
     },
     {
       "path": "src/app/studio/stand-in.ts",
