@@ -107,3 +107,11 @@ it.each([["tag-tools", "articles-tags"], ["author-mina-okafor", "articles-author
   const preview = await compileSiteProject(project, { componentCatalog, policy: "authoring-preview", unfinishedEntries: true, withoutSource: true });
   expect(preview.status).toBe("ready");
 });
+
+it("keeps all articles in date order when related lists omit the current entry", async () => {
+  const index = await preview();
+  const articles = index.type("content-filesystem/articles")!;
+  const dates = articles.entries.map(key => String(index.entry(key)!.record.values["articles-date"]));
+  expect(dates).toHaveLength(8);
+  expect(dates).toEqual([...dates].sort().reverse());
+});

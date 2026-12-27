@@ -234,7 +234,8 @@ function orderEntries(project: SiteProject, providerId: string, model: ContentMo
   const sortField = chosen && (sortedBy.length === 0 || sortedBy.includes(chosen.id)) ? chosen : field(mostUsed(sortedBy));
   const filtered = lists.flatMap((query) => query.conditions.filter(({ operator }) => operator === "equals" || operator === "refers-to-enclosing").map((condition) => condition.fieldId));
   const asked = mostUsed(filtered);
-  const together = lists.filter((query) => !query.fromEnclosing && !query.excludeEnclosing && query.conditions.length === 0).length;
+  // Omitting the current article still mixes authors. It does not group the list by author.
+  const together = lists.filter((query) => !query.fromEnclosing && query.conditions.length === 0).length;
   const scope = filtered.filter((id) => id === asked).length < together ? undefined : field(asked);
   // On ties the page rule takes precedence over incidental lists, such as
   // filters with their own secondary sort. Provider records have no order.
