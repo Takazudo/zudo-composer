@@ -10,8 +10,8 @@ const evidence = process.env.SG_EVIDENCE_DIR ?? join(host, ".blog-build/evidence
 await mkdir(evidence, { recursive: true });
 const descriptorSource = await readFile(join(host, "src/styleguide/descriptors.ts"), "utf8");
 const corpus = JSON.parse(descriptorSource.slice(descriptorSource.indexOf("export const storyDescriptors = ") + 32, descriptorSource.lastIndexOf(" satisfies StoryDescriptor[];")));
-assert.equal(corpus.length, 24);
-assert.equal(corpus.reduce((sum, story) => sum + story.variants.length, 0), 73);
+assert.equal(corpus.length, 25);
+assert.equal(corpus.reduce((sum, story) => sum + story.variants.length, 0), 76);
 assert(corpus.every((story) => story.variants.every((variant) => !variant.controls)), "Do not invent controls absent from the authored demo corpus");
 const server = await servePreview(join(host, "dist"));
 let browser;
@@ -143,7 +143,7 @@ try {
 
   await page.goto(`${server.origin}/components`);
   const thumbnails = page.locator('img[src^="/blog-thumbnails/"]');
-  await expect(thumbnails).toHaveCount(24);
+  await expect(thumbnails).toHaveCount(25);
   await thumbnails.evaluateAll(async (images) => { for (const image of images) image.loading = "eager"; await Promise.all(images.map((image) => image.decode())); });
   assert(await thumbnails.evaluateAll((images) => images.every((image) => image.naturalWidth === 800 && image.naturalHeight === 480)));
   await page.screenshot({ path: join(evidence, "catalog.png"), fullPage: true });
@@ -162,8 +162,8 @@ try {
       await expect(actual.locator("[data-sg-variant-root]")).toHaveCount(1);
       // Empty layout slots still render elements; text emptiness is not a
       // rendering failure. These exact defaults intentionally return null in
-      // the actual pack source (empty Avatar image URL).
-      const nullDefaults = ["avatar"];
+      // the pack source (no Avatar image URL or no children in the Tags slot).
+      const nullDefaults = ["avatar", "tag-list"];
       if (variant.exportName === "PackDefaults" && nullDefaults.includes(story.slug)) {
         assert.equal(await actual.locator("[data-sg-variant-root]").evaluate((element) => element.childElementCount), 0, `${story.slug}: retain null default rendering`);
       } else {
@@ -171,6 +171,9 @@ try {
       }
       assert.deepEqual(await actual.locator('link[rel="stylesheet"]').evaluateAll((links) => links.map((link) => new URL(link.href).pathname)), ["/_blog-preview/main.css"]);
       assert.equal(await page.evaluate(() => location.pathname), "/__variant-proof", "Fixture must never mutate parent history");
+      if (story.slug === "tag-list" && variant.exportName !== "PackDefaults") {
+        await expect(actual.getByRole("list", { name: "Tags" }).getByRole("link").first()).toBeVisible();
+      }
       if (variant.exportName === "WithContent" && story.slug === "comment-form") {
         await actual.getByRole("button", { name: "Post comment", exact: true }).click();
         await expect(actual.locator('[name="comment"]')).toHaveAttribute("aria-invalid", "true");
@@ -195,13 +198,13 @@ try {
       report.variants++;
     }
   }
-  assert.equal(report.variants, 73);
+  assert.equal(report.variants, 76);
   const last = page.frames().find((candidate) => candidate !== page.mainFrame());
   assert(last);
   await last.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false })));
   await expect(last.locator("#blog-preview")).toBeEmpty();
   assert.deepEqual(errors, [], "All variants and shell paths must render without browser errors");
-  report.checks.push("All 73 actual variants in isolated zudo-react preview frames, actual PNG inventory and pagehide disposal");
+  report.checks.push("All 76 actual variants in isolated zudo-react preview frames, actual PNG inventory and pagehide disposal");
   report.result = "PASS";
   console.log(JSON.stringify(report, null, 2));
 } catch (error) {
