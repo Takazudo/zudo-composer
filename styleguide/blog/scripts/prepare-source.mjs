@@ -60,8 +60,7 @@ if (articles.length !== 8 || authors.length !== 2 || comments.length < 1 ||
     [...articles, ...authors].some((entry) => !entry.src && !entry.cover)) {
   throw new Error("Blog fixture records or asset URLs are incomplete");
 }
-await writeFile(resolve(output, "content.js"), `export const valuesById = new Map(records.map(({ id, values }) => [id, values]));
-const articles = ${JSON.stringify(articles, null, 2)};\nexport const authors = ${JSON.stringify(authors, null, 2)};\nexport const comments = ${JSON.stringify(comments, null, 2)};\n`);
+await writeFile(resolve(output, "content.js"), `export const articles = ${JSON.stringify(articles, null, 2)};\nexport const authors = ${JSON.stringify(authors, null, 2)};\nexport const comments = ${JSON.stringify(comments, null, 2)};\n`);
 await writeFile(resolve(output, "content.d.ts"), `export interface Article { slug: string; title: string; intro: string; date: string; body: string; tags: { slug: string; label: string }[]; authorSlug: string; authorName: string; authorBio: string; authorAvatar: string; authorAvatarAlt: string; cover: string; coverAlt: string; caption: string }\nexport interface Author { slug: string; name: string; bio: string; src: string; alt: string }\nexport interface Comment { articleSlug: string; name: string; date: string; body: string; order: number }\nexport const articles: Article[]; export const authors: Author[]; export const comments: Comment[];\n`);
 await writeFile(resolve(output, "assets.js"), `export const assets = ${JSON.stringify(assets, null, 2)};\n`);
 await writeFile(resolve(output, "assets.d.ts"), 'export const assets: Record<string, string>;\n');

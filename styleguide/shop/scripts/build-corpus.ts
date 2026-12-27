@@ -9,8 +9,8 @@ const root = process.cwd();
 const files = (await readdir(resolve(root, "stories"), { recursive: true }))
   .filter((path) => path.endsWith(".stories.tsx"))
   .sort();
-if (files.length !== 35) {
-  throw Error(`Expected 35 actual story files, got ${files.length}`);
+if (files.length !== 36) {
+  throw Error(`Expected 36 actual story files, got ${files.length}`);
 }
 const descriptors = [];
 const sourceBySlug: Record<string, unknown> = {};
@@ -107,14 +107,14 @@ for (const file of files) {
     `${JSON.stringify(slug)}: () => import(${JSON.stringify(`../stories/${file}`)})`,
   );
 }
-if (bareCount !== 105 || genericCount !== 0) {
+if (bareCount !== 108 || genericCount !== 0) {
   throw Error(
     `Typed story inventory changed: ${bareCount} bare, ${genericCount} generic`,
   );
 }
-if (count !== 105) {
+if (count !== 108) {
   throw Error(
-    `Expected all 105 actual story exports (105 bare + 0 generic), got ${count}`,
+    `Expected all 108 actual story exports (108 bare + 0 generic), got ${count}`,
   );
 }
 const validated = validateStoryDescriptors(descriptors);
