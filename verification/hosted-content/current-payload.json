@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "de8bc594a06c563b1db21e0f844aeff59088e015",
-  "payloadSha256": "3f5d2d497381ae2fc53c54bba2baa7c2fbaba9bf1f10af6a3485e361637fda22",
+  "packageOutputSha": "47070e33ebb3d04783ef486b9230d792436e8529",
+  "payloadSha256": "65d167f994f629754d409d8eb7aa046a1814f4e604bb303e3387a43b98f3506b",
   "rawPackageJsonSha256": "fb45c24b43695976eb7abc6b7510740a336632b3c83fc8a93289d590b1c5acb2",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -48,9 +48,9 @@
     },
     {
       "path": "docs/hosted-authoring.md",
-      "bytes": 13977,
+      "bytes": 14361,
       "mode": 420,
-      "sha256": "01a657c2accaa2026758907ead6c1072ac1117b0cd3a04dcb1d113c09a759ded"
+      "sha256": "5cc4ee08949d5cf774d9c127055dccf895333310b986d402a94278f6bbf0c418"
     },
     {
       "path": "docs/hosted-content.md",
@@ -1152,9 +1152,9 @@
     },
     {
       "path": "server/hosted-authoring/index.mjs",
-      "bytes": 4388,
+      "bytes": 5272,
       "mode": 420,
-      "sha256": "e06a55b85c79f90131fdfa6ca7b4e01870a2003595f9043b2ab853fb53d9a07b"
+      "sha256": "e93cf9458e4e9b925b5ddf94d81fc4347eca79ca3cf1fc3b8fa340b7bfdf1d9d"
     },
     {
       "path": "server/hosted-authoring/server.d.mts",
@@ -3768,9 +3768,9 @@
     },
     {
       "path": "src/hosted-authoring/remote.ts",
-      "bytes": 6122,
+      "bytes": 7182,
       "mode": 420,
-      "sha256": "fd04e8cf984c185d647da62fe26c912b69b50c0b3758889c9eaf4010c3344351"
+      "sha256": "d7d2584eb45da1a82abf11678ba7aae996fe860c9abfca61476ddc2aad3a1779"
     },
     {
       "path": "src/hosted-authoring/server.ts",
