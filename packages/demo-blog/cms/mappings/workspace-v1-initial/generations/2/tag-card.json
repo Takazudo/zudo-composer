@@ -15,20 +15,6 @@
         "transform": {
           "kind": "identity"
         }
-      },
-      {
-        "id": "tag-card-slug-slug",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "tags-slug",
-        "target": {
-          "nodeId": "tag-card",
-          "prop": "slug"
-        },
-        "transform": {
-          "kind": "identity"
-        }
       }
     ],
     "composition": {
@@ -49,7 +35,7 @@
           "modelId": "articles",
           "providerId": "content-filesystem"
         },
-        "limit": 1000,
+        "limit": 1,
         "pins": [],
         "publication": "published-only",
         "sort": []

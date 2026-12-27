@@ -37,8 +37,10 @@ export async function resolveMappingDefinition(mapping: MappingRecord, catalogs:
       continue;
     }
     const projectionSpec = binding.projection;
-    const referenced = source?.kind === "reference" && projectionSpec.kind === "reference-field" ? await catalogs.content.resolveModel(source.target) : undefined;
-    const referencedField = referenced?.status === "resolved" && projectionSpec.kind === "reference-field"
+    const followsReference = projectionSpec.kind === "reference-field" || projectionSpec.kind === "reference-slugs";
+    const referenced = followsReference && (source?.kind === "reference" || source?.kind === "reference-list")
+      ? await catalogs.content.resolveModel(source.target) : undefined;
+    const referencedField = referenced?.status === "resolved" && followsReference
       ? referenced.record.document.fields.find(({ id }) => id === projectionSpec.fieldId) : undefined;
     const projection = source ? resolveMappingProjectionDefinition(source, projectionSpec, referencedField) : undefined;
     if (projection?.status === "invalid") diagnostics.push({ scope: "definition", severity: "blocking", code: "source-projection-invalid", bindingId: binding.id, sourceFieldId: source?.id, message: projection.message });

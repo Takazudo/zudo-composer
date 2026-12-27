@@ -23,7 +23,7 @@ export function ruleWords(query: MappingCollectionQuery, type: TypeInfo | undefi
   };
   return {
     takes: query.publication === "published-only" ? "Published entries" : "Published and draft entries",
-    conditions: query.conditions.map((row) => `${label(row.fieldId)} ${OPERATORS[row.operator]}${row.value === undefined ? "" : ` “${value(row.fieldId, row.value)}”`}`),
+    conditions: [...(query.excludeEnclosing ? ["except the enclosing entry"] : []), ...query.conditions.map((row) => `${label(row.fieldId)} ${OPERATORS[row.operator]}${row.value === undefined ? "" : ` “${value(row.fieldId, row.value)}”`}`)],
     order: query.fromEnclosing ? ["the references in the enclosing entry, in their order"] : query.sort.map((row) => `${label(row.fieldId)}, ${row.direction === "asc" ? "ascending" : "descending"}`),
   };
 }

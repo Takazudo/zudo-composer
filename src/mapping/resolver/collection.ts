@@ -100,6 +100,12 @@ export function evaluateCollectionQuery(options: {
   }
   if (diagnostics.some((item) => item.severity === "blocking")) return { status: "blocked", entries: [], diagnostics };
 
+  const excluded = query.excludeEnclosing
+    ? options.enclosing?.find(ref => ref.providerId === providerId && ref.modelId === model.id)
+    : undefined;
+  if (query.excludeEnclosing && !excluded) return {
+    status: "blocked", entries: [], diagnostics: [{ code: "enclosing-entry-missing", severity: "blocking", message: "The list needs an enclosing Entry of the same type to exclude." }],
+  };
   const allEntriesById = new Map(options.entries.map((entry) => [entry.id, entry]));
   const all = options.entries.filter((entry) => entry.modelId === model.id);
   const byId = new Map(all.map((entry) => [entry.id, entry]));
@@ -148,7 +154,7 @@ export function evaluateCollectionQuery(options: {
   if (diagnostics.some((item) => item.severity === "blocking")) return { status: "blocked", entries: [], diagnostics };
 
   const matched = all
-    .filter((entry) => eligible(entry, query) && !seen.has(entry.id) && query.conditions.every((condition) => conditionMatches(entry.values[condition.fieldId], condition)))
+    .filter((entry) => entry.id !== excluded?.recordId && eligible(entry, query) && !seen.has(entry.id) && query.conditions.every((condition) => conditionMatches(entry.values[condition.fieldId], condition)))
     .sort((left, right) => {
       for (const sort of query.sort) {
         const compared = compareValues(left.values[sort.fieldId], right.values[sort.fieldId]);

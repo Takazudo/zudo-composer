@@ -377,3 +377,28 @@ test.describe(`demo editor: ${context.name}`, () => {
     expect(failures, failures.join("\n")).toEqual([]);
   });
 });
+
+if (context.name === "blog") test("Where this appears omits cards that match a tag only for filtering", async ({ page }) => {
+  await page.goto("/sitemapper?provider=sitemap-filesystem&sitemap=margin-notes-sitemap&page=article&visitor=%2Farticles%2Freading-slowly-on-purpose");
+  await page.getByRole("button", { name: "Dismiss", exact: true }).click();
+  const tag = livePage(page).getByRole("list", { name: "Tags" }).getByRole("link", { name: "Craft" });
+  await tag.click();
+  await expect(page).toHaveURL(/field=tags-name/);
+  await page.getByRole("button", { name: "All locations" }).click();
+  const dialog = page.getByRole("dialog", { name: "Where this appears" });
+  await expect(dialog).toBeVisible();
+  const paths = await dialog.locator("h3 code").allTextContents();
+  expect(paths).toContain("/articles/reading-slowly-on-purpose");
+  expect(paths).toContain("/craft");
+  // Craft is a secondary filter tag on an Attention card. No card on
+  // /attention displays Craft as its primary label.
+  expect(paths).not.toContain("/attention");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
+if (context.name === "shop") test("the Sitemap follows page order independently of the catalog chips", async ({ page }) => {
+  await openSitemap(page);
+  const shelves = rail(page).getByRole("link", { name: /^(Desk|Carry|Light)$/ });
+  await expect(shelves).toHaveText(["Desk", "Carry", "Light"]);
+});

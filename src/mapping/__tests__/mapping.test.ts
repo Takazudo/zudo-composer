@@ -305,6 +305,35 @@ describe("following qualified references", () => {
     { id: "avatar", key: "avatar", label: "Avatar", kind: "asset-use", use: "image", required: true },
   );
 
+  it("projects only ordered slug fields into filter data and rejects invalid targets", () => {
+    const list = { ...field, kind: "reference-list" as const, ordered: true as const };
+    const other = { ...ref, recordId: "other" };
+    const run = (named = [ref, other], fieldId = "tone", draft = false) => projectContentValue({
+      field: list, entry: entry({ author: named }), providerId: "content", projection: { kind: "reference-slugs", fieldId },
+      referencedField: source.document.fields.find(row => row.id === fieldId),
+      references: { resolveEntry: value => value.recordId === "missing" ? undefined : {
+        ...record, id: value.recordId, lifecycle: draft ? "draft" : "published", values: { tone: value.recordId === "other" ? "second" : "first" },
+      } },
+    });
+    expect(run()).toEqual({ status: "projected", value: "first second" });
+    expect(run([other, ref])).toEqual({ status: "projected", value: "second first" });
+    expect(run([])).toEqual({ status: "projected", value: "" });
+    expect(run([ref], "title").status).toBe("invalid");
+    expect(run([ref], "tone", true).status).toBe("invalid");
+    expect(run([{ ...ref, providerId: "foreign" }]).status).toBe("invalid");
+    expect(run([{ ...ref, recordId: "missing" }]).status).toBe("invalid");
+  });
+
+  it("excludes the nearest same-provider owner before limiting related entries", () => {
+    const query = { excludeEnclosing: true as const, publication: "published-only" as const, conditions: [], pins: [], sort: [], limit: 1 };
+    const first = { ...record, id: "a" };
+    const run = (enclosing: typeof ref[]) => evaluateCollectionQuery({ providerId: ref.providerId, model, entries: [first, record], enclosing, query });
+    expect(run([{ ...ref, providerId: "foreign" }, { ...ref, recordId: "a" }, ref]).entries).toEqual([record]);
+    expect(run([{ ...ref, providerId: "foreign" }]).status).toBe("blocked");
+    const rule = mapping();
+    expect(validateMappingRecord({ ...rule, document: { ...rule.document, mode: { kind: "collection", query: { ...query, pins: [ref] } } } }).ok).toBe(false);
+  });
+
   it("keeps number, date and picture types and refuses an incompatible field or image mode", async () => {
     const project = (fieldId: string, image?: "url" | "alt") => projectContentValue({
       field, entry: owner, providerId: "content", projection: { kind: "reference-field", fieldId, ...(image && { image }) },

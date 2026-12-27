@@ -36,7 +36,7 @@ describe("demo-blog pack manifest", () => {
 
   it("keeps image props as plain text src/alt and every mapped article field as a scalar", () => {
     const card = byId.get("blog.article-card")!;
-    expect(card.fields.map((field) => field.prop)).toEqual(["title", "href", "intro", "date", "src", "alt", "slug"]);
+    expect(card.fields.map((field) => field.prop)).toEqual(["title", "href", "intro", "date", "src", "alt", "slug", "filterSlugs"]);
     expect(card.fields.every((field) => field.schema.type === "string")).toBe(true);
     expect(byId.get("blog.article-header")!.fields.find((field) => field.prop === "body")?.schema.type).toBe("string");
     // The release asset pass pins managed URLs only in props named src/href/poster/url, so no image prop may carry another name.

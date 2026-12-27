@@ -2055,7 +2055,8 @@ function mode(value) {
 		"sort",
 		"pins",
 		"limit",
-		...from ? ["fromEnclosing"] : []
+		...from ? ["fromEnclosing"] : [],
+		...query.excludeEnclosing === true ? ["excludeEnclosing"] : []
 	]) || !["published-only", "include-drafts"].includes(String(query.publication)) || !Number.isInteger(query.limit) || Number(query.limit) < 1 || Number(query.limit) > 1e3) return false;
 	if (!Array.isArray(query.conditions) || !query.conditions.every((item) => isPlainObject(item) && isSafeRecordId(item.fieldId) && [
 		"equals",
@@ -2074,6 +2075,7 @@ function mode(value) {
 		"modelId",
 		"recordId"
 	]) && providerId(item.providerId) && isSafeRecordId(item.modelId) && isSafeRecordId(item.recordId))) return false;
+	if (query.excludeEnclosing && (from || query.pins.length)) return false;
 	return !from || !query.sort.length && !query.pins.length;
 }
 function validateMappingTransform(value) {
@@ -2091,6 +2093,7 @@ function validateMappingSourceProjection(value) {
 		"reference-id",
 		"route-link"
 	].includes(value.kind)) return exact(value, ["kind"]);
+	if (value.kind === "reference-slugs") return isSafeRecordId(value.fieldId) && exact(value, ["kind", "fieldId"]);
 	if (value.kind === "reference-field") return isSafeRecordId(value.fieldId) && (exact(value, ["kind", "fieldId"]) || exact(value, [
 		"kind",
 		"fieldId",
@@ -2322,6 +2325,13 @@ function resolveMappingProjectionDefinition(field, projection, referencedField) 
 		};
 		return resolveMappingProjectionDefinition(referencedField, leafProjection(projection));
 	}
+	if (projection.kind === "reference-slugs") return field.kind === "reference-list" && referencedField?.id === projection.fieldId && referencedField.kind === "slug" ? {
+		status: "ready",
+		kind: "text"
+	} : {
+		status: "invalid",
+		message: `Reference list "${field.id}" must target a slug field "${projection.fieldId}".`
+	};
 	if (projection.kind === "join-text") return field.kind === "list" && field.item.kind === "text" ? {
 		status: "ready",
 		kind: "text"
@@ -2462,7 +2472,7 @@ function projectContentValue(options) {
 			message: `Asset ${projection.field} is unavailable for this use.`
 		};
 	}
-	if (options.field.kind !== "reference") return {
+	if (options.field.kind !== "reference" && !(options.field.kind === "reference-list" && projection.kind === "reference-slugs")) return {
 		status: "invalid",
 		message: `${projection.kind} requires a reference field.`
 	};
@@ -2472,6 +2482,25 @@ function projectContentValue(options) {
 		status: "invalid",
 		message: "Reference projection requires provider-qualified reference values."
 	};
+	if (projection.kind === "reference-slugs") {
+		const field = options.referencedField;
+		const definition = resolveMappingProjectionDefinition(options.field, projection, field);
+		if (definition.status === "invalid") return definition;
+		const slugs = [];
+		for (const ref of parsed) {
+			const entry = options.references?.resolveEntry(ref);
+			const slug = entry?.values[projection.fieldId];
+			if (!entry || entry.id !== ref.recordId || entry.modelId !== ref.modelId || !options.references?.includeDrafts && entry.lifecycle !== "published" || !field || typeof slug !== "string" || !isValueValidForField(field, slug) || /\s/.test(slug)) return {
+				status: "invalid",
+				message: `Reference "${options.field.id}" to "${ref.recordId}" is missing, unpublished or has no valid slug "${projection.fieldId}".`
+			};
+			slugs.push(slug);
+		}
+		return {
+			status: "projected",
+			value: slugs.join(" ")
+		};
+	}
 	if (projection.kind === "reference-field") {
 		const field = options.referencedField;
 		const definition = resolveMappingProjectionDefinition(options.field, projection, field);
@@ -2679,8 +2708,9 @@ async function resolveMappingDefinition(mapping, catalogs, manifest) {
 			continue;
 		}
 		const projectionSpec = binding.projection;
-		const referenced = source?.kind === "reference" && projectionSpec.kind === "reference-field" ? await catalogs.content.resolveModel(source.target) : void 0;
-		const referencedField = referenced?.status === "resolved" && projectionSpec.kind === "reference-field" ? referenced.record.document.fields.find(({ id }) => id === projectionSpec.fieldId) : void 0;
+		const followsReference = projectionSpec.kind === "reference-field" || projectionSpec.kind === "reference-slugs";
+		const referenced = followsReference && (source?.kind === "reference" || source?.kind === "reference-list") ? await catalogs.content.resolveModel(source.target) : void 0;
+		const referencedField = referenced?.status === "resolved" && followsReference ? referenced.record.document.fields.find(({ id }) => id === projectionSpec.fieldId) : void 0;
 		const projection = source ? resolveMappingProjectionDefinition(source, projectionSpec, referencedField) : void 0;
 		if (projection?.status === "invalid") diagnostics.push({
 			scope: "definition",
@@ -3087,6 +3117,16 @@ function evaluateCollectionQuery(options) {
 		entries: [],
 		diagnostics
 	};
+	const excluded = query.excludeEnclosing ? options.enclosing?.find((ref) => ref.providerId === providerId && ref.modelId === model.id) : void 0;
+	if (query.excludeEnclosing && !excluded) return {
+		status: "blocked",
+		entries: [],
+		diagnostics: [{
+			code: "enclosing-entry-missing",
+			severity: "blocking",
+			message: "The list needs an enclosing Entry of the same type to exclude."
+		}]
+	};
 	const allEntriesById = new Map(options.entries.map((entry) => [entry.id, entry]));
 	const all = options.entries.filter((entry) => entry.modelId === model.id);
 	const byId = new Map(all.map((entry) => [entry.id, entry]));
@@ -3188,7 +3228,7 @@ function evaluateCollectionQuery(options) {
 		entries: [],
 		diagnostics
 	};
-	const matched = all.filter((entry) => eligible(entry, query) && !seen.has(entry.id) && query.conditions.every((condition) => conditionMatches(entry.values[condition.fieldId], condition))).sort((left, right) => {
+	const matched = all.filter((entry) => entry.id !== excluded?.recordId && eligible(entry, query) && !seen.has(entry.id) && query.conditions.every((condition) => conditionMatches(entry.values[condition.fieldId], condition))).sort((left, right) => {
 		for (const sort of query.sort) {
 			const compared = compareValues(left.values[sort.fieldId], right.values[sort.fieldId]);
 			if (compared) return sort.direction === "asc" ? compared : -compared;
@@ -4732,9 +4772,10 @@ async function compileSiteProject(project, options) {
 			model
 		} : void 0;
 	};
+	const unfinished = policy === "authoring-preview" && options.unfinishedEntries === true;
 	const references = {
 		resolveEntry: adapters.content.catalog.resolveEntry,
-		includeDrafts: policy === "authoring-preview" && options.unfinishedEntries === true
+		includeDrafts: unfinished
 	};
 	const issueText = (rule, item) => `Rule "${rule.id}" (${item.sourceFieldId ?? item.fieldId ?? rule.document.name}): ${item.message}`;
 	const attachmentsByOwner = groupBy(snapshot.collectionAttachments, ({ composition }) => refKey(composition));
@@ -4841,7 +4882,7 @@ async function compileSiteProject(project, options) {
 				entries: prepared.content.snapshot.entries,
 				enclosing,
 				owner,
-				unfinished: options.unfinishedEntries,
+				unfinished,
 				query: {
 					...mapping.document.mode.query,
 					publication: policy === "authoring-preview" ? mapping.document.mode.query.publication : "published-only"
@@ -4875,7 +4916,7 @@ async function compileSiteProject(project, options) {
 				const evaluation = evaluateResolvedMapping(prepared.definition, entry, {
 					routeResolver: links,
 					references,
-					unfinished: options.unfinishedEntries
+					unfinished
 				});
 				if (evaluation.status !== "ready" || !evaluation.document) {
 					diagnostics.push({
@@ -5019,6 +5060,21 @@ async function compileSiteProject(project, options) {
 				} : { status: "not-found" };
 			},
 			async resolveDefinitionReadiness(mapping) {
+				const { mode } = mapping.document;
+				if (mode.kind === "collection") {
+					const { fromEnclosing, conditions, excludeEnclosing } = mode.query;
+					const fieldId = fromEnclosing?.fieldId ?? conditions.find((condition) => condition.operator === "refers-to-enclosing")?.fieldId;
+					if (fieldId || excludeEnclosing) return {
+						status: "blocked",
+						diagnostics: [{
+							code: "enclosing-entry-missing",
+							message: issueText(mapping, {
+								fieldId,
+								message: "A list requiring an enclosing Entry cannot supply a Sitemap page."
+							})
+						}]
+					};
+				}
 				const prepared = await prepareMapping(mapping);
 				return prepared.definition.status === "ready" ? { status: "ready" } : {
 					status: "blocked",
@@ -5167,7 +5223,7 @@ async function compileSiteProject(project, options) {
 			const evaluation = evaluateResolvedMapping(definition, entry, {
 				routeResolver: links,
 				references,
-				unfinished: options.unfinishedEntries
+				unfinished
 			});
 			for (const item of evaluation.entryDiagnostics.filter((candidate) => candidate.severity === "blocking")) diagnostics.push({
 				severity: "blocking",

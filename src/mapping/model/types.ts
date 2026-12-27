@@ -20,6 +20,8 @@ export interface MappingCollectionCondition {
 export interface MappingCollectionSort { fieldId: RecordId; direction: "asc" | "desc" }
 export interface MappingCollectionPin { providerId: string; modelId: RecordId; recordId: RecordId }
 export interface MappingCollectionQuery {
+  /** Omit the nearest enclosing Entry of the queried type before taking the limit. */
+  excludeEnclosing?: true;
   /** Follow the named field of the nearest enclosing Entry of this qualified type. */
   fromEnclosing?: { providerId: string; modelId: RecordId; fieldId: RecordId };
   publication: "published-only" | "include-drafts";
@@ -34,6 +36,7 @@ export interface MappingTarget { nodeId: string; prop: string }
 export type MappingSourceProjection =
   | { kind: "value" }
   | { kind: "join-text" }
+  | { kind: "reference-slugs"; fieldId: RecordId }
   | { kind: "object-field"; fieldIds: readonly RecordId[] }
   | { kind: "asset-url" }
   | { kind: "asset-download" }

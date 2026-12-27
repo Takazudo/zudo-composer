@@ -156,6 +156,7 @@ export type BindingInput = FieldBindingInput | {
 };
 
 export interface CollectionModeInput {
+  excludeEnclosing?: true;
   fromEnclosing?: { model: Model; field: string };
   pins?: MappingCollectionQuery["pins"];
   kind: "collection";
@@ -408,6 +409,7 @@ export function defineSite(options: SiteOptions): Site {
           mode: mode.kind === "single" ? { kind: "single" } : {
             kind: "collection",
             query: {
+              ...(mode.excludeEnclosing && { excludeEnclosing: mode.excludeEnclosing }),
               ...(mode.fromEnclosing && { fromEnclosing: {
                 providerId: CONTENT_PROVIDER_ID, modelId: mode.fromEnclosing.model.id,
                 fieldId: mode.fromEnclosing.model.fieldId(mode.fromEnclosing.field),

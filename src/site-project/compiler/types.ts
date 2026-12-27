@@ -8,7 +8,7 @@ import type { SitemapPublicationPolicy, SitemapRouteAncestor, ResolvedSitemapNav
 export interface CompileSiteProjectOptions {
   assetLock?: import("../../assets/references").AssetReferenceLock;
   policy?: SitemapPublicationPolicy;
-  /** Shows the pages of an Entry someone is still writing, without the values that are missing or do not fit. */
+  /** Authoring preview only. Leave out values that are missing or do not fit. */
   unfinishedEntries?: boolean;
   /** Compiles the page at this address alone. Links and lists still know all the others. */
   pathname?: string;

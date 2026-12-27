@@ -506,6 +506,7 @@ const cardMapping = (name: string, mode: Omit<CollectionModeInput, "kind">) => s
     { field: "slug", nodeId: "article-card", prop: "href", transform: { kind: "prefix", prefix: "/articles/" } },
     { field: "date", nodeId: "article-card", prop: "date", transform: { kind: "date-medium" } },
     ...picture("article-card", "cover"),
+    { field: "tags", nodeId: "article-card", prop: "filterSlugs", projection: { kind: "reference-slugs", fieldId: tags.fieldId("slug") } },
   ],
 });
 
@@ -514,14 +515,14 @@ const tagRule = (variant: "filter" | "link" | "heading" | "card") => site.mappin
   model: tags,
   composition: site.page({ name: `Tag ${variant}`, root: [node("blog.tag", { variant }, {}, `tag-${variant}`)] }),
   mode: variant === "filter" ? inOrder : {
-    kind: "collection", fromEnclosing: { model: articles, field: "tags" }, limit: variant === "heading" ? 1 : 1000,
+    kind: "collection", fromEnclosing: { model: articles, field: "tags" }, limit: variant === "link" ? 1000 : 1,
   },
-  bindings: fill(`tag-${variant}`, { label: "name", slug: "slug" }),
+  bindings: fill(`tag-${variant}`, variant === "card" || variant === "heading" ? { label: "name" } : { label: "name", slug: "slug" }),
 });
 site.attach(tagRule("card"), { nodeId: "article-card", slotId: "tags" });
 
 const allCards = cardMapping("Article cards all", {});
-const relatedCards = cardMapping("Article cards related", { limit: 4 });
+const relatedCards = cardMapping("Article cards related", { excludeEnclosing: true, limit: 3 });
 const authorArticleCards = cardMapping("Article cards by author", { conditions: [{ field: "author", operator: "refers-to-enclosing" }] });
 // The one list for every tag: each page takes the articles that name its own tag.
 const tagCards = cardMapping("Article cards by tag", { conditions: [{ field: "tags", operator: "refers-to-enclosing" }] });

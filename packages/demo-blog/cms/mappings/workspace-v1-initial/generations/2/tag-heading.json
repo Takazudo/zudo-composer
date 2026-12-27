@@ -15,20 +15,6 @@
         "transform": {
           "kind": "identity"
         }
-      },
-      {
-        "id": "tag-heading-slug-slug",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "tags-slug",
-        "target": {
-          "nodeId": "tag-heading",
-          "prop": "slug"
-        },
-        "transform": {
-          "kind": "identity"
-        }
       }
     ],
     "composition": {

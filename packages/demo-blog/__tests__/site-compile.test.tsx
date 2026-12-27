@@ -130,8 +130,9 @@ describe("demo-blog compiled site", () => {
     expect(articlesModel?.document.fields.find(({ key }) => key === "cover")).toMatchObject({ kind: "asset-use", use: "image" });
     const authorsModel = compiled.project.providers.content[0]?.models.find(({ id }) => id === "authors");
     expect(authorsModel?.document.fields.find(({ key }) => key === "avatar")).toMatchObject({ kind: "asset-use", use: "image" });
-    // "Keep reading" is a limit-4 attachment; the card for this page hides itself in the browser.
-    expect(count(html, /<article\b/g)).toBe(4);
+    // Only the visible related cards are materialized, even before hydration.
+    expect(count(html, /<article\b/g)).toBe(3);
+    expect(html).not.toContain('data-slug="sharpen-before-you-cut"');
   });
 
   it("gives each article its own comments, in their order", () => {

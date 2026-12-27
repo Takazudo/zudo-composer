@@ -7,10 +7,10 @@ import { fireEvent, render, settle } from "./render";
 // attachment delivers them; the list filters by context, never by array prop.
 const tags = (variant: "card" | "filter", ...slugs: string[]) => slugs.map(slug => <Tag key={slug} label={slug} slug={slug} variant={variant} />);
 const cards = () => [
-  <ArticleCard key="a" title="Sharpen before you cut" slug="sharpen-before-you-cut" tags={tags("card", "craft", "tools")} />,
-  <ArticleCard key="b" title="The quiet hour" slug="the-quiet-hour" tags={tags("card", "attention")} />,
-  <ArticleCard key="c" title="Reading slowly on purpose" slug="reading-slowly-on-purpose" tags={tags("card", "attention", "craft")} />,
-  <ArticleCard key="d" title="Notes that survive the week" slug="notes-that-survive-the-week" tags={tags("card", "tools")} />,
+  <ArticleCard key="a" title="Sharpen before you cut" slug="sharpen-before-you-cut" filterSlugs="craft tools" tags={tags("card", "craft")} />,
+  <ArticleCard key="b" title="The quiet hour" slug="the-quiet-hour" filterSlugs="attention" tags={tags("card", "attention")} />,
+  <ArticleCard key="c" title="Reading slowly on purpose" slug="reading-slowly-on-purpose" filterSlugs="attention craft" tags={tags("card", "attention")} />,
+  <ArticleCard key="d" title="Notes that survive the week" slug="notes-that-survive-the-week" filterSlugs="tools" tags={tags("card", "tools")} />,
 ];
 
 function visibleTitles(container: Element): string[] {

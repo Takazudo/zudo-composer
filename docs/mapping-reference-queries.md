@@ -126,3 +126,17 @@ A literal text address bound to `href` remains editable. When its internal
 destination disappears, the editor marks its Entry **Needs attention**.
 Query strings and fragments do not change the destination page. External URLs,
 fragment links and query-only links do not need a site page of their own.
+
+## Filter data and related entries
+
+For a card that displays a single label, give its `fromEnclosing` rule
+`limit: 1`. A separate binding on the article’s tag reference list can use
+`{ kind: "reference-slugs", fieldId: tags.fieldId("slug") }` to supply
+space-separated filter keys in reference order. These keys are filter data.
+They add no visible locations to **Where this appears**.
+
+To list related articles, set `excludeEnclosing: true` on a collection rule
+for articles. It excludes the nearest enclosing article from the same provider
+before applying the limit. This requires an enclosing entry and cannot be
+combined with pins or `fromEnclosing`. Both forms of enclosing list are for
+attachments only, including when a Sitemap page selects a single fixed entry.

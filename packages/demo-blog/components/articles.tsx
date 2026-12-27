@@ -14,9 +14,8 @@ export interface ArticleFilter {
   routeSegment: string;
 }
 
-export interface ArticleCardData { slug: string; tags: ReadonlySignal<readonly string[]> }
+export interface ArticleCardData { slug: string; tags: readonly string[] }
 
-const CARD_TAG = slotLink<ItemHost<string, never>>("blog-card-tag");
 const FILTER = slotLink<{ active: ReadonlySignal<string>; choose(tag: string): void }>("blog-filter");
 
 /** Answered by `blog.article-list` and `blog.related-articles`; the view is whether the card shows. */
@@ -92,26 +91,25 @@ export interface ArticleCardProps {
   src?: string;
   alt?: string;
   tags?: Child | object;
+  filterSlugs?: string;
   slug?: string;
 }
 
 /** The card's own filter rule against its host list; no host means always shown. */
 export function articleCardVisible(list: ArticleFilter | null, card: ArticleCardData): boolean {
   if (!list) return true;
-  if (list.activeTag && !card.tags.value.includes(list.activeTag)) return false;
+  if (list.activeTag && !card.tags.includes(list.activeTag)) return false;
   if (list.mode === "exclude-route" && card.slug && card.slug === list.routeSegment) return false;
   return true;
 }
 
-export function ArticleCard({ title = "Untitled article", href = "#", intro = "", date = "", src = "", alt = "", tags, slug = "" }: ArticleCardProps) {
+export function ArticleCard({ title = "Untitled article", href = "#", intro = "", date = "", src = "", alt = "", tags, filterSlugs = "", slug = "" }: ArticleCardProps) {
   const element: Ref<HTMLElement> = { current: null };
-  const labels = createItemRegistry<string, never>(() => new Map<string, never>());
-  const slugs = computed(() => labels.ordered.value.map(([, value]) => value));
-  const visible = linkItem(ARTICLE_CARD_LINK, { tags: slugs, slug }, element);
+  const visible = linkItem(ARTICLE_CARD_LINK, { tags: filterSlugs.split(" "), slug }, element);
   return (
-    <article ref={element} on:blog-card-tag={answerLink(CARD_TAG, labels.host)} class="border-t border-blog-border pt-blog-vsp-sm" hidden={computed(() => visible.value === false)} data-slug={slug || undefined}>
+    <article ref={element} class="border-t border-blog-border pt-blog-vsp-sm" hidden={computed(() => visible.value === false)} data-slug={slug || undefined}>
       {src ? <img class="mb-blog-vsp-sm block aspect-blog-cover w-full object-cover" src={src} alt={alt} loading="lazy" /> : null}
-      <p class={`${CAPS} text-blog-muted [&>span:not(:first-child)]:hidden`}>{date}{tags as Child}</p>
+      <p class={`${CAPS} text-blog-muted`}>{date}{tags as Child}</p>
       <h3 class="mt-blog-vsp-xs font-blog-serif text-blog-h3 font-blog-semibold text-blog-fg-strong">
         <a class="hover:underline" href={href}>{title}</a>
       </h3>
@@ -182,11 +180,7 @@ export interface TagProps {
 
 export function Tag({ label, slug, variant }: TagProps) {
   if (variant === "heading") return <p class={`${CAPS} text-blog-muted`}>{label}</p>;
-  if (variant === "card") {
-    const element: Ref<HTMLSpanElement> = { current: null };
-    linkItem(CARD_TAG, slug, element);
-    return <span ref={element}> · {label}</span>;
-  }
+  if (variant === "card") return <span> · {label}</span>;
   if (variant === "link") return <li><a class={`${CAPS} text-blog-muted hover:underline`} href={`/${slug}`}>{label}</a></li>;
   const button: Ref<HTMLButtonElement> = { current: null };
   const filter = signal<NonNullable<typeof FILTER.value> | undefined>(undefined);

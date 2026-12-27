@@ -34,7 +34,7 @@ const teodor = authors.find((author) => author.slug === "teodor-lindqvist")!;
 
 const card = (article: Article) => <ArticleCard key={article.slug} title={article.title}
   href={`/articles/${article.slug}`} intro={article.intro} date={article.date}
-  src={article.cover} alt={article.coverAlt} tags={article.tags.map(tag => <Tag key={tag.slug} {...tag} variant="card" />)} slug={article.slug} />;
+  src={article.cover} alt={article.coverAlt} filterSlugs={article.tags.map(tag => tag.slug).join(" ")} tags={article.tags.slice(0, 1).map(tag => <Tag key={tag.slug} {...tag} variant="card" />)} slug={article.slug} />;
 const cards = () => articles.map(card);
 const minasCards = () => articles.filter((article) => article.authorSlug === mina.slug).map(card);
 const author = (person: typeof mina, variant: "inline" | "hero" = "inline") =>

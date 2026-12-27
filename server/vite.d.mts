@@ -263,6 +263,8 @@ interface MappingCollectionPin {
     recordId: RecordId;
 }
 interface MappingCollectionQuery {
+    /** Omit the nearest enclosing Entry of the queried type before taking the limit. */
+    excludeEnclosing?: true;
     /** Follow the named field of the nearest enclosing Entry of this qualified type. */
     fromEnclosing?: {
         providerId: string;
@@ -283,6 +285,9 @@ type MappingSourceProjection = {
     kind: "value";
 } | {
     kind: "join-text";
+} | {
+    kind: "reference-slugs";
+    fieldId: RecordId;
 } | {
     kind: "object-field";
     fieldIds: readonly RecordId[];

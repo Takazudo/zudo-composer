@@ -30,6 +30,9 @@ export function resolveMappingProjectionDefinition(field: ContentFieldDefinition
     if (!projection.image && !["text", "long-text", "slug", "markdown", "url", "date", "number"].includes(referencedField.kind)) return { status: "invalid", message: `Field "${projection.fieldId}" requires a scalar or image projection.` };
     return resolveMappingProjectionDefinition(referencedField, leafProjection(projection));
   }
+  if (projection.kind === "reference-slugs") return field.kind === "reference-list" && referencedField?.id === projection.fieldId && referencedField.kind === "slug"
+    ? { status: "ready", kind: "text" }
+    : { status: "invalid", message: `Reference list "${field.id}" must target a slug field "${projection.fieldId}".` };
   if (projection.kind === "join-text") return field.kind === "list" && field.item.kind === "text" ? { status: "ready", kind: "text" } : { status: "invalid", message: "join-text requires a list of text." };
   if (projection.kind === "value") return { status: "ready", kind: field.kind };
   if (projection.kind === "object-field") {
@@ -97,10 +100,26 @@ export function projectContentValue(options: {
     const text = projection.field in asset ? (asset as unknown as Record<string, JsonValue>)[projection.field] : undefined;
     return typeof text === "string" ? { status: "projected", value: text } : { status: "invalid", message: `Asset ${projection.field} is unavailable for this use.` };
   }
-  if (options.field.kind !== "reference") return { status: "invalid", message: `${projection.kind} requires a reference field.` };
+  if (options.field.kind !== "reference" && !(options.field.kind === "reference-list" && projection.kind === "reference-slugs")) return { status: "invalid", message: `${projection.kind} requires a reference field.` };
   const refs = Array.isArray(value) ? value : [value];
   const parsed = refs.filter((item): item is { providerId: string; modelId: string; recordId: string } => item !== null && !Array.isArray(item) && typeof item === "object" && typeof item.providerId === "string" && typeof item.modelId === "string" && typeof item.recordId === "string");
   if (parsed.length !== refs.length) return { status: "invalid", message: "Reference projection requires provider-qualified reference values." };
+  if (projection.kind === "reference-slugs") {
+    const field = options.referencedField;
+    const definition = resolveMappingProjectionDefinition(options.field, projection, field);
+    if (definition.status === "invalid") return definition;
+    const slugs: string[] = [];
+    for (const ref of parsed) {
+      const entry = options.references?.resolveEntry(ref);
+      const slug = entry?.values[projection.fieldId];
+      if (!entry || entry.id !== ref.recordId || entry.modelId !== ref.modelId || (!options.references?.includeDrafts && entry.lifecycle !== "published")
+        || !field || typeof slug !== "string" || !isValueValidForField(field, slug) || /\s/.test(slug)) {
+        return { status: "invalid", message: `Reference "${options.field.id}" to "${ref.recordId}" is missing, unpublished or has no valid slug "${projection.fieldId}".` };
+      }
+      slugs.push(slug);
+    }
+    return { status: "projected", value: slugs.join(" ") };
+  }
   if (projection.kind === "reference-field") {
     const field = options.referencedField;
     const definition = resolveMappingProjectionDefinition(options.field, projection, field);

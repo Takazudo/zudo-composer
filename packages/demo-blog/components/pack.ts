@@ -180,11 +180,11 @@ const articleCard = defineComponent<ArticleCardProps>()(ArticleCard, {
   category: "Articles",
   description: "Hairline-ruled entry: cover, date · tag, title, intro. Hides itself when its list's tag filter or route rule excludes it.",
   source: source("ArticleCard"),
-  defaults: { title: "Sharpen before you cut", href: "/articles/sharpen-before-you-cut", intro: "", date: "Mar 18, 2026", src: "", alt: "", slug: "" },
+  defaults: { title: "Sharpen before you cut", href: "/articles/sharpen-before-you-cut", intro: "", date: "Mar 18, 2026", src: "", alt: "", slug: "", filterSlugs: "" },
   fields: [
     text("title", "Title"), text("href", "Link"), multiline("intro", "Intro"), text("date", "Date"),
     text("src", "Cover image URL"), text("alt", "Cover alt text"),
-    text("slug", "Slug"),
+    text("slug", "Slug"), text("filterSlugs", "Tag filter slugs"),
   ],
   slots: [tagSlot("tags")],
 });

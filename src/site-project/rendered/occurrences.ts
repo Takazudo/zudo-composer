@@ -37,6 +37,8 @@ export function createFieldUses(project: SiteProject, manifest: ComponentPackMan
       for (const prop of props.get(target.componentId) ?? []) {
         const seen = new Set<string>();
         for (const { binding, entry: owner } of bound(prop)) {
+          // Filter membership is data for the list, never a visible tag.
+          if (binding.projection?.kind === "reference-slugs") continue;
           let entry = owner;
           let fieldId = binding.sourceFieldId;
           if (fieldId && binding.projection?.kind === "reference-field") {

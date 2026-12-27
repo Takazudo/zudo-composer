@@ -52,6 +52,7 @@ published at `https://zc-demo-blog-editor.zudolab.dev` from
 Edit a name, biography or avatar in Authors to change the byline and author
 card wherever they appear. Reading time comes from the article body. Tag
 labels and links follow the Tags entries, in the order the article names them.
-The first tag labels the header and cards. The filter lists all tags by their
+The first tag labels the header and cards. Cards use all tag slugs for
+filtering, without adding hidden labels to **Where this appears**. The filter lists all tags by their
 order field and uses the current slug in the URL. See the
 [reference rules](../../docs/mapping-reference-queries.md).

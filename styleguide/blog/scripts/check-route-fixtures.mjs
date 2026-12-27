@@ -42,7 +42,8 @@ async function render(child) {
 
 const cards = () => articles.map((article) => h(ArticleCard, {
   title: article.title, slug: article.slug,
-  tags: article.tags.map(tag => h(Tag, { ...tag, variant: "card" })),
+  filterSlugs: article.tags.map(tag => tag.slug).join(" "),
+  tags: article.tags.slice(0, 1).map(tag => h(Tag, { ...tag, variant: "card" })),
 }));
 const visibleArticles = (html) => [...html.matchAll(/<article\b([^>]*)>([\s\S]*?)<\/article>/g)]
   .filter(([, attributes]) => !/\bhidden\b/.test(attributes))

@@ -183,7 +183,7 @@ zudo-composer").
 | --- | --- | --- | --- |
 | `/` | `home` | mapping `home` (single) | `blog.home-hero` (display line "Notes from the margin", lead, one inline link to `/about`) · `blog.article-list#home-latest` (filter chips off; list: all 8 articles sort `date` desc) · `blog.section` › `blog.newsletter` (shared) · `blog.demo-note` |
 | `/articles` | `articles` | mapping `articles` (single) | `blog.page-heading` (h1 "All articles") · `blog.article-list#articles-all` (filter chips on: All / Craft / Attention / Tools; list: all articles sort `date` desc) |
-| `/articles/<slug>` ×8 | `article` (child of `articles`) | mapping `article-page`, route `entry-field` on `slug`, title `title` | `blog.article-header` (eyebrow = first named tag, h1 title, intro, byline: avatar + author name → author route via `route-link`, date, reading time from the body; cover below) · `blog.prose-body` (markdown) · `blog.tag-list` (ordered links to tag pages) · `blog.author-card` (mapped from the named author: name, bio, avatar, href) · `blog.section` › `blog.section-heading` "Keep reading" (shared) › `blog.related-articles` (list: articles sort `date` desc, limit 4; card hides itself on its own route, shows 3) · `blog.section` › the discussion (shared): `blog.section-heading` "Comments" · `blog.comment-list` (list: the comments whose `article` is this page's article — § 7) · `blog.comment-form` · `blog.demo-note` |
+| `/articles/<slug>` ×8 | `article` (child of `articles`) | mapping `article-page`, route `entry-field` on `slug`, title `title` | `blog.article-header` (eyebrow = first named tag, h1 title, intro, byline: avatar + author name → author route via `route-link`, date, reading time from the body; cover below) · `blog.prose-body` (markdown) · `blog.tag-list` (ordered links to tag pages) · `blog.author-card` (mapped from the named author: name, bio, avatar, href) · `blog.section` › `blog.section-heading` "Keep reading" (shared) › `blog.related-articles` (list: articles sort `date` desc, exclude the current article, limit 3) · `blog.section` › the discussion (shared): `blog.section-heading` "Comments" · `blog.comment-list` (list: the comments whose `article` is this page's article — § 7) · `blog.comment-form` · `blog.demo-note` |
 | `/<slug>` ×3 (`/craft`, `/attention`, `/tools`) | `tag` | mapping `tag-page`, route `entry-field` on `slug`, title `name` | `blog.page-heading` (eyebrow "Tag", h1 name, intro) · `blog.article-list#tag-list` (chips off; list: the articles whose `tags` name this page's tag — § 7) |
 | `/authors` | `authors` | mapping `authors` (single) | `blog.page-heading` (h1 "Authors") · `blog.author-grid` (list: authors sort `name`) |
 | `/authors/<slug>` ×2 | `author` (child of `authors`) | mapping `author-page`, route `entry-field` on `slug`, title `name` | `blog.author-card` (variant `hero`: large avatar, name as h1, bio) · `blog.section` › `blog.section-heading` "Essays" (shared) › `blog.article-list#author-articles` (list: the articles whose `author` is this page's author, sort `date` desc — § 7) |
@@ -218,7 +218,7 @@ Kinds as in the other docs. Image props are `text` named `src`.
 | Id | Purpose | Props | Slots |
 | --- | --- | --- | --- |
 | `blog.article-list` | List host; 1 / 2 / 3 columns; provides the tag-filter context and optional chips; `mode` adds a route rule every card applies (`exclude-route`: hide the card whose `slug` equals the route's last segment); counts visible children | `chips: boolean`, `columns: select[1\|2\|3]`, `mode: select[all\|exclude-route]`, `emptyText: text` | `articles` · Articles · many · [`blog.article-card`], `filters` · many · [`blog.tag`] |
-| `blog.article-card` | Cover, date · tag, title, intro; subscribes to the list context; hides when the tag filter excludes its tags or the list's route rule excludes it | `title: text`, `href: text`, `intro: text (multiline)`, `date: text` (display), `src: text`, `alt: text`, `slug: text` | `tags` · many · [`blog.tag`] |
+| `blog.article-card` | Cover, date · tag, title, intro; subscribes to the list context; hides when the tag filter excludes its tags or the list's route rule excludes it | `title: text`, `href: text`, `intro: text (multiline)`, `date: text` (display), `src: text`, `alt: text`, `slug: text`, `filterSlugs: text` | `tags` · many · [`blog.tag`] |
 | `blog.article-header` | Eyebrow, h1, intro, byline, cover | `title: text` (inline), `intro: text (multiline)`, `authorName: text`, `authorHref: text`, `date: text`, `body: markdown` (characters; reading time = ceil(length / 1100) min), `src: text`, `alt: text`, `caption: text` | `avatar` · Byline avatar · single · [`blog.avatar`], `eyebrow` · many · [`blog.tag`] |
 | `blog.avatar` | Small round byline avatar. A slot child rather than an `authorAvatarSrc` prop because the release asset pass pins managed URLs only in props named `src` / `href` / `poster` / `url` | `src: text`, `alt: text` | — |
 | `blog.prose-body` | Markdown → HTML at measure width (h2/h3, p, ul/ol, blockquote, code/pre, a, em/strong, hr, img with `figcaption` from title); first paragraph drop cap in accent when `dropCap` | `markdown: text (multiline, markdown-source)`, `dropCap: boolean` | — |
@@ -307,7 +307,7 @@ Articles (slug · title · author · tags · date):
 | `newsletter-box` | site-copy | collection (limit 1) | `newsletter-box` (detached) | `home-newsletter` → the last section of the home page; `newsletter-form` → the `blog.stack` of `/newsletter` |
 | `more-essays-heading`, `essays-heading` | site-copy | collection (limit 1) | the heading (detached) | `related-heading` → the "Keep reading" section of an article; `essays-heading` → the essays of an author |
 | `discussion` | site-copy | collection (limit 1) | `discussion` (detached: heading, comment list, form, note) | `article-discussion` → the last section of an article |
-| `article-cards-all`, `article-cards-related` | articles | collection (sort `date` desc; the second with limit 4) | `article-card` (detached; root `blog.article-card`) | the lists of `/` and `/articles`; "Keep reading" |
+| `article-cards-all`, `article-cards-related` | articles | collection (sort `date` desc; the second excludes the current article before taking 3) | `article-card` (detached; root `blog.article-card`) | the lists of `/` and `/articles`; "Keep reading" |
 | `article-cards-by-tag` | articles | collection (`tags` refers to the enclosing entry, sort `date` desc) | `article-card` | `tag-cards` → `tag-page › blog.article-list#tag-list.articles` |
 | `article-cards-by-author` | articles | collection (`author` refers to the enclosing entry, sort `date` desc) | `article-card` | `author-page › blog.article-list#author-articles.articles` |
 | `author-cards` | authors | collection (sort `name`) | `author-card` (detached; root `blog.author-card`) | `/authors › blog.author-grid.authors` |
@@ -319,8 +319,9 @@ Bindings: `title`, `intro value→identity`; `slug value→prefix "/articles/"�
 time. The author reference supplies the page address through `route-link`
 and the name, bio and avatar through `reference-field`. The `tag-heading`,
 `tag-card` and `tag-link` rules use `fromEnclosing` on the article’s tags.
-The heading takes the first. A card displays the first and checks all of them
-when filtering. The `tag-filter` rule lists every tag in its own order.
+The heading and card each materialize just the first label.
+The card checks all slugs through `reference-slugs` when filtering.
+Only visible labels and links count as tag locations. The `tag-filter` rule lists every tag in its own order.
 
 Lists that follow the page: the comments and the lists of the tag and author
 pages use the condition `refers-to-enclosing`, so one Mapping gives every article

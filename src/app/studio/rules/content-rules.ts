@@ -53,7 +53,7 @@ function nameByPlace(index: SiteIndex, { kind, record: { document: { mode, name 
 }
 
 /** Whether a rule picks other Entries wherever its list stands inside another Entry. */
-export const dependsOnPlace = ({ conditions, fromEnclosing }: MappingCollectionQuery): boolean => !!fromEnclosing || conditions.some(({ operator }) => operator === "refers-to-enclosing");
+export const dependsOnPlace = ({ conditions, fromEnclosing, excludeEnclosing }: MappingCollectionQuery): boolean => !!excludeEnclosing || !!fromEnclosing || conditions.some(({ operator }) => operator === "refers-to-enclosing");
 
 const nodesOf = (nodes: readonly SitemapNode[]): readonly SitemapNode[] => nodes.flatMap((node) => [node, ...nodesOf(node.children)]);
 

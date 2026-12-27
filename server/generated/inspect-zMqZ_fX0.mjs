@@ -153,7 +153,8 @@ function mode(value) {
 		"sort",
 		"pins",
 		"limit",
-		...from ? ["fromEnclosing"] : []
+		...from ? ["fromEnclosing"] : [],
+		...query.excludeEnclosing === true ? ["excludeEnclosing"] : []
 	]) || !["published-only", "include-drafts"].includes(String(query.publication)) || !Number.isInteger(query.limit) || Number(query.limit) < 1 || Number(query.limit) > 1e3) return false;
 	if (!Array.isArray(query.conditions) || !query.conditions.every((item) => isPlainObject(item) && isSafeRecordId(item.fieldId) && [
 		"equals",
@@ -172,6 +173,7 @@ function mode(value) {
 		"modelId",
 		"recordId"
 	]) && providerId(item.providerId) && isSafeRecordId(item.modelId) && isSafeRecordId(item.recordId))) return false;
+	if (query.excludeEnclosing && (from || query.pins.length)) return false;
 	return !from || !query.sort.length && !query.pins.length;
 }
 function validateMappingTransform(value) {
@@ -189,6 +191,7 @@ function validateMappingSourceProjection(value) {
 		"reference-id",
 		"route-link"
 	].includes(value.kind)) return exact(value, ["kind"]);
+	if (value.kind === "reference-slugs") return isSafeRecordId(value.fieldId) && exact(value, ["kind", "fieldId"]);
 	if (value.kind === "reference-field") return isSafeRecordId(value.fieldId) && (exact(value, ["kind", "fieldId"]) || exact(value, [
 		"kind",
 		"fieldId",

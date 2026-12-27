@@ -343,7 +343,9 @@ export async function compileSiteProject(
     const model = adapters.content.catalog.resolveModel({ providerId: ref.providerId, recordId: ref.modelId });
     return record && model ? { record, model } : undefined;
   };
-  const references = { resolveEntry: adapters.content.catalog.resolveEntry, includeDrafts: policy === "authoring-preview" && options.unfinishedEntries === true };
+  // The editor can leave unfinished values out. Release always validates them.
+  const unfinished = policy === "authoring-preview" && options.unfinishedEntries === true;
+  const references = { resolveEntry: adapters.content.catalog.resolveEntry, includeDrafts: unfinished };
   const issueText = (rule: MappingRecord, item: { message: string; sourceFieldId?: string; fieldId?: string }) =>
     `Rule "${rule.id}" (${item.sourceFieldId ?? item.fieldId ?? rule.document.name}): ${item.message}`;
 
@@ -387,14 +389,14 @@ export async function compileSiteProject(
       const prepared = await prepareMapping(mapping);
       if (prepared.definition.status !== "ready" || !prepared.definition.composition || prepared.content.status !== "resolved") { diagnostics.push({ severity: "blocking", code: "attachment-mapping-blocked", message: prepared.definition.diagnostics.map(item => issueText(mapping, item)).join(" ") || "Collection attachment Mapping definition could not be resolved.", path: attachmentPath, ...routeContext }); return undefined; }
       if (prepared.definition.composition.document.binding) { diagnostics.push({ severity: "blocking", code: "attachment-linked-source-unsupported", message: "Collection attachments require a detached Mapping Composition.", path: attachmentPath, ...routeContext }); return undefined; }
-      const query = evaluateCollectionQuery({ model: prepared.content.model, providerId: mapping.document.contentModel.providerId, entries: prepared.content.snapshot.entries, enclosing, owner, unfinished: options.unfinishedEntries, query: { ...mapping.document.mode.query, publication: policy === "authoring-preview" ? mapping.document.mode.query.publication : "published-only" } });
+      const query = evaluateCollectionQuery({ model: prepared.content.model, providerId: mapping.document.contentModel.providerId, entries: prepared.content.snapshot.entries, enclosing, owner, unfinished, query: { ...mapping.document.mode.query, publication: policy === "authoring-preview" ? mapping.document.mode.query.publication : "published-only" } });
       for (const item of query.diagnostics) if (item.severity === "blocking") diagnostics.push({ severity: "blocking", code: `attachment-${item.code}`, message: issueText(mapping, item), path: attachmentPath, ...routeContext, ...(item.entryId ? { entry: { providerId: mapping.document.contentModel.providerId, recordId: item.entryId } } : {}) });
       if (query.status === "blocked") return undefined;
       const roots: CompositionNode[] = [];
       for (const entry of query.entries) {
         const remaining = nodeBudget - total;
         if (countNodes(prepared.definition.composition.document.root) > remaining) { diagnostics.push({ severity: "blocking", code: "attachment-materialization-limit", message: `Collection attachment materialization exceeds the ${MAX_MATERIALIZED_NODES.toLocaleString("en-US")} component-node limit.`, path: attachmentPath, ...routeContext }); return undefined; }
-        const evaluation = evaluateResolvedMapping(prepared.definition, entry, { routeResolver: links, references, unfinished: options.unfinishedEntries });
+        const evaluation = evaluateResolvedMapping(prepared.definition, entry, { routeResolver: links, references, unfinished });
         if (evaluation.status !== "ready" || !evaluation.document) { diagnostics.push({ severity: "blocking", code: "attachment-entry-mapping-blocked", message: evaluation.entryDiagnostics.filter(item => item.severity === "blocking").map(item => issueText(mapping, item)).join(" "), path: attachmentPath, ...routeContext, entry: { providerId: mapping.document.contentModel.providerId, recordId: entry.id } }); return undefined; }
         // Most lists hold no list of their own, which leaves nothing to fill in.
         const nested = !attachmentsByOwner.has(refKey(mapping.document.composition)) ? evaluation.document : await materializeCollectionAttachments(mapping.document.composition, evaluation.document, routeContext, { enclosing: [{ providerId: mapping.document.contentModel.providerId, modelId: entry.modelId, recordId: entry.id }, ...enclosing], links }, [...stack, ownerKey], remaining);
@@ -449,6 +451,17 @@ export async function compileSiteProject(
         return record ? { status: "resolved", record } : { status: "not-found" };
       },
       async resolveDefinitionReadiness(mapping) {
+        // A selected-entry page bypasses query evaluation, but it cannot turn
+        // a list that requires an enclosing Entry into a standalone page.
+        const { mode } = mapping.document;
+        if (mode.kind === "collection") {
+          const { fromEnclosing, conditions, excludeEnclosing } = mode.query;
+          const fieldId = fromEnclosing?.fieldId ?? conditions.find(condition => condition.operator === "refers-to-enclosing")?.fieldId;
+          if (fieldId || excludeEnclosing) return {
+            status: "blocked",
+            diagnostics: [{ code: "enclosing-entry-missing", message: issueText(mapping, { fieldId, message: "A list requiring an enclosing Entry cannot supply a Sitemap page." }) }],
+          };
+        }
         const prepared = await prepareMapping(mapping);
         return prepared.definition.status === "ready"
           ? { status: "ready" }
@@ -567,7 +580,7 @@ export async function compileSiteProject(
         continue;
       }
       selectedEntry = { providerId: mapping.document.contentModel.providerId, modelId: entry.modelId, recordId: entry.id };
-      const evaluation = evaluateResolvedMapping(definition, entry, { routeResolver: links, references, unfinished: options.unfinishedEntries });
+      const evaluation = evaluateResolvedMapping(definition, entry, { routeResolver: links, references, unfinished });
       for (const item of evaluation.entryDiagnostics.filter((candidate) => candidate.severity === "blocking")) {
         diagnostics.push({ severity: "blocking", code: `mapping-${item.code}`, message: issueText(mapping, item), path: entrySelector(selectedEntry), pathname: expanded.pathname, nodeId: node.id, entry: selectedEntry });
       }
