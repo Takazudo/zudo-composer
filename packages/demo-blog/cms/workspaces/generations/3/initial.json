@@ -60,6 +60,22 @@
       {
         "composition": {
           "providerId": "files",
+          "recordId": "article-card"
+        },
+        "id": "tag-card-article-card-tags",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "tag-card"
+        },
+        "order": 3,
+        "target": {
+          "nodeId": "article-card",
+          "slotId": "tags"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
           "recordId": "discussion"
         },
         "id": "article-comments",
@@ -67,7 +83,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "comments"
         },
-        "order": 3,
+        "order": 4,
         "target": {
           "nodeId": "comments",
           "slotId": "comments"
@@ -83,7 +99,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "article-cards-all"
         },
-        "order": 4,
+        "order": 5,
         "target": {
           "nodeId": "home-latest",
           "slotId": "articles"
@@ -99,10 +115,26 @@
           "providerId": "mapping-filesystem",
           "recordId": "newsletter-box"
         },
-        "order": 5,
+        "order": 6,
         "target": {
           "nodeId": "home-newsletter-section",
           "slotId": "content"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "articles"
+        },
+        "id": "tag-filter-articles-all-filters",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "tag-filter"
+        },
+        "order": 7,
+        "target": {
+          "nodeId": "articles-all",
+          "slotId": "filters"
         }
       },
       {
@@ -115,7 +147,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "article-cards-all"
         },
-        "order": 6,
+        "order": 8,
         "target": {
           "nodeId": "articles-all",
           "slotId": "articles"
@@ -131,7 +163,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "article-cards-by-tag"
         },
-        "order": 7,
+        "order": 9,
         "target": {
           "nodeId": "tag-list",
           "slotId": "articles"
@@ -147,7 +179,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "author-cards"
         },
-        "order": 8,
+        "order": 10,
         "target": {
           "nodeId": "authors-grid",
           "slotId": "authors"
@@ -163,7 +195,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "newsletter-box"
         },
-        "order": 9,
+        "order": 11,
         "target": {
           "nodeId": "newsletter-form",
           "slotId": "content"
@@ -179,7 +211,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "more-essays-heading"
         },
-        "order": 10,
+        "order": 12,
         "target": {
           "nodeId": "article-related-heading",
           "slotId": "content"
@@ -195,7 +227,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "article-cards-related"
         },
-        "order": 11,
+        "order": 13,
         "target": {
           "nodeId": "article-related",
           "slotId": "articles"
@@ -211,10 +243,42 @@
           "providerId": "mapping-filesystem",
           "recordId": "discussion"
         },
-        "order": 12,
+        "order": 14,
         "target": {
           "nodeId": "article-discussion",
           "slotId": "content"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "article-page"
+        },
+        "id": "tag-link-article-tags-tags",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "tag-link"
+        },
+        "order": 15,
+        "target": {
+          "nodeId": "article-tags",
+          "slotId": "tags"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "article-page"
+        },
+        "id": "tag-heading-article-header-eyebrow",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "tag-heading"
+        },
+        "order": 16,
+        "target": {
+          "nodeId": "article-header",
+          "slotId": "eyebrow"
         }
       },
       {
@@ -227,7 +291,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "essays-heading"
         },
-        "order": 13,
+        "order": 17,
         "target": {
           "nodeId": "author-articles-heading",
           "slotId": "content"
@@ -243,7 +307,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "article-cards-by-author"
         },
-        "order": 14,
+        "order": 18,
         "target": {
           "nodeId": "author-articles",
           "slotId": "articles"
@@ -281,5 +345,5 @@
     },
     "schemaVersion": 2
   },
-  "baselineRevision": "23d000372604dc7cb23603a3c5b259810ed4b5f53ef14d4745c2fc6b799bebb9"
+  "baselineRevision": "0299299a6eed69d2678c2cde4411b28f20b66ed69c04419bcd16ccc4ef49b947"
 }

@@ -84,27 +84,6 @@
         "required": true
       },
       {
-        "id": "products-tag1",
-        "key": "tag1",
-        "kind": "text",
-        "label": "Tag 1",
-        "required": false
-      },
-      {
-        "id": "products-tag2",
-        "key": "tag2",
-        "kind": "text",
-        "label": "Tag 2",
-        "required": false
-      },
-      {
-        "id": "products-tag3",
-        "key": "tag3",
-        "kind": "text",
-        "label": "Tag 3",
-        "required": false
-      },
-      {
         "fields": [
           {
             "id": "products-spec-material",

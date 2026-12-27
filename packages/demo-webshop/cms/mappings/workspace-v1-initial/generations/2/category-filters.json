@@ -1,0 +1,63 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "category-filters-name-label",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "categories-name",
+        "target": {
+          "nodeId": "filter",
+          "prop": "label"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "category-filters-slug-slug",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "categories-slug",
+        "target": {
+          "nodeId": "filter",
+          "prop": "slug"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "category-filter"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "categories"
+    },
+    "id": "category-filters",
+    "mode": {
+      "kind": "collection",
+      "query": {
+        "conditions": [],
+        "limit": 100,
+        "pins": [],
+        "publication": "published-only",
+        "sort": [
+          {
+            "direction": "asc",
+            "fieldId": "categories-order"
+          }
+        ]
+      }
+    },
+    "name": "Category filters",
+    "schemaVersion": 2
+  },
+  "id": "category-filters",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

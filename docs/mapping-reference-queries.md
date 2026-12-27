@@ -74,3 +74,55 @@ topic. See [Mapping entry identity and explicit pins](mapping-entry-identity.md)
   in the same topic.
 - **Content rules** shows all Entries that such a rule picks, list by list. "Try a
   change" uses the list that the Entry would move to.
+
+## Show a field of a named Entry
+
+A single reference can supply several props. Use the target model’s field id.
+The source field declares the provider and model. The reference supplies the
+record id. The compiler checks all three before reading the value.
+
+```ts
+const bindings = [
+  { field: "author", nodeId: "byline", prop: "name",
+    projection: { kind: "reference-field", fieldId: authors.fieldId("name") } },
+  { field: "author", nodeId: "portrait", prop: "src",
+    projection: { kind: "reference-field", fieldId: authors.fieldId("avatar"), image: "url" } },
+  { field: "author", nodeId: "portrait", prop: "alt",
+    projection: { kind: "reference-field", fieldId: authors.fieldId("avatar"), image: "alt" } },
+] satisfies BindingInput[];
+```
+
+Text, long text, Markdown, slug, URL, number and date follow the usual target
+and transform rules. A number stays numeric. A date can use `date-medium`.
+For an image use, choose `image: "url"` or `image: "alt"`. Use `src` for
+the URL so a release pins the asset. A separate `route-link` binding can supply
+the author page address. A click on a projected value opens its field on the
+named Entry. **Where this appears** includes each page where the rule displays it.
+
+## List the Entries named by the enclosing Entry
+
+```ts
+const articleTags = site.mapping({
+  name: "Article tags", model: tags, composition: tagLink,
+  mode: { kind: "collection", fromEnclosing: { model: articles, field: "tags" } },
+  bindings: [
+    { field: "name", nodeId: "link", prop: "label" },
+    { field: "slug", nodeId: "link", prop: "href", transform: { kind: "prefix", prefix: "/" } },
+  ],
+});
+site.attach(articleTags, { nodeId: "article-tags", slotId: "tags" });
+```
+
+The nearest enclosing article supplies its references, including inside a
+repeated card. The lookup follows the same enclosing order described above.
+A single reference supplies one item. A reference list supplies its items in
+stored order. Conditions can narrow this sequence and `limit` takes its first
+matches. Pins and sort are rejected. The rule cannot generate Sitemap routes
+or read a page Entry from a global template. Release checks the entire relation
+even when a limit hides a later item. Missing, unpublished and mistyped targets
+block the build with the rule and field.
+
+A literal text address bound to `href` remains editable. When its internal
+destination disappears, the editor marks its Entry **Needs attention**.
+Query strings and fragments do not change the destination page. External URLs,
+fragment links and query-only links do not need a site page of their own.

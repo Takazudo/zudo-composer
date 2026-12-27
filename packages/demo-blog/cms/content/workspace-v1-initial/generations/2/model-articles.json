@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-09-12T00:00:00.000Z",
   "document": {
-    "description": "Essays. tag1–3 and the author* fields are written by site-project.ts from `tags` and `author` so components can receive them as scalar props.",
+    "description": "Essays with an author and an ordered list of tags.",
     "fields": [
       {
         "id": "articles-title",
@@ -40,13 +40,6 @@
         "required": true
       },
       {
-        "id": "articles-body-length",
-        "key": "bodyLength",
-        "kind": "number",
-        "label": "Body length (characters)",
-        "required": true
-      },
-      {
         "id": "articles-date",
         "key": "date",
         "kind": "date",
@@ -75,49 +68,6 @@
           "providerId": "content-filesystem",
           "recordId": "tags"
         }
-      },
-      {
-        "id": "articles-tag1",
-        "key": "tag1",
-        "kind": "text",
-        "label": "Tag 1",
-        "required": true
-      },
-      {
-        "id": "articles-tag2",
-        "key": "tag2",
-        "kind": "text",
-        "label": "Tag 2",
-        "required": false
-      },
-      {
-        "id": "articles-tag3",
-        "key": "tag3",
-        "kind": "text",
-        "label": "Tag 3",
-        "required": false
-      },
-      {
-        "id": "articles-author-name",
-        "key": "authorName",
-        "kind": "text",
-        "label": "Author name",
-        "required": true
-      },
-      {
-        "id": "articles-author-bio",
-        "key": "authorBio",
-        "kind": "long-text",
-        "label": "Author bio",
-        "required": true
-      },
-      {
-        "id": "articles-author-avatar",
-        "key": "authorAvatar",
-        "kind": "asset-use",
-        "label": "Author avatar",
-        "required": true,
-        "use": "image"
       },
       {
         "id": "articles-keywords",

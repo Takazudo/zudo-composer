@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generation": 2,
-  "mutationToken": "3c0f29b73dfe6b3cc217356d654ff3656f0e049285df9cc63af8a428b224047c",
+  "mutationToken": "4cfedf01377743ffc5f2fdf22a71a195e23b6458416101ae0d9933d39aa2d878",
   "entries": [
     {
       "id": "entry-about",
@@ -9,15 +9,15 @@
     },
     {
       "id": "entry-brass-rule",
-      "digest": "8d5b8c1deee4e44234a7835bbc8e0369c48e14b3d534e74cb7eaec90aaace28e"
+      "digest": "c1879b344d2a9e8468745f4dd303bad26e825bdab570beeeac3b145f6da1a4f1"
     },
     {
       "id": "entry-candle-set",
-      "digest": "c99c4e045c5e5178cf60f57507b945b76003075e88bcdaa5429a3c315e9790e7"
+      "digest": "e03835bef3f6dcadd06f1c1754d7c08a414c829797325c5287f5b79419cd6625"
     },
     {
       "id": "entry-card-wallet",
-      "digest": "eb402787b63fc85a0a8b5095a5e90cb091a98f8cceed38cf003c1e5cb5610a52"
+      "digest": "bd4460ca0e36924be99caa6cd66e64a3af2baaa53fe8a9242ac83c985370dd2e"
     },
     {
       "id": "entry-carry",
@@ -37,7 +37,7 @@
     },
     {
       "id": "entry-clip-light",
-      "digest": "60fa1ab69af064d80d7c4b6f45a5ab74061c89d6bac11342e8fd38c1c35b182b"
+      "digest": "0a0e69e035aae85ef8c3cef055d37613e922431fa95652abf4a8e8c3fccbfa30"
     },
     {
       "id": "entry-desk",
@@ -81,7 +81,7 @@
     },
     {
       "id": "entry-field-pen",
-      "digest": "0f89ea5b315a9a56540fc0cafee4f29c6f4c75afe42f856f7349408deb43dce4"
+      "digest": "a8b4236bc1d4430aa86c761edc8b4921d427de0a02e8feb50087f91cdc6ced7f"
     },
     {
       "id": "entry-home-content",
@@ -89,11 +89,11 @@
     },
     {
       "id": "entry-key-loop",
-      "digest": "b6294ffab976aba6706816a4fb1656b13d2c4022a02271aaad8d98b603e2943b"
+      "digest": "9a410fca493af7a1f02fae9fc98b2502bac9b02e22cdd10d9c1bbacd201494e5"
     },
     {
       "id": "entry-ledger-notebook",
-      "digest": "cfe86bccb0d77f569312de6c4fe11734ef9f0e59e618c1b89dedd43b212f2d74"
+      "digest": "228f9b1ed5d269d71ce787dd37850cfe9704edca7bb01d5b4728051dad23ddf5"
     },
     {
       "id": "entry-light",
@@ -157,11 +157,11 @@
     },
     {
       "id": "entry-pocket-torch",
-      "digest": "b0d54714e2e8f4e4e13e98caf573a06f1afa4e36af7e9f910abbf927fe5f0b0f"
+      "digest": "bd2cb502f056bdc62ce16ebf4e0b240a4951d065fbcadd08a5e705c54694fa31"
     },
     {
       "id": "entry-rain-cape",
-      "digest": "3091eced35ee2ad27d5b0ad30603988a919e9e13e1ba6e9687cc0f6100802157"
+      "digest": "25367c639d078b2f0018a464333c529e2db2a776c141c2602029eae76f2d9a0d"
     },
     {
       "id": "entry-site-copy",
@@ -169,15 +169,15 @@
     },
     {
       "id": "entry-slate-tray",
-      "digest": "8a3763975c4ad599d4060b8e8be34735babb66ad9d128066a78dca45bc3ae0b1"
+      "digest": "1b75b9074998f883fe80d3dd10b6a43c67ba150b7441b1ebb1ff11259abde449"
     },
     {
       "id": "entry-sling-pouch",
-      "digest": "94bc239171f1a9c243f996aa2db5191233e6ab47af7960c69ad65ac2486e8d18"
+      "digest": "6a5e9b2f5e89b797c2da9308e26e63a661fd0220fe0f12e50d7230d11605b3ae"
     },
     {
       "id": "entry-wick-lamp",
-      "digest": "74d1817fa82c23c5bc8dce13e192c5bb97c34e071d456cf91c6198d91467f10a"
+      "digest": "bf79430b38fc13d50f835e6afb1ca0bb267b0b1ec6011addb80e6cf7dfffa871"
     },
     {
       "id": "meta",
@@ -197,7 +197,7 @@
     },
     {
       "id": "model-categories",
-      "digest": "3d780335258849ee7b2628dfd859c040b93c5ccc35828bfbbdbdabe8ae389852"
+      "digest": "cbb0fcb083b47ce9b7bca7741d9a6253e3b891c086de2388fcb28d671c22f0fd"
     },
     {
       "id": "model-checkout-content",
@@ -225,7 +225,7 @@
     },
     {
       "id": "model-products",
-      "digest": "f0093f5349992a46a6d3b9e904d9f5bb6c08abb8fee9c38ccfefbb0b2f018ff8"
+      "digest": "bd330827385cb3563e77aa76f4d63309415c1c71ea8d770b10db1213829f1a3e"
     },
     {
       "id": "model-site-copy",

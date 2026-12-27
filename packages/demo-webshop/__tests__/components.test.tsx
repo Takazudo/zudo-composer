@@ -115,7 +115,7 @@ describe("layout", () => {
 });
 
 describe("catalog", () => {
-  const card = { name: "Field Pen", href: "/products/field-pen", src: "/uploaded-assets/asset-1", alt: "Pen", price: 42, currency: "USD", category: "desk", availability: "low-stock", stockLabel: "Only a few left", slug: "field-pen", featured: true, tag1: "pen", tag2: "", tag3: "" } as const;
+  const card = { name: "Field Pen", href: "/products/field-pen", src: "/uploaded-assets/asset-1", alt: "Pen", price: 42, currency: "USD", category: "desk", availability: "low-stock", stockLabel: "Only a few left", slug: "field-pen", featured: true, tags: "pen", categoryName: "Desk" } as const;
 
   it("renders a product card visible and unordered outside a grid", () => {
     const html = render(<ProductCard {...card} />);

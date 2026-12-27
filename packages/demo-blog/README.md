@@ -46,3 +46,12 @@ The site is delivered at `/site` on the dev server and, once the static build
 exists, at `https://zc-demo-blog.zudolab.dev`. Its disposable editor is
 published at `https://zc-demo-blog-editor.zudolab.dev` from
 `pnpm demo:build-editor blog`.
+
+## Authors and tags
+
+Edit a name, biography or avatar in Authors to change the byline and author
+card wherever they appear. Reading time comes from the article body. Tag
+labels and links follow the Tags entries, in the order the article names them.
+The first tag labels the header and cards. The filter lists all tags by their
+order field and uses the current slug in the URL. See the
+[reference rules](../../docs/mapping-reference-queries.md).

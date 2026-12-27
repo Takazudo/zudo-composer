@@ -1,6 +1,7 @@
 // Which rule puts which Entries where. Rules are written in source code; the
 // editor names them, shows what they pick and where it goes.
 
+import type { ContentEntryRef } from "../../../content/model";
 import { evaluateCollectionQuery } from "../../../mapping/resolver/collection";
 import type { MappingCollectionQuery, MappingRecord } from "../../../mapping/model";
 import type { SiteProject } from "../../../site-project/model/types";
@@ -52,7 +53,7 @@ function nameByPlace(index: SiteIndex, { kind, record: { document: { mode, name 
 }
 
 /** Whether a rule picks other Entries wherever its list stands inside another Entry. */
-export const dependsOnPlace = ({ conditions }: MappingCollectionQuery): boolean => conditions.some(({ operator }) => operator === "refers-to-enclosing");
+export const dependsOnPlace = ({ conditions, fromEnclosing }: MappingCollectionQuery): boolean => !!fromEnclosing || conditions.some(({ operator }) => operator === "refers-to-enclosing");
 
 const nodesOf = (nodes: readonly SitemapNode[]): readonly SitemapNode[] => nodes.flatMap((node) => [node, ...nodesOf(node.children)]);
 
@@ -77,8 +78,13 @@ export function contentRules(index: SiteIndex, project: SiteProject, types: read
     const { mode, contentModel: { providerId } } = record.document;
     if (mode.kind !== "collection") return [];
     const entries = project.providers.content.find((provider) => provider.id === providerId)?.entries ?? [];
-    const queries = dependsOnPlace(mode.query) ? index.pages.flatMap(({ pathname }) => index.lists(pathname).flatMap((list) => (list.rule === key ? [list.query] : []))) : [mode.query];
-    return [...new Set(queries.flatMap((query) => evaluateCollectionQuery({ model: type.model, providerId, entries, query }).entries.map((entry) => entryKey(entryRef(providerId, entry)))))];
+    const queries = dependsOnPlace(mode.query) ? index.pages.flatMap(({ pathname }) => index.lists(pathname).flatMap((list) => (list.rule === key ? [list] : []))) : [{ query: mode.query, enclosing: [] }];
+    const owner = (ref: ContentEntryRef) => {
+      const source = index.entry(entryKey(ref));
+      const model = source && index.type(source.type)?.model;
+      return source && model ? { record: source.record, model } : undefined;
+    };
+    return [...new Set(queries.flatMap(({ query, enclosing }) => evaluateCollectionQuery({ model: type.model, providerId, entries, query, enclosing, owner }).entries.map((entry) => entryKey(entryRef(providerId, entry)))))];
   };
   const rules = project.providers.mappings.flatMap((provider) => provider.records.flatMap((record): ContentRule[] => {
     const key = typeKey(provider.id, record.id);

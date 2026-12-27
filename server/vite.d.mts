@@ -263,6 +263,12 @@ interface MappingCollectionPin {
     recordId: RecordId;
 }
 interface MappingCollectionQuery {
+    /** Follow the named field of the nearest enclosing Entry of this qualified type. */
+    fromEnclosing?: {
+        providerId: string;
+        modelId: RecordId;
+        fieldId: RecordId;
+    };
     publication: "published-only" | "include-drafts";
     conditions: MappingCollectionCondition[];
     sort: MappingCollectionSort[];
@@ -276,6 +282,8 @@ interface MappingTarget {
 type MappingSourceProjection = {
     kind: "value";
 } | {
+    kind: "join-text";
+} | {
     kind: "object-field";
     fieldIds: readonly RecordId[];
 } | {
@@ -285,6 +293,10 @@ type MappingSourceProjection = {
 } | {
     kind: "asset-text";
     field: "alt" | "caption" | "label" | "title" | "description";
+} | {
+    kind: "reference-field";
+    fieldId: RecordId;
+    image?: "url" | "alt";
 } | {
     kind: "reference-id";
 } | {

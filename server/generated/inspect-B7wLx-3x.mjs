@@ -141,12 +141,19 @@ function mode(value) {
 	if (value.kind === "single") return exact(value, ["kind"]);
 	if (value.kind !== "collection" || !exact(value, ["kind", "query"]) || !isPlainObject(value.query)) return false;
 	const query = value.query;
+	const from = query.fromEnclosing;
+	if (from !== void 0 && (!isPlainObject(from) || !exact(from, [
+		"providerId",
+		"modelId",
+		"fieldId"
+	]) || !providerId(from.providerId) || !isSafeRecordId(from.modelId) || !isSafeRecordId(from.fieldId))) return false;
 	if (!exact(query, [
 		"publication",
 		"conditions",
 		"sort",
 		"pins",
-		"limit"
+		"limit",
+		...from ? ["fromEnclosing"] : []
 	]) || !["published-only", "include-drafts"].includes(String(query.publication)) || !Number.isInteger(query.limit) || Number(query.limit) < 1 || Number(query.limit) > 1e3) return false;
 	if (!Array.isArray(query.conditions) || !query.conditions.every((item) => isPlainObject(item) && isSafeRecordId(item.fieldId) && [
 		"equals",
@@ -165,7 +172,7 @@ function mode(value) {
 		"modelId",
 		"recordId"
 	]) && providerId(item.providerId) && isSafeRecordId(item.modelId) && isSafeRecordId(item.recordId))) return false;
-	return true;
+	return !from || !query.sort.length && !query.pins.length;
 }
 function validateMappingTransform(value) {
 	if (!isPlainObject(value) || typeof value.kind !== "string") return false;
@@ -176,11 +183,17 @@ function validateMappingSourceProjection(value) {
 	if (!isPlainObject(value) || typeof value.kind !== "string") return false;
 	if ([
 		"value",
+		"join-text",
 		"asset-url",
 		"asset-download",
 		"reference-id",
 		"route-link"
 	].includes(value.kind)) return exact(value, ["kind"]);
+	if (value.kind === "reference-field") return isSafeRecordId(value.fieldId) && (exact(value, ["kind", "fieldId"]) || exact(value, [
+		"kind",
+		"fieldId",
+		"image"
+	]) && (value.image === "alt" || value.image === "url"));
 	if (value.kind === "asset-text") return exact(value, ["kind", "field"]) && [
 		"alt",
 		"caption",
@@ -3387,6 +3400,15 @@ function validateSiteProject(value, context) {
 			else if (source.document.publication?.kind !== "global-template" || source.document.publication.outlet.id !== binding.outletId) diagnostic(diagnostics, "invalid-composition-binding", `${path}.document.binding`, `Composition binding target does not expose Global-template outlet ${JSON.stringify(binding.outletId)}.`);
 		}
 	}
+	function referenceContext(provider, model, field) {
+		const consumers = [];
+		for (const [id, records] of mappings) for (const rule of records) {
+			const { contentModel, mode, bindings } = rule.document;
+			const from = mode.kind === "collection" ? mode.query.fromEnclosing : void 0;
+			if (contentModel.providerId === provider && contentModel.recordId === model && bindings.some((binding) => binding.sourceFieldId === field) || from?.providerId === provider && from.modelId === model && from.fieldId === field) consumers.push(`${id}/${rule.id}`);
+		}
+		return consumers.length ? ` Field "${field}" is read by ${consumers.join(", ")}.` : "";
+	}
 	for (const [providerId, entries] of contentEntries) {
 		const models = contentModels.get(providerId) ?? [];
 		const singleEntryCounts = /* @__PURE__ */ new Map();
@@ -3407,7 +3429,7 @@ function validateSiteProject(value, context) {
 			for (const [fieldId, fieldValue] of Object.entries(entry.values)) {
 				const field = model.document.fields.find((candidate) => candidate.id === fieldId);
 				if (!field) diagnostic(diagnostics, "dangling-entry-field", `${entryPath}.values[${JSON.stringify(fieldId)}]`, `Content Entry value refers to unknown field ${JSON.stringify(fieldId)}.`);
-				else if (!isValueValidForField(field, fieldValue)) diagnostic(diagnostics, "invalid-entry-value", `${entryPath}.values[${JSON.stringify(fieldId)}]`, `Content Entry value for field ${JSON.stringify(fieldId)} does not match ${field.kind}.`);
+				else if (!isValueValidForField(field, fieldValue)) diagnostic(diagnostics, "invalid-entry-value", `${entryPath}.values[${JSON.stringify(fieldId)}]`, `Content Entry value for field ${JSON.stringify(fieldId)} does not match ${field.kind}.${referenceContext(providerId, model.id, fieldId)}`);
 			}
 		});
 	}
@@ -3425,7 +3447,9 @@ function validateSiteProject(value, context) {
 			"missing-model"
 		].includes(issue.code)) continue;
 		const record = contentEntries.get(issue.providerId)?.find((entry) => entry.id === issue.recordId) ?? contentModels.get(issue.providerId)?.find((model) => model.id === issue.recordId);
-		diagnostic(diagnostics, "invalid-entry-value", record ? recordPaths.get(record) ?? "$.providers.content" : "$.providers.content", issue.message);
+		const field = issue.path?.[0];
+		const detail = record && typeof field === "string" ? referenceContext(issue.providerId, "modelId" in record ? record.modelId : record.id, field) : "";
+		diagnostic(diagnostics, "invalid-entry-value", record ? recordPaths.get(record) ?? "$.providers.content" : "$.providers.content", issue.message + detail);
 	}
 	for (const records of mappings.values()) records.forEach((mapping) => {
 		const path = `${recordPaths.get(mapping) ?? "$.providers.mappings"}.document`;

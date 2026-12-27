@@ -1,7 +1,7 @@
 import { Show, computed, getScope, signal, type Child, type ReadonlySignal, type Ref } from "@takazudo/zfb/zudo-react";
 import { createItemRegistry, linkItem, type ItemHost } from "./item-registry";
 import { currentRouteSegment, nonEmpty, readingMinutes, visibilityView } from "./runtime";
-import { answerLink, slotLink } from "./slot-link";
+import { answerLink, requestLink, slotLink } from "./slot-link";
 
 const CAPTION = "font-blog-sans text-blog-caption font-blog-medium";
 const CAPS = `${CAPTION} uppercase tracking-blog-caps`;
@@ -14,7 +14,10 @@ export interface ArticleFilter {
   routeSegment: string;
 }
 
-export type ArticleCardData = Pick<ArticleCardProps, "tag1" | "tag2" | "tag3" | "slug">;
+export interface ArticleCardData { slug: string; tags: ReadonlySignal<readonly string[]> }
+
+const CARD_TAG = slotLink<ItemHost<string, never>>("blog-card-tag");
+const FILTER = slotLink<{ active: ReadonlySignal<string>; choose(tag: string): void }>("blog-filter");
 
 /** Answered by `blog.article-list` and `blog.related-articles`; the view is whether the card shows. */
 export const ARTICLE_CARD_LINK = slotLink<ItemHost<ArticleCardData, boolean>>("blog-article-card");
@@ -42,11 +45,11 @@ export interface ArticleListProps {
   columns?: "1" | "2" | "3";
   mode?: ArticleListMode;
   emptyText?: string;
-  tagOptions?: string[];
+  filters?: Child | object;
   articles?: Child | object;
 }
 
-export function ArticleList({ chips = false, columns = "2", mode = "all", emptyText = "No articles here yet.", tagOptions = ["craft", "attention", "tools"], articles }: ArticleListProps) {
+export function ArticleList({ chips = false, columns = "2", mode = "all", emptyText = "No articles here yet.", filters, articles }: ArticleListProps) {
   const activeTag = signal(chips ? readTagParam() : "");
   const measured = signal(false);
   const routeSegment = currentRouteSegment();
@@ -62,26 +65,12 @@ export function ArticleList({ chips = false, columns = "2", mode = "all", emptyT
     activeTag.value = tag;
     writeTagParam(tag);
   };
-  const chipOptions = [{ value: "", label: "All" }, ...tagOptions.map((tag) => ({ value: tag, label: tag }))];
   return (
     <div class="mx-auto max-w-blog-page" on:blog-article-card={answerLink(ARTICLE_CARD_LINK, host)}>
       {chips ? (
-        <div class="mb-blog-vsp-md flex flex-wrap items-center gap-blog-hsp-xs" role="group" aria-label="Filter by tag">
-          {chipOptions.map(({ value, label }) => {
-            const active = computed(() => value === activeTag.value);
-            // The header's current-nav underline already spends this viewport's one accent.
-            const activeClass = "bg-blog-surface-2 text-blog-fg-strong";
-            return (
-              <button
-                type="button"
-                aria-pressed={active}
-                class={computed(() => `px-blog-hsp-sm py-blog-vsp-xs ${CAPS} ${active.value ? activeClass : "text-blog-muted hover:underline"}`)}
-                on:click={() => choose(value)}
-              >
-                {label}
-              </button>
-            );
-          })}
+        <div class="mb-blog-vsp-md flex flex-wrap items-center gap-blog-hsp-xs" role="group" aria-label="Filter by tag" on:blog-filter={answerLink(FILTER, { active: activeTag, choose })}>
+          <Tag label="All" slug="" variant="filter" />
+          {filters as Child}
           <Show when={measured}>
             {() => <span class={`ml-auto ${CAPTION} text-blog-muted`} aria-live="polite">{computed(() => (view.value.count === 1 ? "1 article" : `${view.value.count} articles`))}</span>}
           </Show>
@@ -102,28 +91,27 @@ export interface ArticleCardProps {
   date?: string;
   src?: string;
   alt?: string;
-  tag1?: string;
-  tag2?: string;
-  tag3?: string;
+  tags?: Child | object;
   slug?: string;
 }
 
 /** The card's own filter rule against its host list; no host means always shown. */
 export function articleCardVisible(list: ArticleFilter | null, card: ArticleCardData): boolean {
   if (!list) return true;
-  if (list.activeTag && !nonEmpty([card.tag1, card.tag2, card.tag3]).includes(list.activeTag)) return false;
+  if (list.activeTag && !card.tags.value.includes(list.activeTag)) return false;
   if (list.mode === "exclude-route" && card.slug && card.slug === list.routeSegment) return false;
   return true;
 }
 
-export function ArticleCard({ title = "Untitled article", href = "#", intro = "", date = "", src = "", alt = "", tag1 = "", tag2 = "", tag3 = "", slug = "" }: ArticleCardProps) {
+export function ArticleCard({ title = "Untitled article", href = "#", intro = "", date = "", src = "", alt = "", tags, slug = "" }: ArticleCardProps) {
   const element: Ref<HTMLElement> = { current: null };
-  const visible = linkItem(ARTICLE_CARD_LINK, { tag1, tag2, tag3, slug }, element);
-  const meta = nonEmpty([date, tag1]).join(" · ");
+  const labels = createItemRegistry<string, never>(() => new Map<string, never>());
+  const slugs = computed(() => labels.ordered.value.map(([, value]) => value));
+  const visible = linkItem(ARTICLE_CARD_LINK, { tags: slugs, slug }, element);
   return (
-    <article ref={element} class="border-t border-blog-border pt-blog-vsp-sm" hidden={computed(() => visible.value === false)} data-slug={slug || undefined}>
+    <article ref={element} on:blog-card-tag={answerLink(CARD_TAG, labels.host)} class="border-t border-blog-border pt-blog-vsp-sm" hidden={computed(() => visible.value === false)} data-slug={slug || undefined}>
       {src ? <img class="mb-blog-vsp-sm block aspect-blog-cover w-full object-cover" src={src} alt={alt} loading="lazy" /> : null}
-      {meta ? <p class={`${CAPS} text-blog-muted`}>{meta}</p> : null}
+      <p class={`${CAPS} text-blog-muted [&>span:not(:first-child)]:hidden`}>{date}{tags as Child}</p>
       <h3 class="mt-blog-vsp-xs font-blog-serif text-blog-h3 font-blog-semibold text-blog-fg-strong">
         <a class="hover:underline" href={href}>{title}</a>
       </h3>
@@ -133,13 +121,13 @@ export function ArticleCard({ title = "Untitled article", href = "#", intro = ""
 }
 
 export interface ArticleHeaderProps {
-  eyebrow?: string;
+  eyebrow?: Child | object;
   title?: string;
   intro?: string;
   authorName?: string;
   authorHref?: string;
   date?: string;
-  bodyLength?: number;
+  body?: string;
   src?: string;
   alt?: string;
   caption?: string;
@@ -157,13 +145,13 @@ export function Avatar({ src = "", alt = "" }: AvatarProps) {
   return src ? <img class="size-blog-avatar-sm rounded-blog-avatar object-cover" src={src} alt={alt} /> : null;
 }
 
-export function ArticleHeader({ eyebrow = "", title = "Article title", intro = "", authorName = "", authorHref = "", date = "", bodyLength = 0, src = "", alt = "", caption = "", avatar }: ArticleHeaderProps) {
-  const minutes = readingMinutes(bodyLength);
+export function ArticleHeader({ eyebrow = "", title = "Article title", intro = "", authorName = "", authorHref = "", date = "", body = "", src = "", alt = "", caption = "", avatar }: ArticleHeaderProps) {
+  const minutes = readingMinutes(body.length);
   const meta = nonEmpty([date, minutes ? `${minutes} min read` : ""]);
   return (
     <header class="pt-blog-vsp-xl">
       <div class="mx-auto max-w-blog-measure">
-        {eyebrow ? <p class={`${CAPS} text-blog-muted`}>{eyebrow}</p> : null}
+        {eyebrow as Child}
         <h1 data-blog-inline class="mt-blog-vsp-xs font-blog-serif text-blog-h1-sm font-blog-semibold text-blog-fg-strong blog-md:text-blog-h1">{title}</h1>
         {intro ? <p class="mt-blog-vsp-sm font-blog-serif text-blog-lead text-blog-fg">{intro}</p> : null}
         {authorName || meta.length ? (
@@ -186,26 +174,38 @@ export function ArticleHeader({ eyebrow = "", title = "Article title", intro = "
   );
 }
 
-export interface TagListProps {
-  tag1?: string;
-  tag2?: string;
-  tag3?: string;
-  basePath?: string;
+export interface TagProps {
+  label: string;
+  slug: string;
+  variant: "link" | "card" | "heading" | "filter";
 }
 
-export function TagList({ tag1 = "", tag2 = "", tag3 = "", basePath = "/" }: TagListProps) {
-  const tags = nonEmpty([tag1, tag2, tag3]);
-  if (!tags.length) return null;
-  const prefix = basePath.endsWith("/") ? basePath : `${basePath}/`;
+export function Tag({ label, slug, variant }: TagProps) {
+  if (variant === "heading") return <p class={`${CAPS} text-blog-muted`}>{label}</p>;
+  if (variant === "card") {
+    const element: Ref<HTMLSpanElement> = { current: null };
+    linkItem(CARD_TAG, slug, element);
+    return <span ref={element}> · {label}</span>;
+  }
+  if (variant === "link") return <li><a class={`${CAPS} text-blog-muted hover:underline`} href={`/${slug}`}>{label}</a></li>;
+  const button: Ref<HTMLButtonElement> = { current: null };
+  const filter = signal<NonNullable<typeof FILTER.value> | undefined>(undefined);
+  getScope().onActivate(() => { filter.value = requestLink(FILTER, button.current); });
+  const active = computed(() => (filter.value?.active.value ?? "") === slug);
   return (
-    <ul class="mx-auto flex max-w-blog-measure flex-wrap gap-blog-hsp-xs py-blog-vsp-md" aria-label="Tags">
-      {tags.map((tag) => (
-        <li key={tag}>
-          <a class={`${CAPS} text-blog-muted hover:underline`} href={`${prefix}${tag}`}>{tag}</a>
-        </li>
-      ))}
-    </ul>
+    <button type="button" ref={button} aria-pressed={active} on:click={() => filter.value?.choose(slug)}
+      class={computed(() => `px-blog-hsp-sm py-blog-vsp-xs ${CAPS} ${active.value ? "bg-blog-surface-2 text-blog-fg-strong" : "text-blog-muted hover:underline"}`)}>
+      {label}
+    </button>
   );
+}
+
+export interface TagListProps {
+  tags?: Child | object;
+}
+
+export function TagList({ tags }: TagListProps) {
+  return tags ? <ul class="mx-auto flex max-w-blog-measure flex-wrap gap-blog-hsp-xs py-blog-vsp-md empty:hidden" aria-label="Tags">{tags as Child}</ul> : null;
 }
 
 export interface AuthorCardProps {

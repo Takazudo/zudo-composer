@@ -1,0 +1,63 @@
+{
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "bindings": [
+      {
+        "id": "tag-card-name-label",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "tags-name",
+        "target": {
+          "nodeId": "tag-card",
+          "prop": "label"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "tag-card-slug-slug",
+        "projection": {
+          "kind": "value"
+        },
+        "sourceFieldId": "tags-slug",
+        "target": {
+          "nodeId": "tag-card",
+          "prop": "slug"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      }
+    ],
+    "composition": {
+      "providerId": "files",
+      "recordId": "tag-card"
+    },
+    "contentModel": {
+      "providerId": "content-filesystem",
+      "recordId": "tags"
+    },
+    "id": "tag-card",
+    "mode": {
+      "kind": "collection",
+      "query": {
+        "conditions": [],
+        "fromEnclosing": {
+          "fieldId": "articles-tags",
+          "modelId": "articles",
+          "providerId": "content-filesystem"
+        },
+        "limit": 1000,
+        "pins": [],
+        "publication": "published-only",
+        "sort": []
+      }
+    },
+    "name": "Tag card",
+    "schemaVersion": 2
+  },
+  "id": "tag-card",
+  "updatedAt": "2026-09-12T00:00:00.000Z"
+}

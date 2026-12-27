@@ -183,7 +183,7 @@ zudo-composer").
 | --- | --- | --- | --- |
 | `/` | `home` | mapping `home` (single) | `blog.home-hero` (display line "Notes from the margin", lead, one inline link to `/about`) · `blog.article-list#home-latest` (filter chips off; list: all 8 articles sort `date` desc) · `blog.section` › `blog.newsletter` (shared) · `blog.demo-note` |
 | `/articles` | `articles` | mapping `articles` (single) | `blog.page-heading` (h1 "All articles") · `blog.article-list#articles-all` (filter chips on: All / Craft / Attention / Tools; list: all articles sort `date` desc) |
-| `/articles/<slug>` ×8 | `article` (child of `articles`) | mapping `article-page`, route `entry-field` on `slug`, title `title` | `blog.article-header` (eyebrow = tag1, h1 title, intro, byline: avatar + author name → author route via `route-link`, date, reading time from `bodyLength`; cover below) · `blog.prose-body` (markdown) · `blog.tag-list` (tag1–3 → `/craft` …) · `blog.author-card` (mapped from the article's author fields: name, bio, avatar, href) · `blog.section` › `blog.section-heading` "Keep reading" (shared) › `blog.related-articles` (list: articles sort `date` desc, limit 4; card hides itself on its own route, shows 3) · `blog.section` › the discussion (shared): `blog.section-heading` "Comments" · `blog.comment-list` (list: the comments whose `article` is this page's article — § 7) · `blog.comment-form` · `blog.demo-note` |
+| `/articles/<slug>` ×8 | `article` (child of `articles`) | mapping `article-page`, route `entry-field` on `slug`, title `title` | `blog.article-header` (eyebrow = first named tag, h1 title, intro, byline: avatar + author name → author route via `route-link`, date, reading time from the body; cover below) · `blog.prose-body` (markdown) · `blog.tag-list` (ordered links to tag pages) · `blog.author-card` (mapped from the named author: name, bio, avatar, href) · `blog.section` › `blog.section-heading` "Keep reading" (shared) › `blog.related-articles` (list: articles sort `date` desc, limit 4; card hides itself on its own route, shows 3) · `blog.section` › the discussion (shared): `blog.section-heading` "Comments" · `blog.comment-list` (list: the comments whose `article` is this page's article — § 7) · `blog.comment-form` · `blog.demo-note` |
 | `/<slug>` ×3 (`/craft`, `/attention`, `/tools`) | `tag` | mapping `tag-page`, route `entry-field` on `slug`, title `name` | `blog.page-heading` (eyebrow "Tag", h1 name, intro) · `blog.article-list#tag-list` (chips off; list: the articles whose `tags` name this page's tag — § 7) |
 | `/authors` | `authors` | mapping `authors` (single) | `blog.page-heading` (h1 "Authors") · `blog.author-grid` (list: authors sort `name`) |
 | `/authors/<slug>` ×2 | `author` (child of `authors`) | mapping `author-page`, route `entry-field` on `slug`, title `name` | `blog.author-card` (variant `hero`: large avatar, name as h1, bio) · `blog.section` › `blog.section-heading` "Essays" (shared) › `blog.article-list#author-articles` (list: the articles whose `author` is this page's author, sort `date` desc — § 7) |
@@ -217,12 +217,13 @@ Kinds as in the other docs. Image props are `text` named `src`.
 
 | Id | Purpose | Props | Slots |
 | --- | --- | --- | --- |
-| `blog.article-list` | List host; 1 / 2 / 3 columns; provides the tag-filter context and optional chips; `mode` adds a route rule every card applies (`exclude-route`: hide the card whose `slug` equals the route's last segment); counts visible children | `chips: boolean`, `columns: select[1\|2\|3]`, `mode: select[all\|exclude-route]`, `emptyText: text`, `tagOptions: list<text>` (chip labels; default craft, attention, tools) | `articles` · Articles · many · [`blog.article-card`] |
-| `blog.article-card` | Cover, date · tag, title, intro; subscribes to the list context; hides when the tag filter excludes its tags or the list's route rule excludes it | `title: text`, `href: text`, `intro: text (multiline)`, `date: text` (display), `src: text`, `alt: text`, `tag1: text`, `tag2: text`, `tag3: text`, `slug: text` | — |
-| `blog.article-header` | Eyebrow, h1, intro, byline, cover | `eyebrow: text`, `title: text` (inline), `intro: text (multiline)`, `authorName: text`, `authorHref: text`, `date: text`, `bodyLength: number` (characters; reading time = ceil(length / 1100) min), `src: text`, `alt: text`, `caption: text` | `avatar` · Byline avatar · single · [`blog.avatar`] |
+| `blog.article-list` | List host; 1 / 2 / 3 columns; provides the tag-filter context and optional chips; `mode` adds a route rule every card applies (`exclude-route`: hide the card whose `slug` equals the route's last segment); counts visible children | `chips: boolean`, `columns: select[1\|2\|3]`, `mode: select[all\|exclude-route]`, `emptyText: text` | `articles` · Articles · many · [`blog.article-card`], `filters` · many · [`blog.tag`] |
+| `blog.article-card` | Cover, date · tag, title, intro; subscribes to the list context; hides when the tag filter excludes its tags or the list's route rule excludes it | `title: text`, `href: text`, `intro: text (multiline)`, `date: text` (display), `src: text`, `alt: text`, `slug: text` | `tags` · many · [`blog.tag`] |
+| `blog.article-header` | Eyebrow, h1, intro, byline, cover | `title: text` (inline), `intro: text (multiline)`, `authorName: text`, `authorHref: text`, `date: text`, `body: markdown` (characters; reading time = ceil(length / 1100) min), `src: text`, `alt: text`, `caption: text` | `avatar` · Byline avatar · single · [`blog.avatar`], `eyebrow` · many · [`blog.tag`] |
 | `blog.avatar` | Small round byline avatar. A slot child rather than an `authorAvatarSrc` prop because the release asset pass pins managed URLs only in props named `src` / `href` / `poster` / `url` | `src: text`, `alt: text` | — |
 | `blog.prose-body` | Markdown → HTML at measure width (h2/h3, p, ul/ol, blockquote, code/pre, a, em/strong, hr, img with `figcaption` from title); first paragraph drop cap in accent when `dropCap` | `markdown: text (multiline, markdown-source)`, `dropCap: boolean` | — |
-| `blog.tag-list` | Sans caption tags linking to tag pages; empty strings skipped | `tag1: text`, `tag2: text`, `tag3: text`, `basePath: text` ("/") | — |
+| `blog.tag-list` | Links to tag pages in reference order | — | `tags` · many · [`blog.tag`] |
+| `blog.tag` | One article label, link or filter | `label`, `slug`, `variant` | — |
 | `blog.author-card` | Avatar + name + bio + link; `hero` variant is the author page header | `name: text`, `href: text`, `bio: text (multiline)`, `src: text`, `alt: text`, `variant: select[inline\|hero]` | — |
 | `blog.author-grid` | List host for author cards | — | `authors` · Authors · many · [`blog.author-card`] |
 | `blog.related-articles` | List host without chips, fixed `exclude-route` rule; single row of up to `limit` visible cards | `heading: text`, `limit: number` (default 3) | `articles` · many · [`blog.article-card`] |
@@ -263,11 +264,9 @@ why this is no `single` type.
 | `intro` | long-text | 1–2 sentences |
 | `cover` | `asset-use` (`use: "image"`) | required |
 | `body` | markdown | 400–800 words |
-| `bodyLength` | number | character count, written by the `site-project.ts` authoring source for reading time |
 | `date` | date | `YYYY-MM-DD`; `date-medium` for display |
 | `author` | reference → authors | required |
-| `tags` | reference-list → tags | 1–3 of `craft` / `attention` / `tools`; flattened to `tag1…3` |
-| `authorName`, `authorBio`, `authorAvatar` (`asset-use`, `use: "image"`) | text / long-text / asset-use | denormalised copies written by the `site-project.ts` authoring source from the referenced author so the article page can render `blog.author-card` |
+| `tags` | reference-list → tags | ordered references to tag entries |
 
 **tags** (collection) — 3 entries: `name` text, `slug` slug, `intro` long-text,
 `description` long-text (search results), `order` number. Every entry is a page
@@ -316,11 +315,12 @@ Articles (slug · title · author · tags · date):
 
 Bindings: `title`, `intro value→identity`; `slug value→prefix "/articles/"→href`;
 `date value→date-medium→date`; `cover` asset-url → src, `asset-text alt → alt`,
-`asset-text caption → caption`; `body value→identity→markdown`; `bodyLength
-value→number`; `author route-link→identity→authorHref` (resolves to the
-author's `entry-field` route — this is why `/authors/<slug>` exists);
-`authorName`, `authorBio` → denormalised text props;
-`authorAvatar` asset-url → src, `asset-text alt → alt` for the byline `blog.avatar` and the author card's `src`/`alt`; `tags` flattened to `tag1…3`.
+`asset-text caption → caption`. The body supplies both the prose and reading
+time. The author reference supplies the page address through `route-link`
+and the name, bio and avatar through `reference-field`. The `tag-heading`,
+`tag-card` and `tag-link` rules use `fromEnclosing` on the article’s tags.
+The heading takes the first. A card displays the first and checks all of them
+when filtering. The `tag-filter` rule lists every tag in its own order.
 
 Lists that follow the page: the comments and the lists of the tag and author
 pages use the condition `refers-to-enclosing`, so one Mapping gives every article
@@ -337,10 +337,10 @@ Every mock shows `blog.demo-note`.
 
 | Interaction | Behaviour |
 | --- | --- |
-| Tag filter | Chips on `/articles`: All / Craft / Attention / Tools (single select); cards hide when none of `tag1…3` matches; the active chip is neutral (`blog-surface-2` fill, `aria-pressed`) so the header's nav underline stays the viewport's one accent chrome element; state in `?tag=` |
+| Tag filter | Chips on `/articles`: All / Craft / Attention / Tools (single select); cards hide when no named tag matches; the active chip is neutral (`blog-surface-2` fill, `aria-pressed`) so the header's nav underline stays the viewport's one accent chrome element; state in `?tag=` |
 | Comment form | Name (required), email (format), comment (≥ 10 chars) → 600 ms disabled → a new `blog.comment` appears at the end of the list for this page session; success text "Posted locally — this demo keeps nothing." |
 | Newsletter | Email format → 600 ms → success text |
-| Reading time | `ceil(bodyLength / 1100)` minutes, rendered "6 min read" in the byline |
+| Reading time | `ceil(body.length / 1100)` minutes, rendered "6 min read" in the byline |
 | Header current item | 2px accent underline on the nav item whose `href` prefixes `location.pathname` |
 
 ## 9. Image shot list — 10 files

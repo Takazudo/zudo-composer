@@ -45,48 +45,6 @@
         }
       },
       {
-        "id": "article-cards-by-tag-tag1-tag1",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "articles-tag1",
-        "target": {
-          "nodeId": "article-card",
-          "prop": "tag1"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
-        "id": "article-cards-by-tag-tag2-tag2",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "articles-tag2",
-        "target": {
-          "nodeId": "article-card",
-          "prop": "tag2"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
-        "id": "article-cards-by-tag-tag3-tag3",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "articles-tag3",
-        "target": {
-          "nodeId": "article-card",
-          "prop": "tag3"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
         "id": "article-cards-by-tag-slug-href",
         "projection": {
           "kind": "value"

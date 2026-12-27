@@ -186,3 +186,26 @@ it("changes only bound Wick Lamp prices across the compiled Nightjar routes", as
     expect(await readFile(source, "utf8")).toEqual(original);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
+
+it("publishes a fourth shelf in order, with a distinct record id, address and label", async () => {
+  const project = structuredClone(compiled.project);
+  const { entries, id: providerId } = project.providers.content[0]!;
+  const shelf = structuredClone(entries.find(entry => entry.id === "desk")!);
+  shelf.id = "fourth";
+  Object.assign(shelf.values, { "categories-slug": "outside", "categories-name": "Field kit", "categories-order": 0 });
+  entries.push(shelf);
+  entries.find(entry => entry.id === "field-pen")!.values["products-category"] = { providerId, modelId: "categories", recordId: shelf.id };
+  const directory = await mkdtemp(resolve(tmpdir(), "shop-shelf-"));
+  try {
+    const projectPath = resolve(directory, "candidate.json");
+    await writeFile(projectPath, JSON.stringify(project));
+    const result = await compileStaticSite({ projectPath, pack: componentPack, assetsStoreRoot: resolve(packageRoot, "cms/assets") });
+    const at = (path: string) => nodes(result.build.routes.find(route => route.pathname === path)!);
+    const cards = (path: string) => at(path).filter(item => item.componentId === "shop.product-card");
+    expect(cards("/outside").map(card => card.props.slug)).toEqual(["field-pen"]);
+    expect(cards("/desk").map(card => card.props.slug)).not.toContain("field-pen");
+    expect(cards("/products").find(card => card.props.slug === "field-pen")?.props).toMatchObject({ category: "outside", categoryName: "Field kit" });
+    expect(at("/").filter(item => item.componentId === "shop.category-tile")[0]?.props.href).toBe("/outside");
+    expect(at("/products").filter(item => item.componentId === "shop.category-filter").map(item => item.props.label)).toEqual(["Field kit", "Desk", "Carry", "Light"]);
+  } finally { await rm(directory, { recursive: true }); }
+});

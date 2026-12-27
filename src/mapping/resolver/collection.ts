@@ -71,6 +71,8 @@ export function evaluateCollectionQuery(options: {
   query: MappingCollectionQuery;
   /** Where the list stands; nothing encloses it by default. */
   enclosing?: EnclosingEntries;
+  unfinished?: boolean;
+  owner?: (ref: ContentEntryRef) => { record: ContentEntryRecord; model: ContentModelRecord } | undefined;
 }): MappingCollectionEvaluation {
   const { model, providerId } = options;
   const query = queryInside(options.query, model, options.enclosing ?? []);
@@ -101,6 +103,33 @@ export function evaluateCollectionQuery(options: {
   const allEntriesById = new Map(options.entries.map((entry) => [entry.id, entry]));
   const all = options.entries.filter((entry) => entry.modelId === model.id);
   const byId = new Map(all.map((entry) => [entry.id, entry]));
+  // Resolve the whole relation before limiting it. A stale tail must not
+  // silently become valid just because the page displays the first item.
+  const from = query.fromEnclosing;
+  if (from) {
+    const blocked = (message: string): MappingCollectionEvaluation => ({
+      status: "blocked", entries: [], diagnostics: [{ code: "invalid-condition-value", severity: "blocking", fieldId: from.fieldId, message }],
+    });
+    const nearest = options.enclosing?.find(ref => ref.providerId === from.providerId && ref.modelId === from.modelId);
+    const owner = nearest && options.owner?.(nearest);
+    if (!owner || owner.record.id !== nearest?.recordId || owner.record.modelId !== from.modelId || owner.model.id !== from.modelId) {
+      return { status: "blocked", entries: [], diagnostics: [{ code: "enclosing-entry-missing", severity: "blocking", fieldId: from.fieldId, message: `No enclosing Entry supplies "${from.fieldId}".` }] };
+    }
+    const field = owner.model.document.fields.find(candidate => candidate.id === from.fieldId);
+    if ((field?.kind !== "reference-list" && field?.kind !== "reference") || field.target.providerId !== providerId || field.target.recordId !== model.id) return blocked(`Field "${from.fieldId}" must refer to ${providerId}/${model.id}.`);
+    const value = owner.record.values[field.id];
+    if (value === undefined && (!field.required || options.unfinished)) return { status: "ready", entries: [], diagnostics };
+    if (!isValueValidForField(field, value)) return blocked(`Invalid references in "${field.id}".`);
+    const named = (Array.isArray(value) ? value : [value]) as readonly ContentEntryRef[];
+    const selected: ContentEntryRecord[] = [];
+    for (const { recordId } of named) {
+      const entry = byId.get(recordId);
+      if (options.unfinished && (!entry || !eligible(entry, query))) continue;
+      if (!entry || !eligible(entry, query)) return blocked(`Field "${field.id}" names a missing, unpublished or wrongly typed Entry "${recordId}".`);
+      if (query.conditions.every(condition => conditionMatches(entry.values[condition.fieldId], condition))) selected.push(entry);
+    }
+    return { status: "ready", entries: selected.slice(0, query.limit), diagnostics };
+  }
   const pinned: ContentEntryRecord[] = [];
   const seen = new Set<string>();
   for (const pin of query.pins) {

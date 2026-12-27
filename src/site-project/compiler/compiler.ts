@@ -338,6 +338,15 @@ export async function compileSiteProject(
     return promise;
   };
 
+  const owner = (ref: ContentEntryRef) => {
+    const record = adapters.content.catalog.resolveEntry(ref);
+    const model = adapters.content.catalog.resolveModel({ providerId: ref.providerId, recordId: ref.modelId });
+    return record && model ? { record, model } : undefined;
+  };
+  const references = { resolveEntry: adapters.content.catalog.resolveEntry, includeDrafts: policy === "authoring-preview" && options.unfinishedEntries === true };
+  const issueText = (rule: MappingRecord, item: { message: string; sourceFieldId?: string; fieldId?: string }) =>
+    `Rule "${rule.id}" (${item.sourceFieldId ?? item.fieldId ?? rule.document.name}): ${item.message}`;
+
   const attachmentsByOwner = groupBy(snapshot.collectionAttachments, ({ composition }) => refKey(composition));
   const materializationSources = new Map<string, MaterializationSources>();
   /** Fills the lists of `document` in place: it belongs to the page being compiled. */
@@ -376,17 +385,17 @@ export async function compileSiteProject(
       if (!mapping) { diagnostics.push({ severity: "blocking", code: "attachment-mapping-not-found", message: "Collection attachment Mapping was not found.", path: attachmentPath, ...routeContext }); return undefined; }
       if (mapping.document.mode.kind !== "collection") { diagnostics.push({ severity: "blocking", code: "attachment-mapping-not-collection", message: "Collection attachment Mapping is not in collection mode.", path: attachmentPath, ...routeContext }); return undefined; }
       const prepared = await prepareMapping(mapping);
-      if (prepared.definition.status !== "ready" || !prepared.definition.composition || prepared.content.status !== "resolved") { diagnostics.push({ severity: "blocking", code: "attachment-mapping-blocked", message: "Collection attachment Mapping definition could not be resolved.", path: attachmentPath, ...routeContext }); return undefined; }
+      if (prepared.definition.status !== "ready" || !prepared.definition.composition || prepared.content.status !== "resolved") { diagnostics.push({ severity: "blocking", code: "attachment-mapping-blocked", message: prepared.definition.diagnostics.map(item => issueText(mapping, item)).join(" ") || "Collection attachment Mapping definition could not be resolved.", path: attachmentPath, ...routeContext }); return undefined; }
       if (prepared.definition.composition.document.binding) { diagnostics.push({ severity: "blocking", code: "attachment-linked-source-unsupported", message: "Collection attachments require a detached Mapping Composition.", path: attachmentPath, ...routeContext }); return undefined; }
-      const query = evaluateCollectionQuery({ model: prepared.content.model, providerId: mapping.document.contentModel.providerId, entries: prepared.content.snapshot.entries, enclosing, query: { ...mapping.document.mode.query, publication: policy === "authoring-preview" ? mapping.document.mode.query.publication : "published-only" } });
-      for (const item of query.diagnostics) if (item.severity === "blocking") diagnostics.push({ severity: "blocking", code: `attachment-${item.code}`, message: item.message, path: attachmentPath, ...routeContext, ...(item.entryId ? { entry: { providerId: mapping.document.contentModel.providerId, recordId: item.entryId } } : {}) });
+      const query = evaluateCollectionQuery({ model: prepared.content.model, providerId: mapping.document.contentModel.providerId, entries: prepared.content.snapshot.entries, enclosing, owner, unfinished: options.unfinishedEntries, query: { ...mapping.document.mode.query, publication: policy === "authoring-preview" ? mapping.document.mode.query.publication : "published-only" } });
+      for (const item of query.diagnostics) if (item.severity === "blocking") diagnostics.push({ severity: "blocking", code: `attachment-${item.code}`, message: issueText(mapping, item), path: attachmentPath, ...routeContext, ...(item.entryId ? { entry: { providerId: mapping.document.contentModel.providerId, recordId: item.entryId } } : {}) });
       if (query.status === "blocked") return undefined;
       const roots: CompositionNode[] = [];
       for (const entry of query.entries) {
         const remaining = nodeBudget - total;
         if (countNodes(prepared.definition.composition.document.root) > remaining) { diagnostics.push({ severity: "blocking", code: "attachment-materialization-limit", message: `Collection attachment materialization exceeds the ${MAX_MATERIALIZED_NODES.toLocaleString("en-US")} component-node limit.`, path: attachmentPath, ...routeContext }); return undefined; }
-        const evaluation = evaluateResolvedMapping(prepared.definition, entry, { routeResolver: links, unfinished: options.unfinishedEntries });
-        if (evaluation.status !== "ready" || !evaluation.document) { diagnostics.push({ severity: "blocking", code: "attachment-entry-mapping-blocked", message: `Collection Entry "${entry.id}" could not be mapped.`, path: attachmentPath, ...routeContext, entry: { providerId: mapping.document.contentModel.providerId, recordId: entry.id } }); return undefined; }
+        const evaluation = evaluateResolvedMapping(prepared.definition, entry, { routeResolver: links, references, unfinished: options.unfinishedEntries });
+        if (evaluation.status !== "ready" || !evaluation.document) { diagnostics.push({ severity: "blocking", code: "attachment-entry-mapping-blocked", message: evaluation.entryDiagnostics.filter(item => item.severity === "blocking").map(item => issueText(mapping, item)).join(" "), path: attachmentPath, ...routeContext, entry: { providerId: mapping.document.contentModel.providerId, recordId: entry.id } }); return undefined; }
         // Most lists hold no list of their own, which leaves nothing to fill in.
         const nested = !attachmentsByOwner.has(refKey(mapping.document.composition)) ? evaluation.document : await materializeCollectionAttachments(mapping.document.composition, evaluation.document, routeContext, { enclosing: [{ providerId: mapping.document.contentModel.providerId, modelId: entry.modelId, recordId: entry.id }, ...enclosing], links }, [...stack, ownerKey], remaining);
         if (!nested) return undefined;
@@ -487,7 +496,7 @@ export async function compileSiteProject(
       diagnostics.push({
         severity: "blocking",
         code: `mapping-${item.code}`,
-        message: item.message,
+        message: issueText(mapping, item),
         path: `${mappingSelector(prepared.ref)}["document"]["bindings"]${item.bindingId ? `..[?(@.id==${JSON.stringify(item.bindingId)})]` : ""}`,
         pathname: indexed.pathname,
         nodeId: indexed.node.id,
@@ -558,9 +567,9 @@ export async function compileSiteProject(
         continue;
       }
       selectedEntry = { providerId: mapping.document.contentModel.providerId, modelId: entry.modelId, recordId: entry.id };
-      const evaluation = evaluateResolvedMapping(definition, entry, { routeResolver: links, unfinished: options.unfinishedEntries });
+      const evaluation = evaluateResolvedMapping(definition, entry, { routeResolver: links, references, unfinished: options.unfinishedEntries });
       for (const item of evaluation.entryDiagnostics.filter((candidate) => candidate.severity === "blocking")) {
-        diagnostics.push({ severity: "blocking", code: `mapping-${item.code}`, message: item.message, path: entrySelector(selectedEntry), pathname: expanded.pathname, nodeId: node.id, entry: selectedEntry });
+        diagnostics.push({ severity: "blocking", code: `mapping-${item.code}`, message: issueText(mapping, item), path: entrySelector(selectedEntry), pathname: expanded.pathname, nodeId: node.id, entry: selectedEntry });
       }
       if (evaluation.status !== "ready" || !evaluation.document) continue;
       localDocument = evaluation.document;

@@ -33,7 +33,8 @@
       {
         "id": "product-page-category-eyebrow",
         "projection": {
-          "kind": "reference-id"
+          "fieldId": "categories-name",
+          "kind": "reference-field"
         },
         "sourceFieldId": "products-category",
         "target": {

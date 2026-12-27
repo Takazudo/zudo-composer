@@ -1,10 +1,10 @@
 import { defineComponent } from "@zudo-composer/component-contract";
-import { For, Show, batch, computed, getScope, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
+import { type Ref, Show, batch, computed, getScope, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import { GRID_ITEM_LINK } from "./grid-link";
 import { SHOP_SORTS, computeGridView, type GridItemData, type GridItemView, type GridView, type ShopSort } from "./grid-view";
 import { createItemRegistry } from "./item-registry";
 import { PaginationControls } from "./pagination";
-import { answerLink } from "./slot-link";
+import { answerLink, requestLink, slotLink } from "./slot-link";
 import { CAPS, CONTROL } from "./tone";
 
 export interface ProductGridProps {
@@ -13,6 +13,7 @@ export interface ProductGridProps {
   pageSize: number;
   defaultSort: ShopSort;
   emptyText: string;
+  filters?: Child | object;
   items?: Child | object;
 }
 
@@ -54,11 +55,34 @@ function writeQuery(state: ToolbarState, defaultSort: ShopSort): void {
   history.replaceState(history.state, "", `${location.pathname}${query ? `?${query}` : ""}${location.hash}`);
 }
 
-function label(category: string): string {
-  return category.charAt(0).toUpperCase() + category.slice(1);
+const FILTER = slotLink<{ categories: ReadonlySignal<readonly string[]>; toggleCategory(slug: string): void }>("shop-category");
+interface CategoryFilterProps { slug: string; label: string }
+
+export function CategoryFilter({ slug, label }: CategoryFilterProps) {
+  const button: Ref<HTMLButtonElement> = { current: null };
+  const filter = signal<NonNullable<typeof FILTER.value> | undefined>(undefined);
+  getScope().onActivate(() => { filter.value = requestLink(FILTER, button.current); });
+  const active = computed(() => filter.value?.categories.value.includes(slug) ?? false);
+  return (
+    <button type="button" ref={button} aria-pressed={active} on:click={() => filter.value?.toggleCategory(slug)}
+      class={computed(() => `h-shop-control-h px-shop-hsp-sm border text-shop-body hover:bg-shop-inverse-bg hover:text-shop-inverse-fg ${active.value ? "border-shop-fg-strong bg-shop-surface-2 text-shop-fg-strong" : "border-shop-border text-shop-fg"}`)}>
+      {label}
+    </button>
+  );
 }
 
-export function ProductGrid({ toolbar = true, chips = true, pageSize = 8, defaultSort = "featured", emptyText = "No products match.", items }: ProductGridProps) {
+export const categoryFilterComponent = defineComponent<CategoryFilterProps>()(CategoryFilter, {
+  id: "shop.category-filter",
+  schemaVersion: 1,
+  title: "Category filter",
+  category: "Catalog",
+  description: "One category in the product grid toolbar.",
+  source: { module: "demo-webshop/components", exportKind: "named", exportName: "CategoryFilter" },
+  defaults: { slug: "", label: "Category" },
+  fields: [{ kind: "text", prop: "slug", label: "Slug" }, { kind: "text", prop: "label", label: "Name" }],
+});
+
+export function ProductGrid({ toolbar = true, chips = true, pageSize = 8, defaultSort = "featured", emptyText = "No products match.", filters, items }: ProductGridProps) {
   const scope = getScope();
   const categories = signal<readonly string[]>([]);
   const sort = signal<string>(defaultSort);
@@ -113,33 +137,17 @@ export function ProductGrid({ toolbar = true, chips = true, pageSize = 8, defaul
     });
 
   const countText = computed(() => `${view.value.matchCount} ${view.value.matchCount === 1 ? "product" : "products"}`);
-  const chipCategories = computed(() => view.value.categories);
+
 
   return (
-    <div class="flex flex-col gap-shop-vsp-md" on:shop-grid-item={answerLink(GRID_ITEM_LINK, host)}>
+    <div class="flex flex-col gap-shop-vsp-md" on:shop-category={answerLink(FILTER, { categories, toggleCategory })} on:shop-grid-item={answerLink(GRID_ITEM_LINK, host)}>
       {toolbar && (
         <div class="flex flex-col gap-shop-vsp-sm border-b border-shop-border pb-shop-vsp-sm shop-md:flex-row shop-md:items-center shop-md:justify-between">
           <p class={`${CAPS} text-shop-muted`} aria-live="polite">
             {countText}
           </p>
           <div class="flex flex-wrap items-center gap-shop-hsp-xs">
-            {chips && (
-              <For each={chipCategories} by={(category) => category}>
-                {(category) => {
-                  const active = computed(() => categories.value.includes(category.value));
-                  return (
-                    <button
-                      type="button"
-                      aria-pressed={active}
-                      on:click={() => toggleCategory(category.value)}
-                      class={computed(() => `h-shop-control-h px-shop-hsp-sm border text-shop-body hover:bg-shop-inverse-bg hover:text-shop-inverse-fg ${active.value ? "border-shop-fg-strong bg-shop-surface-2 text-shop-fg-strong" : "border-shop-border text-shop-fg"}`)}
-                    >
-                      {label(category.value)}
-                    </button>
-                  );
-                }}
-              </For>
-            )}
+            {chips && (filters as Child)}
             <label class="flex items-center gap-shop-hsp-xs text-shop-caption text-shop-muted">
               <span class="uppercase tracking-shop-caps">Sort</span>
               <select
@@ -193,5 +201,6 @@ export const productGridComponent = defineComponent<ProductGridProps>()(ProductG
     { kind: "select", prop: "defaultSort", label: "Default sort", options: ["featured", "price-asc", "price-desc", "name"] },
     { kind: "text", prop: "emptyText", label: "Empty text" },
   ],
-  slots: [{ id: "items", prop: "items", label: "Products", cardinality: "many", accepts: ["shop.product-card"] }],
+  slots: [{ id: "filters", prop: "filters", label: "Categories", cardinality: "many", accepts: ["shop.category-filter"] },
+    { id: "items", prop: "items", label: "Products", cardinality: "many", accepts: ["shop.product-card"] }],
 });

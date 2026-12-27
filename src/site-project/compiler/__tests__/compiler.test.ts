@@ -602,3 +602,44 @@ describe("SiteProject compiler", () => {
     expect(result.build.routes[0]!.composition.document.root[0]!.props.title).toBe("Original");
   });
 });
+
+describe("referenced fields at release", () => {
+  function fixture() {
+    const contentModel = model();
+    const target = { providerId: "content-filesystem", recordId: "articles" };
+    contentModel.document.fields.push({ id: "related", key: "related", label: "Related", kind: "reference", required: true, target });
+    const first = entry("a", "Alpha"), second = entry("b", "Beta");
+    const ref = { providerId: target.providerId, modelId: target.recordId, recordId: "b" };
+    first.values.related = ref;
+    second.values.related = { ...ref, recordId: "a" };
+    const value = project({ root: page("articles", "articles", mappingSource()), contentModel, entries: [first, second] });
+    value.providers.mappings[0]!.records[0]!.document.bindings = [{
+      id: "related-title", sourceFieldId: "related", projection: { kind: "reference-field", fieldId: "title" },
+      target: { nodeId: "landing-leaf", prop: "title" }, transform: { kind: "identity" },
+    }];
+    return { value, first, second, ref };
+  }
+
+  it("follows renames without changing unrelated values or the saved owner", async () => {
+    const { value, first, second } = fixture();
+    const before = structuredClone(first);
+    for (const name of ["Beta", "Renamed"]) {
+      second.values.title = name;
+      const result = await compile(value);
+      expect(result.status).toBe("ready");
+      if (result.status === "ready") expect(result.build.routes.map(route => route.composition.document.root[0]!.props.title)).toEqual([name, "Alpha"]);
+      expect(first).toEqual(before);
+    }
+  });
+
+  it.each(["deleted", "draft", "provider", "type"])("reports the rule and field for a %s failure", async failure => {
+    const { value, first, second, ref } = fixture();
+    if (failure === "deleted") value.providers.content[0]!.entries.pop();
+    if (failure === "draft") second.lifecycle = "draft";
+    if (failure === "provider") first.values.related = { ...ref, providerId: "other" };
+    if (failure === "type") first.values.related = { ...ref, modelId: "other" };
+    const result = await compile(value);
+    expect(result.status).toBe("blocked");
+    if (result.status === "blocked") expect(result.diagnostics.some(item => item.message.includes("article-page") && item.message.includes("related"))).toBe(true);
+  });
+});

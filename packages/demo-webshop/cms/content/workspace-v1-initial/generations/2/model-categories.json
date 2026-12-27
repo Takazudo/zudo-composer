@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-09-12T00:00:00.000Z",
   "document": {
-    "description": "The three shelves of the shop. Every shelf is a page of its own.",
+    "description": "The shelves of the shop. Every shelf is a page of its own.",
     "fields": [
       {
         "id": "categories-name",

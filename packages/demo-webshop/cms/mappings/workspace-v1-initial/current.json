@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generation": 2,
-  "mutationToken": "a117cd6695414872bff067a79dad3ea7a1b38fbf5f8d46da2b424927c625cbc5",
+  "mutationToken": "e5649ebbbc6385c7c88d03b47b4d1ce9f02b624a8cb16676647c01c2c38e4066",
   "entries": [
     {
       "id": "about-page",
@@ -18,6 +18,10 @@
     {
       "id": "catalog",
       "digest": "c48d80542fe520ea7c333928af9b2817bc5c2e1a0902be4b2db299dfc86f5f50"
+    },
+    {
+      "id": "category-filters",
+      "digest": "eaaa3cda6344c4f46a28e768215609cf4eba34da8fc5868040d5f1ab4c1c77f7"
     },
     {
       "id": "category-tile",
@@ -37,7 +41,7 @@
     },
     {
       "id": "featured-product-cards",
-      "digest": "6911fd6a190477a2b9471dd2531172b8767ca4b29e5ac99e90647095680cdc67"
+      "digest": "077ed6bf051e52c466a48beabb1b2638e11ee59a929475b359d871e606f65f79"
     },
     {
       "id": "footer",
@@ -65,7 +69,7 @@
     },
     {
       "id": "product-card",
-      "digest": "5c30f2791fbd09323bc0145ebef6d04401008ab0aecb5cf4e9a3ad36551f757b"
+      "digest": "00150efe1cea0a3874c3849e57d79f7a5611dd7045bfded48a484d7fe7f7058c"
     },
     {
       "id": "product-details-heading",
@@ -73,11 +77,11 @@
     },
     {
       "id": "product-page",
-      "digest": "46155f49214a85bf95a23016bf58341144321673b515f4c56bf6681b4a0cc70c"
+      "digest": "6c0f896c27640702d68a2cd09e04544b26dc480d08aea9aebe3958bae1bc78f0"
     },
     {
       "id": "related-product-cards",
-      "digest": "158e001b007f800d94d399476fb34e68b914b916b4d9278796326930c3144386"
+      "digest": "0d07b0587044cdde0bb5e01d84efc422690d94aa4dee6dce89e6c9dad9739353"
     },
     {
       "id": "shelf-page",
@@ -85,7 +89,7 @@
     },
     {
       "id": "shelf-product-cards",
-      "digest": "e376f2250b49deb80c8786c8fc09ee2a0428914a8fed4eebbc4ee80b687f76b9"
+      "digest": "b5599ed11430904c12fb0e1dfd60be85a77ebe8e2fbba713ad7c4dac9a9fa07f"
     }
   ]
 }

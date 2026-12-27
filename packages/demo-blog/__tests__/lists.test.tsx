@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { ArticleCard, ArticleList, Comment, CommentList, RelatedArticles } from "../components/pack";
+import { Tag, ArticleCard, ArticleList, Comment, CommentList, RelatedArticles } from "../components/pack";
 import { fireEvent, render, settle } from "./render";
 
 // Cards are materialised child nodes in the list's slot, exactly as a collection
 // attachment delivers them; the list filters by context, never by array prop.
+const tags = (variant: "card" | "filter", ...slugs: string[]) => slugs.map(slug => <Tag key={slug} label={slug} slug={slug} variant={variant} />);
 const cards = () => [
-  <ArticleCard key="a" title="Sharpen before you cut" slug="sharpen-before-you-cut" tag1="craft" tag2="tools" />,
-  <ArticleCard key="b" title="The quiet hour" slug="the-quiet-hour" tag1="attention" />,
-  <ArticleCard key="c" title="Reading slowly on purpose" slug="reading-slowly-on-purpose" tag1="attention" tag2="craft" />,
-  <ArticleCard key="d" title="Notes that survive the week" slug="notes-that-survive-the-week" tag1="tools" />,
+  <ArticleCard key="a" title="Sharpen before you cut" slug="sharpen-before-you-cut" tags={tags("card", "craft", "tools")} />,
+  <ArticleCard key="b" title="The quiet hour" slug="the-quiet-hour" tags={tags("card", "attention")} />,
+  <ArticleCard key="c" title="Reading slowly on purpose" slug="reading-slowly-on-purpose" tags={tags("card", "attention", "craft")} />,
+  <ArticleCard key="d" title="Notes that survive the week" slug="notes-that-survive-the-week" tags={tags("card", "tools")} />,
 ];
 
 function visibleTitles(container: Element): string[] {
@@ -22,7 +23,7 @@ afterEach(() => {
 
 describe("blog.article-list tag filter", () => {
   it("hides cards whose tags miss the active chip and counts the visible ones", async () => {
-    const { container, getByRole, getByText } = render(<ArticleList chips articles={cards()} />);
+    const { container, getByRole, getByText } = render(<ArticleList chips filters={tags("filter", "craft", "tools", "attention")} articles={cards()} />);
     await settle();
     expect(visibleTitles(container)).toHaveLength(4);
     expect(getByText("4 articles")).toBeTruthy();
@@ -42,7 +43,7 @@ describe("blog.article-list tag filter", () => {
 
   it("starts from the ?tag= query and shows the empty text when nothing matches", async () => {
     history.replaceState(null, "", "/site/articles?tag=tools");
-    const { container, getByText } = render(<ArticleList chips tagOptions={["craft", "tools", "gardening"]} articles={cards()} />);
+    const { container, getByText } = render(<ArticleList chips filters={tags("filter", "craft", "tools", "gardening")} articles={cards()} />);
     await settle();
     expect(visibleTitles(container)).toEqual(["Sharpen before you cut", "Notes that survive the week"]);
     fireEvent.click(getByText("gardening"));
@@ -66,7 +67,7 @@ describe("blog.article-list tag filter", () => {
   });
 
   it("renders a card with no host list visibly", async () => {
-    const { container } = render(<ArticleCard title="Alone" tag1="craft" />);
+    const { container } = render(<ArticleCard title="Alone" tags={tags("card", "craft")} />);
     await settle();
     expect(visibleTitles(container)).toEqual(["Alone"]);
   });

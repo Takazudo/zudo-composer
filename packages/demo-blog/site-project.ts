@@ -82,23 +82,16 @@ const tags = site.model({
 const articles = site.model({
   name: "Articles",
   kind: "collection",
-  description: "Essays. tag1–3 and the author* fields are written by site-project.ts from `tags` and `author` so components can receive them as scalar props.",
+  description: "Essays with an author and an ordered list of tags.",
   fields: [
     { key: "title", kind: "text" },
     { key: "slug", kind: "slug" },
     { key: "intro", kind: "long-text" },
     { key: "cover", kind: "asset-use", use: "image", label: "Cover", required: true },
     { key: "body", kind: "markdown" },
-    { key: "bodyLength", kind: "number", label: "Body length (characters)" },
     { key: "date", kind: "date" },
     { key: "author", kind: "reference", target: authors },
     { key: "tags", kind: "reference-list", target: tags },
-    { key: "tag1", kind: "text", label: "Tag 1" },
-    { key: "tag2", kind: "text", label: "Tag 2", required: false },
-    { key: "tag3", kind: "text", label: "Tag 3", required: false },
-    { key: "authorName", kind: "text" },
-    { key: "authorBio", kind: "long-text" },
-    { key: "authorAvatar", kind: "asset-use", use: "image", label: "Author avatar", required: true },
     ...sharingFields,
   ],
 });
@@ -280,7 +273,6 @@ const articleInputs: ArticleInput[] = [
 ];
 
 const articleEntries = new Map<string, Entry>(articleInputs.map((article) => {
-  const author = authorInputs[article.author];
   const body = articleBody(article.slug);
   return [article.slug, site.entry(articles, {
     id: `article-${article.slug}`,
@@ -290,16 +282,9 @@ const articleEntries = new Map<string, Entry>(articleInputs.map((article) => {
       intro: article.intro,
       cover: imageUse(ASSET_IDS[article.cover], article.alt, { caption: article.caption }),
       body,
-      bodyLength: body.length,
       date: article.date,
       author: entryRef(authorEntries[article.author]),
       tags: article.tags.map((tag) => entryRef(tagEntries[tag])),
-      tag1: article.tags[0],
-      tag2: article.tags[1] ?? "",
-      tag3: article.tags[2] ?? "",
-      authorName: author.name,
-      authorBio: author.bio,
-      authorAvatar: imageUse(ASSET_IDS[author.avatar], author.avatarAlt),
       keywords: article.tags.join(", "),
       socialImage: shareImage(article.cover),
     },
@@ -517,12 +502,23 @@ const cardMapping = (name: string, mode: Omit<CollectionModeInput, "kind">) => s
   composition: articleCard,
   mode: { kind: "collection", sort: byDateDesc, ...mode },
   bindings: [
-    ...fill("article-card", { title: "title", slug: "slug", intro: "intro", tag1: "tag1", tag2: "tag2", tag3: "tag3" }),
+    ...fill("article-card", { title: "title", slug: "slug", intro: "intro" }),
     { field: "slug", nodeId: "article-card", prop: "href", transform: { kind: "prefix", prefix: "/articles/" } },
     { field: "date", nodeId: "article-card", prop: "date", transform: { kind: "date-medium" } },
     ...picture("article-card", "cover"),
   ],
 });
+
+const tagRule = (variant: "filter" | "link" | "heading" | "card") => site.mapping({
+  name: `Tag ${variant}`,
+  model: tags,
+  composition: site.page({ name: `Tag ${variant}`, root: [node("blog.tag", { variant }, {}, `tag-${variant}`)] }),
+  mode: variant === "filter" ? inOrder : {
+    kind: "collection", fromEnclosing: { model: articles, field: "tags" }, limit: variant === "heading" ? 1 : 1000,
+  },
+  bindings: fill(`tag-${variant}`, { label: "name", slug: "slug" }),
+});
+site.attach(tagRule("card"), { nodeId: "article-card", slotId: "tags" });
 
 const allCards = cardMapping("Article cards all", {});
 const relatedCards = cardMapping("Article cards related", { limit: 4 });
@@ -590,7 +586,7 @@ const articlesPage = site.page({
   template: frame,
   root: [
     node("blog.page-heading", {}, {}, "articles-heading"),
-    node("blog.article-list", { chips: true, columns: "3", mode: "all", tagOptions: Object.keys(tagInputs) }, {}, "articles-all"),
+    node("blog.article-list", { chips: true, columns: "3", mode: "all" }, {}, "articles-all"),
   ],
 });
 const articlesMapping = site.mapping({
@@ -599,6 +595,7 @@ const articlesMapping = site.mapping({
   composition: articlesPage,
   bindings: fill("articles-heading", { eyebrow: "eyebrow", heading: "heading", intro: "intro" }),
 });
+site.attach(tagRule("filter"), { nodeId: "articles-all", slotId: "filters" });
 site.attach(allCards, { nodeId: "articles-all", slotId: "articles" });
 
 const tagPage = site.page({
@@ -662,7 +659,7 @@ const articlePage = site.page({
   root: [
     node("blog.article-header", {}, { avatar: [node("blog.avatar", {}, {}, "article-avatar")] }, "article-header"),
     node("blog.prose-body", { dropCap: true }, {}, "article-body"),
-    node("blog.tag-list", { basePath: "/" }, {}, "article-tags"),
+    node("blog.tag-list", {}, {}, "article-tags"),
     node("blog.author-card", { variant: "inline" }, {}, "article-author"),
     node("blog.section", { rule: true }, {
       content: [holder("article-related-heading"), node("blog.related-articles", { heading: "", limit: 3 }, {}, "article-related")],
@@ -674,23 +671,31 @@ site.attach(relatedHeading, { nodeId: "article-related-heading", slotId: "conten
 site.attach(relatedCards, { nodeId: "article-related", slotId: "articles" });
 site.attach(discussion, { nodeId: "article-discussion", slotId: "content" }, "article-discussion");
 
+site.attach(tagRule("link"), { nodeId: "article-tags", slotId: "tags" });
+site.attach(tagRule("heading"), { nodeId: "article-header", slotId: "eyebrow" });
+
+const authorPicture = (nodeId: string) => (["url", "alt"] as const).map(image => ({
+  id: `${nodeId}-${image}`, field: "author", nodeId, prop: image === "url" ? "src" : "alt",
+  projection: { kind: "reference-field" as const, fieldId: authors.fieldId("avatar"), image },
+}));
 const articlePageMapping = site.mapping({
   name: "Article page",
   model: articles,
   composition: articlePage,
   mode: { kind: "collection", sort: byDateDesc },
   bindings: [
-    ...fill("article-header", { eyebrow: "tag1", title: "title", intro: "intro", authorName: "authorName", bodyLength: "bodyLength" }),
+    ...fill("article-header", { title: "title", intro: "intro", body: "body" }),
+    { field: "author", nodeId: "article-header", prop: "authorName", projection: { kind: "reference-field", fieldId: authors.fieldId("name") } },
     { field: "author", nodeId: "article-header", prop: "authorHref", projection: { kind: "route-link" } },
     { field: "date", nodeId: "article-header", prop: "date", transform: { kind: "date-medium" } },
     ...picture("article-header", "cover"),
     { field: "cover", nodeId: "article-header", prop: "caption", projection: { kind: "asset-text", field: "caption" } },
-    ...picture("article-avatar", "authorAvatar"),
+    ...authorPicture("article-avatar"),
     ...fill("article-body", { markdown: "body" }),
-    ...fill("article-tags", { tag1: "tag1", tag2: "tag2", tag3: "tag3" }),
-    ...fill("article-author", { name: "authorName", bio: "authorBio" }),
+    { field: "author", nodeId: "article-author", prop: "name", projection: { kind: "reference-field", fieldId: authors.fieldId("name") } },
+    { field: "author", nodeId: "article-author", prop: "bio", projection: { kind: "reference-field", fieldId: authors.fieldId("bio") } },
     { field: "author", nodeId: "article-author", prop: "href", projection: { kind: "route-link" } },
-    ...picture("article-author", "authorAvatar").map((binding) => ({ ...binding, id: `article-page-author-card-${binding.prop}` })),
+    ...authorPicture("article-author"),
   ],
 });
 

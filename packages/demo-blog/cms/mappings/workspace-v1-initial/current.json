@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generation": 2,
-  "mutationToken": "e05670333b575372e8cd035494a6a145486e2688d305aef868d17761352d25fd",
+  "mutationToken": "5a31640e32da8c1f5f8b8aab87b9d4bb0b5e9a9f6617b41f33043dd051395a7d",
   "entries": [
     {
       "id": "about-page",
@@ -9,23 +9,23 @@
     },
     {
       "id": "article-cards-all",
-      "digest": "adee55bf96ed0106bca4fff431cbd03c73aa47f82109dd1e42b324bdadc872d5"
+      "digest": "c863991a9d1a1b2ef053621b5f5e94de06d9667b3f28019ce78b2207c4cf43e7"
     },
     {
       "id": "article-cards-by-author",
-      "digest": "54cf9e1438c85dab46285e856788e532c6e356d79d62f2ae2cc69eb7af8dd401"
+      "digest": "56b8897bc9469b48a55fe8eea0882215435f8a20d3f29fdb7d9ee424902cce98"
     },
     {
       "id": "article-cards-by-tag",
-      "digest": "c244798da314ca8adf0f3e85cf3e99f0e3282fe7b10fa96128e789b3105bdc65"
+      "digest": "73198e018fde66e7ffe1bcef49663ea195746d5d45d74f780797b2811397f17f"
     },
     {
       "id": "article-cards-related",
-      "digest": "dfdfeeae7bce98acb8e1e52f1ca4dd5d2810dca16916670ad0b3ac9d92887c9e"
+      "digest": "79cb513b7e276066d105cdd2822cca7bada112e70704678b8118e0292f83c4c0"
     },
     {
       "id": "article-page",
-      "digest": "8db6c371e42191b13160e9f7dbd89a19072761324656bd0517b30e62f363664a"
+      "digest": "ffb84ddaba85f888a17e873d1b2ae54bea59a187362d8370ccad97d3daa18d50"
     },
     {
       "id": "articles",
@@ -86,6 +86,22 @@
     {
       "id": "newsletter-box",
       "digest": "56450513a06a76218603eab78c33315a8c15c3db137322b3a04efdeb27c46174"
+    },
+    {
+      "id": "tag-card",
+      "digest": "2edc6384431fde9e2b9d7146e17262515c4459022dc2095821e32c2e1f98b1c1"
+    },
+    {
+      "id": "tag-filter",
+      "digest": "481493a19926f996645dd7888d040fbd759fa316949b6decb124c41ad4dc2c50"
+    },
+    {
+      "id": "tag-heading",
+      "digest": "d6690315ab994b03941106bc5d9eafa40e00e16b628344a26b76a790d7dd8db3"
+    },
+    {
+      "id": "tag-link",
+      "digest": "799c7647c2aef6de8241c32cbc11b08f103d97d88d338a50f2d2895d604f155f"
     },
     {
       "id": "tag-page",

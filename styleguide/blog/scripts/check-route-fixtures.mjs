@@ -14,7 +14,7 @@ for (const key of ["window", "document", "location", "history", "navigator", "lo
 
 const { flush, h } = await import("@takazudo/zfb/zudo-react");
 const { mount } = await import("@takazudo/zfb/zudo-react/client");
-const { ArticleCard, ArticleList, Comment, CommentList, Header, NavLink } = await import("../src/generated/blog-pack.js");
+const { Tag, ArticleCard, ArticleList, Comment, CommentList, Header, NavLink } = await import("../src/generated/blog-pack.js");
 const { articles, comments } = await import("../src/generated/content.js");
 
 const identity = { component: "BlogRouteFixture", build: "zc-sg-blog-route-fixtures" };
@@ -42,7 +42,7 @@ async function render(child) {
 
 const cards = () => articles.map((article) => h(ArticleCard, {
   title: article.title, slug: article.slug,
-  tag1: article.tag1, tag2: article.tag2, tag3: article.tag3,
+  tags: article.tags.map(tag => h(Tag, { ...tag, variant: "card" })),
 }));
 const visibleArticles = (html) => [...html.matchAll(/<article\b([^>]*)>([\s\S]*?)<\/article>/g)]
   .filter(([, attributes]) => !/\bhidden\b/.test(attributes))
@@ -56,7 +56,7 @@ assert(excluded.length === articles.length - 1 && !excluded.some((title) => titl
 
 setLocation("/articles", "?tag=craft");
 const tagged = await list("all", true);
-assert(tagged.length === articles.filter((article) => [article.tag1, article.tag2, article.tag3].includes("craft")).length &&
+assert(tagged.length === articles.filter((article) => article.tags.some(tag => tag.slug === "craft")).length &&
   tagged.some((title) => title.includes("Why drafts should look unfinished")), "Tag query did not filter real articles");
 
 setLocation("/articles/the-half-finished-list");

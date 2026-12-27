@@ -6,7 +6,7 @@ function LocalCompositionContent() {
   return (
     <>
       <PageHeading />
-      <ArticleList chips={true} columns="3" mode="all" tagOptions={["craft","attention","tools"]} />
+      <ArticleList chips={true} columns="3" mode="all" />
     </>
   );
 }

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generation": 2,
-  "mutationToken": "5e09339eb676bbf55bc10ef462d3ddaa78ed6632377ec7d97dd280f4331499f9",
+  "mutationToken": "af963f41894bbcefa7b6d0159df47623d2cbcff4f17545b8266c3451b973b84e",
   "entries": [
     {
       "id": "entry-about-margin-notes",
@@ -9,35 +9,35 @@
     },
     {
       "id": "entry-article-a-desk-with-one-thing-on-it",
-      "digest": "11be707946eca6c46fa4ec0d50ad2ec9a67a97b43e1ca12b7de7348737ea25d2"
+      "digest": "17beded854d0c83529a33a18cead69239a7cd0dce0a670f018211f5c5b810d38"
     },
     {
       "id": "entry-article-choosing-tools-you-can-repair",
-      "digest": "b9c29f17f2d5a5499e7d270dbe2f16f8ae110dfd6821c3aeb4614e99dbbe20b2"
+      "digest": "4a671c35a9c65da401b12f454c277d98fadb386b3af331acb6db0db34109a01c"
     },
     {
       "id": "entry-article-notes-that-survive-the-week",
-      "digest": "638b9e10d04abb82e1155978a2a1ce8bdad2e6933f32b68e967a39059bb4a8cd"
+      "digest": "ea19da1095832ae47d06c2bc33f67792f74018e8f79124ce8eeb915b1efeda00"
     },
     {
       "id": "entry-article-reading-slowly-on-purpose",
-      "digest": "58ef36cae79e1d2e13b8785d1642ccc2c9637b4324a88629f8df17c9c605928c"
+      "digest": "341a4c822b8d29617d662a5534a9932cdff40dd0efe4f24aaed3cca241609c9b"
     },
     {
       "id": "entry-article-sharpen-before-you-cut",
-      "digest": "f166aa39b3ceda9c8b7f51c9bbf697e9c61b17bd365d7f7a507f06012214c21e"
+      "digest": "4e49b86fea8e8be11a8afd3daabb71d03bf4192a3321ed71fe924a875c5823e2"
     },
     {
       "id": "entry-article-the-half-finished-list",
-      "digest": "2f1a67f96ae618a604529b901ac21680ce692ee4123abd39e14b8ce2e50a1793"
+      "digest": "e467473dee4fb4bdcbad7d4e9a7bdeb8d3a921632d2630f55440f30f557f9d03"
     },
     {
       "id": "entry-article-the-quiet-hour",
-      "digest": "8f44ba64a0e6ef5b68cce239bc30c21971a8b6ea6eead0d6d0c27eb81d612e5a"
+      "digest": "eb73d5408f3ca663033dca4a978f0d56399a71a52335a017c19413416b350d9c"
     },
     {
       "id": "entry-article-why-drafts-should-look-unfinished",
-      "digest": "92c41351a7672d4025d3431d4d5397fb6cd3b80080b53ff987b4790866a6cfed"
+      "digest": "a1eb2e74b877d506402f8a4f0f8aa3917cde341b770a9ddc08c8397b564bf82f"
     },
     {
       "id": "entry-articles-content",
@@ -185,7 +185,7 @@
     },
     {
       "id": "model-articles",
-      "digest": "a21febc5f2895b5ea9de752c69fc571bf4e82d6633cca2d2ab1f3f715d48a0a7"
+      "digest": "e1626ba3c3c9eed80b5cad4ce22917c4d60fbb4f4bcea6971a159553941aadfd"
     },
     {
       "id": "model-articles-content",

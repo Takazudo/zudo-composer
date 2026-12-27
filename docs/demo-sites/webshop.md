@@ -245,8 +245,9 @@ asset pass can pin them. Every component has `defaults` for every field.
 
 | Id | Purpose | Props | Slots |
 | --- | --- | --- | --- |
-| `shop.product-grid` | List host; provides the filter/sort/search/page context and toolbar; the toolbar shows the visible count ("12 products") | `toolbar: boolean`, `chips: boolean`, `pageSize: number` (min 4, max 24, step 4), `defaultSort: select[featured\|price-asc\|price-desc\|name]`, `emptyText: text` | `items` · Products · many · [`shop.product-card`] |
-| `shop.product-card` | One product: image, category, name, price, badge; whole card is the link; subscribes to the grid context | `name: text`, `href: text`, `src: text`, `alt: text`, `price: number` (min 0, step 0.01), `currency: text` ("USD"), `category: select[desk\|carry\|light]`, `availability: select[in-stock\|low-stock\|sold-out]`, `stockLabel: text`, `slug: text`, `featured: boolean`, `tag1: text`, `tag2: text`, `tag3: text` | — |
+| `shop.product-grid` | List host; provides the filter/sort/search/page context and toolbar; the toolbar shows the visible count ("12 products") | `toolbar: boolean`, `chips: boolean`, `pageSize: number` (min 4, max 24, step 4), `defaultSort: select[featured\|price-asc\|price-desc\|name]`, `emptyText: text` | `items` · Products · many · [`shop.product-card`], `filters` · many · [`shop.category-filter`] |
+| `shop.category-filter` | One category button | `slug: text`, `label: text` | — |
+| `shop.product-card` | One product: image, category, name, price, badge; whole card is the link; subscribes to the grid context | `name: text`, `href: text`, `src: text`, `alt: text`, `price: number` (min 0, step 0.01), `currency: text` ("USD"), `category: text` (slug), `categoryName: text`, `availability: select[in-stock\|low-stock\|sold-out]`, `stockLabel: text`, `slug: text`, `featured: boolean`, `tags: text` | — |
 | `shop.category-tile` | Home shelf tile: image + label + count text | `label: text`, `href: text`, `src: text`, `alt: text`, `caption: text` | — |
 | `shop.status-badge` | Uppercase caption; colour by availability (`low-stock` accent, `sold-out` danger, `in-stock` muted) | `availability: select[in-stock\|low-stock\|sold-out]`, `label: text` | — |
 | `shop.price-tag` | `Intl.NumberFormat` currency in mono | `price: number`, `currency: text`, `size: select[body\|h2]` | — |
@@ -310,7 +311,7 @@ why this is no `single` type.
 | `currency` | text | `USD` on every entry; checked by the generated aggregate |
 | `availability` | choice `in-stock` / `low-stock` / `sold-out` | drives badge + add-to-cart |
 | `stockLabel` | text | display text: "In stock", "Only a few left", "Sold out", "Ships in 2 weeks" |
-| `tags` | list<text> | 1–3 tags; `contains` queries |
+| `tags` | list<text> | search terms, also available for `contains` queries |
 | `spec` | object { `material`, `dimensions`, `weight`, `origin`, `care`, `warranty` } each text | rendered by `shop.spec-table` |
 | `image1` | asset-use (`use: "image"`) | required; `/uploaded-assets/asset-<id>` |
 | `image2` | asset-use (`use: "image"`) | optional (3 products) |
@@ -374,12 +375,11 @@ Bindings on `product-card` and `product-page` (projection → transform → prop
 `name value→identity→name` / `heading`; `slug value→prefix "/products/"→href`;
 `image1 asset-url→src` and `asset-text alt→alt` (gallery: one
 `shop.gallery-image` child per image field); `price value→number`; `currency value→text`;
-`availability value→select`; `stockLabel value→text`; `category
-reference-id→select category` (options are the category record ids);
+`availability value→select`; `stockLabel value→text`; `category` uses `reference-field` to read the current slug and name.
+The catalog’s `category-filters` rule lists all categories by order.
 `featured value→boolean`; `subtitle`, `description value→markdown`; spec
 `object-field[material]→spec1Value` … with static `spec1Label` props;
-`tags` is flattened by the `site-project.ts` authoring source into `tag1`–`tag3` text fields on the same
-entry (the `list` field stays for `contains` queries; see README § Lists).
+`join-text` projects the whole product tag list into the card’s search text.
 
 ## 8. Mock interaction list
 

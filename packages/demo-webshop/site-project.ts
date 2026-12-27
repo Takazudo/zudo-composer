@@ -64,7 +64,7 @@ const pageCopy = site.model({
 const categories = site.model({
   name: "Categories",
   kind: "collection",
-  description: "The three shelves of the shop. Every shelf is a page of its own.",
+  description: "The shelves of the shop. Every shelf is a page of its own.",
   fields: [
     text("name"),
     { key: "slug", kind: "slug" },
@@ -79,7 +79,6 @@ const categories = site.model({
 
 type StockLabel = "In stock" | "Only a few left" | "Sold out" | "Ships in 2 weeks";
 
-// `tag1`–`tag3` flatten `tags` for the card's search data (README § Lists).
 const products = site.model({
   name: "Products",
   kind: "collection",
@@ -94,9 +93,6 @@ const products = site.model({
     { key: "availability", kind: "choice", options: [{ value: "in-stock", label: "In stock" }, { value: "low-stock", label: "Low stock" }, { value: "sold-out", label: "Sold out" }] },
     { key: "stockLabel", kind: "text" },
     { key: "tags", kind: "list", item: { kind: "text" } },
-    { key: "tag1", kind: "text", required: false },
-    { key: "tag2", kind: "text", required: false },
-    { key: "tag3", kind: "text", required: false },
     {
       key: "spec",
       kind: "object",
@@ -238,7 +234,7 @@ interface ProductInput {
   subtitle: string;
   description: string;
   price: number;
-  category: "desk" | "carry" | "light";
+  category: string;
   availability: "in-stock" | "low-stock" | "sold-out";
   stockLabel: StockLabel;
   featured: boolean;
@@ -519,7 +515,6 @@ const PRODUCTS: ProductInput[] = [
 ];
 
 for (const product of PRODUCTS) {
-  const [tag1 = "", tag2 = "", tag3 = ""] = product.tags;
   site.entry(products, {
     id: product.slug,
     values: {
@@ -532,9 +527,6 @@ for (const product of PRODUCTS) {
       availability: product.availability,
       stockLabel: product.stockLabel,
       tags: product.tags,
-      tag1,
-      tag2,
-      tag3,
       spec: { ...product.spec },
       image1: imageUse(ASSET_IDS[product.image1[0]], product.image1[1]),
       ...(product.image2 ? { image2: imageUse(ASSET_IDS[product.image2[0]], product.image2[1]) } : {}),
@@ -756,16 +748,18 @@ const productCards = (name: string, mode: Omit<Extract<NonNullable<Parameters<ty
   mode: { kind: "collection", sort: byName, ...mode },
   bindings: [
     { field: "slug", nodeId: "card", prop: "href", transform: { kind: "prefix", prefix: "/products/" } },
-    { field: "category", nodeId: "card", prop: "category", projection: { kind: "reference-id" } },
+    { field: "category", nodeId: "card", prop: "category", projection: { kind: "reference-field", fieldId: categories.fieldId("slug") } },
+    { field: "category", nodeId: "card", prop: "categoryName", projection: { kind: "reference-field", fieldId: categories.fieldId("name") } },
+    { field: "tags", nodeId: "card", prop: "tags", projection: { kind: "join-text" } },
     ...picture("card", "image1"),
-    ...fill("card", Object.fromEntries(["name", "slug", "price", "currency", "availability", "stockLabel", "featured", "tag1", "tag2", "tag3"].map((field) => [field, field]))),
+    ...fill("card", Object.fromEntries(["name", "slug", "price", "currency", "availability", "stockLabel", "featured"].map((field) => [field, field]))),
   ],
 });
 const featured = { conditions: [{ field: "featured", operator: "equals" as const, value: true }], limit: 4 };
 const allCards = productCards("Product card");
 const featuredCards = productCards("Featured product cards", featured);
 const relatedCards = productCards("Related product cards", featured);
-// The one list for all three shelves: each page takes what refers to its own category.
+// The one list for all shelves: each page takes what refers to its own category.
 const shelfCards = productCards("Shelf product cards", { conditions: [{ field: "category", operator: "refers-to-enclosing" }] });
 
 const categoryTiles = site.mapping({
@@ -829,6 +823,12 @@ const catalogMapping = site.mapping({
   composition: catalogPage,
   bindings: [...fill("catalog-heading", { eyebrow: "eyebrow", heading: "heading", intro: "intro" }), ...fill("catalog", { emptyText: "emptyText" })],
 });
+const categoryFilters = site.mapping({
+  name: "Category filters", model: categories, mode: inOrder,
+  composition: site.page({ name: "Category filter", root: [node("shop.category-filter", {}, {}, "filter")] }),
+  bindings: fill("filter", { label: "name", slug: "slug" }),
+});
+site.attach(categoryFilters, { nodeId: "catalog", slotId: "filters" });
 site.attach(allCards, { nodeId: "catalog", slotId: "items" }, "catalog-cards");
 
 const shelfPage = site.page({
@@ -890,7 +890,7 @@ const productPages = site.mapping({
   mode: { kind: "collection", sort: byName },
   bindings: [
     ...fill("product-heading", { heading: "name", intro: "subtitle" }),
-    { field: "category", nodeId: "product-heading", prop: "eyebrow", projection: { kind: "reference-id" } },
+    { field: "category", nodeId: "product-heading", prop: "eyebrow", projection: { kind: "reference-field", fieldId: categories.fieldId("name") } },
     ...picture("product-image-1", "image1"),
     ...picture("product-image-2", "image2"),
     ...fill("product-price", { price: "price", currency: "currency" }),
