@@ -113,8 +113,8 @@ describe("native Content history", () => {
     expect(await code(() => boundary.saveFields({ entry: article, expected: view.expected, values: { "articles-title": "Other" }, clear: [], operationKey: "k" }))).toEqual(["operation-key-reuse", []]);
     expect(await code(() => boundary.saveFields({ entry: article, expected: view.expected, values: { "articles-title": "Stale" }, clear: [], operationKey: "stale" }))).toEqual(["revision-conflict", []]);
     const fresh = await boundary.readEntry({ entry: article, perspective: "working" });
-    expect(await code(() => boundary.validateFields({ entry: article, expected: fresh.expected, values: { "articles-body-length": "not a number", nope: "x" }, clear: [] }))).toEqual(["invalid-value", [["articles-body-length", "invalid-value"], ["nope", "field-removed"]]]);
-    expect(await code(() => boundary.saveFields({ entry: article, expected: fresh.expected, values: { "articles-body-length": "not a number" }, clear: [], operationKey: "bad" }))).toEqual(["invalid-value", [["articles-body-length", "invalid-value"]]]);
+    expect(await code(() => boundary.validateFields({ entry: article, expected: fresh.expected, values: { "articles-title": 42, nope: "x" }, clear: [] }))).toEqual(["invalid-value", [["articles-title", "invalid-value"], ["nope", "field-removed"]]]);
+    expect(await code(() => boundary.saveFields({ entry: article, expected: fresh.expected, values: { "articles-title": 42 }, clear: [], operationKey: "bad" }))).toEqual(["invalid-value", [["articles-title", "invalid-value"]]]);
     expect((await store.listRevisions(article.recordId, { limit: 10 })).length).toBe(2);
     await expect(store.editEntry({ entry: article, expectedMutationToken: -1, operation: { kind: "set-fields", key: "x" }, provenance: editor, fingerprint: "f", values: (entry) => entry.values })).rejects.toBeInstanceOf(ContentPersistenceError);
   });
