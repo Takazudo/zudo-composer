@@ -19,7 +19,7 @@ export interface ContentAssetPickerRequest {
   /** What the file is for, when the picker should say more than its kind. */
   title?: string;
   /** Offered before the files: go back to what the site shows by itself. */
-  siteDefault?: { readonly name: string; readonly chosen: boolean; readonly cover: () => Child; onSelect(): void };
+  siteDefault?: { readonly label?: string; readonly name: string; readonly chosen: boolean; readonly cover: () => Child; onSelect(): void };
   onSelect(value: ContentAssetUse): void;
   onClose(): void;
 }

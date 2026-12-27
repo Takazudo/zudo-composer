@@ -49,6 +49,9 @@ function PageForm({ studio, context, page, form }: { studio: StudioState; contex
   const own = memo(() => social.filter((id) => { const value = form.values.value[id]; return typeof value === "string" ? value.trim() !== "" : value !== undefined; }));
   const customized = signal(own.value.length > 0);
   const image = findSocialImage(scope, context.services, () => (ogImage ? form.values.value[ogImage.id] : undefined));
+  const fallbackImage = site.image === undefined
+    ? { name: "No image", source: "Not set", picker: { label: "No image" } }
+    : { name: site.name, source: "Site default", picker: {} };
   const picking = signal(false);
   /** Saved, and not what visitors see yet. */
   const drafted = memo(() => {
@@ -135,7 +138,7 @@ function PageForm({ studio, context, page, form }: { studio: StudioState; contex
                 {computed(() => (customized.value ? "Collapse" : "Customize"))}<LineIcon name={computed(() => (customized.value ? "chevron-up" : "chevron-down"))} size={14} />
               </Button>
             </div>
-            <p class="cms-meta-help">{computed(() => socialSummary(declared, own.value))}</p>
+            <p class="cms-meta-help">{computed(() => socialSummary(declared, own.value, site.image))}</p>
             <div id="cms-og-fields" class="cms-meta-fields cms-og-fields" hidden={computed(() => !customized.value)}>
               {ogTitle ? words(ogTitle, { label: "Social title", kind: computed(() => (own.value.includes(ogTitle.id) ? "Custom" : "Page title")), placeholder: computed(() => head.value.title || "Page title") }) : null}
               {ogDescription ? words(ogDescription, { label: "Social description", kind: computed(() => (own.value.includes(ogDescription.id) ? "Custom" : "Page description")), placeholder: computed(() => head.value.description || "Page description"), rows: 3 }) : null}
@@ -145,8 +148,8 @@ function PageForm({ studio, context, page, form }: { studio: StudioState; contex
                   <div class="cms-picked-image">
                     <Cover site={site} image={computed(() => image.value?.url)} />
                     <div>
-                      <b>{computed(() => image.value?.name ?? (own.value.includes(ogImage.id) ? image.value === undefined ? "Loading…" : "This image is missing" : site.name))}</b>
-                      <span>{computed(() => (own.value.includes(ogImage.id) ? "Page override" : "Site default"))}</span>
+                      <b>{computed(() => image.value?.name ?? (own.value.includes(ogImage.id) ? image.value === undefined ? "Loading…" : "This image is missing" : fallbackImage.name))}</b>
+                      <span>{computed(() => (own.value.includes(ogImage.id) ? "Page override" : fallbackImage.source))}</span>
                     </div>
                     {context.renderAssetPicker ? <Button size="sm" on:click={() => { picking.value = true; }}>Choose image</Button> : null}
                   </div>
@@ -163,7 +166,7 @@ function PageForm({ studio, context, page, form }: { studio: StudioState; contex
       <SaveBar form={form} of="metadata" onCancel={cancel} />
       <Show when={picking}>{() => context.renderAssetPicker!({
         kind: "image", current: imageRef(form, ogImage), title: "Social image",
-        siteDefault: { name: site.name, chosen: ogImage === undefined || !own.value.includes(ogImage.id), cover: () => <Cover site={site} image={computed(() => undefined)} />, onSelect: () => { if (ogImage) form.change(ogImage.id, undefined); } },
+        siteDefault: { ...fallbackImage.picker, name: site.name, chosen: ogImage === undefined || !own.value.includes(ogImage.id), cover: () => <Cover site={site} image={computed(() => undefined)} />, onSelect: () => { if (ogImage) form.change(ogImage.id, undefined); } },
         // A picture beside a link is decoration: the link's own title names it.
         onSelect: (use) => { if (ogImage) form.change(ogImage.id, { kind: "image", asset: use.asset, alt: "", decorative: true, caption: "" } as unknown as JsonValue); },
         onClose: () => { picking.value = false; },
@@ -174,8 +177,11 @@ function PageForm({ studio, context, page, form }: { studio: StudioState; contex
 
 const imageRef = (form: EntryForm, field: ContentFieldDefinition | undefined) => (field ? imageUse(form.values.value[field.id])?.asset : undefined);
 
-function socialSummary({ ogTitle, ogDescription, ogImage }: PageMetadata, own: readonly string[]): string {
+function socialSummary({ ogTitle, ogDescription, ogImage }: PageMetadata, own: readonly string[], siteImage: string | undefined): string {
   const names = [[ogTitle, "title"], [ogDescription, "description"], [ogImage, "image"]].flatMap(([id, name]) => (id !== undefined && own.includes(id) ? [name] : []));
+  if (siteImage === undefined && !(ogImage && own.includes(ogImage))) {
+    return names.length ? `Custom ${names.join(", ")}. No image.` : "Uses the page title and description. No image.";
+  }
   return names.length ? `Custom ${names.join(", ")}. Empty fields use the defaults.` : "Uses the page title, description and site image.";
 }
 
