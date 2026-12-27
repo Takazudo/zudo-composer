@@ -158,12 +158,28 @@
           "providerId": "files",
           "recordId": "catalog"
         },
+        "id": "category-filters-catalog-filters",
+        "mapping": {
+          "providerId": "mapping-filesystem",
+          "recordId": "category-filters"
+        },
+        "order": 9,
+        "target": {
+          "nodeId": "catalog",
+          "slotId": "filters"
+        }
+      },
+      {
+        "composition": {
+          "providerId": "files",
+          "recordId": "catalog"
+        },
         "id": "catalog-cards",
         "mapping": {
           "providerId": "mapping-filesystem",
           "recordId": "product-card"
         },
-        "order": 9,
+        "order": 10,
         "target": {
           "nodeId": "catalog",
           "slotId": "items"
@@ -179,7 +195,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "shelf-product-cards"
         },
-        "order": 10,
+        "order": 11,
         "target": {
           "nodeId": "shelf",
           "slotId": "items"
@@ -195,7 +211,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "product-details-heading"
         },
-        "order": 11,
+        "order": 12,
         "target": {
           "nodeId": "product-details-heading",
           "slotId": "content"
@@ -211,7 +227,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "more-products-heading"
         },
-        "order": 12,
+        "order": 13,
         "target": {
           "nodeId": "product-more-heading",
           "slotId": "content"
@@ -227,7 +243,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "related-product-cards"
         },
-        "order": 13,
+        "order": 14,
         "target": {
           "nodeId": "product-related",
           "slotId": "items"
@@ -243,7 +259,7 @@
           "providerId": "mapping-filesystem",
           "recordId": "faq-item"
         },
-        "order": 14,
+        "order": 15,
         "target": {
           "nodeId": "faq-list",
           "slotId": "items"
@@ -281,5 +297,5 @@
     },
     "schemaVersion": 2
   },
-  "baselineRevision": "4de40d406e46ae39557549e8e2a1e08b261732912cfa73daa0b9cfb2b9aacfa6"
+  "baselineRevision": "da738e6c4397c95778c834b783750c3db15c082ec7b64bab24fc407d6d35ff27"
 }

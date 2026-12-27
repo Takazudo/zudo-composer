@@ -38,13 +38,14 @@ const image = (value) => value?.asset?.assetId ? assetById[value.asset.assetId] 
 const records = await Promise.all(contentIndex.entries.filter(({ id }) => id.startsWith("entry-"))
   .map(async ({ id }) => JSON.parse(await readFile(resolve(contentDir, `${id}.json`), "utf8"))));
 const slugs = new Map(records.map(({ id, modelId, values }) => [id, values[`${modelId}-slug`]]));
+const valuesById = new Map(records.map(({ id, values }) => [id, values]));
 const articles = records.filter(({ modelId }) => modelId === "articles").map(({ values: v }) => ({
   slug: v["articles-slug"], title: v["articles-title"], intro: v["articles-intro"],
-  date: v["articles-date"], body: v["articles-body"], bodyLength: v["articles-body-length"],
-  tag1: v["articles-tag1"], tag2: v["articles-tag2"], tag3: v["articles-tag3"],
-  authorSlug: slugs.get(v["articles-author"].recordId), authorName: v["articles-author-name"],
-  authorBio: v["articles-author-bio"], authorAvatar: image(v["articles-author-avatar"]),
-  authorAvatarAlt: v["articles-author-avatar"]?.alt ?? "", cover: image(v["articles-cover"]),
+  date: v["articles-date"], body: v["articles-body"],
+  tags: v["articles-tags"].map(({ recordId }) => ({ slug: slugs.get(recordId), label: valuesById.get(recordId)["tags-name"] })),
+  authorSlug: slugs.get(v["articles-author"].recordId), authorName: valuesById.get(v["articles-author"].recordId)["authors-name"],
+  authorBio: valuesById.get(v["articles-author"].recordId)["authors-bio"], authorAvatar: image(valuesById.get(v["articles-author"].recordId)["authors-avatar"]),
+  authorAvatarAlt: valuesById.get(v["articles-author"].recordId)["authors-avatar"]?.alt ?? "", cover: image(v["articles-cover"]),
   coverAlt: v["articles-cover"]?.alt ?? "", caption: v["articles-cover"]?.caption ?? "",
 }));
 const authors = records.filter(({ modelId }) => modelId === "authors").map(({ values: v }) => ({
@@ -60,7 +61,7 @@ if (articles.length !== 8 || authors.length !== 2 || comments.length < 1 ||
   throw new Error("Blog fixture records or asset URLs are incomplete");
 }
 await writeFile(resolve(output, "content.js"), `export const articles = ${JSON.stringify(articles, null, 2)};\nexport const authors = ${JSON.stringify(authors, null, 2)};\nexport const comments = ${JSON.stringify(comments, null, 2)};\n`);
-await writeFile(resolve(output, "content.d.ts"), `export interface Article { slug: string; title: string; intro: string; date: string; body: string; bodyLength: number; tag1: string; tag2: string; tag3: string; authorSlug: string; authorName: string; authorBio: string; authorAvatar: string; authorAvatarAlt: string; cover: string; coverAlt: string; caption: string }\nexport interface Author { slug: string; name: string; bio: string; src: string; alt: string }\nexport interface Comment { articleSlug: string; name: string; date: string; body: string; order: number }\nexport const articles: Article[]; export const authors: Author[]; export const comments: Comment[];\n`);
+await writeFile(resolve(output, "content.d.ts"), `export interface Article { slug: string; title: string; intro: string; date: string; body: string; tags: { slug: string; label: string }[]; authorSlug: string; authorName: string; authorBio: string; authorAvatar: string; authorAvatarAlt: string; cover: string; coverAlt: string; caption: string }\nexport interface Author { slug: string; name: string; bio: string; src: string; alt: string }\nexport interface Comment { articleSlug: string; name: string; date: string; body: string; order: number }\nexport const articles: Article[]; export const authors: Author[]; export const comments: Comment[];\n`);
 await writeFile(resolve(output, "assets.js"), `export const assets = ${JSON.stringify(assets, null, 2)};\n`);
 await writeFile(resolve(output, "assets.d.ts"), 'export const assets: Record<string, string>;\n');
 

@@ -27,7 +27,7 @@ import { paginationComponent } from "./pagination";
 import { priceTagComponent } from "./price-tag";
 import { productCardComponent } from "./product-card";
 import { productGalleryComponent } from "./product-gallery";
-import { productGridComponent } from "./product-grid";
+import { categoryFilterComponent, productGridComponent } from "./product-grid";
 import { productHeroComponent } from "./product-hero";
 import { proseComponent } from "./prose";
 import { relatedProductsComponent } from "./related-products";
@@ -56,6 +56,7 @@ export const componentPack = defineComponentPack({
     sectionComponent,
     sectionHeadingComponent,
     productGridComponent,
+    categoryFilterComponent,
     productCardComponent,
     categoryTileComponent,
     statusBadgeComponent,
@@ -105,7 +106,7 @@ export { Pagination } from "./pagination";
 export { PriceTag } from "./price-tag";
 export { ProductCard } from "./product-card";
 export { ProductGallery } from "./product-gallery";
-export { ProductGrid } from "./product-grid";
+export { CategoryFilter, ProductGrid } from "./product-grid";
 export { ProductHero } from "./product-hero";
 export { Prose } from "./prose";
 export { RelatedProducts } from "./related-products";

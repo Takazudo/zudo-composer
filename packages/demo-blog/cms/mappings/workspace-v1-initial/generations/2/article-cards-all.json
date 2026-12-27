@@ -45,48 +45,6 @@
         }
       },
       {
-        "id": "article-cards-all-tag1-tag1",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "articles-tag1",
-        "target": {
-          "nodeId": "article-card",
-          "prop": "tag1"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
-        "id": "article-cards-all-tag2-tag2",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "articles-tag2",
-        "target": {
-          "nodeId": "article-card",
-          "prop": "tag2"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
-        "id": "article-cards-all-tag3-tag3",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "articles-tag3",
-        "target": {
-          "nodeId": "article-card",
-          "prop": "tag3"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
         "id": "article-cards-all-slug-href",
         "projection": {
           "kind": "value"
@@ -139,6 +97,21 @@
         "target": {
           "nodeId": "article-card",
           "prop": "alt"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "article-cards-all-tags-filterslugs",
+        "projection": {
+          "fieldId": "tags-slug",
+          "kind": "reference-slugs"
+        },
+        "sourceFieldId": "articles-tags",
+        "target": {
+          "nodeId": "article-card",
+          "prop": "filterSlugs"
         },
         "transform": {
           "kind": "identity"

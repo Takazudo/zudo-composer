@@ -1,3 +1,5 @@
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 // The committed site compiled in Node exactly as the static build does it
 // (release policy, exact Assets lock from cms/assets), then every route's
 // evaluated documents rendered through the pack's own components.
@@ -128,8 +130,9 @@ describe("demo-blog compiled site", () => {
     expect(articlesModel?.document.fields.find(({ key }) => key === "cover")).toMatchObject({ kind: "asset-use", use: "image" });
     const authorsModel = compiled.project.providers.content[0]?.models.find(({ id }) => id === "authors");
     expect(authorsModel?.document.fields.find(({ key }) => key === "avatar")).toMatchObject({ kind: "asset-use", use: "image" });
-    // "Keep reading" is a limit-4 attachment; the card for this page hides itself in the browser.
-    expect(count(html, /<article\b/g)).toBe(4);
+    // Only the visible related cards are materialized, even before hydration.
+    expect(count(html, /<article\b/g)).toBe(3);
+    expect(html).not.toContain('data-slug="sharpen-before-you-cut"');
   });
 
   it("gives each article its own comments, in their order", () => {
@@ -151,4 +154,37 @@ describe("demo-blog compiled site", () => {
     expect(compiled.assetFiles).toHaveLength(10);
     expect(rendered.get("/about")!).toMatch(/src="\/uploaded-assets\/sha256-[0-9a-f]{64}\.webp"/);
   });
+});
+
+it("publishes the new author and ordered tag destinations without rewriting articles", async () => {
+  const project = structuredClone(compiled.project);
+  const { entries, id: providerId } = project.providers.content[0]!;
+  const byId = (id: string) => entries.find(entry => entry.id === id)!;
+  byId("author-mina-okafor").values["authors-name"] = "New writer";
+  const craft = byId("tag-craft");
+  Object.assign(craft.values, { "tags-name": "Making", "tags-slug": "making" });
+  const extra = structuredClone(craft);
+  extra.id = "fourth";
+  Object.assign(extra.values, { "tags-name": "Fourth", "tags-slug": "more", "tags-order": 0 });
+  entries.push(extra);
+  const article = byId("article-reading-slowly-on-purpose");
+  article.values["articles-tags"] = ["tag-tools", "tag-craft", "tag-attention", "fourth"].map(recordId => ({ providerId, modelId: "tags", recordId }));
+  article.values["articles-body"] = "Short";
+  const directory = await mkdtemp(resolve(tmpdir(), "blog-tags-"));
+  try {
+    const projectPath = resolve(directory, "candidate.json");
+    await writeFile(projectPath, JSON.stringify(project));
+    const result = await compileStaticSite({ projectPath, pack: componentPack, assetsStoreRoot: resolve(packageRoot, "cms/assets") });
+    const html = (path: string) => renderRoute(result.build.routes.find(route => route.pathname === path)!);
+    const view = html("/articles/reading-slowly-on-purpose");
+    expect.soft(view.includes("New writer")).toBe(true);
+    expect.soft(view.includes("Mina Okafor")).toBe(false);
+    expect.soft(view.match(/aria-label="Tags"([\s\S]*?)<\/ul>/)?.[1]?.match(/href="[^"]+"/g)).toEqual(['href="/tools"', 'href="/making"', 'href="/attention"', 'href="/more"']);
+    expect.soft(view.includes("1 min read")).toBe(true);
+    expect.soft(html("/articles").split('aria-label="Filter by tag"')[1]?.split("</div>")[0]?.replace(/<[^>]+>/g, "")).toContain("AllFourthMakingAttentionTools");
+    expect(html("/making")).toContain("Reading slowly on purpose");
+    expect(html("/more")).toContain("Reading slowly on purpose");
+    expect(html("/articles/the-half-finished-list")).toContain("New writer");
+    expect(html("/articles/the-quiet-hour")).toContain("Teodor Lindqvist");
+  } finally { await rm(directory, { recursive: true }); }
 });

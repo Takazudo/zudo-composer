@@ -45,48 +45,6 @@
         }
       },
       {
-        "id": "article-cards-related-tag1-tag1",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "articles-tag1",
-        "target": {
-          "nodeId": "article-card",
-          "prop": "tag1"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
-        "id": "article-cards-related-tag2-tag2",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "articles-tag2",
-        "target": {
-          "nodeId": "article-card",
-          "prop": "tag2"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
-        "id": "article-cards-related-tag3-tag3",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "articles-tag3",
-        "target": {
-          "nodeId": "article-card",
-          "prop": "tag3"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
         "id": "article-cards-related-slug-href",
         "projection": {
           "kind": "value"
@@ -143,6 +101,21 @@
         "transform": {
           "kind": "identity"
         }
+      },
+      {
+        "id": "article-cards-related-tags-filterslugs",
+        "projection": {
+          "fieldId": "tags-slug",
+          "kind": "reference-slugs"
+        },
+        "sourceFieldId": "articles-tags",
+        "target": {
+          "nodeId": "article-card",
+          "prop": "filterSlugs"
+        },
+        "transform": {
+          "kind": "identity"
+        }
       }
     ],
     "composition": {
@@ -158,7 +131,8 @@
       "kind": "collection",
       "query": {
         "conditions": [],
-        "limit": 4,
+        "excludeEnclosing": true,
+        "limit": 3,
         "pins": [],
         "publication": "published-only",
         "sort": [

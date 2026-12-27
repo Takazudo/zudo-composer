@@ -22,3 +22,17 @@ test("submitting a comment adds it to the list", async ({ page }) => {
   await expect(page.getByRole("status")).toHaveText(/Posted locally/);
   await expect(page.getByRole("list", { name: "Comments" }).getByText("Casey Demo")).toBeVisible();
 });
+
+test("a secondary tag filters the article without adding a hidden label to its card", async ({ page }) => {
+  await page.goto("/articles");
+  await page.getByRole("button", { name: "Craft", exact: true }).click();
+  const card = page.locator('article[data-slug="reading-slowly-on-purpose"]');
+  await expect(card).toBeVisible();
+  await expect(card.locator("p span")).toHaveCount(1);
+  await expect(card.locator("p span")).toHaveText("· Attention");
+  await expect(card.locator("p span")).toBeVisible();
+  await card.getByRole("link", { name: "Reading slowly on purpose" }).click();
+  await expect(page.getByRole("list", { name: "Tags" }).getByRole("link", { name: "Craft" })).toBeVisible();
+  await expect(page.locator("article[data-slug]")).toHaveCount(3);
+  await expect(card).toHaveCount(0);
+});

@@ -7,7 +7,7 @@ function LocalCompositionContent() {
     <>
       <ArticleHeader avatar={<Avatar />} />
       <ProseBody dropCap={true} />
-      <TagList basePath="/" />
+      <TagList />
       <AuthorCard variant="inline" />
       <Section
         rule={true}

@@ -35,6 +35,10 @@ const PAGE_PROBLEMS: Readonly<Record<string, string>> = {
 };
 const CODE_PROBLEM = "This page cannot be shown until its source code is fixed.";
 
+function decodeURIPath(pathname: string): string {
+  try { return decodeURI(pathname); } catch { return pathname; }
+}
+
 export type EntryState = "published" | "draft" | "attention";
 
 export interface PageInfo {
@@ -137,6 +141,7 @@ export interface PageList {
   readonly type: string;
   /** What the rule asks for at this very place. */
   readonly query: MappingCollectionQuery;
+  readonly enclosing?: readonly ContentEntryRef[];
 }
 
 export interface SiteIndex {
@@ -201,7 +206,7 @@ function holdsOne(project: SiteProject, providerId: string, model: ContentModelR
   const rules = project.providers.mappings.flatMap((provider) => provider.records)
     .filter(({ document: { contentModel } }) => contentModel.providerId === providerId && contentModel.recordId === model.id);
   return entries === 1 && rules.length > 0 && rules.every(({ document: { mode } }) => mode.kind === "collection"
-    && mode.query.limit === 1 && mode.query.conditions.length + mode.query.sort.length === 0);
+    && !mode.query.fromEnclosing && !mode.query.excludeEnclosing && mode.query.limit === 1 && mode.query.conditions.length + mode.query.sort.length === 0);
 }
 
 interface TypeOrder {
@@ -216,7 +221,7 @@ interface TypeOrder {
  * those lists filter on, unless more of them show every Entry together.
  * `shownAt` counts up through the pages.
  */
-function orderEntries(project: SiteProject, providerId: string, model: ContentModelRecord, entries: readonly ContentEntryRecord[], shownAt: (entry: ContentEntryRecord) => number | undefined): TypeOrder {
+function orderEntries(project: SiteProject, providerId: string, model: ContentModelRecord, routeQuery: MappingCollectionQuery | undefined, entries: readonly ContentEntryRecord[], shownAt: (entry: ContentEntryRecord) => number | undefined): TypeOrder {
   const attached = new Set(project.collectionAttachments.map(({ mapping }) => typeKey(mapping.providerId, mapping.recordId)));
   const rules = project.providers.mappings.flatMap((provider) => provider.records.flatMap(({ id, document: { contentModel, mode } }) =>
     contentModel.providerId === providerId && contentModel.recordId === model.id && mode.kind === "collection" ? [{ query: mode.query, list: attached.has(typeKey(provider.id, id)) }] : []));
@@ -229,9 +234,12 @@ function orderEntries(project: SiteProject, providerId: string, model: ContentMo
   const sortField = chosen && (sortedBy.length === 0 || sortedBy.includes(chosen.id)) ? chosen : field(mostUsed(sortedBy));
   const filtered = lists.flatMap((query) => query.conditions.filter(({ operator }) => operator === "equals" || operator === "refers-to-enclosing").map((condition) => condition.fieldId));
   const asked = mostUsed(filtered);
-  const together = lists.filter((query) => query.conditions.length === 0).length;
+  // Omitting the current article still mixes authors. It does not group the list by author.
+  const together = lists.filter((query) => !query.fromEnclosing && query.conditions.length === 0).length;
   const scope = filtered.filter((id) => id === asked).length < together ? undefined : field(asked);
-  const sort = queries.find((query) => query.sort[0]?.fieldId === sortField?.id)?.sort
+  // On ties the page rule takes precedence over incidental lists, such as
+  // filters with their own secondary sort. Provider records have no order.
+  const sort = [routeQuery, ...queries].find((query) => query?.sort[0]?.fieldId === sortField?.id)?.sort
     ?? (sortField && isScalarQueryField(sortField) ? [{ fieldId: sortField.id, direction: "asc" as const }] : []);
   const query: MappingCollectionQuery = { publication: "include-drafts", conditions: [], sort, pins: [], limit: Math.max(1, entries.length) };
   const evaluated = model.document.kind === "collection" ? evaluateCollectionQuery({ model, providerId, entries, query }) : undefined;
@@ -277,14 +285,14 @@ function sitemapOf(project: SiteProject): { providerId: string; id: string; docu
 }
 
 /** Per Content type, the field its pages take their address from. */
-function pageAddressFields(project: SiteProject): ReadonlyMap<string, string> {
-  const fields = new Map<string, string>();
+function pageAddressFields(project: SiteProject) {
+  const fields = new Map<string, { fieldId: string; query?: MappingCollectionQuery }>();
   const read = (nodes: SitemapDocument["root"]) => {
     for (const { source, children } of nodes) {
       if (source.kind === "mapping" && source.route.kind === "entry-field") {
         const { ref, route } = source;
         const rule = project.providers.mappings.find((provider) => provider.id === ref.providerId)?.records.find((record) => record.id === ref.recordId);
-        if (rule) fields.set(typeKey(rule.document.contentModel.providerId, rule.document.contentModel.recordId), route.fieldId);
+        if (rule) fields.set(typeKey(rule.document.contentModel.providerId, rule.document.contentModel.recordId), { fieldId: route.fieldId, query: rule.document.mode.kind === "collection" ? rule.document.mode.query : undefined });
       }
       read(children);
     }
@@ -333,7 +341,7 @@ export function* siteIndexSteps(input: SiteIndexInput): Generator<void, SiteInde
   const addresses = pageAddressFields(project);
   const { routes, repeated } = ownAddresses(input.routes, (ref) => {
     const live = publishedValues.get(entryKey(ref));
-    const field = addresses.get(typeKey(ref.providerId, ref.modelId));
+    const field = addresses.get(typeKey(ref.providerId, ref.modelId))?.fieldId;
     const own = project.providers.content.find(({ id }) => id === ref.providerId)?.entries.find((entry) => entry.modelId === ref.modelId && entry.id === ref.recordId);
     return live === undefined || (field !== undefined && live.values[field] !== own?.values[field]);
   });
@@ -452,11 +460,24 @@ export function* siteIndexSteps(input: SiteIndexInput): Generator<void, SiteInde
 
   // --- Entries --------------------------------------------------------------
   const metadataEntries = new Set(pageMetadata.flatMap(({ providerId, modelId, recordId }) => (recordId === undefined ? [] : [entryKey({ providerId, modelId, recordId })])));
+  const brokenLinks = new Set<string>();
+  for (const [pathname, uses] of usesByPage) for (const { entry, fieldId, prop, renderedNodeId } of uses) {
+    if (prop !== "href" || !fieldId) continue;
+    const key = entryKey(entry);
+    const source = records.get(key);
+    const href = nodesByPage.get(pathname)?.node(renderedNodeId)?.props.href;
+    // Check literal navigation addresses, never generated routes, files
+    // projected from Assets or fragment-only links.
+    if (!source || typeof href !== "string" || source.record.values[fieldId] !== href || !href || /^(?:[?#]|\/\/|[a-z][a-z0-9+.-]*:)/i.test(href.trim())) continue;
+    const url = URL.parse(href, new URL(visitorPath(pathname, site), "https://site.invalid"));
+    const target = url?.pathname.replace(/\/$/, "") || "/";
+    if (!url || (!routeByPage.has(target) && !routeByPage.has(decodeURIPath(target)))) brokenLinks.add(key);
+  }
   const entries = new Map<string, EntryInfo>();
   const types: TypeInfo[] = [];
   for (const { id: providerId, models, entries: all } of project.providers.content) for (const model of models) {
     const key = typeKey(providerId, model.id);
-    const order = orderEntries(project, providerId, model, all.filter((entry) => entry.modelId === model.id), (entry) => shownAt.get(entryKey(entryRef(providerId, entry))));
+    const order = orderEntries(project, providerId, model, addresses.get(key)?.query, all.filter((entry) => entry.modelId === model.id), (entry) => shownAt.get(entryKey(entryRef(providerId, entry))));
     const keys: string[] = [];
     let drafts = removed.filter(({ type }) => type === key).length;
     order.entries.forEach((record, position) => {
@@ -474,7 +495,7 @@ export function* siteIndexSteps(input: SiteIndexInput): Generator<void, SiteInde
       const incomplete = diagnoseContentEntryCompleteness(model, record).length > 0;
       const placed = placements.length > 0 || metadataEntries.has(id);
       const leaving = record.lifecycle === "draft" && live?.lifecycle === "published";
-      const state: EntryState = offline || leaving ? "draft" : incomplete || !placed ? "attention" : drafted ? "draft" : "published";
+      const state: EntryState = offline || leaving ? "draft" : incomplete || brokenLinks.has(id) || !placed ? "attention" : drafted ? "draft" : "published";
       if (drafted) drafts += 1;
       keys.push(id);
       entries.set(id, {
@@ -483,7 +504,7 @@ export function* siteIndexSteps(input: SiteIndexInput): Generator<void, SiteInde
         index: order.index(record, position), state, drafted, offline, changed, placements,
       });
     });
-    const addressField = addresses.get(key) ?? model.document.fields.find((field) => field.kind === "slug" && field.key === "slug")?.id;
+    const addressField = addresses.get(key)?.fieldId ?? model.document.fields.find((field) => field.kind === "slug" && field.key === "slug")?.id;
     types.push({
       key, providerId, modelId: model.id, name: model.document.name, single: singles.has(key), model, entries: keys, drafts,
       ...(order.orderField ? { orderField: order.orderField.id } : {}), ...(order.scope ? { scopeField: order.scope.id } : {}), ...(addressField ? { addressField } : {}),
@@ -609,8 +630,9 @@ export function* siteIndexSteps(input: SiteIndexInput): Generator<void, SiteInde
         const rule = project.providers.mappings.find(({ id }) => id === mapping.providerId)?.records.find(({ id }) => id === mapping.recordId)?.document;
         const type = rule && typeByKey.get(typeKey(rule.contentModel.providerId, rule.contentModel.recordId));
         if (!type || rule.mode.kind !== "collection") return [];
-        const query = queryInside(rule.mode.query, type.model, enclosingEntries(node, routeByPage.get(pathname)!));
-        return [{ nodeId: node.renderedNodeId, rule: typeKey(mapping.providerId, mapping.recordId), type: type.key, query }];
+        const enclosing = enclosingEntries(node, routeByPage.get(pathname)!);
+        const query = queryInside(rule.mode.query, type.model, enclosing);
+        return [{ enclosing, nodeId: node.renderedNodeId, rule: typeKey(mapping.providerId, mapping.recordId), type: type.key, query }];
       }));
     listsByPage.set(pathname, known);
     return known;
@@ -619,7 +641,7 @@ export function* siteIndexSteps(input: SiteIndexInput): Generator<void, SiteInde
   const emptyLists = (pathname: string, places: readonly PlaceOnPage[], own: string | undefined): readonly PlaceOnPage[] => {
     const shown = new Set([own, ...places.map(({ entry }) => entries.get(entry)?.type)]);
     return listsOn(pathname).flatMap(({ nodeId, type, query }) => {
-      if (shown.has(type) || query.pins.length > 0 || query.limit === 1 || typeByKey.get(type)?.single !== false) return [];
+      if (shown.has(type) || query.fromEnclosing || query.excludeEnclosing || query.pins.length > 0 || query.limit === 1 || typeByKey.get(type)?.single !== false) return [];
       shown.add(type);
       return [{ entry: type, placement: { pathname, label: "", areas: [{ nodeId, fields: [] }], fields: [] } }];
     });
@@ -683,11 +705,17 @@ export function* siteIndexSteps(input: SiteIndexInput): Generator<void, SiteInde
 
   // A page whose list showed a removed Entry loses it.
   if (removed.length) for (const pathname of routeByPage.keys()) {
-    const loses = listsOn(pathname).some(({ type, query }) => {
+    const loses = listsOn(pathname).some(({ type, query, enclosing }) => {
       const own = removed.filter((entry) => entry.type === type);
       if (own.length === 0) return false;
       const { providerId, model } = typeByKey.get(type)!;
-      const before = evaluateCollectionQuery({ model, providerId, entries: published!.providers.content.find(({ id }) => id === providerId)!.entries, query });
+      const owner = (ref: ContentEntryRef) => {
+        const provider = published!.providers.content.find(({ id }) => id === ref.providerId);
+        const model = provider?.models.find(({ id }) => id === ref.modelId);
+        const record = publishedValues.get(entryKey(ref));
+        return model && record ? { model, record } : undefined;
+      };
+      const before = evaluateCollectionQuery({ model, providerId, enclosing, owner, entries: published!.providers.content.find(({ id }) => id === providerId)!.entries, query });
       return own.some(({ record }) => before.entries.includes(record));
     });
     if (loses) draftPages.add(pathname);

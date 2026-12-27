@@ -24,12 +24,7 @@
         "props": {
           "chips": true,
           "columns": "3",
-          "mode": "all",
-          "tagOptions": [
-            "craft",
-            "attention",
-            "tools"
-          ]
+          "mode": "all"
         },
         "slots": {}
       }

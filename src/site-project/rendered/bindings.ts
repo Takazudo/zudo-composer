@@ -30,7 +30,9 @@ export function createSourceBindings(project: SiteProject) {
       const rule = ref && rules.get(keyOf(ref.providerId, ref.recordId));
       if (!rule || rule.document.composition.providerId !== node.providerId || rule.document.composition.recordId !== node.recordId) return () => [];
       const { contentModel } = rule.document;
-      const entries = node.entries.filter((entry) => entry.providerId === contentModel.providerId && entry.modelId === contentModel.recordId);
+      // A nested list may repeat the same type as an ancestor. Only
+      // the innermost Entry filled this component's props.
+      const entries = node.entries.slice(-1).filter((entry) => entry.providerId === contentModel.providerId && entry.modelId === contentModel.recordId);
       return (prop) => (rule.byTarget.get(keyOf(node.nodeId, prop)) ?? []).flatMap((binding) => entries.map((entry) => ({ binding, entry })));
     };
   };

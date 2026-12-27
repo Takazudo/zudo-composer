@@ -31,6 +31,7 @@ const SHIPPED = [
   "shop.section",
   "shop.section-heading",
   "shop.product-grid",
+  "shop.category-filter",
   "shop.product-card",
   "shop.category-tile",
   "shop.status-badge",

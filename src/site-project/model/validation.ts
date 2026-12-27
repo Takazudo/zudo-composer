@@ -282,6 +282,19 @@ export function validateSiteProject(value: unknown, context: SiteProjectValidati
     }
   }
 
+  // Graph validation precedes compilation. Keep the consuming rule visible
+  // even when a malformed or deleted reference stops the load here.
+  function referenceContext(provider: string, model: string, field: string): string {
+    const consumers: string[] = [];
+    for (const [id, records] of mappings) for (const rule of records) {
+      const { contentModel, mode, bindings } = rule.document;
+      const from = mode.kind === "collection" ? mode.query.fromEnclosing : undefined;
+      const reads = contentModel.providerId === provider && contentModel.recordId === model && bindings.some(binding => binding.sourceFieldId === field);
+      if (reads || (from?.providerId === provider && from.modelId === model && from.fieldId === field)) consumers.push(`${id}/${rule.id}`);
+    }
+    return consumers.length ? ` Field "${field}" is read by ${consumers.join(", ")}.` : "";
+  }
+
   for (const [providerId, entries] of contentEntries) {
     const models = contentModels.get(providerId) ?? [];
     const singleEntryCounts = new Map<string, number>();
@@ -308,7 +321,7 @@ export function validateSiteProject(value: unknown, context: SiteProjectValidati
         if (!field) {
           diagnostic(diagnostics, "dangling-entry-field", `${entryPath}.values[${JSON.stringify(fieldId)}]`, `Content Entry value refers to unknown field ${JSON.stringify(fieldId)}.`);
         } else if (!isValueValidForField(field, fieldValue)) {
-          diagnostic(diagnostics, "invalid-entry-value", `${entryPath}.values[${JSON.stringify(fieldId)}]`, `Content Entry value for field ${JSON.stringify(fieldId)} does not match ${field.kind}.`);
+          diagnostic(diagnostics, "invalid-entry-value", `${entryPath}.values[${JSON.stringify(fieldId)}]`, `Content Entry value for field ${JSON.stringify(fieldId)} does not match ${field.kind}.${referenceContext(providerId, model.id, fieldId)}`);
         }
       }
     });
@@ -319,7 +332,9 @@ export function validateSiteProject(value: unknown, context: SiteProjectValidati
     if (!["missing-provider", "missing-entry", "invalid-inverse", "missing-model"].includes(issue.code)) continue;
     const record = contentEntries.get(issue.providerId)?.find((entry) => entry.id === issue.recordId)
       ?? contentModels.get(issue.providerId)?.find((model) => model.id === issue.recordId);
-    diagnostic(diagnostics, "invalid-entry-value", record ? recordPaths.get(record) ?? "$.providers.content" : "$.providers.content", issue.message);
+    const field = issue.path?.[0];
+    const detail = record && typeof field === "string" ? referenceContext(issue.providerId, "modelId" in record ? record.modelId : record.id, field) : "";
+    diagnostic(diagnostics, "invalid-entry-value", record ? recordPaths.get(record) ?? "$.providers.content" : "$.providers.content", issue.message + detail);
   }
 
   for (const records of mappings.values()) {

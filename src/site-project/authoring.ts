@@ -156,6 +156,8 @@ export type BindingInput = FieldBindingInput | {
 };
 
 export interface CollectionModeInput {
+  excludeEnclosing?: true;
+  fromEnclosing?: { model: Model; field: string };
   pins?: MappingCollectionQuery["pins"];
   kind: "collection";
   sort?: { field: string; direction: "asc" | "desc" }[];
@@ -407,6 +409,11 @@ export function defineSite(options: SiteOptions): Site {
           mode: mode.kind === "single" ? { kind: "single" } : {
             kind: "collection",
             query: {
+              ...(mode.excludeEnclosing && { excludeEnclosing: mode.excludeEnclosing }),
+              ...(mode.fromEnclosing && { fromEnclosing: {
+                providerId: CONTENT_PROVIDER_ID, modelId: mode.fromEnclosing.model.id,
+                fieldId: mode.fromEnclosing.model.fieldId(mode.fromEnclosing.field),
+              } }),
               publication: mode.publication ?? "published-only",
               conditions: (mode.conditions ?? []).map((condition) => ({ fieldId: input.model.fieldId(condition.field), operator: condition.operator, ...(condition.value === undefined ? {} : { value: condition.value }) })),
               sort: (mode.sort ?? []).map((sort) => ({ fieldId: input.model.fieldId(sort.field), direction: sort.direction })),

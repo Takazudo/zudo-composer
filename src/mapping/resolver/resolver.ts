@@ -7,7 +7,7 @@ import type { CompositionCatalog } from "../catalog";
 import type { AppliedMappingBinding, MappingDefinitionDiagnostic, MappingDefinitionResolution, MappingEntryDiagnostic, MappingEvaluationResult, MappingRecord, ResolvedMappingBinding } from "../model";
 import { MAPPING_ENTRY_IDENTITY_CAPABILITY, validateMappingTransform } from "../model";
 import { applyMappingTransform, isCanonicalDate, isMappingCompatible } from "./compatibility";
-import { projectContentValue, resolveMappingProjectionDefinition, type MappingRouteProjectionResolver } from "./projections";
+import { projectContentValue, resolveMappingProjectionDefinition, type MappingReferences, type MappingRouteProjectionResolver } from "./projections";
 import { discoverMappingTargets } from "./targets";
 
 function targetKey(target: { nodeId: string; prop: string }): string { return `${target.nodeId}\u0000${target.prop}`; }
@@ -36,11 +36,17 @@ export async function resolveMappingDefinition(mapping: MappingRecord, catalogs:
       else if (target && !seenTargets.has(`accepted:${key}`)) { bindings.push({ binding, source: null, target }); seenTargets.add(`accepted:${key}`); }
       continue;
     }
-    const projection = source ? resolveMappingProjectionDefinition(source, binding.projection) : undefined;
+    const projectionSpec = binding.projection;
+    const followsReference = projectionSpec.kind === "reference-field" || projectionSpec.kind === "reference-slugs";
+    const referenced = followsReference && (source?.kind === "reference" || source?.kind === "reference-list")
+      ? await catalogs.content.resolveModel(source.target) : undefined;
+    const referencedField = referenced?.status === "resolved" && followsReference
+      ? referenced.record.document.fields.find(({ id }) => id === projectionSpec.fieldId) : undefined;
+    const projection = source ? resolveMappingProjectionDefinition(source, projectionSpec, referencedField) : undefined;
     if (projection?.status === "invalid") diagnostics.push({ scope: "definition", severity: "blocking", code: "source-projection-invalid", bindingId: binding.id, sourceFieldId: source?.id, message: projection.message });
     if (!validateMappingTransform(binding.transform)) diagnostics.push({ scope: "definition", severity: "blocking", code: "invalid-transform-config", bindingId: binding.id, message: `Binding "${binding.id}" has an invalid transform configuration.` });
     else if (projection?.status === "ready" && target && !isMappingCompatible(projection.kind, target.kind, binding.transform)) diagnostics.push({ scope: "definition", severity: "blocking", code: "incompatible-binding", bindingId: binding.id, sourceFieldId: source?.id, target: binding.target, message: `${projection.kind} cannot map to ${target.kind} with ${binding.transform.kind}.` });
-    else if (source && target && projection?.status === "ready" && !seenTargets.has(`accepted:${key}`)) { bindings.push({ binding, source, target }); seenTargets.add(`accepted:${key}`); }
+    else if (source && target && projection?.status === "ready" && !seenTargets.has(`accepted:${key}`)) { bindings.push({ binding, source, target, ...(referencedField && { referencedField }) }); seenTargets.add(`accepted:${key}`); }
   }
   return { status: diagnostics.length ? "blocked" : "ready", mapping, contentModel: content.record, composition: composition.record, targets: discovery.targets, bindings, diagnostics };
 }
@@ -49,6 +55,7 @@ function findNode(nodes: readonly CompositionNode[], id: string): CompositionNod
 
 export interface MappingEvaluationOptions {
   routeResolver?: MappingRouteProjectionResolver;
+  references?: MappingReferences;
   /** Someone is still writing the Entry: a value that is missing or does not fit is left out instead of refused. */
   unfinished?: boolean;
 }
@@ -81,9 +88,9 @@ export function evaluateResolvedMapping(definition: MappingDefinitionResolution,
     if (value === undefined || (typeof value === "string" && value.trim().length === 0)) { const blocking = source.required; entryDiagnostics.push({ scope: "entry", severity: blocking ? "blocking" : "nonblocking", code: blocking ? "required-value-missing" : "optional-value-missing", entryId: entry.id, bindingId: binding.id, sourceFieldId: source.id, target: binding.target, message: `${blocking ? "Required" : "Optional"} source field "${source.label}" has no value; the static target value is unchanged.` }); continue; }
     if (source.kind === "date" && typeof value === "string" && !isCanonicalDate(value)) { entryDiagnostics.push({ scope: "entry", severity: "blocking", code: "invalid-canonical-date", entryId: entry.id, bindingId: binding.id, sourceFieldId: source.id, target: binding.target, message: `Source date for "${source.label}" is not canonical YYYY-MM-DD.` }); continue; }
     if (!isValueValidForField(source, value)) { entryDiagnostics.push({ scope: "entry", severity: "blocking", code: "invalid-source-value", entryId: entry.id, bindingId: binding.id, sourceFieldId: source.id, target: binding.target, message: `Source value for "${source.label}" does not match ${source.kind}.` }); continue; }
-    const projected = projectContentValue({ field: source, entry, projection: binding.projection, providerId: mapping.document.contentModel.providerId, ...(options.routeResolver ? { routeResolver: options.routeResolver } : {}) });
+    const projected = projectContentValue({ field: source, entry, referencedField: resolved.referencedField, references: options.references, projection: binding.projection, providerId: mapping.document.contentModel.providerId, ...(options.routeResolver ? { routeResolver: options.routeResolver } : {}) });
     if (projected.status !== "projected") { entryDiagnostics.push({ scope: "entry", severity: "blocking", code: projected.status === "invalid" ? "source-projection-invalid" : projected.status, entryId: entry.id, bindingId: binding.id, sourceFieldId: source.id, target: binding.target, message: projected.message }); continue; }
-    const projection = resolveMappingProjectionDefinition(source, binding.projection);
+    const projection = resolveMappingProjectionDefinition(source, binding.projection, resolved.referencedField);
     if (projection.status === "ready" && projection.kind === "date" && typeof projected.value === "string" && !isCanonicalDate(projected.value)) { entryDiagnostics.push({ scope: "entry", severity: "blocking", code: "invalid-canonical-date", entryId: entry.id, bindingId: binding.id, sourceFieldId: source.id, target: binding.target, message: `Source date for "${source.label}" is not canonical YYYY-MM-DD.` }); continue; }
     const transformed = applyMappingTransform(projected.value as string | number | boolean, binding.transform);
     if (target.kind === "select" && !target.options?.includes(transformed as string)) { entryDiagnostics.push({ scope: "entry", severity: "blocking", code: "select-option-invalid", entryId: entry.id, bindingId: binding.id, sourceFieldId: source.id, target: binding.target, message: `Value "${String(transformed)}" is not a current option for "${target.fieldLabel}".` }); continue; }

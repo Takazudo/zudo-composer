@@ -31,7 +31,7 @@ Tailwind pack stylesheet and runtime, with no shell islands or CSS injection.
 
 `gen` prepares the actual pack/assets, then derives descriptor metadata,
 `Story.source ?? meta.usage` code snippets and preview loader identities from
-one typed story corpus. The current inventory is 24 components and 73
+one typed story corpus. The current inventory is 25 components and 76
 variants; names, title-derived slugs and export order are checked. Render
 functions, VNodes and runtime stores never cross the descriptor/Island JSON
 boundary. The host detail route uses public StyleguideLayout, CodePanel,

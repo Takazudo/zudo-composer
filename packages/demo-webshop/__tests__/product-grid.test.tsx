@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ProductCard, ProductGrid } from "../components/pack";
+import { CategoryFilter, ProductCard, ProductGrid } from "../components/pack";
 import { render, settle } from "./render";
 
 const PRODUCTS = [
-  { slug: "ledger-notebook", name: "Ledger Notebook A5", price: 24, category: "desk", featured: true, tag1: "paper" },
-  { slug: "brass-rule", name: "Brass Rule 30 cm", price: 38, category: "desk", featured: false, tag1: "brass" },
-  { slug: "sling-pouch", name: "Sling Pouch", price: 64, category: "carry", featured: true, tag1: "canvas" },
-  { slug: "wick-lamp", name: "Wick Lamp", price: 148, category: "light", featured: true, tag1: "brass" },
-  { slug: "candle-set", name: "Candle Set", price: 28, category: "light", featured: false, tag1: "wax" },
+  { slug: "ledger-notebook", name: "Ledger Notebook A5", price: 24, category: "desk", featured: true, tags: "paper" },
+  { slug: "brass-rule", name: "Brass Rule 30 cm", price: 38, category: "desk", featured: false, tags: "brass" },
+  { slug: "sling-pouch", name: "Sling Pouch", price: 64, category: "carry", featured: true, tags: "canvas" },
+  { slug: "wick-lamp", name: "Wick Lamp", price: 148, category: "light", featured: true, tags: "brass" },
+  { slug: "candle-set", name: "Candle Set", price: 28, category: "light", featured: false, tags: "wax" },
 ] as const;
 
 let host: HTMLElement;
@@ -16,9 +16,10 @@ let host: HTMLElement;
 async function mount(props: Partial<Parameters<typeof ProductGrid>[0]> = {}) {
   host = render(
       <ProductGrid toolbar chips pageSize={8} defaultSort="name" emptyText="Nothing here" {...props}
+        filters={["Desk", "Carry", "Light"].map(label => <CategoryFilter key={label} label={label} slug={label.toLowerCase()} />)}
         items={PRODUCTS.map((product) => (
           <ProductCard key={product.slug} name={product.name} href={`/products/${product.slug}`} src="" alt="" price={product.price} currency="USD"
-            category={product.category} availability="in-stock" stockLabel="In stock" slug={product.slug} featured={product.featured} tag1={product.tag1} tag2="" tag3="" />
+            category={product.category} availability="in-stock" stockLabel="In stock" slug={product.slug} featured={product.featured} tags={product.tags} categoryName={product.category} />
         ))}
       />,
   ).container;

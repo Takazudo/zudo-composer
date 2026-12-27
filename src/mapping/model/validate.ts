@@ -19,11 +19,14 @@ function mode(value: unknown): boolean {
   if (value.kind === "single") return exact(value, ["kind"]);
   if (value.kind !== "collection" || !exact(value, ["kind", "query"]) || !isPlainObject(value.query)) return false;
   const query = value.query;
-  if (!exact(query, ["publication", "conditions", "sort", "pins", "limit"]) || !["published-only", "include-drafts"].includes(String(query.publication)) || !Number.isInteger(query.limit) || Number(query.limit) < 1 || Number(query.limit) > 1000) return false;
+  const from = query.fromEnclosing;
+  if (from !== undefined && (!isPlainObject(from) || !exact(from, ["providerId", "modelId", "fieldId"]) || !providerId(from.providerId) || !isSafeRecordId(from.modelId) || !isSafeRecordId(from.fieldId))) return false;
+  if (!exact(query, ["publication", "conditions", "sort", "pins", "limit", ...(from ? ["fromEnclosing"] : []), ...(query.excludeEnclosing === true ? ["excludeEnclosing"] : [])]) || !["published-only", "include-drafts"].includes(String(query.publication)) || !Number.isInteger(query.limit) || Number(query.limit) < 1 || Number(query.limit) > 1000) return false;
   if (!Array.isArray(query.conditions) || !query.conditions.every((item) => isPlainObject(item) && isSafeRecordId(item.fieldId) && ["equals", "not-equals", "contains", "exists", "refers-to-enclosing"].includes(String(item.operator)) && (["exists", "refers-to-enclosing"].includes(String(item.operator)) ? exact(item, ["fieldId", "operator"]) : exact(item, ["fieldId", "operator", "value"])))) return false;
   if (!Array.isArray(query.sort) || !query.sort.every((item) => isPlainObject(item) && exact(item, ["fieldId", "direction"]) && isSafeRecordId(item.fieldId) && ["asc", "desc"].includes(String(item.direction)))) return false;
   if (!Array.isArray(query.pins) || !query.pins.every((item) => isPlainObject(item) && exact(item, ["providerId", "modelId", "recordId"]) && providerId(item.providerId) && isSafeRecordId(item.modelId) && isSafeRecordId(item.recordId))) return false;
-  return true;
+  if (query.excludeEnclosing && (from || query.pins.length)) return false;
+  return !from || (!query.sort.length && !query.pins.length);
 }
 
 export function validateMappingTransform(value: unknown): value is MappingTransform {
@@ -34,7 +37,9 @@ export function validateMappingTransform(value: unknown): value is MappingTransf
 
 export function validateMappingSourceProjection(value: unknown): value is MappingSourceProjection {
   if (!isPlainObject(value) || typeof value.kind !== "string") return false;
-  if (["value", "asset-url", "asset-download", "reference-id", "route-link"].includes(value.kind)) return exact(value, ["kind"]);
+  if (["value", "join-text", "asset-url", "asset-download", "reference-id", "route-link"].includes(value.kind)) return exact(value, ["kind"]);
+  if (value.kind === "reference-slugs") return isSafeRecordId(value.fieldId) && exact(value, ["kind", "fieldId"]);
+  if (value.kind === "reference-field") return isSafeRecordId(value.fieldId) && (exact(value, ["kind", "fieldId"]) || (exact(value, ["kind", "fieldId", "image"]) && (value.image === "alt" || value.image === "url")));
   if (value.kind === "asset-text") return exact(value, ["kind", "field"]) && ["alt", "caption", "label", "title", "description"].includes(String(value.field));
   return value.kind === "object-field" && exact(value, ["kind", "fieldIds"]) && Array.isArray(value.fieldIds) && value.fieldIds.length > 0 && value.fieldIds.every(isSafeRecordId);
 }

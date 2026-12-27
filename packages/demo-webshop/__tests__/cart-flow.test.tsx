@@ -234,7 +234,7 @@ describe("gallery and related strip", () => {
     const slugs = ["ledger-notebook", "sling-pouch", "field-pen", "wick-lamp"];
     render(
       <RelatedProducts heading="" limit={2} items={slugs.map((slug) => (
-        <ProductCard key={slug} name={slug} href={`/products/${slug}`} src="" alt="" price={1} currency="USD" category="desk" availability="in-stock" stockLabel="" slug={slug} featured tag1="" tag2="" tag3="" />
+        <ProductCard key={slug} name={slug} href={`/products/${slug}`} src="" alt="" price={1} currency="USD" category="desk" availability="in-stock" stockLabel="" slug={slug} featured tags="" categoryName="Desk" />
       ))} />,
     );
     await settle();

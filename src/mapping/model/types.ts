@@ -20,6 +20,10 @@ export interface MappingCollectionCondition {
 export interface MappingCollectionSort { fieldId: RecordId; direction: "asc" | "desc" }
 export interface MappingCollectionPin { providerId: string; modelId: RecordId; recordId: RecordId }
 export interface MappingCollectionQuery {
+  /** Omit the nearest enclosing Entry of the queried type before taking the limit. */
+  excludeEnclosing?: true;
+  /** Follow the named field of the nearest enclosing Entry of this qualified type. */
+  fromEnclosing?: { providerId: string; modelId: RecordId; fieldId: RecordId };
   publication: "published-only" | "include-drafts";
   conditions: MappingCollectionCondition[];
   sort: MappingCollectionSort[];
@@ -31,10 +35,13 @@ export interface MappingTarget { nodeId: string; prop: string }
 
 export type MappingSourceProjection =
   | { kind: "value" }
+  | { kind: "join-text" }
+  | { kind: "reference-slugs"; fieldId: RecordId }
   | { kind: "object-field"; fieldIds: readonly RecordId[] }
   | { kind: "asset-url" }
   | { kind: "asset-download" }
   | { kind: "asset-text"; field: "alt" | "caption" | "label" | "title" | "description" }
+  | { kind: "reference-field"; fieldId: RecordId; image?: "url" | "alt" }
   | { kind: "reference-id" }
   | { kind: "route-link" };
 
@@ -194,7 +201,7 @@ export interface MappingEntryDiagnostic {
 }
 
 export type ResolvedMappingBinding =
-  | { binding: MappingFieldBinding; source: ContentFieldDefinition; target: MappingTargetDescriptor }
+  | { binding: MappingFieldBinding; source: ContentFieldDefinition; referencedField?: ContentFieldDefinition; target: MappingTargetDescriptor }
   | { binding: MappingEntryIdentityBinding; source: null; target: MappingTargetDescriptor };
 
 export interface MappingDefinitionResolution {

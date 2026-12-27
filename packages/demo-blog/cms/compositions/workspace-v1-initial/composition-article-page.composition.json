@@ -40,9 +40,7 @@
         "componentId": "blog.tag-list",
         "componentVersion": 1,
         "id": "article-tags",
-        "props": {
-          "basePath": "/"
-        },
+        "props": {},
         "slots": {}
       },
       {

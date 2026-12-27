@@ -76,7 +76,7 @@ describe("product detail rendering", () => {
   it("renders related products with a heading and card children", () => {
     const html = render(
       <RelatedProducts heading="More from the shelf" limit={3} items={[
-        <ProductCard name="Field Pen" href="/products/field-pen" src="" alt="" price={42} currency="USD" category="desk" availability="in-stock" stockLabel="" slug="field-pen" featured tag1="" tag2="" tag3="" />,
+        <ProductCard name="Field Pen" href="/products/field-pen" src="" alt="" price={42} currency="USD" category="desk" availability="in-stock" stockLabel="" slug="field-pen" featured tags="" categoryName="Desk" />,
       ]} />,
     );
     expect(html).toContain("More from the shelf");

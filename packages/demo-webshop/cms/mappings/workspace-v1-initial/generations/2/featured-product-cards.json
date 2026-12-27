@@ -20,12 +20,42 @@
       {
         "id": "featured-product-cards-category-category",
         "projection": {
-          "kind": "reference-id"
+          "fieldId": "categories-slug",
+          "kind": "reference-field"
         },
         "sourceFieldId": "products-category",
         "target": {
           "nodeId": "card",
           "prop": "category"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "featured-product-cards-category-categoryname",
+        "projection": {
+          "fieldId": "categories-name",
+          "kind": "reference-field"
+        },
+        "sourceFieldId": "products-category",
+        "target": {
+          "nodeId": "card",
+          "prop": "categoryName"
+        },
+        "transform": {
+          "kind": "identity"
+        }
+      },
+      {
+        "id": "featured-product-cards-tags-tags",
+        "projection": {
+          "kind": "join-text"
+        },
+        "sourceFieldId": "products-tags",
+        "target": {
+          "nodeId": "card",
+          "prop": "tags"
         },
         "transform": {
           "kind": "identity"
@@ -153,48 +183,6 @@
         "target": {
           "nodeId": "card",
           "prop": "featured"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
-        "id": "featured-product-cards-tag1-tag1",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "products-tag1",
-        "target": {
-          "nodeId": "card",
-          "prop": "tag1"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
-        "id": "featured-product-cards-tag2-tag2",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "products-tag2",
-        "target": {
-          "nodeId": "card",
-          "prop": "tag2"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
-        "id": "featured-product-cards-tag3-tag3",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "products-tag3",
-        "target": {
-          "nodeId": "card",
-          "prop": "tag3"
         },
         "transform": {
           "kind": "identity"

@@ -55,7 +55,7 @@ for (const author of authors) await stat(resolve(host, "public", author.src.slic
 const routeCases = [
   ["author", articles.filter((article) => article.authorSlug === "mina-okafor")],
   ["exclude-route", articles.filter((article) => article.slug !== "the-half-finished-list")],
-  ["tag-filter", articles.filter((article) => article.tag1 === "craft" || article.tag2 === "craft" || article.tag3 === "craft")],
+  ["tag-filter", articles.filter((article) => article.tags.some(tag => tag.slug === "craft"))],
   ["comments", comments.filter((comment) => comment.articleSlug === "the-half-finished-list")],
 ];
 for (const [name, content] of routeCases) {

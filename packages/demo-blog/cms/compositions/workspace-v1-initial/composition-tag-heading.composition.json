@@ -1,0 +1,21 @@
+{
+  "id": "tag-heading",
+  "createdAt": "2026-09-12T00:00:00.000Z",
+  "updatedAt": "2026-09-12T00:00:00.000Z",
+  "document": {
+    "id": "tag-heading",
+    "name": "Tag heading",
+    "root": [
+      {
+        "componentId": "blog.tag",
+        "componentVersion": 1,
+        "id": "tag-heading",
+        "props": {
+          "variant": "heading"
+        },
+        "slots": {}
+      }
+    ],
+    "schemaVersion": 2
+  }
+}

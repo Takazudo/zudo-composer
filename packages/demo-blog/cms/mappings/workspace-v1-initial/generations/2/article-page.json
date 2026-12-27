@@ -3,20 +3,6 @@
   "document": {
     "bindings": [
       {
-        "id": "article-page-tag1-eyebrow",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "articles-tag1",
-        "target": {
-          "nodeId": "article-header",
-          "prop": "eyebrow"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
         "id": "article-page-title-title",
         "projection": {
           "kind": "value"
@@ -45,28 +31,29 @@
         }
       },
       {
-        "id": "article-page-authorname-authorname",
+        "id": "article-page-body-body",
         "projection": {
           "kind": "value"
         },
-        "sourceFieldId": "articles-author-name",
+        "sourceFieldId": "articles-body",
         "target": {
           "nodeId": "article-header",
-          "prop": "authorName"
+          "prop": "body"
         },
         "transform": {
           "kind": "identity"
         }
       },
       {
-        "id": "article-page-bodylength-bodylength",
+        "id": "article-page-author-authorname",
         "projection": {
-          "kind": "value"
+          "fieldId": "authors-name",
+          "kind": "reference-field"
         },
-        "sourceFieldId": "articles-body-length",
+        "sourceFieldId": "articles-author",
         "target": {
           "nodeId": "article-header",
-          "prop": "bodyLength"
+          "prop": "authorName"
         },
         "transform": {
           "kind": "identity"
@@ -145,11 +132,13 @@
         }
       },
       {
-        "id": "article-page-authoravatar-src",
+        "id": "article-avatar-url",
         "projection": {
-          "kind": "asset-url"
+          "fieldId": "authors-avatar",
+          "image": "url",
+          "kind": "reference-field"
         },
-        "sourceFieldId": "articles-author-avatar",
+        "sourceFieldId": "articles-author",
         "target": {
           "nodeId": "article-avatar",
           "prop": "src"
@@ -159,12 +148,13 @@
         }
       },
       {
-        "id": "article-page-authoravatar-alt",
+        "id": "article-avatar-alt",
         "projection": {
-          "field": "alt",
-          "kind": "asset-text"
+          "fieldId": "authors-avatar",
+          "image": "alt",
+          "kind": "reference-field"
         },
-        "sourceFieldId": "articles-author-avatar",
+        "sourceFieldId": "articles-author",
         "target": {
           "nodeId": "article-avatar",
           "prop": "alt"
@@ -188,53 +178,12 @@
         }
       },
       {
-        "id": "article-page-tag1-tag1",
+        "id": "article-page-author-name",
         "projection": {
-          "kind": "value"
+          "fieldId": "authors-name",
+          "kind": "reference-field"
         },
-        "sourceFieldId": "articles-tag1",
-        "target": {
-          "nodeId": "article-tags",
-          "prop": "tag1"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
-        "id": "article-page-tag2-tag2",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "articles-tag2",
-        "target": {
-          "nodeId": "article-tags",
-          "prop": "tag2"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
-        "id": "article-page-tag3-tag3",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "articles-tag3",
-        "target": {
-          "nodeId": "article-tags",
-          "prop": "tag3"
-        },
-        "transform": {
-          "kind": "identity"
-        }
-      },
-      {
-        "id": "article-page-authorname-name",
-        "projection": {
-          "kind": "value"
-        },
-        "sourceFieldId": "articles-author-name",
+        "sourceFieldId": "articles-author",
         "target": {
           "nodeId": "article-author",
           "prop": "name"
@@ -244,11 +193,12 @@
         }
       },
       {
-        "id": "article-page-authorbio-bio",
+        "id": "article-page-author-bio",
         "projection": {
-          "kind": "value"
+          "fieldId": "authors-bio",
+          "kind": "reference-field"
         },
-        "sourceFieldId": "articles-author-bio",
+        "sourceFieldId": "articles-author",
         "target": {
           "nodeId": "article-author",
           "prop": "bio"
@@ -272,11 +222,13 @@
         }
       },
       {
-        "id": "article-page-author-card-src",
+        "id": "article-author-url",
         "projection": {
-          "kind": "asset-url"
+          "fieldId": "authors-avatar",
+          "image": "url",
+          "kind": "reference-field"
         },
-        "sourceFieldId": "articles-author-avatar",
+        "sourceFieldId": "articles-author",
         "target": {
           "nodeId": "article-author",
           "prop": "src"
@@ -286,12 +238,13 @@
         }
       },
       {
-        "id": "article-page-author-card-alt",
+        "id": "article-author-alt",
         "projection": {
-          "field": "alt",
-          "kind": "asset-text"
+          "fieldId": "authors-avatar",
+          "image": "alt",
+          "kind": "reference-field"
         },
-        "sourceFieldId": "articles-author-avatar",
+        "sourceFieldId": "articles-author",
         "target": {
           "nodeId": "article-author",
           "prop": "alt"

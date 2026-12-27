@@ -4,7 +4,7 @@ import {
   ArticleCard, ArticleHeader, ArticleList, AuthorCard, AuthorGrid, Avatar, Callout,
   Comment, CommentForm, CommentList, Container, DemoNote, Footer, Header, HomeHero,
   NavLink, Newsletter, PageHeading, ProseBody, RelatedArticles, Section,
-  SectionHeading, Stack, TagList, componentPack,
+  SectionHeading, Stack, Tag, TagList, componentPack,
 } from "../src/generated/blog-pack";
 import { articles, authors, comments, type Article } from "../src/generated/content";
 
@@ -34,8 +34,7 @@ const teodor = authors.find((author) => author.slug === "teodor-lindqvist")!;
 
 const card = (article: Article) => <ArticleCard key={article.slug} title={article.title}
   href={`/articles/${article.slug}`} intro={article.intro} date={article.date}
-  src={article.cover} alt={article.coverAlt} tag1={article.tag1} tag2={article.tag2}
-  tag3={article.tag3} slug={article.slug} />;
+  src={article.cover} alt={article.coverAlt} filterSlugs={article.tags.map(tag => tag.slug).join(" ")} tags={article.tags.slice(0, 1).map(tag => <Tag key={tag.slug} {...tag} variant="card" />)} slug={article.slug} />;
 const cards = () => articles.map(card);
 const minasCards = () => articles.filter((article) => article.authorSlug === mina.slug).map(card);
 const author = (person: typeof mina, variant: "inline" | "hero" = "inline") =>
@@ -87,12 +86,13 @@ export function showcase(id: string, example: boolean): Child {
     case "blog.home-hero": return <HomeHero heading="Notes from the margin" lead="Short essays on craft, focus, and the tools that hold up." linkLabel="About the journal" linkHref="/about" />;
     case "blog.callout": return <Callout title={example ? "A note on rough drafts" : "From the editor"} markdown={example ? "A useful first draft leaves room for questions. **Finish follows clarity.**" : "Read slowly. Keep the marks you made along the way."} tone={example ? "surface" : "soft"} />;
     case "blog.demo-note": return <DemoNote text="This catalog's comments and newsletter are local demonstrations. Nothing is sent." />;
-    case "blog.article-list": return example ? <ArticleList columns="2" articles={minasCards()} /> : <FixtureRoute path="/articles"><ArticleList chips columns="2" articles={cards()} /></FixtureRoute>;
+    case "blog.article-list": return example ? <ArticleList columns="2" articles={minasCards()} /> : <FixtureRoute path="/articles"><ArticleList chips filters={["Craft", "Attention", "Tools"].map(label => <Tag key={label} label={label} slug={label.toLowerCase()} variant="filter" />)} columns="2" articles={cards()} /></FixtureRoute>;
     case "blog.article-card": return card(example ? draft : first);
-    case "blog.article-header": return <ArticleHeader eyebrow={example ? "Craft" : "Attention"} title={example ? draft.title : first.title} intro={example ? draft.intro : first.intro} authorName={example ? draft.authorName : first.authorName} authorHref={`/authors/${example ? draft.authorSlug : first.authorSlug}`} date={example ? draft.date : first.date} bodyLength={example ? draft.bodyLength : first.bodyLength} src={example ? draft.cover : first.cover} alt={example ? draft.coverAlt : first.coverAlt} caption={example ? draft.caption : first.caption} avatar={<Avatar src={example ? draft.authorAvatar : first.authorAvatar} alt={example ? draft.authorAvatarAlt : first.authorAvatarAlt} />} />;
+    case "blog.article-header": return <ArticleHeader eyebrow={example ? "Craft" : "Attention"} title={example ? draft.title : first.title} intro={example ? draft.intro : first.intro} authorName={example ? draft.authorName : first.authorName} authorHref={`/authors/${example ? draft.authorSlug : first.authorSlug}`} date={example ? draft.date : first.date} body={example ? draft.body : first.body} src={example ? draft.cover : first.cover} alt={example ? draft.coverAlt : first.coverAlt} caption={example ? draft.caption : first.caption} avatar={<Avatar src={example ? draft.authorAvatar : first.authorAvatar} alt={example ? draft.authorAvatarAlt : first.authorAvatarAlt} />} />;
     case "blog.avatar": return <Avatar src={example ? teodor.src : mina.src} alt={example ? teodor.alt : mina.alt} />;
     case "blog.prose-body": return <ProseBody markdown={example ? draft.body : first.body} dropCap={example} />;
-    case "blog.tag-list": return <TagList tag1="craft" tag2="attention" tag3={example ? "tools" : ""} basePath="/tags" />;
+    case "blog.tag-list": return <TagList tags={(example ? draft : first).tags.map(tag => <Tag key={tag.slug} {...tag} variant="link" />)} />;
+    case "blog.tag": return <Tag label="Craft" slug="craft" variant={example ? "heading" : "link"} />;
     case "blog.author-card": return author(example ? teodor : mina, example ? "hero" : "inline");
     case "blog.author-grid": return <AuthorGrid authors={[author(mina), author(teodor)]} />;
     case "blog.related-articles": return <FixtureRoute path="/articles/the-half-finished-list"><RelatedArticles heading="Read next" limit={example ? 2 : 3} articles={cards()} /></FixtureRoute>;

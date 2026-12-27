@@ -4,7 +4,7 @@ import {
   AddToCart, Breadcrumbs, CartButton, CartPage, CartSummary, CategoryBody,
   CategoryTile, CheckoutForm, ContactForm, Container, DemoNote, FaqAccordion,
   FaqItem, Footer, GalleryImage, Grid, Header, Hero, Image, NavLink,
-  Newsletter, Pagination, PriceTag, ProductCard, ProductGallery, ProductGrid,
+  CategoryFilter, Newsletter, Pagination, PriceTag, ProductCard, ProductGallery, ProductGrid,
   ProductHero, Prose, RelatedProducts, Section, SectionHeading, SpecTable,
   Split, Stack, StatusBadge, cartStore, componentPack,
 } from "../src/generated/shop-pack";
@@ -99,9 +99,9 @@ function PaginationDemo({ initial }: { initial: number }) {
 }
 
 const productCards = () => [
-  <ProductCard key="ledger" {...{ name: "Ledger Notebook", href: "#ledger", src: notebook, alt: "Linen notebook", price: 28, currency: "USD", category: "desk" as const, availability: "in-stock" as const, stockLabel: "In stock", slug: "ledger-notebook", featured: true, tag1: "paper", tag2: "notebook", tag3: "" }} />,
-  <ProductCard key="pen" {...{ name: "Field Pen", href: "#pen", src: pen, alt: "Black fountain pen", price: 42, currency: "USD", category: "desk" as const, availability: "low-stock" as const, stockLabel: "Only a few left", slug: "field-pen", featured: false, tag1: "writing", tag2: "pen", tag3: "" }} />,
-  <ProductCard key="lamp" {...{ name: "Wick Lamp", href: "#lamp", src: lamp, alt: "Brass lamp", price: 76, currency: "USD", category: "light" as const, availability: "in-stock" as const, stockLabel: "In stock", slug: "wick-lamp", featured: true, tag1: "lamp", tag2: "", tag3: "" }} />,
+  <ProductCard key="ledger" {...{ name: "Ledger Notebook", href: "#ledger", src: notebook, alt: "Linen notebook", price: 28, currency: "USD", category: "desk", categoryName: "Desk", availability: "in-stock" as const, stockLabel: "In stock", slug: "ledger-notebook", featured: true, tags: "paper, notebook" }} />,
+  <ProductCard key="pen" {...{ name: "Field Pen", href: "#pen", src: pen, alt: "Black fountain pen", price: 42, currency: "USD", category: "desk", categoryName: "Desk", availability: "low-stock" as const, stockLabel: "Only a few left", slug: "field-pen", featured: false, tags: "writing, pen" }} />,
+  <ProductCard key="lamp" {...{ name: "Wick Lamp", href: "#lamp", src: lamp, alt: "Brass lamp", price: 76, currency: "USD", category: "light", categoryName: "Light", availability: "in-stock" as const, stockLabel: "In stock", slug: "wick-lamp", featured: true, tags: "lamp" }} />,
 ];
 const productGallery = () => <ProductGallery images={<><GalleryImage src={notebook} alt="Closed charcoal notebook" /><GalleryImage src={notebookOpen} alt="Open dotted notebook" /></>} />;
 const note = () => <DemoNote text="This is the demo shop. No payment or message is sent." />;
@@ -124,7 +124,8 @@ export function showcase(id: string, example: boolean): Child {
     case "shop.split": return <Split ratio={example ? "3/2" : "1/1"} left={<Image src={notebook} alt="Ledger Notebook" aspect="1/1" caption="Linen cover" />} right={<Prose markdown="## Ledger Notebook\n\nA place for notes, lists and ideas." />} />;
     case "shop.section": return <Section tone={example ? "surface" : "bg"}><SectionHeading eyebrow="Objects" heading="Made to last" intro="Thoughtful essentials, quietly designed." as="h2" /></Section>;
     case "shop.section-heading": return <SectionHeading eyebrow="Desk objects" heading={example ? "Write it down" : "Considered objects"} intro="Useful things for daily rituals." as="h2" />;
-    case "shop.product-grid": return <ProductGrid toolbar={example} chips={example} pageSize={2} defaultSort="featured" emptyText="No matching objects." items={productCards()} />;
+    case "shop.category-filter": return <CategoryFilter slug="desk" label="Desk" />;
+    case "shop.product-grid": return <ProductGrid filters={["Desk", "Light"].map(label => <CategoryFilter key={label} slug={label.toLowerCase()} label={label} />)} toolbar={example} chips={example} pageSize={2} defaultSort="featured" emptyText="No matching objects." items={productCards()} />;
     case "shop.product-card": return example ? productCards()[1] : productCards()[0];
     case "shop.category-tile": return <CategoryTile label={example ? "Light" : "Desk"} href="#category" src={example ? lamp : notebook} alt={example ? "Brass lamp" : "Linen notebook"} caption="Objects for the everyday" />;
     case "shop.status-badge": return <StatusBadge availability={example ? "low-stock" : "in-stock"} label={example ? "Only a few left" : "In stock"} />;

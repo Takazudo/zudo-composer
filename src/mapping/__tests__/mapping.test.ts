@@ -292,3 +292,95 @@ describe("Mapping model and resolver", () => {
   it("validates dates, select options, and Unicode transform limits", async () => { const select = await evaluateMapping(mapping([{ id: "select", sourceFieldId: "tone", target: { nodeId: "hero", prop: "tone" }, transform: { kind: "identity" } }]), entry({ tone: "invalid" }), catalogs(), manifest); expect(select.entryDiagnostics[0]?.code).toBe("select-option-invalid"); const date = await evaluateMapping(mapping([{ id: "date", sourceFieldId: "date", target: { nodeId: "hero", prop: "subtitle" }, transform: { kind: "date-medium" } }]), entry({ date: "2026-02-30" }), catalogs(), manifest); expect(date.entryDiagnostics[0]?.code).toBe("invalid-canonical-date"); const long = "😀".repeat(161); const truncated = await evaluateMapping(mapping([{ id: "unicode", sourceFieldId: "title", target: { nodeId: "hero", prop: "title" }, transform: { kind: "truncate-160" } }]), entry({ title: long }), catalogs(), manifest); expect(Array.from(String(truncated.document?.root[0]?.props.title))).toHaveLength(161); expect(String(truncated.document?.root[0]?.props.title).endsWith("…")).toBe(true); expect(validateMappingRecord({ ...mapping(), document: { ...mapping().document, bindings: [{ id: "x", sourceFieldId: "title", projection: { kind: "value" }, target: { nodeId: "hero", prop: "title" }, transform: { kind: "prefix", prefix: "😀".repeat(81) } }] } }).ok).toBe(false); });
   it("distinguishes missing, invalid, and provider errors", async () => { const missing = { resolveModel: async () => ({ status: "not-found" as const }) }; const failed = { resolve: async () => ({ status: "provider-error" as const, reason: "offline" }) }; const result = await resolveMappingDefinition(mapping(), { content: missing, compositions: failed }, manifest); expect(result.diagnostics.map((item) => item.code)).toEqual(["content-model-not-found", "composition-provider-error"]); });
 });
+
+describe("following qualified references", () => {
+  const ref = { providerId: "content", modelId: "articles", recordId: "target" };
+  const target = { providerId: ref.providerId, recordId: ref.modelId };
+  const field = { id: "author", key: "author", label: "Author", required: true, kind: "reference" as const, target };
+  const owner = entry({ author: ref });
+  const record: ContentEntryRecord = { ...entry({ title: "Alex", score: 3, date: "2024-05-31", avatar: { kind: "image", asset: { providerId: "asset-files", assetId: "avatar" }, alt: "Alex", decorative: false, caption: "" } }), id: "target", lifecycle: "published" };
+  const source = structuredClone(model);
+  source.document.fields.push(field,
+    { id: "score", key: "score", label: "Score", kind: "number", required: true },
+    { id: "avatar", key: "avatar", label: "Avatar", kind: "asset-use", use: "image", required: true },
+  );
+
+  it("projects only ordered slug fields into filter data and rejects invalid targets", () => {
+    const list = { ...field, kind: "reference-list" as const, ordered: true as const };
+    const other = { ...ref, recordId: "other" };
+    const run = (named = [ref, other], fieldId = "tone", draft = false) => projectContentValue({
+      field: list, entry: entry({ author: named }), providerId: "content", projection: { kind: "reference-slugs", fieldId },
+      referencedField: source.document.fields.find(row => row.id === fieldId),
+      references: { resolveEntry: value => value.recordId === "missing" ? undefined : {
+        ...record, id: value.recordId, lifecycle: draft ? "draft" : "published", values: { tone: value.recordId === "other" ? "second" : "first" },
+      } },
+    });
+    expect(run()).toEqual({ status: "projected", value: "first second" });
+    expect(run([other, ref])).toEqual({ status: "projected", value: "second first" });
+    expect(run([])).toEqual({ status: "projected", value: "" });
+    expect(run([ref], "title").status).toBe("invalid");
+    expect(run([ref], "tone", true).status).toBe("invalid");
+    expect(run([{ ...ref, providerId: "foreign" }]).status).toBe("invalid");
+    expect(run([{ ...ref, recordId: "missing" }]).status).toBe("invalid");
+  });
+
+  it("excludes the nearest same-provider owner before limiting related entries", () => {
+    const query = { excludeEnclosing: true as const, publication: "published-only" as const, conditions: [], pins: [], sort: [], limit: 1 };
+    const first = { ...record, id: "a" };
+    const run = (enclosing: typeof ref[]) => evaluateCollectionQuery({ providerId: ref.providerId, model, entries: [first, record], enclosing, query });
+    expect(run([{ ...ref, providerId: "foreign" }, { ...ref, recordId: "a" }, ref]).entries).toEqual([record]);
+    expect(run([{ ...ref, providerId: "foreign" }]).status).toBe("blocked");
+    const rule = mapping();
+    expect(validateMappingRecord({ ...rule, document: { ...rule.document, mode: { kind: "collection", query: { ...query, pins: [ref] } } } }).ok).toBe(false);
+  });
+
+  it("keeps number, date and picture types and refuses an incompatible field or image mode", async () => {
+    const project = (fieldId: string, image?: "url" | "alt") => projectContentValue({
+      field, entry: owner, providerId: "content", projection: { kind: "reference-field", fieldId, ...(image && { image }) },
+      referencedField: source.document.fields.find(row => row.id === fieldId),
+      references: { resolveEntry: value => { expect(value).toEqual(ref); return record; } },
+    });
+    expect(project("score")).toEqual({ status: "projected", value: 3 });
+    expect(project("avatar", "url")).toEqual({ status: "projected", value: "/uploaded-assets/asset-avatar" });
+    expect(project("avatar", "alt")).toEqual({ status: "projected", value: "Alex" });
+    expect(project("avatar").status).toBe("invalid");
+    expect(project("score", "alt").status).toBe("invalid");
+    const date = mapping([{ id: "date", sourceFieldId: field.id, projection: { kind: "reference-field", fieldId: "date" }, target: { nodeId: "hero", prop: "title" }, transform: { kind: "date-medium" } }]);
+    const definition = await resolveMappingDefinition(date, catalogs(source), manifest);
+    expect(evaluateResolvedMapping(definition, owner, { references: { resolveEntry: () => record } }).document?.root[0]?.props.title).toBe("May 31, 2024");
+    for (const fieldId of ["gone", "score", "author"]) {
+      const changed = structuredClone(date);
+      changed.document.bindings[0]!.projection = { kind: "reference-field", fieldId };
+      expect((await resolveMappingDefinition(changed, catalogs(source), manifest)).status).toBe("blocked");
+    }
+    expect(validateMappingSourceProjection({ kind: "reference-field", fieldId: "avatar", image: "src" })).toBe(false);
+    expect(validateMappingSourceProjection({ kind: "reference-field", fieldId: "title", extra: true })).toBe(false);
+  });
+
+  it("selects the nearest qualified enclosing owner, preserving order and checking even truncated targets", () => {
+    const list = structuredClone(source);
+    list.document.fields.push({ ...field, kind: "reference-list", ordered: true });
+    list.document.fields = list.document.fields.filter(item => item.kind !== "reference");
+    const query = { fromEnclosing: { providerId: ref.providerId, modelId: ref.modelId, fieldId: field.id }, conditions: [], sort: [], pins: [], limit: 2, publication: "published-only" as const };
+    const first = { ...record, id: "a" };
+    const parent = entry({ author: [ref, { ...ref, recordId: "a" }] });
+    const nearest = { ...ref, recordId: parent.id };
+    const run = (entries = [first, record], enclosing = [{ ...ref, providerId: "other" }, nearest, ref], limit = 2) => evaluateCollectionQuery({
+      providerId: ref.providerId, model, entries, enclosing, query: { ...query, limit },
+      owner: value => value === nearest ? { record: parent, model: list } : undefined,
+    });
+    expect(run().entries).toEqual([record, first]);
+    expect(run([record, first]).entries).toEqual([record, first]);
+    expect(run([record, first], []).status).toBe("blocked");
+    expect(run([record], undefined, 1).status).toBe("blocked");
+    expect(run([{ ...record, lifecycle: "draft" }, first]).status).toBe("blocked");
+    parent.values.author = [{ ...ref, providerId: "other" }];
+    expect(run().status).toBe("blocked");
+    parent.values.author = [];
+    expect(run()).toMatchObject({ status: "ready", entries: [] });
+    const rule = mapping();
+    for (const invalid of [{ ...query, sort: [{ fieldId: "title", direction: "asc" }] }, { ...query, pins: [ref] }]) {
+      expect(validateMappingRecord({ ...rule, document: { ...rule.document, mode: { kind: "collection", query: invalid } } }).ok).toBe(false);
+    }
+  });
+});

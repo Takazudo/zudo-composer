@@ -3,8 +3,8 @@
 // which Node and Vite both resolve without anything installed. Ids, props and
 // slots follow docs/demo-sites/blog.md § 5.
 import { defineComponent, defineComponentPack } from "@zudo-composer/component-contract";
-import { ArticleCard, ArticleHeader, ArticleList, AuthorCard, AuthorGrid, Avatar, RelatedArticles, TagList } from "./articles";
-import type { ArticleCardProps, ArticleHeaderProps, ArticleListProps, AuthorCardProps, AuthorGridProps, AvatarProps, RelatedArticlesProps, TagListProps } from "./articles";
+import { ArticleCard, ArticleHeader, ArticleList, AuthorCard, AuthorGrid, Avatar, RelatedArticles, Tag, TagList } from "./articles";
+import type { ArticleCardProps, ArticleHeaderProps, ArticleListProps, AuthorCardProps, AuthorGridProps, AvatarProps, RelatedArticlesProps, TagProps, TagListProps } from "./articles";
 import { Callout, Container, DemoNote, Footer, Header, HomeHero, NavLink, PageHeading, Section, SectionHeading, Stack } from "./chrome";
 import type { CalloutProps, ContainerProps, DemoNoteProps, FooterProps, HeaderProps, HomeHeroProps, NavLinkProps, PageHeadingProps, SectionHeadingProps, SectionProps, StackProps } from "./chrome";
 import { Comment, CommentForm, CommentList, Newsletter } from "./comments";
@@ -154,6 +154,8 @@ const demoNote = defineComponent<DemoNoteProps>()(DemoNote, {
   fields: [text("text", "Text")],
 });
 
+const tagSlot = <P extends string>(prop: P) => ({ id: prop, prop, label: "Tags", accepts: ["blog.tag"], cardinality: "many" as const });
+
 const articleList = defineComponent<ArticleListProps>()(ArticleList, {
   id: "blog.article-list",
   schemaVersion: 1,
@@ -161,15 +163,14 @@ const articleList = defineComponent<ArticleListProps>()(ArticleList, {
   category: "Articles",
   description: "Hosts article cards in 1–3 columns; optional tag chips filter them, and the mode can leave out the article of the page.",
   source: source("ArticleList"),
-  defaults: { chips: false, columns: "2", mode: "all", emptyText: "No articles here yet.", tagOptions: ["craft", "attention", "tools"] },
+  defaults: { chips: false, columns: "2", mode: "all", emptyText: "No articles here yet." },
   fields: [
     bool("chips", "Tag filter chips"),
     { prop: "columns", label: "Columns", kind: "select", options: ["1", "2", "3"] },
     { prop: "mode", label: "Route rule", kind: "select", options: ["all", "exclude-route"] },
     text("emptyText", "Empty text"),
-    { prop: "tagOptions", label: "Chip tags", schema: { type: "array", items: { schema: { type: "string" }, editor: { kind: "text" } } }, editor: { kind: "list" } },
   ],
-  slots: [{ id: "articles", prop: "articles", label: "Articles", accepts: ["blog.article-card"], cardinality: "many" }],
+  slots: [{ id: "articles", prop: "articles", label: "Articles", accepts: ["blog.article-card"], cardinality: "many" }, tagSlot("filters")],
 });
 
 const articleCard = defineComponent<ArticleCardProps>()(ArticleCard, {
@@ -179,13 +180,13 @@ const articleCard = defineComponent<ArticleCardProps>()(ArticleCard, {
   category: "Articles",
   description: "Hairline-ruled entry: cover, date · tag, title, intro. Hides itself when its list's tag filter or route rule excludes it.",
   source: source("ArticleCard"),
-  defaults: { title: "Sharpen before you cut", href: "/articles/sharpen-before-you-cut", intro: "", date: "Mar 18, 2026", src: "", alt: "", tag1: "craft", tag2: "", tag3: "", slug: "" },
+  defaults: { title: "Sharpen before you cut", href: "/articles/sharpen-before-you-cut", intro: "", date: "Mar 18, 2026", src: "", alt: "", slug: "", filterSlugs: "" },
   fields: [
     text("title", "Title"), text("href", "Link"), multiline("intro", "Intro"), text("date", "Date"),
     text("src", "Cover image URL"), text("alt", "Cover alt text"),
-    text("tag1", "Tag 1"), text("tag2", "Tag 2"), text("tag3", "Tag 3"),
-    text("slug", "Slug"),
+    text("slug", "Slug"), text("filterSlugs", "Tag filter slugs"),
   ],
+  slots: [tagSlot("tags")],
 });
 
 const articleHeader = defineComponent<ArticleHeaderProps>()(ArticleHeader, {
@@ -195,14 +196,14 @@ const articleHeader = defineComponent<ArticleHeaderProps>()(ArticleHeader, {
   category: "Articles",
   description: "Eyebrow, title, intro, byline with avatar, date and reading time, then the full-width cover.",
   source: source("ArticleHeader"),
-  defaults: { eyebrow: "", title: "Article title", intro: "", authorName: "", authorHref: "", date: "", bodyLength: 0, src: "", alt: "", caption: "" },
+  defaults: { title: "Article title", intro: "", authorName: "", authorHref: "", date: "", body: "", src: "", alt: "", caption: "" },
   fields: [
-    text("eyebrow", "Eyebrow"), inline("title", "Title"), multiline("intro", "Intro"),
+    inline("title", "Title"), multiline("intro", "Intro"),
     text("authorName", "Author name"), text("authorHref", "Author link"),
-    text("date", "Date"), num("bodyLength", "Body length (characters)"),
+    text("date", "Date"), markdown("body", "Body for reading time"),
     text("src", "Cover image URL"), text("alt", "Cover alt text"), text("caption", "Cover caption"),
   ],
-  slots: [{ id: "avatar", prop: "avatar", label: "Byline avatar", accepts: ["blog.avatar"], cardinality: "single" }],
+  slots: [{ id: "avatar", prop: "avatar", label: "Byline avatar", accepts: ["blog.avatar"], cardinality: "single" }, tagSlot("eyebrow")],
   adapters: inlineEditor("title"),
 });
 
@@ -235,8 +236,18 @@ const tagList = defineComponent<TagListProps>()(TagList, {
   category: "Articles",
   description: "Caption tags linking to their tag pages; empty tags are skipped.",
   source: source("TagList"),
-  defaults: { tag1: "craft", tag2: "", tag3: "", basePath: "/" },
-  fields: [text("tag1", "Tag 1"), text("tag2", "Tag 2"), text("tag3", "Tag 3"), text("basePath", "Base path")],
+  slots: [tagSlot("tags")],
+});
+
+const tag = defineComponent<TagProps>()(Tag, {
+  id: "blog.tag",
+  schemaVersion: 1,
+  title: "Tag",
+  category: "Articles",
+  description: "A tag link, article label or filter.",
+  source: source("Tag"),
+  defaults: { label: "Craft", slug: "craft", variant: "link" },
+  fields: [text("label", "Name"), text("slug", "Slug"), { kind: "select", prop: "variant", label: "Use", options: ["link", "card", "heading", "filter"] }],
 });
 
 const authorCard = defineComponent<AuthorCardProps>()(AuthorCard, {
@@ -322,14 +333,14 @@ export const componentPack = defineComponentPack({
   packVersion: "1.0.0",
   components: [
     header, navLink, footer, container, stack, section, sectionHeading, pageHeading, homeHero, callout, demoNote,
-    articleList, articleCard, articleHeader, avatar, proseBody, tagList, authorCard, authorGrid, relatedArticles,
+    articleList, articleCard, articleHeader, avatar, proseBody, tagList, tag, authorCard, authorGrid, relatedArticles,
     commentList, comment, commentForm, newsletter,
   ],
 });
 
 export {
   ArticleCard, ArticleHeader, ArticleList, AuthorCard, AuthorGrid, Avatar, Callout, Comment, CommentForm, CommentList, Container, DemoNote,
-  Footer, Header, HomeHero, NavLink, Newsletter, PageHeading, ProseBody, RelatedArticles, Section, SectionHeading, Stack, TagList,
+  Footer, Header, HomeHero, NavLink, Newsletter, PageHeading, ProseBody, RelatedArticles, Section, SectionHeading, Stack, Tag, TagList,
 };
 export type {
   ArticleCardProps, ArticleHeaderProps, ArticleListProps, AuthorCardProps, AuthorGridProps, AvatarProps, CalloutProps, CommentFormProps, CommentListProps,

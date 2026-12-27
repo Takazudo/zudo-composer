@@ -10,8 +10,8 @@ const evidence = process.env.SG_EVIDENCE_DIR ?? join(host, ".shop-build/evidence
 await mkdir(evidence, { recursive: true });
 const descriptorSource = await readFile(join(host, "src/styleguide/descriptors.ts"), "utf8");
 const corpus = JSON.parse(descriptorSource.slice(descriptorSource.indexOf("export const storyDescriptors = ") + 32, descriptorSource.lastIndexOf(" satisfies StoryDescriptor[];")));
-assert.equal(corpus.length, 35);
-assert.equal(corpus.reduce((sum, story) => sum + story.variants.length, 0), 105);
+assert.equal(corpus.length, 36);
+assert.equal(corpus.reduce((sum, story) => sum + story.variants.length, 0), 108);
 assert(corpus.every((story) => story.variants.every((variant) => !variant.controls)), "Do not invent controls absent from the authored demo corpus");
 const server = await servePreview(join(host, "dist"));
 let browser;
@@ -143,7 +143,7 @@ try {
 
   await page.goto(`${server.origin}/components`);
   const thumbnails = page.locator('img[src^="/shop-thumbnails/"]');
-  await expect(thumbnails).toHaveCount(35);
+  await expect(thumbnails).toHaveCount(36);
   await thumbnails.evaluateAll(async (images) => { for (const image of images) image.loading = "eager"; await Promise.all(images.map((image) => image.decode())); });
   assert(await thumbnails.evaluateAll((images) => images.every((image) => image.naturalWidth === 800 && image.naturalHeight === 480)));
   await page.screenshot({ path: join(evidence, "catalog.png"), fullPage: true });
@@ -193,13 +193,13 @@ try {
       report.variants++;
     }
   }
-  assert.equal(report.variants, 105);
+  assert.equal(report.variants, 108);
   const last = page.frames().find((candidate) => candidate !== page.mainFrame());
   assert(last);
   await last.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false })));
   await expect(last.locator("#shop-preview")).toBeEmpty();
   assert.deepEqual(errors, [], "All variants and shell paths must render without browser errors");
-  report.checks.push("All 105 actual variants in isolated zudo-react preview frames, actual PNG inventory and pagehide disposal");
+  report.checks.push("All 108 actual variants in isolated zudo-react preview frames, actual PNG inventory and pagehide disposal");
   report.result = "PASS";
   console.log(JSON.stringify(report, null, 2));
 } catch (error) {
