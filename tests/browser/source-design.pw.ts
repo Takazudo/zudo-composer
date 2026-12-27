@@ -36,8 +36,10 @@ type Colour = keyof typeof COLOURS;
 type Size = number | readonly (number | null)[];
 type Part = readonly [name: string, selector: string, sizes: Readonly<Record<string, Size>>, colours?: Readonly<Record<string, Colour>>];
 
-// Content can add an unfinished article ahead of the published seed on a shared host.
-const ARTICLE_ROW = '.cms-entry[href$="entry=article-moving-parts"]';
+// In a grouped run Content adds an unfinished first row and restores article-small-loops
+// as a draft. Both the state colour and the editor location need a published article.
+const ARTICLE = "article-moving-parts";
+const ARTICLE_ROW = `.cms-entry[href$="entry=${ARTICLE}"]`;
 
 const PARTS = {
   page: [
@@ -196,7 +198,7 @@ const SCREENS: Record<keyof typeof PARTS, { path: string; ready: string; rail?: 
   structure: { path: `${JOURNAL}&view=structure`, ready: ".cms-struct-node" },
   map: { path: `${JOURNAL}&view=map`, ready: ".cms-map-page--selected" },
   list: { path: ARTICLES, ready: ARTICLE_ROW, rail: true },
-  editor: { path: `${ARTICLES}&entry=article-small-loops`, ready: ".cms-occurrence[aria-pressed='true']" },
+  editor: { path: `${ARTICLES}&entry=${ARTICLE}`, ready: ".cms-occurrence[aria-pressed='true']" },
   search: { path: JOURNAL, ready: "dialog[open] .cms-result", open: (page) => page.keyboard.press("Control+k") },
   "full preview": { path: JOURNAL, ready: ".cms-back", open: (page) => page.getByRole("button", { name: "Open preview" }).click() },
   files: { path: "/assets", ready: ".cms-asset-tile", rail: true },
