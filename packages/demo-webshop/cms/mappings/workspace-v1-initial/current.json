@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generation": 2,
-  "mutationToken": "e5649ebbbc6385c7c88d03b47b4d1ce9f02b624a8cb16676647c01c2c38e4066",
+  "mutationToken": "534a25cd8d3c78c3d8a947c80b8169382a86dd6c0cd5fe165f2c5474c78799a5",
   "entries": [
     {
       "id": "about-page",
@@ -21,7 +21,7 @@
     },
     {
       "id": "category-filters",
-      "digest": "eaaa3cda6344c4f46a28e768215609cf4eba34da8fc5868040d5f1ab4c1c77f7"
+      "digest": "182550f33dbb3333ea0e96957b3dd933f2c3c5b125410f4d490d1970f30435f1"
     },
     {
       "id": "category-tile",

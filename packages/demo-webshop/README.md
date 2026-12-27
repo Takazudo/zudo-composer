@@ -62,6 +62,9 @@ Its disposable editor is published at
 
 A product names its category once. Cards use the current category name and
 filter by its slug. The catalog lists all categories by order, including an
-empty shelf. Each shelf page lists the products that name it. Search reads
+empty shelf. For equal positions the catalog sorts names from Z to A, while
+home tiles use the entry id. This keeps the two original layouts without
+hard-coding any category. Each shelf page lists the products that name it.
+Search reads
 the whole product tag list through the `join-text` projection. See the
 [reference rules](../../docs/mapping-reference-queries.md).

@@ -201,7 +201,7 @@ const CATEGORIES = [
   {
     id: "light",
     name: "Light",
-    order: 3,
+    order: 2,
     intro: "Low, warm light for late work. A lamp for the desk, a torch for the pocket, candles for the evening after.",
     caption: "Four lights for late work",
     image: ["p-wick-lamp", "Small lit brass oil lamp with a glass chimney"],
@@ -824,7 +824,10 @@ const catalogMapping = site.mapping({
   bindings: [...fill("catalog-heading", { eyebrow: "eyebrow", heading: "heading", intro: "intro" }), ...fill("catalog", { emptyText: "emptyText" })],
 });
 const categoryFilters = site.mapping({
-  name: "Category filters", model: categories, mode: inOrder,
+  name: "Category filters", model: categories,
+  // Tied shelves have different orders on the home page and in the catalog.
+  // The tiles use the stable entry id. Filters break ties by descending name.
+  mode: { ...inOrder, sort: [...inOrder.sort, { field: "name", direction: "desc" }] },
   composition: site.page({ name: "Category filter", root: [node("shop.category-filter", {}, {}, "filter")] }),
   bindings: fill("filter", { label: "name", slug: "slug" }),
 });

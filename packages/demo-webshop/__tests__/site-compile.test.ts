@@ -205,7 +205,7 @@ it("publishes a fourth shelf in order, with a distinct record id, address and la
     expect(cards("/outside").map(card => card.props.slug)).toEqual(["field-pen"]);
     expect(cards("/desk").map(card => card.props.slug)).not.toContain("field-pen");
     expect(cards("/products").find(card => card.props.slug === "field-pen")?.props).toMatchObject({ category: "outside", categoryName: "Field kit" });
-    expect(at("/").filter(item => item.componentId === "shop.category-tile")[0]?.props.href).toBe("/outside");
-    expect(at("/products").filter(item => item.componentId === "shop.category-filter").map(item => item.props.label)).toEqual(["Field kit", "Desk", "Carry", "Light"]);
+    expect(at("/").filter(item => item.componentId === "shop.category-tile").map(item => item.props.href)).toEqual(["/outside", "/desk", "/carry", "/light"]);
+    expect(at("/products").filter(item => item.componentId === "shop.category-filter").map(item => item.props.label)).toEqual(["Field kit", "Desk", "Light", "Carry"]);
   } finally { await rm(directory, { recursive: true }); }
 });
