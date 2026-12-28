@@ -219,8 +219,15 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
   };
   const followSaved = (project: SiteProject) => {
     for (const draft of drafts.drafts.value.values()) {
-      const entry = draft.base === null ? undefined : savedEntry(project, draft.ref);
+      const entry = savedEntry(project, draft.ref);
       if (!entry) continue;
+      // A first save can commit before its answer reaches this browser. With
+      // no common base only an exact match is safe. Keep a differing draft,
+      // including when the server still holds the initial blank record.
+      if (draft.base === null) {
+        if (changedFields(entry.values, draft.values).length === 0) drafts.discard(draft.key);
+        continue;
+      }
       const elsewhere = new Set(changedFields(draft.base, entry.values));
       if (elsewhere.size === 0) continue;
       const clash = changedFields(draft.base, draft.values).some((id) => elsewhere.has(id) && changedFields(pick(entry.values, id), pick(draft.values, id)).length > 0);

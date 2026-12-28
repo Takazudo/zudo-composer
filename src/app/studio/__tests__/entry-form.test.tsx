@@ -66,6 +66,40 @@ describe("entry form", () => {
     expect(unknown.stage.value).toBe("saved");
   });
 
+  it("reconciles a local first save on reopen only when every stored field matches", async () => {
+    const project = brochureSite(), key = keyOf(project, "course", "course-1");
+    const published = structuredClone(project);
+    contentOf(published).entries = contentOf(published).entries.filter((entry) => entry.id !== "course-1");
+    const record = contentOf(project).entries.find((entry) => entry.id === "course-1")!;
+    record.lifecycle = "draft";
+    const name = `zudo-composer:entry-draft:${project.id}:${key}`;
+    const reopen = async (values: typeof record.values) => createEntryForm(await open(project, {
+      published,
+      stored: { [name]: JSON.stringify({ version: 1, base: null, values }) },
+    }), key)!;
+    const same = await reopen(record.values);
+    expect([same.stage.value, same.dirty.value, window.localStorage.getItem(name)]).toEqual(["draft", false, null]);
+    const later = await reopen({ ...record.values, "course-name": "Typed later" });
+    expect([later.stage.value, later.value("course-name").value]).toEqual(["unsaved", "Typed later"]);
+    expect(window.localStorage.getItem(name)).not.toBeNull();
+  });
+
+  it("shows an unconfirmed write without resubmitting, then recognizes new edits", async () => {
+    const project = brochureSite(), key = keyOf(project, "course", "course-1");
+    const { studio } = await ruled(project);
+    const editorial = studio.actions.store(contentOf(project).id)!.editorial!;
+    const write = vi.spyOn(editorial, "saveFields").mockRejectedValue(new Error("Disconnected"));
+    vi.spyOn(editorial, "readOperation").mockRejectedValue(new Error("Disconnected"));
+    const form = createEntryForm(studio, key)!;
+    form.change("course-name", "Changed name");
+    await form.submit();
+    expect([form.stage.value, form.dirty.value]).toEqual(["unconfirmed", true]);
+    await form.submit();
+    expect(write).toHaveBeenCalledTimes(1);
+    form.change("course-name", "Edited after submission");
+    expect(form.stage.value).toBe("unsaved");
+  });
+
   it("puts an Entry at the end of the group it moves to, and back in its place", async () => {
     const project = seasons();
     const form = createEntryForm(await open(project), keyOf(project, "course", "course-1"))!;

@@ -18,6 +18,7 @@ export type SaveOutcome =
   | { readonly status: "invalid"; readonly message: string; readonly diagnostics: readonly EditorialFieldDiagnostic[] }
   /** The Entry was deleted or moved to the trash while it was being edited. */
   | { readonly status: "gone" }
+  | { readonly status: "unconfirmed"; readonly message: string }
   | { readonly status: "failed"; readonly message: string };
 
 export interface SaveOptions {
@@ -67,7 +68,7 @@ export async function saveEntryDraft({ store, draft, keepMine = new Set(), opera
         // The answer was lost, not necessarily the write: ask for the receipt before trying again.
         const receipt = await editorial.readOperation({ entry, operationKey: request.operationKey }).catch(() => null);
         if (receipt) return { status: "saved", values: next, created };
-        throw cause;
+        return { status: "unconfirmed", message: "Keep a copy of your edits. Reload to check whether the draft was saved." };
       }
     }
     return { status: "failed", message: "Other saves kept getting in first. Try again." };
