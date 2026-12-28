@@ -7,8 +7,6 @@ const source = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe
 
 /** What axe reports although it is right. */
 const ACCEPTED: readonly (readonly [rule: string, element: string])[] = [
-  // The keys drawn beside the word "Search" are not part of the button's name.
-  ["label-content-name-mismatch", ".cms-find"],
   // The text that scrolls takes the focus itself; axe does not count editable elements.
   ["scrollable-region-focusable", ".cm-scroller"],
   // A menu lies on a layer over the page, outside its landmarks.

@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "fa5d6673d578164c2fb70ec78c20b7b5e84174bd",
-  "payloadSha256": "e46a0e5c67cacf5e94452aca474831c16525cf04f11c51443471918e3b4b18fc",
+  "packageOutputSha": "a9cd61b8704a432b7e8243a2a4caa92fd359f169",
+  "payloadSha256": "04910ba843230cab749d0bbbcceb78e9623eef1f6d7ecec292f5ad84a5b459df",
   "rawPackageJsonSha256": "fb45c24b43695976eb7abc6b7510740a336632b3c83fc8a93289d590b1c5acb2",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1758,9 +1758,9 @@
     },
     {
       "path": "src/app/frame/frame.css",
-      "bytes": 18864,
+      "bytes": 19285,
       "mode": 420,
-      "sha256": "35b8a06cdda914f57b0de4cfa3bef3c1025e5443188badcbffca7815100ac105"
+      "sha256": "2a553da12f6e02301da9253a23ca65e0e987db143ee71f4d9dd84ca42ddad088"
     },
     {
       "path": "src/app/frame/split.tsx",
@@ -1776,9 +1776,9 @@
     },
     {
       "path": "src/app/frame/top-bar.tsx",
-      "bytes": 2796,
+      "bytes": 2827,
       "mode": 420,
-      "sha256": "00ed5b7da9d3fe75a53c1f3753a18773a4bf2dbd08b3a8310d667c9c0445c75d"
+      "sha256": "b143a9b4deadd6eeec8eeef09408ceaf59764e290b9b49dedae06189c25e3f77"
     },
     {
       "path": "src/app/frame/workspace-frame.tsx",

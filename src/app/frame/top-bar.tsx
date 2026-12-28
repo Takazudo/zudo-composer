@@ -41,9 +41,12 @@ export function TopBar({ path, themeController, themeSnapshot, account = [], onS
         ))}
       </nav>
       <span class="cms-spacer" />
-      <button type="button" class="cms-find" aria-label="Search pages and content" title="Search pages and content" aria-keyshortcuts="Meta+K Control+K /" on:click={onSearch}>
-        <LineIcon name="search" size={16} /><span>Search</span><kbd aria-hidden="true">⌘ K</kbd>
-      </button>
+      <span class="cms-find-wrap">
+        <button type="button" class="cms-find" aria-label="Search pages and content" aria-keyshortcuts="Meta+K Control+K /" on:click={onSearch}>
+          <LineIcon name="search" size={16} /><span>Search</span>
+        </button>
+        <kbd aria-hidden="true">⌘ K</kbd>
+      </span>
       <span class="cms-sep cms-sep--small" />
       <IconButton
         icon={computed(() => (dark.value ? "moon" as const : "sun" as const))}

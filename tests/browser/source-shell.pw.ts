@@ -91,6 +91,35 @@ test("search opens from the keyboard, goes to pages and entries, and leaves othe
   await expect(search).toBeHidden();
 });
 
+test("Search has one name and keeps its shortcut inside the hit area", async ({ page, documentReady }) => {
+  await openStudio(page, documentReady, "/sitemapper", { width: 1440 });
+  const button = page.locator(".cms-find");
+  const hint = page.locator(".cms-find-wrap kbd");
+  const dialog = page.getByRole("dialog", { name: "Search Sample Studio" });
+  await expect(button).toHaveText("Search");
+  await expect(button).toHaveAccessibleName("Search pages and content");
+  await expect(button).toHaveAccessibleDescription("");
+  await expect(button).toHaveAttribute("aria-keyshortcuts", "Meta+K Control+K /");
+  await expect(hint).toHaveText("⌘ K");
+  await expect(hint).toHaveAttribute("aria-hidden", "true");
+  const box = await hint.boundingBox();
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await expect(dialog.getByRole("searchbox")).toBeFocused();
+  await page.keyboard.press("Escape");
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(hint).toBeVisible({ visible: width === 1440 });
+    await expect(button).toHaveAccessibleName("Search pages and content");
+    await page.locator(".cms-bar__theme").focus();
+    await page.keyboard.press("Shift+Tab");
+    await expect(button).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(dialog.getByRole("searchbox")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(button).toBeFocused();
+  }
+});
+
 test("the theme button switches the editor and the choice survives a reload", async ({ page, documentReady }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await openStudio(page, documentReady, "/sitemapper");
