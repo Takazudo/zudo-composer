@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "b48e5ed859680f6550b5fc1cdaa351d307ca6c2e",
-  "payloadSha256": "470f63cfd62cb942563aeb2fbc516e1ca583f2dc2f3b03d5f13bf93e98eba54e",
+  "packageOutputSha": "00f6cb2251f13878afcd597bed9e24c279831daf",
+  "payloadSha256": "6b8a65db58e0f8c1e39654ae7aca8a92d36b614849f9005fe21f71893b4e0a78",
   "rawPackageJsonSha256": "fb45c24b43695976eb7abc6b7510740a336632b3c83fc8a93289d590b1c5acb2",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1308,15 +1308,15 @@
     },
     {
       "path": "server/hosted-teams/console.d.mts",
-      "bytes": 24732,
+      "bytes": 24792,
       "mode": 420,
-      "sha256": "81a964d6cd45218397fad80632fb1ad37f257db41f77a57aaf59b3cd37392b21"
+      "sha256": "79ec11be796adf4d30d01db9f97a3b6943c69a20c143dab7d8919a5a924d2c4c"
     },
     {
       "path": "server/hosted-teams/console.mjs",
-      "bytes": 70088,
+      "bytes": 70893,
       "mode": 420,
-      "sha256": "1a09707070905211a73a62b26520e8f40df88da689bd49d2b219dd29d4b07620"
+      "sha256": "f8d2cc8fa8259faefdb50ee2de01f2f3ca0e2b36c6abdf1e6b6b468c3cad223c"
     },
     {
       "path": "server/hosted-teams/index.d.mts",
@@ -3906,15 +3906,15 @@
     },
     {
       "path": "src/hosted-teams/console/labels.ts",
-      "bytes": 20272,
+      "bytes": 20763,
       "mode": 420,
-      "sha256": "4ec44584f2fad429d6cf57886b000967508bbd5084656869cfcdda58888739e2"
+      "sha256": "21e9485919279822d37a6153bc81089885d0689d2f9ebc6ca45f1e948e51d89e"
     },
     {
       "path": "src/hosted-teams/console/views.ts",
-      "bytes": 32926,
+      "bytes": 33298,
       "mode": 420,
-      "sha256": "64ce547195361ad70691728c246f8b83de5d8a119b29569a784978a49ceec22e"
+      "sha256": "a8a9cdb2bf3f32f89b33d809c0ed82788655c8be4adfc319d24771083540e750"
     },
     {
       "path": "src/hosted-teams/crypto.ts",
