@@ -219,12 +219,18 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
   };
   const followSaved = (project: SiteProject) => {
     for (const draft of drafts.drafts.value.values()) {
+      // A read can still see the pre-write values, including a blank first
+      // record. Only the save result can rebase edits made during that write.
+      if (drafts.isSending(draft.key)) continue;
       const entry = savedEntry(project, draft.ref);
       if (!entry) continue;
-      // A first save can commit before its answer reaches this browser. With
-      // no common base only an exact match is safe. Keep a differing draft,
-      // including when the server still holds the initial blank record.
-      if (draft.base === null) {
+      // A read matching the unanswered write establishes the new base.
+      // Otherwise keep differing edits until the normal conflict check.
+      if (draft.submitted && changedFields(entry.values, draft.submitted).length === 0) {
+        drafts.rebase(draft.key, entry.values);
+        continue;
+      }
+      if (draft.base === null || draft.submitted) {
         if (changedFields(entry.values, draft.values).length === 0) drafts.discard(draft.key);
         continue;
       }

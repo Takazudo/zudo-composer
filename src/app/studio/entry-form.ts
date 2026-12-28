@@ -81,7 +81,7 @@ export function createEntryForm(studio: StudioState, key: string): EntryForm | n
   const writing = computed(() => {
     const state = studio.actions.saving.value.get(key);
     // A refresh may have reconciled the draft, or the author typed again.
-    return state?.status === "unconfirmed" && state.draft !== draft.value ? undefined : state;
+    return state?.status === "unconfirmed" && (!draft.value || changedFields(state.draft.values, draft.value.values).length > 0) ? undefined : state;
   });
   const changed = memo(() => (live.value === null ? [] : changedFields(live.value, values.value)));
   const unread = signal<ReadonlyMap<string, string>>(new Map());

@@ -98,6 +98,59 @@ describe("entry form", () => {
     expect(write).toHaveBeenCalledTimes(1);
     form.change("course-name", "Edited after submission");
     expect(form.stage.value).toBe("unsaved");
+    form.change("course-name", "Changed name");
+    expect(form.stage.value).toBe("unconfirmed");
+    await form.submit();
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a deliberate clear when a refresh sees the blank Entry before the first field write", async () => {
+    const project = brochureSite(), { studio, content } = await ruled(project);
+    const ref = studio.site.drafts.create(contentOf(project).id, "course", {});
+    const key = entryKey(ref), form = createEntryForm(studio, key)!;
+    const editorial = studio.actions.store(ref.providerId)!.editorial!;
+    const save = editorial.saveFields.bind(editorial);
+    const write = vi.spyOn(editorial, "saveFields").mockImplementation(async (request) => {
+      const blank = await content.getEntry(ref.recordId);
+      if (blank.status !== "loaded") throw new Error("Missing blank Entry");
+      form.change("course-name", "");
+      contentOf(project).entries.push(blank.record);
+      await studio.site.refresh();
+      return save(request);
+    });
+    form.change("course-name", "Pending");
+    await form.submit();
+    expect(write).toHaveBeenCalledTimes(1);
+    expect([form.stage.value, form.value("course-name").value]).toEqual(["unsaved", undefined]);
+    expect(studio.site.drafts.get(key)).toMatchObject({ base: { "course-name": "Pending" }, values: {} });
+  });
+
+  it("keeps an edit back to the original after a committed write loses both replies", async () => {
+    const project = brochureSite(), key = keyOf(project, "course", "course-1");
+    const { studio, content } = await ruled(project);
+    const form = createEntryForm(studio, key)!, original = form.value("course-name").value;
+    const editorial = studio.actions.store(contentOf(project).id)!.editorial!;
+    const save = editorial.saveFields.bind(editorial);
+    const write = vi.spyOn(editorial, "saveFields").mockImplementation(async (request) => {
+      form.change("course-name", original);
+      await save(request);
+      throw new Error("Lost response");
+    });
+    vi.spyOn(editorial, "readOperation").mockRejectedValue(new Error("Disconnected"));
+    form.change("course-name", "Pending");
+    await form.submit();
+    expect([form.stage.value, form.value("course-name").value]).toEqual(["unsaved", original]);
+    const name = `zudo-composer:entry-draft:${project.id}:${key}`;
+    const stored = window.localStorage.getItem(name)!;
+    await form.submit();
+    expect(studio.dialog.value).toMatchObject({ kind: "clash", fields: ["course-name"] });
+    const record = await content.getEntry("course-1");
+    if (record.status !== "loaded") throw new Error("Missing Entry");
+    expect(record.record.values["course-name"]).toBe("Pending");
+    contentOf(project).entries = contentOf(project).entries.map((entry) => entry.id === "course-1" ? record.record : entry);
+    const reopened = createEntryForm(await open(project, { stored: { [name]: stored } }), key)!;
+    expect([reopened.stage.value, reopened.value("course-name").value]).toEqual(["unsaved", original]);
+    expect(write).toHaveBeenCalledTimes(1);
   });
 
   it("puts an Entry at the end of the group it moves to, and back in its place", async () => {

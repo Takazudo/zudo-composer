@@ -5,7 +5,7 @@
 import { EditorialError, sameEditorialValue, type ContentEditorialBoundary, type EditorialFieldDiagnostic } from "../../content/editorial";
 import { createContentEntryRecord, type ContentStore } from "../../content/library";
 import type { ContentEntryRef } from "../../content/model";
-import { changedFields, type EntryDraft, type EntryValues } from "./entry-drafts";
+import { changedFields, editedFields, type EntryDraft, type EntryValues } from "./entry-drafts";
 
 export type EditableContentStore = Pick<ContentStore, "getEntry" | "putEntry"> & { editorial?: ContentEditorialBoundary };
 
@@ -43,7 +43,7 @@ export async function saveEntryDraft({ store, draft, keepMine = new Set(), opera
       if (refused?.length) return { status: "invalid", message: "The site's rules refused this entry. Nothing was saved.", diagnostics: refused };
       created = await createBlank(store, entry);
     }
-    const mine = changedFields(draft.base, draft.values);
+    const mine = editedFields(draft);
     for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
       const view = await editorial.readEntry({ entry, perspective: "working" });
       const clashes = mine.filter((id) => !keepMine.has(id)

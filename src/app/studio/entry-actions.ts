@@ -148,7 +148,7 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     // What was typed into a field that the type has lost since can be neither shown nor saved.
     const known = fieldsOf(ref);
     const kept = (values: EntryValues): EntryValues => (known.size ? Object.fromEntries(Object.entries(values).filter(([id]) => known.has(id))) : values);
-    const outcome = target ? await saveEntryDraft({ store: target, draft: { ...draft, base: draft.base && kept(draft.base), values: kept(draft.values) }, keepMine })
+    const outcome = target ? await saveEntryDraft({ store: target, draft: { ...draft, base: draft.base && kept(draft.base), submitted: draft.submitted && kept(draft.submitted), values: kept(draft.values) }, keepMine })
       : { status: "failed" as const, message: "This project can only be read here." };
     if (outcome.status === "saved") {
       const before = recordOf(key);
@@ -163,11 +163,12 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
       });
       return "saved";
     }
-    site.drafts.sending(key, null);
     if (outcome.status === "unconfirmed") {
+      site.drafts.unconfirmed(key);
       setState(key, { status: "unconfirmed", draft, message: outcome.message });
       return "stopped";
     }
+    site.drafts.sending(key, null);
     if (outcome.status === "clash") {
       setState(key, null);
       studio.dialog.value = { kind: "clash", entry: key, fields: outcome.clashes.map((clash) => clash.fieldId), saved: outcome.saved };

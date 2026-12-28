@@ -18,6 +18,8 @@ export interface EntryDraft {
   /** Saved values when editing began; null while the Entry has never been saved. */
   readonly base: EntryValues | null;
   readonly values: EntryValues;
+  /** An unanswered write. A later edit can equal the old base and still be intentional. */
+  readonly submitted?: EntryValues;
   readonly updatedAt: string;
 }
 
@@ -36,6 +38,8 @@ export interface EntryDrafts {
   discardAll(): void;
   /** The values on their way to the project, until `null` ends it. An edit back to the text before them still counts then. */
   sending(key: string, values: EntryValues | null): void;
+  isSending(key: string): boolean;
+  unconfirmed(key: string): void;
   /** The saved values changed underneath: keep the typed fields, take the rest. */
   rebase(key: string, saved: EntryValues): void;
   /** Calls back after every change, including one made in another tab. */
@@ -48,6 +52,12 @@ const PREFIX = "zudo-composer:entry-draft:";
 export function changedFields(base: EntryValues | null, values: EntryValues): string[] {
   const before = base ?? {};
   return [...new Set([...Object.keys(before), ...Object.keys(values)])].filter((id) => !sameEditorialValue(before[id], values[id]));
+}
+
+/** A reversion after submission must still take part in conflict detection. */
+export function editedFields(draft: EntryDraft): string[] {
+  const mine = changedFields(draft.base, draft.values);
+  return draft.submitted ? [...new Set([...mine, ...changedFields(draft.submitted, draft.values)])] : mine;
 }
 
 /** `values` with the named fields as `from` has them. */
@@ -65,9 +75,9 @@ function parseDraft(key: string, text: string | null): EntryDraft | null {
   const ref = parseEntryKey(key);
   if (!ref || !text) return null;
   try {
-    const value = JSON.parse(text) as { version?: unknown; base?: unknown; values?: unknown; updatedAt?: unknown };
+    const value = JSON.parse(text) as { version?: unknown; base?: unknown; values?: unknown; submitted?: unknown; updatedAt?: unknown };
     if (value.version !== 1 || !record(value.values) || !(value.base === null || record(value.base))) return null;
-    return { key, ref, base: value.base, values: value.values, updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : "" };
+    return { key, ref, base: value.base, values: value.values, submitted: record(value.submitted) ? value.submitted : undefined, updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : "" };
   } catch {
     return null;
   }
@@ -88,7 +98,7 @@ export function createEntryDrafts(storage: () => Storage | null = () => window.l
     try {
       if (!target) throw new Error("No browser storage.");
       // One storage key per Entry, so two tabs editing different Entries never overwrite each other.
-      if (draft) target.setItem(prefix() + key, JSON.stringify({ version: 1, base: draft.base, values: draft.values, updatedAt: draft.updatedAt }));
+      if (draft) target.setItem(prefix() + key, JSON.stringify({ version: 1, base: draft.base, values: draft.values, submitted: draft.submitted, updatedAt: draft.updatedAt }));
       else target.removeItem(prefix() + key);
       stored.value = true;
     } catch { stored.value = false; }
@@ -130,9 +140,11 @@ export function createEntryDrafts(storage: () => Storage | null = () => window.l
     get: (key) => drafts.value.get(key),
     edit(ref, saved, values) {
       const key = entryKey(ref);
-      const base = drafts.value.get(key)?.base ?? saved;
-      const same = base !== null && !sent.has(key) && changedFields(base, values).length === 0;
-      set(key, same ? null : { key, ref, base, values, updatedAt: new Date().toISOString() });
+      const previous = drafts.value.get(key);
+      const base = previous ? previous.base : saved;
+      const submitted = previous?.submitted;
+      const same = base !== null && !submitted && !sent.has(key) && changedFields(base, values).length === 0;
+      set(key, same ? null : { key, ref, base, values, submitted, updatedAt: new Date().toISOString() });
     },
     create(providerId, modelId, values) {
       const ref = entryRef(providerId, createContentEntryRecord(modelId, {}, {}));
@@ -146,13 +158,20 @@ export function createEntryDrafts(storage: () => Storage | null = () => window.l
       if (values) { sent.set(key, values); return; }
       const draft = drafts.value.get(key);
       sent.delete(key);
-      if (draft?.base && changedFields(draft.base, draft.values).length === 0) set(key, null);
+      if (draft?.base && editedFields(draft).length === 0) set(key, null);
+    },
+    isSending: (key) => sent.has(key),
+    unconfirmed(key) {
+      const submitted = sent.get(key), draft = drafts.value.get(key);
+      sent.delete(key);
+      if (draft && submitted) set(key, { ...draft, submitted });
     },
     rebase(key, saved) {
       const draft = drafts.value.get(key);
       if (!draft) return;
-      const values = withFields(saved, draft.values, changedFields(sent.get(key) ?? draft.base, draft.values));
-      set(key, changedFields(saved, values).length ? { ...draft, base: saved, values } : null);
+      const sending = sent.get(key);
+      const values = withFields(saved, draft.values, sending ? changedFields(sending, draft.values) : editedFields(draft));
+      set(key, changedFields(saved, values).length ? { ...draft, base: saved, values, submitted: undefined } : null);
     },
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     dispose() { listeners.clear(); if (typeof window !== "undefined") window.removeEventListener("storage", external); },
