@@ -98,9 +98,16 @@ remains; redeeming a bootstrap or invitation code enrolls atomically.
 
 ## Mail contract
 
-`POST https://mail.internal/code` with JSON `{ email, code, origin }`. A 2xx
-is `accepted`; a non-2xx with `X-Composer-Mail-Handoff: rejected` is
-`rejected`; anything else is `unconfirmed` and is never retried.
+`POST https://mail.internal/code` sends JSON `{ email, code, origin }` for
+sign-in, bootstrap and invitations. Only Google connection confirmation adds
+`purpose: "google-link"`. Use it to tell recipients to enter the code in the
+original open confirmation form within ten minutes of starting the connection.
+Do not direct them to `/signin` or restart the countdown on resend. Hosts with
+strict request validation must accept this optional field before adoption.
+
+A 2xx response means `accepted`. A non-2xx response with
+`X-Composer-Mail-Handoff: rejected` means `rejected`. Any other result is
+`unconfirmed`. Composer never retries delivery.
 
 ## Guards
 
@@ -528,7 +535,7 @@ session:
    through `applyTeamsMigrations`, never by hand or by reseeding.
 2. Set up Cloudflare Email Sending for the sender domain and deploy the private
    mail Worker behind the `MAIL` service binding (no public route). It accepts
-   only `POST https://mail.internal/code` with `{ email, code, origin }`.
+   only `POST https://mail.internal/code` under the [mail contract](#mail-contract).
 3. Set `AUTH_ORIGIN` (canonical HTTPS origin, no trailing slash) and
    `APP_CLIENTS` (each client: one exact callback, its project, maximum scopes;
    loopback CLI clients as `http://127.0.0.1/callback`).

@@ -63,12 +63,13 @@ export async function issueCode(env: HostedTeamsEnv, emailInput: unknown, option
     .bind(link ? await linkCodeDigest(link.id, code) : await sha256Hex(code), email, bootstrap ? 1 : 0, settings.project?.id ?? null, settings.project?.name ?? null, settings.policy,
       link?.id ?? null, link?.identifier ?? null, link?.userId ?? null)]);
   if (!result?.meta?.changes) return "suppressed";
+  const handoff = deliverCode(env, email, code, link ? "google-link" : undefined);
   if (delivery.waitUntil) {
     // Off the request path, so the public answer takes the same time for members and strangers.
-    delivery.waitUntil(deliverCode(env, email, code).catch(() => "unconfirmed"));
+    delivery.waitUntil(handoff.catch(() => "unconfirmed"));
     return "queued";
   }
-  return deliverCode(env, email, code);
+  return handoff;
 }
 
 export interface Redemption { cookie: string; sessionId: string; email: string; kind: "bootstrap" | "invite" | "login"; projectId: string | null }

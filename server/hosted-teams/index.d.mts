@@ -157,7 +157,7 @@ declare const MAIL_HANDOFF_HEADER = "X-Composer-Mail-Handoff";
  * header is `rejected`; anything else, including a thrown transport error, is `unconfirmed`. Never retried and never
  * logged: an unconfirmed handoff may still deliver.
  */
-declare function deliverCode(env: Pick<HostedTeamsEnv, "MAIL" | "AUTH_ORIGIN">, email: string, code: string): Promise<CodeDelivery>;
+declare function deliverCode(env: Pick<HostedTeamsEnv, "MAIL" | "AUTH_ORIGIN">, email: string, code: string, purpose?: "google-link"): Promise<CodeDelivery>;
 
 declare const SESSION_LIFETIME_SECONDS = 28800;
 /** `__Host-` (Secure, Path=/, no Domain) on https; a plain name on a loopback http origin, where `__Host-` is refused. */

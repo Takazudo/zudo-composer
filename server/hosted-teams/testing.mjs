@@ -1,5 +1,5 @@
-import { F as pkceChallenge, I as randomHex, L as randomToken, j as base64url, y as MAIL_HANDOFF_HEADER } from "./chunks/codes-DpHhHBXl.mjs";
-import "./chunks/google-XFvuepu1.mjs";
+import { F as pkceChallenge, I as randomHex, L as randomToken, j as base64url, y as MAIL_HANDOFF_HEADER } from "./chunks/codes-DF8bRaiq.mjs";
+import "./chunks/google-DiaKSD9W.mjs";
 // src/hosted-teams/testing.ts
 function createMemoryMailSink() {
 	const messages = [];
@@ -15,11 +15,17 @@ function createMemoryMailSink() {
 		binding: { async fetch(request) {
 			if (request.method !== "POST" || request.url !== "https://mail.internal/code" || request.headers.get("Content-Type") !== "application/json") return new Response(null, { status: 400 });
 			const body = await request.json();
-			if (typeof body.email !== "string" || typeof body.code !== "string" || typeof body.origin !== "string" || Object.keys(body).length !== 3) return new Response(null, { status: 400 });
-			messages.push({
-				email: body.email,
-				code: body.code,
-				origin: body.origin
+			const { email, code, origin, purpose } = body;
+			if (typeof email !== "string" || typeof code !== "string" || typeof origin !== "string" || purpose !== void 0 && purpose !== "google-link" || Object.keys(body).length !== (purpose ? 4 : 3)) return new Response(null, { status: 400 });
+			messages.push(purpose ? {
+				email,
+				code,
+				origin,
+				purpose
+			} : {
+				email,
+				code,
+				origin
 			});
 			if (mode === "throw") throw new Error("simulated transport failure");
 			if (mode === "reject") return new Response(null, {
