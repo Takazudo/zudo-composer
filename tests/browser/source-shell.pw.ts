@@ -65,6 +65,16 @@ test("the lists on the left open with the current row in sight", async ({ page, 
 });
 
 test("search opens from the keyboard, goes to pages and entries, and leaves other layers alone", async ({ page, documentReady }) => {
+  // Journal numbers follow the current list order, including newly added drafts.
+  const journal = "/content?provider=content-filesystem&model=journal-articles";
+  const article = journal + "&entry=article-small-loops";
+  await openStudio(page, documentReady, journal, { opens: "Journal articles" });
+  const position = await middle(page).locator(".cms-entry").evaluateAll(
+    (rows, href) => rows.findIndex((row) => row.getAttribute("href") === href), article,
+  );
+  expect(position).toBeGreaterThanOrEqual(0);
+  const ordinal = String(position + 1).padStart(2, "0");
+
   await openStudio(page, documentReady, "/sitemapper", { opens: "Home" });
   await expect(livePage(page).getByRole("heading", { level: 1 })).toHaveText("Home");
   const search = page.getByRole("dialog", { name: "Search Sample Studio" });
@@ -78,7 +88,11 @@ test("search opens from the keyboard, goes to pages and entries, and leaves othe
   await search.getByRole("searchbox").fill("services");
   await expect(search.getByRole("link", { name: /^Services\s*\/services$/ })).toBeVisible();
   await search.getByRole("searchbox").fill("review in small");
-  await search.getByRole("link", { name: /^01 Review in small loops/ }).click();
+  const result = search.getByRole("link").and(page.locator(`a[href="${article}"]`));
+  await expect(result.locator(".cms-entry__title")).toHaveText("Review in small loops");
+  await expect(result).toHaveAccessibleName(new RegExp(`^${ordinal} Review in small loops\\b`));
+  await result.click();
+  await expect(page).toHaveURL(article);
   await expect(search).toBeHidden();
   await expect(page.getByRole("textbox", { name: "Heading", exact: true })).toHaveValue("Review in small loops");
 
