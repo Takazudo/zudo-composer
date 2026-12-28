@@ -110,6 +110,7 @@ export class FilesystemWorkspaceRegistry {
   static async create(options: FilesystemWorkspaceRegistryOptions): Promise<FilesystemWorkspaceRegistry> {
     const records = await createTransactionalRecordStore<Operation>({
       root: options.registryRoot,
+      existingOnly: options.existingOnly === true,
       schemaVersion: WORKSPACE_REGISTRY_SCHEMA_VERSION,
       errors: errorPolicy,
       rootLabel: "Workspace registry root",
@@ -122,7 +123,7 @@ export class FilesystemWorkspaceRegistry {
       ...(options.now === undefined ? {} : { now: options.now }),
     });
     const registry = new FilesystemWorkspaceRegistry(records, options.newWorkspaceId ?? (() => crypto.randomUUID()));
-    await registry.initialize();
+    if (!options.existingOnly) await registry.initialize();
     return registry;
   }
 
