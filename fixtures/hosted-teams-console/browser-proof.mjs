@@ -184,6 +184,18 @@ export async function runConsoleBrowserProof({ screenshots } = {}) {
     check("the founders policy offers project creation", await founder.getByRole("heading", { name: "Create a project" }).isVisible());
     await assertTabReachesEverything(founder, "dashboard");
 
+    // Same verified address, separate browser, no Google connection yet.
+    const googleGuest = await newPage(await newContext());
+    await googleGuest.goto(`${origin}/signin`);
+    await nav(googleGuest, () => googleGuest.getByRole("button", { name: "Sign in with Google" }).click());
+    check("an unconnected member gets a neutral failure and stays signed out",
+      new URL(googleGuest.url()).search === "?google=failed" && await googleGuest.getByText(/Google sign-in did not complete/).first().isVisible());
+    await nav(googleGuest, () => googleGuest.getByRole("link", { name: "Sign in with a code to open Settings" }).click());
+    check("setup sends the code flow back to the explicit connection control",
+      await googleGuest.locator('form[action="/signin/code"] input[name="back"]').inputValue() === "/settings#google");
+    await googleGuest.goto(`${origin}/settings`);
+    check("a matching address alone cannot open Settings", new URL(googleGuest.url()).pathname === "/signin");
+
     // ---- Invite.
     await nav(founder, () => founder.getByRole("link", { name: "Members (Pinsel)" }).click());
     await founder.getByLabel("Email address").fill(MEMBER);
@@ -235,6 +247,11 @@ export async function runConsoleBrowserProof({ screenshots } = {}) {
     await nav(founder, () => founder.getByRole("button", { name: "Connect Google" }).click());
     check("Google connects through the simulated consent screen", await founder.getByText("Google connected.").isVisible() && await founder.getByText("Your Google account is connected.").isVisible());
     check("connected apps shows its empty state", await founder.getByText("No apps are connected.").isVisible());
+
+    await nav(googleGuest, () => googleGuest.getByRole("button", { name: "Sign in with Google" }).click());
+    check("the same Google identity now reaches the requested Settings page",
+      new URL(googleGuest.url()).pathname === "/settings" && await googleGuest.getByText("Your Google account is connected.").isVisible());
+    await googleGuest.context().close();
 
     // ---- App consent in a real browser: start signed out, sign in back to the request, choose a subset, allow.
     const verifier = base64url(randomBytes(48));

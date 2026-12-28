@@ -142,6 +142,7 @@ describe("teams console routes", () => {
     expect(text).not.toContain(`name="referrer"`);
     expect(text).toContain(`<link rel="stylesheet" href="/console.css">`);
     expect(text).not.toContain(teamsConsoleLabels.signInWithGoogle);
+    expect(text).not.toContain("google-setup");
     expect((await t.request("/signin/code", { method: "POST", form: { email: FOUNDER }, origin: null })).response.status).toBe(403);
     expect((await t.request("/signin/code", { method: "POST", form: { email: FOUNDER }, origin: "https://evil.test" })).response.status).toBe(403);
     const stranger = await t.post("/signin/code", { email: "stranger@console.test" });
@@ -165,6 +166,26 @@ describe("teams console routes", () => {
     expect(withGoogle.text).toContain(teamsConsoleLabels.signInWithGoogle);
     expect(withGoogle.response.headers.get("Content-Security-Policy")).toBe(CONSOLE_CSP_GOOGLE);
     expect(CONSOLE_CSP_GOOGLE).toContain("form-action 'self' https://accounts.google.com;");
+  });
+
+  it("offers a local code route to Google settings without replacing an existing return path", async () => {
+    const t = await setup({ locale: "ja", basePath: "/account" });
+    Object.assign(t.env, { GOOGLE_CLIENT_ID: "client", GOOGLE_CLIENT_SECRET: "secret" });
+    const failed = await t.request("/account/signin?google=failed");
+    expect(failed.text).toContain("同じメールアドレス");
+    expect(failed.text).toContain('href="/account/signin?back=%2Faccount%2Fsettings%23google#email"');
+    expect(failed.text).not.toContain(FOUNDER);
+    const back = "/account/settings#google";
+    const setupPage = await t.request("/account/signin?back=" + encodeURIComponent(back));
+    expect(setupPage.text).toContain(`name="back" value="${back}"`);
+    const sent = await t.post("/account/signin/code", { email: FOUNDER, back });
+    await Promise.all(t.pending);
+    expect((await t.request(sent.response.headers.get("Location")!)).text).toContain(`name="back" value="${back}"`);
+    const verified = await t.post("/account/signin/verify", { code: t.mail.latestCode(FOUNDER)!, back });
+    expect(verified.response.headers.get("Location")).toBe(back);
+    const returning = await t.request("/account/signin?back=/content");
+    expect(returning.text).not.toContain("設定を開く");
+    expect(returning.text).toContain('name="back" value="/content"');
   });
 
   it("bootstraps, invites, accepts, changes roles, revokes and audits with the right status codes", async () => {

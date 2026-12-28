@@ -181,7 +181,9 @@ ${field({ id: "email", name: "email", label: labels.email, hint: labels.emailHin
 <div class="zc-teams-actions"><button class="zc-button${primary(!codeFirst)}" type="submit">${consoleIcon("mail")}${labels.sendCode}</button></div>
 </form>
 ${props.google && html`<p class="zc-teams-divider"><span>${labels.or}</span></p>
-<form class="zc-teams-form" method="post" action="${href("/signin/google")}">${backField(props.back)}<div class="zc-teams-actions"><button class="zc-button" type="submit">${labels.signInWithGoogle}</button></div></form>`}
+${labels.googleSetupHint && html`<p class="zc-teams-section__intro" id="google-setup">${labels.googleSetupHint}
+${!props.back && !codeFirst && labels.googleSetupLink && html`<a href="${href("/signin")}?back=${encodeURIComponent(href("/settings") + "#google")}#email">${labels.googleSetupLink}</a>`}</p>`}
+<form class="zc-teams-form" method="post" action="${href("/signin/google")}">${backField(props.back)}<div class="zc-teams-actions"><button class="zc-button" type="submit"${labels.googleSetupHint && html` aria-describedby="google-setup"`}>${labels.signInWithGoogle}</button></div></form>`}
 </section>`;
   const code = html`<section class="zc-teams-panel__part" aria-labelledby="code-title">
 <h2 class="zc-teams-section__title" id="code-title">${labels.codeTitle}</h2>

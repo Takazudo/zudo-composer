@@ -11,6 +11,7 @@ export interface TeamsConsoleLabels {
   signInTitle: string; requestTitle: string; newCodeTitle: string; signInIntro: string; email: string; emailHint: string; sendCode: string;
   codeTitle: string; codeIntro: string; code: string; codeHint: string; verifyCode: string;
   codeSent: string; codeInvalid: string; emailInvalid: string; or: string; signInWithGoogle: string; googleFailed: string;
+  googleSetupHint?: string; googleSetupLink?: string;
   // Dashboard
   dashboardTitle: string; dashboardIntro: string; noProjects: string; projectName: string; projectId: string; projectIdHint: string;
   role: string; actions: string; createProjectTitle: string; createProject: string; projectInvalid: string; projectConflict: string;
@@ -52,7 +53,9 @@ export const teamsConsoleLabels: TeamsConsoleLabels = {
   code: "Code", codeHint: "32 letters and digits.", verifyCode: "Sign in with code",
   codeSent: "If that address can sign in, a code is on its way. Check your inbox, then enter the code below.",
   codeInvalid: "That code is invalid or expired. Request a new code.", emailInvalid: "Enter a valid email address.",
-  or: "or", signInWithGoogle: "Sign in with Google", googleFailed: "Google sign-in did not complete. Use a code, or connect Google in Settings first.",
+  or: "or", signInWithGoogle: "Sign in with Google", googleFailed: "Google sign-in did not complete. Try again or use a sign-in code.",
+  googleSetupHint: "First time using Google here? Sign in with a code, then connect Google in Settings using the same email address.",
+  googleSetupLink: "Sign in with a code to open Settings",
   dashboardTitle: "Projects", dashboardIntro: "Projects you belong to and your role in each.", noProjects: "You do not belong to any project yet.",
   projectName: "Project name", projectId: "Project id", projectIdHint: "Lowercase letters, digits and hyphens, up to 63 characters. It cannot change later.",
   role: "Role", actions: "Actions", createProjectTitle: "Create a project", createProject: "Create project",
@@ -119,7 +122,9 @@ export const teamsConsoleLabelsJa: TeamsConsoleLabels = {
   code: "コード", codeHint: "英数字32文字です。", verifyCode: "コードでサインイン",
   codeSent: "サインインできるアドレスであれば、コードを送信しました。受信箱を確認し、下にコードを入力してください。",
   codeInvalid: "コードが無効か、有効期限が切れています。新しいコードを請求してください。", emailInvalid: "有効なメールアドレスを入力してください。",
-  or: "または", signInWithGoogle: "Googleでサインイン", googleFailed: "Googleでのサインインを完了できませんでした。コードを使うか、先に設定でGoogleを接続してください。",
+  or: "または", signInWithGoogle: "Googleでサインイン", googleFailed: "Googleでのサインインを完了できませんでした。もう一度試すか、コードでサインインしてください。",
+  googleSetupHint: "初めてGoogleを使う場合は、コードでサインインしてから、設定で同じメールアドレスのGoogleアカウントを接続してください。",
+  googleSetupLink: "コードでサインインして設定を開く",
   dashboardTitle: "プロジェクト", dashboardIntro: "参加しているプロジェクトと、それぞれのロールです。", noProjects: "まだどのプロジェクトにも参加していません。",
   projectName: "プロジェクト名", projectId: "プロジェクトID", projectIdHint: "英小文字・数字・ハイフンで63文字まで。後から変更できません。",
   role: "ロール", actions: "操作", createProjectTitle: "プロジェクトを作成", createProject: "プロジェクトを作成",
