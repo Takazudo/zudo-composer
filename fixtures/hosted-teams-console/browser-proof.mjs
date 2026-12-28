@@ -65,7 +65,7 @@ export async function runConsoleBrowserProof({ screenshots } = {}) {
   const browser = await (await loadChromium()).launch({ args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"] });
 
   /** A browser context that blocks everything off the host, answers Google's consent screen, and records CSP issues. */
-  async function newContext(options = {}) {
+  async function newContext(options = {}, account = { sub: GOOGLE_SUBJECT, email: FOUNDER }) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...options });
     await context.addInitScript(() => {
       document.addEventListener("securitypolicyviolation", event => console.error(`CSP-VIOLATION ${event.violatedDirective} ${event.blockedURI}`));
@@ -78,7 +78,7 @@ export async function runConsoleBrowserProof({ screenshots } = {}) {
         const response = await route.fetch({ maxRedirects: 0 });
         const location = response.headers().location ?? "";
         if (!location.startsWith("https://accounts.google.com/")) return route.fulfill({ response });
-        return route.fulfill({ status: 303, headers: { ...response.headers(), location: google.consent(location, { sub: GOOGLE_SUBJECT, email: FOUNDER }) }, body: "" });
+        return route.fulfill({ status: 303, headers: { ...response.headers(), location: google.consent(location, account) }, body: "" });
       }
       if (url.startsWith(origin + "/") || url.startsWith(CALLBACK + "?")) return route.continue();
       blocked.push(url);
@@ -184,6 +184,19 @@ export async function runConsoleBrowserProof({ screenshots } = {}) {
     check("the founders policy offers project creation", await founder.getByRole("heading", { name: "Create a project" }).isVisible());
     await assertTabReachesEverything(founder, "dashboard");
 
+    // Same verified address, separate browser, no Google connection yet.
+    const googleGuest = await newPage(await newContext());
+    await googleGuest.goto(`${origin}/signin`);
+    await nav(googleGuest, () => googleGuest.getByRole("button", { name: "Sign in with Google" }).click());
+    check("a verified Google address leads to explicit confirmation without sending a code",
+      new URL(googleGuest.url()).pathname === "/signin/link" && await googleGuest.getByRole("heading", { name: "Connect Google to your existing account?" }).isVisible()
+      && mail.latestCode(FOUNDER) === founderCode);
+    await assertTabReachesEverything(googleGuest, "Google confirmation");
+    await nav(googleGuest, () => googleGuest.getByRole("button", { name: "Cancel and return to sign-in" }).click());
+    check("cancel returns to sign-in", new URL(googleGuest.url()).pathname === "/signin");
+    await googleGuest.goto(`${origin}/settings`);
+    check("a matching address alone cannot open Settings", new URL(googleGuest.url()).pathname === "/signin");
+
     // ---- Invite.
     await nav(founder, () => founder.getByRole("link", { name: "Members (Pinsel)" }).click());
     await founder.getByLabel("Email address").fill(MEMBER);
@@ -205,6 +218,27 @@ export async function runConsoleBrowserProof({ screenshots } = {}) {
     const forbidden = await member.goto(`${origin}/projects/pinsel/members`);
     check("a member gets 403 on the members page", forbidden.status() === 403 && await member.getByRole("heading", { name: "Admins only" }).isVisible());
     check("a member gets 403 on the audit log", (await member.goto(`${origin}/projects/pinsel/audit`)).status() === 403);
+
+    // Start from a protected route, prove the existing email account and explicitly consent.
+    const linking = await newPage(await newContext({}, { sub: "google-member", email: MEMBER.toUpperCase() }));
+    await linking.goto(`${origin}/settings`);
+    await nav(linking, () => linking.getByRole("button", { name: "Sign in with Google" }).click());
+    await nav(linking, () => linking.getByRole("button", { name: "Send sign-in code" }).click());
+    const proof = await code(MEMBER, inviteCode);
+    check("a fresh code is requested without a session", new URL(linking.url()).pathname === "/signin/link"
+      && !(await linking.context().cookies()).some(cookie => cookie.name.endsWith("zc-session")));
+    await linking.getByLabel("Code", { exact: true }).fill(inviteCode);
+    await nav(linking, () => linking.getByRole("button", { name: "Connect Google and sign in" }).click());
+    check("an invitation code cannot confirm a connection", await focused(linking, "h2#error-summary-title") === "h2#error-summary-title");
+    await linking.getByLabel("Code", { exact: true }).fill(proof);
+    await nav(linking, () => linking.getByRole("button", { name: "Connect Google and sign in" }).click());
+    check("confirmation returns to the requested Settings page with Google connected",
+      new URL(linking.url()).pathname === "/settings" && await linking.getByText("Your Google account is connected.").isVisible());
+    await nav(linking, () => linking.getByRole("banner").getByRole("button", { name: "Sign out" }).click());
+    await nav(linking, () => linking.getByRole("button", { name: "Sign in with Google" }).click());
+    check("subsequent Google sign-in retains the same membership without admin privileges",
+      await linking.getByRole("row", { name: /Pinsel/ }).getByText("Member").isVisible() && (await linking.goto(`${origin}/projects/pinsel/members`)).status() === 403);
+    await linking.context().close();
 
     // ---- Role change, then revoke through the confirmation page.
     await founder.goto(`${origin}/projects/pinsel/members`);
@@ -235,6 +269,11 @@ export async function runConsoleBrowserProof({ screenshots } = {}) {
     await nav(founder, () => founder.getByRole("button", { name: "Connect Google" }).click());
     check("Google connects through the simulated consent screen", await founder.getByText("Google connected.").isVisible() && await founder.getByText("Your Google account is connected.").isVisible());
     check("connected apps shows its empty state", await founder.getByText("No apps are connected.").isVisible());
+
+    await nav(googleGuest, () => googleGuest.getByRole("button", { name: "Sign in with Google" }).click());
+    check("the same Google identity now reaches the requested Settings page",
+      new URL(googleGuest.url()).pathname === "/settings" && await googleGuest.getByText("Your Google account is connected.").isVisible());
+    await googleGuest.context().close();
 
     // ---- App consent in a real browser: start signed out, sign in back to the request, choose a subset, allow.
     const verifier = base64url(randomBytes(48));

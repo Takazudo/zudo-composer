@@ -1,4 +1,74 @@
-import { A as hmacSign, C as sameOrigin, I as sha256Hex, M as pkceChallenge, N as randomHex, P as randomToken, S as safeReturnPath, b as normalizeEmail, f as resolveIdentity, j as hmacVerify, k as fromBase64url, s as ACTIVE_USER_SQL, u as prepareSession, w as seeOther, y as emptyResponse } from "./codes-Dl-hbBCw.mjs";
+import { C as normalizeEmail, D as seeOther, E as sameOrigin, F as pkceChallenge, I as randomHex, L as randomToken, M as fromBase64url, N as hmacSign, P as hmacVerify, S as emptyResponse, T as safeReturnPath, f as prepareSession, h as resolveIdentity, i as issueCode, l as ACTIVE_USER_SQL, m as readCookie, o as linkCodeDigest, s as normalizeCode, z as sha256Hex } from "./codes-DpHhHBXl.mjs";
+// src/hosted-teams/account-link.ts
+var lifetime = 600;
+var cookieName = (env) => env.AUTH_ORIGIN.startsWith("https:") ? "__Host-zc-link" : "zc-link";
+function cookie(env, token = "") {
+	return `${cookieName(env)}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${token ? lifetime : 0}`;
+}
+var identifierFor = async (token) => `account-link:${await sha256Hex(token)}`;
+var eligible = `u.email=?1 AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}
+ AND NOT EXISTS(SELECT 1 FROM account WHERE providerId=?2 AND (accountId=?3 OR userId=u.id))`;
+async function beginLink(env, identity, back, path, cleared) {
+	const token = randomToken();
+	const member = await env.DB.prepare(`SELECT u.id FROM user u WHERE ${eligible}`).bind(identity.email, identity.provider, identity.subject).first();
+	const candidate = {
+		...identity,
+		back,
+		userId: member?.id ?? null
+	};
+	await env.DB.batch([env.DB.prepare(`INSERT INTO verification(id,identifier,value,expiresAt,createdAt,updatedAt)
+ VALUES(?,?,?,datetime('now','+${lifetime} seconds'),datetime('now'),datetime('now'))`).bind(randomHex(), await identifierFor(token), JSON.stringify(candidate))]);
+	return seeOther(path, [cleared, cookie(env, token)]);
+}
+async function pendingLink(request, env) {
+	const token = readCookie(request, cookieName(env));
+	if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+	const identifier = await identifierFor(token);
+	const row = await env.DB.prepare("SELECT id,value FROM verification WHERE identifier=? AND expiresAt>datetime('now')").bind(identifier).first();
+	if (!row) return null;
+	const candidate = JSON.parse(row.value);
+	return {
+		...candidate,
+		id: row.id,
+		identifier,
+		back: safeReturnPath(candidate.back, env.AUTH_ORIGIN, "/")
+	};
+}
+async function cancelLink(env, link, destination) {
+	await env.DB.batch([env.DB.prepare("DELETE FROM verification WHERE identifier=? AND id=?").bind(link.identifier, link.id)]);
+	return seeOther(destination, [cookie(env)]);
+}
+async function sendLinkCode(env, link, delivery) {
+	await issueCode(env, link.email, {}, delivery, link);
+}
+async function confirmLink(env, link, input) {
+	const code = normalizeCode(input);
+	if (!code) return null;
+	const db = env.DB;
+	const digest = await linkCodeDigest(link.id, code);
+	const accountId = randomHex();
+	const insert = db.prepare(`INSERT INTO account(id,userId,accountId,providerId,createdAt,updatedAt)
+ SELECT ?4,u.id,?3,?2,datetime('now'),datetime('now') FROM user u
+ WHERE ${eligible} AND u.id=?5
+ AND EXISTS(SELECT 1 FROM verification WHERE identifier=?6 AND id=?7 AND expiresAt>datetime('now'))
+ AND EXISTS(SELECT 1 FROM team_codes WHERE digest=?8 AND email=u.email AND kind='login' AND consumed IS NULL AND expires>unixepoch())`).bind(link.email, link.provider, link.subject, accountId, link.userId, link.identifier, link.id, digest);
+	const session = await prepareSession(env, {
+		from: "account a",
+		where: "a.id=?",
+		userColumn: "a.userId",
+		params: [accountId]
+	});
+	const [linked] = await db.batch([
+		insert,
+		db.prepare("UPDATE team_codes SET consumed=unixepoch(),redemption=? WHERE digest=? AND EXISTS(SELECT 1 FROM account WHERE id=?)").bind(randomHex(), digest, accountId),
+		session.statement,
+		db.prepare("DELETE FROM verification WHERE identifier=? AND EXISTS(SELECT 1 FROM account WHERE id=?)").bind(link.identifier, accountId),
+		db.prepare(`INSERT INTO team_audit(actor,subject,project_id,event)
+ SELECT userId,userId,NULL,'google-connected' FROM account WHERE id=?
+ UNION ALL SELECT userId,userId,NULL,'login-code' FROM account WHERE id=?`).bind(accountId, accountId)
+	]);
+	return linked?.meta?.changes ? seeOther(link.back, [cookie(env), session.cookie]) : null;
+}
 // src/hosted-teams/google.ts
 var GOOGLE_AUTHORIZATION_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
 var GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
@@ -110,12 +180,17 @@ async function verifyGoogleIdToken(token, expected) {
 * the failure path without a session.
 */
 async function googleCallback(request, env, options = {}) {
+	return handleGoogleCallback(request, env, options);
+}
+/** Only the hosted console mounts the code confirmation routes. */
+async function handleGoogleCallback(request, env, options, linkPath) {
 	if (!googleEnabled(env)) return emptyResponse(404);
 	if (request.method !== "GET" || !sameOrigin(request, env) || new URL(request.url).pathname !== "/api/auth/callback/google") return emptyResponse(403);
 	const failure = safeReturnPath(options.failurePath ?? "/account?google=failed", env.AUTH_ORIGIN, "/");
 	const fetcher = options.fetch ?? ((input) => fetch(input));
 	const cleared = bindingCookie(env, "", 0);
-	const fail = () => seeOther(failure, [cleared]);
+	let failurePath = failure;
+	const fail = () => seeOther(failurePath, [cleared]);
 	try {
 		const params = new URL(request.url).searchParams;
 		const state = params.get("state");
@@ -126,6 +201,8 @@ async function googleCallback(request, env, options = {}) {
 		const raw = (consumed?.results?.[0])?.value;
 		if (!raw) return fail();
 		const stored = JSON.parse(raw);
+		const back = safeReturnPath(stored.back, env.AUTH_ORIGIN, "/");
+		if (linkPath && !stored.session) failurePath = failure + "?back=" + encodeURIComponent(back);
 		const code = params.get("code");
 		if (params.has("error") || !code || params.getAll("code").length !== 1 || code.length > 2048) return fail();
 		const identity = await resolveIdentity(request, env);
@@ -171,9 +248,15 @@ async function googleCallback(request, env, options = {}) {
 		});
 		const [started] = await db.batch([session.statement, db.prepare(`INSERT INTO team_audit(actor,subject,project_id,event)
  SELECT u.id,u.id,NULL,'login-google' FROM user u JOIN account a ON a.userId=u.id JOIN session s ON s.userId=u.id WHERE s.id=? AND ${where}`).bind(session.sessionId, claims.sub, claims.email)]);
-		return started?.meta?.changes ? seeOther(safeReturnPath(stored.back, env.AUTH_ORIGIN, "/"), [cleared, session.cookie]) : fail();
+		if (started?.meta?.changes) return seeOther(back, [cleared, session.cookie]);
+		if (!linkPath) return fail();
+		return await beginLink(env, {
+			provider: "google",
+			subject: claims.sub,
+			email: claims.email
+		}, back, linkPath, cleared);
 	} catch {
 		return fail();
 	}
 }
-export { googleCallback as a, googleStatus as c, GOOGLE_TOKEN_ENDPOINT as i, verifyGoogleIdToken as l, GOOGLE_CALLBACK_PATH as n, googleEnabled as o, GOOGLE_JWKS_ENDPOINT as r, googleStart as s, GOOGLE_AUTHORIZATION_ENDPOINT as t };
+export { googleCallback as a, googleStatus as c, cancelLink as d, confirmLink as f, GOOGLE_TOKEN_ENDPOINT as i, handleGoogleCallback as l, sendLinkCode as m, GOOGLE_CALLBACK_PATH as n, googleEnabled as o, pendingLink as p, GOOGLE_JWKS_ENDPOINT as r, googleStart as s, GOOGLE_AUTHORIZATION_ENDPOINT as t, verifyGoogleIdToken as u };

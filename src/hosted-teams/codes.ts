@@ -40,9 +40,17 @@ export interface CodeDeliveryOptions {
   waitUntil?: (promise: Promise<unknown>) => void;
 }
 export async function issueLoginCode(env: HostedTeamsEnv, emailInput: unknown, options: HostedTeamsOptions = {}, delivery: CodeDeliveryOptions = {}): Promise<CodeIssuance> {
+  return issueCode(env, emailInput, options, delivery);
+}
+
+// A link proof can neither sign in through redeemCode nor be transplanted to another flow.
+export const linkCodeDigest = async (id: string, code: string) => "link:" + await sha256Hex(id + ":" + code);
+
+export async function issueCode(env: HostedTeamsEnv, emailInput: unknown, options: HostedTeamsOptions, delivery: CodeDeliveryOptions,
+  link?: { id: string; identifier: string; userId: string | null }): Promise<CodeIssuance> {
   const email = normalizeEmail(emailInput);
   if (!email) return "suppressed";
-  const bootstrap = normalizeEmail(env.BOOTSTRAP_EMAIL) === email
+  const bootstrap = !link && normalizeEmail(env.BOOTSTRAP_EMAIL) === email
     && !await env.DB.prepare("SELECT 1 AS enrolled FROM team_installation").first();
   const settings = bootstrap ? bootstrapSettings(options) : { policy: null, project: null };
   const code = randomHex(16);
@@ -50,8 +58,10 @@ export async function issueLoginCode(env: HostedTeamsEnv, emailInput: unknown, o
  SELECT ?1,?2,k.kind,CASE WHEN k.kind='bootstrap' THEN ?4 END,CASE WHEN k.kind='bootstrap' THEN ?5 END,CASE WHEN k.kind='bootstrap' THEN ?6 END,unixepoch()+${CODE_LIFETIME_SECONDS}
  FROM (SELECT CASE WHEN ?3=1 AND NOT EXISTS(SELECT 1 FROM team_installation) THEN 'bootstrap' ELSE 'login' END AS kind) k
  WHERE NOT EXISTS(SELECT 1 FROM team_codes WHERE email=?2 AND kind<>'invite' AND consumed IS NULL AND expires>unixepoch()+${CODE_LIFETIME_SECONDS - CODE_RESEND_INTERVAL_SECONDS})
- AND (k.kind='bootstrap' OR EXISTS(SELECT 1 FROM user u WHERE u.email=?2 AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}))`)
-    .bind(await sha256Hex(code), email, bootstrap ? 1 : 0, settings.project?.id ?? null, settings.project?.name ?? null, settings.policy)]);
+ AND (?7 IS NULL OR EXISTS(SELECT 1 FROM verification WHERE id=?7 AND identifier=?8 AND expiresAt>datetime('now')))
+ AND (k.kind='bootstrap' OR EXISTS(SELECT 1 FROM user u WHERE u.email=?2 AND (?7 IS NULL OR u.id=?9) AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}))`)
+    .bind(link ? await linkCodeDigest(link.id, code) : await sha256Hex(code), email, bootstrap ? 1 : 0, settings.project?.id ?? null, settings.project?.name ?? null, settings.policy,
+      link?.id ?? null, link?.identifier ?? null, link?.userId ?? null)]);
   if (!result?.meta?.changes) return "suppressed";
   if (delivery.waitUntil) {
     // Off the request path, so the public answer takes the same time for members and strangers.

@@ -20,7 +20,7 @@ function cookie(env: Pick<HostedTeamsEnv, "AUTH_ORIGIN">, value: string, maxAge:
 export function clearedSessionCookie(env: Pick<HostedTeamsEnv, "AUTH_ORIGIN">): string {
   return cookie(env, "", 0);
 }
-function readCookie(request: Request, name: string): string | null {
+export function readCookie(request: Request, name: string): string | null {
   const header = request.headers.get("Cookie");
   if (!header) return null;
   let found: string | null = null;

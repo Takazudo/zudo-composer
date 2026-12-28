@@ -270,6 +270,12 @@ export async function runTeamsProof({ directory } = {}) {
     check("the admin invites a person; the code goes through MAIL and the provider handoff is recorded",
       invited.status === 303 && firstCode && invitations.length === 1 && invitations[0].email === MEMBER_NORMAL && invitations[0].status === "pending" && invitations[0].generation === 1 && invitations[0].handoff === "accepted");
     check("inviting the same address again within a minute is a 409", (await founder.request("/projects/pinsel/invite", { method: "POST", form: { email: MEMBER } })).status === 409);
+    const signInStart = async (browser, back = "/projects/pinsel/content") => (await browser.request("/auth/google", { method: "POST", form: { connect: "0", back } })).headers.get("Location");
+    for (const email of [MEMBER_NORMAL, THIRD]) {
+      const unknown = new Browser(a);
+      const response = await unknown.request(google.consent(await signInStart(unknown), { sub: "google-guest", email }));
+      check("neither a pending invitation nor an unknown address grants Google access", !unknown.cookie && response.headers.get("Location") === "/account?google=failed");
+    }
     const invitation = invitations[0];
     check("cancelling the exact generation succeeds; repeating it is stale", (await founder.request("/projects/pinsel/cancel", { method: "POST", form: { id: invitation.id, generation: "1" } })).status === 303
       && (await founder.request("/projects/pinsel/cancel", { method: "POST", form: { id: invitation.id, generation: "1" } })).status === 409);
@@ -350,20 +356,37 @@ export async function runTeamsProof({ directory } = {}) {
     check("a revoked member cannot be promoted back; only a new invitation restores them", (await founder.request("/projects/pinsel/role", { method: "POST", form: { user: memberId, role: "member" } })).status === 409);
 
     // Google: connect-then-sign-in. Disabled endpoints answer 404 elsewhere (installation B).
+    const secondTab = new Browser(a);
+    secondTab.cookie = founder.cookie;
+    const concurrent = await secondTab.request("/auth/google", { method: "POST", form: { connect: "1" } });
     const connectStart = await founder.request("/auth/google", { method: "POST", form: { connect: "1" } });
     const authorization = connectStart.headers.get("Location");
     const authorizationUrl = new URL(authorization);
     check("connecting starts Authorization Code + PKCE S256 with openid email only and the exact callback", connectStart.status === 303
       && authorizationUrl.origin === "https://accounts.google.com" && authorizationUrl.searchParams.get("scope") === "openid email"
       && authorizationUrl.searchParams.get("code_challenge_method") === "S256" && authorizationUrl.searchParams.get("redirect_uri") === `${ORIGIN}/api/auth/callback/google`);
-    const connected = await founder.request(google.consent(authorization, { sub: "google-founder", email: "Founder@Teams.test" }));
-    check("the founder connects Google (case-insensitive verified email match)", connected.status === 303 && connected.headers.get("Location") === "/account" && (await founder.json("/me")).body.google === "connected");
-    const signInStart = async (browser, back = "/projects/pinsel/content") => (await browser.request("/auth/google", { method: "POST", form: { connect: "0", back } })).headers.get("Location");
+    const account = { sub: "google-founder", email: "Founder@Teams.test" };
+    const connected = await Promise.all([
+      founder.request(google.consent(authorization, account)),
+      secondTab.request(google.consent(concurrent.headers.get("Location"), account)),
+    ]);
+    check("concurrent verified connections with case-insensitive email match link exactly once",
+      connected.every(response => response.status === 303) && connected.map(response => response.headers.get("Location")).sort().join() === "/account,/account?google=failed"
+      && (await founder.json("/me")).body.google === "connected"
+      && (await db.prepare("SELECT count(*) AS n FROM account WHERE providerId='google' AND userId=?").bind(founderId).first()).n === 1);
+    const expired = new Browser(a);
+    const expiredStart = await signInStart(expired);
+    await db.prepare("UPDATE verification SET expiresAt=datetime('now','-1 minute') WHERE identifier LIKE 'google-state:%'").run();
+    const expiredResult = await expired.request(google.consent(expiredStart, account));
+    check("expired Google state cannot start a session", !expired.cookie && expiredResult.headers.get("Location") === "/account?google=failed");
     const googleBrowser = new Browser(a);
     const signedIn = await googleBrowser.request(google.consent(await signInStart(googleBrowser), { sub: "google-founder", email: FOUNDER }));
     check("a later visit signs in with Google and lands on the requested same-origin path", signedIn.status === 303 && signedIn.headers.get("Location") === "/projects/pinsel/content"
       && googleBrowser.cookie.startsWith("__Host-zc-session=") && (await googleBrowser.json("/me")).body.email === FOUNDER && !googleBrowser.jar.has("__Host-zc-google"));
     const redirectBrowser = new Browser(a);
+    const signedInUser = (await googleBrowser.json("/me")).body;
+    check("Google keeps the same user and project roles", signedInUser.userId === founderId
+      && JSON.stringify(signedInUser.projects) === JSON.stringify((await founder.json("/me")).body.projects));
     const openRedirect = await redirectBrowser.request(google.consent(await signInStart(redirectBrowser, "https://evil.test/x"), { sub: "google-founder", email: FOUNDER }));
     check("a hostile return path never becomes an open redirect", openRedirect.status === 303 && openRedirect.headers.get("Location") === "/");
     const attempt = async (account, cancel = false) => {

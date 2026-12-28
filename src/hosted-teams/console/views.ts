@@ -181,7 +181,8 @@ ${field({ id: "email", name: "email", label: labels.email, hint: labels.emailHin
 <div class="zc-teams-actions"><button class="zc-button${primary(!codeFirst)}" type="submit">${consoleIcon("mail")}${labels.sendCode}</button></div>
 </form>
 ${props.google && html`<p class="zc-teams-divider"><span>${labels.or}</span></p>
-<form class="zc-teams-form" method="post" action="${href("/signin/google")}">${backField(props.back)}<div class="zc-teams-actions"><button class="zc-button" type="submit">${labels.signInWithGoogle}</button></div></form>`}
+<p class="zc-teams-section__intro" id="google-setup">${labels.googleSetupHint}</p>
+<form class="zc-teams-form" method="post" action="${href("/signin/google")}">${backField(props.back)}<div class="zc-teams-actions"><button class="zc-button" type="submit" aria-describedby="google-setup">${labels.signInWithGoogle}</button></div></form>`}
 </section>`;
   const code = html`<section class="zc-teams-panel__part" aria-labelledby="code-title">
 <h2 class="zc-teams-section__title" id="code-title">${labels.codeTitle}</h2>
@@ -199,6 +200,31 @@ ${notice(props.notice)}
 ${props.sent && notice(labels.codeSent, "code-sent")}
 ${codeFirst ? [code, request] : [request, code]}
 </div></div>`;
+}
+
+export function linkView(link: { id: string; email: string }, sent: boolean, invalid: boolean, { href, labels }: ConsoleViewContext): SafeHtml {
+  const errors = invalid ? [{ field: "code", message: labels.linkInvalid }] : [];
+  const attempt = html`<input type="hidden" name="attempt" value="${link.id}">`;
+  const action = href("/signin/link");
+  return html`<div class="zc-teams-narrow"><div class="zc-teams-panel">
+<div class="zc-teams-panel__head"><h1 class="zc-teams-panel__title">${labels.linkTitle}</h1></div>
+${errorSummary(errors, labels)}
+<section class="zc-teams-panel__part">
+<p class="zc-teams-section__intro">${fill(labels.linkIntro, { email: link.email })}</p>
+${sent && html`${notice(labels.linkSent, "link-sent")}
+<form class="zc-teams-form" method="post" action="${action}">
+${attempt}
+${field({ id: "code", name: "code", label: labels.code, hint: labels.codeHint, autocomplete: "one-time-code", required: true, maxlength: 64, verbatim: true, autofocus: !invalid, describedBy: "link-sent" }, errors)}
+<div class="zc-teams-actions"><button class="zc-button zc-button--primary" type="submit" name="action" value="confirm">${labels.linkConfirm}</button></div>
+</form>`}
+<form class="zc-teams-form" method="post" action="${action}">
+${attempt}
+<div class="zc-teams-actions">
+<button class="zc-button${sent ? "" : " zc-button--primary"}" type="submit" name="action" value="send">${sent ? labels.resend : labels.sendCode}</button>
+<button class="zc-button zc-button--ghost" type="submit" name="action" value="cancel">${labels.linkCancel}</button>
+</div>
+</form>
+</section></div></div>`;
 }
 
 const projectMark = (name: string) => html`<span class="zc-teams-pmark" aria-hidden="true">${[...name.trim()][0]?.toUpperCase()}</span>`;
