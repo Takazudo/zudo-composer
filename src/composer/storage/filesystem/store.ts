@@ -155,6 +155,7 @@ export class FilesystemCompositionStore implements CompositionLifecycleStore {
     private readonly filesystem: SafeRootFilesystem<CompositionPersistenceOperation, DurableExtraErrorCode>,
     private readonly provideJsx: FilesystemCompositionStoreOptions["provideJsx"],
     private readonly now: () => string,
+    private readonly readOnly: boolean,
   ) {}
 
   private get operations() {
@@ -170,6 +171,7 @@ export class FilesystemCompositionStore implements CompositionLifecycleStore {
   ): Promise<FilesystemCompositionStore> {
     const filesystem = await SafeRootFilesystem.create<CompositionPersistenceOperation, DurableExtraErrorCode>({
       root: options.compositionsRoot,
+      existingOnly: options.readOnly === true,
       operations: options.operations,
       randomToken: options.randomToken,
       errors: {
@@ -186,6 +188,7 @@ export class FilesystemCompositionStore implements CompositionLifecycleStore {
       filesystem,
       options.provideJsx,
       options.now ?? (() => new Date().toISOString()),
+      options.readOnly === true,
     );
   }
 
@@ -822,6 +825,7 @@ export class FilesystemCompositionStore implements CompositionLifecycleStore {
     operation: CompositionPersistenceOperation,
     task: () => Promise<T>,
   ): Promise<T> {
+    if (this.readOnly) throw operationError(operation, "blocked", "Read-only inspection cannot write compositions or recover a pending edit.");
     return this.filesystem.run(operation, () => withMutationLock(this.filesystem, operation, { now: this.now }, async () => {
       await this.reviewedJournal().recover(operation);
       return task();

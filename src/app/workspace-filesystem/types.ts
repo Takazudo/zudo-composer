@@ -54,6 +54,8 @@ export class WorkspaceRegistryError extends Error {
 export interface FilesystemWorkspaceRegistryOptions {
   /** The fixed directory holding the registry documents, e.g. `<cms>/workspaces`. */
   registryRoot: string;
+  /** Open existing storage without creating registry directories or stamping an empty registry. */
+  existingOnly?: boolean;
   /** Test/fault-injection seam. Omitted methods use Node's real filesystem. */
   operations?: Partial<SafeRootFilesystemOperations>;
   /** Test-only random source seam; values must contain only URL-safe characters. */

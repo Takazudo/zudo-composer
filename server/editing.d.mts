@@ -2084,6 +2084,8 @@ type FilesystemStoreOperations = SafeRootFilesystemOperations;
 interface FilesystemCompositionStoreOptions {
     /** The fixed directory below which all Composer-owned artifacts live. */
     compositionsRoot: string;
+    /** Inspect existing compositions without creating storage or recovering a pending edit. */
+    readOnly?: boolean;
     /** Supplies the exact production output used to repair missing/stale JSX. */
     provideJsx: CompositionJsxProvider;
     /** Test/fault-injection seam. Omitted methods use Node's real filesystem. */
@@ -2111,6 +2113,7 @@ declare class FilesystemCompositionStore implements CompositionLifecycleStore {
     private readonly filesystem;
     private readonly provideJsx;
     private readonly now;
+    private readonly readOnly;
     readonly provider: {
         readonly id: "files";
         readonly label: "Local files";
@@ -2271,6 +2274,8 @@ interface WorkspaceSnapshotSource<T = unknown> {
 interface FilesystemWorkspaceRegistryOptions {
     /** The fixed directory holding the registry documents, e.g. `<cms>/workspaces`. */
     registryRoot: string;
+    /** Open existing storage without creating registry directories or stamping an empty registry. */
+    existingOnly?: boolean;
     /** Test/fault-injection seam. Omitted methods use Node's real filesystem. */
     operations?: Partial<SafeRootFilesystemOperations>;
     /** Test-only random source seam; values must contain only URL-safe characters. */

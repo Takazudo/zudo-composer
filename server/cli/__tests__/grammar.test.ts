@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -122,12 +122,52 @@ describe("resolveActiveCompositionsRoot", () => {
   it("is undefined when the host has never selected a workspace", async () => {
     const paths = await makePaths();
     expect(await resolveActiveCompositionsRoot(paths)).toBeUndefined();
+    await expect(readdir(paths.data)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("leaves an empty registry directory empty and lets the normal initializer claim it", async () => {
+    const paths = await makePaths();
+    const registryRoot = join(paths.data, "workspaces");
+    await mkdir(registryRoot, { recursive: true });
+    expect(await loadGrammarTemplates({ paths })).toEqual([]);
+    expect(await readdir(registryRoot)).toEqual([]);
+    const scoped = await activateWorkspace(paths);
+    expect(await resolveActiveCompositionsRoot(paths)).toBe(scoped);
+    expect(await loadGrammarTemplates({ paths })).toEqual([]);
+    await expect(readdir(scoped)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("preserves a partial registry instead of treating it as uninitialized", async () => {
+    const paths = await makePaths();
+    const registryRoot = join(paths.data, "workspaces");
+    await mkdir(join(registryRoot, "generations"), { recursive: true });
+    await expect(loadGrammarTemplates({ paths })).rejects.toThrow(/explicit recovery/i);
+    expect(await readdir(registryRoot)).toEqual(["generations"]);
+    expect(await readdir(join(registryRoot, "generations"))).toEqual([]);
+  });
+
+  it("does not start recovery for a pending composition edit", async () => {
+    const paths = await makePaths();
+    const scoped = await activateWorkspace(paths);
+    await mkdir(scoped, { recursive: true });
+    const journal = join(scoped, ".reviewed-edit-journal.json");
+    await writeFile(journal, "preserve pending edit");
+    await expect(loadGrammarTemplates({ paths })).rejects.toThrow(/read-only inspection/i);
+    expect(await readFile(journal, "utf8")).toBe("preserve pending edit");
+    expect(await readdir(scoped)).toEqual([".reviewed-edit-journal.json"]);
   });
 
   it("scopes the compositions root to the registry's active selection", async () => {
     const paths = await makePaths();
-    const scopedRoot = await activateWorkspace(paths);
-    expect(await resolveActiveCompositionsRoot(paths)).toBe(scopedRoot);
+    const registry = await createFilesystemWorkspaceRegistry({ registryRoot: join(paths.data, "workspaces") });
+    const generation = await registry.generation();
+    expect(await resolveActiveCompositionsRoot(paths)).toBeUndefined();
+    expect(await registry.generation()).toBe(generation);
+    const alpha = await activateWorkspace(paths, "alpha");
+    const beta = await activateWorkspace(paths, "beta");
+    expect(await resolveActiveCompositionsRoot(paths)).toBe(beta);
+    await registry.complete("alpha");
+    expect(await resolveActiveCompositionsRoot(paths)).toBe(alpha);
   });
 });
 

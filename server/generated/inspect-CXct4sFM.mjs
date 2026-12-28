@@ -955,6 +955,7 @@ var TransactionalRecordStore = class TransactionalRecordStore {
 		const { link: link$1, ...fileOperations } = options.operations ?? {};
 		const filesystem = await SafeRootFilesystem.create({
 			root: options.root,
+			existingOnly: options.existingOnly === true,
 			operations: fileOperations,
 			randomToken: options.randomToken,
 			errors: options.errors,
@@ -965,7 +966,7 @@ var TransactionalRecordStore = class TransactionalRecordStore {
 		});
 		const generationsDirectory = filesystem.ownedPath(GENERATIONS_DIRECTORY);
 		try {
-			await filesystem.operations.mkdir(generationsDirectory, { recursive: true });
+			if (!options.existingOnly) await filesystem.operations.mkdir(generationsDirectory, { recursive: true });
 			const stats = await filesystem.operations.lstat(generationsDirectory);
 			const realPath = await filesystem.operations.realpath(generationsDirectory);
 			if (stats.isSymbolicLink() || !stats.isDirectory() || realPath !== generationsDirectory) throw options.errors.create(options.phases.initialize, "blocked", `${options.ownerLabel} generations directory is not a real owned directory.`);
@@ -3990,6 +3991,7 @@ var FilesystemWorkspaceRegistry = class FilesystemWorkspaceRegistry {
 	static async create(options) {
 		const records = await createTransactionalRecordStore({
 			root: options.registryRoot,
+			existingOnly: options.existingOnly === true,
 			schemaVersion: 1,
 			errors: errorPolicy$3,
 			rootLabel: "Workspace registry root",
@@ -4002,7 +4004,7 @@ var FilesystemWorkspaceRegistry = class FilesystemWorkspaceRegistry {
 			...options.now === void 0 ? {} : { now: options.now }
 		});
 		const registry = new FilesystemWorkspaceRegistry(records, options.newWorkspaceId ?? (() => crypto.randomUUID()));
-		await registry.initialize();
+		if (!options.existingOnly) await registry.initialize();
 		return registry;
 	}
 	get root() {
@@ -4439,6 +4441,7 @@ var FilesystemCompositionStore = class FilesystemCompositionStore {
 	filesystem;
 	provideJsx;
 	now;
+	readOnly;
 	provider = COMPOSITION_PROVIDERS.files;
 	lastSnapshot;
 	/** Internal read barrier for another domain's reviewed commit. The callback
@@ -4492,10 +4495,11 @@ var FilesystemCompositionStore = class FilesystemCompositionStore {
 		if (known && sameFiles(known.files, await this.readFilesForRead("list"))) return known.mutationToken;
 		return (await this.snapshot()).mutationToken;
 	}
-	constructor(filesystem, provideJsx, now) {
+	constructor(filesystem, provideJsx, now, readOnly) {
 		this.filesystem = filesystem;
 		this.provideJsx = provideJsx;
 		this.now = now;
+		this.readOnly = readOnly;
 	}
 	get operations() {
 		return this.filesystem.operations;
@@ -4506,6 +4510,7 @@ var FilesystemCompositionStore = class FilesystemCompositionStore {
 	static async create(options) {
 		const filesystem = await SafeRootFilesystem.create({
 			root: options.compositionsRoot,
+			existingOnly: options.readOnly === true,
 			operations: options.operations,
 			randomToken: options.randomToken,
 			errors: {
@@ -4518,7 +4523,7 @@ var FilesystemCompositionStore = class FilesystemCompositionStore {
 			recordLabel: "composition",
 			initializeOperation: "initialize"
 		});
-		return new FilesystemCompositionStore(filesystem, options.provideJsx, options.now ?? (() => (/* @__PURE__ */ new Date()).toISOString()));
+		return new FilesystemCompositionStore(filesystem, options.provideJsx, options.now ?? (() => (/* @__PURE__ */ new Date()).toISOString()), options.readOnly === true);
 	}
 	async list() {
 		return this.replanningOnStalePlan(async () => {
@@ -4997,6 +5002,7 @@ var FilesystemCompositionStore = class FilesystemCompositionStore {
 		};
 	}
 	async run(operation, task) {
+		if (this.readOnly) throw operationError(operation, "blocked", "Read-only inspection cannot write compositions or recover a pending edit.");
 		return this.filesystem.run(operation, () => withMutationLock(this.filesystem, operation, { now: this.now }, async () => {
 			await this.reviewedJournal().recover(operation);
 			return task();

@@ -67,6 +67,8 @@ interface Pointer {
 
 export interface TransactionalRecordStoreOptions<Operation extends string> {
   root: string;
+  /** Open existing storage without creating the root or generations directory. */
+  existingOnly?: boolean;
   schemaVersion: number;
   errors: SafeRootErrorPolicy<Operation, DurableExtraErrorCode>;
   /** For example, "Content records root". */
@@ -148,6 +150,7 @@ export class TransactionalRecordStore<Operation extends string> {
     const { link, ...fileOperations } = options.operations ?? {};
     const filesystem = await SafeRootFilesystem.create<Operation, DurableExtraErrorCode>({
       root: options.root,
+      existingOnly: options.existingOnly === true,
       operations: fileOperations,
       randomToken: options.randomToken,
       errors: options.errors,
@@ -158,7 +161,7 @@ export class TransactionalRecordStore<Operation extends string> {
     });
     const generationsDirectory = filesystem.ownedPath(GENERATIONS_DIRECTORY);
     try {
-      await filesystem.operations.mkdir(generationsDirectory, { recursive: true });
+      if (!options.existingOnly) await filesystem.operations.mkdir(generationsDirectory, { recursive: true });
       const stats = await filesystem.operations.lstat(generationsDirectory);
       const realPath = await filesystem.operations.realpath(generationsDirectory);
       if (stats.isSymbolicLink() || !stats.isDirectory() || realPath !== generationsDirectory) {

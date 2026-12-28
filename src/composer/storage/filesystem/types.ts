@@ -40,6 +40,8 @@ export type FilesystemStoreOperations = SafeRootFilesystemOperations;
 export interface FilesystemCompositionStoreOptions {
   /** The fixed directory below which all Composer-owned artifacts live. */
   compositionsRoot: string;
+  /** Inspect existing compositions without creating storage or recovering a pending edit. */
+  readOnly?: boolean;
   /** Supplies the exact production output used to repair missing/stale JSX. */
   provideJsx: CompositionJsxProvider;
   /** Test/fault-injection seam. Omitted methods use Node's real filesystem. */
