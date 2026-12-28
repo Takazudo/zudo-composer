@@ -137,7 +137,7 @@ var MAIL_HANDOFF_HEADER = "X-Composer-Mail-Handoff";
 * header is `rejected`; anything else, including a thrown transport error, is `unconfirmed`. Never retried and never
 * logged: an unconfirmed handoff may still deliver.
 */
-async function deliverCode(env, email, code) {
+async function deliverCode(env, email, code, purpose) {
 	try {
 		const response = await env.MAIL.fetch(new Request(MAIL_CODE_URL, {
 			method: "POST",
@@ -145,7 +145,8 @@ async function deliverCode(env, email, code) {
 			body: JSON.stringify({
 				email,
 				code,
-				origin: env.AUTH_ORIGIN
+				origin: env.AUTH_ORIGIN,
+				purpose
 			})
 		}));
 		const handoff = response.headers.get(MAIL_HANDOFF_HEADER);
@@ -295,11 +296,12 @@ async function issueCode(env, emailInput, options, delivery, link) {
  AND (?7 IS NULL OR EXISTS(SELECT 1 FROM verification WHERE id=?7 AND identifier=?8 AND expiresAt>datetime('now')))
  AND (k.kind='bootstrap' OR EXISTS(SELECT 1 FROM user u WHERE u.email=?2 AND (?7 IS NULL OR u.id=?9) AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}))`).bind(link ? await linkCodeDigest(link.id, code) : await sha256Hex(code), email, bootstrap ? 1 : 0, settings.project?.id ?? null, settings.project?.name ?? null, settings.policy, link?.id ?? null, link?.identifier ?? null, link?.userId ?? null)]);
 	if (!result?.meta?.changes) return "suppressed";
+	const handoff = deliverCode(env, email, code, link ? "google-link" : void 0);
 	if (delivery.waitUntil) {
-		delivery.waitUntil(deliverCode(env, email, code).catch(() => "unconfirmed"));
+		delivery.waitUntil(handoff.catch(() => "unconfirmed"));
 		return "queued";
 	}
-	return deliverCode(env, email, code);
+	return handoff;
 }
 /**
 * Redeem a code and start a session in the same D1 batch: a login code signs an active member in; the bootstrap code

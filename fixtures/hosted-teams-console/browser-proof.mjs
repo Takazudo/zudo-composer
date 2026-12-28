@@ -225,6 +225,9 @@ export async function runConsoleBrowserProof({ screenshots } = {}) {
     await nav(linking, () => linking.getByRole("button", { name: "Sign in with Google" }).click());
     await nav(linking, () => linking.getByRole("button", { name: "Send sign-in code" }).click());
     const proof = await code(MEMBER, inviteCode);
+    check("only the Google connection code asks MAIL for connection instructions",
+      mail.messages.find(message => message.code === proof)?.purpose === "google-link"
+      && mail.messages.filter(message => message.code !== proof).every(message => !("purpose" in message)));
     check("a fresh code is requested without a session", new URL(linking.url()).pathname === "/signin/link"
       && !(await linking.context().cookies()).some(cookie => cookie.name.endsWith("zc-session")));
     await linking.getByLabel("Code", { exact: true }).fill(inviteCode);

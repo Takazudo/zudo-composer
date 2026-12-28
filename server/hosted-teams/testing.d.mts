@@ -7,6 +7,7 @@ interface MemoryMailMessage {
     email: string;
     code: string;
     origin: string;
+    purpose?: "google-link";
 }
 type MemoryMailMode = "accept" | "reject" | "unconfirmed" | "throw";
 interface MemoryMailSink {

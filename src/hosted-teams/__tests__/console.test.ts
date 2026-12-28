@@ -119,6 +119,18 @@ async function linkFixture(options: TeamsConsoleOptions = {}) {
 }
 
 describe("hosted provider linking", () => {
+  it.each(["en", "ja"] as const)("marks only Google connection mail in the %s console", async locale => {
+    const t = await linkFixture({ locale });
+    await t.signIn(FOUNDER);
+    await t.post("/projects/pinsel/invite", { email: MEMBER }, t.founder.cookie);
+    const flow = await t.candidate();
+    await flow.send();
+    const ordinary = { email: FOUNDER, code: expect.stringMatching(/^[a-f0-9]{32}$/), origin: ORIGIN };
+    expect(t.mail.messages).toStrictEqual([
+      ordinary, ordinary, { ...ordinary, email: MEMBER }, { ...ordinary, purpose: "google-link" },
+    ]);
+  });
+
   it("requires the matching browser, a fresh scoped code and explicit consent, then signs in once", async () => {
     const t = await linkFixture({ locale: "ja" });
     const before = await t.snapshot();

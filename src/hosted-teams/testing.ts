@@ -5,7 +5,7 @@ import { GOOGLE_AUTHORIZATION_ENDPOINT, GOOGLE_JWKS_ENDPOINT, GOOGLE_TOKEN_ENDPO
 import { MAIL_CODE_URL, MAIL_HANDOFF_HEADER } from "./mail";
 import type { TeamsServiceBinding } from "./types";
 
-export interface MemoryMailMessage { email: string; code: string; origin: string }
+export interface MemoryMailMessage { email: string; code: string; origin: string; purpose?: "google-link" }
 export type MemoryMailMode = "accept" | "reject" | "unconfirmed" | "throw";
 export interface MemoryMailSink {
   /** Pass as the MAIL binding (or wrap `binding.fetch` as a Miniflare service binding). */
@@ -27,8 +27,10 @@ export function createMemoryMailSink(): MemoryMailSink {
       async fetch(request) {
         if (request.method !== "POST" || request.url !== MAIL_CODE_URL || request.headers.get("Content-Type") !== "application/json") return new Response(null, { status: 400 });
         const body = await request.json() as Partial<MemoryMailMessage>;
-        if (typeof body.email !== "string" || typeof body.code !== "string" || typeof body.origin !== "string" || Object.keys(body).length !== 3) return new Response(null, { status: 400 });
-        messages.push({ email: body.email, code: body.code, origin: body.origin });
+        const { email, code, origin, purpose } = body;
+        if (typeof email !== "string" || typeof code !== "string" || typeof origin !== "string"
+          || (purpose !== undefined && purpose !== "google-link") || Object.keys(body).length !== (purpose ? 4 : 3)) return new Response(null, { status: 400 });
+        messages.push(purpose ? { email, code, origin, purpose } : { email, code, origin });
         if (mode === "throw") throw new Error("simulated transport failure");
         if (mode === "reject") return new Response(null, { status: 502, headers: { [MAIL_HANDOFF_HEADER]: "rejected" } });
         if (mode === "unconfirmed") return new Response(null, { status: 504 });
