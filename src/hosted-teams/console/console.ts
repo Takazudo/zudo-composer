@@ -1,6 +1,7 @@
 // The teams console: server-rendered sign-in, settings, project dashboard, members/invitations and audit pages over
 // the hosted-teams services. Pages work without client JavaScript; every response carries a default-deny CSP.
-import { GOOGLE_CALLBACK_PATH, googleCallback, googleEnabled, googleStart, googleStatus, type GoogleFlowOptions } from "../google";
+import { cancelLink, confirmLink, pendingLink, sendLinkCode } from "../account-link";
+import { GOOGLE_CALLBACK_PATH, handleGoogleCallback, googleEnabled, googleStart, googleStatus, type GoogleFlowOptions } from "../google";
 import { PRIVATE_HEADERS, normalizeEmail, safeReturnPath, sameOrigin, seeOther, validProjectId } from "../http";
 import { issueLoginCode, redeemCode } from "../codes";
 import { TOO_LARGE, listConnections, readCapped, revokeConnection, type OAuthServerOptions } from "../oauth";
@@ -15,7 +16,7 @@ import type { HostedTeamsEnv, HostedTeamsOptions, TeamsIdentity } from "../types
 import { html, type SafeHtml } from "./html";
 import { consoleLabels, type TeamsConsoleLabels, type TeamsConsoleLocale } from "./labels";
 import {
-  projectHeader, teamViews, type ConsoleAuditEntry, type ConsoleError, type ConsoleNav, type ConsoleLink, type ConsoleProjectRow,
+  linkView, projectHeader, teamViews, type ConsoleAuditEntry, type ConsoleError, type ConsoleNav, type ConsoleLink, type ConsoleProjectRow,
   type ConsoleViewContext, type TeamViews, type TeamsConnectedApp,
 } from "./views";
 
@@ -184,7 +185,8 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
 
   // ---- Sign-in
   function signInPage(context: ConsoleViewContext, status: number, url: URL, errors: ConsoleError[] = [], values: { email?: string } = {}, env?: HostedTeamsEnv, back: string | null = null): Response {
-    const googleErrors = url.searchParams.get("google") === "failed" ? [{ message: labels.googleFailed }] : [];
+    const failure = url.searchParams.get("google");
+    const googleErrors = failure === "failed" ? [{ message: labels.googleFailed }] : failure === "expired" ? [{ message: labels.linkExpired }] : [];
     const google = !!env && googleEnabled(env);
     const body = views.signIn({ sent: url.searchParams.get("sent") === "1", google, errors: [...googleErrors, ...errors], notice: noticeFrom(url), values, back }, context);
     return page(context, status, labels.signInTitle, body, null, null, google);
@@ -198,7 +200,7 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
     return page(context, status, labels.dashboardTitle, body, viewer, "projects");
   }
   async function settingsPage(context: ConsoleViewContext, status: number, url: URL, env: HostedTeamsEnv, viewer: TeamsIdentity, errors: ConsoleError[] = [], values: { name?: string } = {}): Promise<Response> {
-    const googleErrors = url.searchParams.get("google") === "failed" ? [{ message: labels.googleFailed, field: "google" }] : [];
+    const googleErrors = url.searchParams.get("google") === "failed" ? [{ message: labels.googleConnectFailed, field: "google" }] : [];
     const apps = await connectedApps(env, viewer);
     const google = await googleStatus(env, viewer.userId);
     const body = views.settings({ viewer, google, connectedApps: apps, errors: [...googleErrors, ...errors], notice: noticeFrom(url), values }, context);
@@ -311,7 +313,7 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
 
   async function handle(request: Request, env: HostedTeamsEnv, executionContext?: TeamsConsoleContext): Promise<Response | null> {
     const url = new URL(request.url);
-    if (url.pathname === GOOGLE_CALLBACK_PATH) return withSecurity(await googleCallback(request, env, googleOptions));
+    if (url.pathname === GOOGLE_CALLBACK_PATH) return withSecurity(await handleGoogleCallback(request, env, googleOptions, href("/signin/link")));
     let rest: string;
     if (basePath === "") rest = url.pathname;
     else if (url.pathname === basePath) rest = "/";
@@ -331,6 +333,35 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
 
     // Where to return after signing in: a same-origin path only (an OAuth authorization request, for example).
     const backOf = (value: string | null | undefined) => safeReturnPath(value, env.AUTH_ORIGIN, "") || null;
+    const delivery = { waitUntil: (promise: Promise<unknown>) => executionContext ? executionContext.waitUntil(promise) : void promise.catch(() => undefined) };
+    if (rest === "/signin/link") {
+      if (!googleEnabled(env)) return bare(404);
+      if (await resolveIdentity(request, env)) return redirect("/settings");
+      try {
+        const link = await pendingLink(request, env);
+        if (!link || link.provider !== "google") return redirect("/signin?google=expired");
+        const render = (sent: boolean, invalid = false) =>
+          page(context, invalid ? 400 : 200, labels.linkTitle, linkView(link, sent, invalid, context), null, null);
+        if (get) return render(url.searchParams.get("sent") === "1");
+        const form = await readForm(request);
+        if (!form || form.getAll("attempt").length !== 1 || form.get("attempt") !== link.id || form.getAll("action").length !== 1) return bare(400);
+        switch (form.get("action")) {
+          case "cancel":
+            return withSecurity(await cancelLink(env, link, href("/signin") + "?back=" + encodeURIComponent(link.back)));
+          case "send":
+            await sendLinkCode(env, link, delivery);
+            return redirect("/signin/link?sent=1");
+          case "confirm": {
+            if (form.getAll("code").length !== 1) return render(true, true);
+            const result = await confirmLink(env, link, form.get("code"));
+            return result ? withSecurity(result) : render(true, true);
+          }
+          default: return bare(400);
+        }
+      } catch {
+        return redirect("/signin?google=failed");
+      }
+    }
     if (rest === "/signout") return post ? withSecurity(await signOut(request, env, href("/signin"))) : bare(405);
     if (rest === "/signin/code") {
       if (!post) return bare(405);
@@ -341,7 +372,7 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
       try {
         // Mail always leaves after the answer so its round trip cannot reveal membership. Without a ctx the handoff is
         // left running unawaited, which Node keeps alive; a Worker host must pass ctx so the runtime keeps it too.
-        await issueLoginCode(env, email, teamsOptions, { waitUntil: promise => executionContext ? executionContext.waitUntil(promise) : void promise.catch(() => undefined) });
+        await issueLoginCode(env, email, teamsOptions, delivery);
       } catch {
         // Uniform public answer: a configuration fault must not tell a guest anything either; readiness reports it.
       }
@@ -370,7 +401,10 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
       if (viewer) return back ? withSecurity(seeOther(back)) : redirect("/");
       return signInPage(context, 200, url, [], {}, env, back);
     }
-    if (rest === "/google-failed") return get ? redirect(viewer ? "/settings?google=failed" : "/signin?google=failed") : bare(405);
+    if (rest === "/google-failed") {
+      const back = backOf(url.searchParams.get("back"));
+      return get ? redirect(viewer ? "/settings?google=failed" : `/signin?google=failed${back ? "&back=" + encodeURIComponent(back) : ""}`) : bare(405);
+    }
     if (!viewer) return toSignIn(request, rest === "/");
 
     if (rest === "/") return get ? dashboardPage(context, 200, url, env, viewer) : bare(405);

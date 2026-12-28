@@ -202,8 +202,15 @@ interface TeamsConsoleLabels {
     or: string;
     signInWithGoogle: string;
     googleFailed: string;
-    googleSetupHint?: string;
-    googleSetupLink?: string;
+    googleSetupHint: string;
+    googleConnectFailed: string;
+    linkTitle: string;
+    linkIntro: string;
+    linkSent: string;
+    linkConfirm: string;
+    linkCancel: string;
+    linkInvalid: string;
+    linkExpired: string;
     dashboardTitle: string;
     dashboardIntro: string;
     noProjects: string;

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { applyTeamsMigrations } from "../migrations";
-import { createMemoryMailSink } from "../testing";
+import { createMemoryMailSink, createSimulatedGoogle, type SimulatedGoogleAccount } from "../testing";
 import type { HostedTeamsEnv, TeamsD1Database, TeamsD1Statement } from "../types";
 import { pkceChallenge, randomToken } from "../crypto";
 import { createOAuthServer } from "../oauth";
@@ -83,6 +83,156 @@ async function setup(options: TeamsConsoleOptions = {}) {
   }
   return { env, mail, console, request, post, signIn, pending };
 }
+
+const account = { sub: "a-stable-subject", email: FOUNDER.toUpperCase() };
+async function linkFixture(options: TeamsConsoleOptions = {}) {
+  const provider = await createSimulatedGoogle({ clientId: "client", clientSecret: "secret" });
+  const t = await setup({ ...options, fetch: request => provider.fetch(request) });
+  Object.assign(t.env, { GOOGLE_CLIENT_ID: "client", GOOGLE_CLIENT_SECRET: "secret" });
+  const founder = await t.signIn(FOUNDER);
+  const snapshot = async () => Promise.all(["user", "account", "session", "team_project_members", "team_invitations", "team_audit"]
+    .map(table => t.env.DB.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all()));
+  async function start(identity: SimulatedGoogleAccount | null = account, back = "/settings", session?: string) {
+    const { response } = await t.post(session ? "/settings/google" : "/signin/google", { back }, session);
+    const binding = response.headers.getSetCookie()[0].split(";")[0];
+    const target = response.headers.get("Location")!;
+    const callback = identity ? provider.consent(target, identity) : provider.cancel(target);
+    const result = await t.request(new URL(callback).pathname + new URL(callback).search, { cookie: [binding, session].filter(Boolean).join("; ") });
+    return result.response;
+  }
+  async function candidate(identity = account, back = "/settings") {
+    const response = await start(identity, back);
+    expect(response.headers.get("Location")).toBe("/signin/link");
+    expect(response.headers.getSetCookie().some(value => value.startsWith("__Host-zc-session="))).toBe(false);
+    const cookie = response.headers.getSetCookie().find(value => value.startsWith("__Host-zc-link="))!.split(";")[0];
+    const page = await t.request("/signin/link", { cookie });
+    const attempt = /name="attempt" value="([a-f0-9]{32})"/.exec(page.text)![1];
+    const post = (action: string, code = "", extra = {}) => t.post("/signin/link", { attempt, action, code, ...extra }, cookie);
+    const send = async () => {
+      const result = await post("send");
+      expect(result.response.headers.get("Location")).toBe("/signin/link?sent=1");
+      await Promise.all(t.pending.splice(0));
+    };
+    return { cookie, attempt, page, post, send };
+  }
+  return { ...t, founder, snapshot, start, candidate };
+}
+
+describe("hosted provider linking", () => {
+  it("requires the matching browser, a fresh scoped code and explicit consent, then signs in once", async () => {
+    const t = await linkFixture({ locale: "ja" });
+    const before = await t.snapshot();
+    const flow = await t.candidate(account, "/content?tab=recent");
+    expect(flow.page.text).toContain("登録済みのアカウントにGoogleを接続しますか");
+    expect(flow.page.text).not.toContain(account.sub);
+    expect(flow.page.response.headers.get("Cache-Control")).toContain("no-store");
+    expect(flow.page.response.headers.get("Content-Security-Policy")).toBe(CONSOLE_CSP);
+    expect((await t.request("/signin/link", { method: "POST", form: { action: "send", attempt: flow.attempt }, cookie: flow.cookie, origin: null })).response.status).toBe(403);
+    expect((await flow.post("send", "", { attempt: "other" })).response.status).toBe(400);
+    expect(t.mail.messages).toHaveLength(1);
+    await flow.send();
+    await flow.send();
+    expect(t.mail.messages).toHaveLength(2);
+    const code = t.mail.latestCode(FOUNDER)!;
+    expect((await t.post("/signin/verify", { code })).response.status).toBe(400);
+    expect((await flow.post("confirm", "a".repeat(32))).response.status).toBe(400);
+    expect((await t.post("/signin/link", { attempt: flow.attempt, action: "confirm", code })).response.headers.get("Location")).toBe("/signin?google=expired");
+    expect((await t.request("/signin/link", { cookie: flow.cookie + "; " + flow.cookie })).response.headers.get("Location")).toBe("/signin?google=expired");
+    expect(await t.snapshot()).toEqual(before);
+    const results = await Promise.all([flow.post("confirm", code), flow.post("confirm", code)]);
+    expect(results.filter(result => result.response.headers.get("Location") === "/content?tab=recent")).toHaveLength(1);
+    const after = await t.snapshot();
+    expect(after[0]).toEqual(before[0]);
+    expect(after[1].results).toMatchObject([{ userId: (before[0].results![0] as { id: string }).id, accountId: account.sub, providerId: "google" }]);
+    expect(after[2].results).toHaveLength(2);
+    expect(after.slice(3, 5)).toEqual(before.slice(3, 5));
+    expect(after[5].results!.slice(-2)).toMatchObject([{ event: "google-connected" }, { event: "login-code" }]);
+    expect((await flow.post("confirm", code)).response.headers.get("Location")).toBe("/signin?google=expired");
+    expect(await t.snapshot()).toEqual(after);
+    expect((await t.start()).headers.get("Location")).toBe("/settings");
+    expect(t.mail.messages).toHaveLength(2);
+  });
+
+  it("rejects other attempts, cancellation, expired state and ordinary login codes", async () => {
+    const t = await linkFixture();
+    const before = await t.snapshot();
+    const first = await t.candidate();
+    await first.send();
+    const proof = t.mail.latestCode(FOUNDER)!;
+    const second = await t.candidate({ ...account, sub: "other" }, "https://elsewhere.test/");
+    expect((await second.post("confirm", proof)).response.status).toBe(400);
+    expect((await second.post("cancel")).response.headers.get("Location")).toBe("/signin?back=%2F");
+    expect((await first.post("cancel")).response.headers.get("Location")).toBe("/signin?back=%2Fsettings");
+    expect((await first.post("confirm", proof)).response.headers.get("Location")).toBe("/signin?google=expired");
+    await t.env.DB.prepare("UPDATE team_codes SET expires=unixepoch()-1").run();
+    const third = await t.candidate();
+    await t.post("/signin/code", { email: FOUNDER });
+    await Promise.all(t.pending);
+    const ordinary = t.mail.latestCode(FOUNDER)!;
+    expect((await third.post("confirm", ordinary)).response.status).toBe(400);
+    await t.env.DB.prepare("UPDATE verification SET expiresAt=datetime('now','-1 second')").run();
+    expect((await third.post("send")).response.headers.get("Location")).toBe("/signin?google=expired");
+    expect(await t.snapshot()).toEqual(before);
+    expect((await t.post("/signin/verify", { code: ordinary })).response.status).toBe(303);
+  });
+
+  it("rechecks the member and verification lifetime after sending the code", async () => {
+    const t = await linkFixture();
+    const flow = await t.candidate();
+    await flow.send();
+    const code = t.mail.latestCode(FOUNDER)!;
+    await t.env.DB.prepare("UPDATE user SET emailVerified=0").run();
+    const changed = await t.snapshot();
+    expect((await flow.post("confirm", code)).response.status).toBe(400);
+    expect(await t.snapshot()).toEqual(changed);
+    await t.env.DB.prepare("UPDATE user SET emailVerified=1").run();
+    await t.env.DB.prepare("UPDATE team_codes SET expires=unixepoch()-1").run();
+    const expired = await t.snapshot();
+    expect((await flow.post("confirm", code)).response.status).toBe(400);
+    expect(await t.snapshot()).toEqual(expired);
+  });
+
+  it("keeps invitations, unknown addresses, changed claims and conflicting links private", async () => {
+    const t = await linkFixture();
+    await t.post("/projects/pinsel/invite", { email: MEMBER }, t.founder.cookie);
+    const before = await t.snapshot();
+    const invited = await t.candidate({ ...account, email: MEMBER });
+    await invited.send();
+    expect((await invited.post("confirm", t.mail.latestCode(MEMBER)!)).response.status).toBe(400);
+    const unknown = await t.candidate({ ...account, email: "unknown@console.test" });
+    await unknown.send();
+    expect(t.mail.messages).toHaveLength(2);
+    expect(await t.snapshot()).toEqual(before);
+    const pending = await t.candidate();
+    await pending.send();
+    const proof = t.mail.latestCode(FOUNDER)!;
+    expect((await t.start({ ...account, sub: "another" }, "/", t.founder.cookie)).headers.get("Location")).toContain("notice=google-connected");
+    const linked = await t.snapshot();
+    expect((await pending.post("confirm", proof)).response.status).toBe(400);
+    const conflict = await t.candidate();
+    await conflict.send();
+    expect((await conflict.post("confirm", proof)).response.status).toBe(400);
+    const changedEmail = await t.candidate({ sub: "another", email: MEMBER });
+    await changedEmail.send();
+    expect(t.mail.messages).toHaveLength(3);
+    expect(await t.snapshot()).toEqual(linked);
+  });
+
+  it("rejects denied or unverifiable callbacks and distinguishes a Settings failure", async () => {
+    const t = await linkFixture();
+    const before = await t.snapshot();
+    for (const identity of [null, { ...account, emailVerified: false }, { ...account, email: "" }, { ...account, sub: "" }]) {
+      const response = await t.start(identity);
+      expect(response.headers.get("Location")).toBe("/google-failed?back=%2Fsettings");
+      expect(response.headers.getSetCookie()).toHaveLength(1);
+    }
+    const settings = await t.start({ ...account, email: MEMBER }, "/", t.founder.cookie);
+    expect(settings.headers.get("Location")).toBe("/google-failed");
+    expect((await t.request("/settings?google=failed", { cookie: t.founder.cookie })).text).toContain(teamsConsoleLabels.googleConnectFailed);
+    expect((await t.request("/signin?google=failed")).text).toContain(teamsConsoleLabels.googleFailed);
+    expect(await t.snapshot()).toEqual(before);
+  });
+});
 
 describe("teams console html", () => {
   it("escapes every interpolation and never double-escapes nested markup", () => {
@@ -166,26 +316,6 @@ describe("teams console routes", () => {
     expect(withGoogle.text).toContain(teamsConsoleLabels.signInWithGoogle);
     expect(withGoogle.response.headers.get("Content-Security-Policy")).toBe(CONSOLE_CSP_GOOGLE);
     expect(CONSOLE_CSP_GOOGLE).toContain("form-action 'self' https://accounts.google.com;");
-  });
-
-  it("offers a local code route to Google settings without replacing an existing return path", async () => {
-    const t = await setup({ locale: "ja", basePath: "/account" });
-    Object.assign(t.env, { GOOGLE_CLIENT_ID: "client", GOOGLE_CLIENT_SECRET: "secret" });
-    const failed = await t.request("/account/signin?google=failed");
-    expect(failed.text).toContain("同じメールアドレス");
-    expect(failed.text).toContain('href="/account/signin?back=%2Faccount%2Fsettings%23google#email"');
-    expect(failed.text).not.toContain(FOUNDER);
-    const back = "/account/settings#google";
-    const setupPage = await t.request("/account/signin?back=" + encodeURIComponent(back));
-    expect(setupPage.text).toContain(`name="back" value="${back}"`);
-    const sent = await t.post("/account/signin/code", { email: FOUNDER, back });
-    await Promise.all(t.pending);
-    expect((await t.request(sent.response.headers.get("Location")!)).text).toContain(`name="back" value="${back}"`);
-    const verified = await t.post("/account/signin/verify", { code: t.mail.latestCode(FOUNDER)!, back });
-    expect(verified.response.headers.get("Location")).toBe(back);
-    const returning = await t.request("/account/signin?back=/content");
-    expect(returning.text).not.toContain("設定を開く");
-    expect(returning.text).toContain('name="back" value="/content"');
   });
 
   it("bootstraps, invites, accepts, changes roles, revokes and audits with the right status codes", async () => {

@@ -1,7 +1,7 @@
-import { a as googleCallback, c as googleStatus, o as googleEnabled, s as googleStart } from "./chunks/google-DDp5Urok.mjs";
-import { C as sameOrigin, E as validProjectId, S as safeReturnPath, b as normalizeEmail, f as resolveIdentity, i as issueLoginCode, m as signOut, o as redeemCode, v as PRIVATE_HEADERS, w as seeOther } from "./chunks/codes-Dl-hbBCw.mjs";
-import { S as revokeConnection, b as readCapped, d as TOO_LARGE, h as listConnections } from "./chunks/oauth-BzkXeNOu.mjs";
-import { _ as revokeMember, a as cancelInvitation, c as invite, d as listProjects, f as projectRole, g as resendInvitation, i as canCreateProject, l as listInvitations, o as changeRole, p as readAudit, s as createProject, u as listMembers, v as updateProfile } from "./chunks/registry-Cv_0w2Mh.mjs";
+import { c as googleStatus, d as cancelLink, f as confirmLink, l as handleGoogleCallback, m as sendLinkCode, o as googleEnabled, p as pendingLink, s as googleStart } from "./chunks/google-XFvuepu1.mjs";
+import { C as normalizeEmail, D as seeOther, E as sameOrigin, T as safeReturnPath, _ as signOut, a as issueLoginCode, c as redeemCode, h as resolveIdentity, k as validProjectId, x as PRIVATE_HEADERS } from "./chunks/codes-DpHhHBXl.mjs";
+import { S as revokeConnection, b as readCapped, d as TOO_LARGE, h as listConnections } from "./chunks/oauth--7vnEP-4.mjs";
+import { _ as revokeMember, a as cancelInvitation, c as invite, d as listProjects, f as projectRole, g as resendInvitation, i as canCreateProject, l as listInvitations, o as changeRole, p as readAudit, s as createProject, u as listMembers, v as updateProfile } from "./chunks/registry-CBup3txb.mjs";
 // src/theme/theme.ts
 /** Carries the preference to pages a server draws beside the editor, such as the team console. */
 var THEME_COOKIE = "zudo-composer-theme";
@@ -81,9 +81,16 @@ var teamsConsoleLabels = {
 	emailInvalid: "Enter a valid email address.",
 	or: "or",
 	signInWithGoogle: "Sign in with Google",
-	googleFailed: "Google sign-in did not complete. Try again or use a sign-in code.",
-	googleSetupHint: "First time using Google here? Sign in with a code, then connect Google in Settings using the same email address.",
-	googleSetupLink: "Sign in with a code to open Settings",
+	googleFailed: "Google sign-in did not complete. Choose an account with a verified email address or use a sign-in code.",
+	googleSetupHint: "First time using Google here? Choose the same email address you use here, then confirm with an email code.",
+	googleConnectFailed: "Google was not connected. Choose a Google account with the same verified email address that you use here. A connection to another account cannot be replaced.",
+	linkTitle: "Connect Google to your existing account?",
+	linkIntro: "You chose {email} on Google. If you use this address here, request a code and confirm to use Google for future sign-ins. This won’t create an account or replace an existing connection.",
+	linkSent: "If this address can be connected, look for a new code in your email. Use it here within 10 minutes of choosing Google. No email? Wait a minute before requesting another code, or cancel and sign in by email.",
+	linkConfirm: "Connect Google and sign in",
+	linkCancel: "Cancel and return to sign-in",
+	linkInvalid: "Couldn’t connect Google. Use the latest code for this request. If it expired or another account is already connected, cancel and sign in by email.",
+	linkExpired: "This connection request expired or is no longer available. Sign in again to start over.",
 	dashboardTitle: "Projects",
 	dashboardIntro: "Projects you belong to and your role in each.",
 	noProjects: "You do not belong to any project yet.",
@@ -251,9 +258,16 @@ var teamsConsoleLabelsJa = {
 	emailInvalid: "有効なメールアドレスを入力してください。",
 	or: "または",
 	signInWithGoogle: "Googleでサインイン",
-	googleFailed: "Googleでのサインインを完了できませんでした。もう一度試すか、コードでサインインしてください。",
-	googleSetupHint: "初めてGoogleを使う場合は、コードでサインインしてから、設定で同じメールアドレスのGoogleアカウントを接続してください。",
-	googleSetupLink: "コードでサインインして設定を開く",
+	googleFailed: "Googleでのサインインを完了できませんでした。確認済みのメールアドレスがあるアカウントを選ぶか、コードでサインインしてください。",
+	googleSetupHint: "初めてGoogleを使う場合は、登録済みのメールアドレスと同じアカウントを選び、メールで届くコードで接続を確認してください。",
+	googleConnectFailed: "Googleを接続できませんでした。登録済みのメールアドレスと同じ、確認済みのGoogleアカウントを選んでください。別のアカウントとの接続は上書きできません。",
+	linkTitle: "登録済みのアカウントにGoogleを接続しますか？",
+	linkIntro: "Googleで選んだアドレスは {email} です。登録済みのアドレスと同じ場合は、コードを受け取り、この画面で接続を確定してください。次回からGoogleでサインインできます。新規登録や接続の上書きは行いません。",
+	linkSent: "接続できる場合は、メールでコードが届きます。Googleを選んでから10分以内にこの画面で入力してください。届かない場合は1分待ってから再送するか、キャンセルしてメールでサインインしてください。",
+	linkConfirm: "Googleを接続してサインイン",
+	linkCancel: "キャンセルしてサインインに戻る",
+	linkInvalid: "接続できませんでした。今回届いた最新のコードを入力してください。期限切れの場合や別のアカウントに接続済みの場合は、キャンセルしてメールでサインインしてください。",
+	linkExpired: "接続の手続きが期限切れか、すでに終了しています。もう一度サインインしてください。",
 	dashboardTitle: "プロジェクト",
 	dashboardIntro: "参加しているプロジェクトと、それぞれのロールです。",
 	noProjects: "まだどのプロジェクトにも参加していません。",
@@ -529,9 +543,8 @@ ${field({
 <div class="zc-teams-actions"><button class="zc-button${primary(!codeFirst)}" type="submit">${consoleIcon("mail")}${labels.sendCode}</button></div>
 </form>
 ${props.google && html`<p class="zc-teams-divider"><span>${labels.or}</span></p>
-${labels.googleSetupHint && html`<p class="zc-teams-section__intro" id="google-setup">${labels.googleSetupHint}
-${!props.back && !codeFirst && labels.googleSetupLink && html`<a href="${href("/signin")}?back=${encodeURIComponent(href("/settings") + "#google")}#email">${labels.googleSetupLink}</a>`}</p>`}
-<form class="zc-teams-form" method="post" action="${href("/signin/google")}">${backField(props.back)}<div class="zc-teams-actions"><button class="zc-button" type="submit"${labels.googleSetupHint && html` aria-describedby="google-setup"`}>${labels.signInWithGoogle}</button></div></form>`}
+<p class="zc-teams-section__intro" id="google-setup">${labels.googleSetupHint}</p>
+<form class="zc-teams-form" method="post" action="${href("/signin/google")}">${backField(props.back)}<div class="zc-teams-actions"><button class="zc-button" type="submit" aria-describedby="google-setup">${labels.signInWithGoogle}</button></div></form>`}
 </section>`;
 	const code = html`<section class="zc-teams-panel__part" aria-labelledby="code-title">
 <h2 class="zc-teams-section__title" id="code-title">${labels.codeTitle}</h2>
@@ -560,6 +573,44 @@ ${notice(props.notice)}
 ${props.sent && notice(labels.codeSent, "code-sent")}
 ${codeFirst ? [code, request] : [request, code]}
 </div></div>`;
+}
+function linkView(link, sent, invalid, { href, labels }) {
+	const errors = invalid ? [{
+		field: "code",
+		message: labels.linkInvalid
+	}] : [];
+	const attempt = html`<input type="hidden" name="attempt" value="${link.id}">`;
+	const action = href("/signin/link");
+	return html`<div class="zc-teams-narrow"><div class="zc-teams-panel">
+<div class="zc-teams-panel__head"><h1 class="zc-teams-panel__title">${labels.linkTitle}</h1></div>
+${errorSummary(errors, labels)}
+<section class="zc-teams-panel__part">
+<p class="zc-teams-section__intro">${fill(labels.linkIntro, { email: link.email })}</p>
+${sent && html`${notice(labels.linkSent, "link-sent")}
+<form class="zc-teams-form" method="post" action="${action}">
+${attempt}
+${field({
+		id: "code",
+		name: "code",
+		label: labels.code,
+		hint: labels.codeHint,
+		autocomplete: "one-time-code",
+		required: true,
+		maxlength: 64,
+		verbatim: true,
+		autofocus: !invalid,
+		describedBy: "link-sent"
+	}, errors)}
+<div class="zc-teams-actions"><button class="zc-button zc-button--primary" type="submit" name="action" value="confirm">${labels.linkConfirm}</button></div>
+</form>`}
+<form class="zc-teams-form" method="post" action="${action}">
+${attempt}
+<div class="zc-teams-actions">
+<button class="zc-button${sent ? "" : " zc-button--primary"}" type="submit" name="action" value="send">${sent ? labels.resend : labels.sendCode}</button>
+<button class="zc-button zc-button--ghost" type="submit" name="action" value="cancel">${labels.linkCancel}</button>
+</div>
+</form>
+</section></div></div>`;
 }
 var projectMark = (name) => html`<span class="zc-teams-pmark" aria-hidden="true">${[...name.trim()][0]?.toUpperCase()}</span>`;
 var named = (text) => html`<span class="zc-teams-visually-hidden"> (${text})</span>`;
@@ -1039,7 +1090,8 @@ function createTeamsConsole(options = {}) {
 		status
 	}, context), viewer, null);
 	function signInPage(context, status, url, errors = [], values = {}, env, back = null) {
-		const googleErrors = url.searchParams.get("google") === "failed" ? [{ message: labels.googleFailed }] : [];
+		const failure = url.searchParams.get("google");
+		const googleErrors = failure === "failed" ? [{ message: labels.googleFailed }] : failure === "expired" ? [{ message: labels.linkExpired }] : [];
 		const google = !!env && googleEnabled(env);
 		const body = views.signIn({
 			sent: url.searchParams.get("sent") === "1",
@@ -1069,7 +1121,7 @@ function createTeamsConsole(options = {}) {
 	}
 	async function settingsPage(context, status, url, env, viewer, errors = [], values = {}) {
 		const googleErrors = url.searchParams.get("google") === "failed" ? [{
-			message: labels.googleFailed,
+			message: labels.googleConnectFailed,
 			field: "google"
 		}] : [];
 		const apps = await connectedApps(env, viewer);
@@ -1229,7 +1281,7 @@ function createTeamsConsole(options = {}) {
 	}
 	async function handle(request, env, executionContext) {
 		const url = new URL(request.url);
-		if (url.pathname === "/api/auth/callback/google") return withSecurity(await googleCallback(request, env, googleOptions));
+		if (url.pathname === "/api/auth/callback/google") return withSecurity(await handleGoogleCallback(request, env, googleOptions, href("/signin/link")));
 		let rest;
 		if (basePath === "") rest = url.pathname;
 		else if (url.pathname === basePath) rest = "/";
@@ -1243,6 +1295,33 @@ function createTeamsConsole(options = {}) {
 		if (!get && !post) return bare(405);
 		if (!sameOrigin(request, env)) return bare(403);
 		const backOf = (value) => safeReturnPath(value, env.AUTH_ORIGIN, "") || null;
+		const delivery = { waitUntil: (promise) => executionContext ? executionContext.waitUntil(promise) : void promise.catch(() => void 0) };
+		if (rest === "/signin/link") {
+			if (!googleEnabled(env)) return bare(404);
+			if (await resolveIdentity(request, env)) return redirect("/settings");
+			try {
+				const link = await pendingLink(request, env);
+				if (!link || link.provider !== "google") return redirect("/signin?google=expired");
+				const render = (sent, invalid = false) => page(context, invalid ? 400 : 200, labels.linkTitle, linkView(link, sent, invalid, context), null, null);
+				if (get) return render(url.searchParams.get("sent") === "1");
+				const form = await readForm(request);
+				if (!form || form.getAll("attempt").length !== 1 || form.get("attempt") !== link.id || form.getAll("action").length !== 1) return bare(400);
+				switch (form.get("action")) {
+					case "cancel": return withSecurity(await cancelLink(env, link, href("/signin") + "?back=" + encodeURIComponent(link.back)));
+					case "send":
+						await sendLinkCode(env, link, delivery);
+						return redirect("/signin/link?sent=1");
+					case "confirm": {
+						if (form.getAll("code").length !== 1) return render(true, true);
+						const result = await confirmLink(env, link, form.get("code"));
+						return result ? withSecurity(result) : render(true, true);
+					}
+					default: return bare(400);
+				}
+			} catch {
+				return redirect("/signin?google=failed");
+			}
+		}
 		if (rest === "/signout") return post ? withSecurity(await signOut(request, env, href("/signin"))) : bare(405);
 		if (rest === "/signin/code") {
 			if (!post) return bare(405);
@@ -1254,7 +1333,7 @@ function createTeamsConsole(options = {}) {
 				field: "email"
 			}], { email }, env, back);
 			try {
-				await issueLoginCode(env, email, teamsOptions, { waitUntil: (promise) => executionContext ? executionContext.waitUntil(promise) : void promise.catch(() => void 0) });
+				await issueLoginCode(env, email, teamsOptions, delivery);
 			} catch {}
 			return redirect(`/signin?sent=1${back ? `&back=${encodeURIComponent(back)}` : ""}`);
 		}
@@ -1286,7 +1365,10 @@ function createTeamsConsole(options = {}) {
 			if (viewer) return back ? withSecurity(seeOther(back)) : redirect("/");
 			return signInPage(context, 200, url, [], {}, env, back);
 		}
-		if (rest === "/google-failed") return get ? redirect(viewer ? "/settings?google=failed" : "/signin?google=failed") : bare(405);
+		if (rest === "/google-failed") {
+			const back = backOf(url.searchParams.get("back"));
+			return get ? redirect(viewer ? "/settings?google=failed" : `/signin?google=failed${back ? "&back=" + encodeURIComponent(back) : ""}`) : bare(405);
+		}
 		if (!viewer) return toSignIn(request, rest === "/");
 		if (rest === "/") return get ? dashboardPage(context, 200, url, env, viewer) : bare(405);
 		if (rest === "/projects") {

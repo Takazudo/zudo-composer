@@ -90,9 +90,9 @@ remains; redeeming a bootstrap or invitation code enrolls atomically.
 - Sessions: `__Host-zc-session` (HttpOnly, Secure, SameSite=Lax, Path=/, no
   Domain), an HMAC-signed random token, eight hours absolute, never refreshed.
 - Google: Authorization Code + PKCE S256, `openid email`, callback exactly
-  `<AUTH_ORIGIN>/api/auth/callback/google`. A signed-in member connects first;
-  sign-in then needs both the subject and the verified email to match an active
-  person. The state is single use, bound to the starting browser and session.
+  `<AUTH_ORIGIN>/api/auth/callback/google`. A member connects from Settings or confirms a
+  fresh email code during console sign-in. Subsequent sign-ins need both the
+  subject and verified email to match an active person. The state is single use, bound to the starting browser and session.
 - Writes need a same-origin `Origin` header (`sameOrigin`); post-write
   redirects use `safeReturnPath`, never a request-supplied absolute URL.
 
@@ -448,6 +448,7 @@ A host that keeps its own views passes them through `views` (`consent`,
 | POST | `/signin/code` | guest | Always 303 to `/signin?sent=1` (400 only for a malformed address); mail goes through `ctx.waitUntil` |
 | POST | `/signin/verify` | guest | 303 to `back`, or to `/`, with the session; or 400 with the error summary |
 | POST | `/signin/google`, `/settings/google` | guest / member | 303 to Google (sign-in / connect) |
+| GET, POST | `/signin/link` | guest | Review the verified Google address, request a code, confirm the link or cancel |
 | GET | `/api/auth/callback/google` | — | Fixed path outside `basePath` |
 | GET | `/` | member | Projects with role; create form when the policy allows |
 | POST | `/projects` | creator | 303, or 400 / 403 / 409 |
@@ -491,10 +492,31 @@ and writes the screenshots to `test-results/hosted-teams-console/`.
    `GOOGLE_CLIENT_SECRET`. Until both exist the Google controls are hidden and
    the endpoints answer 404; email codes keep working.
 
-Google never creates a person, changes a role or grants API access: a signed-in
-member connects Google from settings, and later sign-ins need both the Google
-subject and the verified email to match an active member. No provider token is
-stored.
+Google never creates a person, changes a role or grants API access. A signed-in
+member can connect Google from Settings. On the hosted console, a visitor who
+chooses Google before connecting it can also finish directly during sign-in.
+
+1. A matching linked subject and verified email sign an active member in as
+   usual. Otherwise, after a valid Google response, the console shows the
+   address Google verified and asks whether to connect. This page and the
+   code request give the same response for an unknown address, a pending
+   invitation, an unavailable connection or an eligible member.
+2. Request a fresh code and choose **Connect Google and sign in** within ten
+   minutes. The code goes only to an eligible existing member at the verified
+   address. The normal mail handoff, one-minute resend limit and replacement
+   of previous sign-in codes apply. This code is bound to the pending attempt.
+   A normal login or invitation code cannot confirm a link, and a link code
+   cannot sign in through the ordinary code form.
+3. Confirmation rechecks the original member, verified address, active access
+   and availability of both the subject and the member’s provider slot. One
+   D1 batch links the subject, consumes the proof and creates the session and
+   audit events. The member returns to the requested local destination.
+   Cancelling discards the attempt and returns to sign-in.
+
+The pending request uses a random HttpOnly browser cookie, a separate form
+identifier and a short-lived verification record. It stores no Google tokens.
+The standalone `googleCallback` API for hosts without the console still
+requires a prior connection.
 
 ## Operator checklist
 

@@ -11,7 +11,8 @@ export interface TeamsConsoleLabels {
   signInTitle: string; requestTitle: string; newCodeTitle: string; signInIntro: string; email: string; emailHint: string; sendCode: string;
   codeTitle: string; codeIntro: string; code: string; codeHint: string; verifyCode: string;
   codeSent: string; codeInvalid: string; emailInvalid: string; or: string; signInWithGoogle: string; googleFailed: string;
-  googleSetupHint?: string; googleSetupLink?: string;
+  googleSetupHint: string; googleConnectFailed: string; linkTitle: string; linkIntro: string; linkSent: string;
+  linkConfirm: string; linkCancel: string; linkInvalid: string; linkExpired: string;
   // Dashboard
   dashboardTitle: string; dashboardIntro: string; noProjects: string; projectName: string; projectId: string; projectIdHint: string;
   role: string; actions: string; createProjectTitle: string; createProject: string; projectInvalid: string; projectConflict: string;
@@ -53,9 +54,15 @@ export const teamsConsoleLabels: TeamsConsoleLabels = {
   code: "Code", codeHint: "32 letters and digits.", verifyCode: "Sign in with code",
   codeSent: "If that address can sign in, a code is on its way. Check your inbox, then enter the code below.",
   codeInvalid: "That code is invalid or expired. Request a new code.", emailInvalid: "Enter a valid email address.",
-  or: "or", signInWithGoogle: "Sign in with Google", googleFailed: "Google sign-in did not complete. Try again or use a sign-in code.",
-  googleSetupHint: "First time using Google here? Sign in with a code, then connect Google in Settings using the same email address.",
-  googleSetupLink: "Sign in with a code to open Settings",
+  or: "or", signInWithGoogle: "Sign in with Google", googleFailed: "Google sign-in did not complete. Choose an account with a verified email address or use a sign-in code.",
+  googleSetupHint: "First time using Google here? Choose the same email address you use here, then confirm with an email code.",
+  googleConnectFailed: "Google was not connected. Choose a Google account with the same verified email address that you use here. A connection to another account cannot be replaced.",
+  linkTitle: "Connect Google to your existing account?",
+  linkIntro: "You chose {email} on Google. If you use this address here, request a code and confirm to use Google for future sign-ins. This won’t create an account or replace an existing connection.",
+  linkSent: "If this address can be connected, look for a new code in your email. Use it here within 10 minutes of choosing Google. No email? Wait a minute before requesting another code, or cancel and sign in by email.",
+  linkConfirm: "Connect Google and sign in", linkCancel: "Cancel and return to sign-in",
+  linkInvalid: "Couldn’t connect Google. Use the latest code for this request. If it expired or another account is already connected, cancel and sign in by email.",
+  linkExpired: "This connection request expired or is no longer available. Sign in again to start over.",
   dashboardTitle: "Projects", dashboardIntro: "Projects you belong to and your role in each.", noProjects: "You do not belong to any project yet.",
   projectName: "Project name", projectId: "Project id", projectIdHint: "Lowercase letters, digits and hyphens, up to 63 characters. It cannot change later.",
   role: "Role", actions: "Actions", createProjectTitle: "Create a project", createProject: "Create project",
@@ -122,9 +129,15 @@ export const teamsConsoleLabelsJa: TeamsConsoleLabels = {
   code: "コード", codeHint: "英数字32文字です。", verifyCode: "コードでサインイン",
   codeSent: "サインインできるアドレスであれば、コードを送信しました。受信箱を確認し、下にコードを入力してください。",
   codeInvalid: "コードが無効か、有効期限が切れています。新しいコードを請求してください。", emailInvalid: "有効なメールアドレスを入力してください。",
-  or: "または", signInWithGoogle: "Googleでサインイン", googleFailed: "Googleでのサインインを完了できませんでした。もう一度試すか、コードでサインインしてください。",
-  googleSetupHint: "初めてGoogleを使う場合は、コードでサインインしてから、設定で同じメールアドレスのGoogleアカウントを接続してください。",
-  googleSetupLink: "コードでサインインして設定を開く",
+  or: "または", signInWithGoogle: "Googleでサインイン", googleFailed: "Googleでのサインインを完了できませんでした。確認済みのメールアドレスがあるアカウントを選ぶか、コードでサインインしてください。",
+  googleSetupHint: "初めてGoogleを使う場合は、登録済みのメールアドレスと同じアカウントを選び、メールで届くコードで接続を確認してください。",
+  googleConnectFailed: "Googleを接続できませんでした。登録済みのメールアドレスと同じ、確認済みのGoogleアカウントを選んでください。別のアカウントとの接続は上書きできません。",
+  linkTitle: "登録済みのアカウントにGoogleを接続しますか？",
+  linkIntro: "Googleで選んだアドレスは {email} です。登録済みのアドレスと同じ場合は、コードを受け取り、この画面で接続を確定してください。次回からGoogleでサインインできます。新規登録や接続の上書きは行いません。",
+  linkSent: "接続できる場合は、メールでコードが届きます。Googleを選んでから10分以内にこの画面で入力してください。届かない場合は1分待ってから再送するか、キャンセルしてメールでサインインしてください。",
+  linkConfirm: "Googleを接続してサインイン", linkCancel: "キャンセルしてサインインに戻る",
+  linkInvalid: "接続できませんでした。今回届いた最新のコードを入力してください。期限切れの場合や別のアカウントに接続済みの場合は、キャンセルしてメールでサインインしてください。",
+  linkExpired: "接続の手続きが期限切れか、すでに終了しています。もう一度サインインしてください。",
   dashboardTitle: "プロジェクト", dashboardIntro: "参加しているプロジェクトと、それぞれのロールです。", noProjects: "まだどのプロジェクトにも参加していません。",
   projectName: "プロジェクト名", projectId: "プロジェクトID", projectIdHint: "英小文字・数字・ハイフンで63文字まで。後から変更できません。",
   role: "ロール", actions: "操作", createProjectTitle: "プロジェクトを作成", createProject: "プロジェクトを作成",

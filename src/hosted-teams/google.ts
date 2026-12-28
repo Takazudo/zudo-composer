@@ -1,7 +1,8 @@
-// Google: Authorization Code + PKCE with `openid email`, invite-only and connect-then-sign-in. A signed-in member first
-// connects their Google account; later, Google signs them in only while the Google subject AND the verified email both
+// Google: Authorization Code + PKCE with `openid email`, invite-only. Connect from Settings or confirm a fresh code
+// in the hosted console. Later, Google signs members in only while the subject AND the verified email both
 // still match an active person. Google never creates users, changes roles or grants API access, and no provider token
 // is stored. Without GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET every Google endpoint answers 404.
+import { beginLink } from "./account-link";
 import { ACTIVE_USER_SQL } from "./codes";
 import { fromBase64url, hmacSign, hmacVerify, pkceChallenge, randomHex, randomToken, sha256Hex } from "./crypto";
 import { emptyResponse, normalizeEmail, safeReturnPath, sameOrigin, seeOther } from "./http";
@@ -111,12 +112,18 @@ export async function verifyGoogleIdToken(token: string, expected: { clientId: s
  * the failure path without a session.
  */
 export async function googleCallback(request: Request, env: HostedTeamsEnv, options: GoogleFlowOptions = {}): Promise<Response> {
+  return handleGoogleCallback(request, env, options);
+}
+
+/** Only the hosted console mounts the code confirmation routes. */
+export async function handleGoogleCallback(request: Request, env: HostedTeamsEnv, options: GoogleFlowOptions, linkPath?: string): Promise<Response> {
   if (!googleEnabled(env)) return emptyResponse(404);
   if (request.method !== "GET" || !sameOrigin(request, env) || new URL(request.url).pathname !== GOOGLE_CALLBACK_PATH) return emptyResponse(403);
   const failure = safeReturnPath(options.failurePath ?? "/account?google=failed", env.AUTH_ORIGIN, "/");
   const fetcher = options.fetch ?? ((input: Request) => fetch(input));
   const cleared = bindingCookie(env, "", 0);
-  const fail = () => seeOther(failure, [cleared]);
+  let failurePath = failure;
+  const fail = () => seeOther(failurePath, [cleared]);
   try {
     const params = new URL(request.url).searchParams;
     const state = params.get("state");
@@ -129,6 +136,8 @@ export async function googleCallback(request: Request, env: HostedTeamsEnv, opti
     const raw = (consumed?.results?.[0] as { value?: string } | undefined)?.value;
     if (!raw) return fail();
     const stored = JSON.parse(raw) as StoredState;
+    const back = safeReturnPath(stored.back, env.AUTH_ORIGIN, "/");
+    if (linkPath && !stored.session) failurePath = failure + "?back=" + encodeURIComponent(back);
     const code = params.get("code");
     if (params.has("error") || !code || params.getAll("code").length !== 1 || code.length > 2048) return fail();
     const identity = await resolveIdentity(request, env);
@@ -157,7 +166,9 @@ export async function googleCallback(request: Request, env: HostedTeamsEnv, opti
     const session = await prepareSession(env, { from: "user u JOIN account a ON a.userId=u.id", where, userColumn: "u.id", params: [claims.sub, claims.email] });
     const [started] = await db.batch([session.statement, db.prepare(`INSERT INTO team_audit(actor,subject,project_id,event)
  SELECT u.id,u.id,NULL,'login-google' FROM user u JOIN account a ON a.userId=u.id JOIN session s ON s.userId=u.id WHERE s.id=? AND ${where}`).bind(session.sessionId, claims.sub, claims.email)]);
-    return started?.meta?.changes ? seeOther(safeReturnPath(stored.back, env.AUTH_ORIGIN, "/"), [cleared, session.cookie]) : fail();
+    if (started?.meta?.changes) return seeOther(back, [cleared, session.cookie]);
+    if (!linkPath) return fail();
+    return await beginLink(env, { provider: "google", subject: claims.sub, email: claims.email }, back, linkPath, cleared);
   } catch {
     return fail();
   }

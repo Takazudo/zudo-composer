@@ -276,9 +276,13 @@ function normalizeCode(value) {
 	return /^[a-f0-9]{32}$/.test(code) ? code : null;
 }
 async function issueLoginCode(env, emailInput, options = {}, delivery = {}) {
+	return issueCode(env, emailInput, options, delivery);
+}
+var linkCodeDigest = async (id, code) => "link:" + await sha256Hex(id + ":" + code);
+async function issueCode(env, emailInput, options, delivery, link) {
 	const email = normalizeEmail(emailInput);
 	if (!email) return "suppressed";
-	const bootstrap = normalizeEmail(env.BOOTSTRAP_EMAIL) === email && !await env.DB.prepare("SELECT 1 AS enrolled FROM team_installation").first();
+	const bootstrap = !link && normalizeEmail(env.BOOTSTRAP_EMAIL) === email && !await env.DB.prepare("SELECT 1 AS enrolled FROM team_installation").first();
 	const settings = bootstrap ? bootstrapSettings(options) : {
 		policy: null,
 		project: null
@@ -288,7 +292,8 @@ async function issueLoginCode(env, emailInput, options = {}, delivery = {}) {
  SELECT ?1,?2,k.kind,CASE WHEN k.kind='bootstrap' THEN ?4 END,CASE WHEN k.kind='bootstrap' THEN ?5 END,CASE WHEN k.kind='bootstrap' THEN ?6 END,unixepoch()+900
  FROM (SELECT CASE WHEN ?3=1 AND NOT EXISTS(SELECT 1 FROM team_installation) THEN 'bootstrap' ELSE 'login' END AS kind) k
  WHERE NOT EXISTS(SELECT 1 FROM team_codes WHERE email=?2 AND kind<>'invite' AND consumed IS NULL AND expires>unixepoch()+840)
- AND (k.kind='bootstrap' OR EXISTS(SELECT 1 FROM user u WHERE u.email=?2 AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}))`).bind(await sha256Hex(code), email, bootstrap ? 1 : 0, settings.project?.id ?? null, settings.project?.name ?? null, settings.policy)]);
+ AND (?7 IS NULL OR EXISTS(SELECT 1 FROM verification WHERE id=?7 AND identifier=?8 AND expiresAt>datetime('now')))
+ AND (k.kind='bootstrap' OR EXISTS(SELECT 1 FROM user u WHERE u.email=?2 AND (?7 IS NULL OR u.id=?9) AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}))`).bind(link ? await linkCodeDigest(link.id, code) : await sha256Hex(code), email, bootstrap ? 1 : 0, settings.project?.id ?? null, settings.project?.name ?? null, settings.policy, link?.id ?? null, link?.identifier ?? null, link?.userId ?? null)]);
 	if (!result?.meta?.changes) return "suppressed";
 	if (delivery.waitUntil) {
 		delivery.waitUntil(deliverCode(env, email, code).catch(() => "unconfirmed"));
@@ -340,4 +345,4 @@ async function redeemCode(env, codeInput) {
 		projectId: row.projectId
 	};
 }
-export { hmacSign as A, sameOrigin as C, validSecret as D, validProjectId as E, sha256Bytes as F, sha256Hex as I, pkceChallenge as M, randomHex as N, base64url as O, randomToken as P, safeReturnPath as S, validAuthOrigin as T, deliverCode as _, normalizeCode as a, normalizeEmail as b, SESSION_LIFETIME_SECONDS as c, pruneExpired as d, resolveIdentity as f, MAIL_HANDOFF_HEADER as g, MAIL_CODE_URL as h, issueLoginCode as i, hmacVerify as j, fromBase64url as k, clearedSessionCookie as l, signOut as m, CODE_RESEND_INTERVAL_SECONDS as n, redeemCode as o, sessionCookieName as p, TeamsConfigurationError as r, ACTIVE_USER_SQL as s, CODE_LIFETIME_SECONDS as t, prepareSession as u, PRIVATE_HEADERS as v, seeOther as w, normalizeName as x, emptyResponse as y };
+export { validSecret as A, normalizeEmail as C, seeOther as D, sameOrigin as E, pkceChallenge as F, randomHex as I, randomToken as L, fromBase64url as M, hmacSign as N, validAuthOrigin as O, hmacVerify as P, sha256Bytes as R, emptyResponse as S, safeReturnPath as T, signOut as _, issueLoginCode as a, deliverCode as b, redeemCode as c, clearedSessionCookie as d, prepareSession as f, sessionCookieName as g, resolveIdentity as h, issueCode as i, base64url as j, validProjectId as k, ACTIVE_USER_SQL as l, readCookie as m, CODE_RESEND_INTERVAL_SECONDS as n, linkCodeDigest as o, pruneExpired as p, TeamsConfigurationError as r, normalizeCode as s, CODE_LIFETIME_SECONDS as t, SESSION_LIFETIME_SECONDS as u, MAIL_CODE_URL as v, normalizeName as w, PRIVATE_HEADERS as x, MAIL_HANDOFF_HEADER as y, sha256Hex as z };
