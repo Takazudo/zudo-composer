@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "e87a909495cd68d9d1c294c0e1daad389205c0a4",
-  "payloadSha256": "b34fde55311a71433e908a6926b7ccc8a62785f3db1d887df6c491e2f56f99e8",
+  "packageOutputSha": "ce5b55b11a6643980404448db72a431f1752f7bb",
+  "payloadSha256": "f90dd7295646d710f61ba1ea82e282687b947029e2c674b6971441518406f40e",
   "rawPackageJsonSha256": "fb45c24b43695976eb7abc6b7510740a336632b3c83fc8a93289d590b1c5acb2",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1968,9 +1968,9 @@
     },
     {
       "path": "src/app/studio/entry-actions.ts",
-      "bytes": 26794,
+      "bytes": 26975,
       "mode": 420,
-      "sha256": "17a28112e0f626067624dfe789aed2ca54287fd8edf1217863fa1ab12f81906d"
+      "sha256": "6b9cc98e0048668725b76217c08fae064107e53eaadde15bce6eb19f804c6106"
     },
     {
       "path": "src/app/studio/entry-dialogs.tsx",
@@ -1980,9 +1980,9 @@
     },
     {
       "path": "src/app/studio/entry-drafts.ts",
-      "bytes": 10134,
+      "bytes": 10407,
       "mode": 420,
-      "sha256": "02127527d3a11610cbb10644c0ff26562767c3338ca6749c8105d37b50a3abd5"
+      "sha256": "f0101e96b078be8fb84c2d33beb6896d3e90d9ec55696a6b1b0439b9d26d480b"
     },
     {
       "path": "src/app/studio/entry-editor.tsx",
@@ -1998,9 +1998,9 @@
     },
     {
       "path": "src/app/studio/entry-form.ts",
-      "bytes": 11146,
+      "bytes": 11540,
       "mode": 420,
-      "sha256": "22c6c9e4c862b6efee8d7cb08887ee0e5374d1828216071ca326896e2da09b45"
+      "sha256": "39a729b23b86dfe5c3d90c8e80667ff98f1cd216cc9331950734f709ca14aeb2"
     },
     {
       "path": "src/app/studio/entry-links.ts",
@@ -2040,9 +2040,9 @@
     },
     {
       "path": "src/app/studio/entry-save.ts",
-      "bytes": 5586,
+      "bytes": 5656,
       "mode": 420,
-      "sha256": "37ee3db94cbae05720451497bce649065a8967cf8667dfa5d1b3c60759b55245"
+      "sha256": "8495a24fff56c12ed307182a67aa4093d9259b6a0546f4c9d5d7866e6e072a21"
     },
     {
       "path": "src/app/studio/entry-text.ts",
