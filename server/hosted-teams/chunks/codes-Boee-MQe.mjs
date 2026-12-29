@@ -213,8 +213,9 @@ async function tokenDigest(request, env) {
 async function resolveIdentity(request, env) {
 	const digest = await tokenDigest(request, env);
 	if (!digest) return null;
+	const disconnect = request.method === "POST" && new URL(request.url).pathname.endsWith("/settings/apps");
 	const row = await env.DB.prepare(`SELECT s.id AS sessionId, u.id AS userId, u.email, u.name FROM session s JOIN user u ON u.id=s.userId
- WHERE s.token=? AND s.expiresAt>datetime('now') AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}`).bind(digest).first();
+ WHERE s.token=? AND ${disconnect ? FRESH_SESSION_SQL : "s.expiresAt>datetime('now')"} AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}`).bind(digest).first();
 	return row ? {
 		userId: row.userId,
 		email: row.email,

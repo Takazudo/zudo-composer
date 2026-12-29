@@ -1,8 +1,8 @@
-import { c as googleStart, f as cancelLink, h as sendLinkCode, l as googleStatus, m as pendingLink, o as googleConnectionProof, p as confirmLink, s as googleEnabled, u as handleGoogleCallback } from "./chunks/google-BM3sqhtj.mjs";
-import { C as PRIVATE_HEADERS, D as safeReturnPath, F as hmacSign, I as hmacVerify, O as sameOrigin, R as randomHex, S as deliverCode, T as normalizeEmail, V as sha256Hex, _ as resolveIdentity, a as issueLoginCode, c as redeemCode, f as clearedSessionCookie, g as readCookie, j as validProjectId, k as seeOther, l as ACTIVE_USER_SQL, m as prepareSession, s as normalizeCode, y as signOut, z as randomToken } from "./chunks/codes-CvF2LWd-.mjs";
-import { S as revokeConnection, b as readCapped, d as TOO_LARGE, h as listConnections } from "./chunks/oauth-CUCdgs7f.mjs";
-import { _ as revokeMember, a as cancelInvitation, c as invite, d as listProjects, f as projectRole, g as resendInvitation, i as canCreateProject, l as listInvitations, o as changeRole, p as readAudit, s as createProject, u as listMembers, v as updateProfile } from "./chunks/registry-DcIyCnyb.mjs";
-import { n as teamsReady } from "./chunks/readiness-B0E_pKNo.mjs";
+import { c as googleStart, f as cancelLink, h as sendLinkCode, l as googleStatus, m as pendingLink, o as googleConnectionProof, p as confirmLink, s as googleEnabled, u as handleGoogleCallback } from "./chunks/google-Bj2B3z8A.mjs";
+import { C as PRIVATE_HEADERS, D as safeReturnPath, E as normalizeName, F as hmacSign, I as hmacVerify, O as sameOrigin, R as randomHex, S as deliverCode, T as normalizeEmail, V as sha256Hex, _ as resolveIdentity, a as issueLoginCode, c as redeemCode, f as clearedSessionCookie, g as readCookie, j as validProjectId, k as seeOther, l as ACTIVE_USER_SQL, m as prepareSession, p as freshSession, s as normalizeCode, u as FRESH_SESSION_SQL, y as signOut, z as randomToken } from "./chunks/codes-Boee-MQe.mjs";
+import { S as revokeConnection, b as readCapped, d as TOO_LARGE, h as listConnections } from "./chunks/oauth-DqVrDO1A.mjs";
+import { _ as revokeMember, a as cancelInvitation, c as invite, d as listProjects, f as projectRole, g as resendInvitation, i as canCreateProject, l as listInvitations, o as changeRole, p as readAudit, s as createProject, u as listMembers } from "./chunks/registry-DaBvviP1.mjs";
+import { n as teamsReady } from "./chunks/readiness-SXUB02yo.mjs";
 // src/hosted-teams/credentials.ts
 async function admit(env, action, email, network) {
 	if (!network || network.length > 256) return false;
@@ -315,6 +315,7 @@ var teamsConsoleLabels = {
 	roleMember: "Member",
 	roleRevoked: "Revoked",
 	settingsTitle: "Settings",
+	settingsSignIn: "To edit your profile or disconnect an app, sign out and sign in again.",
 	profileTitle: "Profile",
 	displayName: "Display name",
 	displayNameHint: "1–80 characters. Other members see this name.",
@@ -506,6 +507,7 @@ var teamsConsoleLabelsJa = {
 	roleMember: "メンバー",
 	roleRevoked: "取り消し済み",
 	settingsTitle: "設定",
+	settingsSignIn: "プロフィールを編集したりアプリの接続を解除したりするには、サインアウトしてからもう一度サインインしてください。",
 	profileTitle: "プロフィール",
 	displayName: "表示名",
 	displayNameHint: "1〜80文字。ほかのメンバーに表示されます。",
@@ -902,7 +904,8 @@ ${notice(props.notice)}
 <section class="zc-teams-section" id="profile" aria-labelledby="profile-title">
 <h2 class="zc-teams-section__title" id="profile-title">${labels.profileTitle}</h2>
 <p class="zc-teams-section__intro">${labels.email}: <span class="zc-teams-strong">${props.viewer.email}</span></p>
-<form class="zc-teams-form zc-teams-form--row" method="post" action="${href("/settings/profile")}" novalidate>
+${props.readOnly ? html`<p class="zc-teams-section__intro">${labels.displayName}: <span class="zc-teams-strong">${props.viewer.name}</span></p>
+<p class="zc-teams-section__intro">${labels.settingsSignIn}</p>` : html`<form class="zc-teams-form zc-teams-form--row" method="post" action="${href("/settings/profile")}" novalidate>
 ${field({
 		id: "display-name",
 		name: "name",
@@ -914,7 +917,7 @@ ${field({
 		maxlength: 80
 	}, props.errors)}
 <div class="zc-teams-actions"><button class="zc-button zc-button--primary" type="submit">${consoleIcon("check")}${labels.saveProfile}</button></div>
-</form>
+</form>`}
 </section>
 ${props.passwords && html`<section class="zc-teams-section"><h2 class="zc-teams-section__title">${labels.password}</h2>
 <div class="zc-teams-form"><div class="zc-teams-actions"><a class="zc-button" href="${href("/settings/password")}">${labels.passwordSetup}</a></div></div></section>`}
@@ -929,9 +932,12 @@ ${props.google === "connected" ? html`<p class="zc-teams-section__intro">${label
 </section>`}
 <section class="zc-teams-section" id="apps" aria-labelledby="apps-title">
 <h2 class="zc-teams-section__title" id="apps-title">${labels.connectedAppsTitle}</h2>
-${connectedAppsTable(props.connectedApps, context)}
+${connectedAppsTable(props.readOnly ? props.connectedApps.map((app) => ({
+		...app,
+		revokeAction: void 0
+	})) : props.connectedApps, context)}
 </section>
-<section class="zc-teams-section" aria-labelledby="signout-title">
+<section class="zc-teams-section" id="signout" aria-labelledby="signout-title">
 <h2 class="zc-teams-section__title" id="signout-title">${labels.signOutTitle}</h2>
 <p class="zc-teams-section__intro">${labels.signOutIntro}</p>
 <form class="zc-teams-form" method="post" action="${href("/signout")}"><div class="zc-teams-actions"><button class="zc-button" type="submit">${consoleIcon("log-out")}${labels.signOut}</button></div></form>
@@ -1196,6 +1202,12 @@ ${mode !== "request" && field({
 <a class="zc-button zc-button--ghost" href="${href(viewer ? "/settings" : "/signin" + back)}">${labels.cancel}</a></div>
 ${login && html`<a href="${href("/signin/reset" + back)}">${labels.passwordSetup}</a>`}
 </form>
+${mode === "replace" && html`<form class="zc-teams-form" method="post" action="${action}">
+${backField(props.back)}
+${props.binding && html`<input type="hidden" name="binding" value="${props.binding}">`}
+<input type="hidden" name="email" value="${email}">
+<div class="zc-teams-actions"><button class="zc-button" type="submit" name="action" value="request">${labels.refreshCode}</button></div>
+</form>`}
 </section></div></div>`;
 }
 function refreshView(viewer, binding, sent, invalid, { href, labels }) {
@@ -1440,10 +1452,12 @@ function createTeamsConsole(options = {}) {
 		const apps = await connectedApps(env, viewer);
 		const google = await googleStatus(env, viewer.userId);
 		const confirmation = google === "available" ? await googleConnectionProof(env, viewer) : null;
+		const readOnly = !confirmation && !await freshSession(env, viewer);
 		const body = views.settings({
 			viewer,
 			google,
 			confirmation,
+			readOnly,
 			passwords: !!passwords,
 			connectedApps: apps,
 			errors: [...googleErrors, ...errors],
@@ -1766,24 +1780,31 @@ function createTeamsConsole(options = {}) {
 			}], values);
 		}
 		if (rest === "/settings") return get ? settingsPage(context, 200, url, env, viewer) : bare(405);
+		const requireSignIn = () => page(context, 403, labels.settingsTitle, html`
+<div class="zc-teams-head"><h1 class="zc-teams-title">${labels.settingsTitle}</h1></div>
+${errorSummary([{ message: labels.settingsSignIn }], labels)}
+<a class="zc-button" href="${href("/settings#signout")}">${labels.settingsTitle}</a>`, viewer, "settings");
 		if (rest === "/settings/profile") {
 			if (!post) return bare(405);
 			const form = await readForm(request);
 			if (!form) return bare(400);
-			const name = form.get("name") ?? "";
-			const updated = await updateProfile(env, viewer.userId, { name });
-			if (updated.ok) return redirect("/settings?notice=profile-saved");
-			if (updated.reason === "forbidden") return refusalPage(context, 403, viewer);
-			return settingsPage(context, 400, url, env, viewer, [{
+			if (!await freshSession(env, viewer)) return requireSignIn();
+			const name = normalizeName(form.get("name"));
+			if (!name) return settingsPage(context, 400, url, env, viewer, [{
 				message: labels.profileInvalid,
 				field: "display-name"
-			}], { name });
+			}], { name: form.get("name") ?? "" });
+			const [updated] = await env.DB.batch([env.DB.prepare(`UPDATE user SET name=?1, updatedAt=datetime('now')
+ WHERE id=?2 AND email=?3 AND emailVerified=1 AND ${ACTIVE_USER_SQL("?2")}
+ AND EXISTS(SELECT 1 FROM session s WHERE s.id=?4 AND s.userId=?2 AND ${FRESH_SESSION_SQL})`).bind(name, viewer.userId, viewer.email, viewer.sessionId)]);
+			return updated.meta?.changes ? redirect("/settings?notice=profile-saved") : requireSignIn();
 		}
 		if (rest === "/settings/apps/revoke") {
 			if (!post) return bare(405);
 			const form = await readForm(request);
 			const grant = form?.get("grant");
 			if (!form || form.size !== 1 || !grant) return bare(400);
+			if (!await freshSession(env, viewer)) return requireSignIn();
 			if (await revokeConnectedApp(env, viewer, grant)) return redirect("/settings?notice=app-revoked#apps");
 			return settingsPage(context, 409, url, env, viewer, [{
 				message: labels.stale,

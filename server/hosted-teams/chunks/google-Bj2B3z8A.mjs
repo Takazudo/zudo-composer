@@ -1,4 +1,4 @@
-import { D as safeReturnPath, F as hmacSign, I as hmacVerify, L as pkceChallenge, O as sameOrigin, P as fromBase64url, R as randomHex, T as normalizeEmail, V as sha256Hex, _ as resolveIdentity, g as readCookie, i as issueCode, k as seeOther, l as ACTIVE_USER_SQL, m as prepareSession, o as linkCodeDigest, p as freshSession, s as normalizeCode, u as FRESH_SESSION_SQL, w as emptyResponse, z as randomToken } from "./codes-CvF2LWd-.mjs";
+import { D as safeReturnPath, F as hmacSign, I as hmacVerify, L as pkceChallenge, O as sameOrigin, P as fromBase64url, R as randomHex, T as normalizeEmail, V as sha256Hex, _ as resolveIdentity, g as readCookie, i as issueCode, k as seeOther, l as ACTIVE_USER_SQL, m as prepareSession, o as linkCodeDigest, p as freshSession, s as normalizeCode, u as FRESH_SESSION_SQL, w as emptyResponse, z as randomToken } from "./codes-Boee-MQe.mjs";
 // src/hosted-teams/account-link.ts
 var lifetime = 600;
 var cookieName = (env) => env.AUTH_ORIGIN.startsWith("https:") ? "__Host-zc-link" : "zc-link";

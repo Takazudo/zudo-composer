@@ -404,7 +404,8 @@ export async function runConsoleBrowserProof({ screenshots } = {}) {
     await host.dispose();
     await callback.close();
   }
-  for (const locale of ["en", "ja"]) checks.push(...await passwordProof(await loadChromium(), PORT, AXE, locale));
+  for (const locale of ["en", "ja"]) for (const passwords of [false, true])
+    checks.push(...await passwordProof(await loadChromium(), PORT, AXE, locale, passwords));
   return checks;
 }
 

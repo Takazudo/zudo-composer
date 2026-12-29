@@ -181,11 +181,30 @@ original open confirmation form within ten minutes of starting the connection.
 Do not direct them to `/signin` or restart the countdown on resend. Hosts with
 strict request validation must accept this optional field before adoption.
 
+The exported `createMemoryMailSink()` in `hosted-teams/testing` accepts plain
+codes and `google-link` only. It rejects `password-set`. For local password
+tests, see the MAIL adapter in `fixtures/hosted-teams-console/server.mjs`.
+It routes password messages for the synthetic origin and `.test` addresses
+to memory and forwards the other two formats to the existing sink.
+The resend button submits a separate request without the password or code.
+It uses the same browser and purpose, and the same send limits apply.
+
 A 2xx response means `accepted`. A non-2xx response with
 `X-Composer-Mail-Handoff: rejected` means `rejected`. Any other result is
 `unconfirmed`. Composer never retries delivery.
 
 ## Guards
+
+Settings remains readable throughout a valid session. Saving the profile and
+disconnecting an app require a verified active user signed in within the last
+five minutes. Older sessions can sign out and sign back in. The profile update
+checks the same session at commit. The console checks freshness before calling
+`revokeConnectedApp`. Custom adapters must enforce current ownership when
+writing. The OAuth server handles the console's separate `/settings/apps` path
+first, so the shared session resolver requires freshness on POST to this path
+under any console mount. Standalone OAuth endpoints and bearer authorization
+keep their existing policy. Password changes still require their own new
+mailbox proof, and Google connection has its own confirmation step.
 
 `withProjectMember(request, env, projectId, minRole, handler)` resolves the
 person and their role before any private read: 403 for a cross-origin write,

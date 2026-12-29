@@ -1,5 +1,5 @@
-import { A as validAuthOrigin, M as validSecret, T as normalizeEmail, V as sha256Hex, w as emptyResponse } from "./codes-CvF2LWd-.mjs";
-import { n as parseClientRegistry } from "./registry-DcIyCnyb.mjs";
+import { A as validAuthOrigin, M as validSecret, T as normalizeEmail, V as sha256Hex, w as emptyResponse } from "./codes-Boee-MQe.mjs";
+import { n as parseClientRegistry } from "./registry-DaBvviP1.mjs";
 // src/hosted-teams/migrations.ts
 var active = (id) => `(EXISTS(SELECT 1 FROM team_project_members WHERE user_id=${id} AND role IN ('admin','member')) OR EXISTS(SELECT 1 FROM team_installation WHERE founder=${id}))`;
 var M0001 = {

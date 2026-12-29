@@ -2,24 +2,24 @@
 // the hosted-teams services. Pages work without client JavaScript; every response carries a default-deny CSP.
 import { cancelLink, confirmLink, pendingLink, sendLinkCode } from "../account-link";
 import { GOOGLE_CALLBACK_PATH, handleGoogleCallback, googleConnectionProof, googleEnabled, googleStart, googleStatus, type GoogleFlowOptions } from "../google";
-import { PRIVATE_HEADERS, normalizeEmail, safeReturnPath, sameOrigin, seeOther, validProjectId } from "../http";
+import { PRIVATE_HEADERS, normalizeEmail, normalizeName, safeReturnPath, sameOrigin, seeOther, validProjectId } from "../http";
 import { issueLoginCode, redeemCode } from "../codes";
 import { TOO_LARGE, listConnections, readCapped, revokeConnection, type OAuthServerOptions } from "../oauth";
 import type { OAuthConnectionsView, OAuthConsentView, OAuthErrorView } from "../oauth-views";
 import {
   cancelInvitation, canCreateProject, changeRole, createProject, invite, listInvitations, listMembers, listProjects,
-  projectRole, readAudit, resendInvitation, revokeMember, updateProfile, type TeamsRefusal, type TeamsResult,
+  projectRole, readAudit, resendInvitation, revokeMember, type TeamsRefusal, type TeamsResult,
 } from "../projects";
 import { admit, issuePasswordCode, passwordLogin, refreshSettings, replacePassword, resetBrowser, sendSettingsCode, validPassword } from "../credentials";
 import { hmacSign, hmacVerify } from "../crypto";
 import { teamsReady } from "../readiness";
-import { clearedSessionCookie, resolveIdentity, signOut } from "../session";
+import { ACTIVE_USER_SQL, FRESH_SESSION_SQL, clearedSessionCookie, freshSession, resolveIdentity, signOut } from "../session";
 import { THEME_COOKIE } from "../../theme/theme";
 import type { HostedTeamsEnv, HostedTeamsOptions, TeamsIdentity } from "../types";
 import { html, type SafeHtml } from "./html";
 import { consoleLabels, type TeamsConsoleLabels, type TeamsConsoleLocale } from "./labels";
 import {
-  linkView, passwordView, refreshView, projectHeader, teamViews, type ConsoleAuditEntry, type ConsoleError, type ConsoleNav, type ConsoleLink, type ConsoleProjectRow,
+  errorSummary, linkView, passwordView, refreshView, projectHeader, teamViews, type ConsoleAuditEntry, type ConsoleError, type ConsoleNav, type ConsoleLink, type ConsoleProjectRow,
   type ConsoleViewContext, type TeamViews, type TeamsConnectedApp,
 } from "./views";
 
@@ -210,7 +210,8 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
     const apps = await connectedApps(env, viewer);
     const google = await googleStatus(env, viewer.userId);
     const confirmation = google === "available" ? await googleConnectionProof(env, viewer) : null;
-    const body = views.settings({ viewer, google, confirmation, passwords: !!passwords, connectedApps: apps, errors: [...googleErrors, ...errors], notice: noticeFrom(url), values }, context);
+    const readOnly = !confirmation && !await freshSession(env, viewer);
+    const body = views.settings({ viewer, google, confirmation, readOnly, passwords: !!passwords, connectedApps: apps, errors: [...googleErrors, ...errors], notice: noticeFrom(url), values }, context);
     return page(context, status, labels.settingsTitle, body, viewer, "settings", !!confirmation);
   }
 
@@ -466,21 +467,30 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
       return dashboardPage(context, conflict ? 409 : 400, url, env, viewer, [{ message: conflict ? labels.projectConflict : labels.projectInvalid, field: conflict ? "project-id" : validProjectId(values.id) ? "project-name" : "project-id" }], values);
     }
     if (rest === "/settings") return get ? settingsPage(context, 200, url, env, viewer) : bare(405);
+    const requireSignIn = () => page(context, 403, labels.settingsTitle, html`
+<div class="zc-teams-head"><h1 class="zc-teams-title">${labels.settingsTitle}</h1></div>
+${errorSummary([{ message: labels.settingsSignIn }], labels)}
+<a class="zc-button" href="${href("/settings#signout")}">${labels.settingsTitle}</a>`, viewer, "settings");
     if (rest === "/settings/profile") {
       if (!post) return bare(405);
       const form = await readForm(request);
       if (!form) return bare(400);
-      const name = form.get("name") ?? "";
-      const updated = await updateProfile(env, viewer.userId, { name });
-      if (updated.ok) return redirect("/settings?notice=profile-saved");
-      if (updated.reason === "forbidden") return refusalPage(context, 403, viewer);
-      return settingsPage(context, 400, url, env, viewer, [{ message: labels.profileInvalid, field: "display-name" }], { name });
+      if (!await freshSession(env, viewer)) return requireSignIn();
+      const name = normalizeName(form.get("name"));
+      if (!name) return settingsPage(context, 400, url, env, viewer, [{ message: labels.profileInvalid, field: "display-name" }], { name: form.get("name") ?? "" });
+      // The user-id-only host helper cannot guard against session rotation between parsing and commit.
+      const [updated] = await env.DB.batch([env.DB.prepare(`UPDATE user SET name=?1, updatedAt=datetime('now')
+ WHERE id=?2 AND email=?3 AND emailVerified=1 AND ${ACTIVE_USER_SQL("?2")}
+ AND EXISTS(SELECT 1 FROM session s WHERE s.id=?4 AND s.userId=?2 AND ${FRESH_SESSION_SQL})`)
+        .bind(name, viewer.userId, viewer.email, viewer.sessionId)]);
+      return updated.meta?.changes ? redirect("/settings?notice=profile-saved") : requireSignIn();
     }
     if (rest === "/settings/apps/revoke") {
       if (!post) return bare(405);
       const form = await readForm(request);
       const grant = form?.get("grant");
       if (!form || form.size !== 1 || !grant) return bare(400);
+      if (!await freshSession(env, viewer)) return requireSignIn();
       if (await revokeConnectedApp(env, viewer, grant)) return redirect("/settings?notice=app-revoked#apps");
       return settingsPage(context, 409, url, env, viewer, [{ message: labels.stale, field: "apps-title" }]);
     }

@@ -23,7 +23,7 @@ export interface TeamsConsoleLabels {
   // Roles
   roleAdmin: string; roleMember: string; roleRevoked: string;
   // Settings
-  settingsTitle: string; profileTitle: string; displayName: string; displayNameHint: string; saveProfile: string; profileInvalid: string; profileSaved: string;
+  settingsTitle: string; settingsSignIn: string; profileTitle: string; displayName: string; displayNameHint: string; saveProfile: string; profileInvalid: string; profileSaved: string;
   googleTitle: string; googleConnected: string; googleAvailable: string; connectGoogle: string; googleConnectedNotice: string;
   connectedAppsTitle: string; connectedAppsEmpty: string; appName: string; appProject: string; appScopes: string; appLastUsed: string; appExpires: string; revokeApp: string; never: string; appRevoked: string;
   scopeNames: Readonly<Record<string, string>>; scopeDescriptions: Readonly<Record<string, string>>;
@@ -80,7 +80,8 @@ export const teamsConsoleLabels: TeamsConsoleLabels = {
   projectConflict: "A project with that id already exists.", projectCreated: "Project created. You are its admin.",
   joined: "You joined the project.", signedIn: "You are signed in.",
   roleAdmin: "Admin", roleMember: "Member", roleRevoked: "Revoked",
-  settingsTitle: "Settings", profileTitle: "Profile", displayName: "Display name", displayNameHint: "1–80 characters. Other members see this name.",
+  settingsTitle: "Settings", settingsSignIn: "To edit your profile or disconnect an app, sign out and sign in again.",
+  profileTitle: "Profile", displayName: "Display name", displayNameHint: "1–80 characters. Other members see this name.",
   saveProfile: "Save profile", profileInvalid: "Enter a display name of 1–80 characters.", profileSaved: "Profile saved.",
   googleTitle: "Google sign-in", googleConnected: "Your Google account is connected. You can sign in with Google.",
   googleAvailable: "Choose a Google account with the verified address {email}. You can cancel and keep your current sign-in.",
@@ -162,7 +163,8 @@ export const teamsConsoleLabelsJa: TeamsConsoleLabels = {
   projectConflict: "そのIDのプロジェクトはすでに存在します。", projectCreated: "プロジェクトを作成しました。あなたが管理者です。",
   joined: "プロジェクトに参加しました。", signedIn: "サインインしました。",
   roleAdmin: "管理者", roleMember: "メンバー", roleRevoked: "取り消し済み",
-  settingsTitle: "設定", profileTitle: "プロフィール", displayName: "表示名", displayNameHint: "1〜80文字。ほかのメンバーに表示されます。",
+  settingsTitle: "設定", settingsSignIn: "プロフィールを編集したりアプリの接続を解除したりするには、サインアウトしてからもう一度サインインしてください。",
+  profileTitle: "プロフィール", displayName: "表示名", displayNameHint: "1〜80文字。ほかのメンバーに表示されます。",
   saveProfile: "プロフィールを保存", profileInvalid: "1〜80文字の表示名を入力してください。", profileSaved: "プロフィールを保存しました。",
   googleTitle: "Googleでのサインイン", googleConnected: "Googleアカウントが接続されています。Googleでサインインできます。",
   googleAvailable: "確認済みのアドレスが {email} と一致するGoogleアカウントを選んでください。キャンセルしても今までの方法を使えます。",

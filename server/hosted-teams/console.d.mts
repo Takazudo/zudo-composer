@@ -263,6 +263,7 @@ interface TeamsConsoleLabels {
     roleMember: string;
     roleRevoked: string;
     settingsTitle: string;
+    settingsSignIn: string;
     profileTitle: string;
     displayName: string;
     displayNameHint: string;
@@ -451,6 +452,7 @@ interface DashboardViewProps extends Feedback {
     };
 }
 interface SettingsViewProps extends Feedback {
+    readOnly?: boolean;
     passwords?: boolean;
     confirmation?: string | null;
     viewer: TeamsIdentity;

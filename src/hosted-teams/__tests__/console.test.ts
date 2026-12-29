@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import { applyTeamsMigrations } from "../migrations";
+import { applyTeamsCredentialMigrations, applyTeamsMigrations } from "../migrations";
 import { createMemoryMailSink, createSimulatedGoogle, type SimulatedGoogleAccount } from "../testing";
 import type { HostedTeamsEnv, TeamsD1Database, TeamsD1Statement } from "../types";
 import { pkceChallenge, randomToken } from "../crypto";
@@ -393,6 +393,56 @@ describe("teams console routes", () => {
     expect((await t.request("/settings", { cookie: founder.cookie })).response.status).toBe(303);
   });
 
+  for (const locale of ["en", "ja"] as const) for (const enabled of [false, true]) {
+    it(`keeps Settings readable but fences stale profile and app mutations in ${locale} (passwords ${enabled})`, async () => {
+      let calls = 0;
+      const t = await setup({
+        basePath: "/team", locale,
+        passwords: enabled ? { mailPurpose: "password-set", hash: async () => "", verify: async () => false } : undefined,
+        revokeConnectedApp: async () => { calls++; return false; },
+      });
+      if (enabled) await applyTeamsCredentialMigrations(t.env.DB);
+      await t.post("/team/signin/code", { email: FOUNDER });
+      await Promise.all(t.pending);
+      const signed = await t.post("/team/signin/verify", { code: t.mail.latestCode(FOUNDER)! });
+      const cookie = signed.response.headers.getSetCookie()[0].split(";")[0];
+      const save = (name: string) => t.post("/team/settings/profile", { name }, cookie);
+      const revoke = () => t.post("/team/settings/apps/revoke", { grant: "f".repeat(32) }, cookie);
+      expect((await save("First")).response.status).toBe(303);
+      expect((await revoke()).response.status).toBe(409);
+      await t.env.DB.prepare("UPDATE session SET createdAt=datetime('now','-301 seconds')").run();
+      const read = await t.request("/team/settings", { cookie });
+      expect(read.response.status).toBe(200);
+      expect(read.text).toContain("First");
+      expect(read.text).not.toContain('action="/team/settings/profile"');
+      expect((await save("Later")).response.status).toBe(403);
+      expect((await revoke()).response.status).toBe(403);
+      expect(calls).toBe(1);
+      expect(await t.env.DB.prepare("SELECT name FROM user").first()).toEqual({ name: "First" });
+      await t.env.DB.prepare("UPDATE session SET expiresAt=datetime('now','-1 second')").run();
+      expect((await save("Expired")).response.headers.get("Location")).toBe("/team/signin");
+      expect((await revoke()).response.headers.get("Location")).toBe("/team/signin");
+      expect(calls).toBe(1);
+    });
+  }
+
+  it("rechecks the same session in the profile update when sign-out races a save", async () => {
+    const t = await setup();
+    const { cookie } = await t.signIn(FOUNDER);
+    const db = t.env.DB;
+    const before = await db.prepare("SELECT name FROM user").first();
+    t.env.DB = {
+      prepare: sql => db.prepare(sql),
+      async batch(statements) {
+        await db.prepare("DELETE FROM session").run();
+        return db.batch(statements);
+      },
+    };
+    expect((await t.post("/settings/profile", { name: "Too late" }, cookie)).response.status).toBe(403);
+    expect(await db.prepare("SELECT name FROM user").first()).toEqual(before);
+    expect(await db.prepare("SELECT 1 FROM session").first()).toBeNull();
+  });
+
   it("maps delivery failures to 503 and keeps profile validation on the page", async () => {
     const t = await setup();
     const founder = await t.signIn(FOUNDER);
@@ -620,6 +670,23 @@ describe("teams console routes", () => {
     const grant = /name="grant" value="([a-f0-9]{32})"/.exec(settings.text)![1];
     expect((await call("/settings/apps", { cookie })).text).toContain(`<body class="zc-teams">`);
     expect((await t.post("/settings/apps/revoke", { grant: "f".repeat(32) }, cookie)).response.status).toBe(409);
+    await t.env.DB.prepare("UPDATE session SET createdAt=datetime('now','-301 seconds')").run();
+    expect((await call("/settings/apps", { cookie })).response.status).toBe(200);
+    const disconnect = (cookie: string) => call("/settings/apps", { method: "POST", cookie, body: new URLSearchParams({ grant }).toString() });
+    expect((await disconnect(cookie)).response.status).toBe(401);
+    expect((await t.post("/settings/apps/revoke", { grant }, cookie)).response.status).toBe(403);
+    expect((await t.request("/settings", { cookie })).text).toContain("desk-agent");
+    expect(await t.env.DB.prepare("SELECT count(*) AS n FROM team_audit WHERE event='token-revoked'").first()).toEqual({ n: 0 });
+    await t.env.DB.prepare("UPDATE session SET createdAt=datetime('now')").run();
+    await t.post("/projects/pinsel/invite", { email: MEMBER }, cookie);
+    await Promise.all(t.pending);
+    const joined = await t.post("/signin/verify", { code: t.mail.latestCode(MEMBER)! });
+    const other = joined.response.headers.getSetCookie()[0].split(";")[0];
+    expect((await disconnect(other)).response.status).toBe(404);
+    expect((await t.post("/settings/apps/revoke", { grant }, other)).response.status).toBe(409);
+    await t.env.DB.prepare("UPDATE team_project_members SET role='revoked' WHERE user_id=(SELECT id FROM user WHERE email=?)").bind(MEMBER).run();
+    expect((await t.post("/settings/profile", { name: "Revoked" }, other)).response.headers.get("Location")).toBe("/signin");
+    expect((await disconnect(other)).response.status).toBe(401);
     const revoked = await t.post("/settings/apps/revoke", { grant }, cookie);
     expect(revoked.response.headers.get("Location")).toBe("/settings?notice=app-revoked#apps");
     const after = await t.request("/settings", { cookie });

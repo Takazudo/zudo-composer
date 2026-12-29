@@ -47,7 +47,7 @@ interface Feedback { errors: readonly ConsoleError[]; notice: string | null }
 /** `back`: the same-origin path to return to after signing in (an OAuth authorization request, for example). */
 export interface SignInViewProps extends Feedback { passwords?: boolean; sent: boolean; google: boolean; values: { email?: string }; back?: string | null }
 export interface DashboardViewProps extends Feedback { viewer: TeamsIdentity; projects: readonly ConsoleProjectRow[]; canCreateProject: boolean; values: { id?: string; name?: string } }
-export interface SettingsViewProps extends Feedback { passwords?: boolean; confirmation?: string | null; viewer: TeamsIdentity; google: "connected" | "available" | "disabled"; connectedApps: readonly TeamsConnectedApp[]; values: { name?: string } }
+export interface SettingsViewProps extends Feedback { readOnly?: boolean; passwords?: boolean; confirmation?: string | null; viewer: TeamsIdentity; google: "connected" | "available" | "disabled"; connectedApps: readonly TeamsConnectedApp[]; values: { name?: string } }
 export interface MembersViewProps extends Feedback {
   viewer: TeamsIdentity; project: ConsoleProjectRow; members: readonly ConsoleMemberRow[]; invitations: readonly ConsoleInvitationRow[]; values: { email?: string };
 }
@@ -284,10 +284,12 @@ ${notice(props.notice)}
 <section class="zc-teams-section" id="profile" aria-labelledby="profile-title">
 <h2 class="zc-teams-section__title" id="profile-title">${labels.profileTitle}</h2>
 <p class="zc-teams-section__intro">${labels.email}: <span class="zc-teams-strong">${props.viewer.email}</span></p>
-<form class="zc-teams-form zc-teams-form--row" method="post" action="${href("/settings/profile")}" novalidate>
+${props.readOnly ? html`<p class="zc-teams-section__intro">${labels.displayName}: <span class="zc-teams-strong">${props.viewer.name}</span></p>
+<p class="zc-teams-section__intro">${labels.settingsSignIn}</p>`
+    : html`<form class="zc-teams-form zc-teams-form--row" method="post" action="${href("/settings/profile")}" novalidate>
 ${field({ id: "display-name", name: "name", label: labels.displayName, hint: labels.displayNameHint, value: props.values.name ?? props.viewer.name, autocomplete: "name", required: true, maxlength: 80 }, props.errors)}
 <div class="zc-teams-actions"><button class="zc-button zc-button--primary" type="submit">${consoleIcon("check")}${labels.saveProfile}</button></div>
-</form>
+</form>`}
 </section>
 ${props.passwords && html`<section class="zc-teams-section"><h2 class="zc-teams-section__title">${labels.password}</h2>
 <div class="zc-teams-form"><div class="zc-teams-actions"><a class="zc-button" href="${href("/settings/password")}">${labels.passwordSetup}</a></div></div></section>`}
@@ -305,9 +307,9 @@ ${props.google === "connected"
 </section>`}
 <section class="zc-teams-section" id="apps" aria-labelledby="apps-title">
 <h2 class="zc-teams-section__title" id="apps-title">${labels.connectedAppsTitle}</h2>
-${connectedAppsTable(props.connectedApps, context)}
+${connectedAppsTable(props.readOnly ? props.connectedApps.map(app => ({ ...app, revokeAction: undefined })) : props.connectedApps, context)}
 </section>
-<section class="zc-teams-section" aria-labelledby="signout-title">
+<section class="zc-teams-section" id="signout" aria-labelledby="signout-title">
 <h2 class="zc-teams-section__title" id="signout-title">${labels.signOutTitle}</h2>
 <p class="zc-teams-section__intro">${labels.signOutIntro}</p>
 <form class="zc-teams-form" method="post" action="${href("/signout")}"><div class="zc-teams-actions"><button class="zc-button" type="submit">${consoleIcon("log-out")}${labels.signOut}</button></div></form>
@@ -523,6 +525,12 @@ ${mode !== "request" && field({ id: "password", name: "password", type: "passwor
 <a class="zc-button zc-button--ghost" href="${href(viewer ? "/settings" : "/signin" + back)}">${labels.cancel}</a></div>
 ${login && html`<a href="${href("/signin/reset" + back)}">${labels.passwordSetup}</a>`}
 </form>
+${mode === "replace" && html`<form class="zc-teams-form" method="post" action="${action}">
+${backField(props.back)}
+${props.binding && html`<input type="hidden" name="binding" value="${props.binding}">`}
+<input type="hidden" name="email" value="${email}">
+<div class="zc-teams-actions"><button class="zc-button" type="submit" name="action" value="request">${labels.refreshCode}</button></div>
+</form>`}
 </section></div></div>`;
 }
 
