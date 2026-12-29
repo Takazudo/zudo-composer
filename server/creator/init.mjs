@@ -96,7 +96,8 @@ export async function initHostProject(options, dependencies = {}) {
   const env = creatorEnvironment(process.env);
   let ownsDestination = false;
   try {
-    if (options.runtimeRev) metadata.contractGit = await verifyRevision(options.runtimeRev, stage, env, run);
+    const revision = options.runtimeRev && await verifyRevision(options.runtimeRev, stage, env, run);
+    if (revision) metadata.contractGit = revision.contractGit;
     await writeHostProject(root, name, metadata);
     const workspacePath = join(root, "pnpm-workspace.yaml");
     const workspace = await readFile(workspacePath, "utf8");
@@ -121,11 +122,18 @@ export async function initHostProject(options, dependencies = {}) {
       const installed = JSON.parse(await readFile(join(installedRoot, "package.json"), "utf8"));
       if (installed.name !== installedName(metadata.tool, packageName) || installed.version !== expected) throw new Error(`Creator installed version mismatch for ${packageName}: expected ${expected}, received ${installed.version}.`);
     }
-    if (options.runtimeRev || (preview && options.hostedAuth)) {
+    if (options.runtimeRev || preview) {
       const installed = await realpath(join(root, "node_modules/zudo-composer"));
-      for (const path of ["bin", "server", "templates", "src", "plugins"]) {
-        await comparePackageTree(resolve(import.meta.dirname, "../..", path), join(installed, path));
+      let launcher = resolve(import.meta.dirname, "../..");
+      // A checkout includes unshipped files. Derive its exact inventory using
+      // the same pinned packer, extracting only this locally produced archive.
+      if (metadata.tool.packageManager && await lstat(join(launcher, "pnpm-workspace.yaml")).then(stat => stat.isFile(), () => false)) {
+        const archive = join(stage, "launcher.tgz");
+        await run("pnpm", ["pack", "--out", archive], { cwd: launcher, env, timeout: 60_000 });
+        await runInitCommand("tar", ["-xzf", archive], { cwd: stage, env, timeout: 60_000 });
+        launcher = join(stage, "package");
       }
+      await comparePackageTree(launcher, installed, revision ? revision.manifest : undefined, true);
       const contract = dirname(fileURLToPath(import.meta.resolve("@zudo-composer/component-contract")));
       await comparePackageTree(contract, join(root, "node_modules/@zudo-composer/component-contract/dist"));
       if (options.runtimeRev) {
@@ -163,17 +171,23 @@ export async function initHostProject(options, dependencies = {}) {
 
 /** Compare the independently installed Git or preview package to the launcher.
  * Do not follow symlinks in a template, CLI or contract distribution.
- * @param {string} original @param {string} installed */
-async function comparePackageTree(original, installed) {
+ * @param {string} original @param {string} installed
+ * @param {object} [gitManifest] @param {boolean} [runtimeRoot] */
+async function comparePackageTree(original, installed, gitManifest, runtimeRoot = false) {
   for (const path of [original, installed]) {
     if (!(await lstat(path)).isDirectory()) throw new Error("Expected a package directory.");
   }
-  const entries = await readdir(original, { withFileTypes: true });
-  if (entries.length !== (await readdir(installed)).length) throw new Error("Creator package inventory mismatch.");
+  // Only the installer's dependency directory is outside the shipped inventory.
+  const inventory = async (/** @type {string} */ path) => (await readdir(path, { withFileTypes: true }))
+    .filter(entry => !runtimeRoot || entry.name !== "node_modules");
+  const entries = await inventory(original);
+  if (entries.length !== (await inventory(installed)).length) throw new Error("Creator package inventory mismatch.");
   for (const entry of entries) {
     const a = join(original, entry.name), b = join(installed, entry.name);
     if (entry.isDirectory()) await comparePackageTree(a, b);
-    else if (!entry.isFile() || !(await lstat(b)).isFile() || !(await readFile(a)).equals(await readFile(b))) {
+    else if (!entry.isFile() || !(await lstat(b)).isFile() || (gitManifest && entry.name === "package.json"
+      ? !isDeepStrictEqual(gitManifest, JSON.parse(await readFile(b, "utf8")))
+      : !(await readFile(a)).equals(await readFile(b)))) {
       throw new Error(`Creator package mismatch: ${entry.name}`);
     }
   }
@@ -193,7 +207,8 @@ async function verifyRevision(revision, cwd, env, run) {
     throw new Error("Expected an exact reachable Composer commit.");
   }
   const show = (/** @type {string} */ path) => git(["-C", "proof.git", "show", revision + ":" + path]);
-  const source = JSON.parse(await show("package.json"));
+  const manifest = JSON.parse(await show("package.json"));
+  const source = { ...manifest, devDependencies: { ...manifest.devDependencies } };
   const packed = JSON.parse(await readFile(new URL("../../package.json", import.meta.url), "utf8"));
   // pnpm pack strips packageManager and rewrites workspace-only development specs.
   if (!packed.packageManager) delete source.packageManager;
@@ -213,5 +228,5 @@ async function verifyRevision(revision, cwd, env, run) {
   if (process.env.ZUDO_CREATOR_ENTRY && await show("packages/create-zudo-composer/bin/create-zudo-composer.mjs") !== await readFile(process.env.ZUDO_CREATOR_ENTRY, "utf8")) {
     throw new Error("Creator launcher does not match runtime revision.");
   }
-  return handoff.rootGitSpec;
+  return { contractGit: handoff.rootGitSpec, manifest };
 }

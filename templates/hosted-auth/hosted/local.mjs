@@ -63,21 +63,22 @@ let step = "start";
 try {
   assert.equal((await runtime.ready).origin, origin);
   const db = await runtime.getD1Database("DB"), content = await runtime.getD1Database("CONTENT");
+  const provision = () => content.prepare("INSERT OR IGNORE INTO review (project,title) VALUES (?,?)").bind("studio", "First draft").run();
   if (command !== "status") {
     step = "migrations";
     await applyTeamsMigrations(db);
     await applyTeamsCredentialMigrations(db);
+    if (proof) assert.equal((await fetch(origin + "/ready")).status, 503);
     await content.exec(await readFile("hosted/content.sql", "utf8"));
-    await content.prepare("INSERT OR IGNORE INTO review (project,title) VALUES (?,?)").bind("studio", "First draft").run();
+    if (!proof) await provision();
   }
   step = "readiness";
   for (const read of [readTeamsMigrationStatus, readTeamsCredentialMigrationStatus]) {
     const status = await read(db);
     assert.equal(status.pending.length + status.unknown.length + status.mismatched.length, 0);
   }
-  assert.equal((await fetch(origin + "/ready")).status, 204);
-  assert.ok(await content.prepare("SELECT 1 FROM review WHERE project='studio'").first());
-  console.log("Local Teams, credentials and content ready");
+  assert.equal((await fetch(origin + "/ready")).status, proof ? 503 : 204);
+  if (!proof) console.log("Local Teams, credentials and content ready");
   if (proof) {
     step = "binding failures";
     const app = (await import("../dist/auth/worker.mjs")).default;
@@ -171,6 +172,16 @@ try {
       await owner.fill("#email", admin);
       await submit(owner, "#email");
       await redeem(owner, admin);
+      step = "schema without project content";
+      const action = origin + workspace + "/approve";
+      const approve = () => owner.request.post(action, { headers: { Origin: origin }, maxRedirects: 0 });
+      for (const response of [await owner.request.get(origin + workspace), await approve()]) {
+        assert.equal(response.status(), 503);
+        assert.equal(response.headers()["cache-control"], "private, no-store");
+        assert.equal((await response.body()).length, 0);
+      }
+      assert.equal((await provision()).meta.changes, 1);
+      assert.equal((await fetch(origin + "/ready")).status, 204);
       step = "invitation";
       await owner.goto(origin + "/projects/studio/members");
       await owner.fill("#invite-email", member);
@@ -183,13 +194,15 @@ try {
       step = "member";
       await page.goto(origin + workspace);
       await page.getByText("First draft").waitFor();
-      const action = origin + workspace + "/approve";
       assert.equal((await page.request.post(action, { headers: { Origin: origin } })).status(), 403);
       await inspect(page);
       assert.equal((await owner.request.post(action, { headers: { Origin: "https://other.test" } })).status(), 403);
       await owner.goto(origin + workspace);
       await inspect(owner);
+      const approved = owner.waitForResponse(response => response.url() === action);
       await submit(owner, 'form[action$="/approve"] button');
+      assert.equal((await approved).status(), 303);
+      assert.equal((await approve()).status(), 409);
       assert.equal((await content.prepare("SELECT approved FROM review").first()).approved, 1);
       const id = async () => {
         const users = await db.prepare("SELECT id FROM user WHERE email=?").bind(member).all();

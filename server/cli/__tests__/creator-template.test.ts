@@ -101,7 +101,12 @@ it("produces a complete portable starter through canonical writers and reopens i
     const concurrent = { target: undefined as string | undefined };
     const run: InitCommand = async (binary, args, { cwd }) => {
       if (binary === "pnpm") {
+        if (args[0] === "pack") {
+          await cp(archives[0], args[2]);
+          return "";
+        }
         invocationOrder.push("install");
+        await cp(join(APP_ROOT, "packages/component-contract/dist"), join(cwd, "node_modules/@zudo-composer/component-contract/dist"), { recursive: true });
         for (const [packageName, version] of [["zudo-composer", metadata.tool.version], ["@zudo-composer/component-contract", metadata.contractVersion]]) {
           const path = join(cwd, "node_modules", packageName);
           await mkdir(path, { recursive: true });

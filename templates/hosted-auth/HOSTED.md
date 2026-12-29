@@ -29,10 +29,19 @@ Machine tokens do not grant personal access. No public enrollment is enabled.
 
 Use hosted/bindings.example.json as an inventory, not a deployment configuration.
 Bind DB to Teams only, CONTENT to a distinct database with hosted/content.sql,
-and any authoring store separately. Provision project content independently.
+and any authoring store separately. The schema alone leaves the workspace unavailable.
+Before admitting traffic, provision the studio review in CONTENT with
+`INSERT INTO review (project, title) VALUES ('studio', ?)`, binding the reviewed
+title once. Preserve existing rows during upgrades. Only the local migration
+seeds sample content. A missing table or studio row returns 503 from /ready
+and authorized workspace reads and approvals. Approval changes one pending
+row and returns 303. A repeated approval returns 409.
+
 Set AUTH_ORIGIN to the exact canonical HTTPS origin without path or trailing
-slash, LOCALE to en or ja and a random AUTH_SECRET of at least 32 characters
-in the platform secret store. Never commit values. Set BOOTSTRAP_EMAIL only
+slash and LOCALE to en or ja. Use the platform secret store for AUTH_SECRET,
+BOOTSTRAP_EMAIL, GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. Never commit
+values. Generate a random AUTH_SECRET of at least 32 characters.
+Set BOOTSTRAP_EMAIL only
 for the designated first administrator. After verified enrollment remove that
 setting and confirm /ready remains 204. Keep another verified administrator
 before removing access. Use an existing enabled login for recovery and
@@ -52,8 +61,8 @@ everything else. An uncertain handoff must not be retried automatically.
 Test sender readiness separately. /ready cannot prove delivery.
 
 Omit both Google settings to disable Google. Otherwise register the exact
-origin plus /api/auth/callback/google, configure GOOGLE_CLIENT_ID and provision
-GOOGLE_CLIENT_SECRET outside source. Keep only the runtime's openid and email
+origin plus /api/auth/callback/google, provision both GOOGLE_CLIENT_ID and
+GOOGLE_CLIENT_SECRET as secrets. Keep only the runtime's openid and email
 scopes. Sign in with an existing method first and confirm the matching address
 before connecting. Cancel leaves the existing login intact.
 

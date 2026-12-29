@@ -231,6 +231,9 @@ describe("opt-in hosted output", () => {
       contractGit: "git+https://github.com/Takazudo/zudo-composer.git#" + "b".repeat(40) };
     await writeHostProject(host, "studio", metadata);
     expect(scanConsumerHost({ root, hostRoot: host })).toEqual([]);
+    const { application } = JSON.parse(await readFile(join(host, "hosted/bindings.example.json"), "utf8"));
+    expect(application.variables).toEqual(["AUTH_ORIGIN", "LOCALE", "PASSWORDS"]);
+    expect(application.secrets).toEqual(["AUTH_SECRET", "BOOTSTRAP_EMAIL", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]);
     expect(await readFile(join(host, "hosted/worker.mjs"), "utf8")).not.toContain("hosted-teams/testing");
     expect(await readFile(join(host, "hosted/local.mjs"), "utf8")).toContain("hosted-teams/testing");
     expect(await readFile(join(host, "pnpm-workspace.yaml"), "utf8")).toContain("b".repeat(40));

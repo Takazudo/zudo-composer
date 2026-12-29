@@ -4,8 +4,8 @@
     "d1": ["DB", "CONTENT"],
     "assets": { "binding": "PUBLIC", "directory": "dist-site", "run_worker_first": true },
     "services": ["MAIL"],
-    "variables": ["AUTH_ORIGIN", "LOCALE", "BOOTSTRAP_EMAIL", "PASSWORDS", "GOOGLE_CLIENT_ID"],
-    "secrets": ["AUTH_SECRET", "GOOGLE_CLIENT_SECRET"]
+    "variables": ["AUTH_ORIGIN", "LOCALE", "PASSWORDS"],
+    "secrets": ["AUTH_SECRET", "BOOTSTRAP_EMAIL", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]
   },
   "mail": {
     "entry": "dist/auth/mail.mjs",
