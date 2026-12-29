@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "47daa68649244003b779f0cdb37799a950ccff88",
-  "payloadSha256": "4a86de778366e4e5be71b49f6b8272ba4693b387fb7dbee8803debd0bada4982",
+  "packageOutputSha": "08e97efb006a3a82884f3662d008a154e6a41014",
+  "payloadSha256": "6a45b2d6ba07b2394612e21e1a07472058c3da94a44c32838ac307160590d75d",
   "rawPackageJsonSha256": "fb45c24b43695976eb7abc6b7510740a336632b3c83fc8a93289d590b1c5acb2",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -60,9 +60,9 @@
     },
     {
       "path": "docs/hosted-teams.md",
-      "bytes": 37782,
+      "bytes": 39062,
       "mode": 420,
-      "sha256": "58a560cf09067abe62a9547a994c6d3203dfc26579b2d294731f1d0ee616983e"
+      "sha256": "cbe3a729f22d46436cbe7a5c3a070272edd016e269a8d66eab4393c60d282067"
     },
     {
       "path": "docs/mapping-entry-identity.md",
@@ -1277,34 +1277,34 @@
       "sha256": "a661765619b0aba1671fb82dfbd026477253051665c112316b11e37642c3fdba"
     },
     {
-      "path": "server/hosted-teams/chunks/codes-CvF2LWd-.mjs",
-      "bytes": 17340,
+      "path": "server/hosted-teams/chunks/codes-Boee-MQe.mjs",
+      "bytes": 17485,
       "mode": 420,
-      "sha256": "8e7db86eb1cc8b37ce2ddaf3099102c18e17ed3802d0e569bcd702713b423bc7"
+      "sha256": "6ca0b37b16c664f2da436f49477f54c3118ceabcaa526bd568d62c130c816fa3"
     },
     {
-      "path": "server/hosted-teams/chunks/google-BM3sqhtj.mjs",
+      "path": "server/hosted-teams/chunks/google-Bj2B3z8A.mjs",
       "bytes": 15810,
       "mode": 420,
-      "sha256": "a38ffcac1d7aec879ccbcf2d1de1bfba74ced96addd40402cb2dcc61018c2117"
+      "sha256": "4279dad06df1c3f60e5f1bf2a7a579cb08d9401e0053d8650ba82bbc22b738e5"
     },
     {
-      "path": "server/hosted-teams/chunks/oauth-CUCdgs7f.mjs",
+      "path": "server/hosted-teams/chunks/oauth-DqVrDO1A.mjs",
       "bytes": 40294,
       "mode": 420,
-      "sha256": "058c8fef7c2b5667d8030c68b875e35dc5f67d4eed866683854052781004b612"
+      "sha256": "34c4ed5c96c7a83a74744185b5346216a51004b5d64907334b75b0d32104154f"
     },
     {
-      "path": "server/hosted-teams/chunks/readiness-B0E_pKNo.mjs",
+      "path": "server/hosted-teams/chunks/readiness-SXUB02yo.mjs",
       "bytes": 19824,
       "mode": 420,
-      "sha256": "d1bcea8d9823671cb9a7907ca03c88e3cd55927563aa890912d3463db3eb4208"
+      "sha256": "7012d215854d22c026547e07178e3fa2df27edb7caacb1dc03fecd3ed2425797"
     },
     {
-      "path": "server/hosted-teams/chunks/registry-DcIyCnyb.mjs",
+      "path": "server/hosted-teams/chunks/registry-DaBvviP1.mjs",
       "bytes": 16194,
       "mode": 420,
-      "sha256": "a3ad7167cdf0fdf7c7f335c35d96e3b84f0ca67925c22a7a4bbe41b6c84713c3"
+      "sha256": "dd601184bcdc7a4d4f816ef3af909c5c154272677d9c35be366d01452bfc7f06"
     },
     {
       "path": "server/hosted-teams/console.css",
@@ -1314,15 +1314,15 @@
     },
     {
       "path": "server/hosted-teams/console.d.mts",
-      "bytes": 26263,
+      "bytes": 26315,
       "mode": 420,
-      "sha256": "b10746403413d64f5166b5188e898e0075b15afbe491bc9faf8fd64a283e96be"
+      "sha256": "ae3e7319ac9ce5f3f281fade3981558606ace186f9a741c550e77044557b2d57"
     },
     {
       "path": "server/hosted-teams/console.mjs",
-      "bytes": 98197,
+      "bytes": 100050,
       "mode": 420,
-      "sha256": "c2a3a67eee0b9c8307b34d89a484009aec9ebaf07a6c4ca615b358c3d42797d1"
+      "sha256": "2d274445495477de4b5337221514d21428840ba2c8412ce728941ca98a7cabb5"
     },
     {
       "path": "server/hosted-teams/index.d.mts",
@@ -1334,7 +1334,7 @@
       "path": "server/hosted-teams/index.mjs",
       "bytes": 5139,
       "mode": 420,
-      "sha256": "cb953a3676c15f51729f2b333d4f2d392dcccac5e2a24940583607f8d6d49b73"
+      "sha256": "5d6f42bd56465744c0de8d58dcbe80a23e167f547b5bf803cab691bc9103b961"
     },
     {
       "path": "server/hosted-teams/oauth.d.mts",
@@ -1346,7 +1346,7 @@
       "path": "server/hosted-teams/oauth.mjs",
       "bytes": 4017,
       "mode": 420,
-      "sha256": "5307878d32c1b23c1c80f7d31acb3f50d526704d95a0a47761ec1992de50b698"
+      "sha256": "a99e6541b89f4ed6812a2e5e4c5834c522fab8c231317ae978e5976723001e21"
     },
     {
       "path": "server/hosted-teams/testing.d.mts",
@@ -1358,7 +1358,7 @@
       "path": "server/hosted-teams/testing.mjs",
       "bytes": 5936,
       "mode": 420,
-      "sha256": "533368c6ddb590d8548b6bfa707cca567eb6c267cb46306dd92eddef4d260fb6"
+      "sha256": "423c5a52e7df5f09f05d0eb4157a81396bf3edd1d4adc812836a87069b4d3f8b"
     },
     {
       "path": "server/installation.d.mts",
@@ -3894,9 +3894,9 @@
     },
     {
       "path": "src/hosted-teams/console/console.ts",
-      "bytes": 39092,
+      "bytes": 40079,
       "mode": 420,
-      "sha256": "f16f152a51615766ce873e9aa5194b4caadeff08dd3f448267f0af79e0042f29"
+      "sha256": "25eaedd3850e2f15154ed30f1ae2c2293fa3a59de015a8d3a0ee1aa47d944ee8"
     },
     {
       "path": "src/hosted-teams/console/html.ts",
@@ -3918,15 +3918,15 @@
     },
     {
       "path": "src/hosted-teams/console/labels.ts",
-      "bytes": 25552,
+      "bytes": 25855,
       "mode": 420,
-      "sha256": "03b65b76bc1d0ab767474101378439f05807b8673d4fe6486397cff40fc90c1b"
+      "sha256": "a9d1767865fd48a4ec95bfd4997bccc9b9449a6306c251c2a86decc04cd6f90c"
     },
     {
       "path": "src/hosted-teams/console/views.ts",
-      "bytes": 39681,
+      "bytes": 40428,
       "mode": 420,
-      "sha256": "35eff9d251b191d4c6278666d0bc690ac922b08c0951757e79a41d5a388f677e"
+      "sha256": "25ce6601c80818504bba6b432f6bf03e63d30cbe13b50f4332a4a98856b33dee"
     },
     {
       "path": "src/hosted-teams/credentials.ts",
@@ -4026,9 +4026,9 @@
     },
     {
       "path": "src/hosted-teams/session.ts",
-      "bytes": 5843,
+      "bytes": 6168,
       "mode": 420,
-      "sha256": "04692f3318c863847c52b4ae55a484cdee585fdffac134a162308b7b0ee4f204"
+      "sha256": "d4bdb0fa3347297d7eb172050210175a0c565dc1cd78966dac4b1382465200c6"
     },
     {
       "path": "src/hosted-teams/testing.ts",
