@@ -187,13 +187,12 @@ export function createEntryDrafts(storage: () => Storage | null = () => window.l
     rebase(key, saved) {
       const draft = drafts.value.get(key);
       if (!draft) return;
-      const sending = sent.get(key)?.values;
-      const snapshot = sending ?? draft.submitted ?? draft.base;
-      const values = withFields(saved, draft.values, changedFields(snapshot, draft.values));
+      const submitted = sent.get(key)?.values ?? draft.submitted;
+      const values = withFields(saved, draft.values, changedFields(submitted ?? draft.base, draft.values));
       const later = changedFields(saved, values);
-      // A recovered write can include remote edits the author never saw.
-      // Keep the original comparison point for fields edited since submission.
-      const base = !sending && draft.submitted ? withFields(saved, draft.submitted, later) : saved;
+      // The server may have merged changes the author never saw. Compare
+      // edits made during the save against what was on screen at submission.
+      const base = submitted ? withFields(saved, submitted, later) : saved;
       set(key, later.length ? { key, ref: draft.ref, base, values, updatedAt: draft.updatedAt } : null);
     },
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
