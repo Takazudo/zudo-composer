@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "1ba70aa08786174822740f8961e4bbaafe289372",
-  "payloadSha256": "389c35ad80832767b09046bb172d49dc0070dd07912db44f6b91d7ee591d5efb",
+  "packageOutputSha": "e87a909495cd68d9d1c294c0e1daad389205c0a4",
+  "payloadSha256": "b34fde55311a71433e908a6926b7ccc8a62785f3db1d887df6c491e2f56f99e8",
   "rawPackageJsonSha256": "fb45c24b43695976eb7abc6b7510740a336632b3c83fc8a93289d590b1c5acb2",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1968,9 +1968,9 @@
     },
     {
       "path": "src/app/studio/entry-actions.ts",
-      "bytes": 26732,
+      "bytes": 26794,
       "mode": 420,
-      "sha256": "07ac23d731949420fcd5002b5b3e80688673ddbe3cbaa77b666a715adfb07a3e"
+      "sha256": "17a28112e0f626067624dfe789aed2ca54287fd8edf1217863fa1ab12f81906d"
     },
     {
       "path": "src/app/studio/entry-dialogs.tsx",
@@ -1998,9 +1998,9 @@
     },
     {
       "path": "src/app/studio/entry-form.ts",
-      "bytes": 11135,
+      "bytes": 11146,
       "mode": 420,
-      "sha256": "4c09b9a206ab443e4c4d450b9977ad74f4d7f36b136d5990f5112c84f42c9768"
+      "sha256": "22c6c9e4c862b6efee8d7cb08887ee0e5374d1828216071ca326896e2da09b45"
     },
     {
       "path": "src/app/studio/entry-links.ts",
@@ -2040,9 +2040,9 @@
     },
     {
       "path": "src/app/studio/entry-save.ts",
-      "bytes": 5212,
+      "bytes": 5586,
       "mode": 420,
-      "sha256": "2f0a25972dd81c73ddf49b30a8e7e94a460e01a4a6620c9c23e0cecb6b5a175d"
+      "sha256": "37ee3db94cbae05720451497bce649065a8967cf8667dfa5d1b3c60759b55245"
     },
     {
       "path": "src/app/studio/entry-text.ts",
@@ -2448,9 +2448,9 @@
     },
     {
       "path": "src/app/studio/site-data.ts",
-      "bytes": 17038,
+      "bytes": 17030,
       "mode": 420,
-      "sha256": "822de5c90e5b849bb62ff62e9bc15a916795234e6fb1506a7d79262405f6b23a"
+      "sha256": "4dfcd04666fead21ae766b565536650f9b4abbc3c234e16fa757afd7b5ed5e5d"
     },
     {
       "path": "src/app/studio/site-index.ts",
