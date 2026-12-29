@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { assertExternalWorkspace, assertInstalledHost, configurePackedHost, packPackage, pnpm, run, tree } from "./packed-host-helpers.mjs";
+import { assertExternalWorkspace, assertInstalledHost, configurePackedHost, copyPackedHost, packPackage, pnpm, run, tree } from "./packed-host-helpers.mjs";
 import { checkNoDeploy } from "./check-no-deploy.mjs";
 
 /** @param {string} directory */
@@ -78,6 +78,22 @@ export async function createPackedGeneratedHost({ root, workspace, roots, tarbal
     await run(process.execPath, [join(root, "scripts/check-creator.mjs"), "--host", directory], root, { env });
     checkNoDeploy({ root, hostRoots: [directory] });
   }
+  // Keep both retained trees pristine. Exercise the actual packaged Worker
+  // against a disposable install with the same two archives as the launcher.
+  const proof = join(workspace, "hosted-proof");
+  await copyPackedHost(hosted, proof);
+  await assertExternalWorkspace(roots, proof);
+  const yaml = join(proof, "pnpm-workspace.yaml");
+  const overrides = ["zudo-composer", "@zudo-composer/component-contract"].map(
+    name => `  ${JSON.stringify(name)}: ${JSON.stringify(tarballs[name])}`);
+  await writeFile(yaml, (await readFile(yaml, "utf8")) + "\noverrides:\n" + overrides.join("\n") + "\n");
+  await run(pnpm, ["install", "--no-frozen-lockfile"], proof, { env });
+  await run(pnpm, ["install", "--frozen-lockfile"], proof, { env });
+  await assertInstalledHost(proof, env, roots);
+  for (const command of ["check", "auth:setup", "auth:migrate", "auth:status", "auth:proof"]) {
+    await run(pnpm, ["run", command], proof, { env });
+  }
+  assert.deepEqual(await snapshotGeneratedHost(hosted), hostedSnapshot);
   const createdSnapshot = await snapshotGeneratedHost(created);
   await assert.rejects(run(cli, [created, ...options], launcher, { env }), /existing path was preserved/);
   assert.deepEqual(await snapshotGeneratedHost(created), createdSnapshot);

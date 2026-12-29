@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 for (const name of ["worker", "mail"]) {
   const { metafile } = await build({
-    entryPoints: [`hosted/${name}.mjs`], outfile: `dist-auth/${name}.mjs`,
+    entryPoints: [`hosted/${name}.mjs`], outfile: `dist/auth/${name}.mjs`,
     bundle: true, format: "esm", target: "es2022", loader: { ".css": "text" }, metafile: true,
   });
   for (const input of Object.keys(metafile.inputs)) {

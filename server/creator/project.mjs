@@ -213,7 +213,7 @@ export function createHostConfigFiles(name, metadata) {
       include: ["components", "host-document.ts", "site-project.ts", "zudo-composer.config.ts", "vitest.config.ts", "tests"],
     }),
     "vitest.config.ts": `import { defineConfig } from "vitest/config";\n\nexport default defineConfig({\n  oxc: { jsx: { runtime: "automatic", importSource: "@takazudo/zfb/zudo-react" } },\n  resolve: { dedupe: ["@takazudo/zfb"] },\n  test: {\n    include: ["tests/**/*.spec.tsx"],\n    environment: "node",\n    testTimeout: 60_000,\n  },\n});\n`,
-    ".gitignore": HOST_GITIGNORE + (metadata.hostedAuth ? ".local-auth/\ndist-auth/\n.dev.vars*\n.env*\n.wrangler/\n" : ""),
+    ".gitignore": HOST_GITIGNORE + (metadata.hostedAuth ? ".local-auth/\ndist/auth/\n.dev.vars*\n.env*\n.wrangler/\n" : ""),
     "pnpm-workspace.yaml": `packages:\n  - .\n\nallowBuilds:\n${contractBuild}  esbuild: true\n${metadata.hostedAuth ? "  workerd: true\n" : ""}\n${ZFB_IGNORED_OPTIONAL}`,
   };
 }

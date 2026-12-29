@@ -16,7 +16,7 @@ completion. Do not expose the process or log request bodies, cookies or URLs.
 
 ## Application boundary
 
-Build visitor files with `pnpm build:site` and the two Workers with
+Worker output lives in dist/auth, separate from dist-site. Build visitor files with `pnpm build:site` and the two Workers with
 `pnpm auth:build`. Bind only dist-site as PUBLIC with Worker-first routing
 for every request. Disable alternate asset origins, fallback routing and direct
 access to private storage. The visitor root and its compiled JS, CSS and

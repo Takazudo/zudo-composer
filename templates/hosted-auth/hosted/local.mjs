@@ -19,7 +19,7 @@ const clientId = random(), clientSecret = random();
 const google = await createSimulatedGoogle({ clientId, clientSecret });
 const outbound = createRecordingOutbound([google]);
 const inbox = new Map();
-const sender = (await import("../dist-auth/mail.mjs")).default;
+const sender = (await import("../dist/auth/mail.mjs")).default;
 const mail = { type: "fetcher", handler: request => sender.fetch(request, {
   AUTH_ORIGIN: origin, FROM: "sender@studio.test",
   OUTBOUND: { async fetch(url, init) {
@@ -29,7 +29,7 @@ const mail = { type: "fetcher", handler: request => sender.fetch(request, {
     return new Response(null, { status: 202 });
   } },
 }) };
-const script = await readFile("dist-auth/worker.mjs", "utf8");
+const script = await readFile("dist/auth/worker.mjs", "utf8");
 assert.doesNotMatch(script, /studio\.test|createSimulatedGoogle|createMemoryMailSink|playwright|fixture-secret/);
 const directory = proof ? await mkdtemp(join(tmpdir(), "studio-proof-")) : ".local-auth";
 const runtime = new Miniflare({
@@ -80,7 +80,7 @@ try {
   console.log("Local Teams, credentials and content ready");
   if (proof) {
     step = "binding failures";
-    const app = (await import("../dist-auth/worker.mjs")).default;
+    const app = (await import("../dist/auth/worker.mjs")).default;
     const bindings = { AUTH_ORIGIN: origin, DB: db, CONTENT: content, AUTH_SECRET: random(), BOOTSTRAP_EMAIL: admin };
     const request = new Request(origin + "/signin");
     for (const partial of [{}, { MAIL: mail, GOOGLE_CLIENT_ID: clientId }, { MAIL: mail, GOOGLE_CLIENT_SECRET: clientSecret }]) {

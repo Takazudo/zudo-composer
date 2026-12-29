@@ -1,6 +1,6 @@
 {
   "application": {
-    "entry": "dist-auth/worker.mjs",
+    "entry": "dist/auth/worker.mjs",
     "d1": ["DB", "CONTENT"],
     "assets": { "binding": "PUBLIC", "directory": "dist-site", "run_worker_first": true },
     "services": ["MAIL"],
@@ -8,7 +8,7 @@
     "secrets": ["AUTH_SECRET", "GOOGLE_CLIENT_SECRET"]
   },
   "mail": {
-    "entry": "dist-auth/mail.mjs",
+    "entry": "dist/auth/mail.mjs",
     "workers_dev": false,
     "preview_urls": false,
     "routes": [],
