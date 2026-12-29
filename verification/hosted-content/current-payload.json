@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "f19afe8e97e1b4df71fed46ec3351628062949bc",
-  "payloadSha256": "1d21f75850e9680651d19714be0d696050daa2bb01efdf435dac81b68fabc995",
+  "packageOutputSha": "d5fa94fd0107f4811fa708c8c2a7eaf4eb2bdb07",
+  "payloadSha256": "9811c90ae9b0f06facf2147717e4ff09b037f27b0b99aa92c061c407982e0582",
   "rawPackageJsonSha256": "fb45c24b43695976eb7abc6b7510740a336632b3c83fc8a93289d590b1c5acb2",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1980,9 +1980,9 @@
     },
     {
       "path": "src/app/studio/entry-drafts.ts",
-      "bytes": 11402,
+      "bytes": 11347,
       "mode": 420,
-      "sha256": "3c41823788aaf914743916b0c48e14246f575d257f4bff5e7c2e3c42f37a2d68"
+      "sha256": "076d019e36d9c241677f425b09b1a897987ca9ded0312eedad10519ac18f00f0"
     },
     {
       "path": "src/app/studio/entry-editor.tsx",
