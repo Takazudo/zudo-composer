@@ -28,6 +28,17 @@ async function archive(name: string, version: string) {
 }
 
 describe("create-only init arguments", () => {
+  it("keeps immutable Git creation distinct from disposable previews", () => {
+    const sha = "a".repeat(40);
+    expect(parseArguments(["init", "studio", "--hosted-auth", "--runtime-rev", sha])).toEqual({
+      command: "init", options: { target: resolve("studio"), hostedAuth: true, runtimeRev: sha },
+    });
+    for (const value of ["main", "v1", sha.slice(1), "file:../tool", "https://example.test/" + sha, sha + "/src"]) {
+      expect(parseArguments(["init", "studio", "--runtime-rev", value])).toHaveProperty("error");
+    }
+    expect(parseArguments(["init", "studio", "--runtime-rev", sha, "--tool-tarball", "t", "--contract-tarball", "c"])).toHaveProperty("error");
+    expect(parseArguments(["init", "studio", "--hosted-auth", "--hosted-auth"])).toHaveProperty("error");
+  });
   it("normalizes caller-relative targets and paired archives, retaining a scoped name", () => {
     expect(parseArguments(["init", "host with spaces", "--name", "@my-team/site", "--tool-tarball", "tool.tgz", "--contract-tarball", "contract.tgz"]))
       .toEqual({ command: "init", options: { target: resolve("host with spaces"), name: "@my-team/site", toolTarball: resolve("tool.tgz"), contractTarball: resolve("contract.tgz") } });
@@ -209,5 +220,32 @@ describe("isolated creation failures", () => {
   it("removes workspace roots and loaders while retaining ordinary registry environment", () => {
     expect(creatorEnvironment({ PATH: "/bin", npm_config_registry: "https://registry.npmjs.org", ZUDO_ASSETS_STORE_ROOT: "/private", ZUDO_COMPOSER_CONFIG: "/private", ZUDO_SITE_PROJECT_ROOT: "/private", NODE_PATH: "/private", NODE_OPTIONS: "--import=/private", INIT_CWD: "/private", GITHUB_SHA: "ignored", npm_config_workspace: "parent", NODE_ENV: "production" }))
       .toEqual({ PATH: "/bin", npm_config_registry: "https://registry.npmjs.org" });
+  });
+});
+
+describe("opt-in hosted output", () => {
+  it("keeps hosted code outside the default tree and checks both pins", async () => {
+    const root = await temporary(), host = join(root, "studio");
+    const base = await readCreatorMetadata();
+    const metadata = { ...base, hostedAuth: true, runtimeRev: "a".repeat(40),
+      contractGit: "git+https://github.com/Takazudo/zudo-composer.git#" + "b".repeat(40) };
+    await writeHostProject(host, "studio", metadata);
+    expect(scanConsumerHost({ root, hostRoot: host })).toEqual([]);
+    expect(await readFile(join(host, "hosted/worker.mjs"), "utf8")).not.toContain("hosted-teams/testing");
+    expect(await readFile(join(host, "hosted/local.mjs"), "utf8")).toContain("hosted-teams/testing");
+    expect(await readFile(join(host, "pnpm-workspace.yaml"), "utf8")).toContain("b".repeat(40));
+    const manifest = createHostManifest("studio", metadata);
+    expect(manifest.dependencies["@noble/hashes"]).toBe("2.5.1");
+    expect(createHostManifest("studio", base).dependencies).not.toHaveProperty("@noble/hashes");
+    expect(() => assertCreatorVersionParity(manifest, { ...metadata, contractGit: "file:../other" })).toThrow("Invalid Git");
+    manifest.dependencies["zudo-composer"] = "file:../tool";
+    expect(() => assertCreatorVersionParity(manifest, metadata)).toThrow("version mismatch");
+  });
+
+  it("rejects a symlinked parent before running a Git install", async () => {
+    const root = await temporary(), parent = join(root, "alias"), run = vi.fn();
+    await symlink(root, parent, "dir");
+    await expect(initHostProject({ target: join(parent, "studio"), runtimeRev: "a".repeat(40) }, { run })).rejects.toThrow("symlinked");
+    expect(run).not.toHaveBeenCalled();
   });
 });

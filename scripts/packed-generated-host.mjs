@@ -65,6 +65,19 @@ export async function createPackedGeneratedHost({ root, workspace, roots, tarbal
   await assert.rejects(run(cli, [created, ...options.slice(0, 4)], launcher, { env }), /supplied together/);
   await assert.rejects(lstat(created), { code: "ENOENT" });
   await run(cli, [created, ...options], launcher, { env });
+  const hosted = join(workspace, "hosted");
+  const hostedDirect = join(workspace, "hosted-direct");
+  await run(cli, [hosted, "--hosted-auth", ...options], launcher, { env });
+  await run(process.execPath, [join(launcher, "node_modules/zudo-composer/bin/zudo-composer.mjs"), "init", hostedDirect, "--hosted-auth", ...options], launcher, { env });
+  const hostedSnapshot = await snapshotGeneratedHost(hosted);
+  const directSnapshot = await snapshotGeneratedHost(hostedDirect);
+  for (const [path, digest] of Object.entries(hostedSnapshot)) {
+    if (!path.startsWith("cms/")) assert.equal(directSnapshot[path], digest, path);
+  }
+  for (const directory of [hosted, hostedDirect]) {
+    await run(process.execPath, [join(root, "scripts/check-creator.mjs"), "--host", directory], root, { env });
+    checkNoDeploy({ root, hostRoots: [directory] });
+  }
   const createdSnapshot = await snapshotGeneratedHost(created);
   await assert.rejects(run(cli, [created, ...options], launcher, { env }), /existing path was preserved/);
   assert.deepEqual(await snapshotGeneratedHost(created), createdSnapshot);

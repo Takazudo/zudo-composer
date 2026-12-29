@@ -27,3 +27,12 @@ From a configured launcher, pass the two absolute archive paths together. The de
 ```
 
 Preview output excludes temporary dependency overrides, the preview lockfile and node_modules. Supply the same runtime and contract in a disposable copy for testing. The generated site has no dependency on this creator.
+
+## Optional hosted project
+
+Add `--hosted-auth` to either create command. For an independently installable
+project while npm publication is held, use `--runtime-rev` with a full matching
+Git commit instead of the two preview flags. Follow the [clean launcher
+procedure](../../docs/creator.md#hosted-authentication-and-an-immutable-git-install).
+Run `pnpm auth:setup`, `pnpm auth:status` and `pnpm auth:proof` after installation.
+The generated HOSTED.md covers local Chromium, migration and private bindings.
