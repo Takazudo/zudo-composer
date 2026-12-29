@@ -23,8 +23,10 @@ const COMMANDS = {
   init: {
     synopsis: "init <dir>",
     summary: "Create a populated host in a new directory.",
-    options: `--name <name>   Lowercase npm package name (default: directory basename).
-${TOOL.name === "@takazudo/zudo-composer" ? "" : `--tool-tarball <file> --contract-tarball <file>
+    options: `--hosted-auth   Include the private Teams Worker and local proof.
+--name <name>   Lowercase npm package name (default: directory basename).
+${TOOL.name === "@takazudo/zudo-composer" ? "" : `--runtime-rev <sha>  Pin a matching full Composer Git commit instead of preview archives.
+--tool-tarball <file> --contract-tarball <file>
                 Preview unpublished matching packages using temporary,
                 isolated overrides. Both archives are required together.
 `}                Creation runs install, generate, assets import and the ready

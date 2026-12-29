@@ -109,6 +109,7 @@
     "server",
     "src",
     "templates/host",
+    "templates/hosted-auth",
     "packages/image-editor/src/core/encode.ts",
     "packages/image-editor/src/core/geometry.ts",
     "packages/image-editor/src/core/history.ts",

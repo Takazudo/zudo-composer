@@ -1,16 +1,17 @@
 // @ts-check
-import { cp, readFile, writeFile } from "node:fs/promises";
+import { cp, lstat, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // This path belongs to the installed tool, never to the caller's project.
 export const HOST_TEMPLATE_ROOT = fileURLToPath(new URL("../../templates/host/", import.meta.url));
 const toolManifestPath = new URL("../../package.json", import.meta.url);
+export const repository = "git+https://github.com/Takazudo/zudo-composer.git#";
 const contractName = "@zudo-composer/component-contract";
 const json = (/** @type {unknown} */ value) => `${JSON.stringify(value, null, 2)}\n`;
 
 /** @typedef {{name: string, version: string, packageManager?: string, engines: {node: string, pnpm: string}, peerDependencies: Record<string, string>, dependencies?: Record<string, string>, devDependencies: Record<string, string>}} ToolManifest */
-/** @typedef {{tool: ToolManifest, contractVersion: string}} CreatorMetadata */
+/** @typedef {{tool: ToolManifest, contractVersion: string, hostedAuth?: boolean, runtimeRev?: string, contractGit?: string}} CreatorMetadata */
 
 /** @param {ToolManifest} tool @param {string} key */
 export function installedName(tool, key) {
@@ -73,16 +74,18 @@ export function validateHostName(name) {
 }
 
 /** @param {CreatorMetadata} metadata */
-export function creatorDependencyVersions({ tool, contractVersion }) {
+export function creatorDependencyVersions({ tool, contractVersion, hostedAuth, runtimeRev, contractGit }) {
   const scoped = tool.name === "@takazudo/zudo-composer";
   return {
     dependencies: {
       "@takazudo/zfb": tool.peerDependencies["@takazudo/zfb"],
-      "@zudo-composer/component-contract": scoped ? `npm:${installedName(tool, contractName)}@${contractVersion}` : contractVersion,
-      "zudo-composer": scoped ? `npm:${tool.name}@${tool.version}` : tool.version,
+      "@zudo-composer/component-contract": scoped ? `npm:${installedName(tool, contractName)}@${contractVersion}` : contractGit ?? contractVersion,
+      "zudo-composer": scoped ? `npm:${tool.name}@${tool.version}` : runtimeRev ? repository + runtimeRev : tool.version,
+      ...(hostedAuth ? { "@noble/hashes": "2.5.1" } : {}),
     },
     devDependencies: /** @type {Record<string, string>} */ ({
       "@types/node": tool.devDependencies["@types/node"], typescript: hostTypescriptRange(tool), vitest: tool.devDependencies.vitest,
+      ...(hostedAuth ? { miniflare: "5.20261217.1", "@playwright/test": "1.66.1", esbuild: "0.28.2" } : {}),
     }),
   };
 }
@@ -90,7 +93,7 @@ export function creatorDependencyVersions({ tool, contractVersion }) {
 /** @param {string} name @param {CreatorMetadata} metadata */
 export function createHostManifest(name, metadata) {
   validateHostName(name);
-  return {
+  const manifest = {
     name, version: "0.0.0", private: true, type: "module",
     packageManager: creatorPackageManager(metadata.tool),
     engines: metadata.tool.engines,
@@ -108,6 +111,14 @@ export function createHostManifest(name, metadata) {
     },
     ...creatorDependencyVersions(metadata),
   };
+  if (metadata.hostedAuth) Object.assign(manifest.scripts, {
+    "auth:setup": "pnpm build:site && pnpm auth:build && pnpm auth:migrate && pnpm auth:status",
+    "auth:build": "node hosted/build.mjs",
+    "auth:migrate": "node hosted/local.mjs migrate",
+    "auth:status": "node hosted/local.mjs status",
+    "auth:proof": "pnpm auth:build && node hosted/local.mjs proof",
+  });
+  return manifest;
 }
 
 /** Compare written specs, not only the creator's version constants.
@@ -116,16 +127,22 @@ export function assertCreatorVersionParity(manifest, metadata) {
   // Read the tool metadata independently of the manifest-writing helper. A
   // wrong literal introduced into that helper must not become its own oracle.
   const scoped = metadata.tool.name === "@takazudo/zudo-composer";
+  if (metadata.runtimeRev !== undefined && (scoped || !/^[a-f0-9]{40}$/.test(metadata.runtimeRev) ||
+      !metadata.contractGit?.startsWith(repository) || !/^[a-f0-9]{40}$/.test(metadata.contractGit.slice(repository.length)))) {
+    throw new Error("Invalid Git runtime or component contract.");
+  }
   const expectedVersions = {
     dependencies: {
-      "zudo-composer": scoped ? `npm:@takazudo/zudo-composer@${metadata.tool.version}` : metadata.tool.version,
-      "@zudo-composer/component-contract": scoped ? `npm:@takazudo/zudo-composer-component-contract@${metadata.contractVersion}` : metadata.contractVersion,
+      "zudo-composer": scoped ? `npm:@takazudo/zudo-composer@${metadata.tool.version}` : metadata.runtimeRev ? repository + metadata.runtimeRev : metadata.tool.version,
+      "@zudo-composer/component-contract": scoped ? `npm:@takazudo/zudo-composer-component-contract@${metadata.contractVersion}` : metadata.contractGit ?? metadata.contractVersion,
+      ...(metadata.hostedAuth ? { "@noble/hashes": "2.5.1" } : {}),
       "@takazudo/zfb": metadata.tool.peerDependencies["@takazudo/zfb"],
     },
     devDependencies: {
       "@types/node": metadata.tool.devDependencies["@types/node"],
       typescript: metadata.tool.devDependencies["@typescript/native"]?.replace("npm:typescript@", ""),
       vitest: metadata.tool.devDependencies.vitest,
+      ...(metadata.hostedAuth ? { miniflare: "5.20261217.1", "@playwright/test": "1.66.1", esbuild: "0.28.2" } : {}),
     },
   };
   for (const [section, versions] of Object.entries(expectedVersions)) {
@@ -181,6 +198,8 @@ export default defineComposerConfig({
  * @param {string} name @param {CreatorMetadata} metadata */
 export function createHostConfigFiles(name, metadata) {
   const manifest = createHostManifest(name, metadata);
+  const contractBuild = metadata.contractGit
+    ? `  "@zudo-composer/component-contract@https://codeload.github.com/Takazudo/zudo-composer/tar.gz/${metadata.contractGit.slice(repository.length)}": true\n` : "";
   assertCreatorVersionParity(manifest, metadata);
   return {
     "package.json": json(manifest),
@@ -194,8 +213,8 @@ export function createHostConfigFiles(name, metadata) {
       include: ["components", "host-document.ts", "site-project.ts", "zudo-composer.config.ts", "vitest.config.ts", "tests"],
     }),
     "vitest.config.ts": `import { defineConfig } from "vitest/config";\n\nexport default defineConfig({\n  oxc: { jsx: { runtime: "automatic", importSource: "@takazudo/zfb/zudo-react" } },\n  resolve: { dedupe: ["@takazudo/zfb"] },\n  test: {\n    include: ["tests/**/*.spec.tsx"],\n    environment: "node",\n    testTimeout: 60_000,\n  },\n});\n`,
-    ".gitignore": HOST_GITIGNORE,
-    "pnpm-workspace.yaml": `packages:\n  - .\n\nallowBuilds:\n  esbuild: true\n\n${ZFB_IGNORED_OPTIONAL}`,
+    ".gitignore": HOST_GITIGNORE + (metadata.hostedAuth ? ".local-auth/\ndist/auth/\n.dev.vars*\n.env*\n.wrangler/\n" : ""),
+    "pnpm-workspace.yaml": `packages:\n  - .\n\nallowBuilds:\n${contractBuild}  esbuild: true\n${metadata.hostedAuth ? "  workerd: true\n" : ""}\n${ZFB_IGNORED_OPTIONAL}`,
   };
 }
 
@@ -204,7 +223,18 @@ export function createHostConfigFiles(name, metadata) {
  * @param {string} root @param {string} name @param {CreatorMetadata} metadata */
 export async function writeHostProject(root, name, metadata) {
   const files = createHostConfigFiles(name, metadata);
-  await cp(HOST_TEMPLATE_ROOT, root, { recursive: true, force: false, errorOnExist: true });
+  const filter = async (/** @type {string} */ source) => {
+    const stat = await lstat(source);
+    if (!stat.isDirectory() && !stat.isFile()) throw new Error("Only regular template files are allowed.");
+    return true;
+  };
+  await cp(HOST_TEMPLATE_ROOT, root, { recursive: true, force: false, errorOnExist: true, filter });
+  if (metadata.hostedAuth) {
+    const extra = fileURLToPath(new URL("../../templates/hosted-auth/", import.meta.url));
+    for (const item of ["HOSTED.md", "hosted"]) {
+      await cp(join(extra, item), join(root, item), { recursive: true, force: false, errorOnExist: true, filter });
+    }
+  }
   for (const [path, source] of Object.entries(files)) await writeFile(join(root, path), source, { flag: "wx" });
   assertCreatorVersionParity(JSON.parse(await readFile(join(root, "package.json"), "utf8")), metadata);
 }

@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "08e97efb006a3a82884f3662d008a154e6a41014",
-  "payloadSha256": "6a45b2d6ba07b2394612e21e1a07472058c3da94a44c32838ac307160590d75d",
-  "rawPackageJsonSha256": "fb45c24b43695976eb7abc6b7510740a336632b3c83fc8a93289d590b1c5acb2",
+  "packageOutputSha": "18917f3e9535436faa5739c154a780fb220bda32",
+  "payloadSha256": "a46955f86b15eb0e0dcb730f89cd336164def958bcd880ba1c9ef28d726eed84",
+  "rawPackageJsonSha256": "6104deaabbb0511be801a79fe5e7c4b3444f603740e9c17a131491b569955d98",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -114,9 +114,9 @@
     },
     {
       "path": "package.json",
-      "bytes": 11239,
+      "bytes": 11263,
       "mode": 420,
-      "sha256": "343ec419df9a77349512a82a24f36eafe962e8e3cad2ff3930f81280ad9d19ad"
+      "sha256": "a85f1d640e3eafdba0ffd3d0c257d2c18225dd1b5f42b194f44cf32f47399424"
     },
     {
       "path": "packages/image-editor/src/core/encode.ts",
@@ -792,9 +792,9 @@
     },
     {
       "path": "server/cli/init-entry.mjs",
-      "bytes": 1223,
+      "bytes": 1360,
       "mode": 420,
-      "sha256": "bc10c312df4590ad011497dd4ebf5a4b7b0ef9599031f53e4e3679a8b0b37f44"
+      "sha256": "d4095d70787307e1cdc3bc572ff70b50d163b97eeb9c20c8f9bcf4a9efe7bf38"
     },
     {
       "path": "server/cli/json-io.ts",
@@ -822,9 +822,9 @@
     },
     {
       "path": "server/cli/run.mjs",
-      "bytes": 20482,
+      "bytes": 21083,
       "mode": 420,
-      "sha256": "40719d3d4345812ebf675a8e95f42b25db6f9469e0a5dc8eab5c9320490f5b9d"
+      "sha256": "eed09ab1cff4440c46b3e6cb48d213ab67efde4619b2e673fde0c9289ffa9893"
     },
     {
       "path": "server/cli/seed-entry.mjs",
@@ -852,9 +852,9 @@
     },
     {
       "path": "server/cli/usage.mjs",
-      "bytes": 8459,
+      "bytes": 8615,
       "mode": 420,
-      "sha256": "b86b730046b6d6abf505fa8ba6d14fac005e141e4fc3a5e41f60452a5f4ebf08"
+      "sha256": "caddd7910f380a12b185b5d96cd9a72f28a61265ff0c96786ddb15719749516c"
     },
     {
       "path": "server/config-public.d.mts",
@@ -966,15 +966,15 @@
     },
     {
       "path": "server/creator/init.mjs",
-      "bytes": 8940,
+      "bytes": 15149,
       "mode": 420,
-      "sha256": "38fd3ce41022bd4dae299b0d6b81762052d000c3b01a3420fbf062b297d9ef1d"
+      "sha256": "f789453b8d8d201ecb766e5b34c1d947b5edc37dfd8a9177d6728aa78840e9c5"
     },
     {
       "path": "server/creator/project.mjs",
-      "bytes": 11228,
+      "bytes": 13514,
       "mode": 420,
-      "sha256": "0ce3865ab0e237505e0b6e6d063e0133ec32f0cef4015d362b200c9c6ba15b9c"
+      "sha256": "44584bc954cc5aa8080e2d03b7fa29b51f0a7a64c9bbbf48d570a6660b08fe55"
     },
     {
       "path": "server/dev-server.d.mts",
@@ -4809,6 +4809,54 @@
       "bytes": 3284,
       "mode": 420,
       "sha256": "cb0f8e6860f64e55e73ba5f7542a616b8496e94e962b50ce9afd4ef8a9ed8a7b"
+    },
+    {
+      "path": "templates/hosted-auth/HOSTED.md",
+      "bytes": 5288,
+      "mode": 420,
+      "sha256": "4a3595a3d70e9c4b8e7950cb658d901fc54d44d50ff3202d2d80581f5efc50c5"
+    },
+    {
+      "path": "templates/hosted-auth/hosted/bindings.example.json",
+      "bytes": 555,
+      "mode": 420,
+      "sha256": "9c6f6ce8ee9eaf01e12c6012e7877518237c01bfbe6d6ddc6dd3ed4b7e4577c6"
+    },
+    {
+      "path": "templates/hosted-auth/hosted/build.mjs",
+      "bytes": 598,
+      "mode": 420,
+      "sha256": "901a5abfff39112a6cdb6c02b337c5e1def63b74d3e9e5fbe9e52b98333d8485"
+    },
+    {
+      "path": "templates/hosted-auth/hosted/content.sql",
+      "bytes": 120,
+      "mode": 420,
+      "sha256": "95df35a26aff79f8bc8ab9a44de39c4b696c99d1652f9c8f6fd601fcf35cc576"
+    },
+    {
+      "path": "templates/hosted-auth/hosted/local.mjs",
+      "bytes": 13991,
+      "mode": 420,
+      "sha256": "5c664887a22351b3006eb1e678ddc05c92d61a470f506ab4e8c0e8815503582a"
+    },
+    {
+      "path": "templates/hosted-auth/hosted/mail.mjs",
+      "bytes": 1907,
+      "mode": 420,
+      "sha256": "7ec17390c3f24609a6767aa9c02a55cd5733ca544ba452582c4fc1e60f2a8636"
+    },
+    {
+      "path": "templates/hosted-auth/hosted/passwords.mjs",
+      "bytes": 920,
+      "mode": 420,
+      "sha256": "e69df0bc814f0a2696051632b73d4a1e909d4802e3dc1595cd48f1bd5380c598"
+    },
+    {
+      "path": "templates/hosted-auth/hosted/worker.mjs",
+      "bytes": 3801,
+      "mode": 420,
+      "sha256": "23a58ba64806e20949e422ab11dedc7eeb0e3cbb3ce777a739d59b3864d5ebf2"
     },
     {
       "path": "ui-handoff.json",

@@ -139,12 +139,15 @@ function parseInit(args) {
   for (let index = 0; index < args.length; index++) {
     const argument = args[index];
     if (argument === "--help" || argument === "-h") return { command: "help" };
-    if (["--name", "--tool-tarball", "--contract-tarball"].includes(argument)) {
+    if (argument === "--hosted-auth") {
+      if (options.hostedAuth) return { error: "Duplicate --hosted-auth." };
+      options.hostedAuth = true;
+    } else if (["--name", "--runtime-rev", "--tool-tarball", "--contract-tarball"].includes(argument)) {
       const value = args[++index];
       if (!value || value.trim() === "" || value.startsWith("-")) return { error: `${argument} requires ${argument === "--name" ? "a package name" : "a file"}.` };
-      const key = argument === "--name" ? "name" : argument === "--tool-tarball" ? "toolTarball" : "contractTarball";
+      const key = argument === "--runtime-rev" ? "runtimeRev" : argument === "--name" ? "name" : argument === "--tool-tarball" ? "toolTarball" : "contractTarball";
       if (options[key] !== undefined) return { error: `${argument} may be supplied only once.` };
-      options[key] = key === "name" ? value : resolve(value);
+      options[key] = key === "name" || key === "runtimeRev" ? value : resolve(value);
     } else if (argument.startsWith("-")) return { error: `Unknown init option "${argument}".` };
     else if (options.target !== undefined) return { error: "init accepts one new directory." };
     else if (argument.trim() === "") return { error: "init requires a new directory." };
@@ -153,6 +156,7 @@ function parseInit(args) {
   }
   if (options.target === undefined) return { error: "init requires a new directory." };
   if ((options.toolTarball === undefined) !== (options.contractTarball === undefined)) return { error: "--tool-tarball and --contract-tarball must be supplied together." };
+  if (options.runtimeRev !== undefined && (!/^[a-f0-9]{40}$/.test(options.runtimeRev) || options.toolTarball !== undefined)) return { error: "Use one full --runtime-rev commit without tarball options." };
   return { command: "init", options: { ...options, target: options.target } };
 }
 
@@ -278,6 +282,8 @@ export async function runComposerCli(argv, deps = {}) {
     const { target, name, toolTarball, contractTarball } = parsed.options;
     const args = [INIT_ENTRY_PATH, target];
     if (name !== undefined) args.push("--name", name);
+    if (parsed.options.hostedAuth) args.push("--hosted-auth");
+    if (parsed.options.runtimeRev) args.push("--runtime-rev", parsed.options.runtimeRev);
     if (toolTarball !== undefined) args.push("--tool-tarball", toolTarball);
     if (contractTarball !== undefined) args.push("--contract-tarball", contractTarball);
     spawnSupervised({

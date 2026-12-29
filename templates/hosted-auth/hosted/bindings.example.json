@@ -1,0 +1,18 @@
+{
+  "application": {
+    "entry": "dist/auth/worker.mjs",
+    "d1": ["DB", "CONTENT"],
+    "assets": { "binding": "PUBLIC", "directory": "dist-site", "run_worker_first": true },
+    "services": ["MAIL"],
+    "variables": ["AUTH_ORIGIN", "LOCALE", "PASSWORDS"],
+    "secrets": ["AUTH_SECRET", "BOOTSTRAP_EMAIL", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]
+  },
+  "mail": {
+    "entry": "dist/auth/mail.mjs",
+    "workers_dev": false,
+    "preview_urls": false,
+    "routes": [],
+    "services": ["OUTBOUND"],
+    "variables": ["AUTH_ORIGIN", "FROM"]
+  }
+}

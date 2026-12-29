@@ -1,9 +1,9 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { lstat, mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { assertExternalWorkspace, assertInstalledHost, configurePackedHost, packPackage, pnpm, run, tree } from "./packed-host-helpers.mjs";
+import { assertExternalWorkspace, assertInstalledHost, configurePackedHost, copyPackedHost, packPackage, pnpm, run, tree } from "./packed-host-helpers.mjs";
 import { checkNoDeploy } from "./check-no-deploy.mjs";
 
 /** @param {string} directory */
@@ -64,7 +64,55 @@ export async function createPackedGeneratedHost({ root, workspace, roots, tarbal
     "--contract-tarball", tarballs["@zudo-composer/component-contract"].slice(5)];
   await assert.rejects(run(cli, [created, ...options.slice(0, 4)], launcher, { env }), /supplied together/);
   await assert.rejects(lstat(created), { code: "ENOENT" });
+  // Keep versions identical and change one previously unchecked shipped file
+  // at a time. The reverse launcher resolves its peers in the same installation.
+  for (const [index, file] of ["index.html", "packages/image-editor/src/index.ts"].entries()) {
+    const variant = join(launcher, "variant-" + index);
+    const archive = join(variant, "variant.tgz");
+    await mkdir(variant);
+    await run("tar", ["-xzf", options[3]], variant, { env });
+    await appendFile(join(variant, "package", file), "\n");
+    await run("tar", ["-czf", archive, "package"], variant, { env });
+    const mixed = [...options];
+    mixed[3] = archive;
+    await assert.rejects(run(cli, [created, "--hosted-auth", ...mixed], launcher, { env }), /Creator package mismatch/);
+    await assert.rejects(lstat(created), { code: "ENOENT" });
+    await assert.rejects(run(process.execPath, [join(variant, "package/bin/zudo-composer.mjs"), "init", created, ...options], launcher, { env }), /Creator package mismatch/);
+    await assert.rejects(lstat(created), { code: "ENOENT" });
+  }
   await run(cli, [created, ...options], launcher, { env });
+  const hosted = join(workspace, "hosted");
+  const hostedDirect = join(workspace, "hosted-direct");
+  await run(cli, [hosted, "--hosted-auth", ...options], launcher, { env });
+  await run(process.execPath, [join(launcher, "node_modules/zudo-composer/bin/zudo-composer.mjs"), "init", hostedDirect, "--hosted-auth", ...options], launcher, { env });
+  const hostedSnapshot = await snapshotGeneratedHost(hosted);
+  const directSnapshot = await snapshotGeneratedHost(hostedDirect);
+  for (const [path, digest] of Object.entries(hostedSnapshot)) {
+    if (!path.startsWith("cms/")) assert.equal(directSnapshot[path], digest, path);
+  }
+  for (const directory of [hosted, hostedDirect]) {
+    await run(process.execPath, [join(root, "scripts/check-creator.mjs"), "--host", directory], root, { env });
+    checkNoDeploy({ root, hostRoots: [directory] });
+  }
+  // Keep both retained trees pristine. Exercise the actual packaged Worker
+  // against a disposable install with the same two archives as the launcher.
+  const proof = join(workspace, "hosted-proof");
+  await copyPackedHost(hosted, proof);
+  await assertExternalWorkspace(roots, proof);
+  const yaml = join(proof, "pnpm-workspace.yaml");
+  const overrides = ["zudo-composer", "@zudo-composer/component-contract"].map(
+    name => `  ${JSON.stringify(name)}: ${JSON.stringify(tarballs[name])}`);
+  await writeFile(yaml, (await readFile(yaml, "utf8")) + "\noverrides:\n" + overrides.join("\n") + "\n");
+  await run(pnpm, ["install", "--no-frozen-lockfile"], proof, { env });
+  await run(pnpm, ["install", "--frozen-lockfile"], proof, { env });
+  await assertInstalledHost(proof, env, roots);
+  await run(pnpm, ["run", "check"], proof, { env });
+  await run(pnpm, ["run", "build:site"], proof, { env });
+  await run(process.execPath, [join(proof, "hosted/build.mjs")], proof, { env });
+  for (const mode of ["migrate", "migrate", "status", "proof"]) {
+    await run(process.execPath, [join(proof, "hosted/local.mjs"), mode], proof, { env });
+  }
+  assert.deepEqual(await snapshotGeneratedHost(hosted), hostedSnapshot);
   const createdSnapshot = await snapshotGeneratedHost(created);
   await assert.rejects(run(cli, [created, ...options], launcher, { env }), /existing path was preserved/);
   assert.deepEqual(await snapshotGeneratedHost(created), createdSnapshot);
