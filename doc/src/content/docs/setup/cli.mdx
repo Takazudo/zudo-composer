@@ -59,7 +59,9 @@ Commands:
               node_modules/zudo-composer/docs/artifacts-sync.md.
 
 init options:
+  --hosted-auth   Include the private Teams Worker and local proof.
   --name <name>   Lowercase npm package name (default: directory basename).
+  --runtime-rev <sha>  Pin a matching full Composer Git commit instead of preview archives.
   --tool-tarball <file> --contract-tarball <file>
                   Preview unpublished matching packages using temporary,
                   isolated overrides. Both archives are required together.
@@ -215,6 +217,8 @@ zudo-composer init my-site
 | Flag | Behavior |
 | --- | --- |
 | `--name <name>` | Lowercase npm package name; defaults to the destination basename. |
+| `--hosted-auth` | Add the Teams console, guarded workspace, private mail adapter and local proof. Read the generated `HOSTED.md` before setup. |
+| `--runtime-rev <sha>` | Use a full lowercase Composer commit and its exact contract handoff. This source-only mode retains the lockfile and excludes the tarball flags. |
 | `--tool-tarball <file>` | Packed `zudo-composer` archive for an unpublished preview. |
 | `--contract-tarball <file>` | Matching `@zudo-composer/component-contract` archive for an unpublished preview. |
 

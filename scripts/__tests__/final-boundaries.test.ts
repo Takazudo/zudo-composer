@@ -27,7 +27,9 @@ it("rejects planted reach-back, provider CSS and protocols in the real creator t
   for (const path of ["package.json", "scripts/check-creator.mjs", "scripts/check-consumer-boundary.mjs", "scripts/boundary-source.mjs", "server/creator/project.mjs"]) {
     await put(copy, path, await readFile(join(root, path), "utf8"));
   }
-  await cp(join(root, "templates/host"), join(copy, "templates/host"), { recursive: true });
+  for (const template of ["templates/host", "templates/hosted-auth"]) {
+    await cp(join(root, template), join(copy, template), { recursive: true });
+  }
   const check = () => promisify(execFile)(process.execPath, [join(copy, "scripts/check-creator.mjs")], { encoding: "utf8", timeout: 15_000 });
   expect((await check()).stdout).toContain("strict consumer boundary");
   for (const [path, source] of [
@@ -40,6 +42,10 @@ it("rejects planted reach-back, provider CSS and protocols in the real creator t
     await expect(check()).rejects.toThrow("Creator consumer boundary failed");
     await rm(file);
   }
+  const injected = join(copy, "templates/hosted-auth/hosted/injected.mjs");
+  await writeFile(injected, "import '../../../src/private';");
+  await expect(check()).rejects.toThrow("Creator consumer boundary failed");
+  await rm(injected);
   expect((await check()).stdout).toContain("strict consumer boundary");
 });
 
