@@ -42,7 +42,7 @@ export interface EntryForm {
   readonly notes: ReadonlySignal<readonly string[]>;
   readonly writing: ReadonlySignal<SaveState | undefined>;
   /** How far these values got. "saved": stored, in a project that cannot say what visitors see. */
-  readonly stage: ReadonlySignal<"unsaved" | "saving" | "draft" | "saved" | "published" | "offline">;
+  readonly stage: ReadonlySignal<"unsaved" | "unconfirmed" | "saving" | "draft" | "saved" | "published" | "offline">;
   value(fieldId: string): ReadonlySignal<JsonValue | undefined>;
   /** What to say under a field. A new Entry is not blamed for being empty. */
   problem(fieldId: string): ReadonlySignal<string | undefined>;
@@ -78,7 +78,19 @@ export function createEntryForm(studio: StudioState, key: string): EntryForm | n
     return seen?.lifecycle === "published" ? seen.values : null;
   }, Object.is);
   const fresh = computed(() => record.value === undefined && draft.value?.base === null);
-  const writing = computed(() => studio.actions.saving.value.get(key));
+  const writing = computed(() => {
+    const state = studio.actions.saving.value.get(key);
+    if (state?.status === "saving") return state;
+    const local = draft.value;
+    if (state?.status === "unconfirmed" && local?.submitted && changedFields(state.draft.values, local.values).length === 0) return state;
+    // Reload loses the in-memory status, but the original request can still
+    // commit. Do not submit those same values again under another key.
+    // A failed preliminary read for another edit did not resolve this write.
+    if (local?.submitted && changedFields(local.submitted, local.values).length === 0) {
+      return { status: "unconfirmed" as const, draft: local, message: "The last save is unconfirmed. Keep a copy of your edits and reload to check." };
+    }
+    return state?.status === "failed" && local ? state : undefined;
+  });
   const changed = memo(() => (live.value === null ? [] : changedFields(live.value, values.value)));
   const unread = signal<ReadonlyMap<string, string>>(new Map());
   const inOrder = (found: ReadonlyMap<string, FieldProblem>) => current.value.model.document.fields.flatMap(({ id }) => found.get(id) ?? []);
@@ -158,6 +170,7 @@ export function createEntryForm(studio: StudioState, key: string): EntryForm | n
     missing: computed(() => record.value === undefined && draft.value === undefined),
     stage: memo(() => {
       if (writing.value?.status === "saving") return "saving";
+      if (writing.value?.status === "unconfirmed") return "unconfirmed";
       if (dirty.value) return "unsaved";
       if (info.value?.offline && !info.value.drafted) return "offline";
       if (info.value?.drafted || record.value?.lifecycle === "draft") return "draft";
@@ -184,6 +197,7 @@ export function createEntryForm(studio: StudioState, key: string): EntryForm | n
       });
     },
     async submit() {
+      if (writing.value?.status === "unconfirmed") return null;
       dropEndings();
       const first = (found: readonly FieldProblem[]) => found.find((problem) => !problem.missing) ?? null;
       const wrong = first(inOrder(known.value));

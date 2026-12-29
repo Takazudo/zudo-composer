@@ -1,4 +1,4 @@
-/* global console, process */
+/* global console, process, URL */
 // Browser proof: an ordinary Article workflow in the Blog host's own Content
 // editor, against a disposable copy of the host served by `zudo-composer dev`.
 // Edit, save, history, compare, restore, reload; then the bytes on disk, a save
@@ -143,6 +143,163 @@ try {
     throw new Error(`Expected one save request, six revisions and five receipts; saw ${saves}, ${after.revisions.length} and ${after.receipts.length}.`);
   }
   check("a save whose answer is lost is written once: one revision and one receipt for the operation");
+  // A refresh starts after creation of the blank record but reaches the page
+  // only after the field write and its receipt lookup have both lost replies.
+  await page.goto(`${host.origin}/content`);
+  await page.getByRole("button", { name: "Add entry" }).first().click();
+  const intro = page.locator("#content-entry-articles-intro");
+  await intro.fill("Pending");
+  const id = new URL(page.url()).searchParams.get("entry");
+  const endpoint = `${host.origin}/__zudo_composer_content_provider`;
+  const send = Promise.withResolvers(), deliver = Promise.withResolvers();
+  let blank = false, lost = false, delivered = false, writes = 0;
+  await page.route(endpoint, async (route) => {
+    const request = route.request(), operation = request.headers()["x-zudo-composer-operation"];
+    const fetch = () => route.fetch({ headers: { ...request.headers(), origin: host.origin, "sec-fetch-site": "same-origin" } });
+    if (operation === "editorial-save") {
+      writes++;
+      await send.promise;
+      const response = await fetch();
+      expect((await response.json()).ok).toBe(true);
+      return route.abort("failed");
+    }
+    if (operation === "editorial-operation") {
+      lost = true;
+      return route.abort("failed");
+    }
+    if (operation === "read-all" && !blank) {
+      const response = await fetch();
+      const record = (await response.json()).result.entries.find((item) => item.id === id);
+      if (record && Object.keys(record.values).length === 0) {
+        blank = true;
+        await deliver.promise;
+        await route.fulfill({ response });
+        delivered = true;
+        return;
+      }
+      return route.fulfill({ response });
+    }
+    return route.continue();
+  });
+  try {
+    await save();
+    await expect.poll(() => writes, { timeout: 30_000 }).toBe(1);
+    await intro.fill("");
+    await expect.poll(() => blank, { timeout: 30_000 }).toBe(true);
+    send.resolve();
+    await expect.poll(() => lost, { timeout: 30_000 }).toBe(true);
+    await expect(state("Unsaved")).toBeVisible();
+    deliver.resolve();
+    await expect.poll(() => delivered).toBe(true);
+    await page.reload();
+    await expect(intro).toHaveValue("", { timeout: 30_000 });
+    await expect(state("Unsaved")).toBeVisible();
+    expect(writes).toBe(1);
+    check("a late blank refresh cannot erase a clear made during an unanswered first save");
+  } finally {
+    send.resolve();
+    deliver.resolve();
+    await page.unroute(endpoint);
+  }
+  // Persist a deliberate reversion even if the tab is reloaded after the
+  // commit but before either the answer or a receipt can reach the editor.
+  await intro.fill("A");
+  await save();
+  await expect(state("Draft saved")).toBeVisible({ timeout: 30_000 });
+  const commit = Promise.withResolvers(), reply = Promise.withResolvers();
+  let committed = false, pending = 0;
+  await page.route(endpoint, async (route) => {
+    const request = route.request();
+    if (request.headers()["x-zudo-composer-operation"] !== "editorial-save") return route.continue();
+    pending++;
+    await commit.promise;
+    const response = await route.fetch({ headers: { ...request.headers(), origin: host.origin, "sec-fetch-site": "same-origin" } });
+    expect((await response.json()).ok).toBe(true);
+    committed = true;
+    await reply.promise;
+    await route.abort("failed").catch(() => {}); // Reload already cancelled the request.
+  });
+  try {
+    await intro.fill("B");
+    await save();
+    await expect.poll(() => pending, { timeout: 30_000 }).toBe(1);
+    await intro.fill("A");
+    commit.resolve();
+    await expect.poll(() => committed, { timeout: 30_000 }).toBe(true);
+    await expect(state("Saving…")).toBeVisible();
+    await page.reload();
+    await expect(intro).toHaveValue("A", { timeout: 30_000 });
+    await expect(state("Unsaved")).toBeVisible();
+    expect(pending).toBe(1);
+    check("a reversion survives a reload before the committed save replies");
+  } finally {
+    commit.resolve();
+    reply.resolve();
+    await page.unroute(endpoint);
+  }
+  // Hold the original request across reload. Only dispatch it once, after
+  // checking that a read of the unchanged record cannot erase the later edit.
+  for (const scenario of ["missing receipt", "clear after reload", "revert after reload"]) {
+    await page.goto(`${host.origin}/content`);
+    await page.getByRole("button", { name: "Add entry" }).first().click();
+    const original = scenario === "revert after reload" ? "A" : "";
+    if (original) {
+      await intro.fill(original);
+      await save();
+      await expect(state("Draft saved")).toBeVisible({ timeout: 30_000 });
+    }
+    await intro.fill("Delayed");
+    const drop = Promise.withResolvers();
+    let delayed, missing = false, requests = 0;
+    await page.route(endpoint, async (route) => {
+      const request = route.request(), operation = request.headers()["x-zudo-composer-operation"];
+      if (operation === "editorial-save") {
+        requests++;
+        delayed = { headers: { ...(await request.allHeaders()), origin: host.origin, "sec-fetch-site": "same-origin" }, data: request.postDataBuffer() };
+        await drop.promise;
+        return route.abort("failed").catch(() => {}); // Reload may have cancelled this request.
+      }
+      if (operation === "editorial-operation") {
+        await route.fulfill({ json: { ok: true, result: { ok: true, value: null } } });
+        missing = true;
+        return;
+      }
+      return route.continue();
+    });
+    try {
+      await save();
+      await expect.poll(() => Boolean(delayed), { timeout: 30_000 }).toBe(true);
+      if (scenario === "missing receipt") {
+        await intro.fill("");
+        drop.resolve();
+        await expect.poll(() => missing, { timeout: 30_000 }).toBe(true);
+        await expect(state("Unsaved")).toBeVisible();
+        await page.reload();
+        await expect(intro).toHaveValue("", { timeout: 30_000 });
+        await expect(state("Unsaved")).toBeVisible();
+      } else {
+        await expect(state("Saving…")).toBeVisible();
+        await page.reload();
+        await expect(intro).toHaveValue("Delayed", { timeout: 30_000 });
+        await expect(state("Unconfirmed")).toBeVisible();
+        await page.keyboard.press("Control+s");
+        await intro.fill(original);
+        await expect(state("Unsaved")).toBeVisible();
+        await save();
+        await expect(state("Unconfirmed")).toBeVisible({ timeout: 30_000 });
+      }
+      const response = await page.request.post(endpoint, delayed);
+      expect((await response.json()).ok).toBe(true);
+      await page.reload();
+      await expect(intro).toHaveValue(original, { timeout: 30_000 });
+      await expect(state("Unsaved")).toBeVisible();
+      expect(requests).toBe(1);
+      check(`pre-commit reload keeps the later edit (${scenario})`);
+    } finally {
+      drop.resolve();
+      await page.unroute(endpoint);
+    }
+  }
   if (failures.length) throw new Error(`Page errors: ${failures.join("; ")}`);
   check("no page errors");
   console.log(`Blog Content history proof: ${checks.length}/${checks.length} checks passed`);

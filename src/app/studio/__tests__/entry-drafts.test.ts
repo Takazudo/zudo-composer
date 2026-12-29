@@ -55,6 +55,19 @@ describe("entry drafts", () => {
     expect(refused.get(key)).toBeUndefined();
   });
 
+  it("remembers the submitted text when reloading before the reply, but forgets a refused write", () => {
+    const drafts = opened(), old = { question: "A" }, sent = { question: "B" };
+    drafts.edit(ref, old, sent);
+    drafts.sending(key, sent);
+    drafts.edit(ref, old, old);
+    const reload = opened();
+    expect(reload.get(key)).toMatchObject({ base: old, submitted: sent, values: old });
+    reload.rebase(key, sent);
+    expect(reload.get(key)).toMatchObject({ base: sent, values: old });
+    drafts.sending(key, null);
+    expect(opened().get(key)).toBeUndefined();
+  });
+
   it("holds a new Entry in the browser only, and shows it in the project it belongs to", () => {
     const project = createEmptySiteProject("Studio");
     const content = project.providers.content[0]!;

@@ -217,10 +217,31 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
     clearTimeout(indexTimer);
     indexTimer = setTimeout(() => { indexTimer = undefined; void reindex(); }, delay);
   };
-  const followSaved = (project: SiteProject) => {
+  const followSaved = (project: SiteProject, atStart?: EntryDrafts["drafts"]["value"]) => {
     for (const draft of drafts.drafts.value.values()) {
-      const entry = draft.base === null ? undefined : savedEntry(project, draft.ref);
+      // A read can still see the pre-write values, including a blank first
+      // record. Only the save result can rebase edits made during that write.
+      if (drafts.isSending(draft.key)) continue;
+      // An unanswered write replaces the draft even if the text is unchanged.
+      // Never reconcile it against a read that predates that transition.
+      if (atStart && draft.submitted && atStart.get(draft.key) !== draft) continue;
+      const entry = savedEntry(project, draft.ref);
       if (!entry) continue;
+      // The old record can match a later clear or reversion while the write
+      // is still outstanding. Only the submitted values establish its base.
+      if (draft.submitted) {
+        // A field write does not claim the rest of the record. Older drafts
+        // without a field list still require a complete match.
+        const different = changedFields(entry.values, draft.submitted);
+        if (!different.some((id) => !draft.submittedFields || draft.submittedFields.includes(id))) {
+          drafts.rebase(draft.key, entry.values);
+        }
+        continue;
+      }
+      if (draft.base === null) {
+        if (changedFields(entry.values, draft.values).length === 0) drafts.discard(draft.key);
+        continue;
+      }
       const elsewhere = new Set(changedFields(draft.base, entry.values));
       if (elsewhere.size === 0) continue;
       const clash = changedFields(draft.base, draft.values).some((id) => elsewhere.has(id) && changedFields(pick(entry.values, id), pick(draft.values, id)).length > 0);
@@ -228,6 +249,8 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
     }
   };
   const read = async () => {
+    const scope = saved.value && draftScope(saved.value);
+    const atStart = drafts.drafts.value;
     answered.clear();
     const result = await source.getCurrentSiteProject({ flushSessions: false });
     if (disposed) return;
@@ -237,8 +260,9 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
     }
     const project = [...answered.values()].reduce((held, { ref, entry }) => withSaved(held, ref, entry), result.project);
     batch(() => {
-      drafts.open(draftScope(project));
-      followSaved(project);
+      const next = draftScope(project);
+      drafts.open(next);
+      followSaved(project, next === scope ? atStart : undefined);
       saved.value = project;
       if (publishedContent && !published.value) published.value = withPublished(project, publishedContent);
     });

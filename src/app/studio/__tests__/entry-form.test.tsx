@@ -66,6 +66,220 @@ describe("entry form", () => {
     expect(unknown.stage.value).toBe("saved");
   });
 
+  it("reconciles a local first save on reopen only when every stored field matches", async () => {
+    const project = brochureSite(), key = keyOf(project, "course", "course-1");
+    const published = structuredClone(project);
+    contentOf(published).entries = contentOf(published).entries.filter((entry) => entry.id !== "course-1");
+    const record = contentOf(project).entries.find((entry) => entry.id === "course-1")!;
+    record.lifecycle = "draft";
+    const name = `zudo-composer:entry-draft:${project.id}:${key}`;
+    const reopen = async (values: typeof record.values) => createEntryForm(await open(project, {
+      published,
+      stored: { [name]: JSON.stringify({ version: 1, base: null, values }) },
+    }), key)!;
+    const same = await reopen(record.values);
+    expect([same.stage.value, same.dirty.value, window.localStorage.getItem(name)]).toEqual(["draft", false, null]);
+    const later = await reopen({ ...record.values, "course-name": "Typed later" });
+    expect([later.stage.value, later.value("course-name").value]).toEqual(["unsaved", "Typed later"]);
+    expect(window.localStorage.getItem(name)).not.toBeNull();
+  });
+
+  it("shows an unconfirmed write without resubmitting, then recognizes new edits", async () => {
+    const project = brochureSite(), key = keyOf(project, "course", "course-1");
+    const { studio } = await ruled(project);
+    const editorial = studio.actions.store(contentOf(project).id)!.editorial!;
+    const write = vi.spyOn(editorial, "saveFields").mockRejectedValue(new Error("Disconnected"));
+    vi.spyOn(editorial, "readOperation").mockRejectedValue(new Error("Disconnected"));
+    const form = createEntryForm(studio, key)!;
+    form.change("course-name", "Changed name");
+    await form.submit();
+    expect([form.stage.value, form.dirty.value]).toEqual(["unconfirmed", true]);
+    await form.submit();
+    expect(write).toHaveBeenCalledTimes(1);
+    form.change("course-name", "Edited after submission");
+    expect(form.stage.value).toBe("unsaved");
+    form.change("course-name", "Changed name");
+    expect(form.stage.value).toBe("unconfirmed");
+    await form.submit();
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a deliberate clear when a refresh sees the blank Entry before the first field write", async () => {
+    const project = brochureSite(), { studio, content } = await ruled(project);
+    const ref = studio.site.drafts.create(contentOf(project).id, "course", {});
+    const key = entryKey(ref), form = createEntryForm(studio, key)!;
+    const editorial = studio.actions.store(ref.providerId)!.editorial!;
+    const save = editorial.saveFields.bind(editorial);
+    const write = vi.spyOn(editorial, "saveFields").mockImplementation(async (request) => {
+      const blank = await content.getEntry(ref.recordId);
+      if (blank.status !== "loaded") throw new Error("Missing blank Entry");
+      form.change("course-name", "");
+      contentOf(project).entries.push(blank.record);
+      await studio.site.refresh();
+      return save(request);
+    });
+    form.change("course-name", "Pending");
+    await form.submit();
+    expect(write).toHaveBeenCalledTimes(1);
+    expect([form.stage.value, form.value("course-name").value]).toEqual(["unsaved", undefined]);
+    expect(studio.site.drafts.get(key)).toMatchObject({ base: { "course-name": "Pending" }, values: {} });
+  });
+
+  it("keeps an edit back to the original after a committed write loses both replies", async () => {
+    const project = brochureSite(), key = keyOf(project, "course", "course-1");
+    const { studio, content } = await ruled(project);
+    const form = createEntryForm(studio, key)!, original = form.value("course-name").value;
+    const editorial = studio.actions.store(contentOf(project).id)!.editorial!;
+    const save = editorial.saveFields.bind(editorial);
+    const write = vi.spyOn(editorial, "saveFields").mockImplementation(async (request) => {
+      form.change("course-name", original);
+      await save(request);
+      throw new Error("Lost response");
+    });
+    vi.spyOn(editorial, "readOperation").mockRejectedValue(new Error("Disconnected"));
+    form.change("course-name", "Pending");
+    await form.submit();
+    expect([form.stage.value, form.value("course-name").value]).toEqual(["unsaved", original]);
+    const name = `zudo-composer:entry-draft:${project.id}:${key}`;
+    const stored = window.localStorage.getItem(name)!;
+    await form.submit();
+    expect(studio.dialog.value).toMatchObject({ kind: "clash", fields: ["course-name"] });
+    const record = await content.getEntry("course-1");
+    if (record.status !== "loaded") throw new Error("Missing Entry");
+    expect(record.record.values["course-name"]).toBe("Pending");
+    contentOf(project).entries = contentOf(project).entries.map((entry) => entry.id === "course-1" ? record.record : entry);
+    const reopened = createEntryForm(await open(project, { stored: { [name]: stored } }), key)!;
+    expect([reopened.stage.value, reopened.value("course-name").value]).toEqual(["unsaved", original]);
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
+  for (const edit of ["clear", "revert"]) {
+    const deliveries = ["outstanding", "missing receipt", "lost receipt", "committed", "receipt recovered"];
+    it.each(deliveries.flatMap((delivery) => ["before", "after"].map((when) => ({ delivery, when }))))(
+      `preserves a ${edit} made $when reload ($delivery)`, async ({ delivery, when }) => {
+        const project = brochureSite(), { studio, content } = await ruled(project);
+        const providerId = contentOf(project).id;
+        const ref = edit === "clear" ? studio.site.drafts.create(providerId, "course", {})
+          : { providerId, modelId: "course", recordId: "course-1" };
+        const key = entryKey(ref), form = createEntryForm(studio, key)!;
+        const original = form.value("course-name").value;
+        const store = studio.actions.store(providerId)!, editorial = store.editorial!;
+        const save = editorial.saveFields.bind(editorial);
+        const beforeCommit = ["outstanding", "missing receipt", "lost receipt"].includes(delivery);
+        const name = `zudo-composer:entry-draft:${project.id}:${key}`;
+        // A reload during the request sees only this snapshot, before any receipt lookup.
+        let snapshot = "";
+        const write = vi.spyOn(editorial, "saveFields").mockImplementation(async (request) => {
+          if (when === "before") form.change("course-name", original);
+          if (delivery === "outstanding") snapshot = window.localStorage.getItem(name)!;
+          if (!beforeCommit) await save(request);
+          throw new Error("Reply unavailable");
+        });
+        const receipt = vi.spyOn(editorial, "readOperation");
+        if (delivery === "lost receipt" || delivery === "committed") receipt.mockRejectedValue(new Error("Offline"));
+        form.change("course-name", "Pending");
+        await form.submit();
+        const read = async () => {
+          const record = await content.getEntry(ref.recordId);
+          if (record.status !== "loaded") throw new Error("Missing entry");
+          const provider = contentOf(project);
+          provider.entries = [...provider.entries.filter((item) => item.id !== ref.recordId), record.record];
+        };
+        await read();
+        const reopened = await open(project, { store: () => store, stored: { [name]: snapshot || window.localStorage.getItem(name)! } });
+        const current = createEntryForm(reopened, key)!;
+        if (when === "after") {
+          expect(current.value("course-name").value).toBe("Pending");
+          if (beforeCommit) {
+            expect(current.stage.value).toBe("unconfirmed");
+            await current.submit();
+            expect(write).toHaveBeenCalledTimes(1);
+          }
+          current.change("course-name", original);
+        }
+        const check = () => expect([current.stage.value, current.value("course-name").value]).toEqual(["unsaved", original]);
+        check();
+        if (beforeCommit) {
+          await reopened.site.refresh();
+          check();
+          await current.submit();
+          expect(current.stage.value).toBe("unconfirmed");
+          expect(write).toHaveBeenCalledTimes(1);
+          await save(write.mock.calls[0]![0]);
+          await read();
+          await reopened.site.refresh();
+        }
+        check();
+        expect(reopened.site.drafts.get(key)?.base?.["course-name"]).toBe("Pending");
+        expect(reopened.site.drafts.get(key)?.submitted).toBeUndefined();
+        expect(write).toHaveBeenCalledTimes(1);
+      },
+    );
+  }
+
+  const merges = ["none", "same field", "other field"].flatMap((later) =>
+    ["direct", "receipt", "refresh"].flatMap((via) => [false, true].map((reload) => ({ later, via, reload }))),
+  );
+  it.each(merges)("merges via $via with later edits to $later (reload: $reload)", async ({ later, via, reload }) => {
+    const project = brochureSite(), { studio, content } = await ruled(project);
+    const provider = contentOf(project), key = keyOf(project, "course", "course-1");
+    const record = provider.entries.find((item) => item.id === "course-1")!;
+    const form = createEntryForm(studio, key)!, store = studio.actions.store(provider.id)!;
+    await content.putEntry({ ...record, values: { ...record.values, "course-slug": "remote" } });
+    const editorial = store.editorial!, save = editorial.saveFields.bind(editorial);
+    const write = vi.spyOn(editorial, "saveFields").mockImplementation(async (request) => {
+      if (later === "same field") form.change("course-name", "Later");
+      if (later === "other field") form.change("course-slug", "local");
+      const result = await save(request);
+      if (via === "direct") return result;
+      throw new Error("Lost response");
+    });
+    const receipt = vi.spyOn(editorial, "readOperation");
+    if (via === "refresh") receipt.mockRejectedValue(new Error("Offline"));
+    form.change("course-name", "Submitted");
+    await form.submit();
+    expect(receipt).toHaveBeenCalledTimes(via === "direct" ? 0 : 1);
+    expect(write.mock.calls[0]![0].values).toEqual({ "course-name": "Submitted" });
+    const saved = await content.getEntry(record.id);
+    if (saved.status !== "loaded") throw new Error("Missing entry");
+    provider.entries = provider.entries.map((item) => item.id === record.id ? saved.record : item);
+    const name = `zudo-composer:entry-draft:${project.id}:${key}`;
+    const snapshot = window.localStorage.getItem(name);
+    const active = reload ? await open(project, { store: () => store, stored: snapshot ? { [name]: snapshot } : {} }) : studio;
+    if (!reload && via === "refresh") await studio.site.refresh();
+    const current = reload ? createEntryForm(active, key)! : form;
+    expect(current.value("course-slug").value).toBe(later === "other field" ? "local" : "remote");
+    expect(current.value("course-name").value).toBe(later === "same field" ? "Later" : "Submitted");
+    expect(current.dirty.value).toBe(later !== "none");
+    expect(active.site.drafts.get(key)?.submitted).toBeUndefined();
+    if (later === "other field") {
+      await current.submit();
+      expect(active.dialog.value).toMatchObject({ kind: "clash", fields: ["course-slug"], saved: { "course-slug": "remote" } });
+      expect(current.value("course-slug").value).toBe("local");
+      expect(await content.getEntry(record.id)).toMatchObject({ record: { values: { "course-slug": "remote" } } });
+    }
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks the outstanding submission after a failed read and undo", async () => {
+    const project = brochureSite(), key = keyOf(project, "course", "course-1");
+    const base = contentOf(project).entries.find((item) => item.id === "course-1")!.values;
+    const values = { ...base, "course-name": "B" };
+    const name = `zudo-composer:entry-draft:${project.id}:${key}`;
+    const { studio } = await ruled(project, { stored: { [name]: JSON.stringify({ version: 1, base, values, submitted: values }) } });
+    const form = createEntryForm(studio, key)!, editorial = studio.actions.store(contentOf(project).id)!.editorial!;
+    const read = vi.spyOn(editorial, "readEntry").mockRejectedValueOnce(new Error("Offline"));
+    const write = vi.spyOn(editorial, "saveFields");
+    form.change("course-name", "C");
+    await form.submit();
+    expect(form.writing.value?.status).toBe("failed");
+    form.change("course-name", "B");
+    expect(form.stage.value).toBe("unconfirmed");
+    await form.submit();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it("puts an Entry at the end of the group it moves to, and back in its place", async () => {
     const project = seasons();
     const form = createEntryForm(await open(project), keyOf(project, "course", "course-1"))!;

@@ -42,7 +42,10 @@ export interface Refusal {
   readonly fields: readonly EditorialFieldDiagnostic[];
 }
 
-export type SaveState = { readonly status: "saving" } | { readonly status: "failed"; readonly message: string };
+export type SaveState =
+  | { readonly status: "saving" }
+  | { readonly status: "unconfirmed"; readonly draft: EntryDraft; readonly message: string }
+  | { readonly status: "failed"; readonly message: string };
 /** "refused": the site's rules say why, field by field. "stopped": the save bar or a dialog says why. */
 export type SaveResult = "saved" | "refused" | "stopped";
 
@@ -141,11 +144,16 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     const target = store(ref.providerId);
     if (saving.value.get(key)?.status === "saving") return "stopped";
     setState(key, { status: "saving" });
-    site.drafts.sending(key, draft.values);
+    // Validation or a no-op read must not replace an earlier unanswered write.
+    site.drafts.sending(key, draft.submitted ?? draft.values);
     // What was typed into a field that the type has lost since can be neither shown nor saved.
     const known = fieldsOf(ref);
     const kept = (values: EntryValues): EntryValues => (known.size ? Object.fromEntries(Object.entries(values).filter(([id]) => known.has(id))) : values);
-    const outcome = target ? await saveEntryDraft({ store: target, draft: { ...draft, base: draft.base && kept(draft.base), values: kept(draft.values) }, keepMine })
+    const outcome = target ? await saveEntryDraft({
+      store: target, keepMine,
+      draft: { ...draft, base: draft.base && kept(draft.base), submitted: draft.submitted && kept(draft.submitted), values: kept(draft.values) },
+      onDispatch: (fields) => site.drafts.dispatch(key, draft.values, fields),
+    })
       : { status: "failed" as const, message: "This project can only be read here." };
     if (outcome.status === "saved") {
       const before = recordOf(key);
@@ -159,6 +167,12 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
         site.drafts.sending(key, null);
       });
       return "saved";
+    }
+    if (outcome.status === "unconfirmed") {
+      if (outcome.prior) site.drafts.sending(key, null);
+      else site.drafts.unconfirmed(key);
+      setState(key, { status: "unconfirmed", draft, message: outcome.message });
+      return "stopped";
     }
     site.drafts.sending(key, null);
     if (outcome.status === "clash") {
@@ -182,7 +196,7 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
       const result = await write({ key, ref: refOf(key), base: record.values, values, updatedAt: new Date().toISOString() }, keepMine);
       if (result === "refused") return told(key, refusals.value.get(key)?.fields ?? []);
       const state = saving.value.get(key);
-      if (result === "stopped") return state?.status === "failed" ? state.message : "It did not work. Try again.";
+      if (result === "stopped") return state && state.status !== "saving" ? state.message : "It did not work. Try again.";
     }
     const draft = site.drafts.get(key);
     if (draft) site.drafts.edit(draft.ref, values, withFields(draft.values, from, ids));

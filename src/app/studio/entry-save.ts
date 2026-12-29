@@ -5,7 +5,7 @@
 import { EditorialError, sameEditorialValue, type ContentEditorialBoundary, type EditorialFieldDiagnostic } from "../../content/editorial";
 import { createContentEntryRecord, type ContentStore } from "../../content/library";
 import type { ContentEntryRef } from "../../content/model";
-import { changedFields, type EntryDraft, type EntryValues } from "./entry-drafts";
+import { changedFields, editedFields, type EntryDraft, type EntryValues } from "./entry-drafts";
 
 export type EditableContentStore = Pick<ContentStore, "getEntry" | "putEntry"> & { editorial?: ContentEditorialBoundary };
 
@@ -18,6 +18,7 @@ export type SaveOutcome =
   | { readonly status: "invalid"; readonly message: string; readonly diagnostics: readonly EditorialFieldDiagnostic[] }
   /** The Entry was deleted or moved to the trash while it was being edited. */
   | { readonly status: "gone" }
+  | { readonly status: "unconfirmed"; readonly message: string; readonly prior?: boolean }
   | { readonly status: "failed"; readonly message: string };
 
 export interface SaveOptions {
@@ -26,11 +27,12 @@ export interface SaveOptions {
   /** Fields where the value typed here wins over one saved elsewhere. */
   readonly keepMine?: ReadonlySet<string>;
   readonly operationKey?: () => string;
+  readonly onDispatch?: (fields: readonly string[]) => void;
 }
 
 const ATTEMPTS = 4;
 
-export async function saveEntryDraft({ store, draft, keepMine = new Set(), operationKey = () => `draft-${crypto.randomUUID()}` }: SaveOptions): Promise<SaveOutcome> {
+export async function saveEntryDraft({ store, draft, keepMine = new Set(), onDispatch, operationKey = () => `draft-${crypto.randomUUID()}` }: SaveOptions): Promise<SaveOutcome> {
   const editorial = store.editorial;
   if (!editorial) return { status: "failed", message: "This project can only be read here." };
   const entry = draft.ref;
@@ -42,7 +44,7 @@ export async function saveEntryDraft({ store, draft, keepMine = new Set(), opera
       if (refused?.length) return { status: "invalid", message: "The site's rules refused this entry. Nothing was saved.", diagnostics: refused };
       created = await createBlank(store, entry);
     }
-    const mine = changedFields(draft.base, draft.values);
+    const mine = editedFields(draft);
     for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
       const view = await editorial.readEntry({ entry, perspective: "working" });
       const clashes = mine.filter((id) => !keepMine.has(id)
@@ -52,12 +54,19 @@ export async function saveEntryDraft({ store, draft, keepMine = new Set(), opera
       const next = { ...view.values };
       for (const id of mine) { if (Object.hasOwn(draft.values, id)) next[id] = draft.values[id]!; else delete next[id]; }
       const changed = changedFields(view.values, next);
-      if (changed.length === 0) return { status: "saved", values: next, created };
+      if (changed.length === 0) {
+        // A no-op cannot supersede an earlier write that may still commit.
+        if (draft.submitted && changedFields(draft.submitted, draft.values).length) {
+          return { status: "unconfirmed", prior: true, message: "An earlier save may still be in progress. Keep a copy of your edits and reload to check." };
+        }
+        return { status: "saved", values: next, created };
+      }
       const request = {
         entry, expected: view.expected, operationKey: operationKey(),
         values: Object.fromEntries(changed.filter((id) => Object.hasOwn(next, id)).map((id) => [id, next[id]!])),
         clear: changed.filter((id) => !Object.hasOwn(next, id)),
       };
+      onDispatch?.(changed);
       try {
         await editorial.saveFields(request);
         return { status: "saved", values: next, created };
@@ -67,7 +76,7 @@ export async function saveEntryDraft({ store, draft, keepMine = new Set(), opera
         // The answer was lost, not necessarily the write: ask for the receipt before trying again.
         const receipt = await editorial.readOperation({ entry, operationKey: request.operationKey }).catch(() => null);
         if (receipt) return { status: "saved", values: next, created };
-        throw cause;
+        return { status: "unconfirmed", message: "Keep a copy of your edits. Reload to check whether the draft was saved." };
       }
     }
     return { status: "failed", message: "Other saves kept getting in first. Try again." };
