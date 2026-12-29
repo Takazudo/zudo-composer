@@ -27,7 +27,7 @@ export interface SaveOptions {
   /** Fields where the value typed here wins over one saved elsewhere. */
   readonly keepMine?: ReadonlySet<string>;
   readonly operationKey?: () => string;
-  readonly onDispatch?: () => void;
+  readonly onDispatch?: (fields: readonly string[]) => void;
 }
 
 const ATTEMPTS = 4;
@@ -66,7 +66,7 @@ export async function saveEntryDraft({ store, draft, keepMine = new Set(), onDis
         values: Object.fromEntries(changed.filter((id) => Object.hasOwn(next, id)).map((id) => [id, next[id]!])),
         clear: changed.filter((id) => !Object.hasOwn(next, id)),
       };
-      onDispatch?.();
+      onDispatch?.(changed);
       try {
         await editorial.saveFields(request);
         return { status: "saved", values: next, created };

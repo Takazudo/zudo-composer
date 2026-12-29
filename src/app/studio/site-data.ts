@@ -230,7 +230,12 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
       // The old record can match a later clear or reversion while the write
       // is still outstanding. Only the submitted values establish its base.
       if (draft.submitted) {
-        if (changedFields(entry.values, draft.submitted).length === 0) drafts.rebase(draft.key, entry.values);
+        // A field write does not claim the rest of the record. Older drafts
+        // without a field list still require a complete match.
+        const different = changedFields(entry.values, draft.submitted);
+        if (!different.some((id) => !draft.submittedFields || draft.submittedFields.includes(id))) {
+          drafts.rebase(draft.key, entry.values);
+        }
         continue;
       }
       if (draft.base === null) {

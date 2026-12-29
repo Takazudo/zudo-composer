@@ -20,6 +20,8 @@ export interface EntryDraft {
   readonly values: EntryValues;
   /** An unanswered write. A later edit can equal the old base and still be intentional. */
   readonly submitted?: EntryValues;
+  /** Only these fields were written or cleared. The rest can change elsewhere. */
+  readonly submittedFields?: readonly string[];
   readonly updatedAt: string;
 }
 
@@ -39,7 +41,7 @@ export interface EntryDrafts {
   /** The values on their way to the project, until `null` ends it. An edit back to the text before them still counts then. */
   sending(key: string, values: EntryValues | null): void;
   /** Persist the outgoing snapshot before the write can outlive this tab. */
-  dispatch(key: string, values: EntryValues): void;
+  dispatch(key: string, values: EntryValues, fields: readonly string[]): void;
   isSending(key: string): boolean;
   unconfirmed(key: string): void;
   /** The saved values changed underneath: keep the typed fields, take the rest. */
@@ -77,9 +79,11 @@ function parseDraft(key: string, text: string | null): EntryDraft | null {
   const ref = parseEntryKey(key);
   if (!ref || !text) return null;
   try {
-    const value = JSON.parse(text) as { version?: unknown; base?: unknown; values?: unknown; submitted?: unknown; updatedAt?: unknown };
+    const value = JSON.parse(text) as { version?: unknown; base?: unknown; values?: unknown; submitted?: unknown; submittedFields?: unknown; updatedAt?: unknown };
     if (value.version !== 1 || !record(value.values) || !(value.base === null || record(value.base))) return null;
-    return { key, ref, base: value.base, values: value.values, submitted: record(value.submitted) ? value.submitted : undefined, updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : "" };
+    const fields = value.submittedFields;
+    const submittedFields = Array.isArray(fields) && fields.length && fields.every((id) => typeof id === "string") ? fields : undefined;
+    return { key, ref, base: value.base, values: value.values, submittedFields, submitted: record(value.submitted) ? value.submitted : undefined, updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : "" };
   } catch {
     return null;
   }
@@ -89,7 +93,7 @@ export function createEntryDrafts(storage: () => Storage | null = () => window.l
   const drafts = signal<ReadonlyMap<string, EntryDraft>>(new Map());
   const stored = signal(true);
   const listeners = new Set<() => void>();
-  const sent = new Map<string, EntryValues>();
+  const sent = new Map<string, { values: EntryValues; fields?: readonly string[] }>();
   let scope: string | null = null;
   const publish = (next: ReadonlyMap<string, EntryDraft>) => { drafts.value = next; for (const listener of listeners) listener(); };
   const area = (): Storage | null => { try { return storage(); } catch { return null; } };
@@ -102,7 +106,11 @@ export function createEntryDrafts(storage: () => Storage | null = () => window.l
       // One storage key per Entry, so two tabs editing different Entries never overwrite each other.
       // A reload can end the tab before a write returns. Include the pending
       // values with edits so a reversion to the old base survives that reload.
-      if (draft) target.setItem(prefix() + key, JSON.stringify({ version: 1, base: draft.base, values: draft.values, submitted: sent.get(key) ?? draft.submitted, updatedAt: draft.updatedAt }));
+      const outgoing = sent.get(key);
+      if (draft) target.setItem(prefix() + key, JSON.stringify({
+        version: 1, base: draft.base, values: draft.values, updatedAt: draft.updatedAt,
+        submitted: outgoing?.values ?? draft.submitted, submittedFields: outgoing?.fields ?? draft.submittedFields,
+      }));
       else target.removeItem(prefix() + key);
       stored.value = true;
     } catch { stored.value = false; }
@@ -148,7 +156,7 @@ export function createEntryDrafts(storage: () => Storage | null = () => window.l
       const base = previous ? previous.base : saved;
       const submitted = previous?.submitted;
       const same = base !== null && !submitted && !sent.has(key) && changedFields(base, values).length === 0;
-      set(key, same ? null : { key, ref, base, values, submitted, updatedAt: new Date().toISOString() });
+      set(key, same ? null : { key, ref, base, values, submitted, submittedFields: previous?.submittedFields, updatedAt: new Date().toISOString() });
     },
     create(providerId, modelId, values) {
       const ref = entryRef(providerId, createContentEntryRecord(modelId, {}, {}));
@@ -159,29 +167,34 @@ export function createEntryDrafts(storage: () => Storage | null = () => window.l
     discard: (key) => set(key, null),
     discardAll() { for (const key of [...drafts.value.keys()]) set(key, null); },
     sending(key, values) {
-      if (values) { sent.set(key, values); return; }
+      if (values) { sent.set(key, { values }); return; }
       const draft = drafts.value.get(key);
       sent.delete(key);
       if (draft?.base && editedFields(draft).length === 0) set(key, null);
       else if (draft) write(key, draft);
     },
-    dispatch(key, values) {
-      sent.set(key, values);
+    dispatch(key, values, fields) {
+      sent.set(key, { values, fields });
       const draft = drafts.value.get(key);
       if (draft) write(key, draft);
     },
     isSending: (key) => sent.has(key),
     unconfirmed(key) {
-      const submitted = sent.get(key), draft = drafts.value.get(key);
+      const outgoing = sent.get(key), draft = drafts.value.get(key);
       sent.delete(key);
-      if (draft && submitted) set(key, { ...draft, submitted });
+      if (draft && outgoing) set(key, { ...draft, submitted: outgoing.values, submittedFields: outgoing.fields });
     },
     rebase(key, saved) {
       const draft = drafts.value.get(key);
       if (!draft) return;
-      const sending = sent.get(key);
-      const values = withFields(saved, draft.values, sending ? changedFields(sending, draft.values) : editedFields(draft));
-      set(key, changedFields(saved, values).length ? { ...draft, base: saved, values, submitted: undefined } : null);
+      const sending = sent.get(key)?.values;
+      const snapshot = sending ?? draft.submitted ?? draft.base;
+      const values = withFields(saved, draft.values, changedFields(snapshot, draft.values));
+      const later = changedFields(saved, values);
+      // A recovered write can include remote edits the author never saw.
+      // Keep the original comparison point for fields edited since submission.
+      const base = !sending && draft.submitted ? withFields(saved, draft.submitted, later) : saved;
+      set(key, later.length ? { key, ref: draft.ref, base, values, updatedAt: draft.updatedAt } : null);
     },
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     dispose() { listeners.clear(); if (typeof window !== "undefined") window.removeEventListener("storage", external); },

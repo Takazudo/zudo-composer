@@ -80,16 +80,16 @@ export function createEntryForm(studio: StudioState, key: string): EntryForm | n
   const fresh = computed(() => record.value === undefined && draft.value?.base === null);
   const writing = computed(() => {
     const state = studio.actions.saving.value.get(key);
-    if (state && state.status !== "unconfirmed") return state;
+    if (state?.status === "saving") return state;
     const local = draft.value;
-    if (!local?.submitted) return undefined;
-    if (state && changedFields(state.draft.values, local.values).length === 0) return state;
+    if (state?.status === "unconfirmed" && local?.submitted && changedFields(state.draft.values, local.values).length === 0) return state;
     // Reload loses the in-memory status, but the original request can still
     // commit. Do not submit those same values again under another key.
-    if (changedFields(local.submitted, local.values).length === 0) {
+    // A failed preliminary read for another edit did not resolve this write.
+    if (local?.submitted && changedFields(local.submitted, local.values).length === 0) {
       return { status: "unconfirmed" as const, draft: local, message: "The last save is unconfirmed. Keep a copy of your edits and reload to check." };
     }
-    return undefined;
+    return state?.status === "failed" && local ? state : undefined;
   });
   const changed = memo(() => (live.value === null ? [] : changedFields(live.value, values.value)));
   const unread = signal<ReadonlyMap<string, string>>(new Map());

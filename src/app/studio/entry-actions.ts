@@ -152,7 +152,7 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     const outcome = target ? await saveEntryDraft({
       store: target, keepMine,
       draft: { ...draft, base: draft.base && kept(draft.base), submitted: draft.submitted && kept(draft.submitted), values: kept(draft.values) },
-      onDispatch: () => site.drafts.dispatch(key, draft.values),
+      onDispatch: (fields) => site.drafts.dispatch(key, draft.values, fields),
     })
       : { status: "failed" as const, message: "This project can only be read here." };
     if (outcome.status === "saved") {

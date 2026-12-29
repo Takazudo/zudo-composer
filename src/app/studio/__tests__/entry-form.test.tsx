@@ -217,6 +217,59 @@ describe("entry form", () => {
     );
   }
 
+  it.each(["none", "same field", "other field"])("recovers a merged write with later edits to %s", async (later) => {
+    const project = brochureSite(), { studio, content } = await ruled(project);
+    const provider = contentOf(project), key = keyOf(project, "course", "course-1");
+    const record = provider.entries.find((item) => item.id === "course-1")!;
+    const form = createEntryForm(studio, key)!, store = studio.actions.store(provider.id)!;
+    await content.putEntry({ ...record, values: { ...record.values, "course-slug": "remote" } });
+    const editorial = store.editorial!, save = editorial.saveFields.bind(editorial);
+    const write = vi.spyOn(editorial, "saveFields").mockImplementation(async (request) => {
+      if (later === "same field") form.change("course-name", "Later");
+      if (later === "other field") form.change("course-slug", "local");
+      await save(request);
+      throw new Error("Lost response");
+    });
+    vi.spyOn(editorial, "readOperation").mockRejectedValue(new Error("Offline"));
+    form.change("course-name", "Submitted");
+    await form.submit();
+    expect(write.mock.calls[0]![0].values).toEqual({ "course-name": "Submitted" });
+    const saved = await content.getEntry(record.id);
+    if (saved.status !== "loaded") throw new Error("Missing entry");
+    provider.entries = provider.entries.map((item) => item.id === record.id ? saved.record : item);
+    const name = `zudo-composer:entry-draft:${project.id}:${key}`;
+    const reopened = await open(project, { store: () => store, stored: { [name]: window.localStorage.getItem(name)! } });
+    const current = createEntryForm(reopened, key)!;
+    expect(current.value("course-slug").value).toBe(later === "other field" ? "local" : "remote");
+    expect(current.value("course-name").value).toBe(later === "same field" ? "Later" : "Submitted");
+    expect(current.dirty.value).toBe(later !== "none");
+    expect(reopened.site.drafts.get(key)?.submitted).toBeUndefined();
+    if (later === "other field") {
+      await current.submit();
+      expect(reopened.dialog.value).toMatchObject({ kind: "clash", fields: ["course-slug"] });
+    }
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks the outstanding submission after a failed read and undo", async () => {
+    const project = brochureSite(), key = keyOf(project, "course", "course-1");
+    const base = contentOf(project).entries.find((item) => item.id === "course-1")!.values;
+    const values = { ...base, "course-name": "B" };
+    const name = `zudo-composer:entry-draft:${project.id}:${key}`;
+    const { studio } = await ruled(project, { stored: { [name]: JSON.stringify({ version: 1, base, values, submitted: values }) } });
+    const form = createEntryForm(studio, key)!, editorial = studio.actions.store(contentOf(project).id)!.editorial!;
+    const read = vi.spyOn(editorial, "readEntry").mockRejectedValueOnce(new Error("Offline"));
+    const write = vi.spyOn(editorial, "saveFields");
+    form.change("course-name", "C");
+    await form.submit();
+    expect(form.writing.value?.status).toBe("failed");
+    form.change("course-name", "B");
+    expect(form.stage.value).toBe("unconfirmed");
+    await form.submit();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it("puts an Entry at the end of the group it moves to, and back in its place", async () => {
     const project = seasons();
     const form = createEntryForm(await open(project), keyOf(project, "course", "course-1"))!;
