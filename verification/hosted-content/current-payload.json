@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "ce5b55b11a6643980404448db72a431f1752f7bb",
-  "payloadSha256": "f90dd7295646d710f61ba1ea82e282687b947029e2c674b6971441518406f40e",
+  "packageOutputSha": "f19afe8e97e1b4df71fed46ec3351628062949bc",
+  "payloadSha256": "1d21f75850e9680651d19714be0d696050daa2bb01efdf435dac81b68fabc995",
   "rawPackageJsonSha256": "fb45c24b43695976eb7abc6b7510740a336632b3c83fc8a93289d590b1c5acb2",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1968,9 +1968,9 @@
     },
     {
       "path": "src/app/studio/entry-actions.ts",
-      "bytes": 26975,
+      "bytes": 26989,
       "mode": 420,
-      "sha256": "6b9cc98e0048668725b76217c08fae064107e53eaadde15bce6eb19f804c6106"
+      "sha256": "1ae951c5b0a7f75a6cfd640a7e074c81b654029e601c409623f7fcd1941347b3"
     },
     {
       "path": "src/app/studio/entry-dialogs.tsx",
@@ -1980,9 +1980,9 @@
     },
     {
       "path": "src/app/studio/entry-drafts.ts",
-      "bytes": 10407,
+      "bytes": 11402,
       "mode": 420,
-      "sha256": "f0101e96b078be8fb84c2d33beb6896d3e90d9ec55696a6b1b0439b9d26d480b"
+      "sha256": "3c41823788aaf914743916b0c48e14246f575d257f4bff5e7c2e3c42f37a2d68"
     },
     {
       "path": "src/app/studio/entry-editor.tsx",
@@ -1998,9 +1998,9 @@
     },
     {
       "path": "src/app/studio/entry-form.ts",
-      "bytes": 11540,
+      "bytes": 11672,
       "mode": 420,
-      "sha256": "39a729b23b86dfe5c3d90c8e80667ff98f1cd216cc9331950734f709ca14aeb2"
+      "sha256": "317a79dfe200971c138c5eadced4b3e4ca82a11b442f0d078109da118713b473"
     },
     {
       "path": "src/app/studio/entry-links.ts",
@@ -2040,9 +2040,9 @@
     },
     {
       "path": "src/app/studio/entry-save.ts",
-      "bytes": 5656,
+      "bytes": 5688,
       "mode": 420,
-      "sha256": "8495a24fff56c12ed307182a67aa4093d9259b6a0546f4c9d5d7866e6e072a21"
+      "sha256": "32dad8bd747ed3a2368f51c6f32ef2eb3eedf209d5cf48256c566b230bf47935"
     },
     {
       "path": "src/app/studio/entry-text.ts",
@@ -2448,9 +2448,9 @@
     },
     {
       "path": "src/app/studio/site-data.ts",
-      "bytes": 17030,
+      "bytes": 17293,
       "mode": 420,
-      "sha256": "4dfcd04666fead21ae766b565536650f9b4abbc3c234e16fa757afd7b5ed5e5d"
+      "sha256": "56ee7ee2bd8673b943bd9e64a974e22ad564bf6cdf6be26fd6cfb22fc0bb6fef"
     },
     {
       "path": "src/app/studio/site-index.ts",
