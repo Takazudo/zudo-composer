@@ -98,7 +98,9 @@ export function createEntryDrafts(storage: () => Storage | null = () => window.l
     try {
       if (!target) throw new Error("No browser storage.");
       // One storage key per Entry, so two tabs editing different Entries never overwrite each other.
-      if (draft) target.setItem(prefix() + key, JSON.stringify({ version: 1, base: draft.base, values: draft.values, submitted: draft.submitted, updatedAt: draft.updatedAt }));
+      // A reload can end the tab before a write returns. Include the pending
+      // values with edits so a reversion to the old base survives that reload.
+      if (draft) target.setItem(prefix() + key, JSON.stringify({ version: 1, base: draft.base, values: draft.values, submitted: sent.get(key) ?? draft.submitted, updatedAt: draft.updatedAt }));
       else target.removeItem(prefix() + key);
       stored.value = true;
     } catch { stored.value = false; }
@@ -159,6 +161,7 @@ export function createEntryDrafts(storage: () => Storage | null = () => window.l
       const draft = drafts.value.get(key);
       sent.delete(key);
       if (draft?.base && editedFields(draft).length === 0) set(key, null);
+      else if (draft) write(key, draft);
     },
     isSending: (key) => sent.has(key),
     unconfirmed(key) {

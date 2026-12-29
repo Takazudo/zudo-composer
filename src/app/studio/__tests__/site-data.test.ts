@@ -129,6 +129,26 @@ describe("site data", () => {
     data.dispose();
   });
 
+  it.each(["before", "during"])("keeps the clear when a read started %s an unanswered save returns late", async (when) => {
+    const reads: (() => void)[] = [];
+    const { data } = setup(sample, reads);
+    const initial = data.refresh();
+    reads.shift()!();
+    await initial;
+    const values = { [heading(sample)]: "Pending" };
+    const added = data.drafts.create(ref.providerId, ref.modelId, values), key = entryKey(added);
+    entries(sample).push({ ...structuredClone(saved(sample)), id: added.recordId, values: {} });
+    if (when === "during") data.drafts.sending(key, values);
+    const late = data.refresh();
+    if (when === "before") data.drafts.sending(key, values);
+    data.drafts.edit(added, null, {});
+    data.drafts.unconfirmed(key);
+    reads.shift()!();
+    await late;
+    expect(data.drafts.get(key)).toMatchObject({ submitted: values, values: {} });
+    data.dispose();
+  });
+
   it("keeps what a save was answered with when a read that began before it comes in", async () => {
     const reads: (() => void)[] = [];
     const { data, change } = setup(sample, reads);
