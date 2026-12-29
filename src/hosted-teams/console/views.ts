@@ -45,9 +45,9 @@ export interface TeamsConnectedApp {
 
 interface Feedback { errors: readonly ConsoleError[]; notice: string | null }
 /** `back`: the same-origin path to return to after signing in (an OAuth authorization request, for example). */
-export interface SignInViewProps extends Feedback { sent: boolean; google: boolean; values: { email?: string }; back?: string | null }
+export interface SignInViewProps extends Feedback { passwords?: boolean; sent: boolean; google: boolean; values: { email?: string }; back?: string | null }
 export interface DashboardViewProps extends Feedback { viewer: TeamsIdentity; projects: readonly ConsoleProjectRow[]; canCreateProject: boolean; values: { id?: string; name?: string } }
-export interface SettingsViewProps extends Feedback { viewer: TeamsIdentity; google: "connected" | "available" | "disabled"; connectedApps: readonly TeamsConnectedApp[]; values: { name?: string } }
+export interface SettingsViewProps extends Feedback { readOnly?: boolean; passwords?: boolean; confirmation?: string | null; viewer: TeamsIdentity; google: "connected" | "available" | "disabled"; connectedApps: readonly TeamsConnectedApp[]; values: { name?: string } }
 export interface MembersViewProps extends Feedback {
   viewer: TeamsIdentity; project: ConsoleProjectRow; members: readonly ConsoleMemberRow[]; invitations: readonly ConsoleInvitationRow[]; values: { email?: string };
 }
@@ -199,6 +199,10 @@ ${errorSummary(props.errors, labels)}
 ${notice(props.notice)}
 ${props.sent && notice(labels.codeSent, "code-sent")}
 ${codeFirst ? [code, request] : [request, code]}
+${props.passwords && html`<div class="zc-teams-panel__part"><div class="zc-teams-actions">
+<a class="zc-button" href="${href("/signin/password")}${props.back ? "?back=" + encodeURIComponent(props.back) : ""}">${labels.passwordSignIn}</a>
+<a href="${href("/signin/reset")}${props.back ? "?back=" + encodeURIComponent(props.back) : ""}">${labels.passwordSetup}</a>
+</div></div>`}
 </div></div>`;
 }
 
@@ -280,23 +284,32 @@ ${notice(props.notice)}
 <section class="zc-teams-section" id="profile" aria-labelledby="profile-title">
 <h2 class="zc-teams-section__title" id="profile-title">${labels.profileTitle}</h2>
 <p class="zc-teams-section__intro">${labels.email}: <span class="zc-teams-strong">${props.viewer.email}</span></p>
-<form class="zc-teams-form zc-teams-form--row" method="post" action="${href("/settings/profile")}" novalidate>
+${props.readOnly ? html`<p class="zc-teams-section__intro">${labels.displayName}: <span class="zc-teams-strong">${props.viewer.name}</span></p>
+<p class="zc-teams-section__intro">${labels.settingsSignIn}</p>`
+    : html`<form class="zc-teams-form zc-teams-form--row" method="post" action="${href("/settings/profile")}" novalidate>
 ${field({ id: "display-name", name: "name", label: labels.displayName, hint: labels.displayNameHint, value: props.values.name ?? props.viewer.name, autocomplete: "name", required: true, maxlength: 80 }, props.errors)}
 <div class="zc-teams-actions"><button class="zc-button zc-button--primary" type="submit">${consoleIcon("check")}${labels.saveProfile}</button></div>
-</form>
+</form>`}
 </section>
+${props.passwords && html`<section class="zc-teams-section"><h2 class="zc-teams-section__title">${labels.password}</h2>
+<div class="zc-teams-form"><div class="zc-teams-actions"><a class="zc-button" href="${href("/settings/password")}">${labels.passwordSetup}</a></div></div></section>`}
 ${props.google !== "disabled" && html`<section class="zc-teams-section" id="google" aria-labelledby="google-title">
 <h2 class="zc-teams-section__title" id="google-title">${labels.googleTitle}</h2>
 ${props.google === "connected"
     ? html`<p class="zc-teams-section__intro">${labels.googleConnected}</p>`
-    : html`<p class="zc-teams-section__intro">${labels.googleAvailable}</p>
-<form class="zc-teams-form" method="post" action="${href("/settings/google")}"><div class="zc-teams-actions"><button class="zc-button" type="submit">${labels.connectGoogle}</button></div></form>`}
+    : props.confirmation ? html`<p class="zc-teams-section__intro">${fill(labels.googleAvailable, { email: props.viewer.email })}</p>
+<form class="zc-teams-form" method="post" action="${href("/settings/google")}">
+<input type="hidden" name="confirmation" value="${props.confirmation}">
+<div class="zc-teams-actions"><button class="zc-button" type="submit" name="action" value="connect">${labels.connectGoogle}</button>
+<a class="zc-button zc-button--ghost" href="${href("/")}">${labels.cancel}</a></div></form>`
+    : html`<p class="zc-teams-section__intro">${labels.refreshIntro}</p>
+<div class="zc-teams-form"><div class="zc-teams-actions"><a class="zc-button" href="${href("/settings/google")}">${labels.connectGoogle}</a></div></div>`}
 </section>`}
 <section class="zc-teams-section" id="apps" aria-labelledby="apps-title">
 <h2 class="zc-teams-section__title" id="apps-title">${labels.connectedAppsTitle}</h2>
-${connectedAppsTable(props.connectedApps, context)}
+${connectedAppsTable(props.readOnly ? props.connectedApps.map(app => ({ ...app, revokeAction: undefined })) : props.connectedApps, context)}
 </section>
-<section class="zc-teams-section" aria-labelledby="signout-title">
+<section class="zc-teams-section" id="signout" aria-labelledby="signout-title">
 <h2 class="zc-teams-section__title" id="signout-title">${labels.signOutTitle}</h2>
 <p class="zc-teams-section__intro">${labels.signOutIntro}</p>
 <form class="zc-teams-form" method="post" action="${href("/signout")}"><div class="zc-teams-actions"><button class="zc-button" type="submit">${consoleIcon("log-out")}${labels.signOut}</button></div></form>
@@ -479,3 +492,63 @@ ${connectedAppsTable(props.connectedApps, context)}`;
 export const teamViews: Readonly<TeamViews> = Object.freeze({
   document: documentView, signIn, dashboard, settings, members, confirmRevoke, audit, refusal, consent, oauthMessage, connections,
 });
+
+interface PasswordPage {
+  mode: "login" | "request" | "replace";
+  email: string;
+  viewer: TeamsIdentity | null;
+  errors: ConsoleError[];
+  back: string | null;
+  binding?: string;
+}
+export function passwordView(props: PasswordPage, { labels, href }: ConsoleViewContext) {
+  const { mode, viewer, email, errors } = props;
+  const login = mode === "login";
+  const action = href(viewer ? "/settings/password" : login ? "/signin/password" : "/signin/reset");
+  const back = props.back ? "?back=" + encodeURIComponent(props.back) : "";
+  const title = login ? labels.passwordSignIn : labels.passwordSetup;
+  return html`<div class="zc-teams-narrow"><div class="zc-teams-panel">
+<div class="zc-teams-panel__head"><h1 class="zc-teams-panel__title">${title}</h1></div>
+${errorSummary(errors, labels)}
+<section class="zc-teams-panel__part">
+${!login && html`<p class="zc-teams-section__intro">${labels.passwordIntro}</p>`}
+${mode === "replace" && notice(labels.passwordSent, "reset-sent")}
+<form method="post" action="${action}" class="zc-teams-form" novalidate>
+${backField(props.back)}
+${props.binding && html`<input type="hidden" name="binding" value="${props.binding}">`}
+${viewer || mode === "replace" ? html`<p class="zc-teams-section__intro">${email}</p><input type="hidden" name="email" value="${email}" autocomplete="username">`
+    : field({ id: "email", name: "email", type: "email", label: labels.email, value: email, autocomplete: "username", required: true, verbatim: true }, errors)}
+${mode === "replace" && field({ id: "code", name: "code", label: labels.code, autocomplete: "one-time-code", verbatim: true, required: true, autofocus: !errors.length, describedBy: "reset-sent" }, errors)}
+${mode !== "request" && field({ id: "password", name: "password", type: "password", label: login ? labels.password : labels.newPassword,
+    autocomplete: login ? "current-password" : "new-password", hint: login ? undefined : labels.passwordHint, required: true }, errors)}
+<div class="zc-teams-actions"><button type="submit" class="zc-button zc-button--primary" name="action" value="${mode}">${mode === "request" ? labels.sendProof : title}</button>
+<a class="zc-button zc-button--ghost" href="${href(viewer ? "/settings" : "/signin" + back)}">${labels.cancel}</a></div>
+${login && html`<a href="${href("/signin/reset" + back)}">${labels.passwordSetup}</a>`}
+</form>
+${mode === "replace" && html`<form class="zc-teams-form" method="post" action="${action}">
+${backField(props.back)}
+${props.binding && html`<input type="hidden" name="binding" value="${props.binding}">`}
+<input type="hidden" name="email" value="${email}">
+<div class="zc-teams-actions"><button class="zc-button" type="submit" name="action" value="request">${labels.refreshCode}</button></div>
+</form>`}
+</section></div></div>`;
+}
+
+export function refreshView(viewer: TeamsIdentity, binding: string, sent: boolean, invalid: boolean, { href, labels }: ConsoleViewContext) {
+  const errors = invalid ? [{ field: "code", message: labels.codeInvalid }] : [];
+  const action = href("/settings/google");
+  const hidden = html`<input type="hidden" name="binding" value="${binding}">`;
+  return html`<div class="zc-teams-narrow"><div class="zc-teams-panel">
+<div class="zc-teams-panel__head"><h1 class="zc-teams-panel__title">${labels.googleTitle}</h1></div>
+${errorSummary(errors, labels)}
+<section class="zc-teams-panel__part">
+<p class="zc-teams-section__intro">${labels.refreshIntro} ${viewer.email}</p>
+${sent && html`${notice(labels.codeSent, "code-sent")}
+<form class="zc-teams-form" method="post" action="${action}">${hidden}
+${field({ id: "code", name: "code", label: labels.code, autocomplete: "one-time-code", required: true, verbatim: true, autofocus: !invalid, describedBy: "code-sent" }, errors)}
+<div class="zc-teams-actions"><button class="zc-button zc-button--primary" name="action" value="verify">${labels.refreshVerify}</button></div></form>`}
+<form class="zc-teams-form" method="post" action="${action}">${hidden}
+<div class="zc-teams-actions"><button class="zc-button" name="action" value="send">${labels.refreshCode}</button>
+<a class="zc-button zc-button--ghost" href="${href("/settings")}">${labels.cancel}</a></div></form>
+</section></div></div>`;
+}

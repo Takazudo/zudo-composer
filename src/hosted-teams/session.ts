@@ -63,8 +63,11 @@ async function tokenDigest(request: Request, env: HostedTeamsEnv): Promise<strin
 export async function resolveIdentity(request: Request, env: HostedTeamsEnv): Promise<TeamsIdentity | null> {
   const digest = await tokenDigest(request, env);
   if (!digest) return null;
+  // The console mounts the OAuth server's own Connected apps handler before its router.
+  // Require fresh authentication on that POST too, including consoles under a base path.
+  const disconnect = request.method === "POST" && new URL(request.url).pathname.endsWith("/settings/apps");
   const row = await env.DB.prepare(`SELECT s.id AS sessionId, u.id AS userId, u.email, u.name FROM session s JOIN user u ON u.id=s.userId
- WHERE s.token=? AND s.expiresAt>datetime('now') AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}`).bind(digest).first<TeamsIdentity>();
+ WHERE s.token=? AND ${disconnect ? FRESH_SESSION_SQL : "s.expiresAt>datetime('now')"} AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}`).bind(digest).first<TeamsIdentity>();
   return row ? { userId: row.userId, email: row.email, name: row.name, sessionId: row.sessionId } : null;
 }
 
@@ -83,4 +86,11 @@ export async function pruneExpired(db: TeamsD1Database): Promise<void> {
     db.prepare("DELETE FROM verification WHERE expiresAt<=datetime('now')"),
     db.prepare("DELETE FROM team_codes WHERE expires<=unixepoch()-86400"),
   ]);
+}
+
+export const FRESH_SESSION_SQL = "s.createdAt BETWEEN datetime('now','-5 minutes') AND datetime('now') AND s.expiresAt>datetime('now')";
+export async function freshSession(env: HostedTeamsEnv, viewer: TeamsIdentity) {
+  return !!await env.DB.prepare(`SELECT 1 FROM session s JOIN user u ON u.id=s.userId
+ WHERE s.id=? AND u.id=? AND u.email=? AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")} AND ${FRESH_SESSION_SQL}`)
+    .bind(viewer.sessionId, viewer.userId, viewer.email).first();
 }

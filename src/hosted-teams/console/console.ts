@@ -1,22 +1,25 @@
 // The teams console: server-rendered sign-in, settings, project dashboard, members/invitations and audit pages over
 // the hosted-teams services. Pages work without client JavaScript; every response carries a default-deny CSP.
 import { cancelLink, confirmLink, pendingLink, sendLinkCode } from "../account-link";
-import { GOOGLE_CALLBACK_PATH, handleGoogleCallback, googleEnabled, googleStart, googleStatus, type GoogleFlowOptions } from "../google";
-import { PRIVATE_HEADERS, normalizeEmail, safeReturnPath, sameOrigin, seeOther, validProjectId } from "../http";
+import { GOOGLE_CALLBACK_PATH, handleGoogleCallback, googleConnectionProof, googleEnabled, googleStart, googleStatus, type GoogleFlowOptions } from "../google";
+import { PRIVATE_HEADERS, normalizeEmail, normalizeName, safeReturnPath, sameOrigin, seeOther, validProjectId } from "../http";
 import { issueLoginCode, redeemCode } from "../codes";
 import { TOO_LARGE, listConnections, readCapped, revokeConnection, type OAuthServerOptions } from "../oauth";
 import type { OAuthConnectionsView, OAuthConsentView, OAuthErrorView } from "../oauth-views";
 import {
   cancelInvitation, canCreateProject, changeRole, createProject, invite, listInvitations, listMembers, listProjects,
-  projectRole, readAudit, resendInvitation, revokeMember, updateProfile, type TeamsRefusal, type TeamsResult,
+  projectRole, readAudit, resendInvitation, revokeMember, type TeamsRefusal, type TeamsResult,
 } from "../projects";
-import { resolveIdentity, signOut } from "../session";
+import { admit, issuePasswordCode, passwordLogin, refreshSettings, replacePassword, resetBrowser, sendSettingsCode, validPassword } from "../credentials";
+import { hmacSign, hmacVerify } from "../crypto";
+import { teamsReady } from "../readiness";
+import { ACTIVE_USER_SQL, FRESH_SESSION_SQL, clearedSessionCookie, freshSession, resolveIdentity, signOut } from "../session";
 import { THEME_COOKIE } from "../../theme/theme";
 import type { HostedTeamsEnv, HostedTeamsOptions, TeamsIdentity } from "../types";
 import { html, type SafeHtml } from "./html";
 import { consoleLabels, type TeamsConsoleLabels, type TeamsConsoleLocale } from "./labels";
 import {
-  linkView, projectHeader, teamViews, type ConsoleAuditEntry, type ConsoleError, type ConsoleNav, type ConsoleLink, type ConsoleProjectRow,
+  errorSummary, linkView, passwordView, refreshView, projectHeader, teamViews, type ConsoleAuditEntry, type ConsoleError, type ConsoleNav, type ConsoleLink, type ConsoleProjectRow,
   type ConsoleViewContext, type TeamViews, type TeamsConnectedApp,
 } from "./views";
 
@@ -138,6 +141,9 @@ async function readForm(request: Request): Promise<URLSearchParams | null> {
 }
 
 export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsConsole {
+  const passwords = options.passwords;
+  const healthy = async (env: HostedTeamsEnv) => passwords === undefined || await teamsReady(env, { passwords });
+  const network = (request: Request) => options.trustedNetwork ? options.trustedNetwork(request) : "installation";
   const basePath = options.basePath ?? "";
   if (basePath !== "" && !/^(?:\/[a-z0-9][a-z0-9-]*)+$/.test(basePath)) throw new TeamsConsoleConfigurationError("basePath must be empty or a lowercase path like /account.");
   const labels = consoleLabels(options.locale ?? "en", options.labels);
@@ -188,7 +194,7 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
     const failure = url.searchParams.get("google");
     const googleErrors = failure === "failed" ? [{ message: labels.googleFailed }] : failure === "expired" ? [{ message: labels.linkExpired }] : [];
     const google = !!env && googleEnabled(env);
-    const body = views.signIn({ sent: url.searchParams.get("sent") === "1", google, errors: [...googleErrors, ...errors], notice: noticeFrom(url), values, back }, context);
+    const body = views.signIn({ passwords: !!passwords, sent: url.searchParams.get("sent") === "1", google, errors: [...googleErrors, ...errors], notice: passwords && url.searchParams.get("password") === "saved" ? labels.passwordSaved : noticeFrom(url), values, back }, context);
     return page(context, status, labels.signInTitle, body, null, null, google);
   }
 
@@ -203,8 +209,10 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
     const googleErrors = url.searchParams.get("google") === "failed" ? [{ message: labels.googleConnectFailed, field: "google" }] : [];
     const apps = await connectedApps(env, viewer);
     const google = await googleStatus(env, viewer.userId);
-    const body = views.settings({ viewer, google, connectedApps: apps, errors: [...googleErrors, ...errors], notice: noticeFrom(url), values }, context);
-    return page(context, status, labels.settingsTitle, body, viewer, "settings", google === "available");
+    const confirmation = google === "available" ? await googleConnectionProof(env, viewer) : null;
+    const readOnly = !confirmation && !await freshSession(env, viewer);
+    const body = views.settings({ viewer, google, confirmation, readOnly, passwords: !!passwords, connectedApps: apps, errors: [...googleErrors, ...errors], notice: noticeFrom(url), values }, context);
+    return page(context, status, labels.settingsTitle, body, viewer, "settings", !!confirmation);
   }
 
   // ---- Project pages
@@ -313,7 +321,7 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
 
   async function handle(request: Request, env: HostedTeamsEnv, executionContext?: TeamsConsoleContext): Promise<Response | null> {
     const url = new URL(request.url);
-    if (url.pathname === GOOGLE_CALLBACK_PATH) return withSecurity(await handleGoogleCallback(request, env, googleOptions, href("/signin/link")));
+    if (url.pathname === GOOGLE_CALLBACK_PATH) return !await healthy(env) ? bare(503) : withSecurity(await handleGoogleCallback(request, env, googleOptions, href("/signin/link")));
     let rest: string;
     if (basePath === "") rest = url.pathname;
     else if (url.pathname === basePath) rest = "/";
@@ -327,6 +335,7 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
     const known = rest === "/" || rest === "/signin" || rest.startsWith("/signin/") || rest === "/signout" || rest === "/google-failed"
       || rest === "/settings" || rest.startsWith("/settings/") || rest === "/projects" || rest.startsWith("/projects/");
     if (!known) return null;
+    if (!await healthy(env)) return bare(503);
     if (!get && !post) return bare(405);
     // Exact origin for every request, and a matching Origin header on every write (login CSRF included).
     if (!sameOrigin(request, env)) return bare(403);
@@ -334,6 +343,44 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
     // Where to return after signing in: a same-origin path only (an OAuth authorization request, for example).
     const backOf = (value: string | null | undefined) => safeReturnPath(value, env.AUTH_ORIGIN, "") || null;
     const delivery = { waitUntil: (promise: Promise<unknown>) => executionContext ? executionContext.waitUntil(promise) : void promise.catch(() => undefined) };
+    if (rest === "/signin/password" || rest === "/signin/reset" || rest === "/settings/password") {
+      if (!passwords) return bare(404);
+      try {
+        const viewer = await resolveIdentity(request, env);
+        if (rest === "/settings/password" ? !viewer : !!viewer) return viewer ? redirect("/settings") : toSignIn(request);
+        const login = rest === "/signin/password";
+        const form = post ? await readForm(request) : null;
+        if (post && (!form || [...form.keys()].some(key => form.getAll(key).length !== 1))) return bare(400);
+        const binding = viewer ? await hmacSign(env.AUTH_SECRET, "password-set", viewer.sessionId) : undefined;
+        if (viewer && form && !await hmacVerify(env.AUTH_SECRET, "password-set", viewer.sessionId, form.get("binding") ?? "")) return bare(403);
+        const back = backOf(form ? form.get("back") : url.searchParams.get("back"));
+        const email = viewer?.email ?? normalizeEmail(form?.get("email")) ?? "";
+        const render = (mode: "login" | "request" | "replace", errors: ConsoleError[] = []) =>
+          page(context, errors.length ? 400 : 200, login ? labels.passwordSignIn : labels.passwordSetup,
+            passwordView({ mode, viewer, email, errors, back, binding }, context), viewer, viewer ? "settings" : null);
+        if (!form) return render(login ? "login" : "request");
+        if (!email) return render(login ? "login" : "request", [{ field: "email", message: labels.emailInvalid }]);
+        const password = form.get("password");
+        if (login) {
+          const cookie = await passwordLogin(env, passwords, email, password, network(request));
+          return cookie ? withSecurity(seeOther(back ?? href("/?notice=signed-in"), [cookie]))
+            : render("login", [{ field: "password", message: labels.passwordFailed }]);
+        }
+        const browser = resetBrowser(request, env);
+        const proof = { email, viewer, token: browser.token, network: network(request) };
+        if (form.get("action") === "request") {
+          await issuePasswordCode(env, proof, delivery);
+          const response = render("replace");
+          response.headers.append("Set-Cookie", browser.cookie());
+          return response;
+        }
+        if (form.get("action") !== "replace") return bare(400);
+        if (!validPassword(password)) return render("replace", [{ field: "password", message: labels.passwordHint }]);
+        if (!await replacePassword(env, passwords, proof, form.get("code"), password))
+          return render("replace", [{ field: "code", message: labels.codeInvalid }]);
+        return redirect("/signin?password=saved" + (back ? "&back=" + encodeURIComponent(back) : ""), [clearedSessionCookie(env), browser.cookie(true)]);
+      } catch { return bare(503); }
+    }
     if (rest === "/signin/link") {
       if (!googleEnabled(env)) return bare(404);
       if (await resolveIdentity(request, env)) return redirect("/settings");
@@ -349,10 +396,10 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
           case "cancel":
             return withSecurity(await cancelLink(env, link, href("/signin") + "?back=" + encodeURIComponent(link.back)));
           case "send":
-            await sendLinkCode(env, link, delivery);
+            if (await admit(env, "send", link.email, network(request))) await sendLinkCode(env, link, delivery);
             return redirect("/signin/link?sent=1");
           case "confirm": {
-            if (form.getAll("code").length !== 1) return render(true, true);
+            if (form.getAll("code").length !== 1 || !await admit(env, "verify", link.email, network(request))) return render(true, true);
             const result = await confirmLink(env, link, form.get("code"));
             return result ? withSecurity(result) : render(true, true);
           }
@@ -420,30 +467,60 @@ export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsCons
       return dashboardPage(context, conflict ? 409 : 400, url, env, viewer, [{ message: conflict ? labels.projectConflict : labels.projectInvalid, field: conflict ? "project-id" : validProjectId(values.id) ? "project-name" : "project-id" }], values);
     }
     if (rest === "/settings") return get ? settingsPage(context, 200, url, env, viewer) : bare(405);
+    const requireSignIn = () => page(context, 403, labels.settingsTitle, html`
+<div class="zc-teams-head"><h1 class="zc-teams-title">${labels.settingsTitle}</h1></div>
+${errorSummary([{ message: labels.settingsSignIn }], labels)}
+<a class="zc-button" href="${href("/settings#signout")}">${labels.settingsTitle}</a>`, viewer, "settings");
     if (rest === "/settings/profile") {
       if (!post) return bare(405);
       const form = await readForm(request);
       if (!form) return bare(400);
-      const name = form.get("name") ?? "";
-      const updated = await updateProfile(env, viewer.userId, { name });
-      if (updated.ok) return redirect("/settings?notice=profile-saved");
-      if (updated.reason === "forbidden") return refusalPage(context, 403, viewer);
-      return settingsPage(context, 400, url, env, viewer, [{ message: labels.profileInvalid, field: "display-name" }], { name });
+      if (!await freshSession(env, viewer)) return requireSignIn();
+      const name = normalizeName(form.get("name"));
+      if (!name) return settingsPage(context, 400, url, env, viewer, [{ message: labels.profileInvalid, field: "display-name" }], { name: form.get("name") ?? "" });
+      // The user-id-only host helper cannot guard against session rotation between parsing and commit.
+      const [updated] = await env.DB.batch([env.DB.prepare(`UPDATE user SET name=?1, updatedAt=datetime('now')
+ WHERE id=?2 AND email=?3 AND emailVerified=1 AND ${ACTIVE_USER_SQL("?2")}
+ AND EXISTS(SELECT 1 FROM session s WHERE s.id=?4 AND s.userId=?2 AND ${FRESH_SESSION_SQL})`)
+        .bind(name, viewer.userId, viewer.email, viewer.sessionId)]);
+      return updated.meta?.changes ? redirect("/settings?notice=profile-saved") : requireSignIn();
     }
     if (rest === "/settings/apps/revoke") {
       if (!post) return bare(405);
       const form = await readForm(request);
       const grant = form?.get("grant");
       if (!form || form.size !== 1 || !grant) return bare(400);
+      if (!await freshSession(env, viewer)) return requireSignIn();
       if (await revokeConnectedApp(env, viewer, grant)) return redirect("/settings?notice=app-revoked#apps");
       return settingsPage(context, 409, url, env, viewer, [{ message: labels.stale, field: "apps-title" }]);
     }
-    if (rest === "/settings/google") return post ? withSecurity(await googleStart(request, env, { connect: true }, googleOptions)) : bare(405);
+    if (rest === "/settings/google") {
+      if (!googleEnabled(env)) return bare(404);
+      if (await googleStatus(env, viewer.userId) !== "available") return redirect("/settings");
+      const form = post ? await readForm(request) : null;
+      if (post && (!form || [...form.keys()].some(key => form.getAll(key).length !== 1))) return bare(400);
+      if (form?.get("action") === "connect")
+        return withSecurity(await googleStart(request, env, { connect: true, confirmation: form.get("confirmation") ?? "" }, googleOptions));
+      if (await googleConnectionProof(env, viewer)) return redirect("/settings#google");
+      const binding = await hmacSign(env.AUTH_SECRET, "refresh-google", viewer.sessionId);
+      const render = (sent = false, invalid = false) => page(context, invalid ? 400 : 200, labels.googleTitle,
+        refreshView(viewer, binding, sent, invalid, context), viewer, "settings");
+      if (!form) return render();
+      if (!await hmacVerify(env.AUTH_SECRET, "refresh-google", viewer.sessionId, form.get("binding") ?? "")) return bare(403);
+      if (form.get("action") === "send") {
+        await sendSettingsCode(env, viewer, network(request), delivery);
+        return render(true);
+      }
+      if (form.get("action") !== "verify") return bare(400);
+      const cookie = await refreshSettings(env, viewer, network(request), form.get("code"));
+      return cookie ? redirect("/settings#google", [cookie]) : render(true, true);
+    }
     return await projectRoute(context, request, url, env, viewer, rest) ?? refusalPage(context, 404, viewer);
   }
 
   async function hostPage(request: Request, env: HostedTeamsEnv, own: ConsoleHostPage): Promise<Response> {
     if (!sameOrigin(request, env)) return bare(403);
+    if (!await healthy(env)) return bare(503);
     const context = contextFor(request);
     const viewer = await resolveIdentity(request, env);
     if (!viewer) return toSignIn(request);

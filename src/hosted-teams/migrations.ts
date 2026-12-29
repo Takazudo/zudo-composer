@@ -271,17 +271,21 @@ export class TeamsMigrationError extends Error {
 
 /** Ledger rows compared with the shipped migrations: `pending` ids, and ids whose recorded checksum differs. */
 export async function readTeamsMigrationStatus(db: TeamsD1Database): Promise<{ applied: string[]; pending: string[]; mismatched: string[]; unknown: string[] }> {
-  const ledger = await db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name=?").bind(TEAMS_LEDGER_TABLE).first();
-  const rows = ledger ? (await db.prepare(`SELECT id, checksum FROM ${TEAMS_LEDGER_TABLE} ORDER BY id`).all<{ id: string; checksum: string }>()).results ?? [] : [];
+  return migrationStatus(db, TEAMS_LEDGER_TABLE, TEAMS_MIGRATIONS);
+}
+
+async function migrationStatus(db: TeamsD1Database, table: string, migrations: readonly TeamsMigration[]) {
+  const ledger = await db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name=?").bind(table).first();
+  const rows = ledger ? (await db.prepare(`SELECT id, checksum FROM ${table} ORDER BY id`).all<{ id: string; checksum: string }>()).results ?? [] : [];
   const recorded = new Map(rows.map(row => [row.id, row.checksum]));
   const applied: string[] = [], pending: string[] = [], mismatched: string[] = [];
-  for (const migration of TEAMS_MIGRATIONS) {
+  for (const migration of migrations) {
     const checksum = recorded.get(migration.id);
     if (checksum === undefined) pending.push(migration.id);
     else if (checksum !== await teamsMigrationChecksum(migration)) mismatched.push(migration.id);
     else applied.push(migration.id);
   }
-  const unknown = rows.map(row => row.id).filter(id => !TEAMS_MIGRATIONS.some(migration => migration.id === id));
+  const unknown = rows.map(row => row.id).filter(id => !migrations.some(migration => migration.id === id));
   return { applied, pending, mismatched, unknown };
 }
 
@@ -291,11 +295,15 @@ export async function readTeamsMigrationStatus(db: TeamsD1Database): Promise<{ a
  * Never reseeds or deletes data outside a down migration.
  */
 export async function applyTeamsMigrations(db: TeamsD1Database, options: { down?: boolean; target?: string } = {}): Promise<{ applied: string[] }> {
-  await db.batch([db.prepare(`CREATE TABLE IF NOT EXISTS ${TEAMS_LEDGER_TABLE} (id TEXT PRIMARY KEY, checksum TEXT NOT NULL)`)]);
-  const status = await readTeamsMigrationStatus(db);
+  return apply(db, TEAMS_LEDGER_TABLE, TEAMS_MIGRATIONS, options);
+}
+
+async function apply(db: TeamsD1Database, table: string, migrations: readonly TeamsMigration[], options: { down?: boolean; target?: string }) {
+  await db.batch([db.prepare(`CREATE TABLE IF NOT EXISTS ${table} (id TEXT PRIMARY KEY, checksum TEXT NOT NULL)`)]);
+  const status = await migrationStatus(db, table, migrations);
   if (status.mismatched.length || status.unknown.length) throw new TeamsMigrationError(`Migration ledger does not match the shipped migrations (${[...status.mismatched, ...status.unknown].join(", ")}).`);
   if (!options.down && status.pending.some(id => status.applied.some(applied => applied > id))) throw new TeamsMigrationError("Migration ledger has a gap.");
-  const order = options.down ? [...TEAMS_MIGRATIONS].reverse() : TEAMS_MIGRATIONS;
+  const order = options.down ? [...migrations].reverse() : migrations;
   const statements: TeamsD1Statement[] = [];
   const touched: string[] = [];
   for (const migration of order) {
@@ -303,10 +311,48 @@ export async function applyTeamsMigrations(db: TeamsD1Database, options: { down?
     if (options.down ? !isApplied || (options.target !== undefined && migration.id <= options.target) : isApplied || (options.target !== undefined && migration.id > options.target)) continue;
     for (const sql of teamsMigrationStatements(options.down ? migration.down : migration.up)) statements.push(db.prepare(sql));
     statements.push(options.down
-      ? db.prepare(`DELETE FROM ${TEAMS_LEDGER_TABLE} WHERE id=?`).bind(migration.id)
-      : db.prepare(`INSERT INTO ${TEAMS_LEDGER_TABLE} (id, checksum) VALUES (?, ?)`).bind(migration.id, await teamsMigrationChecksum(migration)));
+      ? db.prepare(`DELETE FROM ${table} WHERE id=?`).bind(migration.id)
+      : db.prepare(`INSERT INTO ${table} (id, checksum) VALUES (?, ?)`).bind(migration.id, await teamsMigrationChecksum(migration)));
     touched.push(migration.id);
   }
   if (statements.length) await db.batch(statements);
   return { applied: touched };
+}
+
+// Optional, independently versioned. The base account CHECK and the four base checksums never change.
+const credentialLedger = "team_credential_migrations";
+const credentials: TeamsMigration = { id: "0001", up: `CREATE TABLE team_credentials (
+ user_id TEXT PRIMARY KEY NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+ record TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>0), changed INTEGER NOT NULL DEFAULT(unixepoch())
+)
+-- next
+CREATE TABLE team_password_challenges (
+ user_id TEXT PRIMARY KEY NOT NULL REFERENCES user(id) ON DELETE CASCADE, email TEXT NOT NULL,
+ purpose TEXT NOT NULL CHECK(purpose='password-set'), browser TEXT NOT NULL UNIQUE,
+ session_id TEXT REFERENCES session(id) ON DELETE CASCADE, revision INTEGER NOT NULL,
+ digest TEXT NOT NULL, expires INTEGER NOT NULL, failures INTEGER NOT NULL DEFAULT 0 CHECK(failures BETWEEN 0 AND 5)
+)`, down: `DROP TABLE team_password_challenges
+-- next
+DROP TABLE team_credentials` };
+export const TEAMS_CREDENTIAL_MIGRATIONS: readonly TeamsMigration[] = Object.freeze([Object.freeze(credentials)]);
+
+export async function readTeamsCredentialMigrationStatus(db: TeamsD1Database) {
+  const status = await migrationStatus(db, credentialLedger, TEAMS_CREDENTIAL_MIGRATIONS);
+  // A ledger without the corresponding schema (or an unowned table) is not a usable extension.
+  const tables = await db.prepare("SELECT name, sql FROM sqlite_schema WHERE name IN ('team_credentials','team_password_challenges')").all<{name: string; sql: string}>();
+  const expected = status.applied.includes(credentials.id) ? teamsMigrationStatements(credentials.up) : [];
+  const actual = tables.results ?? [];
+  if ((actual.length !== expected.length || actual.some(row => !expected.includes(row.sql))) && !status.mismatched.includes(credentials.id))
+    status.mismatched.push(credentials.id);
+  return status;
+}
+
+export async function applyTeamsCredentialMigrations(db: TeamsD1Database, options: { down?: boolean } = {}) {
+  const core = await readTeamsMigrationStatus(db);
+  const extension = await readTeamsCredentialMigrationStatus(db);
+  if (core.pending.length || core.mismatched.length || core.unknown.length || extension.mismatched.length || extension.unknown.length)
+    throw new TeamsMigrationError("Hosted credential schema does not match the shipped migrations.");
+  if (options.down && await db.prepare("SELECT 1 FROM user LIMIT 1").first())
+    throw new TeamsMigrationError("Credential rollback requires an empty installation.");
+  return apply(db, credentialLedger, TEAMS_CREDENTIAL_MIGRATIONS, options);
 }

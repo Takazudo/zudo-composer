@@ -1,4 +1,4 @@
-import { C as normalizeEmail, D as seeOther, E as sameOrigin, F as pkceChallenge, I as randomHex, L as randomToken, M as fromBase64url, N as hmacSign, P as hmacVerify, S as emptyResponse, T as safeReturnPath, f as prepareSession, h as resolveIdentity, i as issueCode, l as ACTIVE_USER_SQL, m as readCookie, o as linkCodeDigest, s as normalizeCode, z as sha256Hex } from "./codes-DF8bRaiq.mjs";
+import { D as safeReturnPath, F as hmacSign, I as hmacVerify, L as pkceChallenge, O as sameOrigin, P as fromBase64url, R as randomHex, T as normalizeEmail, V as sha256Hex, _ as resolveIdentity, g as readCookie, i as issueCode, k as seeOther, l as ACTIVE_USER_SQL, m as prepareSession, o as linkCodeDigest, p as freshSession, s as normalizeCode, u as FRESH_SESSION_SQL, w as emptyResponse, z as randomToken } from "./codes-Boee-MQe.mjs";
 // src/hosted-teams/account-link.ts
 var lifetime = 600;
 var cookieName = (env) => env.AUTH_ORIGIN.startsWith("https:") ? "__Host-zc-link" : "zc-link";
@@ -43,14 +43,13 @@ async function sendLinkCode(env, link, delivery) {
 }
 async function confirmLink(env, link, input) {
 	const code = normalizeCode(input);
-	if (!code) return null;
 	const db = env.DB;
-	const digest = await linkCodeDigest(link.id, code);
+	const digest = await linkCodeDigest(link.id, code ?? "");
 	const accountId = randomHex();
 	const insert = db.prepare(`INSERT INTO account(id,userId,accountId,providerId,createdAt,updatedAt)
  SELECT ?4,u.id,?3,?2,datetime('now'),datetime('now') FROM user u
  WHERE ${eligible} AND u.id=?5
- AND EXISTS(SELECT 1 FROM verification WHERE identifier=?6 AND id=?7 AND expiresAt>datetime('now'))
+ AND EXISTS(SELECT 1 FROM verification WHERE identifier=?6 AND id=?7 AND expiresAt>datetime('now') AND coalesce(json_extract(value,'$.failures'),0)<5)
  AND EXISTS(SELECT 1 FROM team_codes WHERE digest=?8 AND email=u.email AND kind='login' AND consumed IS NULL AND expires>unixepoch())`).bind(link.email, link.provider, link.subject, accountId, link.userId, link.identifier, link.id, digest);
 	const session = await prepareSession(env, {
 		from: "account a",
@@ -60,6 +59,8 @@ async function confirmLink(env, link, input) {
 	});
 	const [linked] = await db.batch([
 		insert,
+		db.prepare(`UPDATE verification SET value=json_set(value,'$.failures',coalesce(json_extract(value,'$.failures'),0)+1)
+ WHERE identifier=? AND id=? AND coalesce(json_extract(value,'$.failures'),0)<5 AND NOT EXISTS(SELECT 1 FROM account WHERE id=?)`).bind(link.identifier, link.id, accountId),
 		db.prepare("UPDATE team_codes SET consumed=unixepoch(),redemption=? WHERE digest=? AND EXISTS(SELECT 1 FROM account WHERE id=?)").bind(randomHex(), digest, accountId),
 		session.statement,
 		db.prepare("DELETE FROM verification WHERE identifier=? AND EXISTS(SELECT 1 FROM account WHERE id=?)").bind(link.identifier, accountId),
@@ -91,6 +92,16 @@ function readBinding(request, env) {
 	const values = (request.headers.get("Cookie") ?? "").split(";").map((part) => part.trim()).filter((part) => part.startsWith(`${bindingCookieName(env)}=`));
 	return values.length === 1 ? values[0].slice(bindingCookieName(env).length + 1) : null;
 }
+var purpose = "settings-connect-google";
+var intent = (viewer) => JSON.stringify([
+	viewer.sessionId,
+	viewer.userId,
+	viewer.email
+]);
+/** Include this value only in the signed-in user's explicit Connect form. */
+async function googleConnectionProof(env, viewer) {
+	return await freshSession(env, viewer) ? hmacSign(env.AUTH_SECRET, purpose, intent(viewer)) : null;
+}
 /**
 * Begin a Google flow from a same-origin form POST. `connect` requires a signed-in active person without a connected
 * Google account; sign-in requires that nobody is signed in. Answers 303 to Google, or to the failure path.
@@ -101,12 +112,14 @@ async function googleStart(request, env, start, options = {}) {
 	const failure = safeReturnPath(options.failurePath ?? "/account?google=failed", env.AUTH_ORIGIN, "/");
 	try {
 		const identity = await resolveIdentity(request, env);
-		if (start.connect ? !identity || await googleStatus(env, identity.userId) !== "available" : identity) return seeOther(failure);
+		if (start.connect ? !identity || !start.confirmation || !await hmacVerify(env.AUTH_SECRET, purpose, intent(identity), start.confirmation) || !await freshSession(env, identity) || await googleStatus(env, identity.userId) !== "available" : identity) return seeOther(failure);
 		const state = randomToken(32), verifier = randomToken(48), nonce = randomToken(24);
 		const back = start.connect ? safeReturnPath(options.connectedPath ?? "/account", env.AUTH_ORIGIN, "/") : safeReturnPath(start.back, env.AUTH_ORIGIN, "/");
 		const value = {
 			verifier,
 			nonce,
+			user: identity?.userId ?? null,
+			email: identity?.email ?? null,
 			session: identity?.sessionId ?? null,
 			back
 		};
@@ -168,7 +181,7 @@ async function verifyGoogleIdToken(token, expected) {
 	if (typeof claims.exp !== "number" || claims.exp <= now || typeof claims.iat !== "number" || claims.iat > now + 300) return null;
 	if (claims.nonce !== expected.nonce || claims.email_verified !== true) return null;
 	const email = normalizeEmail(claims.email);
-	if (typeof claims.sub !== "string" || !claims.sub || claims.sub.length > 255 || !email) return null;
+	if (typeof claims.sub !== "string" || !claims.sub.trim() || claims.sub.length > 255 || !email) return null;
 	return {
 		sub: claims.sub,
 		email
@@ -207,6 +220,7 @@ async function handleGoogleCallback(request, env, options, linkPath) {
 		if (params.has("error") || !code || params.getAll("code").length !== 1 || code.length > 2048) return fail();
 		const identity = await resolveIdentity(request, env);
 		if ((identity?.sessionId ?? null) !== stored.session) return fail();
+		if (identity && (identity.userId !== stored.user || identity.email !== stored.email || !await freshSession(env, identity))) return fail();
 		const exchange = await fetcher(new Request(GOOGLE_TOKEN_ENDPOINT, {
 			method: "POST",
 			headers: {
@@ -235,7 +249,7 @@ async function handleGoogleCallback(request, env, options, linkPath) {
 			const accountId = randomHex(16);
 			const [linked] = await db.batch([db.prepare(`INSERT INTO account(id,userId,accountId,providerId,createdAt,updatedAt)
  SELECT ?1,u.id,?2,'google',datetime('now'),datetime('now') FROM user u JOIN session s ON s.userId=u.id
- WHERE u.id=?3 AND u.email=?4 AND u.emailVerified=1 AND s.id=?5 AND s.expiresAt>datetime('now') AND ${ACTIVE_USER_SQL("u.id")}
+ WHERE u.id=?3 AND u.email=?4 AND u.emailVerified=1 AND s.id=?5 AND ${FRESH_SESSION_SQL} AND ${ACTIVE_USER_SQL("u.id")}
  AND NOT EXISTS(SELECT 1 FROM account WHERE providerId='google' AND (accountId=?2 OR userId=?3))`).bind(accountId, claims.sub, identity.userId, claims.email, identity.sessionId), db.prepare("INSERT INTO team_audit(actor,subject,project_id,event) SELECT userId,userId,NULL,'google-connected' FROM account WHERE id=?").bind(accountId)]);
 			return linked?.meta?.changes ? seeOther(safeReturnPath(stored.back, env.AUTH_ORIGIN, "/"), [cleared]) : fail();
 		}
@@ -259,4 +273,4 @@ async function handleGoogleCallback(request, env, options, linkPath) {
 		return fail();
 	}
 }
-export { googleCallback as a, googleStatus as c, cancelLink as d, confirmLink as f, GOOGLE_TOKEN_ENDPOINT as i, handleGoogleCallback as l, sendLinkCode as m, GOOGLE_CALLBACK_PATH as n, googleEnabled as o, pendingLink as p, GOOGLE_JWKS_ENDPOINT as r, googleStart as s, GOOGLE_AUTHORIZATION_ENDPOINT as t, verifyGoogleIdToken as u };
+export { googleCallback as a, googleStart as c, verifyGoogleIdToken as d, cancelLink as f, sendLinkCode as h, GOOGLE_TOKEN_ENDPOINT as i, googleStatus as l, pendingLink as m, GOOGLE_CALLBACK_PATH as n, googleConnectionProof as o, confirmLink as p, GOOGLE_JWKS_ENDPOINT as r, googleEnabled as s, GOOGLE_AUTHORIZATION_ENDPOINT as t, handleGoogleCallback as u };

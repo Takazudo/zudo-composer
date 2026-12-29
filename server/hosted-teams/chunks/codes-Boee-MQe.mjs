@@ -213,8 +213,9 @@ async function tokenDigest(request, env) {
 async function resolveIdentity(request, env) {
 	const digest = await tokenDigest(request, env);
 	if (!digest) return null;
+	const disconnect = request.method === "POST" && new URL(request.url).pathname.endsWith("/settings/apps");
 	const row = await env.DB.prepare(`SELECT s.id AS sessionId, u.id AS userId, u.email, u.name FROM session s JOIN user u ON u.id=s.userId
- WHERE s.token=? AND s.expiresAt>datetime('now') AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}`).bind(digest).first();
+ WHERE s.token=? AND ${disconnect ? FRESH_SESSION_SQL : "s.expiresAt>datetime('now')"} AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}`).bind(digest).first();
 	return row ? {
 		userId: row.userId,
 		email: row.email,
@@ -236,6 +237,11 @@ async function pruneExpired(db) {
 		db.prepare("DELETE FROM verification WHERE expiresAt<=datetime('now')"),
 		db.prepare("DELETE FROM team_codes WHERE expires<=unixepoch()-86400")
 	]);
+}
+var FRESH_SESSION_SQL = "s.createdAt BETWEEN datetime('now','-5 minutes') AND datetime('now') AND s.expiresAt>datetime('now')";
+async function freshSession(env, viewer) {
+	return !!await env.DB.prepare(`SELECT 1 FROM session s JOIN user u ON u.id=s.userId
+ WHERE s.id=? AND u.id=? AND u.email=? AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")} AND ${FRESH_SESSION_SQL}`).bind(viewer.sessionId, viewer.userId, viewer.email).first();
 }
 // src/hosted-teams/codes.ts
 var CODE_LIFETIME_SECONDS = 900;
@@ -289,12 +295,14 @@ async function issueCode(env, emailInput, options, delivery, link) {
 		project: null
 	};
 	const code = randomHex(16);
-	const [result] = await env.DB.batch([env.DB.prepare(`INSERT INTO team_codes(digest,email,kind,project_id,project_name,policy,expires)
+	const issue = env.DB.prepare(`INSERT INTO team_codes(digest,email,kind,project_id,project_name,policy,expires)
  SELECT ?1,?2,k.kind,CASE WHEN k.kind='bootstrap' THEN ?4 END,CASE WHEN k.kind='bootstrap' THEN ?5 END,CASE WHEN k.kind='bootstrap' THEN ?6 END,unixepoch()+900
  FROM (SELECT CASE WHEN ?3=1 AND NOT EXISTS(SELECT 1 FROM team_installation) THEN 'bootstrap' ELSE 'login' END AS kind) k
  WHERE NOT EXISTS(SELECT 1 FROM team_codes WHERE email=?2 AND kind<>'invite' AND consumed IS NULL AND expires>unixepoch()+840)
  AND (?7 IS NULL OR EXISTS(SELECT 1 FROM verification WHERE id=?7 AND identifier=?8 AND expiresAt>datetime('now')))
- AND (k.kind='bootstrap' OR EXISTS(SELECT 1 FROM user u WHERE u.email=?2 AND (?7 IS NULL OR u.id=?9) AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}))`).bind(link ? await linkCodeDigest(link.id, code) : await sha256Hex(code), email, bootstrap ? 1 : 0, settings.project?.id ?? null, settings.project?.name ?? null, settings.policy, link?.id ?? null, link?.identifier ?? null, link?.userId ?? null)]);
+ AND (k.kind='bootstrap' OR EXISTS(SELECT 1 FROM user u WHERE u.email=?2 AND (?7 IS NULL OR u.id=?9) AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}))`).bind(link ? await linkCodeDigest(link.id, code) : await sha256Hex(code), email, bootstrap ? 1 : 0, settings.project?.id ?? null, settings.project?.name ?? null, settings.policy, link?.id ?? null, link?.identifier ?? null, link?.userId ?? null);
+	const [result] = await env.DB.batch(link ? [issue, env.DB.prepare(`UPDATE verification SET value=json_set(value,'$.failures',0)
+ WHERE id=? AND identifier=? AND changes()=1`).bind(link.id, link.identifier)] : [issue]);
 	if (!result?.meta?.changes) return "suppressed";
 	const handoff = deliverCode(env, email, code, link ? "google-link" : void 0);
 	if (delivery.waitUntil) {
@@ -347,4 +355,4 @@ async function redeemCode(env, codeInput) {
 		projectId: row.projectId
 	};
 }
-export { validSecret as A, normalizeEmail as C, seeOther as D, sameOrigin as E, pkceChallenge as F, randomHex as I, randomToken as L, fromBase64url as M, hmacSign as N, validAuthOrigin as O, hmacVerify as P, sha256Bytes as R, emptyResponse as S, safeReturnPath as T, signOut as _, issueLoginCode as a, deliverCode as b, redeemCode as c, clearedSessionCookie as d, prepareSession as f, sessionCookieName as g, resolveIdentity as h, issueCode as i, base64url as j, validProjectId as k, ACTIVE_USER_SQL as l, readCookie as m, CODE_RESEND_INTERVAL_SECONDS as n, linkCodeDigest as o, pruneExpired as p, TeamsConfigurationError as r, normalizeCode as s, CODE_LIFETIME_SECONDS as t, SESSION_LIFETIME_SECONDS as u, MAIL_CODE_URL as v, normalizeName as w, PRIVATE_HEADERS as x, MAIL_HANDOFF_HEADER as y, sha256Hex as z };
+export { validAuthOrigin as A, sha256Bytes as B, PRIVATE_HEADERS as C, safeReturnPath as D, normalizeName as E, hmacSign as F, hmacVerify as I, pkceChallenge as L, validSecret as M, base64url as N, sameOrigin as O, fromBase64url as P, randomHex as R, deliverCode as S, normalizeEmail as T, sha256Hex as V, resolveIdentity as _, issueLoginCode as a, MAIL_CODE_URL as b, redeemCode as c, SESSION_LIFETIME_SECONDS as d, clearedSessionCookie as f, readCookie as g, pruneExpired as h, issueCode as i, validProjectId as j, seeOther as k, ACTIVE_USER_SQL as l, prepareSession as m, CODE_RESEND_INTERVAL_SECONDS as n, linkCodeDigest as o, freshSession as p, TeamsConfigurationError as r, normalizeCode as s, CODE_LIFETIME_SECONDS as t, FRESH_SESSION_SQL as u, sessionCookieName as v, emptyResponse as w, MAIL_HANDOFF_HEADER as x, signOut as y, randomToken as z };

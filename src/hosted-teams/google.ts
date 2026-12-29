@@ -6,8 +6,8 @@ import { beginLink } from "./account-link";
 import { ACTIVE_USER_SQL } from "./codes";
 import { fromBase64url, hmacSign, hmacVerify, pkceChallenge, randomHex, randomToken, sha256Hex } from "./crypto";
 import { emptyResponse, normalizeEmail, safeReturnPath, sameOrigin, seeOther } from "./http";
-import { prepareSession, resolveIdentity } from "./session";
-import type { HostedTeamsEnv, HostedTeamsOptions } from "./types";
+import { FRESH_SESSION_SQL, freshSession, prepareSession, resolveIdentity } from "./session";
+import type { HostedTeamsEnv, HostedTeamsOptions, TeamsIdentity } from "./types";
 
 // Google's documented OAuth 2.0 / OpenID Connect endpoints and issuer values (developers.google.com/identity/openid-connect).
 export const GOOGLE_AUTHORIZATION_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -31,7 +31,7 @@ export async function googleStatus(env: HostedTeamsEnv, userId: string): Promise
   if (!googleEnabled(env)) return "disabled";
   return await env.DB.prepare("SELECT 1 FROM account WHERE providerId='google' AND userId=?").bind(userId).first() ? "connected" : "available";
 }
-interface StoredState { verifier: string; nonce: string; session: string | null; back: string }
+interface StoredState { verifier: string; nonce: string; user: string | null; email: string | null; session: string | null; back: string }
 const stateIdentifier = async (state: string) => `google-state:${await sha256Hex(state)}`;
 // The browser that started a flow carries an HMAC of its state, so a callback URL handed to someone else (login CSRF)
 // cannot complete in their browser. SameSite=Lax still sends it on Google's top-level redirect back.
@@ -43,20 +43,28 @@ function readBinding(request: Request, env: HostedTeamsEnv): string | null {
   return values.length === 1 ? values[0].slice(bindingCookieName(env).length + 1) : null;
 }
 
+const purpose = "settings-connect-google";
+const intent = (viewer: TeamsIdentity) => JSON.stringify([viewer.sessionId, viewer.userId, viewer.email]);
+/** Include this value only in the signed-in user's explicit Connect form. */
+export async function googleConnectionProof(env: HostedTeamsEnv, viewer: TeamsIdentity) {
+  return await freshSession(env, viewer) ? hmacSign(env.AUTH_SECRET, purpose, intent(viewer)) : null;
+}
+
 /**
  * Begin a Google flow from a same-origin form POST. `connect` requires a signed-in active person without a connected
  * Google account; sign-in requires that nobody is signed in. Answers 303 to Google, or to the failure path.
  */
-export async function googleStart(request: Request, env: HostedTeamsEnv, start: { connect: boolean; back?: string }, options: GoogleFlowOptions = {}): Promise<Response> {
+export async function googleStart(request: Request, env: HostedTeamsEnv, start: { connect: boolean; confirmation?: string; back?: string }, options: GoogleFlowOptions = {}): Promise<Response> {
   if (!googleEnabled(env)) return emptyResponse(404);
   if (request.method !== "POST" || !sameOrigin(request, env)) return emptyResponse(403);
   const failure = safeReturnPath(options.failurePath ?? "/account?google=failed", env.AUTH_ORIGIN, "/");
   try {
     const identity = await resolveIdentity(request, env);
-    if (start.connect ? !identity || await googleStatus(env, identity.userId) !== "available" : identity) return seeOther(failure);
+    if (start.connect ? !identity || !start.confirmation || !await hmacVerify(env.AUTH_SECRET, purpose, intent(identity), start.confirmation)
+      || !await freshSession(env, identity) || await googleStatus(env, identity.userId) !== "available" : identity) return seeOther(failure);
     const state = randomToken(32), verifier = randomToken(48), nonce = randomToken(24);
     const back = start.connect ? safeReturnPath(options.connectedPath ?? "/account", env.AUTH_ORIGIN, "/") : safeReturnPath(start.back, env.AUTH_ORIGIN, "/");
-    const value: StoredState = { verifier, nonce, session: identity?.sessionId ?? null, back };
+    const value: StoredState = { verifier, nonce, user: identity?.userId ?? null, email: identity?.email ?? null, session: identity?.sessionId ?? null, back };
     await env.DB.batch([env.DB.prepare(`INSERT INTO verification(id,identifier,value,expiresAt,createdAt,updatedAt)
  VALUES(?,?,?,datetime('now','+${STATE_LIFETIME_SECONDS} seconds'),datetime('now'),datetime('now'))`).bind(randomHex(16), await stateIdentifier(state), JSON.stringify(value))]);
     const target = new URL(GOOGLE_AUTHORIZATION_ENDPOINT);
@@ -102,7 +110,7 @@ export async function verifyGoogleIdToken(token: string, expected: { clientId: s
   if (typeof claims.exp !== "number" || claims.exp <= now || typeof claims.iat !== "number" || claims.iat > now + 300) return null;
   if (claims.nonce !== expected.nonce || claims.email_verified !== true) return null;
   const email = normalizeEmail(claims.email);
-  if (typeof claims.sub !== "string" || !claims.sub || claims.sub.length > 255 || !email) return null;
+  if (typeof claims.sub !== "string" || !claims.sub.trim() || claims.sub.length > 255 || !email) return null;
   return { sub: claims.sub, email };
 }
 
@@ -142,6 +150,7 @@ export async function handleGoogleCallback(request: Request, env: HostedTeamsEnv
     if (params.has("error") || !code || params.getAll("code").length !== 1 || code.length > 2048) return fail();
     const identity = await resolveIdentity(request, env);
     if ((identity?.sessionId ?? null) !== stored.session) return fail();
+    if (identity && (identity.userId !== stored.user || identity.email !== stored.email || !await freshSession(env, identity))) return fail();
     const exchange = await fetcher(new Request(GOOGLE_TOKEN_ENDPOINT, {
       method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
       body: new URLSearchParams({ grant_type: "authorization_code", code, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: env.AUTH_ORIGIN + GOOGLE_CALLBACK_PATH, code_verifier: stored.verifier }),
@@ -156,7 +165,7 @@ export async function handleGoogleCallback(request: Request, env: HostedTeamsEnv
       const [linked] = await db.batch([
         db.prepare(`INSERT INTO account(id,userId,accountId,providerId,createdAt,updatedAt)
  SELECT ?1,u.id,?2,'google',datetime('now'),datetime('now') FROM user u JOIN session s ON s.userId=u.id
- WHERE u.id=?3 AND u.email=?4 AND u.emailVerified=1 AND s.id=?5 AND s.expiresAt>datetime('now') AND ${ACTIVE_USER_SQL("u.id")}
+ WHERE u.id=?3 AND u.email=?4 AND u.emailVerified=1 AND s.id=?5 AND ${FRESH_SESSION_SQL} AND ${ACTIVE_USER_SQL("u.id")}
  AND NOT EXISTS(SELECT 1 FROM account WHERE providerId='google' AND (accountId=?2 OR userId=?3))`).bind(accountId, claims.sub, identity.userId, claims.email, identity.sessionId),
         db.prepare("INSERT INTO team_audit(actor,subject,project_id,event) SELECT userId,userId,NULL,'google-connected' FROM account WHERE id=?").bind(accountId),
       ]);
