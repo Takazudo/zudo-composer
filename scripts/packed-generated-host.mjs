@@ -90,8 +90,11 @@ export async function createPackedGeneratedHost({ root, workspace, roots, tarbal
   await run(pnpm, ["install", "--no-frozen-lockfile"], proof, { env });
   await run(pnpm, ["install", "--frozen-lockfile"], proof, { env });
   await assertInstalledHost(proof, env, roots);
-  for (const command of ["check", "auth:setup", "auth:migrate", "auth:status", "auth:proof"]) {
-    await run(pnpm, ["run", command], proof, { env });
+  await run(pnpm, ["run", "check"], proof, { env });
+  await run(pnpm, ["run", "build:site"], proof, { env });
+  await run(process.execPath, [join(proof, "hosted/build.mjs")], proof, { env });
+  for (const mode of ["migrate", "migrate", "status", "proof"]) {
+    await run(process.execPath, [join(proof, "hosted/local.mjs"), mode], proof, { env });
   }
   assert.deepEqual(await snapshotGeneratedHost(hosted), hostedSnapshot);
   const createdSnapshot = await snapshotGeneratedHost(created);
