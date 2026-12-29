@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "2fdd057d441febc4f4b235fcfea319c73158b221",
-  "payloadSha256": "143ddbc44beff28e09aff0db502ab62a5c3daf30001e8de22b7efdfa31e1d0c4",
+  "packageOutputSha": "2e5b62af21be05c8044e1699b11e85e00d64ca61",
+  "payloadSha256": "1987713e819316ecf37c6d747d3012260a0321d570fa1888499321341beed461",
   "rawPackageJsonSha256": "6104deaabbb0511be801a79fe5e7c4b3444f603740e9c17a131491b569955d98",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -974,7 +974,7 @@
       "path": "server/creator/project.mjs",
       "bytes": 13514,
       "mode": 420,
-      "sha256": "ead1437a54f915218e1a7eacbb703ecd68e754351b6484af9467fae3b77d9fe8"
+      "sha256": "44584bc954cc5aa8080e2d03b7fa29b51f0a7a64c9bbbf48d570a6660b08fe55"
     },
     {
       "path": "server/dev-server.d.mts",
@@ -4812,21 +4812,21 @@
     },
     {
       "path": "templates/hosted-auth/HOSTED.md",
-      "bytes": 4707,
+      "bytes": 4766,
       "mode": 420,
-      "sha256": "965b246680b0f3809588a28cc81766afdac2ab30e6f3bb95074249426ab1a7ce"
+      "sha256": "81c348c936d9fbbf47ce698db092d3228f5fec615bf0265844276ff172bae81f"
     },
     {
       "path": "templates/hosted-auth/hosted/bindings.example.json",
       "bytes": 555,
       "mode": 420,
-      "sha256": "256bc5a2e5f9f24f3c9dee7aa495956f613d011af1349b7b2475d2421e2bb096"
+      "sha256": "ee9a49a7628c594a328fd6ff315f97d5b8bdd740788ba35ac2d8ab1be113f92b"
     },
     {
       "path": "templates/hosted-auth/hosted/build.mjs",
       "bytes": 598,
       "mode": 420,
-      "sha256": "7032e3b3f7834c051b45b0de2c6aa42ba54308eb9747b055f608c72a75cce75a"
+      "sha256": "901a5abfff39112a6cdb6c02b337c5e1def63b74d3e9e5fbe9e52b98333d8485"
     },
     {
       "path": "templates/hosted-auth/hosted/content.sql",
@@ -4838,7 +4838,7 @@
       "path": "templates/hosted-auth/hosted/local.mjs",
       "bytes": 13178,
       "mode": 420,
-      "sha256": "d10e03253056d01025e4af871026d3f95556d94ef3d006a9df1691200ebd35eb"
+      "sha256": "b7a881a8be3560b5f31022a01b04b3aac1c3dc62267573a24a29a49df4d11324"
     },
     {
       "path": "templates/hosted-auth/hosted/mail.mjs",
