@@ -2,7 +2,7 @@
 // Runs in a Worker or in Node; no DOM, UI runtime, Node built-ins or third-party dependencies.
 export type {
   CodeDelivery, CodeIssuance, HostedTeamsEnv, HostedTeamsOptions, ProjectActor, ProjectCreationPolicy,
-  TeamsD1Database, TeamsD1Statement, TeamsIdentity, TeamsServiceBinding,
+  TeamsD1Database, TeamsD1Statement, TeamsIdentity, TeamsServiceBinding, TeamsPasswordOptions, TeamsPasswordRecord,
 } from "./types";
 export { PROJECT_CREATION_POLICIES } from "./types";
 export {
@@ -10,6 +10,7 @@ export {
   type ActiveRole, type AppScope, type TeamCapability, type TeamRole,
 } from "./roles";
 export {
+  TEAMS_CREDENTIAL_MIGRATIONS, applyTeamsCredentialMigrations, readTeamsCredentialMigrationStatus,
   TEAMS_LEDGER_TABLE, TEAMS_MIGRATIONS, TEAMS_TABLES, TEAMS_TRIGGERS, TeamsMigrationError,
   applyTeamsMigrations, readTeamsMigrationStatus, teamsMigrationChecksum, teamsMigrationStatements, type TeamsMigration,
 } from "./migrations";
@@ -28,5 +29,5 @@ export { clientFor, parseClientRegistry, validClientRegistry, type TeamsAppClien
 export { readinessResponse, teamsReady } from "./readiness";
 export {
   GOOGLE_AUTHORIZATION_ENDPOINT, GOOGLE_CALLBACK_PATH, GOOGLE_JWKS_ENDPOINT, GOOGLE_TOKEN_ENDPOINT,
-  googleCallback, googleEnabled, googleStart, googleStatus, verifyGoogleIdToken, type GoogleFlowOptions,
+  googleCallback, googleConnectionProof, googleEnabled, googleStart, googleStatus, verifyGoogleIdToken, type GoogleFlowOptions,
 } from "./google";

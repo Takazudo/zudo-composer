@@ -1,5 +1,5 @@
-import { A as validSecret, D as seeOther, E as sameOrigin, F as pkceChallenge, I as randomHex, L as randomToken, N as hmacSign, O as validAuthOrigin, P as hmacVerify, R as sha256Bytes, S as emptyResponse, h as resolveIdentity, k as validProjectId, w as normalizeName, x as PRIVATE_HEADERS, z as sha256Hex } from "./codes-DF8bRaiq.mjs";
-import { S as grantableScopes, f as projectRole, n as parseClientRegistry, t as clientFor, y as APP_SCOPES } from "./registry-D0LM7sHb.mjs";
+import { A as validAuthOrigin, B as sha256Bytes, C as PRIVATE_HEADERS, E as normalizeName, F as hmacSign, I as hmacVerify, L as pkceChallenge, M as validSecret, O as sameOrigin, R as randomHex, V as sha256Hex, _ as resolveIdentity, j as validProjectId, k as seeOther, w as emptyResponse, z as randomToken } from "./codes-CvF2LWd-.mjs";
+import { S as grantableScopes, f as projectRole, n as parseClientRegistry, t as clientFor, y as APP_SCOPES } from "./registry-DcIyCnyb.mjs";
 // src/hosted-teams/oauth-views.ts
 /** Shown next to each scope on the consent page and in Connected apps. */
 var OAUTH_SCOPE_DESCRIPTIONS = Object.freeze({

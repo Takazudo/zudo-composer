@@ -111,6 +111,10 @@ interface HostedTeamsEnv {
 type ProjectCreationPolicy = "bootstrap-only" | "founders" | "any-verified-user";
 /** Host configuration that is not a binding. */
 interface HostedTeamsOptions {
+    /** Omit for code/Google-only hosts. Requires the optional credential schema. */
+    passwords?: TeamsPasswordOptions;
+    /** A host-authenticated network bucket. Absent a trusted source, share one installation bucket. */
+    trustedNetwork?: (request: Request) => string;
     /** Recorded on the installation at bootstrap. Default `bootstrap-only`. */
     projectCreation?: ProjectCreationPolicy;
     /** The fixed project created with the founder as admin at bootstrap. Required for `bootstrap-only`. */
@@ -127,6 +131,21 @@ interface TeamsIdentity {
     email: string;
     name: string;
     sessionId: string;
+}
+/** Fixed, bounded host KDF. Salt and result are lower-case hex. Verify with a constant-time primitive. */
+interface TeamsPasswordRecord {
+    version: "scrypt-v1";
+    N: 16384;
+    r: 8;
+    p: 5;
+    salt: string;
+    result: string;
+}
+interface TeamsPasswordOptions {
+    /** The private sender accepts the password-set purpose and explains the original form. */
+    mailPurpose: "password-set";
+    hash(password: string, parameters: Omit<TeamsPasswordRecord, "result">): Promise<string>;
+    verify(password: string, record: Readonly<TeamsPasswordRecord>): Promise<boolean>;
 }
 
 /** A protected resource of one project: an exact path on AUTH_ORIGIN and the scopes it understands. */
@@ -211,6 +230,20 @@ interface TeamsConsoleLabels {
     linkCancel: string;
     linkInvalid: string;
     linkExpired: string;
+    password: string;
+    passwordSignIn: string;
+    passwordFailed: string;
+    passwordSetup: string;
+    passwordHint: string;
+    passwordIntro: string;
+    passwordSent: string;
+    newPassword: string;
+    passwordSaved: string;
+    sendProof: string;
+    cancel: string;
+    refreshIntro: string;
+    refreshCode: string;
+    refreshVerify: string;
     dashboardTitle: string;
     dashboardIntro: string;
     noProjects: string;
@@ -400,6 +433,7 @@ interface Feedback {
 }
 /** `back`: the same-origin path to return to after signing in (an OAuth authorization request, for example). */
 interface SignInViewProps extends Feedback {
+    passwords?: boolean;
     sent: boolean;
     google: boolean;
     values: {
@@ -417,6 +451,8 @@ interface DashboardViewProps extends Feedback {
     };
 }
 interface SettingsViewProps extends Feedback {
+    passwords?: boolean;
+    confirmation?: string | null;
     viewer: TeamsIdentity;
     google: "connected" | "available" | "disabled";
     connectedApps: readonly TeamsConnectedApp[];

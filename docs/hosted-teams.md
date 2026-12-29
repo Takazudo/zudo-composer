@@ -18,7 +18,7 @@ everything else.
 
 | Concept | Rule |
 | --- | --- |
-| Person | Global to the installation. Signs in with a one-time email code, or with Google after connecting it. |
+| Person | Global to the installation. Signs in with an email code, an optional personal password or a connected Google account. |
 | Project | The unit of content: one Site Project / Hosted Content site. Creating a project creates its team in the same D1 batch; the creator becomes admin. There is no team without a project. |
 | Roles | `admin`, `member`, `revoked`, per project. One person can hold a different role in each project. The last admin of a project cannot be demoted or revoked (database trigger). |
 | Invitation | An admin invites an email address to one project; the person joins as `member` by redeeming the emailed code. |
@@ -96,10 +96,86 @@ remains; redeeming a bootstrap or invitation code enrolls atomically.
 - Writes need a same-origin `Origin` header (`sameOrigin`); post-write
   redirects use `safeReturnPath`, never a request-supplied absolute URL.
 
+## Optional personal passwords
+
+The default configuration needs only core migrations 0001–0004. An installation
+that enables passwords first applies the core and then calls
+`applyTeamsCredentialMigrations(db)`. Its separate checksum ledger is
+`team_credential_migrations`. Check `readTeamsCredentialMigrationStatus(db)`
+for pending, unknown or mismatched entries. Both functions come from
+`zudo-composer/hosted-teams`. Applying again is safe. Use the extension's
+`{ down: true }` only in an empty disposable test installation and before
+reversing the core. To disable passwords on a populated installation, omit
+the option and retain its tables.
+
+`team_credentials` holds one KDF record and revision per installation user.
+`team_password_challenges` holds the latest short-lived mailbox proof for that
+user. Neither table grants membership. The base account password and provider
+token fields stay NULL.
+
+Pass the same `{ passwords }` to `createTeamsConsole`, `teamsReady` and
+`readinessResponse(request, env, { passwords })`. With that option the console
+and readiness refuse an incomplete adapter, incompatible schema or absent MAIL
+binding. Declare `mailPurpose` only after the sender understands the new
+payload. Readiness checks the declared capability without sending a message.
+
+### Host adapter
+
+This Node example belongs to the host. Use a maintained implementation with
+the same bounded parameters and constant-time verification on other platforms.
+The portable entry has no Node dependency.
+
+```ts
+import { Buffer } from "node:buffer";
+import { scrypt, timingSafeEqual } from "node:crypto";
+import type { TeamsPasswordOptions } from "zudo-composer/hosted-teams";
+
+const passwords: TeamsPasswordOptions = {
+  mailPurpose: "password-set",
+  async hash(input, { salt, N, r, p }) {
+    return new Promise<string>((resolve, reject) =>
+      scrypt(input, Buffer.from(salt, "hex"), 32, { N, r, p },
+        (error, key) => error ? reject(error) : resolve(key.toString("hex"))));
+  },
+  async verify(input, record) {
+    const actual = await passwords.hash(input, record);
+    return timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(record.result, "hex"));
+  },
+};
+```
+
+The runtime supplies `scrypt-v1` with N=16384, r=8, p=5 and a new 16-byte
+random salt, and accepts a 32-byte result. Salt and result are lowercase hex.
+The fixed synthetic vector is in `src/hosted-teams/__tests__/credentials.test.ts`.
+Passwords are 15–128 Unicode code points. Spaces and normalization form matter.
+The server bounds the request and input before KDF work, uses an equivalent
+dummy record for a missing credential and admits two simultaneous KDF calls
+per isolate. Budget the host's memory and CPU accordingly.
+
+Use the console's `trustedNetwork(request)` option to return a stable network
+bucket from trusted infrastructure. Never use an unverified forwarding header.
+Without it the installation shares a bucket. Rolling limits in the core
+verification table use keyed digests. New proof sends are limited to one per
+address per minute, three per address per hour and 30 per network per hour.
+Password attempts and proof checks each allow 15 per address and 60 per network
+per hour. Five failed guesses end a challenge. Keep running `pruneExpired` as
+part of normal session maintenance.
+
+Use `/settings/password` to add or change a password and `/signin/reset` to
+recover access. Both require a fresh password code, the original browser and
+the same signed-in session or signed-out flow. A replacement expires after
+15 minutes and supersedes the prior password code. A successful change
+consumes the proof, invalidates outstanding login and connection codes and
+deletes all personal sessions atomically. Invitations and app grants are
+unchanged. Sign in again at `/signin/password`, with an email code or with
+an already connected Google account.
+
 ## Mail contract
 
 `POST https://mail.internal/code` sends JSON `{ email, code, origin }` for
-sign-in, bootstrap and invitations. Only Google connection confirmation adds
+sign-in, bootstrap, invitations and Settings reauthentication. Password setup
+and recovery add `purpose: "password-set"`. Tell the recipient to return to
+the original form within 15 minutes. Google connection confirmation adds
 `purpose: "google-link"`. Use it to tell recipients to enter the code in the
 original open confirmation form within ten minutes of starting the connection.
 Do not direct them to `/signin` or restart the countdown on resend. Hosts with
@@ -454,7 +530,10 @@ A host that keeps its own views passes them through `views` (`consent`,
 | GET | `/signin` | guest | Email form, code form, Google button when configured; a same-origin `back` is carried in the forms |
 | POST | `/signin/code` | guest | Always 303 to `/signin?sent=1` (400 only for a malformed address); mail goes through `ctx.waitUntil` |
 | POST | `/signin/verify` | guest | 303 to `back`, or to `/`, with the session; or 400 with the error summary |
-| POST | `/signin/google`, `/settings/google` | guest / member | 303 to Google (sign-in / connect) |
+| POST | `/signin/google` | guest | 303 to Google |
+| GET, POST | `/settings/google` | member | Reconfirm an older session by code, then explicitly connect from Settings |
+| GET, POST | `/signin/password`, `/signin/reset` | guest | Optional password sign-in or recovery |
+| GET, POST | `/settings/password` | member | Optional password setup or change |
 | GET, POST | `/signin/link` | guest | Review the verified Google address, request a code, confirm the link or cancel |
 | GET | `/api/auth/callback/google` | — | Fixed path outside `basePath` |
 | GET | `/` | member | Projects with role; create form when the policy allows |
@@ -500,7 +579,19 @@ and writes the screenshots to `test-results/hosted-teams-console/`.
    the endpoints answer 404; email codes keep working.
 
 Google never creates a person, changes a role or grants API access. A signed-in
-member can connect Google from Settings. On the hosted console, a visitor who
+member can connect Google from Settings. The confirmation identifies the
+current address and offers Connect and Cancel. Both the start and callback
+require the same active session, at most five minutes old. For an older
+session enter a fresh code on the Settings page within five minutes. This
+rotates the session before showing the confirmation again.
+
+Standalone hosts must call `googleConnectionProof(env, viewer)` for a freshly
+authenticated viewer and include the returned value in the explicit Connect
+form. If the result is null, require a new sign-in. Pass the submitted value
+as `confirmation` to `googleStart` on the authenticated connect route. Choose
+`connect` on the server. The sign-in route continues to use `connect: false`.
+
+On the hosted console, a visitor who
 chooses Google before connecting it can also finish directly during sign-in.
 
 1. A matching linked subject and verified email sign an active member in as

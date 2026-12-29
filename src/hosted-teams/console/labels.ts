@@ -13,6 +13,9 @@ export interface TeamsConsoleLabels {
   codeSent: string; codeInvalid: string; emailInvalid: string; or: string; signInWithGoogle: string; googleFailed: string;
   googleSetupHint: string; googleConnectFailed: string; linkTitle: string; linkIntro: string; linkSent: string;
   linkConfirm: string; linkCancel: string; linkInvalid: string; linkExpired: string;
+  password: string; passwordSignIn: string; passwordFailed: string; passwordSetup: string; passwordHint: string;
+  passwordIntro: string; passwordSent: string; newPassword: string; passwordSaved: string; sendProof: string;
+  cancel: string; refreshIntro: string; refreshCode: string; refreshVerify: string;
   // Dashboard
   dashboardTitle: string; dashboardIntro: string; noProjects: string; projectName: string; projectId: string; projectIdHint: string;
   role: string; actions: string; createProjectTitle: string; createProject: string; projectInvalid: string; projectConflict: string;
@@ -55,7 +58,14 @@ export const teamsConsoleLabels: TeamsConsoleLabels = {
   codeSent: "If that address can sign in, a code is on its way. Check your inbox, then enter the code below.",
   codeInvalid: "That code is invalid or expired. Request a new code.", emailInvalid: "Enter a valid email address.",
   or: "or", signInWithGoogle: "Sign in with Google", googleFailed: "Google sign-in did not complete. Choose an account with a verified email address or use a sign-in code.",
-  googleSetupHint: "First time using Google here? Choose the same email address you use here, then confirm with an email code.",
+  googleSetupHint: "To connect Google, sign in with a method you already use or confirm a code after choosing Google. You can cancel and keep your current sign-in.",
+  password: "Password", passwordSignIn: "Sign in with a password", passwordFailed: "The email address or password is incorrect.",
+  passwordSetup: "Set or reset a password", passwordHint: "Use 15 to 128 characters. Spaces count.",
+  passwordIntro: "First confirm your email with a new code. Saving your password signs you out on all devices.",
+  passwordSent: "If this address is eligible, enter the new password code here within 15 minutes.",
+  newPassword: "New password", passwordSaved: "Password saved. Sign in again.", sendProof: "Send confirmation code",
+  cancel: "Cancel", refreshIntro: "Confirm your email again before connecting Google. Enter a new code here within five minutes.",
+  refreshCode: "Send a new code", refreshVerify: "Confirm email",
   googleConnectFailed: "Google was not connected. Choose a Google account with the same verified email address that you use here. A connection to another account cannot be replaced.",
   linkTitle: "Connect Google to your existing account?",
   linkIntro: "You chose {email} on Google. If you use this address here, request a code and confirm to use Google for future sign-ins. This won’t create an account or replace an existing connection.",
@@ -73,7 +83,7 @@ export const teamsConsoleLabels: TeamsConsoleLabels = {
   settingsTitle: "Settings", profileTitle: "Profile", displayName: "Display name", displayNameHint: "1–80 characters. Other members see this name.",
   saveProfile: "Save profile", profileInvalid: "Enter a display name of 1–80 characters.", profileSaved: "Profile saved.",
   googleTitle: "Google sign-in", googleConnected: "Your Google account is connected. You can sign in with Google.",
-  googleAvailable: "Connect Google to sign in without a code. The Google address must match your email address.",
+  googleAvailable: "Choose a Google account with the verified address {email}. You can cancel and keep your current sign-in.",
   connectGoogle: "Connect Google", googleConnectedNotice: "Google connected.",
   connectedAppsTitle: "Connected apps", connectedAppsEmpty: "No apps are connected.", appName: "App", appProject: "Project", appScopes: "Access",
   appLastUsed: "Last used", appExpires: "Expires", revokeApp: "Disconnect", never: "Never", appRevoked: "App disconnected. Its tokens no longer work.",
@@ -130,7 +140,14 @@ export const teamsConsoleLabelsJa: TeamsConsoleLabels = {
   codeSent: "サインインできるアドレスであれば、コードを送信しました。受信箱を確認し、下にコードを入力してください。",
   codeInvalid: "コードが無効か、有効期限が切れています。新しいコードを請求してください。", emailInvalid: "有効なメールアドレスを入力してください。",
   or: "または", signInWithGoogle: "Googleでサインイン", googleFailed: "Googleでのサインインを完了できませんでした。確認済みのメールアドレスがあるアカウントを選ぶか、コードでサインインしてください。",
-  googleSetupHint: "初めてGoogleを使う場合は、登録済みのメールアドレスと同じアカウントを選び、メールで届くコードで接続を確認してください。",
+  googleSetupHint: "Googleを接続するには、いつもの方法でサインインするか、Googleを選んだ後にメールのコードで確認してください。キャンセルしても今までの方法を使えます。",
+  password: "パスワード", passwordSignIn: "パスワードでサインイン", passwordFailed: "メールアドレスまたはパスワードが正しくありません。",
+  passwordSetup: "パスワードを設定・再設定", passwordHint: "空白を含めて15〜128文字で入力してください。",
+  passwordIntro: "新しいコードでメールアドレスを確認します。保存すると、すべての端末でサインアウトします。",
+  passwordSent: "設定できる場合は確認コードが届きます。15分以内にこの画面で入力してください。",
+  newPassword: "新しいパスワード", passwordSaved: "パスワードを保存しました。もう一度サインインしてください。", sendProof: "確認コードを送信",
+  cancel: "キャンセル", refreshIntro: "Googleを接続する前に、メールアドレスを再確認します。新しいコードを5分以内にこの画面で入力してください。",
+  refreshCode: "新しいコードを送信", refreshVerify: "メールアドレスを確認",
   googleConnectFailed: "Googleを接続できませんでした。登録済みのメールアドレスと同じ、確認済みのGoogleアカウントを選んでください。別のアカウントとの接続は上書きできません。",
   linkTitle: "登録済みのアカウントにGoogleを接続しますか？",
   linkIntro: "Googleで選んだアドレスは {email} です。登録済みのアドレスと同じ場合は、コードを受け取り、この画面で接続を確定してください。次回からGoogleでサインインできます。新規登録や接続の上書きは行いません。",
@@ -148,7 +165,7 @@ export const teamsConsoleLabelsJa: TeamsConsoleLabels = {
   settingsTitle: "設定", profileTitle: "プロフィール", displayName: "表示名", displayNameHint: "1〜80文字。ほかのメンバーに表示されます。",
   saveProfile: "プロフィールを保存", profileInvalid: "1〜80文字の表示名を入力してください。", profileSaved: "プロフィールを保存しました。",
   googleTitle: "Googleでのサインイン", googleConnected: "Googleアカウントが接続されています。Googleでサインインできます。",
-  googleAvailable: "Googleを接続すると、コードなしでサインインできます。Googleのアドレスはメールアドレスと一致している必要があります。",
+  googleAvailable: "確認済みのアドレスが {email} と一致するGoogleアカウントを選んでください。キャンセルしても今までの方法を使えます。",
   connectGoogle: "Googleを接続", googleConnectedNotice: "Googleを接続しました。",
   connectedAppsTitle: "接続済みアプリ", connectedAppsEmpty: "接続済みのアプリはありません。", appName: "アプリ", appProject: "プロジェクト", appScopes: "アクセス",
   appLastUsed: "最終使用", appExpires: "有効期限", revokeApp: "接続を解除", never: "なし", appRevoked: "アプリの接続を解除しました。そのトークンはもう使えません。",

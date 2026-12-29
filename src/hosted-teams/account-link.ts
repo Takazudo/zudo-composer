@@ -57,21 +57,24 @@ export async function sendLinkCode(env: HostedTeamsEnv, link: PendingLink, deliv
 
 export async function confirmLink(env: HostedTeamsEnv, link: PendingLink, input: unknown): Promise<Response | null> {
   const code = normalizeCode(input);
-  if (!code) return null;
+
   const db = env.DB;
-  const digest = await linkCodeDigest(link.id, code);
+  const digest = await linkCodeDigest(link.id, code ?? "");
   const accountId = randomHex();
   // D1 serializes the batch. Only a newly inserted account can consume this
   // proof, start a session or write audit events. No invite/bootstrap redemption.
   const insert = db.prepare(`INSERT INTO account(id,userId,accountId,providerId,createdAt,updatedAt)
  SELECT ?4,u.id,?3,?2,datetime('now'),datetime('now') FROM user u
  WHERE ${eligible} AND u.id=?5
- AND EXISTS(SELECT 1 FROM verification WHERE identifier=?6 AND id=?7 AND expiresAt>datetime('now'))
+ AND EXISTS(SELECT 1 FROM verification WHERE identifier=?6 AND id=?7 AND expiresAt>datetime('now') AND coalesce(json_extract(value,'$.failures'),0)<5)
  AND EXISTS(SELECT 1 FROM team_codes WHERE digest=?8 AND email=u.email AND kind='login' AND consumed IS NULL AND expires>unixepoch())`)
     .bind(link.email, link.provider, link.subject, accountId, link.userId, link.identifier, link.id, digest);
   const session = await prepareSession(env, { from: "account a", where: "a.id=?", userColumn: "a.userId", params: [accountId] });
   const [linked] = await db.batch([
     insert,
+    db.prepare(`UPDATE verification SET value=json_set(value,'$.failures',coalesce(json_extract(value,'$.failures'),0)+1)
+ WHERE identifier=? AND id=? AND coalesce(json_extract(value,'$.failures'),0)<5 AND NOT EXISTS(SELECT 1 FROM account WHERE id=?)`)
+      .bind(link.identifier, link.id, accountId),
     db.prepare("UPDATE team_codes SET consumed=unixepoch(),redemption=? WHERE digest=? AND EXISTS(SELECT 1 FROM account WHERE id=?)")
       .bind(randomHex(), digest, accountId),
     session.statement,

@@ -49,6 +49,10 @@ type ProjectCreationPolicy = "bootstrap-only" | "founders" | "any-verified-user"
 declare const PROJECT_CREATION_POLICIES: readonly ProjectCreationPolicy[];
 /** Host configuration that is not a binding. */
 interface HostedTeamsOptions {
+    /** Omit for code/Google-only hosts. Requires the optional credential schema. */
+    passwords?: TeamsPasswordOptions;
+    /** A host-authenticated network bucket. Absent a trusted source, share one installation bucket. */
+    trustedNetwork?: (request: Request) => string;
     /** Recorded on the installation at bootstrap. Default `bootstrap-only`. */
     projectCreation?: ProjectCreationPolicy;
     /** The fixed project created with the founder as admin at bootstrap. Required for `bootstrap-only`. */
@@ -75,6 +79,21 @@ interface ProjectActor extends TeamsIdentity {
 type CodeDelivery = "accepted" | "rejected" | "unconfirmed";
 /** `suppressed`: nothing was issued (unknown address, resend interval, or policy). Public callers must not reveal it. */
 type CodeIssuance = CodeDelivery | "suppressed" | "queued";
+/** Fixed, bounded host KDF. Salt and result are lower-case hex. Verify with a constant-time primitive. */
+interface TeamsPasswordRecord {
+    version: "scrypt-v1";
+    N: 16384;
+    r: 8;
+    p: 5;
+    salt: string;
+    result: string;
+}
+interface TeamsPasswordOptions {
+    /** The private sender accepts the password-set purpose and explains the original form. */
+    mailPurpose: "password-set";
+    hash(password: string, parameters: Omit<TeamsPasswordRecord, "result">): Promise<string>;
+    verify(password: string, record: Readonly<TeamsPasswordRecord>): Promise<boolean>;
+}
 
 declare const TEAM_ROLES: readonly ["admin", "member", "revoked"];
 type TeamRole = (typeof TEAM_ROLES)[number];
@@ -128,6 +147,18 @@ declare function applyTeamsMigrations(db: TeamsD1Database, options?: {
 }): Promise<{
     applied: string[];
 }>;
+declare const TEAMS_CREDENTIAL_MIGRATIONS: readonly TeamsMigration[];
+declare function readTeamsCredentialMigrationStatus(db: TeamsD1Database): Promise<{
+    applied: string[];
+    pending: string[];
+    mismatched: string[];
+    unknown: string[];
+}>;
+declare function applyTeamsCredentialMigrations(db: TeamsD1Database, options?: {
+    down?: boolean;
+}): Promise<{
+    applied: string[];
+}>;
 
 /** Headers for every protected or redirect response. */
 declare const PRIVATE_HEADERS: Readonly<Record<string, string>>;
@@ -157,7 +188,7 @@ declare const MAIL_HANDOFF_HEADER = "X-Composer-Mail-Handoff";
  * header is `rejected`; anything else, including a thrown transport error, is `unconfirmed`. Never retried and never
  * logged: an unconfirmed handoff may still deliver.
  */
-declare function deliverCode(env: Pick<HostedTeamsEnv, "MAIL" | "AUTH_ORIGIN">, email: string, code: string, purpose?: "google-link"): Promise<CodeDelivery>;
+declare function deliverCode(env: Pick<HostedTeamsEnv, "MAIL" | "AUTH_ORIGIN">, email: string, code: string, purpose?: "google-link" | "password-set"): Promise<CodeDelivery>;
 
 declare const SESSION_LIFETIME_SECONDS = 28800;
 /** `__Host-` (Secure, Path=/, no Domain) on https; a plain name on a loopback http origin, where `__Host-` is refused. */
@@ -334,9 +365,9 @@ declare function clientFor(clients: readonly TeamsAppClient[], id: unknown, redi
  * present, and either a valid BOOTSTRAP_EMAIL before enrollment or an active admin afterwards (an installation without
  * projects yet, under a non-bootstrap-only policy, is administered by its founder).
  */
-declare function teamsReady(env: HostedTeamsEnv): Promise<boolean>;
+declare function teamsReady(env: HostedTeamsEnv, options?: Pick<HostedTeamsOptions, "passwords">): Promise<boolean>;
 /** Bodyless readiness response: 204 when ready, 503 otherwise. GET or HEAD only. */
-declare function readinessResponse(request: Request, env: HostedTeamsEnv): Promise<Response>;
+declare function readinessResponse(request: Request, env: HostedTeamsEnv, options?: Pick<HostedTeamsOptions, "passwords">): Promise<Response>;
 
 declare const GOOGLE_AUTHORIZATION_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
 declare const GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
@@ -354,12 +385,15 @@ type Configured = HostedTeamsEnv & {
 };
 declare function googleEnabled(env: HostedTeamsEnv): env is Configured;
 declare function googleStatus(env: HostedTeamsEnv, userId: string): Promise<"connected" | "available" | "disabled">;
+/** Include this value only in the signed-in user's explicit Connect form. */
+declare function googleConnectionProof(env: HostedTeamsEnv, viewer: TeamsIdentity): Promise<string | null>;
 /**
  * Begin a Google flow from a same-origin form POST. `connect` requires a signed-in active person without a connected
  * Google account; sign-in requires that nobody is signed in. Answers 303 to Google, or to the failure path.
  */
 declare function googleStart(request: Request, env: HostedTeamsEnv, start: {
     connect: boolean;
+    confirmation?: string;
     back?: string;
 }, options?: GoogleFlowOptions): Promise<Response>;
 /** Verify a Google ID token's RS256 signature against Google's published keys and every claim this flow relies on. */
@@ -379,5 +413,5 @@ declare function verifyGoogleIdToken(token: string, expected: {
  */
 declare function googleCallback(request: Request, env: HostedTeamsEnv, options?: GoogleFlowOptions): Promise<Response>;
 
-export { APP_SCOPES, CODE_LIFETIME_SECONDS, CODE_RESEND_INTERVAL_SECONDS, GOOGLE_AUTHORIZATION_ENDPOINT, GOOGLE_CALLBACK_PATH, GOOGLE_JWKS_ENDPOINT, GOOGLE_TOKEN_ENDPOINT, MAIL_CODE_URL, MAIL_HANDOFF_HEADER, PRIVATE_HEADERS, PROJECT_CREATION_POLICIES, ROLE_CAPABILITIES, SESSION_LIFETIME_SECONDS, TEAMS_LEDGER_TABLE, TEAMS_MIGRATIONS, TEAMS_TABLES, TEAMS_TRIGGERS, TEAM_ROLES, TeamsConfigurationError, TeamsMigrationError, applyTeamsMigrations, canCreateProject, cancelInvitation, changeRole, clearedSessionCookie, clientFor, createProject, deliverCode, emptyResponse, googleCallback, googleEnabled, googleStart, googleStatus, grantableScopes, invite, isTeamRole, issueLoginCode, listInvitations, listMembers, listProjects, normalizeCode, normalizeEmail, normalizeName, parseClientRegistry, projectMemberAuthorizer, projectRole, pruneExpired, readAudit, readInstallation, readTeamsMigrationStatus, readinessResponse, redeemCode, refusalStatus, resendInvitation, resolveIdentity, revokeMember, roleCan, roleSatisfies, safeReturnPath, sameOrigin, seeOther, sessionCookieName, signOut, teamsMigrationChecksum, teamsMigrationStatements, teamsReady, updateProfile, validAuthOrigin, validClientRegistry, validProjectId, verifyGoogleIdToken, withProjectMember };
-export type { ActiveRole, AppScope, CodeDelivery, CodeDeliveryOptions, CodeIssuance, GoogleFlowOptions, HostedTeamsEnv, HostedTeamsOptions, ProjectActor, ProjectCreationPolicy, Redemption, TeamCapability, TeamRole, TeamsAppClient, TeamsAuditRow, TeamsD1Database, TeamsD1Statement, TeamsIdentity, TeamsInstallation, TeamsInvitation, TeamsInvitationIssued, TeamsMember, TeamsMigration, TeamsProjectSummary, TeamsRefusal, TeamsResult, TeamsServiceBinding };
+export { APP_SCOPES, CODE_LIFETIME_SECONDS, CODE_RESEND_INTERVAL_SECONDS, GOOGLE_AUTHORIZATION_ENDPOINT, GOOGLE_CALLBACK_PATH, GOOGLE_JWKS_ENDPOINT, GOOGLE_TOKEN_ENDPOINT, MAIL_CODE_URL, MAIL_HANDOFF_HEADER, PRIVATE_HEADERS, PROJECT_CREATION_POLICIES, ROLE_CAPABILITIES, SESSION_LIFETIME_SECONDS, TEAMS_CREDENTIAL_MIGRATIONS, TEAMS_LEDGER_TABLE, TEAMS_MIGRATIONS, TEAMS_TABLES, TEAMS_TRIGGERS, TEAM_ROLES, TeamsConfigurationError, TeamsMigrationError, applyTeamsCredentialMigrations, applyTeamsMigrations, canCreateProject, cancelInvitation, changeRole, clearedSessionCookie, clientFor, createProject, deliverCode, emptyResponse, googleCallback, googleConnectionProof, googleEnabled, googleStart, googleStatus, grantableScopes, invite, isTeamRole, issueLoginCode, listInvitations, listMembers, listProjects, normalizeCode, normalizeEmail, normalizeName, parseClientRegistry, projectMemberAuthorizer, projectRole, pruneExpired, readAudit, readInstallation, readTeamsCredentialMigrationStatus, readTeamsMigrationStatus, readinessResponse, redeemCode, refusalStatus, resendInvitation, resolveIdentity, revokeMember, roleCan, roleSatisfies, safeReturnPath, sameOrigin, seeOther, sessionCookieName, signOut, teamsMigrationChecksum, teamsMigrationStatements, teamsReady, updateProfile, validAuthOrigin, validClientRegistry, validProjectId, verifyGoogleIdToken, withProjectMember };
+export type { ActiveRole, AppScope, CodeDelivery, CodeDeliveryOptions, CodeIssuance, GoogleFlowOptions, HostedTeamsEnv, HostedTeamsOptions, ProjectActor, ProjectCreationPolicy, Redemption, TeamCapability, TeamRole, TeamsAppClient, TeamsAuditRow, TeamsD1Database, TeamsD1Statement, TeamsIdentity, TeamsInstallation, TeamsInvitation, TeamsInvitationIssued, TeamsMember, TeamsMigration, TeamsPasswordOptions, TeamsPasswordRecord, TeamsProjectSummary, TeamsRefusal, TeamsResult, TeamsServiceBinding };

@@ -84,3 +84,10 @@ export async function pruneExpired(db: TeamsD1Database): Promise<void> {
     db.prepare("DELETE FROM team_codes WHERE expires<=unixepoch()-86400"),
   ]);
 }
+
+export const FRESH_SESSION_SQL = "s.createdAt BETWEEN datetime('now','-5 minutes') AND datetime('now') AND s.expiresAt>datetime('now')";
+export async function freshSession(env: HostedTeamsEnv, viewer: TeamsIdentity) {
+  return !!await env.DB.prepare(`SELECT 1 FROM session s JOIN user u ON u.id=s.userId
+ WHERE s.id=? AND u.id=? AND u.email=? AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")} AND ${FRESH_SESSION_SQL}`)
+    .bind(viewer.sessionId, viewer.userId, viewer.email).first();
+}

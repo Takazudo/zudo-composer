@@ -1,7 +1,198 @@
-import { c as googleStatus, d as cancelLink, f as confirmLink, l as handleGoogleCallback, m as sendLinkCode, o as googleEnabled, p as pendingLink, s as googleStart } from "./chunks/google-DiaKSD9W.mjs";
-import { C as normalizeEmail, D as seeOther, E as sameOrigin, T as safeReturnPath, _ as signOut, a as issueLoginCode, c as redeemCode, h as resolveIdentity, k as validProjectId, x as PRIVATE_HEADERS } from "./chunks/codes-DF8bRaiq.mjs";
-import { S as revokeConnection, b as readCapped, d as TOO_LARGE, h as listConnections } from "./chunks/oauth-F_GI8q4z.mjs";
-import { _ as revokeMember, a as cancelInvitation, c as invite, d as listProjects, f as projectRole, g as resendInvitation, i as canCreateProject, l as listInvitations, o as changeRole, p as readAudit, s as createProject, u as listMembers, v as updateProfile } from "./chunks/registry-D0LM7sHb.mjs";
+import { c as googleStart, f as cancelLink, h as sendLinkCode, l as googleStatus, m as pendingLink, o as googleConnectionProof, p as confirmLink, s as googleEnabled, u as handleGoogleCallback } from "./chunks/google-BM3sqhtj.mjs";
+import { C as PRIVATE_HEADERS, D as safeReturnPath, F as hmacSign, I as hmacVerify, O as sameOrigin, R as randomHex, S as deliverCode, T as normalizeEmail, V as sha256Hex, _ as resolveIdentity, a as issueLoginCode, c as redeemCode, f as clearedSessionCookie, g as readCookie, j as validProjectId, k as seeOther, l as ACTIVE_USER_SQL, m as prepareSession, s as normalizeCode, y as signOut, z as randomToken } from "./chunks/codes-CvF2LWd-.mjs";
+import { S as revokeConnection, b as readCapped, d as TOO_LARGE, h as listConnections } from "./chunks/oauth-CUCdgs7f.mjs";
+import { _ as revokeMember, a as cancelInvitation, c as invite, d as listProjects, f as projectRole, g as resendInvitation, i as canCreateProject, l as listInvitations, o as changeRole, p as readAudit, s as createProject, u as listMembers, v as updateProfile } from "./chunks/registry-DcIyCnyb.mjs";
+import { n as teamsReady } from "./chunks/readiness-B0E_pKNo.mjs";
+// src/hosted-teams/credentials.ts
+async function admit(env, action, email, network) {
+	if (!network || network.length > 256) return false;
+	const address = await hmacSign(env.AUTH_SECRET, "address", email);
+	const bucket = await hmacSign(env.AUTH_SECRET, "network", network);
+	const prefix = "limit:" + action + ":";
+	const send = action === "send";
+	const [, result] = await env.DB.batch([env.DB.prepare("DELETE FROM verification WHERE identifier LIKE 'limit:%' AND expiresAt<=datetime('now')"), env.DB.prepare(`INSERT INTO verification(id,identifier,value,createdAt,updatedAt,expiresAt)
+ SELECT ?1,?2||?3||':'||?1,?4,datetime('now'),datetime('now'),datetime('now','+1 hour')
+ WHERE (SELECT count(*) FROM verification WHERE identifier BETWEEN ?2||?3||':' AND ?2||?3||':~')<?5
+ AND (SELECT count(*) FROM verification WHERE identifier BETWEEN ?2 AND ?2||'~' AND value=?4)<?6
+ AND (?7=0 OR NOT EXISTS(SELECT 1 FROM verification WHERE identifier BETWEEN ?2||?3||':' AND ?2||?3||':~' AND createdAt>datetime('now','-60 seconds')))`).bind(randomHex(), prefix, address, bucket, send ? 3 : 15, send ? 30 : 60, send ? 1 : 0)]);
+	return !!result?.meta?.changes;
+}
+var parameters = {
+	version: "scrypt-v1",
+	N: 16384,
+	r: 8,
+	p: 5
+};
+function validRecord(record) {
+	return record?.version === parameters.version && record.N === parameters.N && record.r === parameters.r && record.p === parameters.p && typeof record.salt === "string" && /^[a-f0-9]{32}$/.test(record.salt) && typeof record.result === "string" && /^[a-f0-9]{64}$/.test(record.result);
+}
+function validPassword(input) {
+	if (typeof input !== "string" || input.length < 15 || input.length > 256 || /[\uD800-\uDFFF]/u.test(input)) return false;
+	const length = Array.from(input).length;
+	return length >= 15 && length <= 128;
+}
+var busy = 0;
+async function bounded(work) {
+	if (busy >= 2) return null;
+	busy++;
+	try {
+		return await work();
+	} catch {
+		return null;
+	} finally {
+		busy--;
+	}
+}
+async function passwordLogin(env, adapter, email, password, network) {
+	if (!validPassword(password) || !await admit(env, "login", email, network)) return null;
+	const db = env.DB;
+	const row = await db.prepare(`SELECT c.user_id,c.record,c.revision FROM team_credentials c JOIN user u ON u.id=c.user_id
+ WHERE u.email=? AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}`).bind(email).first();
+	let record;
+	try {
+		if (row) record = JSON.parse(row.record);
+	} catch {}
+	const dummy = {
+		...parameters,
+		salt: randomHex(16),
+		result: randomHex(32)
+	};
+	const candidate = record && validRecord(record) ? record : dummy;
+	if (await bounded(() => adapter.verify(password, candidate)) !== true || candidate === dummy || !row) return null;
+	const session = await prepareSession(env, {
+		from: "team_credentials c JOIN user u ON u.id=c.user_id",
+		userColumn: "u.id",
+		where: `u.id=? AND u.email=? AND u.emailVerified=1 AND c.revision=? AND c.record=? AND ${ACTIVE_USER_SQL("u.id")}`,
+		params: [
+			row.user_id,
+			email,
+			row.revision,
+			row.record
+		]
+	});
+	const [started] = await db.batch([session.statement, db.prepare(`INSERT INTO team_audit(actor,subject,event)
+ SELECT userId,userId,'login-password' FROM session WHERE id=?`).bind(session.sessionId)]);
+	return started?.meta?.changes ? session.cookie : null;
+}
+var resetName = (env) => env.AUTH_ORIGIN.startsWith("https:") ? "__Host-zc-reset" : "zc-reset";
+function resetBrowser(request, env) {
+	const value = readCookie(request, resetName(env));
+	const token = value && /^[a-zA-Z0-9_-]{43}$/.test(value) ? value : randomToken();
+	const cookie = (clear = false) => `${resetName(env)}=${clear ? "" : token}; Path=/; Max-Age=${clear ? 0 : 900}; Secure; HttpOnly; SameSite=Lax`;
+	return {
+		token,
+		cookie
+	};
+}
+var browserDigest = (token, email) => sha256Hex("password-set:" + token + ":" + email);
+async function issuePasswordCode(env, { email, viewer, token, network }, delivery) {
+	if (!await admit(env, "send", email, network)) return "suppressed";
+	const code = randomHex();
+	const browser = await browserDigest(token, email);
+	const [issued] = await env.DB.batch([env.DB.prepare(`INSERT INTO team_password_challenges(user_id,email,purpose,browser,session_id,revision,digest,expires)
+ SELECT u.id,u.email,'password-set',?2,?3,coalesce(c.revision,0),?4,unixepoch()+900
+ FROM user u LEFT JOIN team_credentials c ON c.user_id=u.id
+ WHERE u.email=?1 AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}
+ AND (?3 IS NULL OR EXISTS(SELECT 1 FROM session WHERE id=?3 AND userId=u.id AND expiresAt>datetime('now')))
+ ON CONFLICT(user_id) DO UPDATE SET email=excluded.email,browser=excluded.browser,session_id=excluded.session_id,
+ revision=excluded.revision,digest=excluded.digest,expires=excluded.expires,failures=0`).bind(email, browser, viewer?.sessionId ?? null, await sha256Hex(browser + ":" + code))]);
+	if (!issued.meta?.changes) return "suppressed";
+	const handoff = deliverCode(env, email, code, "password-set");
+	if (!delivery.waitUntil) return handoff;
+	delivery.waitUntil(handoff);
+	return "queued";
+}
+async function replacePassword(env, adapter, { email, viewer, token, network }, input, password) {
+	if (!validPassword(password) || !await admit(env, "verify", email, network)) return false;
+	const browser = await browserDigest(token, email);
+	const digest = await sha256Hex(browser + ":" + (normalizeCode(input) ?? ""));
+	const db = env.DB;
+	const params = [
+		browser,
+		viewer?.sessionId ?? null,
+		digest,
+		email
+	];
+	const live = `browser=?1 AND session_id IS ?2 AND purpose='password-set' AND expires>unixepoch() AND failures<5`;
+	const eligible = `${live} AND digest=?3 AND p.email=?4 AND u.email=p.email AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}
+ AND (?2 IS NULL OR EXISTS(SELECT 1 FROM session WHERE id=?2 AND userId=u.id AND expiresAt>datetime('now')))
+ AND p.revision=coalesce((SELECT revision FROM team_credentials WHERE user_id=u.id),0)`;
+	const from = "team_password_challenges p JOIN user u ON u.id=p.user_id";
+	const [, valid] = await db.batch([db.prepare(`UPDATE team_password_challenges SET failures=failures+1 WHERE ${live} AND digest<>?3 AND email=?4`).bind(...params), db.prepare(`SELECT u.id FROM ${from} WHERE ${eligible}`).bind(...params)]);
+	const user = valid.results?.[0];
+	if (!user) return false;
+	const salt = randomHex(16);
+	const result = await bounded(() => adapter.hash(password, {
+		...parameters,
+		salt
+	}));
+	if (!result || !validRecord({
+		...parameters,
+		salt,
+		result
+	})) return false;
+	const record = JSON.stringify({
+		...parameters,
+		salt,
+		result
+	});
+	const won = "EXISTS(SELECT 1 FROM team_credentials WHERE user_id=?1 AND record=?2)";
+	const [written] = await db.batch([
+		db.prepare(`INSERT INTO team_credentials(user_id,record,revision)
+ SELECT u.id,?5,p.revision+1 FROM ${from} WHERE ${eligible} AND u.id=?6
+ ON CONFLICT(user_id) DO UPDATE SET record=excluded.record,revision=excluded.revision,changed=unixepoch()`).bind(...params, record, user.id),
+		db.prepare(`DELETE FROM team_password_challenges WHERE user_id=?1 AND ${won}`).bind(user.id, record),
+		db.prepare(`DELETE FROM team_codes WHERE email=?3 AND kind='login' AND consumed IS NULL AND ${won}`).bind(user.id, record, email),
+		db.prepare(`DELETE FROM verification WHERE identifier GLOB 'account-link:*' AND json_extract(value,'$.userId')=?1 AND ${won}`).bind(user.id, record),
+		db.prepare(`DELETE FROM verification WHERE identifier='settings-google:'||?1 AND ${won}`).bind(user.id, record),
+		db.prepare(`DELETE FROM session WHERE userId=?1 AND ${won}`).bind(user.id, record),
+		db.prepare(`INSERT INTO team_audit(actor,subject,event) SELECT ?1,?1,'password-set' WHERE ${won}`).bind(user.id, record)
+	]);
+	return !!written.meta?.changes;
+}
+var refreshKey = (viewer) => "settings-google:" + viewer.userId;
+var refreshDigest = (viewer, code) => sha256Hex("settings-google:" + viewer.sessionId + ":" + code);
+var liveViewer = `s.id=? AND u.id=? AND u.email=? AND u.emailVerified=1 AND s.expiresAt>datetime('now') AND ${ACTIVE_USER_SQL("u.id")}`;
+async function sendSettingsCode(env, viewer, network, delivery) {
+	if (!await admit(env, "send", viewer.email, network)) return;
+	const code = randomHex();
+	const [start] = await env.DB.batch([env.DB.prepare(`INSERT INTO verification(id,identifier,value,createdAt,updatedAt,expiresAt)
+ SELECT ?,?,json_object('digest',?,'failures',0,'email',u.email,'session',s.id),datetime('now'),datetime('now'),datetime('now','+5 minutes')
+ FROM session s JOIN user u ON s.userId=u.id WHERE ${liveViewer}
+ ON CONFLICT(identifier) DO UPDATE SET id=excluded.id,value=excluded.value,createdAt=excluded.createdAt,
+ updatedAt=excluded.updatedAt,expiresAt=excluded.expiresAt`).bind(randomHex(), refreshKey(viewer), await refreshDigest(viewer, code), viewer.sessionId, viewer.userId, viewer.email)]);
+	if (!start.meta?.changes) return;
+	const handoff = deliverCode(env, viewer.email, code);
+	if (delivery.waitUntil) delivery.waitUntil(handoff);
+	else await handoff;
+}
+async function refreshSettings(env, viewer, network, input) {
+	if (!await admit(env, "verify", viewer.email, network)) return null;
+	const digest = await refreshDigest(viewer, normalizeCode(input) ?? "");
+	const db = env.DB;
+	const key = refreshKey(viewer);
+	const session = await prepareSession(env, {
+		from: "session s JOIN user u ON u.id=s.userId JOIN verification v ON v.identifier=?",
+		userColumn: "u.id",
+		where: `${liveViewer} AND v.expiresAt>datetime('now') AND json_extract(v.value,'$.email')=u.email
+ AND json_extract(v.value,'$.session')=s.id AND json_extract(v.value,'$.digest')=? AND json_extract(v.value,'$.failures')<5`,
+		params: [
+			key,
+			viewer.sessionId,
+			viewer.userId,
+			viewer.email,
+			digest
+		]
+	});
+	const [started] = await db.batch([
+		session.statement,
+		db.prepare(`UPDATE verification SET value=json_set(value,'$.failures',json_extract(value,'$.failures')+1)
+ WHERE identifier=? AND json_extract(value,'$.session')=? AND json_extract(value,'$.digest')<>? AND json_extract(value,'$.failures')<5`).bind(key, viewer.sessionId, digest),
+		db.prepare("DELETE FROM verification WHERE identifier=? AND EXISTS(SELECT 1 FROM session WHERE id=?)").bind(key, session.sessionId),
+		db.prepare("DELETE FROM session WHERE id=? AND EXISTS(SELECT 1 FROM session WHERE id=?)").bind(viewer.sessionId, session.sessionId)
+	]);
+	return started.meta?.changes ? session.cookie : null;
+}
 // src/theme/theme.ts
 /** Carries the preference to pages a server draws beside the editor, such as the team console. */
 var THEME_COOKIE = "zudo-composer-theme";
@@ -82,7 +273,21 @@ var teamsConsoleLabels = {
 	or: "or",
 	signInWithGoogle: "Sign in with Google",
 	googleFailed: "Google sign-in did not complete. Choose an account with a verified email address or use a sign-in code.",
-	googleSetupHint: "First time using Google here? Choose the same email address you use here, then confirm with an email code.",
+	googleSetupHint: "To connect Google, sign in with a method you already use or confirm a code after choosing Google. You can cancel and keep your current sign-in.",
+	password: "Password",
+	passwordSignIn: "Sign in with a password",
+	passwordFailed: "The email address or password is incorrect.",
+	passwordSetup: "Set or reset a password",
+	passwordHint: "Use 15 to 128 characters. Spaces count.",
+	passwordIntro: "First confirm your email with a new code. Saving your password signs you out on all devices.",
+	passwordSent: "If this address is eligible, enter the new password code here within 15 minutes.",
+	newPassword: "New password",
+	passwordSaved: "Password saved. Sign in again.",
+	sendProof: "Send confirmation code",
+	cancel: "Cancel",
+	refreshIntro: "Confirm your email again before connecting Google. Enter a new code here within five minutes.",
+	refreshCode: "Send a new code",
+	refreshVerify: "Confirm email",
 	googleConnectFailed: "Google was not connected. Choose a Google account with the same verified email address that you use here. A connection to another account cannot be replaced.",
 	linkTitle: "Connect Google to your existing account?",
 	linkIntro: "You chose {email} on Google. If you use this address here, request a code and confirm to use Google for future sign-ins. This won’t create an account or replace an existing connection.",
@@ -118,7 +323,7 @@ var teamsConsoleLabels = {
 	profileSaved: "Profile saved.",
 	googleTitle: "Google sign-in",
 	googleConnected: "Your Google account is connected. You can sign in with Google.",
-	googleAvailable: "Connect Google to sign in without a code. The Google address must match your email address.",
+	googleAvailable: "Choose a Google account with the verified address {email}. You can cancel and keep your current sign-in.",
 	connectGoogle: "Connect Google",
 	googleConnectedNotice: "Google connected.",
 	connectedAppsTitle: "Connected apps",
@@ -259,7 +464,21 @@ var teamsConsoleLabelsJa = {
 	or: "または",
 	signInWithGoogle: "Googleでサインイン",
 	googleFailed: "Googleでのサインインを完了できませんでした。確認済みのメールアドレスがあるアカウントを選ぶか、コードでサインインしてください。",
-	googleSetupHint: "初めてGoogleを使う場合は、登録済みのメールアドレスと同じアカウントを選び、メールで届くコードで接続を確認してください。",
+	googleSetupHint: "Googleを接続するには、いつもの方法でサインインするか、Googleを選んだ後にメールのコードで確認してください。キャンセルしても今までの方法を使えます。",
+	password: "パスワード",
+	passwordSignIn: "パスワードでサインイン",
+	passwordFailed: "メールアドレスまたはパスワードが正しくありません。",
+	passwordSetup: "パスワードを設定・再設定",
+	passwordHint: "空白を含めて15〜128文字で入力してください。",
+	passwordIntro: "新しいコードでメールアドレスを確認します。保存すると、すべての端末でサインアウトします。",
+	passwordSent: "設定できる場合は確認コードが届きます。15分以内にこの画面で入力してください。",
+	newPassword: "新しいパスワード",
+	passwordSaved: "パスワードを保存しました。もう一度サインインしてください。",
+	sendProof: "確認コードを送信",
+	cancel: "キャンセル",
+	refreshIntro: "Googleを接続する前に、メールアドレスを再確認します。新しいコードを5分以内にこの画面で入力してください。",
+	refreshCode: "新しいコードを送信",
+	refreshVerify: "メールアドレスを確認",
 	googleConnectFailed: "Googleを接続できませんでした。登録済みのメールアドレスと同じ、確認済みのGoogleアカウントを選んでください。別のアカウントとの接続は上書きできません。",
 	linkTitle: "登録済みのアカウントにGoogleを接続しますか？",
 	linkIntro: "Googleで選んだアドレスは {email} です。登録済みのアドレスと同じ場合は、コードを受け取り、この画面で接続を確定してください。次回からGoogleでサインインできます。新規登録や接続の上書きは行いません。",
@@ -295,7 +514,7 @@ var teamsConsoleLabelsJa = {
 	profileSaved: "プロフィールを保存しました。",
 	googleTitle: "Googleでのサインイン",
 	googleConnected: "Googleアカウントが接続されています。Googleでサインインできます。",
-	googleAvailable: "Googleを接続すると、コードなしでサインインできます。Googleのアドレスはメールアドレスと一致している必要があります。",
+	googleAvailable: "確認済みのアドレスが {email} と一致するGoogleアカウントを選んでください。キャンセルしても今までの方法を使えます。",
 	connectGoogle: "Googleを接続",
 	googleConnectedNotice: "Googleを接続しました。",
 	connectedAppsTitle: "接続済みアプリ",
@@ -572,6 +791,10 @@ ${errorSummary(props.errors, labels)}
 ${notice(props.notice)}
 ${props.sent && notice(labels.codeSent, "code-sent")}
 ${codeFirst ? [code, request] : [request, code]}
+${props.passwords && html`<div class="zc-teams-panel__part"><div class="zc-teams-actions">
+<a class="zc-button" href="${href("/signin/password")}${props.back ? "?back=" + encodeURIComponent(props.back) : ""}">${labels.passwordSignIn}</a>
+<a href="${href("/signin/reset")}${props.back ? "?back=" + encodeURIComponent(props.back) : ""}">${labels.passwordSetup}</a>
+</div></div>`}
 </div></div>`;
 }
 function linkView(link, sent, invalid, { href, labels }) {
@@ -693,10 +916,16 @@ ${field({
 <div class="zc-teams-actions"><button class="zc-button zc-button--primary" type="submit">${consoleIcon("check")}${labels.saveProfile}</button></div>
 </form>
 </section>
+${props.passwords && html`<section class="zc-teams-section"><h2 class="zc-teams-section__title">${labels.password}</h2>
+<div class="zc-teams-form"><div class="zc-teams-actions"><a class="zc-button" href="${href("/settings/password")}">${labels.passwordSetup}</a></div></div></section>`}
 ${props.google !== "disabled" && html`<section class="zc-teams-section" id="google" aria-labelledby="google-title">
 <h2 class="zc-teams-section__title" id="google-title">${labels.googleTitle}</h2>
-${props.google === "connected" ? html`<p class="zc-teams-section__intro">${labels.googleConnected}</p>` : html`<p class="zc-teams-section__intro">${labels.googleAvailable}</p>
-<form class="zc-teams-form" method="post" action="${href("/settings/google")}"><div class="zc-teams-actions"><button class="zc-button" type="submit">${labels.connectGoogle}</button></div></form>`}
+${props.google === "connected" ? html`<p class="zc-teams-section__intro">${labels.googleConnected}</p>` : props.confirmation ? html`<p class="zc-teams-section__intro">${fill(labels.googleAvailable, { email: props.viewer.email })}</p>
+<form class="zc-teams-form" method="post" action="${href("/settings/google")}">
+<input type="hidden" name="confirmation" value="${props.confirmation}">
+<div class="zc-teams-actions"><button class="zc-button" type="submit" name="action" value="connect">${labels.connectGoogle}</button>
+<a class="zc-button zc-button--ghost" href="${href("/")}">${labels.cancel}</a></div></form>` : html`<p class="zc-teams-section__intro">${labels.refreshIntro}</p>
+<div class="zc-teams-form"><div class="zc-teams-actions"><a class="zc-button" href="${href("/settings/google")}">${labels.connectGoogle}</a></div></div>`}
 </section>`}
 <section class="zc-teams-section" id="apps" aria-labelledby="apps-title">
 <h2 class="zc-teams-section__title" id="apps-title">${labels.connectedAppsTitle}</h2>
@@ -919,6 +1148,86 @@ var teamViews = Object.freeze({
 	oauthMessage,
 	connections
 });
+function passwordView(props, { labels, href }) {
+	const { mode, viewer, email, errors } = props;
+	const login = mode === "login";
+	const action = href(viewer ? "/settings/password" : login ? "/signin/password" : "/signin/reset");
+	const back = props.back ? "?back=" + encodeURIComponent(props.back) : "";
+	const title = login ? labels.passwordSignIn : labels.passwordSetup;
+	return html`<div class="zc-teams-narrow"><div class="zc-teams-panel">
+<div class="zc-teams-panel__head"><h1 class="zc-teams-panel__title">${title}</h1></div>
+${errorSummary(errors, labels)}
+<section class="zc-teams-panel__part">
+${!login && html`<p class="zc-teams-section__intro">${labels.passwordIntro}</p>`}
+${mode === "replace" && notice(labels.passwordSent, "reset-sent")}
+<form method="post" action="${action}" class="zc-teams-form" novalidate>
+${backField(props.back)}
+${props.binding && html`<input type="hidden" name="binding" value="${props.binding}">`}
+${viewer || mode === "replace" ? html`<p class="zc-teams-section__intro">${email}</p><input type="hidden" name="email" value="${email}" autocomplete="username">` : field({
+		id: "email",
+		name: "email",
+		type: "email",
+		label: labels.email,
+		value: email,
+		autocomplete: "username",
+		required: true,
+		verbatim: true
+	}, errors)}
+${mode === "replace" && field({
+		id: "code",
+		name: "code",
+		label: labels.code,
+		autocomplete: "one-time-code",
+		verbatim: true,
+		required: true,
+		autofocus: !errors.length,
+		describedBy: "reset-sent"
+	}, errors)}
+${mode !== "request" && field({
+		id: "password",
+		name: "password",
+		type: "password",
+		label: login ? labels.password : labels.newPassword,
+		autocomplete: login ? "current-password" : "new-password",
+		hint: login ? void 0 : labels.passwordHint,
+		required: true
+	}, errors)}
+<div class="zc-teams-actions"><button type="submit" class="zc-button zc-button--primary" name="action" value="${mode}">${mode === "request" ? labels.sendProof : title}</button>
+<a class="zc-button zc-button--ghost" href="${href(viewer ? "/settings" : "/signin" + back)}">${labels.cancel}</a></div>
+${login && html`<a href="${href("/signin/reset" + back)}">${labels.passwordSetup}</a>`}
+</form>
+</section></div></div>`;
+}
+function refreshView(viewer, binding, sent, invalid, { href, labels }) {
+	const errors = invalid ? [{
+		field: "code",
+		message: labels.codeInvalid
+	}] : [];
+	const action = href("/settings/google");
+	const hidden = html`<input type="hidden" name="binding" value="${binding}">`;
+	return html`<div class="zc-teams-narrow"><div class="zc-teams-panel">
+<div class="zc-teams-panel__head"><h1 class="zc-teams-panel__title">${labels.googleTitle}</h1></div>
+${errorSummary(errors, labels)}
+<section class="zc-teams-panel__part">
+<p class="zc-teams-section__intro">${labels.refreshIntro} ${viewer.email}</p>
+${sent && html`${notice(labels.codeSent, "code-sent")}
+<form class="zc-teams-form" method="post" action="${action}">${hidden}
+${field({
+		id: "code",
+		name: "code",
+		label: labels.code,
+		autocomplete: "one-time-code",
+		required: true,
+		verbatim: true,
+		autofocus: !invalid,
+		describedBy: "code-sent"
+	}, errors)}
+<div class="zc-teams-actions"><button class="zc-button zc-button--primary" name="action" value="verify">${labels.refreshVerify}</button></div></form>`}
+<form class="zc-teams-form" method="post" action="${action}">${hidden}
+<div class="zc-teams-actions"><button class="zc-button" name="action" value="send">${labels.refreshCode}</button>
+<a class="zc-button zc-button--ghost" href="${href("/settings")}">${labels.cancel}</a></div></form>
+</section></div></div>`;
+}
 // src/hosted-teams/console/console.ts
 /** The console's Content-Security-Policy: nothing but same-origin styles, images and form posts. */
 var CONSOLE_CSP = "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
@@ -1004,6 +1313,9 @@ async function readForm(request) {
 	return text === null || text === TOO_LARGE ? null : new URLSearchParams(text);
 }
 function createTeamsConsole(options = {}) {
+	const passwords = options.passwords;
+	const healthy = async (env) => passwords === void 0 || await teamsReady(env, { passwords });
+	const network = (request) => options.trustedNetwork ? options.trustedNetwork(request) : "installation";
 	const basePath = options.basePath ?? "";
 	if (basePath !== "" && !/^(?:\/[a-z0-9][a-z0-9-]*)+$/.test(basePath)) throw new TeamsConsoleConfigurationError("basePath must be empty or a lowercase path like /account.");
 	const labels = consoleLabels(options.locale ?? "en", options.labels);
@@ -1094,10 +1406,11 @@ function createTeamsConsole(options = {}) {
 		const googleErrors = failure === "failed" ? [{ message: labels.googleFailed }] : failure === "expired" ? [{ message: labels.linkExpired }] : [];
 		const google = !!env && googleEnabled(env);
 		const body = views.signIn({
+			passwords: !!passwords,
 			sent: url.searchParams.get("sent") === "1",
 			google,
 			errors: [...googleErrors, ...errors],
-			notice: noticeFrom(url),
+			notice: passwords && url.searchParams.get("password") === "saved" ? labels.passwordSaved : noticeFrom(url),
 			values,
 			back
 		}, context);
@@ -1126,15 +1439,18 @@ function createTeamsConsole(options = {}) {
 		}] : [];
 		const apps = await connectedApps(env, viewer);
 		const google = await googleStatus(env, viewer.userId);
+		const confirmation = google === "available" ? await googleConnectionProof(env, viewer) : null;
 		const body = views.settings({
 			viewer,
 			google,
+			confirmation,
+			passwords: !!passwords,
 			connectedApps: apps,
 			errors: [...googleErrors, ...errors],
 			notice: noticeFrom(url),
 			values
 		}, context);
-		return page(context, status, labels.settingsTitle, body, viewer, "settings", google === "available");
+		return page(context, status, labels.settingsTitle, body, viewer, "settings", !!confirmation);
 	}
 	/** The project as this viewer sees it, or the page that turns them away. */
 	async function admitted(context, env, viewer, projectId, minRole) {
@@ -1281,7 +1597,7 @@ function createTeamsConsole(options = {}) {
 	}
 	async function handle(request, env, executionContext) {
 		const url = new URL(request.url);
-		if (url.pathname === "/api/auth/callback/google") return withSecurity(await handleGoogleCallback(request, env, googleOptions, href("/signin/link")));
+		if (url.pathname === "/api/auth/callback/google") return !await healthy(env) ? bare(503) : withSecurity(await handleGoogleCallback(request, env, googleOptions, href("/signin/link")));
 		let rest;
 		if (basePath === "") rest = url.pathname;
 		else if (url.pathname === basePath) rest = "/";
@@ -1292,10 +1608,71 @@ function createTeamsConsole(options = {}) {
 		const context = contextFor(request);
 		if (rest === "/console.css" && options.stylesheet !== void 0) return get ? consoleStylesheetResponse(options.stylesheet) : bare(405);
 		if (!(rest === "/" || rest === "/signin" || rest.startsWith("/signin/") || rest === "/signout" || rest === "/google-failed" || rest === "/settings" || rest.startsWith("/settings/") || rest === "/projects" || rest.startsWith("/projects/"))) return null;
+		if (!await healthy(env)) return bare(503);
 		if (!get && !post) return bare(405);
 		if (!sameOrigin(request, env)) return bare(403);
 		const backOf = (value) => safeReturnPath(value, env.AUTH_ORIGIN, "") || null;
 		const delivery = { waitUntil: (promise) => executionContext ? executionContext.waitUntil(promise) : void promise.catch(() => void 0) };
+		if (rest === "/signin/password" || rest === "/signin/reset" || rest === "/settings/password") {
+			if (!passwords) return bare(404);
+			try {
+				const viewer = await resolveIdentity(request, env);
+				if (rest === "/settings/password" ? !viewer : !!viewer) return viewer ? redirect("/settings") : toSignIn(request);
+				const login = rest === "/signin/password";
+				const form = post ? await readForm(request) : null;
+				if (post && (!form || [...form.keys()].some((key) => form.getAll(key).length !== 1))) return bare(400);
+				const binding = viewer ? await hmacSign(env.AUTH_SECRET, "password-set", viewer.sessionId) : void 0;
+				if (viewer && form && !await hmacVerify(env.AUTH_SECRET, "password-set", viewer.sessionId, form.get("binding") ?? "")) return bare(403);
+				const back = backOf(form ? form.get("back") : url.searchParams.get("back"));
+				const email = viewer?.email ?? normalizeEmail(form?.get("email")) ?? "";
+				const render = (mode, errors = []) => page(context, errors.length ? 400 : 200, login ? labels.passwordSignIn : labels.passwordSetup, passwordView({
+					mode,
+					viewer,
+					email,
+					errors,
+					back,
+					binding
+				}, context), viewer, viewer ? "settings" : null);
+				if (!form) return render(login ? "login" : "request");
+				if (!email) return render(login ? "login" : "request", [{
+					field: "email",
+					message: labels.emailInvalid
+				}]);
+				const password = form.get("password");
+				if (login) {
+					const cookie = await passwordLogin(env, passwords, email, password, network(request));
+					return cookie ? withSecurity(seeOther(back ?? href("/?notice=signed-in"), [cookie])) : render("login", [{
+						field: "password",
+						message: labels.passwordFailed
+					}]);
+				}
+				const browser = resetBrowser(request, env);
+				const proof = {
+					email,
+					viewer,
+					token: browser.token,
+					network: network(request)
+				};
+				if (form.get("action") === "request") {
+					await issuePasswordCode(env, proof, delivery);
+					const response = render("replace");
+					response.headers.append("Set-Cookie", browser.cookie());
+					return response;
+				}
+				if (form.get("action") !== "replace") return bare(400);
+				if (!validPassword(password)) return render("replace", [{
+					field: "password",
+					message: labels.passwordHint
+				}]);
+				if (!await replacePassword(env, passwords, proof, form.get("code"), password)) return render("replace", [{
+					field: "code",
+					message: labels.codeInvalid
+				}]);
+				return redirect("/signin?password=saved" + (back ? "&back=" + encodeURIComponent(back) : ""), [clearedSessionCookie(env), browser.cookie(true)]);
+			} catch {
+				return bare(503);
+			}
+		}
 		if (rest === "/signin/link") {
 			if (!googleEnabled(env)) return bare(404);
 			if (await resolveIdentity(request, env)) return redirect("/settings");
@@ -1309,10 +1686,10 @@ function createTeamsConsole(options = {}) {
 				switch (form.get("action")) {
 					case "cancel": return withSecurity(await cancelLink(env, link, href("/signin") + "?back=" + encodeURIComponent(link.back)));
 					case "send":
-						await sendLinkCode(env, link, delivery);
+						if (await admit(env, "send", link.email, network(request))) await sendLinkCode(env, link, delivery);
 						return redirect("/signin/link?sent=1");
 					case "confirm": {
-						if (form.getAll("code").length !== 1) return render(true, true);
+						if (form.getAll("code").length !== 1 || !await admit(env, "verify", link.email, network(request))) return render(true, true);
 						const result = await confirmLink(env, link, form.get("code"));
 						return result ? withSecurity(result) : render(true, true);
 					}
@@ -1413,11 +1790,33 @@ function createTeamsConsole(options = {}) {
 				field: "apps-title"
 			}]);
 		}
-		if (rest === "/settings/google") return post ? withSecurity(await googleStart(request, env, { connect: true }, googleOptions)) : bare(405);
+		if (rest === "/settings/google") {
+			if (!googleEnabled(env)) return bare(404);
+			if (await googleStatus(env, viewer.userId) !== "available") return redirect("/settings");
+			const form = post ? await readForm(request) : null;
+			if (post && (!form || [...form.keys()].some((key) => form.getAll(key).length !== 1))) return bare(400);
+			if (form?.get("action") === "connect") return withSecurity(await googleStart(request, env, {
+				connect: true,
+				confirmation: form.get("confirmation") ?? ""
+			}, googleOptions));
+			if (await googleConnectionProof(env, viewer)) return redirect("/settings#google");
+			const binding = await hmacSign(env.AUTH_SECRET, "refresh-google", viewer.sessionId);
+			const render = (sent = false, invalid = false) => page(context, invalid ? 400 : 200, labels.googleTitle, refreshView(viewer, binding, sent, invalid, context), viewer, "settings");
+			if (!form) return render();
+			if (!await hmacVerify(env.AUTH_SECRET, "refresh-google", viewer.sessionId, form.get("binding") ?? "")) return bare(403);
+			if (form.get("action") === "send") {
+				await sendSettingsCode(env, viewer, network(request), delivery);
+				return render(true);
+			}
+			if (form.get("action") !== "verify") return bare(400);
+			const cookie = await refreshSettings(env, viewer, network(request), form.get("code"));
+			return cookie ? redirect("/settings#google", [cookie]) : render(true, true);
+		}
 		return await projectRoute(context, request, url, env, viewer, rest) ?? refusalPage(context, 404, viewer);
 	}
 	async function hostPage(request, env, own) {
 		if (!sameOrigin(request, env)) return bare(403);
+		if (!await healthy(env)) return bare(503);
 		const context = contextFor(request);
 		const viewer = await resolveIdentity(request, env);
 		if (!viewer) return toSignIn(request);

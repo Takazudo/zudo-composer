@@ -54,14 +54,16 @@ export async function issueCode(env: HostedTeamsEnv, emailInput: unknown, option
     && !await env.DB.prepare("SELECT 1 AS enrolled FROM team_installation").first();
   const settings = bootstrap ? bootstrapSettings(options) : { policy: null, project: null };
   const code = randomHex(16);
-  const [result] = await env.DB.batch([env.DB.prepare(`INSERT INTO team_codes(digest,email,kind,project_id,project_name,policy,expires)
+  const issue = env.DB.prepare(`INSERT INTO team_codes(digest,email,kind,project_id,project_name,policy,expires)
  SELECT ?1,?2,k.kind,CASE WHEN k.kind='bootstrap' THEN ?4 END,CASE WHEN k.kind='bootstrap' THEN ?5 END,CASE WHEN k.kind='bootstrap' THEN ?6 END,unixepoch()+${CODE_LIFETIME_SECONDS}
  FROM (SELECT CASE WHEN ?3=1 AND NOT EXISTS(SELECT 1 FROM team_installation) THEN 'bootstrap' ELSE 'login' END AS kind) k
  WHERE NOT EXISTS(SELECT 1 FROM team_codes WHERE email=?2 AND kind<>'invite' AND consumed IS NULL AND expires>unixepoch()+${CODE_LIFETIME_SECONDS - CODE_RESEND_INTERVAL_SECONDS})
  AND (?7 IS NULL OR EXISTS(SELECT 1 FROM verification WHERE id=?7 AND identifier=?8 AND expiresAt>datetime('now')))
  AND (k.kind='bootstrap' OR EXISTS(SELECT 1 FROM user u WHERE u.email=?2 AND (?7 IS NULL OR u.id=?9) AND u.emailVerified=1 AND ${ACTIVE_USER_SQL("u.id")}))`)
     .bind(link ? await linkCodeDigest(link.id, code) : await sha256Hex(code), email, bootstrap ? 1 : 0, settings.project?.id ?? null, settings.project?.name ?? null, settings.policy,
-      link?.id ?? null, link?.identifier ?? null, link?.userId ?? null)]);
+      link?.id ?? null, link?.identifier ?? null, link?.userId ?? null);
+  const [result] = await env.DB.batch(link ? [issue, env.DB.prepare(`UPDATE verification SET value=json_set(value,'$.failures',0)
+ WHERE id=? AND identifier=? AND changes()=1`).bind(link.id, link.identifier)] : [issue]);
   if (!result?.meta?.changes) return "suppressed";
   const handoff = deliverCode(env, email, code, link ? "google-link" : undefined);
   if (delivery.waitUntil) {

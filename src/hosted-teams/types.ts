@@ -42,6 +42,10 @@ export const PROJECT_CREATION_POLICIES: readonly ProjectCreationPolicy[] = Objec
 
 /** Host configuration that is not a binding. */
 export interface HostedTeamsOptions {
+  /** Omit for code/Google-only hosts. Requires the optional credential schema. */
+  passwords?: TeamsPasswordOptions;
+  /** A host-authenticated network bucket. Absent a trusted source, share one installation bucket. */
+  trustedNetwork?: (request: Request) => string;
   /** Recorded on the installation at bootstrap. Default `bootstrap-only`. */
   projectCreation?: ProjectCreationPolicy;
   /** The fixed project created with the founder as admin at bootstrap. Required for `bootstrap-only`. */
@@ -59,3 +63,19 @@ export interface ProjectActor extends TeamsIdentity { projectId: string; role: "
 export type CodeDelivery = "accepted" | "rejected" | "unconfirmed";
 /** `suppressed`: nothing was issued (unknown address, resend interval, or policy). Public callers must not reveal it. */
 export type CodeIssuance = CodeDelivery | "suppressed" | "queued";
+
+/** Fixed, bounded host KDF. Salt and result are lower-case hex. Verify with a constant-time primitive. */
+export interface TeamsPasswordRecord {
+  version: "scrypt-v1";
+  N: 16384;
+  r: 8;
+  p: 5;
+  salt: string;
+  result: string;
+}
+export interface TeamsPasswordOptions {
+  /** The private sender accepts the password-set purpose and explains the original form. */
+  mailPurpose: "password-set";
+  hash(password: string, parameters: Omit<TeamsPasswordRecord, "result">): Promise<string>;
+  verify(password: string, record: Readonly<TeamsPasswordRecord>): Promise<boolean>;
+}

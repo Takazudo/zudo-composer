@@ -17,6 +17,7 @@ import { join, resolve } from "node:path";
 import { URLSearchParams } from "node:url";
 import { parseArgs } from "node:util";
 import { CONSOLE_CSP, CONSOLE_CSP_GOOGLE } from "zudo-composer/hosted-teams/console";
+import { passwordProof } from "./password-proof.mjs";
 import { APP_CLIENT, APP_RESOURCE_PATH, startConsoleHost } from "./server.mjs";
 
 // This lane's one machine-global port. Other lanes: 4173/4174/4175 (host, site-project, demo editors), 4176 (demos),
@@ -81,13 +82,13 @@ export async function runConsoleBrowserProof({ screenshots } = {}) {
         return route.fulfill({ status: 303, headers: { ...response.headers(), location: google.consent(location, account) }, body: "" });
       }
       if (url.startsWith(origin + "/") || url.startsWith(CALLBACK + "?")) return route.continue();
-      blocked.push(url);
+      blocked.push(new URL(url).origin);
       return route.abort("blockedbyclient");
     });
     return context;
   }
   function watch(page) {
-    page.on("console", message => { if (/CSP-VIOLATION|Content Security Policy/i.test(message.text())) violations.push(message.text()); });
+    page.on("console", message => { if (/CSP-VIOLATION|Content Security Policy/i.test(message.text())) violations.push("CSP violation"); });
     page.on("response", response => {
       if (response.request().resourceType() !== "document" || !response.url().startsWith(origin)) return;
       if (response.request().frame() === page.mainFrame() && response.status() !== 303) statuses.set(page, response.status());
@@ -99,7 +100,7 @@ export async function runConsoleBrowserProof({ screenshots } = {}) {
         : /\/(?:signin|settings)(?:\/|$)/.test(path) ? [CONSOLE_CSP, CONSOLE_CSP_GOOGLE] : [CONSOLE_CSP];
       // The authorization server's 303s (to sign-in, to the app's callback) have no body to protect; they stay no-store.
       const bodyless = path === "/oauth/authorize" && response.status() === 303 && headers["content-security-policy"] === undefined;
-      if (!(bodyless || allowed.includes(headers["content-security-policy"])) || !/no-store/.test(headers["cache-control"] ?? "")) headerFailures.push(`${response.status()} ${response.url()}`);
+      if (!(bodyless || allowed.includes(headers["content-security-policy"])) || !/no-store/.test(headers["cache-control"] ?? "")) headerFailures.push(`${response.status()} ${path}`);
     });
   }
   async function newPage(context) { const page = await context.newPage(); watch(page); return page; }
@@ -269,6 +270,19 @@ export async function runConsoleBrowserProof({ screenshots } = {}) {
     await founder.getByLabel("Display name").fill("Founder One");
     await nav(founder, () => founder.getByRole("button", { name: "Save profile" }).click());
     check("the profile saves", await founder.getByText("Profile saved.").isVisible());
+    await host.db.prepare("UPDATE session SET createdAt=datetime('now','-301 seconds')").run();
+    await founder.reload();
+    await nav(founder, () => founder.getByRole("link", { name: "Connect Google" }).click());
+    check("older sessions need another code", new URL(founder.url()).pathname === "/settings/google" && await founder.getByText(/within five minutes/).isVisible());
+    await nav(founder, () => founder.getByRole("button", { name: "Send a new code" }).click());
+    const refresh = await code(FOUNDER, founderCode);
+    await founder.getByLabel("Code", { exact: true }).fill("wrong");
+    await nav(founder, () => founder.getByLabel("Code", { exact: true }).press("Enter"));
+    check("wrong Settings proof focuses the summary", await focused(founder, "h2#error-summary-title") === "h2#error-summary-title");
+    await founder.getByLabel("Code", { exact: true }).fill(refresh);
+    await nav(founder, () => founder.getByLabel("Code", { exact: true }).press("Enter"));
+    check("fresh confirmation names the controlled address and offers Cancel", await founder.locator("#google").getByText(new RegExp(FOUNDER)).isVisible()
+      && await founder.getByRole("link", { name: "Cancel" }).isVisible());
     await nav(founder, () => founder.getByRole("button", { name: "Connect Google" }).click());
     check("Google connects through the simulated consent screen", await founder.getByText("Google connected.").isVisible() && await founder.getByText("Your Google account is connected.").isVisible());
     check("connected apps shows its empty state", await founder.getByText("No apps are connected.").isVisible());
@@ -289,7 +303,7 @@ export async function runConsoleBrowserProof({ screenshots } = {}) {
     await app.getByLabel("Email address").fill(FOUNDER);
     await nav(app, () => app.getByRole("button", { name: "Send sign-in code" }).click());
     check("the code request keeps the way back", new URL(app.url()).searchParams.get("back") === authorizePath("state-1"));
-    await app.getByRole("textbox", { name: "Code", exact: true }).fill(await code(FOUNDER, founderCode));
+    await app.getByRole("textbox", { name: "Code", exact: true }).fill(await code(FOUNDER, refresh));
     await nav(app, () => app.getByRole("button", { name: "Sign in with code" }).click());
     check("signing in returns to the authorization request and shows the console-styled consent page",
       new URL(app.url()).pathname === "/oauth/authorize" && await app.getByRole("heading", { name: "Connect an app" }).isVisible()
@@ -340,6 +354,7 @@ export async function runConsoleBrowserProof({ screenshots } = {}) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(origin + path);
         if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) sideways.push(`${name} at ${width}`);
+        await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished)));
         if (screenshots) await page.screenshot({ path: join(screenshots, `${name}-${width}-${scheme}.png`), fullPage: true });
         if (width !== 1280 && width !== 390) continue;
         await page.evaluate(AXE);
@@ -389,6 +404,7 @@ export async function runConsoleBrowserProof({ screenshots } = {}) {
     await host.dispose();
     await callback.close();
   }
+  for (const locale of ["en", "ja"]) checks.push(...await passwordProof(await loadChromium(), PORT, AXE, locale));
   return checks;
 }
 

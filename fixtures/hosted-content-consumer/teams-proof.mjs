@@ -7,7 +7,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Miniflare } from "miniflare";
-import { TEAMS_TABLES, applyTeamsMigrations, issueLoginCode, readTeamsMigrationStatus, safeReturnPath, teamsReady } from "zudo-composer/hosted-teams";
+import { TEAMS_TABLES, applyTeamsCredentialMigrations, readTeamsCredentialMigrationStatus, applyTeamsMigrations, issueLoginCode, readTeamsMigrationStatus, safeReturnPath, teamsReady } from "zudo-composer/hosted-teams";
 import { createMemoryMailSink, createRecordingOutbound, createSimulatedGoogle } from "zudo-composer/hosted-teams/testing";
 
 const ORIGIN = "https://cms.teams.test";
@@ -56,9 +56,10 @@ export default { async fetch(request, env) {
   if (path === "/auth/signout") return teams.signOut(request, env, "/signin");
   if (path === "/auth/google" && request.method === "POST") {
     const data = await form(request);
-    return teams.googleStart(request, env, { connect: data?.get("connect") === "1", back: data?.get("back") ?? "/" });
+    return teams.googleStart(request, env, { connect: data?.get("connect") === "1", confirmation: data?.get("confirmation"), back: data?.get("back") ?? "/" });
   }
   const identity = await teams.resolveIdentity(request, env);
+  if (path === "/account/confirm" && identity) return json({ confirmation: await teams.googleConnectionProof(env, identity) });
   if (path === "/me") return identity ? json({ ...identity, sessionId: undefined, projects: await teams.listProjects(env.DB, identity.userId), google: await teams.googleStatus(env, identity.userId) }) : teams.emptyResponse(401);
   if (path === "/account/profile" && request.method === "POST") {
     if (!identity) return teams.emptyResponse(401);
@@ -194,6 +195,14 @@ export async function runTeamsProof({ directory } = {}) {
     // Migrations from Node through the D1 binding proxy: up, full down, up again; then a tampered ledger is refused.
     await applyTeamsMigrations(db);
     check("all migrations apply in one batch with ledger checksums", (await readTeamsMigrationStatus(db)).applied.join() === "0001,0002,0003,0004");
+    await applyTeamsCredentialMigrations(db);
+    check("the optional credential migration is repeatable and leaves core status unchanged",
+      (await applyTeamsCredentialMigrations(db)).applied.length === 0 && (await readTeamsCredentialMigrationStatus(db)).applied.join() === "0001"
+      && (await applyTeamsMigrations(db)).applied.length === 0 && (await readTeamsMigrationStatus(db)).applied.join() === "0001,0002,0003,0004");
+    check("an old host stays ready with the extension installed", (await a.fetch(`${ORIGIN}/ready`)).status === 204);
+    await applyTeamsCredentialMigrations(db, { down: true });
+    check("empty credential rollback leaves the base installation ready",
+      (await readTeamsCredentialMigrationStatus(db)).pending.join() === "0001" && (await a.fetch(`${ORIGIN}/ready`)).status === 204);
     await applyTeamsMigrations(db, { down: true });
     const remaining = (await db.prepare(`SELECT name FROM sqlite_schema WHERE name IN (${TEAMS_TABLES.map(() => "?").join(",")})`).bind(...TEAMS_TABLES).all()).results;
     check("down migrations remove every table and the ledger rows", remaining.length === 0 && (await readTeamsMigrationStatus(db)).applied.length === 0);
@@ -358,8 +367,9 @@ export async function runTeamsProof({ directory } = {}) {
     // Google: connect-then-sign-in. Disabled endpoints answer 404 elsewhere (installation B).
     const secondTab = new Browser(a);
     secondTab.cookie = founder.cookie;
-    const concurrent = await secondTab.request("/auth/google", { method: "POST", form: { connect: "1" } });
-    const connectStart = await founder.request("/auth/google", { method: "POST", form: { connect: "1" } });
+    const { confirmation } = (await founder.json("/account/confirm")).body;
+    const concurrent = await secondTab.request("/auth/google", { method: "POST", form: { connect: "1", confirmation } });
+    const connectStart = await founder.request("/auth/google", { method: "POST", form: { connect: "1", confirmation } });
     const authorization = connectStart.headers.get("Location");
     const authorizationUrl = new URL(authorization);
     check("connecting starts Authorization Code + PKCE S256 with openid email only and the exact callback", connectStart.status === 303
@@ -415,7 +425,11 @@ export async function runTeamsProof({ directory } = {}) {
     check("starting a Google sign-in while signed in is refused", (await founder.request("/auth/google", { method: "POST", form: { connect: "0" } })).headers.get("Location") === "/account?google=failed");
 
     // A revoked member cannot start a session by Google or by code.
-    const memberConnect = (await member.request("/auth/google", { method: "POST", form: { connect: "1" } })).headers.get("Location");
+    check("neither a client flag nor another member's confirmation can start a connection",
+      (await member.request("/auth/google", { method: "POST", form: { connect: "1" } })).headers.get("Location") === "/account?google=failed"
+      && (await member.request("/auth/google", { method: "POST", form: { connect: "1", confirmation } })).headers.get("Location") === "/account?google=failed");
+    const memberConfirmation = (await member.json("/account/confirm")).body.confirmation;
+    const memberConnect = (await member.request("/auth/google", { method: "POST", form: { connect: "1", confirmation: memberConfirmation } })).headers.get("Location");
     await member.request(google.consent(memberConnect, { sub: "google-member", email: MEMBER_NORMAL }));
     check("the member (still active in the second project) connects Google", (await member.json("/me")).body.google === "connected");
     await founder.request("/projects/second/role", { method: "POST", form: { user: memberId, role: "revoked" } });

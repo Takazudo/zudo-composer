@@ -93,7 +93,9 @@ async function linkFixture(options: TeamsConsoleOptions = {}) {
   const snapshot = async () => Promise.all(["user", "account", "session", "team_project_members", "team_invitations", "team_audit"]
     .map(table => t.env.DB.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all()));
   async function start(identity: SimulatedGoogleAccount | null = account, back = "/settings", session?: string) {
-    const { response } = await t.post(session ? "/settings/google" : "/signin/google", { back }, session);
+    const settings = session && (await t.request("/settings", { cookie: session })).text;
+    const confirmation = settings && /name="confirmation" value="([^"]+)"/.exec(settings)?.[1];
+    const { response } = await t.post(session ? "/settings/google" : "/signin/google", { back, action: "connect", confirmation: confirmation ?? "" }, session);
     const binding = response.headers.getSetCookie()[0].split(";")[0];
     const target = response.headers.get("Location")!;
     const callback = identity ? provider.consent(target, identity) : provider.cancel(target);
@@ -115,7 +117,7 @@ async function linkFixture(options: TeamsConsoleOptions = {}) {
     };
     return { cookie, attempt, page, post, send };
   }
-  return { ...t, founder, snapshot, start, candidate };
+  return { ...t, founder, snapshot, start, candidate, provider };
 }
 
 describe("hosted provider linking", () => {
@@ -664,4 +666,73 @@ describe("teams console review fixes", () => {
     expect(called).toBe(1);
   });
 });
+});
+
+describe("Settings authentication for Google", () => {
+  const fieldValue = (page: string, name: string) => new RegExp('name="' + name + '" value="([^"]+)"').exec(page)?.[1] ?? "";
+  it.each(["en", "ja"] as const)("requires fresh confirmation, rotates stale sessions and rejects changed tabs in %s", async locale => {
+    const t = await linkFixture({ locale });
+    const original = t.founder.cookie;
+    const settings = async (cookie: string) => (await t.request("/settings", { cookie })).text;
+    const confirmation = fieldValue(await settings(original), "confirmation");
+    expect(!!confirmation).toBe(true);
+    const connect = (cookie: string) => t.post("/settings/google", { action: "connect", confirmation }, cookie);
+    const start = (await connect(original)).response;
+    expect(new URL(start.headers.get("Location")!).origin).toBe("https://accounts.google.com");
+    const bindingCookie = start.headers.getSetCookie()[0].split(";")[0];
+    await t.env.DB.prepare("UPDATE session SET createdAt=datetime('now','-301 seconds')").run();
+    expect((await connect(original)).response.headers.get("Location")).toBe("/google-failed");
+    expect(fieldValue(await settings(original), "confirmation")).toBe("");
+    const refresh = await t.request("/settings/google", { cookie: original });
+    const binding = fieldValue(refresh.text, "binding");
+    expect(!!binding).toBe(true);
+    expect((await t.post("/settings/google", { action: "send" }, original)).response.status).toBe(403);
+    await t.post("/settings/google", { action: "send", binding }, original);
+    await Promise.all(t.pending);
+    const code = t.mail.latestCode(FOUNDER)!;
+    expect((await t.post("/signin/verify", { code })).response.status).toBe(400);
+    const verify = (value: string) => t.post("/settings/google", { action: "verify", code: value, binding }, original);
+    expect((await verify("wrong")).text).toContain('aria-invalid="true"');
+    const results = await Promise.all([verify(code), verify(code)]);
+    const issued = results.flatMap(result => result.response.headers.getSetCookie());
+    expect(issued.length).toBe(1);
+    const next = issued[0].split(";")[0];
+    expect((await t.request("/settings", { cookie: original })).response.status).toBe(303);
+    expect((await connect(next)).response.headers.get("Location")).toBe("/google-failed");
+    expect(!!fieldValue(await settings(next), "confirmation")).toBe(true);
+    const callback = new URL(t.provider.consent(start.headers.get("Location")!, account));
+    const changed = await t.request(callback.pathname + callback.search, { cookie: next + "; " + bindingCookie });
+    expect(changed.response.headers.get("Location")).toBe("/google-failed");
+    expect((await t.start(account, "/", next)).headers.get("Location")).toBe("/settings?notice=google-connected");
+  });
+
+  it("ends the original Google link proof after five failed guesses", async () => {
+    const t = await linkFixture();
+    const link = await t.candidate();
+    await link.send();
+    const proof = t.mail.latestCode(FOUNDER)!;
+    for (let i = 0; i < 5; i++) expect((await link.post("confirm", "invalid")).response.status).toBe(400);
+    expect((await link.post("confirm", proof)).response.status).toBe(400);
+    expect(await t.env.DB.prepare("SELECT 1 FROM account").first()).toBeNull();
+  });
+
+  it("rejects a session becoming stale before callback or during the provider exchange", async () => {
+    for (const during of [false, true]) {
+      const provider = await createSimulatedGoogle({ clientId: "client", clientSecret: "secret" });
+      const t = await setup({ fetch: async request => {
+        if (during) await age();
+        return provider.fetch(request);
+      } });
+      const age = () => t.env.DB.prepare("UPDATE session SET createdAt=datetime('now','-301 seconds')").run();
+      Object.assign(t.env, { GOOGLE_CLIENT_ID: "client", GOOGLE_CLIENT_SECRET: "secret" });
+      const { cookie } = await t.signIn(FOUNDER);
+      const confirmation = fieldValue((await t.request("/settings", { cookie })).text, "confirmation");
+      const { response } = await t.post("/settings/google", { action: "connect", confirmation }, cookie);
+      const callback = new URL(provider.consent(response.headers.get("Location")!, account));
+      if (!during) await age();
+      const answer = await t.request(callback.pathname + callback.search, { cookie: cookie + "; " + response.headers.getSetCookie()[0].split(";")[0] });
+      expect(answer.response.headers.get("Location")).toBe("/google-failed");
+      expect(await t.env.DB.prepare("SELECT 1 FROM account").first()).toBeNull();
+    }
+  });
 });
