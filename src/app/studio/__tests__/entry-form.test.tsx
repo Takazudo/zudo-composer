@@ -154,8 +154,9 @@ describe("entry form", () => {
   });
 
   for (const edit of ["clear", "revert"]) {
-    it.each(["outstanding", "missing receipt", "lost receipt", "committed", "receipt recovered"])(
-      `preserves a ${edit} across reload and later reads (%s)`, async (delivery) => {
+    const deliveries = ["outstanding", "missing receipt", "lost receipt", "committed", "receipt recovered"];
+    it.each(deliveries.flatMap((delivery) => ["before", "after"].map((when) => ({ delivery, when }))))(
+      `preserves a ${edit} made $when reload ($delivery)`, async ({ delivery, when }) => {
         const project = brochureSite(), { studio, content } = await ruled(project);
         const providerId = contentOf(project).id;
         const ref = edit === "clear" ? studio.site.drafts.create(providerId, "course", {})
@@ -169,7 +170,7 @@ describe("entry form", () => {
         // A reload during the request sees only this snapshot, before any receipt lookup.
         let snapshot = "";
         const write = vi.spyOn(editorial, "saveFields").mockImplementation(async (request) => {
-          form.change("course-name", original);
+          if (when === "before") form.change("course-name", original);
           if (delivery === "outstanding") snapshot = window.localStorage.getItem(name)!;
           if (!beforeCommit) await save(request);
           throw new Error("Reply unavailable");
@@ -187,6 +188,15 @@ describe("entry form", () => {
         await read();
         const reopened = await open(project, { store: () => store, stored: { [name]: snapshot || window.localStorage.getItem(name)! } });
         const current = createEntryForm(reopened, key)!;
+        if (when === "after") {
+          expect(current.value("course-name").value).toBe("Pending");
+          if (beforeCommit) {
+            expect(current.stage.value).toBe("unconfirmed");
+            await current.submit();
+            expect(write).toHaveBeenCalledTimes(1);
+          }
+          current.change("course-name", original);
+        }
         const check = () => expect([current.stage.value, current.value("course-name").value]).toEqual(["unsaved", original]);
         check();
         if (beforeCommit) {

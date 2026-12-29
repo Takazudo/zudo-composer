@@ -38,6 +38,8 @@ export interface EntryDrafts {
   discardAll(): void;
   /** The values on their way to the project, until `null` ends it. An edit back to the text before them still counts then. */
   sending(key: string, values: EntryValues | null): void;
+  /** Persist the outgoing snapshot before the write can outlive this tab. */
+  dispatch(key: string, values: EntryValues): void;
   isSending(key: string): boolean;
   unconfirmed(key: string): void;
   /** The saved values changed underneath: keep the typed fields, take the rest. */
@@ -162,6 +164,11 @@ export function createEntryDrafts(storage: () => Storage | null = () => window.l
       sent.delete(key);
       if (draft?.base && editedFields(draft).length === 0) set(key, null);
       else if (draft) write(key, draft);
+    },
+    dispatch(key, values) {
+      sent.set(key, values);
+      const draft = drafts.value.get(key);
+      if (draft) write(key, draft);
     },
     isSending: (key) => sent.has(key),
     unconfirmed(key) {

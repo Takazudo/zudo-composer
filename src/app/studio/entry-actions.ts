@@ -144,11 +144,16 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     const target = store(ref.providerId);
     if (saving.value.get(key)?.status === "saving") return "stopped";
     setState(key, { status: "saving" });
-    site.drafts.sending(key, draft.values);
+    // Validation or a no-op read must not replace an earlier unanswered write.
+    site.drafts.sending(key, draft.submitted ?? draft.values);
     // What was typed into a field that the type has lost since can be neither shown nor saved.
     const known = fieldsOf(ref);
     const kept = (values: EntryValues): EntryValues => (known.size ? Object.fromEntries(Object.entries(values).filter(([id]) => known.has(id))) : values);
-    const outcome = target ? await saveEntryDraft({ store: target, draft: { ...draft, base: draft.base && kept(draft.base), submitted: draft.submitted && kept(draft.submitted), values: kept(draft.values) }, keepMine })
+    const outcome = target ? await saveEntryDraft({
+      store: target, keepMine,
+      draft: { ...draft, base: draft.base && kept(draft.base), submitted: draft.submitted && kept(draft.submitted), values: kept(draft.values) },
+      onDispatch: () => site.drafts.dispatch(key, draft.values),
+    })
       : { status: "failed" as const, message: "This project can only be read here." };
     if (outcome.status === "saved") {
       const before = recordOf(key);

@@ -27,11 +27,12 @@ export interface SaveOptions {
   /** Fields where the value typed here wins over one saved elsewhere. */
   readonly keepMine?: ReadonlySet<string>;
   readonly operationKey?: () => string;
+  readonly onDispatch?: () => void;
 }
 
 const ATTEMPTS = 4;
 
-export async function saveEntryDraft({ store, draft, keepMine = new Set(), operationKey = () => `draft-${crypto.randomUUID()}` }: SaveOptions): Promise<SaveOutcome> {
+export async function saveEntryDraft({ store, draft, keepMine = new Set(), onDispatch, operationKey = () => `draft-${crypto.randomUUID()}` }: SaveOptions): Promise<SaveOutcome> {
   const editorial = store.editorial;
   if (!editorial) return { status: "failed", message: "This project can only be read here." };
   const entry = draft.ref;
@@ -65,6 +66,7 @@ export async function saveEntryDraft({ store, draft, keepMine = new Set(), opera
         values: Object.fromEntries(changed.filter((id) => Object.hasOwn(next, id)).map((id) => [id, next[id]!])),
         clear: changed.filter((id) => !Object.hasOwn(next, id)),
       };
+      onDispatch?.();
       try {
         await editorial.saveFields(request);
         return { status: "saved", values: next, created };
