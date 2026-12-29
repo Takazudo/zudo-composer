@@ -18,7 +18,7 @@ export type SaveOutcome =
   | { readonly status: "invalid"; readonly message: string; readonly diagnostics: readonly EditorialFieldDiagnostic[] }
   /** The Entry was deleted or moved to the trash while it was being edited. */
   | { readonly status: "gone" }
-  | { readonly status: "unconfirmed"; readonly message: string }
+  | { readonly status: "unconfirmed"; readonly message: string; readonly prior?: boolean }
   | { readonly status: "failed"; readonly message: string };
 
 export interface SaveOptions {
@@ -53,7 +53,13 @@ export async function saveEntryDraft({ store, draft, keepMine = new Set(), opera
       const next = { ...view.values };
       for (const id of mine) { if (Object.hasOwn(draft.values, id)) next[id] = draft.values[id]!; else delete next[id]; }
       const changed = changedFields(view.values, next);
-      if (changed.length === 0) return { status: "saved", values: next, created };
+      if (changed.length === 0) {
+        // A no-op cannot supersede an earlier write that may still commit.
+        if (draft.submitted && changedFields(draft.submitted, draft.values).length) {
+          return { status: "unconfirmed", prior: true, message: "An earlier save may still be in progress. Keep a copy of your edits and reload to check." };
+        }
+        return { status: "saved", values: next, created };
+      }
       const request = {
         entry, expected: view.expected, operationKey: operationKey(),
         values: Object.fromEntries(changed.filter((id) => Object.hasOwn(next, id)).map((id) => [id, next[id]!])),

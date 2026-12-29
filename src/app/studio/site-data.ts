@@ -227,13 +227,13 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
       if (atStart && draft.submitted && atStart.get(draft.key) !== draft) continue;
       const entry = savedEntry(project, draft.ref);
       if (!entry) continue;
-      // A read matching the unanswered write establishes the new base.
-      // Otherwise keep differing edits until the normal conflict check.
-      if (draft.submitted && changedFields(entry.values, draft.submitted).length === 0) {
-        drafts.rebase(draft.key, entry.values);
+      // The old record can match a later clear or reversion while the write
+      // is still outstanding. Only the submitted values establish its base.
+      if (draft.submitted) {
+        if (changedFields(entry.values, draft.submitted).length === 0) drafts.rebase(draft.key, entry.values);
         continue;
       }
-      if (draft.base === null || draft.submitted) {
+      if (draft.base === null) {
         if (changedFields(entry.values, draft.values).length === 0) drafts.discard(draft.key);
         continue;
       }

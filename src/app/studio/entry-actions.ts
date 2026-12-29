@@ -164,7 +164,8 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
       return "saved";
     }
     if (outcome.status === "unconfirmed") {
-      site.drafts.unconfirmed(key);
+      if (outcome.prior) site.drafts.sending(key, null);
+      else site.drafts.unconfirmed(key);
       setState(key, { status: "unconfirmed", draft, message: outcome.message });
       return "stopped";
     }

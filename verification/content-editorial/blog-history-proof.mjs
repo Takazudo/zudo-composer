@@ -237,6 +237,49 @@ try {
     reply.resolve();
     await page.unroute(endpoint);
   }
+  // The write is still in transit when the receipt is missing and the next
+  // page reads the blank record. Only dispatch the intercepted write once.
+  await page.goto(`${host.origin}/content`);
+  await page.getByRole("button", { name: "Add entry" }).first().click();
+  await intro.fill("Delayed");
+  const drop = Promise.withResolvers();
+  let delayed, missing = false, requests = 0;
+  await page.route(endpoint, async (route) => {
+    const request = route.request(), operation = request.headers()["x-zudo-composer-operation"];
+    if (operation === "editorial-save") {
+      requests++;
+      delayed = { headers: { ...(await request.allHeaders()), origin: host.origin, "sec-fetch-site": "same-origin" }, data: request.postDataBuffer() };
+      await drop.promise;
+      return route.abort("failed");
+    }
+    if (operation === "editorial-operation") {
+      await route.fulfill({ json: { ok: true, result: { ok: true, value: null } } });
+      missing = true;
+      return;
+    }
+    return route.continue();
+  });
+  try {
+    await save();
+    await expect.poll(() => Boolean(delayed), { timeout: 30_000 }).toBe(true);
+    await intro.fill("");
+    drop.resolve();
+    await expect.poll(() => missing, { timeout: 30_000 }).toBe(true);
+    await expect(state("Unsaved")).toBeVisible();
+    await page.reload();
+    await expect(intro).toHaveValue("", { timeout: 30_000 });
+    await expect(state("Unsaved")).toBeVisible();
+    const response = await page.request.post(endpoint, delayed);
+    expect((await response.json()).ok).toBe(true);
+    await page.reload();
+    await expect(intro).toHaveValue("", { timeout: 30_000 });
+    await expect(state("Unsaved")).toBeVisible();
+    expect(requests).toBe(1);
+    check("a missing receipt and a pre-commit reload cannot erase a later clear");
+  } finally {
+    drop.resolve();
+    await page.unroute(endpoint);
+  }
   if (failures.length) throw new Error(`Page errors: ${failures.join("; ")}`);
   check("no page errors");
   console.log(`Blog Content history proof: ${checks.length}/${checks.length} checks passed`);

@@ -153,6 +153,60 @@ describe("entry form", () => {
     expect(write).toHaveBeenCalledTimes(1);
   });
 
+  for (const edit of ["clear", "revert"]) {
+    it.each(["outstanding", "missing receipt", "lost receipt", "committed", "receipt recovered"])(
+      `preserves a ${edit} across reload and later reads (%s)`, async (delivery) => {
+        const project = brochureSite(), { studio, content } = await ruled(project);
+        const providerId = contentOf(project).id;
+        const ref = edit === "clear" ? studio.site.drafts.create(providerId, "course", {})
+          : { providerId, modelId: "course", recordId: "course-1" };
+        const key = entryKey(ref), form = createEntryForm(studio, key)!;
+        const original = form.value("course-name").value;
+        const store = studio.actions.store(providerId)!, editorial = store.editorial!;
+        const save = editorial.saveFields.bind(editorial);
+        const beforeCommit = ["outstanding", "missing receipt", "lost receipt"].includes(delivery);
+        const name = `zudo-composer:entry-draft:${project.id}:${key}`;
+        // A reload during the request sees only this snapshot, before any receipt lookup.
+        let snapshot = "";
+        const write = vi.spyOn(editorial, "saveFields").mockImplementation(async (request) => {
+          form.change("course-name", original);
+          if (delivery === "outstanding") snapshot = window.localStorage.getItem(name)!;
+          if (!beforeCommit) await save(request);
+          throw new Error("Reply unavailable");
+        });
+        const receipt = vi.spyOn(editorial, "readOperation");
+        if (delivery === "lost receipt" || delivery === "committed") receipt.mockRejectedValue(new Error("Offline"));
+        form.change("course-name", "Pending");
+        await form.submit();
+        const read = async () => {
+          const record = await content.getEntry(ref.recordId);
+          if (record.status !== "loaded") throw new Error("Missing entry");
+          const provider = contentOf(project);
+          provider.entries = [...provider.entries.filter((item) => item.id !== ref.recordId), record.record];
+        };
+        await read();
+        const reopened = await open(project, { store: () => store, stored: { [name]: snapshot || window.localStorage.getItem(name)! } });
+        const current = createEntryForm(reopened, key)!;
+        const check = () => expect([current.stage.value, current.value("course-name").value]).toEqual(["unsaved", original]);
+        check();
+        if (beforeCommit) {
+          await reopened.site.refresh();
+          check();
+          await current.submit();
+          expect(current.stage.value).toBe("unconfirmed");
+          expect(write).toHaveBeenCalledTimes(1);
+          await save(write.mock.calls[0]![0]);
+          await read();
+          await reopened.site.refresh();
+        }
+        check();
+        expect(reopened.site.drafts.get(key)?.base?.["course-name"]).toBe("Pending");
+        expect(reopened.site.drafts.get(key)?.submitted).toBeUndefined();
+        expect(write).toHaveBeenCalledTimes(1);
+      },
+    );
+  }
+
   it("puts an Entry at the end of the group it moves to, and back in its place", async () => {
     const project = seasons();
     const form = createEntryForm(await open(project), keyOf(project, "course", "course-1"))!;
