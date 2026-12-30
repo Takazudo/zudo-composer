@@ -53,7 +53,7 @@ commits, with pnpm 12.30.1 and Node.js 26.15.0:
 pnpm add -D \
   "zudo-composer@git+https://github.com/Takazudo/zudo-composer.git#<commit>" \
   "@zudo-composer/component-contract@git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0" \
-  "@zudo-composer/ui@git+https://github.com/Takazudo/zudo-composer.git#373f46d7968144dffa2fa0cc9213d77a7b8ee679"
+  "@zudo-composer/ui@git+https://github.com/Takazudo/zudo-composer.git#18b3b42b8159bfb12c36492cc82bdd58e36fd978"
 ```
 
 Replace `<commit>` with a full 40-character tool commit. Then declare the pack
@@ -83,7 +83,7 @@ fallback registry. The pack's focused `@takazudo/zfb-md-wasm` dependency renders
 
 | Package | Identity | Handoff |
 | --- | --- | --- |
-| `@zudo-composer/ui` | package `@zudo-composer/ui@0.1.0`, pack `@zudo-composer/ui@1.0.0` | `ui-handoff.json`, branch `package/ui-v1`, `git+https://github.com/Takazudo/zudo-composer.git#373f46d7968144dffa2fa0cc9213d77a7b8ee679` |
+| `@zudo-composer/ui` | package `@zudo-composer/ui@0.1.0`, pack `@zudo-composer/ui@1.0.0` | `ui-handoff.json`, branch `package/ui-v1`, `git+https://github.com/Takazudo/zudo-composer.git#18b3b42b8159bfb12c36492cc82bdd58e36fd978` |
 | `@zudo-composer/component-contract` | `@zudo-composer/component-contract@1.0.0` | `contract-handoff.json`, `git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0` |
 
 The component-contract handoff is separate from the UI-pack handoff. External
