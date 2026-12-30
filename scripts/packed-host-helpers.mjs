@@ -252,11 +252,11 @@ export async function offlineFixtureManagerLock(lock, packageManager) {
   return configuration;
 }
 
-/** @param {string} directory @param {string} destination */
-export async function packPackage(directory, destination) {
+/** @param {string} directory @param {string} destination @param {NodeJS.ProcessEnv} [env] */
+export async function packPackage(directory, destination, env = process.env) {
   await mkdir(destination, { recursive: true });
   const before = new Set(await readdir(destination));
-  await run(pnpm, ["pack", "--pack-destination", destination], directory);
+  await run(pnpm, ["pack", "--pack-destination", destination], directory, { env });
   const added = (await readdir(destination)).filter((path) => path.endsWith(".tgz") && !before.has(path));
   if (added.length !== 1) throw new Error(`Expected one new pnpm pack tarball from ${directory}, found ${added.length}`);
   return `file:${join(destination, added[0])}`;
