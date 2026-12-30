@@ -36,7 +36,7 @@ describe("host admin pages", () => {
     for (const invalid of [
       { id: "inventory" }, { id: "mapping" }, { prefix: "/inventory/" }, { prefix: "/inventory/low" },
       { module: "./file" }, { module: "example/src/private" }, { module: "example/../file" },
-      { icon: "bogus" }, { label: "" }, { permissions: [] }, { permissions: [null] },
+      { icon: "bogus" }, { label: "" }, { permissions: [] }, { permissions: [null] }, { permissions: Array(1) },
     ]) expect(() => resolve(inventory, { ...reports, ...invalid })).toThrow(/adminPages/);
     expect(() => resolve(reports, { ...inventory, prefix: "/tools" })).toThrow(/adminPages/);
   });

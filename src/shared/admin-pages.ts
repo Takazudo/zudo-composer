@@ -42,7 +42,7 @@ export function parseAdminPages(input: unknown): readonly AdminPageConfig[] {
     if (!parts.every(part => slug.test(part)) || reserved.has(parts[0]!) ||
       pages.some(page => insidePage(prefix, page.prefix) || insidePage(page.prefix, prefix))) invalid("has a reserved, invalid or overlapping prefix for " + id);
     if (typeof module !== "string" || !publicModule.test(module) || module.split("/").includes("src")) invalid("requires a public module for " + id);
-    if (!Array.isArray(permissions) || !permissions.length || !permissions.every(value => typeof value === "string" && /^[a-z][a-z0-9._:-]{0,127}$/.test(value))) invalid("requires named permissions for " + id);
+    if (!Array.isArray(permissions) || !permissions.length || ![...permissions].every(value => typeof value === "string" && /^[a-z][a-z0-9._:-]{0,127}$/.test(value))) invalid("requires named permissions for " + id);
     pages.push({ id, label: label.trim(), icon, prefix, module, permissions: [...permissions] });
   }
   return pages;

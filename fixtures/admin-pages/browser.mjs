@@ -38,6 +38,10 @@ export async function checkAdminPages(page, origin, capture = async () => {}) {
     page.once("dialog", dialog => dialog.dismiss());
     await link("Reports").click();
     assert.equal(await quantity(page).inputValue(), "31");
+    page.once("dialog", dialog => dialog.dismiss());
+    await page.goBack();
+    await page.waitForURL(origin + "/inventory/pencils");
+    assert.equal(await quantity(page).inputValue(), "31");
     await capture("dirty");
     await button(page, "Save").click();
     await capture("dialog");

@@ -127,17 +127,18 @@ export function createHostedAuthoringServer(options: HostedAuthoringServerOption
   }
   async function route(request: Request, path: string[]): Promise<Response> {
     const method = request.method;
-    const custom = path.length === 1 && path[0] === "admin-pages" && adminPages.length > 0;
+    const custom = path.length === 1 && path[0] === "admin-pages";
     const assetRoute = path[0] === "providers" && path[1] === "assets" && path.length === 2;
     const provider = !assetRoute && path[0] === "providers" && options.providers && path.length === 2;
     // A provider operation that is not offered is refused by the provider handler after the session check, as a read.
-    const action: HostedAuthoringAction = custom ? "read" : assetRoute ? hostedAssetAction(request.headers.get(HOSTED_ASSET_HEADERS.operation))
+    const action: HostedAuthoringAction = custom && adminPages.length > 0 ? "read" : assetRoute ? hostedAssetAction(request.headers.get(HOSTED_ASSET_HEADERS.operation))
       : provider ? hostedProviderAction(path[1]!, request.headers.get(FILE_PROVIDER_OPERATION_HEADER)) ?? "read"
       : path[0] === "publish" && path[1] === "apply" ? "publish" : method === "GET" || method === "HEAD" || (path[0] === "publish" && path[1] === "plan") || (path[0] === "pages" && path.length === 1) ? "read" : "write";
     const actor = await options.authorize(request, action);
     if (actor instanceof Response) return actor;
     if (!actor || typeof actor.actorId !== "string" || !actor.actorId) return refuse(403, "forbidden", "This account cannot use the authoring workspace.");
     if (custom) {
+      if (!adminPages.length) return refuse(404, "not-found", "This workspace has no admin pages.");
       if (method !== "POST") return refuse(405, "invalid", "Send a page request with POST.");
       const result = await adminPageResponse(adminPages, options.adminPages?.service, request, await jsonBody(request), actor.actorId);
       return json(result.status, result.body);

@@ -134,7 +134,7 @@ exact Git commit. Run the following from that consumer.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm exec tsc --strict --module NodeNext --target es2023 --skipLibCheck --noEmit installed-contract.ts
+pnpm exec tsc --strict --module NodeNext --target es2023 --noEmit installed-contract.ts
 node installed-server.mjs
 ```
 

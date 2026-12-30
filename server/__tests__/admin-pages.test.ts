@@ -66,6 +66,19 @@ describe("editor-only admin pages", () => {
     } finally { vi.restoreAllMocks(); await server.close(); }
   });
 
+  it("refuses unregistered pages after membership without opening storage", async () => {
+    const forbidden = () => { throw new Error("Unexpected storage"); };
+    const server = createHostedAuthoringServer({
+      db: { prepare: forbidden, batch: forbidden }, seed: forbidden, basePath: "/authoring",
+      authorize: async request => request.headers.has("actor") ? identity : new Response(null, { status: 401 }),
+    });
+    const post = (headers: HeadersInit) => server.handle(new Request("https://example.test/authoring/admin-pages", {
+      method: "POST", headers, body: JSON.stringify(data),
+    }));
+    expect((await post({}))?.status).toBe(401);
+    expect((await post({ actor: "editor" }))?.status).toBe(404);
+  });
+
   it("checks hosted membership and page grants again without initializing persistence", async () => {
     const seed = vi.fn(() => ({}));
     const execute = vi.fn(async () => ["Pencils"]);
