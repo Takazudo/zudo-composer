@@ -128,7 +128,12 @@ export function App({ adminPages = installedAdminPages, themeController, integra
 
   // --- The address --------------------------------------------------------------
   const location = signal(address());
-  const focusDestination = () => requestAnimationFrame(() => document.getElementById("workspace-destination")?.focus());
+  let focusFrame = 0;
+  const focusDestination = () => {
+    cancelAnimationFrame(focusFrame);
+    focusFrame = requestAnimationFrame(() => document.getElementById("workspace-destination")?.focus());
+  };
+  scope.onCleanup(() => cancelAnimationFrame(focusFrame));
   const navigation = navigationFor(adminPages?.pages);
   const pageAt = (pathname: string) => adminPages?.pages.find(page => insidePage(pathname, page.prefix));
   if (adminPages) scope.effect(() => {

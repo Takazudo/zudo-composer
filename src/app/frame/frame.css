@@ -596,7 +596,12 @@
 }
 
 /* Keep the chrome operable with arbitrarily many host sections. */
-.cms-topnav--extended { min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.cms-topnav--extended a { flex: none; }
+.cms-topnav--extended { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.cms-topnav--extended + .cms-spacer { display: none; }
+.cms-topnav__links { display: flex; gap: inherit; height: 100%; flex: none; width: max-content; }
+.cms-topnav__links[aria-hidden="true"] { position: absolute; visibility: hidden; }
+.cms-topnav__sections { max-width: 100%; min-height: 32px; padding-inline: 8px; color: var(--color-accent); font-weight: 540; }
+.cms-topnav__sections span { overflow: hidden; text-overflow: ellipsis; }
+.cms-topnav__sections svg { display: block; }
 .cms-topnav--extended a[aria-current="page"]::after { bottom: 0; }
 .cms-admin-page { flex: 1; min-width: 0; min-height: 0; overflow: auto; isolation: isolate; }

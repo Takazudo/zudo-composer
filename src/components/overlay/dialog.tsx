@@ -79,7 +79,9 @@ export function Dialog({
     getScope().onActivate(() => {
       const dialog = dialogRef.current;
       if (!dialog) return undefined;
-      const opener = document.activeElement;
+      let opener = document.activeElement;
+      // document.activeElement stops at the shadow host, which need not be focusable.
+      while (opener?.shadowRoot?.activeElement) opener = opener.shadowRoot.activeElement;
       // <body> is "nothing is focused", not an opener worth restoring to.
       const trigger = opener instanceof HTMLElement && opener !== document.body ? opener : null;
       if (!dialog.open) {

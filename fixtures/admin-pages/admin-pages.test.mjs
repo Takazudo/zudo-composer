@@ -90,6 +90,21 @@ describe("installed module contract", () => {
     await waitFor(() => expect(document.activeElement.id).toBe("workspace-destination"));
   });
 
+  it("returns focus to a host field when command search closes", async () => {
+    open("/inventory");
+    await waitFor(() => expect(shadow()?.querySelector("input")).toBeTruthy());
+    const input = shadow().querySelector("input");
+    input.focus();
+    expect(shadow().activeElement).toBe(input);
+    const restored = vi.spyOn(input, "focus");
+    fireEvent.keyDown(input, { key: "k", ctrlKey: true, composed: true });
+    await screen.findByRole("searchbox");
+    screen.getByRole("button", { name: "Close" }).click();
+    await settleTasks();
+    expect(restored).toHaveBeenCalled();
+    expect(shadow().activeElement).toBe(input);
+  });
+
   it("denies a deep link before loading any module", async () => {
     const { load } = open("/inventory/pencils", () => ({ ...actor, grants: [] }));
     await screen.findByText("Access denied");
