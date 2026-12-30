@@ -45,12 +45,13 @@ immutable builds, diagnostics) is specified in
 
 ## Installing into a host project
 
-There is no stable npm release yet. Install the tool, the component contract
-(a peer dependency) and, if the host uses it, the owned UI pack from exact Git
-commits, with pnpm 12.30.1 and Node.js 26.15.0:
+There is no stable npm release yet. With pnpm 12.30.1 and Node.js 26.15.0,
+install the tool, the component contract and the optional UI pack from exact
+Git commits. Pin `@takazudo/zfb` directly so the tool and pack share one
+zudo-react runtime.
 
 ```sh
-pnpm add -D \
+pnpm add -D --save-exact "@takazudo/zfb@10.2.1" \
   "zudo-composer@git+https://github.com/Takazudo/zudo-composer.git#<commit>" \
   "@zudo-composer/component-contract@git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0" \
   "@zudo-composer/ui@git+https://github.com/Takazudo/zudo-composer.git#18b3b42b8159bfb12c36492cc82bdd58e36fd978"
