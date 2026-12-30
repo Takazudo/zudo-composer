@@ -19,7 +19,10 @@ export type McpRecovery = "correct_input" | "reread" | "reauthorize" | "stop";
 export type McpToolEnvelope =
   | { ok: true; data: unknown }
   | { ok: false; error: { code: string; recovery: McpRecovery; message: string } };
-export interface McpToolDescriptor { name: string; description?: string; inputSchema: Record<string, unknown>; outputSchema?: Record<string, unknown> }
+export interface McpToolDescriptor { name: string; description?: string; inputSchema: Record<string, unknown>; outputSchema?: Record<string, unknown>;
+  annotations?: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean };
+  securitySchemes?: readonly { type: "oauth2"; scopes: readonly string[] }[];
+}
 /** One grant's tools. `list()` answers null when the grant is no longer usable. */
 export interface McpToolSession {
   list(): Promise<{ tools: McpToolDescriptor[] } | null>;
@@ -113,6 +116,8 @@ export interface StreamableHttpMcpOptions<Grant> {
   serverInfo?: McpServerInfo;
   instructions?: string;
   maxBodyBytes?: number;
+  /** Opt-in strict responses for hosts enforcing per-tool OAuth permissions. */
+  authoring?: boolean;
 }
 
 /**
@@ -135,13 +140,29 @@ export function createStreamableHttpMcpHandler<Grant>(options: StreamableHttpMcp
     if (request.method !== "POST") return json(405, { error: "method-not-allowed", message: "Use POST" }, { allow: "POST" });
     const accept = request.headers.get("accept") ?? "";
     if (!/application\/json|\*\/\*/.test(accept) || !/text\/event-stream|\*\/\*/.test(accept)) return json(406, { error: "not-acceptable", message: "Accept must list application/json and text/event-stream" });
-    if (!/^application\/json\b/.test(request.headers.get("content-type") ?? "")) return json(415, { error: "unsupported-media-type", message: "Send application/json" });
+    if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") return json(415, { error: "unsupported-media-type", message: "Send application/json" });
     const version = request.headers.get("mcp-protocol-version");
     if (version !== null && !(MCP_PROTOCOL_VERSIONS as readonly string[]).includes(version)) return json(400, { error: "unsupported-protocol-version", supported: MCP_PROTOCOL_VERSIONS });
     const grant = await options.authenticate(request);
     if (!grant) return json(401, { error: "unauthorized", message: "A valid bearer credential is required" }, { "www-authenticate": challengeFor(request) });
-    const text = await request.text();
-    if (new TextEncoder().encode(text).length > maxBody) return rpcError(-32600, "Request exceeds size limit", 413);
+    const tooLarge = () => rpcError(-32600, "Request exceeds size limit", 413);
+    if (Number(request.headers.get("content-length")) > maxBody) return tooLarge();
+    let text = "";
+    const reader = request.body?.getReader();
+    if (reader) {
+      const decoder = new TextDecoder("utf-8", { fatal: true });
+      let bytes = 0;
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          bytes += value.byteLength;
+          if (bytes > maxBody) { await reader.cancel().catch(() => undefined); return tooLarge(); }
+          text += decoder.decode(value, { stream: true });
+        }
+        text += decoder.decode();
+      } catch { return rpcError(-32700, "Parse error", 400); }
+    }
     let message: unknown;
     try { message = JSON.parse(text); } catch { return rpcError(-32700, "Parse error", 400); }
     if (Array.isArray(message)) return rpcError(-32600, "Batches are not supported", 400);
@@ -149,6 +170,15 @@ export function createStreamableHttpMcpHandler<Grant>(options: StreamableHttpMcp
       session: () => options.session(grant, { protocolVersion: version ?? MCP_DEFAULT_HTTP_PROTOCOL_VERSION }) });
     const receipt = await dispatcher.receive(message);
     if (receipt.kind === "accepted") return json(202, null);
+    if (options.authoring) {
+      const body = receipt.response;
+      if ("result" in body && record(body.result)) {
+        const result = body.result.structuredContent;
+        if (record(result) && result.ok === false && record(result.error) && result.error.code === "access_denied")
+          return json(403, body, { "www-authenticate": challengeFor(request) + ', error="insufficient_scope"' });
+      }
+      if (new TextEncoder().encode(JSON.stringify(body)).byteLength > 256 * 1024) return rpcError(-32603, "Response exceeds size limit", 413);
+    }
     return json(receipt.invalid ? 400 : 200, receipt.response);
   };
 }

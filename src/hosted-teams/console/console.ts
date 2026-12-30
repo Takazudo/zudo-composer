@@ -536,7 +536,7 @@ ${errorSummary([{ message: labels.settingsSignIn }], labels)}
     connectionsPath: href("/settings/apps"),
     stylesheet: stylesheetHref,
     renderConsent: (view: OAuthConsentView, request: Request) => oauthDocument(contextFor(request), labels.consentTitle, context => views.consent({
-      action: view.action, clientId: view.client.id, project: view.project, person: view.person, resource: view.resource,
+      action: view.action, clientId: view.client.id, project: view.project, person: view.person, resource: view.resource, authoring: view.authoring,
       scopes: view.scopes, message: view.message ?? null,
     }, context)),
     renderError: (view: OAuthErrorView, request: Request) => oauthDocument(contextFor(request), view.title, context => views.oauthMessage({ title: view.title, message: view.message }, context)),

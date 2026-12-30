@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { EditorialError } from "../content/editorial/types";
-import { mcpToolFailure, type McpToolDescriptor, type McpToolSession } from "../hosted-content/mcp";
+import { createStreamableHttpMcpHandler, mcpToolFailure, type McpToolDescriptor, type McpToolSession } from "../hosted-content/mcp";
 import { canonicalSerialize } from "../hosted-content/canonical";
 import { access, McpRefusal, requireMcp, type Access, type AuthoringOptions, type AuthoringScope } from "./mcp-access";
 import { capture, refOf, type Capture } from "./mcp-workspace";
@@ -159,5 +159,44 @@ export function createHostedAuthoringMcpSession(options: AuthoringOptions): McpT
         return mcpToolFailure(error instanceof McpRefusal ? error.message : error instanceof EditorialError && error.code === "not-found" ? "not_found" : "unsupported");
       }
     },
+  };
+}
+
+/** A host resolves the app token against the registered issuer for every check, including at commit. */
+export function createHostedAuthoringMcpHandler(host: Omit<AuthoringOptions, "authorize"> & {
+  allowedOrigins: readonly string[];
+  resolve(request: Request): Promise<Awaited<ReturnType<AuthoringOptions["authorize"]>> | Response>;
+}) {
+  const { issuer, resource } = host.target;
+  const url = new URL(resource);
+  if (url.origin !== issuer || url.pathname === "/mcp" || url.pathname === "/" || resource !== issuer + url.pathname)
+    throw new TypeError("Use a distinct authoring resource on the issuer origin.");
+  const challenge = 'Bearer resource_metadata="' + issuer + '/.well-known/oauth-protected-resource' + url.pathname + '"';
+  return async (request: Request) => {
+    if (new URL(request.url).origin + new URL(request.url).pathname !== resource) return new Response(null, { status: 404 });
+    const header = request.headers.get("authorization");
+    const resolve = () => header && /^Bearer (?!zcb_)\S+$/.test(header)
+      ? host.resolve(new Request(resource, { headers: { authorization: header } })) : Promise.resolve(null);
+    let denied: Response | undefined;
+    const handle = createStreamableHttpMcpHandler({
+      allowedOrigins: host.allowedOrigins, authoring: true, challenge,
+      async authenticate() {
+        const grant = await resolve();
+        if (grant instanceof Response) { denied = grant; return null; }
+        if (!grant) return null;
+        const options = { ...host, authorize: async () => grant };
+        try { await access(options); } catch {
+          denied = Response.json({ error: "insufficient_scope" }, { status: 403, headers: { "cache-control": "no-store", "www-authenticate": challenge + ', error="insufficient_scope"' } });
+          return null;
+        }
+        return createHostedAuthoringMcpSession({ ...options, authorize: async () => {
+          const current = await resolve();
+          return current instanceof Response || current?.grantId !== grant.grantId || current?.userId !== grant.userId || current.clientId !== grant.clientId ? null : current;
+        } });
+      },
+      session: session => session,
+    });
+    const response = await handle(request);
+    return denied ?? response;
   };
 }

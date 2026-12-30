@@ -3,7 +3,7 @@
 import { validProjectId } from "./http";
 import { APP_SCOPES, type AppScope } from "./roles";
 
-export interface TeamsAppClient { id: string; project: string; redirect: string; scopes: AppScope[] }
+export interface TeamsAppClient { id: string; project: string; redirect: string; scopes: AppScope[]; resource?: string }
 
 /**
  * A callback is an exact https URL without credentials, query or fragment, or a native-app loopback URL registered
@@ -20,11 +20,14 @@ export function validClientRegistry(input: unknown): input is TeamsAppClient[] {
   const ids = new Set<string>();
   for (const client of input as unknown[]) {
     if (!client || typeof client !== "object") return false;
-    const { id, project, redirect, scopes } = client as Record<string, unknown>;
+    const { id, project, redirect, scopes, resource } = client as Record<string, unknown>;
     if (typeof id !== "string" || !/^[\w.-]{1,100}$/.test(id) || ids.has(id)) return false;
     if (!validProjectId(project) || typeof redirect !== "string" || !validRedirect(redirect)) return false;
     if (!Array.isArray(scopes) || !scopes.length || new Set(scopes).size !== scopes.length || !scopes.every(scope => (APP_SCOPES as readonly unknown[]).includes(scope))) return false;
-    if (Object.keys(client).some(key => !["id", "project", "redirect", "scopes"].includes(key))) return false;
+    if (resource !== undefined && (typeof resource !== "string" || resource.length > 200 || resource === "/mcp" ||
+      !/^\/[\w~-][\w.~-]*(?:\/[\w~-][\w.~-]*)*$/.test(resource))) return false;
+    if (!scopes.every(scope => scope.startsWith("mcp:") === (resource !== undefined))) return false;
+    if (Object.keys(client).some(key => !["id", "project", "redirect", "scopes", "resource"].includes(key))) return false;
     ids.add(id);
   }
   return true;
@@ -48,5 +51,5 @@ export function clientFor(clients: readonly TeamsAppClient[], id: unknown, redir
   const registered = new URL(client.redirect), requested = new URL(redirect);
   if (registered.protocol !== "http:" || requested.protocol !== "http:" || requested.hostname !== "127.0.0.1" || !/^\d{1,5}$/.test(requested.port)) return undefined;
   if (requested.username || requested.password || requested.search || requested.hash) return undefined;
-  return requested.pathname === registered.pathname && requested.href === `http://127.0.0.1:${requested.port}${registered.pathname}` ? client : undefined;
+  return redirect === requested.href && requested.pathname === registered.pathname && requested.href === `http://127.0.0.1:${requested.port}${registered.pathname}` ? client : undefined;
 }

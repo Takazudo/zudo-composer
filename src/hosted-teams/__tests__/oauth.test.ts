@@ -290,3 +290,48 @@ describe("bearer guard and connections", () => {
     expect(await listConnections(env, ids.member)).toEqual([]);
   });
 });
+
+describe("separate hosted authoring resource", () => {
+  const path = "/mcp/authoring";
+  const resource = ORIGIN + path;
+  const scopes = ["mcp:read", "mcp:edit", "mcp:audit", "mcp:publish"] as const;
+  const client = { ...clients[0]!, id: "public-author", resource: path, scopes };
+  const authoring = createOAuthServer({ resources: [
+    { path, projectId: client.project, authoringEnvironment: "Trial", scopes },
+    { path: "/mcp", projectId: client.project, scopes: ["read"] },
+  ] });
+  it("requires explicit resource registration, preserves legacy scopes and refuses mixed resources", async () => {
+    expect(() => createOAuthServer({ resources: [{ path, projectId: client.project, scopes }] })).toThrow();
+    expect(() => createOAuthServer({ resources: [{ path: "/mcp", projectId: client.project, authoringEnvironment: "test", scopes }] })).toThrow();
+    const { url } = await authorizeUrl({ scope: "mcp:read", resource });
+    const response = await authoring.handle(new Request(ORIGIN + url), env);
+    expect(response?.headers.get("location")).toContain("invalid_scope");
+  });
+  it("offers read alone by default, checks live membership and binds refresh and access to the registered resource", async () => {
+    env.APP_CLIENTS = JSON.stringify([...clients, client]);
+    const cookie = await cookieFor(ids.member);
+    const { url, verifier } = await authorizeUrl({ client_id: client.id, scope: scopes.join(" "), resource });
+    const get = async (url: string) => (await authoring.handle(new Request(ORIGIN + url, { headers: { cookie } }), env))!.text();
+    const omitted = new URL(ORIGIN + url);
+    omitted.searchParams.delete("scope");
+    const initial = await get(omitted.pathname + omitted.search);
+    expect(initial).toContain('value="mcp:read"');
+    expect(initial).not.toMatch(/value="mcp:edit"|checked/);
+    const consent = await get(url);
+    expect(consent).toContain("Trial");
+    expect(consent).toContain("agent.example.test");
+    expect(consent).toContain('value="mcp:edit"');
+    expect(consent).not.toMatch(/value="mcp:(publish|audit)"|checked/);
+    const post = async (url: string, values: Record<string, string | string[]>) => (await authoring.handle(new Request(ORIGIN + url,
+      { method: "POST", headers: { cookie, origin: ORIGIN, "content-type": "application/x-www-form-urlencoded" }, body: form(values) }), env))!;
+    const accepted = await post(url, { decision: "allow", scope: ["mcp:read", "mcp:edit"] });
+    const code = new URL(accepted.headers.get("location")!).searchParams.get("code")!;
+    const pair = await (await post("/oauth/token", { grant_type: "authorization_code", client_id: client.id, redirect_uri: CALLBACK, code, code_verifier: verifier, resource })).json();
+    const read = () => withBearer(new Request(resource, { headers: { authorization: "Bearer " + pair.access_token } }), env,
+      { projectId: client.project, resource: path, scope: "mcp:edit" }, () => Response.json(true));
+    expect((await read()).status).toBe(200);
+    env.APP_CLIENTS = JSON.stringify([{ ...client, resource: "/other" }]);
+    expect((await read()).status).toBe(401);
+    expect((await post("/oauth/token", { grant_type: "refresh_token", client_id: client.id, refresh_token: pair.refresh_token })).status).toBe(400);
+  });
+});
