@@ -20,7 +20,11 @@ const ORIGIN = "https://cms.oauth.test";
 const SECRET = "oauth-proof-secret-0123456789abcdefghijkl";
 const FOUNDER = "founder@oauth.test", MEMBER = "member@oauth.test";
 const CALLBACK = "https://agent.example.test/oauth/callback";
-const CLIENTS = JSON.stringify([{ id: "proof-agent", project: "pinsel", redirect: CALLBACK, scopes: ["read", "propose"] }]);
+const authoringClients = [
+  { id: "chatgpt-style", redirect: "https://chatgpt.example.test/connector/oauth/callback" },
+  { id: "claude", redirect: "https://claude.example.test/api/mcp/auth_callback" },
+].map(client => ({ ...client, project: "pinsel", resource: "/mcp/authoring", scopes: ["mcp:read", "mcp:edit", "mcp:publish"] }));
+const CLIENTS = JSON.stringify([...authoringClients, { id: "proof-agent", project: "pinsel", redirect: CALLBACK, scopes: ["read", "propose"] }]);
 const SESSION_COOKIE = "__Host-zc-session";
 
 const workerSource = `
@@ -31,7 +35,8 @@ import { createHostedContentConformancePolicy, createHostedContentConformanceSee
 import { createHostedMcpSession, createStreamableHttpMcpHandler } from "zudo-composer/hosted-content/mcp";
 const PROJECT = "pinsel";
 const OPTIONS = { projectCreation: "bootstrap-only", bootstrapProject: { id: PROJECT, name: "Pinsel" } };
-const oauth = createOAuthServer({ resources: [{ path: "/mcp", projectId: PROJECT, scopes: ["read", "propose"] }] });
+const oauth = createOAuthServer({ resources: [
+  { path: "/mcp/authoring", projectId: PROJECT, authoringEnvironment: "Trial", scopes: ["mcp:read", "mcp:edit", "mcp:publish"] }, { path: "/mcp", projectId: PROJECT, scopes: ["read", "propose"] }] });
 const storage = createMemoryHostedStorage(createHostedContentConformanceSeed()).storage;
 const store = createMemoryContentAiProposalStore();
 const digest = async value => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))), byte => byte.toString(16).padStart(2, "0")).join("");
@@ -247,6 +252,26 @@ export async function runOAuthProof({ directory } = {}) {
     check("after grant revocation the access token is refused at once", (await mcp(second.tokens.access_token, "tools/list")).status === 401);
 
     // Member revocation by an admin.
+    for (const client of authoringClients) {
+      const resource = ORIGIN + client.resource;
+      const verifier = randomBytes(48).toString("base64url");
+      const authorize = new URL(server.authorization_endpoint);
+      authorize.search = new URLSearchParams({ client_id: client.id, redirect_uri: client.redirect, resource, state: "synthetic",
+        response_type: "code", code_challenge_method: "S256", code_challenge: createHash("sha256").update(verifier).digest("base64url") });
+      const html = await (await member.request(authorize.href)).text();
+      check(client.id + " offers only unchecked read by default", html.includes('value="mcp:read"') &&
+        html.includes("Trial") && html.includes(new URL(client.redirect).host) && !/checked|value="mcp:(edit|publish)"/.test(html));
+      const response = await member.request(authorize.href, { method: "POST", form: { decision: "allow", scope: "mcp:read" } });
+      const callback = new URL(response.headers.get("Location"));
+      assert.equal(callback.origin + callback.pathname, client.redirect);
+      const exchange = { grant_type: "authorization_code", client_id: client.id, resource, redirect_uri: client.redirect,
+        code: callback.searchParams.get("code"), code_verifier: verifier };
+      check(client.id + " refuses a changed callback", (await tokenRequest({ ...exchange, redirect_uri: client.redirect + "/" })).status === 400);
+      const tokens = await (await tokenRequest(exchange)).json();
+      assert.equal(tokens.scope, "mcp:read");
+      issuedTokens.push(tokens.access_token, tokens.refresh_token);
+      check(client.id + " cannot reach legacy MCP", (await mcp(tokens.access_token, "tools/list")).status === 401);
+    }
     const third = await connect(["read"]);
     check("a new connection works before the member is revoked", (await tool(third.tokens.access_token, "composer_guide")).ok === true);
     check("the admin revokes the member", (await founder.request("/projects/pinsel/role", { method: "POST", form: { user: memberId, role: "revoked" } })).status === 303);
@@ -255,7 +280,7 @@ export async function runOAuthProof({ directory } = {}) {
 
     const audit = (await db.prepare("SELECT event FROM team_audit WHERE project_id='pinsel' ORDER BY id").all()).results.map(row => row.event);
     check("audit records client grants, refresh reuse, user revocation and member app revocation",
-      audit.filter(event => event === "client-grant").length === 3 && audit.includes("refresh-reuse-revoked") && audit.includes("token-revoked") && audit.includes("app-grants-revoked"));
+      audit.filter(event => event === "client-grant").length === 3 + authoringClients.length && audit.includes("refresh-reuse-revoked") && audit.includes("token-revoked") && audit.includes("app-grants-revoked"));
   } finally { await runtime.dispose(); }
 
   const leaked = responses.filter(response => response.path !== "/oauth/token" && issuedTokens.some(token => response.body.includes(token) || response.headers.includes(token)));

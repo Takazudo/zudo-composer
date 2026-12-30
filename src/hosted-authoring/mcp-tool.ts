@@ -22,12 +22,12 @@ type Tool = {
 };
 export function tool<T extends z.ZodType>(name: string, description: string, schema: T,
   execute: (args: z.infer<T>, context: ToolContext) => Promise<unknown>,
-  config: { scopes?: AuthoringScope[]; enabled?(options: AuthoringOptions, auth: Access): boolean; writes?: boolean; destructive?: boolean; idempotent?: boolean } = {}): Tool {
+  config: { anyScope?: AuthoringScope[]; scopes?: AuthoringScope[]; enabled?(options: AuthoringOptions, auth: Access): boolean; writes?: boolean; destructive?: boolean; idempotent?: boolean } = {}): Tool {
   const scopes: AuthoringScope[] = ["mcp:read", ...config.scopes ?? []];
   const descriptor = { name: "composer_" + name, description, inputSchema: z.toJSONSchema(schema),
     annotations: { readOnlyHint: !config.writes, destructiveHint: !!config.destructive, idempotentHint: config.idempotent ?? !config.writes, openWorldHint: false },
-    securitySchemes: [{ type: "oauth2" as const, scopes }] };
-  return { descriptor, available: (options, auth) => auth.has(...scopes) && (config.enabled?.(options, auth) ?? true),
+    securitySchemes: (config.anyScope?.map(scope => [...scopes, scope]) ?? [scopes]).map(permissions => ({ type: "oauth2" as const, scopes: permissions })) };
+  return { descriptor, available: (options, auth) => auth.has(...scopes) && (!config.anyScope || config.anyScope.some(scope => auth.has(scope))) && (config.enabled?.(options, auth) ?? true),
     async run(args, context) {
       const parsed = schema.safeParse(args);
       requireMcp(parsed.success, "validation");

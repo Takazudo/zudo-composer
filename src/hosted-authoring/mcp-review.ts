@@ -7,10 +7,11 @@ import type { TeamsConsole } from "../hosted-teams/console/console";
 import { access, fingerprint, type AuthoringGrant, type AuthoringOptions } from "./mcp-access";
 import { capture } from "./mcp-workspace";
 import type { ReviewPlan } from "./mcp-ledger";
+import { publicationCurrent } from "./mcp-publish";
 import { planDigest } from "./mcp-changes";
 
 export interface AuthoringReviewOptions extends Omit<AuthoringOptions, "authorize"> {
-  console: Pick<TeamsConsole, "reviewPage">;
+  console: Required<Pick<TeamsConsole, "reviewPage">>;
   /** Resolve the originating registration, grant, policy and active actor, independently of the reviewer session. */
   current(plan: Readonly<ReviewPlan>): Promise<AuthoringGrant | null>;
   /** Check that this human may inspect every proposed change and approve this destination. */
@@ -36,10 +37,16 @@ export function createHostedAuthoringReviewHandler(options: AuthoringReviewOptio
         const host = { ...options, authorize: () => options.current(structuredClone(plan)) };
         const auth = await access(host).catch(() => null);
         if (!auth || auth.binding !== plan.binding) return emptyResponse(403);
+        const freshPlan = async () => {
+          const snapshot = await capture(host, auth);
+          if (snapshot.source !== plan.source) return false;
+          return plan.kind !== "publish" || publicationCurrent({ auth, options: host, read: async () => snapshot,
+            recheck: async () => { await access(host); } }, plan).catch(() => false);
+        };
         let state: string = plan.state;
-        if (state === "pending") {
+        if (state === "pending" || state === "approved") {
           if (plan.expires <= Date.now()) state = "expired";
-          else if ((await capture(host, auth)).source !== plan.source) state = "stale";
+          else if (!await freshPlan()) state = "stale";
         }
         const binding = JSON.stringify([actor.sessionId, plan.id, plan.digest, row.version]);
         if (request.method === "POST") {
@@ -54,7 +61,7 @@ export function createHostedAuthoringReviewHandler(options: AuthoringReviewOptio
           return withProjectMember(request, env, plan.target.projectId, plan.kind === "publish" ? "admin" : "member", async fresh => {
             if (fresh.sessionId !== actor.sessionId || !await options.permits(fresh, structuredClone(plan)) ||
               (await access(host)).binding !== plan.binding) return emptyResponse(403);
-            if (plan.expires <= Date.now() || !await ledger.write(id, row.version, { ...plan, reviewer: fresh.userId,
+            if (!await freshPlan() || plan.expires <= Date.now() || !await ledger.write(id, row.version, { ...plan, reviewer: fresh.userId,
               state: decision === "approve" ? "approved" : "rejected" }, plan.expires)) return emptyResponse(409);
             return seeOther(url.pathname);
           });

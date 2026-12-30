@@ -48,7 +48,7 @@ export async function createPlan(context: ToolContext, data: Pick<ReviewPlan, "k
   requireMcp(await options.ledger!.write(plan.id, null, plan, plan.expires), "conflict");
   return describePlan(plan, {});
 }
-function describePlan(plan: ReviewPlan, paging: { offset?: number; limit?: number }) {
+export function describePlan(plan: ReviewPlan, paging: { offset?: number; limit?: number }) {
   const { id: operationId, source, destination, counts, digest, expires, kind, state, outcome } = plan;
   const status = expires <= Date.now() && ["pending", "ready", "approved"].includes(state) ? "expired" : state;
   const diff = page(plan.diff, paging);
@@ -65,11 +65,17 @@ export async function loadPlan(context: ToolContext, id: string, digest?: string
   requireMcp(await planDigest(plan) === plan.digest, "stale_source");
   return { plan, version: row.version };
 }
+export async function recheckReview(context: ToolContext, plan: ReviewPlan) {
+  const verify = context.options.reviewerAllowed;
+  if (plan.reviewer && verify) requireMcp(await verify(plan.reviewer, structuredClone(plan)));
+  await context.recheck();
+  requireMcp(plan.expires > Date.now(), "expired");
+}
 export async function claimPlan(context: ToolContext, plan: ReviewPlan, version: string, idempotencyKey: string) {
   const ledger = context.options.ledger!;
   const key = await fingerprint([plan.target, plan.actor, idempotencyKey]);
   requireMcp(plan.expires > Date.now() && (plan.state === "ready" || (plan.state === "approved" && plan.reviewer)), "review_required");
-  await context.recheck();
+  await recheckReview(context, plan);
   const claiming = { ...plan, key, state: "applying" };
   requireMcp(await ledger.write(plan.id, version, claiming, plan.expires, key), "conflict");
   return loadPlan(context, plan.id, plan.digest);
@@ -80,7 +86,7 @@ export async function finish(context: ToolContext, plan: ReviewPlan, version: st
   return describePlan(result, {});
 }
 async function applyContent(input: z.infer<typeof applySchema>, context: ToolContext) {
-  const { options, recheck } = context;
+  const { options } = context;
   const { plan, version } = await loadPlan(context, input.operationId, input.digest);
   requireMcp(plan.kind === "content");
   const { ops, forceReview } = plan.candidate as { ops: Operation[]; forceReview: boolean };
@@ -98,8 +104,7 @@ async function applyContent(input: z.infer<typeof applySchema>, context: ToolCon
   const claim = await claimPlan(context, plan, version, input.idempotencyKey);
   try {
     await options.workspace.commit!(prepared.change, { id: plan.id, digest: plan.digest }, async () => {
-      await recheck();
-      requireMcp(plan.expires > Date.now(), "expired");
+      await recheckReview(context, plan);
     });
   } catch (error) {
     if (error instanceof HostedAuthoringError && error.code === "conflict") return finish(context, claim.plan, claim.version, "failed", "stale_source");
@@ -150,7 +155,7 @@ export const changeTools = [
       await context.recheck();
       requireMcp(await options.ledger!.write(key, prior?.version ?? null, batch, batch.expires), "conflict");
     }
-    return { index: input.index, fingerprint: await fingerprint(batch), expires: batch.expires, complete: batch.chunks.length === batch.parts };
+    return { index: input.index, partFingerprint: await fingerprint(input.operations), fingerprint: await fingerprint(batch), expires: batch.expires, complete: batch.chunks.length === batch.parts };
   }, { enabled: writer, writes: true, scopes: ["mcp:edit", "mcp:bulk"], idempotent: true }),
   tool("content_plan", "Validate one atomic saved-content plan, without publishing.", z.strictObject({ source, selection: select }), async ({ source, selection }, context) => {
     const snapshot = await context.read(source);
@@ -176,12 +181,12 @@ export const changeTools = [
   tool("content_apply", "Save the exact validated plan once. Never publishes.", applySchema, applyContent,
     { enabled: writer, writes: true, scopes: ["mcp:edit"], destructive: true, idempotent: true }),
   tool("operation_get", "Read a private operation status and one page of its exact diff.", z.strictObject({ operationId: uuid, ...paging }), async (input, context) =>
-    describePlan((await loadPlan(context, input.operationId)).plan, input), { enabled }),
+    describePlan((await loadPlan(context, input.operationId)).plan, input), { enabled, anyScope: ["mcp:edit", "mcp:publish"] }),
   tool("review_request", "Return a private link. Only the signed-in reviewer can approve.", z.strictObject(planId), async (input, context) => {
     const { plan } = await loadPlan(context, input.operationId, input.digest);
     requireMcp(plan.state === "pending" && plan.expires > Date.now(), "expired");
     const origin = new URL(context.options.reviewOrigin!);
     requireMcp(origin.origin === context.options.reviewOrigin && origin.origin === plan.target.issuer);
     return { operationId: plan.id, expires: plan.expires, reviewUrl: origin.origin + "/projects/" + encodeURIComponent(plan.target.projectId) + "/mcp/reviews/" + plan.id };
-  }, { enabled: o => enabled(o) && !!o.reviewOrigin }),
+  }, { enabled: o => enabled(o) && !!o.reviewOrigin, anyScope: ["mcp:edit", "mcp:publish"] }),
 ];

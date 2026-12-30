@@ -51,5 +51,5 @@ export function clientFor(clients: readonly TeamsAppClient[], id: unknown, redir
   const registered = new URL(client.redirect), requested = new URL(redirect);
   if (registered.protocol !== "http:" || requested.protocol !== "http:" || requested.hostname !== "127.0.0.1" || !/^\d{1,5}$/.test(requested.port)) return undefined;
   if (requested.username || requested.password || requested.search || requested.hash) return undefined;
-  return redirect === requested.href && requested.pathname === registered.pathname && requested.href === `http://127.0.0.1:${requested.port}${registered.pathname}` ? client : undefined;
+  return (!client.resource || redirect === requested.href) && requested.pathname === registered.pathname && requested.href === `http://127.0.0.1:${requested.port}${registered.pathname}` ? client : undefined;
 }

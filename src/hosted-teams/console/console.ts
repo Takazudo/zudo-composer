@@ -86,7 +86,7 @@ export interface TeamsReviewPage {
   offset: number; total: number; rows: unknown[]; csrf: string | null;
 }
 export interface TeamsConsole {
-  reviewPage(request: Request, env: HostedTeamsEnv, view: TeamsReviewPage): Promise<Response>;
+  reviewPage?(request: Request, env: HostedTeamsEnv, view: TeamsReviewPage): Promise<Response>;
   /** Handle a console request; any other path answers the console's 404 page. */
   fetch(request: Request, env: HostedTeamsEnv, context?: TeamsConsoleContext): Promise<Response>;
   /** Handle a console request, or answer null for a path the console does not own so the host can route it. */
@@ -146,7 +146,7 @@ async function readForm(request: Request): Promise<URLSearchParams | null> {
   return text === null || text === TOO_LARGE ? null : new URLSearchParams(text);
 }
 
-export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsConsole {
+export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsConsole & Required<Pick<TeamsConsole, "reviewPage">> {
   const passwords = options.passwords;
   const healthy = async (env: HostedTeamsEnv) => passwords === undefined || await teamsReady(env, { passwords });
   const network = (request: Request) => options.trustedNetwork ? options.trustedNetwork(request) : "installation";
@@ -564,17 +564,37 @@ ${errorSummary([{ message: labels.settingsSignIn }], labels)}
       const states: Record<string, string> = { pending: "確認待ち", expired: "期限切れ", stale: "再確認が必要", rejected: "拒否済み", approved: "承認済み",
         applying: "適用中", succeeded: "完了", failed: "失敗", unknown: "結果不明", "reconciliation-needed": "照合が必要" };
       const counts: Record<string, string> = { added: "追加", changed: "変更", removed: "削除", skipped: "スキップ", blocked: "不可", unchanged: "変更なし" };
+      function renderChange(value: unknown) {
+        const row = value as { modelId?: string; recordId?: string; entry?: { modelId: string; recordId: string };
+          before?: unknown; after?: unknown; change?: string; paths?: string[]; kind?: string };
+        const ref = row.entry ?? row;
+        if (!ref.recordId) return html`<details open><summary>${ja ? "公開の詳細" : "Publication details"}</summary><pre>${JSON.stringify(value, null, 2)}</pre></details>`;
+        function side(data: unknown, label: string) {
+          if (!data) return html`<div><strong>${label}</strong><p>—</p></div>`;
+          const fields = data as Record<string, unknown>;
+          const values = fields.values && typeof fields.values === "object" ? fields.values : fields;
+          return html`<div><strong>${label}</strong>
+${typeof fields.lifecycle === "string" && html`<p class="zc-teams-muted">${fields.lifecycle}</p>`}
+${Object.entries(values).map(([key, v]) => html`<p class="zc-teams-mono">${key}</p><pre>${typeof v === "string" && v.length ? v : JSON.stringify(v)}</pre>`)}</div>`;
+        }
+        return html`<article>
+<h2 class="zc-teams-section__title">${ref.modelId} / ${ref.recordId}</h2>
+<p class="zc-teams-muted">${ja ? counts[row.change ?? ""] ?? row.change : row.change} · ${row.kind ?? (ja ? "公開" : "Publish")}</p>
+<div class="zc-teams-review__sides">${side(row.before, ja ? "変更前" : "Before")}${side(row.after, ja ? "変更後" : "After")}</div>
+${row.paths?.length ? html`<p>${ja ? "影響するページ" : "Affected pages"} · ${row.paths.join(", ")}</p>` : null}
+</article>`;
+      }
       return hostPage(request, env, { title, projectId: view.projectId, href: view.href, minRole: publish ? "admin" : "member",
         body: () => html`<section class="zc-teams-section zc-teams-review">
 <h1 class="zc-teams-title" tabindex="-1" autofocus>${title}</h1>
-<p role="status">${ja ? states[view.state] ?? view.state : view.state}</p>
+<p role="status" class="zc-teams-strong">${ja ? states[view.state] ?? view.state : view.state}</p>
 <p>${view.client} · ${view.environment} → ${view.destination}</p>
 <p>${publish ? (ja ? "他の下書きも含め、保留中のすべての変更をCMSに公開します。" : "This publishes all pending changes to the CMS, including other drafts.")
   : (ja ? "以下の変更を下書きに保存します。公開はしません。" : "These changes will be saved as drafts. The published site stays unchanged.")}</p>
 <p>${Object.entries(view.counts).map(([name, count]) => (ja ? counts[name] ?? name : name) + " " + count).join(" · ")}</p>
-<code class="zc-teams-mono">${view.digest}</code>
+<details><summary>${ja ? "確認用ダイジェスト" : "Review digest"}</summary><code class="zc-teams-mono">${view.digest}</code></details>
 ${view.total ? html`<p>${view.offset + 1}–${view.offset + view.rows.length} / ${view.total}</p>` : html`<p>${ja ? "変更なし" : "No changes"}</p>`}
-${view.rows.map(row => html`<pre>${JSON.stringify(row, null, 2)}</pre>`)}
+${view.rows.map(renderChange)}
 <nav class="zc-teams-actions">
 ${view.offset > 0 && html`<a class="zc-button" href="${view.href}?offset=${view.offset - 25}">${ja ? "前へ" : "Previous"}</a>`}
 ${view.offset + view.rows.length < view.total && html`<a class="zc-button" href="${view.href}?offset=${view.offset + 25}">${ja ? "次へ" : "Next"}</a>`}

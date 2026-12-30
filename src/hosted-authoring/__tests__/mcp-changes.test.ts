@@ -1,17 +1,18 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { D1DatabaseLike } from "../../hosted-content/d1";
-import { createHostedContentConformanceSeed } from "../../hosted-content/testing";
+import { createHostedContentConformanceSeed, createMemoryHostedStorage } from "../../hosted-content/testing";
 import { sqliteD1 } from "../../hosted-teams/__tests__/sqlite-d1";
 import { createTeamsConsole } from "../../hosted-teams/console/console";
 import { applyTeamsMigrations } from "../../hosted-teams/migrations";
 import { prepareSession } from "../../hosted-teams/session";
-import { contentRecordsFromHostedProvider } from "../content-records";
+import { contentRecordsFromHostedProvider, hostedProviderFromContentRecords } from "../content-records";
 import { createHostedAuthoringMcpSession } from "../mcp";
 import { AUTHORING_SCOPES, existingAuthoringWorkspace, type AuthoringGrant, type AuthoringOptions } from "../mcp-access";
 import { AUTHORING_LEDGER_SCHEMA, createD1AuthoringLedger } from "../mcp-ledger";
 import { createHostedAuthoringReviewHandler } from "../mcp-review";
-import { createD1HostedAuthoringStore } from "../store";
+import { workspaceContent } from "../publish";
+import { createD1HostedAuthoringStore, recordDigest } from "../store";
 
 const issuer = "https://cms.test";
 const target = { issuer, resource: issuer + "/mcp/authoring", projectId: "sample", environment: "Test", workspaceId: "demo" };
@@ -120,4 +121,107 @@ describe("private authoring operations", () => {
     expect(await f.apply(plan)).toMatchObject({ outcome: "saved" });
     expect((await f.store.head("content")).generation).toBe(1);
   }, 30000);
+});
+
+describe("independent publisher receipts", () => {
+  it.each([false, true])("recovers an interrupted lifecycle update without republishing, concurrent edit = %s", async concurrent => {
+    const f = await fixture();
+    const published = createMemoryHostedStorage(createHostedContentConformanceSeed());
+    let audits = 0;
+    f.options.publish = {
+      destination: "cms", providerId: "content", storage: published.storage, now: () => new Date().toISOString(), createId: () => crypto.randomUUID(),
+      digest: recordDigest, source: async read => ({ origin: { id: "demo", kind: "workspace", captureDigest: "test" },
+        gitSha: "1".repeat(40), definition: "definition-v1", providers: [await hostedProviderFromContentRecords(await read("content"), "content")] }),
+      async record(event) { expect(event.actorId).toBe("editor"); if (!audits++) throw new Error("interruption"); },
+    };
+    const editor = await workspaceContent(f.store);
+    const initial = await editor.readAll();
+    const faq = initial.entries.find(row => row.id === "faq-initial")!;
+    await editor.transact({ expectedMutationToken: initial.mutationToken, operations: [
+      { kind: "put-entry", record: { ...faq, id: "new", lifecycle: "draft" } }, { kind: "unpublish-entry", id: "lesson-entry" },
+    ] });
+    await expect(f.call("publish_plan", { source: f.source })).rejects.toThrow("access_denied");
+    f.grant.role = "admin";
+    const { source } = await f.call("guide");
+    const plan = await f.call("publish_plan", { source });
+    expect(plan).toMatchObject({ state: "pending", counts: { changed: 1, added: 1 } });
+    const { operationId, digest } = plan;
+    const apply = () => f.call("publish_apply", { operationId, digest, idempotencyKey: "publication" });
+    await expect(apply()).rejects.toThrow("access_denied");
+    const row = (await f.ledger.read(String(operationId)))!;
+    const value = row.value as { expires: number };
+    await f.ledger.write(String(operationId), row.version, { ...value, state: "approved", reviewer: "owner" }, value.expires);
+    expect(await apply()).toMatchObject({ state: "reconciliation-needed", outcome: "applied-to-CMS" });
+    const once = published.dump();
+    expect(once.receipts).toHaveLength(1);
+    if (concurrent) {
+      const current = await editor.readAll();
+      const entry = current.entries.find(e => e.id === "new")!;
+      await editor.transact({ expectedMutationToken: current.mutationToken, operations: [
+        { kind: "put-entry", record: { ...entry, values: { ...entry.values, question: "Concurrent" } } },
+      ] });
+    }
+    const recovered = await apply();
+    expect(recovered).toMatchObject({ state: concurrent ? "reconciliation-needed" : "succeeded", outcome: "applied-to-CMS" });
+    expect(published.dump()).toEqual(once);
+    const current = (await editor.readAll()).entries.find(e => e.id === "new")!;
+    expect(current.lifecycle).toBe(concurrent ? "draft" : "published");
+    if (concurrent) expect(current.values.question).toBe("Concurrent");
+    else expect(await apply()).toEqual(recovered);
+  });
+});
+
+describe("operation isolation", () => {
+  it("rejects a foreign project sharing record IDs, an idempotency collision and a failed transaction", async () => {
+    const f = await fixture();
+    const other = await fixture();
+    const foreign = { issuer: "https://second.test", resource: "https://second.test/mcp/authoring", projectId: "other" };
+    other.options.target = { ...target, ...foreign };
+    other.options.ledger = f.ledger;
+    Object.assign(other.grant, foreign);
+    const plan = await f.plan();
+    await expect(other.apply(plan)).rejects.toThrow("not_found");
+    expect((await other.store.head("content")).generation).toBe(0);
+    const before = await f.store.snapshot("content");
+    f.db.raw.exec("CREATE TEMP TRIGGER abort_test BEFORE INSERT ON authoring_record WHEN new.domain='_mcp' BEGIN SELECT RAISE(ABORT,'fault'); END");
+    expect(await f.apply(plan)).toMatchObject({ state: "unknown" });
+    expect(await f.store.snapshot("content")).toEqual(before);
+    expect(await f.options.workspace.receipt!(String(plan.operationId))).toBeNull();
+    const collision = await f.plan([{ ...edit, values: { title: "Other" } }]);
+    await expect(f.apply(collision)).rejects.toThrow("conflict");
+    expect(await f.store.snapshot("content")).toEqual(before);
+  });
+  it("checks the live grant immediately before the workspace batch", async () => {
+    const f = await fixture();
+    const plan = await f.plan();
+    const commit = f.options.workspace.commit!;
+    f.options.workspace.commit = async (...args) => {
+      f.options.authorize = async () => null;
+      return commit(...args);
+    };
+    await expect(f.apply(plan)).rejects.toThrow("access_denied");
+    expect((await f.store.head("content")).generation).toBe(0);
+  });
+  it("only stages bounded decoded private uploads in authorized folders and fails closed on vault faults", async () => {
+    const f = await fixture();
+    const policy = await f.options.policy(f.grant);
+    f.options.policy = async () => ({ ...policy, folder: id => id === "allowed", asset: () => false });
+    const calls: string[] = [];
+    f.options.assets = { list: async () => [], maxBytes: 1024, decode: async () => "image/jpeg", stage: async row => {
+      calls.push(row.id);
+      expect(row.expires).toBeGreaterThan(Date.now());
+      if (calls.length === 1) throw new Error("private bucket name");
+    } };
+    const input = { source: f.source, mime: "image/png", folderId: "allowed",
+      base64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=" };
+    await expect(f.call("asset_stage", input)).rejects.toThrow("validation");
+    f.options.assets.decode = async () => "image/png";
+    await expect(f.call("asset_stage", { ...input, folderId: "hidden" })).rejects.toThrow("access_denied");
+    await expect(f.call("asset_stage", { ...input, base64: "data:" + input.base64 })).rejects.toThrow("validation");
+    expect(calls).toHaveLength(0);
+    await expect(f.call("asset_stage", input)).rejects.toThrow("unsupported");
+    expect(await f.call("asset_stage", input)).toMatchObject({ state: "private" });
+    expect(new Set(calls).size).toBe(2);
+    expect((await f.store.head("content")).generation).toBe(0);
+  });
 });

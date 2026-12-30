@@ -36,7 +36,7 @@ export async function capture(options: AuthoringOptions, auth: Access) {
     published ? { ...published, fence: await store.activationFence() } : null });
   const { policy } = auth;
   const visible = (modelId: string, recordId: string) => policy.model(modelId) && policy.entry(refOf(modelId, recordId));
-  function values(model: ContentModelRecord, recordId: string, raw: Record<string, JsonValue>) {
+  function values(model: ContentModelRecord, recordId: string, raw: Record<string, JsonValue>, providerId = WORKSPACE_CONTENT_PROVIDER_ID) {
     const result: [string, JsonValue][] = [];
     for (const field of model.document.fields) {
       if (!policy.field(model.id, field.id, "read", recordId) || !Object.hasOwn(raw, field.id)) continue;
@@ -47,12 +47,12 @@ export async function capture(options: AuthoringOptions, auth: Access) {
         const refs = Array.isArray(value) ? value : [value];
         if (!refs.every(item => {
           const ref = item as unknown as ContentEntryRef;
-          return ref?.providerId === WORKSPACE_CONTENT_PROVIDER_ID && visible(ref.modelId, ref.recordId);
+          return ref?.providerId === providerId && visible(ref.modelId, ref.recordId);
         })) continue;
       }
       if (field.kind === "asset-use") {
         const asset = (value as { asset?: { providerId: string; assetId: string; versionId: string } })?.asset;
-        if (!asset?.versionId || !policy.asset?.(asset)) continue;
+        if (!auth.has("mcp:assets") || !asset?.versionId || !policy.asset?.(asset)) continue;
       }
       if (/data:|<\/?[a-z][^>]*>|bearer\s|https?:\/\/[^/\s"]+@/i.test(JSON.stringify(value))) continue;
       result.push([field.id, value]);
@@ -60,7 +60,7 @@ export async function capture(options: AuthoringOptions, auth: Access) {
     return Object.fromEntries(result);
   }
   function summary(entry: ContentEntryRecord, model: ContentModelRecord) {
-    const complete = model.document.fields.every(field => policy.field(model.id, field.id, "read", entry.id))
+    const complete = Object.keys(values(model, entry.id, entry.values)).length === Object.keys(entry.values).length && model.document.fields.every(field => policy.field(model.id, field.id, "read", entry.id))
       ? !diagnoseContentEntryCompleteness(model, entry).length : null;
     return { modelId: model.id, recordId: entry.id, generation: entry.generation, lifecycle: entry.lifecycle, complete };
   }

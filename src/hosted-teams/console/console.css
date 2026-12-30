@@ -486,10 +486,32 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.zc-teams-review > :is(p, nav, form, details) { margin-top: 10px; }
+.zc-teams-review article {
+  margin-block: var(--zc-gutter);
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--zc-gutter);
+}
+.zc-teams-review summary { cursor: pointer; color: var(--color-accent); }
+.zc-teams-review__sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.zc-teams-review__sides > div {
+  min-width: 0;
+  padding: 12px;
+  border-radius: 6px;
+  background: var(--color-surface-2);
+}
+.zc-teams-review__sides > div + div { background: var(--color-accent-soft); }
+@media (max-width: 600px) {
+  .zc-teams-review__sides { grid-template-columns: minmax(0, 1fr); }
+}
 .zc-teams-review pre {
   white-space: pre-wrap;
-  padding: var(--zc-gutter);
-  background: var(--color-bg);
+  margin: 0;
   font: inherit;
 }
 .zc-teams-review .zc-button {

@@ -2,19 +2,24 @@ import { z } from "zod";
 import { EditorialError } from "../content/editorial/types";
 import { createStreamableHttpMcpHandler, mcpToolFailure, type McpToolSession } from "../hosted-content/mcp";
 import { canonicalSerialize } from "../hosted-content/canonical";
-import { access, McpRefusal, requireMcp, type AuthoringOptions } from "./mcp-access";
+import { AUTHORING_SCOPES, access, McpRefusal, requireMcp, safePath, type AuthoringOptions } from "./mcp-access";
 import { capture, refOf } from "./mcp-workspace";
 
 import { id, source, page, paging, tool } from "./mcp-tool";
+import { assetTools } from "./mcp-assets";
+import { publishTools } from "./mcp-publish";
 import { changeTools } from "./mcp-changes";
 
 const perspective = z.enum(["saved", "published"]);
 const entry = { modelId: id, recordId: id };
 const tools: ReturnType<typeof tool>[] = [
-  ...changeTools,
+  ...changeTools, ...publishTools, ...assetTools,
   tool("guide", "Start here. Read current source, permissions and review requirements.", z.strictObject({}), async (_, { options, auth, read }) => ({
     source: (await read()).source, scopes: auth.scopes, perspectives: ["saved", "published"],
     tools: tools.filter(t => t.available(options, auth)).map(t => t.descriptor.name),
+    missingScopes: AUTHORING_SCOPES.filter(s => !auth.has(s)),
+    limitations: ["No asset replacement, trash or promotion.", ...(!options.publish ? ["Publication is unavailable."] : []),
+      ...(!options.assets?.decode || !options.assets.stage ? ["Private uploads are unavailable."] : [])],
     review: "Use the signed-in project console for approval. Manage app permissions in Connected apps. Account and team settings are unavailable through MCP.",
   })),
   tool("workspace_status", "Status of visible saved records and the latest publication evidence.", z.strictObject({}), async (_, { read }) => {
@@ -28,14 +33,19 @@ const tools: ReturnType<typeof tool>[] = [
       else if (previous && canonicalSerialize(values(model, row.id, row.values)) === canonicalSerialize(values(model, row.id, previous.values))) counts.unchanged++;
       else counts.draft++;
     }
+    for (const previous of published?.entries ?? []) {
+      if (visible(previous.modelId, previous.id) && !saved.entries.some(row => row.id === previous.id && row.modelId === previous.modelId)) counts.lifecycle++;
+    }
     return { source, counts, coverage: "visible", active: published?.active ?? false, integration: published?.integration ?? "unknown", lastVerifiedAt: published?.lastVerifiedAt ?? null };
   }),
-  tool("models_list", "Visible models and fields by perspective.", z.strictObject({ source, perspective, ...paging }), async (input, { auth, read }) => {
+  tool("models_list", "Visible models and fields by perspective.", z.strictObject({ source, perspective, ...paging }), async (input, { auth, read, options }) => {
     const snapshot = await read(input.source);
     const models = snapshot[input.perspective]?.models ?? [];
     return { source: input.source, perspective: input.perspective, ...page(models.filter(m => auth.policy.model(m.id)).map(model => ({
       modelId: model.id, name: model.document.name, fields: model.document.fields.filter(f => auth.policy.field(model.id, f.id, "read")).map(f =>
         ({ id: f.id, label: f.label, kind: f.kind, required: f.required, editable: input.perspective === "saved" && auth.has("mcp:edit") &&
+          !!options.ledger && !!options.workspace.commit && !!options.workspace.receipt &&
+          (f.kind !== "asset-use" || !!options.assets && auth.has("mcp:assets")) &&
           !["list", "object"].includes(f.kind) && auth.policy.field(model.id, f.id, "edit") })),
     })), input) };
   }),
@@ -90,10 +100,9 @@ const tools: ReturnType<typeof tool>[] = [
     const result = await options.preview!(path, source);
     const now = Date.now();
     requireMcp(result.source === source && result.expiresAt > now && result.expiresAt <= now + 900000, "stale_source");
-    return { source, expiresAt: result.expiresAt, issues: result.issues.slice(0, 25).map(i => /^[a-z][a-z-]{0,48}$/.test(i) ? i : "render-error") };
+    return { source, expiresAt: result.expiresAt, issues: result.issues.slice(0, 25).map(i => ["missing-entry", "missing-asset", "missing-field", "invalid-route", "incomplete"].includes(i) ? i : "render-error") };
   }, { enabled: options => !!options.preview }),
 ];
-function safePath(path: string) { return /^\/(?!\/)[^?#\\]*$/.test(path); }
 
 export function createHostedAuthoringMcpSession(options: AuthoringOptions): McpToolSession {
   let binding: string | undefined;

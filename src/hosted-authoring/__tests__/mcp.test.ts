@@ -2,7 +2,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { createHostedContentConformanceSeed } from "../../hosted-content/testing";
 import { contentRecordsFromHostedProvider } from "../content-records";
-import { createHostedAuthoringMcpSession } from "../mcp";
+import { MCP_PROTOCOL_VERSIONS } from "../../hosted-content/mcp";
+import { createHostedAuthoringMcpHandler, createHostedAuthoringMcpSession } from "../mcp";
 import { AUTHORING_SCOPES, existingAuthoringWorkspace, type AuthoringGrant, type AuthoringOptions } from "../mcp-access";
 import { createD1HostedAuthoringStore } from "../store";
 
@@ -63,4 +64,86 @@ describe("existing authoring workspace", () => {
     expect(await call("guide")).toMatchObject({ error: { code: "configuration_required" } });
     expect(prepare).toHaveBeenCalledWith(expect.stringMatching(/^SELECT /));
   });
+});
+
+describe("authoring transport", () => {
+  it("challenges cookie and build credentials, enforces live scope and supports each stateless version", async () => {
+    const { options, grant } = await fixture();
+    const resolve = vi.fn(async (request: Request) => {
+      expect(request.headers.has("cookie")).toBe(false);
+      return grant;
+    });
+    const handle = createHostedAuthoringMcpHandler({ ...options, allowedOrigins: [], resolve });
+    const send = (data: unknown, headers = {}) => handle(new Request(target.resource, { method: "POST",
+      headers: { authorization: "Bearer fixture", cookie: "session=ignored", accept: "application/json, text/event-stream", "content-type": "application/json", ...headers },
+      body: JSON.stringify(data) }));
+    const rpc = (method: string, params = {}) => ({ jsonrpc: "2.0", id: 1, method, params });
+    for (const authorization of ["", "Bearer zcb_example"]) {
+      const response = await send(rpc("ping"), { authorization });
+      expect(response.status).toBe(401);
+      expect(response.headers.get("www-authenticate")).toContain("/.well-known/oauth-protected-resource/mcp/authoring");
+    }
+    expect(resolve).not.toHaveBeenCalled();
+    expect((await send({}, { "content-type": "application/xml" })).status).toBe(415);
+    expect((await send({}, { accept: "text/plain" })).status).toBe(406);
+    expect((await send({}, { "mcp-protocol-version": "unsupported" })).status).toBe(400);
+    expect((await send("a".repeat(262144))).status).toBe(413);
+    grant.scopes = ["mcp:edit"];
+    expect((await send(rpc("ping"))).status).toBe(403);
+    grant.scopes = ["mcp:read"];
+    for (const protocolVersion of MCP_PROTOCOL_VERSIONS) {
+      const post = (message: unknown) => send(message, { "mcp-protocol-version": protocolVersion });
+      expect(await (await post(rpc("initialize", { protocolVersion, clientInfo: { name: "fixture" }, capabilities: {} }))).json()).toMatchObject({ result: { protocolVersion } });
+      expect((await post({ jsonrpc: "2.0", method: "notifications/initialized" })).status).toBe(202);
+      expect(await (await post(rpc("ping"))).json()).toMatchObject({ result: {} });
+      expect((await post(rpc("tools/list"))).status).toBe(200);
+      const { result } = await (await post(rpc("tools/call", { name: "composer_guide" }))).json();
+      expect(JSON.parse(result.content[0].text)).toEqual(result.structuredContent);
+      expect((await post(rpc("tools/call", { name: "composer_content_apply" }))).status).toBe(403);
+    }
+  });
+  it("pins discovery and direct refusal for all role and scope combinations", async () => {
+    const { options, grant } = await fixture();
+    const policy = await options.policy(grant);
+    options.policy = async () => ({ ...policy, asset: () => true, folder: () => true });
+    options.ledger = { read: vi.fn(), write: vi.fn() };
+    options.reviewOrigin = target.issuer;
+    options.workspace.commit = vi.fn();
+    options.workspace.receipt = vi.fn();
+    options.publish = { destination: "cms" } as NonNullable<AuthoringOptions["publish"]>;
+    options.assets = { list: vi.fn(), maxBytes: 1024, decode: vi.fn(), stage: vi.fn() };
+    options.preview = vi.fn();
+    options.audit = { list: vi.fn() };
+    const base = ["guide", "workspace_status", "models_list", "entries_list", "entry_get", "entry_history", "routes_list", "usage_get", "preview"];
+    const all = [...base, "proposal_create", "proposal_get", "bulk_stage", "content_plan", "content_apply", "operation_get", "review_request",
+      "publish_plan", "publish_apply", "assets_list", "asset_get", "asset_stage", "audit_list"];
+    for (const role of ["member", "admin"] as const) {
+      grant.role = role;
+      for (let mask = 0; mask < 256; mask++) {
+        grant.scopes = AUTHORING_SCOPES.filter((_, i) => mask & (1 << i));
+        const session = createHostedAuthoringMcpSession(options);
+        const list = await session.list();
+        if (!(mask & 1)) { expect(list).toBeNull(); continue; }
+        const expected = [...base];
+        const publish = role === "admin" && (mask & 64);
+        if (mask & 2) expected.push("proposal_create", "proposal_get");
+        if (mask & 4) expected.push("content_plan", "content_apply");
+        if ((mask & 12) === 12) expected.push("bulk_stage");
+        if (publish || (mask & 4)) expected.push("operation_get", "review_request");
+        if (publish) expected.push("publish_plan", "publish_apply");
+        if (mask & 32) expected.push("assets_list", "asset_get");
+        if ((mask & 36) === 36) expected.push("asset_stage");
+        if (role === "admin" && (mask & 128)) expected.push("audit_list");
+        expect(list!.tools.map(t => t.name).sort()).toEqual(expected.map(s => "composer_" + s).sort());
+        for (const t of list!.tools) {
+          expect(t.inputSchema.additionalProperties).toBe(false);
+          expect(t.securitySchemes?.some(s => s.scopes.every(scope => grant.scopes.includes(scope)))).toBe(true);
+          expect(t.annotations?.openWorldHint).toBe(false);
+        }
+        for (const name of all.filter(name => !expected.includes(name))) {
+          expect(await session.call("composer_" + name, {})).toMatchObject({ error: { code: "access_denied" } });
+        }
+      }
+    }
+  }, 30000);
 });

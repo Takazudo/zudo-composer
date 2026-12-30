@@ -4,8 +4,9 @@ import { createContentEntryRecord, diagnoseContentEntryCompleteness } from "../c
 import type { ContentMutationOperation } from "../content/library/types";
 import { republishableEntry, restoredEntry, trashableEntry, unpublishableEntry } from "../site-project/source-entries";
 import { canonicalSerialize } from "../hosted-content/canonical";
+import { assertAuthoringRecord } from "./store";
 import { workspaceProject } from "./providers";
-import { requireMcp } from "./mcp-access";
+import { requireMcp, safePath } from "./mcp-access";
 import { refOf, type Capture } from "./mcp-workspace";
 import { id, type ToolContext } from "./mcp-tool";
 
@@ -56,11 +57,13 @@ export async function prepareContent(context: ToolContext, snapshot: Capture, op
     if ("generation" in op) requireMcp(old && old.modelId === modelId && old.generation === op.generation, "stale_source");
     else requireMcp(!old, "stale_source");
     const use = await options.usage?.(entry, snapshot.source);
-    if (review && old) requireMcp(use?.complete && use.paths.every(path => auth.policy.path(path)));
-    effects.push(use?.paths.filter(p => auth.policy.path(p)) ?? []);
+    if (review && old) requireMcp(use?.complete && use.paths.every(path => safePath(path) && auth.policy.path(path)));
+    effects.push(use?.paths.filter(p => safePath(p) && auth.policy.path(p)) ?? []);
     const field = (fieldId: string) => {
       const definition = model.document.fields.find(f => f.id === fieldId);
       requireMcp(definition && auth.policy.field(modelId, fieldId, "read", recordId) && auth.policy.field(modelId, fieldId, "edit", recordId), "forbidden_field");
+      if (definition.kind === "asset-use") requireMcp(auth.has("mcp:assets") && options.assets && review);
+      if (definition.kind === "reference" || definition.kind === "reference-list") requireMcp(options.validatePlacement && review);
       if (old && Object.hasOwn(old.values, fieldId)) requireMcp(Object.hasOwn(snapshot.values(model, recordId, old.values), fieldId));
       return definition;
     };
@@ -105,6 +108,8 @@ export async function prepareContent(context: ToolContext, snapshot: Capture, op
     if (op.kind === "link-asset") {
       const prior = old.values[op.field];
       requireMcp(field(op.field).kind === "asset-use" && prior && typeof prior === "object" && !Array.isArray(prior) && auth.policy.asset?.(op.asset));
+      requireMcp(auth.has("mcp:assets") && options.assets && (await options.assets.list(snapshot.source)).some(r =>
+        r.providerId === op.asset.providerId && r.assetId === op.asset.assetId && r.versionId === op.asset.versionId));
       values[op.field] = { ...prior, asset: op.asset };
     }
     if (op.kind === "reorder") {
@@ -126,6 +131,18 @@ export async function prepareContent(context: ToolContext, snapshot: Capture, op
   }
   const next = await store.transact({ operations: mutations, expectedMutationToken: saved.mutationToken });
   await options.validatePlacement?.(next.models, next.entries, affected);
+  const versions = options.assets && auth.has("mcp:assets") ? await options.assets.list(snapshot.source) : [];
+  for (const entry of affected) {
+    const model = next.models.find(m => m.id === entry.modelId)!;
+    const row = next.entries.find(e => e.id === entry.recordId);
+    if (!row) continue;
+    for (const field of model.document.fields) {
+      if (field.kind !== "asset-use" || !row.values[field.id]) continue;
+      const asset = (row.values[field.id] as { asset?: { providerId: string; assetId: string; versionId: string } }).asset;
+      requireMcp(asset && auth.policy.asset?.(asset) && versions.some(v => v.providerId === asset.providerId &&
+        v.assetId === asset.assetId && v.versionId === asset.versionId));
+    }
+  }
   const counts = { added: 0, changed: 0, removed: 0, skipped: 0, blocked: 0, unchanged: 0 };
   const diff = ops.map(({ modelId, recordId, kind }, index) => {
     const before = saved.entries.find(e => e.id === recordId), after = next.entries.find(e => e.id === recordId);
@@ -149,6 +166,7 @@ export async function prepareContent(context: ToolContext, snapshot: Capture, op
   const after = snapshot.candidate().records;
   const ids = new Set(after.map(r => r.id));
   const change = { expectedMutationToken: snapshot.original.mutationToken, upserts: after.filter(r => r.json !== before.get(r.id)), deletes: [...before.keys()].filter(key => !ids.has(key)) };
+  for (const record of change.upserts) assertAuthoringRecord(record);
   requireMcp(change.upserts.every(r => bytes(r.json) <= 1900000) && bytes(change) <= (options.maxBytes ?? 8000000), "too_large");
   return { counts, diff, review, change };
 }
