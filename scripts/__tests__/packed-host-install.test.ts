@@ -7,7 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   FIRST_PARTY, MANDATORY_FIRST_PARTY, assertConfinedWrites, assertExternalWorkspace, assertInstalledHost,
-  configurePackedHost, copyPackedHost, discoverPackedHosts, isolatedEnvironment,
+  configurePackedHost, copyPackedHost, discoverPackedHosts, isolatedEnvironment, offlineFixtureManagerLock,
   packedHostManifest, packedHostMatrix, packPackage, pnpm, repositoryRoots, run, selectPackedHosts,
   startHostServer, tree,
 } from "../packed-host-helpers.mjs";
@@ -193,7 +193,9 @@ describe("packed host discovery and manifest isolation", () => {
   it("keeps every isolation setting", async () => {
     const host = await temporary();
     await put(host, "package.json", JSON.stringify(declared()));
+    await put(host, "pnpm-lock.yaml", "stale workspace lockfile");
     await configurePackedHost(host, archiveSpecs, packageManager);
+    expect(await readdir(host)).not.toContain("pnpm-lock.yaml");
     const workspace = await readFile(join(host, "pnpm-workspace.yaml"), "utf8");
     for (const setting of ["nodeLinker: isolated", "hoist: false", "shamefullyHoist: false", "strictPeerDependencies: true", "linkWorkspacePackages: false", "preferWorkspacePackages: false", "resolvePeersFromWorkspaceRoot: false"]) expect(workspace).toContain(setting);
   });
@@ -205,6 +207,9 @@ describe("pristine generated-host snapshot", () => {
     await put(host, "site-project.json", "{}");
     await put(host, "cms/workspaces/current.json", "{\"generation\":3}");
     const before = await snapshotGeneratedHost(host);
+    await put(host, "pnpm-lock.yaml");
+    await expect(snapshotGeneratedHost(host)).rejects.toThrow("retained pnpm-lock.yaml");
+    await rm(join(host, "pnpm-lock.yaml"));
     await put(host, "cms/workspaces/current.json", "{\"generation\":4}");
     expect(await snapshotGeneratedHost(host)).not.toEqual(before);
     await mkdir(join(host, "node_modules"));
@@ -250,7 +255,78 @@ describe("packed host write confinement", () => {
   });
 });
 
+const repositoryLock = () => readFile(join(repositoryRoot, "pnpm-lock.yaml"), "utf8");
+
+describe("offline fixture manager provenance", () => {
+  it("requires the repository packageManager version and integrity", async () => {
+    const lock = await repositoryLock();
+    for (const declaration of ["", packageManager.replace("12.30.1", "12.30.0"), packageManager.slice(0, -1)]) {
+      await expect(offlineFixtureManagerLock(lock, declaration)).rejects.toThrow("packageManager");
+    }
+  });
+
+  it.each([
+    ["missing configuration", /^[\s\S]*?\n---\n/u, "---\n"],
+    ["missing manager", "packageManagerDependencies:", "other:"],
+    ["duplicate key", "configDependencies: {}", "configDependencies: {}\n    configDependencies: {}"],
+    ["extra configuration", "configDependencies: {}", "configDependencies: {other: 1}"],
+    ["specifier", "specifier: 12.30.1", "specifier: 12.30.0"],
+    ["version", "version: 12.30.1", "version: 12.30.0"],
+    ["missing package", /  '@pnpm\/exe.android-arm64@12\.30\.1':\n    resolution:[^\n]*\n    cpu:[^\n]*\n    os:[^\n]*\n/u, ""],
+    ["manager integrity", "sha512-0Jdx", "sha512-1Jdx"],
+    ["native integrity", "sha512-vP//", "sha512-wP//"],
+    ["origin", "resolution: {integrity:", "resolution: {tarball: 'file:other.tgz', integrity:"],
+    ["missing snapshot", "  '@pnpm/exe.android-arm64@12.30.1':\n    optional: true", ""],
+    ["nonterminal snapshot", "optional: true", "optional: true\n    dependencies: {other: 1}"],
+    ["missing edge", "      '@pnpm/exe.android-arm64': 12.30.1", ""],
+    ["edge version", "'@pnpm/exe.android-arm64': 12.30.1", "'@pnpm/exe.android-arm64': 12.30.0"],
+    ["unexpected snapshot", "snapshots:", "snapshots:\n  other: {}"],
+  ] as [string, string | RegExp, string][])("rejects %s", async (_label, pattern, replacement) => {
+    const lock = await repositoryLock();
+    const changed = lock.replace(pattern, replacement);
+    expect(changed).not.toBe(lock);
+    await expect(offlineFixtureManagerLock(changed, packageManager)).rejects.toThrow();
+  });
+});
+
+async function offlineHost(workspace: string, tarballs: Record<string, string>) {
+  const host = join(workspace, "host");
+  const manifest = declared();
+  const { "@takazudo/zfb": _runtime, ...dependencies } = manifest.devDependencies;
+  void _runtime;
+  await put(host, "package.json", JSON.stringify({ ...manifest, devDependencies: dependencies }));
+  const lock = await repositoryLock();
+  const manager = await offlineFixtureManagerLock(lock, packageManager);
+  const path = join(host, "pnpm-lock.yaml");
+  await writeFile(path, lock); // The repository's application importers are stale here.
+  const configured = await configurePackedHost(host, tarballs, packageManager);
+  expect(configured.pnpm).toEqual({ overrides: tarballs });
+  expect(await readFile(join(host, "pnpm-workspace.yaml"), "utf8")).toContain("hoist: false");
+  await writeFile(path, manager, { flag: "wx" });
+  expect(await readFile(path)).toEqual(Buffer.from(lock).subarray(0, 5198));
+  // Keep the launcher and package store intact. Only registry metadata starts cold.
+  const cache = join(workspace, "empty-cache");
+  await mkdir(cache);
+  const env = {
+    ...isolatedEnvironment([repositoryRoot], { ...process.env, npm_config_registry: "http://127.0.0.1:1" }),
+    XDG_CACHE_HOME: cache,
+    pnpm_config_cache_dir: cache,
+  };
+  return { host, env, path };
+}
+
 describe("real bounded package/install and negative mechanics", () => {
+  it("cannot replace a missing local tarball with manager lock records", async () => {
+    const workspace = await temporary();
+    const missing = Object.fromEntries(FIRST_PARTY.map((name) => [name, `file:${join(workspace, "missing.tgz")}`]));
+    const { host, env } = await offlineHost(workspace, missing);
+    const failure = await run(pnpm, ["install", "--offline", "--no-frozen-lockfile"], host, { env })
+      .then(() => { throw new Error("Installed without local tarballs"); },
+        (error: { stdout: string; stderr: string }) => [error.stdout, error.stderr].join("\n"));
+    expect(failure).toContain("missing.tgz");
+    expect(failure).toMatch(/ENOENT|no such file|not found/iu);
+  });
+
   it("resolves public ESM entries and the transitive import-only contract from exact offline tarballs", async () => {
     const workspace = await temporary();
     const tarballs: Record<string, string> = {};
@@ -275,19 +351,17 @@ describe("real bounded package/install and negative mechanics", () => {
       }
       tarballs[name] = await packPackage(source, join(workspace, "tarballs"));
     }
-    const host = join(workspace, "host");
-    const manifest = declared();
-    const { "@takazudo/zfb": _runtime, ...dependencies } = manifest.devDependencies;
-    void _runtime;
-    await put(host, "package.json", JSON.stringify({ ...manifest, devDependencies: dependencies }));
-    await put(host, "pnpm-lock.yaml", "stale workspace lockfile");
-    const configured = await configurePackedHost(host, tarballs, packageManager);
-    expect(configured.pnpm).toEqual({ overrides: tarballs });
-    expect(await readFile(join(host, "pnpm-workspace.yaml"), "utf8")).toContain("hoist: false");
-    const env = isolatedEnvironment([repositoryRoot], { ...process.env, npm_config_registry: "http://127.0.0.1:1" });
+    const { host, env, path } = await offlineHost(workspace, tarballs);
     // Offline ensures this tiny probe cannot silently substitute registry packages.
     await run(pnpm, ["install", "--offline", "--no-frozen-lockfile"], host, { env });
+    const resolved = await readFile(path, "utf8");
+    const { parseAllDocuments } = await import("yaml");
+    const documents = parseAllDocuments(resolved);
+    expect(documents).toHaveLength(2);
+    expect(documents.flatMap((doc) => doc.errors)).toEqual([]);
+    expect(Object.keys(documents[1]!.toJS().importers)).toEqual(["."]);
     await run(pnpm, ["install", "--offline", "--frozen-lockfile"], host, { env });
+    expect(await readFile(path, "utf8")).toBe(resolved);
     const installed = await assertInstalledHost(host, env, [repositoryRoot]);
     expect(Object.keys(installed)).toEqual(MANDATORY_FIRST_PARTY);
     expect(installed["zudo-composer"]).toMatch(/\/server\/dev-server[.]mjs$/u);
