@@ -594,3 +594,9 @@
 @media (prefers-reduced-motion: reduce) {
   :where(.cms-ui) :where(button, a.cms-act) { transition: none; }
 }
+
+/* Keep the chrome operable with arbitrarily many host sections. */
+.cms-topnav--extended { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.cms-topnav--extended a { flex: none; }
+.cms-topnav--extended a[aria-current="page"]::after { bottom: 0; }
+.cms-admin-page { flex: 1; min-width: 0; min-height: 0; overflow: auto; isolation: isolate; }

@@ -1,6 +1,7 @@
 import { normalizePath, type InlineConfig, type Plugin } from "vite";
 import { resolve } from "node:path";
 import { readFile } from "node:fs/promises";
+import { adminPagesPlugin } from "../../plugins/admin-pages.mjs";
 import tailwindPlugin from "../../plugins/tailwind-plugin.mjs";
 import componentPackPlugin from "../../plugins/component-pack-plugin.mjs";
 import { loadComponentPack } from "../../plugins/component-pack.mjs";
@@ -52,7 +53,13 @@ export async function resolveHostedEditorConfig(options: HostedEditorBuildOption
   if (!SAFE_ID.test(options.workspaceId)) throw new Error("The workspace id must be a short safe identifier.");
   const hostRoot = resolveWorkspaceRoot(options.hostDir);
   // Build only the host's committed configuration: local overrides must not redirect its stylesheet elsewhere.
-  const { paths, settings, configPath, hostDocument } = await loadHostConfig(hostRoot, {});
+  const { paths, settings, configPath, hostDocument, adminPages } = await loadHostConfig(hostRoot, {});
+  for (const page of adminPages) {
+    const paths = [options.authoringBase, ...(options.accountLinks ?? []).map(link => link.href)];
+    if (paths.some(path => (path + "/").startsWith(page.prefix + "/") || (page.prefix + "/").startsWith(path.replace(/\/+$/, "") + "/"))) {
+      throw new Error("adminPages overlaps a hosted server or account path.");
+    }
+  }
   const componentPack = componentPackPlugin({ workspaceRoot: hostRoot, pack: settings.pack });
   const { pack } = await loadComponentPack(hostRoot, settings.pack, createModuleEvaluator(hostRoot));
   const projectPath = resolve(hostRoot, options.projectPath ?? "site-project.json");
@@ -111,6 +118,7 @@ export async function resolveHostedEditorConfig(options: HostedEditorBuildOption
     build: { outDir, emptyOutDir: true, rollupOptions: { input: APP_HTML_PATH, output: { keepNames: true } } },
     plugins: [
       hosted,
+      ...(adminPages.length ? [adminPagesPlugin(hostRoot, adminPages, { authoringBase: hostedAuthoring.authoringBase })] : []),
       zudoReactIdentityPlugin(),
       componentPack,
       hostStylesPlugin({ stylesPath: paths.styles, styles: settings.styles, configPath }),

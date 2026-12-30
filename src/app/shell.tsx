@@ -5,6 +5,7 @@ import { read, type MaybeSignal } from "../components/reactive";
 import { HOSTED_DEMO_ELSEWHERE, HOSTED_DEMO_KEPT, HOSTED_DEMO_KEPT_IN_TAB } from "../features/delivery/hosted-demo-notice-copy";
 import type { ThemeController, ThemeSnapshot } from "../theme/theme";
 import { registerCommands } from "./command-registry";
+import { navigationFor, type Navigation } from "./destinations";
 import { DemoNotice } from "./demo-notice";
 import { followAccountLink } from "./frame/account-menu";
 import type { FrameState } from "./frame/frame-state";
@@ -18,6 +19,7 @@ import "./frame/frame.css";
 
 export interface ShellProps {
   children: Child;
+  navigation?: Navigation;
   path: MaybeSignal<string>;
   themeController: ThemeController;
   themeSnapshot: MaybeSignal<ThemeSnapshot>;
@@ -33,12 +35,12 @@ export interface ShellProps {
 
 /** True while the author types or a layer is open, so a single key means what they are typing. */
 function occupied(event: KeyboardEvent): boolean {
-  const target = event.target;
+  const target = event.composedPath()[0] ?? event.target;
   return target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"));
 }
 
 /** The bar every destination shares, the destination under it, search and the guide. */
-export function Shell({ children, path, themeController, themeSnapshot, frame, site, navigate, hostedDemo = false, resetDemo, account }: ShellProps): Child {
+export function Shell({ children, navigation = navigationFor(), path, themeController, themeSnapshot, frame, site, navigate, hostedDemo = false, resetDemo, account }: ShellProps): Child {
   const layer = signal<"search" | "help" | "reset-demo" | null>(null);
   const project = computed(() => read(site));
   const close = () => { layer.value = null; };
@@ -67,10 +69,10 @@ export function Shell({ children, path, themeController, themeSnapshot, frame, s
   ]));
   return (
     <div class={computed(() => ["cms-app", frame.collapsed.value && "cms-app--collapsed", frame.drawer.value && "cms-app--drawer", frame.full.value && "cms-app--full"].filter(Boolean).join(" "))}>
-      <TopBar path={path} themeController={themeController} themeSnapshot={themeSnapshot} account={account?.links ?? []} onSearch={search} onHelp={() => { layer.value = "help"; }} />
+      <TopBar navigation={navigation} path={path} themeController={themeController} themeSnapshot={themeSnapshot} account={account?.links ?? []} onSearch={search} onHelp={() => { layer.value = "help"; }} />
       {hostedDemo ? <DemoNotice kept={kept} covered={frame.drawer} /> : null}
       <div class="cms-space" id="workspace-destination" tabindex={-1}>{children}</div>
-      <Show when={computed(() => layer.value === "search" && project.value !== null)}>{() => <SearchDialog site={project.value!} page={frame.page.value} navigate={navigate} onClose={close} />}</Show>
+      <Show when={computed(() => layer.value === "search" && project.value !== null)}>{() => <SearchDialog destinations={navigation.all} site={project.value!} page={frame.page.value} navigate={navigate} onClose={close} />}</Show>
       <Show when={computed(() => layer.value === "help")}>{() => <HelpDialog themeController={themeController} themeSnapshot={themeSnapshot} demoCopy={hostedDemo ? `${kept} ${HOSTED_DEMO_ELSEWHERE}` : null} {...(askReset ? { onResetDemo: askReset } : {})} onClose={close} />}</Show>
       {resetDemo ? <Show when={computed(() => layer.value === "reset-demo")}>{() => <ConfirmStep title="Reset this demo?" message="Your drafts, new entries and uploads are removed from this browser." action="Reset demo" keep="Cancel" onConfirm={resetDemo} onClose={close} />}</Show> : null}
       <div class="cms-toast" role="status" aria-live="polite">{frame.toast}</div>

@@ -13,6 +13,7 @@ import { inspectApplicationResources } from "./installation.mjs";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { createServer } from "vite";
+import { adminPagesPlugin } from "../plugins/admin-pages.mjs";
 import tailwindPlugin from "../plugins/tailwind-plugin.mjs";
 import composerFileProviderPlugin from "../plugins/composer-file-provider-plugin.mjs";
 import domainFileProviderPlugin from "../plugins/domain-file-provider-plugin.mjs";
@@ -67,7 +68,7 @@ async function openDefaultSource(workspaceRoot, composerConfig, readHostContext)
 
 /**
  * The complete inline Vite config for a host-rooted dev server.
- * @param {import("./dev-server.mjs").ComposerDevServerOptions} [options]
+ * @param {import("./dev-server.mjs").ComposerDevServerOptions & { adminPageService?: import("../src/shared/admin-page-access").AdminPageService }} [options]
  */
 export async function resolveComposerDevConfig(options = {}) {
   const installation = inspectComposerInstallation();
@@ -161,6 +162,7 @@ export async function resolveComposerDevConfig(options = {}) {
         review && { name: "composer-editor-review", configureServer(/** @type {import("vite").ViteDevServer} */ server) {
           server.middlewares.use(editorReview(review));
         } },
+        ...(composerConfig.adminPages.length ? [adminPagesPlugin(workspaceRoot, composerConfig.adminPages, { service: options.adminPageService })] : []),
         zudoReactIdentityPlugin(),
         componentPack,
         hostStylesPlugin({ stylesPath: paths.styles, styles: settings.styles, configPath: composerConfig.configPath }),
@@ -212,7 +214,7 @@ export async function resolveComposerDevConfig(options = {}) {
 
 /**
  * Boot the dev server and start listening.
- * @param {import("./dev-server.mjs").ComposerDevServerOptions} [options]
+ * @param {import("./dev-server.mjs").ComposerDevServerOptions & { adminPageService?: import("../src/shared/admin-page-access").AdminPageService }} [options]
  */
 export async function startComposerDevServer(options = {}) {
   const { composerConfig, inlineConfig } = await resolveComposerDevConfig(options);
