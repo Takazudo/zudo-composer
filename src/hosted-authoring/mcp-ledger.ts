@@ -1,3 +1,4 @@
+import type { OperationAudit } from "./mcp-assets";
 import type { D1DatabaseLike } from "../hosted-content/d1";
 import { requireMcp, type AuthoringScope, type AuthoringTarget } from "./mcp-access";
 
@@ -23,6 +24,10 @@ export interface ReviewPlan {
   reviewer?: string;
   key?: string;
   outcome?: string;
+  audit?: {
+    recorded: number; actor: string; reviewer: string | null; scopes: readonly AuthoringScope[]; digest: string; source: string;
+    affected: number; state: ReviewState; outcome: string | null;
+  };
 }
 export interface LedgerRow { version: string; value: unknown }
 export interface AuthoringLedger {
@@ -33,8 +38,20 @@ export interface AuthoringLedger {
 
 /** Operator provisioned on a separate private database. Never executed by opening a ledger. */
 export const AUTHORING_LEDGER_SCHEMA = "CREATE TABLE composer_mcp_v1 (id TEXT PRIMARY KEY, version TEXT NOT NULL, value TEXT NOT NULL CHECK(json_valid(value)), expires INTEGER NOT NULL, claim TEXT UNIQUE)";
-export function createD1AuthoringLedger(db: D1DatabaseLike): AuthoringLedger {
+export function createD1AuthoringLedger(db: D1DatabaseLike): AuthoringLedger & OperationAudit {
   return {
+    async list(target) {
+      // Project only the allowlisted summary columns. No candidate, principal or credential leaves storage.
+      const rows = await db.prepare(`SELECT id AS operationId, json_extract(value, '$.kind') AS kind,
+          json_extract(value, '$.audit.recorded') AS recorded, json_extract(value, '$.audit.affected') AS affected,
+          json_extract(value, '$.audit.digest') AS digest, json_extract(value, '$.audit.state') AS state
+        FROM composer_mcp_v1 WHERE claim IS NOT NULL AND json_extract(value, '$.target.issuer') = ?
+          AND json_extract(value, '$.target.resource') = ? AND json_extract(value, '$.target.projectId') = ?
+          AND json_extract(value, '$.target.environment') = ? AND json_extract(value, '$.target.workspaceId') = ?
+        ORDER BY recorded DESC, id LIMIT 250`).bind(target.issuer, target.resource, target.projectId, target.environment, target.workspaceId)
+        .all<Awaited<ReturnType<OperationAudit["list"]>>[number]>();
+      return rows.results ?? [];
+    },
     async read(id) {
       const row = await db.prepare("SELECT version, value FROM composer_mcp_v1 WHERE id=?").bind(id).first<{ version: string; value: string }>();
       return row ? { version: row.version, value: JSON.parse(row.value) } : null;

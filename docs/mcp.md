@@ -166,3 +166,10 @@ inputs. Bind link access to the same project, actor, permissions and
 revision until expiry. The adapter checks the grant and generation
 again after rendering. Omit the preview callback to hide this capability
 for the preset. There are no MCP approval or publication tools.
+
+## Hosted editor workspace
+
+For an opt-in remote resource over the editor's saved drafts, see
+[Hosted authoring](hosted-authoring.md#opt-in-mcp-authoring) and
+[authoring client registration](hosted-teams.md#authoring-apps).
+A legacy hosted proposal or grant cannot authorize a workspace write.

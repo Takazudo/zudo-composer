@@ -33,10 +33,14 @@ export function createHostedAuthoringReviewHandler(options: AuthoringReviewOptio
         const row = await ledger.read(id);
         const plan = row?.value as ReviewPlan | undefined;
         if (!row || plan?.id !== id || await fingerprint(plan.target) !== await fingerprint(options.target) || plan.digest !== await planDigest(plan)) return emptyResponse(404);
-        if ((plan.kind === "publish" && actor.role !== "admin") || !await options.permits(actor, structuredClone(plan))) return emptyResponse(403);
+        const denied = () => request.method === "GET" ? options.console.reviewPage(request, env, {
+          projectId: options.target.projectId, href: url.pathname, state: "denied", kind: "content", digest: "", client: "", environment: "",
+          destination: "", counts: {}, offset: 0, total: 0, rows: [], csrf: null,
+        }) : emptyResponse(403);
+        if ((plan.kind === "publish" && actor.role !== "admin") || !await options.permits(actor, structuredClone(plan))) return denied();
         const host = { ...options, authorize: () => options.current(structuredClone(plan)) };
         const auth = await access(host).catch(() => null);
-        if (!auth || auth.binding !== plan.binding) return emptyResponse(403);
+        if (!auth || auth.binding !== plan.binding) return denied();
         const freshPlan = async () => {
           const snapshot = await capture(host, auth);
           if (snapshot.source !== plan.source) return false;

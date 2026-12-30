@@ -33,17 +33,18 @@ async function proposal(context: ToolContext, id: string) {
   return p;
 }
 export async function planDigest(plan: ReviewPlan) {
-  return fingerprint({ kind: plan.kind, source: plan.source, destination: plan.destination, binding: plan.binding,
+  return fingerprint({ actor: plan.actor, grantId: plan.grantId, clientId: plan.clientId, target: plan.target, scopes: plan.scopes, policy: plan.policy,
+    kind: plan.kind, source: plan.source, destination: plan.destination, binding: plan.binding,
     candidate: plan.candidate, counts: plan.counts, diff: plan.diff, expires: plan.expires, id: plan.id });
 }
 export async function createPlan(context: ToolContext, data: Pick<ReviewPlan, "kind" | "source" | "destination" | "counts" | "diff" | "candidate">, review: boolean) {
   const { options, auth } = context;
-  requireMcp(!review || options.reviewOrigin, "configuration_required");
+  requireMcp(!review || (options.reviewOrigin === options.target.issuer && options.reviewerAllowed), "configuration_required");
   const plan: ReviewPlan = { ...data, target: options.target, id: crypto.randomUUID(), actor: auth.grant.userId, clientId: auth.grant.clientId,
     grantId: auth.grant.grantId, policy: auth.policy.revision, scopes: auth.scopes, binding: auth.binding, expires: Date.now() + duration,
     state: review ? "pending" : "ready", digest: "" };
   plan.digest = await planDigest(plan);
-  requireMcp(bytes(plan) <= 1900000 && plan.diff.every(row => bytes(row) < 90000), "too_large");
+  requireMcp(bytes(plan) <= 1890000 && plan.diff.every(row => bytes(row) < 90000), "too_large");
   await context.recheck();
   requireMcp(await options.ledger!.write(plan.id, null, plan, plan.expires), "conflict");
   return describePlan(plan, {});
@@ -67,21 +68,26 @@ export async function loadPlan(context: ToolContext, id: string, digest?: string
 }
 export async function recheckReview(context: ToolContext, plan: ReviewPlan) {
   const verify = context.options.reviewerAllowed;
-  if (plan.reviewer && verify) requireMcp(await verify(plan.reviewer, structuredClone(plan)));
+  if (plan.reviewer) requireMcp(verify && await verify(plan.reviewer, structuredClone(plan)));
   await context.recheck();
   requireMcp(plan.expires > Date.now(), "expired");
+}
+function audit(plan: ReviewPlan, state: ReviewPlan["state"], outcome: string | null) {
+  const affected = ["added", "removed", "changed"].reduce((sum, key) => sum + (plan.counts[key] ?? 0), 0);
+  return { recorded: Date.now(), actor: plan.actor, reviewer: plan.reviewer ?? null, scopes: plan.scopes, source: plan.source,
+    digest: plan.digest, affected, state, outcome };
 }
 export async function claimPlan(context: ToolContext, plan: ReviewPlan, version: string, idempotencyKey: string) {
   const ledger = context.options.ledger!;
   const key = await fingerprint([plan.target, plan.actor, idempotencyKey]);
   requireMcp(plan.expires > Date.now() && (plan.state === "ready" || (plan.state === "approved" && plan.reviewer)), "review_required");
   await recheckReview(context, plan);
-  const claiming = { ...plan, key, state: "applying" };
+  const claiming = { ...plan, key, state: "applying", audit: audit(plan, "applying", null) };
   requireMcp(await ledger.write(plan.id, version, claiming, plan.expires, key), "conflict");
   return loadPlan(context, plan.id, plan.digest);
 }
 export async function finish(context: ToolContext, plan: ReviewPlan, version: string, state: ReviewPlan["state"], outcome: string) {
-  const result = { ...plan, state, outcome };
+  const result = { ...plan, state, outcome, audit: audit(plan, state, outcome) };
   if (!await context.options.ledger!.write(plan.id, version, result, plan.expires)) return describePlan((await loadPlan(context, plan.id)).plan, {});
   return describePlan(result, {});
 }
@@ -188,5 +194,5 @@ export const changeTools = [
     const origin = new URL(context.options.reviewOrigin!);
     requireMcp(origin.origin === context.options.reviewOrigin && origin.origin === plan.target.issuer);
     return { operationId: plan.id, expires: plan.expires, reviewUrl: origin.origin + "/projects/" + encodeURIComponent(plan.target.projectId) + "/mcp/reviews/" + plan.id };
-  }, { enabled: o => enabled(o) && !!o.reviewOrigin, anyScope: ["mcp:edit", "mcp:publish"] }),
+  }, { enabled: o => enabled(o) && o.reviewOrigin === o.target.issuer && !!o.reviewerAllowed, anyScope: ["mcp:edit", "mcp:publish"] }),
 ];

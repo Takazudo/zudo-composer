@@ -22,7 +22,7 @@ type Publication = {
   plan: ComposerPublishPlan;
   promotions: { id: string; modelId: string; generation: number; digest: string }[];
 };
-const enabled = (o: AuthoringOptions) => !!o.publish && !!o.reviewOrigin && !!o.ledger && !!o.workspace.commit && !!o.workspace.receipt;
+const enabled = (o: AuthoringOptions) => !!o.publish && o.reviewOrigin === o.target.issuer && !!o.reviewerAllowed && !!o.ledger && !!o.workspace.commit && !!o.workspace.receipt;
 const storageOf = async (publisher: AuthoringPublisher) => typeof publisher.storage === "function" ? publisher.storage() : publisher.storage;
 
 async function prepare(context: ToolContext, source: string, storage: HostedStorage) {

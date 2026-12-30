@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { sniffAsset } from "../assets/model/sniff";
-import { requireMcp, type AuthoringAsset } from "./mcp-access";
+import { requireMcp, type AuthoringAsset, type AuthoringTarget } from "./mcp-access";
 import { page, paging, source, tool, type ToolContext } from "./mcp-tool";
 
 const name = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:@-]{0,255}$/);
@@ -16,7 +16,7 @@ export interface AuthoringAssets {
   stage?(input: { id: string; binding: string; folderId: string; bytes: Uint8Array; mime: string; expires: number }): Promise<void>;
 }
 export interface OperationAudit {
-  list(projectId: string, workspaceId: string): Promise<readonly {
+  list(target: Readonly<AuthoringTarget>): Promise<readonly {
     operationId: string; kind: "content" | "publish"; affected: number; digest: string; recorded: number;
     state: "applying" | "succeeded" | "unknown" | "reconciliation-needed" | "failed";
   }[]>;
@@ -54,7 +54,7 @@ export const assetTools = [
     return { id, expires, state: "private" };
   }, { enabled: (o, auth) => !!o.assets?.stage && !!o.assets.decode && !!auth.policy.folder, scopes: ["mcp:edit", "mcp:assets"], writes: true }),
   tool("audit_list", "Recent project content operation summaries only.", z.strictObject(paging), async (input, { options }) => {
-    const rows = await options.audit!.list(options.target.projectId, options.target.workspaceId);
+    const rows = await options.audit!.list(options.target);
     const summary = z.object({ operationId: z.uuid(), kind: z.enum(["content", "publish"]), recorded: z.int(), affected: z.int().nonnegative(), digest: source,
       state: z.enum(["applying", "succeeded", "unknown", "reconciliation-needed", "failed"]) });
     return page(rows.slice(0, 250).map(row => summary.parse(row)), input);

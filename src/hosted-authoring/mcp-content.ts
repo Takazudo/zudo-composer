@@ -14,7 +14,7 @@ const name = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:@-]{0,255}$/);
 const owner = { modelId: name, recordId: name };
 const existing = { ...owner, generation: z.int().nonnegative() };
 const values = z.record(name, z.union([z.string().max(50000), z.number(), z.boolean()]));
-const asset = z.strictObject({ providerId: name, assetId: name, versionId: name });
+const asset = z.strictObject({ providerId: name, assetId: name, versionId: z.string().regex(/^[a-f0-9]{64}$/) });
 export const operation = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("create-entry"), ...owner, values }),
   z.strictObject({ kind: z.literal("set-fields"), ...existing, values }),
@@ -37,7 +37,8 @@ export function limits(context: ToolContext, ops: Operation[]) {
   requireMcp(auth.has("mcp:edit") && (ops.length === 1 || auth.has("mcp:bulk")));
   const lifecycle = ops.some(op => ["trash", "restore-from-trash", "republish-entry", "unpublish-entry"].includes(op.kind));
   requireMcp(!lifecycle || auth.has("mcp:lifecycle"));
-  return lifecycle || ops.length > 1 || ops.some(op => !["set-fields", "create-entry"].includes(op.kind));
+  return lifecycle || ops.length > 1 || ops.some(op => !["set-fields", "create-entry"].includes(op.kind) ||
+    (op.kind === "set-fields" && Object.values(op.values).some(v => typeof v === "string" && !v.trim())));
 }
 
 export async function prepareContent(context: ToolContext, snapshot: Capture, ops: Operation[], forceReview: boolean) {
@@ -57,7 +58,7 @@ export async function prepareContent(context: ToolContext, snapshot: Capture, op
     if ("generation" in op) requireMcp(old && old.modelId === modelId && old.generation === op.generation, "stale_source");
     else requireMcp(!old, "stale_source");
     const use = await options.usage?.(entry, snapshot.source);
-    if (review && old) requireMcp(use?.complete && use.paths.every(path => safePath(path) && auth.policy.path(path)));
+    if (review && op.kind !== "create-entry") requireMcp(use?.complete && use.paths.every(path => safePath(path) && auth.policy.path(path)));
     effects.push(use?.paths.filter(p => safePath(p) && auth.policy.path(p)) ?? []);
     const field = (fieldId: string) => {
       const definition = model.document.fields.find(f => f.id === fieldId);
@@ -127,6 +128,7 @@ export async function prepareContent(context: ToolContext, snapshot: Capture, op
     requireMcp(keys.length > 0, "validation");
     for (const key of keys) field(key);
     const validation = await editorial.validateFields({ entry, expected: String(saved.mutationToken), values, clear });
+    requireMcp(!diagnoseContentEntryCompleteness(model, { ...old, values: validation.values }).length, "validation");
     mutations.push({ kind: "put-entry", record: { ...old, updatedAt: new Date().toISOString(), values: validation.values } });
   }
   const next = await store.transact({ operations: mutations, expectedMutationToken: saved.mutationToken });

@@ -108,6 +108,7 @@ describe("authoring transport", () => {
     options.policy = async () => ({ ...policy, asset: () => true, folder: () => true });
     options.ledger = { read: vi.fn(), write: vi.fn() };
     options.reviewOrigin = target.issuer;
+    options.reviewerAllowed = async () => true;
     options.workspace.commit = vi.fn();
     options.workspace.receipt = vi.fn();
     options.publish = { destination: "cms" } as NonNullable<AuthoringOptions["publish"]>;

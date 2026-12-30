@@ -559,11 +559,24 @@ ${errorSummary([{ message: labels.settingsSignIn }], labels)}
     views, labels, basePath, stylesheetHref, handle, hostPage, oauthPages,
     reviewPage(request, env, view) {
       const ja = contextFor(request).locale === "ja";
+      if (view.state === "denied") {
+        const title = ja ? "確認の権限がありません" : "Review access denied";
+        return hostPage(request, env, { title, status: 403, projectId: view.projectId, href: view.href, minRole: "member",
+          body: () => html`<section class="zc-teams-section"><h1 class="zc-teams-title" tabindex="-1" autofocus>${title}</h1>
+<p>${ja ? "この操作を確認するには、プロジェクトの管理者にお問い合わせください。" : "Contact the project administrator to request access."}</p></section>` });
+      }
       const publish = view.kind === "publish";
       const title = publish ? (ja ? "公開内容の確認" : "Review publication") : (ja ? "下書きの変更を確認" : "Review draft changes");
-      const states: Record<string, string> = { pending: "確認待ち", expired: "期限切れ", stale: "再確認が必要", rejected: "拒否済み", approved: "承認済み",
+      const states: Record<string, string> = { ready: "保存可能", empty: "変更なし", pending: "確認待ち", expired: "期限切れ", stale: "再確認が必要", rejected: "拒否済み", approved: "承認済み",
         applying: "適用中", succeeded: "完了", failed: "失敗", unknown: "結果不明", "reconciliation-needed": "照合が必要" };
       const counts: Record<string, string> = { added: "追加", changed: "変更", removed: "削除", skipped: "スキップ", blocked: "不可", unchanged: "変更なし" };
+      const en: Record<string, string> = { pending: "Awaiting review", stale: "Changes are out of date. Request a new plan.", expired: "Review expired. Request a new plan.",
+        applying: "Applying changes", unknown: "Outcome unknown. Check the receipt before retrying.",
+        "reconciliation-needed": "CMS updated. Check the workspace and audit receipt.", succeeded: publish ? "Published to the CMS" : "Saved as drafts",
+        rejected: "Changes rejected", approved: "Approved for one application", failed: "Apply failed", empty: "No changes" };
+      const operations: Record<string, string> = { "create-entry": "新規作成", "set-fields": "項目の編集", "clear-field": "項目のクリア",
+        reorder: "並べ替え", "link-reference": "参照の設定", "link-asset": "素材の設定", "restore-revision": "版の復元",
+        trash: "ごみ箱へ移動", "restore-from-trash": "ごみ箱から復元", "unpublish-entry": "公開停止", "republish-entry": "再公開", supersede: "上書き" };
       function renderChange(value: unknown) {
         const row = value as { modelId?: string; recordId?: string; entry?: { modelId: string; recordId: string };
           before?: unknown; after?: unknown; change?: string; paths?: string[]; kind?: string };
@@ -574,12 +587,12 @@ ${errorSummary([{ message: labels.settingsSignIn }], labels)}
           const fields = data as Record<string, unknown>;
           const values = fields.values && typeof fields.values === "object" ? fields.values : fields;
           return html`<div><strong>${label}</strong>
-${typeof fields.lifecycle === "string" && html`<p class="zc-teams-muted">${fields.lifecycle}</p>`}
+${typeof fields.lifecycle === "string" && html`<p class="zc-teams-muted">${ja ? fields.lifecycle === "published" ? "公開中" : "下書き" : fields.lifecycle}</p>`}
 ${Object.entries(values).map(([key, v]) => html`<p class="zc-teams-mono">${key}</p><pre>${typeof v === "string" && v.length ? v : JSON.stringify(v)}</pre>`)}</div>`;
         }
         return html`<article>
 <h2 class="zc-teams-section__title">${ref.modelId} / ${ref.recordId}</h2>
-<p class="zc-teams-muted">${ja ? counts[row.change ?? ""] ?? row.change : row.change} · ${row.kind ?? (ja ? "公開" : "Publish")}</p>
+<p class="zc-teams-muted">${ja ? counts[row.change ?? ""] ?? row.change : row.change} · ${ja ? operations[row.kind ?? ""] ?? "公開" : row.kind?.replaceAll("-", " ") ?? "Publish"}</p>
 <div class="zc-teams-review__sides">${side(row.before, ja ? "変更前" : "Before")}${side(row.after, ja ? "変更後" : "After")}</div>
 ${row.paths?.length ? html`<p>${ja ? "影響するページ" : "Affected pages"} · ${row.paths.join(", ")}</p>` : null}
 </article>`;
@@ -587,10 +600,10 @@ ${row.paths?.length ? html`<p>${ja ? "影響するページ" : "Affected pages"}
       return hostPage(request, env, { title, projectId: view.projectId, href: view.href, minRole: publish ? "admin" : "member",
         body: () => html`<section class="zc-teams-section zc-teams-review">
 <h1 class="zc-teams-title" tabindex="-1" autofocus>${title}</h1>
-<p role="status" class="zc-teams-strong">${ja ? states[view.state] ?? view.state : view.state}</p>
+<p role="status" class="zc-teams-strong">${ja ? states[view.state] ?? view.state : en[view.state] ?? view.state}</p>
 <p>${view.client} · ${view.environment} → ${view.destination}</p>
-<p>${publish ? (ja ? "他の下書きも含め、保留中のすべての変更をCMSに公開します。" : "This publishes all pending changes to the CMS, including other drafts.")
-  : (ja ? "以下の変更を下書きに保存します。公開はしません。" : "These changes will be saved as drafts. The published site stays unchanged.")}</p>
+${view.state === "pending" && html`<p>${publish ? (ja ? "他の下書きも含め、保留中のすべての変更をCMSに公開します。" : "This publishes all pending changes to the CMS, including other drafts.")
+  : (ja ? "以下の変更を下書きに保存します。公開はしません。" : "These changes will be saved as drafts. The published site stays unchanged.")}</p>`}
 <p>${Object.entries(view.counts).map(([name, count]) => (ja ? counts[name] ?? name : name) + " " + count).join(" · ")}</p>
 <details><summary>${ja ? "確認用ダイジェスト" : "Review digest"}</summary><code class="zc-teams-mono">${view.digest}</code></details>
 ${view.total ? html`<p>${view.offset + 1}–${view.offset + view.rows.length} / ${view.total}</p>` : html`<p>${ja ? "変更なし" : "No changes"}</p>`}
@@ -599,7 +612,7 @@ ${view.rows.map(renderChange)}
 ${view.offset > 0 && html`<a class="zc-button" href="${view.href}?offset=${view.offset - 25}">${ja ? "前へ" : "Previous"}</a>`}
 ${view.offset + view.rows.length < view.total && html`<a class="zc-button" href="${view.href}?offset=${view.offset + 25}">${ja ? "次へ" : "Next"}</a>`}
 </nav>
-${view.csrf && view.total > 0 && html`<form method="post" action="${view.href}" class="zc-teams-actions">
+${view.state === "pending" && view.csrf && view.total > 0 && html`<form method="post" action="${view.href}" class="zc-teams-actions">
 <input type="hidden" name="csrf" value="${view.csrf}">
 <button class="zc-button zc-button--primary" name="decision" value="approve">${publish ? (ja ? "全変更の公開を承認" : "Approve publication of all changes") : (ja ? "下書きの保存を承認" : "Approve saving drafts")}</button>
 <button class="zc-button" name="decision" value="reject">${ja ? "拒否" : "Reject"}</button></form>`}

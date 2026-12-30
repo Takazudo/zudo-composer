@@ -28,7 +28,7 @@ async function fixture(count = 0) {
   const grant: AuthoringGrant = { ...target, kind: "app", userId: "editor", grantId: "grant", clientId: "author", role: "member", scopes: AUTHORING_SCOPES };
   const options: AuthoringOptions = {
     target, ledger, workspace: existingAuthoringWorkspace(store, "demo"), authorize: async () => grant, published: async () => null,
-    reviewOrigin: issuer, usage: async () => ({ complete: true, paths: [] }),
+    reviewOrigin: issuer, reviewerAllowed: async () => true, usage: async () => ({ complete: true, paths: [] }),
     policy: async () => ({ revision: "v1", scopes: AUTHORING_SCOPES, model: () => true, entry: () => true, field: () => true, path: () => true }),
   };
   const call = async (tool: string, input = {}) => {
@@ -56,6 +56,13 @@ describe("private authoring operations", () => {
     await f.store.verifyExisting!();
     await expect(f.store.snapshot("_mcp")).rejects.toMatchObject({ code: "not-found" });
     expect(JSON.stringify(await f.store.snapshot("content"))).not.toContain(plan.digest);
+    f.options.audit = f.ledger;
+    await expect(f.call("audit_list")).rejects.toThrow("access_denied");
+    f.grant.role = "admin";
+    const audit = await f.call("audit_list");
+    expect(audit).toMatchObject({ items: [{ state: "succeeded", digest: plan.digest, affected: 1 }] });
+    expect(JSON.stringify(audit)).not.toMatch(/editor|grant|A new title|reviewer/);
+    expect(await f.ledger.list({ ...target, issuer: "https://other.test" })).toEqual([]);
   });
   it("refuses duplicate targets, a different grant, revoked membership and stale state with no domain write", async () => {
     const f = await fixture();
@@ -102,6 +109,10 @@ describe("private authoring operations", () => {
     expect((await post(issuer, "invalid"))?.status).toBe(403);
     expect((await post(issuer, csrf))?.status).toBe(303);
     expect((await post(issuer, csrf))?.status).toBe(409);
+    f.options.reviewerAllowed = async () => false;
+    await expect(f.apply(plan)).rejects.toThrow("access_denied");
+    expect((await f.store.head("content")).generation).toBe(0);
+    f.options.reviewerAllowed = async id => id === user;
     expect(await f.apply(plan)).toMatchObject({ outcome: "saved" });
   });
   it("stages 194 records in ordered parts and commits the reviewed group in one batch", async () => {
