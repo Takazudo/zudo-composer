@@ -39,7 +39,13 @@ beforeAll(async () => {
   parent = await realpath(await mkdtemp(join(tmpdir(), "ui-pack-parity-")));
   const { stdout } = await run("pnpm", ["pack", "--json", "--pack-destination", parent], { cwd: UI_PACKAGE });
   const { filename } = JSON.parse(stdout) as { filename: string };
-  await run("tar", ["-xzf", filename, "-C", parent]);
+  // pnpm archives files but omits directory entries. Preserve the archived file
+  // modes and create implicit directories with the store's 0755 mode. Scope
+  // the mask to extraction inside the private temporary directory.
+  await run(process.execPath, ["-e", `
+    process.umask(0o022);
+    require("node:child_process").execFileSync("tar", ["-xpzf", ...process.argv.slice(1)]);
+  `, filename, "-C", parent]);
   packed = join(parent, "package");
 }, 120_000);
 
