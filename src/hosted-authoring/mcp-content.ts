@@ -15,13 +15,20 @@ const owner = { modelId: name, recordId: name };
 const existing = { ...owner, generation: z.int().nonnegative() };
 const values = z.record(name, z.union([z.string().max(50000), z.number(), z.boolean()]));
 const asset = z.strictObject({ providerId: name, assetId: name, versionId: z.string().regex(/^[a-f0-9]{64}$/) });
+const label = z.string().max(2000);
+const presentation = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("image"), alt: label, decorative: z.boolean(), caption: label }),
+  z.strictObject({ kind: z.literal("link"), label }),
+  z.strictObject({ kind: z.literal("card"), title: label, description: label }),
+  z.strictObject({ kind: z.literal("download"), label, showSize: z.boolean(), showType: z.boolean() }),
+]);
 export const operation = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("create-entry"), ...owner, values }),
   z.strictObject({ kind: z.literal("set-fields"), ...existing, values }),
   z.strictObject({ kind: z.literal("clear-field"), ...existing, field: name }),
   z.strictObject({ kind: z.literal("reorder"), ...existing, field: name, order: z.array(name).max(250) }),
   z.strictObject({ kind: z.literal("link-reference"), ...existing, field: name, target: z.strictObject(owner) }),
-  z.strictObject({ kind: z.literal("link-asset"), ...existing, field: name, asset }),
+  z.strictObject({ kind: z.literal("link-asset"), ...existing, field: name, asset, presentation: presentation.optional() }),
   z.strictObject({ kind: z.literal("restore-revision"), ...existing, revisionId: id }),
   z.strictObject({ kind: z.literal("trash"), ...existing }),
   z.strictObject({ kind: z.literal("restore-from-trash"), ...owner, revisionId: id }),
@@ -107,7 +114,7 @@ export async function prepareContent(context: ToolContext, snapshot: Capture, op
       values[op.field] = { ...refOf(op.target.modelId, op.target.recordId) };
     }
     if (op.kind === "link-asset") {
-      const prior = old.values[op.field];
+      const prior = op.presentation ?? old.values[op.field];
       requireMcp(field(op.field).kind === "asset-use" && prior && typeof prior === "object" && !Array.isArray(prior) && auth.policy.asset?.(op.asset));
       requireMcp(auth.has("mcp:assets") && options.assets && (await options.assets.list(snapshot.source)).some(r =>
         r.providerId === op.asset.providerId && r.assetId === op.asset.assetId && r.versionId === op.asset.versionId));

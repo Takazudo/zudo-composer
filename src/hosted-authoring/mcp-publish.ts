@@ -69,9 +69,10 @@ async function prepare(context: ToolContext, source: string, storage: HostedStor
     requireMcp(uses?.complete && uses.paths.every(p => safePath(p) && policy.path(p)));
     const values = (rows: typeof provider.entries) => {
       const row = rows.find(r => r.id === change.entry.recordId && r.modelId === change.entry.modelId);
-      return row ? Object.fromEntries(change.fields.filter(key => Object.hasOwn(row.values, key)).map(key => [key, row.values[key]])) : null;
+      return row ? { lifecycle: row.lifecycle,
+        values: Object.fromEntries(change.fields.filter(key => Object.hasOwn(row.values, key)).map(key => [key, row.values[key]])) } : null;
     };
-    diff.push({ ...change, paths: uses.paths, before: values(head.baselineProviders[0]?.entries ?? []), after: values(provider.entries) });
+    diff.push({ ...change, paths: uses.paths, before: values(head.baselineProviders[0]?.entries ?? []), after: values(promoted.source.providers[0]!.entries) });
   }
   if (plan.supersededStoreDrafts?.length) {
     diff.push({ superseded: plan.supersededStoreDrafts });
@@ -84,7 +85,7 @@ async function prepare(context: ToolContext, source: string, storage: HostedStor
       const modelId = (old ?? prior)!.modelId;
       const uses = await context.options.usage?.(refOf(modelId, id), source);
       requireMcp(uses?.complete && uses.paths.every(p => safePath(p) && policy.path(p)));
-      const replacement = provider.entries.find(row => row.id === id);
+      const replacement = promoted.source.providers[0]!.entries.find(row => row.id === id);
       const side = (row: typeof old) => row ? { values: row.values, lifecycle: row.lifecycle } : null;
       diff.push({ kind: "supersede", modelId, recordId: id, paths: uses.paths, before: side(old), after: side(replacement) });
     }
@@ -153,11 +154,18 @@ export const publishTools = [
     requireMcp(await fingerprint(prepared.candidate) === await fingerprint(plan.candidate) &&
       await fingerprint(prepared.diff) === await fingerprint(plan.diff), "stale_source");
     const claim = await claimPlan(context, plan, version, input.idempotencyKey);
-    const guarded = Object.create(storage) as HostedStorage;
-    guarded.commit = async change => {
-      requireMcp(await context.options.workspace.current() === prepared.token, "stale_source");
-      await recheckReview(context, plan);
-      return storage.commit(change);
+    const guarded: HostedStorage = {
+      readHead: () => storage.readHead(),
+      readReceipt: (actor, key) => storage.readReceipt(actor, key),
+      readSnapshot: id => storage.readSnapshot(id),
+      readPublication: id => storage.readPublication(id),
+      readRevision: id => storage.readRevision(id),
+      listRevisions: (entry, page) => storage.listRevisions(entry, page),
+      async commit(change) {
+        requireMcp(await context.options.workspace.current() === prepared.token, "stale_source");
+        await recheckReview(context, plan);
+        return storage.commit(change);
+      },
     };
     try {
       await applyComposerPublish(prepared.input, prepared.candidate.plan.digest, { ...publisher, storage: guarded, source: "hosted-authoring-mcp", actorId: plan.actor });

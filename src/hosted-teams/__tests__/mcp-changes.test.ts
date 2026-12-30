@@ -2,17 +2,17 @@
 import { describe, expect, it } from "vitest";
 import type { D1DatabaseLike } from "../../hosted-content/d1";
 import { createHostedContentConformanceSeed, createMemoryHostedStorage } from "../../hosted-content/testing";
-import { sqliteD1 } from "../../hosted-teams/__tests__/sqlite-d1";
-import { createTeamsConsole } from "../../hosted-teams/console/console";
-import { applyTeamsMigrations } from "../../hosted-teams/migrations";
-import { prepareSession } from "../../hosted-teams/session";
-import { contentRecordsFromHostedProvider, hostedProviderFromContentRecords } from "../content-records";
-import { createHostedAuthoringMcpSession } from "../mcp";
-import { AUTHORING_SCOPES, existingAuthoringWorkspace, type AuthoringGrant, type AuthoringOptions } from "../mcp-access";
-import { AUTHORING_LEDGER_SCHEMA, createD1AuthoringLedger } from "../mcp-ledger";
-import { createHostedAuthoringReviewHandler } from "../mcp-review";
-import { workspaceContent } from "../publish";
-import { createD1HostedAuthoringStore, recordDigest } from "../store";
+import { sqliteD1 } from "./sqlite-d1";
+import { createTeamsConsole } from "../console/console";
+import { applyTeamsMigrations } from "../migrations";
+import { prepareSession } from "../session";
+import { contentRecordsFromHostedProvider, hostedProviderFromContentRecords } from "../../hosted-authoring/content-records";
+import { createHostedAuthoringMcpSession } from "../../hosted-authoring/mcp";
+import { AUTHORING_SCOPES, existingAuthoringWorkspace, type AuthoringGrant, type AuthoringOptions } from "../../hosted-authoring/mcp-access";
+import { AUTHORING_LEDGER_SCHEMA, createD1AuthoringLedger } from "../../hosted-authoring/mcp-ledger";
+import { createHostedAuthoringReviewHandler } from "../../hosted-authoring/mcp-review";
+import { workspaceContent } from "../../hosted-authoring/publish";
+import { createD1HostedAuthoringStore, recordDigest } from "../../hosted-authoring/store";
 
 const issuer = "https://cms.test";
 const target = { issuer, resource: issuer + "/mcp/authoring", projectId: "sample", environment: "Test", workspaceId: "demo" };
@@ -156,6 +156,10 @@ describe("independent publisher receipts", () => {
     const { source } = await f.call("guide");
     const plan = await f.call("publish_plan", { source });
     expect(plan).toMatchObject({ state: "pending", counts: { changed: 1, added: 1 } });
+    expect(plan.diff).toMatchObject({ items: expect.arrayContaining([
+      expect.objectContaining({ change: "added", before: null, after: expect.objectContaining({ lifecycle: "published" }) }),
+      expect.objectContaining({ change: "changed", before: { lifecycle: "published", values: {} }, after: { lifecycle: "draft", values: {} } }),
+    ]) });
     const { operationId, digest } = plan;
     const apply = () => f.call("publish_apply", { operationId, digest, idempotencyKey: "publication" });
     await expect(apply()).rejects.toThrow("access_denied");
@@ -233,6 +237,62 @@ describe("operation isolation", () => {
     await expect(f.call("asset_stage", input)).rejects.toThrow("unsupported");
     expect(await f.call("asset_stage", input)).toMatchObject({ state: "private" });
     expect(new Set(calls).size).toBe(2);
+    expect((await f.store.head("content")).generation).toBe(0);
+  });
+});
+
+describe("content plan boundaries", () => {
+  it("accepts 250 explicit selections, refuses tighter limits and never stages a partial group", async () => {
+    const f = await fixture(250);
+    const operations = Array.from({ length: 250 }, (_, i) => ({
+      ...edit, modelId: "faq", recordId: "faq-" + i, values: { answer: "Answer " + i },
+    }));
+    const send = () => f.call("content_plan", { source: f.source, selection: { kind: "operations", operations } });
+    f.options.maxOperations = 249;
+    await expect(send()).rejects.toThrow("too_large");
+    f.options.maxOperations = 250;
+    f.options.maxBytes = 100;
+    await expect(send()).rejects.toThrow("too_large");
+    delete f.options.maxBytes;
+    expect(await send()).toMatchObject({ state: "pending", counts: { changed: 250 } });
+    operations.push(operations[0]!);
+    await expect(send()).rejects.toThrow("validation");
+    expect((await f.store.head("content")).generation).toBe(0);
+  }, 30000);
+  it("requires host capacity, placement, required values and current graph before creating a draft", async () => {
+    const f = await fixture();
+    const create = (values: Record<string, string>) => f.call("content_plan", { source: f.source, selection: { kind: "operations",
+      operations: [{ kind: "create-entry", modelId: "faq", recordId: "second", values }] } });
+    const fields = { question: "Question?", answer: "Answer" };
+    f.options.sourceProject = () => ({ providers: { content: [], compositions: [], mappings: [], sitemaps: [] }, collectionAttachments: [] } as never);
+    f.options.createLimits = () => ({ faq: 1 });
+    f.options.validatePlacement = async () => undefined;
+    await expect(create(fields)).rejects.toThrow("access_denied");
+    f.options.createLimits = () => ({ faq: 2 });
+    await expect(create({ question: "Missing answer" })).rejects.toThrow("validation");
+    f.options.validatePlacement = async () => { throw new Error("missing parent"); };
+    await expect(create(fields)).rejects.toThrow("unsupported");
+    expect((await f.store.head("content")).generation).toBe(0);
+    f.options.validatePlacement = async () => undefined;
+    const plan = await create(fields);
+    expect(plan).toMatchObject({ state: "ready", counts: { added: 1 } });
+    expect(await f.apply(plan)).toMatchObject({ outcome: "saved" });
+    const next = await (await workspaceContent(f.store)).readAll();
+    expect(next.entries.find(e => e.id === "second")).toMatchObject({ lifecycle: "draft" });
+  });
+  it("requires lifecycle authority and complete usage before offering an unpublish review", async () => {
+    const f = await fixture();
+    f.options.sourceProject = () => ({ providers: { content: [], compositions: [], mappings: [], sitemaps: [] }, collectionAttachments: [] } as never);
+    f.options.validatePlacement = async () => undefined;
+    const request = async () => f.call("content_plan", { source: (await f.call("guide")).source, selection: { kind: "operations",
+      operations: [{ kind: "unpublish-entry", modelId: edit.modelId, recordId: edit.recordId, generation: 1 }] } });
+    f.grant.scopes = ["mcp:read", "mcp:edit"];
+    await expect(request()).rejects.toThrow("access_denied");
+    f.grant.scopes = AUTHORING_SCOPES;
+    f.options.usage = async () => ({ complete: false, paths: [] });
+    await expect(request()).rejects.toThrow("access_denied");
+    f.options.usage = async () => ({ complete: true, paths: [] });
+    expect(await request()).toMatchObject({ state: "pending", counts: { changed: 1 } });
     expect((await f.store.head("content")).generation).toBe(0);
   });
 });

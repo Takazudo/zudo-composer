@@ -57,7 +57,10 @@ export function describePlan(plan: ReviewPlan, paging: { offset?: number; limit?
     diff.items.pop();
     diff.nextOffset = (paging.offset ?? 0) + diff.items.length;
   }
-  return { operationId, kind, state: status, counts, digest, expires, source, destination, outcome, diff, warnings: [] };
+  const warnings = kind === "publish" ? ["This replaces the entire CMS projection."] : [];
+  if (plan.diff.some(row => row && typeof row === "object" && Object.hasOwn(row, "superseded")))
+    warnings.push("This publication discards pending changes in the destination.");
+  return { operationId, kind, state: status, counts, digest, expires, source, destination, outcome, diff, warnings };
 }
 export async function loadPlan(context: ToolContext, id: string, digest?: string) {
   const row = await context.options.ledger!.read(id);

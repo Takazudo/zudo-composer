@@ -12,6 +12,7 @@ import {
 } from "../projects";
 import { admit, issuePasswordCode, passwordLogin, refreshSettings, replacePassword, resetBrowser, sendSettingsCode, validPassword } from "../credentials";
 import { hmacSign, hmacVerify } from "../crypto";
+import { withProjectMember } from "../guard";
 import { teamsReady } from "../readiness";
 import { ACTIVE_USER_SQL, FRESH_SESSION_SQL, clearedSessionCookie, freshSession, resolveIdentity, signOut } from "../session";
 import { THEME_COOKIE } from "../../theme/theme";
@@ -86,6 +87,12 @@ export interface TeamsReviewPage {
   offset: number; total: number; rows: unknown[]; csrf: string | null;
 }
 export interface TeamsConsole {
+  /** The controller gets a project actor and form proof, without session details or account data. */
+  withReview?(request: Request, env: HostedTeamsEnv, projectId: string, minimum: "member" | "admin", action: (session: {
+    actor: { userId: string; projectId: string; role: "member" | "admin" };
+    sign(binding: string): Promise<string>;
+    decision(binding: string): Promise<"approve" | "reject" | null>;
+  }) => Promise<Response>): Promise<Response>;
   reviewPage?(request: Request, env: HostedTeamsEnv, view: TeamsReviewPage): Promise<Response>;
   /** Handle a console request; any other path answers the console's 404 page. */
   fetch(request: Request, env: HostedTeamsEnv, context?: TeamsConsoleContext): Promise<Response>;
@@ -146,7 +153,7 @@ async function readForm(request: Request): Promise<URLSearchParams | null> {
   return text === null || text === TOO_LARGE ? null : new URLSearchParams(text);
 }
 
-export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsConsole & Required<Pick<TeamsConsole, "reviewPage">> {
+export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsConsole & Required<Pick<TeamsConsole, "reviewPage" | "withReview">> {
   const passwords = options.passwords;
   const healthy = async (env: HostedTeamsEnv) => passwords === undefined || await teamsReady(env, { passwords });
   const network = (request: Request) => options.trustedNetwork ? options.trustedNetwork(request) : "installation";
@@ -557,6 +564,25 @@ ${errorSummary([{ message: labels.settingsSignIn }], labels)}
 
   return {
     views, labels, basePath, stylesheetHref, handle, hostPage, oauthPages,
+    withReview(request, env, projectId, minimum, action) {
+      return withProjectMember(request, env, projectId, minimum, async ({ userId, sessionId, role }) => {
+        const proof = (binding: string) => JSON.stringify([sessionId, projectId, binding]);
+        return action({
+          actor: { userId, role, projectId },
+          sign: binding => hmacSign(env.AUTH_SECRET, "mcp-review", proof(binding)),
+          async decision(binding) {
+            if (request.method !== "POST" || request.headers.has("authorization")) return null;
+            const raw = await readCapped(request, 2048);
+            if (typeof raw !== "string") return null;
+            const form = new URLSearchParams(raw);
+            const decision = form.get("decision");
+            if (form.size !== 2 || (decision !== "approve" && decision !== "reject") ||
+              !await hmacVerify(env.AUTH_SECRET, "mcp-review", proof(binding), form.get("csrf") ?? "")) return null;
+            return decision;
+          },
+        });
+      });
+    },
     reviewPage(request, env, view) {
       const ja = contextFor(request).locale === "ja";
       if (view.state === "denied") {
