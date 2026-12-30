@@ -481,3 +481,19 @@
 @media (prefers-reduced-motion: reduce) {
   .zc-button { transition: none; }
 }
+
+.zc-teams-review {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.zc-teams-review pre {
+  white-space: pre-wrap;
+  padding: var(--zc-gutter);
+  background: var(--color-bg);
+  font: inherit;
+}
+.zc-teams-review .zc-button {
+  height: auto;
+  min-height: var(--control-h);
+  white-space: normal;
+}

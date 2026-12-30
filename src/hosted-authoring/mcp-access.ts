@@ -1,7 +1,8 @@
 import type { ContentEntryRecord, ContentEntryRef, ContentModelRecord } from "../content/model";
 import type { RecordTransactionSnapshot } from "../shared/node-fs/record-transaction";
 import type { HostedProviderRequest } from "./providers";
-import type { HostedAuthoringStore } from "./store";
+import type { AuthoringLedger } from "./mcp-ledger";
+import type { AuthoringCommit, HostedAuthoringStore } from "./store";
 import { recordDigest } from "./store";
 import { canonicalSerialize } from "../hosted-content/canonical";
 
@@ -46,9 +47,17 @@ export interface AuthoringWorkspace {
   /** Existing storage only. Never call the editor's initialization or structure alignment here. */
   snapshot(): Promise<RecordTransactionSnapshot>;
   current(): Promise<string>;
+  commit?(change: AuthoringCommit, receipt: { id: string; digest: string }, recheck: () => Promise<void>): Promise<unknown>;
+  receipt?(id: string): Promise<string | null>;
 }
 export interface AuthoringOptions extends Pick<HostedProviderRequest, "validateContentField" | "createLimits" | "sourceProject"> {
   target: AuthoringTarget;
+  ledger?: AuthoringLedger;
+  reviewOrigin?: string;
+  maxOperations?: number;
+  maxBytes?: number;
+  /** Hosts affirm placement and parent ownership against the full, validated candidate. */
+  validatePlacement?(models: readonly ContentModelRecord[], entries: readonly ContentEntryRecord[], affected: readonly ContentEntryRef[]): Promise<void>;
   /** Resolve the request's app bearer afresh. Return null for expired, locked or revoked access. */
   authorize(): Promise<AuthoringGrant | null>;
   policy(grant: AuthoringGrant): Promise<AuthoringPolicy>;
@@ -61,8 +70,12 @@ export interface AuthoringOptions extends Pick<HostedProviderRequest, "validateC
   preview?(path: string, source: string): Promise<{ source: string; expiresAt: number; issues: string[] }>;
 }
 
-export function existingAuthoringWorkspace(store: Pick<HostedAuthoringStore, "snapshot" | "head">, workspaceId: string): AuthoringWorkspace {
-  return { workspaceId, snapshot: () => store.snapshot("content"), current: async () => (await store.head("content")).mutationToken };
+export function existingAuthoringWorkspace(store: HostedAuthoringStore, workspaceId: string): AuthoringWorkspace {
+  return { workspaceId, async snapshot() {
+    await store.verifyExisting?.();
+    return store.snapshot("content");
+  }, current: async () => (await store.head("content")).mutationToken,
+  commit: store.commitReviewed?.bind(store), receipt: store.reviewedDigest?.bind(store) };
 }
 
 export class McpRefusal extends Error {}

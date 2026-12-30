@@ -80,7 +80,13 @@ export interface ConsoleHostPage {
 }
 /** The Worker's execution context; only `waitUntil` is used. */
 export interface TeamsConsoleContext { waitUntil(promise: Promise<unknown>): void }
+export interface TeamsReviewPage {
+  projectId: string; href: string; kind: "content" | "publish"; state: string; digest: string;
+  client: string; environment: string; destination: string; counts: Record<string, number>;
+  offset: number; total: number; rows: unknown[]; csrf: string | null;
+}
 export interface TeamsConsole {
+  reviewPage(request: Request, env: HostedTeamsEnv, view: TeamsReviewPage): Promise<Response>;
   /** Handle a console request; any other path answers the console's 404 page. */
   fetch(request: Request, env: HostedTeamsEnv, context?: TeamsConsoleContext): Promise<Response>;
   /** Handle a console request, or answer null for a path the console does not own so the host can route it. */
@@ -551,6 +557,34 @@ ${errorSummary([{ message: labels.settingsSignIn }], labels)}
 
   return {
     views, labels, basePath, stylesheetHref, handle, hostPage, oauthPages,
+    reviewPage(request, env, view) {
+      const ja = contextFor(request).locale === "ja";
+      const publish = view.kind === "publish";
+      const title = publish ? (ja ? "公開内容の確認" : "Review publication") : (ja ? "下書きの変更を確認" : "Review draft changes");
+      const states: Record<string, string> = { pending: "確認待ち", expired: "期限切れ", stale: "再確認が必要", rejected: "拒否済み", approved: "承認済み",
+        applying: "適用中", succeeded: "完了", failed: "失敗", unknown: "結果不明", "reconciliation-needed": "照合が必要" };
+      const counts: Record<string, string> = { added: "追加", changed: "変更", removed: "削除", skipped: "スキップ", blocked: "不可", unchanged: "変更なし" };
+      return hostPage(request, env, { title, projectId: view.projectId, href: view.href, minRole: publish ? "admin" : "member",
+        body: () => html`<section class="zc-teams-section zc-teams-review">
+<h1 class="zc-teams-title" tabindex="-1" autofocus>${title}</h1>
+<p role="status">${ja ? states[view.state] ?? view.state : view.state}</p>
+<p>${view.client} · ${view.environment} → ${view.destination}</p>
+<p>${publish ? (ja ? "他の下書きも含め、保留中のすべての変更をCMSに公開します。" : "This publishes all pending changes to the CMS, including other drafts.")
+  : (ja ? "以下の変更を下書きに保存します。公開はしません。" : "These changes will be saved as drafts. The published site stays unchanged.")}</p>
+<p>${Object.entries(view.counts).map(([name, count]) => (ja ? counts[name] ?? name : name) + " " + count).join(" · ")}</p>
+<code class="zc-teams-mono">${view.digest}</code>
+${view.total ? html`<p>${view.offset + 1}–${view.offset + view.rows.length} / ${view.total}</p>` : html`<p>${ja ? "変更なし" : "No changes"}</p>`}
+${view.rows.map(row => html`<pre>${JSON.stringify(row, null, 2)}</pre>`)}
+<nav class="zc-teams-actions">
+${view.offset > 0 && html`<a class="zc-button" href="${view.href}?offset=${view.offset - 25}">${ja ? "前へ" : "Previous"}</a>`}
+${view.offset + view.rows.length < view.total && html`<a class="zc-button" href="${view.href}?offset=${view.offset + 25}">${ja ? "次へ" : "Next"}</a>`}
+</nav>
+${view.csrf && view.total > 0 && html`<form method="post" action="${view.href}" class="zc-teams-actions">
+<input type="hidden" name="csrf" value="${view.csrf}">
+<button class="zc-button zc-button--primary" name="decision" value="approve">${publish ? (ja ? "全変更の公開を承認" : "Approve publication of all changes") : (ja ? "下書きの保存を承認" : "Approve saving drafts")}</button>
+<button class="zc-button" name="decision" value="reject">${ja ? "拒否" : "Reject"}</button></form>`}
+</section>` });
+    },
     async fetch(request, env, executionContext) {
       return await handle(request, env, executionContext) ?? refusalPage(contextFor(request), 404, null);
     },

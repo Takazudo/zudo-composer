@@ -1,44 +1,17 @@
 import { z } from "zod";
 import { EditorialError } from "../content/editorial/types";
-import { createStreamableHttpMcpHandler, mcpToolFailure, type McpToolDescriptor, type McpToolSession } from "../hosted-content/mcp";
+import { createStreamableHttpMcpHandler, mcpToolFailure, type McpToolSession } from "../hosted-content/mcp";
 import { canonicalSerialize } from "../hosted-content/canonical";
-import { access, McpRefusal, requireMcp, type Access, type AuthoringOptions, type AuthoringScope } from "./mcp-access";
-import { capture, refOf, type Capture } from "./mcp-workspace";
+import { access, McpRefusal, requireMcp, type AuthoringOptions } from "./mcp-access";
+import { capture, refOf } from "./mcp-workspace";
 
-export const id = z.string().min(1).max(256);
-export const source = z.string().regex(/^[a-f0-9]{64}$/);
-export const paging = { offset: z.int().min(0).max(1000000).optional(), limit: z.int().min(1).max(50).optional() };
+import { id, source, page, paging, tool } from "./mcp-tool";
+import { changeTools } from "./mcp-changes";
+
 const perspective = z.enum(["saved", "published"]);
 const entry = { modelId: id, recordId: id };
-export function page<T>(rows: readonly T[], { offset = 0, limit = 25 }: { offset?: number; limit?: number }) {
-  return { items: rows.slice(offset, offset + limit), nextOffset: offset + limit < rows.length ? offset + limit : null };
-}
-export interface ToolContext {
-  options: AuthoringOptions;
-  auth: Access;
-  read(expected?: string): Promise<Capture>;
-  recheck(): Promise<void>;
-}
-type Tool = {
-  descriptor: McpToolDescriptor;
-  available(options: AuthoringOptions, auth: Access): boolean;
-  run(args: unknown, context: ToolContext): Promise<unknown>;
-};
-export function tool<T extends z.ZodType>(name: string, description: string, schema: T,
-  execute: (args: z.infer<T>, context: ToolContext) => Promise<unknown>,
-  config: { scopes?: AuthoringScope[]; enabled?(options: AuthoringOptions, auth: Access): boolean; writes?: boolean; destructive?: boolean; idempotent?: boolean } = {}): Tool {
-  const scopes: AuthoringScope[] = ["mcp:read", ...config.scopes ?? []];
-  const descriptor = { name: "composer_" + name, description, inputSchema: z.toJSONSchema(schema),
-    annotations: { readOnlyHint: !config.writes, destructiveHint: !!config.destructive, idempotentHint: config.idempotent ?? !config.writes, openWorldHint: false },
-    securitySchemes: [{ type: "oauth2" as const, scopes }] };
-  return { descriptor, available: (options, auth) => auth.has(...scopes) && (config.enabled?.(options, auth) ?? true),
-    async run(args, context) {
-      const parsed = schema.safeParse(args);
-      requireMcp(parsed.success, "validation");
-      return execute(parsed.data, context);
-    } };
-}
-const tools: Tool[] = [
+const tools: ReturnType<typeof tool>[] = [
+  ...changeTools,
   tool("guide", "Start here. Read current source, permissions and review requirements.", z.strictObject({}), async (_, { options, auth, read }) => ({
     source: (await read()).source, scopes: auth.scopes, perspectives: ["saved", "published"],
     tools: tools.filter(t => t.available(options, auth)).map(t => t.descriptor.name),
