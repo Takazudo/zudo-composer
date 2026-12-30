@@ -1,3 +1,4 @@
+import { parseAdminPages, type AdminPageConfig } from "../../src/shared/admin-pages";
 import { parseContentValidation, type ContentValidationConfig } from "./content-validation";
 export type { ContentValidationConfig } from "./content-validation";
 // Resolution of a host's `zudo-composer.config.ts` into a complete, validated
@@ -53,6 +54,8 @@ const PACK_SPECIFIER_PATTERN = /^(?:@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*|
  * paths, so they are peeled off before the merge and never reach `settings`.
  */
 export interface ComposerConfigOverrides {
+  /** Optional editor-only pages. Never serialized into visitor settings. */
+  adminPages?: readonly AdminPageConfig[];
   /** Composer authors data from the project source; `"source"` is the only value and may be omitted. */
   authoringAuthority?: "source";
   /** Trusted host-owned whole-document renderer, isolated from the editor framework. */
@@ -96,6 +99,7 @@ export interface ComposerPaths {
 }
 
 export interface ResolvedComposerConfig {
+  adminPages: readonly AdminPageConfig[];
   hostDocument: HostDocumentConfig | undefined;
   contentValidation: ContentValidationConfig | undefined;
   nativeEditing: NativeEditingConfig | undefined;
@@ -227,6 +231,7 @@ export function composer(user: ComposerConfigInput = {}, runtime: ComposerRuntim
   };
 
   return {
+    adminPages: parseAdminPages(user.adminPages),
     hostDocument: parseHostDocument(user.hostDocument),
     contentValidation: parseContentValidation(user.contentValidation),
     workspaceRoot,
