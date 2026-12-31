@@ -212,3 +212,7 @@ export { AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_D
 export { WORKSPACE_CONTENT_PROVIDER_ID, contentRecordsFromHostedProvider, contentRecordsFromSeed, hostedProviderFromContentRecords } from "./content-records";
 export { createHostedSitePages, hostedPageRequest, type HostedPageIdentity, type HostedPageRenderer, type HostedPageRequest, type HostedSitePages, type HostedSitePagesOptions } from "./pages";
 export { applyWorkspaceStructure, type HostedWorkspaceStructure, type StructureOutcome } from "./structure";
+export { existingAuthoringWorkspace, type AuthoringGrant, type AuthoringOptions } from "./mcp-access";
+export { AUTHORING_LEDGER_SCHEMA, createD1AuthoringLedger } from "./mcp-ledger";
+export { createHostedAuthoringMcpHandler, createHostedAuthoringMcpSession } from "./mcp";
+export { createHostedAuthoringReviewHandler, type AuthoringReviewOptions } from "./mcp-review";
